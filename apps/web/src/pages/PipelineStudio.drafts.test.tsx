@@ -1,0 +1,218 @@
+/** Unsaved pipeline edits survive leaving and coming back, and never hide a newer version. */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { PipelineSpecRead } from '@/api/types';
+import { useAuthStore } from '@/state/auth';
+import { PipelineStudio } from './PipelineStudio';
+
+vi.setConfig({ testTimeout: 40_000 });
+
+const api = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn() }));
+const state = vi.hoisted(() => ({ list: vi.fn(), put: vi.fn(), remove: vi.fn(), get: vi.fn() }));
+vi.mock('@/api/projectState', () => ({ projectStateApi: state }));
+vi.mock('@/api/endpoints', () => ({
+  pipelineSpecsApi: {
+    get: api.get,
+    update: api.update,
+    previewStep: () => Promise.resolve({ status: 'unavailable' }),
+    versions: (family: string) => Promise.resolve(Object.values(SPECS).filter((s) => s.family_id === family)),
+    recommendationDismissals: () => Promise.resolve({ rules: [] }),
+  },
+  projectMembersApi: { access: () => Promise.resolve({ can_edit: true, can_manage: true }) },
+  experimentsApi: { get: () => Promise.resolve({ id: 'exp', task: 'classification', target: 'y' }) },
+  pipelineStepsApi: { catalog: () => Promise.resolve(CATALOG) },
+  describeApi: { models: () => Promise.resolve([]), metrics: () => Promise.resolve([]) },
+  dataSourcesApi: {
+    profile: () => Promise.resolve(PROFILE),
+    recommendations: () => Promise.resolve({ recommendations: [] }),
+  },
+  runsApi: { listForExperiment: () => Promise.resolve([]) },
+  llmApi: { getSettings: () => Promise.resolve(null) },
+}));
+
+const CATALOG = ['standard_scaler', 'minmax_scaler'].map((id) => ({
+  id,
+  name: id,
+  category: 'scaling',
+  description: '',
+  applicable_dtypes: ['numeric'],
+  param_schema: [],
+  changes_columns: false,
+}));
+const PROFILE = {
+  name: 'd.csv',
+  shape: { rows: 10, cols: 2 },
+  missing_pct: 0,
+  columns: ['age', 'fare'].map((name) => ({
+    name,
+    dtype: 'float64',
+    kind: 'numeric',
+    missing: 0,
+    missing_pct: 0,
+    unique: 9,
+    cardinality_pct: 0.1,
+    is_constant: false,
+    is_id_like: false,
+    stats: null,
+    histogram: [],
+    top_values: [],
+    sample_values: [1],
+  })),
+};
+
+let SPECS: Record<string, PipelineSpecRead> = {};
+const spec = (id: string, version: number): PipelineSpecRead => ({
+  id,
+  experiment_id: 'exp',
+  dataset_id: 'd',
+  data_source_id: 'src',
+  name: 'My pipeline',
+  family_id: 'fam',
+  version,
+  steps: [],
+  model_selection: { mode: 'single' },
+  created_at: '',
+  created_by: 'u',
+});
+const scaler = (id: string, column: string) => ({
+  id,
+  type: 'standard_scaler',
+  columns: [column],
+  params: {},
+  enabled: true,
+});
+const remoteDraft = (specId: string, version: number, at: number) => ({
+  key: `draft:fam:${specId}`,
+  updated_at: null,
+  value: {
+    v: 1,
+    specId,
+    version,
+    steps: [scaler('r1', 'fare')],
+    modelSelection: { mode: 'single' },
+    open: {},
+    at,
+  },
+});
+
+const BASE = '/workspaces/w/projects/p/pipeline-studio';
+function Where() {
+  return <output data-testid="where">{useLocation().pathname}</output>;
+}
+function open(id: string) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[`${BASE}/${id}`]}>
+        <Where />
+        <Link to="/elsewhere">elsewhere</Link>
+        <Link to={`${BASE}/${id}`}>back to editor</Link>
+        <Routes>
+          <Route path="/workspaces/:wsId/projects/:projectId/pipeline-studio/:specId" element={<PipelineStudio />} />
+          <Route path="/elsewhere" element={<p>another page</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return { user: userEvent.setup(), view };
+}
+const choose = async (user: ReturnType<typeof userEvent.setup>, column: string) => {
+  await user.click(await screen.findByRole('button', { name: `Choose a transformation for ${column}` }));
+  const picker = within(screen.getByTestId('operation-picker'));
+  await user.click(picker.getByRole('button', { name: /^Standardise/ }));
+};
+const unsaved = () => screen.queryByText('Unsaved changes');
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  sessionStorage.clear();
+  useAuthStore.setState({ user: { id: 'u1' } as never });
+  SPECS = { v3: spec('v3', 3) };
+  api.get.mockImplementation((id: string) => Promise.resolve(SPECS[id]));
+  state.list.mockResolvedValue([]);
+  state.put.mockResolvedValue({});
+  state.remove.mockResolvedValue(undefined);
+});
+
+describe('pipeline drafts', () => {
+  it('leaving does not ask, and coming back restores the edits with Discard', async () => {
+    const { user } = open('v3');
+    await choose(user, 'age');
+    await waitFor(() => expect(unsaved()).toBeInTheDocument());
+    await user.click(screen.getByText('elsewhere'));
+    expect(await screen.findByText('another page')).toBeInTheDocument();
+    // Leaving sends it to the server without waiting.
+    expect(state.put).toHaveBeenCalledWith('p', 'draft:fam:v3', expect.objectContaining({ specId: 'v3' }));
+
+    await user.click(screen.getByText('back to editor'));
+    const banner = await screen.findByTestId('draft-restored');
+    expect(banner).toHaveTextContent('Restored your unsaved changes');
+    expect(unsaved()).toBeInTheDocument();
+
+    await user.click(within(banner).getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(unsaved()).not.toBeInTheDocument());
+    expect(screen.queryByTestId('draft-restored')).not.toBeInTheDocument();
+    expect(state.remove).toHaveBeenCalledWith('p', 'draft:fam:v3');
+    expect(localStorage.length).toBe(0);
+    // ...and Discard can be undone.
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(unsaved()).toBeInTheDocument());
+  });
+
+  it('survives a reload of the browser', async () => {
+    const first = open('v3');
+    await choose(first.user, 'age');
+    await waitFor(() => expect(unsaved()).toBeInTheDocument());
+    first.view.unmount();
+    open('v3');
+    expect(await screen.findByTestId('draft-restored')).toBeInTheDocument();
+    expect(unsaved()).toBeInTheDocument();
+  });
+
+  it('brings the draft from another device', async () => {
+    state.list.mockResolvedValue([remoteDraft('v3', 3, 5)]);
+    open('v3');
+    expect(await screen.findByTestId('draft-restored')).toBeInTheDocument();
+    expect(unsaved()).toBeInTheDocument();
+  });
+
+  it('a draft of an older version never replaces the newer one: it is offered', async () => {
+    SPECS.v4 = { ...spec('v4', 4), steps: [scaler('s', 'age')] };
+    state.list.mockResolvedValue([remoteDraft('v3', 3, 5)]);
+    const { user } = open('v4');
+    const banner = await screen.findByTestId('draft-other');
+    expect(banner).toHaveTextContent('You have unsaved changes made on version 3');
+    expect(unsaved()).not.toBeInTheDocument();
+    await user.click(within(banner).getByRole('button', { name: 'Open them' }));
+    expect(screen.getByTestId('where')).toHaveTextContent(`${BASE}/v3`);
+    const restored = await screen.findByTestId('draft-restored');
+    expect(restored).toHaveTextContent('version 4 was saved later');
+  });
+
+  it('forgets the draft once it is saved', async () => {
+    api.update.mockImplementation((id: string, body: Partial<PipelineSpecRead>) => {
+      const saved = { ...SPECS[id]!, ...body, id: 'v5', version: 5 } as PipelineSpecRead;
+      SPECS.v5 = saved;
+      return Promise.resolve(saved);
+    });
+    const { user } = open('v3');
+    await choose(user, 'age');
+    await user.click(await screen.findByRole('button', { name: 'Save version' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(`${BASE}/v5`));
+    await waitFor(() => expect(unsaved()).not.toBeInTheDocument());
+    expect(localStorage.length).toBe(0);
+    expect(screen.queryByTestId('draft-restored')).not.toBeInTheDocument();
+  });
+
+  it('a broken stored draft is ignored', async () => {
+    localStorage.setItem('mlflow.draft.v1:u1:fam:v3', '{"v":1,"steps":"nope"}');
+    open('v3');
+    await screen.findByRole('button', { name: 'Choose a transformation for age' });
+    expect(screen.queryByTestId('draft-restored')).not.toBeInTheDocument();
+    expect(unsaved()).not.toBeInTheDocument();
+  });
+});

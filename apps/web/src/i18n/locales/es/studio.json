@@ -646,6 +646,16 @@
     "dataset": "Datos",
     "predicts": "predice {{target}}"
   },
+  "draft": {
+    "restored": "Recuperamos tus cambios sin guardar",
+    "from": "del {{date}}",
+    "newerSaved": "Se hicieron sobre la versión {{version}} y después se guardó la versión {{newest}}. Al guardar se crea una versión nueva con estos cambios; la versión {{newest}} queda igual.",
+    "discard": "Descartar",
+    "discarded": "Cambios sin guardar descartados",
+    "other": "Tienes cambios sin guardar hechos sobre la versión {{version}} ({{date}}).",
+    "openOther": "Abrirlos",
+    "kept": "Queda como borrador hasta que lo guardes: puedes salir y volver."
+  },
   "leave": {
     "title": "¿Salir sin guardar?",
     "body": "Tus cambios en este pipeline aún no se guardaron. Si sales ahora, se pierden.",

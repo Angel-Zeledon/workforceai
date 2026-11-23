@@ -38,6 +38,7 @@ import {
 import { errorMessage } from '@/api/client';
 import type {
   ModelSelection,
+  PipelineSpecRead,
   PipelineSpecStep,
   PipelineSpecValidateResponse,
   PipelineStepPreviewResponse,
@@ -60,6 +61,7 @@ import { CommentsPanel } from '@/components/CommentsPanel';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DatasetStrip } from '@/components/DatasetStrip';
 import { Dialog } from '@/components/Dialog';
+import { OtherDraftBanner, RestoredDraftBanner } from '@/components/DraftBanner';
 import { likelyDateColumns } from '@/components/ForecastSettings.helpers';
 import { PipelineAssistantPanel } from '@/components/PipelineAssistantPanel';
 import {
@@ -93,6 +95,7 @@ import { groupColumnCandidates } from '@/components/ValidationSettings.helpers';
 import { PageHeader, type HeaderAction } from '@/components/ui/PageHeader';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { usePipelineDraft, type PipelineDraft } from '@/hooks/usePipelineDraft';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { recordRunStarted, updateFlowMemory } from '@/nav/flowMemory';
 import { displayExperimentName } from '@/nav/routes';
@@ -127,6 +130,15 @@ function newestOf(supersededBy: Map<string, string>, id: string): string {
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Nothing in the draft that the saved version does not have. */
+function draftIsSaved(draft: PipelineDraft, saved: PipelineSpecRead): boolean {
+  return (
+    Object.keys(draft.open).length === 0 &&
+    same(draft.steps, saved.steps) &&
+    same(normalizeModelSelection(draft.modelSelection), normalizeModelSelection(saved.model_selection))
+  );
+}
 
 export function PipelineStudio() {
   const {
@@ -222,9 +234,26 @@ export function PipelineStudio() {
   const [modelSelection, setModelSelection] = useState<ModelSelection>({ mode: 'single' });
   /** Steps being edited as a whole, not saved into `steps` yet. */
   const [drafts, setDrafts] = useState<Record<string, PipelineSpecStep>>({});
-  const [undo, setUndo] = useState<{ id: string; message: string; steps: PipelineSpecStep[] } | null>(
-    null,
-  );
+  const [undo, setUndo] = useState<{
+    id: string;
+    message: string;
+    steps: PipelineSpecStep[];
+    /** Only when the notice undoes more than the steps. */
+    modelSelection?: ModelSelection;
+    drafts?: Record<string, PipelineSpecStep>;
+  } | null>(null);
+  /** The unsaved edits on screen were brought back from a kept draft. */
+  const [restored, setRestored] = useState<{ at: number } | null>(null);
+  /** The edits on screen are stored in this browser: leaving loses nothing. */
+  const [draftKept, setDraftKept] = useState(false);
+  /** Draft of another version the person does not want to see here. */
+  const [otherDismissed, setOtherDismissed] = useState<string | null>(null);
+  /** Re-reads the model form when the selection is replaced from outside it. */
+  const [formKey, setFormKey] = useState(0);
+  /** What the editor held when it was loaded / last autosaved. */
+  const lastKept = useRef<string | null>(null);
+  /** There has been unsaved work on the loaded version. */
+  const hadWork = useRef(false);
   const [newColumns, setNewColumns] = useState<Record<string, string[]>>({});
   const [validation, setValidation] = useState<PipelineSpecValidateResponse | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -241,6 +270,30 @@ export function PipelineStudio() {
   const lastEditing = useRef<string | null>(null);
   /** A save is moving to its new version: unfinished drafts stay. */
   const keepDrafts = useRef(false);
+
+  const draftStore = usePipelineDraft({
+    userId,
+    projectId,
+    family: spec.data?.family_id,
+    specId: spec.data?.id ?? specId,
+    enabled: !readOnly,
+  });
+  const keptDraft =
+    spec.data && draftStore.current?.specId === spec.data.id ? draftStore.current : null;
+
+  /** Puts kept edits back on screen. */
+  function applyDraft(draft: PipelineDraft) {
+    setSteps(draft.steps);
+    setModelSelection(normalizeModelSelection(draft.modelSelection));
+    setDrafts(draft.open);
+    setValidation(null);
+    setUndo(null);
+    setRestored({ at: draft.at });
+    setDraftKept(true);
+    setFormKey((k) => k + 1);
+    lastKept.current = null;
+    hadWork.current = true;
+  }
 
   useEffect(() => {
     if (spec.data && loadedForSpecId !== spec.data.id) {
@@ -270,9 +323,14 @@ export function PipelineStudio() {
       );
       setUndo(null);
       setValidation(null);
+      setRestored(null);
+      setDraftKept(false);
+      lastKept.current = null;
+      hadWork.current = false;
+      if (!keep && keptDraft && !draftIsSaved(keptDraft, spec.data)) applyDraft(keptDraft);
       setLoadedForSpecId(spec.data.id);
     }
-  }, [spec.data, loadedForSpecId]);
+  }, [spec.data, loadedForSpecId, keptDraft]);
   /** False between a version arriving and its steps being in the editor. */
   const loaded = !!spec.data && loadedForSpecId === spec.data.id;
 
@@ -560,6 +618,69 @@ export function PipelineStudio() {
     );
   }, [effectiveSteps, modelSelection, spec.data, loadedForSpecId]);
 
+  // ── Keeping unsaved edits ────────────────────────────────────────
+
+  // The server's copy can arrive after the editor opened (another device):
+  // only while nothing was changed here.
+  useEffect(() => {
+    if (!loaded || !spec.data || !keptDraft || hadWork.current || dirty) return;
+    if (draftIsSaved(keptDraft, spec.data)) draftStore.clear(keptDraft.specId);
+    else applyDraft(keptDraft);
+    // `draftStore` is new on every render; what it holds is in `keptDraft`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, spec.data, keptDraft, dirty]);
+
+  useEffect(() => {
+    if (!loaded || !spec.data || readOnly) return;
+    const content = JSON.stringify([steps, modelSelection, drafts]);
+    if (content === lastKept.current) return;
+    const first = lastKept.current === null;
+    lastKept.current = content;
+    if (dirty || unfinished.size > 0) {
+      // Just restored: it is stored already (keep when it was changed).
+      const at = first && restored ? restored.at : Date.now();
+      hadWork.current = true;
+      setDraftKept(
+        draftStore.save({
+          v: 1,
+          specId: spec.data.id,
+          version: spec.data.version,
+          steps,
+          modelSelection,
+          open: drafts,
+          at,
+        }),
+      );
+    } else if (hadWork.current) {
+      hadWork.current = false;
+      draftStore.clear(spec.data.id);
+      setRestored(null);
+      setDraftKept(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, spec.data, readOnly, steps, modelSelection, drafts, dirty, unfinished]);
+
+  function discardDraft() {
+    if (!spec.data) return;
+    setUndo({ id: newStepId(), message: t('draft.discarded'), steps, modelSelection, drafts });
+    setSteps(spec.data.steps);
+    setModelSelection(normalizeModelSelection(spec.data.model_selection));
+    setDrafts({});
+    setValidation(null);
+    setRestored(null);
+    setFormKey((k) => k + 1);
+    closeStep();
+  }
+
+  const otherDraft =
+    draftStore.other &&
+    draftStore.other.specId !== otherDismissed &&
+    !supersededBy.has(draftStore.other.specId) &&
+    spec.data &&
+    !draftIsSaved(draftStore.other, spec.data)
+      ? draftStore.other
+      : null;
+
   // History entries of versions this tab saved over are this same page.
   const samePage = (path: string) =>
     [...supersededBy].flat().some(
@@ -567,7 +688,8 @@ export function PipelineStudio() {
         path === editorPath(id) && newestOf(supersededBy, id) === newestOf(supersededBy, specId),
     );
   // Only while the editor (and so the dialog) is on screen: an error page must never hold anyone.
-  const guard = useLeaveGuard(loaded && (dirty || unfinished.size > 0), samePage);
+  // Edits kept as a draft come back on their own: nothing to ask then.
+  const guard = useLeaveGuard(loaded && (dirty || unfinished.size > 0) && !draftKept, samePage);
   // Back landed on an entry of a replaced version: same page, newest version.
   const { bypass } = guard;
   const newestPath = editorPath(specId);
@@ -586,6 +708,7 @@ export function PipelineStudio() {
       }),
     onSuccess: (updated) => {
       keepDrafts.current = true;
+      draftStore.clear(specId);
       if (updated.id !== specId) supersededBy.set(specId, updated.id);
       // Already in the cache: the editor stays on screen (scroll, search,
       // ticked rows) instead of loading the version it has just sent.
@@ -769,7 +892,7 @@ export function PipelineStudio() {
                 </span>
               )}
               {dirty ? (
-                <span className="pill-warn" role="status">
+                <span className="pill-warn" role="status" title={draftKept ? t('draft.kept') : undefined}>
                   {t('editor.unsaved')}
                 </span>
               ) : (
@@ -793,6 +916,25 @@ export function PipelineStudio() {
             onDismiss={() => {
               setBackgroundRunId(null);
               setTrainingRunId(null);
+            }}
+          />
+        )}
+        {restored && (
+          <RestoredDraftBanner
+            at={restored.at}
+            version={spec.data.version}
+            newest={Math.max(spec.data.version, ...(versions.data ?? []).map((v) => v.version))}
+            onDiscard={discardDraft}
+          />
+        )}
+        {otherDraft && !restored && (
+          <OtherDraftBanner
+            at={otherDraft.at}
+            version={otherDraft.version}
+            onOpen={() => nav(editorPath(otherDraft.specId))}
+            onDiscard={() => {
+              draftStore.clear(otherDraft.specId);
+              setOtherDismissed(otherDraft.specId);
             }}
           />
         )}
@@ -978,7 +1120,7 @@ export function PipelineStudio() {
               {task && (
                 <AlgorithmsStep
                   // A new version re-reads the stored selection.
-                  key={loadedForSpecId ?? ''}
+                  key={`${loadedForSpecId ?? ''}:${formKey}`}
                   task={task}
                   models={models.data ?? []}
                   modelSelection={modelSelection}
@@ -1088,6 +1230,11 @@ export function PipelineStudio() {
           message={undo.message}
           onUndo={() => {
             setSteps(undo.steps);
+            if (undo.modelSelection) {
+              setModelSelection(undo.modelSelection);
+              setDrafts(undo.drafts ?? {});
+              setFormKey((k) => k + 1);
+            }
             setValidation(null);
             setUndo(null);
           }}

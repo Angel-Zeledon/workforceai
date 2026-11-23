@@ -646,6 +646,16 @@
     "dataset": "Dataset",
     "predicts": "predicts {{target}}"
   },
+  "draft": {
+    "restored": "Restored your unsaved changes",
+    "from": "from {{date}}",
+    "newerSaved": "They were made on version {{version}}, and version {{newest}} was saved later. Saving adds a new version from these changes; version {{newest}} stays as it is.",
+    "discard": "Discard",
+    "discarded": "Unsaved changes discarded",
+    "other": "You have unsaved changes made on version {{version}} ({{date}}).",
+    "openOther": "Open them",
+    "kept": "Kept as a draft until you save: you can leave and come back."
+  },
   "leave": {
     "title": "Leave without saving?",
     "body": "Your changes to this pipeline are not saved yet. If you leave now, they are lost.",
