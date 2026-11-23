@@ -229,6 +229,7 @@
     "referenceRows": "Tamaño de la referencia (predicciones)",
     "windowRows": "Ventana actual (predicciones)",
     "resolveAfter": "Revisiones limpias para resolver",
+    "resolveHint": "Una alerta se resuelve solo cuando el PSI baja de {{percent}} % de su umbral (no basta con quedar por debajo), durante el número de revisiones limpias indicado, para que una variable cerca del umbral no abra y cierre la alerta una y otra vez.",
     "overrides": "Umbrales por variable",
     "addOverride": "Agregar umbral",
     "noOverrides": "Todas las variables usan el umbral de arriba.",
