@@ -1514,24 +1514,40 @@ def _rerank_finished_run(session, run: Run) -> None:
     """
     if run.status != "succeeded":
         return
-    # One re-ranker at a time per run (no-op on SQLite).
-    session.execute(select(Run.id).where(Run.id == run.id).with_for_update())
-    trials = session.scalars(
-        select(Trial)
-        .where(Trial.run_id == run.id)
-        .order_by(Trial.rank.is_(None), Trial.rank, Trial.created_at, Trial.id)
-    ).all()
-    if not trials or {t.status for t in trials} & {"queued", "running"}:
+
+    def read() -> list[Trial]:
+        return list(
+            session.scalars(
+                select(Trial)
+                .where(Trial.run_id == run.id)
+                .order_by(Trial.rank.is_(None), Trial.rank, Trial.created_at, Trial.id)
+            ).all()
+        )
+
+    def needs_ranking(trials: list[Trial]) -> bool:
+        # Nothing in flight, and a trial that has no place yet; otherwise the
+        # stored ranks (also those of runs finished before ``ranked_by``) stay.
+        if not trials or {t.status for t in trials} & {"queued", "running"}:
+            return False
+        return any(
+            t.status == "succeeded" and t.metrics and not t.is_baseline and t.rank is None
+            for t in trials
+        )
+
+    # Cheap checks first, without a lock.
+    if not needs_ranking(read()):
         return
-    # Only a trial that has no place yet triggers it; otherwise the stored
-    # ranks (also those of runs finished before ``ranked_by``) stay as they are.
-    if not any(
-        t.status == "succeeded" and t.metrics and not t.is_baseline and t.rank is None
-        for t in trials
-    ):
+    # One re-ranker at a time per run (no-op on SQLite); key-share so readers
+    # and trial updates are not blocked. Re-read under the lock and re-check.
+    session.execute(select(Run.id).where(Run.id == run.id).with_for_update(key_share=True))
+    session.expire_all()
+    trials = read()
+    if not needs_ranking(trials):
+        session.rollback()
         return
-    leaderboard, row_trials, ranked_by = _ranked_leaderboard(session, run, list(trials))
+    leaderboard, row_trials, ranked_by = _ranked_leaderboard(session, run, trials)
     if not leaderboard:
+        session.rollback()
         return
     run.leaderboard = leaderboard
     if ranked_by is not None:
