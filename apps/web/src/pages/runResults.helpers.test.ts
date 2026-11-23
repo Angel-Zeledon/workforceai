@@ -113,6 +113,23 @@ describe('resolveRanking caption metric (mirrors the server sort order)', () => 
   });
 });
 
+describe('resolveRanking with ranked_by from the server', () => {
+  const rk = (m: Record<string, number>) => [mk('a', m, { rank: 1 })];
+  it('names the metric the server reports, even for clustering', () => {
+    const m = { Silhouette: 0.4, 'Calinski-Harabasz': 10 };
+    const r = resolveRanking({ keys: Object.keys(m), trials: rk(m), rankedBy: 'Silhouette' });
+    expect(r.engineMetric).toBe('Silhouette');
+  });
+  it('names nothing when the reported metric is not a column', () => {
+    const r = resolveRanking({ keys: ['Accuracy'], trials: rk({ Accuracy: 1 }), rankedBy: 'Nope' });
+    expect(r.engineMetric).toBeNull();
+  });
+  it('null falls back to the legacy order', () => {
+    const r = resolveRanking({ keys: ['AUC'], trials: rk({ AUC: 1 }), rankedBy: null });
+    expect(r.engineMetric).toBe('AUC');
+  });
+});
+
 describe('ensembleMetricKey', () => {
   it('uses the engine default for a server-ranked regression run', () => {
     const trials = [mk('a', { MAE: 1, R2: 0.9 }, { rank: 1 })];

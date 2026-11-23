@@ -25,6 +25,7 @@ failures, is a ``RetrainDecision`` row with a human-readable ``reason``.
 from __future__ import annotations
 
 import logging
+import math
 import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -158,9 +159,9 @@ def deployment_task(db: Session, dep: Deployment) -> str | None:
 
 
 def _numeric(value: Any) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    return float(value)
+    """A finite number (a NaN or infinite metric never wins a retrain)."""
+    v = float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    return v if v is not None and math.isfinite(v) else None
 
 
 # ------------------------------------------------------------- resolution
@@ -237,11 +238,21 @@ def resolve_latest_dataset(db: Session, spec: PipelineSpec) -> Dataset | None:
     ).first()
 
 
-def pick_primary_metric(configured: str | None, current: dict[str, Any] | None) -> str | None:
+def pick_primary_metric(
+    configured: str | None,
+    current: dict[str, Any] | None,
+    task: str | None = None,
+) -> str | None:
+    """Metric to compare on: configured, else the task default, else the legacy order."""
     if configured:
         return configured
     if not current:
         return None
+    from pycaret_server.runs.ranking import default_metric
+
+    default = default_metric(task)
+    if default and _numeric(current.get(default)) is not None:
+        return default
     for name in PREFERRED_METRICS:
         if _numeric(current.get(name)) is not None:
             return name
@@ -641,7 +652,15 @@ def _decide(db: Session, decision: RetrainDecision, run: Run | None) -> None:
     current = current_model_metrics(db, dep)
     experiment = db.get(Experiment, run.experiment_id)
     task = experiment.task if experiment is not None else None
-    metric = pick_primary_metric(decision.primary_metric, current)
+    from pycaret_server.runs.ranking import run_ranked_by
+
+    # The run's own ranking metric first (what the user chose), then task default.
+    metric = decision.primary_metric
+    if not metric:
+        ranked_by = run_ranked_by(run)
+        if ranked_by and _numeric((current or {}).get(ranked_by)) is not None:
+            metric = ranked_by
+    metric = pick_primary_metric(metric, current, task)
     if metric is None:
         _settle(
             db,

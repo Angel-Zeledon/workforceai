@@ -583,6 +583,9 @@ class RunResponse(BaseModel):
     created_by: str
     pipeline_spec_id: str | None = None
     pipeline_spec_version: int | None = None
+    #: Metric the trials were ranked by (additive; ``None`` for runs finished before
+    #: it was recorded, or when no metric applied).
+    ranked_by: str | None = None
 
 
 class ProjectRunItem(BaseModel):

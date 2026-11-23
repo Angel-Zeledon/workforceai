@@ -124,8 +124,8 @@ export interface RankingChoice {
 }
 
 /**
- * Metrics the server ranks by, in its order (`_sort_key` in the run
- * orchestrator): first present of these wins, per row. It ignores the task
+ * Legacy metrics order (servers without `ranked_by`; `_sort_key` in the run
+ * orchestrator): first present of these wins, per row. It ignored the task
  * and any plan sort, so the caption may only name one of these.
  */
 const SERVER_RANK_ORDER = ['Accuracy', 'AUC', 'F1', 'R2', 'MAE', 'RMSE', 'MSE'];
@@ -156,12 +156,19 @@ export function resolveRanking(opts: {
   task?: string;
   specSort?: string | null;
   planParams?: Record<string, unknown> | null;
+  /** `ranked_by` of the run response; absent / null on older servers or runs. */
+  rankedBy?: string | null;
 }): RankingChoice {
-  const { keys, trials, task, specSort, planParams } = opts;
+  const { keys, trials, task, specSort, planParams, rankedBy } = opts;
   // Server-stamped ranks win: the server ignores spec / plan sort, so naming
   // them would claim a metric it did not use. Name only what it really used.
   if (trials.some((t) => t.status === 'succeeded' && t.rank != null))
-    return { metric: null, engineMetric: serverRankMetric(keys), source: 'server-rank' };
+    return {
+      metric: null,
+      // The server says what it ranked by; older servers fall back to its legacy order.
+      engineMetric: matchKey(keys, rankedBy) ?? (rankedBy ? null : serverRankMetric(keys)),
+      source: 'server-rank',
+    };
   const spec = matchKey(keys, specSort);
   if (spec) return { metric: spec, source: 'spec' };
   const plan = matchKey(keys, planParams?.sort) ?? matchKey(keys, planParams?.optimize);
