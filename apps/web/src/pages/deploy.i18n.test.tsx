@@ -354,7 +354,7 @@ describe('no raw literals', () => {
     expect(await screen.findByText('prod-ecs')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: pseudo('Connection details') }));
     expectNoRawLiterals(document.body, {
-      // Copy fields hold the monitor URL, env vars and SDK snippet verbatim.
+      // Copy fields hold the monitor URL, env vars and Python snippet verbatim.
       allow: [...allow, ...KITS, 'prod-ecs', 'aws-ecs', 'pcm_ab12...', /^https:\/\/\S+$/, /^PYCARET_MONITOR_URL=[\s\S]*$/, /^import os[\s\S]*$/],
     });
   });
