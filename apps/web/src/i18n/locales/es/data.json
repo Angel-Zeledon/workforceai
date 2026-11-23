@@ -14,6 +14,7 @@
     "versionsLoading": "Cargando versiones…",
     "versionsEmptyTitle": "Aún no hay versiones",
     "versionsEmptyBody": "Actualiza ahora para capturar la primera versión de esta fuente de datos.",
+    "emptyNextStep": "Crea un pipeline con estos datos",
     "versionLabel": "v{{version}}",
     "rows_one": "{{n}} fila",
     "rows_other": "{{n}} filas",

@@ -14,6 +14,7 @@ import { useParams } from 'react-router-dom';
 import { Camera, RefreshCw } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { errorMessage } from '@/api/client';
 import { dataSourcesApi, datasetsApi } from '@/api/endpoints';
 import type { Dataset } from '@/api/types';
@@ -23,7 +24,7 @@ import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatBytes, formatDateTime, formatInteger } from '@/i18n/format';
 
 export function Datasets() {
-  const { dataSourceId = '' } = useParams<{
+  const { wsId = '', dataSourceId = '' } = useParams<{
     wsId: string;
     dataSourceId: string;
   }>();
@@ -101,9 +102,16 @@ export function Datasets() {
             </Card>
           )}
           {versions.data && versions.data.length === 0 && (
-            <EmptyBox
+            <EmptyState
+              icon={Camera}
               title={t('datasets.versionsEmptyTitle')}
               description={t('datasets.versionsEmptyBody')}
+              action={{
+                label: t('datasets.refresh'),
+                onClick: () => refresh.mutate(),
+                disabled: refresh.isPending,
+              }}
+              nextStep={{ label: t('datasets.emptyNextStep'), to: `/workspaces/${wsId}` }}
             />
           )}
           {versions.data && versions.data.length > 0 && (
