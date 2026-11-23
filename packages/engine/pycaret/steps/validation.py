@@ -139,7 +139,13 @@ def _check_param_value(step_id: str, step_type: str, card: Any, value: Any) -> N
                 field=name,
                 value=value,
             )
-    elif kind == ParameterKind.STRING and not isinstance(value, str):
+    elif (
+        kind == ParameterKind.STRING
+        and not isinstance(value, str)
+        # A constant fill may arrive as a JSON number; it is coerced to the
+        # column's dtype when the imputer is fitted.
+        and not (name == "fill_value" and _is_number(value))
+    ):
         raise StepValidationError(
             step_id,
             f"parameter {name!r} must be text, got {value!r}",

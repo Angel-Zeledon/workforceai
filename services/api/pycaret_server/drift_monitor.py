@@ -459,7 +459,7 @@ def evaluate_drift_report(db: Session, report: DriftReport) -> DriftAlert | None
 
     - No feature with a PSI (all ``insufficient_data``, or a report that only
       carries other scores): no-op, the open alert (if any) is untouched.
-    - A feature breaches when its PSI is strictly above its threshold. A new
+    - A feature breaches when its PSI reaches its threshold (``psi >= threshold``). A new
       breach opens an alert and notifies; while it persists the open (or
       acknowledged) alert is updated in place and nobody is re-notified.
     - Hysteresis: a check with no breach counts as *clean* only when every
@@ -496,7 +496,7 @@ def evaluate_drift_report(db: Session, report: DriftReport) -> DriftAlert | None
     breached = [
         {"feature": name, "psi": round(psi, 4), "threshold": thr}
         for name, psi, thr in evaluated
-        if psi > thr
+        if psi >= thr
     ]
     breached.sort(key=lambda b: b["psi"], reverse=True)
     now = datetime.now(UTC)
