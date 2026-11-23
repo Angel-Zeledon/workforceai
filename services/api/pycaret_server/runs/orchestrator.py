@@ -37,7 +37,6 @@ from pycaret_server.db import Artifact, Experiment, Job, Project, Run, Trial, ge
 from pycaret_server.errors import coded_params
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.leaderboard import best_leaderboard_row
-from pycaret_server.runs.ranking import rank_metrics
 from pycaret_server.runs.logger_bridge import DBEventLogger
 from pycaret_server.runs.plans import (
     PlanName,
@@ -48,6 +47,7 @@ from pycaret_server.runs.plans import (
     load_sklearn_dataset,
 )
 from pycaret_server.runs.preflight import preflight_supervised, sanitize_metrics
+from pycaret_server.runs.ranking import rank_metrics
 from pycaret_server.runs.step_failures import coded_step_failure
 from pycaret_server.tuning_limits import (
     DEFAULT_TUNING_FOLDS,
@@ -1528,9 +1528,7 @@ def reconcile_run_status(session, run_id: str) -> None:
     # Rank by the user's chosen metric, else the task default (see
     # ``runs.ranking``); every "best" reader follows the stamped ranks.
     exp_row = session.get(Experiment, run.experiment_id)
-    task_value = (exp_row.task if exp_row is not None else None) or (run.snapshot or {}).get(
-        "task"
-    )
+    task_value = (exp_row.task if exp_row is not None else None) or (run.snapshot or {}).get("task")
     order, ranked_by = rank_metrics(
         str(task_value) if task_value else None,
         [r for r in leaderboard],

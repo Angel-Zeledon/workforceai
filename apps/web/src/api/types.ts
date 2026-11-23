@@ -646,6 +646,8 @@ export interface Run {
   created_by: string;
   pipeline_spec_id?: string | null;
   pipeline_spec_version?: number | null;
+  /** Metric the trials were ranked by; null for older runs or when none applied. */
+  ranked_by?: string | null;
 }
 
 export interface RunEvent {

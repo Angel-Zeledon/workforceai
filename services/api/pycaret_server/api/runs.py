@@ -69,11 +69,11 @@ from pycaret_server.db import (
 )
 from pycaret_server.errors import ApiError
 from pycaret_server.retraining import pick_primary_metric
-from pycaret_server.runs.ranking import run_ranked_by
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.dispatch import dispatch_run
 from pycaret_server.runs.failure_codes import error_fields as failure_fields
 from pycaret_server.runs.orchestrator import TrialActionSpec, get_orchestrator
+from pycaret_server.runs.ranking import run_ranked_by
 
 router = APIRouter(tags=["runs"])
 

@@ -28,7 +28,10 @@ def test_user_metric_wins_over_default():
 def test_task_defaults():
     assert _order("classification", [{"Accuracy": 0.7}, {"Accuracy": 0.9}])[1] == "Accuracy"
     assert _order("regression", [{"R2": 0.1, "MAE": 1}, {"R2": 0.5, "MAE": 2}]) == ([1, 0], "R2")
-    assert _order("clustering", [{"Silhouette": 0.1}, {"Silhouette": 0.4}]) == ([1, 0], "Silhouette")
+    assert _order("clustering", [{"Silhouette": 0.1}, {"Silhouette": 0.4}]) == (
+        [1, 0],
+        "Silhouette",
+    )
 
 
 def test_time_series_mase_lower_is_better():
@@ -41,7 +44,10 @@ def test_lower_is_better_user_metric_and_custom_direction():
     assert _order("regression", rows, sort="MAE") == ([1, 0], "MAE")
     rows = [{"Cost": 3.0}, {"Cost": 1.0}]
     order, by = _order(
-        "regression", rows, sort="Cost", custom_metrics=[{"name": "Cost", "greater_is_better": False}]
+        "regression",
+        rows,
+        sort="Cost",
+        custom_metrics=[{"name": "Cost", "greater_is_better": False}],
     )
     assert (order, by) == ([1, 0], "Cost")
 
@@ -71,7 +77,9 @@ def client(tmp_path, monkeypatch) -> Generator[TestClient]:
     from pycaret_server.db import session as sess_mod
 
     sess_mod.engine = create_engine(
-        f"sqlite:///{db_file}", connect_args={"check_same_thread": False, "timeout": 30}, future=True
+        f"sqlite:///{db_file}",
+        connect_args={"check_same_thread": False, "timeout": 30},
+        future=True,
     )
     sess_mod.session_factory = sessionmaker(
         bind=sess_mod.engine, autocommit=False, autoflush=False, expire_on_commit=False
@@ -94,11 +102,18 @@ def _finalise(client, task, plan_params, trials):
 
     r = client.post(
         "/api/v1/setup/bootstrap",
-        json={"email": "a@example.com", "password": "supersecret", "display_name": "A", "workspace_name": "W"},
+        json={
+            "email": "a@example.com",
+            "password": "supersecret",
+            "display_name": "A",
+            "workspace_name": "W",
+        },
     )
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     ws = client.get("/api/v1/workspaces", headers=h).json()[0]["id"]
-    p = client.post(f"/api/v1/workspaces/{ws}/projects", json={"name": f"P{uuid.uuid4().hex[:6]}"}, headers=h).json()["id"]
+    p = client.post(
+        f"/api/v1/workspaces/{ws}/projects", json={"name": f"P{uuid.uuid4().hex[:6]}"}, headers=h
+    ).json()["id"]
     exp_id = client.post(
         f"/api/v1/projects/{p}/experiments",
         json={"name": "e", "task": task, "target": "t", "setup_params": {}},
@@ -108,12 +123,27 @@ def _finalise(client, task, plan_params, trials):
     s = get_session()
     try:
         wsid = s.get(Project, s.get(Experiment, exp_id).project_id).workspace_id
-        run = Run(experiment_id=exp_id, status="running", created_by=me["id"], snapshot={"plan_params": plan_params})
+        run = Run(
+            experiment_id=exp_id,
+            status="running",
+            created_by=me["id"],
+            snapshot={"plan_params": plan_params},
+        )
         s.add(run)
         s.commit()
         for model, status, metrics in trials:
-            s.add(Trial(run_id=run.id, experiment_id=exp_id, workspace_id=wsid, name=model, model_id=model,
-                        kind="compare", status=status, metrics=metrics))
+            s.add(
+                Trial(
+                    run_id=run.id,
+                    experiment_id=exp_id,
+                    workspace_id=wsid,
+                    name=model,
+                    model_id=model,
+                    kind="compare",
+                    status=status,
+                    metrics=metrics,
+                )
+            )
         s.commit()
         run_id = run.id
         reconcile_run_status(s, run_id)
@@ -126,9 +156,14 @@ def _finalise(client, task, plan_params, trials):
 
 def test_finalise_ranks_by_chosen_metric(client):
     body, t = _finalise(
-        client, "classification", {"sort": "F1"},
-        [("a", "succeeded", {"Accuracy": 0.9, "F1": 0.5}), ("b", "succeeded", {"Accuracy": 0.8, "F1": 0.7}),
-         ("c", "failed", {})],
+        client,
+        "classification",
+        {"sort": "F1"},
+        [
+            ("a", "succeeded", {"Accuracy": 0.9, "F1": 0.5}),
+            ("b", "succeeded", {"Accuracy": 0.8, "F1": 0.7}),
+            ("c", "failed", {}),
+        ],
     )
     assert body["ranked_by"] == "F1"
     assert t["b"]["rank"] == 1 and t["b"]["is_best"] and t["a"]["rank"] == 2
@@ -138,7 +173,9 @@ def test_finalise_ranks_by_chosen_metric(client):
 
 def test_finalise_clustering_default_silhouette(client):
     body, t = _finalise(
-        client, "clustering", {},
+        client,
+        "clustering",
+        {},
         [("k1", "succeeded", {"Silhouette": 0.2}), ("k2", "succeeded", {"Silhouette": 0.6})],
     )
     assert body["ranked_by"] == "Silhouette" and t["k2"]["is_best"]

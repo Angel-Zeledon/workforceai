@@ -130,9 +130,10 @@ export function useRunResults(runId: string) {
     return keys;
   }, [items]);
   const specSort = spec.data?.model_selection?.sort;
+  const rankedBy = run.data?.ranked_by ?? null;
   const ranking = useMemo(
-    () => resolveRanking({ keys: metricKeys, trials: items, task, specSort, planParams }),
-    [metricKeys, items, task, specSort, planParams],
+    () => resolveRanking({ keys: metricKeys, trials: items, task, specSort, planParams, rankedBy }),
+    [metricKeys, items, task, specSort, planParams, rankedBy],
   );
   const primary = ranking.metric;
   const byServerRank = ranking.source === 'server-rank';
