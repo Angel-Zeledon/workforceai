@@ -1,5 +1,5 @@
 ---
-sourceHash: "091f7d6dbdbe"
+sourceHash: "e42a85d9b79d"
 title: "Tipos de datos: números, categorías, texto y fechas"
 description: "Cada tipo de columna requiere un tratamiento distinto; identificar el tipo correcto es la primera decisión de modelado."
 status: complete
@@ -121,7 +121,7 @@ Cosas que conviene saber:
 
 - El perfil adivina el tipo a partir de los valores. No sabe que una columna de dígitos es un código postal, así que revisa los chips tú mismo. No hay un tipo ordinal aparte; una categoría ordenada aparece como categórica, y tú decides cómo codificarla.
 - Las columnas con un valor único en cada fila se marcan como **similares a un ID**, y las columnas con un solo valor para todas las filas se marcan como **constantes**. Ninguna de las dos ayuda a un modelo.
-- En **Pipelines**, los pasos de preprocesamiento se agrupan en **Imputación**, **Escalado** y **Codificación**, que coinciden con los primeros pasos de la tabla anterior.
+- En **Pipelines**, la lista **Elegir...** de una columna agrupa las transformaciones en **Rellenar vacíos**, **Escalar números** y **Convertir categorías en números**, que coinciden con los primeros pasos de la tabla anterior.
 
 ## Errores comunes
 

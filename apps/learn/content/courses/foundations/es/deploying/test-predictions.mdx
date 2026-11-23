@@ -1,5 +1,5 @@
 ---
-sourceHash: "817258bddfe4"
+sourceHash: "edb2d3de9850"
 title: "Probar predicciones"
 description: "Envía una predicción de prueba, puntúa un archivo por lotes y mira cómo es una llamada REST."
 kind: app
@@ -20,8 +20,8 @@ Un modelo desplegado solo es digno de confianza cuando le has hecho preguntas y 
 2. En la tarjeta **Probar una predicción**, lee **Filas (arreglo JSON)**. Contiene una fila de ejemplo tomada de los datos de entrenamiento, y la sugerencia indica cuántas variables espera el modelo. Cambia un valor, por ejemplo haz que la antigüedad de un cliente sea mucho menor.
 3. Selecciona **Enviar solicitud**. En el área **Respuesta** lee la latencia en milisegundos, el ID de la solicitud y una tabla con la **Predicción** y la probabilidad de cada clase, **P(class)**.
 4. Añade un segundo objeto al arreglo con valores distintos y envía de nuevo. Compara las probabilidades de las dos filas.
-5. En **Predicción por lotes**, selecciona **Plantilla CSV** para descargar un archivo que solo tiene la cabecera. Rellena algunas filas, suéltalo en el área (se aceptan CSV, Excel o Parquet) y selecciona **Ejecutar predicción por lotes**.
-6. Cuando el trabajo muestre **Listo**, selecciona **Descargar resultado**. El archivo es tu entrada más una columna `prediction` y una columna `probability_<class>` por clase.
+5. En **Predicción por lotes**, selecciona **Plantilla CSV** para descargar un archivo que solo tiene la cabecera. Rellena algunas filas, añade una columna que el modelo no use y suelta el archivo en el área (se aceptan CSV, Excel o Parquet). Deja marcada **Ignorar columnas adicionales** (es lo predeterminado) y selecciona **Ejecutar predicción por lotes**.
+6. Cuando el trabajo muestre **Listo**, lee el aviso que enumera las columnas ignoradas y luego selecciona **Descargar resultado**. El archivo es tu entrada (con las columnas ignoradas) más una columna `prediction` y una columna `probability_<class>` por clase. Desmarca **Ignorar columnas adicionales** y ejecuta de nuevo para ver cómo se rechaza el archivo con la lista de columnas adicionales.
 7. Abre la pestaña **Resumen** y lee **Predicciones**, **Latencia p50**, **Latencia p95** y **Predicciones recientes**.
 
 </Steps>

@@ -1,5 +1,5 @@
 ---
-sourceHash: "e14158cd0260"
+sourceHash: "d87e385d9209"
 title: "Valores atípicos"
 description: "Errores, eventos raros o la propia señal: cómo encontrar valores atípicos y cuándo tratarlos."
 status: complete
@@ -20,7 +20,7 @@ tryIt:
   label: "Agrega un paso de winsorización"
   steps:
     - "Abre Pipelines y elige un pipeline."
-    - "Selecciona Agregar paso, elige la columna numérica con valores extremos, abre el grupo Valores atípicos en la diapositiva Transformación y elige Winsorización."
+    - "En la parte Columnas busca la columna numérica con valores extremos, pulsa Elegir... y, en Valores extremos, elige Limitar los extremos."
     - "Deja los límites en 0.05, o cámbialos, y entrena."
     - "Compara la ejecución con una copia del pipeline que no tenga paso de valores atípicos."
 quiz:
@@ -108,7 +108,7 @@ Ahora la decisión. Si 40 se escribió en una unidad equivocada (por ejemplo 4.0
 ## Cómo lo hace mlflow
 
 - **Perfil.** En el perfil de datos, las columnas numéricas muestran una estadística **Valores atípicos (IQR)**, el número de valores fuera de las vallas de 1.5 x RIC. Cuando más del 5% de las filas de una columna son valores atípicos, el perfil muestra una advertencia de valores atípicos, y la pestaña **Calidad** la califica bajo **Valores atípicos**.
-- **Paso de winsorización.** En Pipeline Studio, el grupo **Valores atípicos** de la diapositiva **Transformación** del asistente de pasos tiene **Winsorización**. Su parámetro **limits** (por defecto 0.05, de 0 a 0.5) es la proporción recortada en cada extremo.
+- **Paso de winsorización.** En Pipeline Studio, el grupo **Valores extremos** de la lista **Elegir...** de una columna numérica tiene **Limitar los extremos** (winsorización) y **Recortar valores atípicos**. Su parámetro **limits** (por defecto 0.05, de 0 a 0.5) es la proporción recortada en cada extremo.
 - **Paso Tratamiento de valores atípicos.** La misma categoría tiene **Tratamiento de valores atípicos**, que recorta los valores a la valla de 1.5 x RIC. Recortar es el único método; nunca elimina filas.
 - **Ajustado con las filas de entrenamiento.** Los cuantiles se aprenden de las filas de entrenamiento de cada partición y luego se aplican a las filas que se van a puntuar, así que el paso no filtra información.
 - **Eliminación de filas.** El asistente de entrenamiento rápido tiene un interruptor **Quitar valores atípicos** que elimina, antes de entrenar, las filas marcadas por un bosque de aislamiento. Está apagado por defecto, con la nota de que a veces los valores atípicos son señal.

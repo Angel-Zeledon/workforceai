@@ -1,6 +1,6 @@
 ---
 title: "Tour the app"
-description: "Learn the sidebar, the breadcrumb, the workflow stepper and the command palette."
+description: "Learn the sidebar, the breadcrumb, the project flow bar and the command palette."
 kind: app
 minutes: 6
 app:
@@ -15,8 +15,8 @@ mlflow has the same shell around every screen: a sidebar, a breadcrumb bar and a
 
 <Steps>
 
-1. Select **Overview** in the sidebar. At the top, the workflow stepper lists six steps: **Data**, **Pipeline**, **Train**, **Compare**, **Deploy** and **Monitor**. Each is marked done, next step or not started.
-2. Read the line under the stepper that names the next step. The primary button of the page, for example **Train a pipeline**, takes you there.
+1. Select **Overview** in the sidebar. Under the top bar, the flow bar lists six steps: **Data**, **Pipeline**, **Train**, **Results**, **Deploy** and **Monitor**. It appears on every page of a project, each step is a link, and the current one is highlighted; steps already done are marked.
+2. Select a step in the flow bar, for example **Pipeline**, to jump there from any page of the project. The primary button of the Overview page, for example **Train a pipeline**, takes you to the next step.
 3. Look at the sidebar items in order: **Projects**, **Overview**, **Data**, **Pipelines**, **Runs**, **Models** and **Deployments**, with **Settings** at the bottom. The list is the same on every screen; only where an item leads depends on the project you are in. The order follows the work.
 4. Select **Data**, then **Pipelines**, and watch the breadcrumb above the page change, for example from the workspace name to the project name to **Pipelines**. Select a part of the breadcrumb to go up one level.
 5. Press **Ctrl + K** (**Cmd + K** on a Mac) to open the command palette. Type "pipe", move with the arrow keys and press **Enter** to jump to a page. Press **Esc** to close it.
@@ -27,7 +27,7 @@ mlflow has the same shell around every screen: a sidebar, a breadcrumb bar and a
 
 ## Why this matters
 
-The sidebar order is the machine learning workflow in miniature: data comes first, then a pipeline that prepares it, then training that produces runs, then the model you keep and the deployment that serves it. Skipping a stage is the most common beginner mistake, for instance training before looking at the data, and the stepper on **Overview** is a gentle reminder of what comes next.
+The sidebar order is the machine learning workflow in miniature: data comes first, then a pipeline that prepares it, then training that produces runs, then the model you keep and the deployment that serves it. Skipping a stage is the most common beginner mistake, for instance training before looking at the data, and the flow bar is a gentle reminder of what comes next.
 
 The two levels matter too. Data and deployments are shared by the whole workspace, while pipelines and runs belong to one project. When something seems missing, the first question is always which level you are on. The next step explains that split in detail.
 

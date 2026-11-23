@@ -1,5 +1,5 @@
 ---
-sourceHash: "546d4aead0de"
+sourceHash: "82b3911de790"
 title: "Reducción de dimensionalidad para explorar"
 description: "PCA, t-SNE y UMAP para mirar datos de alta dimensión en dos dimensiones, y por qué estas imágenes pueden engañar."
 status: complete
@@ -19,7 +19,7 @@ tryIt:
   label: "Agrega un paso PCA y compara"
   steps:
     - "Abre Pipeline Studio y abre un pipeline con varias columnas numéricas."
-    - "Selecciona Agregar paso, elige las columnas numéricas, abre el grupo Dimensionalidad en la diapositiva Transformación y elige PCA."
+    - "En la parte Columnas abre Entre varias columnas y pulsa Usar en Combinar columnas (PCA)."
     - "Fija n_components, ejecuta el pipeline y compara su puntaje con una ejecución del mismo pipeline sin PCA."
     - "En una ejecución de clustering, abre el gráfico Proyección 2D y compara lo que ves con los tamaños de los clústeres."
 quiz:
@@ -102,7 +102,7 @@ Dos componentes conservan el 87.5%, así que un gráfico 2D es un resumen razona
 
 ## Cómo lo hace mlflow
 
-- **PCA como paso del pipeline.** El grupo **Dimensionalidad** de la diapositiva **Transformación** tiene un paso **PCA** con un ajuste `n_components` (predeterminado 2). Se ajusta dentro del pipeline, solo con las filas de entrenamiento. Consulta la referencia de preprocesamiento.
+- **PCA como paso del pipeline.** La sección **Entre varias columnas** de la parte Columnas tiene **Combinar columnas (PCA)**, un paso con un ajuste `n_components` (predeterminado 2). Se ajusta dentro del pipeline, solo con las filas de entrenamiento. Consulta la referencia de preprocesamiento.
 - **Gráfico de Proyección 2D.** Para un modelo de clustering, el gráfico **Proyección 2D** proyecta las filas a dos dimensiones y las colorea por clúster. Usa PCA por defecto, que es rápido y determinístico. El motor también puede calcular t-SNE, y UMAP cuando la biblioteca está instalada. Los conjuntos grandes se muestrean para la imagen.
 - Usar PCA como paso de variables cambia las entradas del modelo; usar el gráfico de proyección no cambia nada del modelo. Son herramientas distintas.
 

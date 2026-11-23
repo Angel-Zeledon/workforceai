@@ -1,5 +1,5 @@
 ---
-sourceHash: "624ddc694958"
+sourceHash: "9ec45475a143"
 title: "Crear un pipeline"
 description: "Abre el pipeline de churn preparado, luego crea el tuyo y valídalo en Pipeline Studio."
 kind: app
@@ -9,24 +9,24 @@ app:
   demo: true
 theory: ["craft/ml-workflow"]
 docs: ["guides/pipelines/pipeline-studio", "concepts/pipelines"]
-checkpoint: "Deberías ver un pipeline nuevo en el editor y, después de Validar, un mensaje que empieza por Válido y te indica cuántas columnas quedan."
+checkpoint: "Deberías ver un pipeline nuevo en el editor y, después de Revisar sin ejecutar, un mensaje que empieza por Todo bien y te indica cuántas columnas llegan a los modelos."
 ---
 
-Un **pipeline** es una receta: un conjunto de datos, una lista ordenada de pasos de preprocesamiento y una selección de algoritmos para comparar. Lo construyes visualmente en **Pipeline Studio**. En este paso lees el pipeline que creó la demo y luego haces el tuyo con los mismos datos.
+Un **pipeline** es una receta: un conjunto de datos, una lista ordenada de pasos de preprocesamiento y una selección de algoritmos para comparar. Lo construyes columna por columna en **Pipeline Studio**. En este paso lees el pipeline que creó la demo y luego haces el tuyo con los mismos datos.
 
 <Steps>
 
 1. Selecciona **Pipelines** en la barra lateral. La lista muestra el pipeline de churn preparado, con su número de pasos, su tarea y su última versión.
-2. Ábrelo y lee la receta de izquierda a derecha: el conjunto de datos (nombre, filas y columnas), una tarjeta por paso y la tarjeta **Selección de modelos** al final. Debajo de la receta, las **Recomendaciones** enumeran sugerencias basadas en reglas a partir del perfil de datos. Selecciona la tarjeta de un paso para abrir el asistente de pasos, que recorre cuatro diapositivas: **Columnas**, **Transformación**, **Ajustes** y **Vista previa**. Selecciona **Cancelar** para cerrarlo por ahora.
+2. Ábrelo. La barra de flujo marca **Pipeline** como paso actual. El editor tiene tres partes: **Columnas**, **Modelos** y **Revisar y ejecutar**. En **Columnas**, lee la franja del conjunto de datos (nombre, filas y columnas) y luego la tabla: una fila por columna, con su tipo, valores de ejemplo, cuántos están vacíos y las transformaciones elegidas para ella como etiquetas. Pulsa una etiqueta para ver qué hace y un **Antes y después** de esa columna. **Pasos en orden** enumera cada paso tal como se ejecuta; pulsa cualquier paso para verlo o rehacerlo en un único panel. Cancelar o Listo cierra el panel.
 3. Vuelve a **Pipelines**, selecciona **Nuevo** y luego **Nuevo pipeline**.
 4. Completa el diálogo: un **Nombre**, como `churn practice`, la **Tarea** **Clasificación**, el **Conjunto de datos** (el ejemplo de empleados) y la **Variable objetivo** `left`. Selecciona **Crear pipeline**.
-5. El editor se abre con la receta vacía (**Agrega tu primer paso**). Selecciona **Validar**. Deberías ver "Válido" con el número de columnas que recibiría el modelo, porque una receta vacía sigue siendo válida.
-6. Fíjate en la versión que aparece en la cabecera de la página. Los cambios que haces en el asistente de pasos (**Guardar paso**) solo editan la receta en la página y la marcan con **cambios sin guardar**; el botón **Guardar** de la cabecera de la página es el que crea la siguiente versión, así que nada se sobrescribe.
+5. El editor se abre con **Sin cambios aún** en **Columnas** y la lista **Pasos en orden** vacía. Abre **Revisar y ejecutar** y selecciona **Revisar sin ejecutar**. Deberías ver "Todo bien" con el número de columnas que llegan a los modelos, porque un pipeline sin pasos sigue siendo válido: los vacíos y las categorías se preparan automáticamente.
+6. Fíjate en la versión que aparece en la cabecera de la página. Los cambios que haces en el editor solo la marcan con **Cambios sin guardar**; **Guardar versión** en la cabecera de la página es lo que crea la siguiente versión, así que nada se sobrescribe.
 
 </Steps>
 
 <Note title="No entrenes todavía">
-La demo permite 10 ejecuciones de entrenamiento. Deja **Entrenar** y **Ejecutar** sin tocar por ahora; los siguientes pasos añaden primero el preprocesamiento y los algoritmos, y el módulo de entrenamiento explica las ejecuciones.
+La demo permite 10 ejecuciones de entrenamiento. Deja **Entrenar** y el botón **Entrenar N modelos** sin tocar por ahora; los siguientes pasos añaden primero el preprocesamiento y los algoritmos, y el módulo de entrenamiento explica las ejecuciones.
 </Note>
 
 ## Por qué importa

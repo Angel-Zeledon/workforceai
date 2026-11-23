@@ -18,7 +18,7 @@ tryIt:
   label: "Add an imputation step"
   steps:
     - "Open Pipelines and pick a pipeline whose dataset has missing values."
-    - "Select Add step, choose the columns with gaps, then open the Imputation group on the Transformation slide and pick Imputation. The Preview shows the values before and after on a real sample."
+    - "In the Columns part, find a column with gaps, press Choose... and, under Fill missing values, pick Fill missing: median (or average). Its chip shows Before and after on a real sample."
     - "Set Strategy to median for a numeric column, then train."
     - "Add a second Imputation step for a categorical column with Strategy set to most_frequent."
 quiz:
@@ -91,7 +91,7 @@ Lastly, informative missingness. Imagine a loan dataset where income is blank fo
 
 ## How mlflow does it
 
-- **The step.** In Pipeline Studio, the **Imputation** group on the **Transformation** slide of the step wizard has one step, **Imputation**, with a **Strategy** parameter (**mean**, **median**, **most_frequent** or **constant**, default **mean**) and a **fill_value** used when the strategy is **constant**. Add one step per group of columns that need the same strategy. As a safety net, Studio pipelines also fill any missing numeric or boolean value at prediction time with values learned on the training rows, but only an Imputation step lets you choose the strategy.
+- **The step.** In Pipeline Studio, the **Fill missing values** group of the **Choose...** list offers **Fill missing: average**, **Fill missing: median**, **Fill missing: most common** and **Fill missing: fixed value** (which asks for the value to use). Pick the strategy per column, or select several columns and use **Choose for N columns**; suggestions can be applied with **Apply**. As a safety net, Studio pipelines also fill any missing numeric or boolean value at prediction time with values learned on the training rows, but only an Imputation step lets you choose the strategy.
 - **Numeric versus categorical.** Mean and median apply to numeric columns only. Most frequent and constant also work for categories.
 - **Recommendations.** For numeric columns with missing values the recommender suggests **median** ("robust to outliers and skew"), and for categorical columns **most_frequent**, naming the columns and the share missing.
 - **Fitted inside each fold.** The fill values (means, medians, most frequent categories) are computed on the training rows of each fold, so the validation rows never influence them.

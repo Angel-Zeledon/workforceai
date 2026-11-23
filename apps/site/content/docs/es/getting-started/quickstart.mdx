@@ -1,5 +1,5 @@
 ---
-sourceHash: "e8d39b0cc666"
+sourceHash: "591874d93ce3"
 title: "Inicio rápido: tu primer modelo"
 description: "Entrena, compara y despliega un modelo de clasificación con un conjunto de datos de ejemplo en unos diez minutos."
 status: complete
@@ -49,26 +49,22 @@ Usar la misma plantilla otra vez no sobrescribe nada: crea una segunda copia lla
 
 ### Revisa el pipeline
 
-El lienzo muestra la receta de izquierda a derecha:
+El editor se abre en la parte **Columnas**. Una franja muestra el conjunto de datos (el ejemplo `employee`, con su número de filas y columnas), y la tabla de abajo tiene una fila por columna con las transformaciones elegidas para ella como etiquetas:
 
-- **Conjunto de datos**: el ejemplo `employee`, con su número de filas y columnas.
-- **Pipeline (2 pasos)**: codificación one-hot de las columnas `department` y `salary`, seguida de un escalador estándar sobre cinco columnas numéricas.
-- **Selección de modelos**: los algoritmos que se van a entrenar.
-- **Resultado**: el lugar donde aparecerá el modelo entrenado.
+- `department` y `salary` tienen **One-hot**.
+- Cinco columnas numéricas tienen **Estandarizar**.
 
-Selecciona un paso para ver las columnas que usa y sus parámetros. Selecciona **Validar** en el encabezado para comprobar el pipeline; un pipeline válido indica cuántas columnas quedan después de ejecutar los pasos.
+**Pasos en orden** enumera los dos pasos en el orden en que se ejecutan. Pulsa una etiqueta o un paso para ver sus columnas, sus ajustes y **Antes y después**. Abre **Revisar y ejecutar** y selecciona **Revisar sin ejecutar**; un pipeline válido indica "Todo bien" con cuántas columnas llegan a los modelos.
 
 Los pasos forman parte del pipeline del modelo: se ajustan solo con las filas de entrenamiento, y las mismas transformaciones se aplican a cada fila que el modelo puntúe después, incluidas las que envíes al endpoint.
 
-<Screenshot src="/docs/img/quickstart-canvas.png" alt="Lienzo de Pipeline Studio con los bloques de conjunto de datos, dos pasos, selección de modelos y resultado" />
-
 ### Elige los algoritmos y entrena
 
-Selecciona el bloque **Selección de modelos**. La plantilla ya eligió tres algoritmos: Logistic Regression, Random Forest y Gradient Boosting. Cada uno está en modo **Automático**, así que se entrena con valores predeterminados razonables; más adelante puedes cambiar cualquiera a **Manual**.
+Abre la parte **Modelos** ("Qué modelos probar"). La plantilla ya eligió tres algoritmos: Logistic Regression, Random Forest y Gradient Boosting. Cada uno está en modo **Automático**, así que se entrena con valores predeterminados razonables; más adelante puedes cambiar cualquiera a **Manual**.
 
 En **Validación cruzada**, los valores predeterminados sirven para este conjunto de datos: 10 **Folds de CV** y la estrategia **K-fold estratificada**, que mantiene la proporción de empleados que se fueron en cada partición.
 
-Selecciona **Entrenar 3 algoritmos**. Un panel de entrenamiento muestra el progreso de cada algoritmo y una estimación del tiempo restante. Puedes seleccionar **Ejecutar en segundo plano** y volver más tarde desde la página **Ejecuciones** del proyecto.
+Abre **Revisar y ejecutar** y selecciona **Entrenar 3 modelos**. Un panel de entrenamiento muestra el progreso de cada algoritmo y una estimación del tiempo restante. Puedes seleccionar **Ejecutar en segundo plano** y volver más tarde desde la página **Ejecuciones** del proyecto.
 
 ### Lee el ranking
 
@@ -165,12 +161,12 @@ Los números anteriores son ilustrativos; la salida de tu modelo será distinta.
 
 ## Lo que construiste
 
-Recorriste todo el flujo que sigue la página **Resumen** del proyecto: **Datos**, **Pipeline**, **Entrenar**, **Comparar**, **Desplegar** y **Monitorizar**. El último paso ocurre por sí solo: abre la pestaña **Monitorizar** del despliegue cuando haya recibido algunas predicciones, para ver los reportes de deriva.
+Recorriste todo el flujo que sigue la página **Resumen** del proyecto: **Datos**, **Pipeline**, **Entrenar**, **Resultados**, **Desplegar** y **Monitorear**. El último paso ocurre por sí solo: abre la pestaña **Monitorizar** del despliegue cuando haya recibido algunas predicciones, para ver los reportes de deriva.
 
 ## Próximos pasos
 
 <CardGrid>
-<Card title="Construye un pipeline desde cero" href="/docs/guides/pipelines/pipeline-studio/">Usa tus propios datos, añade pasos desde el catálogo y elige algoritmos.</Card>
+<Card title="Construye un pipeline desde cero" href="/docs/guides/pipelines/pipeline-studio/">Usa tus propios datos, decide qué pasa con cada columna y elige algoritmos.</Card>
 <Card title="Lee una ejecución" href="/docs/guides/runs/read-a-run/">El ranking, las comparaciones, las gráficas y el registro de la ejecución en detalle.</Card>
 <Card title="Mejora un modelo" href="/docs/guides/runs/improve-a-model/">Ajusta hiperparámetros, combina (blending) y apila (stacking) modelos.</Card>
 <Card title="Elige dónde desplegar" href="/docs/deploy/overview/">Ejecuta el modelo en mlflow, en tu nube o descárgalo.</Card>

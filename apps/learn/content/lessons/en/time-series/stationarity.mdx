@@ -18,8 +18,8 @@ tryIt:
   label: "Add a target transform"
   steps:
     - "Open Pipelines and create a pipeline with the task Time series forecasting."
-    - "Select Add step and open the Scaling group on the Transformation slide."
-    - "Add Log Transform or Power Transformer and choose the target series as its column."
+    - "In the Columns part, press Choose... on a numeric column and look at the Scale numbers group."
+    - "Press Choose... on the series to forecast and pick Logarithm or Make it bell-shaped."
     - "Train, then compare the run with one that has no transform."
 quiz:
   - q: "Which series is stationary in the weak sense?"
@@ -102,7 +102,7 @@ For growth by a constant factor, the **log difference** is the useful quantity:
 
 ## How mlflow does it
 
-- **Target transforms.** In a forecasting pipeline you can put a step on the target series. Only value-only, invertible steps are allowed there: **Standard scaler**, **Min-max scaler**, **Robust scaler**, **Max-abs scaler**, **Power Transformer** and **Log Transform**. They sit in the **Scaling** group of the **Transformation** slide, and mlflow undoes them on the forecasts for you. The log step is log1p, so it needs values above -1.
+- **Target transforms.** In a forecasting pipeline you can put a step on the target series. Only value-only, invertible steps are allowed there: **Standardise**, **Scale from 0 to 1**, **Scale ignoring extremes**, **Scale by the maximum**, **Make it bell-shaped** and **Logarithm**. You pick them with **Choose...** on the series to forecast, and mlflow undoes them on the forecasts for you. The log step is log1p, so it needs values above -1.
 - **Differencing.** There is no differencing step. The ARIMA-type models (**arima** and **auto_arima**) difference inside the model, and auto_arima chooses the number of differences itself, including seasonal ones.
 - **Unit-root tests.** mlflow does not show an ADF or KPSS result in the app. Use the ACF plot for a visual check: for a trending series the bars fade very slowly instead of dropping quickly. If you want the test itself, run it on the data in a notebook.
 - **Other columns.** Steps on columns other than the target prepare the exogenous inputs and are separate from the target series.

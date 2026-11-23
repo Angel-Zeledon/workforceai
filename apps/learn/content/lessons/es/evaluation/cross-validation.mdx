@@ -1,5 +1,5 @@
 ---
-sourceHash: "ecf9eb86c394"
+sourceHash: "004a8dbad56b"
 title: "Validación cruzada (k-fold, estratificada, por grupos, series de tiempo)"
 description: "Estima qué tan bien funcionará un modelo con datos nuevos, entrenándolo y evaluándolo varias veces con particiones distintas, y elige la partición que coincida con cómo se usará el modelo."
 status: complete
@@ -22,7 +22,7 @@ tryIt:
   label: "Cambia la estrategia de particiones y observa cómo se mueve el puntaje"
   steps:
     - "Abre Pipelines y elige un pipeline de clasificación."
-    - "Selecciona la tarjeta Selección de modelos y busca la tarjeta Validación cruzada."
+    - "Abre la parte Modelos y busca la tarjeta Validación cruzada."
     - "Entrena una vez con K-fold estratificada; luego elige una Columna de grupo, cambia a K-fold por grupos y entrena de nuevo."
     - "Compara las dos ejecuciones: si el puntaje por grupos es más bajo, la primera estimación estaba inflada por filas relacionadas."
 quiz:
@@ -118,7 +118,7 @@ Lo mismo aplica al tiempo: un modelo validado con particiones mezcladas de venta
 ## Cómo lo hace mlflow
 
 - **Conjunto de prueba y particiones.** mlflow primero reserva parte de los datos como conjunto de prueba (por defecto, el 70% de las filas se usa para entrenar y el 30% queda reservado), y luego aplica validación cruzada a cada algoritmo sobre la parte de entrenamiento. El ranking muestra los promedios de validación cruzada.
-- **Estrategias de particiones.** En Pipeline Studio, la tarjeta **Validación cruzada** de la página **Algoritmos** (ábrela desde la tarjeta **Selección de modelos** de la receta) tiene **Folds de CV** (de 2 a 20, por defecto 10) y **Estrategia de folds**. La clasificación ofrece **K-fold estratificada** (la predeterminada), **K-fold**, **K-fold por grupos** y **K-fold estratificada por grupos**; la regresión ofrece **K-fold** (la predeterminada) y **K-fold por grupos**.
+- **Estrategias de particiones.** En Pipeline Studio, la tarjeta **Validación cruzada** de la parte **Modelos** del editor del pipeline (titulada “Qué modelos probar”) tiene **Folds de CV** (de 2 a 20, por defecto 10) y **Estrategia de folds**. La clasificación ofrece **K-fold estratificada** (la predeterminada), **K-fold**, **K-fold por grupos** y **K-fold estratificada por grupos**; la regresión ofrece **K-fold** (la predeterminada) y **K-fold por grupos**.
 - **Columna de grupo.** Elegir una **Columna de grupo** mantiene a cada grupo completo, en una misma partición y de un solo lado de la división entrenamiento-prueba; la columna no se usa como variable, no puede ser el objetivo ni puede ser usada por ningún paso. Con una columna de grupo, la proporción del conjunto de prueba cuenta grupos en lugar de filas, y necesitas al menos tantos grupos como particiones.
 - **Series de tiempo.** Los pipelines de pronóstico muestran **Configuración del pronóstico** en su lugar: una **Columna de fecha**, un **Horizonte de pronóstico** y **Folds de CV**, con una estrategia de particiones **Expansiva** o **Deslizante**. Cada partición entrena con el pasado y se evalúa sobre el siguiente horizonte de períodos; la columna de grupo no está disponible para series de tiempo.
 - **El preprocesamiento queda dentro.** Los pasos de un pipeline forman parte del modelo, así que se ajustan solo con las filas de entrenamiento y nunca aprenden de las filas con las que se evalúan.

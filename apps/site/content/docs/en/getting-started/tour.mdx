@@ -1,6 +1,6 @@
 ---
 title: "Tour of the app"
-description: "The two levels of the app, the sidebar, breadcrumbs, search and the workflow stepper."
+description: "The two levels of the app, the sidebar, breadcrumbs, search and the flow bar."
 status: complete
 updated: "2026-11-22"
 lessons:
@@ -53,22 +53,20 @@ Below the bar, each page has the same header:
 
 ## The project Overview
 
-**Overview** is the first page of a project. At the top, the workflow stepper shows six steps:
+Every page of a project shows the **flow bar** under the top bar, with six steps, each a link to its page:
 
 1. **Data**
 2. **Pipeline**
 3. **Train**
-4. **Compare**
+4. **Results**
 5. **Deploy**
 6. **Monitor**
 
-Each step is marked **(done)**, **(next step)** or **(not started)**, and a finished step links to the page where it happened. A line below the stepper names the next step, and the page's primary button takes you there: **Add data**, **New pipeline**, **Train a pipeline**, **Watch training**, **Deploy best model** or **Open deployment**. If you have a read-only role, the button is hidden when the next step needs edit rights.
+Steps already done are marked, and the current one is highlighted. On **Overview**, the first page of a project, a line names the next step, and the page's primary button takes you there: **Add data**, **New pipeline**, **Train a pipeline**, **Watch training**, **Deploy best model** or **Open deployment**. If you have a read-only role, the button is hidden when the next step needs edit rights.
 
-Under the stepper you find **Recent runs** and **Recent pipelines**, each with a link to the full list. When nothing exists yet, an empty state tells you what to do next.
+On **Overview** you also find **Recent runs** and **Recent pipelines**, each with a link to the full list. When nothing exists yet, an empty state tells you what to do next.
 
 The header's **More actions** menu has **Notebooks** and **Analyses** (see [Notebooks and analyses](/docs/guides/notebooks-and-analyses/)) and **Members and access** for the project.
-
-<Screenshot src="/docs/img/tour-overview.png" alt="A project Overview with the workflow stepper, the next step and the recent runs" />
 
 ## Search and shortcuts
 

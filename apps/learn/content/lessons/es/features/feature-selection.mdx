@@ -1,5 +1,5 @@
 ---
-sourceHash: "290ec79bb4b7"
+sourceHash: "5c3e22755ac9"
 title: "Selección de variables"
 description: "Quita variables inútiles, redundantes o dañinas con filtros de varianza, correlación e importancia."
 status: complete
@@ -19,9 +19,9 @@ tryIt:
   label: "Agrega un paso de selección de variables"
   steps:
     - "Abre Pipelines y elige un pipeline de clasificación con muchas columnas numéricas."
-    - "Selecciona Agregar paso, elige las columnas numéricas, abre el grupo Selección de variables en la diapositiva Transformación y agrega Eliminación de baja varianza; luego agrega Eliminación por correlación de la misma forma (su umbral por defecto es 0.95)."
+    - "En la parte Columnas abre Entre varias columnas, pulsa Usar en Quitar columnas que casi no cambian y luego en Quitar información repetida (su umbral por defecto es 0.95)."
     - "Agrega Selección de características después de ellos para conservar solo las columnas con importancia por encima de la mediana."
-    - "Entrena desde la tarjeta Selección de modelos y compara el puntaje y el tiempo de entrenamiento con una ejecución que conserve todas las columnas."
+    - "Entrena desde Revisar y ejecutar (Entrenar N modelos) y compara el puntaje y el tiempo de entrenamiento con una ejecución que conserve todas las columnas."
 quiz:
   - q: "Una columna numérica tiene el mismo valor en todas las filas. ¿Qué debe hacer con ella un filtro de baja varianza?"
     options:
@@ -97,7 +97,7 @@ está entre -1 y 1. El filtro mira el valor absoluto <M tex="|r|" /> de cada par
 
 ## Cómo lo hace mlflow
 
-El grupo **Selección de variables** de la diapositiva **Transformación** tiene tres pasos, todos para columnas numéricas:
+La sección **Entre varias columnas** de la parte Columnas tiene tres pasos de selección de variables, todos para columnas numéricas:
 
 - **Eliminación de baja varianza** elimina las columnas cuya varianza es igual o menor que su umbral (por defecto 0, así que solo las constantes).
 - **Eliminación por correlación** elimina una columna de cada par cuya correlación absoluta supera su umbral (por defecto 0.95).

@@ -48,26 +48,22 @@ Using the same template again does not overwrite anything: it creates a second c
 
 ### Look at the pipeline
 
-The canvas shows the recipe from left to right:
+The editor opens on the **Columns** part. A strip shows the dataset (the `employee` sample, with its row and column count), and the table below has one row per column with the transformations chosen for it as chips:
 
-- **Dataset**: the `employee` sample, with its row and column count.
-- **Pipeline (2 steps)**: one-hot encoding of the `department` and `salary` columns, then a standard scaler on five numeric columns.
-- **Model selection**: the algorithms to train.
-- **Result**: where the trained model will appear.
+- `department` and `salary` have **One-hot**.
+- Five numeric columns have **Standardise**.
 
-Select a step to see the columns it uses and its parameters. Select **Validate** in the header to check the pipeline; a valid pipeline reports how many columns remain after the steps run.
+**Steps in order** lists the two steps in the order they run. Press a chip or a step to see its columns, its settings and **Before and after**. Open **Review & run** and select **Check without running**; a valid pipeline reports "All good" with how many columns reach the models.
 
 The steps become part of the model's pipeline: they are fitted on training rows only, and the same transformations are applied to every row the model scores later, including the rows you send to the endpoint.
 
-<Screenshot src="/docs/img/quickstart-canvas.png" alt="Pipeline Studio canvas with the dataset, two steps, model selection and result blocks" />
-
 ### Choose the algorithms and train
 
-Select the **Model selection** block. The template has already selected three algorithms: logistic regression, random forest and gradient boosting. Each one is in **Automatic** mode, so it trains with sensible defaults; you can switch any of them to **Manual** later.
+Open the **Models** part ("Which models to try"). The template has already selected three algorithms: logistic regression, random forest and gradient boosting. Each one is in **Automatic** mode, so it trains with sensible defaults; you can switch any of them to **Manual** later.
 
 Under **Cross-validation**, the defaults are fine for this dataset: 10 **CV folds** and the **Stratified k-fold** strategy, which keeps the share of leavers the same in every fold.
 
-Select **Train 3 algorithms**. A training panel shows which algorithm is running ("Algorithm 1 of 3") and an estimate of the time left. You can select **Run in background** and come back later from the project's **Runs** page.
+Open **Review & run** and select **Train 3 models**. A training panel shows which algorithm is running ("Algorithm 1 of 3") and an estimate of the time left. You can select **Run in background** and come back later from the project's **Runs** page.
 
 ### Read the leaderboard
 
@@ -164,12 +160,12 @@ The numbers above are illustrative; your model's output will differ.
 
 ## What you built
 
-You followed the whole workflow that the project **Overview** tracks: **Data**, **Pipeline**, **Train**, **Compare**, **Deploy** and **Monitor**. The last step happens on its own: open the deployment's **Monitor** tab after it has received some predictions to see drift reports.
+You followed the whole workflow that the project **Overview** tracks: **Data**, **Pipeline**, **Train**, **Results**, **Deploy** and **Monitor**. The last step happens on its own: open the deployment's **Monitor** tab after it has received some predictions to see drift reports.
 
 ## Next steps
 
 <CardGrid>
-<Card title="Build a pipeline from scratch" href="/docs/guides/pipelines/pipeline-studio/">Use your own data, add steps from the catalog and pick algorithms.</Card>
+<Card title="Build a pipeline from scratch" href="/docs/guides/pipelines/pipeline-studio/">Use your own data, choose what happens to each column and pick algorithms.</Card>
 <Card title="Read a run" href="/docs/guides/runs/read-a-run/">Leaderboard, comparisons, plots and the run log in detail.</Card>
 <Card title="Improve a model" href="/docs/guides/runs/improve-a-model/">Tune hyperparameters, blend and stack models.</Card>
 <Card title="Choose where to deploy" href="/docs/deploy/overview/">Run the model on mlflow, in your cloud, or download it.</Card>

@@ -1,5 +1,5 @@
 ---
-sourceHash: "58af541181c8"
+sourceHash: "b1405c44ade3"
 title: "Validación cruzada y folds por grupos"
 description: "Folds, estrategias de folds, cómo mantener juntos los grupos con una columna de grupo y folds ordenados en el tiempo."
 status: complete
@@ -19,7 +19,7 @@ mlflow usa dos tipos de evaluación en conjunto:
 - **Validación cruzada** sobre las filas de entrenamiento. Produce las métricas del ranking.
 - **Un conjunto de reserva**: filas apartadas que nunca se usan para entrenar ni para puntuar los folds. De forma predeterminada, el motor reserva el 30 por ciento de las filas (el 70 por ciento se usa para entrenar). Las gráficas de evaluación, como la matriz de confusión o las gráficas de residuos, usan estas filas.
 
-En clasificación y regresión, la tarjeta **Validación cruzada** del bloque **Selección de modelos** define **Folds de CV** y **Estrategia de folds**. Las tareas no supervisadas no tienen validación cruzada. Los folds de series temporales se definen en la **Configuración del pronóstico**.
+En clasificación y regresión, la tarjeta **Validación cruzada** dla parte **Modelos** define **Folds de CV** y **Estrategia de folds**. Las tareas no supervisadas no tienen validación cruzada. Los folds de series temporales se definen en la **Configuración del pronóstico**.
 
 ## Estrategias de folds
 

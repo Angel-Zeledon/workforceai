@@ -17,7 +17,7 @@ tryIt:
   section: pipelines
   label: "Switch an algorithm to Manual"
   steps:
-    - "Open Pipelines, open a pipeline and go to its Model selection card."
+    - "Open Pipelines, open a pipeline and go to its Models part."
     - "Expand an algorithm card and switch it from Automatic to Manual."
     - "Open Advanced parameters and hover over the help icon of one hyperparameter to read what it does and what happens when you raise or lower it."
     - "Use Reset to defaults to go back. Train once with the defaults before you change anything, so you have a baseline."
@@ -84,7 +84,7 @@ Neither value of <M tex="\lambda" /> is "right" in itself. On three points the p
 
 ## How mlflow does it
 
-In Pipeline Studio, on the **Algorithms** page (open it from the **Model selection** card in the recipe rail) each algorithm is a card with two modes. **Automatic** uses the algorithm's default values ("Uses the algorithm's default values"). **Manual** lets you set the parameters yourself, and **Advanced parameters** lists the less common ones. **Reset to defaults** goes back to the starting point.
+In Pipeline Studio, in the **Models** part of the pipeline editor (headed "Which models to try") each algorithm is a card with two modes. **Automatic** uses the algorithm's default values ("Uses the algorithm's default values"). **Manual** lets you set the parameters yourself, and **Advanced parameters** lists the less common ones. **Reset to defaults** goes back to the starting point.
 
 Every hyperparameter has a help tooltip with three parts: what it does, its valid range, and what happens when you increase or decrease it. For example, for a boosted model the learning rate tooltip tells you that a lower rate usually gives better results but needs more trees and more time. Parameters you set manually stay fixed when you ask mlflow to search for better values. See [Hyperparameters](https://mlflow.es/docs/modeling/hyperparameters/) in the docs.
 

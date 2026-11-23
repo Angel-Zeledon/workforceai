@@ -20,7 +20,7 @@ tryIt:
   label: "Train logistic regression as a baseline"
   steps:
     - "Open Pipelines and pick a classification pipeline (the Churn prediction use case works)."
-    - "Add a standard scaler step, then select the Model selection card and add Logistic Regression."
+    - "In the Columns part choose Standardise for the numeric columns, then open the Models part and add Logistic Regression."
     - "Click Train 1 algorithm and open the run."
     - "Note the cross-validated AUC and accuracy. Every more complex model you try later must beat these numbers."
 quiz:

@@ -1,5 +1,5 @@
 ---
-sourceHash: "03a1b5abbb76"
+sourceHash: "f9c5e954c934"
 title: "Pasos de preprocesamiento"
 description: "Cada paso de preprocesamiento en Pipeline Studio: qué hace, sus parámetros y cuándo usarlo."
 status: complete
@@ -13,9 +13,9 @@ lessons:
   - "features/feature-selection"
 ---
 
-Los pasos de preprocesamiento preparan las columnas antes de que el modelo las vea. En Pipeline Studio, el panel **Catálogo de pasos** lista todos los pasos, agrupados por categoría, con un cuadro de búsqueda. Añade un paso arrastrándolo al lienzo o con su botón **+**, y después elige las **Columnas** a las que se aplica y define sus **Parámetros**.
+Los pasos de preprocesamiento preparan las columnas antes de que el modelo las vea. En Pipeline Studio, la parte **Columnas** es una tabla con una fila por columna. Pulsa **Elegir...** en una fila para ver las transformaciones que encajan con el tipo de esa columna, agrupadas en **Rellenar vacíos**, **Convertir categorías en números**, **Escalar números**, **Cambiar la forma de los valores**, **Valores extremos**, **Fechas**, **Texto**, **Nombre y tipo** y **Quitar columna**. Pulsa una etiqueta para cambiar sus ajustes. Los pasos que usan varias columnas juntas están en **Entre varias columnas**, con un botón **Usar**. **Pasos en orden** los enumera todos.
 
-Los pasos se ejecutan en orden, del primero al último. Se ajustan solo con las filas de entrenamiento, y los mismos pasos ajustados se aplican a cada fila que el modelo puntúe después, incluidas las enviadas a un endpoint desplegado. Selecciona **Validar** para comprobar la cadena; un pipeline válido indica cuántas columnas quedan.
+Los pasos se ejecutan en orden, del primero al último. Se ajustan solo con las filas de entrenamiento, y los mismos pasos ajustados se aplican a cada fila que el modelo puntúe después, incluidas las enviadas a un endpoint desplegado. Selecciona **Revisar sin ejecutar** en **Revisar y ejecutar** para comprobar la cadena; un pipeline válido indica cuántas columnas quedan.
 
 Un paso que necesita un componente opcional que el servidor no tiene aparece en la lista con una insignia como "Necesita el extra de texto" y no se puede añadir.
 
@@ -128,7 +128,7 @@ Un paso no puede mezclar el objetivo con otras columnas, y ningún paso puede us
 ## Próximos pasos
 
 <CardGrid>
-<Card title="Crea un pipeline" href="/docs/guides/pipelines/pipeline-studio/">Usa el lienzo, valida y entrena.</Card>
+<Card title="Crea un pipeline" href="/docs/guides/pipelines/pipeline-studio/">Decide qué pasa con cada columna, revisa y entrena.</Card>
 <Card title="Catálogo de algoritmos" href="/docs/modeling/algorithms/">Qué algoritmos necesitan escalado y cuáles no.</Card>
 <Card title="Pronóstico de series temporales" href="/docs/tasks/time-series/">Transformaciones del objetivo y configuración del pronóstico.</Card>
 </CardGrid>

@@ -16,9 +16,9 @@ Your pipeline is a recipe: a dataset, preprocessing steps and three candidate al
 <Steps>
 
 1. Select **Pipelines** in the project sidebar and open the churn pipeline from the demo.
-2. Select **Validate**. mlflow checks the recipe against the real dataset and answers with a success message or a list of flagged steps. Validating trains nothing, so do it every time.
-3. Select the **Model selection** card at the end of the recipe rail to open the **Algorithms** page. Check that the three algorithms are selected and look at the **Cross-validation** card: **CV folds** and **Fold strategy**.
-4. Select **Train 3 algorithms** at the bottom of the page. A **Training** screen shows **Algorithm 1 of 3** and an estimate of the time left.
+2. Open **Review & run** and select **Check without running**. mlflow checks the pipeline against the real dataset and answers with "All good" or a list of steps that need a fix. Checking trains nothing, so do it every time.
+3. Check that **Models** shows the three algorithms and look at the **Cross-validation** card there: **CV folds** and **Fold strategy**.
+4. Back in **Review & run**, select **Train 3 models**. If your changes are not saved, they are saved first as a new version. A **Training** screen shows **Algorithm 1 of 3** and an estimate of the time left.
 5. Wait, or select **Run in background** and open **Runs** in the sidebar. The new run shows the status `queued`, `running` and then `succeeded`.
 6. Open the run. While it trains, the **Log** tab shows the stage (for example **Comparing models**) and a live chart of each candidate's metric. When it ends, the run opens on the **Leaderboard** tab.
 

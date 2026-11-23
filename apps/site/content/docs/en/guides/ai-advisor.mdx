@@ -35,14 +35,14 @@ The advisor never changes anything by itself. This is a design rule of mlflow, n
 - Training, deploying, deleting and promoting are done by mlflow's fixed engine, and only when you start them.
 - The advisor can be wrong. Treat it like a colleague's quick opinion: useful, and worth checking.
 
-The notes that appear on suggestions (**Advisory only**) are there to remind you of this. For example, a suggested configuration for a dataset is a starting point you copy into the wizard.
+The notes that appear on suggestions (**Advisory only**) are there to remind you of this. For example, a suggested configuration for a dataset is a starting point you can recreate in the pipeline editor.
 
 ## Where it appears
 
 You will meet the advisor in these places, always as a clearly labelled card or button:
 
 - On the **Data** page, the **AI** button next to **Explore** and **Versions**.
-- In Pipeline Studio, above the canvas, the **Pipeline assistant** card.
+- In Pipeline Studio, in the **Columns** part, the **Pipeline assistant** card.
 - On a run, the **AI explanation** card on the Leaderboard tab and the **AI diagnosis** card on the Log tab of a failed run.
 
 The pipeline assistant is not shown for time series pipelines, and it does not appear at all when no provider is set up.

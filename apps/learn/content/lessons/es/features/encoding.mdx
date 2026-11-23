@@ -1,5 +1,5 @@
 ---
-sourceHash: "a11266762b84"
+sourceHash: "e3c818227d9f"
 title: "Codificación de variables categóricas"
 description: "Convierte categorías en números que un modelo pueda usar, sin inventar un orden ni filtrar el objetivo."
 status: complete
@@ -19,7 +19,7 @@ tryIt:
   label: "Agrega un paso de codificación"
   steps:
     - "Abre Pipelines y elige un pipeline cuyo conjunto de datos tenga una columna de texto o de categorías."
-    - "Selecciona Agregar paso en la receta, elige la columna de categorías, abre el grupo Codificación en la diapositiva Transformación y elige Codificación one-hot. Revisa la Vista previa y selecciona Agregar al pipeline."
+    - "En la parte Columnas busca la columna de categorías, pulsa Elegir... y, en Convertir categorías en números, elige One-hot. Pulsa la nueva etiqueta para ver Antes y después."
     - "Elige las columnas categóricas en la configuración del paso y entrena."
     - "Prueba la Codificación por frecuencia en una columna con muchas categorías y compara."
 quiz:
@@ -94,7 +94,7 @@ En resumen para elegir: baja cardinalidad y sin orden, one-hot; un orden real, o
 
 ## Cómo lo hace mlflow
 
-En Pipeline Studio, el grupo **Codificación** de la diapositiva **Transformación** del asistente de pasos tiene **Codificación one-hot**, **Codificación ordinal**, **Codificación de etiquetas**, **Codificación por frecuencia**, **Codificación por objetivo** (parámetro **smoothing**, por defecto 10) y **Codificación binaria**. Una columna de categorías que ningún paso codifica no detiene una ejecución: el motor la codifica de forma ordinal automáticamente, y las categorías nuevas o faltantes pasan a -1, así que elige tú una codificación cuando el orden de esos códigos pueda confundir al modelo.
+En Pipeline Studio, el grupo **Convertir categorías en números** de la lista **Elegir...** de una columna de categorías tiene **One-hot**, **Numerar las categorías**, **Codificar etiquetas**, **Qué tan común es**, **Resultado medio por categoría** (ajuste **smoothing**, por defecto 10) y **Código binario**. Una columna de categorías que ningún paso codifica no detiene una ejecución: el motor la codifica de forma ordinal automáticamente, y las categorías nuevas o faltantes pasan a -1, así que elige tú una codificación cuando el orden de esos códigos pueda confundir al modelo.
 
 - **One-hot** ignora las categorías no vistas (todos ceros para esa columna). **Ordinal** y **de etiquetas** asignan a las categorías no vistas el código -1. **Frecuencia** les asigna 0. La codificación **por objetivo** les asigna la media global del objetivo.
 - **Orden de los códigos.** Las codificaciones ordinal y de etiquetas numeran las categorías en orden alfabético, no en el orden en que aparecen. Si tus categorías tienen un orden real, como pequeño, mediano, grande, renómbralas o añade una columna para que los códigos sigan ese orden.

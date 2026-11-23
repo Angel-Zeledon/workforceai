@@ -24,7 +24,7 @@ Two cases need care. If several rows belong to the same person, store or custome
 
 mlflow uses both ideas together. Cross-validation on the training rows produces the metrics you see on the leaderboard. A hold-out set, by default 30 percent of the rows, is never used for training or fold scoring, and evaluation plots such as the confusion matrix use it.
 
-In **Pipeline Studio**, select the **Model selection** card at the end of the recipe rail and find the **Cross-validation** card. **CV folds** ranges from 2 to 20 with a default of 10. **Fold strategy** offers **Stratified k-fold**, which keeps each class share the same in every fold and is the classification default, **K-fold**, **Group k-fold** and **Stratified group k-fold**. When rows belong together, choose a **Group column**. Preprocessing steps are fitted on training rows only, and the same fitted steps are applied to later rows.
+In **Pipeline Studio**, open the **Models** part and find the **Cross-validation** card. **CV folds** ranges from 2 to 20 with a default of 10. **Fold strategy** offers **Stratified k-fold**, which keeps each class share the same in every fold and is the classification default, **K-fold**, **Group k-fold** and **Stratified group k-fold**. When rows belong together, choose a **Group column**. Preprocessing steps are fitted on training rows only, and the same fitted steps are applied to later rows.
 
 ## Common mistakes
 
@@ -37,4 +37,4 @@ In **Pipeline Studio**, select the **Model selection** card at the end of the re
 
 ## Where to go next
 
-Open the churn pipeline, select **Model selection** and read the **Cross-validation** card without changing it. For depth, read [Train and test split](/data/train-test-split/), [Cross-validation](/evaluation/cross-validation/) and [Data leakage](/data/data-leakage/).
+Open the churn pipeline, open the **Models** part and read the **Cross-validation** card without changing it. For depth, read [Train and test split](/data/train-test-split/), [Cross-validation](/evaluation/cross-validation/) and [Data leakage](/data/data-leakage/).

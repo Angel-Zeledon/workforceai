@@ -20,9 +20,9 @@ tryIt:
   label: "Train a small neural network with and without scaling"
   steps:
     - "Open Pipelines and pick a classification or regression pipeline."
-    - "Select the Model selection card and add MLP Classifier (or MLP Regressor)."
+    - "Open the Models part and add MLP Classifier (or MLP Regressor)."
     - "Click Train 1 algorithm and note the cross-validated score."
-    - "Back in the pipeline, add a standard scaler step before the model and train again. The score usually improves clearly."
+    - "Back in the pipeline, choose Standardise for the numeric columns (Columns part) and train again. The score usually improves clearly."
 quiz:
   - q: "Why does a network need a non-linear activation function such as ReLU between layers?"
     options:

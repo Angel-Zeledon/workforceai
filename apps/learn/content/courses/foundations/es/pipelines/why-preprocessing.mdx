@@ -1,5 +1,5 @@
 ---
-sourceHash: "f2a558b67c64"
+sourceHash: "0c52c1b19b7b"
 title: "Por qué importa el preprocesamiento"
 description: "Qué hacen la codificación, el escalado y la imputación, y por qué se ajustan solo con filas de entrenamiento."
 kind: concept
@@ -25,7 +25,7 @@ Hay una regla por encima de todas: cada paso que aprende de los datos, como una 
 
 ## Cómo te ayuda mlflow
 
-En **Pipeline Studio**, la receta es una fila horizontal de tarjetas de pasos. **Agregar paso** abre un asistente con cuatro diapositivas: **Columnas**, **Transformación**, **Ajustes** y **Vista previa**. Solo se ofrecen las transformaciones que encajan con las columnas elegidas, agrupadas en **Estructural**, **Imputación**, **Escalado**, **Codificación**, **Valores atípicos** y demás, y la vista previa muestra el antes y el después sobre una muestra real. Las **Recomendaciones** sugieren pasos a partir del perfil de datos, con los nombres de las columnas y los números que las activaron. **Validar** simula la cadena y te informa de cuántas columnas quedan.
+En **Pipeline Studio**, la parte **Columnas** es una tabla con una fila por columna. **Elegir...** en una fila abre las transformaciones que encajan con el tipo de esa columna, agrupadas en **Rellenar vacíos**, **Convertir categorías en números**, **Escalar números**, **Cambiar la forma de los valores**, **Valores extremos**, **Fechas**, **Texto** y demás, y cada etiqueta muestra **Antes y después** sobre una muestra real. **Sugerencia:** en una fila propone un paso a partir del perfil de datos, con el motivo. **Pasos en orden** muestra toda la cadena, y **Revisar sin ejecutar** en **Revisar y ejecutar** la simula e informa de cuántas columnas llegan a los modelos.
 
 Las columnas que ningún paso trata no detienen una ejecución: las categorías de texto se codifican de forma ordinal, las fechas se separan en año, mes, día y día de la semana, los booleanos pasan a 0 y 1, y las columnas vacías o de texto libre se descartan. Al predecir, los valores numéricos y booleanos faltantes se rellenan automáticamente con valores aprendidos con las filas de entrenamiento. Elegir tú los pasos sigue dándote el control. mlflow ajusta cada paso solo con filas de entrenamiento y guarda los pasos junto con el modelo, así que un endpoint desplegado aplica las mismas transformaciones a los valores sin procesar que le envíes. Compara el pipeline de churn de la demo: codificación one-hot para `department` y `salary`, y escalado estándar para las columnas numéricas.
 

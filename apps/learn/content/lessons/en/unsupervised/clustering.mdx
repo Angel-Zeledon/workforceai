@@ -18,7 +18,7 @@ tryIt:
   label: "Try the Customer segmentation use case"
   steps:
     - "Open Use cases and choose Customer segmentation."
-    - "Create the pipeline: it uses the jewellery sample data (Age, Income, SpendingScore, Savings) with a standard scaler step and the k-means and hierarchical algorithms."
+    - "Create the pipeline: it uses the jewellery sample data (Age, Income, SpendingScore, Savings) with Standardise on the numeric columns and the k-means and hierarchical algorithms."
     - "Run it and open the best model candidate."
     - "Look at the cluster sizes and the 2-D embedding, then try to give each cluster a short name a marketer would understand."
 quiz:
@@ -104,7 +104,7 @@ Unscaled, the distance from A to B is the square root of 30 squared plus 1,000 s
 
 - Clustering is one of the tasks of a pipeline: there is no target column.
 - The catalog has these algorithms: k-means (`kmeans`), agglomerative or hierarchical (`hclust`), DBSCAN (`dbscan`), OPTICS (`optics`), Birch (`birch`), affinity propagation (`ap`), mean shift (`meanshift`), spectral (`sc`) and k-modes (`kmodes`, for categorical columns).
-- The **Customer segmentation** use case sets this up for you: it picks Age, Income, SpendingScore and Savings from the jewellery sample data, adds a standard scaler step, and trains k-means and hierarchical clustering.
+- The **Customer segmentation** use case sets this up for you: it picks Age, Income, SpendingScore and Savings from the jewellery sample data, applies Standardise to them, and trains k-means and hierarchical clustering.
 - Plots for clustering runs include cluster sizes, the elbow curve, silhouette plots and a 2-D embedding. See [Evaluating clusters](/unsupervised/evaluating-clusters/) and the Clustering task page.
 
 ## Common mistakes

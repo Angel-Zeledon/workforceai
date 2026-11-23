@@ -12,9 +12,9 @@ lessons:
   - "features/feature-selection"
 ---
 
-Preprocessing steps prepare the columns before the model sees them. In Pipeline Studio, the **Step catalog** panel lists every step, grouped by category, with a search box. Add a step by dragging it onto the canvas or selecting its **+** button, then choose the **Columns** it applies to and set its **Parameters**.
+Preprocessing steps prepare the columns before the model sees them. In Pipeline Studio, the **Columns** part is a table with one row per column. Press **Choose...** in a row to see the transformations that fit that column's type, grouped as **Fill missing values**, **Turn categories into numbers**, **Scale numbers**, **Change the shape of the values**, **Extreme values**, **Dates**, **Text**, **Name and type** and **Remove column**. Press a chip to change its settings. Steps that use several columns together are under **Across several columns**, with a **Use** button. **Steps in order** lists them all.
 
-Steps run in order, from the first to the last. They are fitted on training rows only, and the same fitted steps are applied to every row the model scores later, including rows sent to a deployed endpoint. Select **Validate** to check the chain; a valid pipeline reports how many columns remain.
+Steps run in order, from the first to the last. They are fitted on training rows only, and the same fitted steps are applied to every row the model scores later, including rows sent to a deployed endpoint. Select **Check without running** in **Review & run** to check the chain; a valid pipeline reports how many columns reach the models.
 
 A step that needs an optional component the server does not have stays listed with a badge such as "Needs text extra" and cannot be added.
 
@@ -127,7 +127,7 @@ A step cannot mix the target with other columns, and no step may use the date co
 ## Next steps
 
 <CardGrid>
-<Card title="Build a pipeline" href="/docs/guides/pipelines/pipeline-studio/">Use the canvas, validate and train.</Card>
+<Card title="Build a pipeline" href="/docs/guides/pipelines/pipeline-studio/">Choose what happens to each column, check and train.</Card>
 <Card title="Algorithms catalog" href="/docs/modeling/algorithms/">Which algorithms need scaling and which do not.</Card>
 <Card title="Time series forecasting" href="/docs/tasks/time-series/">Target transforms and forecast settings.</Card>
 </CardGrid>

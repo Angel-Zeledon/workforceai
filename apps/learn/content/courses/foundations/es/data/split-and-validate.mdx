@@ -1,5 +1,5 @@
 ---
-sourceHash: "6c829500a4f5"
+sourceHash: "3773f9a846fa"
 title: "Separar y validar"
 description: "Por qué reservas datos, cómo la validación cruzada da una puntuación más estable y dónde configurarla en mlflow."
 kind: concept
@@ -25,7 +25,7 @@ Hay dos casos que requieren cuidado. Si varias filas pertenecen a la misma perso
 
 mlflow usa ambas ideas juntas. La validación cruzada sobre las filas de entrenamiento produce las métricas que ves en la tabla de clasificación. Un conjunto de hold-out, por defecto el 30 por ciento de las filas, nunca se usa para entrenar ni para puntuar los folds, y los gráficos de evaluación, como la matriz de confusión, lo utilizan.
 
-En **Pipeline Studio**, selecciona la tarjeta **Selección de modelos** al final de la receta y busca la tarjeta **Validación cruzada**. **Folds de CV** va de 2 a 20, con un valor por defecto de 10. **Estrategia de folds** ofrece **K-fold estratificada**, que mantiene la proporción de cada clase igual en todos los folds y es el valor por defecto para clasificación; **K-fold**, **K-fold por grupos** y **K-fold estratificada por grupos**. Cuando las filas van juntas, elige una **Columna de grupo**. Los pasos de preprocesamiento se ajustan solo con filas de entrenamiento, y los mismos pasos ajustados se aplican a las filas posteriores.
+En **Pipeline Studio**, abre la parte **Modelos** y busca la tarjeta **Validación cruzada**. **Folds de CV** va de 2 a 20, con un valor por defecto de 10. **Estrategia de folds** ofrece **K-fold estratificada**, que mantiene la proporción de cada clase igual en todos los folds y es el valor por defecto para clasificación; **K-fold**, **K-fold por grupos** y **K-fold estratificada por grupos**. Cuando las filas van juntas, elige una **Columna de grupo**. Los pasos de preprocesamiento se ajustan solo con filas de entrenamiento, y los mismos pasos ajustados se aplican a las filas posteriores.
 
 ## Errores comunes
 
@@ -38,4 +38,4 @@ En **Pipeline Studio**, selecciona la tarjeta **Selección de modelos** al final
 
 ## Adónde ir después
 
-Abre el pipeline de churn, selecciona **Selección de modelos** y lee la tarjeta **Validación cruzada** sin cambiarla. Para más profundidad, lee [Separación de entrenamiento y prueba](/data/train-test-split/), [Validación cruzada](/evaluation/cross-validation/) y [Fuga de datos](/data/data-leakage/).
+Abre el pipeline de churn, abre la parte **Modelos** y lee la tarjeta **Validación cruzada** sin cambiarla. Para más profundidad, lee [Separación de entrenamiento y prueba](/data/train-test-split/), [Validación cruzada](/evaluation/cross-validation/) y [Fuga de datos](/data/data-leakage/).

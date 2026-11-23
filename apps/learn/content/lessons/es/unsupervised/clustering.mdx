@@ -1,5 +1,5 @@
 ---
-sourceHash: "ba009a6c7107"
+sourceHash: "3cd3db835d43"
 title: "Clustering: k-means, jerárquico y basado en densidad"
 description: "Agrupa filas similares sin etiquetas, y entiende qué supone cada algoritmo sobre la forma de un grupo."
 status: complete
@@ -19,7 +19,7 @@ tryIt:
   label: "Prueba el caso de uso Customer segmentation"
   steps:
     - "Abre Casos de uso y elige Customer segmentation."
-    - "Crea el pipeline: usa el conjunto de datos de joyería de muestra (Age, Income, SpendingScore, Savings) con un paso de standard scaler y los algoritmos k-means y jerárquico."
+    - "Crea el pipeline: usa el conjunto de datos de joyería de muestra (Age, Income, SpendingScore, Savings) con Estandarizar en las columnas numéricas y los algoritmos k-means y jerárquico."
     - "Ejecútalo y abre el mejor candidato de modelo."
     - "Revisa los tamaños de los clústeres y la proyección 2D, y luego intenta darle a cada clúster un nombre corto que un equipo de marketing entienda."
 quiz:
@@ -105,7 +105,7 @@ Sin escalar, la distancia de A a B es la raíz de 30 al cuadrado más 1,000 al c
 
 - El clustering es una de las tareas de un pipeline: no hay columna objetivo.
 - El catálogo incluye estos algoritmos: k-means (`kmeans`), aglomerativo o jerárquico (`hclust`), DBSCAN (`dbscan`), OPTICS (`optics`), Birch (`birch`), propagación de afinidad (`ap`), mean shift (`meanshift`), espectral (`sc`) y k-modes (`kmodes`, para columnas categóricas).
-- El caso de uso **Customer segmentation** lo configura por ti: elige Age, Income, SpendingScore y Savings del conjunto de datos de joyería de muestra, agrega un paso de standard scaler y entrena k-means y clustering jerárquico.
+- El caso de uso **Customer segmentation** lo configura por ti: elige Age, Income, SpendingScore y Savings del conjunto de datos de joyería de muestra, aplica Estandarizar a esas columnas y entrena k-means y clustering jerárquico.
 - Los gráficos de las ejecuciones de clustering incluyen tamaños de clúster, la curva del codo, gráficos de silueta y una proyección 2D. Consulta [Evaluación de clústeres](/unsupervised/evaluating-clusters/) y la página de la tarea Clustering.
 
 ## Errores comunes

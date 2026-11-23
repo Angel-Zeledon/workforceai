@@ -8,24 +8,24 @@ app:
   demo: true
 theory: ["craft/ml-workflow"]
 docs: ["guides/pipelines/pipeline-studio", "concepts/pipelines"]
-checkpoint: "You should see a new pipeline in the editor and, after Validate, a message that starts with Valid and tells you how many columns remain."
+checkpoint: "You should see a new pipeline in the editor and, after Check without running, a message that starts with All good and tells you how many columns reach the models."
 ---
 
-A **pipeline** is a recipe: a dataset, an ordered list of preprocessing steps and a selection of algorithms to compare. You build it visually in **Pipeline Studio**. In this step you read the pipeline the demo created, then make your own on the same data.
+A **pipeline** is a recipe: a dataset, an ordered list of preprocessing steps and a selection of algorithms to compare. You build it column by column in **Pipeline Studio**. In this step you read the pipeline the demo created, then make your own on the same data.
 
 <Steps>
 
 1. Select **Pipelines** in the sidebar. The list shows the seeded churn pipeline with its number of steps, its task and its latest version.
-2. Open it and read the recipe rail from left to right: the dataset (name, rows and columns), one card per step, and the **Model selection** card at the end. Below the rail, **Recommendations** list rule-based suggestions from the data profile. Select a step card to open the step wizard, which walks through four slides: **Columns**, **Transformation**, **Settings** and **Preview**. Select **Cancel** to close it for now.
+2. Open it. The flow bar shows **Pipeline** as the current step. The editor has three parts: **Columns**, **Models** and **Review & run**. In **Columns**, read the dataset strip (name, rows and columns), then the table: one row per column, with its type, sample values, how many are empty and the transformations chosen for it as chips. Press a chip to see what it does and a **Before and after** of that column. **Steps in order** lists every step as it runs; press any step to see it or redo it in one panel. Cancel or Done closes the panel.
 3. Go back to **Pipelines**, select **New**, then **New pipeline**.
 4. Fill in the dialog: a **Name** such as `churn practice`, the **Task** **Classification**, the **Dataset** (the employee sample) and the **Target column** `left`. Select **Create pipeline**.
-5. The editor opens with an empty recipe rail (**Add your first step**). Select **Validate**. You should see "Valid" with the number of columns the model would receive, because an empty recipe is still a valid one.
-6. Note the version shown in the page header. Changes you make in the step wizard (**Save step**) only edit the recipe in the page and mark it **unsaved changes**; the **Save** button in the page header is what creates the next version, so nothing is overwritten.
+5. The editor opens with **No changes yet** in **Columns** and an empty **Steps in order** list. Open **Review & run** and select **Check without running**. You should see "All good" with the number of columns that reach the models, because a pipeline with no steps is still valid: missing values and categories are prepared automatically.
+6. Note the version shown in the page header. Changes you make in the editor only mark it **Unsaved changes**; **Save version** in the page header is what creates the next version, so nothing is overwritten.
 
 </Steps>
 
 <Note title="Do not train yet">
-The demo allows 10 training runs. Leave **Train** and **Execute** alone for now; the next steps add preprocessing and algorithms first, and the training module covers runs.
+The demo allows 10 training runs. Leave **Train** and the **Train N models** button alone for now; the next steps add preprocessing and algorithms first, and the training module covers runs.
 </Note>
 
 ## Why this matters

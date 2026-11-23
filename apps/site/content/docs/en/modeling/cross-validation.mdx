@@ -18,7 +18,7 @@ mlflow uses two kinds of evaluation together:
 - **Cross-validation** on the training rows. It produces the leaderboard metrics.
 - **A hold-out set**: rows kept aside and never used for training or fold scoring. By default the engine keeps 30 percent of the rows (70 percent for training). Evaluation plots such as the confusion matrix or the residual plots use these rows.
 
-For classification and regression, the **Cross-validation** card of the **Model selection** block sets **CV folds** and **Fold strategy**. Unsupervised tasks have no cross-validation. Time series folds are set in **Forecast settings**.
+For classification and regression, the **Cross-validation** card of the **Models** part sets **CV folds** and **Fold strategy**. Unsupervised tasks have no cross-validation. Time series folds are set in **Forecast settings**.
 
 ## Fold strategies
 

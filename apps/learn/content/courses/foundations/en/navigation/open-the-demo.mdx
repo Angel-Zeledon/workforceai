@@ -8,7 +8,7 @@ app:
   demo: true
 theory: ["craft/ml-workflow"]
 docs: ["getting-started/quickstart", "getting-started/what-is-mlflow"]
-checkpoint: "You should see a banner that says the demo account expires in a number of hours, and Pipeline Studio with a recipe rail that shows a dataset, two preprocessing steps and a Model selection card."
+checkpoint: "You should see a banner that says the demo account expires in a number of hours, and Pipeline Studio with the **Columns** part open: a table with one row per column of the churn dataset and a **Steps in order** list with the preprocessing steps."
 ---
 
 In this course you work in the free mlflow demo, so nothing you do can touch real data and you do not need to create an account. The demo gives you a temporary workspace that already contains a churn-prediction example: a sample dataset, a pipeline and three candidate algorithms. In this step you open it and learn what it allows.
@@ -18,7 +18,7 @@ In this course you work in the free mlflow demo, so nothing you do can touch rea
 1. Go to **https://app.mlflow.es/login?demo=1**, or select **Try it in the free demo** at the top of this page.
 2. Select **Try the demo**. By doing so you accept the Terms of Use and Privacy Policy linked under the button. There is no password to choose.
 3. Wait for **Starting the demo...** to finish. mlflow creates a temporary account with its own **Demo workspace** and signs you in.
-4. You land on a pipeline in **Pipeline Studio**. Look at the recipe rail, a horizontal row of cards: the dataset first, then a few preprocessing steps, and the **Model selection** card at the end.
+4. You land on a pipeline in **Pipeline Studio**. The flow bar under the top bar (**Data**, **Pipeline**, **Train**, **Results**, **Deploy**, **Monitor**) shows where you are in the work. The editor has three parts, **Columns**, **Models** and **Review & run**. In **Columns**, each row of the table is one column of the dataset, with the transformations chosen for it as chips; **Steps in order** lists every step in the order it runs.
 5. Find the banner at the top of the screen. It reads "Demo account - expires in N h" and counts down. After that time the demo stops working.
 6. Select **Overview** in the sidebar. This is the first page of the project that the demo created for you. You will use it as your home base for the rest of the course.
 

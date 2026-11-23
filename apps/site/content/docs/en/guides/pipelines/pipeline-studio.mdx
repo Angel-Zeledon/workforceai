@@ -1,6 +1,6 @@
 ---
 title: "Build a pipeline in Pipeline Studio"
-description: "Create a pipeline, add preprocessing steps on the canvas, pick algorithms and train."
+description: "Create a pipeline, choose what happens to each column, pick algorithms and train."
 status: complete
 updated: "2026-11-22"
 lessons:
@@ -10,7 +10,7 @@ lessons:
   - "evaluation/cross-validation"
 ---
 
-A **pipeline** is a recipe: a dataset, an ordered list of preprocessing steps and a selection of algorithms to compare. Pipeline Studio is where you build it visually. You drag steps onto a canvas, check that the recipe is valid, and train. Every training starts a [run](/docs/guides/runs/read-a-run/).
+A **pipeline** is a recipe: a dataset, an ordered list of preprocessing steps and a selection of algorithms to compare. Pipeline Studio is where you build it, column by column: you choose what happens to each column, pick the models, check the pipeline and train. Every training starts a [run](/docs/guides/runs/read-a-run/).
 
 Pipelines are saved in versions. Each time you save, mlflow creates the next version and nothing is overwritten, so you can always go back to an earlier recipe.
 
@@ -41,82 +41,86 @@ Select **Create pipeline**. The editor opens.
 
 </Steps>
 
-<Warning title="Only CSV data sources are listed today">
-The **Dataset** list shows data sources that came from CSV files. If you see **No CSV data sources in this workspace yet - upload one first**, [upload a CSV](/docs/guides/data/add-data/). Excel and Parquet uploads cannot be used here yet.
-</Warning>
+<Note title="Any uploaded file works">
+The **Dataset** list shows the workspace's data sources. If you see **No data sources in this workspace yet — upload one first**, [upload a file](/docs/guides/data/add-data/). CSV, Excel, Parquet and JSON uploads are converted to a table, so they all behave the same here.
+</Note>
 
-## The canvas
+## The editor
 
-The editor has three areas:
+Every project page shows the **flow bar** under the top bar: **Data**, **Pipeline**, **Train**, **Results**, **Deploy** and **Monitor**. Each step is a link, and the current one is highlighted (here, **Pipeline**).
 
-- On the left, the **step catalog**: every preprocessing step available on your server, grouped by category (**Structural**, **Imputation**, **Scaling**, **Encoding**, **Dimensionality**, **Feature selection**, **Outliers**, **Date & time**, **Text**). Use **Search steps** to find one.
-- In the middle, the **canvas**: your dataset at the top (name, rows and columns), then the steps in order, then the **Model selection** block and the **Result**.
-- On the right, the **configuration panel** of the selected block.
+The editor itself has three parts, always one click apart. They are listed at the left (as tabs on a narrow screen), each with a one-line state such as **4 steps**, **2 chosen** or **Last run finished**, and each is a place in the address, so the browser's Back button moves between them:
 
-<Screenshot src="/docs/img/pipeline-studio-canvas.png" alt="Pipeline Studio with the step catalog, a canvas with three steps and the configuration panel" />
+- **Columns**: what to do with each column of the dataset.
+- **Models**: which algorithms to try.
+- **Review & run**: a summary, a check and training.
 
-The header shows the version you are editing. If the pipeline has several versions, the version selector lets you open an older one. The label **unsaved changes** appears when you have edits that are not saved yet.
+The header shows the pipeline name, the version you are editing (the version selector opens an older one), and either **Unsaved changes** or **All changes saved**. **Save version** creates the next version.
 
-## Add and configure steps
+## Choose what happens to each column
+
+The **Columns** part opens with a strip about the dataset (name, rows, columns, what it **Predicts** or **Forecasts**) and a table titled **What to do with each column**. There is one row per column, with its type (**Number**, **Category**, **Date**, **Yes / No**, **Text**), badges such as **Target**, **Date index**, **Looks like an ID** or **Always the same**, sample values, how many distinct values and how many are empty, and the transformations chosen for it as chips. Use **Find a column...** and the type filter to narrow a long table. Columns that cannot be transformed, such as the target, say why.
 
 <Steps>
 
-### Add a step
+### Press Choose...
 
-Drag a step from the catalog onto the canvas, or select the **Add** button on its row. A step that needs an optional component that is not installed on your server stays in the list, with the label **Needs ... extra**, but you cannot add it.
+In a column's row, press **Choose...** The list opens in the row with only the transformations that fit that type, in plain groups: **Fill missing values**, **Turn categories into numbers**, **Scale numbers**, **Change the shape of the values**, **Extreme values**, **Dates**, **Text**, **Name and type**, **Remove column**. The recommended ones come first, each with one line saying what it does; less common ones are folded under **Show N less common options**. **No changes** leaves the column as it is.
 
-### Choose its columns
+### Pick a transformation
 
-Select the step on the canvas. Under **Columns**, choose which columns it applies to, or select **Select all matching** to take every column of a suitable type. If a step targets a type of column that your selection does not contain, the panel warns you.
+Picking applies it at once. It appears as a chip in the row, and a notice with **Undo** confirms it. Fill, scale, encode and remove are exclusive for a column: picking another one swaps the previous one (the group heading says so). Press **Choose another...** to add more to the same column.
 
-### Set its parameters
+### Press a chip to change it
 
-Under **Parameters**, set the options of the step. Required parameters are marked. Leave a parameter alone to use its default.
+A chip opens in place: change the transformation, change its settings (press "?" next to a setting to read what it does), see **Before and after** for that column on a real sample, move it **Do it earlier** or **Do it later**, or **Remove** it. Press **Done** when finished. If other columns use the same step, a note tells you that your change affects only this column; **Edit the step for all of them** edits it for all.
 
-### Order and manage
+### Several columns at once
 
-Steps run from top to bottom. Each block has controls to **Move up**, **Move down**, **Duplicate** and **Disable** (a disabled block stays on the canvas, marked **disabled**, but does not run). Order matters: for example, fill missing values before you scale.
+Tick the boxes of several rows. A bar offers **Choose for N columns** (it says **For 3 of 4 columns** when an operation fits only some), **Remove their transformations** and **Clear selection**.
 
 </Steps>
 
-For the ideas behind common steps, read the lessons on [imputation](https://learning.mlflow.es/features/imputation/), [scaling](https://learning.mlflow.es/features/scaling/) and [encoding](https://learning.mlflow.es/features/encoding/).
+Some transformations use several columns together, so they are not in the table. **Across several columns** lists them: **Combine columns (PCA)**, **Remove columns that hardly change**, **Remove repeated information**, **Keep the most useful columns** and **Scale each row**. Press **Use** to add one and open it; they need at least two columns of numbers.
+
+### Suggestions
+
+A row can show **Suggested:** with a transformation, an **Apply** button and a "?" that explains why. Suggestions are rules computed from the data profile. They are not a trained model and nothing is sent to an AI service. **Apply all N suggestions** takes all of them, with **Undo**. The older **Recommendations** panel below the table lists the same kind of rule with **Accept**, **Edit columns** and **Dismiss** (dismissals are saved for you, per pipeline and dataset; **Show dismissed** brings them back).
+
+### Steps in order
+
+**Steps in order** lists every step in the order it runs (at the left on a wide screen, a folded card on a narrow one). It is the same list, seen from the pipeline instead of from the column. Press any step to see it or redo it in one panel:
+
+- **What this step does**: the transformation, which you can change for another one (the columns that fit are kept).
+- **Columns** and **Settings**.
+- **Before and after**: what the step does to a real sample.
+- **Save step**, **Cancel** and **Delete step**.
+
+A step that would fail says why before you save it, for example that it needs a column an earlier step already replaced. The "..." menu of a step has **Move earlier**, **Move later**, **Duplicate**, **Turn off** (it stays in the list but does not run) and **Delete**. You can also reorder with Alt + up or down arrow. Order matters: fill missing values before you scale.
+
+If you leave a step without finishing its settings, it stays in the list marked **Not finished** and is not saved until you complete it.
+
+For the ideas behind common steps, read the lessons on [imputation](https://learning.mlflow.es/features/imputation/), [scaling](https://learning.mlflow.es/features/scaling/) and [encoding](https://learning.mlflow.es/features/encoding/). Columns that no step handles do not stop a run: the engine ordinal-encodes categories, splits dates into parts, turns booleans into 0 and 1, and drops empty or free-text columns.
 
 ### Time series pipelines
 
-In a time series pipeline, a step on the target column changes the series itself, and mlflow undoes the change on the forecasts. Only scalers, power transforms and log transforms are allowed there. Steps on other columns prepare the extra inputs. The date column orders the series, so no step can use it.
+In a time series pipeline, a step on the series to forecast changes the series itself, and mlflow undoes the change on the forecasts. Only scalers, power transforms and log transforms are allowed there. Steps on other columns prepare the extra inputs. The date index orders the series, so no step can use it.
 
-## Recommendations and the assistant
-
-Above the canvas, two panels can help you choose steps.
-
-**Recommendations** are rules computed from your data. They are not a trained model and nothing is sent to an AI service. For example, the rules can suggest dropping a constant column, scaling a skewed one or imputing a column with missing values. Each recommendation explains itself with the column names and the numbers that triggered it. For each one you can:
-
-- **Accept** to add the step to the canvas.
-- **Edit columns** to adjust the columns first.
-- **Dismiss** to hide it. Dismissals are saved for you, per pipeline and dataset. Select **Show dismissed** to see them again.
+## The pipeline assistant
 
 The **Pipeline assistant** appears only when an administrator has set up an AI provider for the workspace (see [The AI advisor](/docs/guides/ai-advisor/)). Select **Suggest a pipeline** and the assistant proposes steps and algorithms. You see the proposal as a list of what would be **Added**, **Removed** and **Unchanged**, and nothing changes until you select **Accept**. The proposal is checked against the real catalog first, and invented steps are discarded. **Reject** throws it away. After you accept, save to keep the result as a new version.
 
 The assistant sends a summary of the data profile to your workspace's AI provider: column names, types, missing values and general statistics. It does not send rows or individual values. Select the information icon next to the title to read exactly what is sent.
 
-## Validate
+## Choose models
 
-Select **Validate**. mlflow saves your edits if needed and checks the recipe against the real dataset. You see one of two results:
-
-- **Valid - N columns remain after this pipeline.** The recipe works, and N is the number of columns the model will receive.
-- **N errors found - see the flagged blocks below.** The flagged blocks name the problem, for example a column that an earlier step already removed.
-
-Validate as often as you like. It does not train anything.
-
-## Choose algorithms
-
-Select the **Model selection** block. The **Algorithms** page opens. A small stepper at the top shows the stages: **Data**, **Transforms**, **Algorithms**, **Results**.
+Open the **Models** part, headed **Which models to try**: "Choose one or several. They are compared when you run the pipeline."
 
 - On the left, the list of algorithms for the pipeline's task, grouped by family, with a search box. Select the ones you want to compare.
-- On the right, one card per selected algorithm. Each card has a mode: **Automatic** (default parameters) or **Manual** (you set the parameters under **Advanced parameters**). **Reset to defaults** goes back.
+- On the right, the **Cross-validation** card and one card per selected algorithm. Each algorithm card has a mode: **Automatic** (default parameters) or **Manual** (you set the parameters under **Advanced parameters**). **Reset to defaults** goes back.
 - Each card can also have **Tuning**: **None**, **Random search**, **Grid search** or **Bayesian**. Tuning searches the algorithm's hyperparameters after training. See [Improve a model](/docs/guides/runs/improve-a-model/).
 
-Pick several algorithms. The point of a run is to compare them on equal terms.
+Pick several algorithms. The point of a run is to compare them on equal terms. Every change here is kept at once in the editor; it reaches the server when you save a version or train.
 
 ### Cross-validation settings
 
@@ -128,19 +132,23 @@ For classification and regression, the **Cross-validation** card sets how models
 
 Time series pipelines have forecast settings instead, because their folds follow time order. For the theory, read [cross-validation](https://learning.mlflow.es/evaluation/cross-validation/).
 
+## Review and run
+
+The **Review & run** part says "This is what will run" and shows the dataset, the steps as chips and the models, each with **Change** to go back to that part.
+
+- **Check without running** checks the pipeline against the real dataset (it saves your edits first if needed). You see **All good: N columns reach the models**, or **N steps need a fix** with an **Open step N** link for each one. Checking does not train anything; check as often as you like.
+- **Train N models** saves your unsaved changes as a new version and starts a run. If it cannot start it says why in words and offers **Go to Models** when no model is chosen.
+- **See the latest results** opens the newest run, and **Earlier runs** lists the previous ones.
+
 ## Train
 
-Select **Train N algorithms** at the bottom of the Algorithms page. A **Training** screen shows **Algorithm i of N** and an estimate of the time left. You can wait, or select **Run in background** and keep working. When training ends, the run opens with its leaderboard. See [Read a run](/docs/guides/runs/read-a-run/).
+Select **Train N models**. A **Training** screen shows **Algorithm i of N** and an estimate of the time left. You can wait, or select **Run in background** and keep working: a training chip stays on the page. When training ends, the run opens with its leaderboard. See [Read a run](/docs/guides/runs/read-a-run/).
 
 If training fails, the screen says **Training failed** with two actions: **View run log** and **Back to algorithms**.
 
-<Note title="Execute and Train">
-The **Execute** button in the editor header runs the saved selection and keeps you on the canvas; the run appears at the bottom, under **Runs**. **Train** opens the training screen and then the run. It is disabled until you pick at least one algorithm (**Pick at least one algorithm first**).
-</Note>
-
 ## Versions
 
-- **Save** creates the next version. The new version opens right away.
+- **Save version** creates the next version. The new version opens right away, in the same part and with the same step open.
 - The version selector in the header lists all the versions of the pipeline. A run always keeps the version it used, so editing later never changes a past run.
 - In the pipeline list you can **Duplicate** a pipeline (an independent copy with its own history, optionally on another dataset), **Save as template** (steps and algorithms without a dataset) and delete it. Deleting a pipeline does not delete its runs.
 - **Comments** opens one discussion thread per pipeline, shared by all versions.
@@ -149,6 +157,6 @@ The **Execute** button in the editor header runs the saved selection and keeps y
 
 <CardGrid>
 <Card title="Read a run" href="/docs/guides/runs/read-a-run/">Follow training and compare the candidates.</Card>
-<Card title="Templates and the quick wizard" href="/docs/guides/pipelines/templates-and-wizard/">Start from a template instead of an empty canvas.</Card>
+<Card title="Templates and the quick wizard" href="/docs/guides/pipelines/templates-and-wizard/">Start from a template instead of an empty pipeline.</Card>
 <Card title="Improve a model" href="/docs/guides/runs/improve-a-model/">Tune, blend and stack the best candidates.</Card>
 </CardGrid>

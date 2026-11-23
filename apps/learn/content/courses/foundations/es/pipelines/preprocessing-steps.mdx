@@ -1,5 +1,5 @@
 ---
-sourceHash: "4f07ea45e781"
+sourceHash: "353212b305ce"
 title: "Agregar pasos de preprocesamiento"
 description: "Agrega, configura, ordena y valida pasos de preprocesamiento como la codificación y el escalado."
 kind: app
@@ -9,30 +9,30 @@ app:
   demo: true
 theory: ["features/scaling", "features/encoding", "features/imputation"]
 docs: ["guides/pipelines/pipeline-studio", "modeling/preprocessing"]
-checkpoint: "Deberías ver dos o más tarjetas de pasos en la receta, cada una con sus columnas elegidas, y Validar informa Válido con el número de columnas que quedan."
+checkpoint: "Deberías ver dos o más transformaciones como etiquetas en la tabla de Columnas, enumeradas en Pasos en orden, y Revisar sin ejecutar informa Todo bien con el número de columnas que llegan a los modelos."
 ---
 
-Los pasos de preprocesamiento preparan las columnas antes de que un modelo las vea. En este paso añades pasos al pipeline que creaste, usando las columnas del ejemplo de churn. El pipeline preparado ya tiene un paso **Codificación one-hot** para las columnas categóricas y un **Escalado estándar** para las numéricas, así que puedes comparar tu trabajo con él.
+Los pasos de preprocesamiento preparan las columnas antes de que un modelo las vea. En este paso añades pasos al pipeline que creaste, usando las columnas del ejemplo de churn. El pipeline preparado ya tiene **One-hot** para las columnas categóricas y **Estandarizar** para las numéricas, así que puedes comparar tu trabajo con él.
 
 <Steps>
 
-1. Abre el pipeline que creaste y selecciona **Agregar paso** al final de la receta. El asistente de pasos se abre en la diapositiva **Columnas**.
-2. Elige las columnas numéricas, o usa el atajo **Todas las numéricas** para tomar todas las columnas de ese tipo. Las columnas que no se pueden transformar, como la variable objetivo, aparecen desactivadas con el motivo. Selecciona **Siguiente**.
-3. En la diapositiva **Transformación**, solo se ofrecen las transformaciones que funcionan con los tipos de las columnas elegidas, agrupadas en **Estructural**, **Imputación**, **Escalado**, **Codificación**, **Valores atípicos** y más. Escribe "scaler" en **Buscar transformaciones** y elige **Escalado estándar**. Selecciona **Siguiente**.
-4. En **Ajustes**, los valores predeterminados ya están puestos; selecciona el "?" junto a un ajuste para leer qué hace. Selecciona **Siguiente**. La diapositiva **Vista previa** ejecuta el paso sobre una muestra real de tus datos y muestra las tablas **Antes** y **Después**. Léelas y luego selecciona **Agregar al pipeline**.
-5. Agrega **Codificación one-hot** de la misma forma y elige las columnas categóricas, por ejemplo `department` y `salary`.
-6. Revisa el orden. Los pasos se ejecutan desde la primera tarjeta hasta la última. Cada tarjeta permite moverla antes o después, duplicarla, desactivarla o quitarla, y también puedes arrastrarla. Selecciona una tarjeta para volver a abrir el asistente sobre ella; **Guardar paso** actualiza la receta, pero no se almacena nada hasta que guardas la página.
-7. Mira las **Recomendaciones** debajo de la receta. Son reglas calculadas a partir del perfil de datos, no un modelo entrenado. Para una de ellas, lee el motivo y selecciona **Aceptar**, **Editar columnas** o **Descartar**.
-8. Selecciona **Validar**. Lee el resultado: "Válido" y el número de columnas que quedan, o los pasos marcados. Después selecciona **Guardar** en la cabecera de la página para crear una nueva versión.
+1. Abre el pipeline que creaste. En **Columnas**, busca una columna numérica en la tabla (usa **Buscar una columna...** o el filtro por tipo) y pulsa **Elegir...** en su fila. La lista se abre en la fila, con las transformaciones que encajan con ese tipo, agrupadas con palabras sencillas y con las recomendadas primero.
+2. Para trabajar con varias columnas a la vez, marca sus casillas: una barra dice **Elegir para N columnas**. Las columnas que no se pueden transformar, como la variable objetivo, muestran una nota con el motivo y no tienen casilla.
+3. En **Escalar números**, elige **Estandarizar**. Se aplica al instante y aparece una etiqueta en la fila. Si una operación no encaja con alguna columna, la lista lo dice, por ejemplo **Para 3 de 4 columnas**.
+4. Pulsa la etiqueta. Se abre un panel en el mismo lugar con la transformación (que puedes cambiar), sus ajustes (pulsa "?" junto a uno para leer qué hace) y **Antes y después**, que ejecuta el paso sobre una muestra real de tus datos. Léelos y pulsa **Listo**.
+5. Para una columna de categorías como `department` o `salary`, pulsa **Elegir...** y, en **Convertir categorías en números**, elige **One-hot**.
+6. Revisa **Pasos en orden**. Los pasos se ejecutan del primero al último. Pulsa cualquier paso para verlo o rehacerlo en un único panel con **Guardar paso**, **Cancelar** y **Eliminar paso**; el menú "..." de un paso lo mueve antes o después, lo duplica, lo apaga o lo elimina (con **Deshacer**). Un paso que fallaría dice por qué antes de guardarlo.
+7. Busca **Sugerencia:** en la fila de una columna. Las sugerencias son reglas calculadas a partir del perfil de datos, no un modelo entrenado. Pulsa "?" para leer el motivo y luego **Aplicar**, o usa **Aplicar las N sugerencias** sobre la tabla; **Deshacer** las revierte.
+8. Abre **Revisar y ejecutar** y selecciona **Revisar sin ejecutar**. Lee el resultado: "Todo bien" y el número de columnas que llegan a los modelos, o los pasos que necesitan un arreglo, cada uno con un enlace **Abrir el paso N**. Después selecciona **Guardar versión** en la cabecera de la página.
 
 </Steps>
 
 <Tip>
-El asistente solo ofrece las transformaciones compatibles con las columnas que elegiste y enumera las demás con el motivo, por ejemplo que un paso funciona con columnas numéricas. Usa esos motivos como pista sobre qué paso corresponde a cada columna.
+La lista **Elegir...** solo ofrece las transformaciones compatibles con el tipo de la columna. Las operaciones que combinan varias columnas, como **Combinar columnas (PCA)**, no están en la tabla: están en **Entre varias columnas**, con un botón **Usar**. Usa esas agrupaciones como pista sobre qué paso corresponde a cada columna.
 </Tip>
 
 ## Por qué importa
 
-La mayoría de los algoritmos necesitan números, así que las categorías hay que codificarlas. Muchos también se preocupan por la escala de una columna: una columna medida en miles puede dominar a otra medida en fracciones, a menos que ambas se escalen. El orden también importa. Los valores faltantes deben rellenarse antes de escalar, y una columna que un paso anterior eliminó no puede ser usada por un paso posterior, que es exactamente lo que detecta **Validar**.
+La mayoría de los algoritmos necesitan números, así que las categorías hay que codificarlas. Muchos también se preocupan por la escala de una columna: una columna medida en miles puede dominar a otra medida en fracciones, a menos que ambas se escalen. El orden también importa. Los valores faltantes deben rellenarse antes de escalar, y una columna que un paso anterior eliminó no puede ser usada por un paso posterior, que es exactamente lo que detecta **Revisar sin ejecutar**.
 
 Como los pasos se ajustan solo con filas de entrenamiento y se aplican igual a cada fila posterior, el preprocesamiento pasa a formar parte del modelo. Por eso un modelo desplegado puede aceptar valores de columnas sin procesar. El siguiente paso explica por qué existe cada tipo de preprocesamiento.

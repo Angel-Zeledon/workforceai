@@ -9,22 +9,22 @@ lessons:
   - "features/scaling"
 ---
 
-A **pipeline** is the recipe that turns a dataset into trained models. You build it visually in **Pipeline Studio**: choose the data, decide how each column is prepared, and choose the algorithms to train. This page explains what a pipeline contains and how it behaves. For the screen itself, see [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/).
+A **pipeline** is the recipe that turns a dataset into trained models. You build it column by column in **Pipeline Studio**: choose the data, decide how each column is prepared, and choose the algorithms to train. This page explains what a pipeline contains and how it behaves. For the screen itself, see [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/).
 
 ## What a pipeline contains
 
-A pipeline has four parts, drawn from left to right on the canvas:
+A pipeline has four parts:
 
-| Block | What it holds |
+| Part | What it holds |
 |---|---|
 | **Dataset** | The data source the pipeline reads, shown with its row and column count. |
-| **Pipeline** (steps) | An ordered list of preprocessing steps. Each step works on the columns you select and has its own parameters. |
-| **Model selection** | The algorithms to train, each in **Automatic** mode (sensible defaults) or **Manual** mode (you set the hyperparameters), plus the cross-validation settings. |
-| **Result** | Where the trained models appear. |
+| **Columns** (steps) | An ordered list of preprocessing steps, shown as **Steps in order**. Each step works on the columns you select and has its own parameters. In the editor you reach them column by column: one row per column, with its transformations as chips. |
+| **Models** | The algorithms to train, each in **Automatic** mode (sensible defaults) or **Manual** mode (you set the hyperparameters), plus the cross-validation settings. |
+| **Result** | Where the trained models appear, in a run. |
 
 A pipeline also has a **task**: classification, regression, clustering, anomaly detection or time series forecasting. The task is chosen when the pipeline is created, and it decides which algorithms, metrics and plots are available. Supervised tasks also have a **target column**, the value to predict.
 
-The steps come from a catalog grouped by what they do: **Structural**, **Imputation**, **Scaling**, **Encoding**, **Dimensionality**, **Feature selection**, **Outliers**, **Date & time** and **Text**. Select a step in the catalog, or drag it onto the canvas, then pick its columns. A step only accepts columns of a compatible type, and the editor tells you when it does not ("This step targets numeric columns"). Some steps need an optional component that is not installed on every server; those are shown as unavailable. Each step can be moved, duplicated, disabled or enabled without deleting it.
+You choose a transformation per column with **Choose...**, which lists only the ones that fit the column's type, in plain groups: **Fill missing values**, **Turn categories into numbers**, **Scale numbers**, **Change the shape of the values**, **Extreme values**, **Dates**, **Text**, **Name and type** and **Remove column**. A few work on several columns together, such as **Combine columns (PCA)**; they are listed under **Across several columns**. The editor tells you when a step does not fit ("It does not work on this type of column"). Some steps need an optional component that is not installed on every server; those are shown as unavailable. Each step can be moved, duplicated, turned off or turned on without deleting it.
 
 For the full list of steps, see the [Preprocessing reference](/docs/modeling/preprocessing/).
 
@@ -34,7 +34,7 @@ Many steps learn something from the data: a scaler learns the mean and spread of
 
 The steps also become part of the model. When you deploy it, every row sent to the endpoint goes through the same steps first, so you send raw column values and not pre-processed ones.
 
-The **Validate** button checks a pipeline without training anything. It simulates how the columns change from step to step, and reports either how many columns remain after the pipeline ("Valid") or the steps with errors, such as a step that uses a column that no longer exists.
+**Check without running**, in the **Review & run** part, checks a pipeline without training anything. It simulates how the columns change from step to step, and reports either how many columns remain after the pipeline ("All good") or the steps that need a fix, such as a step that uses a column that no longer exists.
 
 ## Every save is a new version
 
@@ -48,21 +48,21 @@ You can also **Save as template** to keep the steps and model selection without 
 
 A pipeline is the plan; a **run** is one execution of it. When you train, mlflow takes the saved version, starts a run and trains every selected algorithm. Training can start in two ways:
 
-- **Train N algorithms**, in the **Model selection** block, opens a training panel and then opens the finished run.
-- **Execute**, in the page header, runs the saved selection and keeps you on the canvas, where the **Runs** list of the pipeline shows the new run.
+- **Train N models**, in the **Review & run** part, saves any unsaved change as a new version, opens a training screen and then opens the finished run. You can choose **Run in background** and keep working.
+- Under **Earlier runs** in the same part you find the pipeline's previous runs, and **See the latest results** opens the newest.
 
 Because a run records the pipeline version it came from, you can always tell which recipe produced a model. See [Runs and model candidates](/docs/concepts/runs-and-model-candidates/).
 
 ## Recommendations
 
-Next to the canvas, **Recommendations** suggests steps for your dataset. They are rule-based: mlflow looks at the data profile and applies fixed rules, such as dropping constant or ID-like columns, filling missing values, encoding high-cardinality columns or handling columns with many outliers. No model is trained and nothing is sent to an AI provider. Every suggestion has a reason that names the column and the number behind it. You can **Accept** it, **Edit columns** first, or **Dismiss** it; dismissed suggestions can be shown again with **Show dismissed**.
+In the **Columns** part, **Suggested:** in a column row and the **Recommendations** panel suggest steps for your dataset. They are rule-based: mlflow looks at the data profile and applies fixed rules, such as dropping constant or ID-like columns, filling missing values, encoding high-cardinality columns or handling columns with many outliers. No model is trained and nothing is sent to an AI provider. Every suggestion has a reason that names the column and the number behind it. You can **Apply** a suggestion in the row (or **Apply all N suggestions**), or in the panel **Accept** it, **Edit columns** first, or **Dismiss** it; dismissed suggestions can be shown again with **Show dismissed**.
 
 If your workspace has an AI provider configured, **Suggest a pipeline** in the pipeline assistant proposes steps and algorithms. It is advisory: you review the changes as a difference, and nothing changes until you select **Accept**. See [AI advisor](/docs/guides/ai-advisor/) for what it sends.
 
 ## Next steps
 
 <CardGrid>
-<Card title="Pipeline Studio" href="/docs/guides/pipelines/pipeline-studio/">Build, validate and train a pipeline on the canvas.</Card>
+<Card title="Pipeline Studio" href="/docs/guides/pipelines/pipeline-studio/">Choose what happens to each column, pick models and train.</Card>
 <Card title="Runs and model candidates" href="/docs/concepts/runs-and-model-candidates/">What training produces.</Card>
 <Card title="Preprocessing reference" href="/docs/modeling/preprocessing/">Every step and its parameters.</Card>
 </CardGrid>
