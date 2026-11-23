@@ -8,6 +8,7 @@ import { DatasetExploreModal } from './DatasetExploreModal';
 const profileMock = vi.fn();
 
 vi.mock('@/api/endpoints', () => ({
+  projectsApi: { list: () => Promise.resolve([]) },
   dataSourcesApi: {
     profile: (id: string, rows: number) => profileMock(id, rows),
   },
