@@ -339,6 +339,17 @@ def test_audit_log_records_mutating_requests(client: TestClient) -> None:
     assert ws_row["status_code"] == 201
     assert ws_row["payload"] == {"name": "AuditTarget"}
     assert ws_row["user_id"] is not None  # we attributed the caller
+    assert ws_row["user_email"] == "admin@example.com"  # resolved server-side
+
+
+def test_audit_log_offset_pages_without_overlap(client: TestClient) -> None:
+    tok = _bootstrap(client)
+    for i in range(3):
+        client.post("/api/v1/workspaces", headers=_auth(tok), json={"name": f"W{i}"})
+    first = client.get("/api/v1/admin/audit-logs?limit=2", headers=_auth(tok)).json()
+    second = client.get("/api/v1/admin/audit-logs?limit=2&offset=2", headers=_auth(tok)).json()
+    assert len(first) == 2 and second
+    assert {r["id"] for r in first}.isdisjoint({r["id"] for r in second})
 
 
 def test_audit_log_scrubs_password_on_bootstrap(client: TestClient) -> None:

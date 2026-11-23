@@ -82,7 +82,7 @@ def test_full_flow_with_api_key(app_client: TestClient, tmp_path):
     assert boot.status_code == 201, boot.text
 
     session = Client("http://testserver", token=boot.json()["access_token"], http_client=app_client)
-    key = session.auth.create_api_key("sdk-test")
+    key = session.auth.create_api_key("sdk-test", scopes=["read", "write", "predict"])
     assert key.token and key.token.startswith("pck_")
     read_key = session.auth.create_api_key("read-only", scopes=["read"])
 

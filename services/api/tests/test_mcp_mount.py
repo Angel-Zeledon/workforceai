@@ -77,7 +77,7 @@ def test_mounted_mcp_obeys_rest_auth(enabled: TestClient):
     key = enabled.post(
         "/api/v1/auth/api-keys",
         headers={"Authorization": f"Bearer {token}"},
-        json={"name": "mcp"},
+        json={"name": "mcp", "scopes": ["read", "write", "predict"]},
     ).json()["token"]
 
     assert _rpc(enabled, "tools/list", {}, None).status_code == 401
