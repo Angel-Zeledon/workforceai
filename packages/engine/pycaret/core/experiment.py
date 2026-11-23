@@ -1148,7 +1148,11 @@ class Experiment(BaseEstimator):
         # ---- seasonality auto-detection (lightweight port of legacy)
         seasonality_present, primary_sp_to_use, all_sps_to_use = self._auto_detect_seasonality(y)
         strictly_positive = bool(np.all(y > 0))
-        seasonality_type = "mul" if (seasonality_present and strictly_positive) else "add"
+        # No season: ETS / exponential smoothing must not be asked for one (they
+        # refuse a seasonal component with a period of 1).
+        seasonality_type: str | None = None
+        if seasonality_present:
+            seasonality_type = "mul" if strictly_positive else "add"
 
         # ---- temporal train/test split
         try:

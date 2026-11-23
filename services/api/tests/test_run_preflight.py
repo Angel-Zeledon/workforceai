@@ -347,3 +347,17 @@ def test_number_text_is_parsed(values, expected):
 )
 def test_ambiguous_or_other_text_is_left_alone(values):
     assert parse_number_text(pd.Series(values, dtype=object)) is None
+
+
+def test_seasonal_forecaster_on_a_series_without_a_season():
+    df = _series()
+    df["y"] = np.arange(60.0)
+    i = _ts(df, ["snaive", "naive"])["model_needs_season"]
+    assert i.severity == "model" and i.model_id == "snaive"
+
+
+def test_a_date_column_with_a_typo_is_still_found():
+    df = _series()
+    df.loc[2, "ds"] = "soon"
+    assert _ts(df)["ts_date_values_invalid"].fixes[0]["action"] == "drop_bad_dates"
+    assert "preflight_bad_dates_dropped" in _ts(df, _bad_dates="drop")

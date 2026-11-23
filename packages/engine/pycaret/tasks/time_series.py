@@ -30,6 +30,16 @@ from pycaret.core.tasks import TaskType
 from pycaret.logging.base import BaseLogger
 
 
+def _needs_season(model_id: str) -> bool:
+    """A catalogue forecaster this series switched off: it only works with a season."""
+    from pycaret.api.catalogue import model_containers
+
+    try:
+        return model_id in model_containers(TaskType.TIME_SERIES)
+    except Exception:  # noqa: BLE001 - an unavailable catalogue decides nothing
+        return False
+
+
 class TimeSeriesExperiment(SupervisedExperiment):
     """PyCaret 4.0 time-series forecasting experiment (sklearn-compatible).
 
@@ -367,6 +377,12 @@ class TimeSeriesExperiment(SupervisedExperiment):
         # ---- resolve estimator → fitted forecaster instance + model_id
         if isinstance(estimator, str):
             registry = self._fit_state.get("model_registry", {})
+            if estimator not in registry and _needs_season(estimator):
+                raise ConfigurationError(
+                    f"{estimator} repeats a season, and this series shows none",
+                    code="model_needs_season",
+                    model_id=estimator,
+                )
             if estimator not in registry:
                 raise ConfigurationError(
                     f"Unknown TS model id {estimator!r}. Call `Experiment.list_models()`.",

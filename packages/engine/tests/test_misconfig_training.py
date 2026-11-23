@@ -71,3 +71,24 @@ def test_every_fold_failing_raises_the_models_own_reason():
 def test_a_clean_fit_has_no_warnings():
     exp = ClassificationExperiment(target="y", fold=3, session_id=1).fit(_frame())
     assert exp.create_model("dt").warnings == []
+
+
+def _series(n: int = 40, freq: str = "D") -> pd.DataFrame:
+    rng = np.random.default_rng(0)
+    idx = pd.period_range("2022-01-01", periods=n, freq=freq)
+    return pd.DataFrame({"y": 50 + np.arange(n) + rng.normal(size=n)}, index=idx)
+
+
+@pytest.mark.parametrize("model", ["ets", "exp_smooth"])
+def test_smoothing_models_work_on_a_series_without_a_season(model):
+    exp = TimeSeriesExperiment(target="y", fh=3, fold=2, session_id=1).fit(_series())
+    res = exp.create_model(model)
+    assert np.isfinite(res.metrics.loc["Mean", "MAE"])
+
+
+@pytest.mark.parametrize("model", ["snaive", "stlf"])
+def test_seasonal_models_say_they_need_a_season(model):
+    exp = TimeSeriesExperiment(target="y", fh=3, fold=2, session_id=1).fit(_series())
+    with pytest.raises(ConfigurationError) as ei:
+        exp.create_model(model)
+    assert ei.value.code == "model_needs_season"

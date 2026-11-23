@@ -78,7 +78,10 @@ def resolve_date_column(
         return explicit
     candidates = [c for c in datetime_like_columns(df, _column_kinds(df)) if c != target]
     if not candidates:
-        return None
+        # A date column with a typo in it is still the date column: the caller
+        # reports (or leaves out) the bad rows instead of training on its text.
+        almost = [c for c in df.columns if c != target and _mostly_dates(df[c])]
+        return almost[0] if len(almost) == 1 else None
     if len(candidates) > 1:
         names = ", ".join(repr(c) for c in candidates)
         raise TimeSeriesDataError(
@@ -88,6 +91,19 @@ def resolve_date_column(
             columns=candidates,
         )
     return candidates[0]
+
+
+def _mostly_dates(s: pd.Series) -> bool:
+    """Text of which at least 80% (but not all) reads as dates."""
+    if not pd.api.types.is_object_dtype(s):
+        return False
+    text = s.dropna().astype(str)
+    if len(text) < 5:
+        return False
+    plausible = text[text.str.contains(r"\d[-/:.]\d", regex=True)]
+    if len(plausible) < 0.8 * len(text):
+        return False
+    return bool(pd.to_datetime(plausible, errors="coerce").notna().sum() >= 0.8 * len(text))
 
 
 def date_column_from_schema(schema: dict[str, Any] | None, target: str | None) -> str | None:

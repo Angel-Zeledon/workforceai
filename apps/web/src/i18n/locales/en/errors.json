@@ -582,7 +582,8 @@
     "model_needs_more_rows": "This algorithm needs more rows than this data has. Add rows, use fewer folds, or remove the algorithm.",
     "model_params_incompatible": "These settings cannot be combined: {{reason}}. Change one of them or set the algorithm to Automatic.",
     "model_nothing_to_learn": "This algorithm found nothing to learn from these columns. Add columns related to the target, or use another algorithm.",
-    "model_training_failed": "This algorithm could not learn from this data. Try other algorithms; the others of this run are not affected. Detail: {{reason}}"
+    "model_training_failed": "This algorithm could not learn from this data. Try other algorithms; the others of this run are not affected. Detail: {{reason}}",
+    "model_needs_season": "This algorithm repeats the last season, and this series shows none. Use another one, or set the season length yourself."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",
@@ -647,6 +648,7 @@
     "result_short_series": "Trained on only {{rows}} points in time: treat the forecast as a rough guess.",
     "result_forecast_not_finite": "The forecast contains values that are not numbers. Do not use it.",
     "result_forecast_extreme": "The forecast is far outside anything the series ever did. Do not use it without checking.",
-    "result_constant_series": "The series never changes, so a perfect score says nothing."
+    "result_constant_series": "The series never changes, so a perfect score says nothing.",
+    "model_needs_season": "Repeats the last season, and this series shows none."
   }
 }

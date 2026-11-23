@@ -188,6 +188,19 @@ def _needs_positive_target(settings: dict[str, Any]) -> bool:
     return any(w in text for w in ("poisson", "gamma", "tweedie", "squaredlogerror"))
 
 
+#: Forecasters the engine switches off for a series without a season.
+_SEASONAL = {"snaive", "stlf"}
+
+
+def _has_season(y: pd.Series) -> bool:
+    from pycaret.core.experiment import Experiment
+
+    try:
+        return bool(Experiment._auto_detect_seasonality(y)[0])  # noqa: SLF001
+    except Exception:  # noqa: BLE001 - undecided: let it train
+        return True
+
+
 def _series_issues(
     df: pd.DataFrame,
     target: str | None,
@@ -197,6 +210,8 @@ def _series_issues(
     rows: int,
 ) -> list[Found]:
     out: list[Found] = []
+    if model_id in _SEASONAL and target in df.columns and not _has_season(df[target]):
+        out.append(_found("model_needs_season", "model"))
     sp = _int(params.get("sp"))
     if sp and 2 * sp > rows:
         out.append(

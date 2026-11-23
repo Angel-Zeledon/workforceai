@@ -582,7 +582,8 @@
     "model_needs_more_rows": "Este algoritmo necesita más filas de las que hay. Añade filas, usa menos particiones o quita el algoritmo.",
     "model_params_incompatible": "Estos ajustes no se pueden combinar: {{reason}}. Cambia alguno o pon el algoritmo en Automático.",
     "model_nothing_to_learn": "Este algoritmo no encontró nada que aprender en estas columnas. Añade columnas relacionadas con el objetivo u otro algoritmo.",
-    "model_training_failed": "Este algoritmo no pudo aprender de estos datos. Prueba otros; los demás de esta ejecución no se ven afectados. Detalle: {{reason}}"
+    "model_training_failed": "Este algoritmo no pudo aprender de estos datos. Prueba otros; los demás de esta ejecución no se ven afectados. Detalle: {{reason}}",
+    "model_needs_season": "Este algoritmo repite la última temporada y esta serie no muestra ninguna. Usa otro o indica tú la duración de la temporada."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",
@@ -647,6 +648,7 @@
     "result_short_series": "Entrenado con solo {{rows}} puntos en el tiempo: toma el pronóstico como orientativo.",
     "result_forecast_not_finite": "El pronóstico contiene valores que no son números. No lo uses.",
     "result_forecast_extreme": "El pronóstico se sale mucho de todo lo que hizo la serie. No lo uses sin revisarlo.",
-    "result_constant_series": "La serie nunca cambia, así que un resultado perfecto no dice nada."
+    "result_constant_series": "La serie nunca cambia, así que un resultado perfecto no dice nada.",
+    "model_needs_season": "Repite la última temporada y esta serie no muestra ninguna."
   }
 }
