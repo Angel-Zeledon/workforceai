@@ -174,6 +174,7 @@ export function ExperimentTemplates() {
 }
 
 /** Parses the setup-params box: a JSON object, or `null` when it is not one. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function parseSetupParams(text: string): Record<string, unknown> | null {
   try {
     const v: unknown = JSON.parse(text);
