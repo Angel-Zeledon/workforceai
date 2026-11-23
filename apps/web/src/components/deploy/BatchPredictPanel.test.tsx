@@ -104,7 +104,7 @@ describe('BatchPredictPanel', () => {
     render(wrap(<BatchPredictPanel deploymentId="d-1" active pollMs={10} />));
 
     await pickAndRun(user);
-    expect(createMock).toHaveBeenCalledWith('d-1', expect.any(File), { ignoreExtraColumns: false }, expect.any(Function));
+    expect(createMock).toHaveBeenCalledWith('d-1', expect.any(File), { ignoreExtraColumns: true }, expect.any(Function));
 
     // While queued / running there is no made-up percentage. (findBy asserts it rendered; with a
     // 10 ms poll the row can already be replaced by the result before a follow-up expect runs.)
@@ -144,6 +144,39 @@ describe('BatchPredictPanel', () => {
     const steps = screen.getByRole('list', { name: /progress/i });
     expect(within(steps).getByText('(failed)')).toBeInTheDocument();
     expect(within(steps).getAllByText('(completed)')).toHaveLength(1);
+  });
+
+  it('lists the ignored columns after the job and keeps the strict choice', async () => {
+    const user = userEvent.setup();
+    createMock.mockResolvedValue(job());
+    getMock.mockResolvedValue(
+      job({
+        status: 'succeeded',
+        n_rows: 3,
+        output_filename: 'o.csv',
+        download_url: '/x',
+        ignored_columns: ['customer_id', 'notes'],
+      }),
+    );
+    render(wrap(<BatchPredictPanel deploymentId="d-1" active pollMs={10} />));
+    expect(screen.getByRole('checkbox', { name: /ignore extra columns/i })).toBeChecked();
+    await pickAndRun(user);
+    expect(await screen.findByText(/Ignored 2 columns the model does not use/)).toBeInTheDocument();
+    expect(screen.getByText('customer_id')).toBeInTheDocument();
+    expect(screen.getByText('notes')).toBeInTheDocument();
+  });
+
+  it('sends the strict choice when the box is unticked', async () => {
+    const user = userEvent.setup();
+    createMock.mockResolvedValue(job());
+    getMock.mockResolvedValue(job({ status: 'succeeded', n_rows: 1, download_url: '/x' }));
+    render(wrap(<BatchPredictPanel deploymentId="d-1" active pollMs={10} />));
+    await user.click(screen.getByRole('checkbox', { name: /ignore extra columns/i }));
+    await pickAndRun(user);
+    expect(createMock).toHaveBeenCalledWith('d-1', expect.any(File), { ignoreExtraColumns: false }, expect.any(Function));
+    // An API without ignored_columns shows no ignored-columns note.
+    expect(await screen.findByText('1 row predicted')).toBeInTheDocument();
+    expect(screen.queryByText(/Ignored \d+ column/)).toBeNull();
   });
 
   it('offers a one-click rerun when only extra columns are the problem', async () => {

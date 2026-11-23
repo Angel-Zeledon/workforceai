@@ -314,7 +314,41 @@
     "editColumns": "Edit columns",
     "editColumnsAria": "Edit columns for {{step}}",
     "dismiss": "Dismiss",
-    "dismissAria": "Dismiss {{step}}"
+    "dismissAria": "Dismiss {{step}}",
+    "rule": {
+      "dropConstantColumns": "Drop constant columns",
+      "dropIdLikeColumns": "Drop ID-like columns",
+      "dropHighlyCorrelatedColumns": "Remove highly correlated columns",
+      "imputeNumeric": "Impute missing numeric values",
+      "imputeCategorical": "Impute missing categorical values",
+      "oneHotLowCardinality": "One-hot encode low-cardinality columns",
+      "frequencyHighCardinality": "Frequency-encode high-cardinality columns",
+      "robustScalerOutliers": "Robust scaling for outlier-heavy columns",
+      "standardScalerNormal": "Standard scaling for near-normal columns",
+      "pcaManyVariables": "Reduce dimensionality with PCA"
+    },
+    "item": {
+      "missing": "{{name}} ({{missing}} missing, {{pct}}%)",
+      "categories": "{{name}} ({{unique}} categories)",
+      "unique": "{{name}} ({{unique}} unique values)",
+      "outliers": "{{name}} ({{outliers}} outliers, {{pct}}% of rows)",
+      "normal": "{{name}} (skew={{skew}}, kurtosis={{kurtosis}})",
+      "pair": "{{a}}~{{b}} (r={{r}})"
+    },
+    "reason": {
+      "dropConstantColumns_one": "{{columns}} is constant (only 1 unique value) — it carries no predictive signal; dropping it before training is recommended.",
+      "dropConstantColumns_other": "{{columns}} are constant (only 1 unique value) — they carry no predictive signal; dropping them before training is recommended.",
+      "dropIdLikeColumns_one": "{{columns}} has a unique value per row (likely an ID column) — it does not generalise; dropping it before training is recommended.",
+      "dropIdLikeColumns_other": "{{columns}} have a unique value per row (likely ID columns) — they do not generalise; dropping them before training is recommended.",
+      "dropHighlyCorrelatedColumns": "Highly correlated columns: {{details}} (threshold {{threshold}}) — dropping one of each pair is recommended to reduce redundancy.",
+      "imputeNumeric": "{{details}} — median imputation (robust to outliers and skew) is recommended for numeric columns with missing values.",
+      "imputeCategorical": "{{details}} — most-frequent-value imputation is recommended for categorical columns with missing values.",
+      "oneHotLowCardinality": "{{details}} — low cardinality (<= {{max}} categories); One-Hot Encoding recommended.",
+      "frequencyHighCardinality": "{{details}} — high cardinality (> {{min}} unique values); One-Hot Encoding would explode the column count, Frequency Encoding recommended.",
+      "robustScalerOutliers": "{{details}} — many outliers (threshold {{threshold}}% of rows); RobustScaler recommended instead of StandardScaler.",
+      "standardScalerNormal": "{{details}} — approximately normal distribution (skew and kurtosis close to 0); StandardScaler recommended.",
+      "pcaManyVariables": "The dataset has {{total}} columns ({{numeric}} numeric) — PCA recommended to reduce dimensionality to {{components}} components."
+    }
   },
   "trialActions": {
     "tuneTitle": "Tune {{model}}",
@@ -723,6 +757,8 @@
     "stackContribution": "Stack contribution",
     "beatBest": "Beat best base by {{delta}}",
     "trailsBest": "Trails best base by {{delta}}",
+    "lowerIsBetter": "Lower is better: the smallest bar wins.",
+    "higherIsBetter": "Higher is better: the longest bar wins.",
     "from": {
       "tuned": "Tuned from",
       "ensembled": "Ensembled from",

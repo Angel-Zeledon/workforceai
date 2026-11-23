@@ -25,6 +25,7 @@ failures, is a ``RetrainDecision`` row with a human-readable ``reason``.
 from __future__ import annotations
 
 import logging
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -255,6 +256,67 @@ def pick_primary_metric(configured: str | None, current: dict[str, Any] | None) 
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+_N = r"-?[0-9][0-9.]*(?:e[+-]?[0-9]+)?"
+#: (code, regex over ``RetrainDecision.reason``). First match wins.
+_REASON_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+    (code, re.compile(rx, re.DOTALL))
+    for code, rx in (
+        ("retrain_in_flight", r"^A previous retrain \(run (?P<run_id>[^)]+)\) is still running\.$"),
+        ("retrain_waiting_for_stop", r"^The timed-out retrain run (?P<run_id>\S+) has not stopped"),
+        ("retrain_external", r"^External deployments are served outside Studio"),
+        ("retrain_no_pipeline", r"^The deployment has no current pipeline"),
+        ("retrain_no_recipe", r"^No Pipeline Studio recipe found"),
+        (
+            "retrain_no_dataset",
+            r"^Pipeline ['\"]?(?P<name>.+?)['\"]? has no dataset to train on\.$",
+        ),
+        ("retrain_start_failed", r"^Could not start the retrain run: (?P<detail>.*)$"),
+        (
+            "retrain_timed_out",
+            r"^Timed out: the retrain run did not finish within (?P<hours>\S+) h;",
+        ),
+        ("retrain_decide_timed_out", r"^Timed out while deciding"),
+        ("retrain_decision_failed", r"^Decision step failed: (?P<error>.*)$"),
+        ("retrain_run_missing", r"^The retrain run no longer exists\.$"),
+        ("retrain_run_ended", r"^The retrain run (?P<run_status>\w+)(?:: (?P<detail>.*?))?\.$"),
+        ("retrain_deployment_missing", r"^The deployment no longer exists\.$"),
+        ("retrain_no_candidate", r"^The retrain run produced no usable"),
+        ("retrain_no_current_metrics", r"^The current model has no recorded metrics"),
+        ("retrain_metric_missing", r"^(?P<metric>\S+) is not recorded for the current model"),
+        ("retrain_no_candidate_metric", r"^No retrained candidate reported (?P<metric>\S+);"),
+        (
+            "retrain_promoted",
+            rf"^Candidate (?P<metric>\S+) (?P<candidate>{_N}) beats current (?P<current>{_N}) "
+            rf"by (?P<improvement>{_N}) \((?P<direction>higher|lower) is better; "
+            rf"required margin (?P<margin>{_N})\)\. "
+            r"Deployment now serves (?P<name>.+) v(?P<version>\d+)\.$",
+        ),
+        (
+            "retrain_kept",
+            rf"^Candidate (?P<metric>\S+) (?P<candidate>{_N}) vs current (?P<current>{_N}): "
+            rf"improvement (?P<improvement>{_N}) does not reach the required margin "
+            rf"(?P<margin>{_N}) \((?P<direction>higher|lower) is better\)",
+        ),
+    )
+)
+
+
+def classify_decision_reason(reason: str | None) -> tuple[str | None, dict[str, Any]]:
+    """Stable ``(code, params)`` for a decision's English ``reason``, else ``(None, {})``.
+
+    The web app shows a translated sentence for the code
+    (``monitoring:retrain.reasons.*``) and keeps ``reason`` as the technical
+    text. Codes are ``retrain_*``; params hold the values the sentence needs
+    (run ids, metric name, numbers as printed in the reason).
+    """
+    text = (reason or "").strip()
+    for code, rx in _REASON_PATTERNS:
+        m = rx.match(text)
+        if m is not None:
+            return code, {k: v for k, v in m.groupdict().items() if v is not None}
+    return None, {}
 
 
 def _settle(db: Session, decision: RetrainDecision, status: str, reason: str) -> RetrainDecision:

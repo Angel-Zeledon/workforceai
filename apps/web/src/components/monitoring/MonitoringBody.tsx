@@ -20,7 +20,10 @@ import type { AlertComparator, AlertDestination, AlertRule } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Pagination } from '@/components/ui/Pagination';
+import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { Switch } from '@/components/ui/Switch';
+import { ConfirmDeleteDialog } from '@/components/automation/ConfirmDeleteDialog';
+import { PLOT_COLORS, usePlotlyTheme } from '@/hooks/usePlotlyTheme';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime, formatDecimal } from '@/i18n/format';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
@@ -62,6 +65,7 @@ export function MonitoringBody({ wsId }: { wsId: string }) {
   const { canWrite } = useWorkspaceAccess(wsId);
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedDeployment, setSelectedDeployment] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<AlertRule | null>(null);
 
   const deployments = useQuery({
     queryKey: ['deployments', wsId],
@@ -84,6 +88,7 @@ export function MonitoringBody({ wsId }: { wsId: string }) {
   const remove = useMutation({
     mutationFn: (id: string) => monitoringApi.deleteRule(id),
     onSettled: refreshRules,
+    onSuccess: () => setDeleting(null),
   });
 
   const [pageRaw, setPage] = useState(0);
@@ -117,9 +122,9 @@ export function MonitoringBody({ wsId }: { wsId: string }) {
             <p className="text-[13px] text-ink-500">{t('states.loading', { ns: 'common' })}</p>
           )}
           {rules.error && <p className="error">{errorMessage(rules.error)}</p>}
-          {(toggle.error || remove.error) && (
+          {toggle.error && (
             <p className="error" role="alert">
-              {errorMessage(toggle.error ?? remove.error)}
+              {errorMessage(toggle.error)}
             </p>
           )}
           {rules.data && rules.data.length === 0 && (
@@ -142,7 +147,8 @@ export function MonitoringBody({ wsId }: { wsId: string }) {
                     canWrite={canWrite}
                     onToggle={() => toggle.mutate(r)}
                     onDelete={() => {
-                      if (window.confirm(t('rules.deleteConfirm', { name: r.name }))) remove.mutate(r.id);
+                      remove.reset();
+                      setDeleting(r);
                     }}
                   />
                 ))}
@@ -189,6 +195,18 @@ export function MonitoringBody({ wsId }: { wsId: string }) {
           )}
         </Card>
       </div>
+
+      <ConfirmDeleteDialog
+        open={deleting !== null}
+        title={t('rules.deleteTitle')}
+        body={t('rules.deleteConfirm', { name: deleting?.name })}
+        confirmLabel={t('actions.delete', { ns: 'common' })}
+        pendingLabel={t('rules.deleting')}
+        pending={remove.isPending}
+        error={remove.error}
+        onConfirm={() => deleting && remove.mutate(deleting.id)}
+        onClose={() => setDeleting(null)}
+      />
 
       <NewRuleDialog
         open={createOpen}
@@ -260,9 +278,10 @@ function RuleRow({
           </p>
         )}
         {rule.last_error && (
-          <p className="mt-0.5 break-words text-[12px] text-danger-700 dark:text-danger-500">
-            {rule.last_error}
-          </p>
+          <details className="mt-0.5 text-[12px] text-danger-700 dark:text-danger-500">
+            <summary className="cursor-pointer">{t('rules.deliveryFailed')}</summary>
+            <code className="mt-0.5 block break-words font-mono text-[11px]">{rule.last_error}</code>
+          </details>
         )}
       </div>
       <div className="flex shrink-0 items-center gap-1">
@@ -290,6 +309,7 @@ function RuleRow({
 function MetricChart({ deploymentId }: { deploymentId: string }) {
   const { t } = useTranslation('monitoring');
   const [metric, setMetric] = useState('p95_latency_ms');
+  const plot = usePlotlyTheme();
   const series = useQuery({
     queryKey: ['metrics', deploymentId, metric],
     queryFn: () =>
@@ -313,7 +333,7 @@ function MetricChart({ deploymentId }: { deploymentId: string }) {
           mode: 'lines+markers' as const,
           x: points.map((p) => p.ts),
           y: points.map((p) => p.value),
-          line: { color: '#2563eb', width: 2 },
+          line: { color: PLOT_COLORS.primary, width: 2 },
           marker: { size: 4 },
           name: label,
         },
@@ -323,12 +343,12 @@ function MetricChart({ deploymentId }: { deploymentId: string }) {
         height: 260,
         paper_bgcolor: 'rgba(0,0,0,0)',
         plot_bgcolor: 'rgba(0,0,0,0)',
-        font: { color: '#71717a', size: 11 },
-        yaxis: { title: { text: label }, gridcolor: 'rgba(113,113,122,0.2)' },
-        xaxis: { gridcolor: 'rgba(113,113,122,0.2)' },
+        font: { color: plot.fontColor, size: 11, family: plot.fontFamily },
+        yaxis: { title: { text: label }, gridcolor: plot.gridColor, zerolinecolor: plot.gridColor },
+        xaxis: { gridcolor: plot.gridColor, zerolinecolor: plot.gridColor },
       },
     };
-  }, [series.data, label]);
+  }, [series.data, label, plot]);
 
   // Text alternative for the chart (WCAG 1.1.1): metric, point count, range, latest value.
   const summary = useMemo(() => {
@@ -382,6 +402,30 @@ function MetricChart({ deploymentId }: { deploymentId: string }) {
   );
 }
 
+/** Destination config the API expects, or null when the field is empty or malformed. */
+function destinationConfigFor(
+  kind: AlertDestination,
+  raw: string,
+): Record<string, unknown> | null {
+  const value = raw.trim();
+  if (!value) return null;
+  if (kind === 'email') {
+    const to = value
+      .split(/[\s,;]+/)
+      .map((v) => v.trim())
+      .filter(Boolean);
+    const ok = to.length > 0 && to.every((a) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a));
+    return ok ? { to } : null;
+  }
+  try {
+    const u = new URL(value);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+  } catch {
+    return null;
+  }
+  return kind === 'slack' ? { webhook_url: value } : { url: value };
+}
+
 function NewRuleDialog({
   open,
   onClose,
@@ -403,40 +447,66 @@ function NewRuleDialog({
   const [windowSec, setWindowSec] = useState('300');
   const [deploymentId, setDeploymentId] = useState('');
   const [destinationKind, setDestinationKind] = useState<AlertDestination>('slack');
-  const [destinationConfig, setDestinationConfig] = useState(
-    '{"webhook_url":"https://hooks.slack.com/services/..."}',
-  );
-  const [configError, setConfigError] = useState<string | null>(null);
+  const [destinationValue, setDestinationValue] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const reset = () => {
+    setName('');
+    setMetric('p95_latency_ms');
+    setComparator('gt');
+    setThreshold('500');
+    setWindowSec('300');
+    setDeploymentId('');
+    setDestinationKind('slack');
+    setDestinationValue('');
+    setFormError(null);
+    save.reset();
+  };
+  const close = () => {
+    reset();
+    onClose();
+  };
 
   const save = useMutation({
-    mutationFn: (config: Record<string, unknown>) =>
+    mutationFn: (body: { threshold: number; window: number; config: Record<string, unknown> }) =>
       monitoringApi.createRule(wsId, {
-        name,
-        metric,
+        name: name.trim(),
+        metric: metric.trim(),
         comparator,
-        threshold: Number(threshold),
-        window_seconds: Number(windowSec),
+        threshold: body.threshold,
+        window_seconds: body.window,
         deployment_id: deploymentId || null,
         destination_kind: destinationKind,
-        destination_config: config,
+        destination_config: body.config,
       }),
-    onSuccess: onSaved,
+    onSuccess: () => {
+      reset();
+      onSaved();
+    },
   });
 
   const submit = () => {
-    let config: Record<string, unknown>;
-    try {
-      config = JSON.parse(destinationConfig || '{}') as Record<string, unknown>;
-    } catch {
-      setConfigError(t('rules.configInvalid'));
+    const thresholdNum = threshold.trim() === '' ? NaN : Number(threshold);
+    if (!Number.isFinite(thresholdNum)) {
+      setFormError(t('rules.thresholdInvalid'));
       return;
     }
-    setConfigError(null);
-    save.mutate(config);
+    const windowNum = windowSec.trim() === '' ? NaN : Number(windowSec);
+    if (!Number.isInteger(windowNum) || windowNum <= 0) {
+      setFormError(t('rules.windowInvalid'));
+      return;
+    }
+    const config = destinationConfigFor(destinationKind, destinationValue);
+    if (!config) {
+      setFormError(t(`rules.destinationInvalid.${destinationKind}`));
+      return;
+    }
+    setFormError(null);
+    save.mutate({ threshold: thresholdNum, window: windowNum, config });
   };
 
   return (
-    <Dialog open={open} onClose={onClose} title={t('rules.newTitle')} size="md">
+    <Dialog open={open} onClose={close} title={t('rules.newTitle')} size="md">
       <div className="space-y-3">
         <label className="field">
           <span className="muted small">{t('fields.name', { ns: 'common' })}</span>
@@ -449,7 +519,10 @@ function NewRuleDialog({
         </label>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <label className="field">
-            <span className="muted small">{t('rules.metricLabel')}</span>
+            <span className="muted small inline-flex items-center gap-1">
+              {t('rules.metricLabel')}
+              <InfoTooltip label={t('rules.help.metricAria')}>{t('rules.help.metric')}</InfoTooltip>
+            </span>
             {/* Free text (the server accepts any metric key); the list suggests the common ones. */}
             <input
               className="input w-full font-mono text-[12.5px]"
@@ -466,7 +539,10 @@ function NewRuleDialog({
             </datalist>
           </label>
           <label className="field">
-            <span className="muted small">{t('rules.comparatorLabel')}</span>
+            <span className="muted small inline-flex items-center gap-1">
+              {t('rules.comparatorLabel')}
+              <InfoTooltip label={t('rules.help.comparatorAria')}>{t('rules.help.comparator')}</InfoTooltip>
+            </span>
             <select
               className="input w-full"
               value={comparator}
@@ -480,7 +556,10 @@ function NewRuleDialog({
             </select>
           </label>
           <label className="field">
-            <span className="muted small">{t('rules.thresholdLabel')}</span>
+            <span className="muted small inline-flex items-center gap-1">
+              {t('rules.thresholdLabel')}
+              <InfoTooltip label={t('rules.help.thresholdAria')}>{t('rules.help.threshold')}</InfoTooltip>
+            </span>
             <input
               className="input w-full"
               value={threshold}
@@ -491,7 +570,10 @@ function NewRuleDialog({
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <label className="field">
-            <span className="muted small">{t('rules.windowLabel')}</span>
+            <span className="muted small inline-flex items-center gap-1">
+              {t('rules.windowLabel')}
+              <InfoTooltip label={t('rules.help.windowAria')}>{t('rules.help.window')}</InfoTooltip>
+            </span>
             <input
               className="input w-full"
               value={windowSec}
@@ -530,21 +612,29 @@ function NewRuleDialog({
           </select>
         </label>
         <label className="field">
-          <span className="muted small">{t('rules.destinationConfigLabel')}</span>
-          <textarea
-            className="input w-full font-mono text-xs"
-            rows={3}
-            value={destinationConfig}
-            onChange={(e) => setDestinationConfig(e.target.value)}
+          <span className="muted small inline-flex items-center gap-1">
+            {t(`rules.destinationValueLabel.${destinationKind}`)}
+            <InfoTooltip label={t('rules.help.destinationAria')}>
+              {t(`rules.help.destinationValue.${destinationKind}`)}
+            </InfoTooltip>
+          </span>
+          <input
+            className="input w-full"
+            type={destinationKind === 'email' ? 'text' : 'url'}
+            inputMode={destinationKind === 'email' ? 'email' : 'url'}
+            autoComplete="off"
+            value={destinationValue}
+            onChange={(e) => setDestinationValue(e.target.value)}
+            placeholder={t(`rules.destinationPlaceholder.${destinationKind}`)}
           />
         </label>
-        {(configError || save.error) && (
+        {(formError || save.error) && (
           <p className="error" role="alert">
-            {configError ?? errorMessage(save.error)}
+            {formError ?? errorMessage(save.error)}
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <Button onClick={onClose}>{t('actions.cancel', { ns: 'common' })}</Button>
+          <Button onClick={close}>{t('actions.cancel', { ns: 'common' })}</Button>
           <Button
             variant="primary"
             disabled={!name.trim() || save.isPending}

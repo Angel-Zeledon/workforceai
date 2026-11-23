@@ -276,6 +276,8 @@ def check_drift_now(
         "report": _serialise_report(report).model_dump(mode="json") if report else None,
         "alert": serialise_alert(open_alert, _label(db, dep)) if open_alert else None,
         "message": None if report else result.reason,
+        "message_code": None if report else result.reason_code,
+        "message_params": {} if report else result.reason_params,
     }
 
 

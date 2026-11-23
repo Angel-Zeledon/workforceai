@@ -170,6 +170,7 @@ export function useRunResults(runId: string) {
     items,
     metricKeys,
     primary,
+    engineMetric: ranking.engineMetric ?? null,
     byServerRank,
     best,
     ranked,

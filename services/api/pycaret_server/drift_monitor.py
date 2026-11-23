@@ -180,6 +180,11 @@ class DriftCheckResult:
 
     report: DriftReport | None
     reason: str | None = None
+    #: Stable code for ``reason`` (the web app shows a translated sentence for
+    #: it): ``drift_not_enough_logs``, ``drift_no_monitorable_feature`` or
+    #: ``drift_too_few_values``. ``reason`` stays the English text.
+    reason_code: str | None = None
+    reason_params: dict[str, Any] = field(default_factory=dict)
 
 
 def min_logs_for_check(cfg: DriftConfig) -> int:
@@ -238,6 +243,11 @@ def check_drift(db: Session, deployment_id: str, user_id: str | None) -> DriftCh
         f"({cfg.min_samples} values per feature on each side). Nothing was recorded."
     )
 
+    not_enough_code = (
+        "drift_not_enough_logs",
+        {"total": total, "needed": min_logs_for_check(cfg), "min_samples": cfg.min_samples},
+    )
+
     reference: dict[str, list[Any]] | None = None
     current_logs: list[PredictionLog] = []
     window_start = live_since or datetime.now(UTC)
@@ -279,11 +289,11 @@ def check_drift(db: Session, deployment_id: str, user_id: str | None) -> DriftCh
             deployment_id,
             total,
         )
-        return DriftCheckResult(None, not_enough)
+        return DriftCheckResult(None, not_enough, *not_enough_code)
 
     current = _flatten_request_samples(current_logs)
     if not current:
-        return DriftCheckResult(None, not_enough)
+        return DriftCheckResult(None, not_enough, *not_enough_code)
 
     feature_drift: dict[str, dict[str, Any]] = {}
     scores: list[float] = []
@@ -353,6 +363,8 @@ def check_drift(db: Session, deployment_id: str, user_id: str | None) -> DriftCh
                 f"No feature can be scored: {unmonitored} feature(s) have no level with "
                 f"{MIN_LEVEL_SHARE:.0%} of the reference values, so PSI cannot monitor "
                 "them. Nothing was recorded.",
+                "drift_no_monitorable_feature",
+                {"unmonitored": unmonitored, "min_share": round(MIN_LEVEL_SHARE * 100)},
             )
         not_monitored = (
             f" {unmonitored} other feature(s) are not monitored (no level with "
@@ -365,6 +377,14 @@ def check_drift(db: Session, deployment_id: str, user_id: str | None) -> DriftCh
             f"No feature has {cfg.min_samples} values on both sides yet: {short} "
             f"feature(s) below the minimum after {total} logged predictions since this "
             f"model went live.{not_monitored} Nothing was recorded.",
+            "drift_too_few_values",
+            {
+                "min_samples": cfg.min_samples,
+                "short": short,
+                "total": total,
+                "unmonitored": unmonitored,
+                "min_share": round(MIN_LEVEL_SHARE * 100),
+            },
         )
 
     drift_score = round(sum(scores) / len(scores), 4)

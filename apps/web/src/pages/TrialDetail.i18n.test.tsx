@@ -310,4 +310,25 @@ describe('no raw literals: trial detail', () => {
     await screen.findByText(pseudo('Blend contribution'));
     expectNoRawLiterals(document.body, { allow: DATA });
   });
+
+  it('a blended regression trial that lowers the error beats its bases', async () => {
+    api.trials.mockResolvedValue({
+      run_id: 'r1',
+      items: [
+        { id: 't1', model_id: 'lr', rank: 2, is_best: false, metrics: { MAE: 2 } },
+        { id: 't2', model_id: 'rf', rank: 3, is_best: false, metrics: { MAE: 3 } },
+      ],
+    });
+    renderAt({
+      ...TRIAL,
+      kind: 'blended',
+      task: 'regression',
+      metrics: { MAE: 1 },
+      parent_trial_ids: ['t1', 't2'],
+      run_snapshot: { task: 'regression' },
+    });
+    await screen.findByText(pseudo('Blend contribution'));
+    await screen.findByText(pseudo('Beat best base by 1.0000'));
+    await screen.findByText(pseudo('Lower is better: the smallest bar wins.'));
+  });
 });

@@ -580,6 +580,8 @@ def test_features_below_min_samples_are_not_scored(client, fired):
     assert body["report"] is None and body["alert"] is None and fired == []
     assert "No feature has 500 values" in body["message"]
     assert "Nothing was recorded" in body["message"]
+    assert body["message_code"] == "drift_too_few_values"
+    assert body["message_params"]["min_samples"] == 500
 
     sched_id = _settings(client, tok, dep)["schedule_id"]
     run_drift_monitor(job_id=sched_id)
@@ -770,6 +772,8 @@ def test_check_with_only_unmonitorable_features_is_not_stored(client, fired):
     body = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok)).json()
     assert body["report"] is None
     assert "1 feature(s) have no level with 5% of the reference" in body["message"]
+    assert body["message_code"] == "drift_no_monitorable_feature"
+    assert body["message_params"] == {"unmonitored": 1, "min_share": 5}
 
 
 def test_drift_check_route_runs_off_the_event_loop():
@@ -1540,3 +1544,48 @@ def test_unknown_metric_message_names_the_engine_catalogue_fallback(client):
     detail = r.json()["detail"]
     assert "reports no metrics" in detail and "classification" in detail
     assert "Accuracy" in detail
+
+
+def test_retrain_decision_reasons_carry_stable_codes():
+    from pycaret_server.retraining import classify_decision_reason as c
+
+    assert c("A previous retrain (run r1) is still running.") == (
+        "retrain_in_flight",
+        {"run_id": "r1"},
+    )
+    assert c("External deployments are served outside Studio, so x")[0] == "retrain_external"
+    assert c("Pipeline 'iris' has no dataset to train on.") == (
+        "retrain_no_dataset",
+        {"name": "iris"},
+    )
+    assert c("The retrain run failed: boom.") == (
+        "retrain_run_ended",
+        {"run_status": "failed", "detail": "boom"},
+    )
+    assert c("The retrain run cancelled.") == ("retrain_run_ended", {"run_status": "cancelled"})
+    code, params = c(
+        "Candidate accuracy 0.9500 beats current 0.9000 by 0.0500 "
+        "(higher is better; required margin 0.0100). Deployment now serves iris v3."
+    )
+    assert code == "retrain_promoted"
+    assert params == {
+        "metric": "accuracy",
+        "candidate": "0.9500",
+        "current": "0.9000",
+        "improvement": "0.0500",
+        "direction": "higher",
+        "margin": "0.0100",
+        "name": "iris",
+        "version": "3",
+    }
+    code, params = c(
+        "Candidate rmse 1.2000 vs current 1.1000: improvement -0.1000 does not reach the "
+        "required margin 0.0500 (lower is better); kept the current model."
+    )
+    assert code == "retrain_kept" and params["improvement"] == "-0.1000"
+    assert c("Timed out: the retrain run did not finish within 6 h; kept the current model.") == (
+        "retrain_timed_out",
+        {"hours": "6"},
+    )
+    assert c("something new") == (None, {})
+    assert c(None) == (None, {})

@@ -125,4 +125,20 @@ describe('<DriftReportsCard>', () => {
     ).toBeInTheDocument();
     expect(createMock).not.toHaveBeenCalled();
   });
+
+  it('hides Record snapshot for read-only roles', async () => {
+    listMock.mockResolvedValue([REPORT]);
+    render(wrap(<DriftReportsCard deploymentId="d-1" canWrite={false} />));
+    await screen.findByText(/moderate/i);
+    expect(screen.queryByRole('button', { name: /record snapshot/i })).not.toBeInTheDocument();
+  });
+
+  it('paginates a long report list', async () => {
+    listMock.mockResolvedValue(
+      Array.from({ length: 25 }, (_, n) => ({ ...REPORT, id: `r-${n}` })),
+    );
+    render(wrap(<DriftReportsCard deploymentId="d-1" />));
+    await screen.findAllByRole('button', { name: /analy[sz]e/i });
+    expect(screen.getAllByRole('button', { name: /analy[sz]e/i })).toHaveLength(20);
+  });
 });

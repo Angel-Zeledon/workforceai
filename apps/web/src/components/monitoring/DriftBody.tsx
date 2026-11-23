@@ -24,6 +24,7 @@ import {
 import { deploymentsApi, driftApi } from '@/api/endpoints';
 import type { DriftKind, DriftReportRead } from '@/api/types';
 import { StatusChip, type ChipTone } from '@/components/deploy/StatusChip';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { DriftAlertList } from '@/components/monitoring/DriftAlertsPanel';
 import { Card } from '@/components/ui/Card';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
@@ -101,6 +102,7 @@ function SeverityBadge({ s }: { s: Severity }) {
 /** Workspace drift overview. Shared by the Deployments "Health" tab and the legacy /drift page. */
 export function DriftBody({ wsId }: { wsId: string }) {
   const { t } = useTranslation('monitoring');
+  const { canWrite } = useWorkspaceAccess(wsId);
   const [q, setQ] = useState('');
   const [filterSev, setFilterSev] = useState<'all' | Severity>('all');
   const [pageRaw, setPage] = useState(0);
@@ -190,7 +192,7 @@ export function DriftBody({ wsId }: { wsId: string }) {
         ))}
       </dl>
 
-      <DriftAlertList workspaceId={wsId} />
+      <DriftAlertList workspaceId={wsId} canWrite={canWrite} />
 
       <Card
         header={

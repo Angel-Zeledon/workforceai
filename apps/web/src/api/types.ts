@@ -906,6 +906,8 @@ export interface BatchJob {
   error: string | null;
   error_details: BatchJobErrorDetails | null;
   warnings: string[];
+  /** Extra columns the model does not use, dropped from the prediction (absent on older APIs). */
+  ignored_columns?: string[];
   started_at: string | null;
   finished_at: string | null;
   created_at: string;
@@ -1197,6 +1199,9 @@ export interface DriftCheckResult {
   report: DriftReportRead | null;
   alert: DriftAlert | null;
   message: string | null;
+  /** Stable code for `message` (`monitoring:alerts.reasons.*`). */
+  message_code?: string | null;
+  message_params?: Record<string, string | number> | null;
 }
 
 export interface PipelineRef {
@@ -1268,6 +1273,9 @@ export interface RetrainDecision {
   dataset_id: string | null;
   dataset_version: number | null;
   reason: string | null;
+  /** Stable code for `reason` (`monitoring:retrain.reasons.*`). */
+  reason_code?: string | null;
+  reason_params?: Record<string, string> | null;
   created_at: string | null;
   decided_at: string | null;
 }
@@ -1618,6 +1626,9 @@ export interface StepRecommendation {
   step: PipelineSpecStep;
   rule: string;
   reasoning: string;
+  /** Stable code (== `rule`) + params to localise `reasoning`; absent on older servers. */
+  reason_code?: string;
+  reason_params?: Record<string, unknown>;
 }
 
 /** `GET /data-sources/:id/recommendations` response — matches the server's

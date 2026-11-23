@@ -35,7 +35,7 @@ export function MonitorTab({
   const { t } = useTranslation('deploy');
   const qc = useQueryClient();
   // Registering, rotating and deleting are writes: hidden for read-only roles.
-  const { canWrite } = useWorkspaceAccess(workspaceId);
+  const { canWrite, isAdmin } = useWorkspaceAccess(workspaceId);
   const listKey = ['external-deployments', workspaceId];
   const list = useQuery({
     queryKey: listKey,
@@ -285,7 +285,7 @@ PYCARET_MONITOR_KEY=${t('monitorTab.keyPlaceholder')}`}
         title={t('monitorTab.driftAlertsTitle', { name: driftFor?.name ?? '' })}
         size="lg"
       >
-        {driftFor && <DriftAlertsPanel deploymentId={driftFor.deployment_id} />}
+        {driftFor && <DriftAlertsPanel deploymentId={driftFor.deployment_id} canWrite={canWrite} canAdmin={isAdmin} />}
       </Dialog>
 
       <Dialog

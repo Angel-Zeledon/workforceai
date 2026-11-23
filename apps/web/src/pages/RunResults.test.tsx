@@ -18,6 +18,10 @@ vi.mock('@/api/endpoints', () => ({
 }));
 // Plotly needs canvas / createObjectURL, which jsdom lacks; charts are not under test here.
 vi.mock('react-plotly.js', () => ({ default: () => null }));
+// Project editors only: picking models to combine is an editor action.
+vi.mock('@/hooks/useProjectAccess', () => ({
+  useProjectAccess: () => ({ canEdit: true, canManage: true, loading: false, access: undefined }),
+}));
 
 import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/endpoints';
 import { RunLeaderboard } from './RunResults';
