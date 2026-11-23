@@ -22,9 +22,10 @@ previous version stays one click away. Every outcome, including skips and
 failures, is a ``RetrainDecision`` row with a human-readable ``reason``.
 """
 
-from __future__ import math
+from __future__ import annotations
 
 import logging
+import math
 import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
