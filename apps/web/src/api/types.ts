@@ -1624,6 +1624,9 @@ export interface StepRecommendation {
   step: PipelineSpecStep;
   rule: string;
   reasoning: string;
+  /** Stable code (== `rule`) + params to localise `reasoning`; absent on older servers. */
+  reason_code?: string;
+  reason_params?: Record<string, unknown>;
 }
 
 /** `GET /data-sources/:id/recommendations` response — matches the server's

@@ -339,7 +339,7 @@ def test_every_recommendation_has_reasoning_and_step_shape():
     recs = recommend_steps(profile)
     assert recs, "expected at least one recommendation"
     for rec in recs:
-        assert set(rec) == {"step", "rule", "reasoning"}
+        assert set(rec) == {"step", "rule", "reasoning", "reason_code", "reason_params"}
         step = rec["step"]
         assert set(step) == {"id", "type", "columns", "params", "enabled"}
         assert isinstance(step["id"], str) and step["id"]
@@ -607,3 +607,65 @@ def test_pipeline_order_drops_before_impute_before_encode_before_scale_before_pc
     assert idx("one_hot_low_cardinality") < idx("robust_scaler_outliers")
     assert idx("frequency_high_cardinality") < idx("standard_scaler_normal")
     assert idx("robust_scaler_outliers") < idx("pca_many_variables")
+
+
+# ------------------------------------------------------- localisable reasons
+
+
+def _every_rule_profile() -> dict:
+    columns = [
+        _col("const", kind="categorical", is_constant=True),
+        _col("uid", is_id_like=True),
+        _col("inc", missing=5, stats=_numeric_stats(outliers_iqr=40)),
+        _col("age", missing=2, stats=_numeric_stats(skew=0.1, kurtosis=0.1)),
+        _col("color", kind="categorical", unique=4, missing=3),
+        _col("city", kind="categorical", unique=500),
+    ] + [
+        _col(f"f{i}", stats=_numeric_stats(outliers_iqr=1, skew=5, kurtosis=9)) for i in range(120)
+    ]
+    corr = {"columns": ["inc", "age"], "matrix": [[1.0, 0.99], [0.99, 1.0]]}
+    return _profile(columns, n_rows=500, correlations=corr)
+
+
+def test_every_recommendation_carries_reason_code_and_params():
+    recs = recommend_steps(_every_rule_profile())
+    assert _rules(recs) == _ALL_RULES
+    for rec in recs:
+        assert rec["reason_code"] == rec["rule"]
+        assert isinstance(rec["reason_params"], dict) and rec["reason_params"]
+
+
+_ALL_RULES = {
+    "drop_constant_columns",
+    "drop_id_like_columns",
+    "drop_highly_correlated_columns",
+    "impute_numeric",
+    "impute_categorical",
+    "one_hot_low_cardinality",
+    "frequency_high_cardinality",
+    "robust_scaler_outliers",
+    "standard_scaler_normal",
+    "pca_many_variables",
+}
+
+
+def _camel(code: str) -> str:
+    head, *rest = code.split("_")
+    return head + "".join(p.title() for p in rest)
+
+
+def test_every_reason_code_has_en_and_es_strings():
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[3] / "apps" / "web" / "src" / "i18n" / "locales"
+    emitted = {r["reason_code"] for r in recommend_steps(_every_rule_profile())}
+    assert emitted == _ALL_RULES
+    for lang in ("en", "es"):
+        rec = json.loads((root / lang / "runs.json").read_text(encoding="utf-8"))["recommendations"]
+        for code in emitted:
+            key = _camel(code)
+            assert rec["reason"].get(key) or rec["reason"].get(key + "_other"), (
+                f"{lang}: missing reason.{key}"
+            )
+            assert rec["rule"].get(key), f"{lang}: missing rule.{key}"
