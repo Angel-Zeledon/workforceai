@@ -524,7 +524,9 @@
     "step_unknown_type": "Step {{step_id}}: unknown step type '{{step_type}}'.",
     "trial_metrics_empty": "The model could not be cross-validated, so it has no metrics. Check its parameters against the number of rows.",
     "trial_metrics_not_finite": "Every metric came out undefined ({{metrics}}). The data cannot support this model.",
-    "step_params_not_object": "Step {{step_id}} ({{step_type}}): the parameters must be an object of values."
+    "step_params_not_object": "Step {{step_id}} ({{step_type}}): the parameters must be an object of values.",
+    "pipeline_name_empty": "Give the pipeline a name.",
+    "pipeline_name_too_long": "The pipeline name is too long. Use at most {{max}} characters (it has {{length}})."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",
