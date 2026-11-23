@@ -31,6 +31,7 @@ const llmSettingsMock = vi.fn();
 const suggestPipelineMock = vi.fn();
 const recordDecisionMock = vi.fn();
 const previewStepMock = vi.fn();
+const accessMock = vi.fn();
 
 vi.mock('@/api/endpoints', () => ({
   pipelineSpecsApi: {
@@ -46,6 +47,7 @@ vi.mock('@/api/endpoints', () => ({
   },
   experimentsApi: { get: (projectId: string, id: string) => getExperimentMock(projectId, id) },
   pipelineStepsApi: { catalog: () => catalogMock() },
+  projectMembersApi: { access: (id: string) => accessMock(id) },
   describeApi: {
     models: (task: string) => modelsMock(task),
     metrics: (task: string) => metricsMock(task),
@@ -214,6 +216,7 @@ const RUN_STATS = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  accessMock.mockResolvedValue({ can_edit: true, can_manage: true });
   getSpecMock.mockResolvedValue(BASE_SPEC);
   getExperimentMock.mockResolvedValue({
     id: 'exp-1',
@@ -614,6 +617,10 @@ describe('<PipelineStudio>', () => {
     expect(await screen.findByTestId('training-chip')).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'same family' }));
+    // Navigation is stubbed here, so the page is still on the version it saved
+    // over: a push to the newer one is a move to another version and asks.
+    const leave = await screen.findByRole('button', { name: 'Leave without saving' }).catch(() => null);
+    if (leave) await user.click(leave);
     await waitFor(() => expect(getSpecMock).toHaveBeenCalledWith('spec-2'));
     expect(screen.getByTestId('training-chip')).toBeInTheDocument();
 
@@ -1059,6 +1066,21 @@ describe('<PipelineStudio> for a time-series pipeline', () => {
     expect(screen.getByText('Series to forecast')).toBeInTheDocument();
   });
 
+  it('an auto-detected date column is the date index too, as the server decides at save', async () => {
+    profileMock.mockResolvedValue({
+      ...(await profileMock()),
+      columns: [
+        { ...(await profileMock()).columns[0], name: 'day', dtype: 'datetime64[ns]', kind: 'datetime' },
+        (await profileMock()).columns[0],
+        (await profileMock()).columns[1],
+      ],
+    });
+    render(wrap());
+    expect(await screen.findByText(/It puts the series in order/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Choose a transformation for day' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Choose a transformation for age' })).toBeInTheDocument();
+  });
+
   it('validates with the target column included', async () => {
     validateSpecMock.mockResolvedValue({ valid: true, errors: [], remaining_columns: ['age'] });
     const user = userEvent.setup();
@@ -1067,5 +1089,25 @@ describe('<PipelineStudio> for a time-series pipeline', () => {
     await user.click(screen.getByRole('button', { name: 'Check without running' }));
     await waitFor(() => expect(validateSpecMock).toHaveBeenCalled());
     expect(validateSpecMock.mock.calls[0][1]).toEqual({ age: 'numeric', target: 'numeric' });
+  });
+});
+
+describe('<PipelineStudio> for a viewer', () => {
+  it('is read-only: no edits, no saving, no training', async () => {
+    accessMock.mockResolvedValue({ can_edit: false, can_manage: false });
+    const user = userEvent.setup();
+    render(wrap());
+    expect(await screen.findByTestId('read-only-note')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Choose a transformation for age' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save version' })).toBeDisabled();
+    await go(user, 'review');
+    expect(screen.getByRole('button', { name: /^Train/ })).toBeDisabled();
+    expect(screen.getByText('Only project editors can train.')).toBeInTheDocument();
+  });
+
+  it('an editor sees no read-only note', async () => {
+    render(wrap());
+    await screen.findByText('iris.csv');
+    expect(screen.queryByTestId('read-only-note')).toBeNull();
   });
 });
