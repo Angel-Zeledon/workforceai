@@ -133,3 +133,35 @@ def step_api_error(e: StepValidationError) -> ApiError:  # noqa: C901
         step_id=sid,
         message_=e.message,
     )
+
+
+def runtime_step_error(exc: Exception) -> Exception:
+    """A coded error for a data-dependent step failure sklearn reports as ValueError."""
+    if not isinstance(exc, ValueError):
+        return exc
+    text = str(exc)
+    if "No feature in X meets the variance threshold" in text:
+        return ApiError(
+            _UNPROCESSABLE,
+            "step_variance_removed_all",
+            "the low-variance step would remove every selected column",
+        )
+    if "Box-Cox transformation can only be applied to strictly positive" in text:
+        return ApiError(
+            _UNPROCESSABLE,
+            "step_boxcox_needs_positive",
+            "Box-Cox needs strictly positive values",
+        )
+    if "cannot be cast to the input data" in text:
+        return ApiError(
+            _UNPROCESSABLE,
+            "step_fill_value_type",
+            "the constant fill value does not fit the column's type",
+        )
+    if "Cannot convert non-finite values" in text:
+        return ApiError(
+            _UNPROCESSABLE,
+            "step_cast_needs_complete_values",
+            "cannot cast to a whole number while the column has missing values",
+        )
+    return exc

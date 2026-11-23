@@ -55,7 +55,11 @@ def _as_int(value: Any) -> int | None:
 
 
 def preflight_supervised(
-    df: pd.DataFrame, target: str | None, task: str, setup_params: dict[str, Any]
+    df: pd.DataFrame,
+    target: str | None,
+    task: str,
+    setup_params: dict[str, Any],
+    steps: list[Any] | None = None,
 ) -> Preflight:
     """Repair or refuse ``df`` for a classification / regression trial."""
     params = dict(setup_params)
@@ -63,6 +67,27 @@ def preflight_supervised(
         return Preflight(df, params)
     notes: list[dict[str, Any]] = []
     df = df.copy()
+
+    if len(df.columns) < 2:
+        raise ApiError(
+            _UNPROCESSABLE,
+            "data_no_features",
+            f"the dataset has no feature columns besides the target {target!r}",
+            target=target,
+        )
+    for step in steps or []:
+        if (
+            isinstance(step, dict)
+            and step.get("enabled", True)
+            and target in (step.get("columns") or [])
+        ):
+            raise ApiError(
+                _UNPROCESSABLE,
+                "step_column_is_target",
+                f"step {step.get('id')}: it selects the target column {target!r}",
+                step_id=str(step.get("id")),
+                column=target,
+            )
 
     # Infinite feature values: treat as missing (the imputers handle NaN).
     numeric = [c for c in df.select_dtypes(include="number").columns if c != target]

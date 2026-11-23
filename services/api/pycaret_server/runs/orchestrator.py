@@ -1139,7 +1139,13 @@ def _fit_experiment_from_payload(
         pipeline_spec_steps=payload.get("pipeline_spec_steps"),
     )
     df, target = get_orchestrator()._load_data(spec)  # noqa: SLF001
-    pre = preflight_supervised(df, target or spec.target, spec.task.value, spec.setup_params)
+    pre = preflight_supervised(
+        df,
+        target or spec.target,
+        spec.task.value,
+        spec.setup_params,
+        spec.pipeline_spec_steps,
+    )
     df, spec.setup_params, spec.preflight_notes = pre.df, pre.setup_params, pre.notes
     setup_params = dict(spec.setup_params)
     if spec.pipeline_spec_steps is not None:
@@ -1413,9 +1419,9 @@ def _failure_values(exc: Exception, trial: Trial) -> dict[str, Any]:
     """
     from pycaret.steps.compiler import StepValidationError
 
-    from pycaret_server.api.step_errors import step_api_error
+    from pycaret_server.api.step_errors import runtime_step_error, step_api_error
 
-    coded = step_api_error(exc) if isinstance(exc, StepValidationError) else exc
+    coded = step_api_error(exc) if isinstance(exc, StepValidationError) else runtime_step_error(exc)
     if isinstance(coded, ApiError):
         params = dict(trial.params or {})
         params["_error"] = {"code": coded.code, "params": coded.params}

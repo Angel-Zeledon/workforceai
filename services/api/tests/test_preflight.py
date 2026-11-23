@@ -113,3 +113,31 @@ def test_metrics_partly_nan_are_nulled_and_flagged():
     assert clean == {"Accuracy": 0.9}
     assert notes[0]["code"] == "trial_metrics_not_finite_some"
     assert notes[0]["params"]["metrics"] == "AUC, Kappa"
+
+
+def test_no_feature_columns_is_coded():
+    import pandas as pd
+
+    df = pd.DataFrame({"y": [0, 1] * 10})
+    with pytest.raises(ApiError) as ei:
+        preflight_supervised(df, "y", "classification", {})
+    assert ei.value.code == "data_no_features"
+
+
+def test_step_selecting_target_is_coded():
+    import pandas as pd
+
+    df = pd.DataFrame({"a": range(20), "y": [0, 1] * 10})
+    steps = [{"id": "s1", "type": "drop_columns", "columns": ["y"]}]
+    with pytest.raises(ApiError) as ei:
+        preflight_supervised(df, "y", "classification", {}, steps)
+    assert ei.value.code == "step_column_is_target"
+
+
+def test_runtime_step_errors_are_coded():
+    from pycaret_server.api.step_errors import runtime_step_error
+
+    e = runtime_step_error(ValueError("No feature in X meets the variance threshold 0.5"))
+    assert e.code == "step_variance_removed_all"
+    other = ValueError("boom")
+    assert runtime_step_error(other) is other
