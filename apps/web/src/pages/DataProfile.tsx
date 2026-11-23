@@ -30,6 +30,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { usePlotlyTheme } from '@/hooks/usePlotlyTheme';
 import { Card } from '@/components/ui/Card';
+import { CreateExperimentCta } from '@/components/CreateExperimentCta';
 import { DataQualityPanel } from '@/components/DataQualityPanel';
 import { warningKindLabel, warningText } from '@/components/dataQuality.helpers';
 import {
@@ -97,7 +98,7 @@ const SEVERITY_STYLE: Record<string, string> = {
 // ─── Page ───────────────────────────────────────────────────────
 
 export function DataProfile() {
-  const { dataSourceId = '' } = useParams<{
+  const { wsId = '', dataSourceId = '' } = useParams<{
     wsId: string;
     dataSourceId: string;
   }>();
@@ -140,6 +141,7 @@ export function DataProfile() {
         title={ds.data?.name ?? t('profile.title')}
         meta={ds.data?.description ? <span data-i18n-ignore>{ds.data.description}</span> : undefined}
         tabs={profile.data ? <Tabs {...urlTab.tabsProps} /> : undefined}
+        actions={wsId && dataSourceId ? <CreateExperimentCta wsId={wsId} dataSourceId={dataSourceId} /> : undefined}
       />
 
       {profile.isPending && (
@@ -149,7 +151,10 @@ export function DataProfile() {
       )}
       {profile.error && (
         <Card>
-          <p className="text-sm text-red-600 dark:text-red-400">{errorMessage(profile.error)}</p>
+          <p role="alert" className="text-sm text-red-600 dark:text-red-400">{errorMessage(profile.error)}</p>
+          <button type="button" className="btn-secondary mt-2" onClick={() => void profile.refetch()}>
+            {t('datasets.retry')}
+          </button>
         </Card>
       )}
 
@@ -845,6 +850,7 @@ function TopCorrelations({
           {t('profile.strongest')}
         </h2>
       </div>
+      <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
           <tr>
@@ -879,6 +885,7 @@ function TopCorrelations({
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
@@ -1021,7 +1028,7 @@ function WarningsCard({
             </div>
             <ul className="divide-y divide-ink-200 dark:divide-ink-800">
               {(compact ? list.slice(0, 5) : list).map((w, i) => (
-                <li key={i} className="px-4 py-2.5 flex items-baseline gap-3">
+                <li key={i} className="px-4 py-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   {w.column && (
                     <span
                       className="text-xs font-mono text-ink-500 truncate flex-shrink-0 max-w-[10rem]"
@@ -1030,7 +1037,7 @@ function WarningsCard({
                       {w.column}
                     </span>
                   )}
-                  <span className="text-sm text-ink-900 dark:text-ink-50 flex-1">
+                  <span className="text-sm text-ink-900 dark:text-ink-50 flex-1 min-w-[12rem]">
                     {warningText(w, t)}
                   </span>
                   <span className="text-[10px] uppercase tracking-wide text-ink-500 dark:text-ink-400 flex-shrink-0">

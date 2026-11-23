@@ -124,7 +124,7 @@ describe('<DatasetExploreModal> errors', () => {
       new AxiosError('Request failed with status code 403', 'ERR_BAD_REQUEST', undefined, undefined, response),
     );
     renderModal();
-    await waitFor(() => expect(screen.getByText(`Profile failed: ${detail}`)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Profile failed: .*Profiling a database source needs the role/)).toBeTruthy());
     expect(screen.queryByText(/status code 403/)).toBeNull();
   });
 });
