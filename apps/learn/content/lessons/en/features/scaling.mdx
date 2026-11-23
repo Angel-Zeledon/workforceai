@@ -18,7 +18,7 @@ tryIt:
   label: "Add a scaler step"
   steps:
     - "Open Pipelines and pick a pipeline."
-    - "Select Add step in the recipe rail, choose the numeric columns, then open the Scaling group on the Transformation slide and pick Standard Scaler. Check the Preview, select Add to pipeline and then Save."
+    - "In the Columns part, select the numeric columns, press Choose for N columns and, under Scale numbers, pick Standardise. Open a chip to see Before and after, then press Save version."
     - "Train a distance-based algorithm such as k-nearest neighbours with and without the step."
     - "Compare the two runs on the leaderboard."
 quiz:
@@ -104,9 +104,9 @@ Now the effect on distance. Take two people: (age 30, income 50,000) and (age 40
 
 ## How mlflow does it
 
-In Pipeline Studio, the **Scaling** group on the **Transformation** slide of the step wizard includes **Standard Scaler**, **Min-Max Scaler**, **Robust Scaler**, **MaxAbs Scaler**, **Normalizer** (scales each row to unit norm) and **Quantile Transformer**; the **Power Transformer** and **Log Transform** are in the same group (see the next lesson).
+In Pipeline Studio, the **Scale numbers** group of the **Choose...** list includes **Standardise**, **Scale from 0 to 1**, **Scale ignoring extremes** and **Scale by the maximum**; **Scale each row** (each row to unit norm) is under **Across several columns**; **Spread values evenly**, **Make it bell-shaped** and **Logarithm** are in **Change the shape of the values** (see the next lesson).
 
-- **Recommendations.** The rule-based recommender suggests **Robust Scaler** for numeric columns where more than 5% of the rows are outliers, and **Standard Scaler** for columns that look roughly normal (skewness within 0.5 and excess kurtosis within 1). Each recommendation names the numbers behind it.
+- **Recommendations.** The rule-based recommender suggests **Scale ignoring extremes** for numeric columns where more than 5% of the rows are outliers, and **Standardise** for columns that look roughly normal (skewness within 0.5 and excess kurtosis within 1). Each recommendation names the numbers behind it.
 - **Fitted inside each fold.** The scaler learns its statistics from the training rows of each fold, so the contamination described in [Data leakage](/data/data-leakage/) cannot happen.
 - **Quick train wizard.** The **Normalize** toggle applies a z-score scaling to the numeric features.
 - **Time series.** Scalers can also transform the target series of a forecasting pipeline; the change is undone on the forecasts.

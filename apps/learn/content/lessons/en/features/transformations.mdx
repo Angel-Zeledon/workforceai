@@ -19,7 +19,7 @@ tryIt:
   label: "Add a power transform"
   steps:
     - "Open Pipelines and pick a regression pipeline with a skewed numeric column."
-    - "Select Add step, choose the skewed column, then open the Scaling group on the Transformation slide and pick Power Transformer. Compare Before and After on the Preview slide."
+    - "In the Columns part, find the skewed column, press Choose... and, under Change the shape of the values, pick Make it bell-shaped. Compare Before and after in its chip."
     - "Choose Yeo-Johnson, which accepts zero and negative values, and train."
     - "Compare the run with a copy of the pipeline without the step."
 quiz:
@@ -95,11 +95,11 @@ Target example. Suppose the price of a house in thousands is 100 and 1,000 for t
 
 ## How mlflow does it
 
-- **Steps.** In Pipeline Studio, the **Scaling** group on the **Transformation** slide of the step wizard has **Log Transform** (log1p, for values above -1; no settings) and **Power Transformer**, with **method** set to **yeo-johnson** (the default) or **box-cox** (strictly positive values only). The **Quantile Transformer** maps values to a uniform or normal distribution.
+- **Steps.** In Pipeline Studio, the **Change the shape of the values** group of the **Choose...** list has **Logarithm** (log1p, for values above -1; no settings) and **Make it bell-shaped** (power transform), with **method** set to **yeo-johnson** (the default) or **box-cox** (strictly positive values only). **Spread values evenly** maps values to a uniform or normal distribution.
 - **Learned on training rows.** The power transform's exponent is fitted on the training rows of each fold, like any other step.
 - **Recommendations.** The recommender looks at skew and outliers to suggest scalers; transforms are yours to add.
 - **Quick train wizard.** The **Transformation** toggle applies a Yeo-Johnson power transform to the numeric features.
-- **Time series targets.** In a forecasting pipeline, scalers, **Power Transformer** and **Log Transform** can be applied to the target series itself, and mlflow undoes the transform on the forecasts.
+- **Time series targets.** In a forecasting pipeline, scalers, **Make it bell-shaped** and **Logarithm** can be applied to the target series itself, and mlflow undoes the transform on the forecasts.
 - **Binning.** There is no binning step at the moment. Prepare bands in your data before upload, using fixed, documented cut points, not ones computed from the test rows.
 
 ## Common mistakes

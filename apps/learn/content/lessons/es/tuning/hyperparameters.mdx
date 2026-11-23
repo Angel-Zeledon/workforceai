@@ -1,5 +1,5 @@
 ---
-sourceHash: "1357f7813bd3"
+sourceHash: "ca2c36586f3a"
 title: "Parámetros e hiperparámetros"
 description: "Distingue lo que aprende un modelo de lo que tú eliges, ve cómo un hiperparámetro cambia los números aprendidos y entiende por qué la configuración predeterminada es una buena primera línea base."
 status: complete
@@ -18,7 +18,7 @@ tryIt:
   section: pipelines
   label: "Cambia un algoritmo a Manual"
   steps:
-    - "Abre Pipelines, abre un pipeline y ve a su tarjeta Selección de modelos."
+    - "Abre Pipelines, abre un pipeline y ve a su parte Modelos."
     - "Expande una tarjeta de algoritmo y cámbiala de Automático a Manual."
     - "Abre Parámetros avanzados y pasa el cursor sobre el ícono de ayuda de un hiperparámetro para leer qué hace y qué pasa al subirlo o bajarlo."
     - "Usa Restablecer valores predeterminados para volver atrás. Entrena una vez con los valores predeterminados antes de cambiar nada, para tener una línea base."
@@ -85,7 +85,7 @@ Ningún valor de <M tex="\lambda" /> es “correcto” por sí mismo. Con tres p
 
 ## Cómo lo hace mlflow
 
-En Pipeline Studio, en la página **Algoritmos** (ábrela desde la tarjeta **Selección de modelos** de la receta) cada algoritmo es una tarjeta con dos modos. **Automático** usa los valores predeterminados del algoritmo (“Usa los valores predeterminados del algoritmo”). **Manual** te permite fijar los parámetros tú mismo, y **Parámetros avanzados** lista los menos comunes. **Restablecer valores predeterminados** vuelve al punto de partida.
+En Pipeline Studio, en la parte **Modelos** del editor del pipeline (titulada “Qué modelos probar”) cada algoritmo es una tarjeta con dos modos. **Automático** usa los valores predeterminados del algoritmo (“Usa los valores predeterminados del algoritmo”). **Manual** te permite fijar los parámetros tú mismo, y **Parámetros avanzados** lista los menos comunes. **Restablecer valores predeterminados** vuelve al punto de partida.
 
 Cada hiperparámetro tiene un tooltip de ayuda con tres partes: qué hace, su rango válido y qué pasa al subirlo o bajarlo. Por ejemplo, para un modelo con boosting, el tooltip de la tasa de aprendizaje indica que una tasa más baja suele dar mejores resultados pero necesita más árboles y más tiempo. Los parámetros que fijas manualmente se mantienen fijos cuando le pides a mlflow que busque mejores valores. Consulta [Hiperparámetros](https://mlflow.es/es/docs/modeling/hyperparameters/) en la documentación.
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: "d717bf99db44"
+sourceHash: "cb8bedae733d"
 title: "El flujo de trabajo del aprendizaje automático"
 description: "Datos, pipeline, entrenamiento, comparación, despliegue, monitoreo: el ciclo que sigue todo proyecto."
 status: complete
@@ -20,7 +20,7 @@ tryIt:
   label: "Abre el Resumen de tu proyecto"
   steps:
     - "Abre un proyecto y ve a Resumen."
-    - "Lee el indicador de pasos del flujo de trabajo: cada uno de los seis pasos muestra (hecho), (siguiente paso) o (no iniciado)."
+    - "Lee la barra de flujo bajo la barra superior: enumera los seis pasos y marca los ya hechos, y el actual aparece resaltado."
     - "Sigue el botón Siguiente paso y observa qué pantalla abre."
 quiz:
   - q: "¿En qué orden se describen los pasos que muestra el flujo de trabajo de un proyecto en mlflow?"
@@ -101,7 +101,7 @@ Observa que ningún paso se podía saltar para ahorrar tiempo. Un modelo que nun
 
 ## Cómo lo hace mlflow
 
-La **Resumen** del proyecto tiene un **indicador de pasos** del flujo de trabajo con los mismos seis pasos: **Datos**, **Pipeline**, **Entrenar**, **Comparar**, **Desplegar** y **Monitorizar**. Cada paso muestra si está hecho, si es el siguiente, o si no se ha iniciado, y el botón **Siguiente paso** abre la pantalla correcta. La etiqueta del botón cambia según el estado del proyecto, por ejemplo **Añadir datos**, **Nuevo pipeline**, **Entrenar un pipeline**, **Desplegar el mejor modelo** o **Abrir despliegue**.
+Todas las páginas de un proyecto muestran una **barra de flujo** con los mismos seis pasos: **Datos**, **Pipeline**, **Entrenar**, **Resultados**, **Desplegar** y **Monitorear**. Cada paso es un enlace que abre la pantalla correcta, los pasos hechos van marcados y el actual aparece resaltado. El **Resumen** del proyecto además nombra el siguiente paso y tiene un botón principal cuya etiqueta cambia según el estado del proyecto, por ejemplo **Añadir datos**, **Nuevo pipeline**, **Entrenar un pipeline**, **Desplegar el mejor modelo** o **Abrir despliegue**.
 
 Cada etapa tiene su lugar en la navegación:
 

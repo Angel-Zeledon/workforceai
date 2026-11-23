@@ -120,7 +120,7 @@ Things to know:
 
 - The profile guesses the type from the values. It does not know that a column of digits is a zip code, so check the chips yourself. There is no separate ordinal type; an ordered category appears as categorical, and you decide how to encode it.
 - Columns that are unique on every row are flagged **ID-like**, and columns with one value for all rows are flagged **Constant**. Neither helps a model.
-- In **Pipelines**, preprocessing steps are grouped as **Imputation**, **Scaling** and **Encoding**, which line up with the first steps in the table above.
+- In **Pipelines**, the **Choose...** list for a column groups transformations as **Fill missing values**, **Scale numbers** and **Turn categories into numbers**, which line up with the first steps in the table above.
 
 ## Common mistakes
 

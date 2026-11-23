@@ -1,5 +1,5 @@
 ---
-sourceHash: "9a0a23725755"
+sourceHash: "c31c4ed110ad"
 title: "Regularización"
 description: "Penaliza la complejidad con L1, L2 y elastic net para cambiar un poco de sesgo por menos varianza."
 status: complete
@@ -19,8 +19,8 @@ tryIt:
   section: pipelines
   label: "Compara ridge y lasso"
   steps:
-    - "Abre Pipelines y elige un pipeline de regresión con un paso Escalado estándar antes del modelo."
-    - "En la tarjeta Selección de modelos agrega Ridge Regression y Lasso Regression."
+    - "Abre Pipelines y elige un pipeline de regresión con Estandarizar elegido para sus columnas numéricas."
+    - "En la parte Modelos agrega Ridge Regression y Lasso Regression."
     - "Entrena, luego abre la ejecución y compara los dos candidatos en el ranking."
     - "Abre la ficha de cada modelo y compara los Hiperparámetros del estimador (alpha). Entrena de nuevo con un alpha mayor en modo Manual y observa el puntaje."
 quiz:
@@ -122,7 +122,7 @@ El catálogo de modelos incluye directamente los modelos lineales penalizados:
 - **Elastic Net** (regresión), con **alpha** y **l1_ratio**.
 - **Logistic Regression** (clasificación), con **C**, además de **penalty** y **l1_ratio** para el tipo de penalización.
 
-Agrega varios de ellos en la tarjeta Selección de modelos y deja que la tabla de posiciones muestre qué fuerza de penalización funciona con tus datos. En modo Manual puedes fijar los valores tú mismo. Otros algoritmos se regularizan de sus propias formas, con límites de profundidad, tamaños mínimos de hoja o tasas de aprendizaje, como se explica en las referencias de [algoritmos](https://mlflow.es/es/docs/modeling/algorithms/) e [hiperparámetros](https://mlflow.es/es/docs/modeling/hyperparameters/).
+Agrega varios de ellos en la parte Modelos y deja que la tabla de posiciones muestre qué fuerza de penalización funciona con tus datos. En modo Manual puedes fijar los valores tú mismo. Otros algoritmos se regularizan de sus propias formas, con límites de profundidad, tamaños mínimos de hoja o tasas de aprendizaje, como se explica en las referencias de [algoritmos](https://mlflow.es/es/docs/modeling/algorithms/) e [hiperparámetros](https://mlflow.es/es/docs/modeling/hyperparameters/).
 
 ## Errores comunes
 

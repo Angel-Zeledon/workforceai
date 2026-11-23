@@ -1,7 +1,7 @@
 ---
-sourceHash: "cf3e6ad0d939"
+sourceHash: "5dc0f9795428"
 title: "Recorrido por la app"
-description: "Los dos niveles de la app, la barra lateral, las migas de pan, la búsqueda y el indicador de pasos."
+description: "Los dos niveles de la app, la barra lateral, las migas de pan, la búsqueda y la barra de flujo."
 status: complete
 updated: "2026-11-22"
 lessons:
@@ -54,22 +54,20 @@ Debajo de la barra, cada página tiene el mismo encabezado:
 
 ## El Resumen del proyecto
 
-**Resumen** es la primera página de un proyecto. En la parte superior, el indicador de pasos muestra seis pasos:
+Todas las páginas de un proyecto muestran la **barra de flujo** bajo la barra superior, con seis pasos, cada uno un enlace a su página:
 
 1. **Datos**
 2. **Pipeline**
 3. **Entrenar**
-4. **Comparar**
+4. **Resultados**
 5. **Desplegar**
-6. **Monitorizar**
+6. **Monitorear**
 
-Cada paso aparece marcado como **(hecho)**, **(siguiente paso)** o **(no iniciado)**, y un paso terminado enlaza a la página donde se hizo. Una línea debajo del indicador indica el siguiente paso, y el botón principal de la página te lleva allí: **Agregar datos**, **Nuevo pipeline**, **Entrenar un pipeline**, **Ver el entrenamiento**, **Desplegar el mejor modelo** o **Abrir despliegue**. Si tienes un rol de solo lectura, el botón está oculto cuando el siguiente paso requiere permisos de edición.
+Los pasos ya hechos van marcados y el actual aparece resaltado. En **Resumen**, la primera página de un proyecto, una línea indica el siguiente paso, y el botón principal de la página te lleva allí: **Agregar datos**, **Nuevo pipeline**, **Entrenar un pipeline**, **Ver el entrenamiento**, **Desplegar el mejor modelo** o **Abrir despliegue**. Si tienes un rol de solo lectura, el botón está oculto cuando el siguiente paso requiere permisos de edición.
 
-Debajo del indicador encuentras **Ejecuciones recientes** y **Pipelines recientes**, cada uno con un enlace a la lista completa. Cuando todavía no existe nada, un estado vacío te indica qué hacer después.
+En **Resumen** encuentras además **Ejecuciones recientes** y **Pipelines recientes**, cada uno con un enlace a la lista completa. Cuando todavía no existe nada, un estado vacío te indica qué hacer después.
 
 El menú **Más acciones** del encabezado tiene **Notebooks** y **Análisis** (consulta [Notebooks y análisis](/docs/guides/notebooks-and-analyses/)) y **Miembros y acceso** para el proyecto.
-
-<Screenshot src="/docs/img/tour-overview.png" alt="Resumen de un proyecto con el indicador de pasos, el siguiente paso y las ejecuciones recientes" />
 
 ## Búsqueda y atajos
 

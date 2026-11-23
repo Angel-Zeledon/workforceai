@@ -1,5 +1,5 @@
 ---
-sourceHash: "b7b7600597fa"
+sourceHash: "bb8a5533f3cb"
 title: "Pipelines"
 description: "Un pipeline es una receta versionada: conjunto de datos, objetivo, pasos de preprocesamiento y algoritmos."
 status: complete
@@ -10,22 +10,22 @@ lessons:
   - "features/scaling"
 ---
 
-Un **pipeline** es la receta que convierte un conjunto de datos en modelos entrenados. Lo construyes visualmente en **Pipeline Studio**: eliges los datos, decides cómo se prepara cada columna y eliges los algoritmos a entrenar. Esta página explica qué contiene un pipeline y cómo se comporta. Para la pantalla en sí, consulta [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/).
+Un **pipeline** es la receta que convierte un conjunto de datos en modelos entrenados. Lo construyes columna por columna en **Pipeline Studio**: eliges los datos, decides cómo se prepara cada columna y eliges los algoritmos a entrenar. Esta página explica qué contiene un pipeline y cómo se comporta. Para la pantalla en sí, consulta [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/).
 
 ## Qué contiene un pipeline
 
-Un pipeline tiene cuatro partes, dibujadas de izquierda a derecha en el lienzo:
+Un pipeline tiene cuatro partes:
 
-| Bloque | Qué contiene |
+| Parte | Qué contiene |
 |---|---|
 | **Conjunto de datos** | La fuente de datos que lee el pipeline, mostrada con su número de filas y columnas. |
-| **Pipeline** (pasos) | Una lista ordenada de pasos de preprocesamiento. Cada paso trabaja sobre las columnas que seleccionas y tiene sus propios parámetros. |
-| **Selección de modelos** | Los algoritmos a entrenar, cada uno en modo **Automático** (valores predeterminados razonables) o **Manual** (tú fijas los hiperparámetros), más la configuración de validación cruzada. |
-| **Resultado** | Dónde aparecen los modelos entrenados. |
+| **Columnas** (pasos) | Una lista ordenada de pasos de preprocesamiento, mostrada como **Pasos en orden**. Cada paso trabaja sobre las columnas que seleccionas y tiene sus propios parámetros. En el editor llegas a ellos columna por columna: una fila por columna, con sus transformaciones como etiquetas. |
+| **Modelos** | Los algoritmos a entrenar, cada uno en modo **Automático** (valores predeterminados razonables) o **Manual** (tú fijas los hiperparámetros), más la configuración de validación cruzada. |
+| **Resultado** | Dónde aparecen los modelos entrenados, en una ejecución. |
 
 Un pipeline también tiene una **tarea**: clasificación, regresión, clustering, detección de anomalías o pronóstico de series temporales. La tarea se elige al crear el pipeline, y decide qué algoritmos, métricas y gráficas están disponibles. Las tareas supervisadas también tienen una **columna objetivo**, el valor a predecir.
 
-Los pasos vienen de un catálogo agrupado por lo que hacen: **Estructurales**, **Imputación**, **Escalado**, **Codificación**, **Dimensionalidad**, **Selección de variables**, **Valores atípicos**, **Fecha y hora** y **Texto**. Selecciona un paso en el catálogo, o arrástralo al lienzo, y luego elige sus columnas. Un paso solo acepta columnas de un tipo compatible, y el editor te avisa cuando no lo es ("Este paso se aplica a columnas numéricas"). Algunos pasos necesitan un componente opcional que no está instalado en todos los servidores; esos aparecen como no disponibles. Cada paso se puede mover, duplicar, desactivar o activar sin borrarlo.
+Eliges una transformación por columna con **Elegir...**, que lista solo las que encajan con el tipo de la columna, en grupos sencillos: **Rellenar vacíos**, **Convertir categorías en números**, **Escalar números**, **Cambiar la forma de los valores**, **Valores extremos**, **Fechas**, **Texto**, **Nombre y tipo** y **Quitar columna**. Unas pocas trabajan con varias columnas juntas, como **Combinar columnas (PCA)**; están en **Entre varias columnas**. El editor te avisa cuando un paso no encaja ("No funciona con este tipo de columna"). Algunos pasos necesitan un componente opcional que no está instalado en todos los servidores; esos aparecen como no disponibles. Cada paso se puede mover, duplicar, apagar o encender sin borrarlo.
 
 Para la lista completa de pasos, consulta la [Referencia de preprocesamiento](/docs/modeling/preprocessing/).
 
@@ -35,7 +35,7 @@ Muchos pasos aprenden algo de los datos: un escalador aprende la media y la disp
 
 Los pasos también pasan a formar parte del modelo. Cuando lo despliegas, cada fila enviada al endpoint pasa primero por los mismos pasos, así que envías valores de columna sin procesar y no valores ya preprocesados.
 
-El botón **Validar** revisa un pipeline sin entrenar nada. Simula cómo cambian las columnas de paso a paso, e informa cuántas columnas quedan después del pipeline ("Válido") o los pasos con errores, como un paso que usa una columna que ya no existe.
+**Revisar sin ejecutar**, en la parte **Revisar y ejecutar**, revisa un pipeline sin entrenar nada. Simula cómo cambian las columnas de paso a paso, e informa cuántas columnas quedan después del pipeline ("Todo bien") o los pasos que necesitan un arreglo, como un paso que usa una columna que ya no existe.
 
 ## Cada guardado es una versión nueva
 
@@ -49,21 +49,21 @@ También puedes **Guardar como plantilla** para conservar los pasos y la selecci
 
 Un pipeline es el plan; una **ejecución** es una corrida de ese plan. Cuando entrenas, mlflow toma la versión guardada, inicia una ejecución y entrena cada algoritmo seleccionado. El entrenamiento puede empezar de dos maneras:
 
-- **Entrenar N algoritmos**, en el bloque **Selección de modelos**, abre un panel de entrenamiento y luego abre la ejecución terminada.
-- **Ejecutar**, en el encabezado de la página, corre la selección guardada y te deja en el lienzo, donde la lista **Ejecuciones** del pipeline muestra la nueva ejecución.
+- **Entrenar N modelos**, en la parte **Revisar y ejecutar**, guarda como nueva versión cualquier cambio sin guardar, abre una pantalla de entrenamiento y luego abre la ejecución terminada. Puedes elegir **Ejecutar en segundo plano** y seguir trabajando.
+- En **Ejecuciones anteriores**, en la misma parte, están las ejecuciones previas del pipeline, y **Ver los últimos resultados** abre la más reciente.
 
 Como una ejecución registra la versión del pipeline de la que procede, siempre puedes saber qué receta produjo un modelo. Consulta [Ejecuciones y candidatos a modelo](/docs/concepts/runs-and-model-candidates/).
 
 ## Recomendaciones
 
-Junto al lienzo, **Recomendaciones** sugiere pasos para tu conjunto de datos. Son basadas en reglas: mlflow mira el perfil de datos y aplica reglas fijas, como eliminar columnas constantes o tipo ID, rellenar valores faltantes, codificar columnas de alta cardinalidad o tratar columnas con muchos valores atípicos. No se entrena ningún modelo y nada se envía a un proveedor de IA. Cada sugerencia tiene una razón que nombra la columna y el número detrás de ella. Puedes **Aceptar** la sugerencia, **Editar columnas** antes, o **Descartar**; las sugerencias descartadas se pueden volver a mostrar con **Mostrar descartadas**.
+En la parte **Columnas**, **Sugerencia:** en la fila de una columna y el panel **Recomendaciones** sugieren pasos para tu conjunto de datos. Son basadas en reglas: mlflow mira el perfil de datos y aplica reglas fijas, como eliminar columnas constantes o tipo ID, rellenar valores faltantes, codificar columnas de alta cardinalidad o tratar columnas con muchos valores atípicos. No se entrena ningún modelo y nada se envía a un proveedor de IA. Cada sugerencia tiene una razón que nombra la columna y el número detrás de ella. Puedes **Aplicar** una sugerencia en la fila (o **Aplicar las N sugerencias**), o en el panel **Aceptarla**, **Editar columnas** antes, o **Descartar**; las sugerencias descartadas se pueden volver a mostrar con **Mostrar descartadas**.
 
 Si tu espacio de trabajo tiene configurado un proveedor de IA, **Sugerir un pipeline** en el asistente de pipelines propone pasos y algoritmos. Es orientativo: revisas los cambios como una diferencia, y nada cambia hasta que seleccionas **Aceptar**. Consulta [Asesor de IA](/docs/guides/ai-advisor/) para saber qué envía.
 
 ## Próximos pasos
 
 <CardGrid>
-<Card title="Pipeline Studio" href="/docs/guides/pipelines/pipeline-studio/">Construye, valida y entrena un pipeline en el lienzo.</Card>
+<Card title="Pipeline Studio" href="/docs/guides/pipelines/pipeline-studio/">Decide qué pasa con cada columna, elige modelos y entrena.</Card>
 <Card title="Ejecuciones y candidatos a modelo" href="/docs/concepts/runs-and-model-candidates/">Lo que produce el entrenamiento.</Card>
 <Card title="Referencia de preprocesamiento" href="/docs/modeling/preprocessing/">Cada paso y sus parámetros.</Card>
 </CardGrid>

@@ -1,5 +1,5 @@
 ---
-sourceHash: "42ca8600bb2e"
+sourceHash: "b7f21909b736"
 title: "k vecinos más cercanos"
 description: "Predice una fila nueva a partir de las filas más parecidas a ella, y aprende por qué el escalado y la elección de k deciden todo."
 status: complete
@@ -20,8 +20,8 @@ tryIt:
   section: pipelines
   label: "Cambia k y observa cómo se mueve el puntaje"
   steps:
-    - "Abre Pipelines, elige un pipeline de clasificación y agrega un paso de escalado estándar."
-    - "Selecciona la tarjeta Selección de modelos y agrega K Neighbors Classifier en modo Automático."
+    - "Abre Pipelines, elige un pipeline de clasificación y, en la parte Columnas, elige Estandarizar para sus columnas numéricas."
+    - "Abre la parte Modelos y agrega K Neighbors Classifier en modo Automático."
     - "Agrégalo otra vez, cambia esa tarjeta a Manual y fija n_neighbors en 25."
     - "Haz clic en Entrenar y compara los puntajes con validación cruzada de las dos tarjetas."
 quiz:

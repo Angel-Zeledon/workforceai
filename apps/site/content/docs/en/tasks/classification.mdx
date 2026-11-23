@@ -35,17 +35,17 @@ The **Dataset** list in this dialog shows only data sources that were added as C
 
 ### Add preprocessing steps
 
-Add steps from the catalog, such as imputation, encoding and scaling. See [Preprocessing steps](/docs/modeling/preprocessing/). The **Recommendations** panel proposes steps from the dataset profile.
+In the **Columns** part, press **Choose...** on columns to fill missing values, turn categories into numbers and scale numbers. See [Preprocessing steps](/docs/modeling/preprocessing/). **Suggested:** rows and the **Recommendations** panel propose steps from the dataset profile.
 
 ### Choose algorithms and validation
 
-Select the **Model selection** block. Tick one or more algorithms (see [Algorithms catalog](/docs/modeling/algorithms/)) and set the **Cross-validation** card:
+Open the **Models** part of the pipeline editor. Tick one or more algorithms (see [Algorithms catalog](/docs/modeling/algorithms/)) and set the **Cross-validation** card:
 
 - **CV folds**: from 2 to 20. The default is 10.
 - **Fold strategy**: **Stratified k-fold** (the default for classification), **K-fold**, **Group k-fold** or **Stratified group k-fold**. Stratified strategies keep each class's share the same in every fold.
 - **Group column**: optional; see [Cross-validation and group folds](/docs/modeling/cross-validation/).
 
-Select **Train N algorithms**.
+Select **Train N models**.
 
 </Steps>
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: "b3d235edca59"
+sourceHash: "ca9eea6c475e"
 title: "Clasificación"
 description: "Predice una categoría: configuración, métricas, gráficas y algoritmos para problemas binarios y multiclase."
 status: complete
@@ -36,17 +36,17 @@ La lista **Conjunto de datos** de este diálogo muestra solo las fuentes de dato
 
 ### Añade pasos de preprocesamiento
 
-Añade pasos desde el catálogo, como imputación, codificación y escalado. Consulta [Pasos de preprocesamiento](/docs/modeling/preprocessing/). El panel **Recomendaciones** propone pasos a partir del perfil del conjunto de datos.
+En la parte **Columnas**, pulsa **Elegir...** en las columnas para rellenar vacíos, convertir categorías en números y escalar números. Consulta [Pasos de preprocesamiento](/docs/modeling/preprocessing/). Las filas con **Sugerencia:** y el panel **Recomendaciones** proponen pasos a partir del perfil del conjunto de datos.
 
 ### Elige algoritmos y validación
 
-Selecciona el bloque **Selección de modelos**. Marca uno o más algoritmos (consulta el [Catálogo de algoritmos](/docs/modeling/algorithms/)) y configura la tarjeta **Validación cruzada**:
+Abre la parte **Modelos** del editor del pipeline. Marca uno o más algoritmos (consulta el [Catálogo de algoritmos](/docs/modeling/algorithms/)) y configura la tarjeta **Validación cruzada**:
 
 - **Folds de CV**: de 2 a 20. El valor predeterminado es 10.
 - **Estrategia de folds**: **Estratificada** (la predeterminada en clasificación), **K-fold**, **Group k-fold** o **Estratificada por grupos**. Las estrategias estratificadas mantienen la proporción de cada clase igual en todos los folds.
 - **Columna de grupo**: opcional; consulta [Validación cruzada y folds por grupos](/docs/modeling/cross-validation/).
 
-Selecciona **Entrenar N algoritmos**.
+Selecciona **Entrenar N modelos**.
 
 </Steps>
 

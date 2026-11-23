@@ -1,5 +1,5 @@
 ---
-sourceHash: "073b16ee6aac"
+sourceHash: "54cfd3b80206"
 title: "Pronóstico de series temporales"
 description: "Pronostica valores futuros: columna de fecha, horizonte, folds ordenados en el tiempo, modelos y la vista de pronóstico."
 status: complete
@@ -27,7 +27,7 @@ Abre **Pipelines**, selecciona **Nuevo** y después **Nuevo pipeline**. Define *
 
 ### Define la configuración del pronóstico
 
-Selecciona el bloque **Selección de modelos**. La tarjeta **Configuración del pronóstico** tiene:
+Abre la parte **Modelos** del editor del pipeline. La tarjeta **Configuración del pronóstico** tiene:
 
 - **Columna de fecha**: la columna de fechas que ordena la serie. **Automática** elige la única columna que parece de fechas. Sin columna de fecha, se supone que las filas ya están en orden temporal; si hay varios candidatos, debes elegir uno. Las fechas faltantes o repetidas detienen el entrenamiento con una explicación. Ningún paso puede usar la columna de fecha.
 - **Horizonte de pronóstico**: cuántos periodos futuros cubre cada pronóstico, de 1 a 500. El valor predeterminado es 12.
@@ -36,7 +36,7 @@ Selecciona el bloque **Selección de modelos**. La tarjeta **Configuración del 
 
 ### Elige algoritmos y entrena
 
-Marca uno o más algoritmos y selecciona **Entrenar N algoritmos**. No aparece la tarjeta **Validación cruzada** que usan clasificación y regresión: los folds de series temporales viven en la configuración del pronóstico, y los folds por grupos no aplican.
+Marca uno o más algoritmos y selecciona **Entrenar N modelos**. No aparece la tarjeta **Validación cruzada** que usan clasificación y regresión: los folds de series temporales viven en la configuración del pronóstico, y los folds por grupos no aplican.
 
 </Steps>
 

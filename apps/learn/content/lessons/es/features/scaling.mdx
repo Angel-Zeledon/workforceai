@@ -1,5 +1,5 @@
 ---
-sourceHash: "0ed8580fe672"
+sourceHash: "2128f604e3f0"
 title: "Escalado y normalización"
 description: "Pon las variables numéricas en rangos comparables para que los modelos basados en distancias o en gradiente no se dejen dominar por unidades grandes."
 status: complete
@@ -19,7 +19,7 @@ tryIt:
   label: "Agrega un paso de escalado"
   steps:
     - "Abre Pipelines y elige un pipeline."
-    - "Selecciona Agregar paso en la receta, elige las columnas numéricas, abre el grupo Escalado en la diapositiva Transformación y elige Escalado estándar. Revisa la Vista previa, selecciona Agregar al pipeline y luego Guardar."
+    - "En la parte Columnas selecciona las columnas numéricas, pulsa Elegir para N columnas y, en Escalar números, elige Estandarizar. Abre una etiqueta para ver Antes y después y pulsa Guardar versión."
     - "Entrena un algoritmo basado en distancias, como k vecinos más cercanos, con y sin el paso."
     - "Compara las dos ejecuciones en el ranking."
 quiz:
@@ -105,9 +105,9 @@ Ahora el efecto sobre la distancia. Toma dos personas: (edad 30, ingreso 50,000)
 
 ## Cómo lo hace mlflow
 
-En Pipeline Studio, el grupo **Escalado** de la diapositiva **Transformación** del asistente de pasos incluye **Escalado estándar**, **Escalado mín-máx**, **Escalado robusto**, **Escalado por máximo absoluto**, **Normalizer** (escala cada fila a norma unitaria) y **Transformación por cuantiles**; la **Transformación de potencia** y la **Transformación logarítmica** están en el mismo grupo (ver la siguiente lección).
+En Pipeline Studio, el grupo **Escalar números** de la lista **Elegir...** incluye **Estandarizar**, **Escalar de 0 a 1**, **Escalar sin extremos** y **Escalar por el máximo**; **Escalar cada fila** (cada fila a norma unitaria) está en **Entre varias columnas**; **Repartir valores por igual**, **Dar forma de campana** y **Logaritmo** están en **Cambiar la forma de los valores** (ver la siguiente lección).
 
-- **Recomendaciones.** El recomendador basado en reglas sugiere **Escalado robusto** para columnas numéricas donde más del 5% de las filas son valores atípicos, y **Escalado estándar** para columnas que se ven aproximadamente normales (asimetría dentro de 0.5 y curtosis en exceso dentro de 1). Cada recomendación indica los números en que se basa.
+- **Recomendaciones.** El recomendador basado en reglas sugiere **Escalar sin extremos** para columnas numéricas donde más del 5% de las filas son valores atípicos, y **Estandarizar** para columnas que se ven aproximadamente normales (asimetría dentro de 0.5 y curtosis en exceso dentro de 1). Cada recomendación indica los números en que se basa.
 - **Ajustado dentro de cada partición.** El escalador aprende sus estadísticas de las filas de entrenamiento de cada partición, así que la contaminación descrita en [Fuga de datos](/data/data-leakage/) no puede ocurrir.
 - **Asistente de entrenamiento rápido.** El interruptor **Normalizar** aplica un escalado z a las variables numéricas.
 - **Series de tiempo.** Los escaladores también pueden transformar la serie objetivo de un pipeline de pronóstico; el cambio se deshace en los pronósticos.

@@ -21,7 +21,7 @@ tryIt:
   label: "Change the fold strategy and see the score move"
   steps:
     - "Open Pipelines and pick a classification pipeline."
-    - "Select the Model selection card and find the Cross-validation card."
+    - "Open the Models part and find the Cross-validation card."
     - "Train once with Stratified k-fold; then pick a Group column, switch to Group k-fold and train again."
     - "Compare the two runs: if the group score is lower, the first estimate was flattered by related rows."
 quiz:
@@ -117,7 +117,7 @@ The same reasoning applies to time: a model validated on shuffled folds of daily
 ## How mlflow does it
 
 - **Hold-out and folds.** mlflow first keeps part of the data aside as a hold-out test set (by default 70% of the rows train, 30% are held out), then cross-validates every algorithm on the training part. The leaderboard shows the cross-validated averages.
-- **Fold strategies.** In Pipeline Studio, the **Cross-validation** card on the **Algorithms** page (open it from the **Model selection** card in the recipe rail) has **CV folds** (2 to 20, default 10) and **Fold strategy**. Classification offers **Stratified k-fold** (the default), **K-fold**, **Group k-fold** and **Stratified group k-fold**; regression offers **K-fold** (the default) and **Group k-fold**.
+- **Fold strategies.** In Pipeline Studio, the **Cross-validation** card in the **Models** part of the pipeline editor (headed "Which models to try") has **CV folds** (2 to 20, default 10) and **Fold strategy**. Classification offers **Stratified k-fold** (the default), **K-fold**, **Group k-fold** and **Stratified group k-fold**; regression offers **K-fold** (the default) and **Group k-fold**.
 - **Group column.** Picking a **Group column** keeps every group whole, in one fold and on one side of the train/test split; the column is not used as a feature, cannot be the target and cannot be used by a step. With a group column, the hold-out share counts groups instead of rows, and you need at least as many groups as folds.
 - **Time series.** Forecasting pipelines show **Forecast settings** instead: a **Date column**, a **Forecast horizon** and **CV folds**, with an **Expanding** or **Sliding** fold strategy. Every fold trains on the past and is scored on the next horizon of periods; a group column is not available for time series.
 - **Preprocessing stays inside.** The steps of a pipeline are part of the model, so they are fitted on training rows only and never learn from the rows they are scored on.

@@ -1,5 +1,5 @@
 ---
-sourceHash: "f8fe97debbae"
+sourceHash: "430a3f7efbf5"
 title: "Redes neuronales: lo básico"
 description: "Apila capas de sumas ponderadas y funciones no lineales simples, y entrena todos los pesos con correcciones pequeñas y repetidas."
 status: complete
@@ -21,9 +21,9 @@ tryIt:
   label: "Entrena una red neuronal pequeña con y sin escalado"
   steps:
     - "Abre Pipelines y elige un pipeline de clasificación o de regresión."
-    - "Selecciona la tarjeta Selección de modelos y agrega MLP Classifier (o MLP Regressor)."
+    - "Abre la parte Modelos y agrega MLP Classifier (o MLP Regressor)."
     - "Haz clic en Entrenar 1 algoritmo y anota el puntaje con validación cruzada."
-    - "De vuelta en el pipeline, agrega un paso de escalado estándar antes del modelo y entrena de nuevo. El puntaje normalmente mejora de forma clara."
+    - "De vuelta en el pipeline, elige Estandarizar para las columnas numéricas (parte Columnas) y entrena de nuevo. El puntaje normalmente mejora de forma clara."
 quiz:
   - q: "¿Por qué una red necesita una función de activación no lineal, como ReLU, entre capas?"
     options:

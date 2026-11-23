@@ -8,30 +8,30 @@ app:
   demo: true
 theory: ["features/scaling", "features/encoding", "features/imputation"]
 docs: ["guides/pipelines/pipeline-studio", "modeling/preprocessing"]
-checkpoint: "You should see two or more step cards in the recipe rail, each with its columns chosen, and Validate reports Valid with the number of columns that remain."
+checkpoint: "You should see two or more transformations as chips in the Columns table, listed in Steps in order, and Check without running reports All good with the number of columns that reach the models."
 ---
 
-Preprocessing steps prepare the columns before a model sees them. In this step you add steps to the pipeline you created, using the churn sample's columns. The seeded pipeline already has a **One-Hot Encoding** step for the categorical columns and a **Standard Scaler** for the numeric ones, so you can compare your work with it.
+Preprocessing steps prepare the columns before a model sees them. In this step you add steps to the pipeline you created, using the churn sample's columns. The seeded pipeline already has **One-hot** for the categorical columns and **Standardise** for the numeric ones, so you can compare your work with it.
 
 <Steps>
 
-1. Open the pipeline you created and select **Add step** at the end of the recipe rail. The step wizard opens on the **Columns** slide.
-2. Choose the numeric columns, or use the **All numeric** shortcut to take every column of that type. Columns that cannot be transformed, such as the target, are disabled with the reason. Select **Next**.
-3. On the **Transformation** slide, only transformations that work on the selected column types are offered, grouped as **Structural**, **Imputation**, **Scaling**, **Encoding**, **Outliers** and more. Type "scaler" in **Search transformations** and pick **Standard Scaler**. Select **Next**.
-4. On **Settings**, the defaults are already filled in; select the "?" next to a setting to read what it does. Select **Next**. The **Preview** slide runs the step on a real sample of your data and shows **Before** and **After** tables. Read them, then select **Add to pipeline**.
-5. Add **One-Hot Encoding** the same way and choose the categorical columns, for example `department` and `salary`.
-6. Check the order. Steps run from the first card to the last. Each card lets you move it earlier or later, duplicate, disable or remove it, and you can also drag it. Select a card to reopen the wizard on it; **Save step** updates the recipe, but nothing is stored until you save the page.
-7. Look at **Recommendations** below the rail. They are rules computed from the data profile, not a trained model. For one of them, read the reason and select **Accept**, **Edit columns** or **Dismiss**.
-8. Select **Validate**. Read the result: "Valid" and the number of columns that remain, or the steps that are flagged. Then select **Save** in the page header to create a new version.
+1. Open the pipeline you created. In **Columns**, find a numeric column in the table (use **Find a column...** or the type filter) and press **Choose...** in its row. The list opens in the row, with the transformations that fit that type, grouped in plain words and with the recommended ones first.
+2. To work on several columns at once, tick their boxes: a bar says **Choose for N columns**. Columns that cannot be transformed, such as the target, show a note saying why and have no box to tick.
+3. Under **Scale numbers**, pick **Standardise**. It is applied at once, and a chip appears in the row. If a column does not fit an operation, the list says so, for example **For 3 of 4 columns**.
+4. Press the chip. A panel opens in place with the transformation (which you can change), its settings (press "?" next to one to read what it does) and **Before and after**, which runs the step on a real sample of your data. Read them, then press **Done**.
+5. For a category column such as `department` or `salary`, press **Choose...** and, under **Turn categories into numbers**, pick **One-hot**.
+6. Check **Steps in order**. Steps run from the first to the last. Press any step to see it or redo it in one panel with **Save step**, **Cancel** and **Delete step**; the "..." menu of a step moves it earlier or later, duplicates it, turns it off or deletes it (with **Undo**). A step that would fail says why before you save it.
+7. Look for **Suggested:** in a column row. Suggestions are rules computed from the data profile, not a trained model. Press "?" to read the reason, then **Apply**, or use **Apply all N suggestions** on top of the table; **Undo** takes them back.
+8. Open **Review & run** and select **Check without running**. Read the result: "All good" and the number of columns that reach the models, or the steps that need a fix, each with an **Open step N** link. Then select **Save version** in the page header.
 
 </Steps>
 
 <Tip>
-The wizard only offers transformations that are compatible with the columns you selected, and lists the others with the reason, for example that a step works on numeric columns. Use those reasons as a hint about which step belongs to which column.
+The **Choose...** list only offers transformations that are compatible with the column's type. Operations that combine several columns, such as **Combine columns (PCA)**, are not in the table: they are in **Across several columns**, with a **Use** button. Use those groupings as a hint about which step belongs to which column.
 </Tip>
 
 ## Why this matters
 
-Most algorithms need numbers, so categories have to be encoded. Many also care about the scale of a column: a column measured in thousands can dominate one measured in fractions unless both are scaled. Order matters too. Missing values should be filled before you scale, and a column that an earlier step removed cannot be used by a later one, which is exactly what **Validate** catches.
+Most algorithms need numbers, so categories have to be encoded. Many also care about the scale of a column: a column measured in thousands can dominate one measured in fractions unless both are scaled. Order matters too. Missing values should be filled before you scale, and a column that an earlier step removed cannot be used by a later one, which is exactly what **Check without running** catches.
 
 Because steps are fitted on training rows only and applied the same way to every later row, preprocessing becomes part of the model. That is why a deployed model can accept raw column values. The next step explains why each kind of preprocessing exists.

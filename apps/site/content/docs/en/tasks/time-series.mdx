@@ -26,7 +26,7 @@ Open **Pipelines**, select **New** and then **New pipeline**. Set **Task** to **
 
 ### Set the forecast settings
 
-Select the **Model selection** block. The **Forecast settings** card has:
+Open the **Models** part of the pipeline editor. The **Forecast settings** card has:
 
 - **Date column**: the column of dates that orders the series. **Automatic** picks the only column that looks like dates. With no date column, rows are taken to be in time order already; with several candidates you must pick one. Missing or repeated dates stop training with an explanation. No step may use the date column.
 - **Forecast horizon**: how many future periods each forecast covers, from 1 to 500. The default is 12.
@@ -35,7 +35,7 @@ Select the **Model selection** block. The **Forecast settings** card has:
 
 ### Choose algorithms and train
 
-Tick one or more algorithms and select **Train N algorithms**. The **Cross-validation** card used by classification and regression does not appear: time series folds live in the forecast settings, and group folds do not apply.
+Tick one or more algorithms and select **Train N models**. The **Cross-validation** card used by classification and regression does not appear: time series folds live in the forecast settings, and group folds do not apply.
 
 </Steps>
 

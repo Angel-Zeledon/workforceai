@@ -19,7 +19,7 @@ tryIt:
   label: "Add a winsorization step"
   steps:
     - "Open Pipelines and pick a pipeline."
-    - "Select Add step, choose the numeric column with extreme values, then open the Outliers group on the Transformation slide and pick Winsorization."
+    - "In the Columns part, find the numeric column with extreme values, press Choose..., and under Extreme values pick Cap the extremes."
     - "Leave the limits at 0.05, or change them, and train."
     - "Compare the run with a copy of the pipeline that has no outlier step."
 quiz:
@@ -107,7 +107,7 @@ Now the decision. If 40 was typed in the wrong unit (say 4.0 hours), fix it. If 
 ## How mlflow does it
 
 - **Profile.** In the data profile, numeric columns show an **Outliers (IQR)** statistic, the count of values outside the 1.5 x IQR fences. When more than 5% of a column's rows are outliers, the profile raises an outlier warning and the **Quality** tab scores it under **Outliers**.
-- **Winsorization step.** In Pipeline Studio, the **Outliers** group on the **Transformation** slide of the step wizard has **Winsorization**. Its **limits** parameter (default 0.05, from 0 to 0.5) is the share clipped at each end.
+- **Winsorization step.** In Pipeline Studio, the **Extreme values** group of the **Choose...** list on a number column has **Cap the extremes** (winsorization) and **Clip outliers**. Its **limits** parameter (default 0.05, from 0 to 0.5) is the share clipped at each end.
 - **Outlier Treatment step.** The same category has **Outlier Treatment**, which clips values to the 1.5 x IQR fence. Clipping is the only method; it never removes rows.
 - **Fitted on training rows.** The quantiles are learned from the training rows of each fold and then applied to the rows being scored, so the step does not leak.
 - **Row removal.** The quick train wizard has a **Remove outliers** toggle that drops rows flagged by an isolation forest before training. It is off by default, with the note that outliers are sometimes signal.

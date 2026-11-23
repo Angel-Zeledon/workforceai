@@ -52,8 +52,8 @@
   kind: "app"
   type: "single"
   prompt:
-    en: "What does the workflow stepper at the top of a project's Overview page show?"
-    es: "¿Qué muestra el indicador de flujo de trabajo en la parte superior de la página Resumen de un proyecto?"
+    en: "What does the flow bar under the top bar of a project's pages show?"
+    es: "¿Qué muestra la barra de flujo bajo la barra superior de las páginas de un proyecto?"
   options:
     - en: "The members of the project and the role each person holds"
       es: "Los miembros del proyecto y el rol que tiene cada persona"
@@ -62,8 +62,8 @@
     - en: "The six most recent endpoints of the workspace"
       es: "Los seis endpoints más recientes del espacio de trabajo"
     - correct: true
-      en: "Six steps, each marked done, next step or not started"
-      es: "Seis pasos, cada uno marcado como hecho, siguiente o sin empezar"
+      en: "Six steps, each a link, with finished ones marked"
+      es: "Seis pasos, cada uno un enlace, con los terminados marcados"
   review:
     steps: ["navigation/tour-the-app"]
 
@@ -285,18 +285,18 @@
   kind: "app"
   type: "single"
   prompt:
-    en: "In Pipeline Studio, how do you check that the recipe works on the real dataset without training anything?"
-    es: "En Pipeline Studio, ¿cómo compruebas que la receta funciona con el conjunto de datos real sin entrenar nada?"
+    en: "In Pipeline Studio, how do you check that the pipeline works on the real dataset without training anything?"
+    es: "En Pipeline Studio, ¿cómo compruebas que el pipeline funciona con el conjunto de datos real sin entrenar nada?"
   options:
     - en: "Select Train, then cancel the run as soon as it starts"
       es: "Seleccionas Entrenar y cancelas la ejecución en cuanto empieza"
     - en: "Open the Leaderboard tab of the last run"
       es: "Abres la pestaña Ranking de la última ejecución"
-    - en: "Select Execute in the editor header"
-      es: "Seleccionas Ejecutar en la cabecera del editor"
+    - en: "Select Save version in the editor header"
+      es: "Seleccionas Guardar versión en la cabecera del editor"
     - correct: true
-      en: "Select Validate in the editor header"
-      es: "Seleccionas Validar en la cabecera del editor"
+      en: "Select Check without running in Review & run"
+      es: "Seleccionas Revisar sin ejecutar en Revisar y ejecutar"
   review:
     steps: ["pipelines/create-a-pipeline"]
 
@@ -326,8 +326,8 @@
   kind: "app"
   type: "single"
   prompt:
-    en: "On the Algorithms page, a selected algorithm card is set to Automatic. What does that mean?"
-    es: "En la página de algoritmos, la tarjeta de un algoritmo seleccionado está en Automático. ¿Qué significa?"
+    en: "In the Models part of the editor, a selected algorithm card is set to Automatic. What does that mean?"
+    es: "En la parte Modelos del editor, la tarjeta de un algoritmo seleccionado está en Automático. ¿Qué significa?"
   options:
     - en: "mlflow searches for its best hyperparameters while it trains"
       es: "mlflow busca sus mejores hiperparámetros mientras entrena"
@@ -441,8 +441,8 @@
       es: "Se cancela y solo se conservan los modelos ya terminados"
     - en: "It pauses until you come back and open the same tab again"
       es: "Se pausa hasta que vuelves y abres de nuevo la misma pestaña"
-    - en: "It keeps running only if you first select Execute in the editor"
-      es: "Sigue ejecutándose solo si antes seleccionas Ejecutar en el editor"
+    - en: "It keeps running only if you first select Run in background"
+      es: "Sigue ejecutándose solo si antes seleccionas Ejecutar en segundo plano"
     - correct: true
       en: "It keeps training on the server; find it later on the Runs page"
       es: "Sigue entrenando en el servidor; la encuentras luego en la página Ejecuciones"
@@ -1021,14 +1021,14 @@
   kind: "app"
   type: "single"
   prompt:
-    en: "You open version 2 of a pipeline, change a step, finish the step editor with Save step, then select Save in the editor header. What happens to version 2?"
-    es: "Abres la versión 2 de un pipeline, cambias un paso, terminas el editor del paso con Guardar paso y seleccionas Guardar en la cabecera del editor. ¿Qué pasa con la versión 2?"
+    en: "You open version 2 of a pipeline, change a step, finish the step panel with Save step, then select Save version in the editor header. What happens to version 2?"
+    es: "Abres la versión 2 de un pipeline, cambias un paso, terminas el panel del paso con Guardar paso y seleccionas Guardar versión en la cabecera del editor. ¿Qué pasa con la versión 2?"
   options:
     - en: "It is overwritten with the new step and keeps its number"
       es: "Se sobrescribe con el nuevo paso y conserva su número"
     - correct: true
-      en: "It stays as it was; Save creates version 3 with your change"
-      es: "Queda como estaba; Guardar crea la versión 3 con tu cambio"
+      en: "It stays as it was; Save version creates version 3 with your change"
+      es: "Queda como estaba; Guardar versión crea la versión 3 con tu cambio"
     - en: "It is deleted together with all of the runs that used it"
       es: "Se elimina junto con las ejecuciones que la usaron"
     - en: "It stays, but it can no longer be opened or trained again"
@@ -1228,7 +1228,7 @@
     steps: ["deploying/test-predictions"]
 
 - id: "deploy-09"
-  # verified: services/api/pycaret_server/batch_predictions.py:168-195 (validate_columns raises 'unexpected columns ... remove them or pass ignore_extra_columns=true'); apps/web en/deploy.json:173-191 ('Ignore extra columns'; 'Run again ignoring extra columns')
+  # verified: services/api/pycaret_server/batch_predictions.py:168-195 (ignore_extra_columns defaults to true: extras are kept in the result and listed as ignored_columns; false raises 'unexpected columns'); apps/web en/deploy.json:173-191 ('Ignore extra columns'; 'Run again ignoring extra columns')
   module: "deploying"
   kind: "app"
   type: "single"
@@ -1236,11 +1236,11 @@
     en: "You upload a file for Batch predict that has a column, customer_name, which the model does not use. With the default settings, what happens?"
     es: "Subes un archivo a Predicción por lotes que tiene una columna, customer_name, que el modelo no usa. Con la configuración por defecto, ¿qué ocurre?"
   options:
-    - en: "The column is dropped silently and the job succeeds with no warning"
-      es: "La columna se descarta sin avisar y el trabajo termina bien, sin ninguna advertencia"
-    - correct: true
-      en: "The job fails and lists the extra column; Ignore extra columns lets it run"
+    - en: "The job fails and lists the extra column; Ignore extra columns lets it run"
       es: "El trabajo falla y muestra la columna adicional; Ignorar columnas adicionales lo deja correr"
+    - correct: true
+      en: "The column is ignored, kept in the result file and listed after the job"
+      es: "La columna se ignora, se conserva en el archivo de resultados y se lista al terminar"
     - en: "The model uses the column as one more input feature when scoring"
       es: "El modelo usa la columna como una característica de entrada más al puntuar"
     - en: "Only the rows where customer_name is empty are scored, the rest are skipped"

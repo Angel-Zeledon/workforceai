@@ -1,6 +1,6 @@
 ---
 title: "Choose algorithms"
-description: "Pick candidate algorithms in the Model selection card and set cross-validation."
+description: "Pick candidate algorithms in the Models part and set cross-validation."
 kind: app
 minutes: 7
 app:
@@ -15,13 +15,13 @@ A run trains several algorithms on the same prepared data and compares them on e
 
 <Steps>
 
-1. Open your pipeline and select the **Model selection** card at the end of the recipe rail. The **Algorithms** page opens; the stepper at the top shows **Data**, **Transforms**, **Algorithms** and **Results**.
+1. Open your pipeline and select **Models** in the list of parts at the left (or the tabs on a narrow screen). The page is headed **Which models to try**: "Choose one or several. They are compared when you run the pipeline."
 2. On the left, browse the algorithms for classification, grouped by family. Use the search box to find one.
 3. Select **Logistic Regression**, **Random Forest Classifier** and **Gradient Boosting Classifier**. A card appears on the right for each.
 4. On a card, look at the mode. **Automatic** uses default parameters; **Manual** lets you set them under **Advanced parameters**, and **Reset to defaults** goes back. Leave **Automatic**.
 5. Look at **Tuning** on a card: **None**, **Random search**, **Grid search** or **Bayesian**. Leave it on **None**; tuning comes in the training module.
 6. Find the **Cross-validation** card. Read **CV folds** (default 10) and **Fold strategy** (for classification, **Stratified k-fold**).
-7. Go back to the recipe rail and select **Save** in the page header so your selection becomes a new version. Notice that the **Train** button at the bottom names the number of algorithms but do not select it yet; the next module starts the first run.
+7. Select **Save version** in the page header so your selection becomes a new version. Then open **Review & run** and notice that the **Train N models** button names the number of algorithms, but do not select it yet; the next module starts the first run.
 
 </Steps>
 
