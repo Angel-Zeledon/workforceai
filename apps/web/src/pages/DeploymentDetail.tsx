@@ -16,7 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Activity, ArrowLeft, CircleAlert, Clock, Gauge, Info, Timer, Trash2 } from 'lucide-react';
-import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
+import { deploymentsApi, pipelinesApi, schedulesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { DeploymentVersionsCard } from '@/components/DeploymentVersionsCard';
 import { DriftReportsCard } from '@/components/DriftReportsCard';
@@ -78,6 +78,14 @@ export function DeploymentDetail() {
     queryFn: () => pipelinesApi.get(deployment.data!.pipeline_id!),
     enabled: !!deployment.data?.pipeline_id,
   });
+
+  // Schedules aimed at this deployment would start failing once it is gone.
+  const schedules = useQuery({
+    queryKey: ['workspaces', deployment.data?.workspace_id, 'schedules'],
+    queryFn: () => schedulesApi.list(deployment.data!.workspace_id),
+    enabled: !!deployment.data?.workspace_id && canWrite,
+  });
+  const scheduleCount = (schedules.data?.items ?? []).filter((s) => s.target_id === deploymentId).length;
 
   const remove = useMutation({
     mutationFn: () => deploymentsApi.remove(deploymentId),
@@ -151,7 +159,9 @@ export function DeploymentDetail() {
                   onSelect: () => remove.mutate(),
                   confirm: {
                     title: t('detail.deleteTitle'),
-                    body: t('detail.deleteConfirm', { slug: d?.endpoint_slug }),
+                    body: `${t('detail.deleteConfirm', { slug: d?.endpoint_slug })}${
+                      scheduleCount > 0 ? ` ${t('detail.deleteSchedules', { count: scheduleCount })}` : ''
+                    }`,
                     confirmLabel: t('actions.delete', { ns: 'common' }),
                   },
                 },

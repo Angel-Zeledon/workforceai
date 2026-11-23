@@ -76,7 +76,9 @@
     "workspaceId": "ID del espacio de trabajo",
     "pipelineId": "ID del pipeline",
     "unavailableTitle": "Despliegue no disponible",
-    "backToWorkspaces": "Volver a los espacios de trabajo"
+    "backToWorkspaces": "Volver a los espacios de trabajo",
+    "deleteSchedules_one": "{{count}} programación apunta a este despliegue. Fallará hasta que la borres o la cambies.",
+    "deleteSchedules_other": "{{count}} programaciones apuntan a este despliegue. Fallarán hasta que las borres o las cambies."
   },
   "fromPipeline": {
     "advancedHint": "Control de acceso",

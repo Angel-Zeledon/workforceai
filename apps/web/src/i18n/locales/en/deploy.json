@@ -76,7 +76,9 @@
     "workspaceId": "Workspace ID",
     "pipelineId": "Pipeline ID",
     "unavailableTitle": "Deployment unavailable",
-    "backToWorkspaces": "Back to workspaces"
+    "backToWorkspaces": "Back to workspaces",
+    "deleteSchedules_one": "{{count}} schedule targets this deployment. It will fail until you delete or change it.",
+    "deleteSchedules_other": "{{count}} schedules target this deployment. They will fail until you delete or change them."
   },
   "fromPipeline": {
     "advancedHint": "Access control",

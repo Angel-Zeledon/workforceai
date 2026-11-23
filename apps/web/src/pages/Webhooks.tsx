@@ -150,7 +150,7 @@ export function Webhooks() {
         {canManage ? (
           <NewWebhookForm
             workspaceId={workspaceId}
-            existingUrls={(list.data ?? []).map((w) => w.url)}
+            existingUrls={items.map((w) => w.url)}
             onCreated={(text) => setNotice({ tone: 'ok', text })} />
         ) : (
           <section className="card text-sm text-ink-600 dark:text-ink-300">{t('webhooks.adminOnly')}</section>
