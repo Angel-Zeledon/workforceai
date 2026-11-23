@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AlgorithmsStep } from './AlgorithmsStep';
+import { AlgorithmsStepHarness } from './AlgorithmsStep.testHarness';
 import type { ModelCard, ModelSelection, TaskType } from '@/api/types';
 
 vi.mock('@/api/endpoints', () => ({
@@ -37,12 +37,11 @@ function setup(
   render(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
-        <AlgorithmsStep
+        <AlgorithmsStepHarness
           task={task}
           models={[card('naive', 'Naive Forecaster', task)]}
           modelSelection={selection}
           onTrain={onTrain}
-          onCancel={vi.fn()}
           datasetRows={datasetRows}
           dateColumns={['month', 'promo']}
           dateCandidates={dateCandidates}

@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { StepWizard } from '@/components/StepWizard';
+import { OperationPicker } from '@/components/OperationPicker';
+import { boardRows, operationOptions } from '@/components/columnBoard.helpers';
+import { useOpText } from '@/components/useOpText';
+import type { DatasetColumn } from '@/api/endpoints';
 import { AlgorithmList } from '@/components/AlgorithmList';
 import { setLanguage } from '@/i18n';
 import { localizeStepCard } from '@/i18n/hyperparams';
 import enHyperparams from '@/i18n/locales/en/hyperparams.json';
+import enStudio from '@/i18n/locales/en/studio.json';
+import esStudio from '@/i18n/locales/es/studio.json';
 import esHyperparams from '@/i18n/locales/es/hyperparams.json';
 import type { ModelCard, StepCard } from '@/api/types';
 
@@ -20,24 +24,40 @@ const card = (over: Partial<StepCard>): StepCard => ({
   ...over,
 });
 
-/** The wizard's transformation slide lists the catalogue. */
+const COLUMN: DatasetColumn = {
+  name: 'when',
+  dtype: 'object',
+  kind: 'datetime',
+  missing: 0,
+  missing_pct: 0,
+  unique: 3,
+  cardinality_pct: 0.1,
+  is_constant: false,
+  is_id_like: false,
+  stats: null,
+  histogram: [],
+  top_values: [],
+  sample_values: [],
+};
+
+/** The picker lists the operations of a column. */
 function renderCatalog(catalog: StepCard[]) {
-  return render(
-    <QueryClientProvider client={new QueryClient()}>
-      <StepWizard
-        mode="add"
-        initial={null}
-        steps={[]}
-        catalog={catalog}
-        catalogById={new Map(catalog.map((c) => [c.id, c]))}
-        profileColumns={[]}
-        ctx={{ isForecast: false, target: null, dateColumn: null }}
-        startAt="transform"
-        onSubmit={() => undefined}
-        onCancel={() => undefined}
+  const ctx = { isForecast: false, target: null, dateColumn: null };
+  const Host = () => {
+    const byId = new Map(catalog.map((c) => [c.id, c]));
+    return (
+      <OperationPicker
+        title="when"
+        options={operationOptions(boardRows([COLUMN], [], byId, ctx), catalog, byId, ctx)}
+        recommended={[]}
+        total={1}
+        text={useOpText(byId)}
+        onPick={() => undefined}
+        onClose={() => undefined}
       />
-    </QueryClientProvider>,
-  );
+    );
+  };
+  return render(<Host />);
 }
 
 afterEach(async () => {
@@ -62,18 +82,34 @@ describe('step catalogue localisation', () => {
     });
   });
 
-  it('shows server English under English', () => {
-    renderCatalog([card({})]);
-    expect(screen.getByText('Date Extraction')).toBeInTheDocument();
+  it('shows the plain name of a known step, and the server English of an unknown one', () => {
+    renderCatalog([card({}), card({ id: 'brand_new_step', name: 'Brand New', description: 'Server only.' })]);
+    expect(screen.getByText('Split into date parts')).toBeInTheDocument();
+    expect(screen.getByText('Brand New')).toBeInTheDocument();
+    expect(screen.getByText('Server only.')).toBeInTheDocument();
   });
 
-  it('shows Spanish step names and descriptions under Spanish, English for unknown steps', async () => {
+  it('shows Spanish names under Spanish, English for steps it does not know', async () => {
     await act(() => setLanguage('es'));
-    const catalog = [card({}), card({ id: 'brand_new_step', name: 'Brand New', description: 'Server only.' })];
-    renderCatalog(catalog);
-    await waitFor(() => expect(screen.getByText('Extracción de fechas')).toBeInTheDocument());
-    expect(screen.getByText(/año\/mes\/día/)).toBeInTheDocument();
+    renderCatalog([card({}), card({ id: 'brand_new_step', name: 'Brand New', description: 'Server only.' })]);
+    await waitFor(() => expect(screen.getByText('Separar la fecha en partes')).toBeInTheDocument());
+    expect(screen.getByText(/^A\u00f1o, mes, d\u00eda/)).toBeInTheDocument();
     expect(screen.getByText('Brand New')).toBeInTheDocument();
+  });
+
+  it('has a plain name and a line of help, in both languages, for every step the engine lists', () => {
+    for (const id of Object.keys(enHyperparams.stepCards)) {
+      const keys =
+        id === 'imputation'
+          ? ['mean', 'median', 'most_frequent', 'constant'].map((s) => `imputation_${s}`)
+          : [id];
+      for (const key of keys) {
+        for (const ops of [enStudio.ops, esStudio.ops] as Array<Record<string, { name: string; what: string }>>) {
+          expect(ops[key]?.name, key).toBeTruthy();
+          expect(ops[key]?.what, key).toBeTruthy();
+        }
+      }
+    }
   });
 
   it('translates algorithm family headers under Spanish', async () => {

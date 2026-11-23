@@ -51,6 +51,8 @@ vi.mock('@/api/endpoints', () => ({
     listForProject: api.listSpecs,
     update: api.updateSpec,
     validate: api.validateSpec,
+    previewStep: () => Promise.resolve({ status: 'unavailable' }),
+    recommendationDismissals: () => Promise.resolve({ rules: [] }),
     execute: api.executeSpec,
     versions: api.versions,
     clone: vi.fn(),
@@ -62,7 +64,11 @@ vi.mock('@/api/endpoints', () => ({
   experimentsApi: { get: api.getExperiment, list: api.listExperiments },
   pipelineStepsApi: { catalog: api.catalog },
   describeApi: { models: api.models, metrics: api.metrics },
-  dataSourcesApi: { profile: api.profile, list: api.listDataSources },
+  dataSourcesApi: {
+    profile: api.profile,
+    list: api.listDataSources,
+    recommendations: () => Promise.resolve({ recommendations: [] }),
+  },
   datasetsApi: { list: vi.fn(), refresh: vi.fn() },
   runsApi: { listForExperiment: api.listRuns, get: api.getRun },
   llmApi: { getSettings: api.llmSettings, suggestPipeline: api.suggest, recordDecision: api.recordDecision },
@@ -193,9 +199,9 @@ function Providers({ path, children }: { path: string; children: ReactNode }) {
 const EDITOR_PATH = '/workspaces/ws-1/projects/proj-1/pipeline-studio/spec-1';
 const LIST_PATH = '/workspaces/ws-1/projects/proj-1/pipeline-studio';
 
-function editor() {
+function editor(search = '') {
   return (
-    <Providers path={EDITOR_PATH}>
+    <Providers path={`${EDITOR_PATH}${search}`}>
       <Routes>
         <Route path="/workspaces/:wsId/projects/:projectId/pipeline-studio/:specId" element={<PipelineStudio />} />
       </Routes>
@@ -268,43 +274,53 @@ beforeEach(() => {
 });
 
 describe('no raw literals: Pipeline Studio editor', () => {
-  it('canvas, catalog, runs list and validation result', async () => {
+  it('columns: dataset, board, picker and an open operation', async () => {
     const user = userEvent.setup();
     renderPseudo(editor());
     expect(await screen.findByText('iris.csv')).toBeInTheDocument();
     expect(await screen.findByText(/⟦1,500 rows⟧ · ⟦3 cols⟧/)).toBeInTheDocument();
-    expect(screen.getByText(pseudo('Pick an algorithm'))).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /⟦Text⟧/ }));
-    expect(screen.getByText(pseudo('Needs text extra'))).toBeInTheDocument();
-    expect(screen.getByText(pseudo('succeeded'))).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: pseudo('Validate') }));
-    expect(await screen.findByText(pseudo('Valid — 1 column remains after this pipeline.'))).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: pseudo('Choose a transformation for age') }));
+    expectNoRawLiterals(document.body, { allow: DATA });
+    await user.click(
+      within(screen.getByTestId('operation-picker')).getByRole('button', { name: /Standardise/ }),
+    );
+    await user.click(await screen.findByRole('button', { name: pseudo('⟦Standardise⟧, step 1: change it for age') }));
+    expect(screen.getByTestId('column-op-panel')).toBeInTheDocument();
+    expectNoRawLiterals(document.body, { allow: DATA });
+    await user.click(screen.getByRole('button', { name: pseudo('Step 1: ⟦Standardise⟧. Open it') }));
+    expect(screen.getByTestId('step-editor')).toBeInTheDocument();
+    expect(screen.getByText(pseudo('Unsaved changes'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: DATA });
   });
 
-  it('a block on the canvas with its config panel open', async () => {
+  it('review: summary, earlier runs and a good check', async () => {
     const user = userEvent.setup();
-    renderPseudo(editor());
-    await user.click(await screen.findByRole('button', { name: pseudo('Add Standard scaler') }));
-    const panel = await screen.findByRole('complementary', { name: pseudo('Step configuration') });
-    expect(within(panel).getByText(pseudo('Select all matching'))).toBeInTheDocument();
-    expect(screen.getByText(pseudo('1 param configured'))).toBeInTheDocument();
-    expect(screen.getByText(pseudo('unsaved changes'))).toBeInTheDocument();
+    renderPseudo(editor('?stage=review'));
+    expect(await screen.findByText('iris.csv')).toBeInTheDocument();
+    expect(screen.getByText(pseudo('succeeded'))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: pseudo('Check without running') }));
+    expect(await screen.findByText(pseudo('All good: 1 column reaches the models.'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: DATA });
   });
 
-  it('validation errors', async () => {
+  it('models', async () => {
+    renderPseudo(editor('?stage=models'));
+    expect(await screen.findByText(pseudo('Which models to try'))).toBeInTheDocument();
+    expectNoRawLiterals(document.body, { allow: DATA });
+  });
+
+  it('a check with errors', async () => {
     api.validateSpec.mockResolvedValue({
       valid: false,
       errors: [{ step_id: 'x', message: 'bad' }],
       remaining_columns: [],
     });
     const user = userEvent.setup();
-    renderPseudo(editor());
+    renderPseudo(editor('?stage=review'));
     await screen.findByText('iris.csv');
-    await user.click(screen.getByRole('button', { name: pseudo('Validate') }));
-    expect(await screen.findByText(pseudo('1 error found — see the flagged block below.'))).toBeInTheDocument();
-    expectNoRawLiterals(document.body, { allow: DATA });
+    await user.click(screen.getByRole('button', { name: pseudo('Check without running') }));
+    expect(await screen.findByText(pseudo('1 step needs a fix:'))).toBeInTheDocument();
+    expectNoRawLiterals(document.body, { allow: [...DATA, 'bad'] });
   });
 
   it('a time-series pipeline shows the forecast steps note', async () => {
@@ -318,7 +334,7 @@ describe('no raw literals: Pipeline Studio editor', () => {
   it('missing spec', async () => {
     api.getSpec.mockRejectedValue(new Error(''));
     renderPseudo(editor());
-    expect(await screen.findByText(pseudo('Pipeline not found.'))).toBeInTheDocument();
+    expect(await screen.findByText(pseudo('Something went wrong.'))).toBeInTheDocument();
     expectNoRawLiterals();
   });
 });
@@ -331,7 +347,7 @@ describe('no raw literals: Pipeline Studio list', () => {
     expect(await screen.findByText(pseudo('No templates yet. Use "Save as template" on a pipeline above to reuse its steps and model selection.'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: DATA });
     await user.click(screen.getByRole('button', { name: pseudo('Create your first pipeline') }));
-    expect(await screen.findByText(pseudo('No CSV data sources in this workspace yet — upload one first.'))).toBeInTheDocument();
+    expect(await screen.findByText(pseudo('No data sources in this workspace yet — upload one first.'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: DATA });
   });
 

@@ -1,78 +1,95 @@
 /**
  * /workspaces/:wsId/projects/:projectId/pipeline-studio/:specId — the
- * visual drag & drop editor itself.
+ * pipeline editor: one page with three parts, always one click apart.
  *
- * Loads everything the canvas + side panels need, holds the in-progress
- * edit as local state (`steps` / `modelSelection`), and wires up the
- * three actions from the sub-project brief:
+ *   - Columns: what happens to each dataset column (`ColumnBoard`).
+ *   - Models: which algorithms to try and how they are validated.
+ *   - Review & run: a summary, a check and training.
  *
- *   - Save — PATCH's the current version, which creates the *next*
- *     version and navigates to it (versioning never mutates in place).
- *   - Validate — always operates on a persisted version, so it saves
- *     first if there are unsaved local edits, then calls `/validate`
- *     and surfaces per-block errors + the remaining-columns count.
- *   - Execute — same "save first if dirty" rule, then dispatches a Run
- *     and keeps the user on the canvas: the model-selection block picks
- *     the run up and reports it (and every trial under it) live via
- *     `<PipelineStudioRunStatus>`, which still links out to the full
- *     `/runs/:runId` page for the event log, leaderboard and promote
- *     actions. Nothing is fabricated — every status shown is a real
- *     `Run.status` / `Trial.status` read back from the API.
+ * The part (`?stage=`) and the open step (`?step=`) live in the URL, so the
+ * browser's Back works. Edits are held here and nothing is lost when moving
+ * around; they reach the server on "Save version" (PATCH creates the *next*
+ * version, versions are never mutated), or before a check / run, which always
+ * act on a saved version. Nothing is fabricated: every status shown is a real
+ * `Run.status` / `Trial.status` read back from the API.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { MessageSquare } from 'lucide-react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { validationErrorText } from '@/api/errors';
-import type { TFunction } from 'i18next';
 import {
+  dataSourcesApi,
   describeApi,
   experimentsApi,
   pipelineSpecsApi,
   pipelineStepsApi,
-  dataSourcesApi,
   runsApi,
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
-import { RecipeRail } from '@/components/RecipeRail';
-import { StepWizard, type WizardStepName } from '@/components/StepWizard';
-import type { WizardContext } from '@/components/stepWizard.helpers';
-import { AlgorithmsStep } from '@/components/AlgorithmsStep';
-import { likelyDateColumns } from '@/components/ForecastSettings.helpers';
-import { groupColumnCandidates } from '@/components/ValidationSettings.helpers';
-import { TrainingOverlay } from '@/components/TrainingOverlay';
-import { TrainingChip } from '@/components/TrainingChip';
-import { RecommendationsPanel } from '@/components/RecommendationsPanel';
-import { PipelineAssistantPanel } from '@/components/PipelineAssistantPanel';
-import { PipelineStudioRunStatus } from '@/components/PipelineStudioRunStatus';
-import {
-  duplicateStep,
-  moveStep,
-  removeStep,
-  toggleEnabled,
-} from '@/components/PipelineStudio.helpers';
 import type {
   ModelSelection,
   PipelineSpecStep,
   PipelineSpecValidateResponse,
+  PipelineStepPreviewResponse,
   StepCard,
 } from '@/api/types';
-import { PageHeader } from '@/components/ui/PageHeader';
-import { displayExperimentName } from '@/nav/routes';
-import { Dialog } from '@/components/Dialog';
+import { AcrossColumns } from '@/components/AcrossColumns';
+import { AlgorithmsStep } from '@/components/AlgorithmsStep';
+import { entriesFromSelection, parseTrainError, trainBlocker } from '@/components/AlgorithmsStep.helpers';
+import { ColumnBoard } from '@/components/ColumnBoard';
+import {
+  applyOperation,
+  columnSuggestions,
+  boardRows,
+  isAcrossColumns,
+  newColumnsKey,
+  stepProblems,
+} from '@/components/columnBoard.helpers';
 import { CommentsPanel } from '@/components/CommentsPanel';
-import { MessageSquare } from 'lucide-react';
-
-/** What the step wizard is doing: adding (optionally prefilled from a
- *  recommendation) or editing an existing step. */
-type WizardState =
-  | { mode: 'add'; initial: PipelineSpecStep | null; startAt?: WizardStepName; seq: number }
-  | { mode: 'edit'; stepId: string; seq: number };
+import { DatasetStrip } from '@/components/DatasetStrip';
+import { Dialog } from '@/components/Dialog';
+import { likelyDateColumns } from '@/components/ForecastSettings.helpers';
+import { PipelineAssistantPanel } from '@/components/PipelineAssistantPanel';
+import {
+  duplicateStep,
+  moveStep,
+  newStepId,
+  removeStep,
+  toggleEnabled,
+} from '@/components/PipelineStudio.helpers';
+import { PipelineStudioRunStatus } from '@/components/PipelineStudioRunStatus';
+import { RecommendationsPanel } from '@/components/RecommendationsPanel';
+import { ReviewStage } from '@/components/ReviewStage';
+import { StageList, StageNav, StageTabs } from '@/components/StageBar';
+import {
+  stageFromParam,
+  type StageInfo,
+  type StageKey,
+  type StageState,
+} from '@/components/stageBar.helpers';
+import { StepEditor } from '@/components/StepEditor';
+import { StepList } from '@/components/StepList';
+import type { PreviewFn } from '@/components/StepPreview';
+import { normalizeParams, stepsWithDraft, type WizardContext } from '@/components/stepWizard.helpers';
+import { TrainingChip } from '@/components/TrainingChip';
+import { TrainingOverlay } from '@/components/TrainingOverlay';
+import { UndoToast } from '@/components/UndoToast';
+import { useOpText } from '@/components/useOpText';
+import { useProblemText } from '@/components/useProblemText';
+import { useShellTop } from '@/components/useShellTop';
+import { groupColumnCandidates } from '@/components/ValidationSettings.helpers';
+import { PageHeader, type HeaderAction } from '@/components/ui/PageHeader';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { displayExperimentName } from '@/nav/routes';
 
 function normalizeModelSelection(sel: ModelSelection | undefined): ModelSelection {
   return { mode: 'single', ...(sel ?? {}) };
 }
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function PipelineStudio() {
   const { wsId = '', projectId = '', specId = '' } = useParams<{
@@ -81,8 +98,12 @@ export function PipelineStudio() {
     specId: string;
   }>();
   const { t } = useTranslation('studio');
+  const { t: tExperiments } = useTranslation('experiments');
   const nav = useNavigate();
+  const { search } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const qc = useQueryClient();
+  const wide = useMediaQuery('(min-width: 1280px)', true);
 
   const spec = useQuery({
     queryKey: ['pipeline-specs', specId],
@@ -126,12 +147,18 @@ export function PipelineStudio() {
     queryKey: ['runs', 'for-experiment', spec.data?.experiment_id],
     queryFn: () => runsApi.listForExperiment(spec.data!.experiment_id),
     enabled: !!spec.data?.experiment_id,
+    refetchInterval: (q) =>
+      (q.state.data ?? []).some((r) => r.status === 'queued' || r.status === 'running')
+        ? 5000
+        : false,
   });
 
   const catalogById = useMemo(
     () => new Map<string, StepCard>((catalog.data ?? []).map((c) => [c.id, c])),
     [catalog.data],
   );
+  const text = useOpText(catalogById);
+  const problemText = useProblemText();
 
   // ── Local edit state — re-synced whenever a *different* spec version
   //    loads (initial open, or navigating between versions), but left
@@ -139,15 +166,16 @@ export function PipelineStudio() {
   //    edits are never clobbered.
   const [steps, setSteps] = useState<PipelineSpecStep[]>([]);
   const [modelSelection, setModelSelection] = useState<ModelSelection>({ mode: 'single' });
-  /** `'model'` while the algorithms step is open; steps use the wizard. */
-  const [selectedBlockId, setSelectedBlockId] = useState<'model' | null>(null);
-  const [wizard, setWizard] = useState<WizardState | null>(null);
-  const wizardSeq = useRef(0);
+  /** Steps being edited as a whole, not saved into `steps` yet. */
+  const [drafts, setDrafts] = useState<Record<string, PipelineSpecStep>>({});
+  const [undo, setUndo] = useState<{ id: string; message: string; steps: PipelineSpecStep[] } | null>(
+    null,
+  );
+  const [newColumns, setNewColumns] = useState<Record<string, string[]>>({});
   const [validation, setValidation] = useState<PipelineSpecValidateResponse | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [loadedForSpecId, setLoadedForSpecId] = useState<string | null>(null);
-  /** The Run this session's Execute dispatched. Watched live on the
-   *  model-selection block instead of navigating away. */
+  /** The Run this session dispatched. Watched live on the review part. */
   const [executedRunId, setExecutedRunId] = useState<string | null>(null);
   const [trainingRunId, setTrainingRunId] = useState<string | null>(null);
   const [backgroundRunId, setBackgroundRunId] = useState<string | null>(null);
@@ -155,35 +183,37 @@ export function PipelineStudio() {
    *  moves to a new version of the same family (keep the run state); opening
    *  a different pipeline in the same mounted page must drop it. */
   const runStateFamilyId = useRef<string | null>(null);
+  /** A save is moving to its new version: unfinished drafts stay. */
+  const keepDrafts = useRef(false);
 
   useEffect(() => {
     if (spec.data && loadedForSpecId !== spec.data.id) {
-      if (
-        runStateFamilyId.current !== null &&
-        runStateFamilyId.current !== spec.data.family_id
-      ) {
+      if (runStateFamilyId.current !== null && runStateFamilyId.current !== spec.data.family_id) {
         setExecutedRunId(null);
         setTrainingRunId(null);
         setBackgroundRunId(null);
       }
       runStateFamilyId.current = spec.data.family_id;
-      setSteps(spec.data.steps);
+      const loaded = spec.data.steps;
+      setSteps(loaded);
       setModelSelection(normalizeModelSelection(spec.data.model_selection));
-      setSelectedBlockId(null);
-      setWizard(null);
+      const keep = keepDrafts.current;
+      keepDrafts.current = false;
+      setDrafts((d) =>
+        keep
+          ? Object.fromEntries(
+              Object.entries(d).filter(([id, draft]) => {
+                const step = loaded.find((s) => s.id === id);
+                return step && !same(step, draft);
+              }),
+            )
+          : {},
+      );
+      setUndo(null);
       setValidation(null);
       setLoadedForSpecId(spec.data.id);
     }
   }, [spec.data, loadedForSpecId]);
-
-  const dirty = useMemo(() => {
-    if (!spec.data || loadedForSpecId !== spec.data.id) return false;
-    return (
-      JSON.stringify(steps) !== JSON.stringify(spec.data.steps) ||
-      JSON.stringify(modelSelection) !==
-        JSON.stringify(normalizeModelSelection(spec.data.model_selection))
-    );
-  }, [steps, modelSelection, spec.data, loadedForSpecId]);
 
   const target = experiment.data?.target ?? null;
   // Time series: the target (the series itself) stays pickable, because
@@ -191,20 +221,17 @@ export function PipelineStudio() {
   const isForecast = experiment.data?.task === 'time_series';
   // An explicitly chosen date column is the series' index, never a step input.
   const dateColumn = isForecast ? (modelSelection.forecast?.date_column ?? null) : null;
-  const datasetColumns = useMemo(
+  const profileColumns = useMemo(() => profile.data?.columns ?? [], [profile.data]);
+  const availableColumns = useMemo(
     () =>
-      (profile.data?.columns ?? []).filter(
-        (c) => (isForecast || c.name !== target) && c.name !== dateColumn,
+      Object.fromEntries(
+        profileColumns
+          .filter((c) => (isForecast || c.name !== target) && c.name !== dateColumn)
+          .map((c) => [c.name, c.kind as string]),
       ),
-    [profile.data, target, isForecast, dateColumn],
+    [profileColumns, target, isForecast, dateColumn],
   );
-  const availableColumns = useMemo(() => {
-    const m: Record<string, string> = {};
-    for (const col of datasetColumns) m[col.name] = col.kind;
-    return m;
-  }, [datasetColumns]);
-
-  const wizardCtx = useMemo<WizardContext>(
+  const ctx = useMemo<WizardContext>(
     () => ({ isForecast, target, dateColumn }),
     [isForecast, target, dateColumn],
   );
@@ -217,110 +244,278 @@ export function PipelineStudio() {
         : (catalog.data ?? []),
     [catalog.data, isForecast],
   );
+  const modelIds = useMemo(() => (models.data ?? []).map((m) => m.id), [models.data]);
+  const metricIds = useMemo(() => (metrics.data ?? []).map((m) => m.id), [metrics.data]);
 
-  // ── Step operations (the wizard adds / edits; the rail reorders) ──
+  // ── Where we are (URL) ───────────────────────────────────────────
 
-  function openAddWizard(initial: PipelineSpecStep | null = null, startAt?: WizardStepName) {
-    setSelectedBlockId(null);
-    setWizard({ mode: 'add', initial, startAt, seq: ++wizardSeq.current });
+  const stage = stageFromParam(searchParams.get('stage'));
+  const stepParam = searchParams.get('step');
+  const editingStep =
+    stage === 'columns' ? (steps.find((s) => s.id === stepParam) ?? null) : null;
+  const editingId = editingStep?.id ?? null;
+
+  function go(next: StageKey, stepId: string | null = null) {
+    const params = new URLSearchParams(searchParams);
+    params.set('stage', next);
+    if (stepId) params.set('step', stepId);
+    else params.delete('step');
+    if (params.toString() !== searchParams.toString()) setSearchParams(params);
   }
+  const openStep = (stepId: string) => go('columns', stepId);
+  const closeStep = () => go('columns');
 
-  function openEditWizard(stepId: string) {
-    setSelectedBlockId(null);
-    setWizard({ mode: 'edit', stepId, seq: ++wizardSeq.current });
-  }
+  const rootRef = useRef<HTMLDivElement>(null);
+  const shellTop = useShellTop(rootRef, !!spec.data);
 
-  function handleWizardSubmit(step: PipelineSpecStep) {
-    setSteps((prev) =>
-      prev.some((s) => s.id === step.id)
-        ? prev.map((s) => (s.id === step.id ? step : s))
-        : [...prev, step],
-    );
-    setWizard(null);
-  }
+  // Land on the heading of the part just opened (not on the first render).
+  const shownStage = useRef<StageKey | null>(null);
+  useEffect(() => {
+    if (!spec.data) return;
+    const first = shownStage.current === null;
+    const changed = shownStage.current !== stage;
+    shownStage.current = stage;
+    if (first || !changed) return;
+    const root = rootRef.current;
+    if (root && root.getBoundingClientRect().top < 0) root.scrollIntoView?.({ block: 'start' });
+    root?.querySelector<HTMLElement>('[data-stage-heading]')?.focus({ preventScroll: true });
+  }, [stage, spec.data]);
 
-  function handleReorder(fromIndex: number, toIndex: number) {
-    setSteps((prev) => moveStep(prev, fromIndex, toIndex));
-  }
+  // ── Changing the steps ───────────────────────────────────────────
 
-  function handleDuplicate(stepId: string) {
-    const { steps: next } = duplicateStep(steps, stepId);
+  function changeSteps(next: PipelineSpecStep[], undoMessage?: string) {
+    setUndo(undoMessage ? { id: newStepId(), message: undoMessage, steps } : null);
     setSteps(next);
+    setValidation(null);
+    // A draft of a step that just changed elsewhere would undo that change.
+    setDrafts((d) =>
+      Object.fromEntries(
+        Object.entries(d).filter(([id]) => {
+          const before = steps.find((s) => s.id === id);
+          const after = next.find((s) => s.id === id);
+          return after && same(before, after);
+        }),
+      ),
+    );
   }
 
-  function handleDelete(stepId: string) {
-    setSteps((prev) => removeStep(prev, stepId));
-    setWizard((w) => (w?.mode === 'edit' && w.stepId === stepId ? null : w));
+  /** The draft as it would be stored. */
+  function stored(draft: PipelineSpecStep): PipelineSpecStep {
+    const kinds = profileColumns.filter((c) => draft.columns.includes(c.name)).map((c) => c.kind);
+    return {
+      ...draft,
+      params: normalizeParams(catalogById.get(draft.type), draft.params, kinds),
+    };
   }
 
-  function handleToggleEnabled(stepId: string) {
-    setSteps((prev) => toggleEnabled(prev, stepId));
+  const problemOf = (draft: PipelineSpecStep) =>
+    stepProblems(
+      stepsWithDraft(steps, { ...draft, enabled: true }, draft.id),
+      profileColumns,
+      catalogById,
+      ctx,
+    )[draft.id] ?? null;
+
+  /** The pipeline with every finished draft in it: what a save sends. */
+  const effectiveSteps = useMemo(
+    () =>
+      Object.values(drafts).reduce(
+        (all, draft) => (problemOf(draft) ? all : stepsWithDraft(all, stored(draft), draft.id)),
+        steps,
+      ),
+    // `problemOf` / `stored` only read what is listed here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [steps, drafts, profileColumns, catalogById, ctx],
+  );
+  const unfinished = useMemo(
+    () =>
+      new Set(
+        Object.values(drafts)
+          .filter((d) => {
+            const step = steps.find((s) => s.id === d.id);
+            return step && !same(step, d) && effectiveSteps.find((s) => s.id === d.id) === step;
+          })
+          .map((d) => d.id),
+      ),
+    [drafts, steps, effectiveSteps],
+  );
+
+  function dropDraft(id: string) {
+    setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([k]) => k !== id)));
+  }
+
+  /** Put a finished draft into the pipeline; an unfinished one stays a draft. */
+  function settleDraft(id: string) {
+    const draft = drafts[id];
+    const index = steps.findIndex((s) => s.id === id);
+    if (!draft || index < 0 || problemOf(draft)) return;
+    const next = stored(draft);
+    if (!same(next, steps[index])) {
+      changeSteps(
+        stepsWithDraft(steps, next, id),
+        t('undo.stepSaved', { index: index + 1 }),
+      );
+    }
+    dropDraft(id);
+  }
+
+  // Leaving a step any other way than Cancel (Back, another step, another
+  // part) keeps what was done to it.
+  const settle = useRef(settleDraft);
+  settle.current = settleDraft;
+  const lastEditing = useRef<string | null>(null);
+  useEffect(() => {
+    const previous = lastEditing.current;
+    lastEditing.current = editingId;
+    if (previous && previous !== editingId) settle.current(previous);
+  }, [editingId]);
+
+  function handleDeleteStep(stepId: string) {
+    const index = steps.findIndex((s) => s.id === stepId);
+    if (index < 0) return;
+    dropDraft(stepId);
+    changeSteps(removeStep(steps, stepId), t('undo.stepRemoved', { index: index + 1 }));
+    if (stepId === editingId) closeStep();
+  }
+
+  function handlePreviewResult(
+    stepId: string,
+    column: string,
+    result: PipelineStepPreviewResponse,
+  ) {
+    if (result.status !== 'ok') return;
+    const key = newColumnsKey(stepId, column);
+    setNewColumns((m) => (same(m[key], result.added_columns) ? m : { ...m, [key]: result.added_columns }));
   }
 
   // ── Recommendations ───────────────────────────────────────────────
-  //
-  // Accepting copies the engine's step dict into `steps_json` unchanged, so
-  // no new endpoint is needed: both handlers append `step` as-is.
 
-  /** Append and persist in one action. */
-  function handleAcceptRecommendation(step: PipelineSpecStep) {
-    if (steps.some((s) => s.id === step.id)) return;
-    const next = [...steps, step];
-    setSteps(next);
-    save.mutate({ steps: next });
-  }
+  const recommendationsQuery = useQuery({
+    queryKey: ['data-sources', dataSourceId, 'recommendations', target],
+    queryFn: () =>
+      dataSourcesApi.recommendations(dataSourceId!, { target_column: target ?? undefined }),
+    enabled: !!dataSourceId && experiment.isSuccess,
+    staleTime: 5 * 60 * 1000,
+  });
+  const dismissals = useQuery({
+    queryKey: ['pipeline-specs', specId, 'recommendation-dismissals'],
+    queryFn: () => pipelineSpecsApi.recommendationDismissals(specId),
+    enabled: !!specId && !!dataSourceId,
+  });
+  const allowStepType = useMemo(
+    () =>
+      isForecast
+        ? (type: string) =>
+            (catalogById.get(type)?.time_series_scopes ?? []).includes('exogenous')
+        : undefined,
+    [isForecast, catalogById],
+  );
+  const recommendations = useMemo(() => {
+    const hidden = dismissals.data?.rules ?? [];
+    return (recommendationsQuery.data?.recommendations ?? []).filter(
+      (r) => !hidden.includes(r.rule) && (!allowStepType || allowStepType(r.step.type)),
+    );
+  }, [recommendationsQuery.data, dismissals.data, allowStepType]);
 
-  /** Open the wizard on the recommended step's columns; it is added (not
-   *  saved) only when the user finishes the wizard. */
-  function handleEditRecommendationColumns(step: PipelineSpecStep) {
-    if (steps.some((s) => s.id === step.id)) {
-      openEditWizard(step.id);
-      return;
+  /** Recommendations with nothing left to apply show as added. */
+  const appliedStepIds = useMemo(() => {
+    const rows = boardRows(profileColumns, steps, catalogById, ctx);
+    return recommendations
+      .filter((rec) => {
+        const card = catalogById.get(rec.step.type);
+        if (card && isAcrossColumns(card)) return steps.some((s) => s.type === rec.step.type);
+        const mine = rows.filter(
+          (r) => !r.block && (rec.step.columns.length === 0 || rec.step.columns.includes(r.name)),
+        );
+        return (
+          steps.some((s) => s.id === rec.step.id) ||
+          (mine.length > 0 &&
+            mine.every((r) => r.ops.length > 0 && !columnSuggestions(r, [rec], catalogById, ctx).length))
+        );
+      })
+      .map((rec) => rec.step.id);
+  }, [recommendations, profileColumns, steps, catalogById, ctx]);
+
+  /** Same mapping as picking the operation for each of its columns. */
+  function acceptRecommendation(step: PipelineSpecStep): string | null {
+    if (steps.some((s) => s.id === step.id)) return step.id;
+    const card = catalogById.get(step.type);
+    if (card && isAcrossColumns(card)) {
+      changeSteps(
+        [...steps, step],
+        t('undo.stepAdded', { op: text.name(step), index: steps.length + 1 }),
+      );
+      return step.id;
     }
-    openAddWizard(step, 'columns');
+    const columns =
+      step.columns.length > 0
+        ? step.columns
+        : boardRows(profileColumns, steps, catalogById, ctx)
+            .filter((r) => columnSuggestions(r, recommendations, catalogById, ctx).some((x) => x.step.id === step.id))
+            .map((r) => r.name);
+    if (columns.length === 0) return null;
+    const r = applyOperation(steps, columns, step, {
+      catalogById,
+      ctx,
+      newId: newStepId,
+      preferredId: step.id,
+    });
+    changeSteps(r.steps, t('undo.applied', { count: columns.length }));
+    return r.stepIdByColumn[columns[0]!] ?? null;
   }
 
   // ── LLM pipeline assistant ───────────────────────────────────────
   //
-  // Accepting only replaces the local edit state; the user still Saves (new
-  // version) and Executes. The LLM never persists or runs anything.
+  // Accepting only replaces the local edit state; the user still saves (new
+  // version) and runs. The LLM never persists or runs anything.
 
-  function handleApplySuggestion(next: { steps: PipelineSpecStep[]; modelSelection: ModelSelection }) {
-    setSteps(next.steps);
+  function handleApplySuggestion(next: {
+    steps: PipelineSpecStep[];
+    modelSelection: ModelSelection;
+  }) {
+    changeSteps(next.steps);
     setModelSelection(next.modelSelection);
-    setSelectedBlockId(null);
-    setWizard(null);
-    setValidation(null);
   }
 
-  // ── Save / Validate / Execute ────────────────────────────────────
+  // ── Save / Check / Run ───────────────────────────────────────────
 
-  /** `steps` is passed in so a caller that has just computed the next array
-   *  (accepting a recommendation) persists it in the same tick. */
+  const dirty = useMemo(() => {
+    if (!spec.data || loadedForSpecId !== spec.data.id) return false;
+    return (
+      !same(effectiveSteps, spec.data.steps) ||
+      !same(modelSelection, normalizeModelSelection(spec.data.model_selection))
+    );
+  }, [effectiveSteps, modelSelection, spec.data, loadedForSpecId]);
+
+  const searchRef = useRef(search);
+  searchRef.current = search;
   const save = useMutation({
-    mutationFn: (vars: { steps: PipelineSpecStep[] }) =>
+    mutationFn: () =>
       pipelineSpecsApi.update(specId, {
         name: spec.data?.name,
-        steps: vars.steps,
+        steps: effectiveSteps,
         model_selection: modelSelection,
       }),
     onSuccess: (updated) => {
+      keepDrafts.current = true;
       qc.invalidateQueries({ queryKey: ['pipeline-specs'] });
-      nav(`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${updated.id}`, {
-        replace: true,
-      });
+      // Same part, same open step, on the new version.
+      nav(
+        `/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${updated.id}${searchRef.current}`,
+        { replace: true },
+      );
     },
   });
 
-  /** Every Validate/Execute call must act on a *persisted* version — save
-   *  first if there are local edits, otherwise reuse the current id. */
+  /** Every check / run must act on a *persisted* version — save first if
+   *  there are local edits, otherwise reuse the current id. */
   async function ensureSaved(): Promise<{ id: string }> {
     if (!dirty) return { id: specId };
-    const updated = await save.mutateAsync({ steps });
+    const updated = await save.mutateAsync();
     return { id: updated.id };
   }
 
-  const validateAction = useMutation({
+  const checkAction = useMutation({
     mutationFn: async () => {
       const { id } = await ensureSaved();
       return pipelineSpecsApi.validate(id, availableColumns);
@@ -328,90 +523,49 @@ export function PipelineStudio() {
     onSuccess: setValidation,
   });
 
-  const executeAction = useMutation({
+  const trainAction = useMutation({
     mutationFn: async () => {
+      if (!dataSourceId) throw new Error(t('editor.noDataSourceError'));
       const { id } = await ensureSaved();
-      if (!dataSourceId) {
-        throw new Error(t('editor.noDataSourceError'));
-      }
       return pipelineSpecsApi.execute(id, { data_source_id: dataSourceId });
     },
     onSuccess: (run) => {
-      // Stay on the canvas — the model-selection block takes it from
-      // here. The run list below refreshes so the new run appears there
-      // too, and `<PipelineStudioRunStatus>` keeps the deep link out to
-      // /runs/:id available.
       setExecutedRunId(run.id);
+      setTrainingRunId(run.id);
+      setBackgroundRunId(null);
       qc.invalidateQueries({ queryKey: ['runs', 'for-experiment'] });
-    },
-  });
-
-  /** Hook point for the training loading screen (a later task): called with
-   *  the id of the run "Train" just started. */
-  function onTrainStarted(runId: string) {
-    setExecutedRunId(runId);
-    setTrainingRunId(runId);
-    setBackgroundRunId(null);
-    qc.invalidateQueries({ queryKey: ['runs', 'for-experiment'] });
-  }
-
-  const trainAction = useMutation({
-    mutationFn: async (selection: ModelSelection) => {
-      if (!dataSourceId) {
-        throw new Error(t('editor.noDataSourceError'));
-      }
-      const updated = await pipelineSpecsApi.update(specId, {
-        name: spec.data?.name,
-        steps,
-        model_selection: selection,
-      });
-      // The new version exists now: move to it right away so a retry after a
-      // failed execute does not fork another version from the old one.
-      qc.invalidateQueries({ queryKey: ['pipeline-specs'] });
-      nav(`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${updated.id}`, {
-        replace: true,
-      });
-      const run = await pipelineSpecsApi.execute(updated.id, { data_source_id: dataSourceId });
-      return { updated, run };
-    },
-    onSuccess: ({ run }) => {
-      onTrainStarted(run.id);
-      setSelectedBlockId(null);
     },
   });
 
   /** Prefer the run this session launched; otherwise adopt whichever run
    *  of this pipeline's experiment is still in flight, so reopening the
-   *  Studio mid-run still shows live status instead of a dead block. */
+   *  editor mid-run still shows live status. */
   const watchedRunId =
     executedRunId ??
     (runs.data ?? []).find((r) => r.status === 'queued' || r.status === 'running')?.id ??
     null;
+  const latestRun =
+    [...(runs.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
+  const resultsRunId = watchedRunId ?? latestRun?.id ?? null;
 
-  const latestRunId =
-    watchedRunId ??
-    [...(runs.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))[0]?.id ??
-    null;
+  // ── What is wrong, in words ──────────────────────────────────────
 
-  const canExecute =
-    (modelSelection.models?.length ?? 0) > 0 ||
-    (modelSelection.mode === 'compare'
-      ? (modelSelection.include?.length ?? 0) > 0
-      : !!modelSelection.model_id);
+  const problems = useMemo(() => {
+    const out: Record<string, string> = {};
+    for (const e of validation?.errors ?? []) out[e.step_id] = validationErrorText(e);
+    // Wait for the profile: without it nothing can be told apart from missing.
+    const found = profile.data ? stepProblems(steps, profileColumns, catalogById, ctx) : {};
+    for (const [id, p] of Object.entries(found)) out[id] = problemText(p);
+    return out;
+  }, [validation, profile.data, steps, profileColumns, catalogById, ctx, problemText]);
 
-  const errorsByStepId = useMemo(() => {
-    const m: Record<string, string> = {};
-    for (const e of validation?.errors ?? []) m[e.step_id] = validationErrorText(e);
-    return m;
-  }, [validation]);
-
-  const modelSelectionSummary = useMemo(
-    () => summarizeModelSelection(modelSelection, models.data ?? [], t),
-    [modelSelection, models.data, t],
+  const task = experiment.data?.task;
+  const blockerKey = task
+    ? trainBlocker(task, modelSelection, profile.data?.shape.rows ?? null)
+    : 'algorithms.step.reasonNone';
+  const modelNames = entriesFromSelection(modelSelection).map(
+    (e) => models.data?.find((m) => m.id === e.id)?.name ?? e.id,
   );
-
-  const editingStep =
-    wizard?.mode === 'edit' ? (steps.find((s) => s.id === wizard.stepId) ?? null) : null;
 
   if (spec.isLoading) {
     return <p className="text-sm text-ink-500 dark:text-ink-400">{t('editor.loading')}</p>;
@@ -420,10 +574,82 @@ export function PipelineStudio() {
     return <p className="error">{errorMessage(spec.error) || t('editor.notFound')}</p>;
   }
 
+  const running = !!latestRun && (latestRun.status === 'queued' || latestRun.status === 'running');
+  const runState: StageState =
+    latestRun?.status === 'succeeded' ? 'done' : latestRun?.status === 'failed' ? 'problem' : 'todo';
+  const stages: Record<StageKey, StageInfo> = {
+    columns: {
+      state: Object.keys(problems).length > 0 ? 'problem' : steps.length > 0 ? 'done' : 'todo',
+      summary: t('stages.summary.columns', { count: steps.length }),
+    },
+    models: {
+      state:
+        blockerKey === null
+          ? 'done'
+          : blockerKey === 'algorithms.step.reasonNone'
+            ? 'todo'
+            : 'problem',
+      summary: t('stages.summary.models', { count: modelNames.length }),
+    },
+    review: {
+      state: runState,
+      summary: running
+        ? t('stages.summary.training')
+        : latestRun?.status === 'succeeded'
+          ? t('stages.summary.trained')
+          : latestRun?.status === 'failed'
+            ? t('stages.summary.failed')
+            : t('stages.summary.notTrained'),
+    },
+  };
+
+  const saveAction: HeaderAction = {
+    label: save.isPending
+      ? t('states.saving', { ns: 'common' })
+      : t('editor.saveVersion'),
+    disabled: !dirty || save.isPending,
+    onClick: () => save.mutate(),
+  };
+  const onPreview: PreviewFn | undefined = dataSourceId
+    ? (previewSteps, stepId) =>
+        pipelineSpecsApi.previewStep(spec.data.id, {
+          steps: previewSteps,
+          step_id: stepId,
+          available_columns: availableColumns,
+          rows: 5,
+        })
+    : undefined;
+  const busy = save.isPending;
+  const chipRunId = backgroundRunId ?? (stage !== 'review' ? trainingRunId : null);
+  const trainErr = trainAction.error && trainAction.error !== save.error ? trainAction.error : null;
+  const runsCount = runs.data?.length ?? 0;
+
+  const stepList = (
+    <StepList
+      steps={steps}
+      text={text}
+      activeStepId={editingId}
+      problems={problems}
+      unfinished={unfinished}
+      onOpen={openStep}
+      onMove={(from, to) => changeSteps(moveStep(steps, from, to))}
+      onRemove={handleDeleteStep}
+      onDuplicate={(id) => changeSteps(duplicateStep(steps, id).steps)}
+      onToggleEnabled={(id) => changeSteps(toggleEnabled(steps, id))}
+      disabled={busy}
+    />
+  );
+  const draft = editingStep ? (drafts[editingStep.id] ?? editingStep) : null;
+  const draftProblem = draft ? problemOf(draft) : null;
+
   return (
-    // One scroll container (the page). No fixed heights and no nested
-    // vertical scroll boxes: those trapped the wheel in the old 3-column layout.
-    <div className="flex flex-col gap-4">
+    // One scroll container (the page): no fixed heights and no nested
+    // vertical scroll boxes, which would trap the wheel.
+    <div
+      ref={rootRef}
+      style={{ '--shell-top': `${shellTop}px` } as CSSProperties}
+      className="flex pb-14 scroll-mt-[calc(var(--shell-top)+16px)] flex-col gap-4 [--pipe-top:calc(var(--shell-top)+45px)] xl:[--pipe-top:var(--shell-top)]"
+    >
       <header className="space-y-2">
         <PageHeader
           title={displayExperimentName(spec.data.name)}
@@ -432,10 +658,12 @@ export function PipelineStudio() {
               {versions.data && versions.data.length > 1 ? (
                 <select
                   aria-label={t('editor.versionAria')}
-                  className="input text-xs w-auto"
+                  className="input !w-auto !py-1 text-xs"
                   value={spec.data.id}
                   onChange={(e) => {
-                    nav(`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${e.target.value}`);
+                    nav(
+                      `/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${e.target.value}`,
+                    );
                   }}
                 >
                   {versions.data.map((v) => (
@@ -445,35 +673,21 @@ export function PipelineStudio() {
                   ))}
                 </select>
               ) : (
-                <span className="pill-accent text-[10px] uppercase tracking-wide">
+                <span className="pill-neutral">
                   {t('list.version', { version: spec.data.version })}
                 </span>
               )}
-              {dirty && (
-                <span className="pill-neutral text-[10px] uppercase tracking-wide">
+              {dirty ? (
+                <span className="pill-warn" role="status">
                   {t('editor.unsaved')}
                 </span>
+              ) : (
+                <span className="text-[12.5px]">{t('editor.allSaved')}</span>
               )}
             </span>
           }
-          primary={{
-            label: executeAction.isPending ? t('editor.starting') : t('editor.execute'),
-            disabled: !canExecute || executeAction.isPending,
-            title: !canExecute ? t('editor.pickAlgorithmFirst') : undefined,
-            onClick: () => executeAction.mutate(),
-          }}
-          secondary={[
-            {
-              label: save.isPending ? t('states.saving', { ns: 'common' }) : t('actions.save', { ns: 'common' }),
-              disabled: !dirty || save.isPending,
-              onClick: () => save.mutate({ steps }),
-            },
-            {
-              label: validateAction.isPending ? t('editor.validating') : t('editor.validate'),
-              disabled: validateAction.isPending,
-              onClick: () => validateAction.mutate(),
-            },
-          ]}
+          primary={dirty ? saveAction : undefined}
+          secondary={dirty ? [] : [saveAction]}
           overflow={[
             {
               label: t('editor.comments'),
@@ -482,137 +696,77 @@ export function PipelineStudio() {
             },
           ]}
         />
-        {backgroundRunId && (
-          <TrainingChip runId={backgroundRunId} onDismiss={() => setBackgroundRunId(null)} />
+        {chipRunId && (
+          <TrainingChip
+            runId={chipRunId}
+            onDismiss={() => {
+              setBackgroundRunId(null);
+              setTrainingRunId(null);
+            }}
+          />
         )}
         {save.error && <p className="error">{errorMessage(save.error)}</p>}
-        {validateAction.error && <p className="error">{errorMessage(validateAction.error)}</p>}
-        {executeAction.error && <p className="error">{errorMessage(executeAction.error)}</p>}
-        {trainAction.error && selectedBlockId !== 'model' && (
-          <p className="error">{errorMessage(trainAction.error)}</p>
-        )}
-        {!dataSourceId && (
-          <p className="error">
-            {t('editor.noDataSource')}
-          </p>
-        )}
-        {validation && (
-          <p
-            className={`text-xs px-3 py-1.5 rounded-md inline-block ${
-              validation.valid
-                ? 'bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-500'
-                : 'bg-danger-50 text-danger-600 dark:bg-danger-500/15 dark:text-danger-500'
-            }`}
-          >
-            {validation.valid
-              ? t('editor.valid', { count: validation.remaining_columns.length })
-              : t('editor.invalid', { count: validation.errors.length })}
-          </p>
-        )}
+        {!dataSourceId && <p className="error">{t('editor.noDataSource')}</p>}
       </header>
 
-      {trainingRunId ? (
-        <TrainingOverlay
-          runId={trainingRunId}
-          onBackground={() => {
-            setBackgroundRunId(trainingRunId);
-            setTrainingRunId(null);
-          }}
-          onBackToAlgorithms={() => {
-            setTrainingRunId(null);
-            setExecutedRunId(null);
-            setSelectedBlockId('model');
-          }}
-        />
-      ) : selectedBlockId === 'model' && experiment.data ? (
-        <AlgorithmsStep
-          key={spec.data.id}
-          task={experiment.data.task}
-          models={models.data ?? []}
-          modelSelection={modelSelection}
-          onTrain={(selection) => trainAction.mutate(selection)}
-          onCancel={() => {
-            trainAction.reset();
-            setSelectedBlockId(null);
-          }}
-          training={trainAction.isPending}
-          trainError={trainAction.error}
-          resultsHref={latestRunId ? `/runs/${latestRunId}?tab=leaderboard` : null}
-          datasetRows={profile.data?.shape.rows ?? null}
-          dateColumns={(profile.data?.columns ?? [])
-            .map((c) => c.name)
-            .filter((n) => n !== target)}
-          dateCandidates={likelyDateColumns(profile.data?.columns ?? [], target)}
-          groupColumns={groupColumnCandidates(
-            (profile.data?.columns ?? []).map((c) => c.name),
-            target,
-            steps,
-          )}
-        />
-      ) : (
-        <div className="flex flex-col gap-4">
-          <RecipeRail
-            steps={steps}
-            catalogById={catalogById}
-            dataset={
-              profile.data
-                ? {
-                    name: profile.data.name ?? t('canvas.datasetLabel'),
-                    rows: profile.data.shape.rows,
-                    cols: profile.data.shape.cols,
-                  }
-                : null
-            }
-            modelSummary={modelSelectionSummary}
-            errorsByStepId={errorsByStepId}
-            activeStepId={editingStep?.id ?? null}
-            onAdd={() => openAddWizard()}
-            onEdit={openEditWizard}
-            onMove={handleReorder}
-            onRemove={handleDelete}
-            onDuplicate={handleDuplicate}
-            onToggleEnabled={handleToggleEnabled}
-            onOpenModel={() => {
-              setWizard(null);
-              setSelectedBlockId('model');
-            }}
-            disabled={save.isPending}
-          />
-          {watchedRunId && <PipelineStudioRunStatus runId={watchedRunId} />}
+      {!wide && <StageTabs current={stage} stages={stages} onGo={go} />}
 
-          {wizard && (wizard.mode === 'add' || editingStep) ? (
-            <StepWizard
-              key={wizard.seq}
-              mode={wizard.mode}
-              initial={wizard.mode === 'edit' ? editingStep : wizard.initial}
-              startAt={wizard.mode === 'add' ? wizard.startAt : undefined}
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[248px_minmax(0,1fr)]">
+        {wide && (
+          <aside className="sticky top-[calc(var(--pipe-top)+16px)] space-y-3">
+            <StageList current={stage} stages={stages} onGo={go} />
+            {stepList}
+          </aside>
+        )}
+
+        <div className="min-w-0">
+          {stage === 'columns' && editingStep && draft && (
+            <StepEditor
+              key={editingStep.id}
+              step={editingStep}
+              draft={draft}
               steps={steps}
               catalog={stepCatalog}
               catalogById={catalogById}
-              profileColumns={profile.data?.columns ?? []}
-              ctx={wizardCtx}
-              modelIds={(models.data ?? []).map((m) => m.id)}
-              metricIds={(metrics.data ?? []).map((m) => m.id)}
-              onPreview={
-                dataSourceId
-                  ? (previewSteps, stepId) =>
-                      pipelineSpecsApi.previewStep(spec.data!.id, {
-                        steps: previewSteps,
-                        step_id: stepId,
-                        available_columns: availableColumns,
-                        rows: 5,
-                      })
-                  : undefined
-              }
-              onSubmit={handleWizardSubmit}
-              onCancel={() => setWizard(null)}
+              profileColumns={profileColumns}
+              ctx={ctx}
+              text={text}
+              problem={draftProblem ? problemText(draftProblem) : null}
+              modelIds={modelIds}
+              metricIds={metricIds}
+              onPreview={onPreview}
+              onPreviewResult={handlePreviewResult}
+              onDraft={(d) => setDrafts((all) => ({ ...all, [d.id]: d }))}
+              onSave={() => {
+                settleDraft(editingStep.id);
+                closeStep();
+              }}
+              onCancel={() => {
+                dropDraft(editingStep.id);
+                closeStep();
+              }}
+              onBack={closeStep}
+              onRemove={() => handleDeleteStep(editingStep.id)}
+              disabled={busy}
             />
-          ) : (
-            <>
+          )}
+
+          {stage === 'columns' && !editingStep && (
+            <div className="space-y-4">
+              <DatasetStrip
+                profile={profile.data}
+                loading={profile.isLoading}
+                target={target}
+                isForecast={isForecast}
+                dateColumn={dateColumn}
+                profileHref={
+                  dataSourceId ? `/workspaces/${wsId}/datasets/${dataSourceId}/profile` : null
+                }
+              />
               {isForecast && target && (
                 <p
                   data-testid="forecast-steps-note"
-                  className="rounded-lg border border-accent-200 bg-accent-50/60 px-3 py-2 text-[12.5px] text-ink-700 dark:border-accent-900 dark:bg-accent-950/30 dark:text-ink-200"
+                  className="rounded-[12px] border border-accent-200 bg-accent-50/60 px-3.5 py-2.5 text-[12.5px] text-ink-700 dark:border-accent-900 dark:bg-accent-950/30 dark:text-ink-200"
                 >
                   <Trans
                     t={t}
@@ -622,39 +776,221 @@ export function PipelineStudio() {
                   />
                 </p>
               )}
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] items-start gap-4">
-                {/* The LLM assistant only knows tabular pipelines. */}
-                {!isForecast && (
-                  <PipelineAssistantPanel
-                    workspaceId={wsId}
-                    pipelineSpecId={spec.data.id}
+              {!wide && stepList}
+              {profile.data && catalog.data ? (
+                <div>
+                  <ColumnBoard
+                    key={spec.data.family_id}
                     steps={steps}
-                    modelSelection={modelSelection}
+                    profileColumns={profileColumns}
+                    catalog={stepCatalog}
                     catalogById={catalogById}
-                    models={models.data ?? []}
-                    onApply={handleApplySuggestion}
-                    disabled={save.isPending}
+                    ctx={ctx}
+                    text={text}
+                    recommendations={recommendations}
+                    problems={problems}
+                    newColumns={newColumns}
+                    modelIds={modelIds}
+                    metricIds={metricIds}
+                    onPreview={onPreview}
+                    onPreviewResult={handlePreviewResult}
+                    onChange={changeSteps}
+                    onOpenStep={openStep}
+                    disabled={busy}
                   />
-                )}
+                  <AcrossColumns
+                    steps={steps}
+                    profileColumns={profileColumns}
+                    catalog={stepCatalog}
+                    catalogById={catalogById}
+                    ctx={ctx}
+                    text={text}
+                    recommendations={recommendations}
+                    newId={newStepId}
+                    onAdd={(step) => {
+                      changeSteps(
+                        [...steps, step],
+                        t('undo.stepAdded', { op: text.name(step), index: steps.length + 1 }),
+                      );
+                      openStep(step.id);
+                    }}
+                    onOpenStep={openStep}
+                    disabled={busy}
+                  />
+                </div>
+              ) : (
+                <p className="text-[13px] text-ink-500 dark:text-ink-400" role="status">
+                  {!dataSourceId
+                    ? t('board.noSource')
+                    : profile.error || catalog.error
+                      ? `${t('board.noProfile')} ${errorMessage(profile.error ?? catalog.error)}`
+                      : t('board.loading')}
+                </p>
+              )}
+              {/* The LLM assistant only knows tabular pipelines. */}
+              {!isForecast && (
+                <PipelineAssistantPanel
+                  workspaceId={wsId}
+                  pipelineSpecId={spec.data.id}
+                  steps={steps}
+                  modelSelection={modelSelection}
+                  catalogById={catalogById}
+                  models={models.data ?? []}
+                  onApply={handleApplySuggestion}
+                  disabled={busy}
+                />
+              )}
+              {dataSourceId && (
                 <RecommendationsPanel
                   dataSourceId={dataSourceId}
                   pipelineSpecId={spec.data.id}
                   targetColumn={target}
                   catalogById={catalogById}
-                  onAccept={handleAcceptRecommendation}
-                  onEditColumns={handleEditRecommendationColumns}
-                  appliedStepIds={steps.map((s) => s.id)}
-                  disabled={save.isPending}
-                  allowStepType={
-                    isForecast
-                      ? (type) => (catalogById.get(type)?.time_series_scopes ?? []).includes('exogenous')
-                      : undefined
-                  }
+                  onAccept={acceptRecommendation}
+                  onEditColumns={(step) => {
+                    const id = acceptRecommendation(step);
+                    if (id) openStep(id);
+                  }}
+                  appliedStepIds={appliedStepIds}
+                  disabled={busy}
+                  allowStepType={allowStepType}
+                  defaultOpen={false}
                 />
-              </div>
-            </>
+              )}
+            </div>
+          )}
+
+          {stage === 'models' && (
+            <section aria-labelledby="models-stage-title">
+              <h2
+                id="models-stage-title"
+                tabIndex={-1}
+                data-stage-heading
+                className="text-[17px] font-semibold text-ink-900 focus:outline-none dark:text-ink-50"
+              >
+                {t('modelsStage.title')}
+              </h2>
+              <p className="mb-3 mt-0.5 text-[13px] text-ink-600 dark:text-ink-300">
+                {t('modelsStage.lead')}
+              </p>
+              {task && (
+                <AlgorithmsStep
+                  // A new version re-reads the stored selection.
+                  key={loadedForSpecId ?? ''}
+                  task={task}
+                  models={models.data ?? []}
+                  modelSelection={modelSelection}
+                  onChange={setModelSelection}
+                  disabled={busy}
+                  trainError={trainErr}
+                  datasetRows={profile.data?.shape.rows ?? null}
+                  dateColumns={profileColumns.map((c) => c.name).filter((n) => n !== target)}
+                  dateCandidates={likelyDateColumns(profileColumns, target)}
+                  groupColumns={groupColumnCandidates(
+                    profileColumns.map((c) => c.name),
+                    target,
+                    steps,
+                  )}
+                />
+              )}
+            </section>
+          )}
+
+          {stage === 'review' &&
+            (trainingRunId ? (
+              <TrainingOverlay
+                runId={trainingRunId}
+                onBackground={() => {
+                  setBackgroundRunId(trainingRunId);
+                  setTrainingRunId(null);
+                }}
+                onBackToAlgorithms={() => {
+                  setTrainingRunId(null);
+                  setExecutedRunId(null);
+                  go('models');
+                }}
+              />
+            ) : (
+              <ReviewStage
+                dataset={profile.data?.name ?? t('datasetStrip.unnamed')}
+                target={target}
+                steps={steps}
+                text={text}
+                models={modelNames}
+                problems={problems}
+                otherErrors={(validation?.errors ?? [])
+                  .filter((e) => !steps.some((s) => s.id === e.step_id))
+                  .map(validationErrorText)}
+                validColumns={validation?.valid ? validation.remaining_columns.length : null}
+                checking={checkAction.isPending}
+                checkError={
+                  checkAction.error && checkAction.error !== save.error
+                    ? errorMessage(checkAction.error)
+                    : null
+                }
+                onCheck={() => checkAction.mutate()}
+                training={trainAction.isPending}
+                trainError={trainErr ? (parseTrainError(trainErr)?.message ?? errorMessage(trainErr)) : null}
+                blocker={blockerKey ? tExperiments(blockerKey) : null}
+                onTrain={() => trainAction.mutate()}
+                dirty={dirty}
+                onGo={go}
+                onOpenStep={openStep}
+                resultsHref={resultsRunId ? `/runs/${resultsRunId}?tab=leaderboard` : null}
+              >
+                {watchedRunId && (
+                  <div className="mt-5">
+                    <PipelineStudioRunStatus runId={watchedRunId} />
+                  </div>
+                )}
+                {/* Runs launched from this pipeline (any version) */}
+                <details className="mt-5">
+                  <summary className="cursor-pointer select-none text-[14px] font-semibold text-ink-900 dark:text-ink-50">
+                    {t('editor.runsHeading')}{' '}
+                    <span className="font-normal text-ink-500 dark:text-ink-400">({runsCount})</span>
+                  </summary>
+                  {runsCount === 0 ? (
+                    <p className="mt-2 text-[13px] text-ink-500 dark:text-ink-400">
+                      {t('editor.noRuns')}
+                    </p>
+                  ) : (
+                    <ul className="mt-2 divide-y divide-ink-100 rounded-[12px] border border-[#ececef] bg-white dark:divide-ink-800 dark:border-ink-800 dark:bg-ink-900">
+                      {runs.data!.map((r) => (
+                        <li key={r.id}>
+                          <Link
+                            to={`/runs/${r.id}`}
+                            className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-ink-50 dark:hover:bg-ink-950/40"
+                          >
+                            <span className="font-mono text-sm text-ink-700 dark:text-ink-300">
+                              {r.id.slice(0, 8)}
+                            </span>
+                            <span className="pill-neutral">{t(`runStatus.status.${r.status}`)}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </details>
+              </ReviewStage>
+            ))}
+
+          {!editingStep && !(stage === 'review' && trainingRunId) && (
+            <StageNav current={stage} onGo={go} />
           )}
         </div>
+      </div>
+
+      {undo && (
+        <UndoToast
+          key={undo.id}
+          message={undo.message}
+          onUndo={() => {
+            setSteps(undo.steps);
+            setValidation(null);
+            setUndo(null);
+          }}
+          onDismiss={() => setUndo(null)}
+        />
       )}
 
       <Dialog
@@ -666,58 +1002,6 @@ export function PipelineStudio() {
       >
         <CommentsPanel target="pipeline_spec" targetId={spec.data.id} projectId={projectId} />
       </Dialog>
-
-      {/* ────────── Runs launched from this pipeline (any version) */}
-      <details>
-        <summary className="cursor-pointer select-none h-section">
-          {t('editor.runsHeading')}{' '}
-          <span className="text-ink-500 dark:text-ink-400 font-normal">({runs.data?.length ?? 0})</span>
-        </summary>
-        {(runs.data?.length ?? 0) === 0 ? (
-          <p className="mt-2 text-sm text-ink-500 dark:text-ink-400">
-            {t('editor.noRuns')}
-          </p>
-        ) : (
-          <ul className="mt-2 rounded-xl bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 shadow-soft-1 divide-y divide-ink-100 dark:divide-ink-800">
-            {runs.data!.map((r) => (
-              <li key={r.id}>
-                <Link
-                  to={`/runs/${r.id}`}
-                  className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-ink-50 dark:hover:bg-ink-950/40 transition-colors"
-                >
-                  <span className="text-sm font-mono text-ink-700 dark:text-ink-300">
-                    {r.id.slice(0, 8)}
-                  </span>
-                  <span className="pill-neutral capitalize text-[10px]">
-                    {t(`runStatus.status.${r.status}`)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </details>
     </div>
   );
-}
-
-function summarizeModelSelection(
-  sel: ModelSelection,
-  models: { id: string; name: string }[],
-  t: TFunction<'studio'>,
-): string {
-  if (sel.models && sel.models.length > 0) {
-    const n = sel.models.length;
-    return n === 1
-      ? (models.find((m) => m.id === sel.models![0]!.id)?.name ?? sel.models[0]!.id)
-      : t('editor.compareAlgorithms', { count: n });
-  }
-  if (sel.mode === 'compare') {
-    const n = sel.include?.length ?? 0;
-    return n > 0 ? t('editor.compareAlgorithms', { count: n }) : t('editor.compareNone');
-  }
-  if (sel.model_id) {
-    return models.find((m) => m.id === sel.model_id)?.name ?? sel.model_id;
-  }
-  return t('editor.pickAlgorithm');
 }

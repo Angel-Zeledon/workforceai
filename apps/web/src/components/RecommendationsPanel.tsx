@@ -60,6 +60,8 @@ export interface RecommendationsPanelProps {
   /** Hide recommendations whose step type this pipeline cannot use (e.g. time series). */
   allowStepType?: (type: string) => boolean;
   disabled?: boolean;
+  /** Whether the card starts unfolded. */
+  defaultOpen?: boolean;
   className?: string;
 }
 
@@ -73,6 +75,7 @@ export function RecommendationsPanel({
   appliedStepIds = [],
   allowStepType,
   disabled,
+  defaultOpen = true,
   className = '',
 }: RecommendationsPanelProps) {
   const { t } = useTranslation('runs');
@@ -125,7 +128,7 @@ export function RecommendationsPanel({
       queryClient.setQueryData(dismissalsKey, data);
     },
   });
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(defaultOpen);
 
   const all = useMemo(
     () =>
@@ -175,7 +178,10 @@ export function RecommendationsPanel({
   );
 
   return (
-    <Card header={header} className={className}>
+    <Card
+      header={header}
+      className={`${className} ${open ? '' : '[&>[data-slot=body]]:hidden'}`}
+    >
       <div data-testid="recommendations-panel" id={bodyId} hidden={!open}>
         <div>
           {changeDismissals.error && (
@@ -339,7 +345,7 @@ function RecommendationItem({
             >
               {t('recommendations.dismiss')}
             </Button>
-            <span className="ml-auto font-mono text-[10px] text-ink-500 dark:text-ink-400">{rec.rule}</span>
+
           </div>
         </div>
       </div>

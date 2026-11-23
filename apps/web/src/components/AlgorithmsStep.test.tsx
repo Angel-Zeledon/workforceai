@@ -1,10 +1,12 @@
-import { useState, type ComponentProps } from 'react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AlgorithmsStep } from './AlgorithmsStep';
+import { trainBlocker } from './AlgorithmsStep.helpers';
+import { AlgorithmsStepHarness, type HarnessProps } from './AlgorithmsStep.testHarness';
 import type { ModelCard, ModelParameterCard, ModelSelection } from '@/api/types';
 
 const modelMock = vi.fn();
@@ -73,27 +75,25 @@ const RF_CARD = card('rf', 'Random Forest', 'Trees & ensembles', [
 
 function setup(
   selection: ModelSelection = { mode: 'single' },
-  extra: Partial<ComponentProps<typeof AlgorithmsStep>> = {},
+  extra: Partial<HarnessProps> = {},
 ) {
   const task = 'classification' as const;
   const onTrain = vi.fn();
-  const onCancel = vi.fn();
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
-        <AlgorithmsStep
+        <AlgorithmsStepHarness
           task={task}
           models={MODELS}
           modelSelection={selection}
           onTrain={onTrain}
-          onCancel={onCancel}
           {...extra}
         />
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  return { onTrain, onCancel };
+  return { onTrain };
 }
 
 beforeEach(() => {
@@ -138,11 +138,26 @@ describe('AlgorithmsStep', () => {
     expect(screen.getByRole('button', { name: /Train 0 algorithms/ })).toBeDisabled();
   });
 
-  it('says why Train is disabled in words, linked with aria-describedby', () => {
-    setup();
-    const train = screen.getByRole('button', { name: /Train 0 algorithms/ });
-    const reason = screen.getByText('Select at least one algorithm to train.');
-    expect(train).toHaveAttribute('aria-describedby', reason.id);
+  it('trainBlocker names the reason training is not possible', () => {
+    expect(trainBlocker('classification', { mode: 'single' }, 100)).toBe('algorithms.step.reasonNone');
+    expect(trainBlocker('classification', { mode: 'compare', include: ['rf'] }, 100)).toBeNull();
+    expect(trainBlocker('time_series', { mode: 'compare', include: ['rf'] }, 30)).toBe('algorithms.step.reasonSeries');
+    expect(
+      trainBlocker('regression', { mode: 'compare', include: ['rf'], validation: { fold_strategy: 'groupkfold' } }, 30),
+    ).toBe('algorithms.step.reasonValidation');
+  });
+
+  it('hands every change up at once, so leaving the stage loses nothing', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AlgorithmsStep task="classification" models={MODELS} modelSelection={{ mode: 'single' }} onChange={onChange} />
+      </QueryClientProvider>,
+    );
+    expect(onChange).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('checkbox', { name: 'Extra Trees' }));
+    expect(onChange).toHaveBeenLastCalledWith({ mode: 'compare', models: [{ id: 'et', mode: 'auto', params: {} }] });
   });
 
   it('renders a control per parameter kind in Manual mode', async () => {
@@ -212,14 +227,6 @@ describe('AlgorithmsStep', () => {
     await within(rf).findByRole('slider', { name: 'n_estimators' });
     return rf;
   }
-
-  it('Cancel discards the draft via onCancel', async () => {
-    const user = userEvent.setup();
-    const { onCancel, onTrain } = setup({ mode: 'compare', include: ['rf'] });
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(onCancel).toHaveBeenCalledTimes(1);
-    expect(onTrain).not.toHaveBeenCalled();
-  });
 
   it('Reset to defaults clears manual overrides', async () => {
     const user = userEvent.setup();
@@ -298,11 +305,6 @@ describe('AlgorithmsStep', () => {
     });
   });
 
-  it('links Results when a latest run exists', () => {
-    setup({ mode: 'compare', include: ['rf'] }, { resultsHref: '/runs/r1/results' });
-    expect(screen.getByRole('link', { name: /Results/ })).toHaveAttribute('href', '/runs/r1/results');
-  });
-
   it('makes a 422 on an Advanced parameter visible by expanding the card and section', async () => {
     const user = userEvent.setup();
     const detail = "model 'rf' parameter 'class_weight': 'x' is not one of [None, 'balanced']";
@@ -311,11 +313,10 @@ describe('AlgorithmsStep', () => {
       return (
         <QueryClientProvider client={new QueryClient()}>
           <MemoryRouter>
-            <AlgorithmsStep
+            <AlgorithmsStepHarness
               task="classification"
               models={MODELS}
               modelSelection={{ mode: 'compare', include: ['rf'] }}
-              onCancel={() => undefined}
               onTrain={() => setErr({ response: { data: { detail } } })}
               trainError={err}
             />

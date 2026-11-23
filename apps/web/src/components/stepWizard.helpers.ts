@@ -262,3 +262,35 @@ export function stepsWithDraft(
   }
   return [...steps, draft];
 }
+
+/**
+ * Params as they are stored: a fill value typed for number columns is a
+ * number, and an emptied "new name" means the column keeps its name.
+ */
+export function normalizeParams(
+  card: Pick<StepCard, 'id'> | undefined,
+  params: Record<string, unknown>,
+  kinds: readonly string[],
+): Record<string, unknown> {
+  if (card?.id === 'imputation') {
+    const v = params.fill_value;
+    const numeric = kinds.length > 0 && kinds.every((k) => k === 'numeric');
+    if (numeric && typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) {
+      return { ...params, fill_value: Number(v) };
+    }
+    return params;
+  }
+  if (card?.id === 'rename_columns') {
+    const mapping = (params.mapping ?? {}) as Record<string, unknown>;
+    return {
+      ...params,
+      mapping: Object.fromEntries(
+        Object.entries(mapping).map(([from, to]) => [
+          from,
+          typeof to === 'string' && to.trim() ? to.trim() : from,
+        ]),
+      ),
+    };
+  }
+  return params;
+}

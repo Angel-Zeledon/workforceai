@@ -29,8 +29,6 @@ const modelMock = vi.fn();
 vi.mock('@/api/endpoints', () => ({
   describeApi: { model: (task: string, id: string) => modelMock(task, id) },
 }));
-// The stepper's strings belong to the experiment pages and are covered there.
-vi.mock('./Stepper', () => ({ Stepper: () => null }));
 
 function card(id: string, name: string, family: string, task: TaskType, hyper: ModelParameterCard[] = []): ModelCard {
   return {
@@ -131,8 +129,7 @@ function renderStep(task: TaskType, selection: ModelSelection, extra: Record<str
       task={task}
       models={models}
       modelSelection={selection}
-      onTrain={vi.fn()}
-      onCancel={vi.fn()}
+      onChange={vi.fn()}
       {...extra}
     />,
     { wrapper },
