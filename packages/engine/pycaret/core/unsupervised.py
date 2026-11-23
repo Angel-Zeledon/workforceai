@@ -82,7 +82,9 @@ class UnsupervisedExperiment(Experiment):
             if estimator not in registry:
                 raise ConfigurationError(
                     f"Unknown model id {estimator!r}. Call "
-                    "Experiment.list_models() for available IDs."
+                    "Experiment.list_models() for available IDs.",
+                    code="model_unknown",
+                    model_id=estimator,
                 )
             container = registry[estimator]
             init_kwargs = dict(container.args)
@@ -226,7 +228,10 @@ class UnsupervisedExperiment(Experiment):
             if score and hasattr(model, "decision_scores_"):
                 data["Anomaly_Score"] = model.decision_scores_
         else:
-            raise ConfigurationError("assign_model is only valid for clustering / anomaly tasks.")
+            raise ConfigurationError(
+                "assign_model is only valid for clustering / anomaly tasks.",
+                code="assign_unsupported_task",
+            )
 
         self.logger.log(EventKind.MODEL_PREDICTED, payload={"shape": list(data.shape)})
         return data

@@ -68,14 +68,19 @@ class GroupBoundSplitter:
             if len(missing):
                 raise ConfigurationError(
                     f"{len(missing)} row(s) have no fold group label; the group labels "
-                    "were bound to different rows than the ones being cross-validated."
+                    "were bound to different rows than the ones being cross-validated.",
+                    code="cv_group_rows_unlabelled",
+                    n_rows=len(missing),
                 )
             return self.groups.loc[index].to_numpy()
         if len(X) == len(self.groups):
             return self.groups.to_numpy()
         raise ConfigurationError(
             f"cannot match {len(X)} rows to {len(self.groups)} fold group labels "
-            "without a row index."
+            "without a row index.",
+            code="cv_group_no_index",
+            n_rows=len(X),
+            n_labels=len(self.groups),
         )
 
     def __getattr__(self, name: str) -> Any:

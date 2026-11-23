@@ -94,6 +94,8 @@ def split_time_series_steps(
                     step_id,
                     f"a step on the target series {target!r} cannot also transform other "
                     "columns; split it into two steps",
+                    code="ts_step_mixed_columns",
+                    target=target,
                 )
             if "target" not in scopes:
                 allowed = ", ".join(sorted(TARGET_STEP_TYPES))
@@ -101,6 +103,9 @@ def split_time_series_steps(
                     step_id,
                     f"{step_type!r} cannot transform the target series; only invertible "
                     f"transforms can ({allowed})",
+                    code="ts_step_target_not_invertible",
+                    step_type=step_type,
+                    allowed=allowed,
                 )
             on_target.append(step)
             continue
@@ -109,6 +114,8 @@ def split_time_series_steps(
                 step_id,
                 f"{step_type!r} is not available for time series (it needs the target as a "
                 "label or produces text features)",
+                code="ts_step_unavailable",
+                step_type=step_type,
             )
         exogenous.append(step)
     exogenous_columns = [c for c in initial_columns if c != target]
