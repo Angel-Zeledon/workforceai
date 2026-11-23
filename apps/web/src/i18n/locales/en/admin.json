@@ -33,7 +33,8 @@
       "connected": "connected",
       "ready": "available",
       "notSet": "not set",
-      "planned": "planned"
+      "planned": "planned",
+      "disabled": "off"
     }
   },
   "adminWorkspace": {
@@ -49,7 +50,8 @@
     "auditTitle": "Audit log",
     "auditStat": "immutable",
     "auditDesc": "Every mutating call recorded",
-    "modelLibrary": "Model library"
+    "modelLibrary": "Model library",
+    "llmDisabled": "Provider turned off"
   },
   "workspaceMembers": {
     "title": "Members",

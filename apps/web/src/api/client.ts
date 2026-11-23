@@ -7,6 +7,8 @@
  *
  * The `request` function is the seam everything else goes through. It:
  *  - attaches the bearer token from the auth store
+ *  - sends the UI language as `Accept-Language` (LLM replies and any
+ *    server-generated text follow it)
  *  - auto-refreshes once on 401 (single-flight, no thundering-herd); a
  *    rejected refresh clears the session (the route gate then redirects to
  *    /login), a network/5xx refresh failure keeps it
@@ -16,6 +18,7 @@
 import axios from 'axios';
 import type { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/state/auth';
+import { currentLanguage } from '@/i18n';
 
 const baseURL = '/api/v1';
 
@@ -45,6 +48,7 @@ function createClient(): AxiosInstance {
 
   // Attach bearer token on every request.
   c.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+    config.headers.set('Accept-Language', currentLanguage());
     const token = useAuthStore.getState().accessToken;
     if (token) {
       config.headers.set('Authorization', `Bearer ${token}`);

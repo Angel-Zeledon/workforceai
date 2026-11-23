@@ -206,7 +206,9 @@
     "riskFlags": "Risk flags",
     "suggestedConfig": "Suggested RunConfig",
     "advisoryNote": "Advisory — copy values into the wizard below. A one-click apply lands once <code>RunConfig</code> is a first-class Pydantic shape (ROADMAP MVP-1 exit).",
-    "meta": "{{provider}} · {{model}} · {{latency}} ms"
+    "meta": "{{provider}} · {{model}} · {{latency}} ms",
+    "hiddenSources_one": "Only CSV sources can be trained for now ({{count}} source hidden).",
+    "hiddenSources_other": "Only CSV sources can be trained for now ({{count}} sources hidden)."
   },
   "newExperiment": {
     "crumb": "New experiment",

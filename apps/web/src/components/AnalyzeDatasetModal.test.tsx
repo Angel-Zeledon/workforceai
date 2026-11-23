@@ -58,7 +58,7 @@ describe('<AnalyzeDatasetModal>', () => {
     expect(analyzeMock).not.toHaveBeenCalled();
   });
 
-  it('fires analyzeDataset on open and renders the advice envelope', async () => {
+  it('waits for an explicit Analyze click, then renders the advice envelope', async () => {
     analyzeMock.mockResolvedValue(FAKE);
     render(
       wrap(
@@ -71,6 +71,9 @@ describe('<AnalyzeDatasetModal>', () => {
         />,
       ),
     );
+    // Paid LLM call: nothing is sent on open.
+    expect(analyzeMock).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }));
     await waitFor(() =>
       expect(analyzeMock).toHaveBeenCalledWith({
         workspace_id: 'ws-1',
@@ -80,7 +83,7 @@ describe('<AnalyzeDatasetModal>', () => {
     );
     expect(await screen.findByText(/Run a classification compare/)).toBeInTheDocument();
     expect(screen.getByText(/target has two classes/i)).toBeInTheDocument();
-    expect(screen.getByText('small_sample')).toBeInTheDocument();
+    expect(screen.getByText('Small sample')).toBeInTheDocument();
     // Footer: provider + model + latency.
     expect(screen.getByText(/anthropic · claude-sonnet-4-5 · 123ms/i)).toBeInTheDocument();
   });
@@ -129,5 +132,26 @@ describe('<AnalyzeDatasetModal>', () => {
     expect(footerClose).toBeTruthy();
     await userEvent.click(footerClose!);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('shows the error and retries on demand', async () => {
+    analyzeMock.mockReset();
+    analyzeMock.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(FAKE);
+    render(
+      wrap(
+        <AnalyzeDatasetModal
+          workspaceId="ws-1"
+          dataSourceId="d-1"
+          dataSourceName="iris.csv"
+          open
+          onClose={() => {}}
+        />,
+      ),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText(/Run a classification compare/)).toBeInTheDocument();
+    expect(analyzeMock).toHaveBeenCalledTimes(2);
   });
 });

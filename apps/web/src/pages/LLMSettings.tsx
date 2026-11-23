@@ -17,9 +17,9 @@
  *  - POST /workspaces/{id}/llm/test-connection -> round-trip probe.
  */
 
-import { Check, X } from 'lucide-react';
+import { Check, Lock, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { llmApi } from '@/api/endpoints';
@@ -27,6 +27,9 @@ import { errorMessage } from '@/api/client';
 import type { LLMProviderName } from '@/api/types';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { AdvancedSection } from '@/components/ui/AdvancedSection';
+import { Dialog } from '@/components/Dialog';
+import { llmSettingsKey, useLlmSettings } from '@/hooks/useLlmSettings';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatInteger, formatRelativeTime } from '@/i18n/format';
 
 type ProviderChoice = {
@@ -57,11 +60,11 @@ export function LLMSettings() {
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
 
-  const settings = useQuery({
-    queryKey: ['llm', 'settings', wsId],
-    queryFn: () => llmApi.getSettings(wsId),
-    enabled: !!wsId,
-  });
+  const settings = useLlmSettings(wsId);
+  // Saving, rotating and clearing are admin-only on the API; everyone else
+  // sees the current state read-only.
+  const { isAdmin, canWrite } = useWorkspaceAccess(wsId);
+  const [confirmingClear, setConfirmingClear] = useState(false);
 
   // Form state. Seeds from loaded settings on first fetch.
   const [provider, setProvider] = useState<LLMProviderName>('anthropic');
@@ -93,7 +96,7 @@ export function LLMSettings() {
     onSuccess: () => {
       setApiKey('');
       setRotating(false);
-      qc.invalidateQueries({ queryKey: ['llm', 'settings', wsId] });
+      qc.invalidateQueries({ queryKey: llmSettingsKey(wsId) });
     },
   });
 
@@ -102,7 +105,8 @@ export function LLMSettings() {
     onSuccess: () => {
       setApiKey('');
       setRotating(false);
-      qc.invalidateQueries({ queryKey: ['llm', 'settings', wsId] });
+      setConfirmingClear(false);
+      qc.invalidateQueries({ queryKey: llmSettingsKey(wsId) });
     },
   });
 
@@ -115,6 +119,7 @@ export function LLMSettings() {
     PROVIDERS.find((p) => p.value === provider)?.supported ?? false;
   const needsKeyInput = !stored || rotating;
   const canSave =
+    isAdmin &&
     providerSupported &&
     modelName.trim().length > 0 &&
     (stored || apiKey.trim().length > 0) &&
@@ -128,12 +133,14 @@ export function LLMSettings() {
         <div className="space-y-4">
           {/* Status banner — always visible so user knows what state they're in. */}
           {settings.isLoading ? (
-            <div className="rounded-md border border-ink-200 dark:border-ink-800 bg-ink-50 dark:bg-ink-950/40 px-3 py-2 text-sm text-ink-500">
+            <div className="rounded-md border border-ink-200 dark:border-ink-800 bg-ink-50 dark:bg-ink-950/40 px-3 py-2 text-sm text-ink-500 dark:text-ink-400">
               {t('llmSettings.loading')}
             </div>
           ) : stored ? (
             <div className="rounded-md border border-emerald-300/70 dark:border-emerald-700/40 bg-emerald-50 dark:bg-emerald-950/30 px-4 py-3 flex items-start gap-3">
-              <CheckBadge />
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
+              </span>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-emerald-900 dark:text-emerald-200">
                   {t('llmSettings.keyOnFile')}
@@ -160,49 +167,55 @@ export function LLMSettings() {
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  className="btn-secondary text-xs"
-                  disabled={test.isPending}
-                  onClick={() => test.mutate()}
-                  title={t('llmSettings.testHint')}
-                >
-                  {test.isPending ? t('llmSettings.testing') : t('llmSettings.testConnection')}
-                </button>
-                <button
-                  type="button"
-                  className="btn-secondary text-xs"
-                  onClick={() => setRotating((v) => !v)}
-                  title={t('llmSettings.rotateHint')}
-                >
-                  {rotating ? t('llmSettings.cancelRotation') : t('llmSettings.rotateKey')}
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost text-xs text-danger-700 hover:text-danger-700 dark:text-danger-400 dark:hover:text-danger-400"
-                  disabled={clear.isPending}
-                  onClick={() => {
-                    if (
-                      window.confirm(t('llmSettings.clearConfirm'))
-                    ) {
-                      clear.mutate();
+                {canWrite && (
+                  <button
+                    type="button"
+                    className="btn-secondary text-xs"
+                    disabled={test.isPending || !settings.data?.enabled}
+                    onClick={() => test.mutate()}
+                    title={
+                      settings.data?.enabled
+                        ? t('llmSettings.testHint')
+                        : t('llmSettings.testDisabledHint')
                     }
-                  }}
-                  title={t('llmSettings.clearHint')}
-                >
-                  {clear.isPending ? t('llmSettings.clearing') : t('llmSettings.clear')}
-                </button>
+                  >
+                    {test.isPending ? t('llmSettings.testing') : t('llmSettings.testConnection')}
+                  </button>
+                )}
+                {isAdmin && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn-secondary text-xs"
+                      onClick={() => setRotating((v) => !v)}
+                      title={t('llmSettings.rotateHint')}
+                    >
+                      {rotating ? t('llmSettings.cancelRotation') : t('llmSettings.rotateKey')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ghost text-xs text-danger-700 hover:text-danger-700 dark:text-danger-400 dark:hover:text-danger-400"
+                      disabled={clear.isPending}
+                      onClick={() => setConfirmingClear(true)}
+                      title={t('llmSettings.clearHint')}
+                    >
+                      {clear.isPending ? t('llmSettings.clearing') : t('llmSettings.clear')}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           ) : (
             <div className="rounded-md border border-amber-300 dark:border-amber-700/50 bg-amber-50 dark:bg-amber-950/30 px-4 py-3 flex items-start gap-3">
-              <WarnBadge />
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                <TriangleAlert className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
+              </span>
               <div className="flex-1">
                 <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
                   {t('llmSettings.noKeyTitle')}
                 </p>
                 <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-300/80">
-                  {t('llmSettings.noKeyBody')}
+                  {isAdmin ? t('llmSettings.noKeyBody') : t('llmSettings.noKeyBodyMember')}
                 </p>
               </div>
             </div>
@@ -234,9 +247,6 @@ export function LLMSettings() {
           {test.error && (
             <p className="error">{errorMessage(test.error)}</p>
           )}
-          {clear.error && (
-            <p className="error">{t('llmSettings.clearFailed', { error: errorMessage(clear.error) })}</p>
-          )}
         </div>
 
         <form
@@ -246,6 +256,15 @@ export function LLMSettings() {
           }}
           className="card space-y-5"
         >
+          {!isAdmin && !settings.isLoading && (
+            <p
+              className="rounded-md border border-ink-200 bg-ink-50 px-3 py-2 text-xs text-ink-600 dark:border-ink-800 dark:bg-ink-950/40 dark:text-ink-300"
+              role="note"
+            >
+              {t('llmSettings.adminOnly')}
+            </p>
+          )}
+          <fieldset disabled={!isAdmin} className="m-0 min-w-0 space-y-5 border-0 p-0">
           <div>
             <label className="field" htmlFor="provider">
               {t('llmSettings.providerLabel')} <span className="text-danger-700 dark:text-danger-400">*</span>
@@ -317,7 +336,7 @@ export function LLMSettings() {
             </div>
           ) : (
             <div className="rounded-md border border-dashed border-ink-200 dark:border-ink-700 px-3 py-2 text-xs text-ink-500 flex items-center gap-2">
-              <LockIcon />
+              <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden />
               <span>
                 <Trans t={t} i18nKey="llmSettings.keyHidden" components={{ strong: <strong /> }} />
               </span>
@@ -358,51 +377,49 @@ export function LLMSettings() {
 
           {save.error && <p className="error">{errorMessage(save.error)}</p>}
 
-          <div className="flex items-center justify-end gap-2">
-            <button type="submit" className="btn-primary" disabled={!canSave}>
-              {save.isPending
-                ? t('states.saving', { ns: 'common' })
-                : stored
-                  ? t('llmSettings.saveChanges')
-                  : t('actions.save', { ns: 'common' })}
-            </button>
-          </div>
+          {isAdmin && (
+            <div className="flex items-center justify-end gap-2">
+              <button type="submit" className="btn-primary" disabled={!canSave}>
+                {save.isPending
+                  ? t('states.saving', { ns: 'common' })
+                  : stored
+                    ? t('llmSettings.saveChanges')
+                    : t('actions.save', { ns: 'common' })}
+              </button>
+            </div>
+          )}
+          </fieldset>
         </form>
+
+        <Dialog
+          open={confirmingClear}
+          onClose={() => setConfirmingClear(false)}
+          title={t('llmSettings.clearTitle')}
+          description={t('llmSettings.clearConfirm')}
+          size="sm"
+          footer={
+            <>
+              <button type="button" className="btn-secondary" onClick={() => setConfirmingClear(false)}>
+                {t('actions.cancel', { ns: 'common' })}
+              </button>
+              <button
+                type="button"
+                className="btn-danger"
+                disabled={clear.isPending}
+                onClick={() => clear.mutate()}
+              >
+                {clear.isPending ? t('llmSettings.clearing') : t('llmSettings.clear')}
+              </button>
+            </>
+          }
+        >
+          {clear.error ? (
+            <p className="error" role="alert">
+              {t('llmSettings.clearFailed', { error: errorMessage(clear.error) })}
+            </p>
+          ) : null}
+        </Dialog>
       </div>
     </div>
-  );
-}
-
-// ─── Icons ───────────────────────────────────────────────────────────
-
-function CheckBadge() {
-  return (
-    <span className="h-6 w-6 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0 mt-0.5">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d="M20 6L9 17l-5-5" />
-      </svg>
-    </span>
-  );
-}
-
-function WarnBadge() {
-  return (
-    <span className="h-6 w-6 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d="M12 9v4 M12 17h.01 M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-      </svg>
-    </span>
-  );
-}
-
-function LockIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-         strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <rect x="3" y="11" width="18" height="11" rx="2" />
-      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-    </svg>
   );
 }

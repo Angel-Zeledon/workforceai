@@ -12,6 +12,7 @@ import { CommandPalette } from '@/components/CommandPalette';
 import { AIAdvisorWidget } from '@/components/AIAdvisorWidget';
 import { InfoIcon } from '@/components/InfoIcon';
 import { i18n, setLanguage } from '@/i18n';
+import { useAuthStore } from '@/state/auth';
 import { expectNoRawLiterals, pseudo, renderPseudo } from '@/i18n/testing';
 
 const mocks = vi.hoisted(() => ({
@@ -25,9 +26,10 @@ vi.mock('@/api/endpoints', () => ({
     getSettings: mocks.getSettings,
     listConsultations: mocks.listConsultations,
   },
+  membersApi: { list: vi.fn().mockResolvedValue([]) },
 }));
 
-const SETTINGS = { provider: 'anthropic', model_name: 'claude-x', has_api_key: true };
+const SETTINGS = { provider: 'anthropic', model_name: 'claude-x', has_api_key: true, enabled: true };
 const CONSULTATIONS = [
   {
     id: 'c1',
@@ -65,6 +67,7 @@ function at(path: string, pattern = '*') {
 const openPalette = () => fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
 
 beforeEach(() => {
+  useAuthStore.setState({ user: { id: 'u1', is_superuser: true } as never });
   mocks.getSettings.mockResolvedValue(SETTINGS);
   mocks.listConsultations.mockResolvedValue(CONSULTATIONS);
 });
@@ -106,7 +109,7 @@ describe('no raw literals', () => {
     await screen.findByText(pseudo('Run explainer'));
     expectNoRawLiterals(document.body, {
       allow: [
-        'anthropic · claude-x',
+        '· claude-x',
         'Gradient boosting won.',
         'Rate limited',
         'custom-advisor',
@@ -122,7 +125,7 @@ describe('no raw literals', () => {
     renderPseudo(<AIAdvisorWidget />, { wrapper: at('/workspaces/w1', '/workspaces/:wsId') });
     await userEvent.click(screen.getByRole('button', { name: pseudo('Toggle AI Advisor') }));
     await screen.findByRole('link', { name: 'a new experiment' });
-    expectNoRawLiterals(document.body, { allow: ['anthropic · claude-x'] });
+    expectNoRawLiterals(document.body, { allow: ['· claude-x'] });
   });
 
   it('AI Advisor without a provider', async () => {

@@ -133,7 +133,7 @@
     "clear": "Borrar",
     "clearing": "Borrando…",
     "clearHint": "Elimina la clave guardada y la fila del proveedor",
-    "clearConfirm": "¿Borrar la configuración de LLM guardada? Se eliminarán la clave de API y toda la configuración del proveedor. Las funciones de LLM fallarán hasta que guardes una clave nueva.",
+    "clearConfirm": "Se eliminarán la clave de API y todos los ajustes del proveedor. Las funciones de IA dejarán de funcionar hasta que guardes una clave nueva.",
     "noKeyTitle": "No hay una clave de API guardada",
     "noKeyBody": "El consultor de conjuntos de datos, el diseñador de experimentos, el depurador de ejecuciones y todas las demás funciones con LLM fallarán con un error 400 hasta que guardes una clave abajo.",
     "testOk": "conectado en {{ms}} ms ({{provider}} · {{model}})",
@@ -159,7 +159,11 @@
       "azureOpenai": "Azure OpenAI",
       "ollama": "Ollama (local)",
       "customOpenaiCompatible": "Compatible con OpenAI (personalizado)"
-    }
+    },
+    "adminOnly": "Solo los administradores del espacio de trabajo pueden cambiar el proveedor de LLM. Aquí puedes ver su estado actual.",
+    "noKeyBodyMember": "Las funciones de IA están desactivadas hasta que un administrador del espacio de trabajo guarde una clave.",
+    "testDisabledHint": "Activa el proveedor (Activado) y guarda antes de probarlo",
+    "clearTitle": "¿Borrar la configuración del LLM?"
   },
   "apiKeys": {
     "title": "Claves de API",
