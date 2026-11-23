@@ -119,6 +119,18 @@ describe('batchPredict helpers', () => {
       /could not predict/,
     );
     expect(describeJobError(t, job({ error: null })).summary).toMatch(/No error message/);
+    expect(
+      describeJobError(
+        t,
+        job({
+          error: "prediction failed: column 'age' must be numeric",
+          error_details: { code: 'predict_column_not_numeric', params: { column: 'age', value: 'x' } },
+        }),
+      ),
+    ).toEqual({
+      summary: 'Column age must be a number, but it has the value "x".',
+      detail: "prediction failed: column 'age' must be numeric",
+    });
     expect(describeJobError(t, job({ error: 'weird' }))).toEqual({
       summary: 'The batch prediction failed.',
       detail: 'weird',

@@ -13,6 +13,7 @@ from sklearn.base import BaseEstimator
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline as SkPipeline
 
+from pycaret.steps.auto_impute import INPUT_STEP_NAME, OUTPUT_STEP_NAME, AutoImputer
 from pycaret.steps.autoprep import AutoFeaturePrep, BoolToInt
 from pycaret.steps.base import canonical_step_type, get_step
 from pycaret.steps.dtypes import EMPTY, accepted_kinds, infer_kind, step_accepts
@@ -162,7 +163,13 @@ def simulate_schema(
     return schema
 
 
-def compile_pipeline_spec(steps: list[dict[str, Any]], initial_columns: list[str]) -> SkPipeline:
+def compile_pipeline_spec(
+    steps: list[dict[str, Any]],
+    initial_columns: list[str],
+    *,
+    auto_impute: bool = True,
+    time_ordered: bool = False,
+) -> SkPipeline:
     """Validate ``steps`` (raises ``StepValidationError`` on failure) and
     build the corresponding (unfitted) ``sklearn.pipeline.Pipeline``.
 
@@ -170,6 +177,15 @@ def compile_pipeline_spec(steps: list[dict[str, Any]], initial_columns: list[str
     with a small column-squeeze so sklearn's text vectorizers receive a
     1-D iterable instead of a 2-D DataFrame slice, matching the shape
     the individual step tests (Task 8) exercise directly.
+
+    The pipeline is ``[input guard, bool_to_int, *steps, output guard,
+    auto_prepare]``. With ``auto_impute`` (the default) the two
+    :class:`~pycaret.steps.auto_impute.AutoImputer` guards give numeric and
+    boolean columns a missing-value strategy (and the input guard checks the
+    predict-time schema); categorical / date / all-null columns are left to
+    :class:`~pycaret.steps.autoprep.AutoFeaturePrep`. ``time_ordered``
+    (forecasting exogenous columns) carries the last value forward before the
+    fallback.
     """
     simulate_schema(steps, initial_columns)  # raises on any invalid reference
 
@@ -194,13 +210,46 @@ def compile_pipeline_spec(steps: list[dict[str, Any]], initial_columns: list[str
         )
         sk_steps.append((step_id, ct))
 
-    # Boolean columns become integers up front (so numeric steps can take
-    # them); whatever the steps left non-numeric is made estimator-ready last.
-    sk_steps = [("bool_to_int", BoolToInt()), *sk_steps, (AUTO_PREP_STEP, AutoFeaturePrep())]
+    # Order: input guard -> bool_to_int -> user steps -> output guard (only a
+    # user step can introduce a new NaN) -> AutoFeaturePrep.
+    if auto_impute and sk_steps:
+        sk_steps.append(
+            (OUTPUT_STEP_NAME, AutoImputer(check_schema=False, time_ordered=time_ordered))
+        )
+    head: list[tuple[str, Any]] = []
+    if auto_impute:
+        head.append((INPUT_STEP_NAME, _input_guard(steps, time_ordered=time_ordered)))
+    sk_steps = [*head, ("bool_to_int", BoolToInt()), *sk_steps, (AUTO_PREP_STEP, AutoFeaturePrep())]
 
     pipeline = SkPipeline(sk_steps)
     pipeline.set_output(transform="pandas")
     return pipeline
+
+
+def _input_guard(steps: list[dict[str, Any]], *, time_ordered: bool) -> AutoImputer:
+    """The leading :class:`AutoImputer` for ``steps``.
+
+    Columns of a user ``imputation`` step keep the user's strategy; columns a
+    ``datetime`` step parses keep their gaps (the step turns them into NaN
+    features the output guard fills); text-step columns are filled with ``""``.
+    """
+    exclude: list[str] = []
+    text: list[str] = []
+    for step in steps:
+        if not step.get("enabled", True):
+            continue
+        step_cls = get_step(step["type"])
+        columns = [c for c in (step.get("columns") or []) if isinstance(c, str)]
+        if step_cls.category in ("imputation", "datetime"):
+            exclude += [c for c in columns if c not in exclude]
+        elif step_cls.category == "text":
+            text += [c for c in columns if c not in text]
+    return AutoImputer(
+        exclude=tuple(exclude),
+        text_columns=tuple(c for c in text if c not in exclude),
+        check_schema=True,
+        time_ordered=time_ordered,
+    )
 
 
 class KindFilter:

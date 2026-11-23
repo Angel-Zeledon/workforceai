@@ -2,6 +2,7 @@
 
 import type { TFunction } from 'i18next';
 import { errorMessage } from '@/api/client';
+import { localizeCode } from '@/api/errors';
 import type { BatchJob, BatchJobStatus } from '@/api/types';
 
 /** Extensions the server accepts (see `FORMATS` in `batch_predictions.py`). */
@@ -100,6 +101,9 @@ export interface JobErrorText {
 /** Explain a failed job that is not a column mismatch (those get their own list). */
 export function describeJobError(t: TFunction<'deploy'>, job: BatchJob): JobErrorText {
   const raw = job.error?.trim() ?? '';
+  // A coded failure (bad values for the model's columns) says exactly what to fix.
+  const coded = localizeCode(job.error_details?.code, job.error_details?.params, null);
+  if (coded) return { summary: coded, detail: raw || null };
   if (!raw) return { summary: t('batchPredict.jobError.noMessage'), detail: null };
   const lower = raw.toLowerCase();
   if (lower.startsWith('could not parse')) {

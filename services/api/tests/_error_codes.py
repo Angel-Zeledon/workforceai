@@ -43,6 +43,7 @@ CODED_RAISES = {
     "TimeSeriesDataError": 0,
     "EnsembleRequestError": 0,
     "StepValidationError": 1,
+    "PredictSchemaError": 0,
 }
 ENGINE = Path(__file__).resolve().parents[3] / "packages" / "engine" / "pycaret"
 

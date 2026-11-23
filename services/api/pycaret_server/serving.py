@@ -75,9 +75,9 @@ class DeploymentRegistry:
         if not rows:
             raise ValueError("rows must be a non-empty list of record dicts")
         pipe = self.get(slug, path)
-        df = pd.DataFrame.from_records(rows)
+        df = conform_input(pipe, pd.DataFrame.from_records(rows))
         t0 = time.perf_counter()
-        y = pipe.predict(df)
+        y = predict_typed(pipe, df)
         # Pull probabilities when available — we never want a deploy that
         # *can* surface confidence to silently drop it.
         proba = None
@@ -116,8 +116,9 @@ class DeploymentRegistry:
         row-dict round trip of :meth:`predict` would dominate the runtime.
         """
         pipe = self.get(slug, path)
+        df = conform_input(pipe, df)
         t0 = time.perf_counter()
-        y = pipe.predict(df)
+        y = predict_typed(pipe, df)
         out = pd.DataFrame({"prediction": list(y)}, index=df.index)
         if hasattr(pipe, "predict_proba"):
             try:
@@ -138,16 +139,7 @@ class DeploymentRegistry:
         to its first step. ``None`` means the pipeline does not expose a
         schema (callers then skip column validation).
         """
-        pipe = self.get(slug, path)
-        candidates = [pipe]
-        steps = getattr(pipe, "steps", None)
-        if steps:
-            candidates.append(steps[0][1])
-        for obj in candidates:
-            names = getattr(obj, "feature_names_in_", None)
-            if names is not None:
-                return [str(n) for n in names]
-        return None
+        return pipeline_input_columns(self.get(slug, path))
 
     def latency_percentiles(self, slug: str) -> tuple[float | None, float | None]:
         """Rough p50/p95 over the last 100 predictions. ``None`` until we have
@@ -183,6 +175,99 @@ class DeploymentRegistry:
         if not p.is_file():
             raise FileNotFoundError(f"pipeline artifact not found: {path}")
         return cloudpickle.loads(p.read_bytes())
+
+
+def pipeline_input_columns(pipe: Any) -> list[str] | None:
+    """Feature names ``pipe`` was fitted on (``feature_names_in_`` of the
+    pipeline or its first step), or ``None`` when it does not record them."""
+    candidates = [pipe]
+    steps = getattr(pipe, "steps", None)
+    if steps:
+        candidates.append(steps[0][1])
+    for obj in candidates:
+        names = getattr(obj, "feature_names_in_", None)
+        if names is not None:
+            return [str(n) for n in names]
+    return None
+
+
+def conform_input(pipe: Any, df: pd.DataFrame) -> pd.DataFrame:
+    """Check ``df`` against the columns ``pipe`` was fitted on.
+
+    A missing column raises :class:`~pycaret.core.errors.PredictSchemaError`
+    (``predict_missing_columns``); extra columns are dropped and the rest put
+    in training order, so a pipeline that would reject unseen feature names
+    (or an extra id column) still scores the row. Pipelines that record no
+    schema get ``df`` unchanged.
+    """
+    from pycaret.core.errors import PredictSchemaError
+
+    expected = pipeline_input_columns(pipe)
+    if expected is None:
+        return df
+    by_name = {str(c): c for c in df.columns}
+    missing = [c for c in expected if c not in by_name]
+    if missing:
+        raise PredictSchemaError(
+            f"the input is missing {len(missing)} column(s) the model was trained on: "
+            + ", ".join(missing),
+            code="predict_missing_columns",
+            columns=missing,
+            expected=expected,
+        )
+    out = df[[by_name[c] for c in expected]]
+    out.columns = expected
+    return out
+
+
+def predict_typed(pipe: Any, df: pd.DataFrame) -> Any:
+    """``pipe.predict(df)``, with the input errors of artifacts saved before
+    automatic imputation turned into a typed ``PredictSchemaError``."""
+    from pycaret.core.errors import PredictSchemaError
+
+    try:
+        return pipe.predict(df)
+    except PredictSchemaError:
+        raise
+    except (ValueError, TypeError) as exc:
+        typed = classify_input_error(exc, df)
+        if typed is None:
+            raise
+        raise typed from exc
+
+
+def classify_input_error(exc: BaseException, df: pd.DataFrame) -> Exception | None:
+    """Map sklearn's raw input errors to a ``PredictSchemaError`` (or ``None``).
+
+    New pipelines fill missing values themselves (``AutoImputer``); one saved
+    before that rejects a row with a gap with ``Input X contains NaN``. A
+    non-numeric value in a numeric column surfaces as ``could not convert
+    string to float``.
+    """
+    import re
+
+    from pycaret.core.errors import PredictSchemaError
+
+    msg = str(exc)
+    if "contains NaN" in msg or "cannot handle missing data" in msg:
+        cols = [str(c) for c in df.columns if df[c].isna().any()]
+        return PredictSchemaError(
+            "the input has missing values in "
+            + (", ".join(cols) or "some columns")
+            + "; this model was trained before missing values were filled automatically, "
+            "so fill them in or retrain the model",
+            code="predict_missing_values",
+            columns=cols,
+        )
+    m = re.search(r"could not convert string to float: (.*)$", msg.splitlines()[0] if msg else "")
+    if m:
+        value = m.group(1).strip().strip("'\"")[:80]
+        return PredictSchemaError(
+            f"the input has the value {value!r} where the model expects a number",
+            code="predict_invalid_value",
+            value=value,
+        )
+    return None
 
 
 def _jsonify(v: Any) -> Any:
