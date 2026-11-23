@@ -11,7 +11,15 @@ docs: ["getting-started/quickstart", "getting-started/what-is-mlflow"]
 checkpoint: "You should see a banner that says the demo account expires in a number of hours, and Pipeline Studio with the **Columns** part open: a table with one row per column of the churn dataset and a **Steps in order** list with the preprocessing steps."
 ---
 
-In this course you work in the free mlflow demo, so nothing you do can touch real data and you do not need to create an account. The demo gives you a temporary workspace that already contains a churn-prediction example: a sample dataset, a pipeline and three candidate algorithms. In this step you open it and learn what it allows.
+In this step you start the free mlflow demo and see what it gives you. It matters because the whole course happens there: you get a temporary account with a ready-made churn example, so you can try every part of the product without installing anything and without touching real data.
+
+## The idea
+
+A demo account is a real mlflow account that lasts 24 hours. It comes with its own **Demo workspace** (the home of your team's data and models) and a project built from the churn use case: a sample dataset, a pipeline and three candidate algorithms. You start in the middle of the work, at the pipeline, not on an empty page, so you can see where the whole path leads before walking it.
+
+The path is the one every data science project follows: understand the question, look at the data, prepare it, train several models, pick one, put it to work and watch it. The rest of the course follows that order, always in the app.
+
+## Step by step
 
 <Steps>
 
@@ -19,8 +27,8 @@ In this course you work in the free mlflow demo, so nothing you do can touch rea
 2. Select **Try the demo**. By doing so you accept the Terms of Use and Privacy Policy linked under the button. There is no password to choose.
 3. Wait for **Starting the demo...** to finish. mlflow creates a temporary account with its own **Demo workspace** and signs you in.
 4. You land on a pipeline in **Pipeline Studio**. The flow bar under the top bar (**Data**, **Pipeline**, **Train**, **Results**, **Deploy**, **Monitor**) shows where you are in the work. The editor has three parts, **Columns**, **Models** and **Review & run**. In **Columns**, each row of the table is one column of the dataset, with the transformations chosen for it as chips; **Steps in order** lists every step in the order it runs.
-5. Find the banner at the top of the screen. It reads "Demo account - expires in N h" and counts down. After that time the demo stops working.
-6. Select **Overview** in the sidebar. This is the first page of the project that the demo created for you. You will use it as your home base for the rest of the course.
+5. Find the banner at the top of the screen. It reads "Demo account — expires in Nh." and counts down. After that time the demo stops working.
+6. Select **Overview** in the sidebar. This is the first page of the project that the demo created for you, and your home base for the rest of the course.
 
 </Steps>
 
@@ -28,12 +36,16 @@ In this course you work in the free mlflow demo, so nothing you do can touch rea
 A demo lasts 24 hours and allows 10 training runs, one at a time, up to 5 datasets and uploads up to 5 MB. Features that need a full account, such as API keys, inviting members, connections, scheduled jobs and notebooks, are not available in the demo. Each network can start one demo. Steps in this course that need a full account say so.
 </Note>
 
-## Why this matters
+## Common mistakes
 
-Machine learning is learned by doing: loading data, changing a setting and watching what happens. A sandbox with a realistic example removes the usual first barrier, which is finding data and setting up tools. The churn template is a good example to learn on because the question is one every business asks: which customers (here, which employees, as a stand-in) are likely to leave?
-
-Notice that the demo starts you in the middle of the workflow, at the pipeline, rather than at an empty page. The rest of the course walks the whole path in order: find your way around, look at the data, understand the pipeline, train, compare, deploy and monitor. Keep the demo tab open; every later step assumes you are signed in to it.
+- Starting a second demo from the same network. mlflow answers "You already used your free demo from this network." Reopen app.mlflow.es in the same browser to continue the first one.
+- Waiting too long. When the time is up the banner reads "Demo account — this demo has expired." and a page titled "Your demo has ended" offers to create an account or contact sales.
+- Uploading a big file. The demo refuses uploads above 5 MB; you meet this limit again in the data module.
 
 <Tip>
-If you close the tab, open app.mlflow.es again in the same browser to continue (do not start a new demo: there is one per network), as long as the 24 hours have not passed. If the demo has ended, mlflow tells you so and offers to create an account.
+If you close the tab, open app.mlflow.es again in the same browser as long as the 24 hours have not passed. Do not start a new demo.
 </Tip>
+
+## As a data scientist
+
+Learn on a sandbox with a realistic example: it removes the usual first barrier, finding data and setting up tools, and lets you focus on the questions that matter. Treat the countdown as a habit builder too: decide what you want to learn in each session, because every project has a deadline and a budget of runs. The churn question (who is likely to leave?) is one almost every business asks, so what you practise here transfers directly.
