@@ -106,7 +106,7 @@ describe('batchPredict helpers', () => {
     expect(uploadErrorMessage(t, httpError(409, "deployment status is 'paused'; cannot serve"))).toMatch(
       /not active/,
     );
-    expect(uploadErrorMessage(t, httpError(500, 'kaboom'))).toBe('kaboom');
+    expect(uploadErrorMessage(t, httpError(500, 'kaboom'))).toMatch(/unexpected error/i);
   });
 
   it('explains non-column job failures', () => {

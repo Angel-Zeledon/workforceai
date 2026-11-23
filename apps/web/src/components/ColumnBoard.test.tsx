@@ -227,7 +227,7 @@ describe('<ColumnBoard>', () => {
     const y = row('y');
     expect(within(y).getByText('Target')).toBeInTheDocument();
     expect(within(y).getByText(/what the models predict/)).toBeInTheDocument();
-    expect(within(y).queryByRole('button')).toBeNull();
+    expect(within(y).queryAllByRole('button').filter((b) => !b.hasAttribute('data-tooltip-trigger'))).toHaveLength(0);
     expect(within(y).queryByRole('checkbox')).toBeNull();
   });
 

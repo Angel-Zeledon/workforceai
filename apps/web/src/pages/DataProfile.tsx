@@ -31,6 +31,9 @@ import { useUrlState } from '@/nav/useUrlState';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { usePlotlyTheme } from '@/hooks/usePlotlyTheme';
 import { Card } from '@/components/ui/Card';
+import { WithHelp } from '@/components/ui/HelpTip';
+import type { HelpId } from '@/components/ui/HelpTip';
+
 import { CreateExperimentCta } from '@/components/CreateExperimentCta';
 import { DataQualityPanel } from '@/components/DataQualityPanel';
 import { warningKindLabel, warningText } from '@/components/dataQuality.helpers';
@@ -184,11 +187,12 @@ export function DataProfile() {
 function KpiStrip({ profile }: { profile: DatasetProfile }) {
   const { t } = useTranslation('data');
   const tc = profile.type_counts;
-  const tiles: { label: string; value: string; hint?: string }[] = [
+  const tiles: { label: string; value: string; hint?: string; help?: HelpId }[] = [
     ...(profile.quality
       ? [
           {
             label: t('profile.kpi.quality'),
+            help: 'data.qualityScore' as const,
             value: formatInteger(profile.quality.score),
             hint: t('profile.kpi.gradeHint', { grade: profile.quality.grade }),
           },
@@ -198,6 +202,7 @@ function KpiStrip({ profile }: { profile: DatasetProfile }) {
     { label: t('profile.kpi.columns'), value: formatInteger(profile.shape.cols) },
     {
       label: t('profile.kpi.missing'),
+      help: 'terms.missingValues' as const,
       value: formatPct(profile.missing_pct),
       hint: t('profile.kpi.cellsHint', {
         count: profile.missing_total,
@@ -206,10 +211,11 @@ function KpiStrip({ profile }: { profile: DatasetProfile }) {
     },
     {
       label: t('profile.kpi.duplicates'),
+      help: 'terms.duplicateRows' as const,
       value: formatInteger(profile.duplicates),
       hint: profile.duplicates ? t('profile.kpi.duplicatesHint') : t('profile.kpi.cleanHint'),
     },
-    { label: t('profile.kpi.memory'), value: formatBytes(profile.memory_bytes) },
+    { label: t('profile.kpi.memory'), value: formatBytes(profile.memory_bytes), help: 'data.memory' as const },
     { label: t('profile.kpi.numeric'), value: formatInteger(tc.numeric ?? 0) },
     { label: t('profile.kpi.categorical'), value: formatInteger((tc.categorical ?? 0) + (tc.text ?? 0)) },
     { label: t('profile.kpi.datetime'), value: formatInteger(tc.datetime ?? 0) },
@@ -225,7 +231,7 @@ function KpiStrip({ profile }: { profile: DatasetProfile }) {
           className="rounded-xl border border-[#ececef] dark:border-ink-800 bg-white dark:bg-ink-900 px-4 py-3"
         >
           <div className="text-xs font-medium text-ink-500 uppercase tracking-wider">
-            {tile.label}
+            {tile.help ? <WithHelp id={tile.help}>{tile.label}</WithHelp> : tile.label}
           </div>
           <div className="mt-1 text-2xl font-semibold text-ink-900 dark:text-ink-50 tabular-nums">
             {tile.value}
@@ -275,7 +281,7 @@ function OverviewTab({
       <section className="lg:col-span-2 space-y-4">
         <div className="card">
           <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50 mb-3">
-            {t('profile.columnTypes')}
+            <WithHelp id="data.columnTypes">{t('profile.columnTypes')}</WithHelp>
           </h2>
           <div className="space-y-2.5">
             {typeRows.map((r) => (
@@ -580,10 +586,14 @@ function ColumnDetail({
             </h2>
             <p className="text-xs text-ink-500 mt-0.5">
               {column.is_id_like && (
-                <span className="pill-warn mr-1">{t('profile.detail.idLike')}</span>
+                <span className="pill-warn mr-1">
+                  <WithHelp id="terms.idLikeColumn">{t('profile.detail.idLike')}</WithHelp>
+                </span>
               )}
               {column.is_constant && (
-                <span className="pill-warn mr-1">{t('profile.detail.constant')}</span>
+                <span className="pill-warn mr-1">
+                  <WithHelp id="terms.constantColumn">{t('profile.detail.constant')}</WithHelp>
+                </span>
               )}
               <span className={`pill ${KIND_STYLE[column.kind].chip}`}>
                 {t(`kinds.${column.kind}`)}
@@ -785,7 +795,7 @@ function CorrelationsTab({ profile }: { profile: DatasetProfile }) {
     <div className="space-y-4">
       <div className="card">
         <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50 mb-3">
-          {t('profile.pearson')}
+          <WithHelp id="terms.correlation">{t('profile.pearson')}</WithHelp>
         </h2>
         <div role="img" aria-label={t('profile.correlationAria', { n: formatInteger(columns.length) })}>
           <Plot

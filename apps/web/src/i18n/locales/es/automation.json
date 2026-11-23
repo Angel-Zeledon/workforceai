@@ -30,7 +30,8 @@
       "batchPredictHint": "Ejecuta un despliegue sobre una fuente de datos y guarda las predicciones en el almacenamiento de objetos.",
       "datasetRefresh": "Actualizar conjunto de datos",
       "datasetRefreshHint": "Vuelve a inspeccionar una fuente de datos y crea una nueva versión.",
-      "deploymentRetrain": "Reentrenamiento con salvaguarda"
+      "deploymentRetrain": "Reentrenamiento con salvaguarda",
+      "unknown": "Otra tarea"
     },
     "targets": {
       "deployment": "Despliegue",
@@ -92,7 +93,16 @@
       "hours_other": "horas",
       "days_one": "día",
       "days_other": "días"
-    }
+    },
+    "reason": {
+      "pickTarget": "Elige sobre qué ejecutarla para crear la programación.",
+      "pickInput": "Elige el origen de datos a predecir para crear la programación.",
+      "noTargets_batch_predict": "Aún no hay despliegues. Despliega primero un modelo y luego programa sus predicciones por lotes.",
+      "noTargets_retrain": "Aún no hay experimentos. Crea y entrena uno primero y luego programa su reentrenamiento.",
+      "noTargets_dataset_refresh": "Aún no hay orígenes de datos. Agrega uno en Datos primero.",
+      "noTargets_drift_check": "Este espacio no se puede programar ahora. Recarga la página."
+    },
+    "statusOther": "Desconocido"
   },
   "experimentTemplates": {
     "title": "Plantillas de experimento",
@@ -182,7 +192,8 @@
     "errors": {
       "webhook_http_error": "El servidor receptor respondió HTTP {{status}}.",
       "webhook_unreachable": "No se pudo conectar con el servidor receptor. Revisa la URL y que esté en línea."
-    }
+    },
+    "urlDuplicate": "Ya existe un webhook para esta dirección. Edita o borra ese en lugar de agregarlo dos veces."
   },
   "approvals": {
     "title": "Aprobaciones",

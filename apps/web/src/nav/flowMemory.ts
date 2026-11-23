@@ -138,7 +138,8 @@ export function forgetPath(mem: FlowMemory, pathname: string): FlowMemory {
         .filter(([id]) => id !== runId)
         .map(([id, p]) => {
           if (!here(p.results)) return [id, p];
-          const { results: _gone, ...rest } = p;
+          const rest = { ...p };
+          delete rest.results;
           return [id, rest.board ? { ...rest, results: rest.board } : rest];
         }),
     ),

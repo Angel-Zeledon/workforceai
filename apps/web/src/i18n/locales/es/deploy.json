@@ -40,7 +40,8 @@
     "colModel": "Modelo",
     "searchPlaceholder": "Buscar por endpoint o modelo",
     "searchAria": "Buscar despliegues",
-    "noMatches": "Ningún despliegue coincide con \"{{query}}\"."
+    "noMatches": "Ningún despliegue coincide con \"{{query}}\".",
+    "loadError": "No se pudieron cargar los despliegues."
   },
   "detail": {
     "access": "Acceso: {{mode}}",
@@ -75,7 +76,9 @@
     "workspaceId": "ID del espacio de trabajo",
     "pipelineId": "ID del pipeline",
     "unavailableTitle": "Despliegue no disponible",
-    "backToWorkspaces": "Volver a los espacios de trabajo"
+    "backToWorkspaces": "Volver a los espacios de trabajo",
+    "deleteSchedules_one": "{{count}} programación apunta a este despliegue. Fallará hasta que la borres o la cambies.",
+    "deleteSchedules_other": "{{count}} programaciones apuntan a este despliegue. Fallarán hasta que las borres o las cambies."
   },
   "fromPipeline": {
     "advancedHint": "Control de acceso",
@@ -90,7 +93,13 @@
     "authApiKey": "Clave de API",
     "authPublic": "Público (cualquier usuario con sesión)",
     "submit": "Desplegar",
-    "submitting": "Desplegando…"
+    "submitting": "Desplegando…",
+    "slugProblem_short": "Muy corto: usa al menos 3 caracteres.",
+    "slugProblem_long": "Muy largo: usa 64 caracteres como máximo.",
+    "slugProblem_edge": "Un nombre no puede empezar ni terminar con guion.",
+    "slugProblem_chars": "Usa solo letras minúsculas, dígitos y guiones (por ejemplo iris-prod).",
+    "slugTaken": "El nombre \"{{slug}}\" ya lo usa otro despliegue.",
+    "useName": "Usar \"{{slug}}\" en su lugar"
   },
   "review": {
     "title": "Revisión de riesgos antes de desplegar",
@@ -139,7 +148,10 @@
     "probaHeader": "P({{label}})",
     "exampleNote": "Fila de ejemplo tomada de los datos de entrenamiento. Edita los valores antes de enviarla.",
     "placeholder": "[{\"columna\": \"valor\"}]",
-    "inactive": "Este despliegue no está activo, así que no puede hacer predicciones. Reactívalo para enviar una petición."
+    "inactive": "Este despliegue no está activo, así que no puede hacer predicciones. Vuelve a desplegar el modelo desde Modelos para tener un endpoint activo.",
+    "problem_notRows": "La entrada debe ser una lista de filas, como [{\"columna\": \"valor\"}].",
+    "problem_empty": "La lista está vacía. Agrega al menos una fila para predecir.",
+    "problem_notObjects": "Cada fila debe ser un objeto con nombres de columna, como {\"columna\": \"valor\"}."
   },
   "logs": {
     "title": "Predicciones recientes",
@@ -164,7 +176,7 @@
     "title": "Predicción por lotes",
     "aboutAria": "Acerca de las predicciones por lotes",
     "about": "Sube un archivo con una fila por cada registro que quieras predecir. El modelo lee las columnas con las que se entrenó y agrega sus predicciones como columnas nuevas. Recibes el mismo archivo, en el mismo formato, listo para descargar. Los archivos se procesan en segundo plano, así que puedes salir de esta página y volver a ellos en Trabajos recientes.",
-    "inactive": "Este despliegue no está activo, así que no puede hacer predicciones. Reactívalo para subir un archivo.",
+    "inactive": "Este despliegue no está activo, así que no puede hacer predicciones. Vuelve a desplegar el modelo desde Modelos para tener un endpoint activo.",
     "unsupportedFile": "\"{{name}}\" no es un archivo compatible. Sube un archivo .csv, .xlsx (Excel) o .parquet.",
     "uploading": "Subiendo {{name}}",
     "fileFallback": "archivo",

@@ -24,7 +24,9 @@ import type { TaskType } from '@/api/types';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
 import { EMPTY_VALUE, formatFixed } from '@/i18n/format';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import type { RunResultsData } from './useRunResults';
+import { MetricHelp } from '@/components/MetricHelp';
 
 const ASCENDING_METRICS = new Set(['MAE', 'MSE', 'RMSE', 'RMSLE', 'MAPE', 'TT (Sec)']);
 
@@ -136,7 +138,9 @@ export function TrialComparePanel({ data }: { data: RunResultsData }) {
 
   return (
     <div className="space-y-5">
-      <p className="text-[13px] text-ink-500 dark:text-ink-400">{t('trialCompare.subtitle')}</p>
+      <p className="text-[13px] text-ink-500 dark:text-ink-400">
+        {t('trialCompare.subtitle')} <HelpTip id="runs.compare" />
+      </p>
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {(['a', 'b'] as const).map((side) => {
           const id = side === 'a' ? a : b;
@@ -162,7 +166,11 @@ export function TrialComparePanel({ data }: { data: RunResultsData }) {
         })}
       </section>
 
-      {loadError ? (
+      {a && a === b ? (
+        <div className="card text-sm text-amber-700 dark:text-amber-400" role="status">
+          {t('trialCompare.sameModel')}
+        </div>
+      ) : loadError ? (
         <div className="card text-sm text-danger-700 dark:text-danger-400">{errorMessage(loadError)}</div>
       ) : (
         <div className="space-y-4">
@@ -186,9 +194,11 @@ export function TrialComparePanel({ data }: { data: RunResultsData }) {
                       <th className="px-4 py-2.5 text-right font-medium tabular-nums">{t('trialCompare.a')}</th>
                       <th className="px-4 py-2.5 text-right font-medium tabular-nums">{t('trialCompare.b')}</th>
                       <th className="px-4 py-2.5 text-right font-medium tabular-nums whitespace-nowrap">
-                        {t('trialCompare.delta')}
+                        <WithHelp id="runs.delta">{t('trialCompare.delta')}</WithHelp>
                       </th>
-                      <th className="px-4 py-2.5 text-center font-medium">{t('trialCompare.winner')}</th>
+                      <th className="px-4 py-2.5 text-center font-medium">
+                        <WithHelp id="runs.winner">{t('trialCompare.winner')}</WithHelp>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -203,7 +213,12 @@ export function TrialComparePanel({ data }: { data: RunResultsData }) {
                       }
                       return (
                         <tr key={name} className="border-t border-ink-200 dark:border-ink-800">
-                          <td className="px-4 py-2 font-mono text-xs text-ink-700 dark:text-ink-300">{name}</td>
+                          <td className="px-4 py-2 font-mono text-xs text-ink-700 dark:text-ink-300">
+                            <span className="inline-flex items-center gap-1">
+                              {name}
+                              <MetricHelp metric={name} />
+                            </span>
+                          </td>
                           <td
                             className={`px-4 py-2 text-right font-mono tabular-nums ${
                               winner === 'a' ? 'text-success-600 font-semibold' : 'text-ink-900 dark:text-ink-50'

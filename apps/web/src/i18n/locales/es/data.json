@@ -33,7 +33,9 @@
     "sampleTitle": "Filas de muestra ({{total}})",
     "sourceError": "No se pudo cargar esta fuente de datos: {{error}}",
     "versionsError": "No se pudieron cargar las versiones: {{error}}",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "goneTitle": "Esta fuente de datos ya no existe",
+    "goneBack": "Volver a la lista de datos"
   },
   "addData": {
     "title": "Agregar datos",
@@ -88,7 +90,9 @@
     "sheetOption": "{{name}} ({{rows}} filas, {{columns}} columnas)",
     "sheetHint": "La primera fila se usa como encabezado. Las fórmulas se leen con su último valor guardado.",
     "needTestFirst": "Prueba la conexión primero.",
-    "needTarget": "Elige una tabla o escribe una consulta primero."
+    "needTarget": "Elige una tabla o escribe una consulta primero.",
+    "nameTaken": "Ya existe una fuente de datos llamada \"{{name}}\". Escribe otro nombre.",
+    "nameTooLong": "Este nombre es demasiado largo. Usa como máximo {{max}} caracteres."
   },
   "sources": {
     "title": "Fuentes de datos",

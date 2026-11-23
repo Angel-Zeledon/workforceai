@@ -50,7 +50,16 @@ SQL_DIALECTS = frozenset(
 
 
 class QueryRejectedError(DatasourceDriverError):
-    """The query text is not an acceptable read-only SELECT."""
+    """The query text is not an acceptable read-only SELECT.
+
+    The common slips carry a ``code`` and ``params`` so the web shows them in
+    the user's language with the fix; the others keep the English message.
+    """
+
+    def __init__(self, message: str, *, code: str | None = None, **params: Any) -> None:
+        super().__init__(message)
+        self.code = code
+        self.params = params
 
 
 class InvalidNameError(QueryRejectedError):
@@ -321,8 +330,9 @@ def _lex(sql: str, dialect: str) -> list[_Tok]:
                 "Quote identifiers that contain them."
             )
         if sql.startswith("--", i) or sql.startswith("/*", i) or sql.startswith("//", i):
-            raise _reject(
-                "SQL comments are not allowed in a data-source query. Remove them and try again."
+            raise QueryRejectedError(
+                "SQL comments are not allowed in a data-source query. Remove them and try again.",
+                code="sql_comments_not_allowed",
             )
         if c == "#":
             raise _reject(
@@ -330,8 +340,9 @@ def _lex(sql: str, dialect: str) -> list[_Tok]:
                 "For Postgres JSON paths use -> / ->> or jsonb_extract_path."
             )
         if c == ";":
-            raise _reject(
-                "Only a single statement is allowed. Remove every semicolon, including a trailing one."
+            raise QueryRejectedError(
+                "Only a single statement is allowed. Remove every semicolon, including a trailing one.",
+                code="sql_single_statement",
             )
         if c == "$" and dialect in _DOLLAR_DIALECTS:
             raise _reject(
@@ -457,7 +468,7 @@ def validate_readonly_query(query: str, *, dialect: str) -> str:
     if dialect not in SQL_DIALECTS:
         raise _reject("SQL queries are not supported for this kind of connection.")
     if not isinstance(query, str) or not query.strip(_BLANKS):
-        raise _reject("The query is empty.")
+        raise QueryRejectedError("The query is empty.", code="sql_query_empty")
     if len(query) > MAX_QUERY_CHARS:
         raise _reject(f"The query is longer than {MAX_QUERY_CHARS:,} characters.")
     # Only ASCII blanks are trimmed: other Unicode spaces are rejected below.
@@ -474,7 +485,10 @@ def validate_readonly_query(query: str, *, dialect: str) -> str:
     toks = _lex(sql, dialect)
     words = [t for t in toks if t.kind == "word"]
     if not toks or toks[0].kind != "word" or toks[0].text not in ("SELECT", "WITH"):
-        raise _reject("Only SELECT queries (optionally starting with WITH) are allowed.")
+        raise QueryRejectedError(
+            "Only SELECT queries (optionally starting with WITH) are allowed.",
+            code="sql_only_select",
+        )
 
     extra = _SQLSERVER_FORBIDDEN if dialect == "sqlserver" else frozenset()
     # On Postgres / Redshift / MySQL a word glued to a period that is glued to a
@@ -523,10 +537,13 @@ def validate_readonly_query(query: str, *, dialect: str) -> str:
             bad.append(f"FOR {nxt.text}")
     if keywords:
         example = _quote_hint(dialect, keywords[0])
-        raise _reject(
+        raise QueryRejectedError(
             f"The query uses {', '.join(keywords)}, which is not allowed in a data-source "
             "query (only read-only SELECT queries are). If it is a column or table name, "
-            f"quote it, for example {example}."
+            f"quote it, for example {example}.",
+            code="sql_forbidden_keyword",
+            keywords=", ".join(keywords),
+            example=example,
         )
     if bad:
         hint = (

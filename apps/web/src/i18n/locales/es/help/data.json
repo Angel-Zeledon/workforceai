@@ -1,1 +1,94 @@
-{}
+{
+  "dataSource": {
+    "title": "Fuente de datos",
+    "body": "Una tabla con la que puedes entrenar: un archivo subido o una tabla o consulta de una base de datos. Los experimentos y análisis leen de ella, así que borrarla los deja sin datos.",
+    "example": "Ejemplo: ventas.csv, o la tabla pedidos de tu base de datos."
+  },
+  "version": {
+    "title": "Versión",
+    "body": "Cada actualización guarda una copia de los datos tal como están en ese momento. Las versiones anteriores se conservan para ver cómo cambió la tabla. Actualizar vuelve a leer la fuente y agrega una versión nueva."
+  },
+  "schema": {
+    "title": "Esquema",
+    "body": "La lista de columnas de esta versión, con el tipo de valor de cada una y un ejemplo. Revísala antes de entrenar: un número guardado como texto, por ejemplo, no se usa como número."
+  },
+  "dtype": {
+    "title": "Tipo de dato",
+    "body": "Cómo está guardada la columna: números enteros (int), decimales (float), texto (object) o fechas. Decide qué gráficos y pasos pueden usarla.",
+    "example": "Ejemplo: int64, float64, object."
+  },
+  "nullable": {
+    "title": "Admite vacíos",
+    "body": "Indica si la columna tiene celdas vacías. Sí significa que algunas filas no tienen valor aquí, y quizá debas rellenarlas o quitarlas antes de entrenar."
+  },
+  "connector": {
+    "title": "Conector",
+    "body": "El tipo de sistema donde viven tus datos, como PostgreSQL o Snowflake. Elige el que corresponda. Experimental significa que aún no se ha probado con el servicio real."
+  },
+  "connection": {
+    "title": "Conexión",
+    "body": "La dirección y el acceso guardados de una base de datos. La creas una vez y la reutilizas para muchas tablas. Probarla confirma que PyCaret llega a la base antes de importar nada."
+  },
+  "credentials": {
+    "title": "Credenciales",
+    "body": "La contraseña o clave para entrar. Se guarda cifrada como secreto y no se vuelve a mostrar. Elige un secreto existente para reutilizarlo, o escribe uno nuevo."
+  },
+  "sqlQuery": {
+    "title": "Consulta SQL",
+    "body": "En lugar de una tabla completa, importa el resultado de un SELECT. Solo se permite leer: las instrucciones que modifican datos se rechazan. La consulta se ejecuta de nuevo en cada actualización.",
+    "example": "Ejemplo: SELECT * FROM pedidos WHERE total > 100"
+  },
+  "sheet": {
+    "title": "Hoja",
+    "body": "Un archivo de Excel puede tener varias hojas. Solo se importa la que elijas, como una tabla; su primera fila pasa a ser los nombres de las columnas."
+  },
+  "qualityScore": {
+    "title": "Puntaje de calidad",
+    "body": "Un resumen de 0 a 100 de qué tan listos están los datos para entrenar. Baja por valores vacíos, duplicados, valores atípicos, columnas que revelan la respuesta y clases desbalanceadas. Abre las partes de abajo para ver qué corregir."
+  },
+  "suggestedTask": {
+    "title": "Tarea sugerida",
+    "body": "El tipo de modelo que encaja con los datos, elegido con reglas simples: un número a predecir es regresión, pocas categorías es clasificación. Puedes cambiarlo al crear el experimento."
+  },
+  "columnTypes": {
+    "title": "Tipos de columna",
+    "body": "Cuántas columnas son números, categorías o texto, y fechas. Los modelos tratan cada tipo distinto, así que una columna del tipo equivocado puede dañar los resultados."
+  },
+  "memory": {
+    "title": "Memoria",
+    "body": "Cuánto espacio ocupan los datos al cargarse en memoria. Las tablas muy grandes entrenan más lento; considera tomar una muestra o quitar columnas que no uses."
+  },
+  "aiConsultant": {
+    "title": "Consultor de datos con IA",
+    "body": "Envía una muestra pequeña de estos datos a tu proveedor de IA configurado y devuelve sugerencias: qué predecir, qué tipo de modelo y qué riesgos hay. Solo aconseja; no se aplica nada hasta que tú decidas."
+  },
+  "procedure": {
+    "title": "Procedimiento de análisis",
+    "body": "La prueba o método estadístico que se ejecuta, como una prueba t para comparar dos promedios. Elige según la pregunta que quieras responder; el formulario pedirá las columnas necesarias."
+  },
+  "pValue": {
+    "title": "Valor p",
+    "body": "Qué tan probable sería ver una diferencia así de grande solo por azar si en realidad no pasara nada. Menos de 0,05 suele leerse como efecto real; no dice que el efecto sea grande.",
+    "example": "Ejemplo: 0,003 significa unas 3 de cada 1.000."
+  },
+  "effectSize": {
+    "title": "Tamaño del efecto",
+    "body": "Qué tan grande es la diferencia o la relación, sin importar cuántas filas haya. Una diferencia mínima puede ser significativa con muchos datos, así que míralo junto al valor p."
+  },
+  "confidenceInterval": {
+    "title": "Intervalo de confianza",
+    "body": "El rango donde probablemente está el valor real (normalmente con 95% de seguridad). Un rango estrecho indica una estimación precisa; si incluye el 0, el efecto podría no ser real."
+  },
+  "testStatistic": {
+    "title": "Estadístico de prueba",
+    "body": "El número que la prueba calcula con tus datos. Valores más grandes (más lejos de 0) significan que los datos se alejan más de que no pase nada. Se convierte en el valor p."
+  },
+  "notebook": {
+    "title": "Notebook",
+    "body": "Una sesión de JupyterLab iniciada para este proyecto, donde puedes escribir Python y trabajar con tus datos libremente. Se ejecuta en el servidor y consume sus recursos, así que ciérrala al terminar."
+  },
+  "lineage": {
+    "title": "Linaje",
+    "body": "Un mapa de dónde viene cada cosa: qué fuente de datos alimentó qué experimento y qué modelo salió de él. Úsalo para ver qué se vería afectado antes de cambiar o borrar algo."
+  }
+}

@@ -144,8 +144,17 @@ describe('buildCommands (from the route registry)', () => {
   });
 
   it('platform admin pages only for superusers', () => {
-    expect(byLabel(buildCommands(base, t), 'Audit log')).toBeUndefined();
-    expect(byLabel(buildCommands({ ...base, isSuperuser: true }, t), 'Audit log')?.to).toBe('/admin/users?tab=audit');
+    const at = (ctx: PaletteContext, to: string) => buildCommands(ctx, t).find((c) => c.to === to);
+    expect(at(base, '/admin/users?tab=audit')).toBeUndefined();
+    expect(at({ ...base, isSuperuser: true }, '/admin/users?tab=audit')?.label).toBe('Audit log');
+  });
+
+  it('the workspace audit log is only for workspace admins and superusers', () => {
+    const to = '/workspaces/w1/audit-logs';
+    const at = (ctx: PaletteContext) => buildCommands(ctx, t).find((c) => c.to === to);
+    expect(at(base)).toBeUndefined();
+    expect(at({ ...base, isWorkspaceAdmin: true })?.label).toBe('Audit log');
+    expect(at({ ...base, isSuperuser: true })?.label).toBe('Audit log');
   });
 
   it('without a workspace only global and account pages remain', () => {

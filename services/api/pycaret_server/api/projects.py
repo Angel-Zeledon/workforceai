@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.delete_guard import active_deployment_count
 from pycaret_server.api.project_access import (
     READ_ONLY_WORKSPACE_ROLES,
     effective_role,
@@ -171,6 +172,14 @@ def delete_project(
     if p is None or p.workspace_id != workspace_id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "project_not_found", "project not found")
     require_project_role(db, user, p, "owner")
+    live = active_deployment_count(db, project_id=p.id)
+    if live:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "project_has_live_deployments",
+            f"project has {live} live deployment(s); pause or delete them first",
+            count=live,
+        )
     from pycaret_server.storage.plot_cache import purge_trial_plot_caches, trial_ids_for
 
     trial_ids = trial_ids_for(db, project_ids=[p.id])

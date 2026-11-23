@@ -1,4 +1,5 @@
 import { DemoBanner } from '@/components/Demo';
+import { OfflineBanner } from '@/components/workspace/OfflineBanner';
 import { Suspense } from 'react';
 import { FullPageLoader } from '@/components/FullPageState';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -38,7 +39,6 @@ import { parentCrumb, sectionHref } from '@/nav/resolve';
 import { MAIN_NAV, MOBILE_TAB_SECTIONS, SETTINGS_NAV, type NavItemDef, type NavLevel, type NavSection } from '@/nav/routes';
 import { requestProjectPicker, resolveNavTarget } from '@/nav/stableNav';
 import { useNavContext } from '@/nav/useNavContext';
-import { FlowBar, FlowBarPlaceholder } from '@/components/FlowBar';
 import { useTrackFlow } from '@/hooks/useTrackFlow';
 import {
   forgetProject,
@@ -99,7 +99,6 @@ export function Layout() {
   const nav = useNavContext();
   useTrackLastProject();
   useTrackFlow(nav);
-  const onRun = nav.route?.id === 'project.run' || nav.route?.parent === 'project.run';
   const landing = useLandingRedirect(!me.isFetching);
 
   const workspaces = useQuery({
@@ -282,21 +281,8 @@ export function Layout() {
         {/* ─── Main column ─────────────────────────────────────────── */}
         <div className="flex-1 flex flex-col min-w-0">
           <DemoBanner user={me.data ?? user} />
+          <OfflineBanner />
           <TopBar mobileSwitcher={switcher('chip')} />
-          {nav.level === 'project' && nav.wsId && nav.projectId && nav.route ? (
-            <FlowBar
-              wsId={nav.wsId}
-              projectId={nav.projectId}
-              routeId={nav.route.id}
-              pipelineId={nav.params.specId ?? nav.entities.run?.pipeline_spec_id}
-              runStatus={nav.entities.run?.status}
-              runId={onRun ? nav.params.runId : undefined}
-              runExperimentId={onRun ? nav.entities.run?.experiment_id : undefined}
-              runSpecId={onRun ? nav.entities.run?.pipeline_spec_id : undefined}
-            />
-          ) : nav.isLoading && nav.route?.level === 'auto' ? (
-            <FlowBarPlaceholder />
-          ) : null}
 
           <main
             id="main-content"

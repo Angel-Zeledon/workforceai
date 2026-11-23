@@ -68,6 +68,7 @@ from pycaret_server.db import (
     get_db,
 )
 from pycaret_server.errors import ApiError
+from pycaret_server.model_names import clean_model_name
 from pycaret_server.retraining import pick_primary_metric
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.dispatch import dispatch_run
@@ -1108,6 +1109,7 @@ def promote_trial(
     the user doesn't need to mentally map them.
     """
     r, t = _trial_access(run_id, trial_id, user, db, "editor")
+    name = clean_model_name(payload.get("name"))
     if t.is_baseline:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -1127,10 +1129,6 @@ def promote_trial(
             "trial_has_no_stored_pipeline_artifact",
             "trial has no stored pipeline artifact",
         )
-
-    name = payload.get("name")
-    if not name:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
 
     # ── Pipeline (legacy artifact pointer used by predict / rollback)
     prior = db.scalar(
