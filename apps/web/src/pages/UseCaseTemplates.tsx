@@ -45,6 +45,7 @@ const TASK_KEY = {
 type T = TFunction<'workspaces'>;
 
 /** Title and one-liner in the interface language; the API's English is the fallback for new templates. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function templateText(t: T, tpl: Pick<UseCaseTemplate, 'id' | 'title' | 'description'>) {
   return {
     title: t(`useCases.items.${tpl.id}.title` as 'useCases.title', { defaultValue: tpl.title }),

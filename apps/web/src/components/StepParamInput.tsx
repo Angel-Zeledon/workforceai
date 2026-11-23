@@ -1,6 +1,6 @@
 /**
  * Kind-dispatch widget for a single `StepParameterCard` — the Pipeline
- * Studio analogue of `DynamicForm.tsx`'s `ParamInput`.
+ * Studio widget dispatcher for step parameters.
  *
  * Kept as its own component (not folded into `ParamInput`) because the
  * kind vocabularies differ: step params add `list`, `columns`, `model_id`,

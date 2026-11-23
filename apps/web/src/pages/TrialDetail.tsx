@@ -35,11 +35,12 @@ import {
   ScrollText,
   Sparkles,
   Star,
+  Trash2,
   Undo2,
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { TFunction } from 'i18next';
 import { Trans, useTranslation } from 'react-i18next';
 import { LazyPlot as Plot } from '@/components/LazyPlot';
@@ -48,8 +49,10 @@ import {
   pipelinesApi,
   plotsApi,
   runsApi,
+  trialsApi,
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { trialNotes } from '@/api/errors';
 import { Dialog } from '@/components/Dialog';
 import {
   EnsembleDialog,
@@ -57,12 +60,12 @@ import {
 } from '@/components/TrialActionDialog';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
-import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { EventLogDrawer } from '@/components/EventLogDrawer';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
 import { PipelineDiagram } from '@/components/PipelineDiagram';
 import type { PipelineNode, PlotEnvelope, TaskType } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { Button } from '@/components/ui/Button';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { Tabs } from '@/components/ui/Tabs';
 import type { MenuEntry } from '@/components/ui/OverflowMenu';
@@ -300,6 +303,18 @@ export function TrialDetail() {
     },
   });
 
+  // ─── delete the trial (refused with 409 while a pipeline references it)
+  const nav = useNavigate();
+  const remove = useMutation({
+    mutationFn: () => trialsApi.delete(trialId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['runs', runId, 'trials'] });
+      qc.invalidateQueries({ queryKey: ['runs', runId] });
+      qc.removeQueries({ queryKey: ['runs', runId, 'trials', trialId] });
+      nav(`/runs/${runId}`, { replace: true });
+    },
+  });
+
   // ─── download via blob (auth-bearing) ──────────────────────────
   const download = useMutation({
     mutationFn: async () => {
@@ -327,8 +342,9 @@ export function TrialDetail() {
   }
   if (trial.error || !trial.data) {
     return (
-      <div className="card text-sm text-danger-700 dark:text-danger-400">
-        {t('trialDetail.loadError', { error: errorMessage(trial.error) })}
+      <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 text-sm text-danger-700 dark:text-danger-400">
+        <span>{t('trialDetail.loadError', { error: errorMessage(trial.error) })}</span>
+        <Button onClick={() => void trial.refetch()}>{t('actions.retry', { ns: 'common' })}</Button>
       </div>
     );
   }
@@ -455,11 +471,34 @@ export function TrialDetail() {
                 },
               ] satisfies MenuEntry[])
             : []),
+          ...(canEdit
+            ? ([
+                { type: 'separator' },
+                {
+                  label: remove.isPending ? t('trialDetail.deleting') : t('trialDetail.delete'),
+                  icon: Trash2,
+                  hint: td.fitted_pipeline_id ? t('trialDetail.deleteBlocked') : undefined,
+                  destructive: true,
+                  disabled: !!td.fitted_pipeline_id || remove.isPending,
+                  onSelect: () => remove.mutate(),
+                  confirm: {
+                    title: t('trialDetail.deleteTitle'),
+                    body: t('trialDetail.deleteConfirm'),
+                    confirmLabel: t('trialDetail.delete'),
+                  },
+                },
+              ] satisfies MenuEntry[])
+            : []),
         ]}
         tabs={<Tabs {...tab.tabsProps} />}
       />
       {td.parent_trial_ids && td.parent_trial_ids.length > 0 && (
         <ParentLineage runId={runId} parentTrialIds={td.parent_trial_ids} kind={td.kind} />
+      )}
+      {remove.error && (
+        <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">
+          {t('trialDetail.deleteError', { error: errorMessage(remove.error) })}
+        </p>
       )}
       {unpromote.error && (
           <p className="mt-2 text-xs text-danger-700 dark:text-danger-400">
@@ -526,6 +565,7 @@ export function TrialDetail() {
             fittedPipelineId={td.fitted_pipeline_id ?? null}
             modelName={friendlyName || td.model_id}
             run={run.data}
+            canEdit={canEdit}
             kind={td.kind ?? 'compare'}
             params={td.params ?? {}}
             parentTrialIds={td.parent_trial_ids ?? []}
@@ -711,6 +751,7 @@ function OverviewTab({
   fittedPipelineId,
   modelName: _modelName,
   run: _run,
+  canEdit,
   kind,
   params,
   parentTrialIds,
@@ -725,6 +766,7 @@ function OverviewTab({
   notes: string | null;
   fittedPipelineId: string | null;
   modelName: string;
+  canEdit: boolean;
   run: { workspace_id?: string | null } | undefined;
   kind: string;
   params: Record<string, unknown>;
@@ -759,6 +801,16 @@ function OverviewTab({
     <div className="space-y-6">
       {/* Follow-on visualizations — only render when the trial actually
           came from a tune/blend/stack action. */}
+      {trialNotes(params).length > 0 && (
+        <section>
+          <h2 className="h-section mb-3">{t('trialDetail.dataNotes')}</h2>
+          <ul className="list-disc space-y-1 pl-5 text-[13px] text-ink-700 dark:text-ink-200">
+            {trialNotes(params).map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       {(kind === 'tuned' || params._tuning != null) && <TuneHistorySection params={params} />}
       {(kind === 'blended' || kind === 'stacked') && (
         <EnsembleContributionSection
@@ -786,14 +838,15 @@ function OverviewTab({
           <PromoteHistoryCard
             pipelineId={fittedPipelineId}
             workspaceId={_run?.workspace_id ?? null}
+            canDeploy={canEdit}
           />
         </section>
       )}
 
-      {/* Notes — free-form annotation, autosaved on blur. */}
+      {/* Notes — free-form annotation, saved with the Save button; read-only for viewers. */}
       <section>
         <h2 className="h-section mb-3">{t('trialDetail.notes')}</h2>
-        <NotesCard runId={runId} trialId={trialId} initialNotes={notes} />
+        <NotesCard runId={runId} trialId={trialId} initialNotes={notes} canEdit={canEdit} />
       </section>
 
       {/* Run context — what was actually fitted. */}
@@ -1287,12 +1340,14 @@ function ArtifactTab({ trial }: { trial: ArtifactTabTrial }) {
 function PromoteHistoryCard({
   pipelineId,
   workspaceId,
+  canDeploy,
 }: {
   pipelineId: string;
   workspaceId: string | null;
+  /** The page's project role (the same gate as the header actions). */
+  canDeploy: boolean;
 }) {
   const { t } = useTranslation('runs');
-  const { canWrite } = useWorkspaceAccess(workspaceId);
   const pipe = useQuery({
     queryKey: ['pipelines', pipelineId],
     queryFn: () => pipelinesApi.get(pipelineId),
@@ -1303,8 +1358,13 @@ function PromoteHistoryCard({
   if (pipe.isPending) {
     return <div className="card text-sm text-ink-500 dark:text-ink-400">{t('trialDetail.lookingUpPipeline')}</div>;
   }
-  if (!pipe.data) {
-    return null;
+  if (pipe.isError || !pipe.data) {
+    return (
+      <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 text-sm text-danger-700 dark:text-danger-400">
+        <span>{t('trialDetail.pipelineError', { error: errorMessage(pipe.error) })}</span>
+        <Button onClick={() => void pipe.refetch()}>{t('actions.retry', { ns: 'common' })}</Button>
+      </div>
+    );
   }
   const p = pipe.data;
   return (
@@ -1333,7 +1393,7 @@ function PromoteHistoryCard({
               {t('runDetail.openInRegistry')}
             </Link>
           )}
-          {canWrite && (
+          {canDeploy && (
             <button
               type="button"
               className="btn-primary text-sm"
@@ -1361,10 +1421,13 @@ function NotesCard({
   runId,
   trialId,
   initialNotes,
+  canEdit,
 }: {
   runId: string;
   trialId: string;
   initialNotes: string | null;
+  /** Viewers read the notes but cannot change them. */
+  canEdit: boolean;
 }) {
   const { t } = useTranslation('runs');
   const hintId = useId();
@@ -1378,6 +1441,17 @@ function NotesCard({
     setValue(initialNotes ?? '');
     setDirty(false);
   }, [initialNotes]);
+
+  // Unsaved notes: ask the browser to confirm before a reload / tab close.
+  useEffect(() => {
+    if (!dirty) return;
+    const guard = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', guard);
+    return () => window.removeEventListener('beforeunload', guard);
+  }, [dirty]);
 
   const save = useMutation({
     mutationFn: () =>
@@ -1399,6 +1473,7 @@ function NotesCard({
         aria-describedby={hintId}
         placeholder={t('trialDetail.notesPlaceholder')}
         value={value}
+        readOnly={!canEdit}
         onChange={(e) => {
           setValue(e.target.value);
           setDirty(true);
@@ -1406,7 +1481,11 @@ function NotesCard({
       />
       <div className="mt-2 flex items-center justify-between gap-2">
         <p id={hintId} className="text-[11px] text-ink-500 dark:text-ink-400">
-          {t('trialDetail.notesHint')}
+          {canEdit
+            ? dirty
+              ? t('trialDetail.notesUnsaved')
+              : t('trialDetail.notesHint')
+            : t('trialDetail.notesReadOnly')}
         </p>
         <div className="flex items-center gap-2">
           {save.error && (
@@ -1417,16 +1496,18 @@ function NotesCard({
           {saved && !dirty && (
             <span className="text-xs text-success-700 dark:text-success-400">{t('states.saved', { ns: 'common' })}</span>
           )}
-          <button
-            type="button"
-            className="btn-secondary text-sm"
-            onClick={() => save.mutate()}
-            disabled={!dirty || save.isPending}
-          >
-            {save.isPending
-              ? t('states.saving', { ns: 'common' })
-              : t('actions.save', { ns: 'common' })}
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              className="btn-secondary text-sm"
+              onClick={() => save.mutate()}
+              disabled={!dirty || save.isPending}
+            >
+              {save.isPending
+                ? t('states.saving', { ns: 'common' })
+                : t('actions.save', { ns: 'common' })}
+            </button>
+          )}
         </div>
       </div>
     </div>

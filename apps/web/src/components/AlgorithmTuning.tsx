@@ -24,6 +24,7 @@ export interface AlgorithmTuningProps {
 
 /** Combinations an exhaustive grid would try: the same product the server checks,
  *  without the parameters the user fixed by hand. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function gridCombinations(sizes: Record<string, number>, fixed: string[]): number {
   const skip = new Set(fixed);
   let total = 1;

@@ -17,25 +17,12 @@ from pycaret.steps.auto_impute import INPUT_STEP_NAME, OUTPUT_STEP_NAME, AutoImp
 from pycaret.steps.autoprep import AutoFeaturePrep, BoolToInt
 from pycaret.steps.base import canonical_step_type, get_step
 from pycaret.steps.dtypes import EMPTY, accepted_kinds, infer_kind, step_accepts
+from pycaret.steps.validation import StepValidationError, check_step_specs
+
+__all__ = ["StepValidationError", "compile_pipeline_spec", "simulate_schema"]
 
 #: Name of the trailing automatic-preparation stage of every compiled pipeline.
 AUTO_PREP_STEP = "auto_prepare"
-
-
-class StepValidationError(Exception):
-    """Raised when a ``PipelineSpec``'s steps don't validate against the
-    dataset schema — e.g. a step references a column that doesn't exist
-    (or was already consumed by an earlier step)."""
-
-    def __init__(
-        self, step_id: str, message: str, *, code: str | None = None, **params: object
-    ) -> None:
-        self.step_id = step_id
-        self.message = message
-        # Machine-readable twin of ``message`` (see ``PyCaretError``).
-        self.code = code
-        self.params: dict = {"step_id": step_id, **params}
-        super().__init__(f"step {step_id!r}: {message}")
 
 
 class StepDtypeError(StepValidationError):
@@ -105,6 +92,7 @@ def simulate_schema(
         even though ``compile_pipeline_spec`` would run it correctly.
         Only matters for same-column encode-then-scale chains.
     """
+    check_step_specs(steps)
     schema = list(initial_columns)
     for step in steps:
         if not step.get("enabled", True):
@@ -151,6 +139,16 @@ def simulate_schema(
             schema = [c for c in schema if c not in columns]
         elif step_type == "rename_columns":
             mapping = dict((step.get("params") or {}).get("mapping") or {})
+            renamed = [mapping.get(c, c) if c in columns else c for c in schema]
+            for name in dict.fromkeys(renamed):
+                if renamed.count(name) > 1:
+                    raise StepValidationError(
+                        step_id,
+                        f"renaming would leave two columns named {name!r}",
+                        code="step_rename_collision",
+                        step_type="rename_columns",
+                        name=name,
+                    )
             # Mirrors the real ColumnTransformer: only the step's selected
             # ``columns`` are ever handed to the rename transformer, so only
             # mapping entries for those columns may take effect. Entries for
@@ -203,7 +201,7 @@ def compile_pipeline_spec(
         transformer = step_cls.build(params)
 
         if step_cls.category == "text":
-            transformer = _TextColumnAdapter(transformer)
+            transformer = _TextColumnAdapter(transformer, step_id)
 
         ct = ColumnTransformer(
             [(step_id, transformer, KindFilter(columns, step_type, params))],
@@ -290,18 +288,44 @@ class _TextColumnAdapter(BaseEstimator):
     before use, which requires this.
     """
 
-    def __init__(self, inner: Any) -> None:
+    def __init__(self, inner: Any, step_id: str = "") -> None:
         self.inner = inner
+        self.step_id = step_id
+
+    def _translate(self, exc: ValueError) -> Exception:
+        """Turn the vocabulary failures of text data into coded step errors."""
+        text = str(exc)
+        if "empty vocabulary" in text:
+            return StepValidationError(
+                self.step_id,
+                "the text column has no usable words (empty or only stop words)",
+                code="step_text_empty_vocabulary",
+            )
+        if "TruncatedSVD" in text or "n_components(" in text:
+            svd = getattr(self.inner, "named_steps", {}).get("svd")
+            return StepValidationError(
+                self.step_id,
+                "the text has too few distinct words for the requested n_components",
+                code="step_svd_vocabulary_too_small",
+                n_components=getattr(svd, "n_components", 0),
+            )
+        return exc
 
     def fit(self, X: Any, y: Any = None) -> _TextColumnAdapter:  # noqa: N803
-        self.inner.fit(self._squeeze(X), y)
+        try:
+            self.inner.fit(self._squeeze(X), y)
+        except ValueError as exc:
+            raise self._translate(exc) from exc
         return self
 
     def transform(self, X: Any) -> Any:  # noqa: N803
         return self._densify(self.inner.transform(self._squeeze(X)))
 
     def fit_transform(self, X: Any, y: Any = None) -> Any:  # noqa: N803
-        return self._densify(self.inner.fit_transform(self._squeeze(X), y))
+        try:
+            return self._densify(self.inner.fit_transform(self._squeeze(X), y))
+        except ValueError as exc:
+            raise self._translate(exc) from exc
 
     def get_feature_names_out(self, input_features: Any = None) -> Any:
         try:
@@ -338,4 +362,6 @@ class _TextColumnAdapter(BaseEstimator):
             raise ValueError(
                 f"_TextColumnAdapter expects exactly one column, got {df.shape[1]} columns."
             )
-        return df.iloc[:, 0]
+        # Missing text is an empty document; numbers and other objects read as text.
+        col = df.iloc[:, 0]
+        return col.where(col.notna(), "").astype(str)

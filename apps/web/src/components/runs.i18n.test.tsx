@@ -46,9 +46,7 @@ vi.mock('@/components/NetworkAnimation', () => ({ NetworkAnimation: () => null }
 import { TrainingChip } from './TrainingChip';
 import { TrainingOverlay } from './TrainingOverlay';
 import { TrainingChart } from './TrainingChart';
-import { Leaderboard } from './Leaderboard';
 import { PlotlyFigure } from './PlotlyFigure';
-import { EventStream } from './EventStream';
 import { EventLogDrawer } from './EventLogDrawer';
 import { RunRunningCard } from './RunRunningCard';
 import { FailureDebuggerCard } from './FailureDebuggerCard';
@@ -57,9 +55,8 @@ import { AnomalyScoreCard } from './AnomalyScoreCard';
 import { RecommendationsPanel } from './RecommendationsPanel';
 import { EnsembleActionBar, EnsembleDialog } from './ensembles/EnsembleActions';
 import { BlendDialog, EnsembleDialog as TrialEnsembleDialog, StackDialog, TuneDialog } from './TrialActionDialog';
-import { TrialsCard } from './TrialsCard';
 
-// ─── fake WebSocket (same shape as EventStream.test.tsx) ──────────────
+// ─── fake WebSocket (the event log drawer streams over it) ──────────────
 
 type Handler = (ev: { data?: string; code?: number }) => void;
 class FakeWebSocket {
@@ -101,22 +98,6 @@ const ADVICE = {
     risk_flags: ['tiny_margin'],
   },
 };
-
-const trialRow = (id: string, over: Record<string, unknown> = {}) => ({
-  id,
-  run_id: 'r1',
-  model_id: id,
-  name: id,
-  rank: 1,
-  metrics: { Accuracy: 0.9123 },
-  is_best: false,
-  is_baseline: false,
-  status: 'succeeded',
-  fitted_pipeline_id: 'fp',
-  has_artifact: true,
-  kind: 'compare',
-  ...over,
-});
 
 const ENSEMBLE_OPTIONS = {
   supported: true,
@@ -204,28 +185,13 @@ describe('no raw literals: live training', () => {
     expectNoRawLiterals(document.body, { allow: ['model.compared', NUMERIC] });
   });
 
-  it('event stream and training chart, live', async () => {
+  it('training chart, live', async () => {
     renderPseudo(
-      <>
-        <EventStream runId="r1" />
-        <TrainingChart runId="r1" />
-      </>,
+      <TrainingChart runId="r1" />,
       { wrapper },
     );
-    act(() => {
-      for (const ws of FakeWebSocket.instances) ws._open();
-      FakeWebSocket.instances[0]._message({
-        kind: 'experiment.started',
-        message: 'Starting classification experiment',
-        timestamp: 1_700_000_000,
-        duration_ms: 3500,
-      });
-    });
-    await screen.findByText(pseudo('1 event'));
     await screen.findByText(pseudo('Waiting for trial results…'));
-    expectNoRawLiterals(document.body, {
-      allow: ['EXPERIMENT STARTED', 'Starting classification experiment', NUMERIC],
-    });
+    expectNoRawLiterals(document.body, { allow: [NUMERIC] });
   });
 
   it('event log drawer with known and failed events', async () => {
@@ -246,15 +212,13 @@ describe('no raw literals: live training', () => {
 });
 
 describe('no raw literals: results widgets', () => {
-  it('leaderboard empty and plot placeholders', () => {
+  it('plot placeholders', () => {
     renderPseudo(
       <>
-        <Leaderboard rows={[]} />
         <PlotlyFigure figure={null} />
         <PlotlyFigure error={new Error('boom')} onRetry={() => {}} />
       </>,
     );
-    expect(screen.getByText(pseudo('No data yet.'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: ['boom'] });
   });
 
@@ -349,26 +313,6 @@ describe('no raw literals: results widgets', () => {
 });
 
 describe('no raw literals: trials and ensembles', () => {
-  it('trials card table, chart and selection bar', async () => {
-    api.get.mockResolvedValue({ id: 'r1', status: 'succeeded', snapshot: { task: 'classification' } });
-    api.models.mockResolvedValue([{ id: 'lr', name: 'Logistic Regression' }]);
-    api.trials.mockResolvedValue({
-      run_id: 'r1',
-      items: [
-        trialRow('dummy', { is_baseline: true, rank: null, has_artifact: false, fitted_pipeline_id: null }),
-        trialRow('lr', { is_best: true }),
-        trialRow('blend1', { kind: 'blended', parent_trial_ids: ['lr', 'dummy'], rank: 2 }),
-      ],
-    });
-    renderPseudo(<TrialsCard runId="r1" workspaceId="w1" />, { wrapper });
-    await screen.findByText('Logistic Regression');
-    await userEvent.click(screen.getByLabelText(pseudo('Select lr')));
-    const allow = ['dummy', 'lr', 'blend1', 'Logistic Regression', 'Accuracy', '★', '#'];
-    expectNoRawLiterals(document.body, { allow });
-    await userEvent.click(screen.getByRole('button', { name: pseudo('Chart') }));
-    expectNoRawLiterals(document.body, { allow });
-  });
-
   it('tune, bagging, blend and stack dialogs', async () => {
     api.ensembleOptions.mockResolvedValue(ENSEMBLE_OPTIONS);
     const picks = [

@@ -1,7 +1,7 @@
 /**
  * No-raw-literal coverage for the experiment setup screens (namespace
  * `experiments`): /experiments/new, the experiment detail page, the AI
- * designer modal, the trials card and the configuration form.
+ * designer modal and the configuration form.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
@@ -12,7 +12,6 @@ import type { ReactNode } from 'react';
 import { NewExperiment } from '@/pages/NewExperiment';
 import { ExperimentDetail } from '@/pages/ExperimentDetail';
 import { ExperimentDesignerModal } from '@/components/ExperimentDesignerModal';
-import { ExperimentTrialsCard } from '@/components/ExperimentTrialsCard';
 import { ExperimentConfigForm } from '@/components/ExperimentConfigForm';
 import { Stepper } from '@/components/Stepper';
 import type { SetupParamSchema } from '@/api/types';
@@ -25,7 +24,6 @@ const mocks = vi.hoisted(() => ({
   templates: vi.fn(),
   setupParams: vi.fn(),
   design: vi.fn(),
-  trials: vi.fn(),
 }));
 
 vi.mock('@/api/endpoints', () => ({
@@ -60,7 +58,6 @@ vi.mock('@/api/endpoints', () => ({
       ]),
   },
   llmApi: { designExperiment: mocks.design },
-  trialsApi: { forExperiment: mocks.trials },
 }));
 // Owned by other groups: covered by their own no-literal tests.
 vi.mock('@/components/ColumnPickerModal', () => ({ ColumnPickerModal: () => null }));
@@ -216,26 +213,6 @@ describe('no raw literals', () => {
     mocks.dataSources.mockResolvedValue([]);
     renderPseudo(<ExperimentDesignerModal workspaceId="ws-1" open onClose={() => {}} />, { wrapper: plain });
     await screen.findByText(pseudo('No CSVs in this workspace yet. Upload one from the workspace home page, then come back.'));
-    expectNoRawLiterals();
-  });
-
-  it('trials card: grouped trials, and the empty state', async () => {
-    const base = { workspace_id: 'ws-1', experiment_id: 'e-1', rank: null, is_best: false, params: {}, started_at: null, finished_at: null, duration_ms: null, error: null, stored_path: null, sha256: null, size_bytes: null, has_artifact: false };
-    mocks.trials.mockResolvedValue({
-      items: [
-        { ...base, id: 't-1', run_id: 'run-abcdef123', name: 'lr', model_id: 'lr', kind: 'compare', status: 'succeeded', metrics: { Accuracy: 0.91 }, created_at: '2026-11-01T00:00:00Z' },
-        { ...base, id: 't-2', run_id: null, name: null, model_id: 'rf', kind: 'tuned', status: 'failed', metrics: {}, created_at: null },
-      ],
-    });
-    const { unmount } = renderPseudo(<ExperimentTrialsCard experimentId="e-1" />, { wrapper: plain });
-    await screen.findByText('lr');
-    expect(screen.getByText(new RegExp(pseudo('Standalone')))).toBeInTheDocument();
-    expectNoRawLiterals(document.body, { allow: ['lr', 'rf', 'Accuracy', /^.+ ago$|^last .+$/] });
-    unmount();
-
-    mocks.trials.mockResolvedValue({ items: [] });
-    renderPseudo(<ExperimentTrialsCard experimentId="e-2" />, { wrapper: plain });
-    await screen.findByText(pseudo('No trials yet'));
     expectNoRawLiterals();
   });
 

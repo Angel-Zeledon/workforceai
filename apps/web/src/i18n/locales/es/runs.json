@@ -418,6 +418,7 @@
   },
   "runPage": {
     "title": "Ejecución #{{id}}",
+    "titleNamed": "{{name}} · {{date}}",
     "loading": "Cargando ejecución…",
     "tabsAria": "Secciones de la ejecución",
     "tabs": {
@@ -616,6 +617,7 @@
     "promoteSubmit": "Promover ejecución",
     "notPromotedTitle": "Esta ejecución todavía no se promovió",
     "notPromotedBody": "La ficha del modelo necesita un pipeline guardado. Al promoverlo, el modelo entrenado se registra en el registro de pipelines del espacio de trabajo; es necesario para ver diagnósticos, desplegar y servir predicciones.",
+    "promoteViewerOnly": "Tu rol en este proyecto es de solo lectura, así que no puedes promover esta ejecución.",
     "backToRun": "Volver a la ejecución",
     "title": "Ficha del modelo",
     "subtitle": "Diagnósticos del modelo producido por la ejecución {{id}}.",
@@ -680,6 +682,7 @@
     "pipelineHint": "Con colores según la categoría del paso. Haz clic en cualquier hoja para ver sus parámetros.",
     "promotion": "Promoción",
     "notes": "Notas",
+    "dataNotes": "Ajustes a los datos",
     "runContext": "Contexto de la ejecución",
     "vsBest": "vs. la mejor",
     "vsBestHint": "(esta prueba − puesto #1)",
@@ -701,6 +704,15 @@
     "lookingUpPipeline": "Buscando el pipeline…",
     "notesPlaceholder": "Agrega notas sobre este candidato: qué funcionó, qué revisar, por qué lo promoverías…",
     "notesHint": "Se admite Markdown. Se guarda en la fila de la prueba.",
+    "delete": "Eliminar prueba",
+    "deleting": "Eliminando…",
+    "deleteTitle": "¿Eliminar esta prueba?",
+    "deleteConfirm": "La prueba, su modelo entrenado y sus gráficos se eliminarán de forma permanente. No se puede deshacer.",
+    "deleteBlocked": "Retira primero la promoción",
+    "deleteError": "No se pudo eliminar la prueba: {{error}}",
+    "notesUnsaved": "Hay cambios sin guardar. Pulsa Guardar para conservarlos.",
+    "notesReadOnly": "Tu rol en este proyecto es de solo lectura.",
+    "pipelineError": "No se pudo cargar el pipeline promovido: {{error}}",
     "unranked": "Sin puesto",
     "exportCardHint": "Descarga una ficha del modelo en Markdown con métricas, parámetros y la estructura del pipeline",
     "exportCard": "Exportar ficha del modelo",
@@ -801,20 +813,19 @@
   "projectRuns": {
     "title": "Ejecuciones",
     "subtitle": "Todas las ejecuciones de entrenamiento de las pipelines de este proyecto.",
+    "runId": "Ejecución {{id}}",
     "train": "Entrenar",
     "filters": {
       "status": "Estado",
       "allStatuses": "Todos los estados",
       "search": "Buscar ejecuciones",
-      "searchPlaceholder": "Pipeline o modelo"
+      "searchPlaceholder": "Pipeline, experimento o modelo"
     },
     "columns": {
       "run": "Ejecución",
       "status": "Estado",
-      "pipeline": "Pipeline",
       "bestModel": "Mejor modelo",
-      "metric": "Métrica",
-      "started": "Inicio"
+      "metric": "Métrica"
     },
     "emptyTitle": "Aún no hay ejecuciones",
     "emptyBody": "Las ejecuciones aparecen aquí cuando entrenas una pipeline. Abre Pipelines y pulsa Entrenar para lanzar la primera.",

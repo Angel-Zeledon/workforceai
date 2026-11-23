@@ -171,6 +171,20 @@ export function errorMessage(err: unknown): string {
   return l.details && l.details !== l.message ? `${l.message} (${l.details})` : l.message;
 }
 
+/** The repairs and caveats the worker recorded for a trial (`params._notes`), each as a sentence. */
+export function trialNotes(params: Record<string, unknown> | null | undefined): string[] {
+  const raw = params?._notes;
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const n of raw) {
+    if (!isRecord(n) || typeof n.code !== 'string' || !i18n.exists(`errors:notes.${n.code}`)) continue;
+    out.push(
+      i18n.t(`errors:notes.${n.code}` as 'errors:status.default', interpolable(isRecord(n.params) ? n.params : {})),
+    );
+  }
+  return out;
+}
+
 /** Localized text of one `/validate` error: its coded string when the server sent a code we know, else its English message. */
 export function validationErrorText(e: {
   message: string;
