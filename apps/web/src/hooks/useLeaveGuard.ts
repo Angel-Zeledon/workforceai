@@ -15,6 +15,7 @@ import {
   useLocation,
   type To,
 } from 'react-router-dom';
+import { clearPopHandler, setPopHandler } from './popGuard';
 
 export interface LeaveGuard {
   /** Someone tried to leave and has to decide. */
@@ -77,8 +78,7 @@ export function useLeaveGuard(active: boolean, staysOn?: (pathname: string) => b
       window.history.go(-delta);
       setProceed(() => () => window.history.go(delta));
     };
-    // Capture: runs before the router's own listener on the same window.
-    window.addEventListener('popstate', onPop, { capture: true });
+    setPopHandler(onPop);
 
     const onUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
@@ -88,7 +88,7 @@ export function useLeaveGuard(active: boolean, staysOn?: (pathname: string) => b
     return () => {
       navigator.push = push;
       navigator.replace = replace;
-      window.removeEventListener('popstate', onPop, { capture: true });
+      clearPopHandler(onPop);
       window.removeEventListener('beforeunload', onUnload);
     };
   }, [active, navigator]);
