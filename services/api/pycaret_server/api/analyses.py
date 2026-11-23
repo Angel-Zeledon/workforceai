@@ -10,13 +10,10 @@ Endpoints:
 - ``DELETE /analyses/{id}``
 - ``POST   /analyses/{id}/run``                           execute → result
 - ``POST   /analyses/run-once``                           transient: run + return without persist
-- ``GET    /analyses/{id}/results``                       past Run rows for this analysis
+- ``GET    /analyses/{id}/results``                       past results of this analysis
 
-An Analysis Run reuses the Phase 0 ``runs`` table (kind-agnostic Run
-already supports a generic ``metrics`` JSON + ``params`` JSON). The
-result envelope (see :class:`AnalysisResult`) lands in ``Run.metrics``;
-``Run.params`` carries the analysis input params. No new tables for
-the result; everything reuses the existing Run history surface.
+Results live in finished ``jobs`` rows of kind ``analysis``: the payload
+carries the input params and the result envelope (:class:`AnalysisResult`).
 """
 
 from __future__ import annotations
@@ -27,17 +24,26 @@ from typing import Annotated, Any
 
 import pandas as pd
 from fastapi import APIRouter, Depends, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from pycaret_server import body_fields
 from pycaret_server.analyses import AnalysisProcedureError, list_kinds, run_analysis
-from pycaret_server.api.project_access import ProjectRole, require_project_role
+from pycaret_server.api.project_access import (
+    ProjectRole,
+    own_data_source_id,
+    require_project_role,
+)
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
-from pycaret_server.db import Analysis, DataSource, Project, Run, get_db
+from pycaret_server.db import Analysis, DataSource, Job, Project, get_db
 from pycaret_server.errors import ApiError
+from pycaret_server.safe_json import finite
 
 router = APIRouter(tags=["analyses"])
+
+#: ``Job.kind`` of a stored analysis result (never dispatched to a worker).
+ANALYSIS_JOB_KIND = "analysis"
 
 
 def _serialise(a: Analysis) -> dict:
@@ -85,7 +91,15 @@ def _resolve_df(
     reproducibility.
     """
     if inline_csv:
-        return pd.read_csv(io.StringIO(inline_csv))
+        try:
+            return pd.read_csv(io.StringIO(inline_csv))
+        except (ValueError, pd.errors.ParserError) as exc:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "analysis_data_is_not_a_readable_csv",
+                "the pasted data could not be read as CSV: use a header row and "
+                "comma-separated values",
+            ) from exc
     if not data_source_id:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -162,8 +176,8 @@ def create_analysis(
 ) -> dict:
     """Body: ``{name, kind, params, description?, data_source_id?}``."""
     p = _project_access(project_id, user, db, "editor")
-    name = payload.get("name")
-    kind = payload.get("kind")
+    name = body_fields.text(payload, "name", max_length=128)
+    kind = body_fields.text(payload, "kind")
     if not name or not kind:
         raise ApiError(status.HTTP_400_BAD_REQUEST, "name_kind_required", "name + kind required")
     if kind not in list_kinds():
@@ -178,10 +192,12 @@ def create_analysis(
         workspace_id=p.workspace_id,
         project_id=project_id,
         name=str(name),
-        description=payload.get("description"),
+        description=body_fields.text(payload, "description"),
         kind=str(kind),
-        params=dict(payload.get("params") or {}),
-        data_source_id=payload.get("data_source_id"),
+        params=body_fields.mapping(payload, "params"),
+        data_source_id=own_data_source_id(
+            db, p.workspace_id, body_fields.text(payload, "data_source_id")
+        ),
         created_by=user.id,
     )
     db.add(a)
@@ -208,9 +224,12 @@ def patch_analysis(
 ) -> dict:
     a = _analysis_access(analysis_id, user, db, "editor")
     if "name" in payload:
-        a.name = str(payload["name"])
+        name = body_fields.text(payload, "name", max_length=128)
+        if not name:
+            raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
+        a.name = name
     if "description" in payload:
-        a.description = payload["description"]
+        a.description = body_fields.text(payload, "description")
     if "params" in payload and isinstance(payload["params"], dict):
         a.params = dict(payload["params"])
     db.commit()
@@ -225,6 +244,9 @@ def delete_analysis(
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
     a = _analysis_access(analysis_id, user, db, "editor")
+    db.execute(
+        delete(Job).where(Job.kind == ANALYSIS_JOB_KIND, Job.correlation_id == analysis_id)
+    )
     db.delete(a)
     db.commit()
     return None
@@ -240,25 +262,20 @@ def run_persisted_analysis(
     db: Annotated[Session, Depends(get_db)],
     payload: dict[str, Any] | None = None,
 ) -> dict:
-    """Execute the analysis and persist the result as a Run row.
+    """Execute the analysis and keep the result.
 
     Body: ``{params_override?, inline_csv?, data_source_id?}``.
     Overrides merge over the persisted ``Analysis.params``.
 
-    The Run gets ``experiment_id`` set to ``analysis:<analysis_id>`` so
-    the existing Run history endpoints can still page it; the
-    ``triggered_by`` is ``analysis``. ``metrics`` carries the full
-    :class:`AnalysisResult.to_dict()` envelope.
+    The result is stored as a finished ``Job`` of kind ``analysis`` whose
+    ``correlation_id`` is the analysis (a ``Run`` must belong to an
+    Experiment); ``run_id`` in the response is that Job's id.
     """
     body = payload or {}
     a = _analysis_access(analysis_id, user, db, "editor")
-    params = {**dict(a.params or {}), **dict(body.get("params_override") or {})}
-    df = _resolve_df(
-        db,
-        body.get("data_source_id") or a.data_source_id,
-        body.get("inline_csv"),
-        user,
-    )
+    params = {**dict(a.params or {}), **body_fields.mapping(body, "params_override")}
+    data_source_id = body_fields.text(body, "data_source_id") or a.data_source_id
+    df = _resolve_df(db, data_source_id, body_fields.text(body, "inline_csv"), user)
     started = datetime.now(UTC)
     try:
         result = run_analysis(a.kind, df, params)
@@ -266,7 +283,7 @@ def run_persisted_analysis(
         raise _procedure_error(exc) from exc
     except Exception as exc:  # noqa: BLE001
         raise ApiError(
-            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             "analysis_failed_name_exc",
             f"analysis failed: {type(exc).__name__}: {exc}",
             name__=type(exc).__name__,
@@ -274,34 +291,31 @@ def run_persisted_analysis(
         ) from exc
     finished = datetime.now(UTC)
 
-    # Persist as a Run row keyed by a synthetic experiment id so the
-    # existing per-experiment Run listing works for analyses too.
-    run = Run(
-        experiment_id=f"analysis:{analysis_id}",
-        trial_id=None,
-        sequence=None,
+    duration_ms = (finished - started).total_seconds() * 1000
+    envelope = finite(result.to_dict())
+    job = Job(
+        kind=ANALYSIS_JOB_KIND,
         status="succeeded",
+        correlation_id=analysis_id,
         started_at=started,
         finished_at=finished,
-        duration_ms=(finished - started).total_seconds() * 1000,
-        metrics=result.to_dict(),
-        params=params,
-        triggered_by="analysis",
-        triggered_by_id=analysis_id,
-        created_by=user.id,
-        snapshot={
+        payload={
             "kind": a.kind,
-            "data_source_id": body.get("data_source_id") or a.data_source_id,
+            "params": params,
+            "data_source_id": data_source_id,
+            "duration_ms": duration_ms,
+            "result": envelope,
+            "created_by": user.id,
         },
     )
-    db.add(run)
+    db.add(job)
     db.commit()
-    db.refresh(run)
+    db.refresh(job)
     return {
         "analysis_id": analysis_id,
-        "run_id": run.id,
-        "duration_ms": run.duration_ms,
-        "result": result.to_dict(),
+        "run_id": job.id,
+        "duration_ms": duration_ms,
+        "result": envelope,
     }
 
 
@@ -316,7 +330,7 @@ def run_transient_analysis(
     Body: ``{kind, params, inline_csv? | data_source_id?}``. Useful
     for the UI's "preview" button before saving.
     """
-    kind = payload.get("kind")
+    kind = body_fields.text(payload, "kind")
     if kind not in list_kinds():
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -325,14 +339,20 @@ def run_transient_analysis(
             kind=kind,
             list_kinds=list_kinds(),
         )
-    df = _resolve_df(db, payload.get("data_source_id"), payload.get("inline_csv"), user)
+    params = body_fields.mapping(payload, "params")
+    df = _resolve_df(
+        db,
+        body_fields.text(payload, "data_source_id"),
+        body_fields.text(payload, "inline_csv"),
+        user,
+    )
     try:
-        result = run_analysis(kind, df, dict(payload.get("params") or {}))
+        result = run_analysis(kind, df, params)
     except AnalysisProcedureError as exc:
         raise _procedure_error(exc) from exc
     except Exception as exc:  # noqa: BLE001
         raise ApiError(
-            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             "analysis_failed_name_exc",
             f"analysis failed: {type(exc).__name__}: {exc}",
             name__=type(exc).__name__,
@@ -348,22 +368,22 @@ def list_results(
     db: Annotated[Session, Depends(get_db)],
     limit: int = 50,
 ) -> list[dict]:
-    """Past Run rows for this analysis (most recent first)."""
+    """Past results of this analysis (most recent first)."""
     _analysis_access(analysis_id, user, db, "viewer")
     rows = db.scalars(
-        select(Run)
-        .where(Run.experiment_id == f"analysis:{analysis_id}")
-        .order_by(Run.created_at.desc())
+        select(Job)
+        .where(Job.kind == ANALYSIS_JOB_KIND, Job.correlation_id == analysis_id)
+        .order_by(Job.created_at.desc())
         .limit(max(1, min(int(limit), 500)))
     ).all()
     return [
         {
-            "run_id": r.id,
-            "status": r.status,
-            "started_at": r.started_at.isoformat() if r.started_at else None,
-            "duration_ms": r.duration_ms,
-            "metrics": r.metrics or {},
-            "params": dict(r.params or {}),
+            "run_id": j.id,
+            "status": j.status,
+            "started_at": j.started_at.isoformat() if j.started_at else None,
+            "duration_ms": (j.payload or {}).get("duration_ms"),
+            "metrics": (j.payload or {}).get("result") or {},
+            "params": dict((j.payload or {}).get("params") or {}),
         }
-        for r in rows
+        for j in rows
     ]
