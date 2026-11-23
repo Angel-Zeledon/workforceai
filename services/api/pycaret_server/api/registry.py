@@ -43,6 +43,7 @@ from pycaret_server.db import (
     get_db,
 )
 from pycaret_server.errors import ApiError
+from pycaret_server.model_names import clean_model_name
 
 router = APIRouter(tags=["registry"])
 
@@ -162,9 +163,7 @@ def create_model(
 ) -> dict:
     """Body: ``{name, description?, project_id?, tags?}``."""
     require_workspace_writer(user, db, workspace_id)
-    name = payload.get("name")
-    if not name or not isinstance(name, str):
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
+    name = clean_model_name(payload.get("name"))
     if (
         db.scalar(
             select(RegisteredModel).where(
