@@ -18,7 +18,7 @@ export function localePrefix(locale: Locale): string {
 
 export function localeFromPath(pathname: string | null | undefined): Locale {
   const seg = (pathname ?? '/').split('/')[1] ?? '';
-  if (seg === 'capacitacion') return 'es'; // /capacitacion/certificado/<ID>
+  if (seg === 'capacitacion') return 'es'; // /capacitacion/examen, /capacitacion/certificado/<ID>
   return isLocale(seg) ? seg : DEFAULT_LOCALE;
 }
 
@@ -32,7 +32,8 @@ export function localizeHref(href: string, locale: Locale): string {
 const en = {
   learn: 'Learn',
   courses: 'Courses',
-  signIn: 'Sign in',
+  certification: 'Certification',
+  verifyCertificate: 'Verify a certificate',
   curriculum: 'Curriculum',
   docs: 'Docs',
   openApp: 'Open mlflow',
@@ -79,7 +80,8 @@ export type Dict = typeof en;
 const es: Dict = {
   learn: 'Aprende',
   courses: 'Cursos',
-  signIn: 'Iniciar sesión',
+  certification: 'Certificación',
+  verifyCertificate: 'Verificar un certificado',
   curriculum: 'Temario',
   docs: 'Documentación',
   openApp: 'Abrir mlflow',

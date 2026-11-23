@@ -1,17 +1,18 @@
 'use client';
 
 /**
- * Public certificate verification (`/verify/?code=...`). Reads the code from
- * window.location on mount (no useSearchParams, so the page stays a plain
- * static file). A valid code renders a printable certificate sheet; revoked
- * and unknown codes get a status card. The API returns the holder's email too
+ * Public certificate page (/training/certificate/<ID>, /capacitacion/certificado/<ID>;
+ * the older `/verify/?code=...` works too). Reads the ID from window.location
+ * on mount, so the page stays a plain static file. A valid ID shows only the
+ * certificate (PDF download and copy link); without one, or when it is revoked,
+ * unknown or could not be checked, the lookup form. The API returns the holder's email too
  * (owner decision), shown on the sheet.
  */
 import { useEffect, useState, type FormEvent } from 'react';
-import { BadgeCheck, Check, Copy, LoaderCircle, Printer, SearchX, ShieldAlert } from 'lucide-react';
+import { BadgeCheck, Check, Copy, Download, LoaderCircle, SearchX, ShieldAlert } from 'lucide-react';
 
 import { Wordmark } from '@/components/Wordmark';
-import { api, formatDate, isAcademyError, normalizeCode, type PublicCertificate } from '@/lib/academy';
+import { api, downloadCertificatePdf, formatDate, isAcademyError, normalizeCode, percent, type PublicCertificate } from '@/lib/academy';
 import { ta } from '@/lib/academy-i18n';
 import { verifyHref } from '@/lib/course-links';
 import { fmt, type Locale } from '@/lib/i18n';
@@ -26,6 +27,10 @@ export function VerifyClient({ locale }: { locale: Locale }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [copied, setCopied] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  /** An ID came in the address: wait for the answer before showing the form. */
+  const [direct, setDirect] = useState(false);
 
   const check = async (raw: string) => {
     const code = normalizeCode(raw);
@@ -42,9 +47,10 @@ export function VerifyClient({ locale }: { locale: Locale }) {
       setResult({ kind: 'found', cert });
     } catch (e) {
       if (isAcademyError(e) && e.status === 404) setResult({ kind: 'missing' });
-      else setResult({ kind: 'error', message: isAcademyError(e) && e.status === 0 ? a.errorNetwork : a.errorGeneric });
+      else setResult({ kind: 'error', message: isAcademyError(e) && e.status === 0 ? a.errorNetwork : a.lookupError });
     } finally {
       setBusy(false);
+      setDirect(false);
     }
     window.history.replaceState(null, '', verifyHref(locale, code));
   };
@@ -56,6 +62,7 @@ export function VerifyClient({ locale }: { locale: Locale }) {
     const code = fromPath ? decodeURIComponent(fromPath) : new URLSearchParams(window.location.search).get('code');
     if (code) {
       setInput(code);
+      setDirect(normalizeCode(code) !== null);
       void check(code);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -77,13 +84,41 @@ export function VerifyClient({ locale }: { locale: Locale }) {
     }
   };
 
+  const download = async (code: string) => {
+    setDownloading(true);
+    setPdfError(null);
+    try {
+      await downloadCertificatePdf(code, locale);
+    } catch (e) {
+      setPdfError(isAcademyError(e) && e.status === 0 ? a.errorNetwork : a.errorGeneric);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const lookAnother = () => {
+    setResult(null);
+    setInput('');
+    setFormError(null);
+    window.history.replaceState(null, '', verifyHref(locale));
+  };
+
   const cert = result?.kind === 'found' ? result.cert : null;
   const secondary =
     'inline-flex items-center gap-1.5 rounded-[9px] border border-line bg-surface px-3 py-1.5 text-sm text-ink-800 hover:border-ink-300';
 
+  if (direct) {
+    return (
+      <p className="mx-auto flex max-w-4xl items-center gap-2 px-4 py-14 text-sm text-ink-500 sm:px-6" role="status">
+        <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
+        {a.verifying}
+      </p>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14 print:max-w-none print:p-0">
-      <div className="mx-auto max-w-xl print:hidden">
+      <div className={`mx-auto max-w-xl print:hidden ${cert?.status === 'valid' ? 'hidden' : ''}`}>
         <h1 className="text-3xl font-semibold tracking-tight text-ink-900">{a.verifyTitle}</h1>
         <p className="mt-3 text-[17px] leading-7 text-ink-600">{a.verifyLead}</p>
         <form onSubmit={submit} className="mt-6" noValidate>
@@ -145,16 +180,18 @@ export function VerifyClient({ locale }: { locale: Locale }) {
               </p>
               {cert.email && <p className="relative mt-1 break-all text-sm text-ink-500">{cert.email}</p>}
               <p className="relative mx-auto mt-3 max-w-[56ch] text-base leading-7 text-ink-700">
-                {a.sheetBody} <span className="font-semibold text-ink-900">{cert.course_title[locale] ?? cert.course_title.en}</span>
+                {a.sheetBody}
               </p>
+              <p className="relative mt-2 text-base font-semibold text-ink-900">{cert.course_title[locale] ?? cert.course_title.en}</p>
               <div className="relative mt-6 flex flex-wrap justify-center gap-x-7 gap-y-2 text-sm font-semibold text-ink-900">
+                {cert.score !== undefined && <span>{fmt(a.scoreLabel, { n: percent(cert.score) })}</span>}
                 <span>{fmt(a.issuedOn, { date: formatDate(cert.issued_at, locale) })}</span>
                 <span>
                   {a.code}: <span className="font-mono">{cert.code}</span>
                 </span>
               </div>
               <p className="relative mt-7 text-[13px] leading-6 text-ink-500">
-                {fmt(a.verifyAt, { url: shareUrl.replace(/^https?:\/\//, '') })}
+                {fmt(a.verifyAt, { url: shareUrl.replace(/[/]$/, '').replace(/^https?:\/\//, '') })}
                 <br />
                 {a.honestyNote}
               </p>
@@ -162,17 +199,28 @@ export function VerifyClient({ locale }: { locale: Locale }) {
             <div className="mt-5 flex flex-wrap justify-center gap-2 print:hidden">
               <button
                 type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-[9px] bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700"
+                onClick={() => void download(cert.code)}
+                disabled={downloading}
+                className="inline-flex items-center gap-1.5 rounded-[9px] bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <Printer className="h-4 w-4" aria-hidden />
-                {a.print}
+                {downloading ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}
+                {downloading ? a.downloading : a.downloadPdf}
               </button>
               <button type="button" onClick={copy} className={secondary}>
                 {copied ? <Check className="h-4 w-4 text-emerald-600" aria-hidden /> : <Copy className="h-4 w-4 text-ink-400" aria-hidden />}
                 {copied ? a.linkCopied : a.copyLink}
               </button>
             </div>
+            {pdfError && (
+              <p role="alert" className="mt-3 text-center text-sm text-red-700 print:hidden">
+                {pdfError}
+              </p>
+            )}
+            <p className="mt-6 text-center text-sm print:hidden">
+              <button type="button" onClick={lookAnother} className="text-accent-700 hover:underline">
+                {a.verifyAnother}
+              </button>
+            </p>
           </>
         )}
 
@@ -200,9 +248,12 @@ export function VerifyClient({ locale }: { locale: Locale }) {
         )}
 
         {result?.kind === 'error' && (
-          <p role="alert" className="mx-auto max-w-xl rounded-[9px] border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 print:hidden">
-            {result.message}
-          </p>
+          <div role="alert" className="mx-auto max-w-xl rounded-[9px] border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 print:hidden">
+            <p>{result.message}</p>
+            <button type="button" disabled={busy} onClick={() => void check(input)} className="mt-1 font-medium underline">
+              {a.tryAgain}
+            </button>
+          </div>
         )}
       </div>
     </div>
