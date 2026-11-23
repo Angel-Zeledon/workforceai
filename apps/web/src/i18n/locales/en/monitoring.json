@@ -275,7 +275,8 @@
       "drift_no_monitorable_feature": "No feature can be scored: {{unmonitored}} feature(s) have no category holding {{min_share}}% of the reference values, so PSI cannot monitor them. Nothing was recorded.",
       "drift_too_few_values": "No feature has {{min_samples}} values on both sides yet: {{short}} feature(s) are below the minimum after {{total}} logged predictions since this model went live. Nothing was recorded."
     },
-    "adminOnly": "Only workspace admins can save thresholds or run a drift check."
+    "adminOnly": "Only workspace admins can save thresholds or run a drift check.",
+    "featureDuplicate": "\"{{name}}\" appears twice in the per-feature thresholds. Keep one row for it."
   },
   "retrain": {
     "loadingSettings": "Loading retraining settings...",

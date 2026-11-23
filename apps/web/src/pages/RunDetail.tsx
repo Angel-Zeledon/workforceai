@@ -52,6 +52,7 @@ import {
   useRunResults,
   type RunTabId,
 } from './useRunResults';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 
 const STATUS_PILL: Record<string, string> = {
   queued: 'pill-neutral',
@@ -375,6 +376,7 @@ function RunLogPanel({
           <div className="min-w-0">
             <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-ink-900 dark:text-ink-50">
               {t('runPage.eventLog')}
+              <HelpTip id="runs.runLog" />
               {pending && (
                 <span className="inline-flex h-1.5 w-1.5 rounded-full bg-accent-500 animate-pulse motion-reduce:animate-none" />
               )}
@@ -526,7 +528,9 @@ function PromotedPipelinesSection({ runId, workspaceId }: { runId: string; works
   if (fromThisRun.length === 0) {
     return (
       <section>
-        <h2 className="h-section mb-3">{t('runDetail.tabs.promoted')}</h2>
+        <h2 className="h-section mb-3">
+          <WithHelp id="runs.promoted">{t('runDetail.tabs.promoted')}</WithHelp>
+        </h2>
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 px-6 py-8 text-center">
           <p className="text-sm text-ink-500 dark:text-ink-400">
             <Trans t={t} i18nKey="runDetail.promotedEmpty" components={{ b: <span className="font-medium" /> }} />
@@ -548,7 +552,7 @@ function PromotedPipelinesSection({ runId, workspaceId }: { runId: string; works
     <section>
       <div className="flex items-baseline justify-between mb-3 gap-2 flex-wrap">
         <h2 className="h-section">
-          {t('runDetail.tabs.promoted')}{' '}
+          <WithHelp id="runs.promoted">{t('runDetail.tabs.promoted')}</WithHelp>{' '}
           <span className="text-ink-500 dark:text-ink-400 font-normal">({formatInteger(fromThisRun.length)})</span>
         </h2>
       </div>

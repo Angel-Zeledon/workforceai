@@ -11,6 +11,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 
+import { EXAM_FACTS } from '@/lib/course-links';
 import type { Locale } from '@/lib/i18n';
 import { APP_URL } from '@/lib/urls';
 
@@ -20,7 +21,6 @@ export const ACADEMY_API = trim(process.env.NEXT_PUBLIC_ACADEMY_API ?? `${APP_UR
 
 const SESSION_KEY = 'mlflow-learn:academy:v1';
 const PROGRESS_KEY = 'mlflow-learn:academy-progress:v1';
-const RETURN_KEY = 'mlflow-learn:academy:return';
 const SESSION_EVENT = 'mlflow-learn-academy-session';
 const PROGRESS_EVENT = 'mlflow-learn-academy-progress';
 const SIGNIN_EVENT = 'mlflow-learn-academy-signin';
@@ -79,6 +79,8 @@ export interface PublicCertificate {
 
 export interface ExamResult {
   attempt_id: string;
+  /** `expired`: time ran out and the saved answers were graded. */
+  status?: 'submitted' | 'expired';
   course_id: string;
   submitted_at: string;
   score: number;
@@ -386,43 +388,14 @@ export async function signOut(): Promise<void> {
 
 // ------------------------------------------------------------ sign-in modal
 
-export type SignInTab = 'signup' | 'signin';
-
 /** Open the sign-in dialog (mounted once in the header). */
-export function openSignIn(tab: SignInTab = 'signin') {
-  emit(SIGNIN_EVENT, { tab });
+export function openSignIn() {
+  emit(SIGNIN_EVENT);
 }
 
-export function onOpenSignIn(handler: (tab: SignInTab) => void): () => void {
-  const fn = (e: Event) => handler(((e as CustomEvent<{ tab?: SignInTab }>).detail?.tab ?? 'signin') as SignInTab);
-  window.addEventListener(SIGNIN_EVENT, fn);
-  return () => window.removeEventListener(SIGNIN_EVENT, fn);
-}
-
-function safePath(p: unknown): string | null {
-  if (typeof p !== 'string' || !p.startsWith('/') || p.startsWith('//') || p.includes('\\')) return null;
-  return p;
-}
-
-/** Remember where the learner was, so the magic link brings them back. */
-export function saveReturnPath(path: string) {
-  const p = safePath(path);
-  if (!p || p.includes('/courses/signin')) return;
-  try {
-    window.localStorage.setItem(RETURN_KEY, p);
-  } catch {
-    // best effort
-  }
-}
-
-export function takeReturnPath(): string | null {
-  try {
-    const p = safePath(window.localStorage.getItem(RETURN_KEY));
-    window.localStorage.removeItem(RETURN_KEY);
-    return p;
-  } catch {
-    return null;
-  }
+export function onOpenSignIn(handler: () => void): () => void {
+  window.addEventListener(SIGNIN_EVENT, handler);
+  return () => window.removeEventListener(SIGNIN_EVENT, handler);
 }
 
 // ----------------------------------------------------------------- progress
@@ -607,6 +580,22 @@ export function formatDate(iso: string, locale: Locale, withTime = false): strin
     dateStyle: 'long',
     ...(withTime ? { timeStyle: 'short' } : {}),
   }).format(d);
+}
+
+/** "45 s" or "12 min", for "try again in ...". */
+export function waitLabel(seconds: number): string {
+  return seconds < 120 ? `${Math.max(1, Math.ceil(seconds))} s` : `${Math.ceil(seconds / 60)} min`;
+}
+
+/** Exam numbers for the copy: from the API when it answered, else the announced ones. */
+export function examFacts(rules: ExamRules | null | undefined): Record<string, number> {
+  if (!rules) return { ...EXAM_FACTS };
+  return {
+    questions: rules.questions,
+    minutes: rules.time_limit_minutes,
+    needed: Math.ceil(rules.questions * rules.pass_score - 1e-9),
+    hours: rules.attempt_window_hours,
+  };
 }
 
 export function percent(x: number): number {

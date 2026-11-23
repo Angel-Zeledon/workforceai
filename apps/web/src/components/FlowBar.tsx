@@ -13,6 +13,7 @@ import { Check, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useFlowBar } from '@/hooks/useFlowBar';
 import { currentFlowStep, FLOW_STEPS } from '@/components/flowSteps';
+import { HelpTip } from '@/components/ui/HelpTip';
 
 const BAR = 'h-10 shrink-0 border-b border-[#ececef] bg-white dark:border-ink-800 dark:bg-ink-900';
 
@@ -107,6 +108,9 @@ export function FlowBar({
             </li>
           );
         })}
+        <li className="flex shrink-0 items-center pl-1">
+          <HelpTip id="workspace.flowSteps" />
+        </li>
       </ol>
     </nav>
   );

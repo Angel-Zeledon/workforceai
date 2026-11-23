@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/Button';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import type { StageKey } from './stageBar.helpers';
 import type { OpText } from './useOpText';
+import { HelpTip } from '@/components/ui/HelpTip';
 
 export interface ReviewStageProps {
   dataset: string;
@@ -69,6 +70,7 @@ export function ReviewStage({
   const bad = steps.map((s, i) => ({ s, i })).filter(({ s }) => problems[s.id]);
   return (
     <section aria-labelledby="review-stage-title">
+      <div className="flex items-center gap-1.5">
       <h2
         id="review-stage-title"
         tabIndex={-1}
@@ -77,6 +79,8 @@ export function ReviewStage({
       >
         {t('reviewStage.title')}
       </h2>
+      <HelpTip id="studio.reviewStage" />
+      </div>
       <p className="mt-0.5 text-[13px] text-ink-600 dark:text-ink-300">{t('reviewStage.lead')}</p>
 
       <ul className="mt-3 divide-y divide-[#ececef] rounded-[12px] border border-[#ececef] bg-white dark:divide-ink-800 dark:border-ink-800 dark:bg-ink-900">

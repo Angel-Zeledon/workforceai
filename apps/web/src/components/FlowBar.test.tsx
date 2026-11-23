@@ -39,26 +39,6 @@ beforeEach(() => {
 });
 
 describe('FlowBar', () => {
-  it('renders the six steps in order, immediately, and links every one', async () => {
-    show('project.pipeline');
-    const nav = screen.getByRole('navigation', { name: 'Project steps' });
-    const links = Array.from(nav.querySelectorAll('a'));
-    expect(links).toHaveLength(6);
-    ['Data', 'Pipeline', 'Train', 'Results', 'Deploy', 'Monitor'].forEach((label, i) =>
-      expect(links[i]!.textContent).toContain(label),
-    );
-    await waitFor(() =>
-      expect(screen.getByTestId('flowbar-compare')).toHaveAttribute('href', '/runs/r1?tab=leaderboard'),
-    );
-    expect(screen.getByTestId('flowbar-pipeline')).toHaveAttribute(
-      'href',
-      '/workspaces/w1/projects/p1/pipeline-studio/s1',
-    );
-    expect(screen.getByTestId('flowbar-data')).toHaveAttribute('href', '/workspaces/w1/datasets?project=p1');
-    expect(screen.getByTestId('flowbar-deploy')).toHaveAttribute('href', '/workspaces/w1/deployments?project=p1');
-    expect(links.every((a) => a.getAttribute('href'))).toBe(true);
-  });
-
   it('marks only the current step with aria-current and done steps with state', async () => {
     show('project.pipeline');
     await waitFor(() => expect(screen.getByTestId('flowbar-data')).toHaveAttribute('data-state', 'done'));

@@ -193,7 +193,10 @@ def test_untyped_bodies_never_crash(world: World):
                 assert 200 <= r.status_code < 500, (url, field, bad, r.text)
                 if r.status_code >= 300:
                     assert r.json()["code"], (url, field, bad, r.text)
-                elif field not in ("tags", "params"):  # only a long text is acceptable, for some fields
+                elif field not in (
+                    "tags",
+                    "params",
+                ):  # only a long text is acceptable, for some fields
                     assert not isinstance(bad, (list, dict)), (url, field, bad, r.text)
 
 

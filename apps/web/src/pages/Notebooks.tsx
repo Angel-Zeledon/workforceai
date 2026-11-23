@@ -25,6 +25,7 @@ import type { Notebook, NotebookSessionStart } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { OverflowMenu } from '@/components/ui/OverflowMenu';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { WithHelp } from '@/components/ui/HelpTip';
 import { Pagination } from '@/components/ui/Pagination';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { clampPage, paginate } from '@/components/ui/paginate';
@@ -107,7 +108,7 @@ export function Notebooks() {
     <div className="space-y-6">
       <PageHeader
         title={t('notebooks.title')}
-        meta={t('notebooks.subtitle')}
+        meta={<WithHelp id="data.notebook">{t('notebooks.subtitle')}</WithHelp>}
         primary={
           canEdit ? { label: t('notebooks.newButton'), icon: Plus, onClick: openCreate } : undefined
         }

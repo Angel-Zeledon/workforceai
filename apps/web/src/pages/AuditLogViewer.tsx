@@ -22,6 +22,8 @@ import { useAuthStore } from '@/state/auth';
 import type { AuditLogRead } from '@/api/types';
 import { EMPTY_VALUE, formatDateTime, formatInteger } from '@/i18n/format';
 import { CodeBox } from '@/components/ui/CodeBox';
+import { HelpLabel } from '@/components/workspace/HelpLabel';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 const PAGE_SIZE = 25;
 const FILTER_DEBOUNCE_MS = 300;
@@ -118,9 +120,9 @@ export function AuditLogPanel({ workspaceId }: { workspaceId?: string } = {}) {
             />
           </div>
           <div>
-            <label className="field" htmlFor="f-target">
+            <HelpLabel htmlFor="f-target" help="workspace.auditTargetType">
               {t('auditLog.filterTargetType')}
-            </label>
+            </HelpLabel>
             <input
               id="f-target"
               className="input"
@@ -146,7 +148,7 @@ export function AuditLogPanel({ workspaceId }: { workspaceId?: string } = {}) {
                 <th className="px-4 py-2 text-left font-medium">{t('auditLog.colAction')}</th>
                 <th className="px-4 py-2 text-left font-medium">{t('auditLog.colMethod')}</th>
                 <th className="px-4 py-2 text-left font-medium">{t('auditLog.colPath')}</th>
-                <th className="px-4 py-2 text-left font-medium">{t('auditLog.colStatus')}</th>
+                <th className="px-4 py-2 text-left font-medium"><WithHelp id="workspace.auditStatus">{t('auditLog.colStatus')}</WithHelp></th>
                 <th className="px-4 py-2 text-left font-medium">{t('auditLog.colUser')}</th>
               </tr>
             </thead>

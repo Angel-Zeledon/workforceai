@@ -311,12 +311,6 @@
       "es": "Glosario"
     }
   },
-  "sdk/python": {
-    "title": {
-      "en": "Python SDK",
-      "es": "SDK de Python"
-    }
-  },
   "security/overview": {
     "title": {
       "en": "Security overview",

@@ -273,9 +273,7 @@ def delete_analysis(
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
     a = _analysis_access(analysis_id, user, db, "editor")
-    db.execute(
-        delete(Job).where(Job.kind == ANALYSIS_JOB_KIND, Job.correlation_id == analysis_id)
-    )
+    db.execute(delete(Job).where(Job.kind == ANALYSIS_JOB_KIND, Job.correlation_id == analysis_id))
     db.delete(a)
     db.commit()
     return None

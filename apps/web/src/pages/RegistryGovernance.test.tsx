@@ -123,6 +123,37 @@ describe('RegisteredModelDetail', () => {
     expect(alert.textContent).toMatch(/did not complete/i);
   });
 
+  it('archiving the current version offers to make another one current first', async () => {
+    registry.versions.mockResolvedValue([version('v-old', 1, 'staging'), version('v-prod', 2, 'production')]);
+    registry.setStatus.mockRejectedValue(
+      Object.assign(new Error('x'), {
+        isAxiosError: true,
+        response: {
+          status: 409,
+          data: {
+            detail: 'server english',
+            code: 'current_version_cannot_leave',
+            params: { version: 2, suggested_version: 1, suggested_version_id: 'v-old' },
+          },
+        },
+      }),
+    );
+    registry.rollback.mockResolvedValue({});
+    const user = userEvent.setup();
+    detail();
+    await screen.findByText('Versions (2)');
+    const row = screen.getAllByRole('listitem').find((li) => /production/i.test(li.textContent ?? ''))!;
+    await user.click(within(row).getByRole('button', { name: 'More actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: /archive/i }));
+    const dlg = await screen.findByRole('dialog');
+    await user.click(within(dlg).getByRole('button', { name: /archive/i }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch(/current version/i);
+    expect(within(alert).getByRole('button', { name: /no version will be current/i })).toBeInTheDocument();
+    await user.click(within(alert).getByRole('button', { name: 'Make version 1 current first' }));
+    await waitFor(() => expect(registry.rollback).toHaveBeenCalledWith('m1', 'v-old'));
+  });
+
   it('shows an error with retry when the model is missing', async () => {
     registry.get.mockRejectedValue(httpError(404, 'registered_model_not_found'));
     registry.versions.mockResolvedValue([]);

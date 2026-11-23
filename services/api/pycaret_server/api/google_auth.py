@@ -19,8 +19,8 @@ from sqlalchemy.orm import Session
 
 from pycaret_server import google_auth as g
 from pycaret_server.auth import create_refresh_token
-from pycaret_server.db import get_db
 from pycaret_server.db import Session as UserSession
+from pycaret_server.db import get_db
 from pycaret_server.errors import ApiError
 from pycaret_server.ratelimit import limit_by_ip
 

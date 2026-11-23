@@ -9,6 +9,7 @@
  * the app.
  */
 
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
@@ -148,9 +149,10 @@ export function DriftReportsCard({ deploymentId, canWrite = true }: DriftReports
             className="grid gap-3 md:grid-cols-2"
           >
             <div>
-              <label className="field" htmlFor="drift-score">
-                {t('reports.scoreLabel')}
-              </label>
+              <div className="mb-1 flex items-center gap-1">
+<label className="field" htmlFor="drift-score">{t('reports.scoreLabel')}</label>
+<HelpTip id="deploy.driftScore" />
+</div>
               <input
                 id="drift-score"
                 className="input"
@@ -161,9 +163,10 @@ export function DriftReportsCard({ deploymentId, canWrite = true }: DriftReports
               />
             </div>
             <div>
-              <label className="field" htmlFor="drift-sample">
-                {t('reports.sampleLabel')}
-              </label>
+              <div className="mb-1 flex items-center gap-1">
+<label className="field" htmlFor="drift-sample">{t('reports.sampleLabel')}</label>
+<HelpTip id="deploy.sampleSize" />
+</div>
               <input
                 id="drift-sample"
                 className="input"
@@ -174,9 +177,10 @@ export function DriftReportsCard({ deploymentId, canWrite = true }: DriftReports
               />
             </div>
             <div className="md:col-span-2">
-              <label className="field" htmlFor="drift-feature-json">
-                {t('reports.featureJsonLabel')}
-              </label>
+              <div className="mb-1 flex items-center gap-1">
+<label className="field" htmlFor="drift-feature-json">{t('reports.featureJsonLabel')}</label>
+<HelpTip id="deploy.featureDrift" />
+</div>
               <textarea
                 id="drift-feature-json"
                 rows={5}
@@ -249,9 +253,9 @@ export function DriftReportsCard({ deploymentId, canWrite = true }: DriftReports
             <thead className="bg-white text-ink-500 dark:bg-ink-900 dark:text-ink-400">
               <tr>
                 <th className="px-4 py-2 text-left font-medium">{t('reports.colWindow')}</th>
-                <th className="px-4 py-2 text-left font-medium">{t('reports.colScore')}</th>
+                <th className="px-4 py-2 text-left font-medium"><WithHelp id="deploy.driftScore">{t('reports.colScore')}</WithHelp></th>
                 <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
-                <th className="px-4 py-2 text-left font-medium">{t('reports.colSample')}</th>
+                <th className="px-4 py-2 text-left font-medium"><WithHelp id="deploy.sampleSize">{t('reports.colSample')}</WithHelp></th>
                 <th className="px-4 py-2 text-right font-medium">{t('reports.colAction')}</th>
               </tr>
             </thead>

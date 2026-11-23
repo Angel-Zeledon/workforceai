@@ -254,6 +254,12 @@ describe('<RunDetail> tabs', () => {
     expect((await screen.findAllByText(/^plot:/)).length).toBeGreaterThan(0);
   });
 
+  it('Compare: the same model on both sides says so instead of showing a zero-difference table', async () => {
+    renderAt('/runs/r1abcdef?tab=compare&a=lr&b=lr');
+    expect(await screen.findByText(/same model on both sides/i)).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /winner/i })).not.toBeInTheDocument();
+  });
+
   it('Compare needs two trained models', async () => {
     api.trials.mockResolvedValue({ run_id: 'r1abcdef', items: [trial('lr', 0.95)] });
     renderAt('/runs/r1abcdef?tab=compare');

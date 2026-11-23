@@ -65,6 +65,7 @@ from pycaret_server.db import (
     get_db,
 )
 from pycaret_server.errors import ApiError, from_exception
+from pycaret_server.model_names import clean_model_name
 from pycaret_server.monitoring.predict_metrics import record_predict_metrics
 from pycaret_server.ratelimit import client_ip, enforce_limit
 from pycaret_server.serving import get_registry
@@ -256,9 +257,7 @@ def promote_run(
             "run has no promotable artifact (no Trial with is_best=True, and no legacy pipeline_pickle Artifact)",
         )
 
-    name = body_fields.text(payload, "name", max_length=128)
-    if not name:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
+    name = clean_model_name(payload.get("name"))
     description = body_fields.text(payload, "description")
     tags = body_fields.text_list(payload, "tags")
 
@@ -486,8 +485,8 @@ def create_deployment(
         raise ApiError(status.HTTP_404_NOT_FOUND, "pipeline_not_found", "pipeline not found")
     require_workspace_writer(user, db, p.workspace_id)
 
-    slug = body_fields.text(payload, "endpoint_slug")
-    if not slug or not _SLUG_RE.match(slug):
+    slug = payload.get("endpoint_slug")
+    if not isinstance(slug, str) or not _SLUG_RE.match(slug):
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "endpoint_slug_must_match_a_z0_9",
@@ -569,8 +568,8 @@ def create_deployment_from_version(
     v = db.get(RegisteredModelVersion, version_id)
     if v is None or v.registered_model_id != model_id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "version_not_found", "version not found")
-    slug = body_fields.text(payload, "endpoint_slug")
-    if not slug or not _SLUG_RE.match(slug):
+    slug = payload.get("endpoint_slug")
+    if not isinstance(slug, str) or not _SLUG_RE.match(slug):
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "endpoint_slug_must_match_a_z0_9",
@@ -786,8 +785,8 @@ def rollback_deployment(
     d = _get_internal_deployment(db, deployment_id)
     require_workspace_writer(user, db, d.workspace_id)
 
-    target_id = body_fields.text(payload, "pipeline_id")
-    if not target_id:
+    target_id = (payload or {}).get("pipeline_id")
+    if not target_id or not isinstance(target_id, str):
         raise ApiError(
             status.HTTP_400_BAD_REQUEST, "pipeline_id_is_required", "pipeline_id is required"
         )

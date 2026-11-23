@@ -586,7 +586,11 @@
     "horizonFolds_one": "horizon {{fh}} · {{count}} fold",
     "horizonFolds_other": "horizon {{fh}} · {{count}} folds",
     "horizonFoldsKind_one": "horizon {{fh}} · {{count}} {{strategy}} fold",
-    "horizonFoldsKind_other": "horizon {{fh}} · {{count}} {{strategy}} folds"
+    "horizonFoldsKind_other": "horizon {{fh}} · {{count}} {{strategy}} folds",
+    "allFailedWhy": "Why they failed",
+    "editPipeline": "Edit pipeline",
+    "failedGroup_one": "{{count}} model failed for this reason",
+    "failedGroup_other": "{{count}} models failed for this reason"
   },
   "forecastWorkbench": {
     "title": "Forecast workbench",
@@ -625,7 +629,8 @@
     "plotLabel": "{{side}} · {{model}}",
     "rank": "Rank #{{rank}}",
     "rankBest": "Rank #{{rank}} · Best",
-    "open": "Open →"
+    "open": "Open →",
+    "sameModel": "You picked the same model on both sides. Choose a different model in one of the lists to compare them."
   },
   "plotTitles": {
     "confusion_matrix": "Confusion matrix",
@@ -677,7 +682,10 @@
     "title": "Model card",
     "subtitle": "Diagnostics for the model produced by run {{id}}.",
     "loadingRun": "Loading run details…",
-    "noPlots": "No diagnostic plots available yet for task type \"{{task}}\"."
+    "noPlots": "No diagnostic plots available yet for task type \"{{task}}\".",
+    "nameCount": "{{count}} of {{max}} characters",
+    "nameExistsNext": "A model named \"{{name}}\" already exists. This adds version {{next}} to it; the existing versions stay as they are.",
+    "nameExists": "A model named \"{{name}}\" already exists. This adds a new version to it; the existing versions stay as they are."
   },
   "trialDetail": {
     "context": {

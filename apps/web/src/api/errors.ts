@@ -12,6 +12,7 @@
 
 import axios from 'axios';
 import { i18n } from '@/i18n';
+import { validationMessage } from '@/api/validationErrors';
 
 export interface ParsedApiError {
   /** HTTP status; undefined for network failures and non-HTTP errors. */
@@ -23,6 +24,8 @@ export interface ParsedApiError {
   serverMessage?: string;
   /** True when the request never got an HTTP answer. */
   network: boolean;
+  /** The raw `detail` (a 422 carries Pydantic's issue list here). */
+  detail?: unknown;
 }
 
 export interface LocalizedError {
@@ -88,6 +91,7 @@ export function parseApiError(err: unknown): ParsedApiError {
     params,
     serverMessage: detailToString(detail) ?? undefined,
     network: false,
+    detail,
   };
 }
 
@@ -134,6 +138,10 @@ export function localizeError(err: unknown): LocalizedError {
   }
   if (p.network) {
     return { message: i18n.t('errors:network'), known: false, details: undefined };
+  }
+  if (p.status === 422) {
+    const fieldMessage = validationMessage(p.detail);
+    if (fieldMessage) return { message: fieldMessage, known: true, status: 422 };
   }
   const raw = p.serverMessage ?? (err instanceof Error ? err.message : typeof err === 'string' ? err : undefined);
   if (p.status === undefined && raw) {

@@ -294,7 +294,7 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
       Array.from(
         panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [],
       ).filter((el) => !el.hasAttribute('disabled'));
-    focusables()[0]?.focus();
+    (focusables().find((el) => !el.hasAttribute('data-tooltip-trigger')) ?? focusables()[0])?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onCloseRef.current();

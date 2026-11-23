@@ -83,7 +83,9 @@ def csv_error(exc: Exception) -> NormalizeError:
             "a quotation mark is opened and never closed; fix or remove it and try again",
         )
     if "No columns to parse" in msg:
-        return NormalizeError("csv_is_empty", "the file is empty: it needs a header row and data")
+        return NormalizeError(
+            "csv_file_empty", "the file is empty; choose a file that has a header row and data"
+        )
     return NormalizeError(
         "csv_not_readable",
         "the file could not be read as CSV: use a header row, one line per row and "
@@ -166,8 +168,11 @@ def csv_summary(path: Path) -> tuple[list[str], int]:
             for chunk in reader:
                 columns = [str(c) for c in chunk.columns]
                 rows += len(chunk)
-        if not columns:
-            columns = [str(c) for c in pd.read_csv(path, nrows=0).columns]
     except (ValueError, pd.errors.ParserError) as exc:
         raise csv_error(exc) from exc
+    if rows < 1:
+        raise NormalizeError(
+            "csv_has_no_rows",
+            "the file has a header but no data rows; add data and upload it again",
+        )
     return columns, rows

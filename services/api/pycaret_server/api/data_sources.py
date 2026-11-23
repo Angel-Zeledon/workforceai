@@ -79,7 +79,7 @@ from pycaret_server.datasources.uploads import (
     upload_uri,
 )
 from pycaret_server.db import Analysis, DataSource, Experiment, ScheduledJob, Workspace, get_db
-from pycaret_server.errors import ApiError
+from pycaret_server.errors import ApiError, from_exception
 
 router = APIRouter(tags=["data-sources"])
 _log = logging.getLogger(__name__)
@@ -250,7 +250,28 @@ async def _stream_upload_to_disk(
     return hasher.hexdigest(), total
 
 
-def _check_name_available(db: Session, workspace_id: str, name: str) -> None:
+#: ``data_sources.name`` is ``String(128)``.
+MAX_SOURCE_NAME = 128
+
+
+def clean_source_name(name: str | None) -> str:
+    """The trimmed name, or a coded 4xx when it is blank or too long for the column."""
+    cleaned = (name or "").strip()
+    if not cleaned:
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
+    if len(cleaned) > MAX_SOURCE_NAME:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "data_source_name_too_long",
+            f"the name is longer than {MAX_SOURCE_NAME} characters; use a shorter one",
+            max=MAX_SOURCE_NAME,
+        )
+    return cleaned
+
+
+def _check_name_available(db: Session, workspace_id: str, name: str) -> str:
+    """Validate ``name`` for a new data source in the workspace; return the trimmed name."""
+    name = clean_source_name(name)
     if (
         db.scalar(
             select(DataSource).where(
@@ -265,6 +286,7 @@ def _check_name_available(db: Session, workspace_id: str, name: str) -> None:
             f"data source {name!r} already exists",
             name=name,
         )
+    return name
 
 
 # ------------------------------------------------------------------- upload CSV
@@ -279,7 +301,7 @@ async def upload_csv(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
     file: Annotated[UploadFile, File()],
-    name: Annotated[str, Form(min_length=1, max_length=128)],
+    name: Annotated[str, Form()],
     description: Annotated[str | None, Form()] = None,
 ) -> dict:
     """Upload a CSV and register it as a ``csv_upload`` DataSource.
@@ -293,7 +315,7 @@ async def upload_csv(
     if ws is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     require_workspace_writer(user, db, ws.id)
-    _check_name_available(db, workspace_id, name)
+    name = _check_name_available(db, workspace_id, name)
     check_dataset_count(db, workspace_id)
 
     file_id = str(uuid.uuid4())
@@ -314,6 +336,8 @@ async def upload_csv(
             check_upload_rows(rows_est)
         except NormalizeError as exc:
             raise _normalize_error(exc) from exc
+        except ApiError:
+            raise
         except DecompressedTooLarge as exc:
             raise ApiError(
                 status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "payload_too_large", str(exc)
@@ -378,7 +402,7 @@ async def _register_normalized(
     if ws is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     require_workspace_writer(user, db, ws.id)
-    _check_name_available(db, workspace_id, name)
+    name = _check_name_available(db, workspace_id, name)
     check_dataset_count(db, workspace_id)
 
     file_id = str(uuid.uuid4())
@@ -394,6 +418,8 @@ async def _register_normalized(
             check_upload_rows(rows)
         except NormalizeError as exc:
             raise _normalize_error(exc) from exc
+        except ApiError:
+            raise
         except DecompressedTooLarge as exc:
             raise ApiError(
                 status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "payload_too_large", str(exc)
@@ -480,7 +506,7 @@ async def upload_excel(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
     file: Annotated[UploadFile, File()],
-    name: Annotated[str, Form(min_length=1, max_length=128)],
+    name: Annotated[str, Form()],
     description: Annotated[str | None, Form()] = None,
     sheet_name: Annotated[str | None, Form()] = None,
 ) -> dict:
@@ -519,7 +545,7 @@ async def upload_parquet(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
     file: Annotated[UploadFile, File()],
-    name: Annotated[str, Form(min_length=1, max_length=128)],
+    name: Annotated[str, Form()],
     description: Annotated[str | None, Form()] = None,
 ) -> dict:
     """Upload a ``.parquet`` file; it is converted to a ``csv_upload``."""
@@ -557,7 +583,7 @@ async def upload_json(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
     file: Annotated[UploadFile, File()],
-    name: Annotated[str, Form(min_length=1, max_length=128)],
+    name: Annotated[str, Form()],
     description: Annotated[str | None, Form()] = None,
 ) -> dict:
     """Upload ``.json`` (array of records) or ``.jsonl``; converted to a ``csv_upload``."""
@@ -605,11 +631,9 @@ def register_connector(
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     require_workspace_writer(user, db, ws.id)
 
-    name = body_fields.text(payload, "name", max_length=128)
+    name = clean_source_name(body_fields.text(payload, "name"))
     kind = body_fields.text(payload, "kind")
     description = body_fields.text(payload, "description")
-    if not name:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
     allowed = _registrable_kinds()
     if kind not in allowed:
         raise ApiError(
@@ -880,7 +904,7 @@ def _dataset_profile_cached(
     try:
         df = driver.read_full(config=read_config, secret_value=secret_value)
     except (QueryRejectedError, RowCapExceededError) as exc:
-        raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)) from exc
+        raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, exc) from exc
     except DatasourceDriverError as exc:
         raise ApiError(
             status.HTTP_502_BAD_GATEWAY,

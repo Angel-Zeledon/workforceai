@@ -89,8 +89,8 @@ describe('ExperimentConfigForm', () => {
     expect(screen.getByRole('button', { name: 'More folds' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Stratified', pressed: true })).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Use GPU' })).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'custom_flag' })).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'custom_text' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Custom flag' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Custom text' })).toBeInTheDocument();
     // Preprocessing cards are toggle buttons; their inner switch is decorative.
     expect(screen.getByRole('button', { name: /Normalize/, pressed: false })).toBeInTheDocument();
     expect(screen.queryByRole('switch', { name: /Normalize/ })).toBeNull();

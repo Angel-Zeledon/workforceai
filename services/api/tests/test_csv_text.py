@@ -48,8 +48,8 @@ def test_mixed_decimals_are_left_as_text():
 @pytest.mark.parametrize(
     ("blob", "code"),
     [
-        (b"", "csv_is_empty"),
-        (b"\n\n \n", "csv_is_empty"),
+        (b"", "csv_file_empty"),
+        (b"\n\n \n", "csv_file_empty"),
         (b"\x89PNG\r\n\x1a\n\x00\x01", "csv_not_text"),
         (b"\x81\x8d,\x90\n", "csv_not_text"),
         (b'a;b\n"1;2\n', "csv_unclosed_quote"),
@@ -93,9 +93,7 @@ def test_upload_stores_the_canonical_file(world: World):
     assert r.status_code == 201, r.text
     assert r.json()["config"]["columns"] == ["año", "precio", "código", "nota"]
     # Read back through the integrity check: the checksum is of what was stored.
-    r = world.client.get(
-        f"/api/v1/data-sources/{r.json()['id']}/profile", headers=world.h("admin")
-    )
+    r = world.client.get(f"/api/v1/data-sources/{r.json()['id']}/profile", headers=world.h("admin"))
     assert r.status_code == 200, r.text
     kinds = {c["name"]: c["dtype"] for c in r.json()["columns"]}
     assert kinds["precio"].startswith("float")
@@ -105,13 +103,13 @@ def test_upload_refusals_are_coded(world: World):
     for blob, code in (
         (b"a,b\n1,2,3\n4,5\n1,2,3,4\n", "csv_row_has_too_many_values"),
         (b"\x00\x01\x02", "csv_not_text"),
-        (b"  \n", "csv_is_empty"),
+        (b"  \n", "csv_file_empty"),
     ):
         r = _upload(world, blob, "bad")
         assert r.status_code == 422, r.text
         assert r.json()["code"] == code
     r = _upload(world, b"a,b\n1,2\n", "n" * 300)
-    assert r.status_code == 422 and r.json()["code"] == "field_too_long"
+    assert r.status_code == 422 and r.json()["code"] == "data_source_name_too_long"
 
 
 def test_batch_reads_the_same_files():

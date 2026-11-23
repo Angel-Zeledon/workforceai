@@ -383,31 +383,13 @@ describe('<Layout> last-project landing', () => {
   });
 });
 
-describe('<Layout> project flow bar', () => {
-  const seed = (qc: QueryClient) => {
-    qc.setQueryData(['pipeline-specs', 'p1'], []);
-    qc.setQueryData(['data-sources', 'w1'], []);
-    qc.setQueryData(['deployments', 'by-workspace', 'w1'], []);
-    qc.setQueryData(['project-runs', 'p1', 'flow-bar'], { items: [], total: 0, limit: 50, offset: 0 });
-  };
-  const bar = () => screen.queryByRole('navigation', { name: 'Project steps' });
-
-  it('shows on project pages with the route step current', () => {
-    setup('/workspaces/w1/projects/p1/pipeline-studio', { seed });
-    expect(bar()).not.toBeNull();
-    expect(screen.getByTestId('flowbar-pipeline')).toHaveAttribute('aria-current', 'step');
+describe('<Layout> steps', () => {
+  it.each([
+    '/workspaces/w1/projects/p1/pipeline-studio',
+    '/workspaces/w1/datasets?project=p1',
+    '/workspaces/w1/projects/p1/runs',
+  ])('shows no step bar on %s (steps live inside a pipeline)', (path) => {
+    setup(path);
+    expect(screen.queryByRole('navigation', { name: 'Project steps' })).toBeNull();
   });
-
-  it('shows on a workspace-scoped data page when ?project= is known', () => {
-    setup('/workspaces/w1/datasets?project=p1', { seed });
-    expect(screen.getByTestId('flowbar-data')).toHaveAttribute('aria-current', 'step');
-  });
-
-  it.each(['/', '/workspaces/w1', '/workspaces/w1/settings/members', '/workspaces/w1/datasets', '/account'])(
-    'is not shown on %s',
-    (path) => {
-      setup(path, { seed });
-      expect(bar()).toBeNull();
-    },
-  );
 });

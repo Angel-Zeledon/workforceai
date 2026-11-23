@@ -19,6 +19,7 @@ import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import type { ApprovalStatus, ApprovalWorkflow } from '@/api/types';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 const STATUS_PILL: Record<ApprovalStatus, string> = {
   pending: 'pill-accent',
@@ -119,7 +120,7 @@ export function ApprovalsPanel() {
       <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section>
           <h2 className="h-section mb-3">
-            {t('approvals.requests', { count: list.data?.length ?? 0 })}
+            <WithHelp id="runs.approvals">{t('approvals.requests', { count: list.data?.length ?? 0 })}</WithHelp>
           </h2>
           {list.isLoading && (
             <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>

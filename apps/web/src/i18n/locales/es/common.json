@@ -229,6 +229,9 @@
       "home": "Ir al inicio",
       "details": "Detalles técnicos"
     },
+    "offline": {
+      "banner": "Sin conexión. Los cambios que hagas ahora no se guardarán. La página se reconecta sola cuando vuelva tu conexión."
+    },
     "visitSite": "Visitar {{site}}",
     "pageTitles": {
       "workspaces": "Espacios de trabajo",

@@ -328,7 +328,7 @@ describe('no raw literals', () => {
     m.batchList.mockResolvedValue([job({ id: 'b-4', status: 'failed', error: 'prediction failed: ValueError: x', input_filename: 'june.csv' })]);
     renderPseudo(<BatchPredictPanel deploymentId="d1" active={false} pollMs={10} />, { wrapper: plain });
     expect(await screen.findByText('june.csv')).toBeInTheDocument();
-    expect(screen.getByText(pseudo('This deployment is not active, so it cannot run predictions. Reactivate it to upload a file.'))).toBeInTheDocument();
+    expect(screen.getByText(pseudo('This deployment is not active, so it cannot run predictions. Deploy the model again from Models to get an active endpoint.'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: ['june.csv', DATE] });
   });
 
@@ -354,7 +354,7 @@ describe('no raw literals', () => {
     expect(await screen.findByText('prod-ecs')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: pseudo('Connection details') }));
     expectNoRawLiterals(document.body, {
-      // Copy fields hold the monitor URL, env vars and SDK snippet verbatim.
+      // Copy fields hold the monitor URL, env vars and Python snippet verbatim.
       allow: [...allow, ...KITS, 'prod-ecs', 'aws-ecs', 'pcm_ab12...', /^https:\/\/\S+$/, /^PYCARET_MONITOR_URL=[\s\S]*$/, /^import os[\s\S]*$/],
     });
   });

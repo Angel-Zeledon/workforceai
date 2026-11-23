@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 
 import { CertificatesClient } from '@/components/academy/CertificatesClient';
+import { CertificationBand } from '@/components/academy/CertificationBand';
 import {
   CatalogProgress,
   CourseCta,
@@ -41,7 +42,17 @@ import { diagrams } from '@/components/diagrams';
 import { M, MathBlock } from '@/components/mdx/Math';
 import { createMdxComponents, MdxContent } from '@/components/mdx/MdxContent';
 import { ta } from '@/lib/academy-i18n';
-import { catalogHref, certificatesHref, courseHref, examHref, signinHref, stepHref, verifyHref } from '@/lib/course-links';
+import {
+  catalogHref,
+  CERTIFICATION_COURSE,
+  certificatesHref,
+  certificationHref,
+  courseHref,
+  examHref,
+  signinHref,
+  stepHref,
+  verifyHref,
+} from '@/lib/course-links';
 import {
   allCourseStepParams,
   courseStaticParams,
@@ -99,7 +110,9 @@ export function CatalogPage({ locale }: { locale: Locale }) {
         <p className="mt-4 text-[17px] leading-7 text-ink-600">{a.coursesLead}</p>
       </section>
 
-      <ul className="mt-10 grid gap-4 md:grid-cols-2">
+      <CertificationBand locale={locale} className="mt-8" />
+
+      <ul className="mt-8 grid gap-4 md:grid-cols-2">
         {courses.map((c) => (
           <li key={c.id} className={`${card} flex flex-col p-5`}>
             <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
@@ -123,6 +136,10 @@ export function CatalogPage({ locale }: { locale: Locale }) {
             <CatalogProgress course={c} locale={locale} />
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <CourseCta course={c} locale={locale} />
+              <Link href={examHref(locale, c.id)} className={secondaryBtn}>
+                <GraduationCap className="h-4 w-4" aria-hidden />
+                {a.goToExam}
+              </Link>
               <Link href={c.href} className="text-sm text-accent-700 hover:underline">
                 {a.viewCourse}
               </Link>
@@ -197,6 +214,10 @@ export function CoursePage({ locale, id }: { locale: Locale; id: string }) {
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <CourseCta course={c} locale={locale} />
+          <Link href={examHref(locale, c.id)} className={secondaryBtn}>
+            <GraduationCap className="h-4 w-4" aria-hidden />
+            {a.goToExam}
+          </Link>
           <a href={DEMO_URL} className={secondaryBtn}>
             <PlayCircle className="h-4 w-4" aria-hidden />
             {a.tryDemo}
@@ -207,9 +228,9 @@ export function CoursePage({ locale, id }: { locale: Locale; id: string }) {
 
       <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <aside className="space-y-4 lg:order-2">
+          <ExamCards course={c} locale={locale} />
           <CourseProgressCard course={c} locale={locale} />
           <SignInPrompt locale={locale} />
-          <ExamCards course={c} locale={locale} />
         </aside>
         <div className="min-w-0 space-y-6 lg:order-1">
           {c.outcomes.length > 0 && (
@@ -447,15 +468,31 @@ export function StepPage({ locale, course, stepKey }: { locale: Locale; course: 
 
 // --------------------------------------------------------------------- exam
 
+/** Old address of the exam (/courses/<id>/exam/): still works, not indexed. */
 export function examMetadata(locale: Locale, course: string): Metadata {
-  const c = getCourseView(locale, course);
-  if (!c) return {};
+  if (!getCourseView(locale, course)) return {};
+  const a = ta(locale);
+  return { title: a.examTitle, description: a.examMetaDescription, robots: noindex, alternates: { canonical: examHref(locale, course) } };
+}
+
+/** The certification exam (/training/exam/, /capacitacion/examen/). */
+export function certificationMetadata(locale: Locale): Metadata {
   const a = ta(locale);
   return {
-    title: fmt(a.examMetaTitle, { course: c.title }),
-    description: fmt(a.examMetaDescription, { course: c.title }),
-    robots: noindex,
+    title: a.examTitle,
+    description: a.examMetaDescription,
+    alternates: { canonical: certificationHref(locale), languages: languages(certificationHref) },
+    openGraph: {
+      url: `${LEARN_URL}${certificationHref(locale)}`,
+      title: `${a.examTitle} · Mlflow Learning`,
+      description: a.examMetaDescription,
+      locale: OG_LOCALE[locale],
+    },
   };
+}
+
+export function CertificationPage({ locale }: { locale: Locale }) {
+  return <ExamPage locale={locale} course={CERTIFICATION_COURSE} />;
 }
 
 export function ExamPage({ locale, course }: { locale: Locale; course: string }) {

@@ -21,6 +21,7 @@ import { Card } from '@/components/ui/Card';
 import { Select } from '@/components/ui/Select';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import type { PipelineSpecRead, PipelineTemplate } from '@/api/types';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 /** Latest Dataset snapshot id for a data source, refreshing if none. */
 async function resolveDatasetId(dataSourceId: string, failMessage: string): Promise<string> {
@@ -172,7 +173,7 @@ export function DuplicateDialog({
             id="dup-name"
             className="input"
             value={name}
-            maxLength={128}
+            maxLength={100}
             onChange={(e) => setName(e.target.value)}
             placeholder={spec ? t('management.copyName', { name: spec.name }) : ''}
           />
@@ -427,7 +428,7 @@ function UseTemplateDialog({
             id="use-tpl-name"
             className="input"
             value={name}
-            maxLength={128}
+            maxLength={100}
             onChange={(e) => setName(e.target.value)}
           />
         </div>
@@ -488,7 +489,9 @@ export function TemplatesGallery({
   if (!templates.data) return null;
   return (
     <section aria-label={t('management.templatesAria')} className="space-y-3">
-      <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50">{t('management.templatesTitle')}</h2>
+      <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50">
+        <WithHelp id="studio.pipelineTemplate">{t('management.templatesTitle')}</WithHelp>
+      </h2>
       {templates.data.length === 0 ? (
         <p className="rounded-xl border border-dashed border-ink-300 p-4 text-sm text-ink-500 dark:text-ink-400 dark:border-ink-700">
           {t('management.templatesEmpty')}

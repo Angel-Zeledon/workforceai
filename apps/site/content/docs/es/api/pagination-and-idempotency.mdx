@@ -1,5 +1,5 @@
 ---
-sourceHash: "eb98fd822148"
+sourceHash: "c4a78849b4d4"
 title: "Paginación e idempotencia"
 description: "Recorre listas largas con limit y offset, y reintenta escrituras de forma segura con Idempotency-Key."
 status: complete
@@ -49,8 +49,6 @@ curl -s "$BASE/projects/$PROJECT/runs?limit=50&offset=50&status=failed" \
 
 Para leerlo todo, incrementa `offset` en `limit` hasta que `offset` sea mayor o igual que `total`. Si se crean ejecuciones mientras lees, un elemento puede pasar a una página posterior, así que elimina duplicados por `id` cuando necesites una exportación exacta.
 
-El SDK de Python hace esto por ti: `client.datasets.iter(...)` y métodos similares devuelven un elemento a la vez. Consulta [SDK de Python](/docs/sdk/python/).
-
 ## Claves de idempotencia
 
 Una red puede fallar después de que el servidor haya hecho el trabajo, pero antes de que recibas la respuesta. Si reintentas una solicitud que crea algo, podrías terminar con dos copias: dos ejecuciones de entrenamiento o dos trabajos por lotes, y el cómputo que los acompaña.
@@ -71,7 +69,7 @@ Reglas:
 - La clave es una cadena de 1 a 255 caracteres. Un UUID es ideal. Otras longitudes se rechazan con `400`.
 - Crea la clave **una vez por operación** y envía la misma clave en cada reintento de esa operación. No generes una clave nueva en cada intento.
 - Las claves se recuerdan durante 24 horas después de que termina la solicitud. Están asociadas a tu usuario y a la ruta, así que dos usuarios, o dos experimentos, pueden usar el mismo valor sin chocar.
-- El SDK de Python envía una clave nueva en cada llamada a `runs.create` y `deployments.batch_predict`, y la reutiliza en cada reintento. Pasa `idempotency_key=` tú mismo para que un job programado sea seguro de volver a ejecutar dentro de 24 horas.
+- Genera una clave nueva para cada operación nueva y reutiliza la misma clave en cada reintento de esa operación. Mantén la clave estable en un job programado para que sea seguro volver a ejecutarlo dentro de 24 horas.
 
 ## Qué endpoints las aceptan
 
@@ -101,5 +99,4 @@ Como una repetición devuelve el estado actual, una ejecución repetida puede es
 <CardGrid>
 <Card title="Errores y límites de tasa" href="/docs/api/errors-and-rate-limits/">Qué errores reintentar y cómo.</Card>
 <Card title="Predicciones por lotes" href="/docs/guides/deployments/batch-predictions/">Puntúa un archivo completo con un despliegue.</Card>
-<Card title="SDK de Python" href="/docs/sdk/python/">Reintentos e idempotencia integrados.</Card>
 </CardGrid>

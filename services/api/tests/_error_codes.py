@@ -45,6 +45,7 @@ CODED_RAISES = {
     "StepValidationError": 1,
     "PredictSchemaError": 0,
     "BatchError": 0,
+    "QueryRejectedError": 0,
 }
 ENGINE = Path(__file__).resolve().parents[3] / "packages" / "engine" / "pycaret"
 

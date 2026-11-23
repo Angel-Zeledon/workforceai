@@ -1,5 +1,5 @@
 ---
-sourceHash: "a527a54eb45d"
+sourceHash: "5ccfd3cad60e"
 title: "Errores y límites de tasa"
 description: "El cuerpo de error, los códigos de estado que debes manejar, los límites del plan y los encabezados de límite de tasa por clave."
 status: complete
@@ -103,7 +103,7 @@ Un buen cliente reintenta solo lo que es seguro reintentar.
 4. **`400`, `401`, `403`, `404`, `422`:** no reintentes sin cambios; el resultado será el mismo.
 5. **Observa los encabezados.** Reduce el ritmo cuando `X-RateLimit-Remaining` se acerque a cero, en lugar de esperar a un `429`.
 
-El [SDK de Python](/docs/sdk/python/#errores-y-reintentos) implementa estas reglas por ti. [Paginación e idempotencia](/docs/api/pagination-and-idempotency/) explica la clave de idempotencia.
+Incorpora estas reglas en tu cliente HTTP. [Paginación e idempotencia](/docs/api/pagination-and-idempotency/) explica la clave de idempotencia.
 
 ## Relacionado
 
