@@ -1,5 +1,7 @@
 # mlflow-es-mcp — MCP server for the mlflow.es platform
 
+> **Internal package. It is not published on PyPI.** Users never install it: they connect to the hosted server at `https://app.mlflow.es/mcp` (self-hosted: `https://<your-domain>/mcp`) with `Authorization: Bearer <API key>`. Do not publish this package or tell anyone to run `uvx`/`pip install` for it.
+
 Lets Claude (or any [Model Context Protocol](https://modelcontextprotocol.io)
 client) work with your mlflow.es workspace: find and upload datasets, train
 and compare models, register and deploy the best one, predict, and read drift.

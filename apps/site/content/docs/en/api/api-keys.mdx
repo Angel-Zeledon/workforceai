@@ -65,8 +65,9 @@ curl -s https://app.mlflow.es/api/v1/auth/me -H "X-API-Key: $MLFLOW_API_KEY"
 <Tab label="MCP">
 
 ```bash
-claude mcp add mlflow-es --env MLFLOW_ES_API_KEY=pck_... -- uvx mlflow-es-mcp
-# Self-hosted: add --env MLFLOW_ES_URL=https://mlflow.example.com
+claude mcp add --transport http mlflow https://app.mlflow.es/mcp 
+  --header "Authorization: Bearer pck_..."
+# Self-hosted: https://<your-domain>/mcp
 ```
 
 </Tab>

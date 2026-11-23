@@ -1,13 +1,13 @@
 ---
-sourceHash: "49903f20da1e"
+sourceHash: "3b9cf8a15fa0"
 title: "Servidor MCP para asistentes de IA"
-description: "Deja que Claude y otros clientes MCP listen datos, entrenen, desplieguen y predigan con mlflow-es-mcp."
+description: "Deja que Claude y otros clientes MCP listen datos, entrenen, desplieguen y predigan con el servidor MCP alojado de mlflow."
 status: complete
 updated: "2026-11-22"
 lessons: []
 ---
 
-El Model Context Protocol (MCP) es un estándar abierto que permite que un asistente de IA use herramientas. El servidor `mlflow-es-mcp` le da a un asistente como Claude un conjunto de herramientas para tu espacio de trabajo de mlflow. Luego puedes pedir en lenguaje natural: "Lista mis conjuntos de datos, perfila churn.csv con el target `churned`, compara modelos con validación cruzada estratificada de 5 pliegues y muéstrame la tabla de posiciones."
+El Model Context Protocol (MCP) es un estándar abierto que permite que un asistente de IA use herramientas. El servidor MCP de mlflow le da a un asistente como Claude un conjunto de herramientas para tu espacio de trabajo de mlflow. Luego puedes pedir en lenguaje natural: "Lista mis conjuntos de datos, perfila churn.csv con el target `churned`, compara modelos con validación cruzada estratificada de 5 pliegues y muéstrame la tabla de posiciones."
 
 ## Qué hace
 
@@ -22,7 +22,7 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `list_projects` | Lista los espacios de trabajo y sus proyectos | `read` |
 | `list_datasets` | Lista los conjuntos de datos de un espacio de trabajo: filas, columnas, si pueden usarse para entrenar | `read` |
 | `describe_dataset` | Perfila un conjunto de datos: tipos, valores faltantes, calidad, fuga de datos, tarea sugerida | `read` |
-| `upload_dataset` | Crea un conjunto de datos desde una URL, desde texto CSV o desde un archivo local (solo modo local) | `write` |
+| `upload_dataset` | Crea un conjunto de datos desde una URL o desde texto CSV | `write` |
 | `start_training_run` | Crea un experimento e inicia una ejecución de comparación: tarea, target, algoritmos, estrategia de pliegues | `write` |
 | `get_run_status` | Muestra el estado de una ejecución y el progreso de cada trial | `read` |
 | `get_leaderboard` | Muestra los trials ordenados con sus métricas de validación cruzada, y el mejor trial | `read` |
@@ -33,7 +33,7 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 
 No hay herramientas que eliminen nada.
 
-## Instalación para Claude Code y Claude Desktop
+## Conecta tu asistente
 
 Primero crea una clave de API: abre el menú de usuario en la aplicación, selecciona **API keys** y crea una clave. Consulta [Claves de API y alcances](/docs/api/api-keys/). Elige el alcance más restringido que haga el trabajo:
 
@@ -41,100 +41,37 @@ Primero crea una clave de API: abre el menú de usuario en la aplicación, selec
 - `read` con `predict` también puede puntuar datos;
 - solo una clave con `write` (o acceso predeterminado) puede subir, entrenar, registrar o desplegar.
 
-### Claude Code
+### Conectar desde Claude Code
+
+mlflow aloja el servidor MCP por ti. No hay nada que instalar: solo apuntas tu cliente al endpoint y envías tu clave de API.
+
+- **Dirección:** `https://app.mlflow.es/mcp` (en una instalación propia: `https://<tu-dominio>/mcp`)
+- **Transporte:** Streamable HTTP
+- **Autenticación:** el encabezado `Authorization: Bearer <clave de API>`
 
 ```bash
-claude mcp add mlflow-es --env MLFLOW_ES_API_KEY=pck_... -- uvx mlflow-es-mcp
+claude mcp add --transport http mlflow https://app.mlflow.es/mcp   --header "Authorization: Bearer pck_..."
 ```
 
-Para un servidor propio, agrega `--env MLFLOW_ES_URL=https://mlflow.example.com`. El comando inicia el servidor en tu computadora cuando hace falta (este es el modo `stdio`). Necesita la herramienta `uv`; también puedes instalar el paquete con `pip install mlflow-es-mcp` y usar `mlflow-es-mcp` como comando.
-
-### Claude Desktop
-
-Abre **Settings**, luego **Developer**, luego **Edit config**, y agrega el servidor a `claude_desktop_config.json`:
+O sube a tu repositorio un archivo de proyecto `.mcp.json` que lea la clave del entorno de cada persona, para que no se guarde ninguna clave en el repositorio:
 
 ```json
 {
   "mcpServers": {
-    "mlflow-es": {
-      "command": "uvx",
-      "args": ["mlflow-es-mcp"],
-      "env": {
-        "MLFLOW_ES_API_KEY": "pck_...",
-        "MLFLOW_ES_URL": "https://app.mlflow.es"
-      }
-    }
-  }
-}
-```
-
-Reinicia Claude Desktop. Las herramientas de `mlflow-es` aparecerán entonces en la lista de herramientas.
-
-### Ajustes
-
-| Variable | Lo usa | Predeterminado |
-|---|---|---|
-| `MLFLOW_ES_URL` | ambos modos | `https://app.mlflow.es` |
-| `MLFLOW_ES_API_KEY` | modo local | obligatoria |
-| `MLFLOW_ES_API_PREFIX` | ambos modos | `/api/v1` |
-| `MLFLOW_ES_API_KEY_HEADER` | ambos modos | `X-API-Key` |
-| `MLFLOW_ES_MCP_ALLOWED_HOSTS` | modo remoto | Solo direcciones locales. Lista separada por comas de nombres de host que el servidor acepta; otros hosts reciben `421`. Configúralo con tu nombre de host público cuando el servidor esté detrás de un proxy. |
-| `MLFLOW_ES_MCP_ALLOWED_ORIGINS` | modo remoto | Solo direcciones locales. Orígenes de navegador que se aceptan; otros reciben `403`. Las solicitudes sin origen (clientes que no son navegadores) se aceptan. |
-
-## Modo remoto (HTTP)
-
-En modo remoto, el servidor se ejecuta en una máquina que tú controlas, y los clientes se conectan a él por HTTPS enviando su clave con cada solicitud. Esto encaja con un equipo que no quiere instalar nada en cada computadora.
-
-<Note title="Todavía no hay un endpoint compartido alojado">
-mlflow no ofrece un endpoint MCP compartido para todos. Las direcciones de abajo usan `https://mlflow.example.com/mcp` como marcador para tu propio despliegue. Hasta que configures uno, usa el modo local de arriba, que funciona con `https://app.mlflow.es` y con cualquier servidor propio.
-</Note>
-
-**Ejecuta el servidor.** Esto lo inicia en el puerto 8765, con el endpoint `/mcp`:
-
-```bash
-MLFLOW_ES_URL=https://app.mlflow.es MLFLOW_ES_MCP_ALLOWED_HOSTS=mcp.example.com \
-  mlflow-es-mcp --transport http --host 0.0.0.0 --port 8765
-```
-
-El servidor responde `401` cuando una solicitud no tiene clave bearer. La dirección de la plataforma siempre viene del entorno del servidor, nunca de la solicitud. Un valor bearer que empieza con `pck_` se reenvía como clave de API; cualquier otro valor se reenvía como token de sesión. Coloca el servidor detrás de un proxy que proporcione HTTPS.
-
-**Opción autoalojada.** En una instalación propia, la propia API de la plataforma puede servir `/mcp`. Está desactivada por defecto, no está habilitada en `app.mlflow.es`, y necesita el paquete en la imagen de la API y los ajustes `PYCARET_MCP_ENABLED=true` y `PYCARET_MCP_ALLOWED_HOSTS=<tu host público>`. Pregúntale a quien opere tu instalación, o consulta [Configuración](/docs/self-hosting/configuration/).
-
-**Conéctate desde Claude Code:**
-
-```bash
-claude mcp add --transport http mlflow-es https://mlflow.example.com/mcp \
-  --header "Authorization: Bearer pck_..."
-```
-
-O incluye en el proyecto un archivo `.mcp.json` que lea la clave del entorno de cada persona desarrolladora, de modo que ninguna clave quede guardada en el repositorio:
-
-```json
-{
-  "mcpServers": {
-    "mlflow-es": {
+    "mlflow": {
       "type": "http",
-      "url": "https://mlflow.example.com/mcp",
-      "headers": { "Authorization": "Bearer ${MLFLOW_ES_API_KEY}" }
+      "url": "https://app.mlflow.es/mcp",
+      "headers": { "Authorization": "Bearer ${MLFLOW_API_KEY}" }
     }
   }
 }
 ```
 
-**Conéctate desde Claude Desktop** mediante el puente `mcp-remote`, porque los conectores remotos integrados de Claude Desktop esperan un flujo de inicio de sesión que este servidor todavía no ofrece. Guarda el valor del encabezado en una variable de entorno y el argumento sin espacios; en Windows, Claude Desktop separa los argumentos que contienen un espacio.
+### Otros clientes
 
-```json
-{
-  "mcpServers": {
-    "mlflow-es": {
-      "command": "npx",
-      "args": ["-y", "mcp-remote", "https://mlflow.example.com/mcp",
-               "--header", "Authorization:${AUTH_HEADER}"],
-      "env": { "AUTH_HEADER": "Bearer pck_..." }
-    }
-  }
-}
-```
+Cualquier cliente MCP que admita Streamable HTTP y encabezados personalizados funciona igual: dale la URL y el encabezado `Authorization`. En Claude Desktop, añade un conector personalizado con la URL donde tu plan lo ofrezca; en los clientes que se configuran con un archivo JSON, usa `url` y `headers` como en el ejemplo anterior.
+
+El servidor responde `401` cuando una solicitud no trae clave en el encabezado. Envía tu clave de API (empieza por `pck_`) y no la compartas nunca en un chat ni en un repositorio.
 
 ## Confirmaciones y alcances
 
@@ -154,7 +91,7 @@ Cada herramienta también declara el alcance que necesita, y la API lo aplica. U
 
 ### Notas de seguridad
 
-- Subir un archivo local (`path`) solo funciona en modo local, donde "local" es tu propia computadora. En modo remoto se rechaza.
+- Subir un archivo desde tu propia computadora no está disponible por MCP: dale una URL al asistente o sube el archivo en la aplicación web.
 - Cuando subes desde una URL, el **servidor** descarga el archivo, sin tus credenciales. Sigue como máximo tres redirecciones, acepta solo direcciones públicas de internet, ignora la configuración de proxy, rechaza archivos de más de 200 MB y corta las descargas lentas.
 - Un despliegue con modo de acceso `public` puede ser llamado por cualquiera. La vista previa lo advierte, y solo los administradores del espacio de trabajo pueden crear uno.
 
