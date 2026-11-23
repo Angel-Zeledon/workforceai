@@ -97,6 +97,15 @@ def _api_key(user_id: str, workspace_id: str | None, plaintext: str) -> dict[str
     return {"X-PyCaret-Key": plaintext}
 
 
+def _set_scopes(plaintext: str, scopes: list[str]) -> None:
+    from pycaret_server.db import ApiKey
+
+    digest = hashlib.sha256(plaintext.encode()).hexdigest()
+    with _session() as db:
+        db.query(ApiKey).filter_by(token_hash=digest).one().scopes = scopes
+        db.commit()
+
+
 @pytest.fixture
 def fake_predict(monkeypatch):
     """Serve fixed predictions without loading a pickle."""
@@ -151,17 +160,18 @@ def test_api_key_mode_checks_the_keys_workspace(world: World, fake_predict) -> N
     assert r.status_code == 201, r.text
     other = r.json()["id"]
     wrong = _api_key(world.ids["editor"], other, "pck_wrong_workspace_key_0001")
+    _set_scopes("pck_wrong_workspace_key_0001", ["predict"])
     r = world.client.post("/api/v1/deployments/ak-dep/predict", json=ROWS, headers=wrong)
-    assert r.status_code == 403, r.text
+    # Not a member as far as a key bound elsewhere is concerned.
+    assert r.status_code == 404, r.text
     assert fake_predict == []
-    # Since sau (AU-4) every workspace-bound key fails closed at
-    # authentication, so even a key bound to this workspace is refused; the
-    # deployment check above stays as defence in depth. An unbound personal
-    # key of a member works.
     right = _api_key(world.ids["editor"], world.ws, "pck_right_workspace_key_0001")
+    _set_scopes("pck_right_workspace_key_0001", ["predict"])
     r = world.client.post("/api/v1/deployments/ak-dep/predict", json=ROWS, headers=right)
-    assert r.status_code == 403, r.text
+    assert r.status_code == 200, r.text
+    fake_predict.clear()
     personal = _api_key(world.ids["editor"], None, "pck_personal_unbound_key_0001")
+    _set_scopes("pck_personal_unbound_key_0001", ["predict"])
     r = world.client.post("/api/v1/deployments/ak-dep/predict", json=ROWS, headers=personal)
     assert r.status_code == 200, r.text
     assert len(fake_predict) == 1

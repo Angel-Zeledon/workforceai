@@ -165,15 +165,34 @@ def enforce_key_scopes(request: Request, key_scopes: list[str] | None) -> None:
         )
 
 
+def _refuse_account_route(request: Request) -> None:
+    """403 when a workspace-bound key calls a route about the user's account."""
+    from pycaret_server.auth.workspace_binding import is_account_route
+
+    route = request.scope.get("route")
+    path = getattr(route, "path", None) or request.url.path
+    if is_account_route(request.method, path):
+        raise _forbidden(
+            "api_key_limited_to_one_workspace",
+            "this API key is limited to one workspace and cannot use account endpoints",
+        )
+
+
 def apply_api_key_policy(request: Request, user: Any, key: Any) -> None:
     """Everything an API key adds on top of resolving its user.
 
-    Enforces the key's scopes for the matched route, drops the superuser
-    bypass for keys without ``admin`` (:func:`drop_superuser_bypass`) and
-    applies the per-key rate limit.
+    Enforces the key's scopes for the matched route, keeps a workspace-bound
+    key out of account routes (the binding itself is enforced on the session,
+    see ``auth.workspace_binding``), drops the superuser bypass for bound keys
+    and keys without ``admin`` (:func:`drop_superuser_bypass`) and applies the
+    per-key rate limit.
     """
     enforce_key_scopes(request, key.scopes)
-    if user.is_superuser and "admin" not in granted_scopes(key.scopes):
+    if key.workspace_id is not None:
+        _refuse_account_route(request)
+    if user.is_superuser and (
+        key.workspace_id is not None or "admin" not in granted_scopes(key.scopes)
+    ):
         drop_superuser_bypass(user)
     request.state.api_key_id = key.id
 
