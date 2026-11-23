@@ -393,9 +393,9 @@ def test_unsupervised_experiment_leaves_target_unresolved(client: TestClient) ->
     assert _columns_of(by_rule, "one_hot_low_cardinality") == ["color"]
 
 
-def test_conflicting_experiment_targets_leave_target_unresolved(client: TestClient) -> None:
-    """Two experiments disagreeing on the label is legal — resolving it
-    would mean guessing, so we fall back to the previous behavior."""
+def test_conflicting_experiment_targets_use_the_most_recent_one(client: TestClient) -> None:
+    """Experiments disagreeing on the label: the most recently updated one is
+    used, and the response says which (and what the other candidates were)."""
     headers = _headers(_bootstrap(client))
     ws_id = client.get("/api/v1/workspaces", headers=headers).json()[0]["id"]
     ds_id = _upload_csv(client, headers, ws_id, _build_csv(), "conflict.csv")
@@ -412,10 +412,17 @@ def test_conflicting_experiment_targets_leave_target_unresolved(client: TestClie
     )
 
     body = client.get(f"/api/v1/data-sources/{ds_id}/recommendations", headers=headers).json()
-    assert body["target_column"] is None
+    assert body["target_column"] == "income"
+    res = body["target_resolution"]
+    assert res["source"] == "experiment_latest" and res["experiment_name"] == "E2"
+    assert res["candidates"] == ["income", "color"]
     by_rule = {rec["rule"]: rec for rec in body["recommendations"]}
     assert _columns_of(by_rule, "one_hot_low_cardinality") == ["color"]
-    assert _columns_of(by_rule, "robust_scaler_outliers") == ["income"]
+    assert "robust_scaler_outliers" not in by_rule or "income" not in _columns_of(
+        by_rule, "robust_scaler_outliers"
+    )
+    prof = client.get(f"/api/v1/data-sources/{ds_id}/profile", headers=headers).json()
+    assert prof["target"] == "income" and prof["target_resolution"]["source"] == "experiment_latest"
 
 
 def test_target_of_another_data_source_is_not_borrowed(client: TestClient) -> None:

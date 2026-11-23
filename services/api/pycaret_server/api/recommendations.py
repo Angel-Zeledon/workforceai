@@ -23,7 +23,7 @@ roles); a caller without access gets 404, like every spec route.
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, status
 from pycaret.steps.recommender import recommend_steps
@@ -52,33 +52,62 @@ from pycaret_server.errors import ApiError
 router = APIRouter(tags=["recommendations"])
 
 
-def _resolve_target_column(db: Session, data_source_id: str) -> str | None:
-    """Return the supervised label recorded for ``data_source_id``, or ``None``.
+def resolve_target(db: Session, data_source_id: str) -> dict[str, Any] | None:
+    """Resolve the supervised label recorded for ``data_source_id``.
 
     The platform already stores the label on ``Experiment.target``, and
     ``Experiment.data_source_id`` points back at the DataSource — so the
     target is *derivable* from existing rows and needs no new column on
     ``DataSource`` (and therefore no migration).
 
-    Deliberately conservative: a name is returned only when every
-    supervised Experiment bound to this DataSource agrees on it. One
-    dataset legitimately backing two experiments with different labels
-    is not an error, and picking one of them would be a guess — exactly
-    the kind of guess the deterministic engine must never make. In that
-    case, and when nothing is recorded at all, the caller gets the
-    pre-existing no-target behavior. The target is never inferred from
-    column names.
+    When every supervised Experiment bound to this DataSource agrees, that
+    name is returned (``source="experiment"``). When they disagree, the one
+    from the most recently updated Experiment wins (``source=
+    "experiment_latest"``) and every distinct candidate is listed so the UI
+    can say which was used and which were not. ``None`` when nothing is
+    recorded. The target is never inferred from column names.
+
+    Returns ``{"column", "source", "experiment_id", "experiment_name",
+    "candidates"}`` or ``None``.
     """
-    targets = db.scalars(
-        select(Experiment.target)
+    rows = db.execute(
+        select(Experiment.id, Experiment.name, Experiment.target)
         .where(
             Experiment.data_source_id == data_source_id,
             Experiment.target.is_not(None),
             Experiment.target != "",
         )
-        .distinct()
+        .order_by(Experiment.updated_at.desc(), Experiment.created_at.desc(), Experiment.id)
     ).all()
-    return targets[0] if len(targets) == 1 else None
+    if not rows:
+        return None
+    candidates = list(dict.fromkeys(r.target for r in rows))
+    first = rows[0]
+    return {
+        "column": first.target,
+        "source": "experiment" if len(candidates) == 1 else "experiment_latest",
+        "experiment_id": first.id,
+        "experiment_name": first.name,
+        "candidates": candidates,
+    }
+
+
+def _resolve_target_column(db: Session, data_source_id: str) -> str | None:
+    """The resolved label name for ``data_source_id``, or ``None`` (see :func:`resolve_target`)."""
+    resolved = resolve_target(db, data_source_id)
+    return resolved["column"] if resolved else None
+
+
+def target_resolution_for(
+    db: Session, data_source_id: str, target_column: str | None
+) -> dict[str, Any] | None:
+    """How the target applied to a request was chosen (additive response field)."""
+    if target_column is not None:
+        return {"column": target_column or None, "source": "request"}
+    resolved = resolve_target(db, data_source_id)
+    if resolved is None:
+        return None
+    return resolved
 
 
 @router.get(
@@ -109,7 +138,8 @@ def get_recommendations(
 
     When it is *not* supplied the server resolves the label itself from
     the Experiments already bound to this DataSource (see
-    ``_resolve_target_column``) — previously the target was silently
+    ``resolve_target``; several Experiments with different labels resolve to the
+    most recently updated one, named in ``target_resolution``) — previously the target was silently
     treated as a feature whenever the caller happened not to know it,
     which is a data-leakage-shaped footgun. An explicit
     ``target_column`` always wins over the resolved one; when nothing
@@ -117,8 +147,11 @@ def get_recommendations(
     """
     # ``is not None`` (not truthiness): an explicit empty string stays a
     # caller-chosen no-op rather than silently opting into resolution.
+    resolution = target_resolution_for(db, data_source_id, target_column)
     effective_target = (
-        target_column if target_column is not None else _resolve_target_column(db, data_source_id)
+        target_column
+        if target_column is not None
+        else (resolution["column"] if resolution else None)
     )
     # Resolved first, then forwarded, so the profile behind these
     # recommendations is the *same* target-aware profile the Data screen
@@ -136,6 +169,7 @@ def get_recommendations(
     return RecommendationResponse(
         data_source_id=data_source_id,
         target_column=effective_target,
+        target_resolution=resolution,
         recommendations=recommendations,
     )
 

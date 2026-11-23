@@ -482,6 +482,12 @@ class RecommendationResponse(BaseModel):
     # say *which* column was held out instead of silently differing from
     # a previous response ("no mystery meat").
     target_column: str | None = None
+    # How ``target_column`` was chosen: ``{column, source: "request" |
+    # "experiment" | "experiment_latest", experiment_id, experiment_name,
+    # candidates}`` (the last three only for experiment sources; when
+    # Experiments disagree the most recently updated wins and ``candidates``
+    # lists every distinct label). ``None`` when no target resolved.
+    target_resolution: dict[str, Any] | None = None
     recommendations: list[dict[str, Any]] = Field(default_factory=list)
 
 
