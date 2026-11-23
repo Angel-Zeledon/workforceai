@@ -15,7 +15,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import type { TFunction } from 'i18next';
 import { CircleAlert, CircleCheck } from 'lucide-react';
 import {
   schedulesApi,
@@ -154,7 +153,6 @@ export function Schedules() {
   const qc = useQueryClient();
   const { t } = useTranslation('automation');
   const { t: tm } = useTranslation('monitoring');
-  const { t: td } = useTranslation('deploy');
   // Writes are admin-only on the API; stay optimistic while the role loads.
   const access = useWorkspaceAccess(workspaceId);
   const canManage = access.isLoading || access.isAdmin;
