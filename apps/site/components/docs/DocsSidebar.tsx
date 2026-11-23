@@ -7,7 +7,7 @@
  */
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 
 import { DocsSearch } from '@/components/docs/DocsSearch';
@@ -57,6 +57,17 @@ export function DocsSidebar({ sections, locale }: { sections: NavSection[]; loca
   const pathname = norm(usePathname());
   const [open, setOpen] = useState(false);
   const d = t(locale);
+  const asideRef = useRef<HTMLElement>(null);
+
+  // Keep the current page visible in the (scrollable) desktop sidebar.
+  useEffect(() => {
+    const aside = asideRef.current;
+    const el = aside?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!aside || !el) return;
+    const a = aside.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    if (r.top < a.top + 80 || r.bottom > a.bottom - 40) aside.scrollTop += r.top - a.top - a.height / 3;
+  }, [pathname]);
 
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
@@ -69,7 +80,7 @@ export function DocsSidebar({ sections, locale }: { sections: NavSection[]; loca
   return (
     <>
       {/* Mobile bar */}
-      <div className="sticky top-16 z-30 -mx-4 flex items-center gap-2 border-b border-line bg-surface/90 px-4 py-2 backdrop-blur lg:hidden">
+      <div className="sticky top-16 z-30 -mx-4 print:hidden flex items-center gap-2 border-b border-line bg-surface/90 px-4 py-2 backdrop-blur lg:hidden">
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -100,8 +111,8 @@ export function DocsSidebar({ sections, locale }: { sections: NavSection[]; loca
       )}
 
       {/* Desktop sidebar */}
-      <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] w-60 shrink-0 overflow-y-auto border-r border-line py-6 pr-4 lg:block">
-        <div className="mb-5">
+      <aside ref={asideRef} className="docs-scroll sticky top-16 hidden h-[calc(100vh-4rem)] w-60 shrink-0 overflow-y-auto border-r border-line py-6 pr-4 lg:block print:!hidden">
+        <div className="mb-5 print:hidden">
           <DocsSearch locale={locale} />
         </div>
         <NavList sections={sections} pathname={pathname} />
