@@ -18,6 +18,7 @@ from pycaret_server.api.model_selection import validate_model_selection
 from pycaret_server.api.pipeline_specs import (
     _live_spec,
     _serialize_one,
+    clean_pipeline_name,
     create_spec_family,
 )
 from pycaret_server.api.project_access import require_project_role, require_workspace_writer
@@ -125,7 +126,7 @@ def create_pipeline_template(
     validate_model_selection(payload.task, payload.model_selection)
     t = PipelineTemplate(
         workspace_id=workspace_id,
-        name=payload.name.strip(),
+        name=clean_pipeline_name(payload.name),
         description=payload.description,
         task=payload.task,
         steps_json=list(payload.steps),
@@ -158,7 +159,7 @@ def save_pipeline_as_template(
     spec, exp, proj = _live_spec(db, spec_id, user, "editor")
     t = PipelineTemplate(
         workspace_id=proj.workspace_id,
-        name=(payload.name or "").strip() or spec.name,
+        name=clean_pipeline_name((payload.name or "").strip() or spec.name),
         description=payload.description,
         task=exp.task,
         steps_json=list(spec.steps_json or []),

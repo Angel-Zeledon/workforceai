@@ -718,12 +718,22 @@ def update_pipeline_spec(
             ),
         )
 
-    latest_version = db.scalar(
-        select(PipelineSpec.version)
-        .where(PipelineSpec.family_id == current.family_id)
+    latest = db.execute(
+        select(PipelineSpec.version, PipelineSpec.id)
+        .where(PipelineSpec.family_id == current.family_id, PipelineSpec.deleted_at.is_(None))
         .order_by(PipelineSpec.version.desc())
         .limit(1)
-    )
+    ).first()
+    latest_version = latest[0] if latest else None
+    if payload.expect_latest and latest is not None and latest[1] != current.id:
+        # Saved from another tab or person meanwhile: do not bury their version.
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "pipeline_changed_elsewhere",
+            "this pipeline has a newer version",
+            latest_id=latest[1],
+            latest_version=latest[0],
+        )
 
     new_spec = PipelineSpec(
         experiment_id=current.experiment_id,

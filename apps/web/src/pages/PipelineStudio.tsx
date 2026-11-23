@@ -36,6 +36,8 @@ import {
   runsApi,
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { parseApiError } from '@/api/errors';
+import { Button } from '@/components/ui/Button';
 import type {
   ModelSelection,
   PipelineSpecStep,
@@ -579,6 +581,7 @@ export function PipelineStudio() {
     mutationFn: () =>
       pipelineSpecsApi.update(specId, {
         name: spec.data?.name,
+        expect_latest: true,
         steps: effectiveSteps,
         model_selection: modelSelection,
       }),
@@ -711,6 +714,11 @@ export function PipelineStudio() {
     : undefined;
   const busy = save.isPending || readOnly;
   const chipRunId = backgroundRunId ?? (stage !== 'review' ? trainingRunId : null);
+  const latestElsewhere = (() => {
+    const p = save.error ? parseApiError(save.error) : null;
+    const id = p?.code === 'pipeline_changed_elsewhere' ? p.params.latest_id : null;
+    return typeof id === 'string' ? id : null;
+  })();
   const trainErr = trainAction.error && trainAction.error !== save.error ? trainAction.error : null;
   const runsCount = runs.data?.length ?? 0;
 
@@ -808,7 +816,16 @@ export function PipelineStudio() {
             {t('editor.readOnly')}
           </p>
         )}
-        {save.error && <p className="error">{errorMessage(save.error)}</p>}
+        {save.error && (
+          <p className="error flex flex-wrap items-center gap-2" role="alert">
+            {errorMessage(save.error)}
+            {latestElsewhere && (
+              <Button onClick={() => nav(`${editorPath(latestElsewhere)}${search}`)}>
+                {t('editor.openLatest')}
+              </Button>
+            )}
+          </p>
+        )}
         {!dataSourceId && <p className="error">{t('editor.noDataSource')}</p>}
       </header>
 

@@ -526,7 +526,8 @@
     "trial_metrics_not_finite": "Todas las métricas quedaron indefinidas ({{metrics}}). Los datos no sirven para este modelo.",
     "step_params_not_object": "Paso {{step_id}} ({{step_type}}): los parámetros deben ser un objeto de valores.",
     "pipeline_name_empty": "Ponle un nombre al pipeline.",
-    "pipeline_name_too_long": "El nombre del pipeline es demasiado largo. Usa como máximo {{max}} caracteres (tiene {{length}})."
+    "pipeline_name_too_long": "El nombre del pipeline es demasiado largo. Usa como máximo {{max}} caracteres (tiene {{length}}).",
+    "pipeline_changed_elsewhere": "Este pipeline se guardó en otro lugar (ahora va por la versión {{latest_version}}). Abre la última versión para seguir; guardar aquí taparía ese cambio."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

@@ -48,3 +48,52 @@ def test_a_name_of_exactly_the_limit_is_fine_and_can_be_cloned(client):  # noqa:
     cloned = client.post(f"/api/v1/pipeline-specs/{r.json()['id']}/clone", json={}, headers=headers)
     assert cloned.status_code == 201, cloned.text
     assert cloned.json()["name"].endswith("(copy)")
+
+
+def test_saving_an_old_version_with_expect_latest_is_a_coded_conflict(client):  # noqa: F811
+    headers, project_id = _bootstrap_and_project(client)
+    v1 = _create(client, headers, project_id, "Stale").json()
+    v2 = client.patch(f"/api/v1/pipeline-specs/{v1['id']}", json={"steps": []}, headers=headers)
+    assert v2.status_code == 201, v2.text
+    # Another tab still holds v1 and saves with expect_latest.
+    r = client.patch(
+        f"/api/v1/pipeline-specs/{v1['id']}",
+        json={"steps": [], "expect_latest": True},
+        headers=headers,
+    )
+    assert r.status_code == 409
+    body = r.json()
+    assert body["code"] == "pipeline_changed_elsewhere"
+    assert body["params"]["latest_id"] == v2.json()["id"]
+    # The newest one saves fine, and without the flag restoring an old one still works.
+    ok = client.patch(
+        f"/api/v1/pipeline-specs/{v2.json()['id']}",
+        json={"steps": [], "expect_latest": True},
+        headers=headers,
+    )
+    assert ok.status_code == 201
+    assert (
+        client.patch(
+            f"/api/v1/pipeline-specs/{v1['id']}", json={"steps": []}, headers=headers
+        ).status_code
+        == 201
+    )
+
+
+def test_template_names_are_checked_like_pipeline_names(client):  # noqa: F811
+    headers, ws_id, _ = __import__("test_pipeline_specs_api")._bootstrap_workspace_and_project(
+        client
+    )
+    for name, code in (("  ", "pipeline_name_empty"), ("z" * 101, "pipeline_name_too_long")):
+        r = client.post(
+            f"/api/v1/workspaces/{ws_id}/pipeline-templates",
+            json={
+                "name": name,
+                "task": "classification",
+                "steps": [],
+                "model_selection": {"mode": "single"},
+            },
+            headers=headers,
+        )
+        assert r.status_code == 422, r.text
+        assert r.json()["code"] == code

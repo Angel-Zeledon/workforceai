@@ -1504,6 +1504,8 @@ export interface PipelineSpecCreate {
  *  next version in the family; never mutates the row being patched. */
 export interface PipelineSpecUpdate {
   name?: string | null;
+  /** Refuse with `pipeline_changed_elsewhere` when this version is no longer the newest. */
+  expect_latest?: boolean;
   steps?: PipelineSpecStep[] | null;
   model_selection?: ModelSelection | null;
 }

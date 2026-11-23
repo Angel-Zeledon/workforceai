@@ -169,6 +169,7 @@
     "notFound": "No se encontró el pipeline.",
     "versionAria": "Versión",
     "unsaved": "Cambios sin guardar",
+    "openLatest": "Abrir la última versión",
     "comments": "Comentarios",
     "commentsBody": "Un hilo por pipeline, compartido por todas sus versiones.",
     "noDataSource": "Ya no hay una fuente de datos detrás del conjunto de datos de este pipeline; es posible que se haya eliminado. No podrás revisar ni entrenar hasta que vuelvas a conectar los datos.",

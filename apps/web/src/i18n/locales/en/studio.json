@@ -169,6 +169,7 @@
     "notFound": "Pipeline not found.",
     "versionAria": "Version",
     "unsaved": "Unsaved changes",
+    "openLatest": "Open the latest version",
     "comments": "Comments",
     "commentsBody": "One thread per pipeline, shared by all its versions.",
     "noDataSource": "No data source backs this pipeline’s dataset anymore — it may have been deleted. Checking and training will not work until the dataset is reconnected.",

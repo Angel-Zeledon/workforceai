@@ -168,6 +168,8 @@ export function NewExperiment() {
   const [searchParams] = useSearchParams();
   const [dataSourceId, setDataSourceId] = useState<string>(searchParams.get('dataSource') ?? '');
   const [params, setParams] = useState<ParamValues>({});
+  // Switching task drops the options set so far; say so instead of doing it silently.
+  const [droppedOptions, setDroppedOptions] = useState(false);
   const [askAI, setAskAI] = useState(false);
 
   const taskCfg = TASKS.find((x) => x.value === task)!;
@@ -328,6 +330,7 @@ export function NewExperiment() {
               onChange={(e) => {
                 const tpl = templates.data?.items.find((x) => x.id === e.target.value);
                 if (!tpl) return;
+                setDroppedOptions(false);
                 setParams(tpl.setup_params as ParamValues);
               }}
             >
@@ -378,6 +381,7 @@ export function NewExperiment() {
                   task={opt}
                   selected={task === opt.value}
                   onClick={() => {
+                    setDroppedOptions(Object.keys(params).length > 0 && opt.value !== task);
                     setTask(opt.value);
                     setParams({});
                     setTouchedFor(dataSourceId);
@@ -385,6 +389,11 @@ export function NewExperiment() {
                 />
               ))}
             </div>
+            {droppedOptions && (
+              <p role="status" data-testid="options-dropped" className="hint mt-2">
+                {t('newExperiment.optionsDropped')}
+              </p>
+            )}
             {suggestion && (
               <p data-testid="task-suggestion" className="hint mt-2">
                 {suggestion.task && suggestion.target ? (

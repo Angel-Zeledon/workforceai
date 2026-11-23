@@ -305,6 +305,7 @@ class PipelineSpecCreate(BaseModel):
 
 class PipelineSpecUpdate(BaseModel):
     name: str | None = None
+    expect_latest: bool = False
     steps: list[dict[str, Any]] | None = None
     model_selection: dict[str, Any] | None = None
 
