@@ -284,7 +284,7 @@ describe('no raw literals: results widgets', () => {
       target_column: 'churn',
       recommendations: [
         {
-          rule: 'drop_constant',
+          rule: 'drop_constant_columns',
           step: { id: 's1', type: 'drop_columns', columns: [], params: {}, enabled: true },
           reasoning: 'Column flag is constant.',
         },
@@ -310,13 +310,9 @@ describe('no raw literals: results widgets', () => {
       { wrapper },
     );
     await screen.findByText('Column flag is constant.');
-    try {
-      expectNoRawLiterals(document.body, {
-        allow: ['Drop columns', 'drop_constant', 'Column flag is constant.', 'churn'],
-      });
-    } catch (e) {
-      throw new Error('DBG ' + String((e as Error).message).replace(/\s+/g, ' ').slice(0, 600));
-    }
+    expectNoRawLiterals(document.body, {
+      allow: ['Drop columns', 'Column flag is constant.', 'churn'],
+    });
   });
 });
 
