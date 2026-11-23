@@ -671,6 +671,10 @@
     "title": "Data",
     "lead": "The dataset this pipeline learns from.",
     "change": "Use another dataset",
+    "changeBody": "The transformations belong to these columns, so this makes a copy of the pipeline (version {{version}}, the last one saved) with the dataset you choose and opens it. This pipeline stays as it is.",
+    "changeUnsaved": "Your unsaved changes are not in the copy. Save a version first to include them.",
+    "chooseDataset": "Choose a dataset",
+    "changeSubmit": "Make the copy and open it",
     "explore": "Explore it in Data",
     "rows": "Rows",
     "columns": "Columns",
@@ -702,7 +706,8 @@
     "back": "Back to results",
     "modelOf": "Model: {{model}}",
     "deployBest": "Deploy the best model",
-    "openRun": "Open this run's page"
+    "openRun": "Open this run's page",
+    "runsError": "The runs of this pipeline could not be loaded."
   },
   "deployStage": {
     "title": "Deploy",
@@ -721,7 +726,8 @@
     "newTitle": "Deploy a model",
     "noModelsTitle": "This run has no model to deploy",
     "noModelsBody": "Choose another run, or look at why its models did not finish.",
-    "goResults": "Go to Results"
+    "goResults": "Go to Results",
+    "viewerOnly": "Only project editors can deploy a model."
   },
   "draft": {
     "restored": "Restored your unsaved changes",

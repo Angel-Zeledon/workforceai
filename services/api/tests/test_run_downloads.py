@@ -142,3 +142,65 @@ def test_export_of_a_missing_file_is_gone_not_500(world: World) -> None:
         headers=world.h("editor"),
     )
     assert r.status_code == 410
+
+
+def _checked_out_while_opening(monkeypatch) -> list[int]:
+    """Connections out of the pool each time a stored file is opened for sending."""
+    from pycaret_server.db import session as sess_mod
+    from pycaret_server.storage import get_object_store
+
+    seen: list[int] = []
+    store = get_object_store()
+    real = type(store).open
+
+    def spy(self, uri):
+        seen.append(sess_mod.engine.pool.checkedout())
+        return real(self, uri)
+
+    monkeypatch.setattr(type(store), "open", spy)
+    return seen
+
+
+def test_no_connection_is_held_while_the_zip_is_sent(world: World, monkeypatch) -> None:
+    seen = _checked_out_while_opening(monkeypatch)
+    _zip(_download(world))
+    assert seen == [0, 0, 0]
+
+
+def test_no_connection_is_held_while_one_model_is_sent(world: World, monkeypatch) -> None:
+    """The proxied (object store) path of the single download."""
+    from pycaret_server.storage import get_object_store
+
+    seen = _checked_out_while_opening(monkeypatch)
+    monkeypatch.setattr(type(get_object_store()), "scheme", "s3")
+    r = world.client.get(
+        f"/api/v1/runs/{world.run}/trials/{world.ids['rf']}/download", headers=world.h("editor")
+    )
+    assert r.status_code == 200 and r.content == b"RF"
+    assert seen == [0]
+
+
+def test_archives_are_limited_per_person(world: World, monkeypatch) -> None:
+    from pycaret_server.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "rate_limit_enabled", True)
+    monkeypatch.setattr(get_settings(), "rate_limit_models_archive_user", 2)
+    assert _download(world).status_code == 200
+    assert _download(world).status_code == 200
+    blocked = _download(world)
+    assert blocked.status_code == 429 and blocked.headers["retry-after"]
+    assert _download(world, "viewer").status_code == 200
+
+
+@pytest.mark.parametrize("name", ["Модель", "模型", "año ñandú", "a/b c"])
+def test_any_pipeline_name_gives_a_valid_file_name(world: World, name: str) -> None:
+    from pycaret_server.db import Experiment
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        db.get(Experiment, world.experiment).name = name
+        db.commit()
+    r = _download(world)
+    _zip(r)
+    assert r.headers["content-disposition"].isascii()
+    assert f"_run-{world.run[:8]}_models.zip" in r.headers["content-disposition"]

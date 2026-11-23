@@ -34,6 +34,8 @@ interface DownloadsState {
   start: (spec: DownloadSpec) => Promise<boolean>;
   cancel: (key: string) => void;
   dismiss: (key: string) => void;
+  /** Sign-out: stops everything and empties the tray. */
+  reset: () => void;
 }
 
 const controllers = new Map<string, AbortController>();
@@ -91,6 +93,10 @@ export const useDownloads = create<DownloadsState>((set, get) => {
     },
     cancel: (key) => controllers.get(key)?.abort(),
     dismiss: drop,
+    reset: () => {
+      for (const c of controllers.values()) c.abort();
+      if (get().items.length > 0) set({ items: [] });
+    },
   };
 });
 

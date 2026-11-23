@@ -43,6 +43,7 @@ import {
 import { errorMessage } from '@/api/client';
 import { parseApiError } from '@/api/errors';
 import { Button } from '@/components/ui/Button';
+import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import type {
   ModelSelection,
   PipelineSpecRead,
@@ -300,6 +301,8 @@ export function PipelineStudio() {
     family: spec.data?.family_id,
     specId: spec.data?.id ?? specId,
     enabled: !readOnly,
+    // The kept copy is no longer this tab's: leaving must ask again.
+    onOtherTab: () => setDraftKept(false),
   });
   const keptDraft =
     spec.data && draftStore.current?.specId === spec.data.id ? draftStore.current : null;
@@ -422,7 +425,9 @@ export function PipelineStudio() {
   // Opened without saying which step: the one this person left it on.
   const family = spec.data?.family_id ?? null;
   const left = usePlaces(userId, projectId).places[family ?? '']?.search ?? null;
-  const restoring = !explicit && !!left && left !== searchParams.toString();
+  // ...unless something was already touched here (it would be lost).
+  const touched = useRef(false);
+  const restoring = !explicit && !!left && !touched.current && left !== searchParams.toString();
   useEffect(() => {
     if (restoring && left) setSearchParams(new URLSearchParams(left), { replace: true });
   }, [restoring, left, setSearchParams]);
@@ -665,7 +670,7 @@ export function PipelineStudio() {
   // only while nothing was changed here.
   useEffect(() => {
     if (!loaded || !spec.data || !keptDraft || hadWork.current || dirty) return;
-    if (draftIsSaved(keptDraft, spec.data)) draftStore.clear(keptDraft.specId);
+    if (draftIsSaved(keptDraft, spec.data)) draftStore.clear(keptDraft.specId, keptDraft.at);
     else applyDraft(keptDraft);
     // `draftStore` is new on every render; what it holds is in `keptDraft`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -710,7 +715,8 @@ export function PipelineStudio() {
     setValidation(null);
     setRestored(null);
     setFormKey((k) => k + 1);
-    closeStep();
+    // The open transformation may not exist any more; the step stays.
+    if (editingId) closeStep();
   }
 
   const otherDraft =
@@ -865,6 +871,8 @@ export function PipelineStudio() {
   const running = !!latestRun && (latestRun.status === 'queued' || latestRun.status === 'running');
   const runState: StageState =
     latestRun?.status === 'succeeded' ? 'done' : latestRun?.status === 'failed' ? 'problem' : 'todo';
+  // While the runs load (or failed to), nothing can be said about them.
+  const runsKnown = !!runs.data || !!executedRunId;
   const trainedRuns = sortedRuns.filter((r) => r.status === 'succeeded').length;
   const stages: Record<StageKey, StageInfo> = {
     data: {
@@ -904,7 +912,11 @@ export function PipelineStudio() {
     results: {
       state: trainedRuns > 0 ? 'done' : 'todo',
       summary:
-        trainedRuns > 0 ? t('stages.summary.results', { count: trainedRuns }) : t('stages.summary.trainFirst'),
+        trainedRuns > 0
+          ? t('stages.summary.results', { count: trainedRuns })
+          : runsKnown
+            ? t('stages.summary.trainFirst')
+            : '',
     },
     deploy: {
       state: deployments.items.length > 0 ? 'done' : 'todo',
@@ -913,7 +925,9 @@ export function PipelineStudio() {
           ? t('stages.summary.deploy', { count: deployments.items.length })
           : trainedRuns > 0
             ? t('stages.summary.notDeployed')
-            : t('stages.summary.trainFirst'),
+            : runsKnown
+              ? t('stages.summary.trainFirst')
+              : '',
     },
   };
 
@@ -966,6 +980,8 @@ export function PipelineStudio() {
     <RunLinksContext.Provider value={runLinks}>
     <div
       ref={rootRef}
+      onPointerDownCapture={() => (touched.current = true)}
+      onKeyDownCapture={() => (touched.current = true)}
       style={{ '--shell-top': `${shellTop}px` } as CSSProperties}
       className="flex pb-14 scroll-mt-[calc(var(--shell-top)+16px)] flex-col gap-4 [--pipe-top:calc(var(--shell-top)+45px)] xl:[--pipe-top:var(--shell-top)]"
     >
@@ -1042,7 +1058,7 @@ export function PipelineStudio() {
             version={otherDraft.version}
             onOpen={() => nav(editorPath(otherDraft.specId))}
             onDiscard={() => {
-              draftStore.clear(otherDraft.specId);
+              draftStore.clear(otherDraft.specId, otherDraft.at);
               setOtherDismissed(otherDraft.specId);
             }}
           />
@@ -1101,6 +1117,8 @@ export function PipelineStudio() {
                   : null
               }
               readOnly={readOnly}
+              unsaved={dirty || unfinished.size > 0}
+              onCopied={(copy) => nav(`${editorPath(copy.id)}?step=data`)}
             />
           )}
 
@@ -1340,7 +1358,19 @@ export function PipelineStudio() {
               </p>
             }
           >
-          {stage === 'results' && (
+          {(stage === 'results' || stage === 'deploy') && runs.error && !runs.data && (
+            <RetryErrorCard
+              title={t('resultsStage.runsError')}
+              error={runs.error}
+              onRetry={() => void runs.refetch()}
+            />
+          )}
+          {(stage === 'results' || stage === 'deploy') && !runsKnown && !runs.error && (
+            <p role="status" className="text-[13px] text-ink-500 dark:text-ink-400">
+              {t('editor.loading')}
+            </p>
+          )}
+          {stage === 'results' && runsKnown && (
             <PipelineResultsStage
               runs={sortedRuns}
               runId={shownRunId}
@@ -1355,9 +1385,10 @@ export function PipelineStudio() {
             />
           )}
 
-          {stage === 'deploy' && (
+          {stage === 'deploy' && runsKnown && (
             <PipelineDeployStage
               wsId={wsId}
+              readOnly={readOnly}
               runs={sortedRuns}
               runId={chosenRun ?? sortedRuns.find((r) => r.status === 'succeeded')?.id ?? null}
               onRun={chooseRun}

@@ -37,8 +37,10 @@ router = APIRouter(tags=["project-state"])
 
 #: Largest value stored under one key (a pipeline draft of hundreds of steps fits).
 MAX_STATE_BYTES = 256 * 1024
-#: Keys kept per user and project; the oldest ones make room.
+#: Drafts kept per user and project; the oldest ones make room.
 MAX_STATE_KEYS = 60
+#: Values kept per user over every project; the oldest ones make room.
+MAX_USER_KEYS = 120
 
 StateKey = Annotated[str, Path(pattern=PROJECT_STATE_KEY_PATTERN)]
 
@@ -98,7 +100,12 @@ def put_my_state(
 ) -> ProjectStateItem:
     """Store (replace) one value."""
     require_project_role(db, user, project_id, "viewer")
-    size = len(json.dumps(payload.value, separators=(",", ":")).encode("utf8"))
+    try:
+        text = json.dumps(payload.value, separators=(",", ":"), allow_nan=False)
+    except ValueError as exc:
+        # NaN / Infinity are not JSON: Postgres would refuse them.
+        raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)) from exc
+    size = len(text.encode("utf8"))
     if size > MAX_STATE_BYTES:
         raise ApiError(
             status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
@@ -135,8 +142,16 @@ def _write(
 
 
 def _evict(db: Session, user: User, project_id: str) -> None:
-    """Keep the newest :data:`MAX_STATE_KEYS` values (old drafts make room)."""
-    stale = db.scalars(
+    """Old drafts (and, over every project, old values) make room for the newest."""
+    stale = list(
+        db.scalars(
+            select(UserProjectState.id)
+            .where(UserProjectState.user_id == user.id)
+            .order_by(UserProjectState.updated_at.desc(), UserProjectState.id)
+            .offset(MAX_USER_KEYS)
+        ).all()
+    )
+    stale += db.scalars(
         select(UserProjectState.id)
         .where(
             UserProjectState.user_id == user.id,

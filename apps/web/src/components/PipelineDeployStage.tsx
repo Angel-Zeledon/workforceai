@@ -24,6 +24,8 @@ import { useRunResults } from '@/pages/useRunResults';
 
 export interface PipelineDeployStageProps {
   wsId: string;
+  /** Viewers see the endpoints, not the form. */
+  readOnly: boolean;
   runs: readonly Run[];
   runId: string | null;
   onRun: (runId: string) => void;
@@ -37,6 +39,7 @@ export interface PipelineDeployStageProps {
 
 export function PipelineDeployStage({
   wsId,
+  readOnly,
   runs,
   runId,
   onRun,
@@ -92,7 +95,13 @@ export function PipelineDeployStage({
           </ul>
         )}
       </div>
-      <DeployForm key={runId} runs={runs} runId={runId} onRun={onRun} onGo={onGo} trialId={trialId} />
+      {readOnly ? (
+        <p role="note" className="text-[13px] text-ink-600 dark:text-ink-300">
+          {t('deployStage.viewerOnly')}
+        </p>
+      ) : (
+        <DeployForm key={runId} runs={runs} runId={runId} onRun={onRun} onGo={onGo} trialId={trialId} />
+      )}
     </section>
   );
 }

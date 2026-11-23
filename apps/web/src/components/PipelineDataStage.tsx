@@ -40,6 +40,10 @@ export interface PipelineDataStageProps {
   /** The full exploration page of this dataset (leaves the pipeline). */
   exploreHref: string | null;
   readOnly: boolean;
+  /** Edits on screen that are not in the saved version. */
+  unsaved: boolean;
+  /** Opens the copy that uses the other dataset. */
+  onCopied: (copy: PipelineSpecRead) => void;
 }
 
 export function PipelineDataStage({
@@ -53,6 +57,8 @@ export function PipelineDataStage({
   isForecast,
   exploreHref,
   readOnly,
+  unsaved,
+  onCopied,
 }: PipelineDataStageProps) {
   const { t } = useTranslation('studio');
   const { t: td } = useTranslation('data');
@@ -224,6 +230,9 @@ export function PipelineDataStage({
         wsId={wsId}
         projectId={projectId}
         onClose={() => setChanging(false)}
+        otherDataset
+        unsaved={unsaved}
+        onCreated={onCopied}
       />
     </section>
   );

@@ -31,6 +31,7 @@ from pycaret_server.config import get_settings
 from pycaret_server.db import Experiment, Run, Trial, get_db
 from pycaret_server.errors import ApiError
 from pycaret_server.llm.language import request_language
+from pycaret_server.ratelimit import enforce_limit
 from pycaret_server.storage import get_object_store
 
 _log = logging.getLogger(__name__)
@@ -54,7 +55,8 @@ class _Entry:
 
 
 def _safe(text: str, fallback: str = "model") -> str:
-    out = "".join(c if c.isalnum() or c in "-_" else "_" for c in text).strip("_")
+    # ASCII only: the name also goes in a response header.
+    out = "".join(c if (c.isascii() and c.isalnum()) or c in "-_" else "_" for c in text).strip("_")
     return out[:60] or fallback
 
 
@@ -240,20 +242,16 @@ def _stream_zip(texts: dict[str, str], files: list[tuple[str, str, int]]) -> Ite
     """The archive in chunks, one model file after another."""
     store = get_object_store()
     sink = _Sink()
-    with zipfile.ZipFile(sink, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
+    # Deflate rather than store (some readers cannot skip a streamed stored
+    # entry), at the cheapest level: pickles barely shrink.
+    with zipfile.ZipFile(sink, "w", zipfile.ZIP_DEFLATED, allowZip64=True, compresslevel=1) as zf:
         for name, text in texts.items():
             zf.writestr(name, text)
         yield sink.drain()
         for arcname, uri, size in files:
-            info = zipfile.ZipInfo(arcname)
-            # Not ZIP_STORED: some readers cannot skip a streamed stored entry.
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
-            # ``file_size`` is only a hint here: it decides on zip64 headers.
-            info.file_size = size
             src: BinaryIO = store.open(uri)
             try:
-                with zf.open(info, "w", force_zip64=size >= 2**31 - 1) as dst:
+                with zf.open(arcname, "w", force_zip64=size >= 2**30) as dst:
                     while chunk := src.read(_CHUNK):
                         dst.write(chunk)
                         yield sink.drain()
@@ -273,6 +271,15 @@ def download_models(
 ) -> StreamingResponse:
     """Zip of the picked models of a run (all of them without ``trial_id``)."""
     run, experiment, _project = require_run_role(db, user, run_id, "viewer")
+    settings = get_settings()
+    # Each archive costs a CPU core while it lasts.
+    enforce_limit(
+        request,
+        "models-archive",
+        user.id,
+        settings.rate_limit_models_archive_user,
+        settings.rate_limit_models_archive_window_seconds,
+    )
     trials = list(
         db.scalars(
             select(Trial)
@@ -297,7 +304,7 @@ def download_models(
         for name, t in files
     ]
     total = sum(size for _n, _u, size in sized)
-    limit = get_settings().model_archive_max_bytes
+    limit = settings.model_archive_max_bytes
     if total > limit or len(files) > MAX_ARCHIVE_MODELS:
         raise ApiError(
             status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
@@ -314,6 +321,9 @@ def download_models(
         "requirements.txt": _requirements(),
     }
     filename = f"{_safe(name, 'models')}_run-{run.id[:8]}_models.zip"
+    # Everything left is plain values: the connection must not stay out of the
+    # pool for a download that can take minutes.
+    db.close()
     return StreamingResponse(
         _stream_zip(texts, sized),
         media_type="application/zip",

@@ -1,12 +1,14 @@
 /** Unsaved pipeline edits survive leaving and coming back, and never hide a newer version. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { configure, render, screen, waitFor, within } from '@testing-library/react';
+import { act, configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PipelineSpecRead } from '@/api/types';
 import { resetPlaces } from '@/nav/pipelinePlaces';
 import { useAuthStore } from '@/state/auth';
+import { runBeforeSignOut } from '@/state/beforeSignOut';
+import { clearUserStorage } from '@/state/session';
 import { PipelineStudio } from './PipelineStudio';
 
 vi.setConfig({ testTimeout: 40_000 });
@@ -210,6 +212,63 @@ describe('pipeline drafts', () => {
     await waitFor(() => expect(unsaved()).not.toBeInTheDocument());
     expect(keptDrafts()).toEqual([]);
     expect(screen.queryByTestId('draft-restored')).not.toBeInTheDocument();
+  });
+
+  const draftKey = 'mlflow.draft.v1:u1:fam:v3';
+  /** What another tab of the same browser does to the draft. */
+  const otherTabWrites = (at: number) => {
+    localStorage.setItem(draftKey, JSON.stringify({ ...remoteDraft('v3', 3, at).value }));
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: draftKey }));
+    });
+  };
+
+  it('two tabs: once another tab writes the draft, leaving asks again until this tab keeps its own', async () => {
+    const { user } = open('v3');
+    await choose(user, 'age');
+    await waitFor(() => expect(unsaved()).toBeInTheDocument());
+    otherTabWrites(Date.now() + 1000);
+    await user.click(screen.getByText('elsewhere'));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('another page')).not.toBeInTheDocument();
+    await choose(user, 'fare');
+    await waitFor(() => expect(localStorage.getItem(draftKey)).toContain('"age"'));
+    await user.click(screen.getByText('elsewhere'));
+    expect(await screen.findByText('another page')).toBeInTheDocument();
+  });
+
+  it('two tabs: discarding here keeps what another tab wrote later', async () => {
+    const first = open('v3');
+    await choose(first.user, 'age');
+    await waitFor(() => expect(keptDrafts()).toHaveLength(1));
+    first.view.unmount();
+    const { user } = open('v3');
+    const banner = await screen.findByTestId('draft-restored');
+    otherTabWrites(Date.now() + 1000);
+    state.remove.mockClear();
+    await user.click(within(banner).getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(unsaved()).not.toBeInTheDocument());
+    expect(localStorage.getItem(draftKey)).toContain('"fare"');
+    expect(state.remove).not.toHaveBeenCalled();
+  });
+
+  it('Discard keeps the step one is on', async () => {
+    state.list.mockResolvedValue([remoteDraft('v3', 3, 5)]);
+    const { user } = open('v3?step=models');
+    await user.click(within(await screen.findByTestId('draft-restored')).getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(unsaved()).not.toBeInTheDocument());
+    expect(screen.getByTestId('stage-models')).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('signing out sends what is waiting and then wipes this browser', async () => {
+    const { user, view } = open('v3');
+    await choose(user, 'age');
+    await waitFor(() => expect(keptDrafts()).toHaveLength(1));
+    await runBeforeSignOut();
+    expect(state.put).toHaveBeenCalledWith('p', 'draft:fam:v3', expect.objectContaining({ specId: 'v3' }));
+    view.unmount();
+    clearUserStorage();
+    expect(Object.keys(localStorage).filter((k) => /^mlflow\.(draft|pipelines)/.test(k))).toEqual([]);
   });
 
   it('a broken stored draft is ignored', async () => {

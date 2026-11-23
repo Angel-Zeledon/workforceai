@@ -157,6 +157,11 @@ export function usePlaces(userId: string | null | undefined, projectId: string):
   return useSyncExternalStore(subscribe, () => readPlaces(userId, projectId));
 }
 
+/** Sign-out: nothing of the previous person stays in this tab. */
+export function forgetPlacesInMemory(): void {
+  memories.clear();
+}
+
 /** Tests: forget what this tab holds in memory (storage stays). */
 export function resetPlaces(): void {
   memories.clear();

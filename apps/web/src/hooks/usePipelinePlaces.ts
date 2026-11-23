@@ -13,6 +13,7 @@ import { useQuery } from '@tanstack/react-query';
 import { projectStateApi } from '@/api/projectState';
 import { mergeIntoPlaces, parsePlaces, readPlaces, setPlacesChangeHandler } from '@/nav/pipelinePlaces';
 import { useAuthStore } from '@/state/auth';
+import { beforeSignOut } from '@/state/beforeSignOut';
 
 const KEY = 'pipelines';
 export const PLACES_SAVE_DELAY_MS = 1200;
@@ -41,18 +42,23 @@ export function usePipelinePlacesSync(projectId: string | undefined): void {
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
       const uid = user.current;
+      const sent: Promise<unknown>[] = [];
       for (const id of [...dirty.current]) {
         if (!uid || !readOnce.current.has(`${uid}:${id}`)) continue;
         dirty.current.delete(id);
-        projectStateApi.put(id, KEY, readPlaces(uid, id)).catch(() => {
-          // Offline or refused: the next change tries again.
-          dirty.current.add(id);
-        });
+        sent.push(
+          projectStateApi.put(id, KEY, readPlaces(uid, id)).catch(() => {
+            // Offline or refused: the next change tries again.
+            dirty.current.add(id);
+          }),
+        );
       }
+      return Promise.all(sent);
     };
+    const off = beforeSignOut(flush);
     const schedule = () => {
       if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(flush, PLACES_SAVE_DELAY_MS);
+      timer.current = setTimeout(() => void flush(), PLACES_SAVE_DELAY_MS);
     };
     setPlacesChangeHandler((uid, id) => {
       if (uid !== user.current) return;
@@ -60,11 +66,12 @@ export function usePipelinePlacesSync(projectId: string | undefined): void {
       schedule();
     });
     const onHide = () => {
-      if (document.visibilityState === 'hidden') flush();
+      if (document.visibilityState === 'hidden') void flush();
     };
     document.addEventListener('visibilitychange', onHide);
     return () => {
       document.removeEventListener('visibilitychange', onHide);
+      off();
       setPlacesChangeHandler(null);
       if (timer.current) clearTimeout(timer.current);
     };

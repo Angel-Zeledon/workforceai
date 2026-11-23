@@ -13,6 +13,7 @@ import { StageBlocked } from '@/components/StageBlocked';
 import { StageHeading } from '@/components/StageHeading';
 import type { StageKey } from '@/components/stageBar.helpers';
 import { Button } from '@/components/ui/Button';
+import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { Tabs, type TabItem } from '@/components/ui/Tabs';
 import { useRunLinks } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
@@ -97,6 +98,20 @@ function RunResultsBody({
     );
   }
 
+  if (run.isError && !run.data) {
+    return (
+      <>
+        <StageHeading id="results-stage-title" title={t('resultsStage.title')} lead={t('resultsStage.lead')}>
+          <PipelineRunPicker runs={runs} runId={runId} onRun={onRun} />
+        </StageHeading>
+        <RetryErrorCard
+          title={t('resultsStage.runsError')}
+          error={run.error}
+          onRetry={() => void run.refetch()}
+        />
+      </>
+    );
+  }
   const previous = runs.find((r) => r.id !== runId && r.status === 'succeeded')?.id ?? null;
   return (
     <>

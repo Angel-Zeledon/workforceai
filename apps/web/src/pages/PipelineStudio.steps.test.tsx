@@ -1,17 +1,24 @@
 /** The whole pipeline in one page: its six steps, in place, and coming back to where one was. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PipelineSpecRead } from '@/api/types';
-import { resetPlaces } from '@/nav/pipelinePlaces';
+import { mergeIntoPlaces, resetPlaces } from '@/nav/pipelinePlaces';
 import { useAuthStore } from '@/state/auth';
 import { PipelineStudio } from './PipelineStudio';
 
 vi.setConfig({ testTimeout: 40_000 });
 
-const api = vi.hoisted(() => ({ runs: vi.fn(), run: vi.fn(), trials: vi.fn(), deployments: vi.fn() }));
+const api = vi.hoisted(() => ({
+  runs: vi.fn(),
+  run: vi.fn(),
+  trials: vi.fn(),
+  deployments: vi.fn(),
+  clone: vi.fn(),
+  access: vi.fn(),
+}));
 vi.mock('@/api/projectState', () => ({
   projectStateApi: { list: async () => [], get: async () => ({ value: null }), put: async () => ({}), remove: async () => undefined },
 }));
@@ -20,14 +27,20 @@ vi.mock('@/api/endpoints', () => ({
     get: () => Promise.resolve(SPEC),
     versions: () => Promise.resolve([SPEC]),
     recommendationDismissals: () => Promise.resolve({ rules: [] }),
+    clone: api.clone,
   },
-  projectMembersApi: { access: () => Promise.resolve({ can_edit: true, can_manage: true }) },
+  projectMembersApi: { access: api.access },
+  datasetsApi: { list: () => Promise.resolve([{ id: 'dv9', version: 1 }]), refresh: () => Promise.resolve({ id: 'dv9' }) },
   experimentsApi: { get: () => Promise.resolve({ id: 'exp', name: 'pipeline-studio:P', task: 'classification', target: 'y' }) },
   pipelineStepsApi: { catalog: () => Promise.resolve([]) },
   describeApi: { models: () => Promise.resolve([]), metrics: () => Promise.resolve([]) },
   dataSourcesApi: {
     get: () => Promise.resolve({ id: 'src', name: 'd.csv' }),
-    list: () => Promise.resolve([]),
+    list: () =>
+      Promise.resolve([
+        { id: 'src', name: 'd.csv', kind: 'csv_upload' },
+        { id: 'src2', name: 'other.csv', kind: 'csv_upload' },
+      ]),
     profile: () => Promise.resolve(PROFILE),
     recommendations: () => Promise.resolve({ recommendations: [] }),
   },
@@ -167,6 +180,8 @@ beforeEach(() => {
     Promise.resolve({ run_id: id, items: id === 'new' ? [trial('lr', 0.9), trial('nb', 0.8)] : [trial('dt', 0.7)] }),
   );
   api.deployments.mockResolvedValue([]);
+  api.clone.mockResolvedValue({ ...SPEC, id: 'copy', family_id: 'fam2' });
+  api.access.mockResolvedValue({ can_edit: true, can_manage: true });
 });
 
 describe('the pipeline page', () => {
@@ -205,7 +220,46 @@ describe('the pipeline page', () => {
       '/workspaces/w/datasets/src/profile?project=p',
     );
     await user.click(screen.getByRole('button', { name: 'Use another dataset' }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('copy of the pipeline (version 1, the last one saved)');
+    const make = within(dialog).getByRole('button', { name: 'Make the copy and open it' });
+    expect(make).toBeDisabled();
+    const select = within(dialog).getByRole('combobox');
+    await within(select).findByRole('option', { name: 'other.csv' });
+    // The dataset in use is not offered.
+    expect(within(select).queryByRole('option', { name: 'd.csv' })).not.toBeInTheDocument();
+    await user.selectOptions(select, 'src2');
+    await user.click(make);
+    await waitFor(() => expect(where()).toBe('/workspaces/w/projects/p/pipeline-studio/copy?step=data'));
+    expect(api.clone).toHaveBeenCalledWith('spec', expect.objectContaining({ dataset_id: 'dv9' }));
+  });
+
+  it('the runs failing to load is said in Results and Deploy, with Retry', async () => {
+    api.runs.mockRejectedValueOnce(new Error('boom'));
+    const user = open('?step=results');
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
+    expect(screen.queryByTestId('stage-blocked')).not.toBeInTheDocument();
+    expect(await step('results')).not.toHaveTextContent('Train first');
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('link', { name: 'lr' })).toBeInTheDocument();
+  });
+
+  it('viewers see the endpoints but not the deploy form', async () => {
+    api.access.mockResolvedValue({ can_edit: false, can_manage: false });
+    open('?step=deploy');
+    expect(await screen.findByText('Only project editors can deploy a model.')).toBeInTheDocument();
+    expect(screen.queryByText(/deploy form/)).not.toBeInTheDocument();
+  });
+
+  it('what another device left does not move the page once it was touched', async () => {
+    const user = open();
+    await screen.findByTestId('stage-list');
+    await user.click(await screen.findByRole('heading', { name: 'What to do with each column' }));
+    act(() =>
+      mergeIntoPlaces('u1', 'p', { v: 1, places: { fam: { search: 'step=results', at: Date.now() + 1000 } } }),
+    );
+    expect(await step('columns')).toHaveAttribute('aria-current', 'page');
+    expect(where()).toBe(BASE);
   });
 
   it('Train shows the training of a run; Results shows its models; the run is shared', async () => {

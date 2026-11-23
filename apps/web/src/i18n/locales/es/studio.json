@@ -671,6 +671,10 @@
     "title": "Datos",
     "lead": "Los datos de los que aprende este pipeline.",
     "change": "Usar otros datos",
+    "changeBody": "Las transformaciones son de estas columnas, así que se crea una copia del pipeline (versión {{version}}, la última guardada) con los datos que elijas y se abre. Este pipeline queda igual.",
+    "changeUnsaved": "Tus cambios sin guardar no van en la copia. Guarda antes una versión para incluirlos.",
+    "chooseDataset": "Elige los datos",
+    "changeSubmit": "Crear la copia y abrirla",
     "explore": "Explorarlos en Datos",
     "rows": "Filas",
     "columns": "Columnas",
@@ -702,7 +706,8 @@
     "back": "Volver a los resultados",
     "modelOf": "Modelo: {{model}}",
     "deployBest": "Desplegar el mejor modelo",
-    "openRun": "Abrir la página de esta ejecución"
+    "openRun": "Abrir la página de esta ejecución",
+    "runsError": "No se pudieron cargar las ejecuciones de este pipeline."
   },
   "deployStage": {
     "title": "Desplegar",
@@ -721,7 +726,8 @@
     "newTitle": "Desplegar un modelo",
     "noModelsTitle": "Esta ejecución no tiene modelos para desplegar",
     "noModelsBody": "Elige otra ejecución, o mira por qué no terminaron sus modelos.",
-    "goResults": "Ir a Resultados"
+    "goResults": "Ir a Resultados",
+    "viewerOnly": "Solo los editores del proyecto pueden desplegar un modelo."
   },
   "draft": {
     "restored": "Recuperamos tus cambios sin guardar",

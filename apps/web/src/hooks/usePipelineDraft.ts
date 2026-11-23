@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { projectStateApi, type ProjectStateItem } from '@/api/projectState';
 import type { ModelSelection, PipelineSpecStep } from '@/api/types';
+import { beforeSignOut } from '@/state/beforeSignOut';
 
 export interface PipelineDraft {
   v: 1;
@@ -93,8 +94,11 @@ export interface PipelineDraftStore {
   settled: boolean;
   /** Keeps a draft; true when this browser could store it. */
   save: (draft: PipelineDraft) => boolean;
-  /** Forgets a version's draft everywhere. */
-  clear: (specId: string) => void;
+  /**
+   * Forgets a version's draft, unless another tab has written a newer one
+   * since. `at` says which draft is meant (default: the one this tab wrote).
+   */
+  clear: (specId: string, at?: number) => void;
 }
 
 export function usePipelineDraft({
@@ -103,12 +107,15 @@ export function usePipelineDraft({
   family,
   specId,
   enabled,
+  onOtherTab,
 }: {
   userId: string | null;
   projectId: string;
   family: string | undefined;
   specId: string;
   enabled: boolean;
+  /** Another tab wrote or removed this version's draft in this browser. */
+  onOtherTab?: () => void;
 }): PipelineDraftStore {
   const qc = useQueryClient();
   const on = enabled && !!userId && !!family && !!projectId;
@@ -126,10 +133,13 @@ export function usePipelineDraft({
 
   const pending = useRef(new Map<string, { draft: PipelineDraft; timer: ReturnType<typeof setTimeout> }>());
 
+  /** `at` of the draft this tab wrote last, by version. */
+  const wrote = useRef(new Map<string, number>());
+
   const send = useCallback(
-    (draft: PipelineDraft) => {
-      if (!family) return;
-      projectStateApi
+    (draft: PipelineDraft): Promise<unknown> => {
+      if (!family) return Promise.resolve();
+      return projectStateApi
         .put(projectId, stateKey(family, draft.specId), draft)
         .catch(() => undefined); // the browser's copy stays
     },
@@ -146,6 +156,7 @@ export function usePipelineDraft({
         send(draft);
       }, DRAFT_SAVE_DELAY_MS);
       pending.current.set(draft.specId, { draft, timer });
+      wrote.current.set(draft.specId, draft.at);
       try {
         localStorage.setItem(localKey(userId, family, draft.specId), JSON.stringify(draft));
         return true;
@@ -157,8 +168,12 @@ export function usePipelineDraft({
   );
 
   const clear = useCallback(
-    (id: string) => {
+    (id: string, at?: number) => {
       if (!userId || !family) return;
+      const stored = readLocal(localKey(userId, family, id));
+      // Another tab's work: not this tab's to throw away.
+      if (stored && stored.at !== (at ?? wrote.current.get(id))) return;
+      wrote.current.delete(id);
       const waiting = pending.current.get(id);
       if (waiting) clearTimeout(waiting.timer);
       pending.current.delete(id);
@@ -178,23 +193,39 @@ export function usePipelineDraft({
     [userId, family, projectId, qc, queryKey],
   );
 
-  // Leaving the editor (or hiding the tab) sends what is waiting.
+  const otherTab = useRef(onOtherTab);
+  otherTab.current = onOtherTab;
+  useEffect(() => {
+    if (!on || !userId || !family) return;
+    const key = localKey(userId, family, specId);
+    // Fired only by other tabs.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === key) otherTab.current?.();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [on, userId, family, specId]);
+
+  // Leaving the editor (or hiding the tab, or signing out) sends what is waiting.
   useEffect(() => {
     const waiting = pending.current;
-    const flush = () => {
-      for (const [id, { draft, timer }] of [...waiting]) {
-        clearTimeout(timer);
-        waiting.delete(id);
-        send(draft);
-      }
-    };
+    const flush = () =>
+      Promise.all(
+        [...waiting].map(([id, { draft, timer }]) => {
+          clearTimeout(timer);
+          waiting.delete(id);
+          return send(draft);
+        }),
+      );
+    const off = beforeSignOut(flush);
     const onHide = () => {
-      if (document.visibilityState === 'hidden') flush();
+      if (document.visibilityState === 'hidden') void flush();
     };
     document.addEventListener('visibilitychange', onHide);
     return () => {
       document.removeEventListener('visibilitychange', onHide);
-      flush();
+      off();
+      void flush();
     };
   }, [send]);
 
