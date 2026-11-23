@@ -246,6 +246,23 @@ class _LegacyShim:
         return None
 
 
+def round_metrics(df: pd.DataFrame, digits: int = 4) -> pd.DataFrame:
+    """``df.round(digits)`` that keeps ``digits`` significant figures of small values.
+
+    A target measured in thousandths has errors in hundred-thousandths; plain
+    rounding shows every model as perfect (0.0) and ranks them at random.
+    """
+
+    def one(v: Any) -> Any:
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v:
+            return v
+        if v != 0 and abs(v) < 10 ** -(digits - 2):
+            return float(f"{v:.{digits}g}")
+        return round(v, digits)
+
+    return df.map(one)
+
+
 def _nothing_varies(frame: pd.DataFrame) -> bool:
     """No column left, or every one holds a single value: nothing to learn from."""
     return all(frame[c].nunique(dropna=False) <= 1 for c in frame.columns)
@@ -2042,7 +2059,7 @@ class Experiment(BaseEstimator):
         # (if any ever sneak in) don't break the mean call.
         df.loc["Mean"] = df.mean(numeric_only=True)
         df.loc["Std"] = df.std(numeric_only=True)
-        return df.round(round_)
+        return round_metrics(df, round_)
 
     def predict_model(
         self,

@@ -92,3 +92,25 @@ def test_seasonal_models_say_they_need_a_season(model):
     with pytest.raises(ConfigurationError) as ei:
         exp.create_model(model)
     assert ei.value.code == "model_needs_season"
+
+
+def test_small_errors_are_not_rounded_to_zero():
+    from pycaret.core.experiment import round_metrics
+
+    df = pd.DataFrame({"MAE": [0.0000123456, 12.34567, 0.0, np.nan], "n": [1, 2, 3, 4]})
+    out = round_metrics(df, 4)
+    assert out["MAE"].tolist()[:3] == [1.235e-05, 12.3457, 0.0]
+    assert np.isnan(out["MAE"].iloc[3])
+
+
+def test_a_forecaster_that_fails_every_window_says_why():
+    y = _series()
+    exp = TimeSeriesExperiment(target="y", fh=3, fold=2, session_id=1).fit(y)
+    from sktime.forecasting.naive import NaiveForecaster
+
+    class Broken(NaiveForecaster):
+        def _predict(self, fh, X=None):  # noqa: N803
+            raise ValueError("broken: cannot look ahead")
+
+    res = exp.create_model(Broken())
+    assert res.warnings and res.warnings[0]["code"] == "cv_folds_failed"

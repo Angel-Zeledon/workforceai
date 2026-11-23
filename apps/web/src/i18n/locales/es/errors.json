@@ -583,7 +583,9 @@
     "model_params_incompatible": "Estos ajustes no se pueden combinar: {{reason}}. Cambia alguno o pon el algoritmo en Automático.",
     "model_nothing_to_learn": "Este algoritmo no encontró nada que aprender en estas columnas. Añade columnas relacionadas con el objetivo u otro algoritmo.",
     "model_training_failed": "Este algoritmo no pudo aprender de estos datos. Prueba otros; los demás de esta ejecución no se ven afectados. Detalle: {{reason}}",
-    "model_needs_season": "Este algoritmo repite la última temporada y esta serie no muestra ninguna. Usa otro o indica tú la duración de la temporada."
+    "model_needs_season": "Este algoritmo repite la última temporada y esta serie no muestra ninguna. Usa otro o indica tú la duración de la temporada.",
+    "data_target_too_small": "El objetivo '{{target}}' tiene valores demasiado pequeños para medir el error. Exprésalo en unidades menores.",
+    "ts_target_too_small": "La serie '{{target}}' tiene valores demasiado pequeños para medir el error. Exprésala en unidades menores."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",
@@ -650,5 +652,65 @@
     "result_forecast_extreme": "El pronóstico se sale mucho de todo lo que hizo la serie. No lo uses sin revisarlo.",
     "result_constant_series": "La serie nunca cambia, así que un resultado perfecto no dice nada.",
     "model_needs_season": "Repite la última temporada y esta serie no muestra ninguna."
+  },
+  "preflight": {
+    "title": "Comprobación con tus datos",
+    "lead": "Lo que encontramos al probar estos ajustes con el conjunto de datos, antes de entrenar.",
+    "checking": "Comprobando estos ajustes con tus datos…",
+    "failed": "No se pudo hacer la comprobación: {{reason}}",
+    "retry": "Reintentar",
+    "clean_one": "Comprobado con {{count}} fila: sin problemas.",
+    "clean_other": "Comprobado con {{count}} filas: sin problemas.",
+    "groups": {
+      "block_one": "{{count}} problema impide entrenar",
+      "block_other": "{{count}} problemas impiden entrenar",
+      "model_one": "{{count}} algoritmo no funcionará aquí",
+      "model_other": "{{count}} problemas con los algoritmos",
+      "warning_one": "{{count}} cosa que conviene saber",
+      "warning_other": "{{count}} cosas que conviene saber"
+    },
+    "more_one": "Ver {{count}} más",
+    "more_other": "Ver {{count}} más",
+    "fixFirst_one": "Resuelve el problema de arriba para entrenar.",
+    "fixFirst_other": "Resuelve los {{count}} problemas de arriba para entrenar.",
+    "fixes": {
+      "set_folds": "Usar {{fold}} particiones",
+      "set_forecast_folds": "Usar {{fold}} particiones",
+      "set_horizon": "Pronosticar {{fh}} periodos",
+      "set_date_column": "Usar '{{column}}' como fecha",
+      "clear_date_column": "Detectar la columna de fecha",
+      "set_duplicates": "Unirlas ({{rule}})",
+      "drop_bad_dates_one": "Excluir {{count}} fila",
+      "drop_bad_dates_other": "Excluir {{count}} filas",
+      "drop_rare_classes_one": "Excluir {{count}} fila ({{classes}})",
+      "drop_rare_classes_other": "Excluir {{count}} filas ({{classes}})",
+      "clear_groups": "Desactivar los grupos",
+      "remove_model": "Quitar este algoritmo",
+      "reset_params": "Poner en Automático",
+      "set_param": "Usar {{param}} = {{value}}",
+      "drop_columns_one": "Quitar la columna {{columns}}",
+      "drop_columns_other": "Quitar {{count}} columnas",
+      "remove_step": "Quitar el paso",
+      "open_step": "Abrir el paso",
+      "go_models": "Elegir algoritmos",
+      "go_steps": "Ver las columnas",
+      "switch_task": "Elegir {{task}}"
+    },
+    "rules": {
+      "mean": "promedio",
+      "sum": "suma",
+      "last": "último valor"
+    },
+    "tasks": {
+      "classification": "Clasificación",
+      "regression": "Regresión",
+      "clustering": "Agrupación",
+      "anomaly": "Detección de anomalías",
+      "time_series": "Pronóstico"
+    },
+    "trialWarnings_one": "{{count}} advertencia",
+    "trialWarnings_other": "{{count}} advertencias",
+    "trialWarningsAria_one": "{{count}} advertencia sobre {{model}}",
+    "trialWarningsAria_other": "{{count}} advertencias sobre {{model}}"
   }
 }

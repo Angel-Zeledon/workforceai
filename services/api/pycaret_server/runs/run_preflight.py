@@ -296,6 +296,7 @@ def _data_fixes(e: ApiError, df: pd.DataFrame, target: str, task: str) -> list[F
         "data_target_single_value",
         "data_target_all_missing",
         "data_target_too_large",
+        "data_target_too_small",
     ):
         return [_fix("pick_target")]
     if code in ("data_too_few_rows", "data_too_few_rows_unsupervised"):

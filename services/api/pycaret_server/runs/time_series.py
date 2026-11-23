@@ -188,6 +188,12 @@ def numeric_target(y: pd.Series, target: str) -> tuple[pd.Series, list[dict[str,
             code="ts_target_too_large",
             target=target,
         )
+    if 0 < float(y.abs().max()) < 1 / LARGEST_VALUE:
+        raise TimeSeriesDataError(
+            f"The series {target!r} has values too small to compute errors with.",
+            code="ts_target_too_small",
+            target=target,
+        )
     return y, notes
 
 

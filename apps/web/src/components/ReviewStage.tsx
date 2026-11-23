@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import type { PipelineSpecStep } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { buttonClass } from '@/components/ui/buttonStyles';
+import { usePreflightStore } from './preflight/preflightStore';
 import type { StageKey } from './stageBar.helpers';
 import type { OpText } from './useOpText';
 
@@ -39,6 +40,8 @@ export interface ReviewStageProps {
   onGo: (stage: StageKey) => void;
   onOpenStep: (stepId: string) => void;
   resultsHref: string | null;
+  /** The check on the real data (`PreflightPanel`). */
+  preflight?: ReactNode;
   children?: ReactNode;
 }
 
@@ -62,9 +65,12 @@ export function ReviewStage({
   onGo,
   onOpenStep,
   resultsHref,
+  preflight,
   children,
 }: ReviewStageProps) {
   const { t } = useTranslation('studio');
+  const { t: tErrors } = useTranslation('errors');
+  const refused = usePreflightStore((s) => s.blocks);
   const active = steps.filter((s) => s.enabled);
   const bad = steps.map((s, i) => ({ s, i })).filter(({ s }) => problems[s.id]);
   return (
@@ -166,6 +172,7 @@ export function ReviewStage({
           {t('reviewStage.valid', { count: validColumns })}
         </p>
       )}
+      {preflight}
       {checkError && <p className="error mt-3 !text-[13px]">{checkError}</p>}
       {trainError && (
         <p role="alert" className="error mt-3 !text-[13px]">
@@ -178,8 +185,8 @@ export function ReviewStage({
           variant="primary"
           icon={Play}
           className="!px-5 !py-2.5 !text-[14px]"
-          disabled={training || blocker !== null}
-          aria-describedby={blocker ? 'train-blocker' : undefined}
+          disabled={training || blocker !== null || refused > 0}
+          aria-describedby={blocker ? 'train-blocker' : refused > 0 ? 'train-refused' : undefined}
           onClick={onTrain}
         >
           {training ? t('reviewStage.starting') : t('reviewStage.train', { count: models.length })}
@@ -193,6 +200,11 @@ export function ReviewStage({
           </Link>
         )}
       </div>
+      {!blocker && refused > 0 && (
+        <p id="train-refused" className="mt-2 text-[13px] text-ink-600 dark:text-ink-300">
+          {tErrors('preflight.fixFirst', { count: refused })}
+        </p>
+      )}
       {blocker ? (
         <p id="train-blocker" className="mt-2 text-[13px] text-ink-600 dark:text-ink-300">
           {blocker}{' '}

@@ -171,6 +171,15 @@ export function errorMessage(err: unknown): string {
   return l.details && l.details !== l.message ? `${l.message} (${l.details})` : l.message;
 }
 
+/** The sentence of a note / preflight warning (`errors:notes.*`), or null when this build has none. */
+export function noteText(
+  code: string,
+  params: Record<string, unknown> | null | undefined,
+): string | null {
+  if (!i18n.exists(`errors:notes.${code}`)) return null;
+  return i18n.t(`errors:notes.${code}` as 'errors:status.default', interpolable(params ?? {}));
+}
+
 /** The repairs and caveats the worker recorded for a trial (`params._notes`), each as a sentence. */
 export function trialNotes(params: Record<string, unknown> | null | undefined): string[] {
   const raw = params?._notes;

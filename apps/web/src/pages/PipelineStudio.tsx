@@ -70,6 +70,7 @@ import {
   toggleEnabled,
 } from '@/components/PipelineStudio.helpers';
 import { PipelineStudioRunStatus } from '@/components/PipelineStudioRunStatus';
+import { PreflightPanel } from '@/components/preflight/PreflightPanel';
 import { RecommendationsPanel } from '@/components/RecommendationsPanel';
 import { ReviewStage } from '@/components/ReviewStage';
 import { StageList, StageNav, StageTabs } from '@/components/StageBar';
@@ -651,6 +652,25 @@ export function PipelineStudio() {
     return out;
   }, [validation, profile.data, steps, profileColumns, catalogById, ctx, problemText]);
 
+  const preflightProps = {
+    specId,
+    projectId,
+    dataSourceId,
+    name: spec.data?.name ?? '',
+    datasetId: spec.data?.dataset_id,
+    target: target ?? null,
+    steps: effectiveSteps,
+    selection: modelSelection,
+    newStepId,
+    modelName: (id: string) => models.data?.find((m) => m.id === id)?.name ?? id,
+    readOnly,
+    onSteps: (next: PipelineSpecStep[]) => changeSteps(next),
+    onSelection: setModelSelection,
+    onGo: go,
+    onOpenStep: openStep,
+    onCreated: (id: string) => nav(editorPath(id)),
+  };
+
   const task = experiment.data?.task;
   const blockerKey = task
     ? trainBlocker(task, modelSelection, profile.data?.shape.rows ?? null)
@@ -998,6 +1018,7 @@ export function PipelineStudio() {
             </section>
           )}
 
+          {stage === 'models' && <PreflightPanel {...preflightProps} silent />}
           {stage === 'review' &&
             (trainingRunId ? (
               <TrainingOverlay
@@ -1039,6 +1060,7 @@ export function PipelineStudio() {
                 onGo={go}
                 onOpenStep={openStep}
                 resultsHref={resultsRunId ? `/runs/${resultsRunId}?tab=leaderboard` : null}
+                preflight={<PreflightPanel {...preflightProps} />}
               >
                 {watchedRunId && (
                   <div className="mt-5">

@@ -1339,14 +1339,18 @@ def execute_trial_job(job_id: str) -> None:
             # An empty or fully undefined table fails the trial (coded) instead
             # of "succeeding" with nothing to rank; partly undefined ones are
             # nulled and flagged.
-            metrics_dict, metric_notes = sanitize_metrics(
-                tuned_metrics or _cv_mean_metrics(outcome.leaderboard), spec.task.value
-            )
+            cv_warnings = list(outcome.extra.get("warnings") or [])
+            raw_metrics = tuned_metrics or _cv_mean_metrics(outcome.leaderboard)
+            if not raw_metrics and cv_warnings:
+                # No validation fold worked: the model's own reason says more
+                # than "no metrics".
+                raise ValueError(str(cv_warnings[0].get("params", {}).get("reason") or ""))
+            metrics_dict, metric_notes = sanitize_metrics(raw_metrics, spec.task.value)
             metrics_dict, absurd = drop_absurd_metrics(metrics_dict)
             metric_notes = [
                 *metric_notes,
                 *absurd,
-                *(outcome.extra.get("warnings") or []),
+                *cv_warnings,
                 *result_notes(
                     exp,
                     model,

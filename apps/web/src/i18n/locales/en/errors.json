@@ -583,7 +583,9 @@
     "model_params_incompatible": "These settings cannot be combined: {{reason}}. Change one of them or set the algorithm to Automatic.",
     "model_nothing_to_learn": "This algorithm found nothing to learn from these columns. Add columns related to the target, or use another algorithm.",
     "model_training_failed": "This algorithm could not learn from this data. Try other algorithms; the others of this run are not affected. Detail: {{reason}}",
-    "model_needs_season": "This algorithm repeats the last season, and this series shows none. Use another one, or set the season length yourself."
+    "model_needs_season": "This algorithm repeats the last season, and this series shows none. Use another one, or set the season length yourself.",
+    "data_target_too_small": "The target '{{target}}' has values too small to measure errors with. Express it in smaller units.",
+    "ts_target_too_small": "The series '{{target}}' has values too small to measure errors with. Express it in smaller units."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",
@@ -650,5 +652,65 @@
     "result_forecast_extreme": "The forecast is far outside anything the series ever did. Do not use it without checking.",
     "result_constant_series": "The series never changes, so a perfect score says nothing.",
     "model_needs_season": "Repeats the last season, and this series shows none."
+  },
+  "preflight": {
+    "title": "Check on your data",
+    "lead": "What we found by trying these settings on the dataset, before training.",
+    "checking": "Checking these settings on your data…",
+    "failed": "The check could not run: {{reason}}",
+    "retry": "Try again",
+    "clean_one": "Checked on {{count}} row: no problems found.",
+    "clean_other": "Checked on {{count}} rows: no problems found.",
+    "groups": {
+      "block_one": "{{count}} problem stops training",
+      "block_other": "{{count}} problems stop training",
+      "model_one": "{{count}} algorithm will not work here",
+      "model_other": "{{count}} problems with algorithms",
+      "warning_one": "{{count}} thing to know",
+      "warning_other": "{{count}} things to know"
+    },
+    "more_one": "Show {{count}} more",
+    "more_other": "Show {{count}} more",
+    "fixFirst_one": "Solve the problem above to train.",
+    "fixFirst_other": "Solve the {{count}} problems above to train.",
+    "fixes": {
+      "set_folds": "Use {{fold}} folds",
+      "set_forecast_folds": "Use {{fold}} folds",
+      "set_horizon": "Forecast {{fh}} periods",
+      "set_date_column": "Use '{{column}}' as the date",
+      "clear_date_column": "Detect the date column",
+      "set_duplicates": "Merge them ({{rule}})",
+      "drop_bad_dates_one": "Leave out {{count}} row",
+      "drop_bad_dates_other": "Leave out {{count}} rows",
+      "drop_rare_classes_one": "Leave out {{count}} row ({{classes}})",
+      "drop_rare_classes_other": "Leave out {{count}} rows ({{classes}})",
+      "clear_groups": "Turn grouping off",
+      "remove_model": "Remove this algorithm",
+      "reset_params": "Set to Automatic",
+      "set_param": "Use {{param}} = {{value}}",
+      "drop_columns_one": "Drop column {{columns}}",
+      "drop_columns_other": "Drop {{count}} columns",
+      "remove_step": "Remove the step",
+      "open_step": "Open the step",
+      "go_models": "Choose algorithms",
+      "go_steps": "See the columns",
+      "switch_task": "Choose {{task}} instead"
+    },
+    "rules": {
+      "mean": "average",
+      "sum": "sum",
+      "last": "last value"
+    },
+    "tasks": {
+      "classification": "Classification",
+      "regression": "Regression",
+      "clustering": "Clustering",
+      "anomaly": "Anomaly detection",
+      "time_series": "Forecasting"
+    },
+    "trialWarnings_one": "{{count}} caution",
+    "trialWarnings_other": "{{count}} cautions",
+    "trialWarningsAria_one": "{{count}} caution about {{model}}",
+    "trialWarningsAria_other": "{{count}} cautions about {{model}}"
   }
 }

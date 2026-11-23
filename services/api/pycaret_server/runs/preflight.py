@@ -40,6 +40,8 @@ MAX_CLASSES = 20
 MIN_ROWS_PER_CLASS = 5
 #: Above this, squares overflow and every error metric is undefined.
 LARGEST_TARGET = 1e100
+#: Below this, squares underflow to zero and every model looks perfect.
+SMALLEST_TARGET = 1e-100
 _GROUP_STRATEGIES = ("groupkfold", "stratifiedgroupkfold")
 _UNPROCESSABLE = status.HTTP_422_UNPROCESSABLE_ENTITY
 
@@ -139,6 +141,14 @@ def _check_target_kind(y: pd.Series, target: str, task: str) -> tuple[pd.Series,
                 _UNPROCESSABLE,
                 "data_target_too_large",
                 f"the target column {target!r} has values too large to compute errors with",
+                target=target,
+            )
+        biggest = float(y.abs().max())
+        if 0 < biggest < SMALLEST_TARGET:
+            raise ApiError(
+                _UNPROCESSABLE,
+                "data_target_too_small",
+                f"the target column {target!r} has values too small to compute errors with",
                 target=target,
             )
         if y.nunique(dropna=True) == 2:
@@ -358,14 +368,14 @@ def preflight_supervised(
 def sanitize_metrics(
     metrics: dict[str, Any] | None, task: str
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Check a finished trial's CV metrics (supervised tasks only).
+    """Check a finished trial's CV metrics (supervised and forecasting tasks).
 
     An empty table, or one with no finite number in it, raises a coded
     :class:`ApiError` so the trial is *failed* rather than "succeeded" with
     nothing to rank. Individually non-finite metrics are left out and named in a
     note.
     """
-    if task not in _SUPERVISED:
+    if task not in (*_SUPERVISED, "time_series"):
         return dict(metrics or {}), []
     if not metrics:
         raise ApiError(

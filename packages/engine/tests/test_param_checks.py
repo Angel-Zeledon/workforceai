@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from pycaret.api.param_checks import allowed_values, clean_reason, probe_params
 from pycaret.core.tasks import TaskType
 

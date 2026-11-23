@@ -25,9 +25,28 @@ from __future__ import annotations
 
 from typing import Any
 
+from pycaret.core.experiment import round_metrics
 from pycaret.core.supervised import SupervisedExperiment
 from pycaret.core.tasks import TaskType
 from pycaret.logging.base import BaseLogger
+
+
+def _failed_windows(score_df: Any) -> list[dict[str, Any]]:
+    """``cv_folds_failed`` when some validation windows have no score at all."""
+    folds = score_df.loc[[i for i in score_df.index if str(i).startswith("Fold")]]
+    failed = int(folds.isna().all(axis=1).sum())
+    if not failed or failed == len(folds):
+        return []
+    return [
+        {
+            "code": "cv_folds_failed",
+            "params": {
+                "failed": failed,
+                "total": len(folds),
+                "reason": "no forecast for that period",
+            },
+        }
+    ]
 
 
 def _needs_season(model_id: str) -> bool:
@@ -445,6 +464,7 @@ class TimeSeriesExperiment(SupervisedExperiment):
             fit_kwargs["fh"] = cv.fh
 
         metrics_df: pd.DataFrame | None = None
+        warnings: list[dict[str, Any]] = []
         if cross_validation and cv is not None:
             metrics_registry = self._metrics_for(pipeline_with_model)
             scoring_dict = {k: v.scorer for k, v in metrics_registry.items()}
@@ -472,6 +492,19 @@ class TimeSeriesExperiment(SupervisedExperiment):
                     message=f"TS native CV failed for {model_id}: {e}",
                 )
                 scores = None
+                from pycaret.api.param_checks import clean_reason
+
+                n_folds = int(cv.get_n_splits(y_train)) if hasattr(cv, "get_n_splits") else 1
+                warnings = [
+                    {
+                        "code": "cv_folds_failed",
+                        "params": {
+                            "failed": n_folds,
+                            "total": n_folds,
+                            "reason": clean_reason(e),
+                        },
+                    }
+                ]
 
             if scores is not None:
                 # Build display-name DataFrame: rows = Fold 0..N-1, Mean, Std.
@@ -485,7 +518,8 @@ class TimeSeriesExperiment(SupervisedExperiment):
                     score_df.loc["Std"] = score_df.std(numeric_only=True)
                 except TypeError:  # all-None columns
                     pass
-                metrics_df = score_df.round(round)
+                warnings = _failed_windows(score_df)
+                metrics_df = round_metrics(score_df, round)
                 self._set_last_metrics(metrics_df)
 
         # ---- refit on full y_train so the returned pipeline is fitted
@@ -509,6 +543,7 @@ class TimeSeriesExperiment(SupervisedExperiment):
             model_id=model_id,
             metrics=metrics_df,
             params=self._safe_params(model),
+            warnings=warnings,
         )
 
     def _build_ts_metric_registry(self) -> dict:
