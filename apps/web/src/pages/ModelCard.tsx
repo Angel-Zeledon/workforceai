@@ -469,7 +469,7 @@ export function ModelCardPanel({
 
       <PromoteDialog
         runId={runId}
-        workspaceId={run.data?.workspace_id}
+        workspaceId={run.data?.workspace_id ?? undefined}
         open={promoteOpen && canEdit}
         onClose={() => setPromoteOpen(false)}
         onSuccess={handlePromoteSuccess}
