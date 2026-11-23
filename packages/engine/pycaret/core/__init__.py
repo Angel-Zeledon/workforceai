@@ -16,6 +16,7 @@ See `docs/revamp/ARCHITECTURE.md` for the design rationale.
 from pycaret.core.errors import (
     ConfigurationError,
     NotFittedError,
+    PredictSchemaError,
     PyCaretError,
     UnknownMetricError,
     UnknownModelError,
@@ -47,6 +48,7 @@ __all__ = [
     "FinalizeResult",
     "NotFittedError",
     "PredictResult",
+    "PredictSchemaError",
     "PyCaretError",
     "StackResult",
     "SupervisedExperiment",

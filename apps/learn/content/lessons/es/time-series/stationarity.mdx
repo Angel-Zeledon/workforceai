@@ -1,5 +1,5 @@
 ---
-sourceHash: "6c7c68c47782"
+sourceHash: "fc33a5a965d0"
 title: "Estacionariedad y diferenciación"
 description: "Por qué muchos modelos de pronóstico suponen una serie estable, y cómo la diferenciación y las transformaciones permiten llegar a ella."
 status: complete
@@ -19,7 +19,7 @@ tryIt:
   label: "Agrega una transformación al objetivo"
   steps:
     - "Abre Pipelines y crea un pipeline con la tarea Pronóstico de series temporales."
-    - "Abre el catálogo de pasos y la categoría Escalado."
+    - "Selecciona Agregar paso y abre el grupo Escalado en la diapositiva Transformación."
     - "Agrega Log Transform o Power Transformer y elige la serie objetivo como su columna."
     - "Entrena y compara la ejecución con una que no tenga transformación."
 quiz:
@@ -103,7 +103,7 @@ Para un crecimiento por un factor constante, la **diferencia logarítmica** es l
 
 ## Cómo lo hace mlflow
 
-- **Transformaciones del objetivo.** En un pipeline de pronóstico puedes poner un paso sobre la serie objetivo. Ahí solo se permiten pasos que no dependen de otros valores y son invertibles: **Standard Scaler**, **MinMax Scaler**, **Robust Scaler**, **MaxAbs Scaler**, **Power Transformer** y **Log Transform**. Están en la categoría **Escalado** del catálogo de pasos, y mlflow deshace los pasos sobre los pronósticos por ti. El paso logarítmico es log1p, así que necesita valores mayores que -1.
+- **Transformaciones del objetivo.** En un pipeline de pronóstico puedes poner un paso sobre la serie objetivo. Ahí solo se permiten pasos que no dependen de otros valores y son invertibles: **Standard Scaler**, **MinMax Scaler**, **Robust Scaler**, **MaxAbs Scaler**, **Power Transformer** y **Log Transform**. Están en el grupo **Escalado** de la diapositiva **Transformación**, y mlflow deshace los pasos sobre los pronósticos por ti. El paso logarítmico es log1p, así que necesita valores mayores que -1.
 - **Diferenciación.** No hay un paso de diferenciación. Los modelos de tipo ARIMA (**arima** y **auto_arima**) diferencian dentro del modelo, y auto_arima elige él mismo el número de diferencias, incluidas las estacionales.
 - **Pruebas de raíz unitaria.** mlflow no muestra en la app el resultado de ADF o KPSS. Para una revisión visual usa el gráfico ACF: en una serie con tendencia las barras decaen muy lentamente en lugar de caer rápido. Si quieres la prueba en sí, ejecútala sobre los datos en un notebook.
 - **Otras columnas.** Los pasos sobre columnas distintas del objetivo preparan las entradas exógenas y son independientes de la serie objetivo.

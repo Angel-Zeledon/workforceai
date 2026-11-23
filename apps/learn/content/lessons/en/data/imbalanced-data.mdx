@@ -116,7 +116,7 @@ By accuracy this model looks worse than doing nothing. By F1 and recall it is cl
 - **Stratified split.** For classification, the hold-out split and the default fold strategy (**Stratified k-fold**) keep the class shares the same in each part.
 - **Class weights.** Some algorithms expose a `class_weight` hyperparameter (for example `balanced`, which gives rare classes more importance, and `None`, which counts every row equally). The hyperparameter help in the app explains each option.
 - **Threshold.** The **Threshold sweep** plot on a run shows how precision and recall move as the threshold changes, so you can pick a value from your own costs.
-- **No resampling step yet.** The step catalog in Pipeline Studio has no oversampling or undersampling step at the moment, so resampling needs to be done on the data you upload, which requires care (see below).
+- **No resampling step yet.** The list of transformations in Pipeline Studio has no oversampling or undersampling step at the moment, so resampling needs to be done on the data you upload, which requires care (see below).
 
 ## Common mistakes
 

@@ -129,7 +129,8 @@ exception text; details go to the server logs.
 
 `POST /predict` takes a JSON list of records (or `{{"records": [...]}}`), at
 most 1000 per call (`MAX_BATCH_SIZE`), with exactly the columns in
-`input_schema.json`; missing or extra columns answer 422. The response is
+`input_schema.json`; missing or extra columns answer 422 (the hosted control-plane endpoint is more
+lenient: it drops extra columns and lists them in `ignored_columns`). The response is
 `{{"predictions": [...]}}` plus `probabilities` and `classes` for classifiers.
 
 Optional monitoring: set `MLFLOW_MONITOR_URL` and `MLFLOW_MONITOR_KEY` to

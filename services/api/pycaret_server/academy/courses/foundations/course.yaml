@@ -20,8 +20,8 @@ modules:
   - id: monitoring
     steps: [monitoring-dashboard, understand-drift, alerts-and-retraining, close-the-loop]
 exam:
-  draw: {app: 12, concept: 8}
+  draw: {app: 18, concept: 12}
   pass_score: 0.8
-  time_limit_minutes: 40
+  time_limit_minutes: 60
   max_attempts: 1
   attempt_window_hours: 24

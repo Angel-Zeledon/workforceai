@@ -1,5 +1,5 @@
 ---
-sourceHash: "895ee24b3865"
+sourceHash: "7b0e2bcf9ede"
 title: "Transformaciones: logaritmo, potencia y discretización"
 description: "Reforma variables sesgadas para que los modelos vean mejor las relaciones, y aprende qué da y qué cuesta discretizar."
 status: complete
@@ -20,7 +20,7 @@ tryIt:
   label: "Agrega una transformación de potencia"
   steps:
     - "Abre Pipelines y elige un pipeline de regresión con una columna numérica sesgada."
-    - "En el catálogo de pasos, abre la categoría Escalado y añade Transformación de potencia."
+    - "Selecciona Agregar paso, elige la columna sesgada, abre el grupo Escalado en la diapositiva Transformación y elige Transformación de potencia. Compara Antes y Después en la Vista previa."
     - "Elige yeo-johnson, que acepta cero y valores negativos, y entrena."
     - "Compara la ejecución con una copia del pipeline que no tenga el paso."
 quiz:
@@ -96,12 +96,12 @@ Ejemplo con objetivo. Supón que el precio de una casa en miles es 100 y 1,000 p
 
 ## Cómo lo hace mlflow
 
-- **Pasos.** En Pipeline Studio, la categoría **Escalado** del catálogo de pasos tiene **Transformación logarítmica** (log1p, para valores mayores que -1; sin configuración) y **Transformación de potencia**, con **method** en **yeo-johnson** (por defecto) o **box-cox** (solo valores estrictamente positivos). La **Transformación por cuantiles** mapea los valores a una distribución uniforme o normal.
+- **Pasos.** En Pipeline Studio, el grupo **Escalado** de la diapositiva **Transformación** del asistente de pasos tiene **Transformación logarítmica** (log1p, para valores mayores que -1; sin configuración) y **Transformación de potencia**, con **method** en **yeo-johnson** (por defecto) o **box-cox** (solo valores estrictamente positivos). La **Transformación por cuantiles** mapea los valores a una distribución uniforme o normal.
 - **Aprendida con filas de entrenamiento.** El exponente de la transformación de potencia se ajusta con las filas de entrenamiento de cada partición, como cualquier otro paso.
 - **Recomendaciones.** El recomendador observa la asimetría y los valores atípicos para sugerir escaladores; las transformaciones las agregas tú.
 - **Asistente de entrenamiento rápido.** El interruptor **Transformación** aplica una transformación de potencia Yeo-Johnson a las variables numéricas.
 - **Objetivos de series de tiempo.** En un pipeline de pronóstico, los escaladores, la **Transformación de potencia** y la **Transformación logarítmica** pueden aplicarse a la serie objetivo misma, y mlflow deshace la transformación en los pronósticos.
-- **Discretización.** Por ahora no hay un paso de discretización en el catálogo. Prepara los rangos en tus datos antes de subirlos, usando puntos de corte fijos y documentados, no calculados con las filas de prueba.
+- **Discretización.** Por ahora no hay un paso de discretización. Prepara los rangos en tus datos antes de subirlos, usando puntos de corte fijos y documentados, no calculados con las filas de prueba.
 
 ## Errores comunes
 

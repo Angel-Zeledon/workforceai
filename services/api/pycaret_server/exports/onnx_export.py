@@ -48,6 +48,37 @@ def _final_estimator(model: Any) -> Any:
     return model
 
 
+def _without_auto_impute(model: Any) -> Any:
+    """``model`` without the engine's automatic stages that skl2onnx cannot convert.
+
+    Drops the ``AutoImputer`` guards and ``BoolToInt`` (ONNX inputs are float
+    tensors already), and ``AutoFeaturePrep`` when it only passes numeric
+    columns through. The ONNX graph then expects complete, already imputed
+    rows: it has no imputer, and onnxruntime does not raise on NaN. An
+    ``AutoFeaturePrep`` that encodes categories or dates stays in, and the
+    conversion fails with skl2onnx's own reason.
+    """
+    steps = getattr(model, "steps", None)
+    if not steps:
+        return model
+    from pycaret.steps.auto_impute import AutoImputer
+    from pycaret.steps.autoprep import AutoFeaturePrep, BoolToInt
+    from sklearn.pipeline import Pipeline
+
+    def removable(step: Any) -> bool:
+        if isinstance(step, (AutoImputer, BoolToInt)):
+            return True
+        plan = getattr(step, "_plan", None)
+        return (
+            isinstance(step, AutoFeaturePrep)
+            and plan is not None
+            and all(action == "keep" for _c, action, _i in plan)
+        )
+
+    kept = [(n, s) for n, s in steps if not removable(s)]
+    return model if len(kept) == len(steps) else Pipeline(kept)
+
+
 def _check_known_incompatible(model: Any) -> None:
     est = _final_estimator(model)
     module = type(est).__module__.split(".")[0]
@@ -89,12 +120,13 @@ def render(ctx: ExportContext) -> bytes:
         )
         initial_types.append((col["name"], tensor_type))
 
-    est = _final_estimator(ctx.pipeline)
+    pipeline = _without_auto_impute(ctx.pipeline)
+    est = _final_estimator(pipeline)
     options = {id(est): {"zipmap": False}} if hasattr(est, "predict_proba") else None
 
     try:
         onnx_model = convert_sklearn(
-            ctx.pipeline,
+            pipeline,
             initial_types=initial_types,
             options=options,
         )

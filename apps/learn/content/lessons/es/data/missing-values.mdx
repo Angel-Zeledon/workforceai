@@ -1,5 +1,5 @@
 ---
-sourceHash: "ae321a5bc001"
+sourceHash: "b10452f43bc2"
 title: "Valores faltantes"
 description: "Por qué faltan valores (MCAR, MAR, MNAR) y qué significa eso para cómo los llenas."
 status: complete
@@ -123,4 +123,4 @@ El perfil te dice cuánto falta, no por qué. Para eso comparas las filas con hu
 - **Tratar un código especial como un valor real.** Valores como -999, 0 o «N/A» suelen representar datos faltantes. Conviértelos en huecos reales, o distorsionarán los promedios y las distribuciones.
 - **Suponer que los huecos son aleatorios.** Pruébalo: compara otras columnas entre filas con y sin hueco. Si difieren, el mecanismo no es MCAR.
 - **Imputar antes de dividir.** Aprende los valores de relleno (una mediana, por ejemplo) solo de las filas de entrenamiento y aplícalos al resto, o filtrarás información del conjunto de prueba. Un pipeline lo hace por ti.
-- **Olvidar que los datos nuevos también tendrán huecos.** El modelo en producción encontrará valores faltantes. Asegúrate de que el paso de imputación sea parte del pipeline para que las predicciones no fallen ni cambien de significado.
+- **Olvidar que los datos nuevos también tendrán huecos.** El modelo en producción encontrará valores faltantes. Asegúrate de que el paso de imputación sea parte del pipeline para que las predicciones no fallen ni cambien de significado. Los pipelines de Studio también rellenan automáticamente al predecir los valores numéricos y booleanos faltantes, pero con valores genéricos aprendidos con las filas de entrenamiento, no con una estrategia que tú hayas elegido.

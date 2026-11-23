@@ -1273,6 +1273,13 @@ class Experiment(BaseEstimator):
                 "can be returned on the original scale.",
                 code="ts_target_not_invertible",
             )
+        if exogenous is None and exogenous_present:
+            # No exogenous steps: still give the regressors a missing-value
+            # strategy (forward fill, then the training median / mode), since
+            # most forecasters reject a NaN in ``X``.
+            from pycaret.steps.auto_impute import AutoImputer
+
+            exogenous = AutoImputer(check_schema=False, time_ordered=True, fill_empty=True)
         target_steps: list[tuple[str, Any]] = []
         if target is not None:
             target_steps.append(("target", TabularToSeriesAdaptor(clone(target))))

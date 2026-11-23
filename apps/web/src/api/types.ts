@@ -885,6 +885,9 @@ export interface BatchJobErrorDetails {
   missing_columns?: string[];
   extra_columns?: string[];
   expected_columns?: string[];
+  /** Error code (`errors:codes.<code>`) when the rows had values the model cannot use. */
+  code?: string;
+  params?: Record<string, string>;
 }
 
 /** One file-based batch prediction (`/batch-jobs/{id}`). */

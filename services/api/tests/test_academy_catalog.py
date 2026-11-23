@@ -36,10 +36,10 @@ def test_every_course_loads_and_has_a_balanced_bank() -> None:
 def test_foundations_matches_the_brief() -> None:
     c = courses()["foundations"]
     assert len(c.modules) == 6 and all(len(m.steps) == 4 for m in c.modules)
-    assert len(c.questions) >= 40
+    assert len(c.questions) >= 63
     app = sum(q.kind == "app" for q in c.questions)
     assert 0.55 <= app / len(c.questions) <= 0.65
-    assert c.exam.questions == 20 and c.exam.draw == {"app": 12, "concept": 8}
+    assert c.exam.questions == 30 and c.exam.draw == {"app": 18, "concept": 12}
     assert c.exam.pass_score == 0.8 and c.exam.max_attempts == 1
 
 
@@ -167,8 +167,8 @@ def test_draw_takes_the_configured_mix_spread_over_modules() -> None:
     for seed in range(20):
         plan = exams.draw_plan(course, random.Random(seed))
         qs = [course.question(p["qid"]) for p in plan]
-        assert len(qs) == 20 and len({q.id for q in qs}) == 20
-        assert sum(q.kind == "app" for q in qs) == 12
+        assert len(qs) == 30 and len({q.id for q in qs}) == 30
+        assert sum(q.kind == "app" for q in qs) == 18
         assert {q.module for q in qs} == {m.id for m in course.modules}
         for p, q in zip(plan, qs, strict=True):
             assert sorted(p["perm"]) == list(range(len(q.options)))
@@ -189,7 +189,7 @@ def test_public_questions_carry_no_answers_or_bank_ids() -> None:
     assert '"correct"' not in blob and '"kind"' not in blob and '"module"' not in blob
     for q in course.questions:
         assert f'"{q.id}"' not in blob
-    assert [q["id"] for q in shown] == [f"q{i}" for i in range(1, 21)]
+    assert [q["id"] for q in shown] == [f"q{i}" for i in range(1, 31)]
     assert all(set(q) == {"id", "type", "prompt", "options"} for q in shown)
 
 
@@ -209,19 +209,19 @@ def test_grading_full_marks_and_shuffle_aware() -> None:
     course = courses()["foundations"]
     plan = exams.draw_plan(course, random.Random(4))
     result = exams.grade(course, plan, _right_answers(course, plan))
-    assert result["correct"] == 20 and result["score"] == 1.0 and result["passed"]
+    assert result["correct"] == 30 and result["score"] == 1.0 and result["passed"]
     assert result["review"] == {"steps": [], "lessons": []}
-    assert sum(m["total"] for m in result["by_module"]) == 20
+    assert sum(m["total"] for m in result["by_module"]) == 30
 
 
 def test_grading_partial_reports_areas_not_questions() -> None:
     course = courses()["foundations"]
     plan = exams.draw_plan(course, random.Random(5))
     answers = _right_answers(course, plan)
-    for k in ("q1", "q2", "q3", "q4", "q5"):
-        answers[k] = []  # 15 / 20 = 0.75 < 0.8
+    for k in ("q1", "q2", "q3", "q4", "q5", "q6", "q7"):
+        answers[k] = []  # 23 / 30 = 0.77 < 0.8
     result = exams.grade(course, plan, answers)
-    assert result["correct"] == 15 and not result["passed"]
+    assert result["correct"] == 23 and not result["passed"]
     assert result["review"]["steps"]
     assert set(result) == {
         "score",
@@ -255,3 +255,25 @@ def test_garbage_answers_score_zero_without_errors() -> None:
     plan = exams.draw_plan(course, random.Random(7))
     result = exams.grade(course, plan, {"q1": ["zz", "Ω"], "x": ["a"], "q2": ["q"]})
     assert result["correct"] == 0
+
+
+def test_foundations_bank_is_well_formed() -> None:
+    """Distinct prompts, no 'all of the above', correct answers not clustered in one slot."""
+    c = courses()["foundations"]
+    prompts = [q.prompt["en"].lower() for q in c.questions]
+    assert len(set(prompts)) == len(prompts)
+    for q in c.questions:
+        for o in q.options:
+            assert "all of the above" not in o.text["en"].lower(), q.id
+            assert "pycaret" not in (o.text["en"] + o.text["es"]).lower(), q.id
+        assert "pycaret" not in (q.prompt["en"] + q.prompt["es"]).lower(), q.id
+    slots = [
+        next(i for i, o in enumerate(q.options) if o.correct)
+        for q in c.questions
+        if q.type == "single"
+    ]
+    for slot in range(4):
+        share = slots.count(slot) / len(slots)
+        assert 0.18 <= share <= 0.32, (
+            f"correct answer sits in slot {slot + 1} {share:.0%} of the time"
+        )

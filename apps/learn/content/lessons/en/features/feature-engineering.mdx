@@ -18,9 +18,9 @@ tryIt:
   label: "Add date features"
   steps:
     - "Open Pipelines and pick a pipeline whose dataset has a date or time column."
-    - "In the catalog on the left, open the Date & time group and add Date Extraction. Choose the date column and the parts you want (year, month, day, dayofweek, hour, quarter)."
+    - "Select Add step in the recipe rail and choose the date column. On the Transformation slide open the Date & time group, pick Date Extraction, then choose the parts you want on the Settings slide (year, month, day, dayofweek, hour, quarter)."
     - "Add Cyclical Variables after it for a column such as the month, and set its period to 12 (use 24 for an hour, 7 for a day of the week)."
-    - "Train from the Model selection block and compare the run with one that has no date features."
+    - "Train from the Model selection card and compare the run with one that has no date features."
 quiz:
   - q: "Why is the hour of the day usually encoded as a sin and cos pair instead of the plain numbers 0 to 23?"
     options:
@@ -110,7 +110,7 @@ Now measure the straight-line distance between points. Hours 23 and 0: <M tex="\
 
 ## How mlflow does it
 
-In Pipeline Studio the catalog groups these steps by category. In **Date & time**, **Date Extraction** derives year, month, day, day of week, hour and quarter columns from a date column; by default it extracts year, month, day and day of week. **Cyclical Variables** encodes a periodic number column as a sin and cos pair and needs a period (the default is 12). In **Text**, **TF-IDF** and **Bag of Words** turn a text column into word weights or counts (by default the 200 most frequent words), **SVD text features (LSA)** compresses those columns into fewer ones (50 by default), and **Sentence embeddings** produces embeddings with a language model. Ratio and interaction columns are not catalog steps today; create them in your data before you add it. See the [preprocessing reference](https://mlflow.es/docs/modeling/preprocessing/) in the docs.
+In Pipeline Studio the **Transformation** slide of the step wizard groups these steps by category. In **Date & time**, **Date Extraction** derives year, month, day, day of week, hour and quarter columns from a date column; by default it extracts year, month, day and day of week (a date column that no step handles gets those four parts automatically). **Cyclical Variables** encodes a periodic number column as a sin and cos pair and needs a period (the default is 12). In **Text**, **TF-IDF** and **Bag of Words** turn a text column into word weights or counts (by default the 200 most frequent words), **SVD text features (LSA)** compresses those columns into fewer ones (50 by default), and **Sentence embeddings** produces embeddings with a language model. Ratio and interaction columns are not steps today; create them in your data before you add it. See the [preprocessing reference](https://mlflow.es/docs/modeling/preprocessing/) in the docs.
 
 ## Common mistakes
 

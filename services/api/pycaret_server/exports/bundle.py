@@ -235,6 +235,11 @@ feed = {{
 labels = session.run(None, feed)[0]
 ```
 
+**Inputs must be complete and already imputed.** The ONNX graph has no imputer:
+the pipeline's automatic missing-value filling (training medians for numeric
+columns) is not part of it, and onnxruntime does not raise on NaN, it returns
+NaN or meaningless values silently. Fill every gap before calling it.
+
 The ONNX conversion is verified against the joblib pipeline in
 mlflow's own test suite (label-for-label on the training dataset,
 probabilities within float32 rounding), but ONNX inputs are float32 while
