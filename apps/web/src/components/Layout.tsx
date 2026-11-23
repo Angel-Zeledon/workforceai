@@ -38,6 +38,7 @@ import { parentCrumb, sectionHref } from '@/nav/resolve';
 import { MAIN_NAV, MOBILE_TAB_SECTIONS, SETTINGS_NAV, type NavItemDef, type NavLevel, type NavSection } from '@/nav/routes';
 import { requestProjectPicker, resolveNavTarget } from '@/nav/stableNav';
 import { useNavContext } from '@/nav/useNavContext';
+import { FlowBar, FlowBarPlaceholder } from '@/components/FlowBar';
 import {
   forgetProject,
   landingPath,
@@ -279,6 +280,17 @@ export function Layout() {
         <div className="flex-1 flex flex-col min-w-0">
           <DemoBanner user={me.data ?? user} />
           <TopBar mobileSwitcher={switcher('chip')} />
+          {nav.level === 'project' && nav.wsId && nav.projectId && nav.route ? (
+            <FlowBar
+              wsId={nav.wsId}
+              projectId={nav.projectId}
+              routeId={nav.route.id}
+              pipelineId={nav.params.specId ?? nav.entities.run?.pipeline_spec_id}
+              runStatus={nav.entities.run?.status}
+            />
+          ) : nav.isLoading && nav.route?.level === 'auto' ? (
+            <FlowBarPlaceholder />
+          ) : null}
 
           <main
             id="main-content"

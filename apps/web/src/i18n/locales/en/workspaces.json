@@ -391,13 +391,17 @@
     }
   },
   "flow": {
+    "bar": {
+      "aria": "Project steps",
+      "current": "(you are here)"
+    },
     "aria": "Project workflow",
     "nextStep": "Next step:",
     "steps": {
       "data": "Data",
       "pipeline": "Pipeline",
       "train": "Train",
-      "compare": "Compare",
+      "compare": "Results",
       "deploy": "Deploy",
       "monitor": "Monitor"
     },
