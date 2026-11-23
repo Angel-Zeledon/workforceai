@@ -19,6 +19,8 @@ import { useAuthStore } from '@/state/auth';
 import { LanguagePicker, ThemePicker } from '@/components/PreferencePickers';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
+import { PasswordInput } from '@/components/PasswordInput';
+import { MIN_PASSWORD, MAX_PASSWORD_BYTES, passwordBytes } from '@/components/passwordRules';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { ApiKeysPanel } from '@/pages/ApiKeysScreen';
 
@@ -82,7 +84,9 @@ function PasswordCard() {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [show, setShow] = useState(false);
   const mismatch = confirm.length > 0 && next !== confirm;
+  const tooLong = passwordBytes(next) > MAX_PASSWORD_BYTES;
   const change = useMutation({
     mutationFn: () =>
       authApi.changePassword({
@@ -98,27 +102,30 @@ function PasswordCard() {
   });
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!mismatch) change.mutate();
+    if (!mismatch && !tooLong) change.mutate();
   };
   return (
     <Card header={t('password.header')}>
       <form onSubmit={onSubmit} className="max-w-md space-y-3">
         <Field label={t('password.current')} htmlFor="acct-cur">
-          <input id="acct-cur" type="password" autoComplete="current-password" required className={inputClass}
-            value={current} onChange={(e) => setCurrent(e.target.value)} />
+          <PasswordInput id="acct-cur" autoComplete="current-password" required className={inputClass}
+            shown={show} onShownChange={setShow} value={current} onChange={(e) => setCurrent(e.target.value)} />
         </Field>
         <Field label={t('password.new')} htmlFor="acct-new">
-          <input id="acct-new" type="password" autoComplete="new-password" required minLength={10} maxLength={72}
-            className={inputClass} value={next} onChange={(e) => setNext(e.target.value)} />
+          <PasswordInput id="acct-new" autoComplete="new-password" required minLength={MIN_PASSWORD}
+            className={inputClass} shown={show} onShownChange={setShow} aria-invalid={tooLong || undefined}
+            aria-describedby={tooLong ? 'acct-new-error' : undefined}
+            value={next} onChange={(e) => setNext(e.target.value)} />
         </Field>
+        {tooLong && <p id="acct-new-error" role="alert" className="text-xs text-danger-700 dark:text-danger-400">{t('password.tooLong', { max: MAX_PASSWORD_BYTES })}</p>}
         <Field label={t('password.confirm')} htmlFor="acct-confirm">
-          <input id="acct-confirm" type="password" autoComplete="new-password" required className={inputClass}
-            value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          <PasswordInput id="acct-confirm" autoComplete="new-password" required className={inputClass}
+            shown={show} onShownChange={setShow} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </Field>
         {mismatch && <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{t('password.mismatch')}</p>}
         <p className="text-xs text-ink-500">{t('password.signsOutOthers')}</p>
         <div className="flex items-center gap-3">
-          <Button type="submit" variant="primary" disabled={change.isPending || mismatch}>
+          <Button type="submit" variant="primary" disabled={change.isPending || mismatch || tooLong}>
             {t('password.submit')}
           </Button>
           {change.isSuccess && <span role="status" className="text-xs text-ink-500">{t('password.changed')}</span>}
@@ -197,7 +204,7 @@ function NotificationsCard() {
                 <Switch
                   aria-label={t(row.label)}
                   checked={current[row.key]}
-                  disabled={save.isPending}
+                  disabled={save.isPending || !current.email_enabled}
                   onChange={(v) => toggle(row.key, v)}
                 />
               </li>

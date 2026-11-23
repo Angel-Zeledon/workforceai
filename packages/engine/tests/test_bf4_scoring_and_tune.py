@@ -48,6 +48,23 @@ def test_every_clusterer_can_label_new_rows(model_id):
     assert hasattr(res.pipeline.steps[-1][1], "labels_")  # assign_model still works
 
 
+@pytest.mark.parametrize("model_id", ["dbscan", "optics"])
+def test_density_clusterers_label_far_points_as_noise(model_id):
+    rng = np.random.default_rng(0)
+    blobs = np.vstack([rng.normal(0, 0.3, (40, 2)), rng.normal(5, 0.3, (40, 2))])
+    df = pd.DataFrame(blobs, columns=["x", "y"])
+    exp = ClusteringExperiment(session_id=1, n_jobs=1).fit(df)
+    pipe = exp.create_model(model_id).pipeline
+    far = pd.DataFrame([[100.0, 100.0], [2.5, 2.5]], columns=["x", "y"])
+    assert list(pipe.predict(far)) == [-1, -1]
+    # Training rows keep their (non-noise) label.
+    est = pipe.steps[-1][1].estimator
+    clustered = np.flatnonzero(est.labels_ != -1)
+    assert clustered.size
+    again = pipe.predict(df.iloc[clustered])
+    assert list(again) == list(est.labels_[clustered])
+
+
 @pytest.mark.parametrize(
     "cls,target", [(ClassificationExperiment, "y"), (RegressionExperiment, "r")]
 )

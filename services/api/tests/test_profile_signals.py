@@ -397,3 +397,38 @@ def test_wide_and_long_frame_is_capped_and_reports_it() -> None:
 def test_datetime_probe_skipped_unless_two_columns() -> None:
     df = pd.DataFrame({"d": ["2020-01-01", "2020-01-02"] * 15, "v": range(30), "w": range(30)})
     assert sig.suggest_task(df, _profile_columns(df), "v")["task"] != "time_series"
+
+
+# ───────────────────────────────────────────── codes + params for the UI
+def test_warnings_carry_params_so_clients_can_localise() -> None:
+    (dup,) = sig.duplicate_column_warnings([["a", "b", "c"]])
+    assert dup["params"] == {"columns": "a, b, c", "drop": "b, c", "keep": "a"}
+
+    df = pd.DataFrame({"y": ["a"] * 90 + ["b"] * 10, "x": list(range(100))})
+    _, warnings = sig.class_balance(df, _profile_columns(df), "y")
+    params = warnings[0]["params"]
+    assert params["ratio"] == 9.0
+    assert params["majority"] == "a"
+    assert params["majority_count"] == 90
+    assert params["minority_pct"] == 10.0
+
+    df = _leaky_frame()
+    _, leak = sig.leakage_signals(df, _profile_columns(df), "y")
+    p = next(w for w in leak if w["column"] == "leak")["params"]
+    assert p["measure_code"] == "pearson"
+    assert p["target"] == "y"
+    assert p["verdict"] in ("certain", "suspicious")
+
+
+def test_quality_components_and_suggestions_carry_codes() -> None:
+    result = _score()
+    assert all(isinstance(c["params"], dict) for c in result["components"])
+    assert next(c for c in result["components"] if c["name"] == "missing")["params"]["pct"] == 0.0
+
+    df = pd.DataFrame({"a": range(30), "b": range(30)})
+    none = sig.suggest_task(df, _profile_columns(df), None)
+    assert none["reason_code"] == "no_target"
+    assert none["params"]["rows"] == 30
+    df = pd.DataFrame({"y": ["a", "b"] * 15, "x": range(30)})
+    cls = sig.suggest_task(df, _profile_columns(df), "y")
+    assert cls["reason_code"] == "label_binary"

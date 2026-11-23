@@ -33,7 +33,8 @@
       "connected": "connected",
       "ready": "available",
       "notSet": "not set",
-      "planned": "planned"
+      "planned": "planned",
+      "disabled": "off"
     }
   },
   "adminWorkspace": {
@@ -49,7 +50,8 @@
     "auditTitle": "Audit log",
     "auditStat": "immutable",
     "auditDesc": "Every mutating call recorded",
-    "modelLibrary": "Model library"
+    "modelLibrary": "Model library",
+    "llmDisabled": "Provider turned off"
   },
   "workspaceMembers": {
     "title": "Members",
@@ -76,7 +78,13 @@
     "active": "active",
     "deactivated": "deactivated",
     "remove": "Remove",
-    "roleAria": "Change role for {{member}}"
+    "roleAria": "Change role for {{member}}",
+    "inviteHint": "Only people who already have an account can be invited.",
+    "inviteSuccess": "{{email}} was added to this workspace.",
+    "removeTitle": "Remove member",
+    "demoteTitle": "Lower your own role?",
+    "demoteConfirm": "You will lose admin rights in this workspace and will not be able to restore them yourself.",
+    "demoteAction": "Lower my role"
   },
   "adminUsers": {
     "forbidden": "Superuser access required.",
@@ -90,7 +98,15 @@
     "colSuperuser": "Superuser",
     "you": "(you)",
     "cantDeactivateSelf": "You can't deactivate yourself",
-    "toggleActive": "Toggle active"
+    "toggleActive": "Toggle active",
+    "cantDemoteSelf": "You can't remove your own superuser access; ask another superuser",
+    "toggleSuperuser": "Toggle superuser",
+    "confirmPromote": "Make {{email}} a superuser? They will get full control of the installation.",
+    "confirmDemote": "Remove superuser access from {{email}}?",
+    "confirmDeactivate": "Deactivate {{email}}? They will no longer be able to sign in.",
+    "confirmActivate": "Reactivate {{email}}?",
+    "confirm": "Confirm",
+    "cancel": "Cancel"
   },
   "backupRestore": {
     "title": "Backup & restore",
@@ -102,7 +118,14 @@
     "downloaded": "Backup downloaded.",
     "restoreConfirm": "Restore from \"{{name}}\"?\n\nThis WIPES the current database + artifact dir and replaces them.",
     "restored_one": "Restored {{count}} row across {{tables}} tables. Reload to refresh the UI state.",
-    "restored_other": "Restored {{count}} rows across {{tables}} tables. Reload to refresh the UI state."
+    "restored_other": "Restored {{count}} rows across {{tables}} tables. Reload to refresh the UI state.",
+    "restoreTitle": "Restore this backup?",
+    "restoreTypeToConfirm": "Type {{word}} to confirm.",
+    "restoreWord": "RESTORE",
+    "restoreGo": "Restore and wipe data",
+    "cancel": "Cancel",
+    "reloadHint": "Restore complete. Reload the page and sign in again.",
+    "reload": "Reload"
   },
   "auditLog": {
     "title": "Audit log",
@@ -187,5 +210,10 @@
       "queues": "Queues & workers",
       "label": "Platform admin sections"
     }
+  },
+  "wsAudit": {
+    "title": "Audit log",
+    "subtitle": "Every change made in this workspace, with who did it and when.",
+    "forbidden": "Only workspace admins can view the audit log."
   }
 }

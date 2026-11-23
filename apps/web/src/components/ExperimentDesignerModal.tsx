@@ -19,6 +19,7 @@ import { errorMessage } from '@/api/client';
 import { formatInteger } from '@/i18n/format';
 import { CodeBox } from '@/components/ui/CodeBox';
 import { Dialog } from '@/components/Dialog';
+import { RiskFlagPills } from '@/components/RiskFlagPills';
 
 export interface ExperimentDesignerModalProps {
   workspaceId: string;
@@ -42,6 +43,8 @@ export function ExperimentDesignerModal({
     () => (sources.data ?? []).filter((d) => d.kind === 'csv_upload'),
     [sources.data],
   );
+
+  const hiddenCount = (sources.data?.length ?? 0) - csvs.length;
 
   const dsId = useId();
   const goalId = useId();
@@ -104,6 +107,9 @@ export function ExperimentDesignerModal({
               {t('designer.noCsvs')}
             </p>
           )}
+          {hiddenCount > 0 && (
+            <p className="hint mt-1">{t('designer.hiddenSources', { count: hiddenCount })}</p>
+          )}
         </div>
 
         <div>
@@ -155,16 +161,7 @@ export function ExperimentDesignerModal({
               <h3 className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1">
                 {t('designer.riskFlags')}
               </h3>
-              <div className="flex flex-wrap gap-1">
-                {advice.risk_flags.map((r) => (
-                  <span
-                    key={r}
-                    className="kbd text-warn-500 border-warn-500/50"
-                  >
-                    {r}
-                  </span>
-                ))}
-              </div>
+              <RiskFlagPills flags={advice.risk_flags} />
             </div>
           )}
 

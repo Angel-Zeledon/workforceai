@@ -63,7 +63,45 @@ describe('<ApiKeysPanel>', () => {
     expect(createMock).toHaveBeenCalledWith({
       name: 'ci-bot',
       expires_in_days: null,
+      scopes: ['read'],
     });
+  });
+
+  it('starts read-only and blocks submit when every scope is unchecked', async () => {
+    listMock.mockResolvedValue([]);
+    createMock.mockClear();
+    const user = userEvent.setup();
+    render(wrap(<ApiKeysPanel />));
+    await user.type(screen.getByLabelText(/^name/i), 'ci-bot');
+    const read = screen.getByRole('checkbox', { name: /^read/i });
+    expect(read).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /^write/i })).not.toBeChecked();
+    await user.click(read);
+    expect(screen.getByText('Choose at least one permission.')).toBeInTheDocument();
+    const submit = screen.getByRole('button', { name: /create key/i });
+    expect(submit).toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: /^write/i }));
+    expect(submit).toBeEnabled();
+    await user.click(submit);
+    await waitFor(() =>
+      expect(createMock).toHaveBeenCalledWith({
+        name: 'ci-bot',
+        expires_in_days: null,
+        scopes: ['write'],
+      }),
+    );
+  });
+
+  it('shows Never for a key with no expiry', async () => {
+    listMock.mockResolvedValue([
+      {
+        id: 'k1', name: 'n', prefix: 'pck_a', workspace_id: null, scopes: ['read'],
+        expires_at: null, last_used_at: new Date().toISOString(), revoked_at: null,
+        created_at: new Date().toISOString(),
+      },
+    ]);
+    render(wrap(<ApiKeysPanel />));
+    expect(await screen.findByText('Never')).toBeInTheDocument();
   });
 
   it("renders active / revoked status from the key's revoked_at field", async () => {

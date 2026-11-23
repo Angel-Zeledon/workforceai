@@ -40,7 +40,12 @@
       "running": "Training in progress",
       "fix": "Next: review failed runs",
       "compare": "Next: compare results and deploy"
-    }
+    },
+    "loadErrorTitle": "Couldn't open this workspace",
+    "backToWorkspaces": "Back to workspaces",
+    "readOnlyEmptyTitle": "No projects to show",
+    "readOnlyEmptyBody": "You have read-only access to this workspace. Ask a workspace admin for edit access or for access to a project.",
+    "renameOrDelete": "Rename or delete workspace"
   },
   "newProject": {
     "title": "New project",
@@ -85,7 +90,16 @@
       "cancelledCount_other": "cancelled · {{count}}"
     },
     "tools": "Tools",
-    "membersAccess": "Members and access"
+    "membersAccess": "Members and access",
+    "loadErrorTitle": "Couldn't open this project",
+    "backToProjects": "Back to projects",
+    "rename": "Rename project",
+    "delete": "Delete project",
+    "renameDialogTitle": "Rename project",
+    "deleteDialogTitle": "Delete project \"{{name}}\"?",
+    "deleteDialogBody": "This permanently deletes the project with its experiments, runs, pipelines and trained models. This cannot be undone.",
+    "deleteConfirm": "Delete project",
+    "deleting": "Deleting…"
   },
   "useCases": {
     "title": "Use cases",
@@ -100,7 +114,47 @@
     "preprocessing": "Preprocessing:",
     "version": "v{{version}}",
     "submit": "Use this template",
-    "submitting": "Creating…"
+    "submitting": "Creating…",
+    "readOnly": "Your role is read-only, so you cannot create projects from a template.",
+    "projectDescription": "Created from the {{title}} template: {{description}}",
+    "items": {
+      "churn-prediction": {
+        "title": "Churn prediction",
+        "description": "Predict which employees are likely to leave, a stand-in for customer churn."
+      },
+      "price-regression": {
+        "title": "Price regression",
+        "description": "Estimate diamond prices from carat weight, cut, colour and clarity."
+      },
+      "credit-default": {
+        "title": "Credit default risk",
+        "description": "Predict which credit-card clients will default on their next payment."
+      },
+      "customer-segmentation": {
+        "title": "Customer segmentation",
+        "description": "Group customers by age, income, spending score and savings."
+      }
+    },
+    "algorithmNames": {
+      "classification": {
+        "lr": "Logistic regression",
+        "rf": "Random forest",
+        "gbc": "Gradient boosting"
+      },
+      "regression": {
+        "lr": "Linear regression",
+        "rf": "Random forest",
+        "gbr": "Gradient boosting"
+      },
+      "clustering": {
+        "kmeans": "K-means",
+        "hclust": "Hierarchical clustering"
+      }
+    },
+    "stepTypes": {
+      "one_hot_encoding": "One-hot encoding",
+      "standard_scaler": "Standard scaling"
+    }
   },
   "notebooks": {
     "title": "Notebooks",
@@ -116,9 +170,23 @@
     "open": "Open",
     "sessionTitle": "Session {{id}}…",
     "backendUnavailableTitle": "Notebook backend unavailable.",
-    "backendUnavailableBody": "The server is running with <code>{{env}}</code>. To open a real JupyterLab session, set the backend to <code>{{backend}}</code> and restart the API.",
+    "backendUnavailableBody": "This server cannot open live notebook sessions yet. Your notebook is saved; ask whoever manages this installation to turn the feature on.",
     "embeddedLink": "Embedded JupyterLab — direct link: <link>open in new tab</link>",
-    "iframeTitle": "notebook session"
+    "iframeTitle": "notebook session",
+    "viewerNote": "You have view-only access to this project, so you can't create or open notebooks.",
+    "listFailed": "Could not load the notebooks",
+    "createFailed": "Could not create the notebook",
+    "startFailed": "Could not open the session",
+    "deleteFailed": "Could not delete the notebook",
+    "stopSession": "Stop session",
+    "stopping": "Stopping...",
+    "stopFailed": "The session could not be stopped; it will close on its own when idle.",
+    "delete": "Delete notebook",
+    "deleteTitle": "Delete this notebook?",
+    "deleteBody": "The notebook file is removed from the project. This cannot be undone.",
+    "rowMenu": "Notebook actions",
+    "adminSummary": "Details for administrators",
+    "adminDetail": "The server is running with <code>{{env}}</code>. Set the notebook backend to <code>{{backend}}</code> and restart the API."
   },
   "analyses": {
     "title": "Analyses",
@@ -131,7 +199,7 @@
     "procedure": "Procedure",
     "namePlaceholder": "height-by-treatment",
     "dataSource": "Data source",
-    "dataSourcePlaceholder": "(pick a CSV upload)",
+    "dataSourcePlaceholder": "(pick a data source)",
     "parameters": "Parameters",
     "preview": "Preview",
     "running": "Running…",
@@ -189,6 +257,81 @@
       "dateColumn": "Date column",
       "valueColumn": "Value column",
       "horizonDays": "Horizon (days)"
+    },
+    "dataSourceEmpty": "No data source can be analysed yet. Upload a CSV, Excel or Parquet file, or add a database connection, under Data.",
+    "viewerNote": "You have view-only access to this project, so you can't create or run analyses.",
+    "columnsLoading": "Reading the columns...",
+    "columnsFailed": "Could not read this data source's columns. Type the column names instead.",
+    "pickColumn": "(pick a column)",
+    "optionalNone": "(none)",
+    "reason": {
+      "noSource": "Pick a data source to continue.",
+      "fields": "Complete: {{fields}}.",
+      "noName": "Give the analysis a name to save it."
+    },
+    "listFailed": "Could not load the saved analyses",
+    "detailFailed": "Could not load this analysis",
+    "resultsFailed": "Could not load the results",
+    "menuLabel": "Analysis actions",
+    "renameTitle": "Rename analysis",
+    "renameField": "Name",
+    "deleteTitle": "Delete this analysis?",
+    "deleteBody": "The analysis and its run history will be removed. This cannot be undone.",
+    "effectSizeNames": {
+      "cohens_d": "Cohen's d",
+      "cohens_d_paired": "Cohen's d (paired)",
+      "rank_biserial_r": "rank-biserial r",
+      "omega_squared": "omega squared",
+      "cramers_v": "Cramér's V",
+      "r_squared": "R squared",
+      "concordance": "concordance index",
+      "aic": "AIC"
+    },
+    "columns": {
+      "group": "Group",
+      "n": "N",
+      "mean": "Mean",
+      "std": "Std. dev.",
+      "median": "Median",
+      "column": "Column",
+      "term": "Term",
+      "estimate": "Estimate",
+      "std_err": "Std. error",
+      "t": "t",
+      "p_value": "p-value",
+      "ci_low": "CI low",
+      "ci_high": "CI high",
+      "vif": "VIF",
+      "coef": "Coefficient",
+      "hazard_ratio": "Hazard ratio",
+      "se": "Std. error",
+      "events": "Events",
+      "median_survival": "Median survival",
+      "step": "Step",
+      "forecast": "Forecast",
+      "ds": "Date",
+      "yhat": "Forecast",
+      "yhat_lower": "Lower bound",
+      "yhat_upper": "Upper bound",
+      "_index": "Category"
+    },
+    "interpretation": {
+      "verdict": {
+        "reject": "Statistically significant at α = {{alpha}} (p = {{p}}): the null hypothesis is rejected.",
+        "fail": "Not significant at α = {{alpha}} (p = {{p}}): the null hypothesis is not rejected.",
+        "na": "The p-value could not be computed."
+      },
+      "significance": "{{verdict}}",
+      "ttest": "{{verdict}} Mean difference = {{diff}} (Cohen's d = {{d}}).",
+      "paired_ttest": "{{verdict}} Mean paired difference = {{diff}}.",
+      "anova": "{{verdict}} Between-group sum of squares = {{ss_between}}, within-group = {{ss_within}}.",
+      "chi2": "{{verdict}} Degrees of freedom = {{dof}}.",
+      "ols": "R² = {{r2}}, adjusted R² = {{r2_adj}}, F = {{f}}, p = {{p}}, Durbin-Watson = {{dw}}.",
+      "km_groups": "Survival curves by group; the median survival times are in the table.",
+      "km_single": "Non-parametric survival curve.",
+      "cox": "Concordance index = {{concordance}}. Log-likelihood = {{log_likelihood}}.",
+      "arima": "ARIMA({{order}}) fit. AIC = {{aic}}, BIC = {{bic}}.",
+      "prophet": "Prophet forecast for the next {{horizon}} days."
     }
   },
   "checklist": {
@@ -293,5 +436,20 @@
       "failed": "Failed",
       "cancelled": "Cancelled"
     }
+  },
+  "danger": {
+    "title": "Rename and delete",
+    "subtitle": "Change the workspace name or remove it for good.",
+    "renameTitle": "Workspace name",
+    "renameBody": "Rename the workspace or edit its description.",
+    "renameButton": "Rename",
+    "renameDialogTitle": "Rename workspace",
+    "deleteTitle": "Delete this workspace",
+    "deleteBody": "Permanently deletes the workspace and everything in it: projects, datasets, runs, models and deployments.",
+    "deleteButton": "Delete workspace",
+    "deleteDialogTitle": "Delete workspace \"{{name}}\"?",
+    "deleteDialogBody": "All projects, datasets, runs, models and deployments in this workspace will be deleted. This cannot be undone.",
+    "deleteConfirm": "Delete workspace",
+    "deleting": "Deleting…"
   }
 }

@@ -21,6 +21,17 @@ export const ASCENDING_METRICS = new Set([
   'SMAPE',
 ]);
 
+/**
+ * i18n key segment of an engine metric name ("Prec." -> "prec", "TT (Sec)" ->
+ * "tt_sec"): i18next treats `.` and `:` in a key as separators.
+ */
+export function metricSlug(metric: string): string {
+  return metric
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
 export interface ResultTrial {
   id: string;
   model_id: string;
@@ -30,6 +41,12 @@ export interface ResultTrial {
   duration_ms: number | null;
   size_bytes: number | null;
   error: string | null;
+  error_code?: string | null;
+  error_params?: Record<string, unknown> | null;
+  /** Trial kind and ensemble record (blend / stack names are composed from them). */
+  kind?: string | null;
+  params?: Record<string, unknown> | null;
+  parent_trial_ids?: string[] | null;
   has_artifact: boolean;
   rank?: number | null;
   /** Baseline reference trial: never the "best" model nor a deploy candidate. */

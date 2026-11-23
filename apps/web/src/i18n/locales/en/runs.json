@@ -55,6 +55,8 @@
     "viewLog": "View run log",
     "backToAlgorithms": "Back to algorithms",
     "lostContact": "Lost contact with the server — retrying…",
+    "cancel": "Cancel training",
+    "progressAria": "Training progress",
     "background": "Run in background"
   },
   "leaderboard": {
@@ -162,7 +164,66 @@
       "predicted": "Predicted",
       "warning": "Warning",
       "error": "Error"
-    }
+    },
+    "msg": {
+      "experimentStarted": "Starting the experiment",
+      "experimentStartedRows_one": "Starting the experiment on {{count}} row (target: {{target}})",
+      "experimentStartedRows_other": "Starting the experiment on {{count}} rows (target: {{target}})",
+      "experimentStartedRowsNoTarget_one": "Starting the experiment on {{count}} row",
+      "experimentStartedRowsNoTarget_other": "Starting the experiment on {{count}} rows",
+      "experimentFitted": "Experiment ready",
+      "experimentFinished": "Experiment closed",
+      "preprocessorStarted": "Preprocessing the data",
+      "preprocessorFitted": "Preprocessing complete",
+      "dataSplit": "Data split into train and test sets",
+      "createStarted": "Training a model…",
+      "createStartedModel": "Training {{model}}…",
+      "created": "Model trained",
+      "createdModel": "Trained {{model}}",
+      "compareStarted": "Comparing models",
+      "compareStartedCount_one": "Comparing {{count}} model",
+      "compareStartedCount_other": "Comparing {{count}} models",
+      "comparedOkAnon": "Model trained",
+      "comparedOk": "{{model}} trained",
+      "comparedOkIndexed": "{{model}} trained ({{index}}/{{total}})",
+      "comparedFailedAnon": "A model failed",
+      "comparedFailed": "{{model}} failed",
+      "comparedFailedIndexed": "{{model}} failed ({{index}}/{{total}})",
+      "compareFinished": "Comparison finished",
+      "compareFinishedWinner_one": "Compared {{count}} model, best: {{winner}}",
+      "compareFinishedWinner_other": "Compared {{count}} models, best: {{winner}}",
+      "compareFinishedNoWinner_one": "Compared {{count}} model, no best model",
+      "compareFinishedNoWinner_other": "Compared {{count}} models, no best model",
+      "tuneStarted": "Tuning hyperparameters…",
+      "tuneStartedModel": "Tuning {{model}}…",
+      "tuned": "Tuning complete",
+      "tunedModel": "Tuned {{model}}",
+      "ensembleStarted": "Building an ensemble…",
+      "ensembleStartedModel": "Building an ensemble of {{model}}…",
+      "ensembled": "Ensemble ready",
+      "blendStarted": "Blending models…",
+      "blendStartedCount_one": "Blending {{count}} model…",
+      "blendStartedCount_other": "Blending {{count}} models…",
+      "blended": "Blend ready",
+      "stackStarted": "Stacking models…",
+      "stackStartedCount_one": "Stacking {{count}} model…",
+      "stackStartedCount_other": "Stacking {{count}} models…",
+      "stacked": "Stack ready",
+      "calibrateStarted": "Calibrating probabilities…",
+      "calibrateStartedModel": "Calibrating {{model}}…",
+      "calibrated": "Calibration complete",
+      "finalized": "Model refitted on all the data",
+      "finalizedModel": "{{model}} refitted on all the data",
+      "predicted": "Predictions generated",
+      "saved": "Model saved",
+      "loaded": "Model loaded"
+    },
+    "technicalDetails": "Technical details",
+    "search": "Filter events",
+    "searchPlaceholder": "Search the log…",
+    "capped": "Showing the latest {{max}} events; {{dropped}} older ones were dropped.",
+    "noMatches": "No events match your search.",
+    "status": "Event log: {{status}}"
   },
   "ensembles": {
     "barAria": "Ensemble actions",
@@ -191,7 +252,47 @@
     "metaLearner": "Meta-learner",
     "metaLearnerHint": "The meta-learner learns how much to trust each selected model.",
     "softBlocked_one": "Soft voting needs class probabilities, which {{names}} doesn't provide.",
-    "softBlocked_other": "Soft voting needs class probabilities, which {{names}} don't provide."
+    "softBlocked_other": "Soft voting needs class probabilities, which {{names}} don't provide.",
+    "method_soft": {
+      "label": "Soft voting",
+      "description": "Averages the predicted class probabilities of every model."
+    },
+    "method_hard": {
+      "label": "Hard voting",
+      "description": "Each model casts one vote; the majority class wins."
+    },
+    "method_average": {
+      "label": "Averaging",
+      "description": "Averages the predictions of every model."
+    },
+    "name": {
+      "blend_one": "Blend ({{count}} model, {{method}})",
+      "blend_other": "Blend ({{count}} models, {{method}})",
+      "stack_one": "Stack ({{count}} model, meta: {{meta}})",
+      "stack_other": "Stack ({{count}} models, meta: {{meta}})"
+    },
+    "reason": {
+      "ensemble_invalid": "The ensemble request is not valid.",
+      "ensemble_invalid_kind": "Choose Blend or Stack.",
+      "ensemble_task_unsupported": "Blend and stack are only available for classification and regression, not {{task}} runs.",
+      "ensemble_run_not_succeeded": "The run has not finished successfully. Wait for it to finish before combining models.",
+      "ensemble_holdout_only": "This run scored its models on the holdout only (cross-validation turned off). Ensembles can't reproduce that, so their scores wouldn't be comparable.",
+      "ensemble_custom_threshold": "This run scored its models with a custom probability threshold. Ensembles can't reproduce that, so their scores wouldn't be comparable.",
+      "ensemble_trial_other_run": "This model belongs to a different run.",
+      "ensemble_trial_baseline": "Baseline reference models can't be part of an ensemble.",
+      "ensemble_trial_nested": "Ensembles can't be nested inside another ensemble.",
+      "ensemble_trial_not_succeeded": "Only models that trained successfully can be combined.",
+      "ensemble_trial_no_pipeline": "This model has no saved pipeline to combine.",
+      "ensemble_too_few_models": "Select at least {{min}} different models to combine.",
+      "ensemble_too_many_models": "An ensemble can combine at most {{max}} models.",
+      "ensemble_model_not_found": "One of the selected models was not found in this run.",
+      "ensemble_member_ineligible": "{{model}}: {{reason}}",
+      "ensemble_bad_method": "The method {{method}} is not valid for {{task}}. Use one of: {{allowed}}.",
+      "ensemble_soft_needs_proba_one": "Soft voting needs class probabilities, which {{names}} doesn't provide. Use hard voting instead.",
+      "ensemble_soft_needs_proba_other": "Soft voting needs class probabilities, which {{names}} don't provide. Use hard voting instead.",
+      "ensemble_bad_meta_learner": "The meta-learner {{meta_learner}} is not offered for {{task}}. Use one of: {{allowed}}.",
+      "ensemble_mixed_variants": "These models were trained with different preprocessing variants. Pick models from the same variant."
+    }
   },
   "recommendations": {
     "title": "Recommendations",
@@ -232,7 +333,8 @@
       "Boosting": "Boosting"
     },
     "methodHint": "Bagging reduces variance, Boosting reduces bias.",
-    "estimatorsHint": "Number of base estimators in the ensemble.",
+    "estimators": "Number of estimators",
+    "estimatorsHint": "Number of base estimators in the ensemble (between {{min}} and {{max}}).",
     "startBagging": "Start bagging",
     "startBoosting": "Start boosting",
     "noSources": "No trials with stored pipelines yet — can't blend / stack without the base models on disk.",
@@ -720,5 +822,47 @@
     "noMatch": "No runs match these filters.",
     "error": "Could not load runs.",
     "loading": "Loading runs"
+  },
+  "failure": {
+    "failure_cancelled": {
+      "title": "The run was cancelled.",
+      "hint": ""
+    },
+    "failure_out_of_memory": {
+      "title": "The machine ran out of memory.",
+      "hint": "Try fewer or lighter algorithms, a smaller dataset, or a bigger worker."
+    },
+    "failure_timeout": {
+      "title": "Training took too long and was stopped.",
+      "hint": "Try fewer algorithms, fewer search iterations or a smaller dataset."
+    },
+    "failure_missing_dependency": {
+      "title": "A library this model needs is not installed on the server.",
+      "hint": "Pick another algorithm or ask an administrator to install the library."
+    },
+    "failure_bad_data": {
+      "title": "The data could not be used as it is.",
+      "hint": "Check missing values, text in numeric columns, the target column and the class counts."
+    },
+    "failure_could_not_start": {
+      "title": "The job could not be started.",
+      "hint": "Try again in a moment. If it keeps happening, tell an administrator."
+    },
+    "failure_trials_failed": {
+      "title": "Models that failed: {{failed}} of {{total}}.",
+      "hint": "The other models finished and can be used."
+    },
+    "failure_unknown": {
+      "title": "Training failed.",
+      "hint": "The technical details below say what happened."
+    }
+  },
+  "metricNames": {
+    "accuracy": "Accuracy",
+    "recall": "Recall",
+    "prec": "Prec.",
+    "tt_sec": "TT (Sec)",
+    "silhouette": "Silhouette",
+    "r2": "R2"
   }
 }

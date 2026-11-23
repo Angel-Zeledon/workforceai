@@ -50,6 +50,14 @@ class LLMAdvice(BaseModel):
         default_factory=list,
         description="Named risk signals (e.g. 'target_leakage_suspected', 'small_sample').",
     )
+    verdict: str | None = Field(
+        default=None,
+        description=(
+            "Language-independent verdict code for consultations that deliver one "
+            "(deployment review: approve | caveats | block; drift analysis: retrain | "
+            "investigate | monitor | no_action). None otherwise."
+        ),
+    )
 
 
 # ───────────────────────────────────────────── provider settings (CRUD)

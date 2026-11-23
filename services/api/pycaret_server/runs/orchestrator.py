@@ -1357,7 +1357,11 @@ def execute_trial_job(job_id: str) -> None:
             err_code, err_params = coded_params(exc)
             if err_code is not None:
                 # Machine-readable twin of ``error``; the web shows it translated.
-                failure["params"] = {"_error": {"code": err_code, "params": err_params}}
+                # Merge, don't replace: keep e.g. an ensemble's ``_ensemble`` record.
+                failure["params"] = {
+                    **(trial.params or {}),
+                    "_error": {"code": err_code, "params": err_params},
+                }
             if _finish_trial_if_active(session, trial_id, failure):
                 _fire_run_event(run_id, "trial.failed")
 

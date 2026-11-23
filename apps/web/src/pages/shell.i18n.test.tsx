@@ -164,7 +164,7 @@ describe('no raw literals', () => {
   it('legal page chrome and footer (the legal body itself stays English)', () => {
     renderPseudo(
       <LegalPage
-        title={pseudo('Terms')}
+        doc="terms"
         sections={[{ id: 's1', title: pseudo('Section'), body: <p>{pseudo('Body')}</p> }]}
       />,
       { wrapper: at('/legal/terms') },
@@ -188,6 +188,8 @@ describe('Spanish', () => {
     await act(() => setLanguage('es'));
     render(<Terms />, { wrapper: at('/legal/terms') });
     expect(screen.getByText(/solo está disponible en inglés/)).toBeInTheDocument();
+    expect(screen.getByText(/legalmente vinculante/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Términos de uso' })).toBeInTheDocument();
     expect(screen.getByText(/These Terms of Use govern/)).toBeInTheDocument();
     expect(screen.getByText('Contenido')).toBeInTheDocument();
     await act(() => i18n.changeLanguage('en'));

@@ -5,6 +5,12 @@
     "newButton": "New connection",
     "emptyTitle": "No connections",
     "emptyBody": "Register a Postgres or S3 backend so DataSources can target it.",
+    "deleteTitle": "Delete connection",
+    "deleting": "Deleting…",
+    "deleteInUse_one": "{{count}} data source uses this connection. It will stay, but will stop working:",
+    "deleteInUse_other": "{{count}} data sources use this connection. They will stay, but will stop working:",
+    "deleteInUseMore_one": "and {{count}} more",
+    "deleteInUseMore_other": "and {{count}} more",
     "deleteConfirm": "Delete connection \"{{name}}\"? DataSources pointing at it stay but won't resolve.",
     "statusOk": "ok",
     "statusError": "error",
@@ -21,6 +27,7 @@
       "timeout": "The connection timed out. Check the host and port, and any firewall between this server and the database.",
       "database_not_found": "The database was not found. Check the database name.",
       "permission_denied": "Signed in, but this user is not allowed to use the database.",
+      "invalid_config": "The connection settings are not valid. Check the fields and try again.",
       "unknown": "Could not connect. See the server log for details."
     },
     "browse": {
@@ -34,6 +41,7 @@
       "nameLabel": "DataSource name",
       "descriptionLabel": "Description (optional)",
       "registered": "Registered as <strong>{{name}}</strong>. It now appears in the data-sources picker.",
+      "viewDatasets": "View in Datasets",
       "submit": "Register as DataSource",
       "submitting": "Registering…"
     },
@@ -125,7 +133,7 @@
     "clear": "Clear",
     "clearing": "Clearing…",
     "clearHint": "Delete the stored key + provider row",
-    "clearConfirm": "Clear stored LLM settings? The API key + all provider config will be deleted. LLM features will fail until a new key is saved.",
+    "clearConfirm": "The API key and all provider settings will be deleted. AI features will stop working until a new key is saved.",
     "noKeyTitle": "No API key on file",
     "noKeyBody": "The AI dataset consultant, experiment designer, run debugger, and every other LLM-backed feature will fail with 400 until a key is saved below.",
     "testOk": "connected in {{ms}} ms ({{provider}} · {{model}})",
@@ -151,7 +159,11 @@
       "azureOpenai": "Azure OpenAI",
       "ollama": "Ollama (local)",
       "customOpenaiCompatible": "Custom OpenAI-compatible"
-    }
+    },
+    "adminOnly": "Only workspace admins can change the LLM provider. You can see its current state here.",
+    "noKeyBodyMember": "AI features are off until a workspace admin saves a key.",
+    "testDisabledHint": "Turn the provider on (Enabled) and save before testing it",
+    "clearTitle": "Clear LLM settings?"
   },
   "apiKeys": {
     "title": "API keys",
@@ -179,7 +191,7 @@
     "revokeConfirm": "Revoke key \"{{name}}\"? This cannot be undone.",
     "usageHint": "Send the key in the header:",
     "scopesLabel": "Scopes",
-    "scopesHint": "Read and write cover everything except deployment calls and admin; the default is read + write + predict.",
+    "scopesHint": "Pick at least one. Read views data; write also changes things (includes read and predict); predict only calls deployed models.",
     "scopesColumn": "Scopes",
     "lastUsedColumn": "Last used",
     "neverUsed": "Never",
@@ -188,6 +200,14 @@
       "write": "write (create and change things; includes read and predict)",
       "predict": "predict (call deployed models)",
       "admin": "admin (platform administration, superusers only)"
+    },
+    "scopesRequired": "Choose at least one permission.",
+    "neverExpires": "Never",
+    "scopeShort": {
+      "read": "read",
+      "write": "write",
+      "predict": "predict",
+      "admin": "admin"
     }
   },
   "usagePlan": {
@@ -281,6 +301,21 @@
       "status": {
         "paid": "Paid"
       }
+    },
+    "plans": {
+      "free": "Free",
+      "pro": "Pro",
+      "team": "Team"
+    },
+    "status": {
+      "active": "active",
+      "trialing": "trial",
+      "past_due": "payment overdue",
+      "unpaid": "unpaid",
+      "canceled": "canceled",
+      "incomplete": "incomplete",
+      "incomplete_expired": "expired",
+      "paused": "paused"
     }
   },
   "planLimitNotice": {

@@ -74,8 +74,13 @@
     "navLabel": "Legal",
     "lastUpdated": "Última actualización: {{date}}",
     "contents": "Contenido",
-    "englishOnly": "Este documento solo está disponible en inglés. Las traducciones requieren revisión legal antes de publicarse.",
-    "templateNote": "Plantilla: haz que un asesor legal la revise antes de publicarla."
+    "englishOnly": "Este documento solo está disponible en inglés. La versión en inglés es la legalmente vinculante. Las traducciones requieren revisión legal antes de publicarse.",
+    "templateNote": "Plantilla: haz que un asesor legal la revise antes de publicarla.",
+    "titles": {
+      "terms": "Términos de uso",
+      "privacy": "Política de privacidad",
+      "cookies": "Política de cookies"
+    }
   },
   "cookieNotice": {
     "regionLabel": "Aviso de almacenamiento",
@@ -170,7 +175,46 @@
       "debugRun": "Depurador de fallos",
       "reviewDeployment": "Revisor de despliegues",
       "analyzeDrift": "Analista de deriva"
-    }
+    },
+    "flags": {
+      "target_leakage_suspected": "Posible fuga del objetivo",
+      "class_imbalance": "Clases desbalanceadas",
+      "small_sample": "Muestra pequeña",
+      "high_cardinality_features": "Variables de alta cardinalidad",
+      "high_cardinality_categorical": "Columna categórica de alta cardinalidad",
+      "multiple_candidate_causes": "Varias causas posibles",
+      "needs_dataset_inspection": "Conviene revisar el conjunto de datos",
+      "overfit_suspected": "Posible sobreajuste",
+      "tiny_margin": "Margen mínimo sobre modelos más simples",
+      "unbalanced_evaluation": "Evaluación desbalanceada",
+      "small_training_sample": "Muestra de entrenamiento pequeña",
+      "missing_imputer": "Falta un paso de imputación",
+      "missing_encoder": "Falta un paso de codificación",
+      "version_skew": "Versiones de librerías distintas",
+      "unmonitored_drift": "Deriva sin monitorear",
+      "concentrated_drift": "Deriva concentrada en pocas variables",
+      "diffuse_drift": "Deriva repartida en muchas variables",
+      "prediction_drift_without_feature_drift": "Deriva en predicciones sin deriva en variables",
+      "missing_rate_spike": "Pico de valores faltantes",
+      "stale_baseline": "Línea base desactualizada",
+      "possible_data_source_change": "Posible cambio en la fuente de datos",
+      "malformed_response": "Respuesta de la IA mal formada",
+      "provider_error": "Error del proveedor",
+      "links_removed": "Se quitaron enlaces de la respuesta"
+    },
+    "verdicts": {
+      "approve": "Aprobar",
+      "caveats": "Aprobar con reservas",
+      "block": "No desplegar",
+      "retrain": "Reentrenar ya",
+      "investigate": "Investigar",
+      "monitor": "Monitorear",
+      "no_action": "Sin acción necesaria"
+    },
+    "loadError": "No se pudo comprobar el proveedor de IA. Inténtalo de nuevo.",
+    "retry": "Reintentar",
+    "adminConnect": "Pide a un administrador del espacio de trabajo que conecte un proveedor.",
+    "disabledProvider": "El proveedor está desactivado: las asesorías están desactivadas."
   },
   "skipToContent": "Saltar al contenido",
   "app": {
@@ -248,5 +292,8 @@
   },
   "access": {
     "readOnlyWorkspace": "Tu rol en el espacio de trabajo es de solo lectura: puedes ver esto, pero no cambiarlo."
+  },
+  "typedConfirm": {
+    "label": "Escribe «{{name}}» para confirmar"
   }
 }

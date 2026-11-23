@@ -19,7 +19,15 @@ from pathlib import Path
 
 PKG = Path(__file__).resolve().parents[1] / "pycaret_server"
 #: Wrappers whose first argument is the code and second the message.
-HELPERS = {"_unprocessable", "_bad", "_too_large", "_forbidden", "_auth_error"}
+HELPERS = {
+    "_unprocessable",
+    "_bad",
+    "_too_large",
+    "_forbidden",
+    "_auth_error",
+    "AnalysisProcedureError",
+    "NormalizeError",
+}
 #: Codes raised through constants / subclasses the scan cannot see literally.
 NON_LITERAL = {"UNVERIFIED_CODE": "email_unverified"}
 EXTRA = {
@@ -119,11 +127,15 @@ def scan_coded_raises() -> dict[str, dict]:
                 code_kw = next((k for k in node.keywords if k.arg == "code"), None)
                 if code_kw is None:
                     continue
-                if not (isinstance(code_kw.value, ast.Constant) and isinstance(code_kw.value.value, str)):
+                if not (
+                    isinstance(code_kw.value, ast.Constant) and isinstance(code_kw.value.value, str)
+                ):
                     code = f"<non-literal {path.name}:{node.lineno}>"
                 else:
                     code = code_kw.value.value
-                kw = {k.arg: ast.unparse(k.value) for k in node.keywords if k.arg and k.arg != "code"}
+                kw = {
+                    k.arg: ast.unparse(k.value) for k in node.keywords if k.arg and k.arg != "code"
+                }
                 if name == "StepValidationError":
                     kw["step_id"] = "step_id"
                 idx = CODED_RAISES[name]

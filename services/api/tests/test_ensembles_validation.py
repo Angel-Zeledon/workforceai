@@ -146,15 +146,39 @@ def test_options_payload() -> None:
     assert [m["id"] for m in opts["blend_methods"]] == ["soft", "hard"]
     assert [m["id"] for m in opts["meta_learners"]] == ["lr", "rf", "dt"]
     rows = {t["id"]: t for t in opts["trials"]}
-    assert rows["lr"] == {"id": "lr", "eligible": True, "reason": None, "supports_proba": True}
+    assert rows["lr"] == {
+        "id": "lr",
+        "eligible": True,
+        "reason": None,
+        "reason_code": None,
+        "reason_params": {},
+        "supports_proba": True,
+    }
     assert rows["ridge"]["supports_proba"] is False
     assert rows["x"]["eligible"] is False and "successfully" in rows["x"]["reason"]
+    assert rows["x"]["reason_code"] == "ensemble_trial_not_succeeded"
 
     unsupported = ensemble_options(_run("clustering"), [_trial("km")], frozenset())
     assert unsupported["supported"] is False
     assert unsupported["meta_learners"] == []
     assert unsupported["trials"][0]["eligible"] is False
     assert unsupported["trials"][0]["supports_proba"] is None
+    assert unsupported["reason_code"] == "ensemble_task_unsupported"
+    assert unsupported["reason_params"] == {"task": "clustering"}
+    assert unsupported["trials"][0]["reason_code"] == "ensemble_task_unsupported"
+
+
+def test_reasons_carry_codes_and_params() -> None:
+    with pytest.raises(EnsembleRequestError) as e:
+        _resolve(_run(status="running"), [_trial("lr"), _trial("rf")])
+    assert (e.value.code, e.value.params) == ("ensemble_run_not_succeeded", {"status": "running"})
+    with pytest.raises(EnsembleRequestError) as e:
+        _resolve(_run(plan_params={"cross_validation": False}), [_trial("lr"), _trial("rf")])
+    assert e.value.code == "ensemble_holdout_only"
+    with pytest.raises(EnsembleRequestError) as e:
+        _resolve(_run(), [_trial("lr"), _trial("rf", kind="blended")])
+    assert e.value.code == "ensemble_member_ineligible"
+    assert e.value.params == {"model": "rf", "member_code": "ensemble_trial_nested"}
 
 
 @pytest.mark.parametrize(

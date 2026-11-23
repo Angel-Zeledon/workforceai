@@ -1,8 +1,10 @@
 /**
  * Modal dialog that drives the dataset-consultant LLM call.
  *
- * Opens with the given `dataSourceId` + `workspaceId`, fires
- * `llmApi.analyzeDataset`, renders the returned `LLMAdvice` envelope:
+ * Opens with the given `dataSourceId` + `workspaceId` and waits for an
+ * explicit "Analyze" click (each consultation is a paid provider call, so it
+ * never fires on open). Then calls `llmApi.analyzeDataset` and renders the
+ * returned `LLMAdvice` envelope:
  *   - suggested_action as a headline
  *   - reasoning_summary below
  *   - risk_flags as chips
@@ -19,6 +21,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { llmApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useEffect } from 'react';
+import { RiskFlagPills } from '@/components/RiskFlagPills';
 import { formatInteger } from '@/i18n/format';
 import { CodeBox } from '@/components/ui/CodeBox';
 import { Dialog } from '@/components/Dialog';
@@ -51,14 +54,7 @@ export function AnalyzeDatasetModal({
   });
 
   useEffect(() => {
-    if (open && !analyze.isPending && !analyze.data && !analyze.error) {
-      analyze.mutate();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  useEffect(() => {
-    // Reset when closed so re-opening re-fires.
+    // Reset when closed so re-opening starts from the explicit "Analyze" step.
     if (!open) analyze.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -72,9 +68,25 @@ export function AnalyzeDatasetModal({
       title={t('analyze.title')}
       size="lg"
       footer={
-        <button type="button" onClick={onClose} className="btn-secondary">
-          {t('actions.close', { ns: 'common' })}
-        </button>
+        <>
+          <button type="button" onClick={onClose} className="btn-secondary">
+            {t('actions.close', { ns: 'common' })}
+          </button>
+          {!analyze.data && (
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={analyze.isPending}
+              onClick={() => analyze.mutate()}
+            >
+              {analyze.isPending
+                ? t('analyze.analyzingButton')
+                : analyze.error
+                  ? t('actions.retry', { ns: 'common' })
+                  : t('analyze.start')}
+            </button>
+          )}
+        </>
       }
     >
       <p className="hint mb-4">
@@ -86,10 +98,19 @@ export function AnalyzeDatasetModal({
         />
       </p>
 
-      {analyze.isPending && (
-        <p className="hint">{t('analyze.pending')}</p>
+      {!analyze.isPending && !analyze.data && !analyze.error && (
+        <p className="hint">{t('analyze.intro')}</p>
       )}
-      {analyze.error && <p className="error">{errorMessage(analyze.error)}</p>}
+      {analyze.isPending && (
+        <p className="hint" role="status">
+          {t('analyze.pending')}
+        </p>
+      )}
+      {analyze.error && (
+        <p className="error" role="alert">
+          {errorMessage(analyze.error)}
+        </p>
+      )}
 
       {advice && (
         <div className="space-y-5">
@@ -118,16 +139,7 @@ export function AnalyzeDatasetModal({
               <h3 className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1">
                 {t('analyze.riskFlags')}
               </h3>
-              <div className="flex flex-wrap gap-1" data-i18n-ignore>
-                {advice.risk_flags.map((r) => (
-                  <span
-                    key={r}
-                    className="kbd text-warn-700 dark:text-warn-400 border-warn-500/50"
-                  >
-                    {r}
-                  </span>
-                ))}
-              </div>
+              <RiskFlagPills flags={advice.risk_flags} />
             </section>
           )}
 

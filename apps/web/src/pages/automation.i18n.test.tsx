@@ -9,6 +9,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { setLanguage } from '@/i18n';
+import { useAuthStore } from '@/state/auth';
 import { expectNoRawLiterals, pseudo, renderPseudo } from '@/i18n/testing';
 
 const m = vi.hoisted(() => ({
@@ -32,6 +33,7 @@ vi.mock('@/api/endpoints', () => ({
   experimentsApi: { list: vi.fn().mockResolvedValue([{ id: 'e1', name: 'baseline' }]) },
   deploymentsApi: { list: vi.fn().mockResolvedValue([]) },
   dataSourcesApi: { list: vi.fn().mockResolvedValue([]) },
+  membersApi: { list: vi.fn().mockResolvedValue([]) },
   secretsApi: { list: vi.fn().mockResolvedValue([{ id: 's1', name: 'gh-pat', kind: 'git_pat' }]) },
 }));
 
@@ -63,6 +65,7 @@ function renderAt(el: ReactElement, page: string, pseudoMode = true) {
 }
 
 beforeEach(() => {
+  useAuthStore.setState({ user: { id: 'u1', is_superuser: true } as never });
   for (const f of [m.schedules, m.templates, m.webhooks]) f.mockResolvedValue({ items: [] });
   for (const f of [m.approvals, m.git]) f.mockResolvedValue([]);
   m.lineage.mockResolvedValue({ edges: [] });
@@ -85,7 +88,7 @@ describe('automation pages render no raw literals', () => {
       ],
     });
     renderAt(<Schedules />, 'schedules');
-    await screen.findByText(pseudo('every 3600s'));
+    await screen.findByText(pseudo('Every hour'));
     await userEvent.selectOptions(screen.getByLabelText(pseudo('Kind')), 'batch_predict');
     await screen.findByText(pseudo('Input data source'));
     expectNoRawLiterals(document.body, {
@@ -172,9 +175,10 @@ describe('automation pages render no raw literals', () => {
     });
     renderAt(<LineagePanel />, 'lineage');
     await screen.findByText(pseudo('Edges (1)'));
-    const data = ['dataset', 'experiment', 'trained_on', SHORT_ID, /(dataset|experiment):[0-9a-z]{8}…/, DATE];
+    // Kinds and relations are catalogue copy (localised); only ids and dates are data.
+    const data = [SHORT_ID, DATE];
     expectNoRawLiterals(document.body, { allow: data });
-    await userEvent.click(screen.getAllByText('dataset')[0]);
+    await userEvent.click(screen.getAllByText(pseudo('Dataset'))[0]);
     await screen.findByText(pseudo('clear focus'));
     expectNoRawLiterals(document.body, { allow: data });
   });

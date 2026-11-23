@@ -9,7 +9,6 @@
 
 import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { localizeCode } from '@/api/errors';
 import { runsApi } from '@/api/endpoints';
 import type { RunStatus } from '@/api/types';
 
@@ -19,6 +18,8 @@ export interface ProgressTrial {
   duration_ms: number | null;
   is_baseline?: boolean;
   error?: string | null;
+  error_code?: string | null;
+  error_params?: Record<string, unknown> | null;
 }
 
 export interface RunProgress {
@@ -39,6 +40,9 @@ export interface RunProgress {
   status: RunStatus | null;
   /** Error of the first failed trial, if any. */
   firstTrialError: string | null;
+  /** Stable code + params of `firstTrialError` (localized by `FailureNote`). */
+  firstTrialErrorCode: string | null;
+  firstTrialErrorParams: Record<string, unknown> | null;
 }
 
 const TERMINAL = new Set(['succeeded', 'failed', 'cancelled']);
@@ -50,6 +54,7 @@ export function computeProgress(
   const user = trials.filter((t) => !t.is_baseline);
   const finished = trials.filter((t) => TERMINAL.has(t.status)).length;
   const failed = trials.filter((t) => t.status === 'failed').length;
+  const firstFailed = trials.find((t) => t.status === 'failed' && t.error);
   const running = trials.filter((t) => t.status === 'running');
   // User algorithms only: the baseline is excluded from both the numerator
   // and the divisor so a queued/running baseline cannot inflate the ETA.
@@ -79,12 +84,9 @@ export function computeProgress(
     algoIndex: Math.min(user.length, userFinished + 1),
     etaMs,
     status,
-    firstTrialError: (() => {
-      const failedTrial = trials.find((t) => t.status === 'failed' && t.error);
-      return failedTrial
-        ? localizeCode(failedTrial.error_code, failedTrial.error_params, failedTrial.error)
-        : null;
-    })(),
+    firstTrialError: firstFailed?.error ?? null,
+    firstTrialErrorCode: firstFailed?.error_code ?? null,
+    firstTrialErrorParams: firstFailed?.error_params ?? null,
   };
 }
 
@@ -134,6 +136,8 @@ export function useRunProgress(runId: string) {
   return {
     ...progress,
     error: run.data?.error ?? null,
+    errorCode: run.data?.error_code ?? null,
+    errorParams: run.data?.error_params ?? null,
     queryError,
     /** Failed fetches so far (only relevant while queryError is set). */
     queryFailures: Math.max(run.errorUpdateCount, trials.errorUpdateCount),

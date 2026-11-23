@@ -21,7 +21,14 @@ import type {
   DatasetSuggestedTask,
 } from '@/api/endpoints';
 import { Card } from '@/components/ui/Card';
-import { taskLabelKey, warningKindLabel } from './dataQuality.helpers';
+import {
+  leakageMeasureText,
+  qualityDetailText,
+  suggestionReasonText,
+  taskLabelKey,
+  warningKindLabel,
+  warningText,
+} from './dataQuality.helpers';
 import { formatDecimal, formatFixed, formatInteger, formatNumber, formatPercent } from '@/i18n/format';
 
 const COMPONENT_LABEL = {
@@ -107,16 +114,14 @@ export function QualityScoreCard({ quality }: { quality: DatasetQuality }) {
                   style={{ width: `${Math.max(c.penalty > 0 ? 2 : 0, c.penalty * 100)}%` }}
                 />
               </div>
-              <p className="mt-1 text-[11px] text-ink-500" data-i18n-ignore>
-                {c.detail}
-              </p>
+              <p className="mt-1 text-[11px] text-ink-500">{qualityDetailText(c, t)}</p>
             </li>
           ))}
         </ul>
       </div>
       <p className="mt-4 flex items-start gap-2 text-[11px] text-ink-500">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-        <span data-i18n-ignore>{quality.explanation}</span>
+        <span>{t('quality.explanation')}</span>
       </p>
     </Card>
   );
@@ -146,8 +151,8 @@ export function SuggestedTaskCard({ suggestion }: { suggestion: DatasetSuggested
             {t('quality.noTaskSuggested')}
           </div>
         )}
-        <p className="mt-1 text-sm text-ink-600 dark:text-ink-300" data-i18n-ignore>
-          {suggestion.reason}
+        <p className="mt-1 text-sm text-ink-600 dark:text-ink-300">
+          {suggestionReasonText(suggestion, t)}
         </p>
         <p className="mt-2 text-[11px] text-ink-500">
           {t('quality.suggestedTaskHint')}
@@ -232,10 +237,10 @@ function LeakageSection({
                 {score && (
                   <div className="mb-1 font-mono text-xs text-ink-500">
                     {t('quality.strength', { value: formatFixed(score.strength, 2) })} ·{' '}
-                    <span data-i18n-ignore>{score.measure}</span>
+                    <span>{leakageMeasureText(score, t)}</span>
                   </div>
                 )}
-                <span data-i18n-ignore>{w.message}</span>
+                <span>{warningText(w, t)}</span>
               </Finding>
             );
           })}
@@ -384,7 +389,7 @@ function ClassBalanceSection({
         <ul className="-mx-3.5 mt-3 divide-y divide-[#f1f1f3] border-t border-[#f1f1f3] dark:divide-ink-800 dark:border-ink-800">
           {related.map((w) => (
             <Finding key={w.kind} severity={w.severity} title={warningKindLabel(w.kind, t)}>
-              <span data-i18n-ignore>{w.message}</span>
+              <span>{warningText(w, t)}</span>
             </Finding>
           ))}
         </ul>

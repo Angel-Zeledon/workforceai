@@ -32,11 +32,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from sqlalchemy.orm import Session
 
 from pycaret_server.db import Job, Run, Trial, get_session
+from pycaret_server.errors import coded_params
 
 _log = logging.getLogger(__name__)
 
@@ -89,16 +90,29 @@ META_LEARNERS: dict[str, list[dict[str, str]]] = {
 _METHOD_LABEL = {"soft": "soft voting", "hard": "hard voting", "average": "averaging"}
 
 
+class Reason(NamedTuple):
+    """Why something is unavailable: stable ``code`` + ``params`` for the web to
+    localize (``runs:ensembles.reason.<code>``), English ``message`` as fallback."""
+
+    code: str
+    message: str
+    params: dict[str, Any]
+
+
 class EnsembleRequestError(ValueError):
     """A request the user can fix (mapped to HTTP 422).
 
-    ``code`` / ``params`` are the machine-readable twin of the English message.
+    ``code`` / ``params`` are the stable, localizable form of the English message.
     """
 
-    def __init__(self, message: str, *, code: str | None = None, **params: Any) -> None:
+    def __init__(self, message: str, code: str = "ensemble_invalid", **params: Any) -> None:
         super().__init__(message)
         self.code = code
         self.params = params
+
+    @classmethod
+    def from_reason(cls, reason: Reason) -> EnsembleRequestError:
+        return cls(reason.message, reason.code, **reason.params)
 
 
 @dataclass(frozen=True)
@@ -143,11 +157,20 @@ def unreproducible_plan_params(plan_params: dict[str, Any] | None) -> str | None
     Members are fitted with ``create_model(model_id, **plan_params)``; an
     ensemble scored without the same settings would not be comparable.
     """
+    found = _unreproducible(plan_params)
+    return found[1] if found else None
+
+
+def _unreproducible(plan_params: dict[str, Any] | None) -> tuple[str, str] | None:
+    """``(code, English description)`` of the first setting ensembles can't reproduce."""
     pp = plan_params or {}
     if pp.get("cross_validation") is False:
-        return "holdout-only scoring (cross-validation turned off)"
+        return (
+            "ensemble_holdout_only",
+            "holdout-only scoring (cross-validation turned off)",
+        )
     if pp.get("probability_threshold") is not None:
-        return "a custom probability threshold"
+        return "ensemble_custom_threshold", "a custom probability threshold"
     return None
 
 
@@ -168,38 +191,69 @@ def ensemble_cv_kwargs(plan_params: dict[str, Any] | None) -> dict[str, Any]:
     return out
 
 
-def unsupported_reason(run: Run) -> str | None:
-    """Why ensembles can't be built on ``run`` at all, or ``None`` if they can."""
+def unsupported(run: Run) -> Reason | None:
+    """Coded form of :func:`unsupported_reason`."""
     task = _task_of(run)
     if task not in SUPPORTED_TASKS:
         label = task.replace("_", " ") or "this"
-        return f"Blend and stack are only available for classification and regression, not {label} runs."
-    if run.status != "succeeded":
-        return (
-            f"The run is {run.status}; wait for it to finish successfully before combining models."
+        return Reason(
+            "ensemble_task_unsupported",
+            f"Blend and stack are only available for classification and regression, not {label} runs.",
+            {"task": task},
         )
-    blocker = unreproducible_plan_params((run.snapshot or {}).get("plan_params"))
-    if blocker:
-        return (
+    if run.status != "succeeded":
+        return Reason(
+            "ensemble_run_not_succeeded",
+            f"The run is {run.status}; wait for it to finish successfully before combining models.",
+            {"status": run.status},
+        )
+    found = _unreproducible((run.snapshot or {}).get("plan_params"))
+    if found:
+        code, blocker = found
+        return Reason(
+            code,
             f"This run evaluated its models with {blocker}; ensembles can't reproduce it, "
-            "so their scores wouldn't be comparable."
+            "so their scores wouldn't be comparable.",
+            {},
+        )
+    return None
+
+
+def unsupported_reason(run: Run) -> str | None:
+    """Why ensembles can't be built on ``run`` at all, or ``None`` if they can."""
+    r = unsupported(run)
+    return r.message if r else None
+
+
+def ineligibility(trial: Trial, run_id: str) -> Reason | None:
+    """Coded form of :func:`trial_ineligibility`."""
+    if trial.run_id != run_id:
+        return Reason("ensemble_trial_other_run", "This model belongs to a different run.", {})
+    if getattr(trial, "is_baseline", False):
+        return Reason(
+            "ensemble_trial_baseline", "Baseline reference models can't be part of an ensemble.", {}
+        )
+    if (trial.kind or "") in ENSEMBLE_TRIAL_KINDS:
+        return Reason(
+            "ensemble_trial_nested", "Ensembles can't be nested inside another ensemble.", {}
+        )
+    if trial.status != "succeeded":
+        return Reason(
+            "ensemble_trial_not_succeeded",
+            "Only models that trained successfully can be combined.",
+            {},
+        )
+    if not trial.stored_path:
+        return Reason(
+            "ensemble_trial_no_pipeline", "This model has no saved pipeline to combine.", {}
         )
     return None
 
 
 def trial_ineligibility(trial: Trial, run_id: str) -> str | None:
     """Why ``trial`` can't be an ensemble member, or ``None`` if it can."""
-    if trial.run_id != run_id:
-        return "This model belongs to a different run."
-    if getattr(trial, "is_baseline", False):
-        return "Baseline reference models can't be part of an ensemble."
-    if (trial.kind or "") in ENSEMBLE_TRIAL_KINDS:
-        return "Ensembles can't be nested inside another ensemble."
-    if trial.status != "succeeded":
-        return "Only models that trained successfully can be combined."
-    if not trial.stored_path:
-        return "This model has no saved pipeline to combine."
-    return None
+    r = ineligibility(trial, run_id)
+    return r.message if r else None
 
 
 @lru_cache(maxsize=4)
@@ -245,12 +299,12 @@ def resolve_ensemble(
     ``trials_by_id`` must hold every requested id that exists (any run);
     missing ids are reported as unknown.
     """
-    reason = unsupported_reason(run)
-    if reason:
-        raise EnsembleRequestError(reason, code="ensemble_unsupported_run", reason=reason)
+    unsupported_run = unsupported(run)
+    if unsupported_run:
+        raise EnsembleRequestError.from_reason(unsupported_run)
     task = _task_of(run)
     if kind not in ("blend", "stack"):
-        raise EnsembleRequestError("kind must be 'blend' or 'stack'.", code="ensemble_kind_invalid")
+        raise EnsembleRequestError("kind must be 'blend' or 'stack'.", "ensemble_invalid_kind")
 
     ids: list[str] = []
     for tid in trial_ids:
@@ -259,14 +313,14 @@ def resolve_ensemble(
     if len(ids) < MIN_MEMBERS:
         raise EnsembleRequestError(
             f"Select at least {MIN_MEMBERS} different models to combine.",
-            code="ensemble_too_few_members",
-            min_members=MIN_MEMBERS,
+            "ensemble_too_few_models",
+            min=MIN_MEMBERS,
         )
     if len(ids) > MAX_MEMBERS:
         raise EnsembleRequestError(
             f"An ensemble can combine at most {MAX_MEMBERS} models.",
-            code="ensemble_too_many_members",
-            max_members=MAX_MEMBERS,
+            "ensemble_too_many_models",
+            max=MAX_MEMBERS,
         )
 
     members: list[Trial] = []
@@ -275,16 +329,16 @@ def resolve_ensemble(
         if t is None:
             raise EnsembleRequestError(
                 f"Model {tid!r} was not found in this run.",
-                code="ensemble_member_not_found",
+                "ensemble_model_not_found",
                 trial_id=tid,
             )
-        why = trial_ineligibility(t, run.id)
+        why = ineligibility(t, run.id)
         if why:
             raise EnsembleRequestError(
-                f"{t.name or t.model_id}: {why}",
-                code="ensemble_member_ineligible",
-                member=t.name or t.model_id,
-                reason=why,
+                f"{t.name or t.model_id}: {why.message}",
+                "ensemble_member_ineligible",
+                model=t.name or t.model_id,
+                member_code=why.code,
             )
         members.append(t)
 
@@ -299,7 +353,7 @@ def resolve_ensemble(
         if method not in allowed:
             raise EnsembleRequestError(
                 f"Blend method {method!r} is not valid for {task}; use one of: {', '.join(allowed)}.",
-                code="ensemble_blend_method_invalid",
+                "ensemble_bad_method",
                 method=method,
                 task=task,
                 allowed=allowed,
@@ -310,8 +364,9 @@ def resolve_ensemble(
                 raise EnsembleRequestError(
                     "Soft voting needs class probabilities, which these models don't provide: "
                     f"{', '.join(lacking)}. Use hard voting instead.",
-                    code="ensemble_soft_needs_proba",
-                    models=lacking,
+                    "ensemble_soft_needs_proba",
+                    names=", ".join(lacking),
+                    count=len(lacking),
                 )
         meta_learner = None
     else:
@@ -321,7 +376,7 @@ def resolve_ensemble(
             raise EnsembleRequestError(
                 f"Meta-learner {meta_learner!r} is not offered for {task}; "
                 f"use one of: {', '.join(allowed)}.",
-                code="ensemble_meta_learner_invalid",
+                "ensemble_bad_meta_learner",
                 meta_learner=meta_learner,
                 task=task,
                 allowed=allowed,
@@ -342,25 +397,32 @@ def resolve_ensemble(
 def ensemble_options(run: Run, trials: list[Trial], proba_ids: Iterable[str]) -> dict[str, Any]:
     """What the results screen may offer for ``run`` (engine-free)."""
     task = _task_of(run)
-    reason = unsupported_reason(run)
+    blocked = unsupported(run)
+    reason = blocked.message if blocked else None
     proba = frozenset(proba_ids)
+
+    def _trial_row(t: Trial) -> dict[str, Any]:
+        why = blocked or ineligibility(t, run.id)
+        return {
+            "id": t.id,
+            "eligible": why is None,
+            "reason": why.message if why else None,
+            "reason_code": why.code if why else None,
+            "reason_params": why.params if why else {},
+            "supports_proba": _supports_proba(t, proba) if task == "classification" else None,
+        }
+
     return {
         "supported": reason is None,
         "reason": reason,
+        "reason_code": blocked.code if blocked else None,
+        "reason_params": blocked.params if blocked else {},
         "task": task,
         "min_members": MIN_MEMBERS,
         "max_members": MAX_MEMBERS,
         "blend_methods": BLEND_METHODS.get(task, []) if reason is None else [],
         "meta_learners": META_LEARNERS.get(task, []) if reason is None else [],
-        "trials": [
-            {
-                "id": t.id,
-                "eligible": reason is None and trial_ineligibility(t, run.id) is None,
-                "reason": reason or trial_ineligibility(t, run.id),
-                "supports_proba": _supports_proba(t, proba) if task == "classification" else None,
-            }
-            for t in trials
-        ],
+        "trials": [_trial_row(t) for t in trials],
     }
 
 
@@ -384,7 +446,7 @@ def member_setup_override(db: Session, members: list[Trial]) -> dict[str, Any]:
         raise EnsembleRequestError(
             "These models were trained with different preprocessing variants; "
             "pick models from the same variant.",
-            code="ensemble_mixed_variants",
+            "ensemble_mixed_variants",
         )
     return next(iter(overrides.values()), {})
 
@@ -637,16 +699,20 @@ def execute_ensemble_job(job_id: str) -> None:
             _log.exception("ensemble job %s failed", job_id)
             session.rollback()
             finished = datetime.now(UTC)
-            if _finish_trial_if_active(
-                session,
-                trial.id,
-                {
-                    "status": "failed",
-                    "error": f"{type(exc).__name__}: {exc}",
-                    "finished_at": finished,
-                    "duration_ms": _duration_ms(trial.started_at, finished),
-                },
-            ):
+            failure: dict[str, Any] = {
+                "status": "failed",
+                "error": f"{type(exc).__name__}: {exc}",
+                "finished_at": finished,
+                "duration_ms": _duration_ms(trial.started_at, finished),
+            }
+            err_code, err_params = coded_params(exc)
+            if err_code is not None:
+                # Merge: keep the ``_ensemble`` record next to the machine error.
+                failure["params"] = {
+                    **(trial.params or {}),
+                    "_error": {"code": err_code, "params": err_params},
+                }
+            if _finish_trial_if_active(session, trial.id, failure):
                 _fire_run_event(run.id, "trial.failed")
     finally:
         session.close()

@@ -95,3 +95,31 @@ describe('RunDetail blend / stack dialogs use the ensembles API', () => {
     });
   });
 });
+
+describe('EnsembleDialog n_estimators', () => {
+  it('clamps both ends and sends a value inside the allowed range', async () => {
+    const { clampEstimators, MAX_ESTIMATORS, MIN_ESTIMATORS } = await import('./trialActionLimits');
+    expect(clampEstimators(500)).toBe(MAX_ESTIMATORS);
+    expect(clampEstimators(1)).toBe(MIN_ESTIMATORS);
+    expect(clampEstimators(NaN)).toBe(MIN_ESTIMATORS);
+    expect(clampEstimators(12.9)).toBe(12);
+  });
+
+  it('typing 500 in the field is clamped to 200 and submitted as 200', async () => {
+    const { EnsembleDialog } = await import('./TrialActionDialog');
+    (runsApi as unknown as { trialEnsemble: ReturnType<typeof vi.fn> }).trialEnsemble = vi
+      .fn()
+      .mockResolvedValue({});
+    wrap(
+      <EnsembleDialog open onClose={() => {}} runId="r1" trialId="t1" modelLabel="Random Forest" />,
+    );
+    const input = screen.getByLabelText(/number of estimators/i);
+    await userEvent.clear(input);
+    await userEvent.type(input, '500');
+    expect((input as HTMLInputElement).value).toBe('200');
+    await userEvent.click(screen.getByRole('button', { name: /start bagging/i }));
+    expect(
+      (runsApi as unknown as { trialEnsemble: ReturnType<typeof vi.fn> }).trialEnsemble,
+    ).toHaveBeenCalledWith('r1', 't1', { method: 'Bagging', n_estimators: 200 });
+  });
+});
