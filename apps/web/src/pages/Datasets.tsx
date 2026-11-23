@@ -20,6 +20,7 @@ import { errorMessage } from '@/api/client';
 import { dataSourcesApi, datasetsApi } from '@/api/endpoints';
 import type { Dataset } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { WithHelp } from '@/components/ui/HelpTip';
 import { ResourceLoadError } from '@/components/ResourceLoadError';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
@@ -130,7 +131,9 @@ export function Datasets() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <section className="md:col-span-1">
           <h2 className="h-section mb-3">
-            {t('datasets.versionsTitle', { total: formatInteger(versions.data?.length ?? 0) })}
+            <WithHelp id="data.version">
+              {t('datasets.versionsTitle', { total: formatInteger(versions.data?.length ?? 0) })}
+            </WithHelp>
           </h2>
           {versions.isLoading && (
             <Card>
@@ -249,7 +252,7 @@ function DatasetDetail({ dataset }: { dataset: Dataset }) {
 
   return (
     <div className="space-y-4">
-      <Card header={t('datasets.schemaTitle')}>
+      <Card header={<WithHelp id="data.schema">{t('datasets.schemaTitle')}</WithHelp>}>
         {columns.length === 0 ? (
           <p className="text-xs text-ink-500">{t('datasets.schemaEmpty')}</p>
         ) : (
@@ -258,8 +261,12 @@ function DatasetDetail({ dataset }: { dataset: Dataset }) {
               <thead className="text-ink-500">
                 <tr>
                   <th className="text-left px-2 py-1 font-medium">{t('fields.name', { ns: 'common' })}</th>
-                  <th className="text-left px-2 py-1 font-medium">{t('datasets.colDtype')}</th>
-                  <th className="text-left px-2 py-1 font-medium">{t('datasets.colNullable')}</th>
+                  <th className="text-left px-2 py-1 font-medium">
+                    <WithHelp id="data.dtype">{t('datasets.colDtype')}</WithHelp>
+                  </th>
+                  <th className="text-left px-2 py-1 font-medium">
+                    <WithHelp id="data.nullable">{t('datasets.colNullable')}</WithHelp>
+                  </th>
                   <th className="text-left px-2 py-1 font-medium">{t('datasets.colSample')}</th>
                 </tr>
               </thead>

@@ -77,7 +77,7 @@ from pycaret_server.datasources.uploads import (
     upload_uri,
 )
 from pycaret_server.db import Analysis, DataSource, Experiment, ScheduledJob, Workspace, get_db
-from pycaret_server.errors import ApiError
+from pycaret_server.errors import ApiError, from_exception
 
 router = APIRouter(tags=["data-sources"])
 _log = logging.getLogger(__name__)
@@ -927,7 +927,7 @@ def _dataset_profile_cached(
     try:
         df = driver.read_full(config=read_config, secret_value=secret_value)
     except (QueryRejectedError, RowCapExceededError) as exc:
-        raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)) from exc
+        raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, exc) from exc
     except DatasourceDriverError as exc:
         raise ApiError(
             status.HTTP_502_BAD_GATEWAY,

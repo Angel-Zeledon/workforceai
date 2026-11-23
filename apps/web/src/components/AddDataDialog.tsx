@@ -15,6 +15,8 @@ import { useConnectionTestError } from './connectionTestError';
 import { Dialog } from './Dialog';
 import { Button } from './ui/Button';
 import { Select } from './ui/Select';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+
 import { SegmentedControl } from './ui/SegmentedControl';
 import { ConnectionFields, MaturityBadge } from './ConnectionForm';
 import {
@@ -276,9 +278,12 @@ function UploadPanel({
       )}
       {format === 'excel' && sheets.length > 0 && (
         <div>
-          <label className="field" htmlFor="add-data-sheet">
-            {t('addData.sheetLabel')}
-          </label>
+          <div className="flex items-center gap-1">
+            <label className="field" htmlFor="add-data-sheet">
+              {t('addData.sheetLabel')}
+            </label>
+            <HelpTip id="data.sheet" />
+          </div>
           <Select
             id="add-data-sheet"
             value={chosenSheet}
@@ -543,7 +548,9 @@ function DatabasePanel({
   return (
     <div className="space-y-5">
       <section aria-label={t('addData.connector')}>
-        <h3 className="field">{t('addData.connector')}</h3>
+        <h3 className="field">
+          <WithHelp id="data.connector">{t('addData.connector')}</WithHelp>
+        </h3>
         {kinds.isLoading && <p className="text-sm text-ink-500">{t('addData.connectorsLoading')}</p>}
         {kinds.error && <p className="error">{errorMessage(kinds.error)}</p>}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -577,7 +584,9 @@ function DatabasePanel({
       {kind && (
         <section aria-label={t('addData.connectionDetailsAria')} className="space-y-3">
           <div>
-            <span className="field">{t('addData.connection')}</span>
+            <span className="field">
+              <WithHelp id="data.connection">{t('addData.connection')}</WithHelp>
+            </span>
             <Select
               aria-label={t('addData.connection')}
               value={connectionId}
@@ -598,6 +607,7 @@ function DatabasePanel({
                 <input
                   className="input w-full"
                   value={connName}
+                  maxLength={100}
                   onChange={(e) => setConnName(e.target.value)}
                   placeholder={t('addData.connectionNamePlaceholder')}
                 />
@@ -680,9 +690,12 @@ function DatabasePanel({
               )}
             </div>
           ) : (
-            <label className="block">
-              <span className="field">{t('addData.sqlQuery')}</span>
+            <div>
+              <span className="field">
+                <WithHelp id="data.sqlQuery">{t('addData.sqlQuery')}</WithHelp>
+              </span>
               <textarea
+                aria-label={t('addData.sqlQuery')}
                 className="input w-full font-mono text-xs"
                 rows={4}
                 value={query}
@@ -692,7 +705,7 @@ function DatabasePanel({
                 }}
                 placeholder={t('addData.sqlPlaceholder')}
               />
-            </label>
+            </div>
           )}
 
           <div>

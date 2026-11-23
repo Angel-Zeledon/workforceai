@@ -21,6 +21,8 @@ import type {
   DatasetSuggestedTask,
 } from '@/api/endpoints';
 import { Card } from '@/components/ui/Card';
+import { WithHelp } from '@/components/ui/HelpTip';
+
 import {
   leakageMeasureText,
   qualityDetailText,
@@ -75,7 +77,7 @@ function penaltyBar(penalty: number): string {
 export function QualityScoreCard({ quality }: { quality: DatasetQuality }) {
   const { t } = useTranslation('data');
   return (
-    <Card header={t('quality.scoreTitle')}>
+    <Card header={<WithHelp id="data.qualityScore">{t('quality.scoreTitle')}</WithHelp>}>
       <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
         <div className="shrink-0">
           <div className="flex items-baseline gap-2">
@@ -137,7 +139,7 @@ export function SuggestedTaskCard({ suggestion }: { suggestion: DatasetSuggested
       header={
         <>
           <Lightbulb className="h-4 w-4 text-accent-600" aria-hidden />
-          <span>{t('quality.suggestedTaskTitle')}</span>
+          <WithHelp id="data.suggestedTask">{t('quality.suggestedTaskTitle')}</WithHelp>
         </>
       }
     >
@@ -212,7 +214,7 @@ function LeakageSection({
       header={
         <>
           <ShieldAlert className="h-4 w-4 text-ink-500" aria-hidden />
-          <span>{t('quality.leakageTitle')}</span>
+          <WithHelp id="terms.leakage">{t('quality.leakageTitle')}</WithHelp>
         </>
       }
     >
@@ -312,7 +314,7 @@ function DuplicateColumnsSection({ groups }: { groups: string[][] }) {
       header={
         <>
           <Copy className="h-4 w-4 text-ink-500" aria-hidden />
-          <span>{t('quality.duplicateTitle')}</span>
+          <WithHelp id="terms.duplicateRows">{t('quality.duplicateTitle')}</WithHelp>
         </>
       }
     >
@@ -347,7 +349,7 @@ function ClassBalanceSection({
       header={
         <>
           <Scale className="h-4 w-4 text-ink-500" aria-hidden />
-          <span>{t('quality.balanceTitle')}</span>
+          <WithHelp id="terms.classBalance">{t('quality.balanceTitle')}</WithHelp>
           <span className="ml-auto font-mono text-xs font-normal text-ink-500">
             {t('quality.balanceRatio', { ratio: formatFixed(balance.imbalance_ratio, 1) })}
           </span>

@@ -22,7 +22,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server.api.data_sources import _check_name_available, invalidate_profile_cache
+from pycaret_server.api.data_sources import (
+    _check_name_available,
+    clean_source_name,
+    invalidate_profile_cache,
+)
 from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.auth import CurrentUser
@@ -57,7 +61,7 @@ from pycaret_server.db import (
     Secret,
     get_db,
 )
-from pycaret_server.errors import ApiError
+from pycaret_server.errors import ApiError, from_exception
 
 _log = logging.getLogger(__name__)
 
@@ -263,7 +267,7 @@ def _check_query(query: str, kind: str) -> str:
     try:
         return validate_readonly_query(query, dialect=kind)
     except QueryRejectedError as exc:
-        raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)) from exc
+        raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, exc) from exc
 
 
 class _TargetPayload(BaseModel):
@@ -361,8 +365,7 @@ def create_secret(
     require_workspace_writer(user, db, workspace_id)
     name = payload.get("name")
     value = payload.get("value")
-    if not name or not isinstance(name, str):
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
+    name = clean_source_name(name if isinstance(name, str) else None)
     if not value or not isinstance(value, str):
         raise ApiError(status.HTTP_400_BAD_REQUEST, "value_is_required", "value is required")
     s = Secret(
@@ -457,8 +460,9 @@ def create_connection(
     membership = require_workspace_writer(user, db, workspace_id)
     name = payload.get("name")
     kind = payload.get("kind")
-    if not name or not kind:
+    if not isinstance(name, str) or not name.strip() or not kind:
         raise ApiError(status.HTTP_400_BAD_REQUEST, "name_kind_required", "name + kind required")
+    name = clean_source_name(name)
     connector_kinds = [k for k in list_kinds() if k not in UPLOAD_KINDS]
     if kind not in connector_kinds:
         raise ApiError(
@@ -604,7 +608,7 @@ def preview_connection(
             config=config, secret_value=_resolve_secret(db, c), sample_rows=payload.limit
         )
     except (QueryRejectedError, RowCapExceededError) as exc:
-        raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)) from exc
+        raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, exc) from exc
     except Exception as exc:  # noqa: BLE001
         raise ApiError(
             status.HTTP_400_BAD_REQUEST, "bad_request", _safe_error(exc, "preview")
@@ -790,7 +794,7 @@ def refresh_dataset(
             sample_rows=20,
         )
     except (QueryRejectedError, RowCapExceededError) as exc:
-        raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)) from exc
+        raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, exc) from exc
     except Exception as exc:  # noqa: BLE001
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,

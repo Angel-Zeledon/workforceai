@@ -528,7 +528,12 @@
     "csv_file_empty": "This file is empty. Choose a file that has a header row and data.",
     "csv_not_utf8": "This file is not UTF-8 text, so its accents and symbols cannot be read. In Excel use Save As, CSV UTF-8, and upload it again.",
     "csv_has_no_rows": "This file has column names but no data rows. Add the data and upload it again.",
-    "data_source_name_too_long": "That name is longer than {{max}} characters. Use a shorter one."
+    "data_source_name_too_long": "That name is longer than {{max}} characters. Use a shorter one.",
+    "sql_comments_not_allowed": "The query has SQL comments (-- or /* */), which are not allowed here. Delete the comments and try again.",
+    "sql_single_statement": "Only one statement is allowed. Delete every semicolon, including the one at the end, and try again.",
+    "sql_query_empty": "The query is empty. Type a SELECT query, for example SELECT * FROM your_table.",
+    "sql_only_select": "Only SELECT queries are allowed (they may start with WITH). Rewrite it as a SELECT that reads the data you want.",
+    "sql_forbidden_keyword": "The query uses {{keywords}}, which can change data and is not allowed: only read-only SELECT queries are. If it is really a column or table name, put it in quotes, for example {{example}}."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

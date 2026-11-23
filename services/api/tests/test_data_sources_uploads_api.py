@@ -257,3 +257,16 @@ def test_upload_name_is_trimmed_and_blank_or_long_names_are_refused(client: Test
     long = _upload_csv(client, headers, ws_id, b"a\n1\n", name="x" * 129)
     assert long.status_code == 422
     assert long.json()["code"] == "data_source_name_too_long"
+
+
+def test_profile_with_an_unknown_target_column_is_never_a_500(client: TestClient) -> None:
+    """A stale link or a renamed column must not take the profile page down."""
+    headers = _auth(_bootstrap(client))
+    ws_id = _workspace_id(client, headers)
+    ds = _upload_csv(client, headers, ws_id, b"a,b\n1,x\n2,y\n3,x\n", name="tiny").json()
+    r = client.get(
+        f"/api/v1/data-sources/{ds['id']}/profile",
+        headers=headers,
+        params={"target_column": "no_such_column"},
+    )
+    assert r.status_code < 500, r.text
