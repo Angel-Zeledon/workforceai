@@ -13,12 +13,14 @@
  *     deep-links to the screen that triggered it.
  */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { llmApi } from '@/api/endpoints';
+import { llmUsable, useLlmSettings, useProviderLabel } from '@/hooks/useLlmSettings';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { settingsPath } from '@/nav/settingsSections';
 import { EMPTY_VALUE, formatDateTime, formatInteger } from '@/i18n/format';
 
@@ -43,6 +45,7 @@ function _wsIdFromPath(pathname: string): string | null {
 export function AIAdvisorWidget() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const location = useLocation();
   const params = useParams<{ wsId?: string; id?: string }>();
   const workspaceId =
@@ -51,6 +54,8 @@ export function AIAdvisorWidget() {
   return (
     <>
       <button
+        ref={toggleRef}
+        aria-expanded={open}
         className={`fixed bottom-[84px] right-4 md:bottom-5 md:right-5 z-40 inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium shadow-soft-2 transition-colors
           ${
             open
@@ -66,7 +71,10 @@ export function AIAdvisorWidget() {
       {open && (
         <AdvisorPanel
           workspaceId={workspaceId}
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            setOpen(false);
+            toggleRef.current?.focus();
+          }}
         />
       )}
     </>
@@ -104,11 +112,20 @@ function AdvisorPanel({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const { data: settings, isPending: loadingSettings } = useQuery({
-    queryKey: ['workspaces', workspaceId, 'llm', 'settings'],
-    queryFn: () => llmApi.getSettings(workspaceId ?? ''),
-    enabled: !!workspaceId,
-  });
+  const panelRef = useRef<HTMLDivElement>(null);
+  const {
+    data: settings,
+    isPending: loadingSettings,
+    isError: settingsFailed,
+    refetch: refetchSettings,
+  } = useLlmSettings(workspaceId);
+  const { isAdmin } = useWorkspaceAccess(workspaceId);
+  const providerLabel = useProviderLabel();
+
+  // Move focus into the panel on open; Escape closes it.
+  useEffect(() => {
+    panelRef.current?.focus();
+  }, []);
   const { data: consultations, isPending: loadingC } = useQuery({
     queryKey: ['workspaces', workspaceId, 'llm', 'consultations', 'recent'],
     queryFn: () => llmApi.listConsultations(workspaceId ?? '', 5),
@@ -117,7 +134,15 @@ function AdvisorPanel({
 
   return (
     <div
-      className="fixed inset-y-0 right-0 z-50 w-full sm:w-[380px] bg-white dark:bg-ink-900 shadow-soft-3 border-l border-ink-200 dark:border-ink-800 flex flex-col"
+      ref={panelRef}
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
+      className="fixed inset-y-0 right-0 z-50 w-full sm:w-[380px] outline-none bg-white dark:bg-ink-900 shadow-soft-3 border-l border-ink-200 dark:border-ink-800 flex flex-col"
       role="complementary"
       aria-label={t('aiAdvisor.panelAria')}
     >
@@ -136,10 +161,19 @@ function AdvisorPanel({
       <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
         {!workspaceId ? (
           <p className="hint">{t('aiAdvisor.noWorkspace')}</p>
-        ) : loadingSettings ? (
+        ) : loadingSettings && !settingsFailed ? (
           <p className="hint">{t('aiAdvisor.checkingProvider')}</p>
+        ) : settingsFailed ? (
+          <div className="space-y-2">
+            <p className="error" role="alert">
+              {t('aiAdvisor.loadError')}
+            </p>
+            <button type="button" className="btn-secondary" onClick={() => void refetchSettings()}>
+              {t('aiAdvisor.retry')}
+            </button>
+          </div>
         ) : !settings ? (
-          <ConnectPrompt workspaceId={workspaceId} />
+          <ConnectPrompt workspaceId={workspaceId} canConfigure={isAdmin} />
         ) : (
           <>
             <section>
@@ -147,12 +181,14 @@ function AdvisorPanel({
                 {t('aiAdvisor.provider')}
               </p>
               <p className="text-sm font-mono text-ink-900 dark:text-ink-50">
-                {settings.provider} · {settings.model_name}
+                {providerLabel(settings.provider)} · {settings.model_name}
               </p>
               <p className="hint mt-1">
-                {settings.has_api_key
-                  ? t('aiAdvisor.keyEncrypted')
-                  : t('aiAdvisor.noKey')}
+                {!settings.has_api_key
+                  ? t('aiAdvisor.noKey')
+                  : llmUsable(settings)
+                    ? t('aiAdvisor.keyEncrypted')
+                    : t('aiAdvisor.disabledProvider')}
               </p>
             </section>
 
@@ -225,16 +261,18 @@ function AdvisorPanel({
                     {t('aiAdvisor.jumpHome')}
                   </Link>
                 </li>
-                <li>
-                  <Link
-                    to={settingsPath(workspaceId, 'integrations', 'llm')}
-                    onClick={onClose}
-                    className="inline-flex items-center gap-1.5 text-accent-700 hover:underline dark:text-accent-400"
-                  >
-                    <ArrowRight size={14} aria-hidden className="shrink-0" />
-                    {t('aiAdvisor.jumpProvider')}
-                  </Link>
-                </li>
+                {isAdmin && (
+                  <li>
+                    <Link
+                      to={settingsPath(workspaceId, 'integrations', 'llm')}
+                      onClick={onClose}
+                      className="inline-flex items-center gap-1.5 text-accent-700 hover:underline dark:text-accent-400"
+                    >
+                      <ArrowRight size={14} aria-hidden className="shrink-0" />
+                      {t('aiAdvisor.jumpProvider')}
+                    </Link>
+                  </li>
+                )}
                 <li>
                   <Link
                     to={`/workspaces/${workspaceId}/audit-logs`}
@@ -254,18 +292,28 @@ function AdvisorPanel({
   );
 }
 
-function ConnectPrompt({ workspaceId }: { workspaceId: string }) {
+function ConnectPrompt({
+  workspaceId,
+  canConfigure,
+}: {
+  workspaceId: string;
+  canConfigure: boolean;
+}) {
   const { t } = useTranslation();
   return (
     <div className="space-y-3">
       <p className="text-sm text-ink-700 dark:text-ink-200">{t('aiAdvisor.connectTitle')}</p>
       <p className="hint">{t('aiAdvisor.connectBody')}</p>
-      <Link
-        to={settingsPath(workspaceId, 'integrations', 'llm')}
-        className="btn-primary inline-block"
-      >
-        {t('aiAdvisor.connectButton')}
-      </Link>
+      {canConfigure ? (
+        <Link
+          to={settingsPath(workspaceId, 'integrations', 'llm')}
+          className="btn-primary inline-block"
+        >
+          {t('aiAdvisor.connectButton')}
+        </Link>
+      ) : (
+        <p className="hint">{t('aiAdvisor.adminConnect')}</p>
+      )}
     </div>
   );
 }

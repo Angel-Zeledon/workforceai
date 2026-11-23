@@ -292,7 +292,7 @@ def test_unverified_user_can_log_in_but_is_gated(client, outbox):
             {"json": {"current_password": PW, "new_password": NEW_PW}},
         ),
         ("get", f"{API}/me/export", {}),
-        ("post", f"{API}/api-keys", {"json": {"name": "k"}}),
+        ("post", f"{API}/api-keys", {"json": {"name": "k", "scopes": ["read"]}}),
     ]:
         r = getattr(client, method)(path, headers=h, **kwargs)
         assert r.status_code == 403, (path, r.text)

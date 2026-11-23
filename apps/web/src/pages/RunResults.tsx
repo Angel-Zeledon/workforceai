@@ -8,6 +8,8 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { FailureNote } from '@/components/FailureNote';
+import { ensembleReasonText } from '@/components/ensembles/ensembleText';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowDown,
@@ -22,7 +24,6 @@ import {
   XCircle,
 } from 'lucide-react';
 import { runsApi } from '@/api/endpoints';
-import { trialErrorText } from '@/api/errors';
 import type { EnsembleKind } from '@/api/types';
 import { AnomalyScoreCard } from '@/components/AnomalyScoreCard';
 import { NO_DATE_NOTICE_KEY } from '@/components/ForecastSettings.helpers';
@@ -38,6 +39,7 @@ import {
   isLowerBetter,
   sortTrials,
   type ResultTrial,
+  metricSlug,
 } from './runResults.helpers';
 import type { RunResultsData } from './useRunResults';
 import { Pagination } from '@/components/ui/Pagination';
@@ -130,6 +132,12 @@ export function RunLeaderboard({
   const navigate = useNavigate();
   const { runId, run, trials, snap, task, cards, nameOf, items, metricKeys, primary, byServerRank, best, ranked } =
     data;
+  // Engine metric names ("Prec.", "TT (Sec)") in the interface language; unknown ones show as sent.
+  const metricName = (k: string) =>
+    (t as unknown as (key: string, o: { defaultValue: string }) => string)(
+      `metricNames.${metricSlug(k)}`,
+      { defaultValue: k },
+    );
 
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean } | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -248,7 +256,7 @@ export function RunLeaderboard({
                   .slice(0, MAX_BEST_METRICS)
                   .map(([k, v]) => (
                     <div key={k}>
-                      <dt className="text-[11px] text-ink-500 dark:text-ink-400">{k}</dt>
+                      <dt className="text-[11px] text-ink-500 dark:text-ink-400">{metricName(k)}</dt>
                       <dd className="font-mono text-[15px] tabular-nums text-ink-900 dark:text-ink-50">
                         {formatMetric(v)}
                       </dd>
@@ -312,7 +320,13 @@ export function RunLeaderboard({
           </p>
         ) : r.status === 'succeeded' && ensembleOptions.data?.reason ? (
           <p className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-500 dark:text-ink-400">
-            <Info className="h-3.5 w-3.5 shrink-0" aria-hidden /> {ensembleOptions.data.reason}
+            <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />{' '}
+            {ensembleReasonText(
+              t,
+              ensembleOptions.data.reason_code,
+              ensembleOptions.data.reason_params,
+              ensembleOptions.data.reason,
+            )}
           </p>
         ) : null}
         <Card
@@ -342,7 +356,7 @@ export function RunLeaderboard({
                   {metricKeys.map((k) => (
                     <th key={k} className={`${th} text-right`} aria-sort={ariaSort(k)}>
                       <button type="button" onClick={() => toggleSort(k)} className={sortBtn}>
-                        {k} {sortIcon(k)}
+                        {metricName(k)} {sortIcon(k)}
                       </button>
                     </th>
                   ))}
@@ -384,7 +398,12 @@ export function RunLeaderboard({
                               label={t('runResults.pickAria', { model: nameOf(trial) })}
                               checked={members.some((m) => m.id === trial.id)}
                               eligible={!!eligibility.get(trial.id)?.eligible}
-                              reason={eligibility.get(trial.id)?.reason ?? null}
+                              reason={(() => {
+                                const row = eligibility.get(trial.id);
+                                return row?.reason
+                                  ? ensembleReasonText(t, row.reason_code, row.reason_params, row.reason)
+                                  : null;
+                              })()}
                               max={members.length >= ens.max_members ? ens.max_members : null}
                               onToggle={() => togglePicked(trial.id)}
                             />
@@ -447,9 +466,13 @@ export function RunLeaderboard({
                             <p className="mb-1 text-[12px] font-medium text-red-700 dark:text-red-300">
                               {t('runResults.whyFailed')}
                             </p>
-                            <pre className="whitespace-pre-wrap break-words font-mono text-[12px] text-ink-800 dark:text-ink-100">
-                              {trialErrorText(trial) ?? t('runResults.noErrorMessage')}
-                            </pre>
+                            <FailureNote
+                              className="text-[12.5px] text-ink-800 dark:text-ink-100"
+                              error={trial.error}
+                              code={trial.error_code}
+                              params={trial.error_params}
+                              fallback={t('runResults.noErrorMessage')}
+                            />
                           </td>
                         </tr>
                       )}

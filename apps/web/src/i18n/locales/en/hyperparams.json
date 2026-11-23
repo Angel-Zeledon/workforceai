@@ -4083,6 +4083,59 @@
       }
     }
   },
+  "setup": {
+    "feature_selection": {
+      "description": "Run a quick importance pass and drop low-signal features before training. Speeds up high-cardinality datasets."
+    },
+    "fh": {
+      "description": "Forecast horizon — how many steps ahead to predict."
+    },
+    "fold": {
+      "description": "Number of CV folds. Higher = more stable metrics, slower runs."
+    },
+    "fold_groups": {
+      "description": "Column whose value identifies a group of related rows (a patient, a store, a user). Every group stays whole: in one CV fold and on one side of the train/test split, so scores don't leak between related rows. The column is not used as a feature. Needs a group fold_strategy."
+    },
+    "fold_strategy": {
+      "description": "How to split each fold. Stratified preserves class balance for classification; group strategies keep every group in one fold (they need fold_groups); expanding/sliding are time-series safe."
+    },
+    "log_experiment": {
+      "description": "Capture every engine event in the run's structured log. Always on for the platform — toggle this off only when running the engine standalone."
+    },
+    "n_jobs": {
+      "description": "Parallel worker count. -1 uses every CPU core."
+    },
+    "normalize": {
+      "description": "Scale numeric features to zero-mean / unit-variance. Helps distance-based models (KNN, SVM, neural nets)."
+    },
+    "preprocess": {
+      "description": "Master switch — when off, the dataset is fed to the model untouched. Useful when your data is already pipelined."
+    },
+    "remove_outliers": {
+      "description": "Drop rows flagged as outliers by Isolation Forest before training. Off by default — outliers are sometimes signal."
+    },
+    "seasonal_period": {
+      "description": "Seasonality length in steps (e.g. 12 for monthly with yearly cycle). None lets the engine auto-detect."
+    },
+    "session_id": {
+      "description": "Random seed. Pin this to make a run reproducible row-for-row; leave None to let the engine pick a fresh seed."
+    },
+    "target": {
+      "description": "Column the model will learn to predict."
+    },
+    "train_size": {
+      "description": "Fraction of rows used for training; the remainder becomes the holdout used to evaluate the final model."
+    },
+    "transformation": {
+      "description": "Apply a power transform (Yeo-Johnson) to push numeric features toward a Gaussian distribution."
+    },
+    "use_gpu": {
+      "description": "Route GPU-capable models (XGBoost / LightGBM / CatBoost) to their GPU backends. Quietly ignored when no GPU is visible."
+    },
+    "verbose": {
+      "description": "Print engine progress to stdout (notebook-style)."
+    }
+  },
   "stepCards": {
     "bag_of_words": {
       "description": "Raw term-count vectorization.",

@@ -67,3 +67,12 @@ describe('formatting', () => {
     expect(formatMetric(undefined)).toBe('—');
   });
 });
+
+describe('metricSlug', () => {
+  it('turns engine metric names into safe i18n key segments', async () => {
+    const { metricSlug } = await import('./runResults.helpers');
+    expect(metricSlug('Prec.')).toBe('prec');
+    expect(metricSlug('TT (Sec)')).toBe('tt_sec');
+    expect(metricSlug('R2')).toBe('r2');
+  });
+});

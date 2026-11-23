@@ -17,7 +17,8 @@ from typing import Annotated, Any
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, status
 from pycaret.core.tasks import TaskType
-from pycaret.steps.compiler import StepValidationError, simulate_schema
+from pycaret.steps.compiler import StepDtypeError, StepValidationError, simulate_schema
+from pycaret.steps.dtypes import infer_kind, kind_from_schema_column
 from pycaret.steps.time_series import split_time_series_steps
 from pycaret.steps.validation import check_step_specs
 from sqlalchemy import select
@@ -45,13 +46,15 @@ from pycaret_server.api.schemas import (
     PipelineSpecValidateRequest,
     PipelineSpecValidateResponse,
     PipelineSpecValidationError,
+    PipelineStepPreviewRequest,
+    PipelineStepPreviewResponse,
+    PipelineStepPreviewSample,
     RunCreate,
     RunResponse,
 )
-from pycaret_server.api.step_errors import step_api_error
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Dataset, DataSource, Experiment, PipelineSpec, Project, get_db
-from pycaret_server.errors import ApiError
+from pycaret_server.errors import ApiError, coded_params, from_exception
 from pycaret_server.runs.dispatch import dispatch_run
 
 router = APIRouter(tags=["pipeline-specs"])
@@ -102,25 +105,33 @@ def _project_for(db: Session, project_id: str, user: CurrentUser, min_role: Proj
     return require_project_role(db, user, project_id, min_role)
 
 
-def _dtype_kind(dtype: str) -> str | None:
-    """Map a pandas dtype string to the step-card dtype vocabulary.
-
-    Returns ``None`` for ambiguous dtypes (``object`` may be categorical or
-    text) so those columns are skipped by the dtype check rather than
-    producing false failures.
-    """
-    d = (dtype or "").lower()
-    if d.startswith(("int", "uint", "float")):
-        return "numeric"
-    if d.startswith("bool"):
-        return "boolean"
-    if d.startswith("datetime"):
-        return "datetime"
-    return None
+def _schema_kinds(schema: dict[str, Any] | None) -> dict[str, str]:
+    """Column kinds of a stored dataset schema (dtype, else the sampled rows)."""
+    schema = schema or {}
+    samples = list(schema.get("sample_rows") or [])
+    out: dict[str, str] = {}
+    for c in schema.get("columns") or []:
+        if "name" not in c:
+            continue
+        kind = kind_from_schema_column(c, samples)
+        if kind is not None:
+            out[c["name"]] = kind
+    return out
 
 
 def _step_error(e: StepValidationError) -> HTTPException:
-    return step_api_error(e)
+    code, params = coded_params(e)
+    if code is not None:
+        return ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, code, f"step {e.step_id}: {e.message}", **params
+        )
+    return ApiError(
+        status.HTTP_422_UNPROCESSABLE_ENTITY,
+        "step_step_id_message",
+        f"step {e.step_id}: {e.message}",
+        step_id=e.step_id,
+        message_=e.message,
+    )
 
 
 def check_spec_steps(steps: list[dict[str, Any]]) -> None:
@@ -128,7 +139,54 @@ def check_spec_steps(steps: list[dict[str, Any]]) -> None:
     try:
         check_step_specs(steps)
     except StepValidationError as e:
-        raise step_api_error(e) from e
+        raise _step_error(e) from e
+
+
+def check_steps_on_kinds(
+    steps: list[dict[str, Any]],
+    columns: list[str],
+    kinds: dict[str, str],
+    *,
+    task: str | None,
+    target: str | None,
+) -> None:
+    """422 when a step is configured on a column kind it cannot process.
+
+    Only the dtype rule is checked here (references are validated elsewhere):
+    columns absent from ``columns`` or ``kinds`` are skipped.
+    """
+    if not steps or not kinds:
+        return
+    try:
+        if task == TaskType.TIME_SERIES.value:
+            cols = list(columns)
+            if target and target not in cols:
+                cols.append(target)
+            exogenous, _ = split_time_series_steps(steps, cols, target or "", kinds)
+            simulate_schema(exogenous, [c for c in cols if c != target], column_dtypes=kinds)
+        else:
+            simulate_schema(steps, columns, column_dtypes=kinds)
+    except StepDtypeError as e:
+        raise _step_error(e) from e
+    except StepValidationError:
+        return  # other problems are reported by their own checks
+
+
+def _check_dataset_step_kinds(
+    db: Session,
+    dataset_id: str | None,
+    workspace_id: str,
+    steps: list[dict[str, Any]],
+    *,
+    task: str | None,
+    target: str | None,
+) -> None:
+    dataset = db.get(Dataset, dataset_id) if dataset_id else None
+    if dataset is None or dataset.workspace_id != workspace_id:
+        return
+    schema = dataset.schema_json or {}
+    names = [c["name"] for c in schema.get("columns") or [] if "name" in c]
+    check_steps_on_kinds(steps, names, _schema_kinds(schema), task=task, target=target)
 
 
 def check_time_series_steps(
@@ -167,7 +225,7 @@ def check_time_series_steps(
         try:
             check_steps_avoid_date_column(steps, date_column)
         except TimeSeriesDataError as e:
-            raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(e)) from e
+            raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, e) from e
     if columns is None:
         referenced = [c for step in steps for c in step.get("columns") or []]
         columns = list(dict.fromkeys([target, *referenced]))
@@ -285,11 +343,7 @@ def validate_steps_on_dataset(
         )
     if not check_steps:
         return
-    dtypes = {
-        c["name"]: kind
-        for c in columns
-        if "name" in c and (kind := _dtype_kind(str(c.get("dtype", "")))) is not None
-    }
+    dtypes = _schema_kinds(dataset.schema_json)
     if task == TaskType.TIME_SERIES.value:
         check_time_series_steps(steps, target_column, names, dtypes)
         return
@@ -439,6 +493,14 @@ def create_pipeline_spec(
         target=payload.target_column,
         steps=list(payload.steps),
         columns=_dataset_column_names(db, payload.dataset_id, project.workspace_id),
+    )
+    _check_dataset_step_kinds(
+        db,
+        payload.dataset_id,
+        project.workspace_id,
+        list(payload.steps),
+        task=payload.task,
+        target=payload.target_column,
     )
     if task == TaskType.TIME_SERIES:
         # Forecasting steps act on the target series alone or on exogenous
@@ -604,6 +666,15 @@ def update_pipeline_spec(
         steps=list(payload.steps if payload.steps is not None else current.steps_json or []),
         columns=_dataset_column_names(db, current.dataset_id, proj.workspace_id),
     )
+    if payload.steps is not None:
+        _check_dataset_step_kinds(
+            db,
+            current.dataset_id,
+            proj.workspace_id,
+            list(payload.steps),
+            task=exp.task,
+            target=exp.target,
+        )
     if exp.task == TaskType.TIME_SERIES.value and (
         payload.steps is not None or payload.model_selection is not None
     ):
@@ -676,11 +747,15 @@ def validate_pipeline_spec(
                     try:
                         check_steps_avoid_date_column([step], date_column)
                     except TimeSeriesDataError as e:
+                        code, params = coded_params(e)
                         return PipelineSpecValidateResponse(
                             valid=False,
                             errors=[
                                 PipelineSpecValidationError(
-                                    step_id=str(step.get("id")), message=str(e)
+                                    step_id=str(step.get("id")),
+                                    message=str(e),
+                                    code=code,
+                                    params=params,
                                 )
                             ],
                         )
@@ -696,16 +771,151 @@ def validate_pipeline_spec(
         else:
             remaining = simulate_schema(steps, columns, column_dtypes=dtypes)
     except StepValidationError as e:
-        err = step_api_error(e)
+        coded = _step_error(e)
         return PipelineSpecValidateResponse(
             valid=False,
             errors=[
                 PipelineSpecValidationError(
-                    step_id=e.step_id, message=e.message, code=err.code, params=err.params
+                    step_id=e.step_id, message=e.message, code=coded.code, params=coded.params
                 )
             ],
         )
     return PipelineSpecValidateResponse(valid=True, remaining_columns=remaining)
+
+
+# Rows the preview fits on: enough for imputers / encoders to see realistic
+# values, small enough to answer while the user is still in the editor.
+PREVIEW_FIT_ROWS = 2000
+# Columns shown per sample table; a one-hot step can add hundreds.
+PREVIEW_MAX_COLUMNS = 12
+
+
+def _preview_sample(df: pd.DataFrame, columns: list[str], rows: int) -> PipelineStepPreviewSample:
+    import json
+
+    shown = [c for c in columns if c in df.columns][:PREVIEW_MAX_COLUMNS]
+    if not shown:
+        return PipelineStepPreviewSample()
+    # ``to_json`` turns NaN into null and numpy / datetime values into JSON.
+    payload = json.loads(df[shown].head(rows).to_json(orient="split", date_format="iso"))
+    return PipelineStepPreviewSample(columns=[str(c) for c in shown], rows=payload["data"])
+
+
+@router.post(
+    "/pipeline-specs/{spec_id}/preview-step",
+    response_model=PipelineStepPreviewResponse,
+)
+def preview_pipeline_step(
+    spec_id: str,
+    payload: PipelineStepPreviewRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> PipelineStepPreviewResponse:
+    """Apply the steps up to ``step_id`` to a sample of the pipeline's data.
+
+    Advisory and side-effect free: nothing is saved, and the steps come from
+    the request so the editor can preview a step before adding it. Returns
+    the candidate step's input columns before and after it runs, and which
+    columns it adds or removes. The same validation as ``/validate`` runs
+    first, so a step the server would reject comes back as ``invalid``.
+    """
+    from pycaret.steps.compiler import compile_pipeline_spec
+
+    spec, exp, proj = require_spec_role(db, user, spec_id, "viewer", include_deleted=True)
+    steps = [s for s in payload.steps if isinstance(s, dict)]
+    index = next((i for i, s in enumerate(steps) if str(s.get("id")) == payload.step_id), None)
+    if index is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, f"step {payload.step_id!r} is not in steps"
+        )
+    candidate = {**steps[index], "enabled": True}
+    prefix = [s for s in steps[:index] if s.get("enabled", True)]
+    dtypes = dict(payload.available_columns) if payload.available_columns is not None else None
+    target = exp.target or None
+    is_forecast = exp.task == TaskType.TIME_SERIES.value
+
+    def invalid(step_id: str, message: str) -> PipelineStepPreviewResponse:
+        return PipelineStepPreviewResponse(
+            status="invalid",
+            error=PipelineSpecValidationError(step_id=step_id, message=message),
+        )
+
+    data_source_id = _data_source_ids(db, [spec]).get(spec.dataset_id or "")
+    df = (
+        _execute_frame(db, exp, PipelineSpecExecuteRequest(data_source_id=data_source_id))
+        if data_source_id
+        else None
+    )
+    if df is None:
+        return PipelineStepPreviewResponse(
+            status="unavailable", message="no readable CSV data backs this pipeline's dataset"
+        )
+    df = df.head(PREVIEW_FIT_ROWS)
+    df.columns = [str(c) for c in df.columns]
+
+    y = None
+    if is_forecast:
+        from pycaret_server.runs.time_series import (
+            TimeSeriesDataError,
+            check_steps_avoid_date_column,
+        )
+
+        date_column = _save_date_column(
+            db, spec.model_selection_json, spec.dataset_id, proj.workspace_id, target
+        )
+        if date_column:
+            try:
+                check_steps_avoid_date_column([candidate], date_column)
+            except TimeSeriesDataError as e:
+                return invalid(str(candidate.get("id")), str(e))
+        columns = [c for c in df.columns if c != date_column]
+        try:
+            exogenous, on_target = split_time_series_steps(
+                [*prefix, candidate], columns, target or "", dtypes
+            )
+        except StepValidationError as e:
+            return invalid(e.step_id, e.message)
+        if any(s is candidate for s in on_target):
+            # A target step transforms the series alone, after the earlier target steps.
+            frame = df[[target]] if target in df.columns else df.iloc[:, :0]
+            prefix, chain = on_target[:-1], on_target
+        else:
+            frame = df[[c for c in columns if c != target]]
+            prefix, chain = exogenous[:-1], exogenous
+    else:
+        frame = df[[c for c in df.columns if c != target]]
+        if target and target in df.columns:
+            y = df[target]
+        chain = [*prefix, candidate]
+
+    initial = list(frame.columns)
+    try:
+        simulate_schema(chain, initial, column_dtypes=dtypes)
+        before = compile_pipeline_spec(prefix, initial).fit_transform(frame, y)
+        after = compile_pipeline_spec(chain, initial).fit_transform(frame, y)
+    except StepValidationError as e:
+        return invalid(e.step_id, e.message)
+    except Exception as e:  # noqa: BLE001 - any fit failure is the answer, not a 500
+        return invalid(str(candidate.get("id")), f"{type(e).__name__}: {e}"[:500])
+
+    before = pd.DataFrame(before)
+    after = pd.DataFrame(after)
+    before.columns = [str(c) for c in before.columns]
+    after.columns = [str(c) for c in after.columns]
+    in_cols, out_cols = list(before.columns), list(after.columns)
+    added = [c for c in out_cols if c not in in_cols]
+    removed = [c for c in in_cols if c not in out_cols]
+    step_cols = [str(c) for c in candidate.get("columns") or []]
+    return PipelineStepPreviewResponse(
+        status="ok",
+        input_columns=in_cols,
+        output_columns=out_cols,
+        added_columns=added,
+        removed_columns=removed,
+        before=_preview_sample(before, step_cols, payload.rows),
+        after=_preview_sample(after, [c for c in step_cols if c in out_cols] + added, payload.rows),
+        sample_rows=len(frame),
+    )
 
 
 @router.post(
@@ -740,6 +950,7 @@ def execute_pipeline_spec(
         steps=list(spec.steps_json or []),
         columns=_execute_columns(db, spec, experiment, payload, model_selection),
     )
+    _check_execute_step_kinds(db, spec, experiment, _proj, payload)
     # Forecast horizon / folds and the CV settings are experiment settings,
     # not trial params.
     setup_overrides = {
@@ -773,6 +984,37 @@ def execute_pipeline_spec(
         setup_overrides=setup_overrides or None,
     )
     return _serialise_run(run, db)
+
+
+def _check_execute_step_kinds(
+    db: Session,
+    spec: PipelineSpec,
+    experiment: Experiment,
+    proj: Project | None,
+    payload: PipelineSpecExecuteRequest,
+) -> None:
+    """422 when a step targets a column kind it cannot process, judged on the run's data.
+
+    Uses the frame the run will train on when it can be read here (object
+    columns resolved by sampling), else the linked dataset's stored schema.
+    """
+    steps = list(spec.steps_json or [])
+    if not steps:
+        return
+    df = _execute_frame(db, experiment, payload)
+    if df is not None:
+        columns = [str(c) for c in df.columns]
+        kinds = {str(c): infer_kind(df[c]) for c in df.columns}
+        check_steps_on_kinds(steps, columns, kinds, task=experiment.task, target=experiment.target)
+    elif proj is not None:
+        _check_dataset_step_kinds(
+            db,
+            spec.dataset_id,
+            proj.workspace_id,
+            steps,
+            task=experiment.task,
+            target=experiment.target,
+        )
 
 
 def _execute_frame(
@@ -857,7 +1099,7 @@ def _check_time_series_data(
                 steps=list(spec.steps_json or []),
             )
         except TimeSeriesDataError as e:
-            raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(e)) from e
+            raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, e) from e
         rows = len(prepared)
         setup[TIME_INDEX_SETUP_KEY] = prepared.attrs.get("time_index")
     else:

@@ -82,6 +82,8 @@ describe('<ExperimentDesignerModal>', () => {
     // Only the CSV source renders as an option (s3 filtered out).
     expect(await screen.findByRole('option', { name: /iris\.csv/i })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /s3-thing/i })).not.toBeInTheDocument();
+    // The hidden source is explained, not silently dropped.
+    expect(screen.getByText(/Only CSV sources can be trained for now \(1 source hidden\)/)).toBeInTheDocument();
 
     const submit = screen.getByRole('button', { name: /design experiment/i });
     expect(submit).toBeDisabled();

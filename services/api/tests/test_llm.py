@@ -514,3 +514,152 @@ def test_read_only_roles_cannot_trigger_run_and_deployment_consultations(
     for url, body in calls:
         r = client.post(url, headers=writer, json=body)
         assert r.status_code == 200, (url, r.text)
+
+
+# ----------------------------------------------- settings row (X-1)
+
+
+def test_disabled_setting_is_still_returned(client: TestClient) -> None:
+    """X-1: saving with Enabled unchecked keeps the key on file and says so."""
+    tokens = _bootstrap(client)
+    ws = client.get("/api/v1/workspaces", headers=_auth(tokens)).json()[0]["id"]
+    r = client.put(
+        f"/api/v1/workspaces/{ws}/llm/settings",
+        json={"provider": "anthropic", "model_name": "c", "api_key": "k", "enabled": False},
+        headers=_auth(tokens),
+    )
+    assert r.status_code == 200, r.text
+    body = client.get(f"/api/v1/workspaces/{ws}/llm/settings", headers=_auth(tokens)).json()
+    assert body is not None
+    assert body["enabled"] is False
+    assert body["has_api_key"] is True
+    # A disabled row is not usable: test-connection still needs an enabled one.
+    r = client.post(f"/api/v1/workspaces/{ws}/llm/test-connection", headers=_auth(tokens))
+    assert r.status_code == 400
+
+
+def test_enabled_setting_wins_over_disabled_one(client: TestClient) -> None:
+    tokens = _bootstrap(client)
+    ws = client.get("/api/v1/workspaces", headers=_auth(tokens)).json()[0]["id"]
+    for provider, enabled in (("anthropic", True), ("openai", True), ("openai", False)):
+        client.put(
+            f"/api/v1/workspaces/{ws}/llm/settings",
+            json={"provider": provider, "model_name": "m", "api_key": "k", "enabled": enabled},
+            headers=_auth(tokens),
+        )
+    body = client.get(f"/api/v1/workspaces/{ws}/llm/settings", headers=_auth(tokens)).json()
+    # Both rows are disabled now; the one saved last is shown.
+    assert body["provider"] == "openai"
+    assert body["enabled"] is False
+
+
+# ------------------------------------------- response language (X-3)
+
+
+class _Capture:
+    """Provider double recording the system prompt and answering with ``reply``."""
+
+    def __init__(self, reply: dict) -> None:
+        self.reply = reply
+        self.systems: list[str] = []
+
+    def factory(self, **_kw):
+        outer = self
+
+        class _P:
+            name = "capture"
+            model_name = "m"
+
+            def complete(self, *, system, user, output_schema, **_k):  # noqa: ARG002
+                outer.systems.append(system)
+                return outer.reply
+
+        return _P()
+
+
+def _capture_provider(reply: dict) -> _Capture:
+    from pycaret_server.llm.providers import register_provider
+
+    cap = _Capture(reply)
+    register_provider("anthropic", cap.factory)
+    return cap
+
+
+_BASE_REPLY = {
+    "suggested_config_json": {},
+    "suggested_action": "x",
+    "reasoning_summary": "y",
+    "risk_flags": [],
+}
+
+
+def test_accept_language_parsing() -> None:
+    from pycaret_server.llm.language import language_directive, parse_accept_language
+
+    assert parse_accept_language(None) == "en"
+    assert parse_accept_language("") == "en"
+    assert parse_accept_language("es") == "es"
+    assert parse_accept_language("es-ES,es;q=0.9,en;q=0.8") == "es"
+    assert parse_accept_language("en-US,en;q=0.9,es;q=0.8") == "en"
+    assert parse_accept_language("fr;q=0.9, es;q=0.5") == "es"
+    assert parse_accept_language("de, fr") == "en"
+    assert parse_accept_language("es;q=0, en;q=0.1") == "en"
+    assert parse_accept_language("es;q=abc") == "en"
+    assert language_directive("en") == ""
+    assert language_directive(None) == ""
+    assert "Spanish" in language_directive("es")
+
+
+def test_consultation_prompt_follows_accept_language(client: TestClient) -> None:
+    tokens, ws, ds_id = _configured_ws_with_csv(client)
+    cap = _capture_provider(_BASE_REPLY)
+    body = {"data_source_id": ds_id, "workspace_id": ws}
+    r = client.post(
+        "/api/v1/llm/analyze-dataset",
+        headers={**_auth(tokens), "Accept-Language": "es-ES,es;q=0.9"},
+        json=body,
+    )
+    assert r.status_code == 200, r.text
+    assert "RESPONSE LANGUAGE" in cap.systems[-1] and "Spanish" in cap.systems[-1]
+    r = client.post(
+        "/api/v1/llm/analyze-dataset",
+        headers={**_auth(tokens), "Accept-Language": "en"},
+        json=body,
+    )
+    assert r.status_code == 200, r.text
+    assert "RESPONSE LANGUAGE" not in cap.systems[-1]
+    r = client.post("/api/v1/llm/analyze-dataset", headers=_auth(tokens), json=body)
+    assert "RESPONSE LANGUAGE" not in cap.systems[-1]
+
+
+# ------------------------------------------------- verdict codes (X-4)
+
+
+def test_verdict_codes_for_review_and_drift(client: TestClient) -> None:
+    tokens, ws, _ds = _configured_ws_with_csv(client)
+    ids = _seed_run_pipeline_drift(client, tokens, ws)
+    h = _auth(tokens)
+
+    _capture_provider({**_BASE_REPLY, "verdict": "block", "suggested_action": "No lo despliegues"})
+    r = client.post(
+        "/api/v1/llm/review-deployment", headers=h, json={"pipeline_id": ids["pipeline"]}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["response_json"]["verdict"] == "block"
+
+    # Legacy English prefix, no verdict key: derived.
+    _capture_provider({**_BASE_REPLY, "suggested_action": "APPROVE WITH CAVEATS: small sample"})
+    r = client.post(
+        "/api/v1/llm/review-deployment", headers=h, json={"pipeline_id": ids["pipeline"]}
+    )
+    assert r.json()["response_json"]["verdict"] == "caveats"
+
+    _capture_provider({**_BASE_REPLY, "verdict": "retrain", "suggested_action": "Reentrena"})
+    r = client.post("/api/v1/llm/analyze-drift", headers=h, json={"drift_report_id": ids["report"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["response_json"]["verdict"] == "retrain"
+
+    # Invalid code and no recognisable prefix: null, never a made-up value.
+    _capture_provider({**_BASE_REPLY, "verdict": "maybe", "suggested_action": "Quizá"})
+    r = client.post("/api/v1/llm/analyze-drift", headers=h, json={"drift_report_id": ids["report"]})
+    assert r.json()["response_json"]["verdict"] is None

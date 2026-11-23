@@ -240,6 +240,7 @@ class CertificateText:
     code: str
     verify_line: str
     footer: str
+    email: str = ""
 
 
 _MONTHS_ES = (
@@ -259,6 +260,7 @@ def certificate_text(
     issued_at: datetime,
     code: str,
     verify_url: str,
+    email: str = "",
 ) -> CertificateText:
     """Localised wording for the certificate (``en`` or ``es``)."""
     pct = round(score * 100)
@@ -277,6 +279,7 @@ def certificate_text(
             code=code,
             verify_line=f"Verifica este certificado en {verify_url}",
             footer="Mlflow Learning",
+            email=email,
         )
     date = f"{_MONTHS_EN[issued_at.month - 1]} {issued_at.day}, {issued_at.year}"
     return CertificateText(
@@ -292,6 +295,7 @@ def certificate_text(
         code=code,
         verify_line=f"Verify this certificate at {verify_url}",
         footer="Mlflow Learning",
+        email=email,
     )
 
 
@@ -309,8 +313,10 @@ def _content(t: CertificateText) -> bytes:
     c.centered(392, t.heading, "F2", 30, ink9)
     c.centered(356, t.certifies, "F1", 14, ink6)
     c.centered(308, t.name, "F2", 34, ink9, max_width=680)
+    if t.email:
+        c.centered(289, t.email, "F1", 11, ink6, max_width=680)
     c.stroke_color("#d4d4d8")
-    c.line(PAGE_W / 2 - 180, 292, PAGE_W / 2 + 180, 292, 0.8)
+    c.line(PAGE_W / 2 - 180, 280, PAGE_W / 2 + 180, 280, 0.8)
     c.centered(264, t.completed, "F1", 14, ink6)
     c.centered(232, t.course, "F2", 20, "#1d4ed8", max_width=720)
     c.centered(204, t.score_line, "F1", 12, ink6)

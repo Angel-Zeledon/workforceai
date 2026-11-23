@@ -135,9 +135,10 @@ def test_step_selecting_target_is_coded():
 
 
 def test_runtime_step_errors_are_coded():
-    from pycaret_server.api.step_errors import runtime_step_error
+    from pycaret_server.errors import coded_params
+    from pycaret_server.runs.step_failures import coded_step_failure
 
-    e = runtime_step_error(ValueError("No feature in X meets the variance threshold 0.5"))
-    assert e.code == "step_variance_removed_all"
+    e = coded_step_failure(ValueError("No feature in X meets the variance threshold 0.5"))
+    assert coded_params(e)[0] == "step_variance_removed_all"
     other = ValueError("boom")
-    assert runtime_step_error(other) is other
+    assert coded_step_failure(other) is other

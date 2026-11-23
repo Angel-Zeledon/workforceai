@@ -34,7 +34,7 @@ from sqlalchemy import select, update
 
 from pycaret_server.config import get_settings
 from pycaret_server.db import Artifact, Experiment, Job, Project, Run, Trial, get_session
-from pycaret_server.errors import ApiError
+from pycaret_server.errors import coded_params
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.leaderboard import best_leaderboard_row
 from pycaret_server.runs.logger_bridge import DBEventLogger
@@ -47,6 +47,7 @@ from pycaret_server.runs.plans import (
     load_sklearn_dataset,
 )
 from pycaret_server.runs.preflight import preflight_supervised, sanitize_metrics
+from pycaret_server.runs.step_failures import coded_step_failure
 from pycaret_server.tuning_limits import (
     DEFAULT_TUNING_FOLDS,
     DEFAULT_TUNING_ITER,
@@ -1367,17 +1368,22 @@ def execute_trial_job(job_id: str) -> None:
             _log.exception("trial job %s failed", job_id)
             session.rollback()
             finished = datetime.now(UTC)
-            failure = _failure_values(exc, trial)
-            if _finish_trial_if_active(
-                session,
-                trial_id,
-                {
-                    "status": "failed",
-                    **failure,
-                    "finished_at": finished,
-                    "duration_ms": _duration_ms(trial.started_at, finished),
-                },
-            ):
+            failure: dict[str, Any] = {
+                "status": "failed",
+                "error": f"{type(exc).__name__}: {exc}",
+                "finished_at": finished,
+                "duration_ms": _duration_ms(trial.started_at, finished),
+            }
+            # A known data-dependent step failure is coded like any engine error.
+            err_code, err_params = coded_params(coded_step_failure(exc))
+            if err_code is not None:
+                # Machine-readable twin of ``error``; the web shows it translated.
+                # Merge, don't replace: keep e.g. an ensemble's ``_ensemble`` record.
+                failure["params"] = {
+                    **(trial.params or {}),
+                    "_error": {"code": err_code, "params": err_params},
+                }
+            if _finish_trial_if_active(session, trial_id, failure):
                 _fire_run_event(run_id, "trial.failed")
 
         # Last Trial standing? Flip the Run.
@@ -1408,25 +1414,6 @@ def _tuning_folds(tuning: dict[str, Any], spec: RunSpec) -> int:
     ):
         folds = min(folds, int(spec.setup_params.get("fold") or folds))
     return folds
-
-
-def _failure_values(exc: Exception, trial: Trial) -> dict[str, Any]:
-    """The ``error`` text (and coded ``_error`` param) of a failed trial.
-
-    An invalid step spec or a data problem arrives as a coded error; the same
-    code and params the HTTP 422 would carry are stored, so the web shows the
-    failure in the user's language. Anything else keeps ``Type: message``.
-    """
-    from pycaret.steps.compiler import StepValidationError
-
-    from pycaret_server.api.step_errors import runtime_step_error, step_api_error
-
-    coded = step_api_error(exc) if isinstance(exc, StepValidationError) else runtime_step_error(exc)
-    if isinstance(coded, ApiError):
-        params = dict(trial.params or {})
-        params["_error"] = {"code": coded.code, "params": coded.params}
-        return {"error": f"{coded.code}: {coded.detail}", "params": params}
-    return {"error": f"{type(exc).__name__}: {exc}"}
 
 
 def _finish_trial_if_active(session, trial_id: str, values: dict[str, Any]) -> bool:

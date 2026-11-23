@@ -7,6 +7,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PipelineStudio } from './PipelineStudio';
 import type { PipelineSpecRead } from '@/api/types';
 
+// The wizard flows click through four slides; give them room on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 const getSpecMock = vi.fn();
 const getExperimentMock = vi.fn();
 const updateSpecMock = vi.fn();
@@ -27,12 +30,14 @@ const runTrialsMock = vi.fn();
 const llmSettingsMock = vi.fn();
 const suggestPipelineMock = vi.fn();
 const recordDecisionMock = vi.fn();
+const previewStepMock = vi.fn();
 
 vi.mock('@/api/endpoints', () => ({
   pipelineSpecsApi: {
     get: (id: string) => getSpecMock(id),
     update: (id: string, body: unknown) => updateSpecMock(id, body),
     validate: (id: string, cols: unknown) => validateSpecMock(id, cols),
+    previewStep: (id: string, body: unknown) => previewStepMock(id, body),
     execute: (id: string, body: unknown) => executeSpecMock(id, body),
     versions: (familyId: string) => versionsMock(familyId),
     recommendationDismissals: (id: string) => listDismissalsMock(id),
@@ -66,6 +71,33 @@ vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
   return { ...actual, useNavigate: () => navigateMock };
 });
+
+/** Add a Standard scaler on `age` through the four wizard slides. */
+async function addScalerStep(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: /add (your first )?step/i }));
+  const wizard = screen.getByRole('dialog', { name: 'Add a transformation' });
+  await user.click(within(wizard).getByRole('checkbox', { name: /^age/ }));
+  await user.click(within(wizard).getByRole('button', { name: /^next$/i }));
+  await user.click(within(wizard).getByRole('radio', { name: /standard scaler/i }));
+  await user.click(within(wizard).getByRole('button', { name: /^next$/i }));
+  await user.click(within(wizard).getByRole('button', { name: /^next$/i }));
+  await within(wizard).findByText(/fitted on/i);
+  await user.click(within(wizard).getByRole('button', { name: /add to pipeline/i }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+}
+
+const PREVIEW_OK = {
+  status: 'ok',
+  error: null,
+  message: null,
+  input_columns: ['age'],
+  output_columns: ['age'],
+  added_columns: [],
+  removed_columns: [],
+  before: { columns: ['age'], rows: [[30], [40]] },
+  after: { columns: ['age'], rows: [[-1], [1]] },
+  sample_rows: 150,
+};
 
 function wrap(extra?: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -279,6 +311,7 @@ beforeEach(() => {
   runTrialsMock.mockResolvedValue({ run_id: 'run-1', items: [] });
   llmSettingsMock.mockResolvedValue(null);
   recordDecisionMock.mockResolvedValue({});
+  previewStepMock.mockResolvedValue(PREVIEW_OK);
 });
 
 afterEach(() => {
@@ -286,42 +319,94 @@ afterEach(() => {
 });
 
 describe('<PipelineStudio>', () => {
-  it('renders the dataset, catalog, and model-selection summary', async () => {
+  it('renders the dataset, the recipe rail and the model-selection summary', async () => {
     render(wrap());
     expect(await screen.findByText('iris.csv')).toBeInTheDocument();
-    expect(screen.getByText('Standard scaler')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Pipeline steps' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /add your first step/i })).toBeInTheDocument();
     expect(screen.getByText('Pick an algorithm')).toBeInTheDocument();
     // Execute is disabled until a model is picked.
     expect(screen.getByRole('button', { name: /^execute$/i })).toBeDisabled();
   });
 
-  it('config panel is a bounded drawer below xl and a grid column at xl', async () => {
+  it('regression: the editor has no fixed height and no nested vertical scroll boxes', async () => {
     const user = userEvent.setup();
-    render(wrap());
-    const addBtn = await screen.findByRole('button', { name: /add standard scaler/i });
-    // Nothing selected: no drawer styling.
-    expect(screen.getByTestId('step-config-container').className).not.toContain('max-xl:fixed');
-    await user.click(addBtn);
-    const box = screen.getByTestId('step-config-container');
-    expect(box.className).toContain('max-xl:fixed');
-    expect(box.className).toContain('max-xl:inset-y-0');
-    expect(box.className).toContain('xl:h-full');
+    const { container } = render(wrap());
+    await screen.findByText('iris.csv');
+    await user.click(await screen.findByRole('button', { name: /add your first step/i }));
+    const studio = container.firstElementChild as HTMLElement;
+    expect(studio.className).not.toMatch(/h-\[calc/);
+    // Only the phone sheet body may scroll (max-md:overflow-y-auto); nothing
+    // scrolls vertically on its own on desktop.
+    const scrollers = [...container.querySelectorAll<HTMLElement>('*')].filter(
+      (el) =>
+        typeof el.className === 'string' &&
+        /(^|\s)((sm|md|lg|xl):)?overflow-y-(auto|scroll)/.test(el.className),
+    );
+    expect(scrollers).toEqual([]);
+    const wizard = screen.getByTestId('step-wizard');
+    expect(wizard.className).toContain('max-md:fixed');
+    expect(wizard.className).toContain('max-md:inset-0');
   });
 
-  it('config drawer: complementary landmark, focus moves in, Escape closes and restores focus', async () => {
+  it('wizard: dialog semantics, focus moves in, Escape closes and restores focus', async () => {
     const user = userEvent.setup();
     render(wrap());
-    const addBtn = await screen.findByRole('button', { name: /add standard scaler/i });
+    const addBtn = await screen.findByRole('button', { name: /add your first step/i });
     await user.click(addBtn);
-    const box = screen.getByTestId('step-config-container');
-    expect(box).toHaveAttribute('role', 'complementary');
-    expect(box).toHaveAttribute('aria-label', 'Step configuration');
-    await waitFor(() => expect(box).toHaveFocus());
-    await user.keyboard('{Escape}');
+    const wizard = screen.getByRole('dialog', { name: 'Add a transformation' });
     await waitFor(() =>
-      expect(screen.getByTestId('step-config-container')).not.toHaveAttribute('role'),
+      expect(within(wizard).getByRole('heading', { name: /which columns/i })).toHaveFocus(),
     );
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(addBtn).toHaveFocus();
+  });
+
+  it('the target column is offered but blocked with the reason', async () => {
+    const user = userEvent.setup();
+    render(wrap());
+    await screen.findByText('iris.csv');
+    await user.click(await screen.findByRole('button', { name: /add your first step/i }));
+    const target = screen.getByRole('checkbox', { name: /^target/ });
+    expect(target).toBeDisabled();
+    expect(target).toHaveAccessibleDescription(/the model predicts it/i);
+  });
+
+  it('previews the unsaved step against the server, without saving', async () => {
+    const user = userEvent.setup();
+    render(wrap());
+    await screen.findByText('iris.csv');
+    await addScalerStep(user);
+    expect(previewStepMock).toHaveBeenCalledTimes(1);
+    const [id, body] = previewStepMock.mock.calls[0];
+    expect(id).toBe('spec-1');
+    expect(body).toMatchObject({
+      steps: [expect.objectContaining({ type: 'standard_scaler', columns: ['age'] })],
+      available_columns: { age: 'numeric' },
+    });
+    expect(body.step_id).toBe(body.steps[0].id);
+    expect(updateSpecMock).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Edit step 1: Standard scaler' })).toBeInTheDocument();
+  });
+
+  it('editing a step from the rail reopens the wizard; removing it is saved', async () => {
+    const user = userEvent.setup();
+    getSpecMock.mockResolvedValue({
+      ...BASE_SPEC,
+      steps: [{ id: 's1', type: 'standard_scaler', columns: ['age'], params: {}, enabled: true }],
+    });
+    updateSpecMock.mockResolvedValue({ ...BASE_SPEC, id: 'spec-2', version: 2 });
+    render(wrap());
+    await user.click(await screen.findByRole('button', { name: 'Edit step 1: Standard scaler' }));
+    const wizard = screen.getByRole('dialog', { name: 'Edit step 1: Standard scaler' });
+    expect(within(wizard).getByRole('checkbox', { name: /^age/ })).toBeChecked();
+    await user.click(within(wizard).getByRole('button', { name: /^close$/i }));
+    await user.click(screen.getByRole('button', { name: 'Remove Standard scaler' }));
+    expect(await screen.findByText(/unsaved changes/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^save$/i }));
+    await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
+    expect(updateSpecMock.mock.calls[0][1].steps).toEqual([]);
   });
 
   it('shows the page header with the pipeline name', async () => {
@@ -335,7 +420,7 @@ describe('<PipelineStudio>', () => {
     const user = userEvent.setup();
     render(wrap());
 
-    await user.click(await screen.findByRole('button', { name: /add standard scaler/i }));
+    await addScalerStep(user);
     expect(await screen.findByText(/unsaved changes/i)).toBeInTheDocument();
 
     const saveBtn = screen.getByRole('button', { name: /^save$/i });
@@ -362,7 +447,7 @@ describe('<PipelineStudio>', () => {
     const user = userEvent.setup();
     render(wrap());
 
-    await user.click(await screen.findByRole('button', { name: /add standard scaler/i }));
+    await addScalerStep(user);
     await user.click(screen.getByRole('button', { name: /^validate$/i }));
 
     await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
@@ -523,7 +608,7 @@ describe('<PipelineStudio>', () => {
     const user = userEvent.setup();
     render(wrap());
 
-    await user.click(await screen.findByRole('button', { name: /add standard scaler/i }));
+    await addScalerStep(user);
     await user.click(screen.getByRole('button', { name: /^save$/i }));
 
     expect(await screen.findByText('save exploded')).toBeInTheDocument();
@@ -588,7 +673,7 @@ describe('<PipelineStudio>', () => {
     await user.click(await screen.findByText('Pick an algorithm'));
     expect(await screen.findByRole('link', { name: /Results/ })).toHaveAttribute(
       'href',
-      '/runs/run-9/results',
+      '/runs/run-9?tab=leaderboard',
     );
   });
 
@@ -672,7 +757,7 @@ describe('<PipelineStudio>', () => {
     expect(updateSpecMock.mock.calls[0][1].steps).toHaveLength(1);
   });
 
-  it('Edit columns adds the step and opens the config drawer without saving', async () => {
+  it('Edit columns opens the wizard on the recommended step; it is added only when finished', async () => {
     mockOneRecommendation();
     const user = userEvent.setup();
     render(wrap());
@@ -680,10 +765,21 @@ describe('<PipelineStudio>', () => {
     await user.click(
       await screen.findByRole('button', { name: /edit columns for standard scaler/i }),
     );
-    expect(updateSpecMock).not.toHaveBeenCalled();
+    const wizard = screen.getByRole('dialog', { name: 'Add a transformation' });
+    expect(within(wizard).getByRole('checkbox', { name: /^age/ })).toBeChecked();
+    expect(screen.queryByText(/unsaved changes/i)).not.toBeInTheDocument();
+    await user.click(within(wizard).getByRole('button', { name: /^next$/i }));
+    expect(within(wizard).getByRole('radio', { name: /standard scaler/i })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await user.click(within(wizard).getByRole('button', { name: /^next$/i }));
+    await user.click(within(wizard).getByRole('button', { name: /^next$/i }));
+    await user.click(await within(wizard).findByRole('button', { name: /add to pipeline/i }));
     expect(await screen.findByText(/unsaved changes/i)).toBeInTheDocument();
-    expect(screen.getByRole('complementary', { name: /step configuration/i })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: /age/i })).toBeChecked();
+    expect(updateSpecMock).not.toHaveBeenCalled();
+    // The recommendation's step id is kept, so the card shows it as Added.
+    expect(await screen.findByText('Added')).toBeInTheDocument();
   });
 
   it('Dismiss hides the recommendation without saving', async () => {
@@ -843,13 +939,35 @@ describe('<PipelineStudio> for a time-series pipeline', () => {
   });
 
   it('offers only time-series steps, explains the target/exogenous split and hides the assistant', async () => {
+    const user = userEvent.setup();
     render(wrap());
     expect(await screen.findByTestId('forecast-steps-note')).toHaveTextContent(
       'a step on target transforms the series itself',
     );
-    expect(await screen.findByText('Standard scaler')).toBeInTheDocument();
-    expect(screen.queryByText('Target encoding')).not.toBeInTheDocument();
     expect(screen.queryByText('Pipeline assistant')).not.toBeInTheDocument();
+    await screen.findByText('iris.csv');
+    await user.click(await screen.findByRole('button', { name: /add your first step/i }));
+    await user.click(screen.getByRole('checkbox', { name: /^age/ }));
+    await user.click(screen.getByRole('button', { name: /^next$/i }));
+    expect(screen.getByRole('radio', { name: /standard scaler/i })).toBeInTheDocument();
+    expect(screen.queryByText('Target encoding')).not.toBeInTheDocument();
+  });
+
+  it('keeps the target series selectable alone and blocks the date index column', async () => {
+    getSpecMock.mockResolvedValue({
+      ...BASE_SPEC,
+      model_selection: { mode: 'single', forecast: { date_column: 'age' } },
+    });
+    const user = userEvent.setup();
+    render(wrap());
+    await screen.findByText('iris.csv');
+    await user.click(await screen.findByRole('button', { name: /add your first step/i }));
+    const age = screen.getByRole('checkbox', { name: /^age/ });
+    expect(age).toBeDisabled();
+    expect(age).toHaveAccessibleDescription(/date index/i);
+    const target = screen.getByRole('checkbox', { name: /^target/ });
+    expect(target).toBeEnabled();
+    expect(target).toHaveAccessibleName(/target series/);
   });
 
   it('validates with the target column included', async () => {

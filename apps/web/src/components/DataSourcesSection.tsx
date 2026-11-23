@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { BarChart3, Database, History, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { BarChart3, Database, History, Plus, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { dataSourcesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -52,7 +52,18 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
   });
 
   const [addOpen, setAddOpen] = useState(false);
+  const [addedName, setAddedName] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
+  const usage = useQuery({
+    queryKey: ['data-sources', workspaceId, deleting?.id, 'usage'],
+    queryFn: () => dataSourcesApi.usage((deleting as { id: string }).id),
+    enabled: deleting !== null,
+    gcTime: 0,
+  });
+  const closeDelete = () => {
+    remove.reset();
+    setDeleting(null);
+  };
   const [sampleBrowserOpen, setSampleBrowserOpen] = useState(false);
   const [analyzing, setAnalyzing] = useState<{ id: string; name: string } | null>(
     null,
@@ -91,6 +102,15 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
           )}
         </div>
       </header>
+
+      {addedName && (
+        <div
+          role="status"
+          className="rounded-md bg-success-50 px-3 py-2 text-sm text-success-700 dark:bg-success-500/15 dark:text-success-300"
+        >
+          {t('sources.addedBanner', { name: addedName })}
+        </div>
+      )}
 
       {list.isLoading && (
         <Card>
@@ -210,26 +230,57 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
         workspaceId={workspaceId}
         open={addOpen}
         onClose={() => setAddOpen(false)}
+        onAdded={setAddedName}
       />
 
       <Dialog
         open={deleting !== null}
-        onClose={() => setDeleting(null)}
+        onClose={closeDelete}
         title={t('sources.deleteTitle')}
         description={deleting ? t('sources.deleteBody', { name: deleting.name }) : undefined}
         size="sm"
       >
+        {usage.data &&
+          (usage.data.experiments > 0 || usage.data.analyses > 0 || usage.data.schedules > 0) && (
+            <div
+              role="alert"
+              className="mb-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+            >
+              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <div>
+                <p className="font-medium">{t('sources.inUseTitle')}</p>
+                <ul className="mt-1 list-disc pl-4">
+                  {usage.data.experiments > 0 && (
+                    <li>
+                      {t('sources.inUseExperiments', { count: usage.data.experiments })}
+                    </li>
+                  )}
+                  {usage.data.analyses > 0 && (
+                    <li>{t('sources.inUseAnalyses', { count: usage.data.analyses })}</li>
+                  )}
+                  {usage.data.schedules > 0 && (
+                    <li>{t('sources.inUseSchedules', { count: usage.data.schedules })}</li>
+                  )}
+                </ul>
+                <p className="mt-1">{t('sources.inUseConsequence')}</p>
+              </div>
+            </div>
+          )}
+        {usage.isError && (
+          <p className="mb-3 text-sm text-ink-500">{t('sources.usageUnknown')}</p>
+        )}
         {remove.error && <p className="error mb-3">{errorMessage(remove.error)}</p>}
         <div className="flex items-center justify-end gap-2">
-          <Button variant="ghost" onClick={() => setDeleting(null)}>
+          <Button variant="ghost" onClick={closeDelete}>
             {t('actions.cancel', { ns: 'common' })}
           </Button>
           <Button
-            variant="primary"
+            variant="secondary"
+            className="!border-red-600 !bg-red-600 !text-white hover:!border-red-700 hover:!bg-red-700"
             disabled={remove.isPending}
             onClick={() => {
               if (deleting) {
-                remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) });
+                remove.mutate(deleting.id, { onSuccess: closeDelete });
               }
             }}
           >

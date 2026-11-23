@@ -12,15 +12,17 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
-import type { TFunction } from 'i18next';
+import { Link, useParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { Dialog } from '@/components/Dialog';
 import { errorMessage } from '@/api/client';
-import { connectionsApi, secretsApi } from '@/api/endpoints';
+import { connectionsApi, dataSourcesApi, secretsApi } from '@/api/endpoints';
+import { useConnectionTestError } from '@/components/connectionTestError';
+import { Button } from '@/components/ui/Button';
 import { ConnectionFields, MaturityBadge } from '@/components/ConnectionForm';
 import {
   buildConnectionConfig,
+  missingRequiredFields,
   secretKindFor,
   useKindLabel,
   useMaturity,
@@ -56,6 +58,21 @@ export function Connections() {
     mutationFn: (cid: string) => connectionsApi.delete(wsId, cid),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['connections', wsId] }),
   });
+  const [deleting, setDeleting] = useState<Connection | null>(null);
+  const sources = useQuery({
+    queryKey: ['data-sources', wsId],
+    queryFn: () => dataSourcesApi.list(wsId),
+    enabled: !!wsId && deleting !== null,
+  });
+  const dependents = deleting
+    ? (sources.data ?? []).filter(
+        (ds) => (ds.config as { connection_id?: string } | undefined)?.connection_id === deleting.id,
+      )
+    : [];
+  const closeDelete = () => {
+    remove.reset();
+    setDeleting(null);
+  };
 
   const [pageRaw, setPage] = useState(0);
   const page = clampPage(pageRaw, list.data?.length ?? 0);
@@ -70,6 +87,16 @@ export function Connections() {
           ) : undefined
         } />
 
+      {list.error && (
+        <div role="alert" className="card text-sm text-danger-700 dark:text-danger-400">
+          {errorMessage(list.error)}
+        </div>
+      )}
+      {testConn.error && (
+        <div role="alert" className="card text-sm text-danger-700 dark:text-danger-400">
+          {errorMessage(testConn.error)}
+        </div>
+      )}
       {list.isLoading && (
         <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
       )}
@@ -86,17 +113,9 @@ export function Connections() {
               key={c.id}
               connection={c}
               maturity={maturityOf(c.kind)}
-              onTest={() => testConn.mutate(c.id)}
-              onBrowse={() => setBrowseConn(c)}
-              onDelete={
-                canWrite
-                  ? () => {
-                      if (confirm(t('connections.deleteConfirm', { name: c.name }))) {
-                        remove.mutate(c.id);
-                      }
-                    }
-                  : undefined
-              }
+              onTest={canWrite ? () => testConn.mutate(c.id) : undefined}
+              onBrowse={canWrite ? () => setBrowseConn(c) : undefined}
+              onDelete={canWrite ? () => setDeleting(c) : undefined}
               testing={testConn.isPending && testConn.variables === c.id}
             />
           ))}
@@ -114,6 +133,49 @@ export function Connections() {
         }}
       />
 
+      <Dialog
+        open={deleting !== null}
+        onClose={closeDelete}
+        title={t('connections.deleteTitle')}
+        description={deleting ? t('connections.deleteConfirm', { name: deleting.name }) : undefined}
+        size="sm"
+      >
+        {dependents.length > 0 && (
+          <div
+            role="alert"
+            className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+          >
+            <p>{t('connections.deleteInUse', { count: dependents.length })}</p>
+            <ul className="mt-1 list-disc pl-4 break-all">
+              {dependents.slice(0, 5).map((ds) => (
+                <li key={ds.id}>{ds.name}</li>
+              ))}
+            </ul>
+            {dependents.length > 5 && (
+              <p className="mt-1">
+                {t('connections.deleteInUseMore', { count: dependents.length - 5 })}
+              </p>
+            )}
+          </div>
+        )}
+        {remove.error && <p className="error mb-3">{errorMessage(remove.error)}</p>}
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="ghost" onClick={closeDelete}>
+            {t('actions.cancel', { ns: 'common' })}
+          </Button>
+          <Button
+            variant="secondary"
+            className="!border-red-600 !bg-red-600 !text-white hover:!border-red-700 hover:!bg-red-700"
+            disabled={remove.isPending}
+            onClick={() => {
+              if (deleting) remove.mutate(deleting.id, { onSuccess: closeDelete });
+            }}
+          >
+            {remove.isPending ? t('connections.deleting') : t('actions.delete', { ns: 'common' })}
+          </Button>
+        </div>
+      </Dialog>
+
       {browseConn && (
         <BrowseTablesDialog
           wsId={wsId}
@@ -130,24 +192,6 @@ export function Connections() {
   );
 }
 
-const TEST_ERROR_CODES = new Set([
-  'auth_failed',
-  'host_unreachable',
-  'timeout',
-  'database_not_found',
-  'permission_denied',
-  'unknown',
-]);
-
-/** A classified test failure in the reader's language; other server text as sent. */
-function testErrorText(t: TFunction<'settings'>, connection: Connection): string {
-  const code = connection.last_test_error_code;
-  if (code && TEST_ERROR_CODES.has(code)) {
-    return t(`connections.testError.${code}` as 'connections.testError.unknown');
-  }
-  return connection.last_test_error ?? '';
-}
-
 function ConnectionRow({
   connection,
   maturity,
@@ -158,14 +202,15 @@ function ConnectionRow({
 }: {
   connection: Connection;
   maturity?: string;
-  onTest: () => void;
-  onBrowse: () => void;
-  /** Absent for read-only workspace roles. */
+  /** Test, browse and delete are absent for read-only workspace roles. */
+  onTest?: () => void;
+  onBrowse?: () => void;
   onDelete?: () => void;
   testing: boolean;
 }) {
   const { t } = useTranslation('settings');
   const status = connection.last_test_status;
+  const testErrorText = useConnectionTestError();
   return (
     <li className="card flex items-start gap-4">
       <div className="flex-1 min-w-0">
@@ -180,7 +225,7 @@ function ConnectionRow({
             </span>
           )}
         </div>
-        <p className="text-xs text-ink-500 mt-1">
+        <p className="text-xs text-ink-500 mt-1 break-all">
           {Object.entries(connection.config)
             .filter(([k]) => k !== 'password')
             .map(([k, v]) => `${k}=${String(v)}`)
@@ -188,7 +233,7 @@ function ConnectionRow({
         </p>
         {connection.last_test_error && (
           <p className="text-xs text-danger-700 dark:text-danger-400 mt-1">
-            {testErrorText(t, connection)}
+            {testErrorText(connection.last_test_error_code, connection.last_test_error)}
           </p>
         )}
         {connection.last_tested_at && (
@@ -198,14 +243,17 @@ function ConnectionRow({
         )}
       </div>
       <div className="flex flex-col gap-1 shrink-0">
-        <button
-          type="button"
-          className="btn-secondary text-xs"
-          onClick={onTest}
-          disabled={testing}
-        >
-          {testing ? t('connections.testing') : t('connections.test')}
-        </button>
+        {onTest && (
+          <button
+            type="button"
+            className="btn-secondary text-xs"
+            onClick={onTest}
+            disabled={testing}
+          >
+            {testing ? t('connections.testing') : t('connections.test')}
+          </button>
+        )}
+        {onBrowse && (
         <button
           type="button"
           className="btn-primary text-xs"
@@ -219,6 +267,7 @@ function ConnectionRow({
         >
           {t('connections.browseTables')}
         </button>
+        )}
         {onDelete && (
           <button
             type="button"
@@ -357,7 +406,13 @@ function BrowseTablesDialog({
               i18nKey="connections.browse.registered"
               values={{ name: registered }}
               components={{ strong: <strong /> }}
-            />
+            />{' '}
+            <Link
+              to={`/workspaces/${wsId}/datasets`}
+              className="font-medium underline underline-offset-2"
+            >
+              {t('connections.browse.viewDatasets')}
+            </Link>
           </div>
         )}
         {register.error && (
@@ -451,6 +506,14 @@ function NewConnectionDialog({
     },
   });
 
+  const missing = missingRequiredFields(kind, values);
+  const missingHint =
+    missing.length > 0
+      ? t('connections.create.missing', {
+          fields: missing.map((l) => t(`connectionForm.fields.${l}`)).join(', '),
+        })
+      : undefined;
+
   return (
     <Dialog open={open} onClose={onClose} title={t('connections.create.title')} size="md">
       <div className="space-y-3">
@@ -495,6 +558,7 @@ function NewConnectionDialog({
         {save.error && (
           <p className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(save.error)}</p>
         )}
+        {missingHint && name.trim() && <p className="text-xs text-ink-500">{missingHint}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-secondary" onClick={onClose}>
             {t('actions.cancel', { ns: 'common' })}
@@ -502,7 +566,8 @@ function NewConnectionDialog({
           <button
             type="button"
             className="btn-primary"
-            disabled={!name.trim() || save.isPending}
+            disabled={!name.trim() || missing.length > 0 || save.isPending}
+            title={missingHint}
             onClick={() => save.mutate()}
           >
             {save.isPending ? t('states.saving', { ns: 'common' }) : t('actions.create', { ns: 'common' })}

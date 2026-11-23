@@ -13,45 +13,72 @@
  */
 
 import { useEffect, useId, useMemo, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { auditApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
-import { Pagination } from '@/components/ui/Pagination';
-import { clampPage, paginate } from '@/components/ui/paginate';
 import type { AuditLogRead } from '@/api/types';
-import { EMPTY_VALUE, formatDateTime } from '@/i18n/format';
+import { EMPTY_VALUE, formatDateTime, formatInteger } from '@/i18n/format';
 import { CodeBox } from '@/components/ui/CodeBox';
 
-export function AuditLogPanel() {
+const PAGE_SIZE = 25;
+const FILTER_DEBOUNCE_MS = 300;
+
+/** `value`, but only after it has stopped changing for `ms`. */
+function useDebounced<T>(value: T, ms: number): T {
+  const [out, setOut] = useState(value);
+  useEffect(() => {
+    const id = window.setTimeout(() => setOut(value), ms);
+    return () => window.clearTimeout(id);
+  }, [value, ms]);
+  return out;
+}
+
+/** Installation-wide log (superuser) or, with `workspaceId`, that workspace's log (admin). */
+export function AuditLogPanel({ workspaceId }: { workspaceId?: string } = {}) {
   const me = useAuthStore((s) => s.user);
   const { t } = useTranslation('admin');
   const [action, setAction] = useState('');
   const [targetType, setTargetType] = useState('');
-  const [limit, setLimit] = useState(100);
   const [expanded, setExpanded] = useState<string | null>(null);
-  const [rawPage, setPage] = useState(0);
-  useEffect(() => setPage(0), [action, targetType, limit]);
+  const [page, setPage] = useState(0);
+  // Typing filters the list after a pause; Enter applies immediately.
+  const [applied, setApplied] = useState({ action: '', targetType: '' });
+  const typed = useMemo(() => ({ action, targetType }), [action, targetType]);
+  const settled = useDebounced(typed, FILTER_DEBOUNCE_MS);
+  useEffect(() => {
+    setApplied((prev) =>
+      prev.action === settled.action && prev.targetType === settled.targetType ? prev : settled,
+    );
+    setPage(0);
+  }, [settled]);
+  const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
 
+  // One extra row tells us whether a next page exists (the API returns a bare list).
   const filters = useMemo(
     () => ({
-      action: action.trim() || undefined,
-      target_type: targetType.trim() || undefined,
-      limit,
+      action: applied.action.trim() || undefined,
+      target_type: applied.targetType.trim() || undefined,
+      limit: PAGE_SIZE + 1,
+      offset: page * PAGE_SIZE,
     }),
-    [action, targetType, limit],
+    [applied, page],
   );
 
   const rows = useQuery({
-    queryKey: ['audit-logs', filters],
-    queryFn: () => auditApi.listAdmin(filters),
-    enabled: !!me?.is_superuser,
+    queryKey: ['audit-logs', workspaceId ?? 'all', filters],
+    queryFn: () =>
+      workspaceId ? auditApi.listForWorkspace(workspaceId, filters) : auditApi.listAdmin(filters),
+    // The workspace log is gated server-side (workspace admin or superuser).
+    enabled: workspaceId ? true : !!me?.is_superuser,
+    placeholderData: keepPreviousData,
   });
-  const page = clampPage(rawPage, rows.data?.length ?? 0, 25);
+  const hasNext = (rows.data?.length ?? 0) > PAGE_SIZE;
+  const visible = (rows.data ?? []).slice(0, PAGE_SIZE);
 
-  if (me && !me.is_superuser) {
+  if (!workspaceId && me && !me.is_superuser) {
     return (
       <div className="space-y-4">
         <p className="error">
@@ -71,10 +98,11 @@ export function AuditLogPanel() {
 
       <section className="card">
         <form
-          className="grid gap-3 md:grid-cols-[1fr_1fr_10rem_auto]"
+          className="grid gap-3 md:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
-            rows.refetch();
+            setApplied({ action, targetType });
+            setPage(0);
           }}
         >
           <div>
@@ -101,26 +129,8 @@ export function AuditLogPanel() {
               onChange={(e) => setTargetType(e.target.value)}
             />
           </div>
-          <div>
-            <label className="field" htmlFor="f-limit">
-              {t('auditLog.filterLimit')}
-            </label>
-            <input
-              id="f-limit"
-              className="input"
-              type="number"
-              min={1}
-              max={500}
-              value={limit}
-              onChange={(e) => setLimit(Number(e.target.value) || 100)}
-            />
-          </div>
-          <div className="flex items-end">
-            <button type="submit" className="btn-secondary">
-              {t('actions.apply', { ns: 'common' })}
-            </button>
-          </div>
         </form>
+        <p className="hint mt-3">{t('auditLog.timezone', { tz: timeZone })}</p>
       </section>
 
       {rows.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}
@@ -141,14 +151,14 @@ export function AuditLogPanel() {
               </tr>
             </thead>
             <tbody>
-              {rows.data.length === 0 && (
+              {visible.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-4 py-8 text-center hint">
                     {t('auditLog.empty')}
                   </td>
                 </tr>
               )}
-              {paginate(rows.data, page, 25).map((row) => (
+              {visible.map((row) => (
                 <RowCells
                   key={row.id}
                   row={row}
@@ -161,13 +171,34 @@ export function AuditLogPanel() {
             </tbody>
           </table>
           </div>
-          <Pagination
-            page={page}
-            total={rows.data.length}
-            pageSize={25}
-            onPage={setPage}
-            className="border-t border-ink-200 px-4 py-2 dark:border-ink-800"
-          />
+          {(page > 0 || hasNext) && (
+            <nav
+              aria-label={t('pagination.label', { ns: 'common' })}
+              className="flex items-center justify-between gap-3 border-t border-ink-200 px-4 py-2 text-xs text-ink-500 dark:border-ink-800"
+            >
+              <span>{t('auditLog.pageLabel', { page: formatInteger(page + 1) })}</span>
+              <span className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  className="btn-secondary h-7 w-7 !p-0"
+                  aria-label={t('pagination.previous', { ns: 'common' })}
+                  disabled={page <= 0}
+                  onClick={() => setPage((p) => Math.max(0, p - 1))}
+                >
+                  <ChevronLeft size={14} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary h-7 w-7 !p-0"
+                  aria-label={t('pagination.next', { ns: 'common' })}
+                  disabled={!hasNext}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  <ChevronRight size={14} aria-hidden />
+                </button>
+              </span>
+            </nav>
+          )}
         </section>
       )}
     </div>
@@ -233,8 +264,11 @@ function RowCells({
         <td className={`px-4 py-2 font-mono text-xs ${tone}`}>
           {row.status_code ?? EMPTY_VALUE}
         </td>
-        <td className="px-4 py-2 font-mono text-xs text-ink-500 truncate max-w-xs">
-          {row.user_id ?? EMPTY_VALUE}
+        <td
+          className="px-4 py-2 font-mono text-xs text-ink-500 truncate max-w-xs"
+          title={row.user_id ?? undefined}
+        >
+          {row.user_email ?? row.user_id ?? EMPTY_VALUE}
         </td>
       </tr>
       {expanded && (

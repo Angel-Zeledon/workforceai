@@ -57,6 +57,8 @@ import type {
   PipelineSpecRead,
   PipelineSpecUpdate,
   PipelineSpecValidateResponse,
+  PipelineStepPreviewRequest,
+  PipelineStepPreviewResponse,
   PipelineTemplate,
   OnvoCheckout,
   OnvoSyncResult,
@@ -166,6 +168,8 @@ export const workspacesApi = {
   get: (id: string) => api.get<Workspace>(`/workspaces/${id}`).then((r) => r.data),
   create: (body: { name: string; description?: string }) =>
     api.post<Workspace>('/workspaces', body).then((r) => r.data),
+  update: (id: string, body: { name?: string; description?: string | null }) =>
+    api.patch<Workspace>(`/workspaces/${id}`, body).then((r) => r.data),
   remove: (id: string) => api.delete<void>(`/workspaces/${id}`).then((r) => r.data),
 };
 
@@ -184,6 +188,14 @@ export const projectsApi = {
   ) =>
     api
       .post<Project>(`/workspaces/${workspace_id}/projects`, body)
+      .then((r) => r.data),
+  update: (
+    workspace_id: string,
+    project_id: string,
+    body: { name?: string; description?: string | null },
+  ) =>
+    api
+      .patch<Project>(`/workspaces/${workspace_id}/projects/${project_id}`, body)
       .then((r) => r.data),
   remove: (workspace_id: string, project_id: string) =>
     api
@@ -630,7 +642,7 @@ export const connectionsApi = {
       .then((r) => r.data),
   test: (workspace_id: string, connection_id: string) =>
     api
-      .post<{ ok: boolean; error: string | null }>(
+      .post<{ ok: boolean; error: string | null; error_code?: string | null }>(
         `/workspaces/${workspace_id}/connections/${connection_id}/test`,
       )
       .then((r) => r.data),
@@ -841,7 +853,7 @@ export const registryApi = {
     body: { endpoint_slug: string; auth_mode?: 'workspace' | 'api-key' | 'public' },
   ) =>
     api
-      .post(
+      .post<Deployment>(
         `/registered-models/${model_id}/versions/${version_id}/deployments`,
         body,
       )
@@ -1153,6 +1165,11 @@ export const pipelineSpecsApi = {
         available_columns,
       })
       .then((r) => r.data),
+  /** Before/after sample of one (possibly unsaved) step on the spec's data. */
+  previewStep: (spec_id: string, body: PipelineStepPreviewRequest) =>
+    api
+      .post<PipelineStepPreviewResponse>(`/pipeline-specs/${spec_id}/preview-step`, body)
+      .then((r) => r.data),
   /** Duplicate as a new family; `dataset_id` retargets (422 on bad columns). */
   clone: (spec_id: string, body: PipelineSpecCloneRequest) =>
     api.post<PipelineSpecRead>(`/pipeline-specs/${spec_id}/clone`, body).then((r) => r.data),
@@ -1347,6 +1364,9 @@ export interface Schedule {
   last_run_at: string | null;
   last_status: string | null;
   last_error: string | null;
+  /** Stable code for `last_error` (`schedule_run_failed`, ...); see `automation:schedules.errors`. */
+  last_error_code?: string | null;
+  last_error_params?: Record<string, unknown>;
   last_run_run_id: string | null;
 }
 
@@ -1454,6 +1474,9 @@ export interface Webhook {
   last_fired_at: string | null;
   last_status_code: number | null;
   last_error: string | null;
+  /** `webhook_http_error` / `webhook_unreachable`; see `automation:webhooks.errors`. */
+  last_error_code?: string | null;
+  last_error_params?: Record<string, unknown>;
 }
 
 export const webhooksApi = {
@@ -1550,9 +1573,9 @@ export interface UserAdminRead {
 }
 
 export const adminApi = {
-  listUsers: (opts?: { limit?: number; offset?: number }) =>
+  listUsers: (opts?: { limit?: number; offset?: number; q?: string }) =>
     api
-      .get<{ items: UserAdminRead[]; limit: number; offset: number }>(
+      .get<{ items: UserAdminRead[]; limit: number; offset: number; total: number }>(
         '/admin/users',
         { params: opts },
       )
@@ -1753,20 +1776,34 @@ export const auditApi = {
       .then((r) => r.data),
 };
 
+export interface ExcelSheet {
+  name: string;
+  rows: number;
+  columns: number;
+}
+export interface ExcelInspection {
+  sheets: ExcelSheet[];
+  default_sheet: string;
+}
+
 function uploadFile(
   workspace_id: string,
-  route: 'upload' | 'upload-excel' | 'upload-parquet',
+  route: 'upload' | 'upload-excel' | 'upload-parquet' | 'upload-json',
   file: File,
   name: string,
   description?: string,
   onProgress?: (fraction: number) => void,
+  sheetName?: string,
+  signal?: AbortSignal,
 ) {
   const fd = new FormData();
   fd.append('file', file);
   fd.append('name', name);
   if (description) fd.append('description', description);
+  if (sheetName) fd.append('sheet_name', sheetName);
   return api
     .post<DataSource>(`/workspaces/${workspace_id}/data-sources/${route}`, fd, {
+      signal,
       onUploadProgress: (e) => {
         if (onProgress && e.total) onProgress(Math.min(1, e.loaded / e.total));
       },
@@ -1781,6 +1818,13 @@ export const dataSourcesApi = {
       .then((r) => r.data),
   get: (id: string) => api.get<DataSource>(`/data-sources/${id}`).then((r) => r.data),
   remove: (id: string) => api.delete<void>(`/data-sources/${id}`).then((r) => r.data),
+  /** What still points at this source (experiments, analyses, retrain schedules). */
+  usage: (id: string) =>
+    api
+      .get<{ experiments: number; analyses: number; schedules: number }>(
+        `/data-sources/${id}/usage`,
+      )
+      .then((r) => r.data),
   /**
    * CSV upload — multipart/form-data. Returns the new DataSource row.
    * Axios sets the Content-Type + boundary automatically when we pass FormData.
@@ -1791,22 +1835,43 @@ export const dataSourcesApi = {
     name: string,
     description?: string,
     onProgress?: (fraction: number) => void,
-  ) => uploadFile(workspace_id, 'upload', file, name, description, onProgress),
-  /** Excel upload (.xlsx/.xls). The server reads the first sheet. */
+    signal?: AbortSignal,
+  ) => uploadFile(workspace_id, 'upload', file, name, description, onProgress, undefined, signal),
+  /** Excel upload (.xlsx). The chosen sheet (default: first non-empty) is stored as CSV. */
   uploadExcel: (
     workspace_id: string,
     file: File,
     name: string,
     description?: string,
     onProgress?: (fraction: number) => void,
-  ) => uploadFile(workspace_id, 'upload-excel', file, name, description, onProgress),
+    sheetName?: string,
+    signal?: AbortSignal,
+  ) =>
+    uploadFile(workspace_id, 'upload-excel', file, name, description, onProgress, sheetName, signal),
+  /** Sheets of a workbook (nothing is stored) so the user can pick one. */
+  inspectExcel: (workspace_id: string, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return api
+      .post<ExcelInspection>(`/workspaces/${workspace_id}/data-sources/inspect-excel`, fd)
+      .then((r) => r.data);
+  },
+  uploadJson: (
+    workspace_id: string,
+    file: File,
+    name: string,
+    description?: string,
+    onProgress?: (fraction: number) => void,
+    signal?: AbortSignal,
+  ) => uploadFile(workspace_id, 'upload-json', file, name, description, onProgress, undefined, signal),
   uploadParquet: (
     workspace_id: string,
     file: File,
     name: string,
     description?: string,
     onProgress?: (fraction: number) => void,
-  ) => uploadFile(workspace_id, 'upload-parquet', file, name, description, onProgress),
+    signal?: AbortSignal,
+  ) => uploadFile(workspace_id, 'upload-parquet', file, name, description, onProgress, undefined, signal),
   profile: (id: string, sampleRows = 10, targetColumn?: string) =>
     api
       .get<DatasetProfile>(`/data-sources/${id}/profile`, {
@@ -1914,10 +1979,16 @@ export interface UseCaseTemplateResult extends QuickstartSampleResult {
 export const useCaseTemplatesApi = {
   list: () => api.get<UseCaseTemplate[]>('/use-case-templates').then((r) => r.data),
   /** One transactional call: project + dataset + pipeline from a template. */
-  use: (workspace_id: string, template_id: string) =>
+  use: (
+    workspace_id: string,
+    template_id: string,
+    /** Names in the interface language; the server defaults to English. */
+    names?: { project_name?: string; pipeline_name?: string; description?: string },
+  ) =>
     api
       .post<UseCaseTemplateResult>(
         `/workspaces/${workspace_id}/use-case-templates/${template_id}/use`,
+        names ?? {},
       )
       .then((r) => r.data),
 };
@@ -1970,6 +2041,8 @@ export interface DatasetProfile {
     severity: 'info' | 'warn' | 'error';
     column: string | null;
     message: string;
+    /** Values for the localised sentence (`data:warningText.<kind>`). */
+    params?: Record<string, unknown>;
   }>;
   sample: Array<Record<string, unknown>>;
   /** Resolved supervised target, when one is known. */
@@ -1990,6 +2063,8 @@ export interface DatasetLeakageScore {
   strength: number;
   /** Name of the statistic used (e.g. "normalised mutual information"). */
   measure: string;
+  /** `pearson` or `nmi`; maps to `data:quality.measure.*`. */
+  measure_code?: string;
 }
 
 /** Cost-cap metadata: tells the UI when leakage scoring saw only a subset. */
@@ -2026,6 +2101,8 @@ export interface DatasetQualityComponent {
   /** 0-1; 1 is the full penalty. */
   penalty: number;
   detail: string;
+  /** Values for `data:quality.detail.<name>`. */
+  params?: Record<string, unknown>;
 }
 
 export interface DatasetQuality {
@@ -2041,6 +2118,9 @@ export interface DatasetSuggestedTask {
   task: TaskType | null;
   target: string | null;
   reason: string;
+  /** Stable code for `data:quality.reason.*`; `reason` is the English fallback. */
+  reason_code?: string;
+  params?: Record<string, unknown>;
 }
 
 // ──────────────────────────────────────────────────────────── plots

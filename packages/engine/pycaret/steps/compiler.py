@@ -13,10 +13,43 @@ from sklearn.base import BaseEstimator
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline as SkPipeline
 
+from pycaret.steps.autoprep import AutoFeaturePrep, BoolToInt
 from pycaret.steps.base import canonical_step_type, get_step
-from pycaret.steps.validation import StepValidationError, check_step_specs, coded
+from pycaret.steps.dtypes import EMPTY, accepted_kinds, infer_kind, step_accepts
+from pycaret.steps.validation import StepValidationError, check_step_specs
 
 __all__ = ["StepValidationError", "compile_pipeline_spec", "simulate_schema"]
+
+#: Name of the trailing automatic-preparation stage of every compiled pipeline.
+AUTO_PREP_STEP = "auto_prepare"
+
+
+class StepDtypeError(StepValidationError):
+    """A step is configured on a column whose kind it cannot process.
+
+    Carries the pieces a caller needs to build a coded, localized message:
+    the step instance id and type, the column, its kind and the kinds the
+    step accepts.
+    """
+
+    def __init__(
+        self, step_id: str, step_type: str, column: str, dtype: str, accepted: list[str]
+    ) -> None:
+        self.step_type = step_type
+        self.column = column
+        self.dtype = dtype
+        self.accepted = accepted
+        StepValidationError.__init__(
+            self,
+            step_id,
+            f"column {column!r} is {dtype}, but step {step_type!r} only applies to "
+            f"{accepted} columns",
+            code="step_step_id_cannot_run_on_column",
+            step_type=step_type,
+            column=column,
+            dtype=dtype,
+            accepted=", ".join(accepted),
+        )
 
 
 def _opaque_name(step: dict[str, Any]) -> str:
@@ -71,29 +104,32 @@ def simulate_schema(
         if not step_cls.is_available():
             # An optional-extra step whose dependency is not installed: say
             # so at validation time instead of failing later inside a run.
-            raise StepValidationError(step_id, step_cls.missing_extra_message())
+            raise StepValidationError(
+                step_id, step_cls.missing_extra_message(), code="step_extra_missing"
+            )
 
         param_error = step_cls.validate_params(dict(step.get("params") or {}))
         if param_error is not None:
-            raise StepValidationError(step_id, param_error)
+            raise StepValidationError(
+                step_id, param_error, code="step_params_invalid", reason=param_error
+            )
 
         missing = [c for c in columns if c not in schema]
         if missing:
             raise StepValidationError(
-                step_id, f"columns {missing} do not exist at this point in the pipeline"
+                step_id,
+                f"columns {missing} do not exist at this point in the pipeline",
+                code="step_columns_missing",
+                columns=missing,
             )
 
         if column_dtypes is not None:
-            applicable = list(step_cls.applicable_dtypes)
-            if applicable and applicable != ["any"]:
+            accepted = accepted_kinds(step_cls, dict(step.get("params") or {}))
+            if accepted is not None:
                 for c in columns:
                     dtype = column_dtypes.get(c)
-                    if dtype is not None and dtype not in applicable:
-                        raise StepValidationError(
-                            step_id,
-                            f"column {c!r} has dtype {dtype!r}, but step "
-                            f"{step_type!r} only applies to {applicable}",
-                        )
+                    if dtype is not None and dtype != EMPTY and dtype not in accepted:
+                        raise StepDtypeError(step_id, step_type, c, dtype, sorted(accepted))
 
         if not step_cls.changes_columns:
             continue  # values change, column set doesn't
@@ -105,10 +141,10 @@ def simulate_schema(
             renamed = [mapping.get(c, c) if c in columns else c for c in schema]
             for name in dict.fromkeys(renamed):
                 if renamed.count(name) > 1:
-                    raise coded(
+                    raise StepValidationError(
                         step_id,
-                        "step_rename_collision",
                         f"renaming would leave two columns named {name!r}",
+                        code="step_rename_collision",
                         step_type="rename_columns",
                         name=name,
                     )
@@ -152,19 +188,44 @@ def compile_pipeline_spec(steps: list[dict[str, Any]], initial_columns: list[str
             transformer = _TextColumnAdapter(transformer, step_id)
 
         ct = ColumnTransformer(
-            [(step_id, transformer, columns)],
+            [(step_id, transformer, KindFilter(columns, step_type, params))],
             remainder="passthrough",
             verbose_feature_names_out=False,
         )
         sk_steps.append((step_id, ct))
 
-    if not sk_steps:
-        # Pipeline C from PORPUSE.md: no preprocessing steps at all.
-        sk_steps = [("passthrough", "passthrough")]
+    # Boolean columns become integers up front (so numeric steps can take
+    # them); whatever the steps left non-numeric is made estimator-ready last.
+    sk_steps = [("bool_to_int", BoolToInt()), *sk_steps, (AUTO_PREP_STEP, AutoFeaturePrep())]
 
     pipeline = SkPipeline(sk_steps)
     pipeline.set_output(transform="pandas")
     return pipeline
+
+
+class KindFilter:
+    """Column selector for a step: its configured columns that it can process.
+
+    A ``ColumnTransformer`` calls this with the frame at fit time, so a
+    numeric-only step configured on a string column (or a date step on a
+    number) skips that column instead of crashing inside the estimator.
+    Module-level and stateless so the pipeline stays picklable and clonable.
+    """
+
+    def __init__(self, columns: list[str], step_type: str, params: dict[str, Any]) -> None:
+        self.columns = list(columns)
+        self.step_type = step_type
+        self.params = dict(params)
+
+    def __call__(self, X: pd.DataFrame) -> list[str]:  # noqa: N803
+        step_cls = get_step(self.step_type)
+        if accepted_kinds(step_cls, self.params) is None:
+            return list(self.columns)
+        return [
+            c
+            for c in self.columns
+            if c in X.columns and step_accepts(step_cls, infer_kind(X[c]), self.params)
+        ]
 
 
 class _TextColumnAdapter(BaseEstimator):
@@ -186,17 +247,17 @@ class _TextColumnAdapter(BaseEstimator):
         """Turn the vocabulary failures of text data into coded step errors."""
         text = str(exc)
         if "empty vocabulary" in text:
-            return coded(
+            return StepValidationError(
                 self.step_id,
-                "step_text_empty_vocabulary",
                 "the text column has no usable words (empty or only stop words)",
+                code="step_text_empty_vocabulary",
             )
         if "TruncatedSVD" in text or "n_components(" in text:
             svd = getattr(self.inner, "named_steps", {}).get("svd")
-            return coded(
+            return StepValidationError(
                 self.step_id,
-                "step_svd_vocabulary_too_small",
                 "the text has too few distinct words for the requested n_components",
+                code="step_svd_vocabulary_too_small",
                 n_components=getattr(svd, "n_components", 0),
             )
         return exc

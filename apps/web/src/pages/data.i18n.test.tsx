@@ -130,16 +130,16 @@ function profile(over: Partial<DatasetProfile> = {}): DatasetProfile {
     columns: COLUMNS,
     correlations: { columns: ['age', 'income'], matrix: [[1, -0.5], [-0.5, 1]] },
     warnings: [
-      { kind: 'missing', severity: 'warn', column: 'age', message: 'age is 60% empty' },
-      { kind: 'possible_leakage', severity: 'error', column: 'income', message: 'income scores 0.93' },
-      { kind: 'class_imbalance', severity: 'info', column: null, message: 'imbalanced 9:1' },
+      { kind: 'missing', severity: 'warn', column: 'age', message: 'age is 60% empty', params: { pct: 60 } },
+      { kind: 'possible_leakage', severity: 'error', column: 'income', message: 'income scores 0.93', params: { strength: 0.93, measure_code: 'nmi', target: 'churn', rows: 200, verdict: 'certain' } },
+      { kind: 'class_imbalance', severity: 'info', column: null, message: 'imbalanced 9:1', params: { target: 'churn', ratio: 9, majority: 'no', majority_count: 90, majority_pct: 90, minority: 'yes', minority_count: 10, minority_pct: 10 } },
     ],
     sample: [{ age: 21, plan: 'gold', income: null }],
     target: 'churn',
     duplicate_columns: [['a', 'a_copy']],
     leakage: {
       target: 'churn',
-      scores: [{ column: 'income', strength: 0.93, measure: 'normalised mutual information' }],
+      scores: [{ column: 'income', strength: 0.93, measure: 'normalised mutual information', measure_code: 'nmi' }],
       suspicious_threshold: 0.8,
       flagged: ['income'],
       sampling: {
@@ -166,11 +166,11 @@ function profile(over: Partial<DatasetProfile> = {}): DatasetProfile {
       applicable_weight: 100,
       explanation: 'score = 100 x ...',
       components: [
-        { name: 'leakage', weight: 20, penalty: 1, detail: '1 column(s) associate strongly.' },
-        { name: 'missing', weight: 20, penalty: 0, detail: '0.0% of cells are empty.' },
+        { name: 'leakage', weight: 20, penalty: 1, detail: '1 column(s) associate strongly.', params: { count: 1 } },
+        { name: 'missing', weight: 20, penalty: 0, detail: '0.0% of cells are empty.', params: { pct: 0, floor: 20 } },
       ],
     },
-    suggested_task: { task: 'classification', target: 'churn', reason: 'churn is a label with 2 values.' },
+    suggested_task: { task: 'classification', target: 'churn', reason: 'churn is a label with 2 values.', reason_code: 'label_binary', params: { target: 'churn', dtype: 'object', unique: 2, rows: 200 } },
     ...over,
   };
 }
@@ -449,7 +449,7 @@ describe('no raw literals', () => {
         warnings: [],
         sample: [],
         correlations: null,
-        suggested_task: { task: null, target: null, reason: 'No label found.' },
+        suggested_task: { task: null, target: null, reason: 'No label found.', reason_code: 'constant_target', params: { target: 'churn', rows: 200 } },
         columns: [column({ name: 'age' })],
         missing_total: 0,
         missing_pct: 0,

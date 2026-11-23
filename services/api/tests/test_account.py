@@ -228,7 +228,7 @@ def test_delete_anonymises_revokes_and_removes_sole_workspace(client) -> None:
     from pycaret_server.db import ApiKey, User, Workspace
 
     t = _signup(client)
-    k = client.post(f"{API}/api-keys", json={"name": "ci"}, headers=t["headers"])
+    k = client.post(f"{API}/api-keys", json={"name": "ci", "scopes": ["read"]}, headers=t["headers"])
     assert k.status_code in (200, 201), k.text
     token = k.json()["token"]
     r = _delete(client, t["headers"], "ADA@example.com")

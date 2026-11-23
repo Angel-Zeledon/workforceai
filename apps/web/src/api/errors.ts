@@ -77,7 +77,9 @@ export function parseApiError(err: unknown): ParsedApiError {
   if (!code && isRecord(detail) && typeof detail.code === 'string') {
     // Older structured details: `{code, message, ...extra}`.
     code = detail.code;
-    const { code: _c, message: _m, ...extra } = detail;
+    const extra: Record<string, unknown> = { ...detail };
+    delete extra.code;
+    delete extra.message;
     params = extra;
   }
   return {
@@ -134,22 +136,26 @@ export function localizeError(err: unknown): LocalizedError {
   };
 }
 
+/**
+ * The sentence for a stored machine error (`code` + `params`, e.g. a failed
+ * trial's `error_code`) in the interface language; `fallback` (the server's
+ * English text) when the code is absent or this build has no string for it.
+ */
+export function localizeCode(
+  code: string | null | undefined,
+  params: Record<string, unknown> | null | undefined,
+  fallback: string | null | undefined,
+): string | null {
+  if (code && i18n.exists(`errors:codes.${code}`)) {
+    return i18n.t(`errors:codes.${code}` as 'errors:status.default', interpolable(params ?? {}));
+  }
+  return fallback ?? null;
+}
+
 /** One-line text for toasts and inline errors (details, if any, in parentheses). */
 export function errorMessage(err: unknown): string {
   const l = localizeError(err);
   return l.details && l.details !== l.message ? `${l.message} (${l.details})` : l.message;
-}
-
-/** A failed trial's reason in the interface language: the coded `params._error` the worker stores, else its raw text. */
-export function trialErrorText(trial: { error: string | null; params?: Record<string, unknown> | null }): string | null {
-  const coded = trial.params?._error;
-  if (isRecord(coded) && typeof coded.code === 'string' && i18n.exists(`errors:codes.${coded.code}`)) {
-    return i18n.t(
-      `errors:codes.${coded.code}` as 'errors:status.default',
-      interpolable(isRecord(coded.params) ? coded.params : {}),
-    );
-  }
-  return trial.error;
 }
 
 /** The repairs and caveats the worker recorded for a trial (`params._notes`), each as a sentence. */
@@ -164,4 +170,16 @@ export function trialNotes(params: Record<string, unknown> | null | undefined): 
     );
   }
   return out;
+}
+
+/** Localized text of one `/validate` error: its coded string when the server sent a code we know, else its English message. */
+export function validationErrorText(e: {
+  message: string;
+  code?: string | null;
+  params?: Record<string, unknown> | null;
+}): string {
+  if (e.code && i18n.exists(`errors:codes.${e.code}`)) {
+    return i18n.t(`errors:codes.${e.code}` as 'errors:status.default', interpolable(e.params ?? {}));
+  }
+  return e.message;
 }

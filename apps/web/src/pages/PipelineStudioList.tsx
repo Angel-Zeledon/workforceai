@@ -356,7 +356,6 @@ function CreatePipelineDialog({
               ]}
             />
           )}
-          <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">{t('list.csvOnlyHint')}</p>
         </div>
 
         {taskCfg.needsTarget && dataSourceId && (

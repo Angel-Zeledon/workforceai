@@ -9,8 +9,9 @@ Routes under ``/api/v1/auth/api-keys``:
 Keys belong to the issuing user and are sent in the ``X-API-Key`` header
 (legacy alias ``X-PyCaret-Key``). ``scopes`` is any subset of ``read``,
 ``write`` (implies ``read`` + ``predict``), ``predict`` (deployment inference
-only) and ``admin`` (installation-admin routes; superusers only); ``None``
-means ``read`` + ``write`` + ``predict``. The route -> scope table and its
+only) and ``admin`` (installation-admin routes; superusers only). Omitting
+``scopes`` mints a least-privilege ``["read"]`` key; an explicit empty list is
+refused (422 ``api_key_scopes_required``) rather than widened to full access. The route -> scope table and its
 enforcement live in ``auth.scopes``. Minting a key needs an interactive
 session (``POST`` is session-only), so a leaked key cannot outlive its
 revocation by minting a successor. Workspace-bound keys are refused until
@@ -65,10 +66,12 @@ class ApiKeyCreate(BaseModel):
     def _known_scopes(cls, v: list[str] | None) -> list[str] | None:
         if v is None:
             return None
+        if not v:
+            raise ValueError("api_key_scopes_required: pick at least one scope")
         unknown = sorted(set(v) - API_KEY_SCOPES)
         if unknown:
             raise ValueError(f"unknown scope(s) {unknown}; allowed: {sorted(API_KEY_SCOPES)}")
-        return sorted(set(v)) or None
+        return sorted(set(v))
 
 
 class ApiKeyRead(BaseModel):
@@ -153,7 +156,8 @@ def create_api_key(
         user_id=user.id,
         workspace_id=payload.workspace_id,
         expires_at=expires_at,
-        scopes=list(payload.scopes) if payload.scopes else None,
+        # Least privilege: no scopes given -> read-only, never full access.
+        scopes=list(payload.scopes) if payload.scopes else ["read"],
     )
     db.add(key)
     db.commit()

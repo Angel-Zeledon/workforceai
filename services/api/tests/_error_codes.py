@@ -19,15 +19,43 @@ from pathlib import Path
 
 PKG = Path(__file__).resolve().parents[1] / "pycaret_server"
 #: Wrappers whose first argument is the code and second the message.
-HELPERS = {"_unprocessable", "_bad", "_too_large", "_forbidden", "_auth_error"}
+HELPERS = {
+    "_unprocessable",
+    "_bad",
+    "_too_large",
+    "_forbidden",
+    "_auth_error",
+    "AnalysisProcedureError",
+    "NormalizeError",
+}
 #: Codes raised through constants / subclasses the scan cannot see literally.
 NON_LITERAL = {"UNVERIFIED_CODE": "email_unverified"}
-EXTRA = {"plan_limit": None}  # PlanLimitExceeded builds its own message.
+EXTRA = {
+    "plan_limit": None,  # PlanLimitExceeded builds its own message.
+    "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.
+}
+#: Errors raised with ``code=`` + params kwargs by the engine and the API domain
+#: layer; the API forwards them (``errors.from_exception``). ``StepValidationError``
+#: also sends ``step_id``; its message is the second positional argument.
+CODED_RAISES = {
+    "ConfigurationError": 0,
+    "PyCaretError": 0,
+    "TimeSeriesDataError": 0,
+    "EnsembleRequestError": 0,
+    "StepValidationError": 1,
+}
+ENGINE = Path(__file__).resolve().parents[3] / "packages" / "engine" / "pycaret"
 
 
 def _name(func: ast.expr) -> str | None:
     if isinstance(func, ast.Name):
         return func.id
+    if (
+        isinstance(func, ast.Attribute)
+        and func.attr == "__init__"
+        and isinstance(func.value, ast.Name)
+    ):
+        return func.value.id  # ``Base.__init__(self, ...)`` in a coded subclass
     return getattr(func, "attr", None)
 
 
@@ -85,6 +113,44 @@ def scan() -> dict[str, dict]:
                 entry["template"] = tpl
             entry["params"] = sorted(set(entry["params"]) | set(kw))
             entry["files"].append(f"{path.relative_to(PKG).as_posix()}:{node.lineno}")
+    return found
+
+
+def scan_coded_raises() -> dict[str, dict]:
+    """Codes carried by engine / domain errors: ``raise X(msg, code="...", **params)``."""
+    found: dict[str, dict] = {}
+    for root in (ENGINE, PKG):
+        for path in sorted(root.rglob("*.py")):
+            if "migrations" in path.parts or "tests" in path.parts:
+                continue
+            tree = ast.parse(path.read_text(encoding="utf8"))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                name = _name(node.func)
+                if name not in CODED_RAISES:
+                    continue
+                code_kw = next((k for k in node.keywords if k.arg == "code"), None)
+                if code_kw is None:
+                    continue
+                if not (
+                    isinstance(code_kw.value, ast.Constant) and isinstance(code_kw.value.value, str)
+                ):
+                    code = f"<non-literal {path.name}:{node.lineno}>"
+                else:
+                    code = code_kw.value.value
+                kw = {
+                    k.arg: ast.unparse(k.value) for k in node.keywords if k.arg and k.arg != "code"
+                }
+                if name == "StepValidationError":
+                    kw["step_id"] = "step_id"
+                idx = CODED_RAISES[name]
+                if isinstance(node.func, ast.Attribute):
+                    idx += 1  # skip the explicit ``self``
+                tpl = _template(node.args[idx], kw) if len(node.args) > idx else None
+                entry = found.setdefault(code, {"template": tpl, "params": sorted(kw), "files": []})
+                entry["params"] = sorted(set(entry["params"]) | set(kw))
+                entry["files"].append(f"{path.relative_to(root.parent).as_posix()}:{node.lineno}")
     return found
 
 

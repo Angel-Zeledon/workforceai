@@ -47,6 +47,8 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Check, X } from 'lucide-react';
+import { useParams } from 'react-router-dom';
+import { CreateExperimentCta } from './CreateExperimentCta';
 import type { TFunction } from 'i18next';
 import { Dialog } from './Dialog';
 import { errorMessage } from '@/api/client';
@@ -59,7 +61,7 @@ import {
   formatNumber,
   formatPercent,
 } from '@/i18n/format';
-import { kindLabelKey, kindShortKey, warningKindLabel } from './dataQuality.helpers';
+import { kindLabelKey, kindShortKey, warningKindLabel, warningText } from './dataQuality.helpers';
 
 export interface DatasetExploreModalProps {
   dataSourceId: string;
@@ -174,7 +176,7 @@ export function DatasetExploreModal({
             {t('explore.loadError', { error: errorMessage(profile.error) })}
           </div>
         )}
-        {profile.data && <ExploreBody profile={profile.data} />}
+        {profile.data && <ExploreBody profile={profile.data} dataSourceId={dataSourceId} />}
       </div>
     </Dialog>
   );
@@ -184,8 +186,9 @@ export function DatasetExploreModal({
 
 type RightTab = 'columns' | 'overview' | 'correlations';
 
-function ExploreBody({ profile }: { profile: DatasetProfile }) {
+function ExploreBody({ profile, dataSourceId }: { profile: DatasetProfile; dataSourceId: string }) {
   const { t } = useTranslation('data');
+  const { wsId = '' } = useParams<{ wsId: string }>();
   const [selectedCol, setSelectedCol] = useState<string | null>(
     profile.columns[0]?.name ?? null,
   );
@@ -205,14 +208,15 @@ function ExploreBody({ profile }: { profile: DatasetProfile }) {
             setSelectedCol(c);
           }}
         />
+        {wsId && <CreateExperimentCta wsId={wsId} dataSourceId={dataSourceId} />}
       </div>
 
       {/* Body — flex split (not grid; grid rows default to content-height
           which lets children grow past the parent). 7/5 width split with
           each pane being its own flex column that scrolls internally. */}
-      <div className="flex-1 min-h-0 flex">
-        {/* Left — sample rows */}
-        <section className="flex flex-col min-w-0 min-h-0 border-r border-ink-100 dark:border-ink-800" style={{ flex: '7 1 0%' }}>
+      <div className="flex-1 min-h-0 flex flex-col overflow-y-auto md:flex-row md:overflow-visible">
+        {/* Left — sample rows (stacked above the detail pane under md) */}
+        <section className="flex flex-col min-w-0 min-h-[16rem] md:min-h-0 border-b md:border-b-0 md:border-r border-ink-100 dark:border-ink-800 md:[flex:7_1_0%]">
           <div className="px-4 pt-2 pb-1 shrink-0 flex items-baseline justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-500">
               {t('explore.sampleTitle', { n: formatInteger(profile.sample.length) })}
@@ -230,9 +234,17 @@ function ExploreBody({ profile }: { profile: DatasetProfile }) {
                   {profile.columns.map((c) => (
                     <th
                       key={c.name}
+                      tabIndex={0}
                       onClick={() => {
                         setTab('columns');
                         setSelectedCol(c.name);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setTab('columns');
+                          setSelectedCol(c.name);
+                        }
                       }}
                       className={`px-2 py-1.5 text-left font-medium border-b border-ink-200 dark:border-ink-800 cursor-pointer hover:bg-ink-100 dark:hover:bg-ink-800 whitespace-nowrap ${
                         selectedCol === c.name
@@ -278,7 +290,7 @@ function ExploreBody({ profile }: { profile: DatasetProfile }) {
         </section>
 
         {/* Right — tabbed pane */}
-        <section className="flex flex-col min-w-0 min-h-0" style={{ flex: '5 1 0%' }}>
+        <section className="flex flex-col min-w-0 min-h-[16rem] md:min-h-0 md:[flex:5_1_0%]">
           <div className="px-4 pt-2 shrink-0 flex items-center gap-1 border-b border-ink-100 dark:border-ink-800">
             <TabButton active={tab === 'columns'} onClick={() => setTab('columns')}>
               {t('explore.tabColumns')}
@@ -412,7 +424,7 @@ function ColumnsTab({
                       KIND_PALETTE[c.kind] ?? KIND_PALETTE.text
                     }`}
                   >
-                    {t(`kindsShort.${c.kind}`)}
+                    {kindShort(c.kind, t)}
                   </span>
                   <span
                     className="text-xs font-medium text-ink-900 dark:text-ink-50 truncate flex-1"
@@ -514,7 +526,6 @@ function OverviewTab({
         {missingRanked.length === 0 ? (
           <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-3 text-xs text-ink-500">
             <Check className="mr-1 inline h-3.5 w-3.5" aria-hidden />
-            <Check className="mr-1 inline h-3.5 w-3.5" aria-hidden />
             {t('explore.noMissing')}
           </div>
         ) : (
@@ -548,7 +559,6 @@ function OverviewTab({
         {profile.warnings.length === 0 ? (
           <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-3 text-xs text-ink-500">
             <Check className="mr-1 inline h-3.5 w-3.5" aria-hidden />
-            <Check className="mr-1 inline h-3.5 w-3.5" aria-hidden />
             {t('explore.noWarnings')}
           </div>
         ) : (
@@ -578,7 +588,7 @@ function OverviewTab({
                         </code>
                       )}
                     </div>
-                    <p data-i18n-ignore>{w.message}</p>
+                    <p>{warningText(w, t)}</p>
                     </button>
                   ) : (
                     <div className={`text-xs rounded-md border px-3 py-2 ${tone}`}>
@@ -592,7 +602,7 @@ function OverviewTab({
                         </code>
                       )}
                     </div>
-                    <p data-i18n-ignore>{w.message}</p>
+                    <p>{warningText(w, t)}</p>
                     </div>
                   )}
                 </li>
@@ -823,7 +833,7 @@ function WarningsStrip({
   const { t } = useTranslation('data');
   if (warnings.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex max-h-20 flex-wrap items-center gap-1.5 overflow-y-auto">
       <span className="text-[10px] uppercase tracking-wider text-ink-500 mr-1">
         {t('explore.heuristics')}
       </span>
@@ -842,8 +852,7 @@ function WarningsStrip({
             className={`text-[11px] px-2 py-0.5 rounded ${tone} ${
               w.column ? 'hover:opacity-80 cursor-pointer' : 'cursor-default'
             }`}
-            title={w.message}
-            data-i18n-ignore
+            title={warningText(w, t)}
           >
             {w.column
               ? t('explore.warningChip', { column: w.column, kind: warningKindLabel(w.kind, t) })

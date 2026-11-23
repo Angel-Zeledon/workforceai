@@ -74,8 +74,13 @@
     "navLabel": "Legal",
     "lastUpdated": "Last updated {{date}}",
     "contents": "Contents",
-    "englishOnly": "This document is available in English only. Translations need legal review before they can be published.",
-    "templateNote": "Template — have this reviewed by legal counsel before publishing."
+    "englishOnly": "This document is available in English only. The English version is the legally binding one. Translations need legal review before they can be published.",
+    "templateNote": "Template — have this reviewed by legal counsel before publishing.",
+    "titles": {
+      "terms": "Terms of Use",
+      "privacy": "Privacy Policy",
+      "cookies": "Cookie Policy"
+    }
   },
   "cookieNotice": {
     "regionLabel": "Storage notice",
@@ -170,7 +175,46 @@
       "debugRun": "Failure debugger",
       "reviewDeployment": "Deployment reviewer",
       "analyzeDrift": "Drift analyst"
-    }
+    },
+    "flags": {
+      "target_leakage_suspected": "Possible target leakage",
+      "class_imbalance": "Class imbalance",
+      "small_sample": "Small sample",
+      "high_cardinality_features": "High-cardinality features",
+      "high_cardinality_categorical": "High-cardinality categorical column",
+      "multiple_candidate_causes": "Several possible causes",
+      "needs_dataset_inspection": "Needs a look at the dataset",
+      "overfit_suspected": "Possible overfitting",
+      "tiny_margin": "Tiny margin over simpler models",
+      "unbalanced_evaluation": "Unbalanced evaluation",
+      "small_training_sample": "Small training sample",
+      "missing_imputer": "No imputation step",
+      "missing_encoder": "No encoding step",
+      "version_skew": "Library version mismatch",
+      "unmonitored_drift": "Drift not monitored",
+      "concentrated_drift": "Drift concentrated in a few features",
+      "diffuse_drift": "Drift spread across many features",
+      "prediction_drift_without_feature_drift": "Prediction drift without feature drift",
+      "missing_rate_spike": "Spike in missing values",
+      "stale_baseline": "Stale baseline",
+      "possible_data_source_change": "Possible data source change",
+      "malformed_response": "Malformed AI response",
+      "provider_error": "Provider error",
+      "links_removed": "Links removed from the answer"
+    },
+    "verdicts": {
+      "approve": "Approve",
+      "caveats": "Approve with caveats",
+      "block": "Do not deploy",
+      "retrain": "Retrain now",
+      "investigate": "Investigate",
+      "monitor": "Monitor",
+      "no_action": "No action needed"
+    },
+    "loadError": "Couldn't check the AI provider. Try again.",
+    "retry": "Retry",
+    "adminConnect": "Ask a workspace admin to connect a provider.",
+    "disabledProvider": "The provider is turned off: advisories are disabled."
   },
   "skipToContent": "Skip to content",
   "app": {
@@ -248,5 +292,8 @@
   },
   "access": {
     "readOnlyWorkspace": "Your workspace role is read-only, so you can view this but not change it."
+  },
+  "typedConfirm": {
+    "label": "Type \"{{name}}\" to confirm"
   }
 }

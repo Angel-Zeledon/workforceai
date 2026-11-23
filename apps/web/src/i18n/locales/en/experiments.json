@@ -93,7 +93,10 @@
       "selected_other": "{{count}} algorithms selected",
       "train_one": "Train {{count}} algorithm",
       "train_other": "Train {{count}} algorithms",
-      "starting": "Starting…"
+      "starting": "Starting…",
+      "reasonNone": "Select at least one algorithm to train.",
+      "reasonSeries": "The series is too short for these forecast settings. Shorten the horizon or the folds.",
+      "reasonValidation": "Fix the validation settings above to continue."
     }
   },
   "forecast": {
@@ -206,7 +209,9 @@
     "riskFlags": "Risk flags",
     "suggestedConfig": "Suggested RunConfig",
     "advisoryNote": "Advisory — copy values into the wizard below. A one-click apply lands once <code>RunConfig</code> is a first-class Pydantic shape (ROADMAP MVP-1 exit).",
-    "meta": "{{provider}} · {{model}} · {{latency}} ms"
+    "meta": "{{provider}} · {{model}} · {{latency}} ms",
+    "hiddenSources_one": "Only CSV sources can be trained for now ({{count}} source hidden).",
+    "hiddenSources_other": "Only CSV sources can be trained for now ({{count}} sources hidden)."
   },
   "newExperiment": {
     "crumb": "New experiment",
@@ -403,6 +408,15 @@
     "others": {
       "title": "Other options",
       "hint": "Schema-driven fallback — these came from the engine but don't have a dedicated widget yet."
+    },
+    "paramLabels": {
+      "target": "Target column",
+      "preprocess": "Preprocess data",
+      "n_jobs": "Parallel jobs",
+      "log_experiment": "Log engine events",
+      "verbose": "Verbose output",
+      "fh": "Forecast horizon",
+      "seasonal_period": "Seasonal period"
     }
   }
 }

@@ -91,19 +91,19 @@ def test_error_survives_pickle():
 
 
 def test_empty_vocabulary_is_coded_at_fit():
-    df = pd.DataFrame({"t": ["the the", "the", "the the the", "the"] * 5})
+    # Documents of several symbol-only words (so the column is still read as
+    # text) hold no word-like token: the vectorizer is left with an empty vocabulary.
+    df = pd.DataFrame({"t": ["! ? ! ? !"] * 30})
     pipe = compile_pipeline_spec(
         [{"id": "s1", "type": "tfidf", "columns": ["t"], "params": {}}], ["t"]
     )
-    # all words are not stop words here, so force an empty vocabulary with blanks
-    df = pd.DataFrame({"t": ["", " ", "", " "] * 5})
     with pytest.raises(StepValidationError) as ei:
         pipe.fit(df)
     assert ei.value.code == "step_text_empty_vocabulary" and ei.value.step_id == "s1"
 
 
 def test_svd_with_too_small_vocabulary_is_coded():
-    df = pd.DataFrame({"t": ["alpha beta", "beta alpha", "alpha", "beta"] * 5})
+    df = pd.DataFrame({"t": [f"alpha beta gamma delta word{i}" for i in range(30)]})
     pipe = compile_pipeline_spec(
         [
             {

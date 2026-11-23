@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 import pytest
-from _error_codes import placeholders, scan
+from _error_codes import placeholders, scan, scan_coded_raises
 
 from pycaret_server.errors import ApiError
 
@@ -19,7 +19,7 @@ def _catalogue(lang: str) -> dict[str, str]:
     return data["codes"]
 
 
-CODES = scan()
+CODES = {**scan(), **scan_coded_raises()}
 
 
 def test_scan_finds_the_codes():

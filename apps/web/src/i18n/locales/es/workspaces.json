@@ -40,7 +40,12 @@
       "running": "Entrenamiento en curso",
       "fix": "Siguiente: revisa las ejecuciones fallidas",
       "compare": "Siguiente: compara resultados y despliega"
-    }
+    },
+    "loadErrorTitle": "No se pudo abrir este espacio de trabajo",
+    "backToWorkspaces": "Volver a espacios de trabajo",
+    "readOnlyEmptyTitle": "No hay proyectos que mostrar",
+    "readOnlyEmptyBody": "Tienes acceso de solo lectura a este espacio de trabajo. Pide a un administrador permiso de edición o acceso a un proyecto.",
+    "renameOrDelete": "Renombrar o eliminar espacio de trabajo"
   },
   "newProject": {
     "title": "Nuevo proyecto",
@@ -85,7 +90,16 @@
       "cancelledCount_other": "canceladas · {{count}}"
     },
     "tools": "Herramientas",
-    "membersAccess": "Miembros y acceso"
+    "membersAccess": "Miembros y acceso",
+    "loadErrorTitle": "No se pudo abrir este proyecto",
+    "backToProjects": "Volver a proyectos",
+    "rename": "Renombrar proyecto",
+    "delete": "Eliminar proyecto",
+    "renameDialogTitle": "Renombrar proyecto",
+    "deleteDialogTitle": "¿Eliminar el proyecto «{{name}}»?",
+    "deleteDialogBody": "Se eliminará para siempre el proyecto con sus experimentos, ejecuciones, pipelines y modelos entrenados. No se puede deshacer.",
+    "deleteConfirm": "Eliminar proyecto",
+    "deleting": "Eliminando…"
   },
   "useCases": {
     "title": "Casos de uso",
@@ -100,7 +114,47 @@
     "preprocessing": "Preprocesamiento:",
     "version": "v{{version}}",
     "submit": "Usar esta plantilla",
-    "submitting": "Creando…"
+    "submitting": "Creando…",
+    "readOnly": "Tu rol es de solo lectura, así que no puedes crear proyectos a partir de una plantilla.",
+    "projectDescription": "Creado a partir de la plantilla {{title}}: {{description}}",
+    "items": {
+      "churn-prediction": {
+        "title": "Predicción de abandono",
+        "description": "Predice qué empleados es probable que se vayan, un sustituto del abandono de clientes."
+      },
+      "price-regression": {
+        "title": "Regresión de precios",
+        "description": "Estima el precio de diamantes a partir de los quilates, el corte, el color y la claridad."
+      },
+      "credit-default": {
+        "title": "Riesgo de impago de crédito",
+        "description": "Predice qué clientes de tarjeta de crédito dejarán de pagar su próximo recibo."
+      },
+      "customer-segmentation": {
+        "title": "Segmentación de clientes",
+        "description": "Agrupa clientes por edad, ingresos, puntuación de gasto y ahorros."
+      }
+    },
+    "algorithmNames": {
+      "classification": {
+        "lr": "Regresión logística",
+        "rf": "Bosque aleatorio",
+        "gbc": "Gradient boosting"
+      },
+      "regression": {
+        "lr": "Regresión lineal",
+        "rf": "Bosque aleatorio",
+        "gbr": "Gradient boosting"
+      },
+      "clustering": {
+        "kmeans": "K-medias",
+        "hclust": "Clustering jerárquico"
+      }
+    },
+    "stepTypes": {
+      "one_hot_encoding": "Codificación one-hot",
+      "standard_scaler": "Escalado estándar"
+    }
   },
   "notebooks": {
     "title": "Notebooks",
@@ -116,9 +170,23 @@
     "open": "Abrir",
     "sessionTitle": "Sesión {{id}}…",
     "backendUnavailableTitle": "El backend de notebooks no está disponible.",
-    "backendUnavailableBody": "El servidor se está ejecutando con <code>{{env}}</code>. Para abrir una sesión real de JupyterLab, cambia el backend a <code>{{backend}}</code> y reinicia la API.",
+    "backendUnavailableBody": "Este servidor todavía no puede abrir sesiones de notebook en vivo. Tu notebook está guardado; pídele a quien administra esta instalación que active la función.",
     "embeddedLink": "JupyterLab integrado; enlace directo: <link>abrir en una pestaña nueva</link>",
-    "iframeTitle": "sesión de notebook"
+    "iframeTitle": "sesión de notebook",
+    "viewerNote": "Tienes acceso de solo lectura a este proyecto, así que no puedes crear ni abrir notebooks.",
+    "listFailed": "No se pudieron cargar los notebooks",
+    "createFailed": "No se pudo crear el notebook",
+    "startFailed": "No se pudo abrir la sesión",
+    "deleteFailed": "No se pudo eliminar el notebook",
+    "stopSession": "Detener sesión",
+    "stopping": "Deteniendo...",
+    "stopFailed": "No se pudo detener la sesión; se cerrará sola cuando esté inactiva.",
+    "delete": "Eliminar notebook",
+    "deleteTitle": "¿Eliminar este notebook?",
+    "deleteBody": "El archivo del notebook se quitará del proyecto. No se puede deshacer.",
+    "rowMenu": "Acciones del notebook",
+    "adminSummary": "Detalles para administradores",
+    "adminDetail": "El servidor se está ejecutando con <code>{{env}}</code>. Cambia el backend de notebooks a <code>{{backend}}</code> y reinicia la API."
   },
   "analyses": {
     "title": "Análisis",
@@ -131,7 +199,7 @@
     "procedure": "Procedimiento",
     "namePlaceholder": "altura-por-tratamiento",
     "dataSource": "Fuente de datos",
-    "dataSourcePlaceholder": "(elige un CSV subido)",
+    "dataSourcePlaceholder": "(elige una fuente de datos)",
     "parameters": "Parámetros",
     "preview": "Vista previa",
     "running": "Ejecutando…",
@@ -189,6 +257,81 @@
       "dateColumn": "Columna de fecha",
       "valueColumn": "Columna de valor",
       "horizonDays": "Horizonte (días)"
+    },
+    "dataSourceEmpty": "Todavía no hay ninguna fuente de datos que se pueda analizar. Sube un archivo CSV, Excel o Parquet, o añade una conexión a una base de datos, en Datos.",
+    "viewerNote": "Tienes acceso de solo lectura a este proyecto, así que no puedes crear ni ejecutar análisis.",
+    "columnsLoading": "Leyendo las columnas...",
+    "columnsFailed": "No se pudieron leer las columnas de esta fuente de datos. Escribe los nombres de las columnas.",
+    "pickColumn": "(elige una columna)",
+    "optionalNone": "(ninguna)",
+    "reason": {
+      "noSource": "Elige una fuente de datos para continuar.",
+      "fields": "Completa: {{fields}}.",
+      "noName": "Ponle un nombre al análisis para guardarlo."
+    },
+    "listFailed": "No se pudieron cargar los análisis guardados",
+    "detailFailed": "No se pudo cargar este análisis",
+    "resultsFailed": "No se pudieron cargar los resultados",
+    "menuLabel": "Acciones del análisis",
+    "renameTitle": "Renombrar análisis",
+    "renameField": "Nombre",
+    "deleteTitle": "¿Eliminar este análisis?",
+    "deleteBody": "Se eliminarán el análisis y su historial de ejecuciones. No se puede deshacer.",
+    "effectSizeNames": {
+      "cohens_d": "d de Cohen",
+      "cohens_d_paired": "d de Cohen (pareada)",
+      "rank_biserial_r": "r biserial por rangos",
+      "omega_squared": "omega cuadrado",
+      "cramers_v": "V de Cramér",
+      "r_squared": "R cuadrado",
+      "concordance": "índice de concordancia",
+      "aic": "AIC"
+    },
+    "columns": {
+      "group": "Grupo",
+      "n": "N",
+      "mean": "Media",
+      "std": "Desv. típica",
+      "median": "Mediana",
+      "column": "Columna",
+      "term": "Término",
+      "estimate": "Estimación",
+      "std_err": "Error típico",
+      "t": "t",
+      "p_value": "Valor p",
+      "ci_low": "IC inferior",
+      "ci_high": "IC superior",
+      "vif": "VIF",
+      "coef": "Coeficiente",
+      "hazard_ratio": "Razón de riesgo",
+      "se": "Error típico",
+      "events": "Eventos",
+      "median_survival": "Supervivencia mediana",
+      "step": "Paso",
+      "forecast": "Pronóstico",
+      "ds": "Fecha",
+      "yhat": "Pronóstico",
+      "yhat_lower": "Límite inferior",
+      "yhat_upper": "Límite superior",
+      "_index": "Categoría"
+    },
+    "interpretation": {
+      "verdict": {
+        "reject": "Estadísticamente significativo con α = {{alpha}} (p = {{p}}): se rechaza la hipótesis nula.",
+        "fail": "No significativo con α = {{alpha}} (p = {{p}}): no se rechaza la hipótesis nula.",
+        "na": "No se pudo calcular el valor p."
+      },
+      "significance": "{{verdict}}",
+      "ttest": "{{verdict}} Diferencia de medias = {{diff}} (d de Cohen = {{d}}).",
+      "paired_ttest": "{{verdict}} Diferencia media entre pares = {{diff}}.",
+      "anova": "{{verdict}} Suma de cuadrados entre grupos = {{ss_between}}, dentro de los grupos = {{ss_within}}.",
+      "chi2": "{{verdict}} Grados de libertad = {{dof}}.",
+      "ols": "R² = {{r2}}, R² ajustado = {{r2_adj}}, F = {{f}}, p = {{p}}, Durbin-Watson = {{dw}}.",
+      "km_groups": "Curvas de supervivencia por grupo; los tiempos medianos de supervivencia están en la tabla.",
+      "km_single": "Curva de supervivencia no paramétrica.",
+      "cox": "Índice de concordancia = {{concordance}}. Log-verosimilitud = {{log_likelihood}}.",
+      "arima": "Ajuste ARIMA({{order}}). AIC = {{aic}}, BIC = {{bic}}.",
+      "prophet": "Pronóstico de Prophet para los próximos {{horizon}} días."
     }
   },
   "checklist": {
@@ -293,5 +436,20 @@
       "failed": "Fallida",
       "cancelled": "Cancelada"
     }
+  },
+  "danger": {
+    "title": "Renombrar y eliminar",
+    "subtitle": "Cambia el nombre del espacio de trabajo o elimínalo para siempre.",
+    "renameTitle": "Nombre del espacio de trabajo",
+    "renameBody": "Renombra el espacio de trabajo o edita su descripción.",
+    "renameButton": "Renombrar",
+    "renameDialogTitle": "Renombrar espacio de trabajo",
+    "deleteTitle": "Eliminar este espacio de trabajo",
+    "deleteBody": "Elimina para siempre el espacio de trabajo y todo lo que contiene: proyectos, conjuntos de datos, ejecuciones, modelos y despliegues.",
+    "deleteButton": "Eliminar espacio de trabajo",
+    "deleteDialogTitle": "¿Eliminar el espacio de trabajo «{{name}}»?",
+    "deleteDialogBody": "Se eliminarán todos los proyectos, conjuntos de datos, ejecuciones, modelos y despliegues de este espacio de trabajo. No se puede deshacer.",
+    "deleteConfirm": "Eliminar espacio de trabajo",
+    "deleting": "Eliminando…"
   }
 }

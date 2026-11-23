@@ -104,7 +104,7 @@ class Auth(_Resource):
         Needs a session (``Client(token=...)`` / :meth:`Client.login`): an API
         key cannot mint keys. Scopes: ``read``, ``predict`` (inference only),
         ``write`` (implies read + predict), ``admin`` (superusers only);
-        omitted means read + write + predict.
+        omitted means read-only (``["read"]``); an empty list is rejected.
         """
         body = {"name": name, "scopes": list(scopes) if scopes else None}
         if expires_in_days is not None:

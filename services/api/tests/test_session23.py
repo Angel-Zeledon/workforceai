@@ -253,6 +253,37 @@ def test_admin_cannot_demote_last_superuser(client: TestClient) -> None:
     assert r.status_code == 409
 
 
+def test_superuser_cannot_demote_self_even_with_another_superuser(client: TestClient) -> None:
+    headers = _headers(_bootstrap(client))
+    _register_second_user(client)
+    users = client.get("/api/v1/admin/users", headers=headers).json()["items"]
+    alice = next(u for u in users if u["email"] == "alice@example.com")
+    client.patch(
+        f"/api/v1/admin/users/{alice['id']}", json={"is_superuser": True}, headers=headers
+    )
+    me = client.get("/api/v1/auth/me", headers=headers).json()
+    r = client.patch(
+        f"/api/v1/admin/users/{me['id']}", json={"is_superuser": False}, headers=headers
+    )
+    assert r.status_code == 409
+    assert "cannot_demote_yourself" in r.text
+    assert client.get("/api/v1/admin/users", headers=headers).status_code == 200
+
+
+def test_admin_users_search_and_total(client: TestClient) -> None:
+    headers = _headers(_bootstrap(client))
+    _register_second_user(client)
+    everyone = client.get("/api/v1/admin/users", headers=headers).json()
+    assert everyone["total"] == len(everyone["items"]) >= 2
+    hit = client.get("/api/v1/admin/users?q=ALICE", headers=headers).json()
+    assert [u["email"] for u in hit["items"]] == ["alice@example.com"]
+    assert hit["total"] == 1
+    paged = client.get("/api/v1/admin/users?limit=1&offset=1", headers=headers).json()
+    assert len(paged["items"]) == 1 and paged["total"] == everyone["total"]
+    # LIKE wildcards in the query are literal.
+    assert client.get("/api/v1/admin/users?q=%25", headers=headers).json()["total"] == 0
+
+
 def test_admin_cannot_deactivate_self(client: TestClient) -> None:
     headers = _headers(_bootstrap(client))
     me = client.get("/api/v1/auth/me", headers=headers).json()

@@ -12,6 +12,8 @@ import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { modelLibraryApi, type ModelLibraryRow } from '@/api/endpoints';
+import { errorMessage } from '@/api/client';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
 export interface ModelLibrarySectionProps {
   workspaceId: string;
@@ -25,7 +27,11 @@ export function ModelLibrarySection({ workspaceId }: ModelLibrarySectionProps) {
   const [task, setTask] = useState<Task>('classification');
   const qc = useQueryClient();
 
-  const { data, isPending } = useQuery({
+  // Switching models on and off is admin-only on the API.
+  const access = useWorkspaceAccess(workspaceId);
+  const canManage = access.isLoading || access.isAdmin;
+
+  const { data, isPending, error, refetch } = useQuery({
     queryKey: ['workspaces', workspaceId, 'model-library', task],
     queryFn: () => modelLibraryApi.list(workspaceId, task),
     enabled: !!workspaceId,
@@ -54,7 +60,7 @@ export function ModelLibrarySection({ workspaceId }: ModelLibrarySectionProps) {
         />
       </div>
 
-      <div className="flex items-end justify-between gap-4 mb-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 mb-4">
         <div>
           <h2 className="h-section">{t('modelLibrary.title')}</h2>
           <p className="text-xs text-ink-500 mt-1">
@@ -81,15 +87,32 @@ export function ModelLibrarySection({ workspaceId }: ModelLibrarySectionProps) {
           <button
             className="btn-secondary text-xs py-1.5 px-2.5"
             onClick={() => sync.mutate()}
-            disabled={sync.isPending}
+            disabled={sync.isPending || !canManage}
+            title={canManage ? undefined : t('modelLibrary.adminOnly')}
           >
             {sync.isPending ? t('modelLibrary.syncing') : t('modelLibrary.sync')}
           </button>
         </div>
       </div>
 
+      {!canManage ? (
+        <p className="mb-3 text-xs text-ink-600 dark:text-ink-300">{t('modelLibrary.adminOnly')}</p>
+      ) : null}
+      {patch.error || sync.error ? (
+        <p role="alert" className="error mb-3">
+          {errorMessage(patch.error ?? sync.error)}
+        </p>
+      ) : null}
+
       {isPending ? (
         <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
+      ) : error ? (
+        <div className="card flex flex-wrap items-center gap-3 text-sm text-danger-700 dark:text-danger-400">
+          <span>{errorMessage(error)}</span>
+          <button type="button" className="btn-secondary" onClick={() => refetch()}>
+            {t('actions.retry', { ns: 'common' })}
+          </button>
+        </div>
       ) : !data || data.items.length === 0 ? (
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center text-sm text-ink-500">
           {t('modelLibrary.empty', { task: t(`modelLibrary.tasks.${task}`) })}
@@ -121,8 +144,9 @@ export function ModelLibrarySection({ workspaceId }: ModelLibrarySectionProps) {
                     <td className="px-4 py-2 text-center">
                       <input
                         type="checkbox"
+                        aria-label={t('modelLibrary.toggleAria', { name: row.name || row.model_id })}
                         checked={row.enabled}
-                        disabled={patch.isPending}
+                        disabled={patch.isPending || !canManage}
                         onChange={(e) =>
                           patch.mutate({ id: row.id, enabled: e.target.checked })
                         }

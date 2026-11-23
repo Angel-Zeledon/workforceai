@@ -18,7 +18,9 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { Tabs } from '@/components/ui/Tabs';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { errorMessage } from '@/api/client';
 import { governanceApi, registryApi } from '@/api/endpoints';
+import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { EMPTY_VALUE, formatDate } from '@/i18n/format';
 import { useNavContext } from '@/nav/useNavContext';
@@ -126,6 +128,16 @@ export function RegisteredModels() {
             {list.isLoading && (
               <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
             )}
+            {list.isError && (
+              <div className="card space-y-3" role="alert">
+                <p className="text-sm text-danger-700 dark:text-danger-400">
+                  {errorMessage(list.error)}
+                </p>
+                <Button onClick={() => void list.refetch()}>
+                  {t('actions.retry', { ns: 'common' })}
+                </Button>
+              </div>
+            )}
             {list.data && models.length === 0 && (
               <EmptyState
                 icon={Boxes}
@@ -171,8 +183,10 @@ export function RegisteredModels() {
                             {m.description ?? <span className="text-ink-500 dark:text-ink-400">—</span>}
                           </td>
                           <td className="px-4 py-2">
-                            {m.current_version_id ? (
-                              <code className="text-xs">{m.current_version_id.slice(0, 8)}…</code>
+                            {m.current_version != null ? (
+                              <span className="tabular-nums">
+                                {t('registeredModels.versionShort', { version: m.current_version })}
+                              </span>
                             ) : (
                               <span className="text-ink-500 dark:text-ink-400">—</span>
                             )}
@@ -207,7 +221,10 @@ export function RegisteredModels() {
 
       <Dialog
         open={newOpen}
-        onClose={() => setNewOpen(false)}
+        onClose={() => {
+          setNewOpen(false);
+          create.reset();
+        }}
         title={t('registeredModels.newDialogTitle')}
         size="sm"
       >
@@ -231,6 +248,11 @@ export function RegisteredModels() {
               onChange={(e) => setDescription(e.target.value)}
             />
           </label>
+          {create.error ? (
+            <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
+              {errorMessage(create.error)}
+            </p>
+          ) : null}
           <div className="flex justify-end gap-2">
             <button type="button" className="btn-secondary" onClick={() => setNewOpen(false)}>
               {t('actions.cancel', { ns: 'common' })}

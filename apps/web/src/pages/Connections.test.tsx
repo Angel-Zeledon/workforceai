@@ -1,0 +1,138 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Connections } from './Connections';
+
+const m = vi.hoisted(() => ({
+  list: vi.fn(),
+  test: vi.fn(),
+  del: vi.fn(),
+  tables: vi.fn(),
+  register: vi.fn(),
+  sources: vi.fn(),
+  canWrite: { value: true },
+}));
+
+vi.mock('@/api/endpoints', () => ({
+  connectionsApi: {
+    list: m.list,
+    test: m.test,
+    delete: m.del,
+    tables: m.tables,
+    registerAsDataSource: m.register,
+    kinds: vi.fn().mockResolvedValue({ kinds: [], catalogue: [] }),
+  },
+  dataSourcesApi: { list: m.sources },
+  secretsApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), delete: vi.fn() },
+}));
+vi.mock('@/hooks/useWorkspaceAccess', () => ({
+  useWorkspaceAccess: () => ({ canWrite: m.canWrite.value, isAdmin: m.canWrite.value }),
+}));
+
+const conn = {
+  id: 'c1',
+  workspace_id: 'ws-1',
+  name: 'warehouse',
+  kind: 'postgres',
+  config: { host: 'db' },
+  last_tested_at: null,
+  last_test_status: 'ok',
+  last_test_error: null,
+  last_test_error_code: null,
+};
+
+function renderPage() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={['/workspaces/ws-1/connections']}>
+        <Routes>
+          <Route path="/workspaces/:wsId/connections" element={<Connections />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.canWrite.value = true;
+  m.list.mockResolvedValue([conn]);
+  m.sources.mockResolvedValue([]);
+  m.del.mockResolvedValue(undefined);
+  m.tables.mockResolvedValue({ tables: ['orders'] });
+  m.register.mockResolvedValue({ name: 'warehouse:orders' });
+});
+
+describe('Connections', () => {
+  it('shows the list error instead of a blank page', async () => {
+    m.list.mockRejectedValue(new Error('list exploded'));
+    renderPage();
+    expect(await screen.findByText('list exploded')).toBeInTheDocument();
+  });
+
+  it('shows a failed test request', async () => {
+    m.test.mockRejectedValue(new Error('test exploded'));
+    renderPage();
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Test' }));
+    expect(await screen.findByText('test exploded')).toBeInTheDocument();
+  });
+
+  it('localises the invalid_config test failure', async () => {
+    m.list.mockResolvedValue([
+      {
+        ...conn,
+        last_test_status: 'error',
+        last_test_error: 'English server text',
+        last_test_error_code: 'invalid_config',
+      },
+    ]);
+    renderPage();
+    expect(
+      await screen.findByText('The connection settings are not valid. Check the fields and try again.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('English server text')).not.toBeInTheDocument();
+  });
+
+  it('hides test, browse and delete from read-only roles', async () => {
+    m.canWrite.value = false;
+    renderPage();
+    await screen.findByText('warehouse');
+    expect(screen.queryByRole('button', { name: 'Test' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Browse tables' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+  });
+
+  it('confirms delete in a dialog and lists the data sources that depend on it', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm');
+    m.sources.mockResolvedValue([
+      { id: 'd1', name: 'orders', config: { connection_id: 'c1' } },
+      { id: 'd2', name: 'other', config: { connection_id: 'zzz' } },
+    ]);
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText(/1 data source uses this connection/)).toBeInTheDocument();
+    expect(screen.getByText('orders')).toBeInTheDocument();
+    expect(screen.queryByText('other')).not.toBeInTheDocument();
+    expect(m.del).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog');
+    await user.click(
+      Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent === 'Delete')!,
+    );
+    await waitFor(() => expect(m.del).toHaveBeenCalledWith('ws-1', 'c1'));
+    expect(confirmSpy).not.toHaveBeenCalled();
+  });
+
+  it('links to Datasets after registering a table', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Browse tables' }));
+    await user.selectOptions(await screen.findByRole('combobox'), 'orders');
+    await user.click(screen.getByRole('button', { name: 'Register as DataSource' }));
+    const link = await screen.findByRole('link', { name: 'View in Datasets' });
+    expect(link).toHaveAttribute('href', '/workspaces/ws-1/datasets');
+  });
+});
