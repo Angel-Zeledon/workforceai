@@ -1,7 +1,7 @@
 ---
-sourceHash: "a092c132ac78"
+sourceHash: "c8ccef1aef0d"
 title: "Cerrar el ciclo"
-description: "Una política de reentrenamiento, reproducibilidad y documentación del modelo: lo que hace que un modelo desplegado sea mantenible."
+description: "Una política de reentrenamiento, reproducibilidad y documentación del modelo: lo que hace mantenible un modelo desplegado."
 kind: concept
 minutes: 7
 app:
@@ -9,30 +9,43 @@ app:
   demo: true
 theory: ["mlops/retraining", "mlops/reproducibility", "responsible-ml/model-documentation"]
 docs: ["monitoring/retraining", "guides/models/registry"]
+checkpoint: "Deberías ver la vista Linaje de tu modelo de bajas registrado con la cadena desde los datos hasta la ejecución y la versión del modelo, y poder decir de dónde viene el modelo en menos de un minuto."
 ---
+
+En este paso compruebas que tu modelo de bajas desplegado es mantenible: rastreas en mlflow de dónde viene y revisas la política de reentrenamiento que seguiría. Importa porque un modelo nunca está terminado al desplegarlo. El ciclo es datos, entrenamiento, despliegue, monitorización y de vuelta a los datos, y una incidencia es mal momento para improvisar cómo el último paso alimenta al primero.
 
 ## La idea
 
-Un modelo no está terminado cuando se despliega. El ciclo completo es datos, entrenamiento, despliegue, monitorización y de nuevo datos. Cerrar el ciclo significa decidir de antemano cómo el último paso alimenta al primero, para que una decisión nunca se improvise durante un incidente.
+**Una política de reentrenamiento** responde cuatro preguntas. ¿Qué lo dispara: un calendario, una alerta de deriva o una caída en un resultado medido? ¿Qué datos usa: la última versión del conjunto de datos, con las etiquetas que han llegado? ¿Qué debe demostrar el modelo nuevo: una métrica principal mejor por un margen declarado, no solo distinta? ¿Y qué pasa si no lo logra? El modelo actual se queda y se anota el motivo. Una programación encaja con datos que cambian despacio; para un cambio brusco, reentrena cuando se abra una alerta.
 
-**Una política de reentrenamiento** responde a cuatro preguntas. ¿Qué lo dispara: un calendario (semanal, mensual), una alerta de deriva o una caída en un resultado medido? ¿Qué datos usa: la última versión del conjunto de datos, con las etiquetas que ya han llegado? ¿Qué debe demostrar el nuevo modelo: una mejor métrica principal por un margen declarado, no simplemente una distinta? Y ¿qué pasa si no la mejora: el modelo actual se queda y el motivo queda registrado. El reentrenamiento programado encaja con datos que cambian despacio; ante un cambio brusco, reentrena cuando se abra una alerta.
+**La reproducibilidad** significa poder reconstruir cualquier modelo pasado y explicarlo. Exige la versión exacta de los datos y del pipeline, los parámetros, la semilla aleatoria y el artefacto, todo enlazado.
 
-**La reproducibilidad** significa que puedes reconstruir cualquier modelo pasado y explicarlo. Eso requiere la versión exacta de los datos, la versión del pipeline, los parámetros, la semilla aleatoria y el artefacto resultante, todo enlazado. Sin ello, no se puede responder "¿por qué bajó la puntuación?".
+**La documentación del modelo** es el texto breve que viaja con él: qué predice, con qué datos se entrenó, cómo se evaluó, sus límites conocidos y quién es su responsable.
 
-**La documentación del modelo** es el texto breve que acompaña al modelo: qué predice, con qué datos se entrenó, cómo se evaluó, cuáles son sus límites conocidos y quién es su responsable. Permite que alguien que no estuvo en la sala decida si el modelo encaja con su uso.
+## Paso a paso
 
-## Cómo te ayuda mlflow
+<Steps>
 
-Las piezas vienen integradas. Una ejecución guarda la versión de su pipeline y una **Instantánea de la solicitud** de cada parámetro en su pestaña **Registro**. El registro almacena versiones inmutables con una suma de comprobación, y **Modelos** > **Linaje** dibuja el grafo desde la fuente de datos hasta el conjunto de datos, la ejecución, la versión del modelo y el despliegue, para que puedas preguntar qué datos entrenaron un modelo en producción. Cada página de candidato tiene **Exportar ficha del modelo**, que guarda un resumen en Markdown de métricas, parámetros y estructura del pipeline, y la página **Ficha del modelo** de la ejecución reúne los gráficos para compartir.
+1. Abre la ejecución desde la que registraste el modelo. En su pestaña **Registro**, busca la **Instantánea de la solicitud**: cada parámetro usado, guardado con la ejecución.
+2. Selecciona **Modelos** en la barra lateral, abre tu modelo de bajas y lee **Versiones**. Cada versión es inmutable y lleva una suma de verificación.
+3. Selecciona **Ver linaje** en el menú **...** del modelo, o abre **Linaje**, y sigue la cadena desde la fuente de datos hasta el conjunto de datos, la ejecución, la versión del modelo y el despliegue. Responde a "¿con qué datos se entrenó el modelo en producción?".
+4. En la ejecución, selecciona **Ficha del modelo** para ver métricas y gráficos en una página. En la página de un candidato, **Exportar ficha del modelo** guarda un resumen en Markdown con métricas, parámetros y estructura del pipeline para compartirlo.
+5. Abre tu despliegue, selecciona **Monitorizar** y vuelve a leer la tarjeta **Reentrenamiento programado**: **Frecuencia**, **Métrica principal**, **Mejora requerida**, **Registro de decisiones**. Escribe en una línea cuál sería tu política.
+6. Para refrescar el modelo a mano tienes dos caminos. En la tarjeta **Reentrenamiento programado**, **Ejecutar ahora** (se activa cuando has guardado una programación activa) abre **Reentrenar ahora**; **Iniciar reentrenamiento** entrena un modelo nuevo y solo sustituye al desplegado si lo supera por el margen configurado, y el **Registro de decisiones** anota el motivo. Solo los administradores del espacio de trabajo pueden guardar estos ajustes o lanzar un reentrenamiento. O bien abre el pipeline cuando su conjunto de datos tenga una versión nueva y entrena de nuevo desde **Revisar y ejecutar**: obtienes una ejecución nueva que comparar, registrar y desplegar tú mismo.
 
-Para la política de reentrenamiento, la tarjeta **Reentrenamiento programado** de la pestaña **Monitorizar** de un despliegue guarda la programación, la **Métrica principal** y la **Mejora requerida**, mientras que el **Registro de decisiones** anota cada resultado. Estos ajustes están bloqueados en la demo, pero la pestaña **Linaje** y la ficha del modelo no lo están, así que ábrelas para tu modelo de bajas registrado y comprueba que podrías responder "¿de dónde viene?" en menos de un minuto.
+</Steps>
+
+<Note>
+La demo bloquea guardar los ajustes de reentrenamiento y de deriva y crear reglas de alerta, pero **Linaje** y la ficha del modelo funcionan. Úsalos con tu modelo de bajas registrado.
+</Note>
 
 ## Errores comunes
 
-- Reentrenar con un temporizador y sin margen, de modo que una "mejora" con ruido reemplace a un buen modelo.
-- Reentrenar sin etiquetas nuevas, de modo que el nuevo modelo aprende de la misma imagen desactualizada.
-- Conservar el modelo pero perder la versión de los datos o la versión del pipeline que hay detrás.
-- Escribir la documentación una vez al lanzar y no actualizarla cuando cambia el modelo.
-- Olvidar un responsable. Una alerta sin dueño es una alerta ignorada.
+- Reentrenar con un temporizador y sin margen, de modo que una "mejora" ruidosa sustituye a un buen modelo. Cuando la salvaguarda funciona, el **Registro de decisiones** dice que la mejora "no alcanza el margen exigido".
+- Reentrenar sin etiquetas nuevas: el modelo nuevo aprende de la misma foto obsoleta.
+- Conservar el modelo pero perder la versión de los datos o del pipeline que hay detrás. **Linaje** deja a la vista cualquier hueco.
+- Escribir la documentación una vez y no actualizarla cuando cambia el modelo.
 
-Para terminar, lee [Reentrenamiento](/mlops/retraining/), [Reproducibilidad](/mlops/reproducibility/) y [Documentación del modelo](/responsible-ml/model-documentation/).
+## Como científico de datos
+
+Decide la política en calma: disparador, datos, margen y responsable. Mantén cada modelo a un clic de sus datos y parámetros, para que "¿por qué bajó la puntuación?" tenga respuesta. Una alerta sin responsable es una alerta ignorada, así que nombra a una persona por despliegue. Para terminar, lee [Reentrenamiento](/mlops/retraining/), [Reproducibilidad](/mlops/reproducibility/) y [Documentación del modelo](/responsible-ml/model-documentation/).

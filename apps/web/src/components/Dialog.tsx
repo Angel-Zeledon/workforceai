@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { lockPageScroll } from '@/hooks/scrollLock';
 
 /**
  * Modal dialog primitive. Used for "create X" and "edit Y" flows
@@ -119,8 +120,7 @@ export function Dialog({
     const isTop = () => dialogStack[dialogStack.length - 1] === token;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const unlockScroll = lockPageScroll();
 
     const panel = ref.current;
     if (panel && !panel.contains(document.activeElement)) {
@@ -179,7 +179,7 @@ export function Dialog({
       document.removeEventListener('focusin', onFocusIn);
       const i = dialogStack.indexOf(token);
       if (i >= 0) dialogStack.splice(i, 1);
-      document.body.style.overflow = prevOverflow;
+      unlockScroll();
       if (opener && opener.isConnected) opener.focus();
     };
   }, [open]);

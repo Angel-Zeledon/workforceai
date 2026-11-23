@@ -93,7 +93,10 @@ import { groupColumnCandidates } from '@/components/ValidationSettings.helpers';
 import { PageHeader, type HeaderAction } from '@/components/ui/PageHeader';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useProjectAccess } from '@/hooks/useProjectAccess';
+import { recordRunStarted, updateFlowMemory } from '@/nav/flowMemory';
 import { displayExperimentName } from '@/nav/routes';
+import { useAuthStore } from '@/state/auth';
 
 function normalizeModelSelection(sel: ModelSelection | undefined): ModelSelection {
   return { mode: 'single', ...(sel ?? {}) };
@@ -142,6 +145,7 @@ export function PipelineStudio() {
   const [searchParams, setSearchParams] = useSearchParams();
   const qc = useQueryClient();
   const navigationType = useNavigationType();
+  const userId = useAuthStore((s) => s.user?.id ?? null);
   const supersededBy = supersededOf(qc);
   // Resolved while rendering, so an outdated version is never loaded.
   const specId = navigationType === 'PUSH' ? routeSpecId : newestOf(supersededBy, routeSpecId);
@@ -151,6 +155,9 @@ export function PipelineStudio() {
   const editorPath = (id: string) =>
     `/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${id}`;
   const wide = useMediaQuery('(min-width: 1280px)', true);
+  // A known viewer gets a read-only editor; while the role is unknown (or
+  // could not be read) the API still refuses what is not allowed.
+  const readOnly = useProjectAccess(projectId).access?.can_edit === false;
 
   const spec = useQuery({
     queryKey: ['pipeline-specs', specId],
@@ -273,17 +280,24 @@ export function PipelineStudio() {
   // Time series: the target (the series itself) stays pickable, because
   // invertible transforms may act on it; every other column is exogenous.
   const isForecast = experiment.data?.task === 'time_series';
-  // An explicitly chosen date column is the series' index, never a step input.
-  const dateColumn = isForecast ? (modelSelection.forecast?.date_column ?? null) : null;
   const profileColumns = useMemo(() => profile.data?.columns ?? [], [profile.data]);
+  // The series' index, never a step input: the chosen date column, else the
+  // one the server finds when saving (exactly one column that looks like a date).
+  const explicitDate = isForecast ? (modelSelection.forecast?.date_column ?? null) : null;
+  const dateColumn = useMemo(() => {
+    if (!isForecast) return null;
+    if (explicitDate) return explicitDate;
+    const found = likelyDateColumns(profileColumns, target);
+    return found.length === 1 ? found[0]! : null;
+  }, [isForecast, explicitDate, profileColumns, target]);
   const availableColumns = useMemo(
     () =>
       Object.fromEntries(
         profileColumns
-          .filter((c) => (isForecast || c.name !== target) && c.name !== dateColumn)
+          .filter((c) => (isForecast || c.name !== target) && c.name !== explicitDate)
           .map((c) => [c.name, c.kind as string]),
       ),
-    [profileColumns, target, isForecast, dateColumn],
+    [profileColumns, target, isForecast, explicitDate],
   );
   const ctx = useMemo<WizardContext>(
     () => ({ isForecast, target, dateColumn }),
@@ -380,7 +394,8 @@ export function PipelineStudio() {
   const effectiveSteps = useMemo(
     () =>
       Object.values(drafts).reduce(
-        (all, draft) => (problemOf(draft) ? all : replaceStep(all, stored(draft))),
+        (all, draft) =>
+          problemOf(draft) ? all : replaceStep(all, stored(draft), catalogById),
         steps,
       ),
     // `problemOf` / `stored` only read what is listed here.
@@ -411,7 +426,7 @@ export function PipelineStudio() {
     if (!draft || index < 0 || problemOf(draft)) return;
     const next = stored(draft);
     if (!same(next, steps[index])) {
-      changeSteps(replaceStep(steps, next), t('undo.stepSaved', { index: index + 1 }));
+      changeSteps(replaceStep(steps, next, catalogById), t('undo.stepSaved', { index: index + 1 }));
     }
     dropDraft(id);
   }
@@ -609,6 +624,7 @@ export function PipelineStudio() {
       setExecutedRunId(run.id);
       setTrainingRunId(run.id);
       setBackgroundRunId(null);
+      updateFlowMemory(userId, projectId, (m) => recordRunStarted(m, run.id, Date.now()));
       qc.invalidateQueries({ queryKey: ['runs', 'for-experiment'] });
     },
   });
@@ -684,7 +700,7 @@ export function PipelineStudio() {
     label: save.isPending
       ? t('states.saving', { ns: 'common' })
       : t('editor.saveVersion'),
-    disabled: !dirty || save.isPending,
+    disabled: !dirty || save.isPending || readOnly,
     onClick: () => save.mutate(),
   };
   const onPreview: PreviewFn | undefined = dataSourceId
@@ -696,7 +712,7 @@ export function PipelineStudio() {
           rows: 5,
         })
     : undefined;
-  const busy = save.isPending;
+  const busy = save.isPending || readOnly;
   const chipRunId = backgroundRunId ?? (stage !== 'review' ? trainingRunId : null);
   const trainErr = trainAction.error && trainAction.error !== save.error ? trainAction.error : null;
   const runsCount = runs.data?.length ?? 0;
@@ -780,6 +796,15 @@ export function PipelineStudio() {
             }}
           />
         )}
+        {readOnly && (
+          <p
+            data-testid="read-only-note"
+            role="status"
+            className="rounded-[12px] border border-[#ececef] bg-ink-50 px-3.5 py-2.5 text-[12.5px] text-ink-700 dark:border-ink-800 dark:bg-ink-900 dark:text-ink-200"
+          >
+            {t('editor.readOnly')}
+          </p>
+        )}
         {save.error && <p className="error">{errorMessage(save.error)}</p>}
         {!dataSourceId && <p className="error">{t('editor.noDataSource')}</p>}
       </header>
@@ -835,7 +860,9 @@ export function PipelineStudio() {
                 isForecast={isForecast}
                 dateColumn={dateColumn}
                 profileHref={
-                  dataSourceId ? `/workspaces/${wsId}/datasets/${dataSourceId}/profile` : null
+                  dataSourceId
+                    ? `/workspaces/${wsId}/datasets/${dataSourceId}/profile?project=${projectId}`
+                    : null
                 }
               />
               {isForecast && target && (
@@ -1006,7 +1033,7 @@ export function PipelineStudio() {
                 onCheck={() => checkAction.mutate()}
                 training={trainAction.isPending}
                 trainError={trainErr ? (parseTrainError(trainErr)?.message ?? errorMessage(trainErr)) : null}
-                blocker={blockerKey ? tExperiments(blockerKey) : null}
+                blocker={readOnly ? t('editor.readOnlyTrain') : blockerKey ? tExperiments(blockerKey) : null}
                 onTrain={() => trainAction.mutate()}
                 dirty={dirty}
                 onGo={go}

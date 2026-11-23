@@ -1,5 +1,5 @@
 ---
-sourceHash: "9ec45475a143"
+sourceHash: "4e9083480259"
 title: "Crear un pipeline"
 description: "Abre el pipeline de churn preparado, luego crea el tuyo y valídalo en Pipeline Studio."
 kind: app
@@ -12,25 +12,35 @@ docs: ["guides/pipelines/pipeline-studio", "concepts/pipelines"]
 checkpoint: "Deberías ver un pipeline nuevo en el editor y, después de Revisar sin ejecutar, un mensaje que empieza por Todo bien y te indica cuántas columnas llegan a los modelos."
 ---
 
-Un **pipeline** es una receta: un conjunto de datos, una lista ordenada de pasos de preprocesamiento y una selección de algoritmos para comparar. Lo construyes columna por columna en **Pipeline Studio**. En este paso lees el pipeline que creó la demo y luego haces el tuyo con los mismos datos.
+En este paso abres el pipeline de churn que creó la demo, lo lees y luego construyes el tuyo con los mismos datos y lo validas sin entrenar nada. Importa porque el pipeline es la pieza de la que cuelga todo lo demás en mlflow: las ejecuciones, los modelos y los despliegues apuntan siempre a una versión de un pipeline.
+
+## La idea
+
+Un **pipeline** es una receta: un conjunto de datos, una lista ordenada de pasos de preprocesamiento y una selección de algoritmos para comparar. Lo escribes en **Pipeline Studio**, cuyo editor tiene tres partes: **Columnas** (qué pasa con cada columna), **Modelos** (qué algoritmos probar) y **Revisar y ejecutar** (la comprobación y el botón de entrenar). Los mismos pasos se aplican a las filas de entrenamiento y a cada fila que se puntúe después, así que nunca preparas los datos a mano en un sitio y te olvidas en otro. Cada guardado crea una versión numerada, de modo que puedes probar un cambio y volver atrás.
+
+## Paso a paso
 
 <Steps>
 
 1. Selecciona **Pipelines** en la barra lateral. La lista muestra el pipeline de churn preparado, con su número de pasos, su tarea y su última versión.
-2. Ábrelo. La barra de flujo marca **Pipeline** como paso actual. El editor tiene tres partes: **Columnas**, **Modelos** y **Revisar y ejecutar**. En **Columnas**, lee la franja del conjunto de datos (nombre, filas y columnas) y luego la tabla: una fila por columna, con su tipo, valores de ejemplo, cuántos están vacíos y las transformaciones elegidas para ella como etiquetas. Pulsa una etiqueta para ver qué hace y un **Antes y después** de esa columna. **Pasos en orden** enumera cada paso tal como se ejecuta; pulsa cualquier paso para verlo o rehacerlo en un único panel. Cancelar o Listo cierra el panel.
+2. Ábrelo. La barra de flujo marca **Pipeline** como etapa actual. En **Columnas**, lee la franja del conjunto de datos (nombre, filas y columnas, y qué predice) y luego la tabla: una fila por columna, con su tipo, valores de ejemplo, cuántos están vacíos y las transformaciones elegidas para ella como etiquetas. Pulsa una etiqueta para ver qué hace y un **Antes y después** de esa columna. **Pasos en orden** enumera cada paso tal como se ejecuta; pulsa cualquiera para verlo o rehacerlo en un único panel.
 3. Vuelve a **Pipelines**, selecciona **Nuevo** y luego **Nuevo pipeline**.
 4. Completa el diálogo: un **Nombre**, como `churn practice`, la **Tarea** **Clasificación**, el **Conjunto de datos** (el ejemplo de empleados) y la **Variable objetivo** `left`. Selecciona **Crear pipeline**.
-5. El editor se abre con **Sin cambios aún** en **Columnas** y la lista **Pasos en orden** vacía. Abre **Revisar y ejecutar** y selecciona **Revisar sin ejecutar**. Deberías ver "Todo bien" con el número de columnas que llegan a los modelos, porque un pipeline sin pasos sigue siendo válido: los vacíos y las categorías se preparan automáticamente.
-6. Fíjate en la versión que aparece en la cabecera de la página. Los cambios que haces en el editor solo la marcan con **Cambios sin guardar**; **Guardar versión** en la cabecera de la página es lo que crea la siguiente versión, así que nada se sobrescribe.
+5. El editor se abre con la lista **Pasos en orden** vacía. Abre **Revisar y ejecutar**: dice "Las columnas entran como están. Los vacíos y las categorías se preparan automáticamente." Selecciona **Revisar sin ejecutar**. Deberías ver "Todo bien" y el número de columnas que llegan a los modelos, porque un pipeline sin pasos sigue siendo válido.
+6. Mira la cabecera de la página. Los cambios del editor solo marcan el pipeline con **Cambios sin guardar**; **Guardar versión** crea la siguiente versión, así que nada se sobrescribe.
 
 </Steps>
 
 <Note title="No entrenes todavía">
-La demo permite 10 ejecuciones de entrenamiento. Deja **Entrenar** y el botón **Entrenar N modelos** sin tocar por ahora; los siguientes pasos añaden primero el preprocesamiento y los algoritmos, y el módulo de entrenamiento explica las ejecuciones.
+La demo permite 10 ejecuciones de entrenamiento. Deja **Entrenar N modelos** sin tocar por ahora; los siguientes pasos añaden primero el preprocesamiento y los algoritmos, y el módulo de entrenamiento explica las ejecuciones.
 </Note>
 
-## Por qué importa
+## Errores comunes
 
-Escribir la receta como pipeline es lo que hace repetible el aprendizaje automático. Los mismos pasos se aplican a las filas de entrenamiento y a cada fila que se puntúe después, así que nunca preparas los datos a mano en un sitio y te olvidas de hacerlo en otro. Las versiones te permiten probar un cambio y aun así volver atrás, y cada ejecución guarda la versión que usó.
+- Elegir mal la variable objetivo. Se fija al crear el pipeline; la franja del conjunto de datos dice "Se eligió al crear el pipeline. Para predecir otra columna, duplica el pipeline desde la lista y elige otra."
+- Salir del editor con cambios sin guardar. La app pregunta "¿Salir sin guardar?" y avisa de que perderás los cambios.
+- Esperar que **Revisar sin ejecutar** entrene. Solo simula los pasos sobre el conjunto de datos real; nunca ajusta un modelo.
 
-El diálogo también te obliga al planteamiento del módulo 1: una tarea y una variable objetivo. Si eliges la variable objetivo equivocada, cada métrica posterior responde a la pregunta equivocada, así que revisa ese campo dos veces. En una cuenta completa, el **Asistente de entrenamiento rápido** del menú **Nuevo** hace lo mismo en una sola pantalla, pero construir la receta paso a paso te muestra cada decisión.
+## Como científico de datos
+
+Fija la pregunta antes que la receta: la tarea y la variable objetivo deciden qué significa cada métrica posterior, así que léelas dos veces en el diálogo. Escribe la preparación como pasos del pipeline y no editando el archivo a mano: eso hace reproducible el resultado y permite que un modelo desplegado acepte valores sin procesar. Cambia una sola cosa por versión para saber qué cambio movió la puntuación.

@@ -14,9 +14,9 @@ modules:
   - id: pipelines
     steps: [create-a-pipeline, preprocessing-steps, why-preprocessing, choose-algorithms]
   - id: training
-    steps: [start-a-run, read-the-leaderboard, metrics-that-matter, improve-a-model]
+    steps: [start-a-run, read-the-leaderboard, metrics-that-matter, improve-a-model, ensembles-and-explanations]
   - id: deploying
-    steps: [register-a-model, deploy-a-model, test-predictions, deployment-concepts]
+    steps: [register-a-model, deploy-a-model, test-predictions, batch-predictions, api-keys-and-sdk, deployment-concepts]
   - id: monitoring
     steps: [monitoring-dashboard, understand-drift, alerts-and-retraining, close-the-loop]
 exam:

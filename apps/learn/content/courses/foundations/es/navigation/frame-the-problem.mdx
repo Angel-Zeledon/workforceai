@@ -1,5 +1,5 @@
 ---
-sourceHash: "546c027609ec"
+sourceHash: "7e7fe6e9a918"
 title: "Planteamiento del problema"
 description: "Convierte una pregunta de negocio en una tarea, una variable objetivo y una medida de éxito antes de tocar los datos."
 kind: concept
@@ -11,31 +11,37 @@ theory: ["craft/problem-framing", "craft/what-is-machine-learning"]
 docs: ["concepts/workspaces-and-projects", "tasks/classification"]
 ---
 
+En esta lección conviertes un deseo de negocio en un problema que un modelo puede aprender y ves dónde te pide mlflow lo mismo. Importa porque la mayoría de los proyectos fallidos fracasan antes de ejecutar código: la pregunta era vaga y ningún modelo podía responderla.
+
 ## La idea
 
-Cada modelo responde a una sola pregunta, y la mayoría de los proyectos fallidos fracasan antes de ejecutar código, porque la pregunta era vaga. Plantear el problema consiste en convertir un deseo de negocio ("retener a más empleados") en algo que un modelo pueda aprender: una **tarea**, una **variable objetivo** y una **medida de éxito**.
+Cada modelo responde a una sola pregunta. Plantear el problema es elegir tres cosas: una **tarea**, una **variable objetivo** y una **medida de éxito**.
 
-La tarea es el tipo de respuesta que necesitas. Si la respuesta es una categoría, como "se irá" o "se quedará", la tarea es clasificación. Si es un número, como un precio, es regresión. Si no hay una respuesta conocida y quieres grupos, es clustering. La variable objetivo es la columna exacta que contiene la respuesta que quieres predecir, tomada de casos pasados en los que el resultado ya se conoce. La medida de éxito indica cómo es un buen modelo en términos de negocio: detectar a la mayoría de las personas que se irán, aunque algunas alertas sean falsas, o lo contrario.
+La tarea es el tipo de respuesta que necesitas. Una categoría como "se irá" o "se quedará" es clasificación. Un número, como un precio, es regresión. Si no hay respuesta conocida y quieres grupos, es clustering. La variable objetivo es la columna exacta que contiene la respuesta, tomada de casos pasados cuyo resultado ya se conoce. La medida de éxito dice qué es un buen modelo en términos de negocio: detectar a la mayoría de quienes se irán, aunque haya falsas alarmas, o lo contrario.
 
 Una cuarta pregunta surge con la misma frecuencia: ¿cuándo se usará el modelo y qué sabrás en ese momento? Una columna que se rellena después del resultado no puede usarse para predecirlo. Decidirlo ahora te evita un modelo que parece perfecto y falla en el uso real.
 
-Para el ejemplo de churn de la demo, el planteamiento es breve. La pregunta es qué empleados es probable que se vayan. La tarea es clasificación. La variable objetivo es la columna llamada `left`. La salida del modelo sería una probabilidad de que alguien se vaya, que una persona de RRHH podría usar con antelación.
+Para el ejemplo de churn de la demo, el planteamiento es breve. La pregunta es qué empleados es probable que se vayan. La tarea es clasificación. El objetivo es la columna `left`. La salida sería una probabilidad de que alguien se vaya, que una persona de RR. HH. podría usar con antelación.
 
-## Cómo te ayuda mlflow
+## Paso a paso en mlflow
 
-El planteamiento está integrado en cómo empieza un pipeline. En la página **Proyectos**, **Empezar desde un caso de uso** muestra enunciados de problemas ya preparados: cada tarjeta indica la tarea, el **Conjunto de datos de ejemplo**, el **Objetivo**, los pasos de **Preprocesamiento** y los **Algoritmos**. Lee la tarjeta de predicción de churn como si fuera una respuesta modelo.
+<Steps>
 
-Cuando creas tu propio pipeline en Pipeline Studio, el diálogo **Nuevo pipeline** pide lo mismo y en el mismo orden: un **Nombre**, una **Tarea**, un **Conjunto de datos** y una **Variable objetivo**. Si no puedes rellenar esos cuatro campos, el problema todavía no está planteado. El perfil de datos también sugiere una tarea a partir de la forma de la variable objetivo, pero solo sugiere; la decisión es tuya.
+1. En la página **Proyectos**, selecciona **Empezar desde un caso de uso**. Cada tarjeta indica la tarea, el **Conjunto de datos de ejemplo**, el **Objetivo**, los pasos de **Preprocesamiento** y los **Algoritmos**. Lee la tarjeta de predicción de churn como si fuera una respuesta modelo.
+2. En Pipeline Studio, abre **Nuevo pipeline**. El diálogo pide lo mismo y en el mismo orden: un **Nombre**, una **Tarea**, un **Conjunto de datos** y una **Variable objetivo**.
+3. Si no puedes rellenar esos cuatro campos, el problema todavía no está planteado. El perfil de datos también sugiere una tarea a partir de la forma de la variable objetivo, pero solo sugiere; la decisión es tuya.
+4. Escribe tu propio planteamiento en una línea para el ejemplo de churn: tarea, objetivo, medida de éxito y una columna en la que no confiarías. Después lee [Planteamiento del problema](/craft/problem-framing/) y [Qué es machine learning](/craft/what-is-machine-learning/).
+
+</Steps>
 
 ## Errores comunes
 
-- Empezar por los datos en lugar de por la decisión. Pregúntate qué hará alguien de forma distinta gracias a la predicción.
-- Elegir una variable objetivo que es fácil de obtener pero no es lo que te importa, como usar "hizo clic" cuando te importa "compró".
-- Usar columnas que no existirán en el momento de predecir. Esto es una forma de fuga de datos.
-- Saltarse la línea base. Una regla simple o un modelo dummy indica cuánto aporta un modelo real.
-- Ignorar el coste de los errores. Un empleado que se va y no detectas casi nunca cuesta lo mismo que una falsa alarma, así que una métrica puede encajar mejor que otra.
-- Olvidar a la audiencia. Un modelo en el que nadie confía o que nadie puede usar no cambia nada.
+- Empezar por los datos en lugar de por la decisión. Pregunta qué hará alguien de forma distinta gracias a la predicción.
+- Elegir un objetivo fácil de obtener pero que no es lo que te importa, como "hizo clic" cuando te importa "compró".
+- Usar columnas que no existirán en el momento de predecir. Es fuga de datos, y la app te ayuda a detectarla después: el perfil de datos tiene una tarjeta **Fuga de la variable objetivo** que marca columnas demasiado ligadas al objetivo, y un modelo que parece demasiado bueno merece sospecha.
+- Saltarse una línea base. Cada ejecución mantiene una fila **Línea base**, un modelo ficticio; un modelo real tiene que superarla con claridad.
+- Ignorar el coste de los errores. Un empleado que se va sin que lo detectes y una falsa alarma rara vez cuestan lo mismo, así que una métrica puede encajar mejor que otra.
 
-## Adónde ir después
+## Como científico de datos
 
-Escribe tu propio planteamiento en una línea para el ejemplo de churn: tarea, variable objetivo, medida de éxito y una columna en la que no confiarías. Después lee [Planteamiento del problema](/craft/problem-framing/) para un método completo y [Qué es machine learning](/craft/what-is-machine-learning/) para el vocabulario que se usa en todo el curso.
+Escribe el planteamiento antes de subir nada y guárdalo en la descripción del proyecto para que el equipo pueda cuestionarlo. Un buen planteamiento cabe en dos frases: qué se predice, a partir de qué y qué cuenta como suficientemente bueno. Cuando los resultados decepcionen, vuelve primero al planteamiento: a menudo la solución es un objetivo mejor o una medida mejor, no un algoritmo más sofisticado.

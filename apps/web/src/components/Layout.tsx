@@ -39,6 +39,7 @@ import { MAIN_NAV, MOBILE_TAB_SECTIONS, SETTINGS_NAV, type NavItemDef, type NavL
 import { requestProjectPicker, resolveNavTarget } from '@/nav/stableNav';
 import { useNavContext } from '@/nav/useNavContext';
 import { FlowBar, FlowBarPlaceholder } from '@/components/FlowBar';
+import { useTrackFlow } from '@/hooks/useTrackFlow';
 import {
   forgetProject,
   landingPath,
@@ -97,6 +98,8 @@ export function Layout() {
 
   const nav = useNavContext();
   useTrackLastProject();
+  useTrackFlow(nav);
+  const onRun = nav.route?.id === 'project.run' || nav.route?.parent === 'project.run';
   const landing = useLandingRedirect(!me.isFetching);
 
   const workspaces = useQuery({
@@ -287,6 +290,9 @@ export function Layout() {
               routeId={nav.route.id}
               pipelineId={nav.params.specId ?? nav.entities.run?.pipeline_spec_id}
               runStatus={nav.entities.run?.status}
+              runId={onRun ? nav.params.runId : undefined}
+              runExperimentId={onRun ? nav.entities.run?.experiment_id : undefined}
+              runSpecId={onRun ? nav.entities.run?.pipeline_spec_id : undefined}
             />
           ) : nav.isLoading && nav.route?.level === 'auto' ? (
             <FlowBarPlaceholder />
@@ -296,7 +302,7 @@ export function Layout() {
             id="main-content"
             ref={mainRef}
             tabIndex={-1}
-            className="flex-1 overflow-y-auto px-4 pt-5 pb-[92px] sm:px-6 sm:pt-6 md:pb-6 focus:outline-none"
+            className="flex-1 overflow-y-auto px-4 pt-5 pb-[92px] sm:px-6 sm:pt-6 md:pb-20 focus:outline-none"
           >
             <div className="mx-auto w-full max-w-[1280px]">
               {/* Lazy pages load here, so the shell stays put while a chunk arrives. */}

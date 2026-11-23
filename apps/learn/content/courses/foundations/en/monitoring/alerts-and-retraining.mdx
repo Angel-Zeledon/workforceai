@@ -8,32 +8,43 @@ app:
   demo: true
 theory: ["mlops/retraining", "mlops/drift"]
 docs: ["monitoring/drift-and-alerts", "monitoring/retraining"]
-checkpoint: "You should see the Scheduled retraining card on the Monitor tab and be able to describe, in your own words, what Required improvement and the Decision log do."
+checkpoint: "You should see Drift alerts with its status filter and the Scheduled retraining card on the Monitor tab, and be able to describe, in your own words, what Required improvement and the Decision log do."
 ---
 
-Drift tells you the world moved; retraining is one answer to it. mlflow connects the two with alerts and a guarded retraining schedule. Most of this is blocked in the demo, so this step has two parts: what you can look at now, and what happens in a full account.
+In this step you find where mlflow raises drift alerts and where it retrains a deployed model on a schedule. It matters because noticing drift only helps if someone is told, and because automatic retraining without guardrails can replace a good model with a worse one. Most of this is blocked in the demo, so you first look at what you can see, then read what a full account does.
 
-## In the demo
+## The idea
+
+Alerts and retraining are two tools joined by your judgement. An **alert** is a message: a feature went over its PSI threshold. mlflow opens one alert per incident and updates it while the drift continues, instead of sending a new message at every check. **Guarded retraining** is an action: train again on the newest data, compare with the deployed model and promote only if the new one wins by a margin you set. The margin matters because two trainings of the same recipe differ a little by chance.
+
+## Step by step
 
 <Steps>
 
 1. Open your deployment and select the **Monitor** tab.
-2. Find **Drift alerts** and the status filter (**All statuses**, **Open**, **Acknowledged**, **Resolved**). The list is empty because no check has opened an alert.
-3. Find the card **Scheduled retraining**. Read it, even though you cannot switch it on: the demo blocks schedules, retraining and drift settings.
-4. Select **Deployments** > **Health** and look at **Monitoring**. Alert rules are blocked in the demo as well, so **New rule** will not work here.
+2. Find **Drift alerts** and its status filter: **All statuses**, **Open**, **Acknowledged**, **Resolved**. The list says "No drift alerts" because no check has opened one yet.
+3. Find the **Scheduled retraining** card. Read **Retrain on a schedule**, **Frequency**, **Primary metric**, **Margin type** and **Required improvement**, even though the demo blocks saving them. The **Decision log** sits below.
+4. Select **Deployments** > **Health** and look at **Monitoring**. **New rule** lets a full account alert on **p95 latency**, **Error rate**, **Drift score** and more, with **Slack**, **Email** or **Webhook** as destination. It is blocked in the demo.
 
 </Steps>
 
 ## In a full account
 
-**Alerts.** Each scheduled drift check compares the current window with the reference. When a feature goes above its PSI threshold, mlflow opens one drift alert per incident and updates it if the drift continues. You select **Acknowledge** to tell the team someone is on it, and the alert resolves by itself after the set number of consecutive clean checks (2 by default). Alerts reach your webhooks through the `drift.alert` event and, if a person opted in, by email. Under **Health** > **Monitoring**, **New rule** adds alert rules on **p95 latency**, **Error rate**, **Drift score** and more, with a Slack, email or webhook destination.
+Each scheduled drift check compares the current window with the reference. When a feature reaches its PSI threshold, an alert opens (showing **Max PSI** and the features over the limit) and notifies the workspace webhooks through the `drift.alert` event and, if configured, by email. Select **Acknowledge** to tell the team someone is on it. The alert resolves by itself after the set number of consecutive clean checks (**Clean checks to resolve**, 2 by default).
 
-**Guarded retraining.** On the **Scheduled retraining** card, an admin switches on **Retrain on a schedule**, picks a **Frequency**, the **Primary metric**, the **Margin type** and the **Required improvement**, then selects **Save schedule**. At each run mlflow retrains the recipe on the newest dataset version, compares the best new model with the deployed one and promotes it only if it wins by the margin. **Run now** triggers it at once, for example after an alert opens. Every outcome (**Promoted**, **Kept current**, **Failed**, **Skipped**) is written to the **Decision log** with a reason and a **View run** link. The earlier version is never changed, so **Rollback to v** is always available.
+For retraining, an admin switches on **Retrain on a schedule**, picks **Frequency**, **Primary metric**, **Margin type** (**Absolute (metric units)** or **Relative (% of current)**) and **Required improvement**, then selects **Save schedule**. **Run now** starts one immediately, for example after an alert opens. At each run mlflow retrains the deployed model's pipeline on the latest version of its dataset and compares the result. Every outcome (**Promoted**, **Kept current**, **Failed**, **Skipped**) goes to the **Decision log** with its reason and a **View run** link. A promotion creates a new pipeline version, so the previous one stays under **Versions** and **Rollback to v** is always available. Deployments served outside mlflow cannot be promoted this way.
 
 <Warning>
-A retraining on unchanged data can replace a good model because of random noise. The margin exists to prevent that: the candidate must be strictly better, and by at least the margin you set.
+Retraining on unchanged data can replace a good model because of random noise. The margin prevents that: the candidate must be strictly better, and by at least the margin you set. Error metrics such as RMSE count lower as better.
 </Warning>
 
-## Why this matters
+## Common mistakes
 
-Automation without guardrails turns a model-quality problem into an incident. Alerts keep humans informed without flooding them, one alert per incident, and the margin makes promotion a decision backed by numbers instead of a reflex. Choose a margin larger than the normal run-to-run variation of your metric; if you do not know it, starting with a relative margin of 1% to 2% is the documented advice.
+- Setting a margin smaller than the normal run-to-run variation of your metric. If you do not know it, start with a relative margin of 1% to 2%.
+- Expecting **Run now** to work at once. It stays disabled with "Save an enabled schedule without problems first" until the schedule is valid.
+- Reading **Kept current** as a failure. It means the candidate did not clear the margin; the reason line shows both scores.
+- Leaving an alert **Open** for days. Acknowledge it so the team knows it has an owner.
+
+## As a data scientist
+
+Alert on what you will act on: one drift alert per incident and a few latency or error rules, not dozens. Choose the primary metric and the margin before the first retrain, from what the business cares about, and read the **Decision log** like a lab notebook: each line is evidence of how often retraining really helps.

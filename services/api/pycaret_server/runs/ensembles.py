@@ -715,5 +715,12 @@ def execute_ensemble_job(job_id: str) -> None:
                 }
             if _finish_trial_if_active(session, trial.id, failure):
                 _fire_run_event(run.id, "trial.failed")
+        # A finished Run ranks the new trial among the others.
+        try:
+            from pycaret_server.runs.orchestrator import reconcile_run_status
+
+            reconcile_run_status(session, run.id)
+        except Exception:  # noqa: BLE001 - ranking never fails the job
+            _log.exception("re-ranking run %s after ensemble failed", run.id)
     finally:
         session.close()

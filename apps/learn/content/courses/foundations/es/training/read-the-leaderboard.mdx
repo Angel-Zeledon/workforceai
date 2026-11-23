@@ -1,6 +1,6 @@
 ---
-sourceHash: "ba0a49bcb4f4"
-title: "Leer el ranking"
+sourceHash: "e255a8912670"
+title: "Leer la clasificación"
 description: "Encuentra el mejor modelo, comprueba la métrica de ordenación y compara dos candidatos lado a lado."
 kind: app
 minutes: 7
@@ -12,26 +12,40 @@ docs: ["guides/runs/read-a-run", "modeling/metrics"]
 checkpoint: "Deberías ver la pestaña Comparar llena con una tabla de Métricas, una columna Ganador y la matriz de confusión de ambos candidatos."
 ---
 
-Cuando una ejecución termina, se abre en la pestaña **Ranking**. Un ranking solo es útil si sabes por qué criterio ordena y cuán separadas están realmente las filas. En este paso lees la tabla de la ejecución de bajas y luego pones los dos mejores candidatos uno junto al otro.
+En este paso abrirás la ejecución terminada de bajas, averiguarás por qué métrica ordena la clasificación, la reordenarás y pondrás los dos mejores candidatos lado a lado en la pestaña **Comparar**. Importa porque un ranking solo sirve si sabes por qué criterio ordena y cuán separadas están realmente las filas.
+
+## La idea
+
+La pestaña **Ranking** tiene una fila por modelo entrenado y una columna por métrica. Un solo número oculta compensaciones: la exactitud premia a un modelo que predice "se queda" para casi todos cuando la mayoría se queda, mientras que la **Sensibilidad** (recall) muestra cuántos de los clientes que se van has detectado. El título sobre la tabla indica la métrica que decidió el orden, y la fila **Línea base** es la referencia ficticia que nunca se ordena.
+
+Una puntuación es un promedio sobre las particiones de validación cruzada. Una diferencia en la tercera cifra decimal entre dos candidatos suele estar dentro del ruido entre ejecuciones, así que la conclusión honesta es un empate, y el coste y la sencillez lo deshacen.
+
+## Paso a paso
 
 <Steps>
 
 1. Selecciona **Ejecuciones** en la barra lateral y abre tu ejecución terminada.
-2. En la pestaña **Ranking**, lee la tarjeta **Mejor modelo**: el candidato ganador, sus métricas principales, **Tiempo de entrenamiento** y **Tamaño del modelo**.
+2. En la pestaña **Ranking**, lee la tarjeta **Mejor modelo**: el ganador, sus métricas principales, **Tiempo de entrenamiento** y **Tamaño del modelo**.
 3. Baja hasta **Todos los modelos** y lee el título sobre la tabla, por ejemplo `ordenados por Exactitud`. Esa es la métrica que decidió el orden.
-4. Haz clic en otro encabezado de columna, como **Recall** o **AUC**, para ordenar por él. Fíjate en si cambia el ganador.
-5. Busca la fila **Baseline**. Es un modelo de referencia ficticio y nunca se ordena. Compara cada candidato con ella.
-6. Abre la pestaña **Comparar**. Elige **Modelo A** y **Modelo B**, y luego lee **Métricas** (la diferencia y la columna **Ganador**), **Estructura del pipeline** y **Diagnósticos**.
-7. De vuelta en la tabla, selecciona **Ver detalles** del mejor candidato y abre su pestaña **Gráficos** para ver la **Matriz de confusión** y la **Curva ROC**.
+4. Haz clic en otro encabezado de columna, como **Sensibilidad** o **AUC**, para ordenar por él, y otra vez para invertir el orden. Fíjate en si cambia el ganador. **Tiempo de entrenamiento** y **Tamaño** se ordenan igual.
+5. Busca la fila **Línea base** y compara cada candidato con ella.
+6. Marca las casillas de dos candidatos. Una barra inferior indica cuántos hay seleccionados; selecciona **Comparar**. También puedes abrir la pestaña **Comparar** y elegir **Modelo A** y **Modelo B**.
+7. Lee **Métricas** (la diferencia y la columna **Ganador**, que muestra **empate** cuando la distancia es demasiado pequeña), **Estructura del pipeline** y **Diagnósticos**.
+8. De vuelta en la tabla, selecciona **Ver detalles** del mejor candidato y abre su pestaña **Gráficos** para ver la **Matriz de confusión** y la **Curva ROC**.
 
 </Steps>
 
 <Tip title="No leas solo la primera fila">
-Una puntuación es un promedio sobre las particiones de validación cruzada. Si los dos primeros candidatos están muy cerca, prefiere el más sencillo o el más rápido y mira también el **Tiempo de entrenamiento** y el **Tamaño del modelo**.
+Si los dos primeros candidatos están muy cerca, prefiere el más sencillo o el más rápido y mira también el **Tiempo de entrenamiento** y el **Tamaño del modelo**.
 </Tip>
 
-## Por qué importa
+## Errores comunes
 
-Un solo número oculta compensaciones. La exactitud premia a un modelo que predice "se queda" para casi todos cuando la mayoría de los clientes se queda, mientras que **Recall** muestra cuántos de los clientes que se marchan has detectado. Reordenar la tabla y leer la matriz de confusión es la forma de ver lo que la métrica principal no te cuenta.
+- Fiarte de la primera fila sin leer el título. Si la ejecución ordenó por **Exactitud** y tu problema necesita **Sensibilidad**, reordena y vuelve a mirar.
+- Tomar una diferencia mínima por una victoria. La columna **Ganador** dice **empate** por algo.
+- Ignorar un modelo que falló. Su fila ofrece **Mostrar error** y **Por qué falló este modelo**; no participa en el ranking.
+- Juzgar candidatos sin mirar la fila **Línea base**.
 
-Comparar dos candidatos también protege contra la falsa confianza. Una diferencia en la tercera cifra decimal entre dos modelos suele estar dentro del ruido entre ejecuciones, así que la conclusión honesta es "empate", y el empate se resuelve por coste y sencillez.
+## Como científico de datos
+
+Elige la métrica antes de mirar la tabla, a partir del coste de una predicción errónea, y usa la clasificación para confirmar, no para buscar la columna que más favorece. En mlflow la matriz de confusión está a un clic de cada fila, así que ábrela cuando dos candidatos parezcan iguales: suelen cometer errores de distinto tipo.

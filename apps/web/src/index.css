@@ -90,8 +90,7 @@ h1[tabindex='-1']:focus {
            dark:focus-visible:ring-offset-ink-950;
   }
   .btn-primary {
-    @apply btn bg-ink-900 text-white hover:bg-ink-800 active:bg-ink-950
-           dark:bg-white dark:text-ink-900 dark:hover:bg-ink-200;
+    @apply btn bg-accent-600 text-white hover:bg-accent-700 active:bg-accent-800;
   }
   .btn-secondary {
     @apply btn bg-white text-ink-800 border border-ink-200
@@ -130,6 +129,15 @@ h1[tabindex='-1']:focus {
     @apply block w-full bg-transparent border-0 outline-none ring-0
            text-sm text-ink-900 placeholder-ink-500
            dark:text-ink-50 dark:placeholder-ink-400;
+  }
+
+  /* A table inside `overflow-x-auto`: keeps its columns readable (no header
+     wrapping) and scrolls sideways inside its card instead of squashing. */
+  .table-scroll > table {
+    min-width: 34rem;
+  }
+  .table-scroll > table th {
+    white-space: nowrap;
   }
 
   /* ─── Surfaces ───────────────────────────────────────────────── */
