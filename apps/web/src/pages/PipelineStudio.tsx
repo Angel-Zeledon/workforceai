@@ -94,7 +94,9 @@ import { PageHeader, type HeaderAction } from '@/components/ui/PageHeader';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
+import { recordRunStarted, updateFlowMemory } from '@/nav/flowMemory';
 import { displayExperimentName } from '@/nav/routes';
+import { useAuthStore } from '@/state/auth';
 
 function normalizeModelSelection(sel: ModelSelection | undefined): ModelSelection {
   return { mode: 'single', ...(sel ?? {}) };
@@ -143,6 +145,7 @@ export function PipelineStudio() {
   const [searchParams, setSearchParams] = useSearchParams();
   const qc = useQueryClient();
   const navigationType = useNavigationType();
+  const userId = useAuthStore((s) => s.user?.id ?? null);
   const supersededBy = supersededOf(qc);
   // Resolved while rendering, so an outdated version is never loaded.
   const specId = navigationType === 'PUSH' ? routeSpecId : newestOf(supersededBy, routeSpecId);
@@ -621,6 +624,7 @@ export function PipelineStudio() {
       setExecutedRunId(run.id);
       setTrainingRunId(run.id);
       setBackgroundRunId(null);
+      updateFlowMemory(userId, projectId, (m) => recordRunStarted(m, run.id, Date.now()));
       qc.invalidateQueries({ queryKey: ['runs', 'for-experiment'] });
     },
   });
@@ -856,7 +860,9 @@ export function PipelineStudio() {
                 isForecast={isForecast}
                 dateColumn={dateColumn}
                 profileHref={
-                  dataSourceId ? `/workspaces/${wsId}/datasets/${dataSourceId}/profile` : null
+                  dataSourceId
+                    ? `/workspaces/${wsId}/datasets/${dataSourceId}/profile?project=${projectId}`
+                    : null
                 }
               />
               {isForecast && target && (
