@@ -14,6 +14,7 @@
     "versionsLoading": "Loading versions…",
     "versionsEmptyTitle": "No snapshots yet",
     "versionsEmptyBody": "Refresh now to capture the first version of this data source.",
+    "emptyNextStep": "Build a pipeline from it",
     "versionLabel": "v{{version}}",
     "rows_one": "{{n}} row",
     "rows_other": "{{n}} rows",
