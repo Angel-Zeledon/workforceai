@@ -12,6 +12,7 @@ import { WorkerLoadCard } from '@/components/WorkerLoadCard';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { HelpTip } from '@/components/ui/HelpTip';
+import { useRunLinks } from '@/nav/runLinks';
 import { isRunPending, type RunResultsData } from '@/pages/useRunResults';
 
 export function RunTrainingPanel({
@@ -32,6 +33,7 @@ export function RunTrainingPanel({
   onOpenEvents: () => void;
 }) {
   const { t } = useTranslation('runs');
+  const links = useRunLinks();
   const pending = isRunPending(status);
   const entries = Object.entries(snapshot);
   return (
@@ -75,8 +77,8 @@ export function RunTrainingPanel({
       <TrainingChart runId={runId} />
 
       {/* Request snapshot — exactly what was submitted, for reproducibility. */}
-      <section>
-        <h2 className="h-section">{t('runDetail.tabs.request')}</h2>
+      <details open={!links.embedded}>
+        <summary className="h-section cursor-pointer select-none">{t('runDetail.tabs.request')}</summary>
         <p className="text-xs text-ink-500 dark:text-ink-400 mb-3">{t('runDetail.snapshotHint')}</p>
         {entries.length === 0 ? (
           <p className="text-sm text-ink-500 dark:text-ink-400">{t('runDetail.snapshotEmpty')}</p>
@@ -98,7 +100,7 @@ export function RunTrainingPanel({
             ))}
           </dl>
         )}
-      </section>
+      </details>
     </div>
   );
 }

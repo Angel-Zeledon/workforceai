@@ -112,7 +112,7 @@ function DeploymentRow({
   return (
     <li className="rounded-[12px] border border-[#ececef] bg-white dark:border-ink-800 dark:bg-ink-900">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
           <p className="flex flex-wrap items-center gap-2">
             <span className="truncate font-mono text-[13.5px] font-semibold text-ink-900 dark:text-ink-50">
               {d.endpoint_slug}

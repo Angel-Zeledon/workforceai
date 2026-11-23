@@ -15,6 +15,8 @@ export interface RunLinks {
   model: (runId: string, trialId: string) => string;
   /** Where a deployment just made is shown. */
   deployment: (deploymentId: string) => string;
+  /** The dataset, inside a pipeline; `null`: its own page. */
+  dataset: string | null;
 }
 
 export const PAGE_RUN_LINKS: RunLinks = {
@@ -24,6 +26,7 @@ export const PAGE_RUN_LINKS: RunLinks = {
   compare: (runId, a, b) => `/runs/${runId}?tab=compare&a=${a}&b=${b}`,
   model: (runId, trialId) => `/runs/${runId}/trials/${trialId}`,
   deployment: (id) => `/deployments/${id}`,
+  dataset: null,
 };
 
 export const RunLinksContext = createContext<RunLinks>(PAGE_RUN_LINKS);
@@ -49,8 +52,11 @@ export function pipelineRunLinks(params: URLSearchParams): RunLinks {
     for (const [k, v] of Object.entries(set)) next.set(k, v);
     return `?${next.toString()}`;
   };
+  const dataParams = new URLSearchParams(params);
+  dataParams.set('step', 'data');
   return {
     embedded: true,
+    dataset: `?${dataParams.toString()}`,
     results: (runId) => to(runId, { step: 'results', tab: 'leaderboard' }),
     training: (runId) => to(runId, { step: 'train' }),
     compare: (runId, a, b) => to(runId, { step: 'results', tab: 'compare', a, b }),

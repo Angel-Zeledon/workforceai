@@ -778,6 +778,7 @@ function OverviewTab({
   params: Record<string, unknown>;
   parentTrialIds: string[];
 }) {
+  const links = useRunLinks();
   const { t } = useTranslation('runs');
   // Build a per-metric delta vs the winner. Only show when this trial
   // isn't the best and the winner has a comparable numeric value.
@@ -875,9 +876,12 @@ function OverviewTab({
                     <dd className="mt-1 font-mono text-xs text-ink-900 dark:text-ink-50 break-all">
                       {isDataset ? (
                         <Link
-                          to={`/workspaces/${dataSourceWsId}/datasets/${value}/profile${
-                            _run?.project_id ? `?project=${_run.project_id}` : ''
-                          }`}
+                          to={
+                            links.dataset ??
+                            `/workspaces/${dataSourceWsId}/datasets/${value}/profile${
+                              _run?.project_id ? `?project=${_run.project_id}` : ''
+                            }`
+                          }
                           className="text-accent-600 hover:underline"
                         >
                           {formatParam(value)}

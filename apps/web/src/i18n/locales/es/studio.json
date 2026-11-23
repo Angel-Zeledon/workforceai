@@ -665,7 +665,7 @@
     "label_one": "Ejecución",
     "label_other": "Ejecución ({{count}} en total)",
     "unknown": "Ejecución actual",
-    "newest": "la más reciente"
+    "newest": "Más reciente"
   },
   "dataStage": {
     "title": "Datos",

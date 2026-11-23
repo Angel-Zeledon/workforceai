@@ -7,7 +7,7 @@ import { useId, useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RotateCcw, Workflow } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { errorMessage } from '@/api/client';
 import { dataSourcesApi, datasetsApi, pipelineSpecsApi, pipelineStepsApi, runsApi } from '@/api/endpoints';
 import type { PipelineSpecStep, Run, RunPlan, StepCard } from '@/api/types';
@@ -73,6 +73,7 @@ export function TrainingSetupCard({ data }: { data: RunResultsData }) {
   const nav = useNavigate();
   const qc = useQueryClient();
   const links = useRunLinks();
+  const { specId } = useParams<{ specId: string }>();
   const { run, experiment, spec, items, nameOf, task, primary, engineMetric, trainAgainPath } = data;
   const r = run.data;
   const snap = (r?.snapshot ?? {}) as Snapshot;
@@ -131,6 +132,8 @@ export function TrainingSetupCard({ data }: { data: RunResultsData }) {
   if (!r) return null;
 
   const base = `/workspaces/${r.workspace_id}/projects/${r.project_id}`;
+  // In the pipeline, on the very version that trained it: nothing to open.
+  const sameVersion = links.embedded && specId === r.pipeline_spec_id;
   const models = items.filter((x) => !x.is_baseline);
   const fold = typeof setup.fold === 'number' ? setup.fold : null;
   const strategy = STRATEGIES.find((s) => s === setup.fold_strategy) ?? null;
@@ -161,7 +164,7 @@ export function TrainingSetupCard({ data }: { data: RunResultsData }) {
           <p className="text-[12.5px] text-ink-500 dark:text-ink-400">{t('trainingSetup.lead')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {trainAgainPath && (
+          {trainAgainPath && !sameVersion && (
             <Link to={`${trainAgainPath}?step=columns`} className={buttonClass('secondary')}>
               <Workflow aria-hidden className="h-4 w-4 shrink-0" />
               {r.pipeline_spec_version != null
@@ -170,7 +173,7 @@ export function TrainingSetupCard({ data }: { data: RunResultsData }) {
             </Link>
           )}
           {canEdit && !pending && (
-            <Button variant="primary" icon={RotateCcw} onClick={() => setAsking(true)}>
+            <Button variant={links.embedded ? 'secondary' : 'primary'} icon={RotateCcw} onClick={() => setAsking(true)}>
               {t('trainingSetup.trainAgain')}
             </Button>
           )}
@@ -181,7 +184,9 @@ export function TrainingSetupCard({ data }: { data: RunResultsData }) {
           {sourceId ? (
             <>
               <Link
-                to={`/workspaces/${r.workspace_id}/datasets/${sourceId}/profile?project=${r.project_id}`}
+                to={
+                  links.dataset ?? `/workspaces/${r.workspace_id}/datasets/${sourceId}/profile?project=${r.project_id}`
+                }
                 className={LINK}
               >
                 {dataset.data?.name ?? (dataset.isError ? t('trainingSetup.datasetGone') : sourceId.slice(0, 8))}

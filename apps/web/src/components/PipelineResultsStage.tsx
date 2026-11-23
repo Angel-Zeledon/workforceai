@@ -84,19 +84,12 @@ function RunResultsBody({
   if (modelId && (model || data.trials.isLoading)) {
     return (
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Button icon={ArrowLeft} onClick={() => nav(links.results(runId))}>
-            {t('resultsStage.back')}
-          </Button>
-          <h2
-            id="results-stage-title"
-            tabIndex={-1}
-            data-stage-heading
-            className="text-[13px] text-ink-600 focus:outline-none dark:text-ink-300"
-          >
-            {t('resultsStage.modelOf', { model: model ? data.nameOf(model) : '' })}
-          </h2>
-        </div>
+        <h2 id="results-stage-title" tabIndex={-1} data-stage-heading className="sr-only">
+          {t('resultsStage.modelOf', { model: model ? data.nameOf(model) : '' })}
+        </h2>
+        <Button icon={ArrowLeft} onClick={() => nav(links.results(runId))}>
+          {t('resultsStage.back')}
+        </Button>
         <Suspense fallback={<p role="status" className="text-[13px] text-ink-500">{tr('trialDetail.loading')}</p>}>
           <TrialView key={modelId} runId={runId} trialId={modelId} />
         </Suspense>
@@ -112,13 +105,15 @@ function RunResultsBody({
       </StageHeading>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {best && (
-          <Button variant="primary" icon={Rocket} onClick={() => onDeploy(best.id)}>
+          <Button icon={Rocket} onClick={() => onDeploy(best.id)}>
             {t('resultsStage.deployBest')}
           </Button>
         )}
-        <Button icon={Settings2} onClick={() => nav(links.training(runId))}>
-          {tr('runState.seeHowTrained')}
-        </Button>
+        {run.data?.status === 'succeeded' && (
+          <Button icon={Settings2} onClick={() => nav(links.training(runId))}>
+            {tr('runState.seeHowTrained')}
+          </Button>
+        )}
         <Link
           to={`/runs/${runId}`}
           className="inline-flex items-center gap-1 text-[13px] font-medium text-accent-700 underline-offset-2 hover:underline dark:text-accent-300 sm:ml-auto"

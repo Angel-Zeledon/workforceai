@@ -26,7 +26,7 @@ export function PipelineRunPicker({
       </label>
       <Select
         id={id}
-        className="w-full sm:w-[290px]"
+        className="w-full sm:w-[350px]"
         value={runId}
         onChange={onRun}
         options={[
@@ -34,10 +34,10 @@ export function PipelineRunPicker({
           ...runs.map((r, i) => ({
             value: r.id,
             label: [
-              formatDateTime(r.started_at ?? r.created_at),
-              t(`runStatus.status.${r.status}`),
-              r.pipeline_spec_version != null ? t('list.version', { version: r.pipeline_spec_version }) : null,
               i === 0 ? t('runPicker.newest') : null,
+              formatDateTime(r.started_at ?? r.created_at),
+              r.pipeline_spec_version != null ? t('list.version', { version: r.pipeline_spec_version }) : null,
+              t(`runStatus.status.${r.status}`),
             ]
               .filter(Boolean)
               .join(' · '),

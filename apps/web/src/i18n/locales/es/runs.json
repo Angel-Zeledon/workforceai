@@ -560,7 +560,7 @@
   "runState": {
     "seeTraining": "Ver el entrenamiento",
     "seeHowTrained": "Ver cómo se entrenó",
-    "previousResults": "Volver a los resultados que estabas viendo",
+    "previousResults": "Ver la última ejecución con resultados",
     "queued": {
       "title": "Esta ejecución está esperando para empezar",
       "body": "Sus modelos aparecerán aquí a medida que terminen de entrenarse."

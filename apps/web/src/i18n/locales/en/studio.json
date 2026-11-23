@@ -665,7 +665,7 @@
     "label_one": "Run",
     "label_other": "Run ({{count}} in total)",
     "unknown": "Current run",
-    "newest": "newest"
+    "newest": "Newest"
   },
   "dataStage": {
     "title": "Data",

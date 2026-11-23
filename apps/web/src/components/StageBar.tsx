@@ -133,7 +133,8 @@ export function StageTabs({ current, stages, onGo }: StageBarProps) {
     const el = hereRef.current;
     if (!row || !el || row.scrollWidth <= row.clientWidth) return;
     row.scrollLeft = el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2;
-  }, [current]);
+    // The state icons arrive later and move the tabs.
+  }, [current, stages]);
   return (
     <nav
       aria-label={t('stages.aria')}

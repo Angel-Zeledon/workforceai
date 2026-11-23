@@ -27,7 +27,7 @@ import { CommentsPanel } from '@/components/CommentsPanel';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
 import { Dialog } from '@/components/Dialog';
 import { EventLogDrawer } from '@/components/EventLogDrawer';
-import { useModelFormats } from '@/components/ModelDownload';
+import { useModelFormats } from '@/hooks/useModelDownload';
 import { RunExplainerCard } from '@/components/RunExplainerCard';
 import { RunTrainingPanel } from '@/components/RunTrainingPanel';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
