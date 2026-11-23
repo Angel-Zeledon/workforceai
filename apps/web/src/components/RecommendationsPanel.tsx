@@ -6,9 +6,10 @@
  * trained and nothing is sent to an LLM. Three rules govern what this panel
  * renders:
  *
- *   1. The engine's `reasoning` string is rendered verbatim. It names the real
- *      columns and statistics that fired the rule and is never paraphrased,
- *      truncated or line-clamped.
+ *   1. The engine's reason (`reason_code` + `reason_params`, localised; the
+ *      English `reasoning` is the fallback) names the real columns and
+ *      statistics that fired the rule and is never summarised, truncated or
+ *      line-clamped.
  *   2. Every state is stated honestly. Loading, a failing endpoint and "the
  *      rules found nothing" are three different answers.
  *   3. Nothing here mutates the pipeline. Accept / Edit columns hand the step
@@ -33,6 +34,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { getCategoryMeta } from './stepCategoryStyle';
+import { recommendationReasonText, recommendationRuleLabel } from './recommendationText';
 import type {
   PipelineSpecStep,
   RecommendationDismissals,
@@ -165,7 +167,7 @@ export function RecommendationsPanel({
             t={t}
             i18nKey="recommendations.heldOut"
             values={{ column: heldOut }}
-            components={{ c: <span className="ml-1 font-mono" /> }}
+            components={{ c: <span className="mx-1 font-mono" /> }}
           />
         </span>
       )}
@@ -265,6 +267,12 @@ function RecommendationItem({
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-ink-900 dark:text-ink-50">{label}</p>
+          <p
+            data-testid="recommendation-rule"
+            className="mt-0.5 text-[11px] text-ink-500 dark:text-ink-400"
+          >
+            {recommendationRuleLabel(rec, t)}
+          </p>
 
           {rec.step.columns.length > 0 ? (
             <div className="mt-1 flex flex-wrap gap-1">
@@ -283,12 +291,13 @@ function RecommendationItem({
             </p>
           )}
 
-          {/* The engine's reasoning, verbatim. Do not clamp, truncate or rewrite. */}
+          {/* The engine's reasoning in the reader's language (the English sentence is the
+              fallback). Do not clamp, truncate or rewrite. */}
           <p
             data-testid="recommendation-reason"
             className="mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-ink-700 dark:text-ink-300"
           >
-            {rec.reasoning}
+            {recommendationReasonText(rec, t)}
           </p>
 
           <div className="mt-2 flex flex-wrap items-center gap-2">

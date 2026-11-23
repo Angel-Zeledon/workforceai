@@ -85,8 +85,22 @@ def _new_step(
     }
 
 
-def _recommendation(rule: str, step: dict[str, Any], reasoning: str) -> dict[str, Any]:
-    return {"step": step, "rule": rule, "reasoning": reasoning}
+def _recommendation(
+    rule: str,
+    step: dict[str, Any],
+    reasoning: str,
+    reason_params: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    # ``reasoning`` is the English sentence kept for API clients;
+    # ``reason_code`` (== ``rule``) + ``reason_params`` let a UI render the
+    # same sentence in the reader's language.
+    return {
+        "step": step,
+        "rule": rule,
+        "reasoning": reasoning,
+        "reason_code": rule,
+        "reason_params": reason_params or {},
+    }
 
 
 # --------------------------------------------------------------------- rules
@@ -102,7 +116,12 @@ def _drop_constant_columns(columns: list[dict[str, Any]]) -> dict[str, Any] | No
         f"{cols_str} {verb} (only 1 unique value) — carries no predictive signal; "
         "dropping it before training is recommended."
     )
-    return _recommendation("drop_constant_columns", _new_step("drop_columns", names), reasoning)
+    return _recommendation(
+        "drop_constant_columns",
+        _new_step("drop_columns", names),
+        reasoning,
+        {"columns": cols_str, "count": len(names)},
+    )
 
 
 def _drop_id_like_columns(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -122,7 +141,12 @@ def _drop_id_like_columns(columns: list[dict[str, Any]]) -> dict[str, Any] | Non
         f"{cols_str} {verb} a unique value per row (likely an ID column) — "
         "it does not generalise; dropping it before training is recommended."
     )
-    return _recommendation("drop_id_like_columns", _new_step("drop_columns", names), reasoning)
+    return _recommendation(
+        "drop_id_like_columns",
+        _new_step("drop_columns", names),
+        reasoning,
+        {"columns": cols_str, "count": len(names)},
+    )
 
 
 def _drop_highly_correlated_columns(
@@ -162,7 +186,15 @@ def _drop_highly_correlated_columns(
         "each pair is recommended to reduce redundancy."
     )
     step = _new_step("correlation_removal", involved, {"threshold": HIGH_CORRELATION_THRESHOLD})
-    return _recommendation("drop_highly_correlated_columns", step, reasoning)
+    return _recommendation(
+        "drop_highly_correlated_columns",
+        step,
+        reasoning,
+        {
+            "items": [{"a": a, "b": b, "r": round(r, 2)} for a, b, r in pairs],
+            "threshold": HIGH_CORRELATION_THRESHOLD,
+        },
+    )
 
 
 def _impute_numeric(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -182,7 +214,21 @@ def _impute_numeric(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
         "is recommended for numeric columns with missing values."
     )
     step = _new_step("imputation", names, {"strategy": "median"})
-    return _recommendation("impute_numeric", step, reasoning)
+    return _recommendation(
+        "impute_numeric",
+        step,
+        reasoning,
+        {
+            "items": [
+                {
+                    "name": c["name"],
+                    "missing": c["missing"],
+                    "pct": round(c["missing_pct"] * 100, 1),
+                }
+                for c in matches
+            ]
+        },
+    )
 
 
 def _impute_categorical(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -204,7 +250,21 @@ def _impute_categorical(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
         "categorical columns with missing values."
     )
     step = _new_step("imputation", names, {"strategy": "most_frequent"})
-    return _recommendation("impute_categorical", step, reasoning)
+    return _recommendation(
+        "impute_categorical",
+        step,
+        reasoning,
+        {
+            "items": [
+                {
+                    "name": c["name"],
+                    "missing": c["missing"],
+                    "pct": round(c["missing_pct"] * 100, 1),
+                }
+                for c in matches
+            ]
+        },
+    )
 
 
 def _one_hot_encoding(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -224,7 +284,15 @@ def _one_hot_encoding(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
         "One-Hot Encoding recommended."
     )
     step = _new_step("one_hot_encoding", names)
-    return _recommendation("one_hot_low_cardinality", step, reasoning)
+    return _recommendation(
+        "one_hot_low_cardinality",
+        step,
+        reasoning,
+        {
+            "items": [{"name": c["name"], "unique": c["unique"]} for c in matches],
+            "max": LOW_CARDINALITY_MAX_UNIQUE,
+        },
+    )
 
 
 def _frequency_encoding(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -244,7 +312,15 @@ def _frequency_encoding(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
         "One-Hot Encoding would explode the column count, Frequency Encoding recommended."
     )
     step = _new_step("frequency_encoding", names)
-    return _recommendation("frequency_high_cardinality", step, reasoning)
+    return _recommendation(
+        "frequency_high_cardinality",
+        step,
+        reasoning,
+        {
+            "items": [{"name": c["name"], "unique": c["unique"]} for c in matches],
+            "min": HIGH_CARDINALITY_MIN_UNIQUE,
+        },
+    )
 
 
 def _scalers(columns: list[dict[str, Any]], n_rows: int) -> list[dict[str, Any]]:
@@ -290,7 +366,17 @@ def _scalers(columns: list[dict[str, Any]], n_rows: int) -> list[dict[str, Any]]
             "RobustScaler recommended instead of StandardScaler."
         )
         recs.append(
-            _recommendation("robust_scaler_outliers", _new_step("robust_scaler", names), reasoning)
+            _recommendation(
+                "robust_scaler_outliers",
+                _new_step("robust_scaler", names),
+                reasoning,
+                {
+                    "items": [
+                        {"name": n, "outliers": o, "pct": round(p * 100, 1)} for n, o, p in robust
+                    ],
+                    "threshold": round(MANY_OUTLIERS_PCT * 100),
+                },
+            )
         )
     if standard:
         names = [name for name, _, _ in standard]
@@ -304,7 +390,15 @@ def _scalers(columns: list[dict[str, Any]], n_rows: int) -> list[dict[str, Any]]
         )
         recs.append(
             _recommendation(
-                "standard_scaler_normal", _new_step("standard_scaler", names), reasoning
+                "standard_scaler_normal",
+                _new_step("standard_scaler", names),
+                reasoning,
+                {
+                    "items": [
+                        {"name": n, "skew": round(sk, 2), "kurtosis": round(ku, 2)}
+                        for n, sk, ku in standard
+                    ]
+                },
             )
         )
     return recs
@@ -326,7 +420,12 @@ def _pca(columns: list[dict[str, Any]], total_cols: int) -> dict[str, Any] | Non
         f"PCA recommended to reduce dimensionality to {n_components} components."
     )
     step = _new_step("pca", names, {"n_components": n_components})
-    return _recommendation("pca_many_variables", step, reasoning)
+    return _recommendation(
+        "pca_many_variables",
+        step,
+        reasoning,
+        {"total": total_cols, "numeric": len(names), "components": n_components},
+    )
 
 
 # --------------------------------------------------------------------- entry
@@ -354,7 +453,7 @@ def recommend_steps(
 
     Each returned item is
     ``{"step": {"id", "type", "columns", "params", "enabled"}, "rule": str,
-    "reasoning": str}``. Order is pipeline-shaped: structural drops →
+    "reasoning": str, "reason_code": str, "reason_params": dict}``. Order is pipeline-shaped: structural drops →
     imputation → encoding → scaling → dimensionality reduction, so a
     naive "accept everything" produces a runnable pipeline.
     """

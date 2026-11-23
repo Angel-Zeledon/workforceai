@@ -314,7 +314,41 @@
     "editColumns": "Editar columnas",
     "editColumnsAria": "Editar columnas de {{step}}",
     "dismiss": "Descartar",
-    "dismissAria": "Descartar {{step}}"
+    "dismissAria": "Descartar {{step}}",
+    "rule": {
+      "dropConstantColumns": "Eliminar columnas constantes",
+      "dropIdLikeColumns": "Eliminar columnas tipo ID",
+      "dropHighlyCorrelatedColumns": "Quitar columnas muy correlacionadas",
+      "imputeNumeric": "Imputar valores numéricos faltantes",
+      "imputeCategorical": "Imputar valores categóricos faltantes",
+      "oneHotLowCardinality": "Codificación one-hot para columnas de baja cardinalidad",
+      "frequencyHighCardinality": "Codificación por frecuencia para columnas de alta cardinalidad",
+      "robustScalerOutliers": "Escalado robusto para columnas con muchos valores atípicos",
+      "standardScalerNormal": "Escalado estándar para columnas casi normales",
+      "pcaManyVariables": "Reducir dimensionalidad con PCA"
+    },
+    "item": {
+      "missing": "{{name}} ({{missing}} faltantes, {{pct}}%)",
+      "categories": "{{name}} ({{unique}} categorías)",
+      "unique": "{{name}} ({{unique}} valores únicos)",
+      "outliers": "{{name}} ({{outliers}} valores atípicos, {{pct}}% de las filas)",
+      "normal": "{{name}} (asimetría={{skew}}, curtosis={{kurtosis}})",
+      "pair": "{{a}}~{{b}} (r={{r}})"
+    },
+    "reason": {
+      "dropConstantColumns_one": "{{columns}} es constante (un solo valor único): no aporta señal predictiva; se recomienda eliminarla antes de entrenar.",
+      "dropConstantColumns_other": "{{columns}} son constantes (un solo valor único): no aportan señal predictiva; se recomienda eliminarlas antes de entrenar.",
+      "dropIdLikeColumns_one": "{{columns}} tiene un valor único por fila (probablemente una columna ID): no generaliza; se recomienda eliminarla antes de entrenar.",
+      "dropIdLikeColumns_other": "{{columns}} tienen un valor único por fila (probablemente columnas ID): no generalizan; se recomienda eliminarlas antes de entrenar.",
+      "dropHighlyCorrelatedColumns": "Columnas muy correlacionadas: {{details}} (umbral {{threshold}}): se recomienda eliminar una de cada par para reducir la redundancia.",
+      "imputeNumeric": "{{details}}: se recomienda imputar con la mediana (robusta a atípicos y asimetría) las columnas numéricas con valores faltantes.",
+      "imputeCategorical": "{{details}}: se recomienda imputar con el valor más frecuente las columnas categóricas con valores faltantes.",
+      "oneHotLowCardinality": "{{details}}: baja cardinalidad (<= {{max}} categorías); se recomienda codificación One-Hot.",
+      "frequencyHighCardinality": "{{details}}: alta cardinalidad (> {{min}} valores únicos); One-Hot multiplicaría el número de columnas, se recomienda codificación por frecuencia.",
+      "robustScalerOutliers": "{{details}}: muchos valores atípicos (umbral {{threshold}}% de las filas); se recomienda RobustScaler en lugar de StandardScaler.",
+      "standardScalerNormal": "{{details}}: distribución aproximadamente normal (asimetría y curtosis cercanas a 0); se recomienda StandardScaler.",
+      "pcaManyVariables": "El conjunto de datos tiene {{total}} columnas ({{numeric}} numéricas): se recomienda PCA para reducir la dimensionalidad a {{components}} componentes."
+    }
   },
   "trialActions": {
     "tuneTitle": "Ajustar {{model}}",
