@@ -15,7 +15,6 @@ import pytest
 from pycaret.core.errors import PredictSchemaError
 from pycaret.steps.auto_impute import (
     INPUT_STEP_NAME,
-    MISSING_CATEGORY,
     OUTPUT_STEP_NAME,
     AutoImputer,
 )
@@ -71,8 +70,11 @@ def test_empty_training_column_and_booleans():
     out = guard.transform(rows)
     assert out["flag"].dtype == bool
     assert out["allnull"].tolist() == [0.0]
-    cat = AutoImputer().fit(pd.DataFrame({"c": pd.Series([None, None], dtype=object)}))
-    assert cat.fill_values_["c"] == MISSING_CATEGORY
+    # A CSV gives an empty column the object dtype: still the constant 0.0
+    # (never a string the estimator would reject), whatever arrives later.
+    empty = AutoImputer().fit(pd.DataFrame({"c": pd.Series([None, None], dtype=object)}))
+    assert empty.fit_transform(pd.DataFrame({"c": [None, None]}))["c"].tolist() == [0.0, 0.0]
+    assert empty.transform(pd.DataFrame({"c": ["abc", None]}))["c"].tolist() == [0.0, 0.0]
 
 
 def test_schema_errors_are_typed():

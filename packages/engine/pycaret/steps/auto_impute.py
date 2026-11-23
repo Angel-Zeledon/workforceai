@@ -8,9 +8,10 @@ now wraps the user's steps between two :class:`AutoImputer` instances:
 
 - the **input guard** runs first, on the raw columns. It learns one fill value
   per column on the training rows (median for numeric columns, the most
-  frequent value for categorical / boolean ones, ``""`` for text columns, 0 /
-  ``"missing"`` for a column that is empty in training) and fills every
-  missing value with it. Columns a user ``imputation`` step handles are left
+  frequent value for categorical / boolean ones, ``""`` for text columns) and
+  fills every missing value with it. A column with no value at all in
+  training (whatever its dtype) carried no information, so it becomes the
+  constant 0.0, at fit and at predict time. Columns a user ``imputation`` step handles are left
   to that step. At predict time it also checks the input schema: a missing
   column, or a non-numeric value in a numeric column, raises a typed
   :class:`~pycaret.core.errors.PredictSchemaError`; extra columns are dropped
@@ -44,13 +45,14 @@ from pycaret.core.errors import PredictSchemaError
 INPUT_STEP_NAME = "_auto_impute_in"
 OUTPUT_STEP_NAME = "_auto_impute_out"
 
-#: Fill value of a categorical column that has no value at all in training.
-MISSING_CATEGORY = "missing"
+#: Constant a column with no value at all in training is replaced by.
+EMPTY_FILL = 0.0
 
 _KIND_NUMERIC = "numeric"
 _KIND_BOOLEAN = "boolean"
 _KIND_CATEGORICAL = "categorical"
 _KIND_SKIP = "skip"
+_KIND_EMPTY = "empty"
 
 
 def _column_kind(s: pd.Series) -> str:
@@ -123,13 +125,18 @@ class AutoImputer(TransformerMixin, BaseEstimator):
                 fills[col] = ""
                 continue
             kind = _column_kind(s)
+            if kind != _KIND_SKIP and not s.notna().any():
+                # Empty in training (a CSV gives it the object dtype): the model
+                # can learn nothing from it, so it is the same constant everywhere.
+                kind = _KIND_EMPTY
             kinds[col] = kind
-            if kind == _KIND_NUMERIC:
+            if kind == _KIND_EMPTY:
+                fills[col] = EMPTY_FILL
+            elif kind == _KIND_NUMERIC:
                 observed = pd.to_numeric(s, errors="coerce").dropna()
-                fills[col] = float(observed.median()) if len(observed) else 0.0
+                fills[col] = float(observed.median()) if len(observed) else EMPTY_FILL
             elif kind in (_KIND_BOOLEAN, _KIND_CATEGORICAL):
-                value = _most_frequent(s)
-                fills[col] = MISSING_CATEGORY if value is None else value
+                fills[col] = _most_frequent(s)
         self.kinds_ = kinds
         self.fill_values_ = fills
         return self
@@ -156,6 +163,9 @@ class AutoImputer(TransformerMixin, BaseEstimator):
         for col in df.columns:
             kind = self.kinds_.get(col)
             if kind is None or kind == _KIND_SKIP:
+                continue
+            if kind == _KIND_EMPTY:
+                df[col] = np.full(len(df), EMPTY_FILL)
                 continue
             s = df[col]
             if kind == _KIND_NUMERIC and not pd.api.types.is_numeric_dtype(s):
