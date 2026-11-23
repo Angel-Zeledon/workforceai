@@ -298,7 +298,9 @@ def test_aliases_of_a_mailbox_are_the_same_account(client: TestClient, outbox: l
 def test_throwaway_domains_are_refused(client: TestClient, outbox: list, monkeypatch) -> None:
     from pycaret_server.config import get_settings
 
-    monkeypatch.setattr(get_settings(), "signup_blocked_email_domains", "bad-mail.com; spam-mail.net")
+    monkeypatch.setattr(
+        get_settings(), "signup_blocked_email_domains", "bad-mail.com; spam-mail.net"
+    )
     for i, email in enumerate(
         ("a@mailinator.com", "a@sub.yopmail.com", "a@bad-mail.com", "a@x.spam-mail.net")
     ):
