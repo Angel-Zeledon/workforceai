@@ -1,4 +1,4 @@
-/** Course exam (es, client side, noindex). */
+/** Old address of the exam; canonical is certificationHref (es). */
 import { ExamPage, examMetadata, courseStaticParams } from '@/components/academy/CoursePages';
 
 interface PageProps {

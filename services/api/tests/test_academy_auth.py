@@ -41,13 +41,16 @@ def _enter(client, email, code):
 
 def test_code_email_is_branded_and_signs_in(client, outbox) -> None:
     r = _ask(client, "Ada@Example.com", "  Ada   Lovelace ")
-    assert r.status_code == 202 and r.json() == {"status": "check_inbox"}
+    assert r.status_code == 202
+    assert r.json() == {"status": "check_inbox", "expires_in_minutes": 10}
     (msg,) = outbox
     assert msg["To"] == "ada@example.com"
     code = email_code(msg)
     assert code in msg["Subject"] and "Mlflow Learning" in msg["Subject"]
     text = body_text(msg)
     assert "10 minutes" in text and "Hi Ada" in text
+    # The code is one run of digits in the HTML too, so copying it pastes whole.
+    assert code in msg.get_body(preferencelist=("html",)).get_content()
 
     v = _enter(client, "ada@example.com", code)
     assert v.status_code == 200, v.text
@@ -306,6 +309,29 @@ def test_no_smtp_is_503(tmp_path, monkeypatch, outbox) -> None:
     r = c.post(f"{BASE}/auth/code", json={"name": "Ada", "email": "a@example.com"})
     assert r.status_code == 503 and r.json()["detail"]["code"] == "email_unavailable"
     gen.close()
+
+
+def test_a_code_that_could_not_be_sent_says_so(client, outbox, monkeypatch) -> None:
+    from pycaret_server import mailer
+
+    def refuse(msg):
+        raise OSError("recipient refused")
+
+    monkeypatch.setattr(mailer, "deliver", refuse)
+    r = _ask(client)
+    assert r.status_code == 502 and r.json()["detail"]["code"] == "email_failed"
+
+
+def test_code_asked_again_after_fifteen_minutes(client, outbox) -> None:
+    """Three codes per address per 15 minutes (not per hour), as on StockAI."""
+    from pycaret_server.config import get_settings
+
+    for _ in range(3):
+        assert _ask(client).status_code == 202
+    r = _ask(client)
+    assert r.status_code == 429
+    assert int(r.headers["retry-after"]) <= 900
+    assert get_settings().rate_limit_academy_mail_email_window_seconds == 900
 
 
 def test_disabled_academy_is_404(tmp_path, monkeypatch, outbox) -> None:
