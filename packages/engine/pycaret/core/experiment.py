@@ -643,7 +643,7 @@ class Experiment(BaseEstimator):
             )
             # y is passed so target-aware steps (target_encoding) can fit; steps
             # that ignore y are unaffected. Fit sees training rows only.
-            preprocess_pipeline.fit(X_train, y_train_transformed)
+            X_train_out = preprocess_pipeline.fit_transform(X_train, y_train_transformed)
             # Post-review fix: a Pipeline whose only step is the
             # ``"passthrough"`` sentinel (e.g. `compile_pipeline_spec([], ...)`
             # — a PipelineSpec with zero enabled steps) *has*
@@ -660,11 +660,17 @@ class Experiment(BaseEstimator):
                 feature_names_out if feature_names_out is not None else X_train.columns
             )
             X_train_transformed = _pd.DataFrame(
-                preprocess_pipeline.transform(X_train), columns=ordered_cols, index=X_train.index
+                X_train_out, columns=ordered_cols, index=X_train.index
             )
             X_test_transformed = _pd.DataFrame(
                 preprocess_pipeline.transform(X_test), columns=ordered_cols, index=X_test.index
             )
+            if X_train_transformed.shape[1] == 0:
+                raise ConfigurationError(
+                    "no usable feature column is left to learn from: every column is empty, "
+                    "constant, free text, or removed by a step",
+                    code="data_no_usable_features",
+                )
         else:
             transformers: list = []
             if numeric_cols:
@@ -945,6 +951,12 @@ class Experiment(BaseEstimator):
             X_transformed = _pd.DataFrame(
                 preprocess_pipeline.transform(X), columns=ordered_cols, index=X.index
             )
+            if X_transformed.shape[1] == 0:
+                raise ConfigurationError(
+                    "no usable feature column is left to learn from: every column is empty, "
+                    "constant, free text, or removed by a step",
+                    code="data_no_usable_features",
+                )
         else:
             transformers: list = []
             if numeric_cols:
