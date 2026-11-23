@@ -898,6 +898,8 @@ export interface LLMAdvice {
   suggested_action: string;
   reasoning_summary: string;
   risk_flags: string[];
+  /** Language-independent verdict code (deployment review / drift analysis), else null. */
+  verdict?: string | null;
 }
 
 export interface LLMProviderSettingRead {

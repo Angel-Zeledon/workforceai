@@ -122,8 +122,11 @@
     "reasoning": "Reasoning",
     "riskFlags": "Risk flags",
     "suggestedConfig": "Suggested config",
-    "advisory": "Advisory only. Copy values you like into the New Experiment wizard — a one-click apply button lands once `RunConfig` is a first-class shape (ROADMAP MVP-1 exit).",
-    "footer": "{{provider}} · {{model}} · {{ms}}ms"
+    "advisory": "Advisory only. Copy the values you like into the New experiment wizard; nothing is applied automatically.",
+    "footer": "{{provider}} · {{model}} · {{ms}}ms",
+    "start": "Analyze",
+    "analyzingButton": "Analyzing…",
+    "intro": "The AI consultant reads a sample of this dataset and suggests a target, a task type and risks to watch. Each analysis sends a sample of the data to your LLM provider and counts against its usage."
   },
   "columnPicker": {
     "title": "Pick the target column",

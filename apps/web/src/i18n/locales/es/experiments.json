@@ -206,7 +206,9 @@
     "riskFlags": "Señales de riesgo",
     "suggestedConfig": "RunConfig sugerido",
     "advisoryNote": "Solo es una sugerencia: copia los valores en el asistente de abajo. Aplicarlo con un clic llegará cuando <code>RunConfig</code> sea un modelo Pydantic de primera clase (salida de MVP-1 en el ROADMAP).",
-    "meta": "{{provider}} · {{model}} · {{latency}} ms"
+    "meta": "{{provider}} · {{model}} · {{latency}} ms",
+    "hiddenSources_one": "Solo las fuentes CSV se pueden entrenar por ahora ({{count}} fuente oculta).",
+    "hiddenSources_other": "Solo las fuentes CSV se pueden entrenar por ahora ({{count}} fuentes ocultas)."
   },
   "newExperiment": {
     "crumb": "Nuevo experimento",

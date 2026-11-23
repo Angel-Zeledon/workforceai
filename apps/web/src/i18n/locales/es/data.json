@@ -122,8 +122,11 @@
     "reasoning": "Razonamiento",
     "riskFlags": "Señales de riesgo",
     "suggestedConfig": "Configuración sugerida",
-    "advisory": "Solo es una recomendación. Copia los valores que te sirvan en el asistente de Nuevo experimento; un botón para aplicarlos con un clic llegará cuando `RunConfig` sea una estructura de primera clase (salida de ROADMAP MVP-1).",
-    "footer": "{{provider}} · {{model}} · {{ms}} ms"
+    "advisory": "Solo es una recomendación. Copia los valores que te sirvan en el asistente de Nuevo experimento; no se aplica nada automáticamente.",
+    "footer": "{{provider}} · {{model}} · {{ms}} ms",
+    "start": "Analizar",
+    "analyzingButton": "Analizando…",
+    "intro": "El asesor de IA lee una muestra de este conjunto de datos y sugiere un objetivo, un tipo de tarea y riesgos a vigilar. Cada análisis envía una muestra de los datos a tu proveedor de LLM y cuenta para su consumo."
   },
   "columnPicker": {
     "title": "Elige la variable objetivo",

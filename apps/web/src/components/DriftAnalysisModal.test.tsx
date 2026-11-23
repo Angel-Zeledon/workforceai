@@ -57,7 +57,8 @@ describe('<DriftAnalysisModal>', () => {
       prompt: '{}',
       response_json: {
         suggested_config_json: { retrain_window_days: 30 },
-        suggested_action: 'RETRAIN NOW: amount feature missing-rate 0.42',
+        verdict: 'retrain',
+        suggested_action: 'Retrain now: amount feature missing-rate 0.42',
         reasoning_summary:
           'Drift is concentrated in one feature with a missing-rate kind.',
         risk_flags: ['concentrated_drift', 'missing_rate_spike'],
@@ -74,10 +75,10 @@ describe('<DriftAnalysisModal>', () => {
     await waitFor(() =>
       expect(analyzeMock).toHaveBeenCalledWith({ drift_report_id: 'r-1' }),
     );
-    const verdict = await screen.findByText(/RETRAIN NOW/);
-    expect(verdict).toBeInTheDocument();
+    const verdict = await screen.findByText('Retrain now');
     expect(verdict).toHaveClass('text-danger-700');
-    expect(screen.getByText('concentrated_drift')).toBeInTheDocument();
+    expect(screen.getByText('Drift concentrated in a few features')).toBeInTheDocument();
+    expect(screen.getByText('Spike in missing values')).toBeInTheDocument();
     // Feature rows rendered, sorted by score desc — 'amount' (0.42) first.
     const rows = screen.getAllByRole('row');
     // First row is the header; second is 'amount'.
@@ -98,7 +99,8 @@ describe('<DriftAnalysisModal>', () => {
       prompt: '{}',
       response_json: {
         suggested_config_json: {},
-        suggested_action: 'NO ACTION: drift within tolerance',
+        verdict: 'no_action',
+        suggested_action: 'Sin accion: la deriva esta dentro de lo tolerable',
         reasoning_summary: 'All features under PSI 0.1.',
         risk_flags: [],
       },
@@ -110,7 +112,7 @@ describe('<DriftAnalysisModal>', () => {
     });
 
     render(wrap(<DriftAnalysisModal report={REPORT} open onClose={() => {}} />));
-    const verdict = await screen.findByText(/NO ACTION/);
+    const verdict = await screen.findByText('No action needed');
     expect(verdict).toHaveClass('text-success-700');
   });
 });
