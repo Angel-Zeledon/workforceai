@@ -138,7 +138,7 @@ export function AuditLogPanel({ workspaceId }: { workspaceId?: string } = {}) {
 
       {rows.data && (
         <section className="card p-0 overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto table-scroll">
           <table className="w-full text-sm">
             <thead className="bg-white text-ink-500 dark:bg-ink-900">
               <tr>

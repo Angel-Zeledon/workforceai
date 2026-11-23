@@ -296,7 +296,7 @@ export function Layout() {
             id="main-content"
             ref={mainRef}
             tabIndex={-1}
-            className="flex-1 overflow-y-auto px-4 pt-5 pb-[92px] sm:px-6 sm:pt-6 md:pb-6 focus:outline-none"
+            className="flex-1 overflow-y-auto px-4 pt-5 pb-[92px] sm:px-6 sm:pt-6 md:pb-20 focus:outline-none"
           >
             <div className="mx-auto w-full max-w-[1280px]">
               {/* Lazy pages load here, so the shell stays put while a chunk arrives. */}
