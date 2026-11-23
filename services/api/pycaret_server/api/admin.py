@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -56,8 +56,8 @@ def _require_superuser(user: User) -> None:
 def list_users(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
-    limit: int = 100,
-    offset: int = 0,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
     q: str | None = None,
 ) -> dict:
     """Return every user on the platform with workspace membership counts.
@@ -66,9 +66,6 @@ def list_users(
     workspaces each user belongs to without N+1 queries.
     """
     _require_superuser(user)
-    limit = max(1, min(500, limit))
-    offset = max(0, offset)
-
     workspace_count_subq = (
         select(WorkspaceMember.user_id, func.count(WorkspaceMember.id).label("ws_count"))
         .group_by(WorkspaceMember.user_id)

@@ -240,7 +240,7 @@
     "param_value_not_allowed": "Modelo «{{model_id}}», parámetro «{{param}}»: «{{value}}» no es uno de los valores permitidos {{value2}}.",
     "payload_must_include_a_non_empty_rows": "Debes enviar una lista «rows» con al menos una fila.",
     "payload_too_large": "El archivo o la solicitud es demasiado grande.",
-    "payment_provider_not_enabled": "Los pagos con {provider} no están habilitados en este servidor.",
+    "payment_provider_not_enabled": "Los pagos con {{provider}} no están habilitados en este servidor.",
     "per_fold_cv_not_supported_for_task": "La validación cruzada por pliegue no está disponible para la tarea «{{task}}».",
     "pipeline_has_active_deployments_delete_those_fir": "El pipeline tiene despliegues activos. Bórralos primero y luego retira la promoción.",
     "pipeline_id_is_required": "Falta el identificador del pipeline.",

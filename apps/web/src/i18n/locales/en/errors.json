@@ -240,7 +240,7 @@
     "param_value_not_allowed": "Model '{{model_id}}' parameter '{{param}}': '{{value}}' is not one of {{value2}}",
     "payload_must_include_a_non_empty_rows": "Payload must include a non-empty 'rows' list.",
     "payload_too_large": "The file or request is too large.",
-    "payment_provider_not_enabled": "{provider} payments are not enabled on this server.",
+    "payment_provider_not_enabled": "{{provider}} payments are not enabled on this server.",
     "per_fold_cv_not_supported_for_task": "Per-fold CV not supported for task '{{task}}'.",
     "pipeline_has_active_deployments_delete_those_fir": "Pipeline has active deployments — delete those first, then withdraw the promotion.",
     "pipeline_id_is_required": "pipeline_id is required.",
