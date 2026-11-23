@@ -35,3 +35,20 @@ class UnknownModelError(PyCaretError, KeyError):
 
 class UnknownMetricError(PyCaretError, KeyError):
     """Raised when a metric name is referenced that isn't in the registry."""
+
+
+class PredictSchemaError(PyCaretError, ValueError):
+    """Raised when rows sent to a fitted pipeline do not match its training schema.
+
+    ``code`` is a stable snake_case identifier (``predict_missing_columns``,
+    ``predict_column_not_numeric``) and ``params`` the values the message
+    names, so a server can turn it into a localized client error. A
+    ``ValueError`` so callers that already catch sklearn's input errors keep
+    working.
+    """
+
+    def __init__(self, code: str, message: str, **params: object) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.params = params

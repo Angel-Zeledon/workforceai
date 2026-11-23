@@ -130,7 +130,7 @@ def compile_time_series_spec(
     exogenous = None
     if exogenous_steps:
         exogenous = compile_pipeline_spec(
-            exogenous_steps, [c for c in initial_columns if c != target]
+            exogenous_steps, [c for c in initial_columns if c != target], time_ordered=True
         )
     target_pipeline = None
     if target_steps:
