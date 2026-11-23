@@ -535,7 +535,10 @@
     "sql_single_statement": "Only one statement is allowed. Delete every semicolon, including the one at the end, and try again.",
     "sql_query_empty": "The query is empty. Type a SELECT query, for example SELECT * FROM your_table.",
     "sql_only_select": "Only SELECT queries are allowed (they may start with WITH). Rewrite it as a SELECT that reads the data you want.",
-    "sql_forbidden_keyword": "The query uses {{keywords}}, which can change data and is not allowed: only read-only SELECT queries are. If it is really a column or table name, put it in quotes, for example {{example}}."
+    "sql_forbidden_keyword": "The query uses {{keywords}}, which can change data and is not allowed: only read-only SELECT queries are. If it is really a column or table name, put it in quotes, for example {{example}}.",
+    "model_name_too_long": "Use a name of {{max}} characters or fewer.",
+    "current_version_cannot_leave": "Version {{version}} is the current version, so it cannot be archived or moved back to staging. Make another version current first, or choose that no version is current (workspace admins only).",
+    "promotion_already_requested": "A promotion request for version {{version}} is already waiting for approval. Open the approvals inbox instead of sending another."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

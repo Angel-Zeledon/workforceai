@@ -66,7 +66,10 @@
     "deleteBlockedProduction": "A version is in production. Archive it before deleting the model.",
     "deleteBlockedDeployed_one": "This model has {{count}} deployment. Delete it first.",
     "deleteBlockedDeployed_other": "This model has {{count}} deployments. Delete them first.",
-    "deleting": "Deleting…"
+    "deleting": "Deleting…",
+    "makeCurrentFirst": "Make version {{version}} current first",
+    "noCurrent": "No version will be current",
+    "openPending": "Open the pending request"
   },
   "deployDialog": {
     "title": "Deploy v{{version}}",

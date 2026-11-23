@@ -1,1 +1,114 @@
-{}
+{
+  "leaderboard": {
+    "title": "Leaderboard",
+    "body": "Every model tried in this run, ranked by the main metric. Click a column title to sort by it. The best one is highlighted at the top."
+  },
+  "bestModel": {
+    "title": "Best model",
+    "body": "The model with the best score on the main metric. It is the best of those tried, not a guarantee for new data; check the other metrics too."
+  },
+  "trainingTime": {
+    "title": "Training time",
+    "body": "How long this model took to train. Slower models cost more to retrain and may respond more slowly once deployed."
+  },
+  "modelSize": {
+    "title": "Model size",
+    "body": "Disk space the saved model uses. Big models take longer to load and use more memory when serving."
+  },
+  "trialStatus": {
+    "title": "Model status",
+    "body": "Whether this model finished training, is still running or waiting, failed or was stopped. Open a failed one to see why."
+  },
+  "pickModels": {
+    "title": "Combine models",
+    "body": "Tick two or more models to blend or stack them into one new model. Combining often scores a bit better than any single model."
+  },
+  "blend": {
+    "title": "Blend",
+    "body": "The new model averages the answers of the chosen models, like asking several experts and taking the common answer. Simple and hard to overfit."
+  },
+  "stack": {
+    "title": "Stack",
+    "body": "A second model learns how much to trust each chosen model. It can beat a blend, but it takes longer to train and can overfit on small data."
+  },
+  "metaLearner": {
+    "title": "Meta-learner",
+    "body": "The small model that learns how to combine the stacked models. A simple one, like a linear model, is usually the safest choice."
+  },
+  "compare": {
+    "title": "Compare two models",
+    "body": "Puts two models side by side: every metric, who wins each one and by how much. Pick the ones you are torn between."
+  },
+  "winner": {
+    "title": "Winner",
+    "body": "The model with the better value for that metric. For error metrics the lower number wins, for score metrics the higher one."
+  },
+  "delta": {
+    "title": "Difference",
+    "body": "How far this model is from the other one on that metric. Green means it is better, red means it is worse."
+  },
+  "vsBest": {
+    "title": "Versus the best model",
+    "body": "This model against the winner of the run, metric by metric, so you can see what you give up by choosing it."
+  },
+  "tuning": {
+    "title": "Tuning history",
+    "body": "Every setting combination tried while tuning, with its score. Use it to see whether tuning helped and whether more tries would."
+  },
+  "plots": {
+    "title": "Diagnostic plots",
+    "body": "Charts that show how the model behaves, such as where it makes mistakes. They help you decide whether to trust it, not only how high its score is."
+  },
+  "validation": {
+    "title": "Validation",
+    "body": "Checks how the model holds up on data it did not train on, split several ways. Scores that jump around mean the result is not stable."
+  },
+  "fold": {
+    "title": "Fold",
+    "body": "One round of validation: the data is split into parts, and each part takes a turn as the unseen test set. Similar scores across folds are a good sign."
+  },
+  "cohorts": {
+    "title": "Scores by group",
+    "body": "The same metrics computed separately for each value of a column. A model that scores well overall can still do poorly for one group."
+  },
+  "sha256": {
+    "title": "Checksum (SHA-256)",
+    "body": "A fingerprint of the model file. If the file changes in any way the fingerprint changes, so you can prove two copies are identical."
+  },
+  "modelCard": {
+    "title": "Model card",
+    "body": "A one-page summary of the model: what it was trained on, how well it scores and its limits. Meant to be read by people who did not build it."
+  },
+  "promote": {
+    "title": "Promote to registry",
+    "body": "Saves this model as a named, numbered version in the registry so it can be reviewed and deployed. The trained model itself is not changed."
+  },
+  "promoted": {
+    "title": "Promoted versions",
+    "body": "Versions of the registry saved from this run. Open one to review it, request approval or deploy it."
+  },
+  "registry": {
+    "title": "Model registry",
+    "body": "The shelf of models your team has chosen to keep. Each name holds numbered versions, so you always know which exact model is in use."
+  },
+  "currentVersion": {
+    "title": "Current version",
+    "body": "The version of this model that is in use now. Older versions stay available so you can go back to them."
+  },
+  "versions": {
+    "title": "Versions",
+    "body": "Each time you promote a model under this name it becomes a new numbered version. Versions never change once saved."
+  },
+  "approvals": {
+    "title": "Approvals",
+    "body": "Requests waiting for someone with permission to say yes or no, such as putting a model version into use. Nothing goes live until it is approved."
+  },
+  "runLog": {
+    "title": "Run log",
+    "body": "A step-by-step record of what training did and when. Open it if a run is slow or failed and you want to see where."
+  },
+  "runColumns": {
+    "title": "Runs",
+    "body": "Each row is one training run. A run tries several models on your data and ranks them. Open one to see its results."
+  }
+}

@@ -35,5 +35,104 @@
   "constantColumn": {
     "title": "Constant column",
     "body": "A column with the same value in every row. It cannot help tell rows apart, so it is safe to drop."
+  },
+  "accuracy": {
+    "title": "Accuracy",
+    "body": "Out of every 100 predictions, how many were right. Easy to read, but misleading when one answer is much rarer than the other.",
+    "example": "Higher is better. 0.92 means 92 of 100 correct."
+  },
+  "auc": {
+    "title": "AUC",
+    "body": "How well the model ranks positive cases above negative ones, whatever cut-off you pick. 0.5 is a coin flip, 1.0 is perfect.",
+    "example": "Higher is better."
+  },
+  "recall": {
+    "title": "Recall",
+    "body": "Of all the cases that really were positive, how many the model found. Look at it when missing a case is costly.",
+    "example": "Higher is better."
+  },
+  "precision": {
+    "title": "Precision",
+    "body": "Of the cases the model flagged as positive, how many really were. Look at it when a false alarm is costly.",
+    "example": "Higher is better."
+  },
+  "f1": {
+    "title": "F1 score",
+    "body": "One number that balances precision and recall. It drops if either one is poor, so it suits uneven classes.",
+    "example": "Higher is better, from 0 to 1."
+  },
+  "kappa": {
+    "title": "Kappa",
+    "body": "How much better the model is than guessing by chance, given how common each answer is. 0 means no better than chance, 1 is perfect.",
+    "example": "Higher is better."
+  },
+  "mcc": {
+    "title": "MCC",
+    "body": "A single balanced score for classification that stays honest even when one class is rare. Runs from -1 to 1; 0 is chance.",
+    "example": "Higher is better."
+  },
+  "log_loss": {
+    "title": "Log loss",
+    "body": "Penalizes the model for being confidently wrong. A model that says 95% and is wrong costs far more than one that says 55%.",
+    "example": "Lower is better."
+  },
+  "mae": {
+    "title": "MAE (mean absolute error)",
+    "body": "On average, how far the prediction is from the real value, in the same units as your target. 12 means about 12 off.",
+    "example": "Lower is better."
+  },
+  "mse": {
+    "title": "MSE (mean squared error)",
+    "body": "The average of the squared errors, so big misses count much more than small ones. Hard to read directly; use it to compare models.",
+    "example": "Lower is better."
+  },
+  "rmse": {
+    "title": "RMSE (root mean squared error)",
+    "body": "Like MAE but big misses weigh more. It is in the same units as your target, so it is easy to explain.",
+    "example": "Lower is better."
+  },
+  "r2": {
+    "title": "R2",
+    "body": "The share of the ups and downs in your target that the model explains. 1.0 explains everything, 0 is no better than always guessing the average.",
+    "example": "Higher is better. Can go negative for a poor model."
+  },
+  "rmsle": {
+    "title": "RMSLE",
+    "body": "Error measured on a log scale, so it cares about percentage misses rather than absolute ones. Useful when values span a wide range, like prices.",
+    "example": "Lower is better. Needs non-negative values."
+  },
+  "mape": {
+    "title": "MAPE",
+    "body": "The average error as a percentage of the real value. 8% means predictions are off by about 8% on average. Misleading when real values are near zero.",
+    "example": "Lower is better."
+  },
+  "smape": {
+    "title": "SMAPE",
+    "body": "A percentage error that treats over- and under-forecasting more evenly than MAPE and copes better with values near zero.",
+    "example": "Lower is better."
+  },
+  "mase": {
+    "title": "MASE",
+    "body": "Forecast error compared with a simple \"same as last period\" guess. Below 1 means the model beats that guess; above 1 means it does worse.",
+    "example": "Lower is better."
+  },
+  "silhouette": {
+    "title": "Silhouette",
+    "body": "How well each point fits its own group compared with the nearest other group. Runs from -1 to 1; near 1 means tidy, well separated groups.",
+    "example": "Higher is better."
+  },
+  "calinski_harabasz": {
+    "title": "Calinski-Harabasz",
+    "body": "Compares how far apart the groups are with how tight each group is. Larger means more compact, better separated groups.",
+    "example": "Higher is better. Only compare runs with the same data."
+  },
+  "davies_bouldin": {
+    "title": "Davies-Bouldin",
+    "body": "How much the groups overlap, on average. Low means groups are compact and far from each other.",
+    "example": "Lower is better. 0 is the best possible."
+  },
+  "shap": {
+    "title": "SHAP values",
+    "body": "For each prediction, how much each column pushed the answer up or down. It shows which columns drive the model, not that they cause the outcome."
   }
 }

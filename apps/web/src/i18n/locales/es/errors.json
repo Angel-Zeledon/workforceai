@@ -535,7 +535,10 @@
     "sql_single_statement": "Solo se permite una instrucción. Borra todos los puntos y coma, incluido el del final, e inténtalo de nuevo.",
     "sql_query_empty": "La consulta está vacía. Escribe una consulta SELECT, por ejemplo SELECT * FROM tu_tabla.",
     "sql_only_select": "Solo se permiten consultas SELECT (pueden empezar con WITH). Reescríbela como un SELECT que lea los datos que quieres.",
-    "sql_forbidden_keyword": "La consulta usa {{keywords}}, que puede modificar datos y no se permite: solo se aceptan consultas SELECT de solo lectura. Si en realidad es el nombre de una columna o tabla, ponlo entre comillas, por ejemplo {{example}}."
+    "sql_forbidden_keyword": "La consulta usa {{keywords}}, que puede modificar datos y no se permite: solo se aceptan consultas SELECT de solo lectura. Si en realidad es el nombre de una columna o tabla, ponlo entre comillas, por ejemplo {{example}}.",
+    "model_name_too_long": "Usa un nombre de {{max}} caracteres o menos.",
+    "current_version_cannot_leave": "La versión {{version}} es la versión actual, así que no se puede archivar ni devolver a staging. Primero haz actual otra versión, o elige que ninguna versión sea la actual (solo administradores del espacio).",
+    "promotion_already_requested": "Ya hay una solicitud para promover la versión {{version}} esperando aprobación. Abre la bandeja de aprobaciones en lugar de enviar otra."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",
