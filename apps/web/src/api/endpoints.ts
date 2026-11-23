@@ -1300,7 +1300,8 @@ export const batchPredictionsApi = {
     fd.append('file', file);
     return api
       .post<BatchJob>(`/deployments/${encodeURIComponent(deployment_id)}/batch`, fd, {
-        params: opts.ignoreExtraColumns ? { ignore_extra_columns: true } : undefined,
+        // Always explicit: the API default is changing from strict to ignoring extras.
+        params: { ignore_extra_columns: opts.ignoreExtraColumns ?? true },
         // Large files can take longer than the default 30 s to upload.
         timeout: 0,
         onUploadProgress: (e) => {

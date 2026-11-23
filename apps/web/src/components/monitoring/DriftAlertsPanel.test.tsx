@@ -82,6 +82,18 @@ beforeEach(() => {
 });
 
 describe('<DriftAlertsPanel>', () => {
+  it('explains the resolve hysteresis with the API ratio, defaulting to 80 %', async () => {
+    settingsMock.mockResolvedValue({ ...SETTINGS, resolve_ratio: 0.6 });
+    const first = render(wrap(<DriftAlertsPanel deploymentId="d-1" />));
+    expect(await screen.findByText(/falls below 60 % of its threshold/)).toBeInTheDocument();
+    first.unmount();
+    const old: Partial<DriftSettings> = { ...SETTINGS };
+    delete old.resolve_ratio;
+    settingsMock.mockResolvedValue(old);
+    render(wrap(<DriftAlertsPanel deploymentId="d-1" />));
+    expect(await screen.findByText(/falls below 80 % of its threshold/)).toBeInTheDocument();
+  });
+
   it('says which features PSI cannot monitor instead of showing them as stable', async () => {
     settingsMock.mockResolvedValue({
       ...SETTINGS,

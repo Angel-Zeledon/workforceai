@@ -118,7 +118,24 @@ export function formatMetric(v: number | undefined): string {
 export interface RankingChoice {
   /** Metric the trials are ranked by; null when ranking by server `rank`. */
   metric: string | null;
+  /** Metric the engine ranked by when the server stamped ranks (caption only). */
+  engineMetric?: string | null;
   source: 'spec' | 'plan' | 'server-rank' | 'default' | 'first-key';
+}
+
+/**
+ * Metrics the server ranks by, in its order (`_sort_key` in the run
+ * orchestrator): first present of these wins, per row. It ignores the task
+ * and any plan sort, so the caption may only name one of these.
+ */
+const SERVER_RANK_ORDER = ['Accuracy', 'AUC', 'F1', 'R2', 'MAE', 'RMSE', 'MSE'];
+
+function serverRankMetric(keys: string[]): string | null {
+  for (const k of SERVER_RANK_ORDER) {
+    const m = matchKey(keys, k);
+    if (m) return m;
+  }
+  return null;
 }
 
 function matchKey(keys: string[], wanted: unknown): string | null {
@@ -128,9 +145,10 @@ function matchKey(keys: string[], wanted: unknown): string | null {
 }
 
 /**
- * Pick the ranking metric: (a) spec model_selection.sort or the run's
- * plan_params sort/optimize, (b) server-stamped trial rank, (c) engine default
- * (Accuracy / R2 / MASE), (d) first metric key.
+ * Pick the ranking metric: (a) server-stamped trial rank (caption names the
+ * first of Accuracy, AUC, F1, R2, MAE, RMSE, MSE present, as the server does),
+ * (b) spec model_selection.sort or plan_params sort/optimize, (c) client
+ * default (Accuracy / R2 / MASE), (d) first metric key.
  */
 export function resolveRanking(opts: {
   keys: string[];
@@ -140,12 +158,15 @@ export function resolveRanking(opts: {
   planParams?: Record<string, unknown> | null;
 }): RankingChoice {
   const { keys, trials, task, specSort, planParams } = opts;
+  // Server-stamped ranks win: the server ignores spec / plan sort, so naming
+  // them would claim a metric it did not use. Name only what it really used.
+  if (trials.some((t) => t.status === 'succeeded' && t.rank != null))
+    return { metric: null, engineMetric: serverRankMetric(keys), source: 'server-rank' };
   const spec = matchKey(keys, specSort);
   if (spec) return { metric: spec, source: 'spec' };
   const plan = matchKey(keys, planParams?.sort) ?? matchKey(keys, planParams?.optimize);
   if (plan) return { metric: plan, source: 'plan' };
-  if (trials.some((t) => t.status === 'succeeded' && t.rank != null))
-    return { metric: null, source: 'server-rank' };
+  // No server ranks yet: the leaderboard is sorted client-side by the task default.
   const def = matchKey(
     keys,
     task === 'classification'
@@ -158,6 +179,25 @@ export function resolveRanking(opts: {
   );
   if (def) return { metric: def, source: 'default' };
   return { metric: keys[0] ?? null, source: 'first-key' };
+}
+
+/**
+ * Metric an ensemble is compared on: the run's ranking metric when the
+ * ensemble reports it, else the first numeric metric.
+ */
+export function ensembleMetricKey(opts: {
+  ownMetrics: Record<string, number | string>;
+  trials: ResultTrial[];
+  task?: string;
+  planParams?: Record<string, unknown> | null;
+}): string | null {
+  const keys = Object.entries(opts.ownMetrics)
+    .filter(([, v]) => typeof v === 'number')
+    .map(([k]) => k);
+  if (keys.length === 0) return null;
+  const r = resolveRanking({ keys, trials: opts.trials, task: opts.task, planParams: opts.planParams });
+  const wanted = r.metric ?? matchKey(keys, r.engineMetric);
+  return wanted ?? keys[0];
 }
 
 /** Succeeded trials by server rank (1 = best), everything else last. */

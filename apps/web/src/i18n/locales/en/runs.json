@@ -757,6 +757,8 @@
     "stackContribution": "Stack contribution",
     "beatBest": "Beat best base by {{delta}}",
     "trailsBest": "Trails best base by {{delta}}",
+    "lowerIsBetter": "Lower is better: the smallest bar wins.",
+    "higherIsBetter": "Higher is better: the longest bar wins.",
     "from": {
       "tuned": "Tuned from",
       "ensembled": "Ensembled from",

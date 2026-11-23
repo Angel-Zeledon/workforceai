@@ -229,6 +229,7 @@
     "referenceRows": "Reference size (predictions)",
     "windowRows": "Current window (predictions)",
     "resolveAfter": "Clean checks to resolve",
+    "resolveHint": "An alert resolves only when PSI falls below {{percent}} % of its threshold (not just under it), for the number of clean checks above, so a feature hovering near the threshold does not flip the alert on and off.",
     "overrides": "Per-feature overrides",
     "addOverride": "Add override",
     "noOverrides": "Every feature uses the threshold above.",

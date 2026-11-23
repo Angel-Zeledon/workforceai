@@ -6,6 +6,8 @@ import {
   formatMetric,
   isLowerBetter,
   pickBest,
+  resolveRanking,
+  ensembleMetricKey,
   sortTrials,
   type ResultTrial,
 } from './runResults.helpers';
@@ -74,5 +76,54 @@ describe('metricSlug', () => {
     expect(metricSlug('Prec.')).toBe('prec');
     expect(metricSlug('TT (Sec)')).toBe('tt_sec');
     expect(metricSlug('R2')).toBe('r2');
+  });
+});
+
+describe('resolveRanking caption metric (mirrors the server sort order)', () => {
+  const rk = (m: Record<string, number>) => [mk('a', m, { rank: 1 })];
+  const caption = (m: Record<string, number>, extra = {}) =>
+    resolveRanking({ keys: Object.keys(m), trials: rk(m), ...extra }).engineMetric;
+  it('classification: Accuracy first, then AUC, F1', () => {
+    expect(caption({ AUC: 0.9, Accuracy: 0.8, F1: 0.7 })).toBe('Accuracy');
+    expect(caption({ F1: 0.7, AUC: 0.9 })).toBe('AUC');
+    expect(caption({ F1: 0.7, Recall: 0.5 })).toBe('F1');
+  });
+  it('regression: R2, else MAE, RMSE, MSE', () => {
+    expect(caption({ MAE: 1, R2: 0.9 })).toBe('R2');
+    expect(caption({ RMSE: 2, MAE: 1 })).toBe('MAE');
+    expect(caption({ MSE: 4, RMSE: 2 })).toBe('RMSE');
+  });
+  it('time series names R2 only when present, never MASE', () => {
+    expect(caption({ MASE: 1, RMSSE: 1, R2: 0.5 }, { task: 'time_series' })).toBe('R2');
+    expect(caption({ MASE: 1, RMSSE: 1, MAE: 3 }, { task: 'time_series' })).toBe('MAE');
+  });
+  it('clustering / anomaly metrics outside the server list name nothing', () => {
+    expect(caption({ Silhouette: 0.4, 'Calinski-Harabasz': 10 }, { task: 'clustering' })).toBeNull();
+    expect(caption({ Score: 1 }, { task: 'anomaly' })).toBeNull();
+  });
+  it('a plan sort is not claimed when the server ranked', () => {
+    const r = resolveRanking({
+      keys: ['Accuracy', 'F1'],
+      trials: rk({ Accuracy: 0.9, F1: 0.8 }),
+      planParams: { sort: 'F1' },
+    });
+    expect(r.source).toBe('server-rank');
+    expect(r.metric).toBeNull();
+    expect(r.engineMetric).toBe('Accuracy');
+  });
+});
+
+describe('ensembleMetricKey', () => {
+  it('uses the engine default for a server-ranked regression run', () => {
+    const trials = [mk('a', { MAE: 1, R2: 0.9 }, { rank: 1 })];
+    expect(
+      ensembleMetricKey({ ownMetrics: { MAE: 1, R2: 0.9 }, trials, task: 'regression' }),
+    ).toBe('R2');
+  });
+  it('prefers plan sort, falls back to first numeric', () => {
+    expect(
+      ensembleMetricKey({ ownMetrics: { MAE: 1, R2: 0.9 }, trials: [], planParams: { sort: 'MAE' } }),
+    ).toBe('MAE');
+    expect(ensembleMetricKey({ ownMetrics: { x: 'a', MAE: 1 }, trials: [] })).toBe('MAE');
   });
 });

@@ -165,7 +165,7 @@ function ThresholdsCard({
         min_samples: parsed.minSamples,
         reference_rows: parsed.referenceRows,
         window_rows: parsed.windowRows,
-        resolve_ratio: settings.resolve_ratio,
+        resolve_ratio: resolveRatio,
         resolve_after: parsed.resolveAfter,
         ...frequencyToBody(frequency),
       });
@@ -190,6 +190,8 @@ function ThresholdsCard({
     },
   });
 
+  // Read-only: an older API omits it, and the engine default is 0.8.
+  const resolveRatio = settings.resolve_ratio ?? 0.8;
   const featureNames = settings.features.map((f) => f.name);
   const lastRun = settings.last_run_at
     ? t(
@@ -297,6 +299,9 @@ function ThresholdsCard({
             />
           </label>
         </div>
+        <p className="text-[12px] text-ink-500 dark:text-ink-400">
+          {t('alerts.resolveHint', { percent: Math.round(resolveRatio * 100) })}
+        </p>
 
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-2">

@@ -757,6 +757,8 @@
     "stackContribution": "Aporte del apilamiento",
     "beatBest": "Supera al mejor modelo base por {{delta}}",
     "trailsBest": "Queda detrás del mejor modelo base por {{delta}}",
+    "lowerIsBetter": "Menor es mejor: gana la barra más corta.",
+    "higherIsBetter": "Mayor es mejor: gana la barra más larga.",
     "from": {
       "tuned": "Ajustado a partir de",
       "ensembled": "Ensamblado a partir de",
