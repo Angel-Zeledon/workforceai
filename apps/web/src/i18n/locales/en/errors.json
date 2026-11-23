@@ -524,7 +524,9 @@
     "step_unknown_type": "Step {{step_id}}: unknown step type '{{step_type}}'.",
     "trial_metrics_empty": "The model could not be cross-validated, so it has no metrics. Check its parameters against the number of rows.",
     "trial_metrics_not_finite": "Every metric came out undefined ({{metrics}}). The data cannot support this model.",
-    "step_params_not_object": "Step {{step_id}} ({{step_type}}): the parameters must be an object of values."
+    "step_params_not_object": "Step {{step_id}} ({{step_type}}): the parameters must be an object of values.",
+    "workspace_has_live_deployments": "This workspace still has {{count}} live deployment(s), so it can't be deleted yet. Open Deployments, pause or delete them, then try again.",
+    "project_has_live_deployments": "This project still has {{count}} live deployment(s), so it can't be deleted yet. Open Deployments, pause or delete them, then try again."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",
@@ -532,5 +534,28 @@
     "preflight_folds_reduced_rows": "Cross-validation used {{used}} folds instead of {{requested}}: only {{rows}} rows were available.",
     "preflight_folds_reduced_class": "Cross-validation used {{used}} folds instead of {{requested}}: the smallest class has only {{smallest}} rows.",
     "trial_metrics_not_finite_some": "These metrics could not be computed on this data and are left empty: {{metrics}}."
+  },
+  "validation": {
+    "fields": {
+      "name": "Name",
+      "email": "Email",
+      "password": "Password",
+      "description": "Description",
+      "expires_in_days": "Expiry (days)",
+      "role": "Role",
+      "workspace_name": "Workspace name",
+      "display_name": "Display name",
+      "base_url": "Base URL",
+      "model": "Model",
+      "tags": "Tags"
+    },
+    "missing": "{{field}} is required. Fill it in and try again.",
+    "empty": "{{field}} can't be empty. Type something and try again.",
+    "tooShort": "{{field}} needs at least {{min}} characters.",
+    "tooLong": "{{field}} is too long: {{max}} characters at most. Shorten it and try again.",
+    "tooSmall": "{{field}} must be {{min}} or more.",
+    "tooBig": "{{field}} must be {{max}} or less.",
+    "notNumber": "{{field}} must be a whole number.",
+    "email": "{{field}} doesn't look like an email address. Check for typos, for example name@company.com."
   }
 }

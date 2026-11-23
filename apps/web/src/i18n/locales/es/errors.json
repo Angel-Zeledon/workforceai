@@ -524,7 +524,9 @@
     "step_unknown_type": "Paso {{step_id}}: tipo de paso desconocido '{{step_type}}'.",
     "trial_metrics_empty": "No se pudo validar el modelo con validación cruzada, así que no tiene métricas. Revisa sus parámetros frente al número de filas.",
     "trial_metrics_not_finite": "Todas las métricas quedaron indefinidas ({{metrics}}). Los datos no sirven para este modelo.",
-    "step_params_not_object": "Paso {{step_id}} ({{step_type}}): los parámetros deben ser un objeto de valores."
+    "step_params_not_object": "Paso {{step_id}} ({{step_type}}): los parámetros deben ser un objeto de valores.",
+    "workspace_has_live_deployments": "Este espacio de trabajo aún tiene {{count}} despliegue(s) activo(s), así que todavía no se puede borrar. Abre Despliegues, pausa o elimina los despliegues y vuelve a intentarlo.",
+    "project_has_live_deployments": "Este proyecto aún tiene {{count}} despliegue(s) activo(s), así que todavía no se puede borrar. Abre Despliegues, pausa o elimina los despliegues y vuelve a intentarlo."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",
@@ -532,5 +534,28 @@
     "preflight_folds_reduced_rows": "La validación cruzada usó {{used}} particiones en vez de {{requested}}: solo había {{rows}} filas.",
     "preflight_folds_reduced_class": "La validación cruzada usó {{used}} particiones en vez de {{requested}}: la clase más pequeña tiene solo {{smallest}} filas.",
     "trial_metrics_not_finite_some": "Estas métricas no se pudieron calcular con estos datos y quedan vacías: {{metrics}}."
+  },
+  "validation": {
+    "fields": {
+      "name": "El nombre",
+      "email": "El correo",
+      "password": "La contraseña",
+      "description": "La descripción",
+      "expires_in_days": "La caducidad (días)",
+      "role": "El rol",
+      "workspace_name": "El nombre del espacio",
+      "display_name": "El nombre visible",
+      "base_url": "La URL base",
+      "model": "El modelo",
+      "tags": "Las etiquetas"
+    },
+    "missing": "Falta completar: {{field}}. Complétalo e inténtalo de nuevo.",
+    "empty": "{{field}} no puede quedar en blanco. Escribe algo e inténtalo de nuevo.",
+    "tooShort": "{{field}} necesita al menos {{min}} caracteres.",
+    "tooLong": "{{field}}: máximo {{max}} caracteres. Acórtalo e inténtalo de nuevo.",
+    "tooSmall": "{{field}} debe ser {{min}} o más.",
+    "tooBig": "{{field}} debe ser {{max}} o menos.",
+    "notNumber": "{{field}} debe ser un número entero.",
+    "email": "{{field}} no parece una dirección de correo. Revisa que no tenga erratas, por ejemplo nombre@empresa.com."
   }
 }
