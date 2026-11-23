@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   trial: vi.fn(),
   trialPlot: vi.fn(),
   cancel: vi.fn(),
+  execute: vi.fn(),
   ensembleOptions: vi.fn(),
   plotForRun: vi.fn(),
 }));
@@ -33,7 +34,20 @@ vi.mock('@/api/endpoints', () => ({
   experimentsApi: {
     get: () => Promise.resolve({ id: 'e1', name: 'pipeline-studio:Juice', task: 'classification', target: 'y' }),
   },
-  pipelineSpecsApi: { get: () => Promise.resolve({ id: 'spec1', name: 'Pipeline A', model_selection: { mode: 'compare' } }) },
+  pipelineSpecsApi: {
+    get: () => Promise.resolve({ id: 'spec1', name: 'Pipeline A', model_selection: { mode: 'compare' } }),
+    execute: api.execute,
+  },
+  pipelineStepsApi: { catalog: () => Promise.resolve([]) },
+  dataSourcesApi: { get: () => Promise.resolve({ id: 'ds1', name: 'titanic.csv' }) },
+  datasetsApi: {
+    list: () =>
+      Promise.resolve([
+        { id: 'd1', version: 1, created_at: '2026-10-01' },
+        { id: 'd2', version: 2, created_at: '2026-10-20' },
+        { id: 'd3', version: 3, created_at: '2026-11-20' },
+      ]),
+  },
   describeApi: { models: () => Promise.resolve([]), metrics: () => Promise.resolve([]) },
   plotsApi: { forRun: api.plotForRun },
   pipelinesApi: { list: () => Promise.resolve([]) },
@@ -213,7 +227,7 @@ describe('<RunDetail> tabs', () => {
   it('done: Leaderboard by default; no Forecast tab for a non-time-series run', async () => {
     renderAt('/runs/r1abcdef');
     expect(await screen.findByText('run-explainer')).toBeInTheDocument();
-    expect(tabNames()).toEqual(['Leaderboard3', 'Compare', 'Log', 'Comments']);
+    expect(tabNames()).toEqual(['Leaderboard3', 'Compare', 'Training', 'Comments']);
     expect(selectedTab()).toHaveTextContent('Leaderboard');
     expect(await screen.findByRole('table')).toBeInTheDocument();
   });
@@ -222,7 +236,7 @@ describe('<RunDetail> tabs', () => {
     api.get.mockResolvedValue({ ...RUN, status: 'running', finished_at: null, duration_ms: null });
     renderAt('/runs/r1abcdef');
     expect(await screen.findByText('running-card')).toBeInTheDocument();
-    expect(selectedTab()).toHaveTextContent('Log');
+    expect(selectedTab()).toHaveTextContent('Training');
     expect(screen.getByText('worker-load')).toBeInTheDocument();
     expect(screen.getByText('fold')).toBeInTheDocument();
     expect(screen.getByText('event-drawer')).toBeInTheDocument();
@@ -233,6 +247,45 @@ describe('<RunDetail> tabs', () => {
     await userEvent.click(await screen.findByRole('tab', { name: 'Comments' }));
     expect(screen.getByText('comments-panel')).toBeInTheDocument();
     expect(screen.getByTestId('where')).toHaveTextContent('/runs/r1abcdef?tab=comments');
+  });
+
+  it('Training of a finished run shows how it was trained and starts it again with the same settings', async () => {
+    api.get.mockResolvedValue({
+      ...RUN,
+      snapshot: {
+        task: 'classification',
+        target: 'Survived',
+        data_source_id: 'ds1',
+        setup_params: { fold: 5, fold_strategy: 'kfold', session_id: 42 },
+        pipeline_spec_steps: [
+          { id: 's1', type: 'standard_scaler', columns: ['age'], params: {}, enabled: true },
+          { id: 's2', type: 'pca', columns: [], params: {}, enabled: false },
+        ],
+      },
+    });
+    api.execute.mockResolvedValue({ id: 'r2' });
+    renderAt('/runs/r1abcdef?tab=log');
+    const card = await screen.findByTestId('training-setup');
+    expect(await within(card).findByRole('link', { name: 'titanic.csv' })).toHaveAttribute(
+      'href',
+      '/workspaces/w1/datasets/ds1/profile?project=p1',
+    );
+    expect(await within(card).findByText(/version 2/)).toBeInTheDocument();
+    expect(card).toHaveTextContent('Survived');
+    expect(card).toHaveTextContent('5 folds · K-fold');
+    expect(card).toHaveTextContent('42');
+    expect(card).toHaveTextContent('lr, ridge, nb');
+    expect(card).toHaveTextContent(/1\..*age/);
+    expect(card).not.toHaveTextContent('2.');
+    expect(within(card).getByRole('link', { name: 'Open this pipeline version (v3)' })).toHaveAttribute(
+      'href',
+      '/workspaces/w1/projects/p1/pipeline-studio/spec1',
+    );
+    await userEvent.click(within(card).getByRole('button', { name: 'Train again with these settings' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Train again with these settings' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/runs/r2?tab=log'));
+    expect(api.execute).toHaveBeenCalledWith('spec1', expect.objectContaining({ data_source_id: 'ds1' }));
   });
 
   it('?log=1 opens the event log drawer and is stripped from the URL', async () => {
@@ -262,8 +315,8 @@ describe('<RunDetail> tabs', () => {
 
   it('Leaderboard picks of exactly two models open Compare', async () => {
     renderAt('/runs/r1abcdef');
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Select lr for an ensemble' }));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Select nb for an ensemble' }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Select lr' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select nb' }));
     const bar = screen.getByRole('region', { name: /ensemble actions/i });
     await userEvent.click(within(bar).getByRole('button', { name: 'Compare' }));
     expect(screen.getByTestId('where')).toHaveTextContent('tab=compare&a=lr&b=nb');

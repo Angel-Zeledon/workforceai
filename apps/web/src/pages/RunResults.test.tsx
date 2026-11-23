@@ -23,7 +23,15 @@ vi.mock('@/hooks/useProjectAccess', () => ({
   useProjectAccess: () => ({ canEdit: true, canManage: true, loading: false, access: undefined }),
 }));
 
+vi.mock('@/api/downloads', async (original) => ({
+  ...(await original<typeof import('@/api/downloads')>()),
+  fetchFile: vi.fn(),
+  saveBlob: vi.fn(),
+}));
+
+import { fetchFile, saveBlob } from '@/api/downloads';
 import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/endpoints';
+import { useDownloads } from '@/state/downloads';
 import { RunLeaderboard } from './RunResults';
 import { useRunResults } from './useRunResults';
 
@@ -87,11 +95,11 @@ function setEnsembleOptions(over: Record<string, unknown> = {}) {
   } as never);
 }
 
-function renderPage() {
+function renderPage(path = '/runs/r1') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={['/runs/r1']}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/runs/:runId" element={<Leaderboard />} />
         </Routes>
@@ -144,7 +152,8 @@ describe('<RunLeaderboard>', () => {
     renderPage();
     expect(await screen.findByText('Best model')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('lasso');
-    expect(screen.getByRole('button', { name: /^download$/i })).toBeInTheDocument();
+    // The winner's card and its row.
+    expect(screen.getAllByRole('button', { name: 'Download lasso' })).toHaveLength(2);
     expect(screen.getByRole('img', { name: 'Best model' })).toBeInTheDocument();
     expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /show error/i }));
@@ -314,12 +323,12 @@ describe('<RunLeaderboard> ensembles', () => {
   });
 
   const box = (name: string) =>
-    screen.getByRole('checkbox', { name: `Select ${name} for an ensemble` });
+    screen.getByRole('checkbox', { name: `Select ${name}` });
   const bar = () => screen.queryByRole('region', { name: /ensemble actions/i });
 
   it('selects rows (keyboard too) and shows the action bar from two models', async () => {
     renderPage();
-    await screen.findByText(/select 2 to 10 models/i);
+    await screen.findByText(/2 to 10 to blend or stack/i);
     expect(box('broken')).toBeDisabled();
     expect(box('broken').parentElement).toHaveAttribute(
       'title',
@@ -332,7 +341,9 @@ describe('<RunLeaderboard> ensembles', () => {
 
     await userEvent.click(box('lr'));
     expect(box('lr')).toHaveAttribute('aria-checked', 'true');
-    expect(bar()).not.toBeInTheDocument();
+    // One model: it can be downloaded, not combined.
+    expect(bar()).toHaveTextContent('1 model selected');
+    expect(within(bar()!).getByRole('button', { name: /^combine/i })).toBeDisabled();
 
     box('nb').focus();
     await userEvent.keyboard(' ');
@@ -346,7 +357,7 @@ describe('<RunLeaderboard> ensembles', () => {
   it('blend: soft voting is disabled with a reason when a member lacks probabilities', async () => {
     vi.mocked(runsApi.createEnsemble).mockResolvedValue({ id: 'new' } as never);
     renderPage();
-    await screen.findByText(/select 2 to 10 models/i);
+    await screen.findByText(/2 to 10 to blend or stack/i);
     await userEvent.click(box('lr'));
     await userEvent.click(box('ridge'));
     await userEvent.click(within(bar()!).getByRole('button', { name: /^combine/i }));
@@ -385,7 +396,7 @@ describe('<RunLeaderboard> ensembles', () => {
       new Error('An ensemble can combine at most 10 models.'),
     );
     renderPage();
-    await screen.findByText(/select 2 to 10 models/i);
+    await screen.findByText(/2 to 10 to blend or stack/i);
     await userEvent.click(box('lr'));
     await userEvent.click(box('nb'));
     await userEvent.click(within(bar()!).getByRole('button', { name: /^combine/i }));
@@ -420,16 +431,117 @@ describe('<RunLeaderboard> ensembles', () => {
     renderPage();
     await screen.findByText('Best model');
     expect(await screen.findAllByRole('checkbox')).toHaveLength(2);
-    expect(screen.queryByText(/select 2 to 10 models/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/2 to 10 to blend or stack/i)).not.toBeInTheDocument();
   });
 
-  it('explains why ensembles are unavailable and shows no checkboxes', async () => {
+  it('explains why ensembles are unavailable; models can still be picked to download', async () => {
     setEnsembleOptions({
       supported: false,
       reason: 'Blend and stack are only available for classification and regression.',
     });
     renderPage();
     expect(await screen.findByText(/only available for classification/)).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    await userEvent.click(box('lr'));
+    expect(within(bar()!).queryByRole('button', { name: /^combine/i })).not.toBeInTheDocument();
+    expect(within(bar()!).getByRole('button', { name: 'Download selected (1)' })).toBeEnabled();
+  });
+
+  it('a model that cannot be combined can be picked; Combine says why it is off', async () => {
+    setEnsembleOptions({
+      supported: true,
+      task: 'classification',
+      trials: [
+        { id: 'lr', eligible: true, reason: null, supports_proba: true },
+        { id: 'ridge', eligible: true, reason: null, supports_proba: true },
+        { id: 'nb', eligible: false, reason: 'No.', supports_proba: true },
+      ],
+    });
+    renderPage();
+    await screen.findByText(/to 10 to blend or stack/i);
+    await userEvent.click(box('lr'));
+    await userEvent.click(box('nb'));
+    const combine = within(bar()!).getByRole('button', { name: /^combine/i });
+    expect(combine).toBeDisabled();
+    expect(combine).toHaveAccessibleDescription('Some of the picked models cannot be combined.');
+  });
+});
+
+describe('<RunLeaderboard> downloads', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useDownloads.setState({ items: [] });
+    vi.mocked(fetchFile).mockResolvedValue({ blob: new Blob(['x']) });
+    setRun({ id: 'r1', snapshot: { task: 'classification' } });
+    setEnsembleOptions();
+    vi.mocked(experimentsApi.get).mockResolvedValue({ name: 'pipeline-studio:Iris', task: 'classification', target: 'y' } as never);
+    vi.mocked(describeApi.models).mockResolvedValue([]);
+    vi.mocked(describeApi.metrics).mockResolvedValue([]);
+    vi.mocked(pipelineSpecsApi.get).mockResolvedValue({ model_selection: { mode: 'compare' } } as never);
+    setTrials([
+      trial('lr', { metrics: { Accuracy: 0.95 } }),
+      trial('nb', { metrics: { Accuracy: 0.8 } }),
+      trial('broken', { status: 'failed', has_artifact: false, error: 'x' }),
+      trial('old', { has_artifact: false, size_bytes: null, metrics: { Accuracy: 0.1 } }),
+    ]);
+  });
+
+  it('downloads a model that did not win with one click, named by model and run', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Download nb' }));
+    await waitFor(() => expect(saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'nb_run-r1.pkl'));
+    expect(vi.mocked(fetchFile).mock.calls[0]![0]).toBe('/runs/r1/trials/nb/download');
+  });
+
+  it('offers the other formats and marks the ones the server cannot make', async () => {
+    vi.mocked(fetchFile).mockRejectedValueOnce(
+      Object.assign(new Error('no onnx'), { response: { status: 422, data: { detail: 'no onnx' } } }),
+    );
+    renderPage();
+    const menu = await screen.findByRole('button', { name: 'Formats to download nb' });
+    await userEvent.click(menu);
+    await userEvent.click(screen.getByRole('menuitem', { name: /^ONNX/ }));
+    await waitFor(() => expect(useDownloads.getState().items[0]?.status).toBe('error'));
+    expect(vi.mocked(fetchFile).mock.calls[0]![0]).toBe('/runs/r1/trials/nb/export/onnx');
+    await userEvent.click(menu);
+    expect(screen.getByRole('menuitem', { name: /^ONNX/ })).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(screen.getByRole('menuitem', { name: /^Docker/ }));
+    await waitFor(() =>
+      expect(saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'nb_run-r1_docker_kit.zip'),
+    );
+  });
+
+  it('says why a model has no file', async () => {
+    renderPage();
+    const failed = await screen.findByRole('button', { name: 'Download broken' });
+    expect(failed).toBeDisabled();
+    expect(failed).toHaveAccessibleDescription(/training failed/i);
+    expect(screen.getByRole('button', { name: 'Download old' })).toHaveAccessibleDescription(/not stored/i);
+  });
+
+  it('downloads every model, or only the picked ones, as one zip', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Download all models (2)' }));
+    await waitFor(() => expect(saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'Iris_run-r1_models.zip'));
+    expect(vi.mocked(fetchFile).mock.calls[0]![0]).toBe('/runs/r1/models/download');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select nb' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Download selected (1)' }));
+    await waitFor(() => expect(fetchFile).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(fetchFile).mock.calls[1]![0]).toBe('/runs/r1/models/download?trial_id=nb');
+  });
+
+  it('keeps sort, picks and page in the URL', async () => {
+    renderPage('/runs/r1?sort=Accuracy&pick=nb');
+    await screen.findByText('Best model');
+    expect(rowNames()[0]).toContain('old');
+    expect(screen.getByRole('checkbox', { name: 'Select nb' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('explains a failed run and links how it was trained', async () => {
+    setRun({ status: 'failed', error: 'ValueError: boom', snapshot: { task: 'classification' } });
+    renderPage();
+    const note = await screen.findByTestId('run-state-notice');
+    expect(note).toHaveTextContent('This run failed');
+    expect(note).toHaveTextContent('ValueError: boom');
+    expect(within(note).getByRole('link', { name: /how it was trained/i })).toHaveAttribute('href', '/runs/r1?tab=log');
   });
 });

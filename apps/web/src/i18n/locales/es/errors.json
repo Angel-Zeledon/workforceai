@@ -288,6 +288,8 @@
     "project_name_already_exists": "Ya existe un proyecto llamado «{{name}}».",
     "project_not_found": "No se encontró el proyecto.",
     "project_row_missing_for_experiment": "Falta el proyecto de este experimento.",
+    "model_archive_too_large": "Los modelos suman {{size_mb}} MB y el límite por descarga es de {{limit_mb}} MB. Elige menos modelos.",
+    "run_has_no_model_files": "Ninguno de estos modelos tiene un archivo guardado para descargar.",
     "provider_must_be_github_gitlab_gitea_bitbucket": "El proveedor debe ser github, gitlab, gitea o bitbucket.",
     "provider_must_be_one_of_providers": "El proveedor debe ser uno de {{providers}}.",
     "provider_url_are_required": "Faltan el proveedor y la URL.",

@@ -26,6 +26,7 @@ import type {
 } from '@/api/types';
 import { Rocket, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { ModelDownloadButton } from '@/components/ModelDownload';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { OverflowMenu, type MenuEntry } from '@/components/ui/OverflowMenu';
 import { statusLabel } from '@/components/deploy/deploymentStatus';
@@ -346,6 +347,7 @@ export function RegisteredModelDetail() {
               <VersionRow
                 key={v.id}
                 version={v}
+                modelName={model.data?.name ?? 'model'}
                 isCurrent={v.id === model.data?.current_version_id}
                 deployments={deploymentsByVersion.get(v.id) ?? []}
                 onPromote={() => requestPromotion.mutate(v.id)}
@@ -405,6 +407,7 @@ export function RegisteredModelDetail() {
 
 function VersionRow({
   version,
+  modelName,
   isCurrent,
   deployments,
   onPromote,
@@ -416,6 +419,7 @@ function VersionRow({
   disabled,
 }: {
   version: RegisteredModelVersion;
+  modelName: string;
   isCurrent: boolean;
   deployments: Deployment[];
   onPromote: () => void;
@@ -530,20 +534,34 @@ function VersionRow({
           </div>
         )}
       </div>
-      {canWrite && (
-        <div className="shrink-0 flex items-center gap-1">
-          <button
-            type="button"
-            className="btn-secondary text-xs"
-            onClick={onDeploy}
-            disabled={disabled}
-            title={t('modelDetail.deployTitle')}
-          >
-            {t('modelDetail.deploy')}
-          </button>
-          {rowMenu.length > 0 && <OverflowMenu items={rowMenu} />}
-        </div>
-      )}
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+        {/* Every version can be downloaded, not only the current one. */}
+        <ModelDownloadButton
+          compact
+          model={{
+            runId: version.run_id ?? '',
+            trialId: version.trial_id ?? version.id,
+            modelId: `${modelName}_v${version.version}`,
+            name: `${modelName} v${version.version}`,
+            hasArtifact: !!version.run_id && !!version.trial_id && !!version.stored_path,
+            sizeBytes: version.size_bytes,
+          }}
+        />
+        {canWrite && (
+          <>
+            <button
+              type="button"
+              className="btn-secondary text-xs"
+              onClick={onDeploy}
+              disabled={disabled}
+              title={t('modelDetail.deployTitle')}
+            >
+              {t('modelDetail.deploy')}
+            </button>
+            {rowMenu.length > 0 && <OverflowMenu items={rowMenu} />}
+          </>
+        )}
+      </div>
     </li>
   );
 }

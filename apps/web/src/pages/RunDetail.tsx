@@ -3,8 +3,8 @@
  *
  *   Leaderboard  best model, ranked trials, Blend / Stack / Compare picks
  *   Compare      two trials side by side (`&a=<trial>&b=<trial>`)
- *   Log          live progress, worker load, event log, failure diagnosis
- *                and the frozen request snapshot
+ *   Training     (`?tab=log`) how it was trained, live progress, worker load,
+ *                event log, failure diagnosis and the frozen request snapshot
  *   Comments     discussion thread
  *   Forecast     forecast workbench (time-series runs only)
  *
@@ -18,7 +18,8 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
-import { BookMarked, Download, FileText, ListTree, Rocket, RotateCcw } from 'lucide-react';
+import { BookMarked, Download, FileArchive, FileText, ListTree, Rocket, RotateCcw } from 'lucide-react';
+import { modelsZipFilename, modelsZipPath } from '@/api/downloads';
 import { pipelinesApi, runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { Pipeline } from '@/api/types';
@@ -27,9 +28,11 @@ import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog'
 import { Dialog } from '@/components/Dialog';
 import { EventLogDrawer } from '@/components/EventLogDrawer';
 import { FailureDebuggerCard } from '@/components/FailureDebuggerCard';
+import { useModelFormats } from '@/components/ModelDownload';
 import { RunExplainerCard } from '@/components/RunExplainerCard';
 import { RunRunningCard } from '@/components/RunRunningCard';
 import { TrainingChart } from '@/components/TrainingChart';
+import { TrainingSetupCard } from '@/components/TrainingSetupCard';
 import { WorkerLoadCard } from '@/components/WorkerLoadCard';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
 import { Button } from '@/components/ui/Button';
@@ -42,6 +45,7 @@ import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatDateTime, formatDuration, formatInteger } from '@/i18n/format';
 import { displayExperimentName } from '@/nav/routes';
 import { useUrlTab } from '@/nav/useUrlTab';
+import { useDownloads } from '@/state/downloads';
 import { ForecastPanel } from './ForecastWorkbench';
 import { RunLeaderboard } from './RunResults';
 import { TrialComparePanel } from './TrialCompare';
@@ -50,6 +54,7 @@ import {
   forecastSummary,
   isRunPending,
   useRunResults,
+  type RunResultsData,
   type RunTabId,
 } from './useRunResults';
 
@@ -125,6 +130,8 @@ export function RunDetail() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const startDownload = useDownloads((s) => s.start);
+  const modelFormats = useModelFormats();
   const [deployOpen, setDeployOpen] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
 
@@ -220,11 +227,49 @@ export function RunDetail() {
     : !pending && trainAgain
       ? trainAgain
       : undefined;
+  const withFile = items.filter((x) => x.has_artifact);
+  const downloadMenu: HeaderAction | null =
+    withFile.length > 0
+      ? {
+          label: t('actions.download', { ns: 'common' }),
+          icon: Download,
+          menu: [
+            {
+              label: t('downloads.all', { n: withFile.length }),
+              icon: FileArchive,
+              onSelect: () =>
+                void startDownload({
+                  key: `${runId}:zip:all`,
+                  label: t('downloads.allLabel', { count: withFile.length, n: withFile.length }),
+                  path: modelsZipPath(runId),
+                  filename: modelsZipFilename(
+                    experiment.data ? displayExperimentName(experiment.data.name) : null,
+                    runId,
+                  ),
+                  expectedBytes: withFile.reduce((sum, x) => sum + (x.size_bytes ?? 0), 0) || null,
+                }),
+            },
+            ...(best
+              ? [
+                  { type: 'heading' as const, label: t('runPage.downloadBest') },
+                  ...modelFormats({
+                    runId,
+                    trialId: best.id,
+                    modelId: best.model_id,
+                    name: data.nameOf(best),
+                    isBaseline: best.is_baseline,
+                    status: best.status,
+                    hasArtifact: best.has_artifact,
+                    sizeBytes: best.size_bytes,
+                  }),
+                ]
+              : []),
+          ],
+        }
+      : null;
   const secondary: HeaderAction[] = pending
     ? [eventLog]
-    : succeeded && trainAgain
-      ? [trainAgain]
-      : [];
+    : [...(succeeded && trainAgain ? [trainAgain] : []), ...(downloadMenu ? [downloadMenu] : [])];
   const runName = spec.data?.name ?? (experiment.data ? displayExperimentName(experiment.data.name) : null);
   const title = runName
     ? t('runPage.titleNamed', { name: runName, date: formatDateTime(r.started_at ?? r.created_at) })
@@ -236,15 +281,6 @@ export function RunDetail() {
       : []),
     ...(succeeded && best && canEdit
       ? [{ label: t('runPage.registerBest'), icon: BookMarked, onSelect: () => setRegisterOpen(true) }]
-      : []),
-    ...(best?.has_artifact
-      ? [
-          {
-            label: t('runPage.downloadBest'),
-            icon: Download,
-            onSelect: () => void runsApi.trialDownload(runId, best.id, `${best.model_id}.pkl`),
-          },
-        ]
       : []),
     ...(canEdit && pending
       ? [
@@ -301,6 +337,7 @@ export function RunDetail() {
         {tab.value === 'compare' && <TrialComparePanel data={data} />}
         {tab.value === 'log' && (
           <RunLogPanel
+            data={data}
             runId={runId}
             status={r.status}
             error={r.error}
@@ -339,6 +376,7 @@ export function RunDetail() {
 // ─── Log tab ─────────────────────────────────────────────────────
 
 function RunLogPanel({
+  data,
   runId,
   status,
   error,
@@ -346,6 +384,7 @@ function RunLogPanel({
   snapshot,
   onOpenEvents,
 }: {
+  data: RunResultsData;
   runId: string;
   status: string;
   error: string | null;
@@ -369,6 +408,8 @@ function RunLogPanel({
       {pending && (
         <RunRunningCard runId={runId} status={status as 'queued' | 'running'} startedAt={startedAt} />
       )}
+
+      <TrainingSetupCard data={data} />
 
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -5,9 +5,11 @@ import {
   useRef,
   useState,
   type ComponentType,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, MoreHorizontal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, type To } from 'react-router-dom';
@@ -34,6 +36,8 @@ export interface MenuAction {
   destructive?: boolean;
   /** Muted text on the right (a shortcut, a count). */
   hint?: string;
+  /** Tooltip, e.g. why the entry is disabled. */
+  title?: string;
   /** Ask first; `onSelect` runs on confirm. */
   confirm?: MenuConfirm;
 }
@@ -74,7 +78,7 @@ export interface OverflowMenuProps {
   items: readonly MenuEntry[];
   /** Trigger text. Without it the trigger is an icon-only "..." button. */
   label?: string;
-  /** Icon before the trigger text. */
+  /** Icon before the trigger text; without a label it replaces "...". */
   icon?: ComponentType<{ className?: string }>;
   /** Trigger style when it has a label. */
   variant?: ButtonVariant;
@@ -82,7 +86,29 @@ export interface OverflowMenuProps {
   'aria-label'?: string;
   /** Menu edge aligned with the trigger. */
   align?: 'start' | 'end';
+  /** Menu above everything (fixed): for triggers inside a scrolling table. */
+  floating?: boolean;
+  /** Smaller icon-only trigger (table rows). */
+  small?: boolean;
   className?: string;
+}
+
+/** Room a floating menu wants below its trigger before it opens upwards. */
+const FLOATING_ROOM = 320;
+
+function floatingStyle(trigger: DOMRect, align: 'start' | 'end'): CSSProperties {
+  const below = window.innerHeight - trigger.bottom;
+  const up = below < FLOATING_ROOM && trigger.top > below;
+  return {
+    position: 'fixed',
+    ...(up
+      ? { bottom: window.innerHeight - trigger.top + 6, maxHeight: trigger.top - 16 }
+      : { top: trigger.bottom + 6, maxHeight: below - 16 }),
+    ...(align === 'end'
+      ? { right: Math.max(8, window.innerWidth - trigger.right) }
+      : { left: Math.max(8, trigger.left) }),
+    overflowY: 'auto',
+  };
 }
 
 /**
@@ -98,11 +124,14 @@ export function OverflowMenu({
   variant = 'secondary',
   'aria-label': ariaLabel,
   align = 'end',
+  floating = false,
+  small = false,
   className = '',
 }: OverflowMenuProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState<MenuAction | null>(null);
+  const [place, setPlace] = useState<CSSProperties | undefined>(undefined);
   const uid = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -116,7 +145,7 @@ export function OverflowMenu({
   useEffect(() => {
     if (!open) return;
     const target = initialFocus.current === 'first' ? enabled[0] : enabled[enabled.length - 1];
-    if (target !== undefined) itemRefs.current[target]?.focus();
+    if (target !== undefined) focusItem(itemRefs.current[target]);
     else menuRef.current?.focus();
     // Only on open: later item changes must not steal focus.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -133,6 +162,22 @@ export function OverflowMenu({
     return () => document.removeEventListener('mousedown', onDown);
   }, [open]);
 
+  // A fixed menu does not follow its trigger: scrolling anything else closes it.
+  useEffect(() => {
+    if (!open || !floating) return;
+    const onScroll = (e: Event) => {
+      if (menuRef.current?.contains(e.target as Node)) return;
+      setOpen(false);
+    };
+    const onResize = () => setOpen(false);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [open, floating]);
+
   if (actions.length === 0) return null;
 
   const close = (refocus: boolean) => {
@@ -142,6 +187,9 @@ export function OverflowMenu({
 
   const openAt = (where: 'first' | 'last') => {
     initialFocus.current = where;
+    if (floating && triggerRef.current) {
+      setPlace(floatingStyle(triggerRef.current.getBoundingClientRect(), align));
+    }
     setOpen(true);
   };
 
@@ -186,6 +234,7 @@ export function OverflowMenu({
     e.preventDefault();
     itemRefs.current[next]?.focus();
   };
+  const focusItem = (el: HTMLElement | null | undefined) => el?.focus({ preventScroll: floating });
 
   const activate = (a: MenuAction) => {
     if (a.disabled) return;
@@ -225,6 +274,7 @@ export function OverflowMenu({
           key={i}
           ref={ref}
           to={a.to}
+          title={a.title}
           role="menuitem"
           tabIndex={-1}
           className={itemClass(a)}
@@ -248,6 +298,7 @@ export function OverflowMenu({
         key={i}
         ref={ref}
         type="button"
+        title={a.title}
         role="menuitem"
         tabIndex={-1}
         aria-disabled={a.disabled || undefined}
@@ -262,6 +313,7 @@ export function OverflowMenu({
   const triggerId = `${uid}-trigger`;
   const menuId = `${uid}-menu`;
   const confirm = confirming?.confirm;
+  const inLayer = (menu: ReactNode) => (floating ? createPortal(menu, document.body) : menu);
 
   return (
     <div className={`relative inline-flex ${className}`}>
@@ -273,7 +325,11 @@ export function OverflowMenu({
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-label={label ? undefined : (ariaLabel ?? t('core.moreActions', { ns: 'nav' }))}
-        className={label ? buttonClass(variant) : buttonClass('secondary', 'h-[34px] w-[34px] !px-0')}
+        className={
+          label
+            ? buttonClass(variant)
+            : buttonClass('secondary', small ? 'h-[28px] w-[26px] !px-0 !py-0' : 'h-[34px] w-[34px] !px-0')
+        }
         onClick={() => (open ? setOpen(false) : openAt('first'))}
         onKeyDown={onTriggerKeyDown}
       >
@@ -283,11 +339,13 @@ export function OverflowMenu({
             {label}
             <ChevronDown aria-hidden className="h-4 w-4 shrink-0 opacity-70" />
           </>
+        ) : Icon ? (
+          <Icon className="h-4 w-4" />
         ) : (
           <MoreHorizontal aria-hidden className="h-4 w-4" />
         )}
       </button>
-      {open ? (
+      {open ? inLayer(
         <div
           ref={menuRef}
           id={menuId}
@@ -295,8 +353,9 @@ export function OverflowMenu({
           aria-labelledby={triggerId}
           tabIndex={-1}
           onKeyDown={onMenuKeyDown}
-          className={`absolute top-full z-40 mt-1.5 min-w-[220px] max-w-[calc(100vw-2rem)] rounded-xl border border-[#ececef] bg-white p-1.5 shadow-lg focus:outline-none dark:border-ink-800 dark:bg-ink-900 ${
-            align === 'end' ? 'right-0' : 'left-0'
+          style={floating ? place : undefined}
+          className={`z-40 min-w-[220px] max-w-[calc(100vw-2rem)] rounded-xl border border-[#ececef] bg-white p-1.5 shadow-lg focus:outline-none dark:border-ink-800 dark:bg-ink-900 ${
+            floating ? '' : `absolute top-full mt-1.5 max-h-[70vh] overflow-y-auto ${align === 'end' ? 'right-0' : 'left-0'}`
           }`}
         >
           {sections.map((s, si) => {
@@ -322,7 +381,7 @@ export function OverflowMenu({
               </div>
             );
           })}
-        </div>
+        </div>,
       ) : null}
       {confirm ? (
         <Dialog

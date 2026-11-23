@@ -1023,7 +1023,14 @@ def export_trial(
             "trial has no stored pipeline (older runs predate trial-level artifacts)",
         )
 
-    ctx = build_export_context(r, t, db)
+    try:
+        ctx = build_export_context(r, t, db)
+    except FileNotFoundError as exc:
+        raise ApiError(
+            status.HTTP_410_GONE,
+            "trial_pipeline_file_no_longer_exists_on",
+            "trial pipeline file no longer exists on disk",
+        ) from exc
 
     if export_format == "python_script":
         from pycaret_server.exports import python_script

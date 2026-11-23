@@ -20,15 +20,14 @@
  *   from the trial pickle. No promote required.
  * - Artifact: file metadata + sha256 + on-disk path.
  *
- * Download is fetched via axios (responseType: 'blob') so the auth
- * interceptor attaches the bearer token; a plain `<a download>` skips
+ * Download (`ModelDownloadButton`) is fetched with the bearer token and goes
+ * on in the shell's tray; a plain `<a download>` skips
  * headers and 401s.
  */
 
 import {
   ArrowRight,
   Check,
-  Download,
   FileText,
   GitCompare,
   Rocket,
@@ -59,6 +58,7 @@ import {
   TuneDialog,
 } from '@/components/TrialActionDialog';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
+import { ModelDownloadButton } from '@/components/ModelDownload';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
 import { EventLogDrawer } from '@/components/EventLogDrawer';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
@@ -316,19 +316,6 @@ export function TrialDetail() {
     },
   });
 
-  // ─── download via blob (auth-bearing) ──────────────────────────
-  const download = useMutation({
-    mutationFn: async () => {
-      const t = trial.data;
-      if (!t) return;
-      // Matches the server's Content-Disposition: the baseline downloads as
-      // baseline.pkl so it never shares a name with a user-selected dummy.
-      const stem = t.is_baseline ? 'baseline' : t.model_id || 'trial';
-      const safe = stem.replace(/[^a-zA-Z0-9._-]/g, '_');
-      await runsApi.trialDownload(runId, trialId, `${safe}.pkl`);
-    },
-  });
-
   // "vs Best" deltas — best is the trial flagged is_best, not just
   // rank 1, since leaderboard order can disagree in edge cases.
   // MUST be called above any early returns to satisfy hooks rules.
@@ -390,6 +377,19 @@ export function TrialDetail() {
           </span>
         }
         meta={<span className="font-mono">{td.model_id}</span>}
+        actions={
+          <ModelDownloadButton
+            model={{
+              runId,
+              trialId,
+              modelId: td.model_id,
+              name: friendlyName || td.model_id,
+              isBaseline: td.is_baseline,
+              hasArtifact: td.has_artifact,
+              sizeBytes: td.size_bytes,
+            }}
+          />
+        }
         primary={
           !canEdit
             ? undefined
@@ -435,13 +435,6 @@ export function TrialDetail() {
             : []),
         ]}
         overflow={[
-          {
-            label: download.isPending ? t('trialDetail.downloading') : t('trialDetail.download'),
-            icon: Download,
-            hint: !td.has_artifact ? t('trialDetail.noArtifact') : undefined,
-            disabled: !td.has_artifact || download.isPending,
-            onSelect: () => download.mutate(),
-          },
           {
             label: t('trialDetail.exportCard'),
             icon: FileText,
@@ -504,11 +497,6 @@ export function TrialDetail() {
       {unpromote.error && (
           <p className="mt-2 text-xs text-danger-700 dark:text-danger-400">
             {t('trialDetail.withdrawError', { error: errorMessage(unpromote.error) })}
-          </p>
-        )}
-        {download.error && (
-          <p className="mt-2 text-xs text-danger-700 dark:text-danger-400">
-            {t('trialDetail.downloadError', { error: errorMessage(download.error) })}
           </p>
         )}
 

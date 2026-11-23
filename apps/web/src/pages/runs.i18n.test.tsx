@@ -159,7 +159,7 @@ describe('no raw literals: run pages', () => {
     await screen.findByText(pseudo('succeeded'));
     await screen.findByText(/No trial from this run has been promoted yet/);
     expectNoRawLiterals(document.body, { allow: ['r1', 'House prices', ...FORMATTED] });
-    await userEvent.click(screen.getByRole('tab', { name: pseudo('Log') }));
+    await userEvent.click(screen.getByRole('tab', { name: pseudo('Training') }));
     await screen.findByText(pseudo('Frozen copy of every parameter the engine received when this run was submitted. Use it to reproduce the result.'));
     expectNoRawLiterals(document.body, {
       allow: ['r1', 'House prices', 'task', 'regression', 'fold', '5', ...FORMATTED],

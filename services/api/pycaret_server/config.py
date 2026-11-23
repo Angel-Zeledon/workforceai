@@ -331,6 +331,8 @@ class Settings(BaseSettings):
     # and batch inputs are refused before parsing when they would expand
     # past it, so a small upload cannot exhaust memory.
     upload_max_decompressed_bytes: int = Field(default=1024**3, ge=1)
+    # Model files one "download all models" archive may add up to.
+    model_archive_max_bytes: int = Field(default=2 * 1024**3, ge=1)
     # Entries a zip container (an .xlsx workbook) may declare: a 64 MB zip
     # can hold about a million, which costs memory in the directory read.
     upload_max_zip_entries: int = Field(default=10_000, ge=1)

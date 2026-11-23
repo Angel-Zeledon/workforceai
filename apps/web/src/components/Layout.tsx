@@ -38,6 +38,7 @@ import { parentCrumb, sectionHref } from '@/nav/resolve';
 import { MAIN_NAV, MOBILE_TAB_SECTIONS, SETTINGS_NAV, type NavItemDef, type NavLevel, type NavSection } from '@/nav/routes';
 import { requestProjectPicker, resolveNavTarget } from '@/nav/stableNav';
 import { useNavContext } from '@/nav/useNavContext';
+import { DownloadTray } from '@/components/DownloadTray';
 import { FlowBar, FlowBarPlaceholder } from '@/components/FlowBar';
 import { useTrackFlow } from '@/hooks/useTrackFlow';
 import {
@@ -332,6 +333,7 @@ export function Layout() {
           workspaceName={workspaceName}
           projectName={projectName}
         />
+        <DownloadTray />
         <AIAdvisorWidget />
       </div>
     </BreadcrumbHost>
