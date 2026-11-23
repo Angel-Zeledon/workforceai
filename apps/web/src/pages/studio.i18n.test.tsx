@@ -334,7 +334,7 @@ describe('no raw literals: Pipeline Studio editor', () => {
   it('missing spec', async () => {
     api.getSpec.mockRejectedValue(new Error(''));
     renderPseudo(editor());
-    expect(await screen.findByText(pseudo('Pipeline not found.'))).toBeInTheDocument();
+    expect(await screen.findByText(pseudo('Something went wrong.'))).toBeInTheDocument();
     expectNoRawLiterals();
   });
 });
@@ -347,7 +347,7 @@ describe('no raw literals: Pipeline Studio list', () => {
     expect(await screen.findByText(pseudo('No templates yet. Use "Save as template" on a pipeline above to reuse its steps and model selection.'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: DATA });
     await user.click(screen.getByRole('button', { name: pseudo('Create your first pipeline') }));
-    expect(await screen.findByText(pseudo('No CSV data sources in this workspace yet — upload one first.'))).toBeInTheDocument();
+    expect(await screen.findByText(pseudo('No data sources in this workspace yet — upload one first.'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: DATA });
   });
 

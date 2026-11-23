@@ -264,7 +264,7 @@ describe('<ColumnBoard>', () => {
     const user = setup([step('b', 'standard_scaler', ['age', 'fare'])]);
     await user.click(choose('age'));
     expect(option(/^Standardise/)).toHaveAttribute('aria-pressed', 'true');
-    expect(option(/^Scale from 0 to 1/)).toHaveTextContent('Takes the place of: Standardise');
+    expect(within(picker()).getByRole('group', { name: /^Scale numbers/ })).toHaveTextContent('Replaces: Standardise');
     await user.click(option(/^Scale from 0 to 1/));
     expect(brief()).toEqual(['standard_scaler(fare)', 'minmax_scaler(age)']);
     expect(onUndo).toHaveBeenCalledWith('Scale from 0 to 1 took the place of Standardise on age.');

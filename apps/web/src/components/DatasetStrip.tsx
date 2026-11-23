@@ -28,7 +28,7 @@ export function DatasetStrip({
   return (
     <div
       data-testid="dataset-strip"
-      className="flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-[12px] border border-[#ececef] bg-white px-3.5 py-2.5 text-[13px] text-ink-600 dark:border-ink-800 dark:bg-ink-900 dark:text-ink-300"
+      className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[12px] border border-[#ececef] bg-white px-3.5 py-2.5 text-[13px] text-ink-600 dark:border-ink-800 dark:bg-ink-900 dark:text-ink-300"
     >
       <span className="flex min-w-0 items-center gap-2">
         <Database size={15} aria-hidden className="shrink-0 text-ink-500 dark:text-ink-400" />

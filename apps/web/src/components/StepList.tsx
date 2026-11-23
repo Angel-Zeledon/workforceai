@@ -215,7 +215,7 @@ export function StepList({
                 </button>
                 <OverflowMenu
                   aria-label={t('stepList.menu', { index: index + 1 })}
-                  className="shrink-0 pr-1 pt-1.5"
+                  className="shrink-0 pr-1 pt-1.5 [&>button]:!border-transparent [&>button]:!bg-transparent"
                   items={[
                     {
                       label: t('stepList.earlier'),

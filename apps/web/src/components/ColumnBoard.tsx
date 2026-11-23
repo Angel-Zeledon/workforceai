@@ -279,8 +279,8 @@ export function ColumnBoard({
 
   return (
     <section ref={rootRef} aria-labelledby={`${uid}-title`} className="min-w-0" data-testid="column-board">
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0 max-w-[60ch]">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-72">
           <h2
             id={`${uid}-title`}
             tabIndex={-1}
@@ -403,8 +403,8 @@ export function ColumnBoard({
         <table className="block w-full md:table md:table-fixed" aria-label={t('board.tableAria')}>
           <colgroup className="hidden md:table-column-group">
             <col className="w-[40px]" />
-            <col className="w-[27%]" />
-            <col className="w-[27%]" />
+            <col className="w-[26%]" />
+            <col className="w-[23%]" />
             <col />
           </colgroup>
           <thead className="hidden md:table-header-group">
@@ -642,15 +642,12 @@ function RowGroup({
               <span className="text-ink-500 dark:text-ink-400">{t('board.noSample')}</span>
             )}
           </p>
-          <p className="mt-0.5 text-[12px] text-ink-500 dark:text-ink-400">
-            {t('board.distinct', { count: c.unique, formatted: formatInteger(c.unique) })}
-            {' · '}
-            {c.missing_pct > 0 ? (
+          <p className="mt-0.5 flex flex-wrap gap-x-2 text-[12px] text-ink-500 dark:text-ink-400">
+            <span>{t('board.distinct', { count: c.unique, formatted: formatInteger(c.unique) })}</span>
+            {c.missing_pct > 0 && (
               <span className="font-medium text-warn-700 dark:text-warn-400">
                 {t('board.missing', { pct: formatPercent(c.missing_pct, c.missing_pct < 0.01 ? 1 : 0) })}
               </span>
-            ) : (
-              t('board.noMissing')
             )}
           </p>
         </td>
@@ -727,18 +724,20 @@ function RowGroup({
                     <span>
                       {t('board.suggested')} <span className="font-medium">{name}</span>
                     </span>
-                    <button
-                      type="button"
-                      disabled={disabled || !card}
-                      aria-label={t('board.applyAria', { op: name, name: row.name })}
-                      onClick={() => onSuggestion(rec)}
-                      className="rounded-[6px] px-1.5 py-0.5 font-semibold text-accent-700 hover:bg-accent-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 disabled:opacity-50 dark:text-accent-300 dark:hover:bg-accent-500/10"
-                    >
-                      {t('board.apply')}
-                    </button>
-                    <InfoTooltip label={t('board.whyAria', { op: name })}>
-                      {recommendationReasonText(rec, tRuns)}
-                    </InfoTooltip>
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      <button
+                        type="button"
+                        disabled={disabled || !card}
+                        aria-label={t('board.applyAria', { op: name, name: row.name })}
+                        onClick={() => onSuggestion(rec)}
+                        className="rounded-[6px] px-1.5 py-0.5 font-semibold text-accent-700 hover:bg-accent-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 disabled:opacity-50 dark:text-accent-300 dark:hover:bg-accent-500/10"
+                      >
+                        {t('board.apply')}
+                      </button>
+                      <InfoTooltip label={t('board.whyAria', { op: name })}>
+                        {recommendationReasonText(rec, tRuns)}
+                      </InfoTooltip>
+                    </span>
                   </p>
                 );
               })}

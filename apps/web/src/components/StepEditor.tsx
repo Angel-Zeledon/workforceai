@@ -508,7 +508,7 @@ function ColumnCheck({
       <input
         id={id}
         type="checkbox"
-        className="mt-1 h-4 w-4 shrink-0 accent-accent-600"
+        className="mt-1 h-4 w-4 shrink-0 accent-accent-600 dark:[color-scheme:dark]"
         checked={checked}
         disabled={disabled}
         aria-describedby={reason ? `${id}-why` : undefined}

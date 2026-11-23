@@ -63,7 +63,7 @@ import {
 import { PipelineStudioRunStatus } from '@/components/PipelineStudioRunStatus';
 import { RecommendationsPanel } from '@/components/RecommendationsPanel';
 import { ReviewStage } from '@/components/ReviewStage';
-import { StageList, StageNav, StageTabs, useShellTop } from '@/components/StageBar';
+import { StageList, StageNav, StageTabs } from '@/components/StageBar';
 import {
   stageFromParam,
   type StageInfo,
@@ -79,6 +79,7 @@ import { TrainingOverlay } from '@/components/TrainingOverlay';
 import { UndoToast } from '@/components/UndoToast';
 import { useOpText } from '@/components/useOpText';
 import { useProblemText } from '@/components/useProblemText';
+import { useShellTop } from '@/components/useShellTop';
 import { groupColumnCandidates } from '@/components/ValidationSettings.helpers';
 import { PageHeader, type HeaderAction } from '@/components/ui/PageHeader';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -167,7 +168,9 @@ export function PipelineStudio() {
   const [modelSelection, setModelSelection] = useState<ModelSelection>({ mode: 'single' });
   /** Steps being edited as a whole, not saved into `steps` yet. */
   const [drafts, setDrafts] = useState<Record<string, PipelineSpecStep>>({});
-  const [undo, setUndo] = useState<{ message: string; steps: PipelineSpecStep[] } | null>(null);
+  const [undo, setUndo] = useState<{ id: string; message: string; steps: PipelineSpecStep[] } | null>(
+    null,
+  );
   const [newColumns, setNewColumns] = useState<Record<string, string[]>>({});
   const [validation, setValidation] = useState<PipelineSpecValidateResponse | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -281,7 +284,7 @@ export function PipelineStudio() {
   // ── Changing the steps ───────────────────────────────────────────
 
   function changeSteps(next: PipelineSpecStep[], undoMessage?: string) {
-    setUndo(undoMessage ? { message: undoMessage, steps } : null);
+    setUndo(undoMessage ? { id: newStepId(), message: undoMessage, steps } : null);
     setSteps(next);
     setValidation(null);
     // A draft of a step that just changed elsewhere would undo that change.
@@ -645,7 +648,7 @@ export function PipelineStudio() {
     <div
       ref={rootRef}
       style={{ '--shell-top': `${shellTop}px` } as CSSProperties}
-      className="flex scroll-mt-[calc(var(--shell-top)+16px)] flex-col gap-4 [--pipe-top:calc(var(--shell-top)+45px)] xl:[--pipe-top:var(--shell-top)]"
+      className="flex pb-14 scroll-mt-[calc(var(--shell-top)+16px)] flex-col gap-4 [--pipe-top:calc(var(--shell-top)+45px)] xl:[--pipe-top:var(--shell-top)]"
     >
       <header className="space-y-2">
         <PageHeader
@@ -979,6 +982,7 @@ export function PipelineStudio() {
 
       {undo && (
         <UndoToast
+          key={undo.id}
           message={undo.message}
           onUndo={() => {
             setSteps(undo.steps);

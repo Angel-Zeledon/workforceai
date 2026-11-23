@@ -17,15 +17,15 @@ export function UndoToast({ message, onUndo, onDismiss }: UndoToastProps) {
   useEffect(() => {
     const timer = setTimeout(onDismiss, VISIBLE_MS);
     return () => clearTimeout(timer);
-    // One timer per message, not per render of the parent.
+    // One timer per notice (the parent keys it), not per render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [message]);
+  }, []);
 
   return (
     <div
       role="status"
       data-testid="undo-toast"
-      className="fixed inset-x-4 bottom-[84px] z-30 mx-auto flex w-fit max-w-[calc(100vw-2rem)] items-center gap-3 rounded-[12px] bg-ink-900 py-2 pl-4 pr-2 text-[13px] text-white shadow-lg dark:bg-ink-100 dark:text-ink-900 md:bottom-6"
+      className="fixed inset-x-4 bottom-[140px] z-30 mx-auto flex w-fit max-w-[calc(100vw-2rem)] items-center gap-3 rounded-[12px] bg-ink-900 py-2 pl-4 pr-2 text-[13px] text-white shadow-lg dark:bg-ink-100 dark:text-ink-900 md:bottom-6"
     >
       <span className="min-w-0">{message}</span>
       <button

@@ -74,6 +74,12 @@ export function OperationPicker({
     all[to]!.focus();
   }
 
+  /** What picking any of these would take the place of, said once per group. */
+  function swapNote(list: OperationOption[]): string | undefined {
+    const swapped = list.find((o) => o.replaces)?.replaces;
+    return swapped ? t('picker.replaces', { op: text.name(swapped.step) }) : undefined;
+  }
+
   const optionButton = (o: OperationOption, star = false) => (
     <OptionButton
       key={o.key}
@@ -81,12 +87,11 @@ export function OperationPicker({
       what={text.what({ type: o.type, params: o.preset })}
       active={o.applied}
       star={star}
-      notes={[
-        o.replaces ? t('picker.replaces', { op: text.name(o.replaces.step) }) : null,
+      note={
         total > 1 && o.columns.length < total
           ? t('picker.partial', { count: o.columns.length, total })
-          : null,
-      ]}
+          : null
+      }
       onClick={() => (o.applied ? onClose() : onPick(o))}
     />
   );
@@ -126,18 +131,17 @@ export function OperationPicker({
         </Group>
       )}
       {onNone && (
-        <Group label={t('board.noChanges')}>
+        <div className="mt-3">
           <OptionButton
             name={t('board.noChanges')}
             what={t('board.noChangesWhat')}
             active={noneActive}
-            notes={[]}
             onClick={onNone}
           />
-        </Group>
+        </div>
       )}
       {groups.map(([group, list]) => (
-        <Group key={group} label={t(`picker.groups.${group}`)}>
+        <Group key={group} label={t(`picker.groups.${group}`)} note={swapNote(list)}>
           {list.map((o) => optionButton(o))}
         </Group>
       ))}
@@ -158,10 +162,12 @@ export function OperationPicker({
 
 function Group({
   label,
+  note,
   star,
   children,
 }: {
   label: string;
+  note?: string;
   star?: boolean;
   children: ReactNode;
 }) {
@@ -176,6 +182,7 @@ function Group({
       >
         {star && <Lightbulb size={13} aria-hidden />}
         {label}
+        {note && <span className="font-normal text-ink-500 dark:text-ink-400">{note}</span>}
       </p>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 2xl:grid-cols-3">{children}</div>
     </div>
@@ -187,14 +194,14 @@ function OptionButton({
   what,
   active,
   star,
-  notes,
+  note,
   onClick,
 }: {
   name: string;
   what: string;
   active: boolean;
   star?: boolean;
-  notes: Array<string | null>;
+  note?: string | null;
   onClick: () => void;
 }) {
   const { t } = useTranslation('studio');
@@ -217,14 +224,11 @@ function OptionButton({
         <span className="mt-0.5 block text-[12px] leading-snug text-ink-500 dark:text-ink-400">
           {what}
         </span>
-        {notes.filter(Boolean).map((n) => (
-          <span
-            key={n}
-            className="mt-1 block text-[12px] leading-snug text-accent-700 dark:text-accent-300"
-          >
-            {n}
+        {note && (
+          <span className="mt-1 block text-[12px] leading-snug text-accent-700 dark:text-accent-300">
+            {note}
           </span>
-        ))}
+        )}
       </span>
       {active && (
         <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium text-accent-700 dark:text-accent-300">

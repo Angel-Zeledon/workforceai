@@ -178,7 +178,10 @@ export function RecommendationsPanel({
   );
 
   return (
-    <Card header={header} className={className}>
+    <Card
+      header={header}
+      className={`${className} ${open ? '' : '[&>[data-slot=body]]:hidden'}`}
+    >
       <div data-testid="recommendations-panel" id={bodyId} hidden={!open}>
         <div>
           {changeDismissals.error && (

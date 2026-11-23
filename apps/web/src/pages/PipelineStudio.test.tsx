@@ -335,7 +335,7 @@ describe('<PipelineStudio>', () => {
     render(wrap());
     expect(await screen.findByText('iris.csv')).toBeInTheDocument();
     expect(screen.getByTestId('dataset-strip')).toHaveTextContent('150 rows · 3 cols');
-    expect(screen.getByTestId('dataset-strip')).toHaveTextContent('The models predict target');
+    expect(screen.getByTestId('dataset-strip')).toHaveTextContent('Predicts target');
     expect(screen.getByRole('link', { name: 'Explore the data' })).toHaveAttribute(
       'href',
       '/workspaces/ws-1/datasets/src-1/profile',
