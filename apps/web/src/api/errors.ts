@@ -100,6 +100,19 @@ function interpolable(params: Record<string, unknown>): Record<string, unknown> 
   return out;
 }
 
+/**
+ * The catalogue sentence for a server `code` and its `params`, or `null` when
+ * this build has no string for it. Used where a code arrives outside an HTTP
+ * error, e.g. on a failed batch job's `error_details`.
+ */
+export function localizeCode(code: string | undefined, params: unknown): string | null {
+  if (!code || !i18n.exists(`errors:codes.${code}`)) return null;
+  return i18n.t(
+    `errors:codes.${code}` as 'errors:status.default',
+    interpolable(isRecord(params) ? params : {}),
+  );
+}
+
 /** Generic sentence for an HTTP status (or the catch-all). */
 function statusMessage(status: number | undefined): string {
   const key = status !== undefined && i18n.exists(`errors:status.${status}`) ? String(status) : 'default';
