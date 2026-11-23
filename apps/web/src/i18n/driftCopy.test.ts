@@ -30,3 +30,25 @@ describe("drift reports copy matches the engine", () => {
     }
   });
 });
+
+describe("retrain and drift reason codes have en and es strings", () => {
+  const placeholders = (s: string) => [...s.matchAll(/{{\s*(\w+)\s*}}/g)].map((m) => m[1]).sort();
+  for (const group of ["retrain", "alerts"] as const) {
+    it(`${group}.reasons keys match with the same params and are non-empty`, () => {
+      const e = (en as Record<string, any>)[group].reasons as Record<string, string>;
+      const s = (es as Record<string, any>)[group].reasons as Record<string, string>;
+      expect(Object.keys(s).sort()).toEqual(Object.keys(e).sort());
+      expect(Object.keys(e).length).toBeGreaterThan(0);
+      for (const k of Object.keys(e)) {
+        expect(e[k].trim(), `${group}.${k} en`).not.toBe("");
+        expect(s[k].trim(), `${group}.${k} es`).not.toBe("");
+        expect(placeholders(s[k]), `${group}.${k} params`).toEqual(placeholders(e[k]));
+      }
+    });
+  }
+  it("translates retrain run statuses", () => {
+    for (const m of [en, es] as any[]) {
+      expect(Object.keys(m.retrain.runStatus).sort()).toEqual(["cancelled", "failed"]);
+    }
+  });
+});

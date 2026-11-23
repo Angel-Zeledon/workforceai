@@ -252,7 +252,7 @@ describe('no raw literals', () => {
     await user.click(screen.getByRole('button', { name: pseudo('Send request') }));
     expect(await screen.findByText(pseudo('Response'))).toBeInTheDocument();
     // The JSON payload in the request box and the request id are data.
-    const allow = ['https://studio.test/api/v1/deployments/churn-prod/predict', 'Acme', 'age', 'income', 'customers.csv', 'march.csv', 'april.csv', 'churn-prod', 'churn-pipeline', 'd1', 'ws-1', 'p1', 'yes', 'req-abcdefgh-9999', /^\[[\s\S]*\]$/, DATE];
+    const allow = ['https://studio.test/api/v1/deployments/churn-prod/predict', 'Acme', 'age', 'income', 'customers.csv', 'march.csv', 'april.csv', 'churn-prod', 'churn-pipeline', 'd1', 'ws-1', 'p1', 'yes', 'req-abcdefgh-9999', /^\[[\s\S]*\]$/, /^curl -X POST [\s\S]*/, DATE];
     expectNoRawLiterals(document.body, { allow });
 
     await user.click(screen.getByRole('tab', { name: pseudo('Versions') }));

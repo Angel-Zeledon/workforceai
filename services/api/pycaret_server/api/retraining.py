@@ -34,6 +34,7 @@ from pycaret_server.db import (
 from pycaret_server.errors import ApiError
 from pycaret_server.retraining import (
     DEFAULT_TIMEOUT_HOURS,
+    classify_decision_reason,
     current_model_metrics,
     current_pipeline,
     deployment_task,
@@ -246,6 +247,7 @@ def _serialise_decision(db: Session, d: RetrainDecision) -> dict[str, Any]:
     prev = db.get(Pipeline, d.previous_pipeline_id) if d.previous_pipeline_id else None
     new = db.get(Pipeline, d.new_pipeline_id) if d.new_pipeline_id else None
     cand = db.get(Trial, d.candidate_trial_id) if d.candidate_trial_id else None
+    reason_code, reason_params = classify_decision_reason(d.reason)
     return {
         "id": d.id,
         "deployment_id": d.deployment_id,
@@ -269,6 +271,8 @@ def _serialise_decision(db: Session, d: RetrainDecision) -> dict[str, Any]:
         "dataset_id": d.dataset_id,
         "dataset_version": d.dataset_version,
         "reason": d.reason,
+        "reason_code": reason_code,
+        "reason_params": reason_params,
         "created_at": _iso(d.created_at),
         "decided_at": _iso(d.decided_at),
     }

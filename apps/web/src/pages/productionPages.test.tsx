@@ -115,6 +115,19 @@ describe('production pages (Studio v2 restyle)', () => {
     expect(screen.getByRole('list', { name: 'Deployments' })).toBeInTheDocument();
   });
 
+  it('Deployments: the search box filters by endpoint and says when nothing matches', async () => {
+    const user = userEvent.setup();
+    renderAt(<Deployments />, '/workspaces/ws-1/deployments', '/workspaces/:wsId/deployments');
+    await screen.findByRole('table');
+    const box = screen.getByRole('searchbox');
+    await user.type(box, 'zzz-nothing');
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByText(/zzz-nothing/)).toBeInTheDocument();
+    await user.clear(box);
+    await user.type(box, 'churn');
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
+
   it('Deployments: the Health tab (?tab=health) hosts the monitoring and drift bodies', async () => {
     renderAt(<Deployments />, '/workspaces/ws-1/deployments?tab=health', '/workspaces/:wsId/deployments');
     expect(await screen.findByText('Alert rules')).toBeInTheDocument();

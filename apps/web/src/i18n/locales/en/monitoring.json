@@ -76,11 +76,45 @@
     "deploymentOptional": "Deployment (optional)",
     "allDeployments": "All deployments",
     "destinationLabel": "Destination",
-    "destinationConfigLabel": "Destination config (JSON)",
-    "configInvalid": "Destination config is not valid JSON.",
     "saving": "Saving...",
     "chartSummary_one": "{{metric}} over the last hour: {{count}} point, value {{last}}.",
-    "chartSummary_other": "{{metric}} over the last hour: {{count}} points, from {{min}} to {{max}}, latest {{last}}."
+    "chartSummary_other": "{{metric}} over the last hour: {{count}} points, from {{min}} to {{max}}, latest {{last}}.",
+    "deleteTitle": "Delete alert rule?",
+    "deleting": "Deleting…",
+    "deliveryFailed": "The last notification could not be delivered (technical details)",
+    "thresholdInvalid": "The threshold must be a number.",
+    "windowInvalid": "The window must be a whole number of seconds above 0.",
+    "destinationInvalid": {
+      "slack": "Enter the Slack webhook URL (it must start with http:// or https://).",
+      "webhook": "Enter the webhook URL (it must start with http:// or https://).",
+      "email": "Enter one or more valid email addresses, separated by commas."
+    },
+    "destinationValueLabel": {
+      "slack": "Slack webhook URL",
+      "webhook": "Webhook URL",
+      "email": "Email addresses"
+    },
+    "destinationPlaceholder": {
+      "slack": "https://hooks.slack.com/services/...",
+      "webhook": "https://example.com/alerts",
+      "email": "ana@example.com, luis@example.com"
+    },
+    "help": {
+      "metricAria": "About the metric",
+      "metric": "What is measured. Latency and error rate come from the deployment's predictions; drift score comes from its drift checks. You can type any metric key the API records.",
+      "comparatorAria": "About the condition",
+      "comparator": "The rule fires when the metric compares to the threshold this way, for example greater than 500.",
+      "thresholdAria": "About the threshold",
+      "threshold": "The value the metric is compared with, in the metric's own unit (milliseconds for latency, 0 to 1 for error rate).",
+      "windowAria": "About the window",
+      "window": "How far back the metric is measured, in seconds. 300 means the last 5 minutes. A longer window smooths out spikes but reacts later.",
+      "destinationAria": "About the destination",
+      "destinationValue": {
+        "slack": "Create an incoming webhook in your Slack workspace and paste its URL. mlflow posts a message to that channel when the rule fires.",
+        "webhook": "mlflow sends a JSON POST to this URL when the rule fires.",
+        "email": "Everyone listed gets an email when the rule fires. Separate addresses with commas."
+      }
+    }
   },
   "dashboard": {
     "title": "Drift monitoring",
@@ -234,7 +268,13 @@
     "breachedAria": "Features over threshold",
     "more": "+{{n}} more",
     "firstSeen": "First seen {{first}} · Last seen {{last}}",
-    "resolvedAt": "Resolved {{date}}"
+    "resolvedAt": "Resolved {{date}}",
+    "reasons": {
+      "drift_not_enough_logs": "Not enough logged predictions since this model went live: {{total}} of {{needed}} needed with one-row requests ({{min_samples}} values per feature on each side). Nothing was recorded.",
+      "drift_no_monitorable_feature": "No feature can be scored: {{unmonitored}} feature(s) have no category holding {{min_share}}% of the reference values, so PSI cannot monitor them. Nothing was recorded.",
+      "drift_too_few_values": "No feature has {{min_samples}} values on both sides yet: {{short}} feature(s) are below the minimum after {{total}} logged predictions since this model went live. Nothing was recorded."
+    },
+    "adminOnly": "Only workspace admins can save thresholds or run a drift check."
   },
   "retrain": {
     "loadingSettings": "Loading retraining settings...",
@@ -291,6 +331,32 @@
     "candidateAria": "candidate",
     "lowerBetter": "lower is better · margin {{margin}}",
     "higherBetter": "higher is better · margin {{margin}}",
-    "replaced": "{{name}} v{{from}} replaced by v{{to}}"
+    "replaced": "{{name}} v{{from}} replaced by v{{to}}",
+    "reasons": {
+      "retrain_in_flight": "A previous retrain (run {{run_id}}) is still running.",
+      "retrain_waiting_for_stop": "The timed-out retrain run {{run_id}} has not stopped yet. A new retrain starts once it has, so two never train at the same time.",
+      "retrain_external": "External deployments are served outside mlflow, so a retrained model cannot be promoted to them.",
+      "retrain_no_pipeline": "The deployment has no current pipeline to replace.",
+      "retrain_no_recipe": "No Pipeline Studio recipe was found for this deployment. Pick one in the retraining settings.",
+      "retrain_no_dataset": "The pipeline {{name}} has no dataset to train on.",
+      "retrain_start_failed": "Could not start the retrain run: {{detail}}",
+      "retrain_timed_out": "Timed out: the retrain run did not finish within {{hours}} h. The current model was kept.",
+      "retrain_decide_timed_out": "Timed out while deciding (the server stopped mid-decision). The current model was kept.",
+      "retrain_decision_failed": "The decision step failed: {{error}}",
+      "retrain_run_missing": "The retrain run no longer exists.",
+      "retrain_run_ended": "The retrain run ended as {{run_status}}.",
+      "retrain_deployment_missing": "The deployment no longer exists.",
+      "retrain_no_candidate": "The retrain run produced no usable model (the baseline does not count).",
+      "retrain_no_current_metrics": "The current model has no recorded metrics, so the candidate cannot be compared. The current model was kept.",
+      "retrain_metric_missing": "{{metric}} is not recorded for the current model. The current model was kept.",
+      "retrain_no_candidate_metric": "No retrained candidate reported {{metric}}. The current model was kept.",
+      "retrain_promoted": "Candidate {{metric}} {{candidate}} beats the current {{current}} by {{improvement}} (required margin {{margin}}). The deployment now serves {{name}} v{{version}}.",
+      "retrain_kept": "Candidate {{metric}} {{candidate}} vs current {{current}}: the improvement of {{improvement}} does not reach the required margin of {{margin}}. The current model was kept."
+    },
+    "adminOnly": "Only workspace admins can save retraining settings or run a retrain.",
+    "runStatus": {
+      "failed": "failed",
+      "cancelled": "cancelled"
+    }
   }
 }

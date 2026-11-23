@@ -115,11 +115,15 @@ export function PredictionLogsCard({ deploymentId }: PredictionLogsCardProps) {
                     >
                       {log.request_id.slice(0, 8)}…
                     </td>
-                    <td
-                      className="px-4 py-2 text-xs text-danger-700 dark:text-danger-400 max-w-[20rem] truncate"
-                      title={log.error ?? ''}
-                    >
-                      {log.error ?? ''}
+                    <td className="px-4 py-2 text-xs text-danger-700 dark:text-danger-400 max-w-[20rem]">
+                      {log.error ? (
+                        <details>
+                          <summary className="cursor-pointer">{t('logs.errorSummary')}</summary>
+                          <code className="mt-1 block whitespace-pre-wrap break-words font-mono text-[11px]">
+                            {log.error}
+                          </code>
+                        </details>
+                      ) : null}
                     </td>
                   </tr>
                 ))}

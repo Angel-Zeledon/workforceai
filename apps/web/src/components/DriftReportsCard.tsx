@@ -9,7 +9,7 @@
  * the app.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { driftApi } from '@/api/endpoints';
@@ -17,12 +17,16 @@ import { errorMessage } from '@/api/client';
 import type { DriftReportRead } from '@/api/types';
 import { formatDate, formatFixed, formatInteger } from '@/i18n/format';
 import { ArrowRight, Sparkles } from 'lucide-react';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 import { StatusChip } from '@/components/deploy/StatusChip';
 import { DriftAnalysisModal } from './DriftAnalysisModal';
 import { DRIFT_STATUS_LABEL, DRIFT_STATUS_TONE } from './driftStatus';
 
 export interface DriftReportsCardProps {
   deploymentId: string;
+  /** False for read-only workspace roles: "Record report" is hidden. */
+  canWrite?: boolean;
 }
 
 /** Default textarea content — guides the user to the JSON shape the server expects. */
@@ -37,7 +41,7 @@ const PREDICTION_DRIFT_PLACEHOLDER = JSON.stringify(
   2,
 );
 
-export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
+export function DriftReportsCard({ deploymentId, canWrite = true }: DriftReportsCardProps) {
   const { t } = useTranslation('monitoring');
   const qc = useQueryClient();
   const reports = useQuery({
@@ -100,6 +104,13 @@ export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
     onError: (err: Error) => setFormError(err.message),
   });
 
+  const [pageRaw, setPage] = useState(0);
+  const total = reports.data?.length ?? 0;
+  const page = clampPage(pageRaw, total);
+  useEffect(() => {
+    if (page !== pageRaw) setPage(page);
+  }, [page, pageRaw]);
+
   // ─────────────── modal state
   const [analyzing, setAnalyzing] = useState<DriftReportRead | null>(null);
 
@@ -109,16 +120,18 @@ export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
         <h2 className="text-sm font-medium text-ink-900 dark:text-ink-100">{t('reports.title')}</h2>
         <div className="flex items-center gap-3">
           <span className="hint">{t('reports.total', { n: formatInteger(reports.data?.length ?? 0) })}</span>
-          <button
-            className="btn-secondary text-xs"
-            onClick={() => setFormOpen((v) => !v)}
-          >
-            {formOpen ? t('actions.cancel', { ns: 'common' }) : t('reports.record')}
-          </button>
+          {canWrite && (
+            <button
+              className="btn-secondary text-xs"
+              onClick={() => setFormOpen((v) => !v)}
+            >
+              {formOpen ? t('actions.cancel', { ns: 'common' }) : t('reports.record')}
+            </button>
+          )}
         </div>
       </header>
 
-      {formOpen && (
+      {canWrite && formOpen && (
         <div className="card mb-4 space-y-3">
           <p className="hint">
             <Trans
@@ -243,10 +256,10 @@ export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
               </tr>
             </thead>
             <tbody>
-              {reports.data.map((r) => (
+              {paginate(reports.data, page).map((r) => (
                 <tr
                   key={r.id}
-                  className="border-t border-ink-200 hover:bg-ink-50"
+                  className="border-t border-ink-200 hover:bg-ink-50 dark:border-ink-800 dark:hover:bg-ink-950/40"
                 >
                   <td className="px-4 py-2 text-xs text-ink-500 dark:text-ink-400 font-mono whitespace-nowrap">
                     <span className="sr-only">
@@ -290,6 +303,9 @@ export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
           </table>
           </div>
         </div>
+      )}
+      {reports.data && reports.data.length > 0 && (
+        <Pagination page={page} total={total} onPage={setPage} className="mt-3" />
       )}
 
       {analyzing && (

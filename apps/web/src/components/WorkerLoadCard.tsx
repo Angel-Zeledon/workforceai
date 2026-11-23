@@ -219,9 +219,16 @@ export function WorkerLoadCard({ runId, runIsTerminal }: WorkerLoadCardProps) {
                 <span className="mx-1.5 text-danger-400" aria-hidden>
                   ·
                 </span>
-                <span className="break-words whitespace-pre-wrap">
-                  {tr.error || t('workerLoad.noErrorDetail')}
-                </span>
+                {tr.error ? (
+                  <details className="mt-0.5">
+                    <summary className="cursor-pointer">{t('workerLoad.errorDetails')}</summary>
+                    <span className="mt-1 block break-words whitespace-pre-wrap font-mono">
+                      {tr.error}
+                    </span>
+                  </details>
+                ) : (
+                  <span>{t('workerLoad.noErrorDetail')}</span>
+                )}
               </li>
             ))}
           </ul>

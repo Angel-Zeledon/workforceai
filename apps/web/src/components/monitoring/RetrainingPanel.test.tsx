@@ -166,6 +166,33 @@ describe('<RetrainingPanel>', () => {
     expect(within(kept).getByText(/not recorded for the current model/)).toBeInTheDocument();
   });
 
+  it('shows a translated reason for a coded decision and keeps the English text as a tooltip', async () => {
+    decisionsMock.mockResolvedValue({
+      items: [
+        {
+          ...PROMOTED,
+          status: 'skipped',
+          reason: 'raw english text from the server',
+          reason_code: 'retrain_in_flight',
+          reason_params: { run_id: 'run-3' },
+        },
+      ],
+      total: 1,
+    });
+    render(wrap(<RetrainingPanel deploymentId="d-1" />));
+    const text = await screen.findByText('A previous retrain (run run-3) is still running.');
+    expect(text).toHaveAttribute('title', 'raw english text from the server');
+    expect(screen.queryByText('raw english text from the server')).not.toBeInTheDocument();
+  });
+
+  it('hides Save and Run now for non-admins', async () => {
+    render(wrap(<RetrainingPanel deploymentId="d-1" canAdmin={false} />));
+    await screen.findByText('churn-model v3');
+    expect(screen.queryByRole('button', { name: /save schedule/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /run now/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Only workspace admins can save retraining/)).toBeInTheDocument();
+  });
+
   it('shows the empty state with no decisions', async () => {
     render(wrap(<RetrainingPanel deploymentId="d-1" />));
     expect(await screen.findByText('No retrains yet')).toBeInTheDocument();

@@ -7,6 +7,7 @@
  * reloads the new artifact.
  */
 
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
@@ -14,6 +15,10 @@ import { errorMessage } from '@/api/client';
 import type { Pipeline } from '@/api/types';
 import { formatDateTime } from '@/i18n/format';
 import { StatusChip } from '@/components/deploy/StatusChip';
+import { Dialog } from '@/components/Dialog';
+import { Button } from '@/components/ui/Button';
+import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
+import { useModelNames } from '@/hooks/useModelNames';
 
 export interface DeploymentVersionsCardProps {
   deploymentId: string;
@@ -29,6 +34,8 @@ export function DeploymentVersionsCard({
 }: DeploymentVersionsCardProps) {
   const { t } = useTranslation('deploy');
   const qc = useQueryClient();
+  const [pendingRollback, setPendingRollback] = useState<Pipeline | null>(null);
+  const models = useModelNames();
   const versions = useQuery({
     queryKey: ['pipelines', currentPipelineId, 'versions'],
     queryFn: () => pipelinesApi.versions(currentPipelineId!),
@@ -39,6 +46,7 @@ export function DeploymentVersionsCard({
     mutationFn: (pipeline_id: string) =>
       deploymentsApi.rollback(deploymentId, { pipeline_id }),
     onSuccess: () => {
+      setPendingRollback(null);
       qc.invalidateQueries({ queryKey: ['deployments', deploymentId] });
       qc.invalidateQueries({
         queryKey: ['pipelines', currentPipelineId, 'versions'],
@@ -46,6 +54,28 @@ export function DeploymentVersionsCard({
     },
   });
 
+  // A deployment without a pipeline has no version family: the query is
+  // disabled (and stays `pending` forever), so this must be checked first.
+  if (!currentPipelineId) {
+    return (
+      <section>
+        <h2 className="h-section mb-3">{t('versions.title')}</h2>
+        <p className="text-sm text-ink-500">{t('versions.single')}</p>
+      </section>
+    );
+  }
+  if (versions.isError) {
+    return (
+      <section>
+        <h2 className="h-section mb-3">{t('versions.title')}</h2>
+        <RetryErrorCard
+          title={t('versions.loadError')}
+          error={versions.error}
+          onRetry={() => void versions.refetch()}
+        />
+      </section>
+    );
+  }
   if (versions.isPending) {
     return (
       <section>
@@ -91,7 +121,7 @@ export function DeploymentVersionsCard({
                       {t('versions.version', { version: p.version })}
                     </td>
                     <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
-                      {p.model_id ?? '—'}
+                      {models.resolve(p.model_id) ?? '—'}
                     </td>
                     <td className="px-4 py-2 text-xs text-ink-500 whitespace-nowrap">
                       {formatDateTime(p.created_at)}
@@ -110,9 +140,8 @@ export function DeploymentVersionsCard({
                           className="text-xs text-accent-600 hover:underline"
                           disabled={rollback.isPending}
                           onClick={() => {
-                            if (confirm(t('versions.rollbackConfirm', { version: p.version }))) {
-                              rollback.mutate(p.id);
-                            }
+                            rollback.reset();
+                            setPendingRollback(p);
                           }}
                         >
                           {t('versions.rollback', { version: p.version })}
@@ -126,9 +155,37 @@ export function DeploymentVersionsCard({
           </table>
         </div>
       </div>
-      {rollback.error && (
-        <p className="text-sm text-danger-700 dark:text-danger-400 mt-2">{errorMessage(rollback.error)}</p>
-      )}
+      <Dialog
+        open={pendingRollback !== null}
+        onClose={() => setPendingRollback(null)}
+        title={t('versions.rollbackTitle')}
+        size="sm"
+        footer={
+          <>
+            <Button onClick={() => setPendingRollback(null)}>
+              {t('actions.cancel', { ns: 'common' })}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={rollback.isPending}
+              onClick={() => pendingRollback && rollback.mutate(pendingRollback.id)}
+            >
+              {rollback.isPending
+                ? t('versions.rollingBack')
+                : t('versions.rollback', { version: pendingRollback?.version })}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[13px] text-ink-700 dark:text-ink-200">
+          {t('versions.rollbackConfirm', { version: pendingRollback?.version })}
+        </p>
+        {rollback.error && (
+          <p role="alert" className="mt-2 text-sm text-danger-700 dark:text-danger-400">
+            {errorMessage(rollback.error)}
+          </p>
+        )}
+      </Dialog>
     </section>
   );
 }

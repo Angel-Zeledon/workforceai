@@ -1,10 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PredictTester } from './PredictTester';
 
 vi.mock('@/api/endpoints', () => ({
+  pipelinesApi: {
+    inputSchema: vi.fn().mockResolvedValue({
+      columns: [{ name: 'sepal length (cm)', dtype: 'float64' }],
+      target: 'species',
+      sample_row: { 'sepal length (cm)': 5.1 },
+    }),
+  },
   deploymentsApi: {
     predict: vi.fn().mockResolvedValue({
       deployment_id: 'd-1',
@@ -25,30 +32,54 @@ function wrap(children: React.ReactNode) {
 }
 
 describe('<PredictTester>', () => {
-  it('renders a json textarea pre-filled with an iris-shaped payload', () => {
-    render(wrap(<PredictTester endpointSlug="iris-v1" />));
+  it('seeds the textarea with a labelled example row from the training data', async () => {
+    render(wrap(<PredictTester endpointSlug="iris-v1" pipelineId="p-1" />));
     const textarea = screen.getByLabelText(/rows/i) as HTMLTextAreaElement;
-    expect(textarea).toBeInTheDocument();
-    // Asymmetric matchers don't work with toHaveValue; check the DOM value directly.
-    expect(textarea.value).toContain('sepal length');
+    await waitFor(() => expect(textarea.value).toContain('sepal length'));
+    expect(screen.getByText(/example row taken from the training data/i)).toBeInTheDocument();
   });
 
-  it('surfaces an inline parse-error hint for invalid JSON as the user types', () => {
+  it('does not invent a sample row without a schema, and keeps Send disabled until it loads', async () => {
+    render(wrap(<PredictTester endpointSlug="iris-v1" pipelineId="p-1" />));
+    expect(screen.getByRole('button', { name: /send request/i })).toBeDisabled();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /send request/i })).toBeEnabled(),
+    );
+  });
+
+  it('leaves the textarea empty when no pipeline is linked', () => {
     render(wrap(<PredictTester endpointSlug="iris-v1" />));
-    // userEvent.type treats `{` as a special char — fireEvent.change is simpler
-    // for pasting raw invalid JSON.
-    const textarea = screen.getByLabelText(/rows/i);
-    fireEvent.change(textarea, { target: { value: 'not json' } });
-    expect(screen.getByText(/^JSON:/)).toBeInTheDocument();
-    const submit = screen.getByRole('button', { name: /send request/i });
-    expect(submit).toBeDisabled();
+    expect((screen.getByLabelText(/rows/i) as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('surfaces a localized parse-error hint (not the browser message) for invalid JSON', async () => {
+    render(wrap(<PredictTester endpointSlug="iris-v1" pipelineId="p-1" />));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /send request/i })).toBeEnabled(),
+    );
+    // userEvent.type treats `{` as a special char: fireEvent.change pastes raw invalid JSON.
+    fireEvent.change(screen.getByLabelText(/rows/i), { target: { value: 'not json' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(/not valid JSON/i);
+    expect(screen.queryByText(/Unexpected token/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /send request/i })).toBeDisabled();
+  });
+
+  it('blocks sending when the deployment is not active', async () => {
+    render(wrap(<PredictTester endpointSlug="iris-v1" pipelineId="p-1" active={false} />));
+    await waitFor(() =>
+      expect((screen.getByLabelText(/rows/i) as HTMLTextAreaElement).value).toContain('sepal'),
+    );
+    expect(screen.getByText(/not active/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /send request/i })).toBeDisabled();
   });
 
   it('renders predictions + latency after a successful response', async () => {
     const user = userEvent.setup();
-    render(wrap(<PredictTester endpointSlug="iris-v1" />));
-    await user.click(screen.getByRole('button', { name: /send request/i }));
-    // Response table renders — latency + both prediction rows.
+    render(wrap(<PredictTester endpointSlug="iris-v1" pipelineId="p-1" />));
+    const send = screen.getByRole('button', { name: /send request/i });
+    await waitFor(() => expect(send).toBeEnabled());
+    await user.click(send);
+    // Response table renders: latency + both prediction rows.
     expect(await screen.findByText(/3\.1ms/)).toBeInTheDocument();
     expect(screen.getByText('Response')).toBeInTheDocument();
     expect(

@@ -8,31 +8,29 @@
  *
  * The textarea is pre-seeded with a real holdout row from the dataset
  * the underlying pipeline was trained on (via
- * GET /pipelines/:id/input-schema). Users can run a prediction without
- * knowing anything about the model's column schema. Iris fallback is
- * only used when no pipeline_id is wired (legacy callers / tests).
+ * GET /pipelines/:id/input-schema), labelled as an example. Nothing is
+ * seeded without a schema: a made-up row could be sent to an unrelated model.
+ * Send stays disabled until the schema has loaded and while the deployment
+ * is not active.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { formatFixed } from '@/i18n/format';
 
-const IRIS_FALLBACK = `[
-  {"sepal length (cm)": 5.1, "sepal width (cm)": 3.5, "petal length (cm)": 1.4, "petal width (cm)": 0.2},
-  {"sepal length (cm)": 6.2, "sepal width (cm)": 3.4, "petal length (cm)": 5.4, "petal width (cm)": 2.3}
-]`;
-
 export interface PredictTesterProps {
   endpointSlug: string;
   /** Linked pipeline id; when present we fetch its input-schema and seed
    *  the textarea with a real holdout row instead of the iris fallback. */
   pipelineId?: string | null;
+  /** False when the deployment is not serving: Send is disabled with a notice. */
+  active?: boolean;
 }
 
-export function PredictTester({ endpointSlug, pipelineId }: PredictTesterProps) {
+export function PredictTester({ endpointSlug, pipelineId, active = true }: PredictTesterProps) {
   const { t } = useTranslation('deploy');
   const schema = useQuery({
     queryKey: ['pipelines', pipelineId, 'input-schema'],
@@ -50,17 +48,25 @@ export function PredictTester({ endpointSlug, pipelineId }: PredictTesterProps) 
       for (const c of schema.data.columns) row[c.name] = '';
       return JSON.stringify([row], null, 2);
     }
-    return IRIS_FALLBACK;
+    return '';
   }, [schema.data]);
 
   const [text, setText] = useState(seedJson);
-  const [parseError, setParseError] = useState<string | null>(null);
+  const [parseError, setParseError] = useState(false);
+  // The user's own edits are never overwritten by a late-arriving schema.
+  const edited = useRef(false);
 
   // Re-seed when the schema arrives after first paint (or the user
   // navigates between deployments backed by different pipelines).
+  const lastPipeline = useRef(pipelineId);
   useEffect(() => {
+    const switched = lastPipeline.current !== pipelineId;
+    lastPipeline.current = pipelineId;
+    if (edited.current && !switched) return;
+    edited.current = false;
     setText(seedJson);
-  }, [seedJson]);
+    setParseError(false);
+  }, [seedJson, pipelineId]);
 
   const predict = useMutation({
     mutationFn: () => {
@@ -72,28 +78,36 @@ export function PredictTester({ endpointSlug, pipelineId }: PredictTesterProps) 
         }
         rows = parsed as Record<string, unknown>[];
       } catch (e) {
-        throw new Error((e as Error).message || t('tester.invalidJson'));
+        // Never surface the browser's (English) SyntaxError text.
+        throw new Error(
+          e instanceof SyntaxError || !(e as Error).message
+            ? t('tester.invalidJson')
+            : (e as Error).message,
+        );
       }
       return deploymentsApi.predict(endpointSlug, { rows });
     },
   });
 
   const handleChange = (next: string) => {
+    edited.current = true;
     setText(next);
     if (!next.trim()) {
-      setParseError(null);
+      setParseError(false);
       return;
     }
     // Live-validate only as a hint; the actual parse happens in mutate so
     // errors show up in the same error slot as API errors.
     try {
-      const parsed = JSON.parse(next);
-      if (!Array.isArray(parsed)) throw new Error(t('tester.notArrayShort'));
-      setParseError(null);
-    } catch (e) {
-      setParseError((e as Error).message);
+      if (!Array.isArray(JSON.parse(next))) throw new Error('not an array');
+      setParseError(false);
+    } catch {
+      setParseError(true);
     }
   };
+
+  const schemaPending = !!pipelineId && schema.isPending && !schema.isError;
+  const canSend = active && !schemaPending && !parseError && !predict.isPending;
 
   return (
     <div className="card space-y-4">
@@ -110,9 +124,15 @@ export function PredictTester({ endpointSlug, pipelineId }: PredictTesterProps) 
           value={text}
           onChange={(e) => handleChange(e.target.value)}
           spellCheck={false}
+          placeholder={t('tester.placeholder')}
         />
         {parseError && (
-          <p className="hint text-danger-700 dark:text-danger-400 mt-1">{t('tester.jsonError', { message: parseError })}</p>
+          <p role="alert" className="hint text-danger-700 dark:text-danger-400 mt-1">
+            {t('tester.jsonError')}
+          </p>
+        )}
+        {seedJson && text === seedJson && (
+          <p className="hint mt-1">{t('tester.exampleNote')}</p>
         )}
         <p className="hint mt-1">
           {schema.data?.columns?.length
@@ -126,11 +146,16 @@ export function PredictTester({ endpointSlug, pipelineId }: PredictTesterProps) 
         </p>
       </div>
 
+      {!active && (
+        <p role="status" className="hint text-warn-700 dark:text-warn-400">
+          {t('tester.inactive')}
+        </p>
+      )}
       {predict.error && <p className="error">{errorMessage(predict.error)}</p>}
 
       <button
         className="btn-primary w-full"
-        disabled={predict.isPending || !!parseError}
+        disabled={!canSend}
         onClick={() => predict.mutate()}
       >
         {predict.isPending ? t('tester.sending') : t('tester.send')}

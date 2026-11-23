@@ -76,11 +76,45 @@
     "deploymentOptional": "Despliegue (opcional)",
     "allDeployments": "Todos los despliegues",
     "destinationLabel": "Destino",
-    "destinationConfigLabel": "Configuración del destino (JSON)",
-    "configInvalid": "La configuración del destino no es un JSON válido.",
     "saving": "Guardando...",
     "chartSummary_one": "{{metric}} en la última hora: {{count}} punto, valor {{last}}.",
-    "chartSummary_other": "{{metric}} en la última hora: {{count}} puntos, de {{min}} a {{max}}, último valor {{last}}."
+    "chartSummary_other": "{{metric}} en la última hora: {{count}} puntos, de {{min}} a {{max}}, último valor {{last}}.",
+    "deleteTitle": "¿Eliminar la regla de alerta?",
+    "deleting": "Eliminando…",
+    "deliveryFailed": "No se pudo entregar la última notificación (detalles técnicos)",
+    "thresholdInvalid": "El umbral debe ser un número.",
+    "windowInvalid": "La ventana debe ser un número entero de segundos mayor que 0.",
+    "destinationInvalid": {
+      "slack": "Introduce la URL del webhook de Slack (debe empezar por http:// o https://).",
+      "webhook": "Introduce la URL del webhook (debe empezar por http:// o https://).",
+      "email": "Introduce una o más direcciones de correo válidas, separadas por comas."
+    },
+    "destinationValueLabel": {
+      "slack": "URL del webhook de Slack",
+      "webhook": "URL del webhook",
+      "email": "Direcciones de correo"
+    },
+    "destinationPlaceholder": {
+      "slack": "https://hooks.slack.com/services/...",
+      "webhook": "https://example.com/alertas",
+      "email": "ana@example.com, luis@example.com"
+    },
+    "help": {
+      "metricAria": "Sobre la métrica",
+      "metric": "Lo que se mide. La latencia y la tasa de errores salen de las predicciones del despliegue; la puntuación de deriva sale de sus comprobaciones de deriva. Puedes escribir cualquier clave de métrica que registre la API.",
+      "comparatorAria": "Sobre la condición",
+      "comparator": "La regla se dispara cuando la métrica cumple esta comparación con el umbral, por ejemplo mayor que 500.",
+      "thresholdAria": "Sobre el umbral",
+      "threshold": "El valor con el que se compara la métrica, en su propia unidad (milisegundos para la latencia, de 0 a 1 para la tasa de errores).",
+      "windowAria": "Sobre la ventana",
+      "window": "Cuánto tiempo hacia atrás se mide la métrica, en segundos. 300 son los últimos 5 minutos. Una ventana más larga suaviza los picos, pero reacciona más tarde.",
+      "destinationAria": "Sobre el destino",
+      "destinationValue": {
+        "slack": "Crea un webhook entrante en tu espacio de Slack y pega su URL. mlflow publica un mensaje en ese canal cuando se dispara la regla.",
+        "webhook": "mlflow envía un POST con JSON a esta URL cuando se dispara la regla.",
+        "email": "Todas las personas de la lista reciben un correo cuando se dispara la regla. Separa las direcciones con comas."
+      }
+    }
   },
   "dashboard": {
     "title": "Monitoreo de deriva",
@@ -234,7 +268,13 @@
     "breachedAria": "Variables que superan el umbral",
     "more": "+{{n}} más",
     "firstSeen": "Vista por primera vez: {{first}} · Última vez: {{last}}",
-    "resolvedAt": "Resuelta: {{date}}"
+    "resolvedAt": "Resuelta: {{date}}",
+    "reasons": {
+      "drift_not_enough_logs": "No hay suficientes predicciones registradas desde que este modelo entró en producción: {{total}} de las {{needed}} necesarias con peticiones de una fila ({{min_samples}} valores por variable en cada lado). No se guardó nada.",
+      "drift_no_monitorable_feature": "No se puede puntuar ninguna variable: {{unmonitored}} variable(s) no tienen ninguna categoría con el {{min_share}}% de los valores de referencia, así que el PSI no puede monitorizarlas. No se guardó nada.",
+      "drift_too_few_values": "Ninguna variable tiene aún {{min_samples}} valores en ambos lados: {{short}} variable(s) están por debajo del mínimo tras {{total}} predicciones registradas desde que este modelo entró en producción. No se guardó nada."
+    },
+    "adminOnly": "Solo los administradores del workspace pueden guardar umbrales o ejecutar una comprobación de deriva."
   },
   "retrain": {
     "loadingSettings": "Cargando la configuración de reentrenamiento...",
@@ -291,6 +331,32 @@
     "candidateAria": "candidato",
     "lowerBetter": "menor es mejor · margen {{margin}}",
     "higherBetter": "mayor es mejor · margen {{margin}}",
-    "replaced": "{{name}} v{{from}} reemplazado por v{{to}}"
+    "replaced": "{{name}} v{{from}} reemplazado por v{{to}}",
+    "reasons": {
+      "retrain_in_flight": "Un reentrenamiento anterior (ejecución {{run_id}}) sigue en curso.",
+      "retrain_waiting_for_stop": "La ejecución de reentrenamiento {{run_id}}, que superó el tiempo límite, aún no se ha detenido. Un nuevo reentrenamiento empieza cuando lo haga, para que nunca entrenen dos a la vez.",
+      "retrain_external": "Los despliegues externos se sirven fuera de mlflow, así que no se les puede promocionar un modelo reentrenado.",
+      "retrain_no_pipeline": "El despliegue no tiene un pipeline actual que sustituir.",
+      "retrain_no_recipe": "No se encontró ninguna receta de Pipeline Studio para este despliegue. Elige una en los ajustes de reentrenamiento.",
+      "retrain_no_dataset": "El pipeline {{name}} no tiene ningún conjunto de datos con el que entrenar.",
+      "retrain_start_failed": "No se pudo iniciar la ejecución de reentrenamiento: {{detail}}",
+      "retrain_timed_out": "Tiempo agotado: la ejecución de reentrenamiento no terminó en {{hours}} h. Se mantuvo el modelo actual.",
+      "retrain_decide_timed_out": "Tiempo agotado al decidir (el servidor se detuvo a mitad de la decisión). Se mantuvo el modelo actual.",
+      "retrain_decision_failed": "Falló el paso de decisión: {{error}}",
+      "retrain_run_missing": "La ejecución de reentrenamiento ya no existe.",
+      "retrain_run_ended": "La ejecución de reentrenamiento terminó como {{run_status}}.",
+      "retrain_deployment_missing": "El despliegue ya no existe.",
+      "retrain_no_candidate": "La ejecución de reentrenamiento no produjo ningún modelo utilizable (el modelo de referencia no cuenta).",
+      "retrain_no_current_metrics": "El modelo actual no tiene métricas registradas, así que no se puede comparar el candidato. Se mantuvo el modelo actual.",
+      "retrain_metric_missing": "{{metric}} no está registrada para el modelo actual. Se mantuvo el modelo actual.",
+      "retrain_no_candidate_metric": "Ningún candidato reentrenado informó {{metric}}. Se mantuvo el modelo actual.",
+      "retrain_promoted": "El candidato {{metric}} {{candidate}} supera al actual {{current}} por {{improvement}} (margen exigido {{margin}}). El despliegue ahora sirve {{name}} v{{version}}.",
+      "retrain_kept": "Candidato {{metric}} {{candidate}} frente al actual {{current}}: la mejora de {{improvement}} no alcanza el margen exigido de {{margin}}. Se mantuvo el modelo actual."
+    },
+    "adminOnly": "Solo los administradores del workspace pueden guardar la configuración de reentrenamiento o ejecutar un reentrenamiento.",
+    "runStatus": {
+      "failed": "fallida",
+      "cancelled": "cancelada"
+    }
   }
 }
