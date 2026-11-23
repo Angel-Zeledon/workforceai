@@ -71,6 +71,7 @@ from pycaret_server.errors import ApiError
 from pycaret_server.retraining import pick_primary_metric
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.dispatch import dispatch_run
+from pycaret_server.runs.failure_codes import error_fields as failure_fields
 from pycaret_server.runs.orchestrator import TrialActionSpec, get_orchestrator
 
 router = APIRouter(tags=["runs"])
@@ -106,6 +107,7 @@ def _serialise_run(r: Run, db: Session | None = None) -> RunResponse:
         finished_at=r.finished_at,
         duration_ms=r.duration_ms,
         error=r.error,
+        **failure_fields(r.error),
         leaderboard=r.leaderboard,
         metrics_summary=r.metrics_summary,
         snapshot=r.snapshot,
@@ -390,6 +392,7 @@ def _trial_response_dict(trial: Trial, rank_override: int | None = None) -> dict
         "finished_at": trial.finished_at.isoformat() if trial.finished_at else None,
         "duration_ms": trial.duration_ms,
         "error": trial.error,
+        **failure_fields(trial.error),
         "fitted_pipeline_id": trial.fitted_pipeline_id,
         "has_artifact": bool(trial.stored_path),
         "size_bytes": trial.size_bytes,
@@ -508,6 +511,7 @@ def get_trial(
         "finished_at": t.finished_at.isoformat() if t.finished_at else None,
         "duration_ms": t.duration_ms,
         "error": t.error,
+        **failure_fields(t.error),
         "metrics": metrics,
         "is_best": bool(t.is_best),
         "is_baseline": bool(t.is_baseline),
@@ -1488,6 +1492,11 @@ def tune_trial(
     return {"action": "tune", "run_id": run_id, "source_trial_id": trial_id, "status": "queued"}
 
 
+#: Bounds of the Bagging / Boosting estimator count (mirrored by the web dialog).
+MIN_ESTIMATORS = 2
+MAX_ESTIMATORS = 200
+
+
 @router.post(
     "/runs/{run_id}/trials/{trial_id}/ensemble",
     status_code=status.HTTP_202_ACCEPTED,
@@ -1517,7 +1526,19 @@ def ensemble_trial(
         )
     action_params = {"method": method}
     if "n_estimators" in payload:
-        action_params["n_estimators"] = int(payload["n_estimators"])
+        try:
+            n_estimators = int(payload["n_estimators"])
+        except (TypeError, ValueError):
+            n_estimators = -1
+        if not MIN_ESTIMATORS <= n_estimators <= MAX_ESTIMATORS:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "n_estimators_out_of_range",
+                f"n_estimators must be a whole number between {MIN_ESTIMATORS} and {MAX_ESTIMATORS}.",
+                min=MIN_ESTIMATORS,
+                max=MAX_ESTIMATORS,
+            )
+        action_params["n_estimators"] = n_estimators
     if "fold" in payload:
         action_params["fold"] = payload["fold"]
     spec = _build_action_spec_from_trial(

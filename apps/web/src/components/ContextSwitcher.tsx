@@ -14,6 +14,7 @@ import { Link } from 'react-router-dom';
 import { Check, ChevronDown, ChevronsUpDown, FolderKanban, House, LayoutGrid, Plus } from 'lucide-react';
 import { projectsApi, workspacesApi } from '@/api/endpoints';
 import { useAuthStore } from '@/state/auth';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { workspaceLandingPath } from '@/nav/lastProject';
 import { OPEN_PROJECT_PICKER_EVENT } from '@/nav/stableNav';
 
@@ -192,7 +193,9 @@ function SwitcherMenu({
     queryFn: workspacesApi.list,
     staleTime: 30_000,
   });
+  const { canWrite } = useWorkspaceAccess(wsId);
   const loading = t('states.loading', { ns: 'common' });
+  const retry = t('actions.retry', { ns: 'common' });
 
   const position =
     variant === 'card'
@@ -215,6 +218,18 @@ function SwitcherMenu({
           </div>
           <ul>
             {projects.isLoading && <li className="px-2.5 py-2 text-xs text-ink-500">{loading}</li>}
+            {projects.isError && (
+              <li role="alert" className="flex items-center gap-2 px-2.5 py-2 text-xs text-danger-600 dark:text-danger-500">
+                <span className="min-w-0 flex-1">{t('context.loadError')}</span>
+                <button
+                  type="button"
+                  onClick={() => void projects.refetch()}
+                  className={`shrink-0 rounded-md px-2 py-1 font-medium text-accent-700 hover:bg-ink-100 dark:text-accent-400 dark:hover:bg-ink-800 ${FOCUS_RING}`}
+                >
+                  {retry}
+                </button>
+              </li>
+            )}
             {projects.data?.length === 0 && (
               <li className="px-2.5 py-2 text-xs text-ink-500">{t('context.noProjects')}</li>
             )}
@@ -240,16 +255,30 @@ function SwitcherMenu({
             <FolderKanban size={15} aria-hidden className="shrink-0 text-ink-500" />
             {t('context.allProjects')}
           </Link>
-          <Link to={`/workspaces/${wsId}?new=project`} onClick={onNavigate} className={MENU_ITEM}>
-            <Plus size={15} aria-hidden className="shrink-0 text-ink-500" />
-            {t('context.newProject')}
-          </Link>
+          {canWrite && (
+            <Link to={`/workspaces/${wsId}?new=project`} onClick={onNavigate} className={MENU_ITEM}>
+              <Plus size={15} aria-hidden className="shrink-0 text-ink-500" />
+              {t('context.newProject')}
+            </Link>
+          )}
           <hr className="mx-0.5 my-1.5 border-0 border-t border-ink-100 dark:border-ink-800" />
         </>
       )}
       <div className={MENU_HEADING}>{t('context.workspaces')}</div>
       <ul>
         {workspaces.isLoading && <li className="px-2.5 py-2 text-xs text-ink-500">{loading}</li>}
+        {workspaces.isError && (
+          <li role="alert" className="flex items-center gap-2 px-2.5 py-2 text-xs text-danger-600 dark:text-danger-500">
+            <span className="min-w-0 flex-1">{t('context.loadError')}</span>
+            <button
+              type="button"
+              onClick={() => void workspaces.refetch()}
+              className={`shrink-0 rounded-md px-2 py-1 font-medium text-accent-700 hover:bg-ink-100 dark:text-accent-400 dark:hover:bg-ink-800 ${FOCUS_RING}`}
+            >
+              {retry}
+            </button>
+          </li>
+        )}
         {workspaces.data?.length === 0 && (
           <li className="px-2.5 py-2 text-xs text-ink-500">{t('context.noWorkspaces')}</li>
         )}

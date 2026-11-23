@@ -15,10 +15,10 @@
  */
 
 import { useMemo, useState } from 'react';
-import { useQueries, useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, BookOpen, FlaskConical, GitBranch, Play, Users } from 'lucide-react';
+import { ArrowRight, BookOpen, FlaskConical, GitBranch, Pencil, Play, Trash2, Users } from 'lucide-react';
 import {
   dataSourcesApi,
   deploymentsApi,
@@ -33,6 +33,9 @@ import { Dialog } from '@/components/Dialog';
 import { FlowStepper } from '@/components/FlowStepper';
 import { deriveFlow, type FlowStepKey } from '@/components/flowSteps';
 import { ProjectMembersSection } from '@/components/ProjectMembersSection';
+import { RenameDialog } from '@/components/RenameDialog';
+import { ResourceLoadError } from '@/components/ResourceLoadError';
+import { TypedConfirmDialog } from '@/components/TypedConfirmDialog';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader, type HeaderAction } from '@/components/ui/PageHeader';
@@ -70,6 +73,10 @@ export function ProjectDetail() {
     projectId: string;
   }>();
   const [membersOpen, setMembersOpen] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const navigate = useNavigate();
+  const qc = useQueryClient();
 
   const project = useQuery({
     queryKey: ['projects', wsId, projectId],
@@ -95,6 +102,24 @@ export function ProjectDetail() {
     queryKey: ['deployments', 'by-workspace', wsId],
     queryFn: () => deploymentsApi.list(wsId),
     enabled: !!wsId,
+  });
+
+  const rename = useMutation({
+    mutationFn: (v: { name: string; description: string | null }) =>
+      projectsApi.update(wsId, projectId, v),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['projects', wsId] });
+      setRenameOpen(false);
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => projectsApi.remove(wsId, projectId),
+    onSuccess: async () => {
+      setDeleteOpen(false);
+      qc.removeQueries({ queryKey: ['projects', wsId, projectId] });
+      await qc.invalidateQueries({ queryKey: ['projects', wsId] });
+      navigate(`/workspaces/${wsId}`, { replace: true });
+    },
   });
 
   // Experiments that have at least one run (run_stats is authoritative).
@@ -131,7 +156,7 @@ export function ProjectDetail() {
   const studioHref = `${base}/pipeline-studio`;
   const dataHref = `/workspaces/${wsId}/datasets?project=${projectId}`;
 
-  const loadError = experiments.error ?? specs.error ?? dataSources.error ?? deployments.error;
+  const loadError = project.error ?? experiments.error ?? specs.error ?? dataSources.error ?? deployments.error;
   const ready =
     !!experiments.data && !!specs.data && !!dataSources.data && !!deployments.data && !runsLoading;
 
@@ -219,9 +244,45 @@ export function ProjectDetail() {
     { type: 'separator' },
     { label: t('project.membersAccess'), icon: Users, onSelect: () => setMembersOpen(true) },
   ];
+  // Only project owners (and workspace admins, who own every project) may rename or delete.
+  if (project.data?.my_role === 'owner') {
+    tools.push(
+      { type: 'separator' },
+      {
+        label: t('project.rename'),
+        icon: Pencil,
+        onSelect: () => {
+          rename.reset();
+          setRenameOpen(true);
+        },
+      },
+      {
+        label: t('project.delete'),
+        icon: Trash2,
+        destructive: true,
+        onSelect: () => {
+          remove.reset();
+          setDeleteOpen(true);
+        },
+      },
+    );
+  }
 
   const recentRuns = allRuns.slice(0, RECENT);
   const recentSpecs = [...(specs.data ?? [])].sort(byNewest).slice(0, RECENT);
+
+  // The project itself cannot be opened (403, 404, deleted): say so, with a way out.
+  if (project.error && !remove.isSuccess) {
+    return (
+      <ResourceLoadError
+        title={t('project.loadErrorTitle')}
+        error={project.error}
+        backTo={`/workspaces/${wsId}`}
+        backLabel={t('project.backToProjects')}
+        onRetry={() => void project.refetch()}
+      />
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -353,6 +414,33 @@ export function ProjectDetail() {
           </div>
         </>
       )}
+
+      {project.data ? (
+        <>
+          <RenameDialog
+            open={renameOpen}
+            onClose={() => setRenameOpen(false)}
+            title={t('project.renameDialogTitle')}
+            initialName={project.data.name}
+            initialDescription={project.data.description}
+            pending={rename.isPending}
+            error={rename.error ? errorMessage(rename.error) : null}
+            onSave={(v) => rename.mutate(v)}
+          />
+          <TypedConfirmDialog
+            open={deleteOpen}
+            onClose={() => setDeleteOpen(false)}
+            title={t('project.deleteDialogTitle', { name: project.data.name })}
+            body={t('project.deleteDialogBody')}
+            expected={project.data.name}
+            confirmLabel={t('project.deleteConfirm')}
+            pendingLabel={t('project.deleting')}
+            pending={remove.isPending}
+            error={remove.error ? errorMessage(remove.error) : null}
+            onConfirm={() => remove.mutate()}
+          />
+        </>
+      ) : null}
 
       <Dialog
         open={membersOpen}

@@ -77,7 +77,9 @@ export function parseApiError(err: unknown): ParsedApiError {
   if (!code && isRecord(detail) && typeof detail.code === 'string') {
     // Older structured details: `{code, message, ...extra}`.
     code = detail.code;
-    const { code: _c, message: _m, ...extra } = detail;
+    const extra: Record<string, unknown> = { ...detail };
+    delete extra.code;
+    delete extra.message;
     params = extra;
   }
   return {

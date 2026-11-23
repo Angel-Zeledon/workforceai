@@ -42,7 +42,7 @@ from fastapi import (
     status,
 )
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.project_access import require_workspace_writer
@@ -50,12 +50,20 @@ from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.billing.plans import check_dataset_count, check_dataset_upload
 from pycaret_server.config import get_settings
+from pycaret_server.datasources.normalize import (
+    NormalizeError,
+    check_excel_container,
+    default_sheet,
+    excel_to_csv,
+    inspect_excel,
+    json_to_csv,
+    parquet_to_csv,
+)
 from pycaret_server.datasources.redaction import redact_config
 from pycaret_server.datasources.tabular_limits import (
     DecompressedTooLarge,
     check_decompressed,
     parquet_info,
-    sniff_excel_suffix,
     zip_uncompressed_size,
 )
 from pycaret_server.datasources.uploads import (
@@ -68,7 +76,7 @@ from pycaret_server.datasources.uploads import (
     upload_stamp,
     upload_uri,
 )
-from pycaret_server.db import DataSource, Workspace, get_db
+from pycaret_server.db import Analysis, DataSource, Experiment, ScheduledJob, Workspace, get_db
 from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["data-sources"])
@@ -188,27 +196,6 @@ def _csv_summary(path: Path) -> tuple[list[str], int]:
     with path.open(encoding="utf-8") as fh:
         rows = sum(1 for _ in fh) - 1
     return [str(c) for c in sample.columns], max(0, rows)
-
-
-def _excel_summary(path: Path, sheet_name: str | None, cap: int) -> tuple[list[str], list[str]]:
-    """Sheet names and the chosen sheet's columns of a staged workbook.
-
-    The zip directory is checked against ``cap`` first, so a workbook that
-    would expand past it is refused before openpyxl inflates anything.
-    """
-    check_decompressed(zip_uncompressed_size(path), cap)
-    with pd.ExcelFile(path) as xls:
-        sheet_names = [str(s) for s in xls.sheet_names]
-        sample = pd.read_excel(xls, sheet_name=sheet_name if sheet_name else 0, nrows=5)
-    return sheet_names, [str(c) for c in sample.columns]
-
-
-def _parquet_summary(path: Path, cap: int) -> tuple[list[str], int]:
-    """Columns and row count of a staged Parquet file, from its footer only."""
-    info = parquet_info(path)
-    check_decompressed(info.uncompressed_bytes, cap)
-    check_upload_rows(info.rows)
-    return info.columns, info.rows
 
 
 def check_upload_rows(rows: int) -> None:
@@ -361,7 +348,126 @@ async def upload_csv(
     return _serialise(ds)
 
 
-# ------------------------------------------------------------------- upload Excel
+# ------------------------------------------- upload Excel / Parquet / JSON
+#
+# Every non-CSV file is normalised to CSV at ingest (see
+# ``datasources/normalize.py``) and registered as a ``csv_upload``, so the
+# profile, versions, training, batch predictions and drift all read it exactly
+# like a CSV. The original format is kept in ``config['source_format']``.
+
+
+def _normalize_error(exc: NormalizeError) -> ApiError:
+    code = exc.code  # one of the NormalizeError codes (see locales errors.json)
+    return ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, code, exc.message, **exc.params)
+
+
+async def _register_normalized(
+    *,
+    workspace_id: str,
+    user: Any,
+    db: Session,
+    file: UploadFile,
+    name: str,
+    description: str | None,
+    source_format: str,
+    convert: Any,
+) -> dict:
+    """Stage ``file``, run ``convert(received, csv_path, cap) -> extra config``, store the CSV."""
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
+    require_workspace_writer(user, db, ws.id)
+    _check_name_available(db, workspace_id, name)
+    check_dataset_count(db, workspace_id)
+
+    file_id = str(uuid.uuid4())
+    with _staging_dir() as staging:
+        received = staging / f"{file_id}.upload"
+        _sha, total = await _stream_upload_to_disk(file, received)
+        check_dataset_upload(db, workspace_id, total)
+        target = staging / f"{file_id}.csv"
+        cap = get_settings().upload_max_decompressed_bytes
+        try:
+            extra = await run_in_threadpool(convert, received, target, cap)
+            columns, rows = await run_in_threadpool(_csv_summary, target)
+            check_upload_rows(rows)
+        except NormalizeError as exc:
+            raise _normalize_error(exc) from exc
+        except DecompressedTooLarge as exc:
+            raise ApiError(
+                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "payload_too_large", str(exc)
+            ) from exc
+        except Exception as exc:  # noqa: BLE001
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "file_unreadable",
+                f"could not read the {source_format} file: {exc}",
+                exc=exc,
+            ) from exc
+        csv_sha = hashlib.sha256(target.read_bytes()).hexdigest()
+        csv_size = target.stat().st_size
+        uri = _store_upload(upload_key(workspace_id, file_id, ".csv"), target)
+
+    ds = DataSource(
+        workspace_id=workspace_id,
+        name=name,
+        kind="csv_upload",
+        description=description,
+        config={
+            "path": uri,
+            "sha256": csv_sha,
+            "size_bytes": csv_size,
+            "rows": rows,
+            "columns": columns,
+            "source_format": source_format,
+            "source_filename": file.filename,
+            "source_size_bytes": total,
+            "uploaded_at": datetime.now(UTC).isoformat(),
+            **extra,
+        },
+        created_by=user.id,
+    )
+    db.add(ds)
+    db.commit()
+    db.refresh(ds)
+    return _serialise(ds)
+
+
+@router.post("/workspaces/{workspace_id}/data-sources/inspect-excel")
+async def inspect_excel_upload(
+    workspace_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    file: Annotated[UploadFile, File()],
+) -> dict:
+    """List a workbook's sheets (name, rows, columns) without registering it.
+
+    The web app calls this when a workbook is chosen so the user can pick the
+    sheet before uploading. Nothing is stored.
+    """
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
+    require_workspace_writer(user, db, ws.id)
+    with _staging_dir() as staging:
+        received = staging / "inspect.upload"
+        await _stream_upload_to_disk(file, received)
+        try:
+            check_excel_container(received)
+            check_decompressed(
+                zip_uncompressed_size(received), get_settings().upload_max_decompressed_bytes
+            )
+            sheets = await run_in_threadpool(inspect_excel, received)
+        except NormalizeError as exc:
+            raise _normalize_error(exc) from exc
+        except DecompressedTooLarge as exc:
+            raise ApiError(
+                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "payload_too_large", str(exc)
+            ) from exc
+    return {
+        "sheets": [{"name": s.name, "rows": s.rows, "columns": s.columns} for s in sheets],
+        "default_sheet": default_sheet(sheets),
+    }
 
 
 @router.post(
@@ -377,80 +483,30 @@ async def upload_excel(
     description: Annotated[str | None, Form()] = None,
     sheet_name: Annotated[str | None, Form()] = None,
 ) -> dict:
-    """Upload an ``.xlsx``/``.xls`` workbook and register it as an
-    ``excel_upload`` DataSource.
+    """Upload an ``.xlsx`` workbook; the chosen sheet becomes a ``csv_upload``.
 
-    Needs the optional ``pycaret-server[excel]`` extra (``openpyxl``) to
-    parse ``.xlsx``. ``sheet_name`` picks which sheet ``introspect``/
-    ``read_full`` use later; when omitted, the first sheet is used and every
-    sheet name is still recorded in ``config['sheet_names']`` so the UI can
-    offer a sheet picker without re-uploading.
+    ``sheet_name`` defaults to the first non-empty sheet; every sheet name is
+    recorded in ``config['sheet_names']``. The first row is the header,
+    formulas read as their cached values and dates are parsed. Legacy ``.xls``,
+    password-protected, corrupt and empty workbooks are a coded 422.
     """
-    ws = db.get(Workspace, workspace_id)
-    if ws is None:
-        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
-    require_workspace_writer(user, db, ws.id)
-    _check_name_available(db, workspace_id, name)
-    check_dataset_count(db, workspace_id)
 
-    file_id = str(uuid.uuid4())
-    with _staging_dir() as staging:
-        received = staging / f"{file_id}.upload"
-        sha256_hex, total = await _stream_upload_to_disk(file, received)
-        check_dataset_upload(db, workspace_id, total)
+    def convert(received: Path, target: Path, cap: int) -> dict[str, Any]:
+        check_excel_container(received)
+        check_decompressed(zip_uncompressed_size(received), cap)
+        sheets, sheet, _rows = excel_to_csv(received, target, sheet_name)
+        return {"sheet_name": sheet, "sheet_names": [s.name for s in sheets]}
 
-        # The stored extension comes from the content (zip -> .xlsx, OLE2 ->
-        # .xls), never from the client's file name.
-        with received.open("rb") as fh:
-            suffix = sniff_excel_suffix(fh.read(8))
-        if suffix is None:
-            raise ApiError(
-                status.HTTP_400_BAD_REQUEST,
-                "could_not_parse_excel_file_it_is",
-                "could not parse Excel file: it is not an .xlsx or .xls workbook",
-            )
-        target = received.rename(staging / f"{file_id}{suffix}")
-
-        cap = get_settings().upload_max_decompressed_bytes
-        try:
-            sheet_names, columns = await run_in_threadpool(_excel_summary, target, sheet_name, cap)
-        except DecompressedTooLarge as exc:
-            raise ApiError(
-                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "payload_too_large", str(exc)
-            ) from exc
-        except Exception as exc:  # noqa: BLE001
-            raise ApiError(
-                status.HTTP_400_BAD_REQUEST,
-                "could_not_parse_excel_file_exc",
-                f"could not parse Excel file: {exc}",
-                exc=exc,
-            ) from exc
-
-        uri = _store_upload(upload_key(workspace_id, file_id, suffix), target)
-
-    ds = DataSource(
+    return await _register_normalized(
         workspace_id=workspace_id,
+        user=user,
+        db=db,
+        file=file,
         name=name,
-        kind="excel_upload",
         description=description,
-        config={
-            "path": uri,
-            "sha256": sha256_hex,
-            "size_bytes": total,
-            "sheet_name": sheet_name or sheet_names[0],
-            "sheet_names": sheet_names,
-            "columns": columns,
-            "uploaded_at": datetime.now(UTC).isoformat(),
-        },
-        created_by=user.id,
+        source_format="excel",
+        convert=convert,
     )
-    db.add(ds)
-    db.commit()
-    db.refresh(ds)
-    return _serialise(ds)
-
-
-# ------------------------------------------------------------------- upload Parquet
 
 
 @router.post(
@@ -465,60 +521,60 @@ async def upload_parquet(
     name: Annotated[str, Form()],
     description: Annotated[str | None, Form()] = None,
 ) -> dict:
-    """Upload a ``.parquet`` file and register it as a ``parquet_upload``
-    DataSource. Needs the optional ``pycaret-server[parquet]`` extra
-    (``pyarrow``)."""
-    ws = db.get(Workspace, workspace_id)
-    if ws is None:
-        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
-    require_workspace_writer(user, db, ws.id)
-    _check_name_available(db, workspace_id, name)
-    check_dataset_count(db, workspace_id)
+    """Upload a ``.parquet`` file; it is converted to a ``csv_upload``."""
 
-    file_id = str(uuid.uuid4())
-    with _staging_dir() as staging:
-        target = staging / f"{file_id}.parquet"
-        sha256_hex, total = await _stream_upload_to_disk(file, target)
-        check_dataset_upload(db, workspace_id, total)
-
-        # Only the footer is read (columns, row count, sizes): no page is
-        # decompressed here, and the parse runs off the event loop.
-        cap = get_settings().upload_max_decompressed_bytes
+    def convert(received: Path, target: Path, cap: int) -> dict[str, Any]:
         try:
-            columns, rows_est = await run_in_threadpool(_parquet_summary, target, cap)
-        except DecompressedTooLarge as exc:
-            raise ApiError(
-                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "payload_too_large", str(exc)
-            ) from exc
+            info = parquet_info(received)
         except Exception as exc:  # noqa: BLE001
-            raise ApiError(
-                status.HTTP_400_BAD_REQUEST,
-                "could_not_parse_parquet_file_exc",
-                f"could not parse Parquet file: {exc}",
-                exc=exc,
+            raise NormalizeError(
+                "parquet_unreadable", "the file is not a readable Parquet file"
             ) from exc
+        check_decompressed(info.uncompressed_bytes, cap)
+        check_upload_rows(info.rows)
+        parquet_to_csv(received, target)
+        return {}
 
-        uri = _store_upload(upload_key(workspace_id, file_id, ".parquet"), target)
-
-    ds = DataSource(
+    return await _register_normalized(
         workspace_id=workspace_id,
+        user=user,
+        db=db,
+        file=file,
         name=name,
-        kind="parquet_upload",
         description=description,
-        config={
-            "path": uri,
-            "sha256": sha256_hex,
-            "size_bytes": total,
-            "rows": rows_est,
-            "columns": columns,
-            "uploaded_at": datetime.now(UTC).isoformat(),
-        },
-        created_by=user.id,
+        source_format="parquet",
+        convert=convert,
     )
-    db.add(ds)
-    db.commit()
-    db.refresh(ds)
-    return _serialise(ds)
+
+
+@router.post(
+    "/workspaces/{workspace_id}/data-sources/upload-json",
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_json(
+    workspace_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    file: Annotated[UploadFile, File()],
+    name: Annotated[str, Form()],
+    description: Annotated[str | None, Form()] = None,
+) -> dict:
+    """Upload ``.json`` (array of records) or ``.jsonl``; converted to a ``csv_upload``."""
+
+    def convert(received: Path, target: Path, cap: int) -> dict[str, Any]:  # noqa: ARG001
+        json_to_csv(received, target)
+        return {}
+
+    return await _register_normalized(
+        workspace_id=workspace_id,
+        user=user,
+        db=db,
+        file=file,
+        name=name,
+        description=description,
+        source_format="json",
+        convert=convert,
+    )
 
 
 # --------------------------------------------------------- register connectors
@@ -609,6 +665,52 @@ def get_data_source(
         raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
     membership = _require_access(user, db, ds.workspace_id)
     return _serialise(ds, reveal_headers=_can_edit_config(user, membership))
+
+
+@router.get("/data-sources/{data_source_id}/usage")
+def get_data_source_usage(
+    data_source_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Count what still points at this data source.
+
+    Deleting a source detaches its experiments and analyses (the FK is
+    ``SET NULL``) and any retrain schedule on those experiments then has no
+    data to run on, so the UI warns with these counts before confirming.
+    """
+    ds = db.get(DataSource, data_source_id)
+    if ds is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
+    _require_access(user, db, ds.workspace_id)
+    experiment_ids = list(
+        db.scalars(select(Experiment.id).where(Experiment.data_source_id == ds.id))
+    )
+    analyses = (
+        db.scalar(
+            select(func.count()).select_from(Analysis).where(Analysis.data_source_id == ds.id)
+        )
+        or 0
+    )
+    schedules = 0
+    if experiment_ids:
+        schedules = (
+            db.scalar(
+                select(func.count())
+                .select_from(ScheduledJob)
+                .where(
+                    ScheduledJob.kind == "retrain",
+                    ScheduledJob.workspace_id == ds.workspace_id,
+                    ScheduledJob.target_id.in_(experiment_ids),
+                )
+            )
+            or 0
+        )
+    return {
+        "experiments": len(experiment_ids),
+        "analyses": int(analyses),
+        "schedules": int(schedules),
+    }
 
 
 def _require_profile_access(user: Any, db: Session, ds: DataSource) -> None:
@@ -952,6 +1054,7 @@ def _compute_dataset_profile(
                     "severity": "warn",
                     "column": col_info["name"],
                     "message": "Column is constant — drop before training.",
+                    "params": {},
                 }
             )
         if col_info["is_id_like"]:
@@ -961,6 +1064,7 @@ def _compute_dataset_profile(
                     "severity": "warn",
                     "column": col_info["name"],
                     "message": "Every row has a unique value — looks like an ID column.",
+                    "params": {},
                 }
             )
         if kind in ("categorical", "text") and col_info["cardinality_pct"] > 0.5 and unique > 50:
@@ -970,6 +1074,7 @@ def _compute_dataset_profile(
                     "severity": "info",
                     "column": col_info["name"],
                     "message": f"High cardinality ({unique} unique values).",
+                    "params": {"unique": int(unique)},
                 }
             )
         if col_info["missing_pct"] > 0.5:
@@ -979,6 +1084,7 @@ def _compute_dataset_profile(
                     "severity": "warn",
                     "column": col_info["name"],
                     "message": f"{col_info['missing_pct'] * 100:.1f}% missing.",
+                    "params": {"pct": round(col_info["missing_pct"] * 100, 1)},
                 }
             )
 
@@ -1002,6 +1108,7 @@ def _compute_dataset_profile(
                 "severity": "info",
                 "column": None,
                 "message": f"{duplicates} duplicate row{'s' if duplicates != 1 else ''}.",
+                "params": {"count": int(duplicates)},
             }
         )
 

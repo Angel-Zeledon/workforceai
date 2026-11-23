@@ -21,6 +21,7 @@ Supported event types (v1):
 from __future__ import annotations
 
 from typing import Annotated
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
@@ -75,9 +76,36 @@ class WebhookRead(BaseModel):
     last_fired_at: str | None
     last_status_code: int | None
     last_error: str | None
+    #: Stable code for ``last_error`` (``webhook_http_error`` with ``status``,
+    #: ``webhook_unreachable`` with ``error_type``); the text stays English.
+    last_error_code: str | None = None
+    last_error_params: dict = Field(default_factory=dict)
+
+
+def classify_last_error(last_error: str | None) -> tuple[str | None, dict]:
+    """Stable ``(code, params)`` for a delivery failure, or ``(None, {})``."""
+    text = (last_error or "").strip()
+    if not text:
+        return None, {}
+    if text.startswith("HTTP ") and text[5:].isdigit():
+        return "webhook_http_error", {"status": int(text[5:])}
+    head = text.split(":", 1)[0]
+    return "webhook_unreachable", ({"error_type": head} if ":" in text else {})
+
+
+def _validate_url(url: str) -> None:
+    """Deliveries are HTTP POSTs: refuse anything that is not http(s) with a host."""
+    parts = urlsplit((url or "").strip())
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "webhook_url_must_be_an_http_or_https_url",
+            "webhook url must be an http:// or https:// URL",
+        )
 
 
 def _serialise(row: WebhookSubscription) -> WebhookRead:
+    code, params = classify_last_error(row.last_error)
     return WebhookRead(
         id=row.id,
         workspace_id=row.workspace_id,
@@ -89,6 +117,8 @@ def _serialise(row: WebhookSubscription) -> WebhookRead:
         last_fired_at=row.last_fired_at.isoformat() if row.last_fired_at else None,
         last_status_code=row.last_status_code,
         last_error=row.last_error,
+        last_error_code=code,
+        last_error_params=params,
     )
 
 
@@ -137,10 +167,11 @@ def create_webhook(
             "event_types must be non-empty",
         )
     _validate_events(payload.event_types)
+    _validate_url(payload.url)
 
     row = WebhookSubscription(
         workspace_id=workspace_id,
-        url=payload.url,
+        url=payload.url.strip(),
         event_types=list(payload.event_types),
         secret_encrypted=_encrypt_secret(payload.secret) if payload.secret else None,
         filters=dict(payload.filters) if payload.filters else None,
@@ -179,7 +210,8 @@ def patch_webhook(
     _require_admin(user, db, row.workspace_id)
 
     if payload.url is not None:
-        row.url = payload.url
+        _validate_url(payload.url)
+        row.url = payload.url.strip()
     if payload.event_types is not None:
         _validate_events(payload.event_types)
         row.event_types = list(payload.event_types)

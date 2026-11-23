@@ -57,7 +57,7 @@ describe('<RunExplainerCard>', () => {
     expect(screen.getByText(/random forest won/i)).toBeInTheDocument();
     expect(screen.getByText('tune_rf')).toBeInTheDocument();
     expect(screen.getByText('add_stratified_cv')).toBeInTheDocument();
-    expect(screen.getByText('tiny_margin')).toBeInTheDocument();
+    expect(screen.getByText('Tiny margin over simpler models')).toBeInTheDocument();
     // Button label flips to "Re-explain" after first success.
     expect(screen.getByRole('button', { name: /re-explain/i })).toBeInTheDocument();
   });

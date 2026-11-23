@@ -13,7 +13,7 @@
  */
 
 import { useId, useMemo, useState, type ReactNode } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Check,
@@ -30,6 +30,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useCatalogLocalizer } from '@/i18n/hyperparams';
 import { llmApi } from '@/api/endpoints';
+import { llmUsable, useLlmSettings } from '@/hooks/useLlmSettings';
 import { errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -104,12 +105,7 @@ export function PipelineAssistantPanel({
   const [consultation, setConsultation] = useState<LLMConsultationRead | null>(null);
   const [decision, setDecision] = useState<'accepted' | 'rejected' | null>(null);
 
-  const settings = useQuery({
-    queryKey: ['workspaces', workspaceId, 'llm', 'settings'],
-    queryFn: () => llmApi.getSettings(workspaceId),
-    enabled: !!workspaceId,
-    staleTime: 60 * 1000,
-  });
+  const settings = useLlmSettings(workspaceId, { staleTime: 60 * 1000 });
 
   const suggest = useMutation({
     mutationFn: () => llmApi.suggestPipeline({ pipeline_spec_id: pipelineSpecId }),
@@ -134,7 +130,7 @@ export function PipelineAssistantPanel({
   );
 
   const s = settings.data;
-  if (!s || !s.enabled || !s.has_api_key) return null;
+  if (!s || !llmUsable(s)) return null;
 
   const advice = consultation?.response_json;
   const flags = advice?.risk_flags ?? [];
@@ -236,7 +232,7 @@ export function PipelineAssistantPanel({
                 {t('assistant.noUsable')}
               </p>
             ) : (
-              <div className="max-h-64 space-y-3 overflow-y-auto pr-1">
+              <div className="space-y-3">
                 <DiffSection title={t('assistant.steps')}>
                   {stepRows.length === 0 ? (
                     <p className="text-[11px] italic text-ink-500 dark:text-ink-400">{t('assistant.noSteps')}</p>

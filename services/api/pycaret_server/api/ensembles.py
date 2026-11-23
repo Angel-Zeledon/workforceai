@@ -94,6 +94,14 @@ def create_ensemble(
         members = [by_id[tid] for tid in resolved.member_ids]
         override = ens.member_setup_override(db, members)
     except ens.EnsembleRequestError as exc:
-        raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)) from exc
+        # One literal code for the envelope; the specific, localizable reason
+        # travels as ``reason_code`` (+ its params) for the web's ensemble strings.
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "ensemble_request_invalid",
+            str(exc),
+            reason_code=exc.code,
+            **exc.params,
+        ) from exc
     trial = ens.create_ensemble_trial(db, run, resolved, members, override, user_id=user.id)
     return _trial_response_dict(trial)

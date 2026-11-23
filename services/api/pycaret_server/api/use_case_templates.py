@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -67,6 +67,14 @@ def list_use_case_templates(user: CurrentUser) -> list[UseCaseTemplateResponse]:
     return [_serialize(t) for t in TEMPLATES]
 
 
+class UseTemplateBody(BaseModel):
+    """Optional display names, so a client can create the project in its own language."""
+
+    project_name: str | None = Field(default=None, max_length=200)
+    pipeline_name: str | None = Field(default=None, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+
+
 class UseTemplateResponse(QuickstartSampleResponse):
     template_id: str
     template_version: int
@@ -82,6 +90,7 @@ def use_use_case_template(
     template_id: str,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
+    body: UseTemplateBody | None = None,
 ) -> UseTemplateResponse:
     """Create project, data source, dataset and pipeline from a template.
 
@@ -124,9 +133,12 @@ def use_use_case_template(
                 target=template.target,
                 steps=template.steps_list(),
                 model_selection=template.model_selection(),
-                project_name=template.title,
-                pipeline_name=f"{template.title} v{template.version}",
-                description=f"Created from the {template.title} template: {template.description}",
+                project_name=(body and body.project_name and body.project_name.strip())
+                or template.title,
+                pipeline_name=(body and body.pipeline_name and body.pipeline_name.strip())
+                or f"{template.title} v{template.version}",
+                description=(body and body.description and body.description.strip())
+                or f"Created from the {template.title} template: {template.description}",
             )
             return UseTemplateResponse(
                 **res.model_dump(), template_id=template.id, template_version=template.version

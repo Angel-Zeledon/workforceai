@@ -14,6 +14,7 @@
     "versionsLoading": "Loading versions…",
     "versionsEmptyTitle": "No snapshots yet",
     "versionsEmptyBody": "Refresh now to capture the first version of this data source.",
+    "emptyNextStep": "Build a pipeline from it",
     "versionLabel": "v{{version}}",
     "rows_one": "{{n}} row",
     "rows_other": "{{n}} rows",
@@ -43,11 +44,10 @@
     "parquetMissing": "Parquet support isn't installed on this server. Ask an administrator to install the parquet extra (pycaret-server[parquet]).",
     "pickFileFirst": "Pick a file first.",
     "dropHint": "Drag a file here, or choose one from disk.",
-    "formatsHint": "CSV, Excel (.xlsx, .xls) or Parquet.",
+    "formatsHint": "CSV, Excel (.xlsx), Parquet or JSON. Everything is stored as a table, so every feature works the same.",
     "fileAria": "Data file",
     "chooseFile": "Choose file",
     "chooseOther": "Choose a different file",
-    "excelFirstSheet": "Excel workbooks are read from their first sheet.",
     "namePlaceholder": "my-dataset",
     "progressAria": "Upload progress",
     "uploadingPercent": "Uploading {{percent}}",
@@ -79,7 +79,11 @@
     "add": "Add data source",
     "adding": "Adding…",
     "previewCount": "showing the first {{shown}}",
-    "previewCountTotal": "{{total}} rows total · showing the first {{shown}}"
+    "previewCountTotal": "{{total}} rows total · showing the first {{shown}}",
+    "readingSheets": "Reading the workbook's sheets…",
+    "sheetLabel": "Sheet",
+    "sheetOption": "{{name}} ({{rows}} rows, {{columns}} columns)",
+    "sheetHint": "The first row is used as the header. Formulas are read as their last saved values."
   },
   "sources": {
     "title": "Data sources",
@@ -105,7 +109,16 @@
     "deleteAria": "Delete {{name}}",
     "deleteTitle": "Delete data source",
     "deleteBody": "Delete \"{{name}}\"? Uploaded files are removed from disk; database tables are not touched.",
-    "deleting": "Deleting…"
+    "deleting": "Deleting…",
+    "inUseTitle": "This data source is still in use",
+    "inUseExperiments_one": "{{count}} experiment uses it",
+    "inUseExperiments_other": "{{count}} experiments use it",
+    "inUseAnalyses_one": "{{count}} analysis uses it",
+    "inUseAnalyses_other": "{{count}} analyses use it",
+    "inUseSchedules_one": "{{count}} retraining schedule depends on it",
+    "inUseSchedules_other": "{{count}} retraining schedules depend on it",
+    "inUseConsequence": "They will stay, but without data: their next run will fail until you pick another data source.",
+    "usageUnknown": "Could not check whether anything still uses this data source."
   },
   "kinds": {
     "numeric": "numeric",
@@ -122,8 +135,11 @@
     "reasoning": "Reasoning",
     "riskFlags": "Risk flags",
     "suggestedConfig": "Suggested config",
-    "advisory": "Advisory only. Copy values you like into the New Experiment wizard — a one-click apply button lands once `RunConfig` is a first-class shape (ROADMAP MVP-1 exit).",
-    "footer": "{{provider}} · {{model}} · {{ms}}ms"
+    "advisory": "Advisory only. Copy the values you like into the New experiment wizard; nothing is applied automatically.",
+    "footer": "{{provider}} · {{model}} · {{ms}}ms",
+    "start": "Analyze",
+    "analyzingButton": "Analyzing…",
+    "intro": "The AI consultant reads a sample of this dataset and suggests a target, a task type and risks to watch. Each analysis sends a sample of the data to your LLM provider and counts against its usage."
   },
   "columnPicker": {
     "title": "Pick the target column",
@@ -187,7 +203,34 @@
     "balanceRatio": "{{ratio}}:1 majority / minority",
     "moreClasses_one": "+ {{n}} more class",
     "moreClasses_other": "+ {{n}} more classes",
-    "noTarget": "No target column is recorded for this dataset, so leakage and class balance are not assessed and are left out of the score rather than counted as clean."
+    "noTarget": "No target column is recorded for this dataset, so leakage and class balance are not assessed and are left out of the score rather than counted as clean.",
+    "explanation": "score = 100 × (1 − Σ weight × penalty / Σ weight) over the components listed. Components with no evidence (leakage and class balance without a known target) are excluded rather than scored as perfect.",
+    "measure": {
+      "pearson": "|Pearson r|",
+      "nmi": "normalised mutual information"
+    },
+    "detail": {
+      "missing": "{{pct}}% of cells are empty (full penalty at {{floor}}%).",
+      "duplicateRows": "{{count}} of {{rows}} rows are exact duplicates (full penalty at {{floor}}%).",
+      "duplicateColumns": "{{count}} of {{cols}} columns duplicate another column.",
+      "uninformativeColumns": "{{count}} of {{cols}} columns are constant or ID-like.",
+      "outliers": "{{count}} of {{numeric}} numeric columns carry more than {{threshold_pct}}% IQR outliers.",
+      "highCorrelation": "{{count}} of {{pairs}} numeric column pairs are near-duplicates by correlation.",
+      "leakage": "{{count}} column(s) associate with the target strongly enough to suggest leakage.",
+      "leakageNone": "No column associates with the target strongly enough to suggest leakage.",
+      "classBalance": "Majority/minority class ratio is {{ratio}}:1 (full penalty at {{floor}}:1)."
+    },
+    "reason": {
+      "noTarget": "No target column is recorded for this dataset, so nothing supervised can be trained. Clustering groups the {{rows}} rows by similarity; switch to anomaly detection instead if the question is which rows are unusual. Pick a target column to get a classification or regression suggestion.",
+      "constantTarget": "{{target}} holds a single value in all {{rows}} rows, so there is nothing to predict from it. Choose a different target column.",
+      "timeSeries": "The dataset is one datetime column ({{datetime}}) and one numeric series ({{target}}) over {{rows}} rows: a single quantity indexed by time, which is a forecasting problem rather than a cross-sectional one.",
+      "labelBinary": "{{target}} is {{dtype}} (non-numeric) with {{unique}} distinct values in {{rows}} rows: a label, not a quantity, so this is binary classification.",
+      "labelMulticlass": "{{target}} is {{dtype}} (non-numeric) with {{unique}} distinct values in {{rows}} rows: a label, not a quantity, so this is {{unique}}-class classification.",
+      "discreteBinary": "{{target}} has {{unique}} distinct whole-number values in {{rows}} rows (at most {{max_discrete}} counts as discrete). It encodes categories, so this is binary classification.",
+      "discreteMulticlass": "{{target}} has {{unique}} distinct whole-number values in {{rows}} rows (at most {{max_discrete}} counts as discrete). It encodes categories, so this is {{unique}}-class classification.",
+      "continuous": "{{target}} is {{dtype}} with {{unique}} distinct values in {{rows}} rows: a continuous quantity, so this is regression.",
+      "fallback": "{{target}} is {{dtype}} ({{kind}}), which is neither a label nor a quantity this profiler recognises. Regression is the fallback; override it if the column is really a label."
+    }
   },
   "samples": {
     "title": "Sample datasets",
@@ -231,7 +274,10 @@
     "missing": "missing",
     "possibleLeakage": "possible leakage",
     "classImbalance": "class imbalance",
-    "rareClass": "rare class"
+    "rareClass": "rare class",
+    "duplicateColumns": "duplicate columns",
+    "highCorrelation": "high correlation",
+    "outliers": "outliers"
   },
   "explore": {
     "description": "Interactive exploration — single-call EDA over the latest snapshot.",
@@ -399,5 +445,20 @@
     "histogramAria_one": "Histogram of {{column}}: {{count}} bin from {{min}} to {{max}}, tallest bin has {{peak}} rows.",
     "histogramAria_other": "Histogram of {{column}}: {{count}} bins from {{min}} to {{max}}, tallest bin has {{peak}} rows.",
     "correlationAria": "Pearson correlation heatmap of {{n}} columns. The strongest pairs are listed below the chart."
+  },
+  "warningText": {
+    "constant": "Column is constant. Drop it before training.",
+    "idLike": "Every row has a unique value. This looks like an ID column.",
+    "highCardinality": "High cardinality ({{unique}} unique values).",
+    "missing": "{{pct}}% missing.",
+    "duplicates_one": "{{count}} duplicate row.",
+    "duplicates_other": "{{count}} duplicate rows.",
+    "duplicateColumns": "{{columns}} hold identical values in every row. {{drop}} add no information and double the weight of {{keep}} in any distance-based or regularised model. Drop all but one.",
+    "possibleLeakage_certain": "This column is almost certainly leakage: it scores {{strength}} against target {{target}} ({{measure}}, {{rows}} rows). A column this closely tied to the label is usually derived from it or recorded after it, so the model will look excellent in validation and fail on new data. Drop it unless it is knowable at prediction time.",
+    "possibleLeakage_suspicious": "This column scores {{strength}} against target {{target}} ({{measure}}, {{rows}} rows), which is suspiciously strong for a genuine feature. A column this closely tied to the label is usually derived from it or recorded after it, in which case the model will look excellent in validation and fail on new data. Confirm it is knowable at prediction time; if not, drop it.",
+    "classImbalance": "Target {{target}} is imbalanced {{ratio}}:1. {{majority}} has {{majority_count}} rows ({{majority_pct}}%) against {{minority}} with {{minority_count}} rows ({{minority_pct}}%). A model that always predicts {{majority}} already scores {{majority_pct}}% accuracy, so use F1, balanced accuracy or ROC AUC to judge this run, and stratify the train/test split so both classes appear in both halves.",
+    "rareClass": "Target {{target}} has {{count}} class(es) with fewer than {{min_rows}} rows: {{names}}. Such a class cannot appear in both the training and the test half, so cross-validation will fail or silently drop it. Merge it into a neighbouring class or collect more rows.",
+    "highCorrelation": "{{a}} and {{b}} have Pearson r={{r}} (threshold {{threshold}}), so they carry nearly the same information. Keeping both inflates their combined influence and makes linear-model coefficients unstable; drop one.",
+    "outliers": "{{count}} of {{rows}} values ({{pct}}%) sit outside 1.5×IQR, above the {{threshold_pct}}% threshold. Mean and standard deviation are pulled by these rows, so prefer a robust scaler over a standard one, and check they are real measurements rather than data-entry errors."
   }
 }

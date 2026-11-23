@@ -1,38 +1,157 @@
 /**
  * /workspaces/:wsId/schedules — manage drift-monitor + retrain schedules.
  *
- * v1 surface:
- *   - List existing schedules with last-run state.
- *   - "New schedule" form: pick kind (drift_monitor / retrain), pick target
- *     (deployment / experiment), pick interval seconds.
- *   - Per-row toggle / delete / run-now.
+ *   - List existing schedules with last-run state, named targets and the
+ *     reason behind a failed run.
+ *   - "New schedule" form: pick kind, pick target, pick a frequency
+ *     (minutes / hours / days). Jobs run in UTC; the page says so.
+ *   - Per-row toggle / delete / run-now, each with visible feedback.
  */
 
-import { buildRetrainSpec } from './scheduleSpec';
+import { buildRetrainSpec, INTERVAL_UNITS, intervalToSeconds, MIN_INTERVAL_SECONDS, summarizeCron, type CronSummary, type IntervalUnit } from './scheduleSpec';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
+import { CircleAlert, CircleCheck } from 'lucide-react';
 import {
-  dataSourcesApi,
-  deploymentsApi,
-  experimentsApi,
-  projectsApi,
   schedulesApi,
   type Schedule,
   type ScheduleKind,
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { ConfirmDeleteDialog } from '@/components/automation/ConfirmDeleteDialog';
+import { StatusChip } from '@/components/deploy/StatusChip';
+import { statusLabel } from '@/components/deploy/deploymentStatus';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { SectionHeader } from '@/components/ui/SectionHeader';
-import { formatDateTime } from '@/i18n/format';
+import { formatInterval } from '@/components/monitoring/monitoring.helpers';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { formatDateTime, intlLocale } from '@/i18n/format';
+import {
+  useDataSourceOptions,
+  useDeploymentOptions,
+  useExperimentOptions,
+  useTargetNames,
+} from './useScheduleTargets';
+
+const KIND_LABEL = {
+  retrain: 'schedules.kinds.retrain',
+  drift_monitor: 'schedules.kinds.driftMonitor',
+  drift_check: 'schedules.kinds.driftCheck',
+  batch_predict: 'schedules.kinds.batchPredict',
+  dataset_refresh: 'schedules.kinds.datasetRefresh',
+  deployment_retrain: 'schedules.kinds.deploymentRetrain',
+} as const satisfies Record<ScheduleKind, string>;
+
+/** The browser's time zone name ("Europe/Madrid"), for the UTC hint. */
+function localZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
+/** "06:00 UTC (07:00 your time)" pieces for a cron time of day. */
+function utcClock(hour: number, minute: number): { utc: string; local: string } {
+  const at = new Date(Date.UTC(2000, 0, 1, hour, minute));
+  const fmt = (utc: boolean) =>
+    new Intl.DateTimeFormat(intlLocale(), {
+      hour: '2-digit',
+      minute: '2-digit',
+      ...(utc ? { timeZone: 'UTC' } : {}),
+    }).format(at);
+  return { utc: fmt(true), local: fmt(false) };
+}
+
+function weekdayName(day: number): string {
+  // 2000-01-02 was a Sunday.
+  return new Intl.DateTimeFormat(intlLocale(), { weekday: 'long', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(2000, 0, 2 + day)),
+  );
+}
+
+function cronText(t: TFunction<'automation'>, c: CronSummary): string {
+  switch (c.kind) {
+    case 'everyMinute':
+      return t('schedules.cronSummary.everyMinute');
+    case 'everyMinutes':
+      return t('schedules.cronSummary.everyMinutes', { count: c.count });
+    case 'hourly':
+      return t('schedules.cronSummary.hourly', { minute: String(c.minute).padStart(2, '0') });
+    case 'everyHours':
+      return t('schedules.cronSummary.everyHours', {
+        count: c.count,
+        minute: String(c.minute).padStart(2, '0'),
+      });
+    case 'daily': {
+      const k = utcClock(c.hour, c.minute);
+      return t('schedules.cronSummary.daily', { utc: k.utc, local: k.local });
+    }
+    case 'weekly': {
+      const k = utcClock(c.hour, c.minute);
+      return t('schedules.cronSummary.weekly', {
+        day: weekdayName(c.weekday),
+        utc: k.utc,
+        local: k.local,
+      });
+    }
+    case 'monthly': {
+      const k = utcClock(c.hour, c.minute);
+      return t('schedules.cronSummary.monthly', { day: c.day, utc: k.utc, local: k.local });
+    }
+  }
+}
+
+/** One schedule's frequency in words ("Every 6 hours", "Every day at 06:00 UTC"). */
+function frequencyText(
+  t: TFunction<'automation'>,
+  tm: TFunction<'monitoring'>,
+  schedule: Schedule['schedule'],
+): { text: string; raw?: string } {
+  if (schedule.interval_seconds) {
+    const s = schedule.interval_seconds;
+    return { text: s % 60 === 0 ? formatInterval(tm, s) : t('schedules.everySeconds', { seconds: s }) };
+  }
+  if (schedule.cron) {
+    const c = summarizeCron(schedule.cron);
+    return c
+      ? { text: cronText(t, c), raw: schedule.cron }
+      : { text: t('schedules.cronCustom', { cron: schedule.cron }), raw: schedule.cron };
+  }
+  return { text: '—' };
+}
+
+/** Sentence for a failed or skipped run; falls back to the server's text. */
+function lastErrorText(t: TFunction<'automation'>, s: Schedule): string | null {
+  if (!s.last_error && !s.last_error_code) return null;
+  const code = s.last_error_code;
+  if (code && t(`schedules.errors.${code}` as 'schedules.errors.schedule_run_failed', { defaultValue: '' })) {
+    return t(`schedules.errors.${code}` as 'schedules.errors.schedule_run_failed', {
+      ...(s.last_error_params ?? {}),
+      defaultValue: '',
+    });
+  }
+  return s.last_error;
+}
+
+type Notice = { tone: 'ok' | 'error'; text: string };
 
 export function Schedules() {
   const { wsId } = useParams<{ wsId: string }>();
   const workspaceId = wsId ?? '';
   const qc = useQueryClient();
   const { t } = useTranslation('automation');
+  const { t: tm } = useTranslation('monitoring');
+  const { t: td } = useTranslation('deploy');
+  // Writes are admin-only on the API; stay optimistic while the role loads.
+  const access = useWorkspaceAccess(workspaceId);
+  const canManage = access.isLoading || access.isAdmin;
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [deleting, setDeleting] = useState<Schedule | null>(null);
 
   const list = useQuery({
     queryKey: ['workspaces', workspaceId, 'schedules'],
@@ -40,164 +159,262 @@ export function Schedules() {
     enabled: !!workspaceId,
   });
 
+  const items = list.data?.items ?? [];
+  const kinds = new Set(items.map((s) => s.kind));
+  const targetName = useTargetNames(workspaceId, kinds);
+  const refresh = () => qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'schedules'] });
+  const describe = (s: Schedule): string => {
+    const name = s.kind === 'drift_check' ? t('schedules.thisWorkspace') : targetName(s.kind, s.target_id);
+    return `${t(KIND_LABEL[s.kind])}${name ? ` · ${name}` : ''}`;
+  };
+
   const patch = useMutation({
-    mutationFn: (vars: { id: string; enabled: boolean }) =>
-      schedulesApi.patch(vars.id, { enabled: vars.enabled }),
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'schedules'] }),
+    mutationFn: (vars: { s: Schedule; enabled: boolean }) =>
+      schedulesApi.patch(vars.s.id, { enabled: vars.enabled }),
+    onSuccess: (_d, vars) => {
+      setNotice({
+        tone: 'ok',
+        text: t(vars.enabled ? 'schedules.notice.enabled' : 'schedules.notice.disabled', {
+          name: describe(vars.s),
+        }),
+      });
+      return refresh();
+    },
+    onError: (e) => setNotice({ tone: 'error', text: errorMessage(e) }),
   });
 
   const remove = useMutation({
-    mutationFn: (id: string) => schedulesApi.remove(id),
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'schedules'] }),
+    mutationFn: (s: Schedule) => schedulesApi.remove(s.id),
+    onSuccess: (_d, s) => {
+      setDeleting(null);
+      setNotice({ tone: 'ok', text: t('schedules.notice.deleted', { name: describe(s) }) });
+      return refresh();
+    },
   });
 
   const runNow = useMutation({
-    mutationFn: (id: string) => schedulesApi.runNow(id),
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'schedules'] }),
+    mutationFn: (s: Schedule) => schedulesApi.runNow(s.id),
+    onSuccess: (res, s) => {
+      const failed = res.last_status === 'error';
+      setNotice({
+        tone: failed ? 'error' : 'ok',
+        text: t(failed ? 'schedules.notice.ranFailed' : 'schedules.notice.ran', {
+          name: describe(s),
+          reason: failed ? (lastErrorText(t, res) ?? '') : '',
+        }),
+      });
+      return refresh();
+    },
+    onError: (e, s) =>
+      setNotice({
+        tone: 'error',
+        text: t('schedules.notice.runError', { name: describe(s), error: errorMessage(e) }),
+      }),
   });
 
   const [page, setPage] = useState(0);
+  const zone = localZone();
 
   return (
     <div className="space-y-6">
       <SectionHeader title={t('schedules.title')} description={t('schedules.subtitle')} />
 
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <NewScheduleForm workspaceId={workspaceId} />
-
-      <section>
-        <h2 className="h-section mb-3">{t('schedules.activeTitle')}</h2>
-        {list.isPending ? (
-          <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
-        ) : list.error ? (
-          <div className="card text-sm text-danger-700 dark:text-danger-400">{errorMessage(list.error)}</div>
-        ) : !list.data || list.data.items.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center text-sm text-ink-500">
-            {t('schedules.empty')}
+      <div role="status" aria-live="polite">
+        {notice ? (
+          <div
+            className={`card flex items-start gap-2 text-sm ${
+              notice.tone === 'error'
+                ? 'text-danger-700 dark:text-danger-400'
+                : 'text-ink-800 dark:text-ink-100'
+            }`}
+          >
+            {notice.tone === 'error' ? (
+              <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            ) : (
+              <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-success-600" aria-hidden />
+            )}
+            <span className="min-w-0 break-words">{notice.text}</span>
           </div>
-        ) : (
-          <div className="card overflow-hidden p-0">
-            <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-white text-ink-500 dark:bg-ink-900">
-                <tr>
-                  <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.kind')}</th>
-                  <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.target')}</th>
-                  <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.schedule')}</th>
-                  <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.lastRun')}</th>
-                  <th className="px-4 py-2 text-center font-medium">{t('schedules.columns.enabled')}</th>
-                  <th className="px-4 py-2 text-right font-medium">{t('schedules.columns.actions')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {paginate(list.data.items, clampPage(page, list.data.items.length)).map((s: Schedule) => (
-                  <tr
-                    key={s.id}
-                    className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
-                  >
-                    <td className="px-4 py-2">
-                      <span className="pill-neutral font-mono">{s.kind}</span>
-                    </td>
-                    <td className="px-4 py-2 font-mono text-xs text-ink-500">
-                      {s.target_id ? `${s.target_id.slice(0, 8)}…` : '—'}
-                    </td>
-                    <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
-                      {s.schedule.interval_seconds
-                        ? t('schedules.everySeconds', { seconds: s.schedule.interval_seconds })
-                        : s.schedule.cron
-                          ? t('schedules.cron', { cron: s.schedule.cron })
-                          : '—'}
-                    </td>
-                    <td className="px-4 py-2 text-xs">
-                      {s.last_run_at ? (
-                        <div className="flex items-center gap-2">
-                          {s.last_status === 'ok' ? (
-                            <span className="pill-success">{t('schedules.statusOk')}</span>
-                          ) : s.last_status === 'error' ? (
-                            <span className="pill-danger">{t('schedules.statusError')}</span>
-                          ) : (
-                            <span className="pill-neutral">{s.last_status ?? '?'}</span>
-                          )}
-                          <span className="text-ink-500">
-                            {formatDateTime(s.last_run_at)}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-ink-500 dark:text-ink-400">{t('schedules.never')}</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-2 text-center">
-                      <input
-                        type="checkbox"
-                        checked={s.enabled}
-                        disabled={patch.isPending}
-                        onChange={(e) =>
-                          patch.mutate({ id: s.id, enabled: e.target.checked })
-                        }
-                      />
-                    </td>
-                    <td className="px-4 py-2 text-right text-xs">
-                      <button
-                        className="text-accent-600 hover:underline"
-                        disabled={runNow.isPending}
-                        onClick={() => runNow.mutate(s.id)}
-                      >
-                        {t('schedules.runNow')}
-                      </button>
-                      <span className="text-ink-300 mx-1">·</span>
-                      <button
-                        className="text-danger-700 dark:text-danger-400 hover:underline"
-                        onClick={() => {
-                          if (confirm(t('schedules.deleteConfirm', { id: s.id }))) {
-                            remove.mutate(s.id);
-                          }
-                        }}
-                        disabled={remove.isPending}
-                      >
-                        {t('actions.delete', { ns: 'common' })}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </div>
-          </div>
-        )}
-        <Pagination
-          page={clampPage(page, list.data?.items.length ?? 0)}
-          total={list.data?.items.length ?? 0}
-          onPage={setPage}
-          className="mt-3"
-        />
-      </section>
+        ) : null}
       </div>
+
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        {canManage ? (
+          <NewScheduleForm workspaceId={workspaceId} onCreated={(text) => setNotice({ tone: 'ok', text })} />
+        ) : (
+          <section className="card text-sm text-ink-600 dark:text-ink-300">
+            {t('schedules.adminOnly')}
+          </section>
+        )}
+
+        <section>
+          <h2 className="h-section mb-1">{t('schedules.activeTitle')}</h2>
+          <p className="hint mb-3">{t('schedules.timeNote', { zone })}</p>
+          {list.isPending ? (
+            <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
+          ) : list.error ? (
+            <div className="card flex flex-wrap items-center gap-3 text-sm text-danger-700 dark:text-danger-400">
+              <span>{errorMessage(list.error)}</span>
+              <button type="button" className="btn-secondary" onClick={() => list.refetch()}>
+                {t('actions.retry', { ns: 'common' })}
+              </button>
+            </div>
+          ) : items.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center text-sm text-ink-500">
+              {t('schedules.empty')}
+            </div>
+          ) : (
+            <div className="card overflow-hidden p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-white text-ink-500 dark:bg-ink-900">
+                    <tr>
+                      <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.kind')}</th>
+                      <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.target')}</th>
+                      <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.schedule')}</th>
+                      <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.lastRun')}</th>
+                      <th className="px-4 py-2 text-center font-medium">{t('schedules.columns.enabled')}</th>
+                      {canManage ? (
+                        <th className="px-4 py-2 text-right font-medium">{t('schedules.columns.actions')}</th>
+                      ) : null}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paginate(items, clampPage(page, items.length)).map((s: Schedule) => {
+                      const name =
+                        s.kind === 'drift_check' ? t('schedules.thisWorkspace') : targetName(s.kind, s.target_id);
+                      const freq = frequencyText(t, tm, s.schedule);
+                      const why = lastErrorText(t, s);
+                      const label = describe(s);
+                      return (
+                        <tr
+                          key={s.id}
+                          className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
+                        >
+                          <td className="px-4 py-2">
+                            <span className="pill-neutral">{t(KIND_LABEL[s.kind])}</span>
+                          </td>
+                          <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
+                            {name === undefined ? (
+                              <span className="text-ink-400">…</span>
+                            ) : name === null ? (
+                              <span className="text-ink-500">{t('schedules.targetMissing')}</span>
+                            ) : (
+                              name
+                            )}
+                          </td>
+                          <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
+                            <span title={freq.raw}>{freq.text}</span>
+                          </td>
+                          <td className="px-4 py-2 text-xs">
+                            {s.last_run_at ? (
+                              <div className="space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {s.last_status === 'ok' ? (
+                                    <StatusChip tone="success">{t('schedules.statusOk')}</StatusChip>
+                                  ) : s.last_status === 'error' ? (
+                                    <StatusChip tone="danger">{t('schedules.statusError')}</StatusChip>
+                                  ) : s.last_status === 'skipped' ? (
+                                    <StatusChip tone="warn">{t('schedules.statusSkipped')}</StatusChip>
+                                  ) : (
+                                    <span className="pill-neutral">
+                                      {s.last_status ? statusLabel(td, s.last_status) : '—'}
+                                    </span>
+                                  )}
+                                  <span className="text-ink-500">{formatDateTime(s.last_run_at)}</span>
+                                </div>
+                                {why ? (
+                                  <p
+                                    className={`max-w-xs break-words ${
+                                      s.last_status === 'error'
+                                        ? 'text-danger-700 dark:text-danger-400'
+                                        : 'text-ink-500 dark:text-ink-400'
+                                    }`}
+                                    title={s.last_error ?? undefined}
+                                  >
+                                    {why}
+                                  </p>
+                                ) : null}
+                              </div>
+                            ) : (
+                              <span className="text-ink-500 dark:text-ink-400">{t('schedules.never')}</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2 text-center">
+                            <input
+                              type="checkbox"
+                              aria-label={t('schedules.toggleAria', { name: label })}
+                              checked={s.enabled}
+                              disabled={patch.isPending || !canManage}
+                              onChange={(e) => patch.mutate({ s, enabled: e.target.checked })}
+                            />
+                          </td>
+                          {canManage ? (
+                            <td className="px-4 py-2 text-right text-xs">
+                              <button
+                                type="button"
+                                className="text-accent-600 hover:underline disabled:opacity-50"
+                                aria-label={t('schedules.runNowAria', { name: label })}
+                                disabled={runNow.isPending}
+                                onClick={() => runNow.mutate(s)}
+                              >
+                                {runNow.isPending && runNow.variables?.id === s.id
+                                  ? t('schedules.running')
+                                  : t('schedules.runNow')}
+                              </button>
+                              <span className="mx-1 text-ink-300">·</span>
+                              <button
+                                type="button"
+                                className="text-danger-700 hover:underline dark:text-danger-400"
+                                aria-label={t('schedules.deleteAria', { name: label })}
+                                onClick={() => {
+                                  remove.reset();
+                                  setDeleting(s);
+                                }}
+                              >
+                                {t('actions.delete', { ns: 'common' })}
+                              </button>
+                            </td>
+                          ) : null}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+          <Pagination
+            page={clampPage(page, items.length)}
+            total={items.length}
+            onPage={setPage}
+            className="mt-3"
+          />
+        </section>
+      </div>
+
+      <ConfirmDeleteDialog
+        open={deleting !== null}
+        title={t('schedules.deleteTitle')}
+        body={deleting ? t('schedules.deleteConfirm', { name: describe(deleting) }) : null}
+        confirmLabel={t('actions.delete', { ns: 'common' })}
+        pendingLabel={t('schedules.deleting')}
+        pending={remove.isPending}
+        error={remove.error}
+        onConfirm={() => deleting && remove.mutate(deleting)}
+        onClose={() => setDeleting(null)}
+      />
     </div>
   );
 }
 
+/** Kinds the form offers; `drift_monitor` is legacy (the Monitoring tab owns it) and only shows on old rows. */
 const KIND_OPTIONS = [
-  { value: 'retrain', label: 'schedules.kinds.retrain', hint: 'schedules.kinds.retrainHint' },
-  {
-    value: 'drift_monitor',
-    label: 'schedules.kinds.driftMonitor',
-    hint: 'schedules.kinds.driftMonitorHint',
-  },
-  { value: 'drift_check', label: 'schedules.kinds.driftCheck', hint: 'schedules.kinds.driftCheckHint' },
-  {
-    value: 'batch_predict',
-    label: 'schedules.kinds.batchPredict',
-    hint: 'schedules.kinds.batchPredictHint',
-  },
-  {
-    value: 'dataset_refresh',
-    label: 'schedules.kinds.datasetRefresh',
-    hint: 'schedules.kinds.datasetRefreshHint',
-  },
-] as const satisfies readonly { value: ScheduleKind; label: string; hint: string }[];
+  { value: 'retrain', hint: 'schedules.kinds.retrainHint' },
+  { value: 'drift_check', hint: 'schedules.kinds.driftCheckHint' },
+  { value: 'batch_predict', hint: 'schedules.kinds.batchPredictHint' },
+  { value: 'dataset_refresh', hint: 'schedules.kinds.datasetRefreshHint' },
+] as const satisfies readonly { value: ScheduleKind; hint: string }[];
 
 const TARGET_LABEL = {
   drift_monitor: 'schedules.targets.deployment',
@@ -208,63 +425,33 @@ const TARGET_LABEL = {
   deployment_retrain: 'schedules.targets.deployment',
 } as const satisfies Record<ScheduleKind, string>;
 
-function NewScheduleForm({ workspaceId }: { workspaceId: string }) {
+function NewScheduleForm({
+  workspaceId,
+  onCreated,
+}: {
+  workspaceId: string;
+  onCreated: (message: string) => void;
+}) {
   const qc = useQueryClient();
   const { t } = useTranslation('automation');
+  const { t: td } = useTranslation('deploy');
   const [kind, setKind] = useState<ScheduleKind>('retrain');
   const [targetId, setTargetId] = useState<string>('');
-  const [interval, setInterval] = useState<number>(3600);
+  const [amount, setAmount] = useState<string>('1');
+  const [unit, setUnit] = useState<IntervalUnit>('hours');
   // For batch_predict, the worker also needs ``input_data_source_id``
   // in the spec — surface a second picker.
   const [batchInputDsId, setBatchInputDsId] = useState<string>('');
 
-  const deployments = useQuery({
-    queryKey: ['workspaces', workspaceId, 'deployments'],
-    queryFn: () => deploymentsApi.list(workspaceId),
-    enabled: !!workspaceId && (kind === 'drift_monitor' || kind === 'batch_predict'),
-  });
-
-  const dataSources = useQuery({
-    queryKey: ['data-sources', workspaceId],
-    queryFn: () => dataSourcesApi.list(workspaceId),
-    enabled:
-      !!workspaceId && (kind === 'dataset_refresh' || kind === 'batch_predict'),
-  });
-
-  const projects = useQuery({
-    queryKey: ['workspaces', workspaceId, 'projects'],
-    queryFn: () => projectsApi.list(workspaceId),
-    enabled: !!workspaceId && kind === 'retrain',
-  });
-
-  const allExperiments = useQuery({
-    queryKey: ['workspaces', workspaceId, 'experiments-flat'],
-    queryFn: async () => {
-      const ps = await projectsApi.list(workspaceId);
-      const result: Array<{
-        id: string;
-        name: string;
-        project_name: string;
-        data_source_id: string | null;
-      }> = [];
-      for (const p of ps) {
-        const exps = await experimentsApi.list(p.id);
-        for (const e of exps) {
-          result.push({
-            id: e.id,
-            name: e.name,
-            project_name: p.name,
-            data_source_id: e.data_source_id,
-          });
-        }
-      }
-      return result;
-    },
-    enabled: !!workspaceId && kind === 'retrain' && !!projects.data,
-  });
+  const deployments = useDeploymentOptions(workspaceId, kind === 'batch_predict');
+  const dataSources = useDataSourceOptions(workspaceId, kind === 'dataset_refresh' || kind === 'batch_predict');
+  const allExperiments = useExperimentOptions(workspaceId, kind === 'retrain');
 
   // For drift_check the target IS the workspace itself — auto-fill.
   const effectiveTargetId = kind === 'drift_check' ? workspaceId : targetId;
+  const seconds = intervalToSeconds(Number(amount), unit);
+  const validInterval =
+    Number.isInteger(Number(amount)) && Number(amount) > 0 && seconds >= MIN_INTERVAL_SECONDS;
 
   const create = useMutation({
     mutationFn: () => {
@@ -279,7 +466,7 @@ function NewScheduleForm({ workspaceId }: { workspaceId: string }) {
       return schedulesApi.create(workspaceId, {
         kind,
         target_id: effectiveTargetId,
-        schedule: { interval_seconds: interval },
+        schedule: { interval_seconds: seconds },
         spec,
       });
     },
@@ -287,14 +474,15 @@ function NewScheduleForm({ workspaceId }: { workspaceId: string }) {
       qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'schedules'] });
       setTargetId('');
       setBatchInputDsId('');
+      onCreated(t('schedules.notice.created'));
     },
   });
 
   let targetOptions: { id: string; label: string }[] = [];
-  if (kind === 'drift_monitor' || kind === 'batch_predict') {
+  if (kind === 'batch_predict') {
     targetOptions = (deployments.data ?? []).map((d) => ({
       id: d.id,
-      label: `${d.endpoint_slug} (${d.status})`,
+      label: `${d.endpoint_slug} (${statusLabel(td, d.status)})`,
     }));
   } else if (kind === 'retrain') {
     targetOptions = (allExperiments.data ?? []).map((e) => ({
@@ -314,16 +502,14 @@ function NewScheduleForm({ workspaceId }: { workspaceId: string }) {
   const kindHint = KIND_OPTIONS.find((o) => o.value === kind)?.hint;
   const canSubmit =
     !!effectiveTargetId &&
-    interval >= 30 &&
+    validInterval &&
     !create.isPending &&
     (kind !== 'batch_predict' || !!batchInputDsId);
 
   return (
     <section className="card">
-      <h2 className="text-sm font-medium text-ink-900 dark:text-ink-50 mb-3">
-        {t('schedules.newTitle')}
-      </h2>
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+      <h2 className="mb-3 text-sm font-medium text-ink-900 dark:text-ink-50">{t('schedules.newTitle')}</h2>
+      <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-2">
         <div>
           <label className="field" htmlFor="kind">
             {t('schedules.kindLabel')}
@@ -340,13 +526,13 @@ function NewScheduleForm({ workspaceId }: { workspaceId: string }) {
           >
             {KIND_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
-                {t(o.label)}
+                {t(KIND_LABEL[o.value])}
               </option>
             ))}
           </select>
           <p className="hint mt-1">{kindHint ? t(kindHint) : null}</p>
         </div>
-        <div className="md:col-span-2">
+        <div>
           <label className="field" htmlFor="target">
             {t(TARGET_LABEL[kind])}
           </label>
@@ -365,18 +551,39 @@ function NewScheduleForm({ workspaceId }: { workspaceId: string }) {
             ))}
           </select>
         </div>
-        <div>
-          <label className="field" htmlFor="interval">
+        <div className="md:col-span-2">
+          <span className="field" id="interval-label">
             {t('schedules.intervalLabel')}
-          </label>
-          <input
-            id="interval"
-            className="input"
-            type="number"
-            min={30}
-            value={interval}
-            onChange={(e) => setInterval(Number(e.target.value) || 30)}
-          />
+          </span>
+          <div className="flex items-center gap-2" role="group" aria-labelledby="interval-label">
+            <span className="text-sm text-ink-600 dark:text-ink-300">{t('schedules.every')}</span>
+            <input
+              id="interval"
+              className="input w-24"
+              type="number"
+              min={1}
+              step={1}
+              inputMode="numeric"
+              aria-label={t('schedules.intervalAmountAria')}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+            <select
+              className="input w-auto"
+              aria-label={t('schedules.intervalUnitAria')}
+              value={unit}
+              onChange={(e) => setUnit(e.target.value as IntervalUnit)}
+            >
+              {INTERVAL_UNITS.map((u) => (
+                <option key={u} value={u}>
+                  {t(`schedules.units.${u}`, { count: Math.max(1, Number(amount) || 1) })}
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="hint mt-1">
+            {validInterval ? t('schedules.utcNote', { zone: localZone() }) : t('schedules.intervalInvalid')}
+          </p>
         </div>
       </div>
 
@@ -398,18 +605,12 @@ function NewScheduleForm({ workspaceId }: { workspaceId: string }) {
               </option>
             ))}
           </select>
-          <p className="hint mt-1">
-            {t('schedules.inputSourceHint')}
-          </p>
+          <p className="hint mt-1">{t('schedules.inputSourceHint')}</p>
         </div>
       )}
 
-      <div className="mt-3 flex items-center gap-3">
-        <button
-          className="btn-primary"
-          disabled={!canSubmit}
-          onClick={() => create.mutate()}
-        >
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button className="btn-primary" disabled={!canSubmit} onClick={() => create.mutate()}>
           {create.isPending ? t('schedules.submitting') : t('schedules.submit')}
         </button>
         {create.error && <p className="error">{errorMessage(create.error)}</p>}

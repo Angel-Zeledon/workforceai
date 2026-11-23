@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FolderKanban, Plus } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -117,6 +117,7 @@ function NewWorkspaceDialog({
 }) {
   const { t } = useTranslation('workspaces');
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
 
@@ -130,11 +131,18 @@ function NewWorkspaceDialog({
   const create = useMutation({
     mutationFn: () =>
       workspacesApi.create({ name, description: description || undefined }),
-    onSuccess: () => {
+    onSuccess: (ws) => {
       qc.invalidateQueries({ queryKey: ['workspaces'] });
       onClose();
+      navigate(`/workspaces/${ws.id}`);
     },
   });
+
+  // Forget the previous attempt's error when the dialog closes.
+  const { reset } = create;
+  useEffect(() => {
+    if (!open) reset();
+  }, [open, reset]);
 
   return (
     <Dialog

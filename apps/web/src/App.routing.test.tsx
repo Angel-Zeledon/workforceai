@@ -15,7 +15,7 @@ import App from '@/App';
 import { api } from '@/api/client';
 import { REFRESH_KEY, useAuthStore } from '@/state/auth';
 import { signOut } from '@/state/session';
-import { APP_NAME } from '@/config';
+import { TITLE_BRAND } from '@/config';
 
 const mocks = vi.hoisted(() => ({
   status: vi.fn(),
@@ -440,7 +440,7 @@ describe('unknown routes and crashes', () => {
     renderApp('/definitely/not/a/page');
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Go to home' })).toHaveAttribute('href', '/');
-    expect(document.title).toBe(`Page not found · ${APP_NAME}`);
+    expect(document.title).toBe(`Page not found · ${TITLE_BRAND}`);
   });
 
   it('the 404 home link leads to the app home for a signed-in user', async () => {
@@ -465,14 +465,14 @@ describe('document title', () => {
   it('names the page and the brand', async () => {
     renderApp('/login');
     await screen.findByRole('heading', { name: 'Sign in' });
-    expect(document.title).toBe(`Sign in · ${APP_NAME}`);
+    expect(document.title).toBe(`Sign in · ${TITLE_BRAND}`);
   });
 
   it('follows navigation', async () => {
     signedIn();
     renderApp('/runs/r1');
     await screen.findByText(/RUN RESULTS/);
-    expect(document.title).toBe(`Run · ${APP_NAME}`);
+    expect(document.title).toBe(`Run · ${TITLE_BRAND}`);
   });
 });
 
@@ -513,7 +513,8 @@ describe('navigation redesign routes', () => {
   it.each(cases)('%s redirects to %s', async (from, to, marker) => {
     signedIn();
     renderApp(from);
-    expect(await screen.findByText(new RegExp(marker))).toBeInTheDocument();
+    // The first settings case also loads the lazy settings hub: give it room.
+    expect(await screen.findByText(new RegExp(marker), undefined, { timeout: 10_000 })).toBeInTheDocument();
     expect(screen.getByTestId('loc').textContent).toBe(to);
   });
 

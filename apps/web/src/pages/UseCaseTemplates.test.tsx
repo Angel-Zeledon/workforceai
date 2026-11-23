@@ -4,14 +4,17 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UseCaseTemplates } from './UseCaseTemplates';
+import { useAuthStore } from '@/state/auth';
 
 const listMock = vi.fn();
 const useMock = vi.fn();
+const membersMock = vi.fn();
 
 vi.mock('@/api/endpoints', () => ({
+  membersApi: { list: () => membersMock() },
   useCaseTemplatesApi: {
     list: () => listMock(),
-    use: (ws: string, id: string) => useMock(ws, id),
+    use: (ws: string, id: string, names?: unknown) => useMock(ws, id, names),
   },
 }));
 vi.mock('@/api/client', () => ({
@@ -52,6 +55,8 @@ describe('UseCaseTemplates', () => {
   beforeEach(() => {
     listMock.mockReset();
     useMock.mockReset();
+    membersMock.mockReset();
+    membersMock.mockResolvedValue([]);
   });
 
   it('lists templates and opens the new pipeline in the Studio', async () => {
@@ -67,7 +72,7 @@ describe('UseCaseTemplates', () => {
         '/workspaces/w1/projects/p1/pipeline-studio/s1',
       ),
     );
-    expect(useMock).toHaveBeenCalledWith('w1', 'churn-prediction');
+    expect(useMock).toHaveBeenCalledWith('w1', 'churn-prediction', expect.anything());
   });
 
   it('shows the error when creating fails', async () => {
@@ -82,5 +87,29 @@ describe('UseCaseTemplates', () => {
     listMock.mockResolvedValue([]);
     renderPage();
     expect(await screen.findByTestId('empty-state')).toBeInTheDocument();
+  });
+
+  it('sends the project name in the interface language and explains in words', async () => {
+    listMock.mockResolvedValue([TEMPLATE]);
+    useMock.mockResolvedValue({ project_id: 'p1', pipeline_spec_id: 's1' });
+    renderPage();
+    // Algorithm ids are shown by name, not as raw ids.
+    expect(await screen.findByText('Logistic regression, Random forest')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Use this template' }));
+    await waitFor(() => expect(useMock).toHaveBeenCalled());
+    expect(useMock.mock.calls[0][2]).toEqual({
+      project_name: 'Churn prediction',
+      pipeline_name: 'Churn prediction v1',
+      description: 'Created from the Churn prediction template: Predict which employees are likely to leave, a stand-in for customer churn.',
+    });
+  });
+
+  it('disables the button for a read-only role', async () => {
+    useAuthStore.setState({ user: { id: 'u1', is_superuser: false } as never });
+    membersMock.mockResolvedValue([{ user_id: 'u1', role: 'viewer' }]);
+    listMock.mockResolvedValue([TEMPLATE]);
+    renderPage();
+    expect(await screen.findByText(/read-only/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Use this template' })).toBeDisabled();
   });
 });

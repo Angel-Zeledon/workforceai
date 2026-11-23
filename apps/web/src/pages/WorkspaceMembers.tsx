@@ -15,6 +15,7 @@ import { membersApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import { ADMIN_WORKSPACE_ROLES, type MemberRead, type WorkspaceRole } from '@/api/types';
+import { Dialog } from '@/components/Dialog';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
@@ -79,13 +80,21 @@ export function WorkspaceMembers() {
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<WorkspaceRole>('member');
 
+  const [invited, setInvited] = useState<string | null>(null);
+  // The members page and the Settings > General tile count members under different keys.
+  const refreshMembers = () => {
+    qc.invalidateQueries({ queryKey: ['members', wsId] });
+    qc.invalidateQueries({ queryKey: ['workspaces', wsId, 'members'] });
+  };
+
   const invite = useMutation({
     mutationFn: () =>
       membersApi.invite(wsId, { email: inviteEmail.trim(), role: inviteRole }),
     onSuccess: () => {
+      setInvited(inviteEmail.trim());
       setInviteEmail('');
       setInviteRole('member');
-      qc.invalidateQueries({ queryKey: ['members', wsId] });
+      refreshMembers();
     },
   });
 
@@ -97,16 +106,27 @@ export function WorkspaceMembers() {
       userId: string;
       role: WorkspaceRole;
     }) => membersApi.changeRole(wsId, userId, { role }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['members', wsId] }),
+    onSuccess: refreshMembers,
   });
 
   const remove = useMutation({
     mutationFn: (userId: string) => membersApi.remove(wsId, userId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['members', wsId] }),
+    onSuccess: refreshMembers,
   });
 
   const [pageRaw, setPage] = useState(0);
   const page = clampPage(pageRaw, members.data?.length ?? 0);
+
+  // Removing someone, or lowering your own role, asks first (in a dialog, not window.confirm).
+  const [confirmAction, setConfirmAction] = useState<
+    { kind: 'remove'; m: MemberRead } | { kind: 'demote'; m: MemberRead; role: WorkspaceRole } | null
+  >(null);
+  const runConfirmed = () => {
+    if (!confirmAction) return;
+    if (confirmAction.kind === 'remove') remove.mutate(confirmAction.m.user_id);
+    else changeRole.mutate({ userId: confirmAction.m.user_id, role: confirmAction.role });
+    setConfirmAction(null);
+  };
 
   return (
     <div className="space-y-8">
@@ -122,6 +142,7 @@ export function WorkspaceMembers() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              setInvited(null);
               if (inviteEmail.trim()) invite.mutate();
             }}
             className="flex flex-wrap items-end gap-3"
@@ -165,6 +186,12 @@ export function WorkspaceMembers() {
               {invite.isPending ? t('workspaceMembers.inviting') : t('workspaceMembers.invite')}
             </button>
           </form>
+          <p className="hint mt-3">{t('workspaceMembers.inviteHint')}</p>
+          {invited && !invite.error ? (
+            <p role="status" className="mt-2 text-sm text-success-700 dark:text-success-400">
+              {t('workspaceMembers.inviteSuccess', { email: invited })}
+            </p>
+          ) : null}
           {invite.error && (
             <PlanLimitNotice error={invite.error} workspaceId={wsId} className="mt-3" />
           )}
@@ -184,7 +211,7 @@ export function WorkspaceMembers() {
           <div className="card p-0 overflow-hidden">
             <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-white text-ink-500">
+              <thead className="bg-white text-ink-500 dark:bg-ink-900 dark:text-ink-400">
                 <tr>
                   <th className="px-4 py-2 text-left font-medium">{t('workspaceMembers.colUser')}</th>
                   <th className="px-4 py-2 text-left font-medium">{t('workspaceMembers.colRole')}</th>
@@ -207,18 +234,15 @@ export function WorkspaceMembers() {
                       isMe={isMe}
                       isLastAdmin={isLastAdmin}
                       isAdmin={isAdmin}
-                      onChangeRole={(role) =>
-                        changeRole.mutate({ userId: m.user_id, role })
-                      }
-                      onRemove={() => {
-                        if (
-                          window.confirm(
-                            t('workspaceMembers.removeConfirm', { email: m.email }),
-                          )
-                        ) {
-                          remove.mutate(m.user_id);
+                      onChangeRole={(role) => {
+                        // Lowering your own admin role cannot be undone by yourself.
+                        if (isMe && ADMIN_WORKSPACE_ROLES.has(m.role) && !ADMIN_WORKSPACE_ROLES.has(role)) {
+                          setConfirmAction({ kind: 'demote', m, role });
+                        } else {
+                          changeRole.mutate({ userId: m.user_id, role });
                         }
                       }}
+                      onRemove={() => setConfirmAction({ kind: 'remove', m })}
                       disabled={changeRole.isPending || remove.isPending}
                     />
                   );
@@ -234,6 +258,35 @@ export function WorkspaceMembers() {
         )}
         {remove.error && <p className="error mt-3">{errorMessage(remove.error)}</p>}
       </section>
+
+      <Dialog
+        open={confirmAction !== null}
+        onClose={() => setConfirmAction(null)}
+        size="sm"
+        title={
+          confirmAction?.kind === 'demote'
+            ? t('workspaceMembers.demoteTitle')
+            : t('workspaceMembers.removeTitle')
+        }
+        description={
+          confirmAction?.kind === 'demote'
+            ? t('workspaceMembers.demoteConfirm')
+            : confirmAction
+              ? t('workspaceMembers.removeConfirm', { email: confirmAction.m.email })
+              : undefined
+        }
+      >
+        <div className="flex items-center justify-end gap-2">
+          <button type="button" className="btn-ghost" onClick={() => setConfirmAction(null)}>
+            {t('actions.cancel', { ns: 'common' })}
+          </button>
+          <button type="button" className="btn-danger" onClick={runConfirmed}>
+            {confirmAction?.kind === 'demote'
+              ? t('workspaceMembers.demoteAction')
+              : t('workspaceMembers.remove')}
+          </button>
+        </div>
+      </Dialog>
     </div>
   );
 }

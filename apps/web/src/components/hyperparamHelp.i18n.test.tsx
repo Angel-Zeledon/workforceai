@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ParameterField } from './ParameterField';
-import { StepConfigPanel } from './StepConfigPanel';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { StepWizard } from './StepWizard';
 import { setLanguage } from '@/i18n';
 import { modelParamKey, stepParamKey } from '@/i18n/hyperparams';
 import esHyperparams from '@/i18n/locales/es/hyperparams.json';
@@ -100,20 +101,30 @@ describe('hyperparameter help language', () => {
     };
     const step: PipelineSpecStep = { id: 's1', type: 'imputation', columns: [], params: {}, enabled: true };
     const panel = (
-      <StepConfigPanel
-        step={step}
-        card={card}
-        datasetColumns={[]}
-        onChangeParams={vi.fn()}
-        onChangeColumns={vi.fn()}
-        onClose={vi.fn()}
-      />
+      <QueryClientProvider client={new QueryClient()}>
+        <StepWizard
+          mode="edit"
+          initial={step}
+          steps={[step]}
+          catalog={[card]}
+          catalogById={new Map([[card.id, card]])}
+          profileColumns={[]}
+          ctx={{ isForecast: false, target: null, dateColumn: null }}
+          startAt="params"
+          onSubmit={vi.fn()}
+          onCancel={vi.fn()}
+        />
+      </QueryClientProvider>
     );
+    const user = userEvent.setup();
     const { rerender } = render(panel);
-    expect(screen.getByText('Server imputation hint.')).toBeInTheDocument();
+    await user.hover(screen.getByRole('button', { name: 'About strategy' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Server imputation hint.');
     expect(stepParamKey('imputation', 'strategy')).toBe('steps.imputation.strategy');
+    await user.unhover(screen.getByRole('button', { name: 'About strategy' }));
     await act(() => setLanguage('es'));
     rerender(panel);
-    expect(await screen.findByText(esImputation.description)).toBeInTheDocument();
+    await user.hover(screen.getByRole('button', { name: 'Acerca de strategy' }));
+    await waitFor(() => expect(screen.getByRole('tooltip')).toHaveTextContent(esImputation.description));
   });
 });

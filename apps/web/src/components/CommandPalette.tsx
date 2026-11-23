@@ -19,13 +19,20 @@ import { ArrowDown, ArrowUp, CornerDownLeft } from 'lucide-react';
 import { projectsApi } from '@/api/endpoints';
 import { useAuthStore } from '@/state/auth';
 import type { NavLevel } from '@/nav/routes';
-import { buildCommands, type Command, type PaletteContext } from '@/components/CommandPalette.helpers';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { currentLanguage, setLanguage } from '@/i18n';
+import { signOut } from '@/state/session';
+import { useUIPrefs } from '@/state/uiPrefs';
+import { buildActionCommands, buildCommands, type Command, type PaletteContext } from '@/components/CommandPalette.helpers';
 
 function fuzzyMatch(query: string, target: string): number {
   // Simple subsequence-match score: lower = better; -1 = no match.
   if (!query) return 0;
   const q = query.toLowerCase();
   const t = target.toLowerCase();
+  // A literal substring always beats a scattered subsequence (more keywords must not blur ranking).
+  const at = t.indexOf(q);
+  if (at >= 0) return at / 10_000;
   let score = 0;
   let qi = 0;
   for (let i = 0; i < t.length && qi < q.length; i++) {
@@ -88,13 +95,22 @@ export function CommandPalette({ wsId, projectId, workspaceName, projectName, ..
     enabled: open && !!wsId,
     staleTime: 30_000,
   });
+  const { canWrite } = useWorkspaceAccess(open ? wsId : undefined);
+  const theme = useUIPrefs((s) => s.theme);
+  const setTheme = useUIPrefs((s) => s.setTheme);
+  const language = currentLanguage();
   const commands = useMemo<Command[]>(
-    () =>
-      buildCommands(
+    () => [
+      ...buildCommands(
         { level, wsId, projectId, workspaceName, projectName, isSuperuser, projects: projects.data },
         tn,
       ),
-    [level, wsId, projectId, workspaceName, projectName, isSuperuser, projects.data, tn],
+      ...buildActionCommands(
+        { wsId, canWrite, theme, language, signOut: () => void signOut(), setTheme, setLanguage: (l) => void setLanguage(l) },
+        tn,
+      ),
+    ],
+    [level, wsId, projectId, workspaceName, projectName, isSuperuser, projects.data, tn, canWrite, theme, setTheme, language],
   );
 
   const filtered = useMemo(() => {

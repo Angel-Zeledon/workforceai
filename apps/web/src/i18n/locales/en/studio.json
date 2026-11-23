@@ -12,23 +12,8 @@
     "other": "Other"
   },
   "catalog": {
-    "searchPlaceholder": "Search steps…",
-    "searchAria": "Search steps",
-    "noMatches": "No steps match.",
     "unavailableHint": "Unavailable on this server.",
-    "notInstalledHint": "Not installed on this server. Install it with: {{command}}",
-    "needsExtra": "Needs {{extra}} extra",
-    "unavailable": "Unavailable",
-    "addStep": "Add {{name}}"
-  },
-  "config": {
-    "unknownStep": "Unknown step type \"{{type}}\" — it may have been removed from the engine's catalog.",
-    "columns": "Columns",
-    "selectAllMatching": "Select all matching",
-    "noColumns": "No dataset columns available yet.",
-    "dtypeMismatch": "This step targets {{dtypes}} columns",
-    "parameters": "Parameters",
-    "requiredAria": "required"
+    "notInstalledHint": "Not installed on this server. Install it with: {{command}}"
   },
   "paramInput": {
     "none": "— none —",
@@ -38,28 +23,17 @@
     "removeValue": "Remove {{value}}"
   },
   "block": {
-    "disabledBadge": "disabled",
-    "moveUp": "Move up",
-    "moveDown": "Move down",
-    "duplicate": "Duplicate",
-    "disable": "Disable",
-    "enable": "Enable",
-    "paramsConfigured_one": "{{count}} param configured",
-    "paramsConfigured_other": "{{count}} params configured",
     "moreColumns_one": "+{{count}} more",
     "moreColumns_other": "+{{count}} more"
   },
   "canvas": {
-    "emptyDropZone": "Drag a step here, or click + Add in the catalog",
-    "appendDropZone": "Drop here to append",
     "datasetLabel": "Dataset",
     "noDataset": "No dataset selected",
     "rows_one": "{{formatted}} row",
     "rows_other": "{{formatted}} rows",
     "cols_one": "{{formatted}} col",
     "cols_other": "{{formatted}} cols",
-    "modelSelection": "Model selection",
-    "result": "Result"
+    "modelSelection": "Model selection"
   },
   "runStatus": {
     "execution": "Execution",
@@ -120,7 +94,8 @@
       "compose": "Composite",
       "passthrough": "Passthrough",
       "other": "Step"
-    }
+    },
+    "pipeline": "Pipeline"
   },
   "tasks": {
     "classification": "classification",
@@ -183,8 +158,7 @@
     "createBody": "Pick a task and dataset to start building. You can edit everything after creating it.",
     "namePlaceholder": "e.g. customer churn recipe",
     "taskLabel": "Task",
-    "csvOnlyHint": "Training reads CSV files only for now. Convert Excel, Parquet or database sources to CSV and upload that.",
-    "noCsvSources": "No CSV data sources in this workspace yet — upload one first.",
+    "noCsvSources": "No data sources in this workspace yet — upload one first.",
     "pickDataSource": "— pick a data source —",
     "pickColumn": "— pick a column —",
     "timeSeriesTargetHint": "The series to forecast. A single date column becomes the time index; other columns are used as exogenous inputs.",
@@ -213,18 +187,155 @@
     "noDataSource": "No data source backs this pipeline’s dataset anymore — it may have been deleted. Validate and Execute will not work until the dataset is reconnected.",
     "valid_one": "Valid — {{count}} column remains after this pipeline.",
     "valid_other": "Valid — {{count}} columns remain after this pipeline.",
-    "invalid_one": "{{count}} error found — see the flagged block below.",
-    "invalid_other": "{{count}} errors found — see the flagged blocks below.",
+    "invalid_one": "{{count}} error found — see the flagged step in the pipeline above.",
+    "invalid_other": "{{count}} errors found — see the flagged steps in the pipeline above.",
     "forecastStepsNote": "Time series: a step on <mono>{{target}}</mono> transforms the series itself and is undone on the forecasts (scalers, power and log transforms only). Steps on other columns prepare the exogenous inputs. The date column orders the series and cannot be used by a step.",
     "pipelineHeading_one": "Pipeline <muted>({{count}} step)</muted>",
     "pipelineHeading_other": "Pipeline <muted>({{count}} steps)</muted>",
-    "stepConfigAria": "Step configuration",
-    "selectBlockHint": "Select a block on the canvas to configure it.",
     "runsHeading": "Runs",
     "noRuns": "No runs yet — click Execute above to dispatch one.",
     "compareAlgorithms_one": "Compare {{count}} algorithm",
     "compareAlgorithms_other": "Compare {{count}} algorithms",
     "compareNone": "Compare algorithms — none picked yet",
     "pickAlgorithm": "Pick an algorithm"
+  },
+  "wizard": {
+    "addTitle": "Add a transformation",
+    "editTitle": "Edit step {{index}}: {{name}}",
+    "dialogAria": "Transformation step editor",
+    "progressAria": "Progress",
+    "stepOf": "Step {{current}} of {{total}}",
+    "steps": {
+      "columns": "Columns",
+      "transform": "Transformation",
+      "params": "Settings",
+      "preview": "Preview"
+    },
+    "back": "Back",
+    "next": "Next",
+    "cancel": "Cancel",
+    "add": "Add to pipeline",
+    "save": "Save step",
+    "keyboardHint": "Enter continues, Esc closes.",
+    "summaryColumns_one": "{{count}} column",
+    "summaryColumns_other": "{{count}} columns",
+    "columns": {
+      "heading": "Which columns should this step transform?",
+      "about": "About choosing columns",
+      "help": "Pick one or more columns. Types come from the dataset profile. Columns this step cannot use are greyed out with the reason, so the server never has to reject them later.",
+      "search": "Filter columns…",
+      "searchAria": "Filter columns",
+      "allOfKind": "All {{kind}} ({{count}})",
+      "clear": "Clear",
+      "selected_one": "{{count}} column selected",
+      "selected_other": "{{count}} columns selected",
+      "noMatches": "No columns match.",
+      "none": "This dataset has no columns to transform.",
+      "missing": "{{pct}} missing",
+      "unique": "{{count}} unique",
+      "aboutColumn": "About {{name}}",
+      "sample": "Sample values: {{values}}",
+      "noSample": "No sample values in the profile.",
+      "targetBadge": "target series",
+      "blocked": {
+        "target": "Target column: the model predicts it, so a step cannot transform it.",
+        "dateIndex": "Date index: it orders the series and is not a feature.",
+        "consumed": "Already replaced by step {{index}} ({{step}})."
+      },
+      "issues": {
+        "none": "Select at least one column to continue.",
+        "targetMixed": "A step on the target series {{target}} cannot transform other columns too. Select the target alone, or leave it out."
+      }
+    },
+    "kinds": {
+      "numeric": "numeric",
+      "categorical": "categorical",
+      "datetime": "datetime",
+      "boolean": "boolean",
+      "text": "text",
+      "any": "any type",
+      "derived": "derived"
+    },
+    "transform": {
+      "heading": "Choose a transformation",
+      "about": "About transformations",
+      "help": "Only transformations that work on the selected column types are offered. The rest are listed below with the reason.",
+      "search": "Search transformations…",
+      "searchAria": "Search transformations",
+      "listAria": "Transformations",
+      "noMatches": "No transformations match.",
+      "worksOn": "Works on: {{kinds}}",
+      "aboutStep": "About {{name}}",
+      "blockedHeading": "Not available for this selection ({{count}})",
+      "blocked": {
+        "unavailable": "Not installed on this server.",
+        "dtype": "Works on {{allowed}} columns; the selection includes {{offending}}.",
+        "notForTimeSeries": "Needs the target as a label, so it cannot run in a forecasting pipeline.",
+        "notForTarget": "Cannot transform the target series; only invertible transforms can."
+      },
+      "pickFirst": "Choose a transformation to continue."
+    },
+    "params": {
+      "heading": "Settings",
+      "about": "About settings",
+      "help": "Defaults are filled in; change only what you need. Invalid values are flagged before anything is sent.",
+      "none": "This transformation has no settings.",
+      "reset": "Reset to defaults",
+      "default": "Default: {{value}}",
+      "noDefault": "No default.",
+      "noDescription": "No description from the server.",
+      "aboutParam": "About {{name}}",
+      "requiredAria": "required",
+      "errors": {
+        "required": "This setting is required.",
+        "notNumber": "Enter a number.",
+        "notInteger": "Enter a whole number.",
+        "min": "Must be at least {{min}}.",
+        "max": "Must be at most {{max}}.",
+        "choice": "Pick one of the listed options."
+      },
+      "fixFirst": "Fix the highlighted settings to continue."
+    },
+    "preview": {
+      "heading": "Preview",
+      "about": "About the preview",
+      "help": "The step runs on a sample of your data. Nothing is saved until you add it and save the pipeline.",
+      "loading": "Running the step on a sample…",
+      "sampleRows_one": "Fitted on {{count}} sample row.",
+      "sampleRows_other": "Fitted on {{count}} sample rows.",
+      "before": "Before",
+      "after": "After",
+      "tableAria": "{{label}}: first rows",
+      "newColumns": "New columns ({{count}})",
+      "removedColumns": "Removed columns ({{count}})",
+      "noColumnChange": "The column set does not change; values are transformed in place.",
+      "invalid": "The server would reject this step:",
+      "unavailable": "A preview is not available for this data source. You can still add the step.",
+      "unsupported": "This server does not offer previews yet. You can still add the step.",
+      "failed": "Could not load the preview:",
+      "retry": "Retry",
+      "empty": "No sample rows to show.",
+      "nullValue": "empty"
+    }
+  },
+  "rail": {
+    "aria": "Pipeline steps",
+    "addStep": "Add step",
+    "addFirst": "Add your first step",
+    "addFirstHint": "Clean or transform columns before training.",
+    "edit": "Edit step {{index}}: {{name}}",
+    "moveEarlier": "Move {{name}} earlier",
+    "moveLater": "Move {{name}} later",
+    "remove": "Remove {{name}}",
+    "duplicate": "Duplicate {{name}}",
+    "disable": "Disable {{name}}",
+    "enable": "Enable {{name}}",
+    "columns_one": "{{count}} column",
+    "columns_other": "{{count}} columns",
+    "noColumns": "No columns selected",
+    "keyboardHint": "Arrow keys move between steps; Alt + arrow reorders; drag a card to move it.",
+    "disabled": "Disabled",
+    "unknownStep": "Unknown step type",
+    "modelHint": "Choose algorithms and train"
   }
 }
