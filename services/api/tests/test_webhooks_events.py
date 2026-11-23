@@ -22,26 +22,26 @@ def _row(url: str = "https://hooks.example/x") -> SimpleNamespace:
 class _Resp:
     def __init__(self, code: int) -> None:
         self.status_code = code
-        self.ok = 200 <= code < 300
+        self.is_success = 200 <= code < 300
 
 
 @pytest.fixture
 def post_script(monkeypatch):
-    """Script ``requests.post`` answers; record calls and skip the sleeps."""
+    """Script the guarded POST's answers; record calls and skip the sleeps."""
     import pycaret_server.webhooks as wh
 
     calls: list[dict] = []
     answers: list[object] = []
     sleeps: list[float] = []
 
-    def post(url, data=None, headers=None, timeout=None):  # noqa: ARG001
+    def post(url, data, headers):
         calls.append({"url": url, "data": data, "headers": headers})
         a = answers.pop(0)
         if isinstance(a, Exception):
             raise a
         return _Resp(a)
 
-    monkeypatch.setattr(wh.requests, "post", post)
+    monkeypatch.setattr(wh, "_post", post)
     monkeypatch.setattr(wh.time, "sleep", lambda s: sleeps.append(s))
     return SimpleNamespace(calls=calls, answers=answers, sleeps=sleeps)
 

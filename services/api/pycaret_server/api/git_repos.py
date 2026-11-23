@@ -69,6 +69,21 @@ def list_repos(
     return [_serialise(r) for r in rows]
 
 
+def _check_git_target(url: str, branch: str, path_prefix: str | None) -> None:
+    """400 for a URL, branch or path prefix the server will not use."""
+    from pycaret_server.git.service import GitTargetError, check_target
+
+    try:
+        check_target(url, branch, path_prefix)
+    except GitTargetError as exc:
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "git_target_not_allowed",
+            f"this repository cannot be used: {exc}",
+            exc=str(exc),
+        ) from exc
+
+
 def _check_bindable_project(db: Session, user: Any, workspace_id: str, project_id: str) -> None:
     """400 unless the project is in this workspace and visible to the caller."""
     p = db.get(Project, project_id)
@@ -114,6 +129,9 @@ def create_repo(
             "provider_must_be_github_gitlab_gitea_bitbucket",
             "provider must be github | gitlab | gitea | bitbucket",
         )
+    _check_git_target(
+        str(url), str(payload.get("default_branch") or "main"), payload.get("path_prefix")
+    )
     project_id = payload.get("project_id")
     if project_id:
         _check_bindable_project(db, user, workspace_id, project_id)
@@ -152,6 +170,12 @@ def patch_repo(
     r = db.get(GitRepository, repo_id)
     if r is None or r.workspace_id != workspace_id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "repo_not_found", "repo not found")
+    if "default_branch" in payload or "path_prefix" in payload:
+        _check_git_target(
+            r.url,
+            str(payload.get("default_branch", r.default_branch) or ""),
+            payload.get("path_prefix", r.path_prefix),
+        )
     for field in ("default_branch", "path_prefix"):
         if field in payload:
             setattr(r, field, payload[field])
@@ -206,7 +230,8 @@ def publish_repo(
     r = db.get(GitRepository, repo_id)
     if r is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "repo_not_found", "repo not found")
-    _require_access(user, db, r.workspace_id)
+    # Pushes with the workspace's token: read-only roles may not.
+    require_workspace_writer(user, db, r.workspace_id)
     if not r.enabled:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
