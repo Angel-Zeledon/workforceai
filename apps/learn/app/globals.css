@@ -75,7 +75,7 @@
   }
   .docs-heading {
     position: relative;
-    scroll-margin-top: 6rem;
+    scroll-margin-top: 8.5rem; /* site header + mobile docs bar */
   }
   .docs-anchor {
     display: inline-flex;
@@ -84,6 +84,11 @@
     color: rgb(var(--ink-400));
     opacity: 0;
     transition: opacity 120ms;
+  }
+  @media (min-width: 1024px) {
+    .docs-heading {
+      scroll-margin-top: 5.5rem;
+    }
   }
   .docs-heading:hover .docs-anchor,
   .docs-anchor:focus {

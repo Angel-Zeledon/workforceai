@@ -756,7 +756,7 @@ function OverviewTab({
   fittedPipelineId: string | null;
   modelName: string;
   canEdit: boolean;
-  run: { workspace_id?: string | null } | undefined;
+  run: { workspace_id?: string | null; project_id?: string | null } | undefined;
   kind: string;
   params: Record<string, unknown>;
   parentTrialIds: string[];

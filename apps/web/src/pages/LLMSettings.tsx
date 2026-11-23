@@ -129,7 +129,7 @@ export function LLMSettings() {
     <div className="space-y-5">
       <SectionHeader title={t('llmSettings.title')} description={t('llmSettings.subtitle')} />
 
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-6 2xl:grid-cols-2">
         <div className="space-y-4">
           {/* Status banner — always visible so user knows what state they're in. */}
           {settings.isLoading ? (

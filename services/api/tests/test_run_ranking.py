@@ -384,3 +384,58 @@ def test_followon_trial_is_ranked_through_the_real_insert(client):
     finally:
         s.close()
     assert rows["a_tuned"] == (1, True) and rows["a"] == (2, False) and rows["b"] == (3, False)
+
+
+def test_no_lock_when_nothing_needs_ranking_and_a_lock_when_it_does(client, monkeypatch):
+    """The run row is only locked when a trial has to be ranked."""
+    from sqlalchemy.sql.selectable import Select
+
+    from pycaret_server.db import Trial, get_session
+    from pycaret_server.runs.orchestrator import reconcile_run_status
+
+    body, _ = _finalise(client, "classification", {}, [("a", "succeeded", {"Accuracy": 0.8})])
+    run_id = body["id"]
+    locks: list[dict] = []
+    original = Select.with_for_update
+
+    def counting(self, **kw):
+        locks.append(kw)
+        return original(self, **kw)
+
+    monkeypatch.setattr(Select, "with_for_update", counting)
+    s = get_session()
+    try:
+        reconcile_run_status(s, run_id)  # nothing new to rank
+        assert locks == []
+        base = s.query(Trial).filter(Trial.run_id == run_id).first()
+        s.add(
+            Trial(
+                run_id=run_id,
+                experiment_id=base.experiment_id,
+                workspace_id=base.workspace_id,
+                name="n",
+                model_id="n",
+                kind="blend",
+                status="succeeded",
+                metrics={"Accuracy": 0.9},
+            )
+        )
+        s.commit()
+        reconcile_run_status(s, run_id)
+        assert locks == [{"key_share": True}]
+        assert s.query(Trial).filter(Trial.model_id == "n").one().rank == 1
+        assert not s.in_transaction() or not s.new
+    finally:
+        s.close()
+
+
+def test_anomaly_late_success_goes_last(client):
+    rows, _ = _late(
+        client,
+        "anomaly",
+        {},
+        [("i1", "succeeded", {"Foo": 1.0}), ("i2", "succeeded", {"Foo": 2.0})],
+        status="succeeded",
+        metrics={"Foo": 9.0},
+    )
+    assert rows["i1"] == (1, True) and rows["i2"] == (2, False) and rows["late"] == (3, False)

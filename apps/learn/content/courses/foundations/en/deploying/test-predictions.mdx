@@ -1,36 +1,47 @@
 ---
 title: "Test predictions"
-description: "Send a test prediction, score a file in batch and see what a REST call looks like."
+description: "Send test rows to your endpoint, read the response and see the request your own code would send."
 kind: app
 minutes: 8
 app:
   section: deployments
   demo: true
 theory: ["mlops/deployment"]
-docs: ["guides/deployments/deploy-and-test", "guides/deployments/batch-predictions"]
+docs: ["guides/deployments/deploy-and-test", "concepts/deployments-and-monitoring"]
 checkpoint: "You should see a Response with a Prediction and P(class) probabilities, and the Predictions counter on the Overview tab going up."
 ---
 
-A deployed model is only trustworthy once you have asked it questions and read the answers. You will send one row from the app, score a small file, and read the request that your own code would send.
+In this step you will send test rows to your endpoint from the app and read the answers. It matters because a deployed model is only trustworthy once you have asked it questions: wrong types, missing fields and extreme probabilities show up here, before real traffic finds them.
+
+## The idea
+
+The **Test** tab calls the same endpoint your own application would call. The card **Test a prediction** holds a JSON array of rows, pre-filled with one real example from the training data. For each row the response gives a **Prediction** and, for classifiers, the probability of each class (**P(class)**), plus latency and a request ID. Preprocessing lives inside the model, so you send raw values.
+
+Every call to the endpoint, including this card, is logged for drift checks. A handful of test rows is far too few to measure drift, but it is the first traffic your monitor sees.
+
+## Step by step
 
 <Steps>
 
 1. Select **Deployments**, open your endpoint and select the **Test** tab.
-2. In the card **Test a prediction**, read **Rows (JSON array)**. It holds one example row taken from the training data, and the hint says how many features the model expects. Change a value, for example make a customer's tenure much shorter.
-3. Select **Send request**. In the **Response** area read the latency in milliseconds, the request ID and a table with the **Prediction** and the probability of each class, **P(class)**.
-4. Add a second object to the array with different values and send again. Compare the probabilities of the two rows.
-5. Under **Batch predict**, select **Template CSV** to download a header-only file. Fill in a few rows, add a column the model does not use, drop the file on the area (CSV, Excel or Parquet are accepted). Leave **Ignore extra columns** ticked (the default) and select **Run batch prediction**.
-6. When the job shows **Done**, read the note that lists the columns it ignored, then select **Download result**. The file is your input (including the ignored columns) plus a `prediction` column and one `probability_<class>` column per class. Untick **Ignore extra columns** and run again to see the file rejected with the list of extra columns.
-7. Open the **Overview** tab and read **Predictions**, **p50 latency**, **p95 latency** and **Recent predictions**.
+2. In the card **Test a prediction**, read **Rows (JSON array)**. The hint says how many features the model expects. Change a value, for example make a customer's tenure much shorter.
+3. Select **Send request**. In the **Response** area read the latency in milliseconds, the request ID and a table with the **Prediction** and **P(class)**.
+4. Add a second object to the array with very different values and send again. Compare the probabilities of the two rows.
+5. Open the **Overview** tab and read **Predictions**, **p50 latency**, **p95 latency** and **Recent predictions**.
+6. On **Overview**, open **Use this endpoint** and its code tabs (curl, Python, JavaScript). The payload uses your model's real feature columns. This is the request your own code would send; the response has one entry per row with `prediction`, `probabilities` for models that score classes, and `latency_ms`.
 
 </Steps>
 
-## The REST endpoint
+## What you should see in the numbers
 
-Your own application calls the same model with `POST /api/v1/deployments/<slug>/predict`, a JSON body such as `{"rows": [{...}]}` and an API key in the `X-API-Key` header. Creating API keys is not available in the demo; in a full account you create a key with the **predict** scope, which can call endpoints and nothing else. The response has one entry per row with `prediction`, `probabilities` for models that score classes, and `latency_ms`.
+Two rows with clearly different inputs should not receive identical probabilities. If they do, check that you really changed the fields the model uses.
 
-## Why this matters
+## Common mistakes
 
-Testing is how you catch the silent failures: a column with the wrong type, a missing field, probabilities that are always extreme. Sending a few rows with deliberately different values checks that the model reacts sensibly, which is a cheap sanity test before anyone depends on it.
+- Sending invalid JSON or misspelled field names. The call fails and the **Response** area shows the error instead of a table; compare your keys with the feature columns in the hint.
+- Testing with one typical row. Probe the edges too: a very short tenure, a rare category, a missing optional value.
+- Reading a single prediction as proof of quality. Quality comes from the run's metrics; this test only checks that the endpoint behaves.
 
-It is also the first traffic your monitoring will see. Every call to the endpoint, including the test card, is logged for drift checks; batch files are not. That is why a few test rows are useful but not enough to measure drift later.
+## As a data scientist
+
+Check that the answer moves in the direction you expect when you change one field at a time; it is the cheapest sanity test you will ever run. Keep the sample payload from **Use this endpoint** with your project notes so the next person can smoke-test after a rollback. Scoring a whole file is the next lesson.
