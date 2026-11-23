@@ -93,6 +93,5 @@ export function buildMonitorSnippet(monitorUrl: string): string {
     '    except requests.RequestException:',
     '        pass',
     '    return pred',
-  ].join('
-');
+  ].join('\n');
 }
