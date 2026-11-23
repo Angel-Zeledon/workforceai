@@ -8,6 +8,7 @@
  *   - Per-row toggle / delete / run-now, each with visible feedback.
  */
 
+import { WithHelp } from '@/components/ui/HelpTip';
 import { buildRetrainSpec, INTERVAL_UNITS, intervalToSeconds, MIN_INTERVAL_SECONDS, summarizeCron, type CronSummary, type IntervalUnit } from './scheduleSpec';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -269,9 +270,9 @@ export function Schedules() {
                 <table className="w-full text-sm">
                   <thead className="bg-white text-ink-500 dark:bg-ink-900">
                     <tr>
-                      <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.kind')}</th>
+                      <th className="px-4 py-2 text-left font-medium"><WithHelp id="deploy.scheduleKind">{t('schedules.columns.kind')}</WithHelp></th>
                       <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.target')}</th>
-                      <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.schedule')}</th>
+                      <th className="px-4 py-2 text-left font-medium"><WithHelp id="deploy.schedule">{t('schedules.columns.schedule')}</WithHelp></th>
                       <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.lastRun')}</th>
                       <th className="px-4 py-2 text-center font-medium">{t('schedules.columns.enabled')}</th>
                       {canManage ? (
@@ -416,6 +417,13 @@ const KIND_OPTIONS = [
   { value: 'dataset_refresh', hint: 'schedules.kinds.datasetRefreshHint' },
 ] as const satisfies readonly { value: ScheduleKind; hint: string }[];
 
+const NO_TARGETS_REASON = {
+  batch_predict: 'schedules.reason.noTargets_batch_predict',
+  retrain: 'schedules.reason.noTargets_retrain',
+  dataset_refresh: 'schedules.reason.noTargets_dataset_refresh',
+  drift_check: 'schedules.reason.noTargets_drift_check',
+} as const;
+
 const TARGET_LABEL = {
   drift_monitor: 'schedules.targets.deployment',
   retrain: 'schedules.targets.experiment',
@@ -500,6 +508,17 @@ function NewScheduleForm({
   }
 
   const kindHint = KIND_OPTIONS.find((o) => o.value === kind)?.hint;
+  // Why Create is disabled, in words (the interval has its own hint).
+  const targetsLoading = deployments.isPending || dataSources.isPending || allExperiments.isPending;
+  const blockReason = !validInterval
+    ? null
+    : !effectiveTargetId
+      ? targetOptions.length === 0 && !targetsLoading
+        ? (NO_TARGETS_REASON[kind as keyof typeof NO_TARGETS_REASON] ?? 'schedules.reason.pickTarget')
+        : ('schedules.reason.pickTarget' as const)
+      : kind === 'batch_predict' && !batchInputDsId
+        ? ('schedules.reason.pickInput' as const)
+        : null;
   const canSubmit =
     !!effectiveTargetId &&
     validInterval &&
@@ -614,6 +633,11 @@ function NewScheduleForm({
           {create.isPending ? t('schedules.submitting') : t('schedules.submit')}
         </button>
         {create.error && <p className="error">{errorMessage(create.error)}</p>}
+        {!canSubmit && !create.isPending && blockReason && (
+          <p className="hint" data-testid="schedule-block-reason">
+            {t(blockReason)}
+          </p>
+        )}
       </div>
     </section>
   );

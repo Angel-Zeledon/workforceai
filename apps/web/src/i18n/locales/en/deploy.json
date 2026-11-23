@@ -40,7 +40,8 @@
     "colModel": "Model",
     "searchPlaceholder": "Search by endpoint or model",
     "searchAria": "Search deployments",
-    "noMatches": "No deployment matches \"{{query}}\"."
+    "noMatches": "No deployment matches \"{{query}}\".",
+    "loadError": "Could not load the deployments."
   },
   "detail": {
     "access": "Access: {{mode}}",
@@ -90,7 +91,13 @@
     "authApiKey": "API key",
     "authPublic": "Public (any signed-in user)",
     "submit": "Deploy",
-    "submitting": "Deploying…"
+    "submitting": "Deploying…",
+    "slugProblem_short": "Too short: use at least 3 characters.",
+    "slugProblem_long": "Too long: use 64 characters at most.",
+    "slugProblem_edge": "A name cannot start or end with a dash.",
+    "slugProblem_chars": "Use only lowercase letters, digits and dashes (for example iris-prod).",
+    "slugTaken": "The name \"{{slug}}\" is already used by another deployment.",
+    "useName": "Use \"{{slug}}\" instead"
   },
   "review": {
     "title": "Pre-deploy risk review",
@@ -139,7 +146,10 @@
     "probaHeader": "P({{label}})",
     "exampleNote": "Example row taken from the training data. Edit the values before sending.",
     "placeholder": "[{\"column\": \"value\"}]",
-    "inactive": "This deployment is not active, so it cannot run predictions. Reactivate it to send a request."
+    "inactive": "This deployment is not active, so it cannot run predictions. Reactivate it to send a request.",
+    "problem_notRows": "The input must be a list of rows, like [{\"column\": \"value\"}].",
+    "problem_empty": "The list is empty. Add at least one row to predict.",
+    "problem_notObjects": "Each row must be an object with column names, like {\"column\": \"value\"}."
   },
   "logs": {
     "title": "Recent predictions",

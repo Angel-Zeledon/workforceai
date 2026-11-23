@@ -92,6 +92,14 @@
       "hours_other": "hours",
       "days_one": "day",
       "days_other": "days"
+    },
+    "reason": {
+      "pickTarget": "Pick what to run this on to create the schedule.",
+      "pickInput": "Pick the data source to predict on to create the schedule.",
+      "noTargets_batch_predict": "There are no deployments yet. Deploy a model first, then schedule its batch predictions.",
+      "noTargets_retrain": "There are no experiments yet. Create and train one first, then schedule its retraining.",
+      "noTargets_dataset_refresh": "There are no data sources yet. Add one under Data first.",
+      "noTargets_drift_check": "This workspace cannot be scheduled right now. Reload the page."
     }
   },
   "experimentTemplates": {

@@ -8,6 +8,8 @@
  *    Versions.
  */
 
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import type { HelpId } from '@/components/ui/HelpTip';
 import { useState } from 'react';
 import type { ComponentType } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -109,7 +111,10 @@ export function DeploymentDetail() {
         meta={
           d ? (
             <>
-              <span>{t('detail.access', { mode: authLabel(t, d.auth_mode) })}</span>
+              <span className="inline-flex items-center gap-1">
+                {t('detail.access', { mode: authLabel(t, d.auth_mode) })}
+                <HelpTip id="deploy.accessMode" />
+              </span>
               {pipeline.data && (
                 <span>
                   <Trans
@@ -185,11 +190,12 @@ export function DeploymentDetail() {
                     <Stat
                       icon={CircleAlert}
                       k={t('detail.errors')}
+                      help="deploy.errorsCount"
                       v={formatInteger(d.error_count)}
                       tone={d.error_count > 0 ? 'danger' : undefined}
                     />
-                    <Stat icon={Timer} k={t('detail.p50')} v={formatLatency(t, d.p50_latency_ms)} />
-                    <Stat icon={Gauge} k={t('detail.p95')} v={formatLatency(t, d.p95_latency_ms)} />
+                    <Stat icon={Timer} help="deploy.latencyP50" k={t('detail.p50')} v={formatLatency(t, d.p50_latency_ms)} />
+                    <Stat icon={Gauge} help="deploy.latencyP95" k={t('detail.p95')} v={formatLatency(t, d.p95_latency_ms)} />
                   </dl>
                   <p className="flex items-center gap-1.5 text-[12px] text-ink-500">
                     <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -269,17 +275,19 @@ function Stat({
   k,
   v,
   tone,
+  help,
 }: {
   icon: ComponentType<{ className?: string }>;
   k: string;
   v: string;
   tone?: 'danger';
+  help?: HelpId;
 }) {
   return (
     <div className="rounded-xl border border-[#ececef] bg-white px-3 py-2.5 dark:border-ink-800 dark:bg-ink-900">
       <dt className="flex items-center gap-1.5 text-[11.5px] font-medium text-ink-500">
         <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        {k}
+        {help ? <WithHelp id={help}>{k}</WithHelp> : k}
       </dt>
       <dd
         className={`mt-0.5 font-mono text-lg tabular-nums ${

@@ -1,1 +1,155 @@
-{}
+{
+  "deployment": {
+    "title": "Deployment",
+    "body": "A model put to work. It gets its own web address that other programs can call to ask for predictions. Pausing or deleting it stops that address from answering; your model stays safe."
+  },
+  "endpoint": {
+    "title": "Endpoint",
+    "body": "The name that makes up the web address of this deployment. Programs send their rows to that address and get predictions back."
+  },
+  "accessMode": {
+    "title": "Access",
+    "body": "Who may ask this deployment for predictions: only members of your workspace, anyone holding an API key, or any signed-in user. Pick the narrowest one that works."
+  },
+  "status": {
+    "title": "Status",
+    "body": "Active answers predictions. Paused keeps everything but refuses requests until you resume it. Archived is retired and kept only for the record."
+  },
+  "errorsCount": {
+    "title": "Errors",
+    "body": "How many requests failed since this deployment started: wrong columns, wrong values or a server problem. A growing number means a caller is sending bad data."
+  },
+  "latencyP50": {
+    "title": "p50 latency",
+    "body": "The typical wait: half of the requests were answered faster than this and half slower. Lower is better."
+  },
+  "latencyP95": {
+    "title": "p95 latency",
+    "body": "The slow-end wait: 95 out of 100 requests were answered at least this fast. It shows what unlucky callers experience.",
+    "example": "If p50 is 40 ms and p95 is 900 ms, most calls are quick but a few are slow."
+  },
+  "useEndpoint": {
+    "title": "Use this endpoint",
+    "body": "The address, request format and ready-made code to call this model from another program. Creating an API key here gives it permission to predict only, nothing else."
+  },
+  "versions": {
+    "title": "Versions",
+    "body": "Each time you promote a better model under the same name, it becomes a new version. Rolling back points this deployment at an older version again without deleting the newer one."
+  },
+  "sha256": {
+    "title": "SHA-256",
+    "body": "A fingerprint of the model file. If two versions show the same fingerprint they are exactly the same file; any change gives a different one."
+  },
+  "ingestionKey": {
+    "title": "Ingestion key",
+    "body": "A secret that lets your own server report its predictions to mlflow so we can watch for drift. Keep it private; if it leaks, rotate it and the old one stops working."
+  },
+  "externalDeployment": {
+    "title": "External deployment",
+    "body": "A model you serve somewhere else (your cloud, your servers). Registering it here lets mlflow monitor it from the predictions it reports."
+  },
+  "platform": {
+    "title": "Platform",
+    "body": "Where this model runs outside mlflow. It only changes the label and the example code shown; nothing is deployed for you."
+  },
+  "driftScore": {
+    "title": "Drift score",
+    "body": "One number from 0 to 1 for how much the data the model sees now differs from its training data. Near 0 means similar; higher means look into it."
+  },
+  "sampleSize": {
+    "title": "Sample size",
+    "body": "How many rows were compared to produce this report. Very small samples give noisy scores, so be careful with them."
+  },
+  "featureDrift": {
+    "title": "Per-feature drift (JSON)",
+    "body": "The drift measured for each column on its own, as JSON like {\"age\": 0.31}. It shows which columns changed, not just that something did."
+  },
+  "driftSeverity": {
+    "title": "Drift severity",
+    "body": "High means several columns changed a lot and predictions may no longer be reliable. Medium is worth watching. Low or none means the data still looks like training data."
+  },
+  "scheduledChecks": {
+    "title": "Scheduled checks",
+    "body": "mlflow compares recent predictions with the earlier ones by itself, on the frequency you choose, and opens an alert if a column changed too much."
+  },
+  "checkFrequency": {
+    "title": "Check frequency",
+    "body": "How often the check runs. More often catches problems sooner but looks at fewer new predictions each time."
+  },
+  "psiThreshold": {
+    "title": "PSI threshold",
+    "body": "The PSI score above which a column counts as drifted and raises an alert. 0.2 is the usual line; lower it to be warned earlier, raise it to get fewer alerts."
+  },
+  "minValues": {
+    "title": "Minimum values per column",
+    "body": "A column with fewer values than this is skipped, because a score on a handful of rows is not trustworthy. Skipped columns are listed in the report."
+  },
+  "referenceWindow": {
+    "title": "Reference size",
+    "body": "How many of the earliest logged predictions are used as the \"normal\" picture to compare against."
+  },
+  "currentWindow": {
+    "title": "Current window",
+    "body": "How many of the most recent predictions are compared with the reference. A bigger window is steadier but reacts more slowly."
+  },
+  "resolveAfter": {
+    "title": "Clean checks to resolve",
+    "body": "An open alert closes by itself after this many checks in a row without any column over its threshold."
+  },
+  "featureOverrides": {
+    "title": "Per-column thresholds",
+    "body": "Use a different PSI threshold for one column, for example a looser one for a column that changes naturally every season."
+  },
+  "retrainFrequency": {
+    "title": "Retrain frequency",
+    "body": "How often mlflow trains a new candidate on the same data and settings. The deployed model changes only if the candidate is clearly better."
+  },
+  "retrainMetric": {
+    "title": "Primary metric",
+    "body": "The score used to decide if the new model beats the one in use. Pick the one that matters most for your business."
+  },
+  "requiredImprovement": {
+    "title": "Required improvement",
+    "body": "How much better the new model must score before it replaces the current one. A larger margin avoids swapping for tiny, possibly random gains."
+  },
+  "marginType": {
+    "title": "Margin type",
+    "body": "Absolute is in the metric's own units (0.02 accuracy). Relative is a percentage of the current score (2% better than now)."
+  },
+  "retrainTimeout": {
+    "title": "Give up after",
+    "body": "If a retraining run takes longer than this many hours it is stopped and logged as failed. The current model keeps serving."
+  },
+  "decisionLog": {
+    "title": "Decision log",
+    "body": "Every retrain attempt and what was decided: promoted when the new model won, kept when the current one was good enough, failed or skipped with the reason."
+  },
+  "requestId": {
+    "title": "Request ID",
+    "body": "A unique code for each prediction request. Quote it when you ask someone to look into one specific call."
+  },
+  "jsonRows": {
+    "title": "Input as JSON",
+    "body": "The rows to predict, written as a list. Each row is an object whose keys are the column names the model was trained on."
+  },
+  "schedule": {
+    "title": "Schedule",
+    "body": "A task mlflow runs by itself on a repeating timetable, such as retraining or checking drift. Times are in UTC."
+  },
+  "scheduleKind": {
+    "title": "Kind",
+    "body": "What the schedule does each time it runs: retrain, check drift, run a batch prediction or refresh a dataset."
+  },
+  "webhook": {
+    "title": "Webhook",
+    "body": "A web address mlflow calls when something happens (a run finishes, an alert opens), so other tools can react without anyone watching."
+  },
+  "webhookSecret": {
+    "title": "Signing secret",
+    "body": "An optional password mlflow uses to sign each message, so your receiver can verify it really came from here. Unsigned webhooks can be forged."
+  },
+  "webhookEvents": {
+    "title": "Events",
+    "body": "Which things trigger a call to this address. Choose only what the receiver needs so it is not flooded."
+  }
+}

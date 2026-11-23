@@ -7,6 +7,7 @@
  * outcome inline (the "Test" button in particular shows the HTTP answer).
  */
 
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -174,8 +175,8 @@ export function Webhooks() {
                   <thead className="bg-white text-ink-500 dark:bg-ink-900">
                     <tr>
                       <th className="px-4 py-2 text-left font-medium">{t('webhooks.columns.url')}</th>
-                      <th className="px-4 py-2 text-left font-medium">{t('webhooks.columns.events')}</th>
-                      <th className="px-4 py-2 text-center font-medium">{t('webhooks.columns.secret')}</th>
+                      <th className="px-4 py-2 text-left font-medium"><WithHelp id="deploy.webhookEvents">{t('webhooks.columns.events')}</WithHelp></th>
+                      <th className="px-4 py-2 text-center font-medium"><WithHelp id="deploy.webhookSecret">{t('webhooks.columns.secret')}</WithHelp></th>
                       <th className="px-4 py-2 text-left font-medium">{t('webhooks.columns.lastFired')}</th>
                       <th className="px-4 py-2 text-center font-medium">{t('webhooks.columns.enabled')}</th>
                       {canManage ? (
@@ -368,9 +369,10 @@ function NewWebhookForm({
           ) : null}
         </div>
         <div>
-          <label className="field" htmlFor="secret">
-            {t('webhooks.secretLabel')}
-          </label>
+          <div className="mb-1 flex items-center gap-1">
+<label className="field" htmlFor="secret">{t('webhooks.secretLabel')}</label>
+<HelpTip id="deploy.webhookSecret" />
+</div>
           {/* "new-password" is what stops browsers filling in the saved login. */}
           <input
             id="secret"
