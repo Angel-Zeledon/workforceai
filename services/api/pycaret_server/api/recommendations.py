@@ -32,7 +32,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from pycaret_server.api import data_sources
-from pycaret_server.api.project_access import require_spec_role
+from pycaret_server.api.project_access import require_spec_role, visible_project_ids
 from pycaret_server.api.schemas import (
     RECOMMENDATION_RULE_PATTERN,
     RecommendationDismissalCreate,
@@ -42,6 +42,7 @@ from pycaret_server.api.schemas import (
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import (
     Dataset,
+    DataSource,
     Experiment,
     PipelineSpec,
     RecommendationDismissal,
@@ -52,7 +53,7 @@ from pycaret_server.errors import ApiError
 router = APIRouter(tags=["recommendations"])
 
 
-def resolve_target(db: Session, data_source_id: str) -> dict[str, Any] | None:
+def resolve_target(db: Session, user: Any, data_source_id: str) -> dict[str, Any] | None:
     """Resolve the supervised label recorded for ``data_source_id``.
 
     The platform already stores the label on ``Experiment.target``, and
@@ -67,17 +68,27 @@ def resolve_target(db: Session, data_source_id: str) -> dict[str, Any] | None:
     can say which was used and which were not. ``None`` when nothing is
     recorded. The target is never inferred from column names.
 
+    Only Experiments in projects ``user`` can see count: neither the choice nor
+    ``candidates`` nor the experiment's id and name reveal a private project.
+
     Returns ``{"column", "source", "experiment_id", "experiment_name",
     "candidates"}`` or ``None``.
     """
+    ds = db.get(DataSource, data_source_id)
+    if ds is None:
+        return None
+    visible = visible_project_ids(db, user, ds.workspace_id)
+    if visible is not None and not visible:
+        return None
+    query = select(Experiment.id, Experiment.name, Experiment.target).where(
+        Experiment.data_source_id == data_source_id,
+        Experiment.target.is_not(None),
+        Experiment.target != "",
+    )
+    if visible is not None:
+        query = query.where(Experiment.project_id.in_(visible))
     rows = db.execute(
-        select(Experiment.id, Experiment.name, Experiment.target)
-        .where(
-            Experiment.data_source_id == data_source_id,
-            Experiment.target.is_not(None),
-            Experiment.target != "",
-        )
-        .order_by(Experiment.updated_at.desc(), Experiment.created_at.desc(), Experiment.id)
+        query.order_by(Experiment.updated_at.desc(), Experiment.created_at.desc(), Experiment.id)
     ).all()
     if not rows:
         return None
@@ -92,19 +103,19 @@ def resolve_target(db: Session, data_source_id: str) -> dict[str, Any] | None:
     }
 
 
-def _resolve_target_column(db: Session, data_source_id: str) -> str | None:
+def _resolve_target_column(db: Session, user: Any, data_source_id: str) -> str | None:
     """The resolved label name for ``data_source_id``, or ``None`` (see :func:`resolve_target`)."""
-    resolved = resolve_target(db, data_source_id)
+    resolved = resolve_target(db, user, data_source_id)
     return resolved["column"] if resolved else None
 
 
 def target_resolution_for(
-    db: Session, data_source_id: str, target_column: str | None
+    db: Session, user: Any, data_source_id: str, target_column: str | None
 ) -> dict[str, Any] | None:
     """How the target applied to a request was chosen (additive response field)."""
     if target_column is not None:
         return {"column": target_column or None, "source": "request"}
-    resolved = resolve_target(db, data_source_id)
+    resolved = resolve_target(db, user, data_source_id)
     if resolved is None:
         return None
     return resolved
@@ -147,7 +158,7 @@ def get_recommendations(
     """
     # ``is not None`` (not truthiness): an explicit empty string stays a
     # caller-chosen no-op rather than silently opting into resolution.
-    resolution = target_resolution_for(db, data_source_id, target_column)
+    resolution = target_resolution_for(db, user, data_source_id, target_column)
     effective_target = (
         target_column
         if target_column is not None

@@ -744,7 +744,7 @@ def dataset_profile(
     ds = db.get(DataSource, data_source_id)
     if ds is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
-    resolution = target_resolution_for(db, data_source_id, target_column)
+    resolution = target_resolution_for(db, user, data_source_id, target_column)
     profile = _dataset_profile_cached(
         data_source_id,
         user,
@@ -810,7 +810,9 @@ def _dataset_profile_cached(
     # route: an explicit empty string is a caller-chosen "no target",
     # not a request to go looking for one.
     target = (
-        target_column if target_column is not None else _resolve_target_column(db, data_source_id)
+        target_column
+        if target_column is not None
+        else _resolve_target_column(db, user, data_source_id)
     ) or None
 
     # CSV upload path keeps its fast stat cache; remote drivers

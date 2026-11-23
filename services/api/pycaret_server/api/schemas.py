@@ -465,6 +465,19 @@ class PipelineStepPreviewResponse(BaseModel):
 # --------------------------------------------------------- recommendations
 
 
+class TargetResolution(BaseModel):
+    """How the target column applied to a request was chosen."""
+
+    column: str | None = None
+    source: Literal["request", "experiment", "experiment_latest"]
+    # Experiment sources only. When Experiments disagree the most recently
+    # updated one wins and ``candidates`` lists every distinct label; only
+    # Experiments in projects the caller can see are considered.
+    experiment_id: str | None = None
+    experiment_name: str | None = None
+    candidates: list[str] = Field(default_factory=list)
+
+
 class RecommendationResponse(BaseModel):
     """Response envelope for ``GET /data-sources/{id}/recommendations``.
 
@@ -487,7 +500,7 @@ class RecommendationResponse(BaseModel):
     # candidates}`` (the last three only for experiment sources; when
     # Experiments disagree the most recently updated wins and ``candidates``
     # lists every distinct label). ``None`` when no target resolved.
-    target_resolution: dict[str, Any] | None = None
+    target_resolution: TargetResolution | None = None
     recommendations: list[dict[str, Any]] = Field(default_factory=list)
 
 

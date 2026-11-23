@@ -51,3 +51,32 @@ def test_unparseable_fill_on_numeric_column_is_a_coded_error():
         pipe.fit_transform(df)
     assert ei.value.code == "step_fill_value_type"
     assert ei.value.params["fill_value"] == "n/a"
+
+
+def _mixed():
+    return pd.DataFrame({"n": [1.0, np.nan, 3.0], "c": ["a", np.nan, "b"]})
+
+
+def test_mixed_selection_fills_each_column_by_its_type():
+    from pycaret.steps.imputation import ImputationStep
+
+    imp = ImputationStep.build({"strategy": "constant", "fill_value": "-1"})
+    out = imp.fit_transform(_mixed())
+    assert out[1, 0] == -1.0 and isinstance(out[1, 0], float)
+    assert out[1, 1] == "-1"  # the text column gets the text form
+
+
+def test_mixed_selection_with_text_fill_still_trains():
+    from pycaret.steps.imputation import ImputationStep
+
+    imp = ImputationStep.build({"strategy": "constant", "fill_value": "unknown"})
+    out = imp.fit_transform(_mixed())  # an older saved spec: pre-change behaviour
+    assert out[1, 0] == "unknown" and out[1, 1] == "unknown"
+
+
+def test_numeric_fill_in_a_text_column_becomes_text():
+    from pycaret.steps.imputation import ImputationStep
+
+    imp = ImputationStep.build({"strategy": "constant", "fill_value": -1})
+    out = imp.fit_transform(pd.DataFrame({"c": ["a", np.nan, "b"]}))
+    assert out[:, 0].tolist() == ["a", "-1", "b"]

@@ -27,13 +27,20 @@ def _numeric_flags(X: Any) -> list[tuple[bool, bool]]:
 
 
 class ConstantTypedImputer(SimpleImputer):
-    """``SimpleImputer`` whose constant ``fill_value`` follows the columns' dtype.
+    """``SimpleImputer`` whose constant ``fill_value`` follows each column's dtype.
 
     The step takes the fill as text (it comes from a text field), so ``-1`` on a
     float column would reach sklearn as the string ``'-1'`` and fail to cast. At
-    fit a numeric selection parses it to a number (a coded
-    ``step_fill_value_type`` error when it is not one); text-only selections keep
-    it as text. Other strategies are untouched.
+    fit:
+
+    - all-numeric selection: the fill is parsed to a number (a coded
+      ``step_fill_value_type`` error when it is not one);
+    - text-only selection: the fill is its text form (a number becomes text);
+    - mixed selection: text columns get the text form and numeric columns the
+      parsed number; when the fill is not a number the numeric columns keep the
+      text fill, exactly as before, so older saved specs still train.
+
+    Other strategies are untouched.
     """
 
     def fit(self, X: Any, y: Any = None) -> ConstantTypedImputer:
@@ -41,14 +48,26 @@ class ConstantTypedImputer(SimpleImputer):
             return super().fit(X, y)
         flags = _numeric_flags(X)
         original = self.fill_value
-        if any(num for num, _ in flags):
-            coerced = self._parse(original, all(i for _, i in flags))
-            self.fill_value = coerced
+        numeric = [i for i, (num, _) in enumerate(flags) if num]
+        if len(numeric) == len(flags):
+            self.fill_value = self._parse(original, all(i for _, i in flags))
             try:
                 return super().fit(X, y)
             finally:
                 self.fill_value = original
-        return super().fit(X, y)
+        text_fill = original if isinstance(original, str) else str(original)
+        self.fill_value = text_fill
+        try:
+            super().fit(X, y)
+        finally:
+            self.fill_value = original
+        if numeric:
+            try:
+                for i in numeric:
+                    self.statistics_[i] = self._parse(original, flags[i][1])
+            except StepValidationError:
+                pass  # not a number: numeric columns keep the text fill (pre-change)
+        return self
 
     @staticmethod
     def _parse(value: Any, integer: bool) -> int | float:
