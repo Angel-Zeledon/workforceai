@@ -29,11 +29,12 @@ export function DoneButton({ slug, markLabel, doneLabel }: { slug: string; markL
   );
 }
 
-/** "3 of 5 done" bar for a module card. */
+/** "3 of 5 done" bar for a module card: informative, shown once there is any progress. */
 export function ModuleProgress({ slugs, template }: { slugs: string[]; template: string }) {
   const progress = useProgress();
   const n = slugs.filter((s) => progress[s]?.done).length;
   const pct = slugs.length ? Math.round((n / slugs.length) * 100) : 0;
+  if (n === 0) return null;
   return (
     <div className="mt-3">
       <div className="h-1 overflow-hidden rounded-full bg-ink-100" aria-hidden>

@@ -4,9 +4,10 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowRight, GraduationCap } from 'lucide-react';
 
+import { CertificationBand } from '@/components/academy/CertificationBand';
 import { LessonList, LessonSidebar, ModuleProgress } from '@/components/lesson/ProgressWidgets';
 import { ta } from '@/lib/academy-i18n';
-import { catalogHref } from '@/lib/course-links';
+import { catalogHref, certificationHref } from '@/lib/course-links';
 import { getModule, getModules, homeHref, moduleHref, MODULES } from '@/lib/curriculum';
 import { LOCALES, OG_LOCALE, t, type Locale } from '@/lib/i18n';
 import { LEARN_URL } from '@/lib/urls';
@@ -46,17 +47,25 @@ export function HomePage({ locale }: { locale: Locale }) {
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
           )}
+          <Link
+            href={certificationHref(locale)}
+            className="inline-flex items-center gap-1.5 rounded-[9px] border border-line bg-surface px-4 py-2 text-sm font-medium text-ink-800 hover:border-accent-300 hover:text-accent-700"
+          >
+            {a.goToExam}
+          </Link>
           <span className="text-sm text-ink-500">
             {modules.length} {d.module.toLowerCase()}s &middot; {lessonCount} {d.lessons}
           </span>
         </div>
       </section>
 
+      <CertificationBand locale={locale} className="mt-10" />
+
       <Link
         href={catalogHref(locale)}
-        className="group mt-10 flex items-start gap-4 rounded-[14px] border border-accent-200 bg-accent-50/50 p-5 transition-colors hover:border-accent-300 sm:items-center"
+        className="group mt-4 flex items-start gap-4 rounded-[14px] border border-line bg-surface p-5 transition-colors hover:border-accent-300 sm:items-center"
       >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-accent-600 shadow-sm">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-50 text-accent-600">
           <GraduationCap className="h-5 w-5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
