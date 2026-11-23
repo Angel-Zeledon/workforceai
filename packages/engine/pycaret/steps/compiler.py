@@ -252,4 +252,6 @@ class _TextColumnAdapter(BaseEstimator):
             raise ValueError(
                 f"_TextColumnAdapter expects exactly one column, got {df.shape[1]} columns."
             )
-        return df.iloc[:, 0]
+        # Missing text is an empty document; numbers and other objects read as text.
+        col = df.iloc[:, 0]
+        return col.where(col.notna(), "").astype(str)

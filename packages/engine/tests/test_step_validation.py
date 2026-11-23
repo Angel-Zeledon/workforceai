@@ -119,3 +119,11 @@ def test_svd_with_too_small_vocabulary_is_coded():
         pipe.fit(df)
     assert ei.value.code == "step_svd_vocabulary_too_small"
     assert ei.value.params["n_components"] == 50
+
+
+def test_text_step_tolerates_missing_and_non_string_cells():
+    df = pd.DataFrame({"t": ["alpha beta", None, float("nan"), 5, "beta gamma"] * 4})
+    pipe = compile_pipeline_spec(
+        [{"id": "s1", "type": "tfidf", "columns": ["t"], "params": {}}], ["t"]
+    )
+    assert len(pipe.fit_transform(df)) == 20
