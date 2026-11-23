@@ -11,7 +11,7 @@ import {
 } from './Analyses.helpers';
 
 const t = ((key: string, opts?: Record<string, unknown>) =>
-  i18n.t(key, { ...opts, ns: 'workspaces' })) as Translate;
+  i18n.t(key as never, { ...opts, ns: 'workspaces' })) as unknown as Translate;
 const exists = (key: string) => i18n.exists(`workspaces:${key}`);
 
 function result(over: Partial<AnalysisResult>): AnalysisResult {
