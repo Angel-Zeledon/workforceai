@@ -1,5 +1,5 @@
 ---
-sourceHash: "6636f505a814"
+sourceHash: "462f7724f968"
 title: "Iniciar una ejecución de entrenamiento"
 description: "Entrena todos los algoritmos del pipeline de bajas y sigue la ejecución mientras trabaja."
 kind: app
@@ -17,8 +17,8 @@ Tu pipeline es una receta: un conjunto de datos, pasos de preprocesamiento y tre
 <Steps>
 
 1. Selecciona **Pipelines** en la barra lateral del proyecto y abre el pipeline de bajas de la demo.
-2. Selecciona **Validar**. mlflow comprueba la receta contra el conjunto de datos real y responde con un mensaje de éxito o con una lista de bloques marcados. Validar no entrena nada, así que hazlo siempre.
-3. Selecciona el bloque **Selección de modelos** para abrir la página **Algoritmos**. Comprueba que los tres algoritmos están seleccionados y mira la tarjeta **Validación cruzada**: **Folds de CV** y **Estrategia de folds**.
+2. Selecciona **Validar**. mlflow comprueba la receta contra el conjunto de datos real y responde con un mensaje de éxito o con una lista de pasos marcados. Validar no entrena nada, así que hazlo siempre.
+3. Selecciona la tarjeta **Selección de modelos** al final de la receta para abrir la página **Algoritmos**. Comprueba que los tres algoritmos están seleccionados y mira la tarjeta **Validación cruzada**: **Folds de CV** y **Estrategia de folds**.
 4. Selecciona **Entrenar 3 algoritmos** al final de la página. Aparece una pantalla de **Entrenando** que muestra **Algoritmo 1 de 3** y una estimación del tiempo que falta.
 5. Espera, o selecciona **Ejecutar en segundo plano** y abre **Ejecuciones** en la barra lateral. La nueva ejecución muestra el estado `en cola`, luego `en ejecución` y por último `completada`.
 6. Abre la ejecución. Mientras entrena, la pestaña **Registro** muestra la etapa (por ejemplo **Comparando modelos**) y un gráfico en vivo de la métrica de cada candidato. Cuando termina, la ejecución se abre en la pestaña **Ranking**.

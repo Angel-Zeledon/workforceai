@@ -1,5 +1,5 @@
 ---
-sourceHash: "04a6a10f9c3b"
+sourceHash: "1c532a7b92dc"
 title: "Clases desbalanceadas"
 description: "Cuando una clase es rara, la exactitud engaña. Métricas y soluciones que respetan a la clase minoritaria."
 status: complete
@@ -117,7 +117,7 @@ Con la exactitud, este modelo parece peor que no hacer nada. Con F1 y recall es 
 - **División estratificada.** Para clasificación, la división de reserva y la estrategia de particiones por defecto (**K-fold estratificada**) mantienen las proporciones de clase iguales en cada parte.
 - **Pesos de clase.** Algunos algoritmos exponen un hiperparámetro `class_weight` (por ejemplo `balanced`, que da más importancia a las clases raras, y `None`, que cuenta cada fila por igual). La ayuda de hiperparámetros de la app explica cada opción.
 - **Umbral.** El gráfico **Barrido de umbral** de una ejecución muestra cómo se mueven la precisión y el recall al cambiar el umbral, para que elijas un valor según tus propios costos.
-- **Todavía no hay paso de remuestreo.** El catálogo de pasos de Pipeline Studio no tiene, por ahora, un paso de sobremuestreo o submuestreo, así que el remuestreo debe hacerse en los datos que subes, lo que requiere cuidado (ver abajo).
+- **Todavía no hay paso de remuestreo.** La lista de transformaciones de Pipeline Studio no tiene, por ahora, un paso de sobremuestreo o submuestreo, así que el remuestreo debe hacerse en los datos que subes, lo que requiere cuidado (ver abajo).
 
 ## Errores comunes
 

@@ -18,9 +18,9 @@ tryIt:
   label: "Add a PCA step"
   steps:
     - "Open Pipelines and pick a pipeline with several numeric columns."
-    - "Add a scaling step first (Standard Scaler, in the Scaling group of the catalog), because PCA follows the units of the columns."
+    - "Add a scaling step first (Standard Scaler, in the Scaling group on the Transformation slide of Add step), because PCA follows the units of the columns."
     - "Add PCA from the Dimensionality group and set n_components, for example to 5."
-    - "Train from the Model selection block and compare the run with a pipeline that has no PCA step."
+    - "Train from the Model selection card and compare the run with a pipeline that has no PCA step."
 quiz:
   - q: "What is the first principal component?"
     options:
@@ -110,7 +110,7 @@ Now imagine the same data with Feature 2 measured in thousandths (all values tim
 
 ## How mlflow does it
 
-The catalog has a **PCA** step in the **Dimensionality** group. It works on numeric columns and has one parameter, **n_components** (default 2), the number of components to keep. The step does not scale the columns for you, so add a scaling step before it. After the step the original columns are replaced by the component columns, which no longer carry the original names. See the [preprocessing reference](https://mlflow.es/docs/modeling/preprocessing/).
+The step wizard has a **PCA** step in the **Dimensionality** group of its **Transformation** slide. It works on numeric columns and has one parameter, **n_components** (default 2), the number of components to keep. The step does not scale the columns for you, so add a scaling step before it. After the step the original columns are replaced by the component columns, which no longer carry the original names. See the [preprocessing reference](https://mlflow.es/docs/modeling/preprocessing/).
 
 Choose how many components with cross-validation: train with a few values of n_components and compare the scores, rather than relying only on a threshold such as "95% of the variance".
 
