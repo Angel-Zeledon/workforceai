@@ -402,8 +402,8 @@
     "here": "You are here",
     "summary": {
       "columns_zero": "No changes yet",
-      "columns_one": "{{count}} step",
-      "columns_other": "{{count}} steps",
+      "columns_one": "{{count}} transformation",
+      "columns_other": "{{count}} transformations",
       "models_zero": "None chosen",
       "models_one": "{{count}} chosen",
       "models_other": "{{count}} chosen",
@@ -542,7 +542,7 @@
     "notSaved": "Not applied yet: fix the marked setting."
   },
   "stepList": {
-    "title": "Steps in order",
+    "title": "Transformations in order",
     "lead": "Press any step to see it or redo it.",
     "count_one": "{{count}} step",
     "count_other": "{{count}} steps",

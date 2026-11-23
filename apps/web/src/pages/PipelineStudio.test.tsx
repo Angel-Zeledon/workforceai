@@ -972,7 +972,7 @@ describe('<PipelineStudio>', () => {
     await user.click(screen.getByRole('button', { name: 'Accept' }));
 
     expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
-    expect(screen.getByTestId('stage-columns')).toHaveTextContent('1 step');
+    expect(screen.getByTestId('stage-columns')).toHaveTextContent('1 transformation');
     expect(screen.getByTestId('stage-models')).toHaveTextContent('1 chosen');
     await waitFor(() => expect(recordDecisionMock).toHaveBeenCalledWith('c-1', 'accepted'));
     expect(updateSpecMock).not.toHaveBeenCalled();

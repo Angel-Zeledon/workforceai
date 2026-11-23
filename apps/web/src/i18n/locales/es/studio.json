@@ -402,8 +402,8 @@
     "here": "Estás aquí",
     "summary": {
       "columns_zero": "Sin cambios aún",
-      "columns_one": "{{count}} paso",
-      "columns_other": "{{count}} pasos",
+      "columns_one": "{{count}} transformación",
+      "columns_other": "{{count}} transformaciones",
       "models_zero": "Ninguno elegido",
       "models_one": "{{count}} elegido",
       "models_other": "{{count}} elegidos",
@@ -542,7 +542,7 @@
     "notSaved": "Aún no se aplica: corrige el ajuste marcado."
   },
   "stepList": {
-    "title": "Pasos en orden",
+    "title": "Transformaciones en orden",
     "lead": "Pulsa cualquier paso para verlo o rehacerlo.",
     "count_one": "{{count}} paso",
     "count_other": "{{count}} pasos",
