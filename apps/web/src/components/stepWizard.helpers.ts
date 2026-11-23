@@ -8,12 +8,20 @@
 import type { DatasetColumn } from '@/api/endpoints';
 import type { PipelineSpecStep, StepCard, StepParameterCard } from '@/api/types';
 import { seedParamsFromCatalog } from './PipelineStudio.helpers';
+import {
+  acceptedKinds,
+  acceptedKindsAnyParams,
+  incompatibleSelection,
+  isKindCompatible,
+} from './stepCompatibility';
 
 /** Why a dataset column cannot be picked for the step being edited. */
 export type ColumnBlock =
   | { reason: 'target' }
   | { reason: 'dateIndex' }
-  | { reason: 'consumed'; byStepId: string; byStepType: string };
+  | { reason: 'consumed'; byStepId: string; byStepType: string }
+  /** The chosen transformation cannot run on this column's kind. */
+  | { reason: 'dtype'; stepType: string; kind: string; allowed: string[] };
 
 export interface WizardColumn {
   name: string;
@@ -86,6 +94,55 @@ export function columnsForStep(
   return cols;
 }
 
+/**
+ * Blocks the columns the chosen transformation (with its current settings)
+ * cannot run on. Same rule as `stepBlockFor`, seen from the column side.
+ */
+export function withDtypeBlocks(
+  columns: WizardColumn[],
+  card: StepCard | undefined,
+  params: Record<string, unknown>,
+): WizardColumn[] {
+  if (!card) return columns;
+  const accepted = acceptedKinds(card, params);
+  if (accepted === null) return columns;
+  return columns.map((c) =>
+    c.block || !c.kind || isKindCompatible(card, c.kind, params)
+      ? c
+      : { ...c, block: { reason: 'dtype', stepType: card.id, kind: c.kind, allowed: [...accepted] } },
+  );
+}
+
+/** `selected` without the columns `card` cannot run on under `params`. */
+export function pruneIncompatible(
+  card: StepCard | undefined,
+  selected: string[],
+  columns: WizardColumn[],
+  params: Record<string, unknown>,
+): string[] {
+  if (!card) return selected;
+  const known = columns.flatMap((c) => (c.kind ? [{ name: c.name, kind: c.kind }] : []));
+  const drop = new Set(incompatibleSelection(card, selected, known, params));
+  return drop.size === 0 ? selected : selected.filter((n) => !drop.has(n));
+}
+
+/**
+ * Params for a freshly chosen transformation: its defaults, except that an
+ * imputation whose default strategy cannot take the selected kinds starts on
+ * the strategy that can (instead of blocking or dropping the selection).
+ */
+export function fitParamsToKinds(
+  card: StepCard,
+  params: Record<string, unknown>,
+  kinds: Set<string>,
+): Record<string, unknown> {
+  if (card.id !== 'imputation') return params;
+  const fits = [...kinds].every((k) => isKindCompatible(card, k, params));
+  if (fits) return params;
+  const wide = { ...params, strategy: 'most_frequent' };
+  return [...kinds].every((k) => isKindCompatible(card, k, wide)) ? wide : params;
+}
+
 /** Kinds of the selected columns (unknown kinds are skipped, as the server does). */
 export function selectedKinds(columns: WizardColumn[], selected: string[]): Set<string> {
   const kinds = new Set<string>();
@@ -120,6 +177,8 @@ export function stepBlockFor(
   kinds: Set<string>,
   ctx: WizardContext,
   onTarget: boolean,
+  /** The step's chosen settings; omit when not chosen yet (any setting counts). */
+  params?: Record<string, unknown>,
 ): StepBlock | null {
   if (card.available === false) return { reason: 'unavailable' };
   if (ctx.isForecast) {
@@ -127,10 +186,11 @@ export function stepBlockFor(
     if (onTarget && !scopes.includes('target')) return { reason: 'notForTarget' };
     if (!onTarget && !scopes.includes('exogenous')) return { reason: 'notForTimeSeries' };
   }
-  const allowed = card.applicable_dtypes ?? ['any'];
-  if (allowed.length === 0 || allowed.includes('any')) return null;
-  const offending = [...kinds].filter((k) => !allowed.includes(k as never));
-  return offending.length > 0 ? { reason: 'dtype', allowed: [...allowed], offending } : null;
+  // One rule for both directions: the shared helper the column picker uses.
+  const accepted = params ? acceptedKinds(card, params) : acceptedKindsAnyParams(card);
+  if (accepted === null) return null;
+  const offending = [...kinds].filter((k) => !accepted.has(k as never));
+  return offending.length > 0 ? { reason: 'dtype', allowed: [...accepted], offending } : null;
 }
 
 export interface ParamError {

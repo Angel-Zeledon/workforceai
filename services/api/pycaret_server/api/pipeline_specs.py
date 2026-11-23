@@ -17,7 +17,8 @@ from typing import Annotated, Any
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, status
 from pycaret.core.tasks import TaskType
-from pycaret.steps.compiler import StepValidationError, simulate_schema
+from pycaret.steps.compiler import StepDtypeError, StepValidationError, simulate_schema
+from pycaret.steps.dtypes import infer_kind, kind_from_schema_column
 from pycaret.steps.time_series import split_time_series_steps
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -103,24 +104,34 @@ def _project_for(db: Session, project_id: str, user: CurrentUser, min_role: Proj
     return require_project_role(db, user, project_id, min_role)
 
 
-def _dtype_kind(dtype: str) -> str | None:
-    """Map a pandas dtype string to the step-card dtype vocabulary.
-
-    Returns ``None`` for ambiguous dtypes (``object`` may be categorical or
-    text) so those columns are skipped by the dtype check rather than
-    producing false failures.
-    """
-    d = (dtype or "").lower()
-    if d.startswith(("int", "uint", "float")):
-        return "numeric"
-    if d.startswith("bool"):
-        return "boolean"
-    if d.startswith("datetime"):
-        return "datetime"
-    return None
+def _schema_kinds(schema: dict[str, Any] | None) -> dict[str, str]:
+    """Column kinds of a stored dataset schema (dtype, else the sampled rows)."""
+    schema = schema or {}
+    samples = list(schema.get("sample_rows") or [])
+    out: dict[str, str] = {}
+    for c in schema.get("columns") or []:
+        if "name" not in c:
+            continue
+        kind = kind_from_schema_column(c, samples)
+        if kind is not None:
+            out[c["name"]] = kind
+    return out
 
 
 def _step_error(e: StepValidationError) -> HTTPException:
+    if isinstance(e, StepDtypeError):
+        accepted = ", ".join(e.accepted)
+        return ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "step_step_id_cannot_run_on_column",
+            f"step {e.step_id}: {e.step_type} cannot run on column {e.column!r} "
+            f"(a {e.dtype} column); it accepts {accepted} columns",
+            step_id=e.step_id,
+            step_type=e.step_type,
+            column=e.column,
+            dtype=e.dtype,
+            accepted=accepted,
+        )
     return ApiError(
         status.HTTP_422_UNPROCESSABLE_ENTITY,
         "step_step_id_message",
@@ -128,6 +139,53 @@ def _step_error(e: StepValidationError) -> HTTPException:
         step_id=e.step_id,
         message_=e.message,
     )
+
+
+def check_steps_on_kinds(
+    steps: list[dict[str, Any]],
+    columns: list[str],
+    kinds: dict[str, str],
+    *,
+    task: str | None,
+    target: str | None,
+) -> None:
+    """422 when a step is configured on a column kind it cannot process.
+
+    Only the dtype rule is checked here (references are validated elsewhere):
+    columns absent from ``columns`` or ``kinds`` are skipped.
+    """
+    if not steps or not kinds:
+        return
+    try:
+        if task == TaskType.TIME_SERIES.value:
+            cols = list(columns)
+            if target and target not in cols:
+                cols.append(target)
+            exogenous, _ = split_time_series_steps(steps, cols, target or "", kinds)
+            simulate_schema(exogenous, [c for c in cols if c != target], column_dtypes=kinds)
+        else:
+            simulate_schema(steps, columns, column_dtypes=kinds)
+    except StepDtypeError as e:
+        raise _step_error(e) from e
+    except StepValidationError:
+        return  # other problems are reported by their own checks
+
+
+def _check_dataset_step_kinds(
+    db: Session,
+    dataset_id: str | None,
+    workspace_id: str,
+    steps: list[dict[str, Any]],
+    *,
+    task: str | None,
+    target: str | None,
+) -> None:
+    dataset = db.get(Dataset, dataset_id) if dataset_id else None
+    if dataset is None or dataset.workspace_id != workspace_id:
+        return
+    schema = dataset.schema_json or {}
+    names = [c["name"] for c in schema.get("columns") or [] if "name" in c]
+    check_steps_on_kinds(steps, names, _schema_kinds(schema), task=task, target=target)
 
 
 def check_time_series_steps(
@@ -284,11 +342,7 @@ def validate_steps_on_dataset(
         )
     if not check_steps:
         return
-    dtypes = {
-        c["name"]: kind
-        for c in columns
-        if "name" in c and (kind := _dtype_kind(str(c.get("dtype", "")))) is not None
-    }
+    dtypes = _schema_kinds(dataset.schema_json)
     if task == TaskType.TIME_SERIES.value:
         check_time_series_steps(steps, target_column, names, dtypes)
         return
@@ -437,6 +491,14 @@ def create_pipeline_spec(
         target=payload.target_column,
         steps=list(payload.steps),
         columns=_dataset_column_names(db, payload.dataset_id, project.workspace_id),
+    )
+    _check_dataset_step_kinds(
+        db,
+        payload.dataset_id,
+        project.workspace_id,
+        list(payload.steps),
+        task=payload.task,
+        target=payload.target_column,
     )
     if task == TaskType.TIME_SERIES:
         # Forecasting steps act on the target series alone or on exogenous
@@ -600,6 +662,15 @@ def update_pipeline_spec(
         steps=list(payload.steps if payload.steps is not None else current.steps_json or []),
         columns=_dataset_column_names(db, current.dataset_id, proj.workspace_id),
     )
+    if payload.steps is not None:
+        _check_dataset_step_kinds(
+            db,
+            current.dataset_id,
+            proj.workspace_id,
+            list(payload.steps),
+            task=exp.task,
+            target=exp.target,
+        )
     if exp.task == TaskType.TIME_SERIES.value and (
         payload.steps is not None or payload.model_selection is not None
     ):
@@ -692,9 +763,14 @@ def validate_pipeline_spec(
         else:
             remaining = simulate_schema(steps, columns, column_dtypes=dtypes)
     except StepValidationError as e:
+        coded = _step_error(e)
         return PipelineSpecValidateResponse(
             valid=False,
-            errors=[PipelineSpecValidationError(step_id=e.step_id, message=e.message)],
+            errors=[
+                PipelineSpecValidationError(
+                    step_id=e.step_id, message=e.message, code=coded.code, params=coded.params
+                )
+            ],
         )
     return PipelineSpecValidateResponse(valid=True, remaining_columns=remaining)
 
@@ -866,6 +942,7 @@ def execute_pipeline_spec(
         steps=list(spec.steps_json or []),
         columns=_execute_columns(db, spec, experiment, payload, model_selection),
     )
+    _check_execute_step_kinds(db, spec, experiment, _proj, payload)
     # Forecast horizon / folds and the CV settings are experiment settings,
     # not trial params.
     setup_overrides = {
@@ -899,6 +976,37 @@ def execute_pipeline_spec(
         setup_overrides=setup_overrides or None,
     )
     return _serialise_run(run, db)
+
+
+def _check_execute_step_kinds(
+    db: Session,
+    spec: PipelineSpec,
+    experiment: Experiment,
+    proj: Project | None,
+    payload: PipelineSpecExecuteRequest,
+) -> None:
+    """422 when a step targets a column kind it cannot process, judged on the run's data.
+
+    Uses the frame the run will train on when it can be read here (object
+    columns resolved by sampling), else the linked dataset's stored schema.
+    """
+    steps = list(spec.steps_json or [])
+    if not steps:
+        return
+    df = _execute_frame(db, experiment, payload)
+    if df is not None:
+        columns = [str(c) for c in df.columns]
+        kinds = {str(c): infer_kind(df[c]) for c in df.columns}
+        check_steps_on_kinds(steps, columns, kinds, task=experiment.task, target=experiment.target)
+    elif proj is not None:
+        _check_dataset_step_kinds(
+            db,
+            spec.dataset_id,
+            proj.workspace_id,
+            steps,
+            task=experiment.task,
+            target=experiment.target,
+        )
 
 
 def _execute_frame(

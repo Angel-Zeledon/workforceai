@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { i18n } from '@/i18n';
@@ -56,8 +56,30 @@ const ONE_HOT: StepCard = {
   category: 'encoding',
   description: 'One column per category.',
   applicable_dtypes: ['categorical'],
+  accepted_dtypes: ['categorical'],
   param_schema: [],
   changes_columns: true,
+};
+const IMPUTE: StepCard = {
+  id: 'imputation',
+  name: 'Imputation',
+  category: 'imputation',
+  description: 'Fill missing values.',
+  applicable_dtypes: ['numeric', 'categorical'],
+  param_schema: [
+    {
+      name: 'strategy',
+      kind: 'enum',
+      default: 'mean',
+      description: 'Imputation strategy.',
+      choices: ['mean', 'median', 'most_frequent'],
+      minimum: null,
+      maximum: null,
+      required: true,
+      group: '',
+    },
+  ],
+  changes_columns: false,
 };
 const DROP: StepCard = {
   id: 'drop_columns',
@@ -68,7 +90,7 @@ const DROP: StepCard = {
   param_schema: [],
   changes_columns: true,
 };
-const CATALOG = [SCALER, ONE_HOT, DROP];
+const CATALOG = [SCALER, ONE_HOT, IMPUTE, DROP];
 const BY_ID = new Map(CATALOG.map((c) => [c.id, c]));
 const COLUMNS = [col('age', 'numeric', 0.2), col('fare', 'numeric'), col('city', 'categorical'), col('target', 'numeric')];
 
@@ -277,12 +299,78 @@ describe('<StepWizard>', () => {
     expect(screen.getByText('Removed columns (1)')).toBeInTheDocument();
   });
 
+  it('disables columns the chosen transformation cannot run on, with the reason', () => {
+    const existing: PipelineSpecStep = {
+      id: 's1',
+      type: 'standard_scaler',
+      columns: ['age'],
+      params: { quantile: 0.5 },
+      enabled: true,
+    };
+    renderWizard({ mode: 'edit', initial: existing, steps: [existing] });
+    const city = screen.getByRole('checkbox', { name: /^city/ });
+    expect(city).toBeDisabled();
+    expect(city).toHaveAccessibleDescription(
+      'Not available: Standard scaler with these settings works on numeric, boolean columns, and this one is categorical.',
+    );
+    expect(screen.getByRole('checkbox', { name: /^fare/ })).toBeEnabled();
+    // "All categorical" is not offered for a step that cannot take them.
+    expect(screen.queryByRole('button', { name: /all categorical/i })).not.toBeInTheDocument();
+  });
+
+  it('prunes selected columns a changed setting makes incompatible', async () => {
+    const user = userEvent.setup();
+    const existing: PipelineSpecStep = {
+      id: 's1',
+      type: 'imputation',
+      columns: ['age', 'city'],
+      params: { strategy: 'most_frequent' },
+      enabled: true,
+    };
+    const { props } = renderWizard({ mode: 'edit', initial: existing, steps: [existing] });
+    // most_frequent takes categoricals: both stay pickable.
+    expect(screen.getByRole('checkbox', { name: /^city/ })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: /^next$/i }));
+    await user.click(screen.getByRole('button', { name: /^next$/i }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'strategy' }), 'mean');
+    // Back on the columns slide, the categorical column is gone and blocked.
+    await user.click(screen.getByRole('button', { name: /^back$/i }));
+    await user.click(screen.getByRole('button', { name: /^back$/i }));
+    expect(screen.getByRole('checkbox', { name: /^city/ })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /^city/ })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: /^age/ })).toBeChecked();
+    expect(props.onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('keeps imputation on categoricals offered and starts it on a strategy that fits', async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    await user.click(screen.getByRole('checkbox', { name: /^city/ }));
+    await user.click(screen.getByRole('button', { name: /^next$/i }));
+    const group = screen.getByRole('radiogroup', { name: /transformations/i });
+    await user.click(within(group).getByRole('radio', { name: /imputation/i }));
+    await user.click(screen.getByRole('button', { name: /^next$/i }));
+    expect(screen.getByRole('combobox', { name: 'strategy' })).toHaveValue('most_frequent');
+  });
+
   it('speaks Spanish', async () => {
     await i18n.changeLanguage('es');
     renderWizard();
     expect(screen.getByRole('heading', { name: '¿Qué columnas debe transformar este paso?' })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /^target/ })).toHaveAccessibleDescription(
       /el modelo la predice/i,
+    );
+    const existing: PipelineSpecStep = {
+      id: 's1',
+      type: 'standard_scaler',
+      columns: ['age'],
+      params: { quantile: 0.5 },
+      enabled: true,
+    };
+    cleanup();
+    renderWizard({ mode: 'edit', initial: existing, steps: [existing] });
+    expect(screen.getByRole('checkbox', { name: /^city/ })).toHaveAccessibleDescription(
+      /No disponible: Standard scaler con estos ajustes funciona con columnas/i,
     );
     await waitFor(() => expect(screen.getByRole('button', { name: 'Siguiente' })).toBeInTheDocument());
   });
