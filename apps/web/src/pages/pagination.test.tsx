@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -53,7 +53,6 @@ describe('pagination clamps when a list shrinks on the last page', () => {
       last4: 'abcd',
       created_at: '2026-01-01T00:00:00Z',
     }));
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     const user = userEvent.setup();
     renderAt(<Secrets />, '/workspaces/ws-1/secrets');
     expect(await screen.findByText('secret-00')).toBeInTheDocument();
@@ -66,6 +65,7 @@ describe('pagination clamps when a list shrinks on the last page', () => {
 
     store.secrets = store.secrets.slice(0, 19);
     await user.click(screen.getAllByRole('button', { name: /delete/i })[0]!);
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /delete/i }));
     await waitFor(() => expect(screen.getByText('secret-00')).toBeInTheDocument());
     expect(screen.queryByRole('navigation', { name: /pagination/i })).not.toBeInTheDocument();
   });
@@ -80,7 +80,6 @@ describe('pagination clamps when a list shrinks on the last page', () => {
       last_status_code: null,
       enabled: true,
     }));
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     const user = userEvent.setup();
     renderAt(<Webhooks />, '/workspaces/ws-1/webhooks');
     expect(await screen.findByText('https://hook.test/00')).toBeInTheDocument();
@@ -90,6 +89,7 @@ describe('pagination clamps when a list shrinks on the last page', () => {
 
     store.webhooks = store.webhooks.slice(0, 30);
     await user.click(screen.getAllByRole('button', { name: /delete/i })[0]!);
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /delete/i }));
     await waitFor(() => expect(screen.getByText('21-30 of 30')).toBeInTheDocument());
     expect(screen.getByText('https://hook.test/29')).toBeInTheDocument();
   });

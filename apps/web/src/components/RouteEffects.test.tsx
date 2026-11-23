@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Link, MemoryRouter, useNavigate } from 'react-router-dom';
 import { DocumentTitle, ScrollToTop } from './RouteEffects';
 import { titleKeyFor } from '@/routeTitles';
-import { APP_NAME, SITE_URL, documentTitle } from '@/config';
+import { APP_NAME, SITE_URL, TITLE_BRAND, documentTitle } from '@/config';
 import { setLanguage } from '@/i18n';
 
 function Back() {
@@ -60,7 +60,7 @@ describe('<DocumentTitle>', () => {
 
   it('updates on navigation and on language change', async () => {
     harness('/login');
-    expect(document.title).toBe(`Sign in · ${APP_NAME}`);
+    expect(document.title).toBe(`Sign in · ${TITLE_BRAND}`);
     fireEvent.click(screen.getByRole('link', { name: 'go' }));
     expect(document.title).toBe(`Account · ${APP_NAME}`);
     await act(() => setLanguage('es'));
