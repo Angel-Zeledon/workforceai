@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, FileSpreadsheet, Plug, UploadCloud, XCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { connectionsApi, dataSourcesApi, secretsApi } from '@/api/endpoints';
 import type { ConnectionPreview } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -23,6 +24,7 @@ import {
 } from './connectionForm.helpers';
 import {
   ACCEPTED_EXTENSIONS,
+  MAX_NAME_LENGTH,
   formatForFile,
   sizeError,
   uploadErrorMessage,
@@ -135,6 +137,15 @@ function UploadPanel({
 
   const format = file ? formatForFile(file.name) : null;
 
+  // A name that is taken, or too long for the server, is caught here so the
+  // person fixes it before waiting for an upload to be refused.
+  const existing = useQuery({
+    queryKey: ['data-sources', workspaceId],
+    queryFn: () => dataSourcesApi.list(workspaceId),
+  });
+  const finalName = name.trim() || file?.name || '';
+  const nameProblem = nameProblemFor(finalName, existing.data, t);
+
   const choose = (f: File | null) => {
     setProgress(0);
     setSheet('');
@@ -211,7 +222,7 @@ function UploadPanel({
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (file && format) upload.mutate();
+        if (file && format && !upload.isPending && !nameProblem) upload.mutate();
       }}
     >
       <div
@@ -295,7 +306,9 @@ function UploadPanel({
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder={file?.name ?? t('addData.namePlaceholder')}
+          aria-invalid={nameProblem ? true : undefined}
         />
+        {nameProblem && <p className="error mt-1">{nameProblem}</p>}
       </div>
 
       {upload.isPending && (
@@ -338,8 +351,10 @@ function UploadPanel({
         <Button
           type="submit"
           variant="primary"
-          title={!file ? t('addData.pickFileFirst') : undefined}
-          disabled={!file || upload.isPending || (format === 'excel' && !!inspection.error)}
+          title={!file ? t('addData.pickFileFirst') : (nameProblem ?? undefined)}
+          disabled={
+            !file || upload.isPending || !!nameProblem || (format === 'excel' && !!inspection.error)
+          }
         >
           {upload.isPending ? t('addData.uploading') : t('actions.upload', { ns: 'common' })}
         </Button>
@@ -511,6 +526,16 @@ function DatabasePanel({
       onDone(created.name);
     },
   });
+
+  const existingSources = useQuery({
+    queryKey: ['data-sources', workspaceId],
+    queryFn: () => dataSourcesApi.list(workspaceId),
+  });
+  // The server names it "<connection>:<table>" (or ":query") when left blank.
+  const finalDsName =
+    dsName.trim() ||
+    `${selected?.name ?? ''}:${mode === 'table' && table ? table : 'query'}`;
+  const dsNameProblem = tested ? nameProblemFor(finalDsName, existingSources.data, t) : null;
 
   const canTest = creating ? !!connName.trim() && !!kind : !!selected;
   const sqlAllowed = !NO_SQL_KINDS.has(kind);
@@ -694,6 +719,7 @@ function DatabasePanel({
               }
             />
           </label>
+          {dsNameProblem && <p className="error">{dsNameProblem}</p>}
           {register.error && <p className="error">{errorMessage(register.error)}</p>}
         </section>
       )}
@@ -704,8 +730,14 @@ function DatabasePanel({
         </Button>
         <Button
           variant="primary"
-          title={!tested ? t('addData.needTestFirst') : !hasTarget ? t('addData.needTarget') : undefined}
-          disabled={!tested || !hasTarget || register.isPending}
+          title={
+            !tested
+              ? t('addData.needTestFirst')
+              : !hasTarget
+                ? t('addData.needTarget')
+                : (dsNameProblem ?? undefined)
+          }
+          disabled={!tested || !hasTarget || !!dsNameProblem || register.isPending}
           onClick={() => register.mutate()}
         >
           {register.isPending ? t('addData.adding') : t('addData.add')}
@@ -713,6 +745,19 @@ function DatabasePanel({
       </div>
     </div>
   );
+}
+
+/** Why `name` cannot be used for a new data source, or null when it can. */
+function nameProblemFor(
+  name: string,
+  existing: ReadonlyArray<{ name: string }> | undefined,
+  t: TFunction<'data'>,
+): string | null {
+  if (name.length > MAX_NAME_LENGTH) {
+    return t('addData.nameTooLong', { max: formatInteger(MAX_NAME_LENGTH) });
+  }
+  if (existing?.some((d) => d.name === name)) return t('addData.nameTaken', { name });
+  return null;
 }
 
 function PreviewTable({ preview }: { preview: ConnectionPreview }) {

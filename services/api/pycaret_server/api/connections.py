@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server.api.data_sources import invalidate_profile_cache
+from pycaret_server.api.data_sources import _check_name_available, invalidate_profile_cache
 from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.auth import CurrentUser
@@ -541,11 +541,16 @@ def register_datasource_from_connection(
     config = _target_config(c, payload.table, payload.query)
     # The only place ``connection_id`` is ever written (DC-2).
     config["connection_id"] = c.id  # back-link so we can rotate creds
-    name = payload.name or f"{c.name}:{payload.table or 'query'}"
-
     from pycaret_server.billing.plans import check_dataset_count
     from pycaret_server.db import DataSource
 
+    # Registering the same table twice would collide on the default name: a
+    # coded 409 (never a database error) tells the user to pick another name.
+    name = _check_name_available(
+        db,
+        workspace_id,
+        (payload.name or "").strip() or f"{c.name}:{payload.table or 'query'}",
+    )
     check_dataset_count(db, workspace_id)
     ds = DataSource(
         workspace_id=workspace_id,

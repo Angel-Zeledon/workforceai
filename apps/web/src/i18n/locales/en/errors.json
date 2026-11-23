@@ -524,7 +524,11 @@
     "step_unknown_type": "Step {{step_id}}: unknown step type '{{step_type}}'.",
     "trial_metrics_empty": "The model could not be cross-validated, so it has no metrics. Check its parameters against the number of rows.",
     "trial_metrics_not_finite": "Every metric came out undefined ({{metrics}}). The data cannot support this model.",
-    "step_params_not_object": "Step {{step_id}} ({{step_type}}): the parameters must be an object of values."
+    "step_params_not_object": "Step {{step_id}} ({{step_type}}): the parameters must be an object of values.",
+    "csv_file_empty": "This file is empty. Choose a file that has a header row and data.",
+    "csv_not_utf8": "This file is not UTF-8 text, so its accents and symbols cannot be read. In Excel use Save As, CSV UTF-8, and upload it again.",
+    "csv_has_no_rows": "This file has column names but no data rows. Add the data and upload it again.",
+    "data_source_name_too_long": "That name is longer than {{max}} characters. Use a shorter one."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

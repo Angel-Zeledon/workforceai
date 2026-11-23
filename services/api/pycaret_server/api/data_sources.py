@@ -191,11 +191,35 @@ def _staging_dir() -> Iterator[Path]:
 
 
 def _csv_summary(path: Path) -> tuple[list[str], int]:
-    """Column names and data-row count of a staged CSV."""
-    sample = pd.read_csv(path, nrows=5)
-    with path.open(encoding="utf-8") as fh:
-        rows = sum(1 for _ in fh) - 1
-    return [str(c) for c in sample.columns], max(0, rows)
+    """Column names and data-row count of a staged CSV.
+
+    An empty file, a header-only file and a file that is not UTF-8 (Excel's
+    "CSV" export on Windows is Latin-1) each get their own coded error that
+    says what to do, instead of a raw pandas message.
+    """
+    try:
+        sample = pd.read_csv(path, nrows=5)
+        with path.open(encoding="utf-8") as fh:
+            rows = sum(1 for _ in fh) - 1
+    except pd.errors.EmptyDataError as exc:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "csv_file_empty",
+            "the file is empty; choose a file that has a header row and data",
+        ) from exc
+    except UnicodeDecodeError as exc:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "csv_not_utf8",
+            "the file is not UTF-8 text; re-save it as CSV UTF-8 and upload it again",
+        ) from exc
+    if rows < 1:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "csv_has_no_rows",
+            "the file has a header but no data rows; add data and upload it again",
+        )
+    return [str(c) for c in sample.columns], rows
 
 
 def check_upload_rows(rows: int) -> None:
@@ -256,7 +280,28 @@ async def _stream_upload_to_disk(
     return hasher.hexdigest(), total
 
 
-def _check_name_available(db: Session, workspace_id: str, name: str) -> None:
+#: ``data_sources.name`` is ``String(128)``.
+MAX_SOURCE_NAME = 128
+
+
+def clean_source_name(name: str | None) -> str:
+    """The trimmed name, or a coded 4xx when it is blank or too long for the column."""
+    cleaned = (name or "").strip()
+    if not cleaned:
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
+    if len(cleaned) > MAX_SOURCE_NAME:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "data_source_name_too_long",
+            f"the name is longer than {MAX_SOURCE_NAME} characters; use a shorter one",
+            max=MAX_SOURCE_NAME,
+        )
+    return cleaned
+
+
+def _check_name_available(db: Session, workspace_id: str, name: str) -> str:
+    """Validate ``name`` for a new data source in the workspace; return the trimmed name."""
+    name = clean_source_name(name)
     if (
         db.scalar(
             select(DataSource).where(
@@ -271,6 +316,7 @@ def _check_name_available(db: Session, workspace_id: str, name: str) -> None:
             f"data source {name!r} already exists",
             name=name,
         )
+    return name
 
 
 # ------------------------------------------------------------------- upload CSV
@@ -299,7 +345,7 @@ async def upload_csv(
     if ws is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     require_workspace_writer(user, db, ws.id)
-    _check_name_available(db, workspace_id, name)
+    name = _check_name_available(db, workspace_id, name)
     check_dataset_count(db, workspace_id)
 
     file_id = str(uuid.uuid4())
@@ -313,6 +359,8 @@ async def upload_csv(
         try:
             columns, rows_est = await run_in_threadpool(_csv_summary, target)
             check_upload_rows(rows_est)
+        except ApiError:
+            raise
         except DecompressedTooLarge as exc:
             raise ApiError(
                 status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "payload_too_large", str(exc)
@@ -377,7 +425,7 @@ async def _register_normalized(
     if ws is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     require_workspace_writer(user, db, ws.id)
-    _check_name_available(db, workspace_id, name)
+    name = _check_name_available(db, workspace_id, name)
     check_dataset_count(db, workspace_id)
 
     file_id = str(uuid.uuid4())
@@ -393,6 +441,8 @@ async def _register_normalized(
             check_upload_rows(rows)
         except NormalizeError as exc:
             raise _normalize_error(exc) from exc
+        except ApiError:
+            raise
         except DecompressedTooLarge as exc:
             raise ApiError(
                 status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "payload_too_large", str(exc)
@@ -606,8 +656,7 @@ def register_connector(
 
     name = payload.get("name")
     kind = payload.get("kind")
-    if not name:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
+    name = clean_source_name(name if isinstance(name, str) else None)
     allowed = _registrable_kinds()
     if kind not in allowed:
         raise ApiError(

@@ -772,3 +772,20 @@ def test_bigquery_invalid_names_get_a_clear_422(
     assert expected in r.json()["detail"]
     assert "server log" not in r.text
     assert fake.got_tables == []  # rejected before any BigQuery call
+
+
+def test_registering_the_same_table_twice_is_a_409_not_a_500(
+    client: TestClient, monkeypatch
+) -> None:
+    headers, ws_id, cid = _setup_conn(client, monkeypatch)
+    url = f"/api/v1/workspaces/{ws_id}/data-sources/from-connection"
+    body = {"connection_id": cid, "table": "public.orders"}
+    assert client.post(url, headers=headers, json=body).status_code == 201
+    again = client.post(url, headers=headers, json=body)
+    assert again.status_code == 409, again.text
+    assert again.json()["code"] == "data_source_name_already_exists"
+    # a blank name falls back to the default, an over-long one is refused
+    assert client.post(url, headers=headers, json={**body, "name": "  "}).status_code == 409
+    long = client.post(url, headers=headers, json={**body, "name": "n" * 130})
+    assert long.status_code == 422
+    assert long.json()["code"] == "data_source_name_too_long"

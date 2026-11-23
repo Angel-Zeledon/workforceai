@@ -20,6 +20,7 @@ import { errorMessage } from '@/api/client';
 import { dataSourcesApi, datasetsApi } from '@/api/endpoints';
 import type { Dataset } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { ResourceLoadError } from '@/components/ResourceLoadError';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { useKindLabel } from '@/components/connectionForm.helpers';
@@ -66,6 +67,19 @@ export function Datasets() {
     versions.data?.find((v) => v.id === selectedVersion) ??
     versions.data?.[0] ??
     null;
+
+  // Deleted (or never existed): a stale link or an old tab. Say so and offer the way out.
+  const sourceStatus = (dataSource.error as { response?: { status?: number } } | null)?.response?.status;
+  if (sourceStatus === 404) {
+    return (
+      <ResourceLoadError
+        title={t('datasets.goneTitle')}
+        error={dataSource.error}
+        backTo={`/workspaces/${wsId}/datasets`}
+        backLabel={t('datasets.goneBack')}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -142,11 +156,15 @@ export function Datasets() {
               icon={Camera}
               title={t('datasets.versionsEmptyTitle')}
               description={t('datasets.versionsEmptyBody')}
-              action={{
-                label: t('datasets.refresh'),
-                onClick: () => refresh.mutate(),
-                disabled: refresh.isPending,
-              }}
+              action={
+                canWrite
+                  ? {
+                      label: t('datasets.refresh'),
+                      onClick: () => refresh.mutate(),
+                      disabled: refresh.isPending,
+                    }
+                  : undefined
+              }
               nextStep={{ label: t('datasets.emptyNextStep'), to: `/workspaces/${wsId}` }}
             />
           )}

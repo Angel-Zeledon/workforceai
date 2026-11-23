@@ -69,3 +69,15 @@ describe('Datasets', () => {
     expect(await screen.findByText(/source boom/)).toBeInTheDocument();
   });
 });
+
+describe('Datasets careless-user states', () => {
+  it('a deleted data source says so and links back to the list', async () => {
+    m.get.mockRejectedValue(Object.assign(new Error('nf'), { response: { status: 404 } }));
+    renderPage();
+    expect(await screen.findByText(/no longer exists|ya no existe/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /back to the data list|volver a la lista de datos/i })).toHaveAttribute(
+      'href',
+      '/workspaces/ws-1/datasets',
+    );
+  });
+});
