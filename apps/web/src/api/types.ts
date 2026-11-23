@@ -906,6 +906,8 @@ export interface BatchJob {
   error: string | null;
   error_details: BatchJobErrorDetails | null;
   warnings: string[];
+  /** Extra columns the model does not use, dropped from the prediction (absent on older APIs). */
+  ignored_columns?: string[];
   started_at: string | null;
   finished_at: string | null;
   created_at: string;
