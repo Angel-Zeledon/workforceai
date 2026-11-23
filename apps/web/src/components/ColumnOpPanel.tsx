@@ -23,6 +23,7 @@ import {
   opKey,
   removeColumnFromStep,
   replaceOperation,
+  stepProblems,
   stepsForColumnPreview,
   type BoardRow,
 } from './columnBoard.helpers';
@@ -90,7 +91,9 @@ export function ColumnOpPanel({
   const across = card ? isAcrossColumns(card) : false;
   const params = typed ?? step.params;
   const errors = paramErrors(card, params);
-  const hasErrors = Object.keys(errors).length > 0;
+  /** Typed new name that another column already has: kept on screen, not applied. */
+  const clash = typed ? renameClash(typed) : null;
+  const hasErrors = Object.keys(errors).length > 0 || clash !== null;
   const others = step.columns.length - 1;
   const opName = text.name(step);
 
@@ -107,37 +110,37 @@ export function ColumnOpPanel({
     group: card ? opGroup(card) : ('other' as const),
   };
 
-  function apply(next: { steps: PipelineSpecStep[]; stepId: string }) {
-    onChange(next.steps);
+  function apply(next: { steps: PipelineSpecStep[]; stepId: string }, undo?: string) {
+    onChange(next.steps, undo);
     if (next.stepId !== stepId) onStepId(next.stepId);
+  }
+
+  function edited(next: Record<string, unknown>) {
+    return editColumnStep(steps, stepId, name, normalizeParams(card, next), newStepId);
+  }
+
+  function renameClash(next: Record<string, unknown>): string | null {
+    if (step.type !== 'rename_columns') return null;
+    const r = edited(next);
+    const found = stepProblems(r.steps, profileColumns, catalogById, ctx)[r.stepId];
+    return found?.kind === 'rename' ? t('problems.rename', { columns: found.columns.join(', ') }) : null;
   }
 
   function changeParams(next: Record<string, unknown>) {
     setTyped(next);
-    if (Object.keys(paramErrors(card, next)).length > 0) return;
-    apply(
-      editColumnStep(
-        steps,
-        stepId,
-        name,
-        normalizeParams(card, next, [row.column.kind]),
-        newStepId,
-      ),
-    );
+    if (Object.keys(paramErrors(card, next)).length > 0 || renameClash(next)) return;
+    apply(edited(next));
   }
 
   function changeOperation(type: string, preset: Record<string, unknown>) {
     const nextCard = catalogById.get(type);
     if (!nextCard) return;
     setTyped(null);
+    const op = { type, params: operationParams(nextCard, preset, name) };
+    // The old settings are gone with the old operation: offer the way back.
     apply(
-      replaceOperation(
-        steps,
-        stepId,
-        [name],
-        { type, params: operationParams(nextCard, preset, name) },
-        newStepId,
-      ),
+      replaceOperation(steps, stepId, [name], op, newStepId),
+      t('undo.replaced', { op: text.name(op), previous: opName, name: row.name }),
     );
   }
 
@@ -248,7 +251,7 @@ export function ColumnOpPanel({
             />
             {hasErrors && typed && (
               <p role="status" className="error">
-                {t('opPanel.notSaved')}
+                {clash ?? t('opPanel.notSaved')}
               </p>
             )}
             {others > 0 && (
@@ -269,7 +272,7 @@ export function ColumnOpPanel({
               steps,
               stepId,
               name,
-              normalizeParams(card, params, [row.column.kind]),
+              normalizeParams(card, params),
             )}
             ready={!hasErrors}
             onResult={(r) => onPreviewResult?.(stepId, name, r)}

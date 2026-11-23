@@ -555,7 +555,8 @@
     "dateIndex": "{{columns}} ordena la serie, así que no se puede transformar.",
     "dtype": "No funciona con este tipo de columna: {{columns}}.",
     "single": "Funciona con una sola columna a la vez: {{columns}}.",
-    "params": "Falta un ajuste o no es válido."
+    "params": "Falta un ajuste o no es válido.",
+    "rename": "Ya hay otra columna que se llama {{columns}}."
   },
   "stepEditor": {
     "title": "Paso {{index}} de {{total}}",
@@ -638,5 +639,10 @@
     "latest": "Ver los últimos resultados",
     "dataset": "Datos",
     "predicts": "predice {{target}}"
+  },
+  "leave": {
+    "title": "¿Salir sin guardar?",
+    "body": "Tus cambios en este pipeline aún no se guardaron. Si sales ahora, se pierden.",
+    "confirm": "Salir sin guardar"
   }
 }

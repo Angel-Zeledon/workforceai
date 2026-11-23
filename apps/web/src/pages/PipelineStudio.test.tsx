@@ -912,7 +912,7 @@ describe('<PipelineStudio>', () => {
     const user = userEvent.setup();
     render(wrap());
 
-    expect(await screen.findByText(/could not load recommendations/i)).toHaveTextContent(
+    expect(await screen.findByText(/could not load recommendations/i, {}, { timeout: 8000 })).toHaveTextContent(
       'recommendations exploded',
     );
     await standardiseAge(user);

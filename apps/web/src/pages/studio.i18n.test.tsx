@@ -334,8 +334,9 @@ describe('no raw literals: Pipeline Studio editor', () => {
   it('missing spec', async () => {
     api.getSpec.mockRejectedValue(new Error(''));
     renderPseudo(editor());
-    expect(await screen.findByText(pseudo('Something went wrong.'))).toBeInTheDocument();
-    expectNoRawLiterals();
+    // `errorMessage` speaks the app's own language, not the pseudo-locale's.
+    expect(await screen.findByText('Something went wrong.')).toBeInTheDocument();
+    expectNoRawLiterals(document.body, { allow: ['Something went wrong.'] });
   });
 });
 

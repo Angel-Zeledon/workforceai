@@ -555,7 +555,8 @@
     "dateIndex": "{{columns}} puts the series in order, so it cannot be transformed.",
     "dtype": "It does not work on this type of column: {{columns}}.",
     "single": "It works on one column at a time: {{columns}}.",
-    "params": "A setting is missing or not valid."
+    "params": "A setting is missing or not valid.",
+    "rename": "Another column is already called {{columns}}."
   },
   "stepEditor": {
     "title": "Step {{index}} of {{total}}",
@@ -638,5 +639,10 @@
     "latest": "See the latest results",
     "dataset": "Dataset",
     "predicts": "predicts {{target}}"
+  },
+  "leave": {
+    "title": "Leave without saving?",
+    "body": "Your changes to this pipeline are not saved yet. If you leave now, they are lost.",
+    "confirm": "Leave without saving"
   }
 }

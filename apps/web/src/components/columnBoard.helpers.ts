@@ -192,7 +192,7 @@ function renameLater(
   let done = false;
   return steps.map((s, i) => {
     if (done || i <= index || !s.columns.includes(from)) return s;
-    const next = { ...s, columns: s.columns.map((c) => (c === from ? to : c)) };
+    const next = { ...s, columns: [...new Set(s.columns.map((c) => (c === from ? to : c)))] };
     if (s.type === 'rename_columns') {
       const { [from]: target, ...rest } = (s.params.mapping ?? {}) as Params;
       next.params = { ...s.params, mapping: { ...rest, [to]: target } };
@@ -240,6 +240,23 @@ export function replaceOperation(
     next = renameLater(next, at, outputName(step, c), outputName(replacement, c));
   }
   return { steps: next, stepId: id };
+}
+
+/**
+ * Put an edited whole step back in its place; a column it names differently
+ * from before keeps its later steps.
+ */
+export function replaceStep(steps: PipelineSpecStep[], next: PipelineSpecStep): PipelineSpecStep[] {
+  const index = steps.findIndex((s) => s.id === next.id);
+  const before = steps[index];
+  if (!before) return steps;
+  let out = steps.map((s, i) => (i === index ? next : s));
+  for (const c of new Set([...before.columns, ...next.columns])) {
+    const was = before.columns.includes(c) ? outputName(before, c) : c;
+    const is = next.columns.includes(c) ? outputName(next, c) : c;
+    out = renameLater(out, index, was, is);
+  }
+  return out;
 }
 
 /** Change the settings of one column of a step (splitting it off if shared). */
@@ -547,7 +564,16 @@ export function newAcrossStep(
 // ─── What is wrong ───────────────────────────────────────────────────
 
 export interface StepProblem {
-  kind: 'empty' | 'missing' | 'consumed' | 'target' | 'dateIndex' | 'dtype' | 'single' | 'params';
+  kind:
+    | 'empty'
+    | 'missing'
+    | 'consumed'
+    | 'target'
+    | 'dateIndex'
+    | 'dtype'
+    | 'single'
+    | 'rename'
+    | 'params';
   columns: string[];
   /** `consumed`: position of the step that used the column up. */
   byIndex?: number;
@@ -574,7 +600,7 @@ export function stepProblems(
       const hit = step.columns.filter((c) => columnBlock(c, ctx) === block);
       if (hit.length > 0) set(block, hit);
     }
-    const gone = step.columns.filter((c) => usedUp.has(c));
+    const gone = step.columns.filter((c) => usedUp.has(c) && !alive.has(c));
     if (gone.length > 0) set('consumed', gone, usedUp.get(gone[0]!));
     // With no profile yet there is nothing to compare names against.
     const missing = profileColumns.length
@@ -593,18 +619,27 @@ export function stepProblems(
       }
       if (Object.keys(paramErrors(card, step.params)).length > 0) set('params', []);
     }
-    for (const c of step.columns) {
-      const column = alive.get(c);
-      if (!column) continue;
-      if (consumes(step.type, catalogById)) {
-        alive.delete(c);
+    if (step.type === 'rename_columns') {
+      // All at once, as the server does: swapping two names is fine, leaving
+      // two columns with one name is not.
+      const renamed = [...alive].map(
+        ([name, column]) =>
+          [step.columns.includes(name) ? outputName(step, name) : name, column] as const,
+      );
+      const clash = renamed.map(([n]) => n).filter((n, i, all) => all.indexOf(n) !== i);
+      if (clash.length > 0) {
+        set('rename', [...new Set(clash)]);
+        return;
+      }
+      alive.clear();
+      for (const [name, column] of renamed) {
+        alive.set(name, column);
+        usedUp.delete(name);
+      }
+    } else if (consumes(step.type, catalogById)) {
+      for (const c of step.columns) {
+        if (!alive.delete(c)) continue;
         usedUp.set(c, index);
-      } else {
-        const to = outputName(step, c);
-        if (to !== c) {
-          alive.delete(c);
-          alive.set(to, column);
-        }
       }
     }
   });
