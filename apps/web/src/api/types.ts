@@ -255,6 +255,9 @@ export interface Trial {
   finished_at: string | null;
   duration_ms: number | null;
   error: string | null;
+  /** Machine-readable twin of `error` (translate with `localizeCode`). */
+  error_code?: string | null;
+  error_params?: Record<string, unknown> | null;
   stored_path: string | null;
   sha256: string | null;
   size_bytes: number | null;
@@ -1523,6 +1526,9 @@ export interface PipelineFromTemplateRequest {
 export interface PipelineSpecValidationError {
   step_id: string;
   message: string;
+  /** Machine-readable twin of `message` (translate with `localizeCode`). */
+  code?: string | null;
+  params?: Record<string, unknown> | null;
 }
 
 export interface PipelineSpecValidateResponse {

@@ -9,6 +9,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { localizeCode } from '@/api/errors';
 import { runsApi } from '@/api/endpoints';
 import type { RunStatus } from '@/api/types';
 
@@ -78,7 +79,12 @@ export function computeProgress(
     algoIndex: Math.min(user.length, userFinished + 1),
     etaMs,
     status,
-    firstTrialError: trials.find((t) => t.status === 'failed' && t.error)?.error ?? null,
+    firstTrialError: (() => {
+      const failedTrial = trials.find((t) => t.status === 'failed' && t.error);
+      return failedTrial
+        ? localizeCode(failedTrial.error_code, failedTrial.error_params, failedTrial.error)
+        : null;
+    })(),
   };
 }
 

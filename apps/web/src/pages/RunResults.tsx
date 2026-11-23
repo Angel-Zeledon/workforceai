@@ -21,6 +21,7 @@ import {
   Trophy,
   XCircle,
 } from 'lucide-react';
+import { localizeCode } from '@/api/errors';
 import { runsApi } from '@/api/endpoints';
 import type { EnsembleKind } from '@/api/types';
 import { AnomalyScoreCard } from '@/components/AnomalyScoreCard';
@@ -447,7 +448,7 @@ export function RunLeaderboard({
                               {t('runResults.whyFailed')}
                             </p>
                             <pre className="whitespace-pre-wrap break-words font-mono text-[12px] text-ink-800 dark:text-ink-100">
-                              {trial.error ?? t('runResults.noErrorMessage')}
+                              {localizeCode(trial.error_code, trial.error_params, trial.error) ?? t('runResults.noErrorMessage')}
                             </pre>
                           </td>
                         </tr>

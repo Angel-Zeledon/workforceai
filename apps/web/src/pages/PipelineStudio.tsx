@@ -33,6 +33,7 @@ import {
   dataSourcesApi,
   runsApi,
 } from '@/api/endpoints';
+import { localizeCode } from '@/api/errors';
 import { errorMessage } from '@/api/client';
 import { StepCatalogPanel } from '@/components/StepCatalogPanel';
 import { PipelineStudioCanvas } from '@/components/PipelineStudioCanvas';
@@ -388,7 +389,7 @@ export function PipelineStudio() {
 
   const errorsByStepId = useMemo(() => {
     const m: Record<string, string> = {};
-    for (const e of validation?.errors ?? []) m[e.step_id] = e.message;
+    for (const e of validation?.errors ?? []) m[e.step_id] = localizeCode(e.code, e.params, e.message) ?? e.message;
     return m;
   }, [validation]);
 
