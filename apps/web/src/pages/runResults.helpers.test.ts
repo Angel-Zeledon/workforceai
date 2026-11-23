@@ -7,6 +7,7 @@ import {
   isLowerBetter,
   pickBest,
   resolveRanking,
+  ensembleMetricKey,
   sortTrials,
   type ResultTrial,
 } from './runResults.helpers';
@@ -93,5 +94,20 @@ describe('resolveRanking caption metric', () => {
   });
   it('anomaly has no engine metric', () => {
     expect(resolveRanking({ keys: [], trials: ranked, task: 'anomaly' }).engineMetric).toBeNull();
+  });
+});
+
+describe('ensembleMetricKey', () => {
+  it('uses the engine default for a server-ranked regression run', () => {
+    const trials = [mk('a', { MAE: 1, R2: 0.9 }, { rank: 1 })];
+    expect(
+      ensembleMetricKey({ ownMetrics: { MAE: 1, R2: 0.9 }, trials, task: 'regression' }),
+    ).toBe('R2');
+  });
+  it('prefers plan sort, falls back to first numeric', () => {
+    expect(
+      ensembleMetricKey({ ownMetrics: { MAE: 1, R2: 0.9 }, trials: [], planParams: { sort: 'MAE' } }),
+    ).toBe('MAE');
+    expect(ensembleMetricKey({ ownMetrics: { x: 'a', MAE: 1 }, trials: [] })).toBe('MAE');
   });
 });

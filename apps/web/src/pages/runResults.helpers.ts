@@ -170,6 +170,25 @@ export function resolveRanking(opts: {
   return { metric: keys[0] ?? null, source: 'first-key' };
 }
 
+/**
+ * Metric an ensemble is compared on: the run's ranking metric when the
+ * ensemble reports it, else the first numeric metric.
+ */
+export function ensembleMetricKey(opts: {
+  ownMetrics: Record<string, number | string>;
+  trials: ResultTrial[];
+  task?: string;
+  planParams?: Record<string, unknown> | null;
+}): string | null {
+  const keys = Object.entries(opts.ownMetrics)
+    .filter(([, v]) => typeof v === 'number')
+    .map(([k]) => k);
+  if (keys.length === 0) return null;
+  const r = resolveRanking({ keys, trials: opts.trials, task: opts.task, planParams: opts.planParams });
+  const wanted = r.metric ?? matchKey(keys, r.engineMetric);
+  return wanted ?? keys[0];
+}
+
 /** Succeeded trials by server rank (1 = best), everything else last. */
 export function sortByServerRank(trials: ResultTrial[]): ResultTrial[] {
   const ok = (t: ResultTrial) => t.status === 'succeeded' && t.rank != null;
