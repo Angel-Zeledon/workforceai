@@ -2080,11 +2080,12 @@ class AcademyLearner(UUIDMixin, TimestampMixin, Base):
 
 
 class AcademyLoginToken(UUIDMixin, TimestampMixin, Base):
-    """Single-use magic link. Only the SHA-256 is stored.
+    """Single-use 6-digit email code. Only a salted SHA-256 is stored.
 
-    ``pending_name`` is the name typed at sign-up while the address was not
-    verified yet; it is applied only when this link is used, so a sign-up
-    with someone else's address cannot rename that person's account.
+    ``pending_name`` is the name typed when the code was requested; it is
+    applied only once the code is entered right, so asking for a code with
+    someone else's address cannot rename that person's account. ``attempts``
+    counts wrong guesses; the code dies after a few.
     """
 
     __tablename__ = "academy_login_tokens"
@@ -2094,6 +2095,7 @@ class AcademyLoginToken(UUIDMixin, TimestampMixin, Base):
     )
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
     pending_name: Mapped[str | None] = mapped_column(String(120))
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -2147,6 +2149,23 @@ class AcademyExamAttempt(UUIDMixin, TimestampMixin, Base):
     score: Mapped[float | None] = mapped_column(Float)
     passed: Mapped[bool | None] = mapped_column(Boolean)
     result: Mapped[dict | None] = mapped_column(JSON)
+    # Answers saved as the candidate goes ({"q1": ["a"]}); an expired attempt
+    # is graded with these.
+    answers: Mapped[dict | None] = mapped_column(JSON)
+
+
+class AcademyExamStart(Base):
+    """When an exam was last started, per HASHED email and course.
+
+    Deliberately not tied to the learner row: erasing the account must not
+    reset the wait. Holds no name and no address, only an HMAC.
+    """
+
+    __tablename__ = "academy_exam_starts"
+
+    email_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    course_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class AcademyCertificate(UUIDMixin, TimestampMixin, Base):

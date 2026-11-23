@@ -3,13 +3,23 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from collections.abc import Generator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from _academy import BASE, ORIGIN, auth, db_session, install_outbox, make_client, sign_up
+from _academy import (
+    BASE,
+    ORIGIN,
+    auth,
+    body_text,
+    db_session,
+    install_outbox,
+    make_client,
+    sign_up,
+)
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
@@ -59,8 +69,8 @@ def _answers(attempt_id: str, right: int) -> dict[str, list[str]]:
     return out
 
 
-def _start(client, session) -> TestClient:
-    return client.post(f"{BASE}/me/exams/{COURSE}/attempts", json={}, headers=auth(session))
+def _start(client, session, **body) -> TestClient:
+    return client.post(f"{BASE}/me/exams/{COURSE}/attempts", json=body, headers=auth(session))
 
 
 # ------------------------------------------------------------------ catalog + progress
@@ -134,9 +144,10 @@ def test_open_attempt_is_resumed_not_redrawn(client, session) -> None:
     first = _start(client, session)
     second = _start(client, session)
     assert first.status_code == 201 and second.status_code == 200
-    assert first.json() == second.json()
+    drop = lambda b: {k: v for k, v in b.items() if k != "server_now"}  # noqa: E731
+    assert drop(first.json()) == drop(second.json())
     status = client.get(f"{BASE}/me/exams/{COURSE}", headers=auth(session)).json()
-    assert status["attempts_used"] == 1 and status["open_attempt"]["id"] == first.json()["id"]
+    assert status["open_attempt"]["id"] == first.json()["id"]
 
 
 def test_failed_attempt_reports_areas_without_answers(client, session) -> None:
@@ -170,7 +181,7 @@ def test_pass_issues_one_certificate_and_blocks_more_attempts(client, session) -
     ).json()
     assert res["passed"] is True and res["score"] == 0.8
     cert = res["certificate"]
-    assert cert["code"].startswith("MLF-") and len(cert["code"]) == 18
+    assert re.fullmatch(r"MLF-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}", cert["code"])
     assert cert["name"] == "Ada Lovelace" and cert["course_title"]["en"].startswith("Mlflow")
     blocked = _start(client, session)
     assert blocked.status_code == 409 and blocked.json()["detail"]["code"] == "already_certified"
@@ -180,14 +191,13 @@ def test_pass_issues_one_certificate_and_blocks_more_attempts(client, session) -
     assert status["certificate"]["code"] == cert["code"] and status["last_result"]["passed"]
 
 
-def test_three_attempts_per_window_then_429(client, session) -> None:
-    for _ in range(3):
-        a = _start(client, session).json()
-        client.post(
-            f"{BASE}/me/exams/attempts/{a['id']}/submit",
-            json={"answers": {}},
-            headers=auth(session),
-        )
+def test_one_attempt_per_window_then_429(client, session) -> None:
+    a = _start(client, session).json()
+    client.post(
+        f"{BASE}/me/exams/attempts/{a['id']}/submit",
+        json={"answers": {}},
+        headers=auth(session),
+    )
     r = _start(client, session)
     assert r.status_code == 429
     detail = r.json()["detail"]
@@ -196,30 +206,110 @@ def test_three_attempts_per_window_then_429(client, session) -> None:
     status = client.get(f"{BASE}/me/exams/{COURSE}", headers=auth(session)).json()
     assert status["attempts_left"] == 0 and status["next_attempt_at"]
 
-    # Once the oldest attempt leaves the 24 h window, one attempt frees up.
-    from pycaret_server.db import AcademyExamAttempt
+    # Once the wait is over, one attempt frees up.
+    from pycaret_server.db import AcademyExamStart
 
     with db_session() as db:
-        oldest = db.scalars(
-            select(AcademyExamAttempt).order_by(AcademyExamAttempt.started_at)
-        ).first()
-        oldest.started_at = datetime.now(UTC) - timedelta(hours=25)
+        db.execute(
+            update(AcademyExamStart).values(started_at=datetime.now(UTC) - timedelta(hours=25))
+        )
         db.commit()
     assert _start(client, session).status_code == 201
 
 
-def test_late_submit_is_410_and_counts_as_failed(client, session) -> None:
+def test_erasing_yourself_does_not_reset_the_wait(client, session, outbox) -> None:
+    a = _start(client, session).json()
+    client.post(
+        f"{BASE}/me/exams/attempts/{a['id']}/submit", json={"answers": {}}, headers=auth(session)
+    )
+    assert client.delete(f"{BASE}/me", headers=auth(session)).status_code == 204
+    again = sign_up(client, outbox)  # same address, fresh account
+    r = _start(client, again)
+    assert r.status_code == 429 and r.json()["detail"]["code"] == "attempts_exhausted"
+    from pycaret_server.db import AcademyExamStart
+
+    with db_session() as db:
+        (row,) = db.scalars(select(AcademyExamStart)).all()
+    assert "ada" not in row.email_hash and len(row.email_hash) == 64  # hashed, no address
+
+
+def test_the_wait_is_per_email_not_per_account(client, session, outbox) -> None:
+    _start(client, session)
+    other = sign_up(client, outbox, name="Bob", email="bob@example.com")
+    assert _start(client, other).status_code == 201
+
+
+def test_racing_starts_reserve_one_exam(client, session) -> None:
+    """The reservation row is unique per (email, course): a second reserve loses."""
+    from sqlalchemy.exc import IntegrityError
+
+    from pycaret_server.api.academy import _email_hash
+    from pycaret_server.db import AcademyExamStart
+
+    _start(client, session)
+    with db_session() as db:
+        db.add(
+            AcademyExamStart(
+                email_hash=_email_hash("ada@example.com"),
+                course_id=COURSE,
+                started_at=datetime.now(UTC),
+            )
+        )
+        with pytest.raises(IntegrityError):
+            db.flush()
+
+
+def test_start_without_mail_transport_is_503(tmp_path, monkeypatch, outbox) -> None:
+    gen = make_client(tmp_path, monkeypatch)
+    c = next(gen)
+    s = sign_up(c, outbox)
+    from pycaret_server.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "smtp_host", None)
+    r = c.post(f"{BASE}/me/exams/{COURSE}/attempts", json={}, headers=auth(s))
+    assert r.status_code == 503 and r.json()["detail"]["code"] == "email_unavailable"
+    gen.close()
+
+
+def test_answers_are_saved_as_you_go_and_come_back(client, session) -> None:
     attempt = _start(client, session).json()
+    assert attempt["answers"] == {} and attempt["server_now"]
+    saved = client.put(
+        f"{BASE}/me/exams/attempts/{attempt['id']}/answers",
+        json={"answers": {"q1": ["a"]}},
+        headers=auth(session),
+    )
+    assert saved.status_code == 200
+    resumed = _start(client, session)
+    assert resumed.status_code == 200 and resumed.json()["answers"] == {"q1": ["a"]}
+    assert resumed.json()["id"] == attempt["id"]
+
+
+def test_exam_needs_no_account_progress(client, session) -> None:
+    """Modules are optional preparation: zero progress can still start and pass."""
+    got = client.get(f"{BASE}/me/progress", params={"course": COURSE}, headers=auth(session))
+    assert got.json()["courses"][COURSE] == []
+    assert _start(client, session).status_code == 201
+
+
+def _expire(attempt_id: str, seconds: int = 120) -> None:
     from pycaret_server.db import AcademyExamAttempt
 
     with db_session() as db:
         db.execute(
-            update(AcademyExamAttempt).values(expires_at=datetime.now(UTC) - timedelta(seconds=120))
+            update(AcademyExamAttempt)
+            .where(AcademyExamAttempt.id == attempt_id)
+            .values(expires_at=datetime.now(UTC) - timedelta(seconds=seconds))
         )
         db.commit()
+
+
+def test_late_submit_is_410_and_grades_only_what_was_saved(client, session) -> None:
+    attempt = _start(client, session).json()
+    _expire(attempt["id"])
     r = client.post(
         f"{BASE}/me/exams/attempts/{attempt['id']}/submit",
-        json={"answers": _answers(attempt["id"], 20)},
+        json={"answers": _answers(attempt["id"], 20)},  # too late: not taken
         headers=auth(session),
     )
     assert r.status_code == 410 and r.json()["detail"]["code"] == "attempt_expired"
@@ -230,19 +320,30 @@ def test_late_submit_is_410_and_counts_as_failed(client, session) -> None:
     }
 
 
-def test_abandoned_attempt_expires_when_status_is_read(client, session) -> None:
+def test_expired_exam_is_graded_with_the_saved_answers(client, session, outbox) -> None:
+    """A closed tab ends in a result (here a pass), not a burnt attempt."""
     attempt = _start(client, session).json()
-    from pycaret_server.db import AcademyExamAttempt
-
-    with db_session() as db:
-        db.execute(
-            update(AcademyExamAttempt).values(expires_at=datetime.now(UTC) - timedelta(hours=1))
-        )
-        db.commit()
+    client.put(
+        f"{BASE}/me/exams/attempts/{attempt['id']}/answers",
+        json={"answers": _answers(attempt["id"], 20)},
+        headers=auth(session),
+    )
+    _expire(attempt["id"], 3600)
     status = client.get(f"{BASE}/me/exams/{COURSE}", headers=auth(session)).json()
-    assert status["open_attempt"] is None and status["attempts_used"] == 1
-    assert status["last_result"]["status"] == "expired"
-    assert _start(client, session).json()["id"] != attempt["id"]
+    assert status["open_attempt"] is None and status["certificate"]["code"].startswith("MLF-")
+    assert status["last_result"]["status"] == "expired" and status["last_result"]["passed"]
+    assert any(
+        m["To"] == "ada@example.com" and m.get_content_type() == "multipart/mixed" for m in outbox
+    )
+
+
+def test_abandoned_attempt_with_nothing_saved_fails_when_status_is_read(client, session) -> None:
+    attempt = _start(client, session).json()
+    _expire(attempt["id"], 3600)
+    status = client.get(f"{BASE}/me/exams/{COURSE}", headers=auth(session)).json()
+    assert status["open_attempt"] is None and status["attempts_left"] == 0
+    assert status["last_result"]["status"] == "expired" and not status["last_result"]["passed"]
+    assert _start(client, session).status_code == 429  # the attempt was spent
 
 
 def test_someone_elses_attempt_is_404(client, session, outbox) -> None:
@@ -277,7 +378,7 @@ def _pass(client, session) -> dict:
     ).json()["certificate"]
 
 
-def test_public_verification_shows_no_email(client, session) -> None:
+def test_public_verification_shows_name_and_email(client, session) -> None:
     cert = _pass(client, session)
     r = client.get(f"{BASE}/certificates/{cert['code']}", headers={"Origin": ORIGIN})
     assert r.status_code == 200
@@ -285,12 +386,35 @@ def test_public_verification_shows_no_email(client, session) -> None:
     body = r.json()
     assert body["status"] == "valid" and body["name"] == "Ada Lovelace"
     assert body["course_id"] == COURSE and body["issued_at"]
-    assert "ada@example.com" not in json.dumps(body) and "email" not in body
+    assert body["email"] == "ada@example.com"
+    assert "token" not in json.dumps(body)
     # Lower case and missing dashes still match.
     loose = cert["code"].lower().replace("-", "")
     assert client.get(f"{BASE}/certificates/{loose}").json()["code"] == cert["code"]
+    assert client.get(f"{BASE}/certificates/MLF-0000-0000").status_code == 404
     assert client.get(f"{BASE}/certificates/MLF-0000-0000-0000").status_code == 404
     assert client.get(f"{BASE}/certificates/garbage").status_code == 404
+
+
+def test_legacy_twelve_character_codes_still_resolve(client, session) -> None:
+    cert = _pass(client, session)
+    from pycaret_server.db import AcademyCertificate
+
+    with db_session() as db:
+        db.execute(update(AcademyCertificate).values(code="MLF-7K2Q-9XPD-3WBN"))
+        db.commit()
+    for form in ("MLF-7K2Q-9XPD-3WBN", "mlf7k2q9xpd3wbn", "MLF 7K2Q 9XPD 3WBN"):
+        body = client.get(f"{BASE}/certificates/{form}").json()
+        assert body["code"] == "MLF-7K2Q-9XPD-3WBN" and body["name"] == cert["name"]
+
+
+def test_new_codes_are_unique_and_unambiguous() -> None:
+    from pycaret_server.api.academy import _new_code, normalize_code
+
+    codes = {_new_code() for _ in range(300)}
+    assert len(codes) == 300
+    assert all(re.fullmatch(r"MLF-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}", c) for c in codes)
+    assert all(normalize_code(c) == c for c in codes)
 
 
 def test_revoked_certificate_says_so(client, session) -> None:
@@ -321,19 +445,55 @@ def test_public_lookup_is_rate_limited(tmp_path, monkeypatch, outbox) -> None:
     "locale, words",
     [("en", b"Certificate of completion"), ("es", b"Certificado de finalizaci\\363n")],
 )
-def test_pdf_download_for_the_owner_only(client, session, outbox, locale, words) -> None:
+def test_public_pdf_in_the_asked_language(client, session, locale, words) -> None:
     cert = _pass(client, session)
-    url = f"{BASE}/me/certificates/{cert['code']}/pdf"
-    r = client.get(url, params={"locale": locale}, headers=auth(session))
+    r = client.get(f"{BASE}/certificates/{cert['code']}/pdf", params={"locale": locale})
     assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
     assert cert["code"] in r.headers["content-disposition"]
     pdf = r.content
     assert pdf.startswith(b"%PDF-1.4") and pdf.rstrip().endswith(b"%%EOF")
     assert words in pdf and cert["code"].encode() in pdf and b"Ada Lovelace" in pdf
-    assert b"learning.mlflow.es" in pdf
-    other = sign_up(client, outbox, name="Bob", email="bob@example.com")
-    assert client.get(url, headers=auth(other)).status_code == 404
-    assert client.get(url).status_code == 401
+    assert b"ada@example.com" in pdf and b"learning.mlflow.es/" in pdf
+    assert client.get(f"{BASE}/certificates/MLF-0000-0000/pdf").status_code == 404
+
+
+def test_passing_emails_the_pdf_with_the_verification_link(client, session, outbox) -> None:
+    attempt = _start(client, session, locale="es").json()
+    res = client.post(
+        f"{BASE}/me/exams/attempts/{attempt['id']}/submit",
+        json={"answers": _answers(attempt["id"], 20)},
+        headers=auth(session),
+    ).json()
+    code = res["certificate"]["code"]
+    (msg,) = [m for m in outbox if "certificado" in m["Subject"].lower()]
+    assert msg["To"] == "ada@example.com"
+    (pdf,) = [a for a in msg.iter_attachments() if a.get_content_type() == "application/pdf"]
+    assert pdf.get_filename() == f"mlflow-certificate-{code}.pdf"
+    assert pdf.get_content().startswith(b"%PDF")
+    text = body_text(msg)
+    assert f"https://learning.mlflow.es/capacitacion/certificado/{code}" in text and code in text
+
+
+def test_a_failed_mail_never_takes_the_certificate_away(
+    client, session, monkeypatch, caplog
+) -> None:
+    from pycaret_server import mailer
+
+    def boom(msg):
+        raise RuntimeError("smtp down")
+
+    monkeypatch.setattr(mailer, "deliver", boom)
+    cert = _pass(client, session)
+    assert client.get(f"{BASE}/certificates/{cert['code']}").json()["status"] == "valid"
+    assert client.get(f"{BASE}/me/certificates", headers=auth(session)).json()["certificates"]
+
+
+def test_one_certificate_per_candidate_and_course(client, session) -> None:
+    from pycaret_server.db import AcademyCertificate
+
+    _pass(client, session)
+    with db_session() as db:
+        assert len(db.scalars(select(AcademyCertificate)).all()) == 1
 
 
 def test_delete_me_removes_certificates(client, session) -> None:
@@ -351,8 +511,8 @@ def test_pdf_writer_handles_unicode_and_long_names() -> None:
         course_title="Mlflow Foundations",
         score=1.0,
         issued_at=datetime(2026, 11, 22, tzinfo=UTC),
-        code="MLF-AAAA-BBBB-CCCC",
-        verify_url="https://learning.mlflow.es/verify/?code=MLF-AAAA-BBBB-CCCC",
+        code="MLF-AAAA-BBBB",
+        verify_url="https://learning.mlflow.es/training/certificate/MLF-AAAA-BBBB",
     )
     pdf = render_certificate_pdf(t)
     assert pdf.startswith(b"%PDF") and b"Zo\\353 ?" in pdf  # ë in WinAnsi, CJK as '?'
@@ -373,8 +533,8 @@ def test_migration_is_the_single_head_and_round_trips(tmp_path, monkeypatch) -> 
     cfg = Config(str(_SERVER_ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(_SERVER_ROOT / "pycaret_server" / "migrations"))
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["d5a8e3c1f7b2"]
-    assert script.get_revision("d5a8e3c1f7b2").down_revision == "c8f4d2a6e9b1"
+    assert script.get_heads() == ["e7c3b9a1d4f6"]
+    assert script.get_revision("e7c3b9a1d4f6").down_revision == "d1e5a7c93b24"
 
     db_file = tmp_path / "mig.db"
     url = f"sqlite:///{db_file}"
@@ -390,9 +550,10 @@ def test_migration_is_the_single_head_and_round_trips(tmp_path, monkeypatch) -> 
         "academy_progress",
         "academy_exam_attempts",
         "academy_certificates",
+        "academy_exam_starts",
     } <= tables
-    _run_alembic("downgrade", "c8f4d2a6e9b1", url=url)
+    _run_alembic("downgrade", "d1e5a7c93b24", url=url)
     con = sqlite3.connect(db_file)
     tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     con.close()
-    assert not any(t.startswith("academy_") for t in tables)
+    assert "academy_exam_starts" not in tables and "academy_certificates" in tables

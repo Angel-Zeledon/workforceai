@@ -99,7 +99,13 @@ def _from_header(address: str) -> str:
 
 
 def send_email(
-    to: str, subject: str, text: str, html_body: str, *, reply_to: str | None = None
+    to: str,
+    subject: str,
+    text: str,
+    html_body: str,
+    *,
+    reply_to: str | None = None,
+    attachments: list[tuple[str, str, bytes]] | None = None,
 ) -> bool:
     """Build and deliver a multipart message; return success, never raise."""
     settings = get_settings()
@@ -124,6 +130,9 @@ def send_email(
             msg["Reply-To"] = reply_to
         msg.set_content(text)
         msg.add_alternative(html_body, subtype="html")
+        for filename, mime, data in attachments or []:
+            maintype, _, subtype = mime.partition("/")
+            msg.add_attachment(data, maintype=maintype, subtype=subtype, filename=filename)
         deliver(msg)
         return True
     except Exception as exc:  # noqa: BLE001 - a mail outage must never surface to callers

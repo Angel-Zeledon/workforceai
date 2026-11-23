@@ -1,3 +1,19 @@
+> **Revision 2 (2026-11-22, owner change, supersedes the sections on magic links,
+> exam gating, attempts and certificate ids below).** Modules and practice are
+> only for studying: the certification exam needs no progress. Identity is a
+> name + email proved with a 6-digit code (`POST /auth/code`, `POST /auth/verify
+> {email, code}`; 10 min, 5 wrong guesses, HMAC-stored; limits per address, per IP
+> and a global ceiling; the name is applied only once the code is right; a new
+> session revokes the older ones). One exam per 24 h per HASHED email and course
+> (`academy_exam_starts`, outside the learner delete cascade, reserved atomically).
+> Answers are saved as the candidate goes (`PUT /me/exams/attempts/{id}/answers`);
+> an expired attempt is graded with what was saved. Pass mark 80 %. One certificate
+> per learner and course, id `MLF-XXXX-XXXX` (older 12-character ids still
+> resolve), name and email shown. The PDF is public by id
+> (`GET /certificates/{id}/pdf?locale=`) and is emailed with the verification
+> link on pass (a failed mail is logged, never revokes). Public pages:
+> `/training/certificate/<ID>` (en), `/capacitacion/certificado/<ID>` (es), noindex.
+
 # Academy: training courses, exams and certificates on learning.mlflow.es
 
 Date: 2026-11-22. Branch `feat/studio-v2-academy`.

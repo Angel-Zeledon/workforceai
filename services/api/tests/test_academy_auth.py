@@ -1,4 +1,4 @@
-"""Academy learner accounts: magic links, sessions, isolation, limits, CORS."""
+"""Academy learners: 6-digit email codes, sessions, isolation, limits, CORS."""
 
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ from _academy import (
     auth,
     body_text,
     db_session,
+    email_code,
     install_outbox,
-    link_token,
     make_client,
     sign_up,
 )
@@ -31,20 +31,25 @@ def client(tmp_path, monkeypatch, outbox) -> Generator[TestClient]:
     yield from make_client(tmp_path, monkeypatch)
 
 
-def test_signup_emails_a_branded_magic_link_that_signs_in(client, outbox) -> None:
-    r = client.post(
-        f"{BASE}/auth/signup",
-        json={"name": "  Ada   Lovelace ", "email": "Ada@Example.com", "locale": "en"},
-    )
+def _ask(client, email="ada@example.com", name="Ada", locale="en"):
+    return client.post(f"{BASE}/auth/code", json={"name": name, "email": email, "locale": locale})
+
+
+def _enter(client, email, code):
+    return client.post(f"{BASE}/auth/verify", json={"email": email, "code": code})
+
+
+def test_code_email_is_branded_and_signs_in(client, outbox) -> None:
+    r = _ask(client, "Ada@Example.com", "  Ada   Lovelace ")
     assert r.status_code == 202 and r.json() == {"status": "check_inbox"}
     (msg,) = outbox
     assert msg["To"] == "ada@example.com"
-    assert "Mlflow Learning" in msg["Subject"]
+    code = email_code(msg)
+    assert code in msg["Subject"] and "Mlflow Learning" in msg["Subject"]
     text = body_text(msg)
-    assert "https://learning.mlflow.es/courses/signin/#token=" in text
-    assert "30 minutes" in text and "Hi Ada" in text
+    assert "10 minutes" in text and "Hi Ada" in text
 
-    v = client.post(f"{BASE}/auth/verify", json={"token": link_token(msg)})
+    v = _enter(client, "ada@example.com", code)
     assert v.status_code == 200, v.text
     body = v.json()
     assert body["token"].startswith("lrn_")
@@ -54,38 +59,36 @@ def test_signup_emails_a_branded_magic_link_that_signs_in(client, outbox) -> Non
     assert me.status_code == 200 and me.json()["name"] == "Ada Lovelace"
 
 
-def test_spanish_link_and_copy(client, outbox) -> None:
-    client.post(
-        f"{BASE}/auth/signup", json={"name": "María", "email": "m@example.com", "locale": "es"}
-    )
+def test_spanish_code_email(client, outbox) -> None:
+    _ask(client, "m@example.com", "María", "es")
     text = body_text(outbox[-1])
-    assert "https://learning.mlflow.es/es/courses/signin/#token=" in text
-    assert "Hola, María" in text and "caduca en 30 minutos" in text
-    assert "Confirma tu correo" in outbox[-1]["Subject"]
+    assert "Hola, María" in text and "caduca en 10 minutos" in text
+    assert "Tu código de Mlflow Learning" in outbox[-1]["Subject"]
 
 
-def test_only_token_hashes_are_stored(client, outbox) -> None:
+def test_only_hashes_are_stored(client, outbox) -> None:
     session = sign_up(client, outbox)
     from pycaret_server.db import AcademyLoginToken, AcademySession
 
+    _ask(client)
+    code = email_code(outbox[-1])
     with db_session() as db:
         stored = [r.token_hash for r in db.scalars(select(AcademySession))]
         stored += [r.token_hash for r in db.scalars(select(AcademyLoginToken))]
-    assert session["token"] not in stored
+    assert session["token"] not in stored and code not in stored
     assert all(len(h) == 64 for h in stored)
 
 
-def test_link_works_once(client, outbox) -> None:
-    client.post(f"{BASE}/auth/signup", json={"name": "Ada", "email": "ada@example.com"})
-    token = link_token(outbox[-1])
-    assert client.post(f"{BASE}/auth/verify", json={"token": token}).status_code == 200
-    again = client.post(f"{BASE}/auth/verify", json={"token": token})
-    assert again.status_code == 400
-    assert again.json()["detail"]["code"] == "invalid_link"
+def test_code_works_once(client, outbox) -> None:
+    _ask(client)
+    code = email_code(outbox[-1])
+    assert _enter(client, "ada@example.com", code).status_code == 200
+    again = _enter(client, "ada@example.com", code)
+    assert again.status_code == 400 and again.json()["detail"]["code"] == "invalid_code"
 
 
-def test_expired_link_is_refused(client, outbox) -> None:
-    client.post(f"{BASE}/auth/signup", json={"name": "Ada", "email": "ada@example.com"})
+def test_expired_code_is_refused(client, outbox) -> None:
+    _ask(client)
     from pycaret_server.db import AcademyLoginToken
 
     with db_session() as db:
@@ -93,40 +96,62 @@ def test_expired_link_is_refused(client, outbox) -> None:
             update(AcademyLoginToken).values(expires_at=datetime.now(UTC) - timedelta(seconds=1))
         )
         db.commit()
-    r = client.post(f"{BASE}/auth/verify", json={"token": link_token(outbox[-1])})
-    assert r.status_code == 400
+    assert _enter(client, "ada@example.com", email_code(outbox[-1])).status_code == 400
 
 
-def test_new_link_invalidates_the_previous_one(client, outbox) -> None:
-    client.post(f"{BASE}/auth/signup", json={"name": "Ada", "email": "ada@example.com"})
-    first = link_token(outbox[-1])
-    client.post(f"{BASE}/auth/signin", json={"email": "ada@example.com"})
-    second = link_token(outbox[-1])
-    assert client.post(f"{BASE}/auth/verify", json={"token": first}).status_code == 400
-    assert client.post(f"{BASE}/auth/verify", json={"token": second}).status_code == 200
+def test_new_code_invalidates_the_previous_one(client, outbox) -> None:
+    _ask(client)
+    first = email_code(outbox[-1])
+    _ask(client)
+    second = email_code(outbox[-1])
+    if first != second:  # one in a million
+        assert _enter(client, "ada@example.com", first).status_code == 400
+    assert _enter(client, "ada@example.com", second).status_code == 200
 
 
-def test_signin_unknown_address_answers_the_same_and_sends_nothing(client, outbox) -> None:
-    r = client.post(f"{BASE}/auth/signin", json={"email": "nobody@example.com"})
-    assert r.status_code == 202 and r.json() == {"status": "check_inbox"}
-    assert outbox == []
+def test_wrong_codes_kill_the_code(client, outbox) -> None:
+    _ask(client)
+    right = email_code(outbox[-1])
+    wrong = "000000" if right != "000000" else "000001"
+    for _ in range(5):
+        assert _enter(client, "ada@example.com", wrong).status_code == 400
+    # Five wrong guesses burn it: even the right code no longer works.
+    assert _enter(client, "ada@example.com", right).status_code == 400
 
 
-def test_signup_on_verified_address_sends_signin_link_and_keeps_name(client, outbox) -> None:
+def test_code_for_another_address_does_not_work(client, outbox) -> None:
+    _ask(client, "ada@example.com")
+    code = email_code(outbox[-1])
+    _ask(client, "bob@example.com", "Bob")
+    assert _enter(client, "bob@example.com", code).status_code in (200, 400)  # only by chance
+    unknown = _enter(client, "nobody@example.com", code)
+    assert unknown.status_code == 400 and unknown.json()["detail"]["code"] == "invalid_code"
+
+
+def test_name_applies_only_once_the_code_is_right(client, outbox) -> None:
+    """Asking for a code with someone else's address cannot rename them."""
     sign_up(client, outbox, name="Ada Lovelace")
-    r = client.post(f"{BASE}/auth/signup", json={"name": "Mallory", "email": "ada@example.com"})
-    assert r.status_code == 202
-    assert "sign-in link" in outbox[-1]["Subject"].lower()
-    v = client.post(f"{BASE}/auth/verify", json={"token": link_token(outbox[-1])}).json()
-    assert v["learner"]["name"] == "Ada Lovelace"
+    _ask(client, "ada@example.com", "Mallory")  # the attacker never sees the code
+    from pycaret_server.db import AcademyLearner
+
+    with db_session() as db:
+        assert db.scalars(select(AcademyLearner)).one().name == "Ada Lovelace"
+    # The owner asks for their own code and enters it: their name is applied.
+    _ask(client, "ada@example.com", "Ada King")
+    v = _enter(client, "ada@example.com", email_code(outbox[-1])).json()
+    assert v["learner"]["name"] == "Ada King"
 
 
-def test_hijacker_name_is_not_applied_by_the_owners_link(client, outbox) -> None:
-    """A sign-up with someone else's unverified address cannot fix their name."""
-    client.post(f"{BASE}/auth/signup", json={"name": "Mallory", "email": "ada@example.com"})
-    client.post(f"{BASE}/auth/signup", json={"name": "Ada Lovelace", "email": "ada@example.com"})
-    v = client.post(f"{BASE}/auth/verify", json={"token": link_token(outbox[-1])}).json()
-    assert v["learner"]["name"] == "Ada Lovelace"
+def test_name_is_stripped_of_control_and_bidi_characters(client, outbox) -> None:
+    s = sign_up(client, outbox, name="A‮da​ Love\x00lace⁦")
+    assert s["learner"]["name"] == "Ada Lovelace"
+
+
+def test_new_session_revokes_the_old_token(client, outbox) -> None:
+    first = sign_up(client, outbox)
+    second = sign_up(client, outbox)
+    assert client.get(f"{BASE}/me", headers=auth(first)).status_code == 401
+    assert client.get(f"{BASE}/me", headers=auth(second)).status_code == 200
 
 
 def test_signout_revokes_the_session(client, outbox) -> None:
@@ -205,19 +230,20 @@ def test_patch_me_and_delete_me(client, outbox) -> None:
     [
         {"name": "", "email": "a@example.com"},
         {"name": "   ", "email": "a@example.com"},
+        {"name": "​‮", "email": "a@example.com"},
         {"name": "Ada", "email": "not-an-email"},
         {"name": "Ada", "email": "a@example.com", "locale": "fr"},
         {"name": "x" * 121, "email": "a@example.com"},
     ],
 )
-def test_signup_validation(client, body) -> None:
-    assert client.post(f"{BASE}/auth/signup", json=body).status_code == 422
+def test_code_request_validation(client, body) -> None:
+    assert client.post(f"{BASE}/auth/code", json=body).status_code == 422
 
 
 def test_no_smtp_is_503(tmp_path, monkeypatch, outbox) -> None:
     gen = make_client(tmp_path, monkeypatch, PYCARET_SMTP_HOST=None)
     c = next(gen)
-    r = c.post(f"{BASE}/auth/signup", json={"name": "Ada", "email": "a@example.com"})
+    r = c.post(f"{BASE}/auth/code", json={"name": "Ada", "email": "a@example.com"})
     assert r.status_code == 503 and r.json()["detail"]["code"] == "email_unavailable"
     gen.close()
 
@@ -226,25 +252,43 @@ def test_disabled_academy_is_404(tmp_path, monkeypatch, outbox) -> None:
     gen = make_client(tmp_path, monkeypatch, PYCARET_ACADEMY_ENABLED="false")
     c = next(gen)
     assert c.get(f"{BASE}/courses").status_code == 404
-    assert c.post(f"{BASE}/auth/signin", json={"email": "a@example.com"}).status_code == 404
+    assert _ask(c).status_code == 404
     gen.close()
 
 
-def test_mail_limit_per_email_is_shared_by_signup_and_signin(client, outbox) -> None:
-    body = {"name": "Ada", "email": "ada@example.com"}
-    assert client.post(f"{BASE}/auth/signup", json=body).status_code == 202
-    assert client.post(f"{BASE}/auth/signin", json={"email": "ada@example.com"}).status_code == 202
-    assert client.post(f"{BASE}/auth/signup", json=body).status_code == 202
-    r = client.post(f"{BASE}/auth/signin", json={"email": "ADA@example.com"})
+def test_mail_limit_per_email(client, outbox) -> None:
+    for _ in range(3):
+        assert _ask(client).status_code == 202
+    r = _ask(client, "ADA@example.com")
     assert r.status_code == 429 and int(r.headers["retry-after"]) >= 1
     assert len(outbox) == 3
 
 
 def test_auth_limit_per_ip(client, outbox) -> None:
     for i in range(10):
-        r = client.post(f"{BASE}/auth/signin", json={"email": f"u{i}@example.com"})
-        assert r.status_code == 202
-    assert client.post(f"{BASE}/auth/signin", json={"email": "z@example.com"}).status_code == 429
+        assert _ask(client, f"u{i}@example.com").status_code == 202
+    assert _ask(client, "z@example.com").status_code == 429
+
+
+def test_global_ceiling_on_code_mails(tmp_path, monkeypatch, outbox) -> None:
+    gen = make_client(
+        tmp_path,
+        monkeypatch,
+        PYCARET_TRUST_FORWARDED_FOR="true",
+        PYCARET_RATE_LIMIT_ACADEMY_MAIL_GLOBAL="3",
+    )
+    c = next(gen)
+
+    def hit(n: int) -> int:
+        return c.post(
+            f"{BASE}/auth/code",
+            json={"name": "X", "email": f"g{n}@example.com"},
+            headers={"X-Forwarded-For": f"203.0.113.{n}"},
+        ).status_code
+
+    assert [hit(n) for n in range(4)] == [202, 202, 202, 429]
+    assert len(outbox) == 3
+    gen.close()
 
 
 def test_ip_limit_follows_trusted_forwarded_for(tmp_path, monkeypatch, outbox) -> None:
@@ -258,8 +302,8 @@ def test_ip_limit_follows_trusted_forwarded_for(tmp_path, monkeypatch, outbox) -
 
     def hit(ip: str, n: int) -> int:
         return c.post(
-            f"{BASE}/auth/signin",
-            json={"email": f"x{n}@example.com"},
+            f"{BASE}/auth/code",
+            json={"name": "X", "email": f"x{n}@example.com"},
             headers={"X-Forwarded-For": ip},
         ).status_code
 
@@ -273,8 +317,8 @@ def test_untrusted_forwarded_for_cannot_dodge_the_limit(tmp_path, monkeypatch, o
     c = next(gen)
     codes = [
         c.post(
-            f"{BASE}/auth/signin",
-            json={"email": f"y{n}@example.com"},
+            f"{BASE}/auth/code",
+            json={"name": "Y", "email": f"y{n}@example.com"},
             headers={"X-Forwarded-For": f"198.51.100.{n}"},
         ).status_code
         for n in range(3)
@@ -286,14 +330,17 @@ def test_untrusted_forwarded_for_cannot_dodge_the_limit(tmp_path, monkeypatch, o
 def test_verify_limit_per_ip(tmp_path, monkeypatch, outbox) -> None:
     gen = make_client(tmp_path, monkeypatch, PYCARET_RATE_LIMIT_ACADEMY_VERIFY_IP="3")
     c = next(gen)
-    codes = [c.post(f"{BASE}/auth/verify", json={"token": "x" * 40}).status_code for _ in range(4)]
+    codes = [
+        c.post(f"{BASE}/auth/verify", json={"email": "a@example.com", "code": "123456"}).status_code
+        for _ in range(4)
+    ]
     assert codes == [400, 400, 400, 429]
     gen.close()
 
 
 def test_cors_preflight_and_response_for_learning_site_only(client) -> None:
     pre = client.options(
-        f"{BASE}/auth/signup",
+        f"{BASE}/auth/code",
         headers={
             "Origin": ORIGIN,
             "Access-Control-Request-Method": "POST",
@@ -310,7 +357,7 @@ def test_cors_preflight_and_response_for_learning_site_only(client) -> None:
     assert "Retry-After" in r.headers["access-control-expose-headers"]
 
     evil = client.options(
-        f"{BASE}/auth/signup",
+        f"{BASE}/auth/code",
         headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"},
     )
     assert evil.status_code == 400

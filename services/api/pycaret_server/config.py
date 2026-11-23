@@ -460,7 +460,11 @@ class Settings(BaseSettings):
     academy_site_url: str = "https://learning.mlflow.es"
     # Browsers on these origins may call /api/v1/academy/* (no credentials).
     academy_cors_origins: list[str] = Field(default_factory=lambda: ["https://learning.mlflow.es"])
-    academy_login_ttl_minutes: int = Field(30, ge=5, le=1440)
+    # How long an emailed 6-digit code works, and how many wrong guesses kill it.
+    academy_code_ttl_minutes: int = Field(10, ge=2, le=120)
+    academy_code_max_attempts: int = Field(5, ge=1, le=20)
+    # Global ceiling on code mails per window (all addresses and IPs together).
+    rate_limit_academy_mail_global: int = Field(300, ge=0)
     academy_session_ttl_days: int = Field(14, ge=1, le=90)
     rate_limit_academy_auth_ip: int = Field(10, ge=0)
     rate_limit_academy_mail_email: int = Field(3, ge=0)
