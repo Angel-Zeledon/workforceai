@@ -49,7 +49,8 @@
       "title": "New connection",
       "nameLabel": "Name",
       "namePlaceholder": "prod-postgres",
-      "kindLabel": "Kind"
+      "kindLabel": "Kind",
+      "missing": "Missing: {{fields}}"
     }
   },
   "connectionForm": {
@@ -67,7 +68,10 @@
     "savedAsSecretHint": "Saved as an encrypted workspace secret; it is never shown again.",
     "kinds": {
       "http": "HTTP JSON API",
-      "csvUpload": "CSV file (URI)"
+      "csvUpload": "CSV file (URI)",
+      "excelUpload": "Excel file",
+      "parquetUpload": "Parquet file",
+      "s3": "Amazon S3"
     },
     "fields": {
       "host": "Host",
