@@ -10,7 +10,7 @@ in the same spirit as the deployment reviewer:
   - ``MONITOR``           — some drift but not yet actionable; tighten alerts
   - ``NO ACTION``         — drift is noise / expected / below thresholds
 
-The literal verdict prefix lets the UI tone-code with `.startsWith()`
+The language-independent ``verdict`` code lets the UI tone-code and label the verdict
 the same way the deployment reviewer does (APPROVE / APPROVE WITH CAVEATS
 / DO NOT DEPLOY).
 """
@@ -61,12 +61,18 @@ OUTPUT_SCHEMA: dict = {
     "type": "object",
     "additionalProperties": False,
     "required": [
+        "verdict",
         "suggested_config_json",
         "suggested_action",
         "reasoning_summary",
         "risk_flags",
     ],
     "properties": {
+        "verdict": {
+            "type": "string",
+            "enum": ["retrain", "investigate", "monitor", "no_action"],
+            "description": "Drift verdict code (never translated).",
+        },
         "suggested_config_json": {
             "type": "object",
             "description": (
@@ -78,8 +84,7 @@ OUTPUT_SCHEMA: dict = {
         "suggested_action": {
             "type": "string",
             "description": (
-                "Verdict: 'RETRAIN NOW: …' / 'INVESTIGATE: …' / "
-                "'MONITOR: …' / 'NO ACTION: …'. Start with the literal verdict."
+                "One-line verdict statement in the response language, consistent with `verdict`."
             ),
         },
         "reasoning_summary": {

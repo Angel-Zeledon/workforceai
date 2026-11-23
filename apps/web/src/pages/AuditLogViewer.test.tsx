@@ -41,6 +41,24 @@ beforeEach(() => {
   });
 });
 
+const row = (n: number, extra: Record<string, unknown> = {}) => ({
+  id: `r-${n}`,
+  workspace_id: null,
+  user_id: 'u-admin',
+  user_email: null,
+  action: `act.${n}`,
+  method: 'POST',
+  path: `/api/v1/x/${n}`,
+  target_type: null,
+  target_id: null,
+  status_code: 200,
+  payload: null,
+  ip_address: null,
+  user_agent: null,
+  created_at: new Date().toISOString(),
+  ...extra,
+});
+
 describe('<AuditLogPanel>', () => {
   it('lists rows + expands a row on click to show the scrubbed payload', async () => {
     listAdminMock.mockResolvedValue([
@@ -123,16 +141,45 @@ describe('<AuditLogPanel>', () => {
     expect(listAdminMock).not.toHaveBeenCalled();
   });
 
-  it('applies the filter form', async () => {
+  it('filters after a pause in typing, without an Apply button', async () => {
     listAdminMock.mockResolvedValue([]);
     const user = userEvent.setup();
     render(wrap(<AuditLogPanel />));
     await waitFor(() => expect(listAdminMock).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: /apply/i })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText(/^action/i), 'runs.create');
-    await user.click(screen.getByRole('button', { name: /apply/i }));
     await waitFor(() => {
       const last = listAdminMock.mock.calls.at(-1)?.[0];
       expect(last.action).toBe('runs.create');
+      expect(last.offset).toBe(0);
     });
+    // One request per settled value, not one per keystroke.
+    const withAction = listAdminMock.mock.calls.filter(([f]) => f.action);
+    expect(withAction).toHaveLength(1);
+  });
+
+  it('shows the actor email and a time-zone note', async () => {
+    listAdminMock.mockResolvedValue([row(1, { user_email: 'ada@example.com' })]);
+    render(wrap(<AuditLogPanel />));
+    expect(await screen.findByText('ada@example.com')).toBeInTheDocument();
+    expect(screen.getByText(/shown in your time zone/i)).toBeInTheDocument();
+  });
+
+  it('pages with the API offset and stops at the last page', async () => {
+    const page1 = Array.from({ length: 26 }, (_, i) => row(i));
+    listAdminMock.mockImplementation((f: { offset: number }) =>
+      Promise.resolve(f.offset === 0 ? page1 : [row(100)]),
+    );
+    const user = userEvent.setup();
+    render(wrap(<AuditLogPanel />));
+    await screen.findByText('act.0');
+    expect(screen.queryByText('act.25')).not.toBeInTheDocument();
+    expect(listAdminMock.mock.calls[0][0]).toMatchObject({ limit: 26, offset: 0 });
+    await user.click(screen.getByRole('button', { name: /next page/i }));
+    await screen.findByText('act.100');
+    expect(listAdminMock.mock.calls.at(-1)?.[0]).toMatchObject({ offset: 25 });
+    expect(screen.getByRole('button', { name: /next page/i })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /previous page/i }));
+    await screen.findByText('act.0');
   });
 });

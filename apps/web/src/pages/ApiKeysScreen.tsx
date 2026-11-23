@@ -25,6 +25,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDate, formatInteger } from '@/i18n/format';
 import { CodeBox } from '@/components/ui/CodeBox';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 function isActive(k: {
   revoked_at: string | null;
@@ -73,9 +74,14 @@ export function ApiKeysPanel() {
     },
   });
 
+  // The key waiting for the revoke confirmation.
+  const [revokeTarget, setRevokeTarget] = useState<{ id: string; name: string } | null>(null);
   const revoke = useMutation({
     mutationFn: (id: string) => apiKeysApi.revoke(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['api-keys'] }),
+    onSuccess: () => {
+      setRevokeTarget(null);
+      qc.invalidateQueries({ queryKey: ['api-keys'] });
+    },
   });
 
   const [pageRaw, setPage] = useState(0);
@@ -267,13 +273,9 @@ export function ApiKeysPanel() {
                             <button
                               className="btn-ghost text-xs"
                               onClick={() => {
-                                if (
-                                  window.confirm(t('apiKeys.revokeConfirm', { name: k.name }))
-                                ) {
-                                  revoke.mutate(k.id);
-                                }
+                                revoke.reset();
+                                setRevokeTarget({ id: k.id, name: k.name });
                               }}
-                              disabled={revoke.isPending}
                             >
                               {t('apiKeys.revoke')}
                             </button>
@@ -287,6 +289,16 @@ export function ApiKeysPanel() {
             </div>
           )}
           <Pagination page={page} total={keys.data?.length ?? 0} onPage={setPage} className="mt-3" />
+          <ConfirmDialog
+            open={!!revokeTarget}
+            title={t('apiKeys.revokeTitle')}
+            body={t('apiKeys.revokeConfirm', { name: revokeTarget?.name ?? '' })}
+            confirmLabel={revoke.isPending ? t('apiKeys.revoking') : t('apiKeys.revoke')}
+            pending={revoke.isPending}
+            error={revoke.error ? errorMessage(revoke.error) : undefined}
+            onConfirm={() => revokeTarget && revoke.mutate(revokeTarget.id)}
+            onClose={() => setRevokeTarget(null)}
+          />
         </section>
       </div>
     </div>

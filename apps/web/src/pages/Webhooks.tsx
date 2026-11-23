@@ -36,6 +36,7 @@ const EVENT_TYPES = [
 ];
 
 /** True for an absolute http(s) URL with a host: what the API accepts. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function isHttpUrl(value: string): boolean {
   try {
     const u = new URL(value.trim());

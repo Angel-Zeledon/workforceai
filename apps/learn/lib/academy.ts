@@ -61,6 +61,7 @@ export interface Certificate {
   course_id: string;
   course_title: { en: string; es: string };
   name: string;
+  email?: string | null;
   issued_at: string;
   score: number;
 }
@@ -70,7 +71,9 @@ export interface PublicCertificate {
   name: string;
   course_id: string;
   course_title: { en: string; es: string };
+  email?: string | null;
   issued_at: string;
+  score?: number;
   status: 'valid' | 'revoked';
 }
 
@@ -92,7 +95,6 @@ export interface ExamResult {
 export interface ExamStatus {
   course_id: string;
   rules: ExamRules;
-  attempts_used: number;
   attempts_left: number;
   next_attempt_at: string | null;
   open_attempt: { id: string; expires_at: string } | null;
@@ -115,6 +117,10 @@ export interface Attempt {
   expires_at: string;
   time_limit_minutes: number;
   questions: ExamQuestion[];
+  /** The server's clock when the attempt was sent: the countdown runs against it. */
+  server_now?: string;
+  /** Answers saved on the server so far (resume after a reload). */
+  answers?: Record<string, string[]>;
 }
 
 export type AttemptState = { status: 'open'; attempt: Attempt } | { status: 'submitted' | 'expired'; result: ExamResult };
@@ -323,9 +329,9 @@ function filenameFrom(disposition: string | null): string | null {
   return plain ? plain[1].trim() : null;
 }
 
-/** Fetch the certificate PDF with the bearer token and save it through an object URL. */
+/** Fetch the (public) certificate PDF and save it through an object URL. */
 export async function downloadCertificatePdf(code: string, locale: Locale): Promise<void> {
-  const res = await send(`/me/certificates/${encodeURIComponent(code)}/pdf?locale=${locale}`, {}, 'application/pdf');
+  const res = await send(`/certificates/${encodeURIComponent(code)}/pdf?locale=${locale}`, {}, 'application/pdf');
   const blob = await res.blob();
   const name = filenameFrom(res.headers.get('Content-Disposition')) ?? `mlflow-certificate-${code}.pdf`;
   const url = URL.createObjectURL(blob);
@@ -607,10 +613,11 @@ export function percent(x: number): number {
   return Math.round(x * 100);
 }
 
-/** `MLF-XXXX-XXXX-XXXX` from any case, with or without dashes; null when it cannot be one. */
+/** `MLF-XXXX-XXXX` (or the older 12-character form) from any case, with or without dashes; null when it cannot be one. */
 export function normalizeCode(input: string): string | null {
   let s = input.toUpperCase().replace(/[^0-9A-Z]/g, '');
   if (s.startsWith('MLF')) s = s.slice(3);
-  if (s.length !== 12) return null;
-  return `MLF-${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8, 12)}`;
+  // New codes are MLF-XXXX-XXXX; older certificates have a third group.
+  if (s.length !== 8 && s.length !== 12) return null;
+  return `MLF-${s.match(/.{4}/g)!.join('-')}`;
 }

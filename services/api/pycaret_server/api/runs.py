@@ -17,7 +17,7 @@ import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated, BinaryIO
+from typing import Annotated, Any, BinaryIO
 
 from fastapi import (
     APIRouter,
@@ -32,7 +32,7 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pycaret.core.tasks import TaskType
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from pycaret_server import idempotency
@@ -71,6 +71,7 @@ from pycaret_server.errors import ApiError
 from pycaret_server.retraining import pick_primary_metric
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.dispatch import dispatch_run
+from pycaret_server.runs.failure_codes import error_fields as failure_fields
 from pycaret_server.runs.orchestrator import TrialActionSpec, get_orchestrator
 
 router = APIRouter(tags=["runs"])
@@ -106,6 +107,7 @@ def _serialise_run(r: Run, db: Session | None = None) -> RunResponse:
         finished_at=r.finished_at,
         duration_ms=r.duration_ms,
         error=r.error,
+        **failure_fields(r.error),
         leaderboard=r.leaderboard,
         metrics_summary=r.metrics_summary,
         snapshot=r.snapshot,
@@ -283,14 +285,40 @@ def list_project_runs(
     offset: Annotated[int, Query(ge=0)] = 0,
     run_status: Annotated[str | None, Query(alias="status")] = None,
     experiment_id: str | None = None,
+    q: Annotated[str | None, Query(max_length=200)] = None,
 ) -> ProjectRunListResponse:
-    """Paginated runs across every experiment of a project, newest first."""
+    """Paginated runs across every experiment of a project, newest first.
+
+    ``q`` is a case-insensitive substring match on the run id, the experiment
+    or pipeline name, or a trial (best model) name / id, applied before paging
+    so ``total`` and the pages reflect the filter.
+    """
     require_project_role(db, user, project_id, "viewer")
     cond = [Experiment.project_id == project_id]
     if run_status:
         cond.append(Run.status == run_status)
     if experiment_id:
         cond.append(Run.experiment_id == experiment_id)
+    term = (q or "").strip().lower()
+    if term:
+        like = "%" + term.replace("\\", r"\\").replace("%", r"\%").replace("_", r"\_") + "%"
+        spec_hit = select(PipelineSpec.id).where(
+            func.lower(PipelineSpec.name).like(like, escape="\\")
+        )
+        trial_hit = select(Trial.run_id).where(
+            or_(
+                func.lower(func.coalesce(Trial.name, "")).like(like, escape="\\"),
+                func.lower(Trial.model_id).like(like, escape="\\"),
+            )
+        )
+        cond.append(
+            or_(
+                func.lower(Run.id).like(like, escape="\\"),
+                func.lower(Experiment.name).like(like, escape="\\"),
+                Run.pipeline_spec_id.in_(spec_hit),
+                Run.id.in_(trial_hit),
+            )
+        )
     base = select(Run).join(Experiment, Experiment.id == Run.experiment_id).where(*cond)
     total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
     rows = db.scalars(
@@ -367,6 +395,19 @@ def get_run(
     return _serialise_run(_run_access(run_id, user, db, "viewer"), db)
 
 
+def _trial_failure_fields(trial: Trial) -> dict[str, Any]:
+    """``error_code`` / ``error_params`` for a trial row.
+
+    A code recorded by the engine at failure time (``params["_error"]``) wins;
+    otherwise the code is derived from the stored text (``failure_codes``), which
+    also covers rows written before engine codes existed.
+    """
+    recorded = (trial.params or {}).get("_error")
+    if isinstance(recorded, dict) and recorded.get("code"):
+        return {"error_code": recorded["code"], "error_params": recorded.get("params") or {}}
+    return failure_fields(trial.error)
+
+
 def _trial_response_dict(trial: Trial, rank_override: int | None = None) -> dict:
     """Serialise a Phase 0-v2 Trial row directly — no compat shim.
 
@@ -390,6 +431,7 @@ def _trial_response_dict(trial: Trial, rank_override: int | None = None) -> dict
         "finished_at": trial.finished_at.isoformat() if trial.finished_at else None,
         "duration_ms": trial.duration_ms,
         "error": trial.error,
+        **_trial_failure_fields(trial),
         "fitted_pipeline_id": trial.fitted_pipeline_id,
         "has_artifact": bool(trial.stored_path),
         "size_bytes": trial.size_bytes,
@@ -508,6 +550,7 @@ def get_trial(
         "finished_at": t.finished_at.isoformat() if t.finished_at else None,
         "duration_ms": t.duration_ms,
         "error": t.error,
+        **_trial_failure_fields(t),
         "metrics": metrics,
         "is_best": bool(t.is_best),
         "is_baseline": bool(t.is_baseline),
@@ -1488,6 +1531,11 @@ def tune_trial(
     return {"action": "tune", "run_id": run_id, "source_trial_id": trial_id, "status": "queued"}
 
 
+#: Bounds of the Bagging / Boosting estimator count (mirrored by the web dialog).
+MIN_ESTIMATORS = 2
+MAX_ESTIMATORS = 200
+
+
 @router.post(
     "/runs/{run_id}/trials/{trial_id}/ensemble",
     status_code=status.HTTP_202_ACCEPTED,
@@ -1517,7 +1565,19 @@ def ensemble_trial(
         )
     action_params = {"method": method}
     if "n_estimators" in payload:
-        action_params["n_estimators"] = int(payload["n_estimators"])
+        try:
+            n_estimators = int(payload["n_estimators"])
+        except (TypeError, ValueError):
+            n_estimators = -1
+        if not MIN_ESTIMATORS <= n_estimators <= MAX_ESTIMATORS:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "n_estimators_out_of_range",
+                f"n_estimators must be a whole number between {MIN_ESTIMATORS} and {MAX_ESTIMATORS}.",
+                min=MIN_ESTIMATORS,
+                max=MAX_ESTIMATORS,
+            )
+        action_params["n_estimators"] = n_estimators
     if "fold" in payload:
         action_params["fold"] = payload["fold"]
     spec = _build_action_spec_from_trial(

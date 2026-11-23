@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -102,6 +102,56 @@ describe('<ApiKeysPanel>', () => {
     ]);
     render(wrap(<ApiKeysPanel />));
     expect(await screen.findByText('Never')).toBeInTheDocument();
+  });
+
+  it('revokes through the app dialog, not window.confirm', async () => {
+    const nativeConfirm = vi.spyOn(window, 'confirm');
+    revokeMock.mockResolvedValue(undefined);
+    listMock.mockResolvedValue([{
+        id: 'k9', name: 'ci-token', prefix: 'pck_z', workspace_id: null, scopes: ['read'],
+        expires_at: null, last_used_at: null, revoked_at: null,
+        created_at: new Date().toISOString(),
+      }]);
+    const user = userEvent.setup();
+    render(wrap(<ApiKeysPanel />));
+    await user.click(await screen.findByRole('button', { name: 'Revoke' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(/Revoke key "ci-token"/);
+    expect(revokeMock).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Revoke' }));
+    await waitFor(() => expect(revokeMock).toHaveBeenCalledWith('k9'));
+    expect(nativeConfirm).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('cancelling the revoke dialog keeps the key', async () => {
+    listMock.mockResolvedValue([{
+        id: 'k9', name: 'ci-token', prefix: 'pck_z', workspace_id: null, scopes: ['read'],
+        expires_at: null, last_used_at: null, revoked_at: null,
+        created_at: new Date().toISOString(),
+      }]);
+    revokeMock.mockClear();
+    const user = userEvent.setup();
+    render(wrap(<ApiKeysPanel />));
+    await user.click(await screen.findByRole('button', { name: 'Revoke' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(revokeMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows a revoke failure inside the dialog', async () => {
+    listMock.mockResolvedValue([{
+        id: 'k9', name: 'ci-token', prefix: 'pck_z', workspace_id: null, scopes: ['read'],
+        expires_at: null, last_used_at: null, revoked_at: null,
+        created_at: new Date().toISOString(),
+      }]);
+    revokeMock.mockRejectedValue(new Error('boom'));
+    const user = userEvent.setup();
+    render(wrap(<ApiKeysPanel />));
+    await user.click(await screen.findByRole('button', { name: 'Revoke' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Revoke' }));
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
   });
 
   it("renders active / revoked status from the key's revoked_at field", async () => {

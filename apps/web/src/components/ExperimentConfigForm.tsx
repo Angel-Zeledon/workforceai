@@ -1,7 +1,7 @@
 /**
  * Experiment configuration form — schema-aware but opinionated.
  *
- * Replaces the generic DynamicForm + "Run plan" duo on /new-experiment with
+ * Replaced the generic form + "Run plan" duo on /new-experiment with
  * a curated, visual layout. Maintainer (Moez, 2026-05-15) feedback:
  *
  *   - "Run plan" was redundant: experiments always compare models. The
@@ -25,6 +25,7 @@ import type { CvFoldStrategy, SetupParam, SetupParamSchema } from '@/api/types';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { Select } from '@/components/ui/Select';
 import { formatInteger, formatPercent } from '@/i18n/format';
+import { setupParamKey, useHyperparamLocalizer } from '@/i18n/hyperparams';
 import type { ParamValues } from './DynamicForm.helpers';
 import { resolveValidation, withGroupColumn } from './ValidationSettings.helpers';
 
@@ -74,7 +75,11 @@ export function ExperimentConfigForm({
   columns,
 }: ExperimentConfigFormProps) {
   const { t } = useTranslation('experiments');
-  const byName = new Map(schema.parameters.map((p) => [p.name, p]));
+  // The engine's descriptions are English; show them in the interface language
+  // (English, or a parameter the catalogue lacks, keeps the server text).
+  const localize = useHyperparamLocalizer();
+  const params = schema.parameters.map((p) => localize(p, setupParamKey(p.name)));
+  const byName = new Map(params.map((p) => [p.name, p]));
 
   function setOne(name: string, v: unknown) {
     onChange({ ...values, [name]: v });
@@ -87,7 +92,7 @@ export function ExperimentConfigForm({
   }
 
   const trainSize = Math.round(valueOr('train_size', 0.7) * 100);
-  const others = schema.parameters.filter(
+  const others = params.filter(
     (p) => !HAND_RENDERED.has(p.name),
   );
 
@@ -830,24 +835,31 @@ function GenericFallback({
   onChange: (v: unknown) => void;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation('experiments');
+  // Known setup parameters have a translated label; a parameter a newer engine
+  // adds shows its name made readable ("seasonal_period" -> "Seasonal period").
+  const label = (t as unknown as (key: string, o: { defaultValue: string }) => string)(
+    `configForm.paramLabels.${param.name}`,
+    { defaultValue: param.name.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) },
+  );
   // Minimal renderer — only types we expect to encounter for future engine
-  // additions. For richer rendering reach for DynamicForm.
+  // additions. Add a branch here for new parameter kinds.
   if (param.kind === 'bool') {
     return (
       <div className="flex items-center justify-between gap-3 px-3 py-2 rounded border border-ink-200 dark:border-ink-800">
         <div className="min-w-0">
           <p className="text-xs font-medium text-ink-900 dark:text-ink-50">
-            {param.name}
+            {label}
           </p>
           {param.description && (
-            <p className="text-[11px] text-ink-500 dark:text-ink-400 truncate">{param.description}</p>
+            <p className="text-[11px] text-ink-500 dark:text-ink-400">{param.description}</p>
           )}
         </div>
         <Switch
           checked={Boolean(value)}
           onChange={(b) => onChange(b)}
           disabled={disabled}
-          aria-label={param.name}
+          aria-label={label}
         />
       </div>
     );
@@ -856,17 +868,17 @@ function GenericFallback({
     <div className="flex items-center justify-between gap-3 px-3 py-2 rounded border border-ink-200 dark:border-ink-800">
       <div className="min-w-0">
         <p className="text-xs font-medium text-ink-900 dark:text-ink-50">
-          {param.name}
+          {label}
         </p>
         {param.description && (
-          <p className="text-[11px] text-ink-500 dark:text-ink-400 truncate">{param.description}</p>
+          <p className="text-[11px] text-ink-500 dark:text-ink-400">{param.description}</p>
         )}
       </div>
       <input
         value={String(value ?? '')}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        aria-label={param.name}
+        aria-label={label}
         className="input text-xs w-32"
       />
     </div>

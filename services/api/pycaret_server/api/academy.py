@@ -1,7 +1,8 @@
 """Academy API for learning.mlflow.es: ``/api/v1/academy``.
 
-Learner accounts (name + email, magic-link sign-in, no password), course
-progress, server-graded exams and verifiable certificates. Learners are not
+Learners (name + email proved with a 6-digit emailed code, no password),
+optional course progress, a server-graded certification exam and verifiable
+certificates (PDF, emailed on pass). Learners are not
 app users: their opaque ``lrn_`` tokens are checked only here, and app
 tokens are never accepted here. Design and format:
 ``docs/superpowers/specs/2026-11-22-academy-design.md``.
@@ -10,9 +11,11 @@ tokens are never accepted here. Design and format:
 from __future__ import annotations
 
 import hashlib
+import hmac
 import logging
 import re
 import secrets
+import unicodedata
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
@@ -35,12 +38,13 @@ from starlette.responses import PlainTextResponse
 from pycaret_server import mailer
 from pycaret_server.academy import exams
 from pycaret_server.academy.catalog import Course, courses, get_course
-from pycaret_server.academy.mail import magic_link_message
+from pycaret_server.academy.mail import certificate_message, code_message
 from pycaret_server.academy.pdf import certificate_text, render_certificate_pdf
 from pycaret_server.config import Settings, get_settings
 from pycaret_server.db import (
     AcademyCertificate,
     AcademyExamAttempt,
+    AcademyExamStart,
     AcademyLearner,
     AcademyLoginToken,
     AcademyProgress,
@@ -90,8 +94,10 @@ def _error(code: int, slug: str, message: str, **extra: Any) -> HTTPException:
 
 
 def _clean_name(value: str) -> str:
-    """One line, no control characters, collapsed spaces."""
-    return " ".join("".join(c for c in value if c.isprintable()).split())
+    """One printable line: no control, format (bidi, zero-width) or surrogate
+    characters, single spaces."""
+    kept = "".join(c for c in value if unicodedata.category(c)[0] != "C")
+    return " ".join(kept.split())
 
 
 def _window(settings: Settings) -> int:
@@ -104,7 +110,12 @@ def _site_path(settings: Settings, locale: str, path: str) -> str:
 
 
 def _verify_url(settings: Settings, locale: str, code: str) -> str:
-    return _site_path(settings, locale, f"/verify/?code={code}")
+    # Public page in the StockAI format: /training/certificate/<ID> (en) or
+    # /capacitacion/certificado/<ID> (es), not under the /es prefix.
+    base = settings.academy_site_url.rstrip("/")
+    if locale == "es":
+        return f"{base}/capacitacion/certificado/{code}"
+    return f"{base}/training/certificate/{code}"
 
 
 def _course_or_404(course_id: str) -> Course:
@@ -128,7 +139,7 @@ def _limit_write(request: Request, learner: AcademyLearner) -> None:
 # ------------------------------------------------------------------ schemas
 
 
-class SignupRequest(BaseModel):
+class CodeRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     name: str = Field(min_length=1, max_length=120)
@@ -144,15 +155,11 @@ class SignupRequest(BaseModel):
         return v
 
 
-class SigninRequest(BaseModel):
+class VerifyRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     email: EmailStr
-    locale: Locale = "en"
-
-
-class VerifyRequest(BaseModel):
-    token: str = Field(min_length=10, max_length=200)
+    code: str = Field(min_length=4, max_length=12)
 
 
 class CheckInbox(BaseModel):
@@ -248,40 +255,48 @@ def _require_mail(settings: Settings) -> None:
         raise _error(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             "email_unavailable",
-            "Sign-in email is temporarily unavailable.",
+            "Email is temporarily unavailable, so codes and certificates cannot be sent.",
         )
 
 
-def _issue_link(db: Session, learner: AcademyLearner, pending_name: str | None) -> str:
-    """New magic link for ``learner``; older links stop working."""
+def _code_hash(email: str, code: str) -> str:
+    """Keyed hash of an email code (a 6-digit code alone would be trivial to reverse)."""
+    key = get_settings().jwt_secret.encode()
+    return hmac.new(key, f"academy-code:{email}:{code}".encode(), hashlib.sha256).hexdigest()
+
+
+def _email_hash(email: str) -> str:
+    key = get_settings().jwt_secret.encode()
+    return hmac.new(key, f"academy-start:{email}".encode(), hashlib.sha256).hexdigest()
+
+
+def _issue_code(db: Session, learner: AcademyLearner, pending_name: str | None) -> str:
+    """A fresh 6-digit code for ``learner``; earlier codes stop working."""
     db.execute(
         delete(AcademyLoginToken)
         .where(AcademyLoginToken.learner_id == learner.id)
         .execution_options(synchronize_session=False)
     )
-    token = secrets.token_urlsafe(32)
+    code = f"{secrets.randbelow(1_000_000):06d}"
     db.add(
         AcademyLoginToken(
             learner_id=learner.id,
-            token_hash=_hash(token),
+            token_hash=_code_hash(learner.email, code),
             pending_name=pending_name,
-            expires_at=_now() + timedelta(minutes=get_settings().academy_login_ttl_minutes),
+            expires_at=_now() + timedelta(minutes=get_settings().academy_code_ttl_minutes),
         )
     )
-    return token
+    return code
 
 
-def _send_link(
-    email: str, name: str, locale: str, token: str, new_account: bool
+def _send_code(
+    email: str, name: str, locale: str, code: str
 ) -> None:  # pragma: no cover - thin wrapper, exercised through the routes
-    settings = get_settings()
-    link = _site_path(settings, locale, f"/courses/signin/#token={token}")
-    subject, text, page = magic_link_message(
+    subject, text, page = code_message(
         locale=locale,
         name=name,
-        link=link,
-        ttl_minutes=settings.academy_login_ttl_minutes,
-        new_account=new_account,
+        code=code,
+        ttl_minutes=get_settings().academy_code_ttl_minutes,
     )
     mailer.send_email(email, subject, text, page)
 
@@ -291,80 +306,52 @@ def _limit_auth(request: Request, settings: Settings, email: str) -> None:
     window = _window(settings)
     enforce_limit(request, "academy-auth", ip, settings.rate_limit_academy_auth_ip, window)
     enforce_limit(request, "academy-mail", email, settings.rate_limit_academy_mail_email, window)
+    enforce_limit(
+        request, "academy-mail-global", "all", settings.rate_limit_academy_mail_global, window
+    )
 
 
 _LIMITED = {429: {"description": "Too many requests; see Retry-After."}}
 
 
 @router.post(
-    "/auth/signup",
+    "/auth/code",
     response_model=CheckInbox,
     status_code=status.HTTP_202_ACCEPTED,
-    summary="Create a learner account (sends a magic link)",
-    responses=_LIMITED,
+    summary="Email a 6-digit code (name + email)",
+    responses={503: {"description": "No mail transport configured."}, **_LIMITED},
 )
-def signup(
-    body: SignupRequest, request: Request, background: BackgroundTasks, db: DB
+def request_code(
+    body: CodeRequest, request: Request, background: BackgroundTasks, db: DB
 ) -> CheckInbox:
-    """Same answer for new and existing addresses; the email says which it was."""
+    """Same answer for new and existing addresses. The name rides on the code and
+    is applied only once the code is entered right."""
     settings = get_settings()
     _require_mail(settings)
     email = normalize_email(str(body.email))
     _limit_auth(request, settings, email)
     learner = db.scalar(select(AcademyLearner).where(AcademyLearner.email == email))
-    pending_name: str | None = None
     if learner is None:
         learner = AcademyLearner(email=email, name=body.name, locale=body.locale)
         db.add(learner)
         try:
             db.flush()
-        except IntegrityError:  # the same address signed up concurrently
+        except IntegrityError:  # the same address asked concurrently
             db.rollback()
             learner = db.scalar(select(AcademyLearner).where(AcademyLearner.email == email))
             if learner is None:  # pragma: no cover - deleted in between
                 return CheckInbox()
-            pending_name = body.name if learner.email_verified_at is None else None
-    elif learner.email_verified_at is None:
-        pending_name = body.name
-    new_account = learner.email_verified_at is None
-    token = _issue_link(db, learner, pending_name)
-    mail_name = pending_name or learner.name
+    code = _issue_code(db, learner, body.name)
     db.commit()
-    background.add_task(_send_link, email, mail_name, body.locale, token, new_account)
-    return CheckInbox()
-
-
-@router.post(
-    "/auth/signin",
-    response_model=CheckInbox,
-    status_code=status.HTTP_202_ACCEPTED,
-    summary="Email a sign-in link",
-    responses=_LIMITED,
-)
-def signin(
-    body: SigninRequest, request: Request, background: BackgroundTasks, db: DB
-) -> CheckInbox:
-    """Unknown addresses get the same answer and no email."""
-    settings = get_settings()
-    _require_mail(settings)
-    email = normalize_email(str(body.email))
-    _limit_auth(request, settings, email)
-    learner = db.scalar(select(AcademyLearner).where(AcademyLearner.email == email))
-    if learner is None:
-        return CheckInbox()
-    token = _issue_link(db, learner, None)
-    db.commit()
-    background.add_task(
-        _send_link, email, learner.name, body.locale, token, learner.email_verified_at is None
-    )
+    background.add_task(_send_code, email, body.name, body.locale, code)
     return CheckInbox()
 
 
 @router.post(
     "/auth/verify",
     response_model=SessionOut,
-    summary="Exchange a magic-link token for a session",
-    responses={400: {"description": "Invalid, used or expired link."}, **_LIMITED},
+    summary="Exchange the emailed code for a session",
+    responses={400: {"description": "Invalid or expired code."}, **_LIMITED},
 )
 def verify(body: VerifyRequest, request: Request, db: DB) -> SessionOut:
     settings = get_settings()
@@ -376,37 +363,72 @@ def verify(body: VerifyRequest, request: Request, db: DB) -> SessionOut:
         _window(settings),
     )
     now = _now()
-    row = db.scalar(
-        select(AcademyLoginToken).where(AcademyLoginToken.token_hash == _hash(body.token))
+    email = normalize_email(str(body.email))
+    enforce_limit(
+        request,
+        "academy-verify-email",
+        email,
+        settings.rate_limit_academy_verify_email,
+        _window(settings),
     )
-    claimed = 0
-    if row is not None:
-        claimed = db.execute(
-            update(AcademyLoginToken)
+    invalid = _error(
+        status.HTTP_400_BAD_REQUEST,
+        "invalid_code",
+        "This code is invalid or expired. Ask for a new one.",
+    )
+    learner = db.scalar(select(AcademyLearner).where(AcademyLearner.email == email))
+    row = (
+        db.scalar(
+            select(AcademyLoginToken)
             .where(
-                AcademyLoginToken.id == row.id,
+                AcademyLoginToken.learner_id == learner.id,
                 AcademyLoginToken.used_at.is_(None),
                 AcademyLoginToken.expires_at > now,
+                AcademyLoginToken.attempts < settings.academy_code_max_attempts,
             )
-            .values(used_at=now)
-            .execution_options(synchronize_session=False)
-        ).rowcount
-    learner = db.get(AcademyLearner, row.learner_id) if row is not None and claimed == 1 else None
-    if learner is None:
-        db.rollback()
-        raise _error(
-            status.HTTP_400_BAD_REQUEST,
-            "invalid_link",
-            "This sign-in link is invalid, already used or expired. Ask for a new one.",
+            .order_by(AcademyLoginToken.created_at.desc())
         )
+        if learner is not None
+        else None
+    )
+    if row is None:
+        raise invalid
+    # Spend a guess BEFORE comparing, in one conditional UPDATE: parallel guesses
+    # cannot all pass a stale "attempts < max" read, so at most max_attempts
+    # comparisons ever happen per code.
+    spent = db.execute(
+        update(AcademyLoginToken)
+        .where(
+            AcademyLoginToken.id == row.id,
+            AcademyLoginToken.used_at.is_(None),
+            AcademyLoginToken.expires_at > now,
+            AcademyLoginToken.attempts < settings.academy_code_max_attempts,
+        )
+        .values(attempts=AcademyLoginToken.attempts + 1)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    db.commit()
+    if spent != 1 or not hmac.compare_digest(row.token_hash, _code_hash(email, body.code.strip())):
+        raise invalid
+    # Burn the code once, so two racing verifies cannot both win.
+    claimed = db.execute(
+        update(AcademyLoginToken)
+        .where(AcademyLoginToken.id == row.id, AcademyLoginToken.used_at.is_(None))
+        .values(used_at=now)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    if claimed != 1:
+        db.rollback()
+        raise invalid
     if learner.email_verified_at is None:
         learner.email_verified_at = now
-        if row.pending_name:
-            learner.name = row.pending_name
+    if row.pending_name:
+        learner.name = _clean_name(row.pending_name) or learner.name
     learner.last_login_at = now
+    # One live session per learner: a new sign-in revokes the older tokens.
     db.execute(
         delete(AcademySession)
-        .where(AcademySession.learner_id == learner.id, AcademySession.expires_at < now)
+        .where(AcademySession.learner_id == learner.id)
         .execution_options(synchronize_session=False)
     )
     token = TOKEN_PREFIX + secrets.token_urlsafe(32)
@@ -577,18 +599,29 @@ def delete_progress(
 
 
 # ------------------------------------------------------------------ exams
+#
+# Modules and practice are only for studying: any signed-in learner (an email
+# proved with a code, no progress needed) may sit the exam. The wait between
+# exams is kept per HASHED email in ``academy_exam_starts``, outside the
+# learner's delete cascade, and reserved atomically.
 
 
-def _certificate_out(cert: AcademyCertificate) -> dict[str, Any]:
+def _certificate_out(
+    cert: AcademyCertificate, email: str | None = None, *, public: bool = False
+) -> dict[str, Any]:
     course = get_course(cert.course_id)
-    return {
+    out: dict[str, Any] = {
         "code": cert.code,
         "course_id": cert.course_id,
         "course_title": course.title if course else {"en": cert.course_id, "es": cert.course_id},
         "name": cert.learner_name,
+        "email": email,
         "issued_at": _aware(cert.issued_at),
         "score": cert.score,
     }
+    if public:
+        out["status"] = "revoked" if cert.revoked_at is not None else "valid"
+    return out
 
 
 def _certificate_for(db: Session, learner_id: str, course_id: str) -> AcademyCertificate | None:
@@ -601,16 +634,14 @@ def _certificate_for(db: Session, learner_id: str, course_id: str) -> AcademyCer
 
 
 def _finish(
-    db: Session,
     attempt: AcademyExamAttempt,
     course: Course,
     answers: dict[str, list[str]],
     status_: str,
 ) -> None:
-    """Grade and close ``attempt`` (caller commits)."""
+    """Grade and close ``attempt`` (caller commits). An expired attempt is graded
+    with what was saved, so a closed tab never burns the exam for nothing."""
     graded = exams.grade(course, attempt.plan, answers)
-    if status_ == "expired":
-        graded["passed"] = False
     attempt.status = status_
     attempt.submitted_at = attempt.submitted_at or _now()
     attempt.score = graded["score"]
@@ -618,21 +649,56 @@ def _finish(
     attempt.result = graded
 
 
-def _expire_stale(db: Session, learner_id: str, course: Course) -> None:
-    """Close open attempts whose time (plus grace) ran out, as failed."""
-    cutoff = _now() - timedelta(seconds=SUBMIT_GRACE_SECONDS)
+def _grace_over(attempt: AcademyExamAttempt) -> bool:
+    return _aware(attempt.expires_at) + timedelta(seconds=SUBMIT_GRACE_SECONDS) < _now()
+
+
+def _close_stale(
+    db: Session,
+    learner: AcademyLearner,
+    course: Course,
+    background: BackgroundTasks | None = None,
+) -> None:
+    """Grade, with the saved answers, open attempts whose time (plus grace) ran out.
+
+    Grading and certificate issuance happen here, in the request; the "you passed"
+    mail goes out afterwards as a background task so a slow SMTP never holds the
+    response."""
     stale = db.scalars(
         select(AcademyExamAttempt).where(
-            AcademyExamAttempt.learner_id == learner_id,
+            AcademyExamAttempt.learner_id == learner.id,
             AcademyExamAttempt.course_id == course.id,
             AcademyExamAttempt.status == "open",
-            AcademyExamAttempt.expires_at < cutoff,
+            AcademyExamAttempt.expires_at < _now() - timedelta(seconds=SUBMIT_GRACE_SECONDS),
         )
     ).all()
     for attempt in stale:
-        _finish(db, attempt, course, {}, "expired")
-    if stale:
+        claimed = db.execute(
+            update(AcademyExamAttempt)
+            .where(AcademyExamAttempt.id == attempt.id, AcademyExamAttempt.status == "open")
+            .values(status="grading")
+            .execution_options(synchronize_session=False)
+        ).rowcount
+        if claimed != 1:
+            continue  # closed by a racing request
+        db.refresh(attempt)
+        _finish(attempt, course, attempt.answers or {}, "expired")
+        cert = _issue_certificate(db, learner, course, attempt) if attempt.passed else None
         db.commit()
+        if cert is not None:
+            _queue_certificate_mail(background, learner, cert, attempt.locale)
+
+
+def _queue_certificate_mail(
+    background: BackgroundTasks | None,
+    learner: AcademyLearner,
+    cert: AcademyCertificate,
+    locale: str,
+) -> None:
+    if background is None:
+        _mail_certificate(learner, cert, locale)
+    else:
+        background.add_task(_mail_certificate, learner, cert, locale)
 
 
 def _attempt_out(course: Course, attempt: AcademyExamAttempt) -> dict[str, Any]:
@@ -642,12 +708,17 @@ def _attempt_out(course: Course, attempt: AcademyExamAttempt) -> dict[str, Any]:
         "locale": attempt.locale,
         "started_at": _aware(attempt.started_at),
         "expires_at": _aware(attempt.expires_at),
+        "server_now": _now(),
         "time_limit_minutes": course.exam.time_limit_minutes,
         "questions": exams.public_questions(course, attempt.plan, attempt.locale),
+        # Saved answers so far (resume after a reload), positional ids only.
+        "answers": attempt.answers or {},
     }
 
 
-def _result_out(db: Session, attempt: AcademyExamAttempt) -> dict[str, Any]:
+def _result_out(
+    db: Session, learner: AcademyLearner, attempt: AcademyExamAttempt
+) -> dict[str, Any]:
     result = dict(attempt.result or {})
     cert = _certificate_for(db, attempt.learner_id, attempt.course_id) if attempt.passed else None
     return {
@@ -663,28 +734,16 @@ def _result_out(db: Session, attempt: AcademyExamAttempt) -> dict[str, Any]:
         "by_module": result.get("by_module", []),
         "by_kind": result.get("by_kind", []),
         "review": result.get("review", {"steps": [], "lessons": []}),
-        "certificate": _certificate_out(cert) if cert else None,
+        "certificate": _certificate_out(cert, learner.email) if cert else None,
     }
 
 
-def _window_attempts(db: Session, learner_id: str, course: Course) -> tuple[int, datetime | None]:
-    """Attempts started in the rolling window, and when the next one frees up."""
-    since = _now() - timedelta(hours=course.exam.attempt_window_hours)
-    rows = db.scalars(
-        select(AcademyExamAttempt.started_at)
-        .where(
-            AcademyExamAttempt.learner_id == learner_id,
-            AcademyExamAttempt.course_id == course.id,
-            AcademyExamAttempt.started_at > since,
-        )
-        .order_by(AcademyExamAttempt.started_at)
-    ).all()
-    used = len(rows)
-    next_at = None
-    if used >= course.exam.max_attempts:
-        oldest = _aware(rows[used - course.exam.max_attempts])
-        next_at = oldest + timedelta(hours=course.exam.attempt_window_hours)
-    return used, next_at
+def _next_attempt_at(db: Session, learner: AcademyLearner, course: Course) -> datetime | None:
+    row = db.get(AcademyExamStart, (_email_hash(learner.email), course.id))
+    if row is None:
+        return None
+    nxt = _aware(row.started_at) + timedelta(hours=course.exam.attempt_window_hours)
+    return nxt if nxt > _now() else None
 
 
 def _open_attempt(db: Session, learner_id: str, course_id: str) -> AcademyExamAttempt | None:
@@ -700,10 +759,11 @@ def _open_attempt(db: Session, learner_id: str, course_id: str) -> AcademyExamAt
 
 
 @router.get("/me/exams/{course_id}", summary="Exam status for a course")
-def exam_status(course_id: str, learner: Learner, db: DB) -> dict[str, Any]:
+def exam_status(
+    course_id: str, learner: Learner, db: DB, background: BackgroundTasks
+) -> dict[str, Any]:
     course = _course_or_404(course_id)
-    _expire_stale(db, learner.id, course)
-    used, next_at = _window_attempts(db, learner.id, course)
+    _close_stale(db, learner, course, background)
     open_ = _open_attempt(db, learner.id, course.id)
     last = db.scalar(
         select(AcademyExamAttempt)
@@ -715,28 +775,28 @@ def exam_status(course_id: str, learner: Learner, db: DB) -> dict[str, Any]:
         .order_by(AcademyExamAttempt.submitted_at.desc())
     )
     cert = _certificate_for(db, learner.id, course.id)
+    next_at = None if (cert or open_) else _next_attempt_at(db, learner, course)
     return {
         "course_id": course.id,
         "rules": _rules(course),
-        "attempts_used": used,
-        "attempts_left": max(0, course.exam.max_attempts - used),
+        "attempts_left": 0 if (cert or next_at) else 1,
         "next_attempt_at": next_at,
         "open_attempt": (
             {"id": open_.id, "expires_at": _aware(open_.expires_at)} if open_ else None
         ),
-        "last_result": _result_out(db, last) if last else None,
-        "certificate": _certificate_out(cert) if cert else None,
+        "last_result": _result_out(db, learner, last) if last else None,
+        "certificate": _certificate_out(cert, learner.email) if cert else None,
     }
 
 
 @router.post(
     "/me/exams/{course_id}/attempts",
     status_code=status.HTTP_201_CREATED,
-    summary="Start (or resume) an exam attempt",
+    summary="Start (or resume) the exam; starting spends the attempt",
     responses={
-        200: {"description": "An attempt was already open; it is returned unchanged."},
         409: {"description": "Already certified for this course."},
-        429: {"description": "No attempts left in the window; see next_attempt_at."},
+        429: {"description": "Wait for the next attempt (one per window)."},
+        503: {"description": "No mail transport: the certificate could not be delivered."},
     },
 )
 def start_attempt(
@@ -745,6 +805,7 @@ def start_attempt(
     response: Response,
     learner: Learner,
     db: DB,
+    background: BackgroundTasks,
     body: StartAttempt | None = None,
 ) -> dict[str, Any]:
     course = _course_or_404(course_id)
@@ -753,24 +814,54 @@ def start_attempt(
         raise _error(
             status.HTTP_409_CONFLICT, "already_certified", "You already passed this course."
         )
-    _expire_stale(db, learner.id, course)
+    _close_stale(db, learner, course, background)
     open_ = _open_attempt(db, learner.id, course.id)
     if open_ is not None:
         response.status_code = status.HTTP_200_OK
         return _attempt_out(course, open_)
-    used, next_at = _window_attempts(db, learner.id, course)
-    if next_at is not None:
-        retry = max(1, int((next_at - _now()).total_seconds()))
+    _require_mail(get_settings())
+    now = _now()
+    key = _email_hash(learner.email)
+    # Reserve the attempt atomically: one row per (email, course), replaced only
+    # once the wait is over. Racing starts: one wins the row, the rest get nothing.
+    reserved = False
+    db.add(AcademyExamStart(email_hash=key, course_id=course.id, started_at=now))
+    try:
+        db.flush()
+        reserved = True
+    except IntegrityError:
+        db.rollback()
+        reserved = (
+            db.execute(
+                update(AcademyExamStart)
+                .where(
+                    AcademyExamStart.email_hash == key,
+                    AcademyExamStart.course_id == course.id,
+                    AcademyExamStart.started_at
+                    < now - timedelta(hours=course.exam.attempt_window_hours),
+                )
+                .values(started_at=now)
+                .execution_options(synchronize_session=False)
+            ).rowcount
+            == 1
+        )
+    if not reserved:
+        db.rollback()
+        open_ = _open_attempt(db, learner.id, course.id)
+        if open_ is not None:  # a racing start of the same learner won
+            response.status_code = status.HTTP_200_OK
+            return _attempt_out(course, open_)
+        next_at = _next_attempt_at(db, learner, course) or now
+        retry = max(1, int((next_at - now).total_seconds()))
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
             {
                 "code": "attempts_exhausted",
-                "message": "No attempts left for now.",
+                "message": "You can take the exam again later.",
                 "next_attempt_at": next_at.isoformat(),
             },
             headers={"Retry-After": str(retry)},
         )
-    now = _now()
     locale = (body.locale if body else None) or (
         learner.locale if learner.locale in ("en", "es") else "en"
     )
@@ -797,58 +888,142 @@ def _own_attempt(db: Session, learner: AcademyLearner, attempt_id: str) -> Acade
 
 
 @router.get("/me/exams/attempts/{attempt_id}", summary="An attempt: questions or result")
-def get_attempt(attempt_id: str, learner: Learner, db: DB) -> dict[str, Any]:
+def get_attempt(
+    attempt_id: str, learner: Learner, db: DB, background: BackgroundTasks
+) -> dict[str, Any]:
     attempt = _own_attempt(db, learner, attempt_id)
     course = _course_or_404(attempt.course_id)
-    _expire_stale(db, learner.id, course)
+    _close_stale(db, learner, course, background)
     db.refresh(attempt)
     if attempt.status == "open":
         return {"status": "open", "attempt": _attempt_out(course, attempt)}
-    return {"status": attempt.status, "result": _result_out(db, attempt)}
+    return {"status": attempt.status, "result": _result_out(db, learner, attempt)}
+
+
+@router.put(
+    "/me/exams/attempts/{attempt_id}/answers",
+    summary="Save the answers so far",
+    responses={
+        409: {"description": "Already submitted."},
+        410: {"description": "The time limit passed; the saved answers were graded."},
+    },
+)
+def save_answers(
+    attempt_id: str, body: SubmitAttempt, request: Request, learner: Learner, db: DB
+) -> dict[str, Any]:
+    attempt = _own_attempt(db, learner, attempt_id)
+    course = _course_or_404(attempt.course_id)
+    _limit_write(request, learner)
+    if attempt.status != "open":
+        raise _error(status.HTTP_409_CONFLICT, "already_submitted", "This attempt is closed.")
+    if _grace_over(attempt):
+        _close_stale(db, learner, course)
+        raise _error(
+            status.HTTP_410_GONE, "attempt_expired", "The time limit passed for this exam."
+        )
+    saved = db.execute(
+        update(AcademyExamAttempt)
+        .where(AcademyExamAttempt.id == attempt.id, AcademyExamAttempt.status == "open")
+        .values(answers=body.answers)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    db.commit()
+    if saved != 1:
+        raise _error(status.HTTP_409_CONFLICT, "already_submitted", "This attempt is closed.")
+    return {"saved": True}
 
 
 def _new_code() -> str:
-    raw = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(12))
-    return f"MLF-{raw[:4]}-{raw[4:8]}-{raw[8:]}"
+    raw = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(8))
+    return f"MLF-{raw[:4]}-{raw[4:]}"
 
 
 def normalize_code(code: str) -> str | None:
-    """Canonical ``MLF-XXXX-XXXX-XXXX`` for user input, or None if it cannot be one."""
+    """Canonical code for user input, or None if it cannot be one.
+
+    New codes are ``MLF-XXXX-XXXX`` (8 characters). Certificates issued before
+    that format are ``MLF-XXXX-XXXX-XXXX`` (12) and keep resolving.
+    """
     raw = re.sub(r"[^0-9A-Za-z]", "", code or "").upper()
     if raw.startswith("MLF"):
         raw = raw[3:]
     raw = raw.translate(str.maketrans({"O": "0", "I": "1", "L": "1"}))
-    if len(raw) != 12 or any(c not in _CODE_ALPHABET for c in raw):
+    if len(raw) not in (8, 12) or any(c not in _CODE_ALPHABET for c in raw):
         return None
-    return f"MLF-{raw[:4]}-{raw[4:8]}-{raw[8:]}"
+    return "MLF-" + "-".join(raw[i : i + 4] for i in range(0, len(raw), 4))
 
 
 def _issue_certificate(
     db: Session, learner: AcademyLearner, course: Course, attempt: AcademyExamAttempt
-) -> None:
-    """Create the course certificate once (a concurrent pass keeps the first)."""
+) -> AcademyCertificate | None:
+    """Create the course certificate once (a concurrent pass keeps the first).
+
+    Returns the certificate only when this call issued it, so the mail goes out once.
+    """
     if _certificate_for(db, learner.id, course.id) is not None:
-        return
+        return None
     for _ in range(5):
+        cert = AcademyCertificate(
+            code=_new_code(),
+            learner_id=learner.id,
+            course_id=course.id,
+            course_version=attempt.course_version,
+            learner_name=learner.name,
+            score=attempt.score or 0.0,
+            issued_at=_now(),
+            attempt_id=attempt.id,
+        )
         try:
             with db.begin_nested():
-                db.add(
-                    AcademyCertificate(
-                        code=_new_code(),
-                        learner_id=learner.id,
-                        course_id=course.id,
-                        course_version=attempt.course_version,
-                        learner_name=learner.name,
-                        score=attempt.score or 0.0,
-                        issued_at=_now(),
-                        attempt_id=attempt.id,
-                    )
-                )
-            return
+                db.add(cert)
+            return cert
         except IntegrityError:
             if _certificate_for(db, learner.id, course.id) is not None:
-                return  # another request issued it
-            # code collision (2^-60 odds): draw again
+                return None  # another request issued it
+            # code collision (2^-40 odds): draw again
+    return None
+
+
+def _render_pdf(cert: AcademyCertificate, email: str, locale: str) -> bytes:
+    course = get_course(cert.course_id)
+    title = course.title[locale] if course else cert.course_id
+    return render_certificate_pdf(
+        certificate_text(
+            locale=locale,
+            name=cert.learner_name,
+            course_title=title,
+            score=cert.score,
+            issued_at=_aware(cert.issued_at),
+            code=cert.code,
+            verify_url=_verify_url(get_settings(), locale, cert.code),
+            email=email,
+        )
+    )
+
+
+def _mail_certificate(learner: AcademyLearner, cert: AcademyCertificate, locale: str) -> None:
+    """The "you passed" mail with the PDF attached. Never fails the exam: the
+    certificate exists whatever the mail does; a failure is logged."""
+    try:
+        loc = locale if locale in ("en", "es") else "en"
+        course = get_course(cert.course_id)
+        title = course.title[loc] if course else cert.course_id
+        url = _verify_url(get_settings(), loc, cert.code)
+        subject, text, page = certificate_message(
+            locale=loc, name=cert.learner_name, course_title=title, code=cert.code, verify_url=url
+        )
+        pdf = _render_pdf(cert, learner.email, loc)
+        sent = mailer.send_email(
+            learner.email,
+            subject,
+            text,
+            page,
+            attachments=[(f"mlflow-certificate-{cert.code}.pdf", "application/pdf", pdf)],
+        )
+        if not sent:
+            log.error("certificate %s issued but its mail was not sent", cert.code)
+    except Exception:  # noqa: BLE001 - the mail is a courtesy; the certificate stands
+        log.exception("certificate mail failed for %s", cert.code)
 
 
 @router.post(
@@ -856,7 +1031,7 @@ def _issue_certificate(
     summary="Submit answers; returns the graded result",
     responses={
         409: {"description": "Already submitted."},
-        410: {"description": "The time limit passed; the attempt counts as failed."},
+        410: {"description": "The time limit passed; the saved answers were graded."},
     },
 )
 def submit_attempt(
@@ -867,32 +1042,32 @@ def submit_attempt(
     _limit_write(request, learner)
     if attempt.status != "open":
         raise _error(status.HTTP_409_CONFLICT, "already_submitted", "This attempt is closed.")
-    now = _now()
-    late = _aware(attempt.expires_at) + timedelta(seconds=SUBMIT_GRACE_SECONDS) < now
+    late = _grace_over(attempt)
     # Claim the attempt once, so two submits cannot both be graded.
     claimed = db.execute(
         update(AcademyExamAttempt)
         .where(AcademyExamAttempt.id == attempt.id, AcademyExamAttempt.status == "open")
-        .values(status="grading", submitted_at=now)
+        .values(status="grading", submitted_at=_now())
         .execution_options(synchronize_session=False)
     ).rowcount
     if claimed != 1:
         db.rollback()
         raise _error(status.HTTP_409_CONFLICT, "already_submitted", "This attempt is closed.")
     db.refresh(attempt)
+    # Too late to take these answers: what was saved in time is graded instead.
+    answers = (attempt.answers or {}) if late else body.answers
+    _finish(attempt, course, answers, "expired" if late else "submitted")
+    cert = _issue_certificate(db, learner, course, attempt) if attempt.passed else None
+    db.commit()
+    if cert is not None:
+        _mail_certificate(learner, cert, attempt.locale)
     if late:
-        _finish(db, attempt, course, {}, "expired")
-        db.commit()
         raise _error(
             status.HTTP_410_GONE,
             "attempt_expired",
-            "The time limit passed, so this attempt counts as failed.",
+            "The time limit passed; the answers saved in time were graded.",
         )
-    _finish(db, attempt, course, body.answers, "submitted")
-    if attempt.passed:
-        _issue_certificate(db, learner, course, attempt)
-    db.commit()
-    return _result_out(db, attempt)
+    return _result_out(db, learner, attempt)
 
 
 # ------------------------------------------------------------------ certificates
@@ -905,61 +1080,10 @@ def my_certificates(learner: Learner, db: DB) -> dict[str, Any]:
         .where(AcademyCertificate.learner_id == learner.id)
         .order_by(AcademyCertificate.issued_at.desc())
     ).all()
-    return {"certificates": [_certificate_out(c) for c in rows]}
+    return {"certificates": [_certificate_out(c, learner.email) for c in rows]}
 
 
-@router.get(
-    "/me/certificates/{code}/pdf",
-    summary="Download a certificate as PDF",
-    response_class=Response,
-    responses={200: {"content": {"application/pdf": {}}}},
-)
-def certificate_pdf(
-    code: str,
-    learner: Learner,
-    db: DB,
-    locale: Annotated[Locale | None, Query()] = None,
-) -> Response:
-    canonical = normalize_code(code)
-    cert = (
-        db.scalar(select(AcademyCertificate).where(AcademyCertificate.code == canonical))
-        if canonical
-        else None
-    )
-    if cert is None or cert.learner_id != learner.id:
-        raise _error(status.HTTP_404_NOT_FOUND, "certificate_not_found", "No such certificate.")
-    loc = locale or (learner.locale if learner.locale in ("en", "es") else "en")
-    course = get_course(cert.course_id)
-    title = course.title[loc] if course else cert.course_id
-    settings = get_settings()
-    pdf = render_certificate_pdf(
-        certificate_text(
-            locale=loc,
-            name=cert.learner_name,
-            course_title=title,
-            score=cert.score,
-            issued_at=_aware(cert.issued_at),
-            code=cert.code,
-            verify_url=_verify_url(settings, loc, cert.code),
-        )
-    )
-    return Response(
-        pdf,
-        media_type="application/pdf",
-        headers={
-            "Content-Disposition": f'attachment; filename="mlflow-certificate-{cert.code}.pdf"',
-            "Cache-Control": "private, no-store",
-        },
-    )
-
-
-@router.get(
-    "/certificates/{code}",
-    summary="Verify a certificate (public)",
-    responses={404: {"description": "Unknown code."}, **_LIMITED},
-)
-def verify_certificate(code: str, request: Request, db: DB) -> dict[str, Any]:
-    """Name, course, date and status; never the learner's email."""
+def _public_cert(code: str, request: Request, db: Session) -> tuple[AcademyCertificate, str]:
     settings = get_settings()
     enforce_limit(
         request,
@@ -974,12 +1098,45 @@ def verify_certificate(code: str, request: Request, db: DB) -> dict[str, Any]:
         if canonical
         else None
     )
-    if cert is None:
+    learner = db.get(AcademyLearner, cert.learner_id) if cert is not None else None
+    if cert is None or learner is None:
         raise _error(status.HTTP_404_NOT_FOUND, "certificate_not_found", "No such certificate.")
-    out = _certificate_out(cert)
-    out.pop("score")
-    out["status"] = "revoked" if cert.revoked_at is not None else "valid"
-    return out
+    return cert, learner.email
+
+
+@router.get(
+    "/certificates/{code}/pdf",
+    summary="Download a certificate as PDF (public, by its ID)",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}, 404: {"description": "Unknown ID."}},
+)
+def certificate_pdf(
+    code: str,
+    request: Request,
+    db: DB,
+    locale: Annotated[Locale, Query()] = "en",
+) -> Response:
+    cert, email = _public_cert(code, request, db)
+    return Response(
+        _render_pdf(cert, email, locale),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="mlflow-certificate-{cert.code}.pdf"',
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.get(
+    "/certificates/{code}",
+    summary="Verify a certificate (public)",
+    responses={404: {"description": "Unknown code."}, **_LIMITED},
+)
+def verify_certificate(code: str, request: Request, db: DB) -> dict[str, Any]:
+    """Holder name and email, course, date and status. The email is shown on
+    purpose (it identifies who certified), as on the StockAI certificate."""
+    cert, email = _public_cert(code, request, db)
+    return _certificate_out(cert, email, public=True)
 
 
 # ------------------------------------------------------------------ CORS

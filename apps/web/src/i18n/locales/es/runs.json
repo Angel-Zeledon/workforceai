@@ -55,6 +55,8 @@
     "viewLog": "Ver el registro de la ejecución",
     "backToAlgorithms": "Volver a los algoritmos",
     "lostContact": "Se perdió la conexión con el servidor; reintentando…",
+    "cancel": "Cancelar entrenamiento",
+    "progressAria": "Progreso del entrenamiento",
     "background": "Ejecutar en segundo plano"
   },
   "leaderboard": {
@@ -162,7 +164,66 @@
       "predicted": "Predicción lista",
       "warning": "Advertencia",
       "error": "Error"
-    }
+    },
+    "msg": {
+      "experimentStarted": "Iniciando el experimento",
+      "experimentStartedRows_one": "Iniciando el experimento con {{count}} fila (objetivo: {{target}})",
+      "experimentStartedRows_other": "Iniciando el experimento con {{count}} filas (objetivo: {{target}})",
+      "experimentStartedRowsNoTarget_one": "Iniciando el experimento con {{count}} fila",
+      "experimentStartedRowsNoTarget_other": "Iniciando el experimento con {{count}} filas",
+      "experimentFitted": "Experimento listo",
+      "experimentFinished": "Experimento cerrado",
+      "preprocessorStarted": "Preprocesando los datos",
+      "preprocessorFitted": "Preprocesamiento completo",
+      "dataSplit": "Datos divididos en entrenamiento y prueba",
+      "createStarted": "Entrenando un modelo…",
+      "createStartedModel": "Entrenando {{model}}…",
+      "created": "Modelo entrenado",
+      "createdModel": "{{model}} entrenado",
+      "compareStarted": "Comparando modelos",
+      "compareStartedCount_one": "Comparando {{count}} modelo",
+      "compareStartedCount_other": "Comparando {{count}} modelos",
+      "comparedOkAnon": "Modelo entrenado",
+      "comparedOk": "{{model}} entrenado",
+      "comparedOkIndexed": "{{model}} entrenado ({{index}}/{{total}})",
+      "comparedFailedAnon": "Un modelo falló",
+      "comparedFailed": "{{model}} falló",
+      "comparedFailedIndexed": "{{model}} falló ({{index}}/{{total}})",
+      "compareFinished": "Comparación terminada",
+      "compareFinishedWinner_one": "{{count}} modelo comparado, el mejor: {{winner}}",
+      "compareFinishedWinner_other": "{{count}} modelos comparados, el mejor: {{winner}}",
+      "compareFinishedNoWinner_one": "{{count}} modelo comparado, sin un mejor modelo",
+      "compareFinishedNoWinner_other": "{{count}} modelos comparados, sin un mejor modelo",
+      "tuneStarted": "Ajustando hiperparámetros…",
+      "tuneStartedModel": "Ajustando {{model}}…",
+      "tuned": "Ajuste completo",
+      "tunedModel": "{{model}} ajustado",
+      "ensembleStarted": "Creando un ensamble…",
+      "ensembleStartedModel": "Creando un ensamble de {{model}}…",
+      "ensembled": "Ensamble listo",
+      "blendStarted": "Combinando modelos…",
+      "blendStartedCount_one": "Combinando {{count}} modelo…",
+      "blendStartedCount_other": "Combinando {{count}} modelos…",
+      "blended": "Combinación lista",
+      "stackStarted": "Apilando modelos…",
+      "stackStartedCount_one": "Apilando {{count}} modelo…",
+      "stackStartedCount_other": "Apilando {{count}} modelos…",
+      "stacked": "Apilamiento listo",
+      "calibrateStarted": "Calibrando probabilidades…",
+      "calibrateStartedModel": "Calibrando {{model}}…",
+      "calibrated": "Calibración completa",
+      "finalized": "Modelo reentrenado con todos los datos",
+      "finalizedModel": "{{model}} reentrenado con todos los datos",
+      "predicted": "Predicciones generadas",
+      "saved": "Modelo guardado",
+      "loaded": "Modelo cargado"
+    },
+    "technicalDetails": "Detalles técnicos",
+    "search": "Filtrar eventos",
+    "searchPlaceholder": "Buscar en el registro…",
+    "capped": "Mostrando los últimos {{max}} eventos; se descartaron {{dropped}} anteriores.",
+    "noMatches": "Ningún evento coincide con tu búsqueda.",
+    "status": "Registro de eventos: {{status}}"
   },
   "ensembles": {
     "barAria": "Acciones de ensamble",
@@ -191,7 +252,47 @@
     "metaLearner": "Metamodelo",
     "metaLearnerHint": "El metamodelo aprende cuánto confiar en cada modelo seleccionado.",
     "softBlocked_one": "La votación suave necesita probabilidades de clase, y {{names}} no las ofrece.",
-    "softBlocked_other": "La votación suave necesita probabilidades de clase, y {{names}} no las ofrecen."
+    "softBlocked_other": "La votación suave necesita probabilidades de clase, y {{names}} no las ofrecen.",
+    "method_soft": {
+      "label": "Votación suave",
+      "description": "Promedia las probabilidades de clase predichas por cada modelo."
+    },
+    "method_hard": {
+      "label": "Votación dura",
+      "description": "Cada modelo emite un voto; gana la clase mayoritaria."
+    },
+    "method_average": {
+      "label": "Promedio",
+      "description": "Promedia las predicciones de todos los modelos."
+    },
+    "name": {
+      "blend_one": "Combinación ({{count}} modelo, {{method}})",
+      "blend_other": "Combinación ({{count}} modelos, {{method}})",
+      "stack_one": "Apilamiento ({{count}} modelo, metamodelo: {{meta}})",
+      "stack_other": "Apilamiento ({{count}} modelos, metamodelo: {{meta}})"
+    },
+    "reason": {
+      "ensemble_invalid": "La solicitud de ensamble no es válida.",
+      "ensemble_invalid_kind": "Elige Combinar o Apilar.",
+      "ensemble_task_unsupported": "Combinar y apilar solo están disponibles para clasificación y regresión, no para ejecuciones de {{task}}.",
+      "ensemble_run_not_succeeded": "La ejecución no terminó correctamente. Espera a que termine antes de ensamblar modelos.",
+      "ensemble_holdout_only": "Esta ejecución evaluó sus modelos solo con el conjunto de reserva (validación cruzada desactivada). Los ensambles no pueden reproducirlo, así que sus puntuaciones no serían comparables.",
+      "ensemble_custom_threshold": "Esta ejecución evaluó sus modelos con un umbral de probabilidad personalizado. Los ensambles no pueden reproducirlo, así que sus puntuaciones no serían comparables.",
+      "ensemble_trial_other_run": "Este modelo pertenece a otra ejecución.",
+      "ensemble_trial_baseline": "Los modelos de referencia (baseline) no pueden formar parte de un ensamble.",
+      "ensemble_trial_nested": "Un ensamble no puede anidarse dentro de otro.",
+      "ensemble_trial_not_succeeded": "Solo se pueden combinar modelos que se entrenaron correctamente.",
+      "ensemble_trial_no_pipeline": "Este modelo no tiene un pipeline guardado para combinar.",
+      "ensemble_too_few_models": "Selecciona al menos {{min}} modelos distintos para combinar.",
+      "ensemble_too_many_models": "Un ensamble puede combinar como máximo {{max}} modelos.",
+      "ensemble_model_not_found": "No se encontró uno de los modelos seleccionados en esta ejecución.",
+      "ensemble_member_ineligible": "{{model}}: {{reason}}",
+      "ensemble_bad_method": "El método {{method}} no es válido para {{task}}. Usa uno de: {{allowed}}.",
+      "ensemble_soft_needs_proba_one": "La votación suave necesita probabilidades de clase, y {{names}} no las ofrece. Usa votación dura.",
+      "ensemble_soft_needs_proba_other": "La votación suave necesita probabilidades de clase, y {{names}} no las ofrecen. Usa votación dura.",
+      "ensemble_bad_meta_learner": "El metamodelo {{meta_learner}} no está disponible para {{task}}. Usa uno de: {{allowed}}.",
+      "ensemble_mixed_variants": "Estos modelos se entrenaron con variantes de preprocesamiento distintas. Elige modelos de la misma variante."
+    }
   },
   "recommendations": {
     "title": "Recomendaciones",
@@ -232,7 +333,8 @@
       "Boosting": "Boosting"
     },
     "methodHint": "Bagging reduce la varianza; Boosting reduce el sesgo.",
-    "estimatorsHint": "Cantidad de estimadores base en el ensamble.",
+    "estimators": "Número de estimadores",
+    "estimatorsHint": "Cantidad de estimadores base en el ensamble (entre {{min}} y {{max}}).",
     "startBagging": "Iniciar bagging",
     "startBoosting": "Iniciar boosting",
     "noSources": "Todavía no hay pruebas con pipelines guardados; no se puede combinar ni apilar sin los modelos base en disco.",
@@ -316,6 +418,7 @@
   },
   "runPage": {
     "title": "Ejecución #{{id}}",
+    "titleNamed": "{{name}} · {{date}}",
     "loading": "Cargando ejecución…",
     "tabsAria": "Secciones de la ejecución",
     "tabs": {
@@ -514,6 +617,7 @@
     "promoteSubmit": "Promover ejecución",
     "notPromotedTitle": "Esta ejecución todavía no se promovió",
     "notPromotedBody": "La ficha del modelo necesita un pipeline guardado. Al promoverlo, el modelo entrenado se registra en el registro de pipelines del espacio de trabajo; es necesario para ver diagnósticos, desplegar y servir predicciones.",
+    "promoteViewerOnly": "Tu rol en este proyecto es de solo lectura, así que no puedes promover esta ejecución.",
     "backToRun": "Volver a la ejecución",
     "title": "Ficha del modelo",
     "subtitle": "Diagnósticos del modelo producido por la ejecución {{id}}.",
@@ -599,6 +703,15 @@
     "lookingUpPipeline": "Buscando el pipeline…",
     "notesPlaceholder": "Agrega notas sobre este candidato: qué funcionó, qué revisar, por qué lo promoverías…",
     "notesHint": "Se admite Markdown. Se guarda en la fila de la prueba.",
+    "delete": "Eliminar prueba",
+    "deleting": "Eliminando…",
+    "deleteTitle": "¿Eliminar esta prueba?",
+    "deleteConfirm": "La prueba, su modelo entrenado y sus gráficos se eliminarán de forma permanente. No se puede deshacer.",
+    "deleteBlocked": "Retira primero la promoción",
+    "deleteError": "No se pudo eliminar la prueba: {{error}}",
+    "notesUnsaved": "Hay cambios sin guardar. Pulsa Guardar para conservarlos.",
+    "notesReadOnly": "Tu rol en este proyecto es de solo lectura.",
+    "pipelineError": "No se pudo cargar el pipeline promovido: {{error}}",
     "unranked": "Sin puesto",
     "exportCardHint": "Descarga una ficha del modelo en Markdown con métricas, parámetros y la estructura del pipeline",
     "exportCard": "Exportar ficha del modelo",
@@ -699,20 +812,19 @@
   "projectRuns": {
     "title": "Ejecuciones",
     "subtitle": "Todas las ejecuciones de entrenamiento de las pipelines de este proyecto.",
+    "runId": "Ejecución {{id}}",
     "train": "Entrenar",
     "filters": {
       "status": "Estado",
       "allStatuses": "Todos los estados",
       "search": "Buscar ejecuciones",
-      "searchPlaceholder": "Pipeline o modelo"
+      "searchPlaceholder": "Pipeline, experimento o modelo"
     },
     "columns": {
       "run": "Ejecución",
       "status": "Estado",
-      "pipeline": "Pipeline",
       "bestModel": "Mejor modelo",
-      "metric": "Métrica",
-      "started": "Inicio"
+      "metric": "Métrica"
     },
     "emptyTitle": "Aún no hay ejecuciones",
     "emptyBody": "Las ejecuciones aparecen aquí cuando entrenas una pipeline. Abre Pipelines y pulsa Entrenar para lanzar la primera.",
@@ -720,5 +832,47 @@
     "noMatch": "Ninguna ejecución coincide con estos filtros.",
     "error": "No se pudieron cargar las ejecuciones.",
     "loading": "Cargando ejecuciones"
+  },
+  "failure": {
+    "failure_cancelled": {
+      "title": "La ejecución se canceló.",
+      "hint": "Inicia una nueva ejecución cuando quieras; no se guardó nada de la cancelada."
+    },
+    "failure_out_of_memory": {
+      "title": "La máquina se quedó sin memoria.",
+      "hint": "Prueba con menos algoritmos o más ligeros, un conjunto de datos más pequeño o un worker más grande."
+    },
+    "failure_timeout": {
+      "title": "El entrenamiento tardó demasiado y se detuvo.",
+      "hint": "Prueba con menos algoritmos, menos iteraciones de búsqueda o menos datos."
+    },
+    "failure_missing_dependency": {
+      "title": "Falta instalar en el servidor una librería que este modelo necesita.",
+      "hint": "Elige otro algoritmo o pide a un administrador que instale la librería."
+    },
+    "failure_bad_data": {
+      "title": "No se pudieron usar los datos tal como están.",
+      "hint": "Revisa los valores faltantes, el texto en columnas numéricas, la columna objetivo y el número de casos por clase."
+    },
+    "failure_could_not_start": {
+      "title": "No se pudo iniciar el trabajo.",
+      "hint": "Inténtalo de nuevo en un momento. Si sigue pasando, avisa a un administrador."
+    },
+    "failure_trials_failed": {
+      "title": "Modelos con error: {{failed}} de {{total}}.",
+      "hint": "Los demás modelos terminaron y se pueden usar."
+    },
+    "failure_unknown": {
+      "title": "El entrenamiento falló.",
+      "hint": "Los detalles técnicos de abajo explican qué pasó."
+    }
+  },
+  "metricNames": {
+    "accuracy": "Exactitud",
+    "recall": "Sensibilidad",
+    "prec": "Precisión",
+    "tt_sec": "Tiempo de entrenamiento (s)",
+    "silhouette": "Silueta",
+    "r2": "R²"
   }
 }

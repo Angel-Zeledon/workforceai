@@ -126,7 +126,9 @@ class TimeSeriesExperiment(SupervisedExperiment):
                 f"{sorted(setup_kwargs.keys())}. The legacy escape hatch "
                 "was removed in phase 6. Use PyCaret 3.x for the removed "
                 "options or open an issue requesting them as constructor "
-                "params."
+                "params.",
+                code="setup_kwargs_unsupported",
+                keys=sorted(setup_kwargs.keys()),
             )
 
         if self.logger is None:
@@ -367,7 +369,9 @@ class TimeSeriesExperiment(SupervisedExperiment):
             registry = self._fit_state.get("model_registry", {})
             if estimator not in registry:
                 raise ConfigurationError(
-                    f"Unknown TS model id {estimator!r}. Call `Experiment.list_models()`."
+                    f"Unknown TS model id {estimator!r}. Call `Experiment.list_models()`.",
+                    code="model_unknown",
+                    model_id=estimator,
                 )
             container = registry[estimator]
             init_kwargs = dict(container.args)
@@ -976,7 +980,9 @@ class TimeSeriesExperiment(SupervisedExperiment):
             raise ConfigurationError(
                 f"Unknown forecaster {type(base_forecaster).__name__!r} and no "
                 "custom_grid provided. Pass `custom_grid=` to tune a model not in "
-                "the engine registry."
+                "the engine registry.",
+                code="ts_forecaster_unknown",
+                forecaster=type(base_forecaster).__name__,
             )
 
         # ---- build param grid
@@ -991,7 +997,9 @@ class TimeSeriesExperiment(SupervisedExperiment):
         if not param_grid:
             raise ConfigurationError(
                 f"No tune_grid/tune_distributions for {type(base_forecaster).__name__!r} "
-                "and no custom_grid provided."
+                "and no custom_grid provided.",
+                code="ts_no_tune_grid",
+                forecaster=type(base_forecaster).__name__,
             )
 
         # ---- convert pycaret Distribution objects to sklearn-compatible
@@ -1032,7 +1040,9 @@ class TimeSeriesExperiment(SupervisedExperiment):
         if optimize_container is None:
             raise ConfigurationError(
                 f"optimize={optimize!r} not found in the metric registry. Available: "
-                f"{[getattr(c, 'display_name', None) for c in metrics_registry.values()]}"
+                f"{[getattr(c, 'display_name', None) for c in metrics_registry.values()]}",
+                code="metric_unknown",
+                metric=optimize,
             )
 
         scoring_dict = {optimize_container.id: optimize_container.scorer}

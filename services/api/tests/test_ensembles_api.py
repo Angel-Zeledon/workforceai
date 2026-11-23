@@ -234,6 +234,33 @@ def test_failed_ensemble_leaves_the_run_succeeded(client: TestClient) -> None:
     assert run["status"] == "succeeded"
 
 
+def test_coded_failure_keeps_the_ensemble_record(client: TestClient, monkeypatch) -> None:
+    """A coded engine error is merged into ``params``; ``_ensemble`` is not lost."""
+    from pycaret.core.errors import ConfigurationError
+
+    from pycaret_server.runs import orchestrator
+
+    def _boom(*_a, **_k):
+        raise ConfigurationError("bad metric", code="metric_unknown", metric="zzz")
+
+    monkeypatch.setattr(orchestrator, "_fit_experiment_from_payload", _boom)
+    headers = _headers(client)
+    run_id, ids = _fake_run(client, headers, ["lr", "nb"])
+    r = client.post(
+        f"/api/v1/runs/{run_id}/ensembles",
+        json={"kind": "blend", "trial_ids": ids},
+        headers=headers,
+    )
+    assert r.status_code == 202, r.text
+    row = _wait_trial(client, headers, run_id, r.json()["id"])
+    assert row["status"] == "failed"
+    assert row["error_code"] == "metric_unknown"
+    assert row["error_params"] == {"metric": "zzz"}
+    detail = client.get(f"/api/v1/runs/{run_id}/trials/{row['id']}", headers=headers).json()
+    assert detail["error_code"] == "metric_unknown"
+    assert "_ensemble" in detail["params"]
+
+
 # ------------------------------------------------------------- end to end
 
 
@@ -426,3 +453,38 @@ def test_submit_failure_marks_the_trial_failed_and_is_audited(
     finally:
         s.close()
     assert len(audited) == 1 and audited[0].method == "POST"
+
+
+def test_reasons_are_coded_for_the_web(client: TestClient) -> None:
+    """Every reason carries a stable code (+ params) next to the English text."""
+    headers = _headers(client)
+    run_id, (lr, ridge) = _fake_run(client, headers, ["lr", "ridge"])
+    url = f"/api/v1/runs/{run_id}/ensembles"
+
+    r = client.post(url, json={"kind": "blend", "trial_ids": [lr]}, headers=headers)
+    body = r.json()
+    assert r.status_code == 422 and body["code"] == "ensemble_request_invalid"
+    assert body["params"] == {"reason_code": "ensemble_too_few_models", "min": 2}
+
+    r = client.post(
+        url, json={"kind": "blend", "trial_ids": [lr, ridge], "method": "soft"}, headers=headers
+    )
+    p = r.json()["params"]
+    assert p["reason_code"] == "ensemble_soft_needs_proba" and p["names"] == "ridge"
+
+    clustering, ids = _fake_run(client, headers, ["kmeans", "ap"], task="clustering")
+    opts = client.get(f"/api/v1/runs/{clustering}/ensembles/options", headers=headers).json()
+    assert opts["reason_code"] == "ensemble_task_unsupported"
+    assert opts["reason_params"] == {"task": "clustering"}
+    assert {t["reason_code"] for t in opts["trials"]} == {"ensemble_task_unsupported"}
+
+
+def test_bagging_rejects_an_out_of_range_estimator_count(client: TestClient) -> None:
+    headers = _headers(client)
+    run_id, (lr,) = _fake_run(client, headers, ["lr"])
+    url = f"/api/v1/runs/{run_id}/trials/{lr}/ensemble"
+    for bad in (500, 1, "many"):
+        r = client.post(url, json={"method": "Bagging", "n_estimators": bad}, headers=headers)
+        assert r.status_code == 422, (bad, r.text)
+        assert r.json()["code"] == "n_estimators_out_of_range"
+        assert r.json()["params"] == {"min": 2, "max": 200}

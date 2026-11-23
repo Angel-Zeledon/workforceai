@@ -93,7 +93,10 @@
       "selected_other": "{{count}} algoritmos seleccionados",
       "train_one": "Entrenar {{count}} algoritmo",
       "train_other": "Entrenar {{count}} algoritmos",
-      "starting": "Iniciando…"
+      "starting": "Iniciando…",
+      "reasonNone": "Selecciona al menos un algoritmo para entrenar.",
+      "reasonSeries": "La serie es demasiado corta para esta configuración del pronóstico. Reduce el horizonte o las particiones.",
+      "reasonValidation": "Corrige la configuración de validación de arriba para continuar."
     }
   },
   "forecast": {
@@ -206,7 +209,9 @@
     "riskFlags": "Señales de riesgo",
     "suggestedConfig": "RunConfig sugerido",
     "advisoryNote": "Solo es una sugerencia: copia los valores en el asistente de abajo. Aplicarlo con un clic llegará cuando <code>RunConfig</code> sea un modelo Pydantic de primera clase (salida de MVP-1 en el ROADMAP).",
-    "meta": "{{provider}} · {{model}} · {{latency}} ms"
+    "meta": "{{provider}} · {{model}} · {{latency}} ms",
+    "hiddenSources_one": "Solo las fuentes CSV se pueden entrenar por ahora ({{count}} fuente oculta).",
+    "hiddenSources_other": "Solo las fuentes CSV se pueden entrenar por ahora ({{count}} fuentes ocultas)."
   },
   "newExperiment": {
     "crumb": "Nuevo experimento",
@@ -276,7 +281,9 @@
       "cols_one": "{{count}} col.",
       "cols_other": "{{count}} cols.",
       "exploreTitle": "Abrir el panel de EDA",
-      "explore": "Explorar →"
+      "explore": "Explorar →",
+      "hiddenSources_one": "Por ahora solo se pueden entrenar fuentes CSV ({{count}} fuente oculta).",
+      "hiddenSources_other": "Por ahora solo se pueden entrenar fuentes CSV ({{count}} fuentes ocultas)."
     },
     "config": {
       "title": "Configuración",
@@ -296,7 +303,12 @@
       "summaryTargetSource": "Se creará \"{{name}}\", un experimento de {{task}} que predice {{target}}, y luego se compararán modelos con {{dataset}}.",
       "submit": "Crear y ejecutar experimento",
       "submitting": "Creando…",
-      "schemaNotLoaded": "El esquema de setup aún no se ha cargado."
+      "schemaNotLoaded": "El esquema de setup aún no se ha cargado.",
+      "missing": "Falta: {{items}}.",
+      "needNameItem": "un nombre",
+      "needSourceItem": "una fuente de datos",
+      "needTargetItem": "la columna objetivo",
+      "viewerOnly": "Tu rol en este proyecto es de solo lectura, así que no puedes crear experimentos."
     }
   },
   "experimentDetail": {
@@ -315,7 +327,7 @@
       "comments": "Comentarios"
     },
     "runsEmptyTitle": "Aún no hay ejecuciones",
-    "runsEmptyBody": "La primera ejecución se envía al crear el experimento.",
+    "runsEmptyBody": "La primera ejecución se envía al crear el experimento. Pulsa Nueva ejecución para lanzar una.",
     "columns": {
       "plan": "Plan",
       "dataset": "Conjunto de datos",
@@ -334,10 +346,10 @@
       "description": "Envía otra ejecución de \"{{name}}\".",
       "planLabel": "Plan",
       "plans": {
-        "compare": "compare — ranking",
-        "create": "create — entrenar un modelo",
-        "search": "search — preprocesamiento × modelos",
-        "setup": "setup — solo preprocesamiento"
+        "compare": "Comparar modelos (ranking)",
+        "create": "Entrenar un modelo",
+        "search": "Buscar preprocesamiento × modelos",
+        "setup": "Solo preprocesamiento"
       },
       "modelLabel": "Modelo",
       "modelOption": "{{id}} — {{name}}",
@@ -350,7 +362,23 @@
       "uploadOne": "Subir uno →",
       "defaultsHint": "Por defecto usa la misma fuente que la ejecución anterior.",
       "submit": "Enviar ejecución",
-      "submitting": "Enviando…"
+      "submitting": "Enviando…",
+      "planShort": {
+        "compare": "Comparar modelos",
+        "create": "Entrenar un modelo",
+        "search": "Búsqueda de preprocesamiento",
+        "setup": "Solo preprocesamiento"
+      },
+      "hiddenSources_one": "Por ahora solo se pueden entrenar fuentes CSV ({{count}} fuente oculta)",
+      "hiddenSources_other": "Por ahora solo se pueden entrenar fuentes CSV ({{count}} fuentes ocultas)"
+    },
+    "delete": {
+      "action": "Eliminar experimento",
+      "title": "¿Eliminar este experimento?",
+      "body": "\"{{name}}\" y todas sus ejecuciones, pruebas y comentarios se eliminarán de forma permanente. No se puede deshacer.",
+      "typeToConfirm": "Escribe {{name}} para confirmar",
+      "confirm": "Eliminar experimento",
+      "deleting": "Eliminando…"
     }
   },
   "configForm": {
@@ -403,6 +431,15 @@
     "others": {
       "title": "Otras opciones",
       "hint": "Respaldo basado en el esquema: vienen del motor pero aún no tienen un control propio."
+    },
+    "paramLabels": {
+      "target": "Columna objetivo",
+      "preprocess": "Preprocesar los datos",
+      "n_jobs": "Trabajos en paralelo",
+      "log_experiment": "Registrar eventos del motor",
+      "verbose": "Salida detallada",
+      "fh": "Horizonte de pronóstico",
+      "seasonal_period": "Período estacional"
     }
   }
 }

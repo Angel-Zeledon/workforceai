@@ -6,10 +6,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 vi.mock('@/api/endpoints', () => ({
   runsApi: { get: vi.fn(), promote: vi.fn() },
   plotsApi: { registry: vi.fn(), forRun: vi.fn() },
+  projectMembersApi: { access: vi.fn() },
 }));
 vi.mock('@/components/PlotlyFigure', () => ({ PlotlyFigure: () => null }));
 
-import { plotsApi, runsApi } from '@/api/endpoints';
+import { plotsApi, projectMembersApi, runsApi } from '@/api/endpoints';
 import { ModelCard } from './ModelCard';
 
 function renderCard() {
@@ -63,5 +64,34 @@ describe('ModelCard KPI strip', () => {
     expect(await screen.findByText(/Diagnostics for the model produced/)).toBeInTheDocument();
     expect(screen.getByText(/No metric summary yet/)).toBeInTheDocument();
     expect(screen.queryByText('0.9500')).not.toBeInTheDocument();
+  });
+});
+
+describe('ModelCard promote', () => {
+  const unpromoted = {
+    id: 'r1',
+    project_id: 'p1',
+    status: 'succeeded',
+    snapshot: { task: 'classification' },
+    leaderboard: [{ Model: 'dummy', Baseline: true, Accuracy: 0.95 }],
+  } as never;
+
+  beforeEach(() => {
+    vi.mocked(plotsApi.registry).mockResolvedValue({ tasks: { classification: ['confusion_matrix'] } } as never);
+    vi.mocked(runsApi.get).mockResolvedValue(unpromoted);
+    vi.mocked(plotsApi.forRun).mockRejectedValue(new Error('run is not yet promoted'));
+  });
+
+  it('offers Promote to editors', async () => {
+    vi.mocked(projectMembersApi.access).mockResolvedValue({ can_edit: true, can_manage: false } as never);
+    renderCard();
+    expect(await screen.findByRole('button', { name: 'Promote this run' })).toBeInTheDocument();
+  });
+
+  it('hides Promote from viewers and explains why', async () => {
+    vi.mocked(projectMembersApi.access).mockResolvedValue({ can_edit: false, can_manage: false } as never);
+    renderCard();
+    expect(await screen.findByText(/read-only/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Promote this run' })).not.toBeInTheDocument();
   });
 });
