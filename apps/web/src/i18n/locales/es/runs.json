@@ -604,7 +604,8 @@
     "plotLabel": "{{side}} · {{model}}",
     "rank": "Puesto #{{rank}}",
     "rankBest": "Puesto #{{rank}} · Mejor",
-    "open": "Abrir →"
+    "open": "Abrir →",
+    "sameModel": "Elegiste el mismo modelo en los dos lados. Elige un modelo distinto en una de las listas para compararlos."
   },
   "plotTitles": {
     "confusion_matrix": "Matriz de confusión",
@@ -656,7 +657,8 @@
     "title": "Ficha del modelo",
     "subtitle": "Diagnósticos del modelo producido por la ejecución {{id}}.",
     "loadingRun": "Cargando los detalles de la ejecución…",
-    "noPlots": "Todavía no hay gráficos de diagnóstico para el tipo de tarea \"{{task}}\"."
+    "noPlots": "Todavía no hay gráficos de diagnóstico para el tipo de tarea \"{{task}}\".",
+    "nameCount": "{{count}} de {{max}} caracteres"
   },
   "trialDetail": {
     "context": {

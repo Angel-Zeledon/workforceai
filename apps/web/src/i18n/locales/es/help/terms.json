@@ -2,5 +2,104 @@
   "psi": {
     "title": "PSI (índice de estabilidad de población)",
     "body": "Cuánto difieren los datos nuevos de los datos con los que se entrenó el modelo. Cerca de 0 es que son iguales; 0,2 o más suele indicar que cambiaron lo suficiente como para revisarlo."
+  },
+  "accuracy": {
+    "title": "Exactitud (accuracy)",
+    "body": "De cada 100 predicciones, cuántas acertó. Es fácil de leer, pero engaña cuando una respuesta es mucho menos frecuente que la otra.",
+    "example": "Más alto es mejor. 0,92 significa 92 aciertos de cada 100."
+  },
+  "auc": {
+    "title": "AUC",
+    "body": "Qué tan bien el modelo pone los casos positivos por encima de los negativos, sin importar el umbral que elijas. 0,5 es como lanzar una moneda y 1,0 es perfecto.",
+    "example": "Más alto es mejor."
+  },
+  "recall": {
+    "title": "Recall (sensibilidad)",
+    "body": "De todos los casos que realmente eran positivos, cuántos encontró el modelo. Mírala cuando dejar pasar un caso sale caro.",
+    "example": "Más alto es mejor."
+  },
+  "precision": {
+    "title": "Precisión (precision)",
+    "body": "De los casos que el modelo marcó como positivos, cuántos lo eran de verdad. Mírala cuando una falsa alarma sale cara.",
+    "example": "Más alto es mejor."
+  },
+  "f1": {
+    "title": "F1",
+    "body": "Un solo número que equilibra precisión y recall. Baja si cualquiera de los dos es malo, por eso sirve con clases desiguales.",
+    "example": "Más alto es mejor, de 0 a 1."
+  },
+  "kappa": {
+    "title": "Kappa",
+    "body": "Cuánto mejor es el modelo que adivinar al azar, según qué tan frecuente es cada respuesta. 0 es igual que el azar y 1 es perfecto.",
+    "example": "Más alto es mejor."
+  },
+  "mcc": {
+    "title": "MCC",
+    "body": "Una nota equilibrada para clasificación que sigue siendo fiable aunque una clase sea rara. Va de -1 a 1; 0 es azar.",
+    "example": "Más alto es mejor."
+  },
+  "log_loss": {
+    "title": "Log loss (pérdida logarítmica)",
+    "body": "Castiga al modelo cuando se equivoca estando muy seguro. Decir 95 % y fallar cuesta mucho más que decir 55 % y fallar.",
+    "example": "Más bajo es mejor."
+  },
+  "mae": {
+    "title": "MAE (error absoluto medio)",
+    "body": "En promedio, cuánto se aleja la predicción del valor real, en las mismas unidades de tu objetivo. 12 significa unos 12 de diferencia.",
+    "example": "Más bajo es mejor."
+  },
+  "mse": {
+    "title": "MSE (error cuadrático medio)",
+    "body": "El promedio de los errores al cuadrado, así que los fallos grandes pesan mucho más que los pequeños. Es difícil de leer directamente; úsalo para comparar modelos.",
+    "example": "Más bajo es mejor."
+  },
+  "rmse": {
+    "title": "RMSE (raíz del error cuadrático medio)",
+    "body": "Parecido al MAE, pero los fallos grandes pesan más. Está en las mismas unidades de tu objetivo, así que es fácil de explicar.",
+    "example": "Más bajo es mejor."
+  },
+  "r2": {
+    "title": "R2",
+    "body": "La parte de las subidas y bajadas de tu objetivo que el modelo explica. 1,0 lo explica todo y 0 no mejora a predecir siempre el promedio.",
+    "example": "Más alto es mejor. Puede ser negativo si el modelo es malo."
+  },
+  "rmsle": {
+    "title": "RMSLE",
+    "body": "Error medido en escala logarítmica: le importan los fallos en porcentaje y no en cifras absolutas. Sirve cuando los valores van de muy pequeños a muy grandes, como los precios.",
+    "example": "Más bajo es mejor. Requiere valores no negativos."
+  },
+  "mape": {
+    "title": "MAPE",
+    "body": "El error promedio como porcentaje del valor real. 8 % significa que las predicciones se desvían un 8 % en promedio. Engaña cuando los valores reales están cerca de cero.",
+    "example": "Más bajo es mejor."
+  },
+  "smape": {
+    "title": "SMAPE",
+    "body": "Un error porcentual que trata igual los pronósticos que se pasan y los que se quedan cortos, y maneja mejor valores cercanos a cero.",
+    "example": "Más bajo es mejor."
+  },
+  "mase": {
+    "title": "MASE",
+    "body": "El error del pronóstico comparado con una predicción simple de \"igual que el período anterior\". Menos de 1 significa que el modelo la supera; más de 1, que le va peor.",
+    "example": "Más bajo es mejor."
+  },
+  "silhouette": {
+    "title": "Silhouette (silueta)",
+    "body": "Qué tan bien encaja cada punto en su propio grupo frente al grupo más cercano. Va de -1 a 1; cerca de 1 son grupos ordenados y bien separados.",
+    "example": "Más alto es mejor."
+  },
+  "calinski_harabasz": {
+    "title": "Calinski-Harabasz",
+    "body": "Compara qué tan separados están los grupos con qué tan compacto es cada uno. Un valor mayor significa grupos más compactos y mejor separados.",
+    "example": "Más alto es mejor. Compáralo solo entre ejecuciones con los mismos datos."
+  },
+  "davies_bouldin": {
+    "title": "Davies-Bouldin",
+    "body": "Cuánto se solapan los grupos en promedio. Un valor bajo significa grupos compactos y lejos unos de otros.",
+    "example": "Más bajo es mejor. 0 es lo mejor posible."
+  },
+  "shap": {
+    "title": "Valores SHAP",
+    "body": "Para cada predicción, cuánto empujó cada columna la respuesta hacia arriba o hacia abajo. Muestra qué columnas mueven al modelo, no que sean la causa del resultado."
   }
 }

@@ -604,7 +604,8 @@
     "plotLabel": "{{side}} · {{model}}",
     "rank": "Rank #{{rank}}",
     "rankBest": "Rank #{{rank}} · Best",
-    "open": "Open →"
+    "open": "Open →",
+    "sameModel": "You picked the same model on both sides. Choose a different model in one of the lists to compare them."
   },
   "plotTitles": {
     "confusion_matrix": "Confusion matrix",
@@ -656,7 +657,8 @@
     "title": "Model card",
     "subtitle": "Diagnostics for the model produced by run {{id}}.",
     "loadingRun": "Loading run details…",
-    "noPlots": "No diagnostic plots available yet for task type \"{{task}}\"."
+    "noPlots": "No diagnostic plots available yet for task type \"{{task}}\".",
+    "nameCount": "{{count}} of {{max}} characters"
   },
   "trialDetail": {
     "context": {

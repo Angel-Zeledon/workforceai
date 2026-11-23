@@ -32,6 +32,7 @@ import { statusLabel } from '@/components/deploy/deploymentStatus';
 import { formatDateTime, formatDecimal } from '@/i18n/format';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { StatusChip, type ChipTone } from '@/components/deploy/StatusChip';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 // Mirrors services/api/pycaret_server/api/deployments.py:_SLUG_RE.
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
@@ -318,7 +319,7 @@ export function RegisteredModelDetail() {
 
       <section>
         <h2 className="h-section mb-3">
-          {t('modelDetail.versionsTitle', { n: versions.data?.length ?? 0 })}
+          <WithHelp id="runs.versions">{t('modelDetail.versionsTitle', { n: versions.data?.length ?? 0 })}</WithHelp>
         </h2>
         {versions.isLoading && (
           <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>

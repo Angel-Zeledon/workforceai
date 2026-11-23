@@ -31,6 +31,8 @@ import { CombineDialog, EnsembleActionBar, EnsembleDialog } from '@/components/e
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { MetricHelp } from '@/components/MetricHelp';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { Checkbox } from '@/components/ui/Checkbox';
 import {
   formatBytes,
@@ -247,6 +249,7 @@ export function RunLeaderboard({
             <div className="min-w-0">
               <div className="inline-flex items-center gap-1.5 text-[12px] font-medium text-accent-700 dark:text-accent-300">
                 <Trophy className="h-4 w-4" /> {t('runResults.bestModel')}
+                <HelpTip id="runs.bestModel" />
               </div>
               <h2 className="mt-1 truncate text-lg font-semibold text-ink-900 dark:text-ink-50">
                 {nameOf(best)}
@@ -256,7 +259,10 @@ export function RunLeaderboard({
                   .slice(0, MAX_BEST_METRICS)
                   .map(([k, v]) => (
                     <div key={k}>
-                      <dt className="text-[11px] text-ink-500 dark:text-ink-400">{metricName(k)}</dt>
+                      <dt className="inline-flex items-center gap-1 text-[11px] text-ink-500 dark:text-ink-400">
+                        {metricName(k)}
+                        <MetricHelp metric={k} />
+                      </dt>
                       <dd className="font-mono text-[15px] tabular-nums text-ink-900 dark:text-ink-50">
                         {formatMetric(v)}
                       </dd>
@@ -273,13 +279,19 @@ export function RunLeaderboard({
                   </div>
                 )}
                 <div>
-                  <dt className="text-[11px] text-ink-500 dark:text-ink-400">{t('runResults.trainingTime')}</dt>
+                  <dt className="inline-flex items-center gap-1 text-[11px] text-ink-500 dark:text-ink-400">
+                    {t('runResults.trainingTime')}
+                    <HelpTip id="runs.trainingTime" />
+                  </dt>
                   <dd className="font-mono text-[15px] tabular-nums">
                     {formatDuration(best.duration_ms)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] text-ink-500 dark:text-ink-400">{t('runResults.modelSize')}</dt>
+                  <dt className="inline-flex items-center gap-1 text-[11px] text-ink-500 dark:text-ink-400">
+                    {t('runResults.modelSize')}
+                    <HelpTip id="runs.modelSize" />
+                  </dt>
                   <dd className="font-mono text-[15px] tabular-nums">
                     {formatBytes(best.size_bytes)}
                   </dd>
@@ -316,7 +328,7 @@ export function RunLeaderboard({
       <div className="space-y-3">
         {ens && ens.trials.filter((t) => t.eligible).length >= ens.min_members ? (
           <p className="text-[12.5px] text-ink-500 dark:text-ink-400">
-            {t('runResults.pickHint', { min: ens.min_members, max: ens.max_members })}
+            {t('runResults.pickHint', { min: ens.min_members, max: ens.max_members })} <HelpTip id="runs.pickModels" />
           </p>
         ) : r.status === 'succeeded' && ensembleOptions.data?.reason ? (
           <p className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-500 dark:text-ink-400">
@@ -332,7 +344,10 @@ export function RunLeaderboard({
         <Card
           header={
             <>
-              <span>{t('runResults.allModels')}</span>
+              <span className="inline-flex items-center gap-1.5">
+                {t('runResults.allModels')}
+                <HelpTip id="runs.leaderboard" />
+              </span>
               <span className="text-[12px] font-normal text-ink-500 dark:text-ink-400">
                 {failedCount
                   ? t('runResults.trainedFailed', { count: items.length, failed: failedCount })
@@ -357,22 +372,33 @@ export function RunLeaderboard({
                   <th className={th}>{t('runResults.model')}</th>
                   {metricKeys.map((k) => (
                     <th key={k} className={`${th} text-right`} aria-sort={ariaSort(k)}>
-                      <button type="button" onClick={() => toggleSort(k)} className={sortBtn}>
-                        {metricName(k)} {sortIcon(k)}
-                      </button>
+                      <span className="inline-flex items-center gap-1">
+                        <button type="button" onClick={() => toggleSort(k)} className={sortBtn}>
+                          {metricName(k)} {sortIcon(k)}
+                        </button>
+                        <MetricHelp metric={k} />
+                      </span>
                     </th>
                   ))}
                   <th className={`${th} text-right`} aria-sort={ariaSort('__time')}>
-                    <button type="button" onClick={() => toggleSort('__time')} className={sortBtn}>
-                      {t('runResults.trainingTime')} {sortIcon('__time')}
-                    </button>
+                    <span className="inline-flex items-center gap-1">
+                      <button type="button" onClick={() => toggleSort('__time')} className={sortBtn}>
+                        {t('runResults.trainingTime')} {sortIcon('__time')}
+                      </button>
+                      <HelpTip id="runs.trainingTime" />
+                    </span>
                   </th>
                   <th className={`${th} text-right`} aria-sort={ariaSort('__size')}>
-                    <button type="button" onClick={() => toggleSort('__size')} className={sortBtn}>
-                      {t('runResults.size')} {sortIcon('__size')}
-                    </button>
+                    <span className="inline-flex items-center gap-1">
+                      <button type="button" onClick={() => toggleSort('__size')} className={sortBtn}>
+                        {t('runResults.size')} {sortIcon('__size')}
+                      </button>
+                      <HelpTip id="runs.modelSize" />
+                    </span>
                   </th>
-                  <th className={th}>{t('fields.status', { ns: 'common' })}</th>
+                  <th className={th}>
+                    <WithHelp id="runs.trialStatus">{t('fields.status', { ns: 'common' })}</WithHelp>
+                  </th>
                 </tr>
               </thead>
               <tbody>

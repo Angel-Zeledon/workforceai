@@ -28,6 +28,8 @@ import type { PlotEnvelope, PlotRegistry } from '../api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { formatFixed, formatInteger } from '@/i18n/format';
 import { plotTitleKey } from './plotTitles';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { MetricHelp } from '@/components/MetricHelp';
 
 type Tab = 'diagnostics' | 'explainability' | 'curves' | 'raw';
 
@@ -136,8 +138,9 @@ function KpiStrip({ leaderboard }: { leaderboard: unknown }) {
     >
       {tiles.map((tile) => (
         <div key={tile.label} className="bg-white dark:bg-ink-900 px-4 py-3">
-          <div className="text-xs font-medium text-ink-500 dark:text-ink-400 uppercase tracking-wider">
+          <div className="inline-flex items-center gap-1 text-xs font-medium text-ink-500 dark:text-ink-400 uppercase tracking-wider">
             {tile.label}
+            <MetricHelp metric={tile.label} />
           </div>
           <div className="mt-1 text-2xl font-semibold text-ink-900 dark:text-ink-50 tabular-nums">
             {tile.value}
@@ -210,7 +213,13 @@ function PromoteDialog({
             placeholder={t('modelCard.pipelineNamePlaceholder')}
             autoFocus
             required
+            maxLength={128}
           />
+          {name.length >= 100 && (
+            <p className="mt-1 text-[12px] text-ink-500 dark:text-ink-400">
+              {t('modelCard.nameCount', { count: name.length, max: 128 })}
+            </p>
+          )}
         </div>
         <div>
           <label className="field" htmlFor="promote-desc">
@@ -264,8 +273,9 @@ function NoPipelineEmptyState({
           <path d="M12 2v6 M5 9l7-7 7 7 M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
         </svg>
       </div>
-      <h3 className="text-base font-semibold text-ink-900 dark:text-ink-50">
+      <h3 className="inline-flex items-center gap-1.5 text-base font-semibold text-ink-900 dark:text-ink-50">
         {t('modelCard.notPromotedTitle')}
+        <HelpTip id="runs.promote" />
       </h3>
       <p className="mt-2 text-sm text-ink-500 dark:text-ink-400 max-w-xl mx-auto">{t('modelCard.notPromotedBody')}</p>
       {!canPromote && (
@@ -465,7 +475,7 @@ export function ModelCard() {
   return (
     <div className="space-y-8">
       <PageHeader
-        title={t('modelCard.title')}
+        title={<WithHelp id="runs.modelCard">{t('modelCard.title')}</WithHelp>}
         meta={
           run.data?.status === 'succeeded'
             ? t('modelCard.subtitle', { id: runId.slice(0, 8) })

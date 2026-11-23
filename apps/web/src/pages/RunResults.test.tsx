@@ -211,9 +211,9 @@ describe('<RunLeaderboard>', () => {
     await userEvent.click(screen.getByRole('button', { name: /^R2/ }));
     expect(rowNames().map((n) => n.trim())).toEqual(['slow', 'unknown', 'fast']);
 
-    await userEvent.click(screen.getByRole('button', { name: /training time/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^training time/i }));
     expect(rowNames().map((n) => n.trim())).toEqual(['fast', 'slow', 'unknown']);
-    await userEvent.click(screen.getByRole('button', { name: /training time/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^training time/i }));
     expect(rowNames().map((n) => n.trim())).toEqual(['slow', 'fast', 'unknown']);
   });
 
