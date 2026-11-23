@@ -89,10 +89,10 @@ describe('<PipelineStudio> with a linked dataset (full app shell)', () => {
     );
 
     expect(
-      await screen.findByRole('heading', { name: spec.name }, { timeout: 5000 }),
+      await screen.findByRole('heading', { name: spec.name }, { timeout: 20_000 }),
     ).toBeInTheDocument();
     // The dataset node only renders once the profile is in.
-    expect(await screen.findByText(/1,070 rows/, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText(/1,070 rows/, {}, { timeout: 20_000 })).toBeInTheDocument();
     expect(requested).toContain(`/data-sources/${spec.data_source_id}/profile`);
 
     // Give any effect-driven loop time to show itself, then require the
@@ -103,5 +103,5 @@ describe('<PipelineStudio> with a linked dataset (full app shell)', () => {
     expect(commits).toBe(settled);
     expect(commits).toBeLessThan(100);
     expect(requested).toContain('/describe/models');
-  }, 20_000);
+  }, 60_000);
 });

@@ -24,7 +24,6 @@ import {
   normalizeParams,
   paramErrors,
   pruneIncompatible,
-  selectedKinds,
   stepBlockFor,
   stepsWithDraft,
   withDtypeBlocks,
@@ -85,7 +84,10 @@ export function StepEditor({
   const uid = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const rootRef = useRef<HTMLElement>(null);
-  const [leftOut, setLeftOut] = useState<string[]>([]);
+  /** The columns the user chose, kept while an operation cannot use them all,
+   *  so trying another one and coming back loses nothing. */
+  const [wanted, setWanted] = useState<string[]>(draft.columns);
+  const leftOut = wanted.filter((c) => !draft.columns.includes(c));
   const [rejected, setRejected] = useState(false);
   const index = steps.findIndex((s) => s.id === step.id);
 
@@ -104,14 +106,13 @@ export function StepEditor({
     () => withDtypeBlocks(columns, card, draft.params),
     [columns, card, draft.params],
   );
-  const kinds = [...selectedKinds(columns, draft.columns)];
   const errors = paramErrors(card, draft.params);
   const dirty = JSON.stringify(step) !== JSON.stringify(draft);
   const onTarget = ctx.isForecast && draft.columns.length === 1 && draft.columns[0] === ctx.target;
 
   // What the step can become: anything that works on at least one of its columns.
   const operations = useMemo<SelectableOperation[]>(() => {
-    const selected = columns.filter((c) => draft.columns.includes(c.name) && !c.block);
+    const selected = columns.filter((c) => wanted.includes(c.name) && !c.block);
     return catalog.flatMap((c) =>
       operationVariants(c).flatMap((preset) => {
         const params = { ...defaultParams(c), ...preset };
@@ -134,31 +135,32 @@ export function StepEditor({
         ];
       }),
     );
-  }, [catalog, columns, draft.columns, ctx, onTarget]);
+  }, [catalog, columns, wanted, ctx, onTarget]);
 
   function changeOperation(type: string, preset: Record<string, unknown>) {
     const next = catalogById.get(type);
     if (!next) return;
     let params = { ...defaultParams(next), ...preset };
     if (type === step.type && opKey(step) === opKey({ type, params: preset })) params = { ...step.params };
-    const kept = pruneIncompatible(next, draft.columns, columns, params);
+    const kept = pruneIncompatible(next, wanted, columns, params);
     if (type === 'rename_columns') {
-      params.mapping = Object.fromEntries(kept.map((c) => [c, c]));
+      const mapping = (params.mapping ?? {}) as Record<string, unknown>;
+      params.mapping = Object.fromEntries(kept.map((c) => [c, mapping[c] ?? c]));
     }
-    setLeftOut(draft.columns.filter((c) => !kept.includes(c)));
     setRejected(false);
     onDraft({ ...draft, type, params, columns: kept });
   }
 
   function changeParams(params: Record<string, unknown>) {
-    const kept = pruneIncompatible(card, draft.columns, columns, params);
-    setLeftOut(draft.columns.filter((c) => !kept.includes(c)));
+    const kept = pruneIncompatible(card, wanted, columns, params);
     setRejected(false);
     onDraft({ ...draft, params, columns: kept });
   }
 
   function changeColumns(next: string[]) {
-    setLeftOut([]);
+    // Ticking one column does not forget the ones left out; "none" does.
+    setWanted((w) => [...w.filter((c) => next.includes(c) || leftOut.includes(c)), ...next.filter((c) => !w.includes(c))]);
+    if (next.length === 0) setWanted([]);
     setRejected(false);
     const params =
       draft.type === 'rename_columns'
@@ -172,7 +174,7 @@ export function StepEditor({
     onDraft({ ...draft, columns: next, params });
   }
 
-  const stored = { ...draft, params: normalizeParams(card, draft.params, kinds) };
+  const stored = { ...draft, params: normalizeParams(card, draft.params) };
   const blockedReason = problem ?? (rejected ? t('stepEditor.previewInvalid') : null);
 
   return (

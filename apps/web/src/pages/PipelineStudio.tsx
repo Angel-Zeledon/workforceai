@@ -15,9 +15,16 @@
  */
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { MessageSquare } from 'lucide-react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { validationErrorText } from '@/api/errors';
 import {
@@ -46,9 +53,11 @@ import {
   boardRows,
   isAcrossColumns,
   newColumnsKey,
+  replaceStep,
   stepProblems,
 } from '@/components/columnBoard.helpers';
 import { CommentsPanel } from '@/components/CommentsPanel';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DatasetStrip } from '@/components/DatasetStrip';
 import { Dialog } from '@/components/Dialog';
 import { likelyDateColumns } from '@/components/ForecastSettings.helpers';
@@ -73,7 +82,7 @@ import {
 import { StepEditor } from '@/components/StepEditor';
 import { StepList } from '@/components/StepList';
 import type { PreviewFn } from '@/components/StepPreview';
-import { normalizeParams, stepsWithDraft, type WizardContext } from '@/components/stepWizard.helpers';
+import { normalizeParams, type WizardContext } from '@/components/stepWizard.helpers';
 import { TrainingChip } from '@/components/TrainingChip';
 import { TrainingOverlay } from '@/components/TrainingOverlay';
 import { UndoToast } from '@/components/UndoToast';
@@ -82,6 +91,7 @@ import { useProblemText } from '@/components/useProblemText';
 import { useShellTop } from '@/components/useShellTop';
 import { groupColumnCandidates } from '@/components/ValidationSettings.helpers';
 import { PageHeader, type HeaderAction } from '@/components/ui/PageHeader';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { displayExperimentName } from '@/nav/routes';
 
@@ -89,10 +99,38 @@ function normalizeModelSelection(sel: ModelSelection | undefined): ModelSelectio
   return { mode: 'single', ...(sel ?? {}) };
 }
 
+/**
+ * Versions replaced by a save in this tab (old id -> new id, per query client). History entries
+ * made before the save still point at the old version: going Back to one must
+ * land on the newest, or the saved work would look gone. Opening an old
+ * version on purpose (version picker, a link) takes it out again.
+ */
+const supersededByClient = new WeakMap<QueryClient, Map<string, string>>();
+
+function supersededOf(qc: QueryClient): Map<string, string> {
+  let map = supersededByClient.get(qc);
+  if (!map) supersededByClient.set(qc, (map = new Map()));
+  return map;
+}
+
+function newestOf(supersededBy: Map<string, string>, id: string): string {
+  const seen = new Set<string>();
+  let current = id;
+  while (supersededBy.has(current) && !seen.has(current)) {
+    seen.add(current);
+    current = supersededBy.get(current)!;
+  }
+  return current;
+}
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function PipelineStudio() {
-  const { wsId = '', projectId = '', specId = '' } = useParams<{
+  const {
+    wsId = '',
+    projectId = '',
+    specId: routeSpecId = '',
+  } = useParams<{
     wsId: string;
     projectId: string;
     specId: string;
@@ -103,6 +141,15 @@ export function PipelineStudio() {
   const { search } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const qc = useQueryClient();
+  const navigationType = useNavigationType();
+  const supersededBy = supersededOf(qc);
+  // Resolved while rendering, so an outdated version is never loaded.
+  const specId = navigationType === 'PUSH' ? routeSpecId : newestOf(supersededBy, routeSpecId);
+  useEffect(() => {
+    if (navigationType === 'PUSH') supersededBy.delete(routeSpecId);
+  }, [navigationType, routeSpecId, supersededBy]);
+  const editorPath = (id: string) =>
+    `/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${id}`;
   const wide = useMediaQuery('(min-width: 1280px)', true);
 
   const spec = useQuery({
@@ -183,6 +230,8 @@ export function PipelineStudio() {
    *  moves to a new version of the same family (keep the run state); opening
    *  a different pipeline in the same mounted page must drop it. */
   const runStateFamilyId = useRef<string | null>(null);
+  /** Step open in the editor on the previous render. */
+  const lastEditing = useRef<string | null>(null);
   /** A save is moving to its new version: unfinished drafts stay. */
   const keepDrafts = useRef(false);
 
@@ -199,6 +248,9 @@ export function PipelineStudio() {
       setModelSelection(normalizeModelSelection(spec.data.model_selection));
       const keep = keepDrafts.current;
       keepDrafts.current = false;
+      // Another version: what was being edited belongs to the old one and must
+      // not be settled into this one.
+      if (!keep) lastEditing.current = null;
       setDrafts((d) =>
         keep
           ? Object.fromEntries(
@@ -214,6 +266,8 @@ export function PipelineStudio() {
       setLoadedForSpecId(spec.data.id);
     }
   }, [spec.data, loadedForSpecId]);
+  /** False between a version arriving and its steps being in the editor. */
+  const loaded = !!spec.data && loadedForSpecId === spec.data.id;
 
   const target = experiment.data?.target ?? null;
   // Time series: the target (the series itself) stays pickable, because
@@ -288,12 +342,22 @@ export function PipelineStudio() {
     setSteps(next);
     setValidation(null);
     // A draft of a step that just changed elsewhere would undo that change.
+    // ...except turning it on / off or its columns changing, which merge.
     setDrafts((d) =>
       Object.fromEntries(
-        Object.entries(d).filter(([id]) => {
+        Object.entries(d).flatMap(([id, draft]) => {
           const before = steps.find((s) => s.id === id);
           const after = next.find((s) => s.id === id);
-          return after && same(before, after);
+          if (!before || !after) return [];
+          if (same(before, after)) return [[id, draft]];
+          if (!same({ ...before, enabled: after.enabled, columns: after.columns }, after)) return [];
+          const gone = before.columns.filter((c) => !after.columns.includes(c));
+          const added = after.columns.filter((c) => !before.columns.includes(c));
+          const columns = [
+            ...draft.columns.filter((c) => !gone.includes(c) && !added.includes(c)),
+            ...added,
+          ];
+          return [[id, { ...draft, enabled: after.enabled, columns }]];
         }),
       ),
     );
@@ -301,16 +365,12 @@ export function PipelineStudio() {
 
   /** The draft as it would be stored. */
   function stored(draft: PipelineSpecStep): PipelineSpecStep {
-    const kinds = profileColumns.filter((c) => draft.columns.includes(c.name)).map((c) => c.kind);
-    return {
-      ...draft,
-      params: normalizeParams(catalogById.get(draft.type), draft.params, kinds),
-    };
+    return { ...draft, params: normalizeParams(catalogById.get(draft.type), draft.params) };
   }
 
   const problemOf = (draft: PipelineSpecStep) =>
     stepProblems(
-      stepsWithDraft(steps, { ...draft, enabled: true }, draft.id),
+      replaceStep(steps, { ...stored(draft), enabled: true }),
       profileColumns,
       catalogById,
       ctx,
@@ -320,7 +380,7 @@ export function PipelineStudio() {
   const effectiveSteps = useMemo(
     () =>
       Object.values(drafts).reduce(
-        (all, draft) => (problemOf(draft) ? all : stepsWithDraft(all, stored(draft), draft.id)),
+        (all, draft) => (problemOf(draft) ? all : replaceStep(all, stored(draft))),
         steps,
       ),
     // `problemOf` / `stored` only read what is listed here.
@@ -351,10 +411,7 @@ export function PipelineStudio() {
     if (!draft || index < 0 || problemOf(draft)) return;
     const next = stored(draft);
     if (!same(next, steps[index])) {
-      changeSteps(
-        stepsWithDraft(steps, next, id),
-        t('undo.stepSaved', { index: index + 1 }),
-      );
+      changeSteps(replaceStep(steps, next), t('undo.stepSaved', { index: index + 1 }));
     }
     dropDraft(id);
   }
@@ -363,12 +420,13 @@ export function PipelineStudio() {
   // part) keeps what was done to it.
   const settle = useRef(settleDraft);
   settle.current = settleDraft;
-  const lastEditing = useRef<string | null>(null);
   useEffect(() => {
+    // Wait until the steps on screen are the ones of this version.
+    if (!loaded) return;
     const previous = lastEditing.current;
     lastEditing.current = editingId;
     if (previous && previous !== editingId) settle.current(previous);
-  }, [editingId]);
+  }, [editingId, loaded]);
 
   function handleDeleteStep(stepId: string) {
     const index = steps.findIndex((s) => s.id === stepId);
@@ -487,6 +545,20 @@ export function PipelineStudio() {
     );
   }, [effectiveSteps, modelSelection, spec.data, loadedForSpecId]);
 
+  // History entries of versions this tab saved over are this same page.
+  const samePage = (path: string) =>
+    [...supersededBy].flat().some(
+      (id) =>
+        path === editorPath(id) && newestOf(supersededBy, id) === newestOf(supersededBy, specId),
+    );
+  const guard = useLeaveGuard(dirty || unfinished.size > 0, samePage);
+  // Back landed on an entry of a replaced version: same page, newest version.
+  const { bypass } = guard;
+  const newestPath = editorPath(specId);
+  useEffect(() => {
+    if (specId !== routeSpecId) bypass(() => nav(`${newestPath}${search}`, { replace: true }));
+  }, [specId, routeSpecId, newestPath, search, nav, bypass]);
+
   const searchRef = useRef(search);
   searchRef.current = search;
   const save = useMutation({
@@ -498,11 +570,14 @@ export function PipelineStudio() {
       }),
     onSuccess: (updated) => {
       keepDrafts.current = true;
+      if (updated.id !== specId) supersededBy.set(specId, updated.id);
+      // Already in the cache: the editor stays on screen (scroll, search,
+      // ticked rows) instead of loading the version it has just sent.
+      qc.setQueryData(['pipeline-specs', updated.id], updated);
       qc.invalidateQueries({ queryKey: ['pipeline-specs'] });
       // Same part, same open step, on the new version.
-      nav(
-        `/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${updated.id}${searchRef.current}`,
-        { replace: true },
+      guard.bypass(() =>
+        nav(`${editorPath(updated.id)}${searchRef.current}`, { replace: true }),
       );
     },
   });
@@ -661,9 +736,7 @@ export function PipelineStudio() {
                   className="input !w-auto !py-1 text-xs"
                   value={spec.data.id}
                   onChange={(e) => {
-                    nav(
-                      `/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${e.target.value}`,
-                    );
+                    nav(editorPath(e.target.value));
                   }}
                 >
                   {versions.data.map((v) => (
@@ -992,6 +1065,15 @@ export function PipelineStudio() {
           onDismiss={() => setUndo(null)}
         />
       )}
+
+      <ConfirmDialog
+        open={guard.asking}
+        title={t('leave.title')}
+        body={t('leave.body')}
+        confirmLabel={t('leave.confirm')}
+        onConfirm={guard.leave}
+        onClose={guard.stay}
+      />
 
       <Dialog
         open={commentsOpen}

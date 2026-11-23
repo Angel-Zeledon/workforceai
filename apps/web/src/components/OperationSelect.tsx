@@ -47,6 +47,18 @@ export function OperationSelect({
       disabled={disabled}
       aria-describedby={describedBy}
       aria-labelledby={labelledBy}
+      // On a closed select the arrows would apply every operation they pass:
+      // open the list instead, so only the chosen one counts.
+      onKeyDown={(e) => {
+        const el = e.currentTarget as HTMLSelectElement & { showPicker?: () => void };
+        if (!/^Arrow|^Home$|^End$|^Page/.test(e.key) || !el.showPicker) return;
+        e.preventDefault();
+        try {
+          el.showPicker();
+        } catch {
+          // Already open, or not allowed here: the list keeps its own keys.
+        }
+      }}
       onChange={(e) => {
         const next = all.find((o) => o.key === e.target.value);
         if (next) onChange(next);

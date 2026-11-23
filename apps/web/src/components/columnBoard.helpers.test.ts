@@ -17,6 +17,7 @@ import {
   opKey,
   removeColumnFromStep,
   replaceOperation,
+  replaceStep,
   stepProblems,
   stepsForColumnPreview,
   traceColumn,
@@ -360,6 +361,54 @@ describe('renaming', () => {
     ];
     const r = editColumnStep(steps, 'r', 'age', { mapping: { age: 'edad' } }, () => 'n');
     expect(brief(r.steps)).toEqual(['rename_columns(age)', 'standard_scaler(edad,fare)']);
+  });
+});
+
+describe('renaming to a name that is taken', () => {
+  const steps = [
+    step('r', 'rename_columns', ['fare'], { mapping: { fare: 'age' } }),
+    step('i', 'imputation', ['age'], { strategy: 'mean' }),
+  ];
+  it('is a problem, as it is for the server', () => {
+    expect(stepProblems(steps, COLUMNS, BY_ID, TABULAR).r).toEqual({ kind: 'rename', columns: ['age'] });
+  });
+  it('two columns may not get the same name, but may swap names', () => {
+    const two = (mapping: Record<string, string>) =>
+      stepProblems([step('r', 'rename_columns', ['age', 'fare'], { mapping })], COLUMNS, BY_ID, TABULAR).r;
+    expect(two({ age: 'x', fare: 'x' })).toEqual({ kind: 'rename', columns: ['x'] });
+    expect(two({ age: 'fare', fare: 'age' })).toBeUndefined();
+  });
+  it('a name freed by an earlier step can be used', () => {
+    expect(
+      stepProblems(
+        [step('d', 'drop_columns', ['age']), step('r', 'rename_columns', ['fare'], { mapping: { fare: 'age' } }), step('s', 'standard_scaler', ['age'])],
+        COLUMNS,
+        BY_ID,
+        TABULAR,
+      ),
+    ).toEqual({});
+  });
+  it('never leaves the same column twice in a step', () => {
+    const shared = [
+      step('r', 'rename_columns', ['fare'], { mapping: { fare: 'f' } }),
+      step('s', 'standard_scaler', ['age', 'f']),
+    ];
+    expect(brief(editColumnStep(shared, 'r', 'fare', { mapping: { fare: 'age' } }, () => 'n').steps)[1]).toBe(
+      'standard_scaler(age)',
+    );
+  });
+});
+
+describe('replaceStep', () => {
+  it('keeps the later steps of a column when the whole step changes its name, or stops renaming', () => {
+    const steps = [
+      step('r', 'rename_columns', ['age'], { mapping: { age: 'years' } }),
+      step('s', 'standard_scaler', ['years']),
+    ];
+    expect(brief(replaceStep(steps, step('r', 'rename_columns', ['age'], { mapping: { age: 'edad' } })))[1]).toBe(
+      'standard_scaler(edad)',
+    );
+    expect(brief(replaceStep(steps, step('r', 'log_transform', ['age'])))[1]).toBe('standard_scaler(age)');
   });
 });
 

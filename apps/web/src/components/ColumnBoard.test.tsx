@@ -339,6 +339,7 @@ describe('<ColumnBoard>', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Transformation' }), 'Fill missing: median');
     expect(brief()).toEqual(['standard_scaler(fare)', 'imputation(age)']);
     expect(current[1]!.params).toEqual({ strategy: 'median' });
+    expect(onUndo).toHaveBeenCalledWith('Fill missing: median took the place of Standardise on age.');
   });
 
   it('removes an operation from one column, and moves it earlier / later', async () => {
@@ -361,6 +362,24 @@ describe('<ColumnBoard>', () => {
     await user.type(field, 'years');
     expect(current[0]!.params).toEqual({ mapping: { age: 'years' } });
     expect(screen.getByRole('button', { name: /Rename: years, step 1/ })).toBeInTheDocument();
+  });
+
+  it('a new name that another column has is said, not applied, and hurts nobody on the way', async () => {
+    const user = setup([step('i', 'imputation', ['age'], { strategy: 'mean' })]);
+    await user.click(choose('fare'));
+    await user.click(option(/^Rename/));
+    const field = screen.getByRole('textbox', { name: 'New name' });
+    // Goes through "age", which exists.
+    await user.clear(field);
+    await user.type(field, 'age');
+    expect(screen.getByTestId('column-op-panel')).toHaveTextContent('Another column is already called age.');
+    await user.type(field, '2');
+    expect(screen.getByTestId('column-op-panel')).not.toHaveTextContent('Another column');
+    expect(current.map((s) => [s.type, s.columns])).toEqual([
+      ['imputation', ['age']],
+      ['rename_columns', ['fare']],
+    ]);
+    expect(current[1]!.params).toEqual({ mapping: { fare: 'age2' } });
   });
 
   it('search and type filter narrow the rows', async () => {
@@ -470,6 +489,33 @@ describe('<StepList> and <StepEditor>', () => {
     expect(city).toBeDisabled();
     expect(city).toHaveAccessibleDescription(/does not work on this type/i);
     expect(within(editor).getByRole('checkbox', { name: /^y/ })).toHaveAccessibleDescription(/models predict it/);
+  });
+
+  it('trying another operation and coming back loses no column', async () => {
+    const user = setup([step('a', 'imputation', ['age', 'city'], { strategy: 'most_frequent' })]);
+    await user.click(screen.getByRole('button', { name: /Step 1/ }));
+    const editor = screen.getByTestId('step-editor');
+    const operation = within(editor).getByRole('combobox', { name: 'What this step does' });
+    await user.selectOptions(operation, 'Fill missing: median');
+    expect(editor).toHaveTextContent('left out because this does not work on it: city');
+    // Ticking something else does not forget it.
+    await user.click(within(editor).getByRole('checkbox', { name: 'fare' }));
+    await user.selectOptions(operation, 'Fill missing: most common');
+    expect(editor).not.toHaveTextContent('left out');
+    await user.click(within(editor).getByRole('button', { name: 'Save step' }));
+    expect([...current[0]!.columns].sort()).toEqual(['age', 'city', 'fare']);
+  });
+
+  it('arrows on the closed operation list open it instead of changing the step', async () => {
+    const user = setup([step('a', 'standard_scaler', ['age'])]);
+    await user.click(screen.getByRole('button', { name: /Standardise, step 1: change it for age/ }));
+    const select = screen.getByRole('combobox', { name: 'Transformation' }) as HTMLSelectElement;
+    const showPicker = vi.fn();
+    Object.defineProperty(select, 'showPicker', { value: showPicker });
+    select.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(showPicker).toHaveBeenCalled();
+    expect(brief()).toEqual(['standard_scaler(age)']);
   });
 
   it('Save is off, with the reason in words, while the step cannot run', async () => {
