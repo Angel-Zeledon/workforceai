@@ -93,6 +93,15 @@ export function AlgorithmsStep({
     isForecast && datasetRows != null && datasetRows < minRowsForForecast(resolveForecast(forecast));
   const nameOf = (id: string) => models.find((m) => m.id === id)?.name ?? id;
   const n = entries.length;
+  // Why Train is off, said in words (a `title` never reaches touch or keyboard users).
+  const trainBlocker =
+    n === 0
+      ? t('algorithms.step.reasonNone')
+      : seriesTooShort
+        ? t('algorithms.step.reasonSeries')
+        : validationBlocked
+          ? t('algorithms.step.reasonValidation')
+          : null;
   const err = parseTrainError(trainError);
 
   const toggle = (id: string) =>
@@ -156,7 +165,15 @@ export function AlgorithmsStep({
               {err.message}
             </p>
           )}
-          <div className="sticky bottom-0 flex justify-end gap-2 bg-canvas py-2 dark:bg-ink-950">
+          <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-2 bg-canvas py-2 dark:bg-ink-950">
+            {trainBlocker && !training && (
+              <p
+                id="algorithms-train-blocker"
+                className="mr-auto text-[12.5px] text-ink-500 dark:text-ink-400"
+              >
+                {trainBlocker}
+              </p>
+            )}
             <Button variant="secondary" onClick={onCancel} disabled={training}>
               {t('actions.cancel', { ns: 'common' })}
             </Button>
@@ -164,6 +181,7 @@ export function AlgorithmsStep({
               variant="primary"
               icon={Play}
               disabled={n === 0 || training || seriesTooShort || validationBlocked}
+              aria-describedby={trainBlocker && !training ? 'algorithms-train-blocker' : undefined}
               onClick={() =>
                 onTrain(
                   selectionFromEntries(

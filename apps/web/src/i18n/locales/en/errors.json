@@ -184,6 +184,8 @@
     "member_name_is_unreadable": "Member '{{name}}' is unreadable.",
     "member_not_found": "Member not found.",
     "method_must_be_bagging_or_boosting": "Method must be 'Bagging' or 'Boosting'.",
+    "ensemble_request_invalid": "The ensemble request is not valid.",
+    "n_estimators_out_of_range": "The number of estimators must be a whole number between {{min}} and {{max}}.",
     "metric_value_required": "Metric + value required.",
     "min_role_role_on_this_project_required": "{{min_role}} role on this project required.",
     "missing_credentials": "Missing Authorization or X-API-Key header.",

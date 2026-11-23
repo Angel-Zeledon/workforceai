@@ -93,7 +93,10 @@
       "selected_other": "{{count}} algoritmos seleccionados",
       "train_one": "Entrenar {{count}} algoritmo",
       "train_other": "Entrenar {{count}} algoritmos",
-      "starting": "Iniciando…"
+      "starting": "Iniciando…",
+      "reasonNone": "Selecciona al menos un algoritmo para entrenar.",
+      "reasonSeries": "La serie es demasiado corta para esta configuración del pronóstico. Reduce el horizonte o las particiones.",
+      "reasonValidation": "Corrige la configuración de validación de arriba para continuar."
     }
   },
   "forecast": {
@@ -405,6 +408,15 @@
     "others": {
       "title": "Otras opciones",
       "hint": "Respaldo basado en el esquema: vienen del motor pero aún no tienen un control propio."
+    },
+    "paramLabels": {
+      "target": "Columna objetivo",
+      "preprocess": "Preprocesar los datos",
+      "n_jobs": "Trabajos en paralelo",
+      "log_experiment": "Registrar eventos del motor",
+      "verbose": "Salida detallada",
+      "fh": "Horizonte de pronóstico",
+      "seasonal_period": "Período estacional"
     }
   }
 }

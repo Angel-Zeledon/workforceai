@@ -18,6 +18,7 @@ Key shape::
     models.<task>.<model_id>.<param>.effect.increase | decrease | on | off | text | condition
     models.<task>.<model_id>.<param>.effect.options.<value>
     steps.<step_id>.<param>.description
+    setup.<param>.description                    describe_setup_params (Experiment form)
     stepCards.<step_id>.name | description       the step's catalogue name and one-liner
     families.<family>                            algorithm family headers (model_family)
 
@@ -139,6 +140,26 @@ def _steps() -> dict[str, Any]:
     return out
 
 
+def _setup() -> dict[str, Any]:
+    """Description (and any range / effect text) of every ``setup(...)`` parameter.
+
+    The Experiment form shows these under its labels. A parameter's text is the
+    same for every task that has it, so the first one seen is kept.
+    """
+    from pycaret.api.describe import describe_setup_params
+    from pycaret.core.tasks import TaskType
+
+    out: dict[str, Any] = {}
+    for task in TaskType:
+        for p in describe_setup_params(task).parameters:
+            if p.name in out:
+                continue
+            entry = _param_entry(p.to_dict(), "description")
+            if entry:
+                out[p.name] = entry
+    return out
+
+
 def _step_cards() -> dict[str, Any]:
     """Name and one-line description of every step: the Studio catalogue text."""
     from pycaret.api.describe import list_steps
@@ -230,6 +251,7 @@ def main() -> int:
     en = {
         "models": models,
         "steps": _steps(),
+        "setup": _setup(),
         "stepCards": _step_cards(),
         "families": _families(),
     }
