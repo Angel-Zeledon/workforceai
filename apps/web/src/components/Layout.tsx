@@ -39,9 +39,7 @@ import { MAIN_NAV, MOBILE_TAB_SECTIONS, SETTINGS_NAV, type NavItemDef, type NavL
 import { requestProjectPicker, resolveNavTarget } from '@/nav/stableNav';
 import { useNavContext } from '@/nav/useNavContext';
 import { DownloadTray } from '@/components/DownloadTray';
-import { FlowBar, FlowBarPlaceholder } from '@/components/FlowBar';
-import { useFlowSync } from '@/hooks/useFlowSync';
-import { useTrackFlow } from '@/hooks/useTrackFlow';
+import { usePipelinePlacesSync } from '@/hooks/usePipelinePlaces';
 import {
   forgetProject,
   landingPath,
@@ -100,9 +98,7 @@ export function Layout() {
 
   const nav = useNavContext();
   useTrackLastProject();
-  useTrackFlow(nav);
-  useFlowSync(nav.level === 'project' ? nav.projectId : undefined);
-  const onRun = nav.route?.id === 'project.run' || nav.route?.parent === 'project.run';
+  usePipelinePlacesSync(nav.level === 'project' ? nav.projectId : undefined);
   const landing = useLandingRedirect(!me.isFetching);
 
   const workspaces = useQuery({
@@ -286,20 +282,6 @@ export function Layout() {
         <div className="flex-1 flex flex-col min-w-0">
           <DemoBanner user={me.data ?? user} />
           <TopBar mobileSwitcher={switcher('chip')} />
-          {nav.level === 'project' && nav.wsId && nav.projectId && nav.route ? (
-            <FlowBar
-              wsId={nav.wsId}
-              projectId={nav.projectId}
-              routeId={nav.route.id}
-              pipelineId={nav.params.specId ?? nav.entities.run?.pipeline_spec_id}
-              runStatus={nav.entities.run?.status}
-              runId={onRun ? nav.params.runId : undefined}
-              runExperimentId={onRun ? nav.entities.run?.experiment_id : undefined}
-              runSpecId={onRun ? nav.entities.run?.pipeline_spec_id : undefined}
-            />
-          ) : nav.isLoading && nav.route?.level === 'auto' ? (
-            <FlowBarPlaceholder />
-          ) : null}
 
           <main
             id="main-content"

@@ -277,7 +277,7 @@ function NoPipelineEmptyState({
             {t('modelCard.promoteTitle')}
           </button>
         )}
-        <Link to={`/runs/${runId}`} className="btn-ghost">
+        <Link to={links.results(runId)} className="btn-ghost">
           {t('modelCard.backToRun')}
         </Link>
       </div>

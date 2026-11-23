@@ -17,10 +17,9 @@ import { Button } from '@/components/ui/Button';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { EMPTY_VALUE, formatDateTime, formatDuration, formatInteger, formatNumber } from '@/i18n/format';
-import { recordRunStarted, updateFlowMemory } from '@/nav/flowMemory';
 import { displayExperimentName } from '@/nav/routes';
+import { useRunLinks } from '@/nav/runLinks';
 import { isRunPending, type RunResultsData } from '@/pages/useRunResults';
-import { useAuthStore } from '@/state/auth';
 
 interface Snapshot {
   plan?: string;
@@ -73,7 +72,7 @@ export function TrainingSetupCard({ data }: { data: RunResultsData }) {
   const headingId = useId();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const userId = useAuthStore((s) => s.user?.id ?? null);
+  const links = useRunLinks();
   const { run, experiment, spec, items, nameOf, task, primary, engineMetric, trainAgainPath } = data;
   const r = run.data;
   const snap = (r?.snapshot ?? {}) as Snapshot;
@@ -122,11 +121,10 @@ export function TrainingSetupCard({ data }: { data: RunResultsData }) {
     onSuccess: (created) => {
       setAsking(false);
       if (r?.project_id) {
-        updateFlowMemory(userId, r.project_id, (m) => recordRunStarted(m, created.id, Date.now()));
+        void qc.invalidateQueries({ queryKey: ['project-runs', r.project_id] });
       }
-      void qc.invalidateQueries({ queryKey: ['project-runs'] });
       void qc.invalidateQueries({ queryKey: ['runs', 'for-experiment'] });
-      nav(`/runs/${created.id}?tab=log`);
+      nav(links.training(created.id));
     },
   });
 
@@ -164,7 +162,7 @@ export function TrainingSetupCard({ data }: { data: RunResultsData }) {
         </div>
         <div className="flex flex-wrap gap-2">
           {trainAgainPath && (
-            <Link to={trainAgainPath} className={buttonClass('secondary')}>
+            <Link to={`${trainAgainPath}?step=columns`} className={buttonClass('secondary')}>
               <Workflow aria-hidden className="h-4 w-4 shrink-0" />
               {r.pipeline_spec_version != null
                 ? t('trainingSetup.openVersion', { version: r.pipeline_spec_version })
@@ -214,7 +212,7 @@ export function TrainingSetupCard({ data }: { data: RunResultsData }) {
         {(spec.data || experiment.data) && (
           <Row label={t('trainingSetup.pipeline')}>
             {spec.data && trainAgainPath ? (
-              <Link to={trainAgainPath} className={LINK}>
+              <Link to={`${trainAgainPath}?step=columns`} className={LINK}>
                 {r.pipeline_spec_version != null
                   ? t('runPage.pipelineVersion', {
                       name: displayExperimentName(spec.data.name),

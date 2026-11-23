@@ -308,7 +308,7 @@ function TrialCard({
               {isBest ? t('trialCompare.rankBest', { rank }) : t('trialCompare.rank', { rank })}
             </span>
           )}
-          <Link to={`/runs/${runId}/trials/${trialId}`} className="text-xs text-accent-600 hover:underline">
+          <Link to={links.model(runId, trialId)} className="text-xs text-accent-600 hover:underline">
             {t('trialCompare.open')}
           </Link>
         </div>

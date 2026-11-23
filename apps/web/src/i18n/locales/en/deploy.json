@@ -43,6 +43,7 @@
     "noMatches": "No deployment matches \"{{query}}\"."
   },
   "detail": {
+    "openInPipeline": "Open in pipeline",
     "access": "Access: {{mode}}",
     "model": "Model <link/>",
     "breadcrumbAria": "Breadcrumb",

@@ -1,6 +1,6 @@
 /**
  * Results of a run that has none yet (or never will): says what happened to it
- * and links its training and the results the person was looking at before.
+ * and links its training and the last results there are.
  */
 import { AlertTriangle, History, Info, Loader2, Settings2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -8,15 +8,12 @@ import { useTranslation } from 'react-i18next';
 import type { Run } from '@/api/types';
 import { FailureNote } from '@/components/FailureNote';
 import { buttonClass } from '@/components/ui/buttonStyles';
-import { previousResultsUrl, useFlowMemory } from '@/nav/flowMemory';
-import { useAuthStore } from '@/state/auth';
+import { useRunLinks } from '@/nav/runLinks';
 
-export function RunStateNotice({ run }: { run: Run }) {
+export function RunStateNotice({ run, previousRunId }: { run: Run; previousRunId?: string | null }) {
   const { t } = useTranslation('runs');
-  const userId = useAuthStore((s) => s.user?.id ?? null);
-  const memory = useFlowMemory(userId, run.project_id ?? '');
+  const links = useRunLinks();
   if (run.status === 'succeeded') return null;
-  const previous = previousResultsUrl(memory, run.id);
   const failed = run.status === 'failed';
   const pending = run.status === 'queued' || run.status === 'running';
   const Icon = failed ? AlertTriangle : pending ? Loader2 : Info;
@@ -51,12 +48,12 @@ export function RunStateNotice({ run }: { run: Run }) {
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Link to={`/runs/${run.id}?tab=log`} className={buttonClass('secondary')}>
+        <Link to={links.training(run.id)} className={buttonClass('secondary')}>
           <Settings2 aria-hidden className="h-4 w-4 shrink-0" />
           {pending ? t('runState.seeTraining') : t('runState.seeHowTrained')}
         </Link>
-        {previous && (
-          <Link to={previous} className={buttonClass('secondary')}>
+        {previousRunId && (
+          <Link to={links.results(previousRunId)} className={buttonClass('secondary')}>
             <History aria-hidden className="h-4 w-4 shrink-0" />
             {t('runState.previousResults')}
           </Link>

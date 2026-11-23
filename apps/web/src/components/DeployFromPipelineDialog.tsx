@@ -14,6 +14,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { deploymentsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { useRunLinks } from '@/nav/runLinks';
 import { Dialog } from './Dialog';
 import { AdvancedSection } from './ui/AdvancedSection';
 
@@ -37,6 +38,7 @@ export function DeployFromPipelineDialog({
   const { isAdmin } = useWorkspaceAccess(workspaceId);
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const links = useRunLinks();
   const fieldId = useId();
   const slugId = `${fieldId}-slug`;
   const slugHintId = `${fieldId}-slug-hint`;
@@ -76,7 +78,7 @@ export function DeployFromPipelineDialog({
     onSuccess: (d) => {
       qc.invalidateQueries({ queryKey: ['deployments'] });
       onClose();
-      navigate(`/deployments/${d.id}`);
+      navigate(links.deployment(d.id));
     },
   });
 

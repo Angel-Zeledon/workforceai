@@ -464,6 +464,7 @@
     },
     "deployBest": "Desplegar el mejor modelo",
     "deployDescription": "Descarga el modelo, obtén un kit de despliegue, despliégalo en este servidor o registra un despliegue externo.",
+    "openInPipeline": "Abrir en el pipeline",
     "trainAgain": "Entrenar de nuevo",
     "eventLog": "Registro de eventos",
     "openEventLog": "Abrir registro de eventos",

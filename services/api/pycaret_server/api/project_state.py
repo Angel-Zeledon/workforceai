@@ -5,7 +5,7 @@
   PUT     /projects/{project_id}/my-state/{key}     {value}
   DELETE  /projects/{project_id}/my-state/{key}
 
-Keys used by the web app: ``flow`` (last thing opened in each step) and
+Keys used by the web app: ``pipelines`` (where each pipeline was left) and
 ``draft:<family>:<spec>`` (unsaved pipeline edits). Values are opaque JSON
 objects to the server. They are the caller's own preferences, not a change to
 the project, so ``viewer`` is enough to write them; nobody else can read them,
@@ -141,7 +141,7 @@ def _evict(db: Session, user: User, project_id: str) -> None:
         .where(
             UserProjectState.user_id == user.id,
             UserProjectState.project_id == project_id,
-            UserProjectState.key != "flow",
+            UserProjectState.key.startswith("draft:"),
         )
         .order_by(UserProjectState.updated_at.desc(), UserProjectState.id)
         .offset(MAX_STATE_KEYS)

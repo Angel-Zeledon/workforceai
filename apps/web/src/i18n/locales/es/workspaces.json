@@ -391,10 +391,6 @@
     }
   },
   "flow": {
-    "bar": {
-      "aria": "Pasos del proyecto",
-      "current": "(estás aquí)"
-    },
     "aria": "Flujo de trabajo del proyecto",
     "nextStep": "Siguiente paso:",
     "steps": {

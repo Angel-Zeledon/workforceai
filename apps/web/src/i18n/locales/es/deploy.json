@@ -43,6 +43,7 @@
     "noMatches": "Ningún despliegue coincide con \"{{query}}\"."
   },
   "detail": {
+    "openInPipeline": "Abrir en el pipeline",
     "access": "Acceso: {{mode}}",
     "model": "Modelo <link/>",
     "breadcrumbAria": "Ruta de navegación",

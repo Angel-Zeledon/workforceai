@@ -504,7 +504,7 @@ class RecommendationResponse(BaseModel):
     recommendations: list[dict[str, Any]] = Field(default_factory=list)
 
 
-# ``flow`` or ``draft:<family id>:<spec id>``.
+# ``pipelines`` or ``draft:<family id>:<spec id>``.
 PROJECT_STATE_KEY_PATTERN = r"^[a-z]{1,16}(:[A-Za-z0-9_-]{1,40}){0,2}$"
 
 

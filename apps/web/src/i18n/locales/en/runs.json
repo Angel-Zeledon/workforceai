@@ -464,6 +464,7 @@
     },
     "deployBest": "Deploy best model",
     "deployDescription": "Download the model, get a deployment kit, deploy it on this server or register an external deployment.",
+    "openInPipeline": "Open in pipeline",
     "trainAgain": "Train again",
     "eventLog": "Event log",
     "openEventLog": "Open event log",

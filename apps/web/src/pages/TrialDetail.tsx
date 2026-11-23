@@ -69,6 +69,7 @@ import { Button } from '@/components/ui/Button';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { Tabs } from '@/components/ui/Tabs';
 import type { MenuEntry } from '@/components/ui/OverflowMenu';
+import { useRunLinks } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { ModelCardPanel } from './ModelCard';
 import { PLOT_COLORS, usePlotlyTheme } from '@/hooks/usePlotlyTheme';
@@ -185,12 +186,19 @@ function shortModuleHint(mod: string): string {
 
 // ─────────────────────────────────────────────── page
 
+/** `/runs/:runId/trials/:trialId`: a model opened from the history. */
 export function TrialDetail() {
   const { runId = '', trialId = '' } = useParams<{
     runId: string;
     trialId: string;
   }>();
+  return <TrialView runId={runId} trialId={trialId} />;
+}
+
+/** One trained model; also shown inside its pipeline (Results step). */
+export function TrialView({ runId, trialId }: { runId: string; trialId: string }) {
   const { t } = useTranslation('runs');
+  const links = useRunLinks();
   const qc = useQueryClient();
 
   const trial = useQuery({
@@ -239,6 +247,8 @@ export function TrialDetail() {
       { value: 'artifact', label: t('trialDetail.tabs.artifact') },
       { value: 'deploy', label: t('runResults.deployTab') },
     ],
+    // Inside a pipeline `?tab=` belongs to its results.
+    param: links.embedded ? 'mtab' : 'tab',
     'aria-label': t('trialDetail.sectionsAria'),
   });
 
@@ -312,7 +322,7 @@ export function TrialDetail() {
       qc.invalidateQueries({ queryKey: ['runs', runId, 'trials'] });
       qc.invalidateQueries({ queryKey: ['runs', runId] });
       qc.removeQueries({ queryKey: ['runs', runId, 'trials', trialId] });
-      nav(`/runs/${runId}`, { replace: true });
+      nav(links.results(runId), { replace: true });
     },
   });
 
@@ -352,6 +362,8 @@ export function TrialDetail() {
       {/* ─── Header: one primary, Compare + Improve, the rest in the overflow ─── */}
       <PageHeader
         title={friendlyName || td.model_id}
+        level={links.embedded ? 2 : 1}
+        breadcrumb={links.embedded ? null : undefined}
         status={
           <span className="inline-flex flex-wrap items-center gap-2 align-middle">
             <span className={`pill-${td.is_best ? 'success' : 'neutral'} capitalize`}>
@@ -1660,7 +1672,7 @@ function CompareDialog({
           {others.map((x) => (
             <li key={x.id}>
               <Link
-                to={`/runs/${runId}?tab=compare&a=${currentTrialId}&b=${x.id}`}
+                to={links.compare(runId, currentTrialId, x.id)}
                 onClick={onClose}
                 className="flex items-center justify-between gap-3 py-2 px-1 hover:bg-ink-50 dark:hover:bg-ink-950/40 rounded"
               >
@@ -2623,7 +2635,7 @@ function ParentLineage({
         return (
           <span key={pid} className="inline-flex items-center gap-1">
             <Link
-              to={`/runs/${runId}/trials/${pid}`}
+              to={links.model(runId, pid)}
               className="px-1.5 py-0.5 rounded bg-ink-100 dark:bg-ink-800 font-mono text-[11px] text-ink-700 dark:text-ink-300 hover:text-accent-600 hover:underline"
             >
               {label}

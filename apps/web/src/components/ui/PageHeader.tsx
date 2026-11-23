@@ -23,6 +23,8 @@ export interface HeaderAction {
 
 export interface PageHeaderProps {
   title: ReactNode;
+  /** Heading level: 2 when the block sits inside another page. */
+  level?: 1 | 2;
   /** Status pill next to the title (`<StatusPill>` / `.pill`). */
   status?: ReactNode;
   /** Meta line under the title: links to parent objects, counts, dates. */
@@ -93,6 +95,7 @@ function InlineBreadcrumbs() {
  */
 export function PageHeader({
   title,
+  level = 1,
   status,
   meta,
   primary,
@@ -121,6 +124,7 @@ export function PageHeader({
   const menu: MenuEntry[] = [...folded.flatMap(toMenuEntries), ...(folded.length && overflow.length ? [{ type: 'separator' } as const] : []), ...overflow];
   const hasActions = actions !== undefined || primary !== undefined || shown.length > 0 || menu.length > 0;
   const sub = meta ?? subtitle;
+  const Heading = level === 2 ? 'h2' : 'h1';
 
   return (
     <header className={`space-y-1.5 ${className}`}>
@@ -132,7 +136,7 @@ export function PageHeader({
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-[1_1_280px]">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-            <h1 className="h-page min-w-0 truncate">{title}</h1>
+            <Heading className="h-page min-w-0 truncate">{title}</Heading>
             {status ?? null}
           </div>
           {sub ? (

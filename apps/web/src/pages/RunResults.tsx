@@ -48,6 +48,7 @@ import {
 import type { RunResultsData } from './useRunResults';
 import { Pagination } from '@/components/ui/Pagination';
 import { RunStateNotice } from '@/components/RunStateNotice';
+import { useRunLinks } from '@/nav/runLinks';
 import { pageParam, useUrlState } from '@/nav/useUrlState';
 import { clampPage, paginate } from '@/components/ui/paginate';
 
@@ -129,13 +130,17 @@ const sortBtn = 'inline-flex items-center gap-1 hover:text-ink-900 dark:hover:te
 export function RunLeaderboard({
   data,
   onCompare,
+  previousRunId,
 }: {
   data: RunResultsData;
+  /** Last run with results, offered when this one has none. */
+  previousRunId?: string | null;
   /** Opens the Compare tab for two picked models. */
   onCompare?: (a: string, b: string) => void;
 }) {
   const { t } = useTranslation('runs');
   const navigate = useNavigate();
+  const links = useRunLinks();
   const { runId, run, trials, experiment, snap, task, cards, nameOf, items, metricKeys, primary, engineMetric, byServerRank, best, ranked } =
     data;
   // Engine metric names ("Prec.", "TT (Sec)") in the interface language; unknown ones show as sent.
@@ -279,7 +284,7 @@ export function RunLeaderboard({
 
   return (
     <div className="space-y-4">
-      <RunStateNotice run={r} />
+      <RunStateNotice run={r} previousRunId={previousRunId} />
       {task === 'time_series' && snap.setup_params?._time_index === 'row_order' && (
         <p
           data-testid="no-date-notice"
@@ -345,7 +350,7 @@ export function RunLeaderboard({
               </dl>
             </div>
             <div className="flex gap-2">
-              <Button onClick={() => navigate(`/runs/${runId}/trials/${best.id}`)}>
+              <Button onClick={() => navigate(links.model(runId, best.id))}>
                 {t('runResults.viewDetails')}
               </Button>
               <ModelDownloadButton model={asDownload(best)} />
@@ -498,7 +503,7 @@ export function RunLeaderboard({
                           ) : (
                             <Link
                               className="hover:text-accent-600"
-                              to={`/runs/${runId}/trials/${trial.id}`}
+                              to={links.model(runId, trial.id)}
                             >
                               {nameOf(trial)}
                             </Link>

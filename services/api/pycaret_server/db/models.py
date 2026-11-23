@@ -16,7 +16,7 @@ Tables (v1):
 - projects                  inside a workspace
 - project_members           explicit per-project role (viewer / editor / owner)
 - comments                  markdown comments on experiments, pipeline specs, runs
-- user_project_states       per-user place in each step of a project + unsaved drafts
+- user_project_states       per-user place in each pipeline of a project + unsaved drafts
 - recommendation_dismissals per-user dismissed Studio recommendations (spec family × dataset)
 - experiments               configured Experiment
 - runs                      one invocation of an experiment
@@ -417,7 +417,7 @@ class Project(UUIDMixin, TimestampMixin, Base):
 class UserProjectState(UUIDMixin, TimestampMixin, Base):
     """One person's own view state in one project, by key.
 
-    ``flow`` holds what they last opened in each step; ``draft:<family>:<spec>``
+    ``pipelines`` holds where they left each pipeline; ``draft:<family>:<spec>``
     their unsaved edits of a pipeline version. Opaque JSON, never shown to
     anyone else (see ``api/project_state.py``).
     """
