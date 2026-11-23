@@ -538,7 +538,10 @@
     "sql_forbidden_keyword": "The query uses {{keywords}}, which can change data and is not allowed: only read-only SELECT queries are. If it is really a column or table name, put it in quotes, for example {{example}}.",
     "model_name_too_long": "Use a name of {{max}} characters or fewer.",
     "current_version_cannot_leave": "Version {{version}} is the current version, so it cannot be archived or moved back to staging. Make another version current first, or choose that no version is current (workspace admins only).",
-    "promotion_already_requested": "A promotion request for version {{version}} is already waiting for approval. Open the approvals inbox instead of sending another."
+    "promotion_already_requested": "A promotion request for version {{version}} is already waiting for approval. Open the approvals inbox instead of sending another.",
+    "pipeline_name_empty": "Give the pipeline a name.",
+    "pipeline_name_too_long": "The pipeline name is too long. Use at most {{max}} characters (it has {{length}}).",
+    "pipeline_changed_elsewhere": "This pipeline was saved somewhere else (now at version {{latest_version}}). Open the latest version to keep working; saving here would hide that change."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

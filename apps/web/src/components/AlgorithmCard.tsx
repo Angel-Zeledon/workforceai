@@ -10,6 +10,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { AlgorithmTuning } from './AlgorithmTuning';
 import { ParameterField } from './ParameterField';
 import { splitParameters, tuningDisabledReason } from './AlgorithmsStep.helpers';
+import { HelpTip } from '@/components/ui/HelpTip';
 
 export interface AlgorithmCardProps {
   task: TaskType;
@@ -121,6 +122,7 @@ export function AlgorithmCard({
             { value: 'manual', label: t('algorithms.card.manual') },
           ]}
         />
+        <HelpTip id="studio.paramMode" />
         <button
           type="button"
           aria-label={t('algorithms.card.removeAria', { name })}

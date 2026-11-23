@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   access: vi.fn(),
   setupParams: vi.fn(),
   sources: vi.fn(),
+  templates: vi.fn(),
 }));
 
 vi.mock('@/api/endpoints', () => ({
@@ -25,7 +26,7 @@ vi.mock('@/api/endpoints', () => ({
     list: () => mocks.sources(),
     profile: (id: string, n: number, targetColumn?: string) => profileMock(id, n, targetColumn),
   },
-  templatesApi: { list: () => Promise.resolve({ items: [] }) },
+  templatesApi: { list: () => mocks.templates() },
   describeApi: { setupParams: () => mocks.setupParams() },
   experimentsApi: { create: mocks.create, remove: mocks.remove },
   runsApi: { submit: mocks.submit },
@@ -58,12 +59,23 @@ const CSV = { id: 'ds-1', name: 'churn.csv', kind: 'csv_upload', config: { rows:
 beforeEach(() => {
   Object.values(mocks).forEach((m) => m.mockReset());
   mocks.sources.mockResolvedValue([CSV]);
+  mocks.templates.mockResolvedValue({ items: [] });
   mocks.setupParams.mockReturnValue(new Promise(() => {}));
   mocks.access.mockResolvedValue({ can_edit: true, can_manage: false });
 });
 
 describe('NewExperiment task suggestion', () => {
   beforeEach(() => profileMock.mockReset());
+  it('says so when changing the task drops the options a template filled in', async () => {
+    mocks.templates.mockResolvedValue({
+      items: [{ id: 't1', name: 'Baseline', setup_params: { fold: 3 } }],
+    });
+    renderPage();
+    await userEvent.selectOptions(await screen.findByLabelText(/Start from template/), 't1');
+    expect(screen.queryByTestId('options-dropped')).not.toBeInTheDocument();
+    await userEvent.click(pill(/Regression/));
+    expect(await screen.findByTestId('options-dropped')).toHaveTextContent(/were reset/);
+  });
 
   it('pre-selects the suggested task when the suggestion has a target', async () => {
     profileMock.mockResolvedValue(

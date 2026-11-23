@@ -134,5 +134,30 @@
   "shap": {
     "title": "Valores SHAP",
     "body": "Para cada predicción, cuánto empujó cada columna la respuesta hacia arriba o hacia abajo. Muestra qué columnas mueven al modelo, no que sean la causa del resultado."
+  },
+  "target": {
+    "title": "Objetivo",
+    "body": "La columna que el modelo aprende a predecir, por ejemplo si un cliente se va o el precio de una casa. Las demás columnas se usan como pistas.",
+    "example": "Para predecir 'abandonó' a partir de edad, plan y uso, 'abandonó' es el objetivo."
+  },
+  "cross_validation": {
+    "title": "Validación cruzada",
+    "body": "El modelo se entrena y se prueba varias veces, y cada vez se aparta una parte distinta de tus filas para probarlo. La nota es el promedio, así no depende de un reparto con suerte."
+  },
+  "train_test_split": {
+    "title": "División entrenamiento / prueba",
+    "body": "Filas con las que se enseña al modelo frente a filas que se guardan ocultas para comprobarlo con datos que nunca vio. Más prueba da una nota más honesta, pero queda menos para aprender."
+  },
+  "fold_strategy": {
+    "title": "Estrategia de pliegues",
+    "body": "Cómo se reparten las filas entre las rondas de prueba. 'Estratificada' mantiene la misma proporción de resultados en cada parte, algo clave si un resultado es poco frecuente."
+  },
+  "group_folds": {
+    "title": "Mantener grupos juntos",
+    "body": "Las filas de la misma persona, tienda o dispositivo van a la misma parte y nunca se reparten entre entrenamiento y prueba. Sin esto el modelo parece mejor de lo que será con personas nuevas."
+  },
+  "random_seed": {
+    "title": "Semilla aleatoria",
+    "body": "Un número que fija las elecciones 'al azar', como qué filas caen en la prueba. Con la misma semilla obtienes el mismo resultado; si la dejas vacía, el reparto cambia cada vez."
   }
 }

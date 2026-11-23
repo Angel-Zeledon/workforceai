@@ -36,6 +36,8 @@ import {
   runsApi,
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { parseApiError } from '@/api/errors';
+import { Button } from '@/components/ui/Button';
 import type {
   ModelSelection,
   PipelineSpecStep,
@@ -97,6 +99,7 @@ import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { recordRunStarted, updateFlowMemory } from '@/nav/flowMemory';
 import { displayExperimentName } from '@/nav/routes';
 import { useAuthStore } from '@/state/auth';
+import { HelpTip } from '@/components/ui/HelpTip';
 
 function normalizeModelSelection(sel: ModelSelection | undefined): ModelSelection {
   return { mode: 'single', ...(sel ?? {}) };
@@ -581,6 +584,7 @@ export function PipelineStudio() {
     mutationFn: () =>
       pipelineSpecsApi.update(specId, {
         name: spec.data?.name,
+        expect_latest: true,
         steps: effectiveSteps,
         model_selection: modelSelection,
       }),
@@ -714,6 +718,11 @@ export function PipelineStudio() {
     : undefined;
   const busy = save.isPending || readOnly;
   const chipRunId = backgroundRunId ?? (stage !== 'review' ? trainingRunId : null);
+  const latestElsewhere = (() => {
+    const p = save.error ? parseApiError(save.error) : null;
+    const id = p?.code === 'pipeline_changed_elsewhere' ? p.params.latest_id : null;
+    return typeof id === 'string' ? id : null;
+  })();
   const trainErr = trainAction.error && trainAction.error !== save.error ? trainAction.error : null;
   const runsCount = runs.data?.length ?? 0;
 
@@ -749,6 +758,7 @@ export function PipelineStudio() {
           meta={
             <span className="inline-flex flex-wrap items-center gap-2 align-middle">
               {versions.data && versions.data.length > 1 ? (
+                <>
                 <select
                   aria-label={t('editor.versionAria')}
                   className="input !w-auto !py-1 text-xs"
@@ -763,15 +773,20 @@ export function PipelineStudio() {
                     </option>
                   ))}
                 </select>
+                <HelpTip id="studio.pipelineVersion" />
+                </>
               ) : (
                 <span className="pill-neutral">
                   {t('list.version', { version: spec.data.version })}
                 </span>
               )}
               {dirty ? (
-                <span className="pill-warn" role="status">
-                  {t('editor.unsaved')}
-                </span>
+                <>
+                  <span className="pill-warn" role="status">
+                    {t('editor.unsaved')}
+                  </span>
+                  <HelpTip id="studio.savedVersion" />
+                </>
               ) : (
                 <span className="text-[12.5px]">{t('editor.allSaved')}</span>
               )}
@@ -805,7 +820,16 @@ export function PipelineStudio() {
             {t('editor.readOnly')}
           </p>
         )}
-        {save.error && <p className="error">{errorMessage(save.error)}</p>}
+        {save.error && (
+          <p className="error flex flex-wrap items-center gap-2" role="alert">
+            {errorMessage(save.error)}
+            {latestElsewhere && (
+              <Button onClick={() => nav(`${editorPath(latestElsewhere)}${search}`)}>
+                {t('editor.openLatest')}
+              </Button>
+            )}
+          </p>
+        )}
         {!dataSourceId && <p className="error">{t('editor.noDataSource')}</p>}
       </header>
 
@@ -964,6 +988,7 @@ export function PipelineStudio() {
 
           {stage === 'models' && (
             <section aria-labelledby="models-stage-title">
+              <div className="flex items-center gap-1.5">
               <h2
                 id="models-stage-title"
                 tabIndex={-1}
@@ -972,6 +997,8 @@ export function PipelineStudio() {
               >
                 {t('modelsStage.title')}
               </h2>
+              <HelpTip id="studio.modelsStage" />
+              </div>
               <p className="mb-3 mt-0.5 text-[13px] text-ink-600 dark:text-ink-300">
                 {t('modelsStage.lead')}
               </p>

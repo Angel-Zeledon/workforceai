@@ -23,6 +23,7 @@ import {
   validationProblem,
   withGroupColumn,
 } from './ValidationSettings.helpers';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 const STRATEGY_KEY = {
   stratifiedkfold: 'validation.strategies.stratifiedkfold',
@@ -65,7 +66,7 @@ export function ValidationSettings({
       header={
         <>
           <Layers className="h-4 w-4 text-accent-600 dark:text-accent-400" aria-hidden />
-          <span>{t('validation.title')}</span>
+          <WithHelp id="terms.cross_validation">{t('validation.title')}</WithHelp>
         </>
       }
     >
