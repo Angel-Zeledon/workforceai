@@ -395,6 +395,8 @@ class PipelineSpecValidateRequest(BaseModel):
 
 
 class PipelineSpecValidationError(BaseModel):
+    """``code`` / ``params`` let the web render the problem in the user's language."""
+
     step_id: str
     message: str
     #: Machine-readable code and params (same as an ``ApiError``) when known,

@@ -52,6 +52,7 @@ import {
   trialsApi,
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { trialNotes } from '@/api/errors';
 import { Dialog } from '@/components/Dialog';
 import {
   EnsembleDialog,
@@ -800,6 +801,16 @@ function OverviewTab({
     <div className="space-y-6">
       {/* Follow-on visualizations — only render when the trial actually
           came from a tune/blend/stack action. */}
+      {trialNotes(params).length > 0 && (
+        <section>
+          <h2 className="h-section mb-3">{t('trialDetail.dataNotes')}</h2>
+          <ul className="list-disc space-y-1 pl-5 text-[13px] text-ink-700 dark:text-ink-200">
+            {trialNotes(params).map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       {(kind === 'tuned' || params._tuning != null) && <TuneHistorySection params={params} />}
       {(kind === 'blended' || kind === 'stacked') && (
         <EnsembleContributionSection

@@ -20,6 +20,7 @@ from pycaret.core.tasks import TaskType
 from pycaret.steps.compiler import StepDtypeError, StepValidationError, simulate_schema
 from pycaret.steps.dtypes import infer_kind, kind_from_schema_column
 from pycaret.steps.time_series import split_time_series_steps
+from pycaret.steps.validation import check_step_specs
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -131,6 +132,14 @@ def _step_error(e: StepValidationError) -> HTTPException:
         step_id=e.step_id,
         message_=e.message,
     )
+
+
+def check_spec_steps(steps: list[dict[str, Any]]) -> None:
+    """422 (coded, per step) when the step list is malformed or a parameter is invalid."""
+    try:
+        check_step_specs(steps)
+    except StepValidationError as e:
+        raise _step_error(e) from e
 
 
 def check_steps_on_kinds(
@@ -476,6 +485,7 @@ def create_pipeline_spec(
             task=payload.task,
             value=[t.value for t in TaskType],
         ) from e
+    check_spec_steps(list(payload.steps))
     validate_model_selection(payload.task, payload.model_selection)
     check_validation_columns(
         payload.task,
@@ -643,6 +653,8 @@ def update_pipeline_spec(
     """Editing never mutates — it inserts the next version in the family."""
     current, exp, proj = _live_spec(db, spec_id, user, "editor")
 
+    if payload.steps is not None:
+        check_spec_steps(list(payload.steps))
     if payload.model_selection is not None:
         validate_model_selection(exp.task, payload.model_selection)
     check_validation_columns(
