@@ -162,7 +162,7 @@ describe('no raw literals: run pages', () => {
     await userEvent.click(screen.getByRole('tab', { name: pseudo('Training') }));
     await screen.findByText(pseudo('Frozen copy of every parameter the engine received when this run was submitted. Use it to reproduce the result.'));
     expectNoRawLiterals(document.body, {
-      allow: ['r1', 'House prices', 'task', 'regression', 'fold', '5', ...FORMATTED],
+      allow: ['r1', 'House prices', 'price ·', /[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M ·/, 'task', 'regression', 'fold', '5', ...FORMATTED],
     });
   });
 

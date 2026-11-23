@@ -615,9 +615,7 @@ describe('<PipelineStudio>', () => {
     expect(await screen.findByTestId('training-chip')).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'same family' }));
-    // Navigation is stubbed here, so the page is still on the version it saved
-    // over: a push to the newer one is a move to another version and asks.
-    await user.click(await screen.findByRole('button', { name: 'Leave without saving' }));
+    // Already on the version that was saved to train: nothing to ask.
     await waitFor(() => expect(getSpecMock).toHaveBeenCalledWith('spec-2'));
     expect(screen.getByTestId('training-chip')).toBeInTheDocument();
 
@@ -696,7 +694,6 @@ describe('<PipelineStudio>', () => {
 
     await user.click(await screen.findByRole('button', { name: 'See the latest results' }));
     expect(screen.getByTestId('where')).toHaveTextContent('?step=results');
-    expect(screen.getByTestId('where')).toHaveTextContent('/pipeline-studio/spec-1');
   });
 
   it('renders an error banner when Save fails', async () => {

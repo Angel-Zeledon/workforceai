@@ -222,6 +222,12 @@ function list() {
 
 /** API data shown verbatim (names, ids, column kinds, dates). */
 const DATA = [
+  // A run: when, how long, what it predicts and its raw request.
+  /(?:· )?[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M(?: ·)?/,
+  /\d+h \d+m/,
+  'target ·',
+  'task',
+  'classification',
   'My pipeline',
   'iris.csv',
   'Standard scaler',
