@@ -54,8 +54,9 @@ def setup_status(db: Annotated[Session, Depends(get_db)]) -> SetupStatusResponse
     workspace_count = db.scalar(select(Workspace.id).limit(1))
     return SetupStatusResponse(
         is_bootstrapped=bool(user_count and workspace_count),
-        user_count=db.query(User).count(),
-        workspace_count=db.query(Workspace).count(),
+        # Anyone may ask: say whether there is one, not how many.
+        user_count=1 if user_count else 0,
+        workspace_count=1 if workspace_count else 0,
     )
 
 

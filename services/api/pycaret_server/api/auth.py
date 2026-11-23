@@ -15,7 +15,14 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from pycaret_server import demo, email_verification, google_auth, mailer, notifications
+from pycaret_server import (
+    demo,
+    email_verification,
+    google_auth,
+    mailer,
+    notifications,
+    signup_policy,
+)
 from pycaret_server.api.schemas import (
     AuthConfigResponse,
     ChangePasswordRequest,
@@ -190,14 +197,24 @@ def signup(
         )
 
     email = str(payload.email).lower()
+    signup_policy.check_domain(email)
     verify = email_verification.verification_required()
     if verify:
         enforce_limit(
             request,
             "verify-mail:email",
-            normalize_email(email),
+            signup_policy.mail_key(email),
             settings.rate_limit_verify_email,
             settings.rate_limit_verify_window_seconds,
+        )
+        # Ceiling on account mail from all sign-ups together, so many
+        # addresses from many networks cannot use this server as a mail bomb.
+        enforce_limit(
+            request,
+            "signup",
+            "global",
+            settings.rate_limit_signup_global,
+            settings.rate_limit_signup_window_seconds,
         )
     # One generic message regardless of how the existing address was cased.
     # Without verification this 409 confirms the address is registered
@@ -207,10 +224,11 @@ def signup(
         "an_account_with_this_email_already_exists",
         "an account with this email already exists",
     )
-    if db.scalar(select(User.id).where(func.lower(User.email) == email)) is not None:
+    taken = signup_policy.existing_account(db, email)
+    if taken is not None:
         if verify:
             hash_password(payload.password)  # same bcrypt cost as the new-account path
-            background.add_task(email_verification.notify_existing_signup, email)
+            background.add_task(email_verification.notify_existing_signup, taken.lower())
             return _signup_pending()
         raise conflict
 
@@ -594,7 +612,7 @@ def resend_verification(
     enforce_limit(
         request,
         "verify-mail:email",
-        normalize_email(user.email),
+        signup_policy.mail_key(user.email),
         settings.rate_limit_verify_email,
         settings.rate_limit_verify_window_seconds,
     )
@@ -875,7 +893,11 @@ def _issue_reset(email: str) -> None:
         settings = get_settings()
         with get_session() as db:
             user = db.scalar(select(User).where(func.lower(User.email) == email))
-            if user is None or not user.is_active or user.password_hash is None:
+            if user is None or not user.is_active or user.is_demo:
+                return
+            # An account opened with Google has no password yet; the owner of
+            # its verified mailbox may set one here.
+            if user.password_hash is None and user.email_verified_at is None:
                 return
             now = datetime.now(UTC)
             # Only the newest link works: invalidate older outstanding tokens,
