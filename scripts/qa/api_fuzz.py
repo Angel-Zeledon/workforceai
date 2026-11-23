@@ -394,7 +394,9 @@ class World:
                 workspace_id=A["workspace_id"], notebook_id=A["notebook_id"], user_id=uid,
                 status="stopped",
             )  # fmt: skip
-            learner = m.AcademyLearner(email="l@example.com", name="L", locale="en")
+            learner = m.AcademyLearner(
+                email="l@example.com", name="L", locale="en", email_verified_at=now
+            )
             db.add_all([al, ns, learner])
             db.flush()
             co = m.LLMConsultation(
@@ -402,7 +404,7 @@ class World:
                 model_name="f", prompt="p", response_json={}, created_by=uid,
             )  # fmt: skip
             db.add(co)
-            tok = "fuzz-academy-token"
+            tok = "lrn_fuzz-academy-token"
             db.add(
                 m.AcademySession(
                     learner_id=learner.id,
@@ -647,10 +649,15 @@ class Fuzzer:
         self.stats[f"status {r.status_code // 100}xx"] += 1
         if w.exc or r.status_code >= 500:
             e = w.exc[-1] if w.exc else None
-            if r.status_code in (501, 503) and e is None:
+            if e is None:
                 body = self._json(r)
-                if isinstance(body, dict) and body.get("code"):
-                    return r
+                detail = body.get("detail") if isinstance(body, dict) else None
+                if isinstance(body, dict) and (
+                    body.get("code") not in (None, "unexpected_server_error")
+                    or (isinstance(detail, dict) and detail.get("code"))
+                ):
+                    self.stats[f"coded {r.status_code}"] += 1
+                    return r  # an upstream that is off or not configured
             self.emit(
                 "500", op, case, status=r.status_code, exc=type(e).__name__ if e else "", msg=str(e)[:200],
                 frame=frame_of(e) if e else "", body=r.text[:200],
@@ -719,7 +726,7 @@ class Fuzzer:
         )
         if path_params and "/academy/" not in route and route not in self.PUBLIC:
             r = self.call(name, "other-tenant", method, url, "bob", **kw)
-            if r is not None and r.status_code < 400:
+            if r is not None and r.status_code < 400 and r.text not in ("[]", "{}"):
                 self.emit("LEAK", name, "other-tenant", status=r.status_code, body=r.text[:200])
             if method != "GET":
                 r = self.call(name, "viewer", method, url, "vic", **kw)

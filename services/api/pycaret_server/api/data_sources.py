@@ -32,7 +32,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
 
-import pandas as pd
 from fastapi import (
     APIRouter,
     Depends,
@@ -51,6 +50,8 @@ from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.billing.plans import check_dataset_count, check_dataset_upload
 from pycaret_server.config import get_settings
+from pycaret_server.datasources.csv_text import canonicalise_file
+from pycaret_server.datasources.csv_text import csv_summary as _csv_summary
 from pycaret_server.datasources.normalize import (
     NormalizeError,
     check_excel_container,
@@ -191,14 +192,6 @@ def _staging_dir() -> Iterator[Path]:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def _csv_summary(path: Path) -> tuple[list[str], int]:
-    """Column names and data-row count of a staged CSV."""
-    sample = pd.read_csv(path, nrows=5)
-    with path.open(encoding="utf-8") as fh:
-        rows = sum(1 for _ in fh) - 1
-    return [str(c) for c in sample.columns], max(0, rows)
-
-
 def check_upload_rows(rows: int) -> None:
     """Raise :class:`DecompressedTooLarge` (-> 413) past ``upload_max_rows``."""
     limit = get_settings().upload_max_rows
@@ -286,7 +279,7 @@ async def upload_csv(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
     file: Annotated[UploadFile, File()],
-    name: Annotated[str, Form()],
+    name: Annotated[str, Form(min_length=1, max_length=128)],
     description: Annotated[str | None, Form()] = None,
 ) -> dict:
     """Upload a CSV and register it as a ``csv_upload`` DataSource.
@@ -312,8 +305,15 @@ async def upload_csv(
         # Sample the file with pandas so the UI has column metadata immediately.
         # Parsing is blocking work: run it off the event loop.
         try:
+            if await run_in_threadpool(canonicalise_file, target):
+                # What is stored (and checked on every read) is the rewritten file.
+                data = target.read_bytes()
+                sha256_hex, total = hashlib.sha256(data).hexdigest(), len(data)
+                check_dataset_upload(db, workspace_id, total)
             columns, rows_est = await run_in_threadpool(_csv_summary, target)
             check_upload_rows(rows_est)
+        except NormalizeError as exc:
+            raise _normalize_error(exc) from exc
         except DecompressedTooLarge as exc:
             raise ApiError(
                 status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "payload_too_large", str(exc)
@@ -480,7 +480,7 @@ async def upload_excel(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
     file: Annotated[UploadFile, File()],
-    name: Annotated[str, Form()],
+    name: Annotated[str, Form(min_length=1, max_length=128)],
     description: Annotated[str | None, Form()] = None,
     sheet_name: Annotated[str | None, Form()] = None,
 ) -> dict:
@@ -519,7 +519,7 @@ async def upload_parquet(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
     file: Annotated[UploadFile, File()],
-    name: Annotated[str, Form()],
+    name: Annotated[str, Form(min_length=1, max_length=128)],
     description: Annotated[str | None, Form()] = None,
 ) -> dict:
     """Upload a ``.parquet`` file; it is converted to a ``csv_upload``."""
@@ -557,7 +557,7 @@ async def upload_json(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
     file: Annotated[UploadFile, File()],
-    name: Annotated[str, Form()],
+    name: Annotated[str, Form(min_length=1, max_length=128)],
     description: Annotated[str | None, Form()] = None,
 ) -> dict:
     """Upload ``.json`` (array of records) or ``.jsonl``; converted to a ``csv_upload``."""
