@@ -49,18 +49,6 @@ def configured_metric(*param_sources: Mapping[str, Any] | None) -> str | None:
     return None
 
 
-def custom_directions(*param_sources: Mapping[str, Any] | None) -> dict[str, bool]:
-    """``{name: greater_is_better}`` for custom metrics declared in plan_params."""
-    out: dict[str, bool] = {}
-    for params in param_sources:
-        for item in (params or {}).get("custom_metrics") or []:
-            if isinstance(item, Mapping):
-                name = item.get("name") or item.get("id")
-                if name and "greater_is_better" in item:
-                    out[str(name).lower()] = bool(item["greater_is_better"])
-    return out
-
-
 def _has_value(rows: Sequence[Mapping[str, Any]], name: str) -> bool:
     return any(finite(r.get(name)) is not None for r in rows)
 
@@ -100,14 +88,8 @@ def choose_metric(
     return None
 
 
-def metric_direction(
-    metric: str,
-    task: str | None,
-    custom: Mapping[str, bool] | None = None,
-) -> bool:
-    """``greater_is_better`` for ``metric`` (custom declarations win)."""
-    if custom and metric.lower() in custom:
-        return custom[metric.lower()]
+def metric_direction(metric: str, task: str | None) -> bool:
+    """``greater_is_better`` for ``metric``."""
     from pycaret_server.retraining import higher_is_better
 
     return higher_is_better(metric, task)
@@ -141,7 +123,7 @@ def rank_metrics(
     metric = choose_metric(task, configured_metric(*plan_params), metrics)
     if metric is None:
         return list(range(len(metrics))), None
-    hib = metric_direction(metric, task, custom_directions(*plan_params))
+    hib = metric_direction(metric, task)
     return rank_order(metrics, metric, hib), metric
 
 
