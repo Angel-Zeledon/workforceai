@@ -172,6 +172,8 @@
     "runsHeading": "Ejecuciones anteriores",
     "noRuns": "Aún no hay ejecuciones.",
     "saveVersion": "Guardar versión",
+    "readOnly": "Puedes ver este pipeline pero no cambiarlo. Pídelo a quien edite el proyecto.",
+    "readOnlyTrain": "Solo quien edita el proyecto puede entrenar.",
     "allSaved": "Todo guardado"
   },
   "stepForm": {
@@ -182,6 +184,7 @@
       "selected_one": "{{count}} columna seleccionada",
       "selected_other": "{{count}} columnas seleccionadas",
       "noMatches": "Ninguna columna coincide.",
+      "gone": "Esta columna no está en el conjunto de datos. Desmárcala para quitarla.",
       "none": "Este conjunto de datos no tiene columnas para transformar.",
       "missing": "{{pct}} faltante",
       "unique": "{{count}} únicos",
@@ -545,7 +548,9 @@
     "unknown": "Paso desconocido",
     "moreColumns_one": "+{{count}} más",
     "moreColumns_other": "+{{count}} más",
-    "keyboard": "Alt + flecha arriba o abajo cambia el orden."
+    "keyboard": "Alt + flecha arriba o abajo cambia el orden.",
+    "fixRemove": "Quitar este paso",
+    "fixColumns": "Elegir columnas"
   },
   "problems": {
     "empty": "Elige al menos una columna.",
@@ -556,7 +561,8 @@
     "dtype": "No funciona con este tipo de columna: {{columns}}.",
     "single": "Funciona con una sola columna a la vez: {{columns}}.",
     "params": "Falta un ajuste o no es válido.",
-    "rename": "Ya hay otra columna que se llama {{columns}}."
+    "rename": "Ya hay otra columna que se llama {{columns}}.",
+    "components": "Conserva más componentes que columnas hay aquí. Baja el número de componentes."
   },
   "stepEditor": {
     "title": "Paso {{index}} de {{total}}",

@@ -158,6 +158,7 @@ export function AlgorithmsStep({
             onRemove={() =>
               update((d) => ({ ...d, entries: d.entries.filter((e) => e.id !== entry.id) }))
             }
+            disabled={disabled}
           />
         ))}
         {err && !err.modelId && (

@@ -488,6 +488,7 @@ export function ColumnBoard({
                       onStepId={(stepId) => setOpen({ ...open, stepId })}
                       onOpenStep={onOpenStep}
                       onClose={closeRow}
+                      disabled={disabled}
                     />
                   )}
                 </RowGroup>

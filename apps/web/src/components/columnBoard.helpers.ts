@@ -203,6 +203,23 @@ function renameLater(
 }
 
 /**
+ * A column a step has just replaced (one-hot, drop...) no longer exists for
+ * the steps after it: take it out of them.
+ */
+function dropLaterUses(
+  steps: PipelineSpecStep[],
+  after: number,
+  names: string[],
+): PipelineSpecStep[] {
+  let next = steps;
+  for (const name of names) {
+    const ids = next.filter((s, i) => i > after && s.columns.includes(name)).map((s) => s.id);
+    for (const id of ids) next = removeColumnFromStep(next, id, name);
+  }
+  return next;
+}
+
+/**
  * Give some columns of a step another operation (or other settings). When
  * the step has other columns too, they keep theirs and the changed ones get
  * a step of their own right after it.
@@ -213,6 +230,7 @@ export function replaceOperation(
   names: string[],
   op: Operation,
   newId: NewId,
+  catalogById?: Catalog,
 ): { steps: PipelineSpecStep[]; stepId: string } {
   const index = steps.findIndex((s) => s.id === stepId);
   const step = steps[index];
@@ -239,6 +257,10 @@ export function replaceOperation(
   for (const c of moved) {
     next = renameLater(next, at, outputName(step, c), outputName(replacement, c));
   }
+  // Becoming a step that replaces the column: later steps cannot use it.
+  if (catalogById && replacement.enabled && consumes(op.type, catalogById)) {
+    next = dropLaterUses(next, next.findIndex((s) => s.id === id), moved.map((c) => outputName(replacement, c)));
+  }
   return { steps: next, stepId: id };
 }
 
@@ -246,7 +268,11 @@ export function replaceOperation(
  * Put an edited whole step back in its place; a column it names differently
  * from before keeps its later steps.
  */
-export function replaceStep(steps: PipelineSpecStep[], next: PipelineSpecStep): PipelineSpecStep[] {
+export function replaceStep(
+  steps: PipelineSpecStep[],
+  next: PipelineSpecStep,
+  catalogById?: Catalog,
+): PipelineSpecStep[] {
   const index = steps.findIndex((s) => s.id === next.id);
   const before = steps[index];
   if (!before) return steps;
@@ -255,6 +281,9 @@ export function replaceStep(steps: PipelineSpecStep[], next: PipelineSpecStep): 
     const was = before.columns.includes(c) ? outputName(before, c) : c;
     const is = next.columns.includes(c) ? outputName(next, c) : c;
     out = renameLater(out, index, was, is);
+  }
+  if (catalogById && next.enabled && consumes(next.type, catalogById) && !consumes(before.type, catalogById)) {
+    out = dropLaterUses(out, index, next.columns);
   }
   return out;
 }
@@ -360,16 +389,19 @@ export function applyOperation(
   }
 
   let next = steps;
+  const single = card?.category === 'text';
   for (const [stepId, cols] of swaps) {
-    const names = cols.map(
-      (c) => traceColumn(c, next, catalogById).ops.find((o) => o.step.id === stepId)?.name ?? c,
-    );
-    const r = replaceOperation(next, stepId, names, op, newId);
-    next = r.steps;
-    for (const c of cols) stepIdByColumn[c] = r.stepId;
+    // A text operation takes one column per step: one swap for each.
+    for (const group of single ? cols.map((c) => [c]) : [cols]) {
+      const names = group.map(
+        (c) => traceColumn(c, next, catalogById).ops.find((o) => o.step.id === stepId)?.name ?? c,
+      );
+      const r = replaceOperation(next, stepId, names, op, newId, catalogById);
+      next = r.steps;
+      for (const c of group) stepIdByColumn[c] = r.stepId;
+    }
   }
 
-  const single = card?.category === 'text';
   const isolated = (name: string) => ctx.isForecast && name === ctx.target;
   let freshId = preferredId;
   for (const column of place) {
@@ -573,6 +605,7 @@ export interface StepProblem {
     | 'dtype'
     | 'single'
     | 'rename'
+    | 'components'
     | 'params';
   columns: string[];
   /** `consumed`: position of the step that used the column up. */
@@ -618,6 +651,15 @@ export function stepProblems(
         set('single', [ctx.target]);
       }
       if (Object.keys(paramErrors(card, step.params)).length > 0) set('params', []);
+      const keep = step.params.n_components;
+      if (
+        step.type === 'pca' &&
+        typeof keep === 'number' &&
+        Number.isInteger(keep) &&
+        keep > step.columns.length
+      ) {
+        set('components', step.columns);
+      }
     }
     if (step.type === 'rename_columns') {
       // All at once, as the server does: swapping two names is fine, leaving

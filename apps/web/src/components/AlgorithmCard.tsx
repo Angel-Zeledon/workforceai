@@ -19,9 +19,19 @@ export interface AlgorithmCardProps {
   onRemove: () => void;
   /** 422 detail attached to this model / one of its parameters. */
   error?: { message: string; param: string | null } | null;
+  /** Read-only: every control is off. */
+  disabled?: boolean;
 }
 
-export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: AlgorithmCardProps) {
+export function AlgorithmCard({
+  task,
+  entry,
+  name,
+  onChange,
+  onRemove,
+  error,
+  disabled,
+}: AlgorithmCardProps) {
   const { t } = useTranslation('experiments');
   const [open, setOpen] = useState(true);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -88,6 +98,7 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
       aria-label={name}
       className="mb-2.5 rounded-xl border border-[#ececef] bg-white dark:border-ink-800 dark:bg-ink-900"
     >
+      <fieldset disabled={disabled} className="contents">
       <header className="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3.5 py-3 text-sm font-semibold text-ink-900 dark:text-ink-50">
         <button
           type="button"
@@ -177,6 +188,7 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
         />
         </>
       )}
+      </fieldset>
     </section>
   );
 }
