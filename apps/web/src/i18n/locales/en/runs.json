@@ -826,7 +826,7 @@
   "failure": {
     "failure_cancelled": {
       "title": "The run was cancelled.",
-      "hint": ""
+      "hint": "Start a new run when you're ready; nothing from the cancelled one was kept."
     },
     "failure_out_of_memory": {
       "title": "The machine ran out of memory.",

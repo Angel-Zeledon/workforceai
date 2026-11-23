@@ -826,7 +826,7 @@
   "failure": {
     "failure_cancelled": {
       "title": "La ejecución se canceló.",
-      "hint": ""
+      "hint": "Inicia una nueva ejecución cuando quieras; no se guardó nada de la cancelada."
     },
     "failure_out_of_memory": {
       "title": "La máquina se quedó sin memoria.",
