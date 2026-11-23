@@ -216,3 +216,17 @@ def test_preview_requires_auth(client: TestClient):
         json={"steps": [_step("s1", "standard_scaler", ["amount"])], "step_id": "s1"},
     )
     assert r.status_code == 401
+
+
+def test_preview_shows_only_this_steps_effect(client: TestClient):
+    """Text categories stay readable: automatic encoding is not part of the preview."""
+    headers, spec_id = _setup(client)
+    r = client.post(
+        f"/api/v1/pipeline-specs/{spec_id}/preview-step",
+        json={"steps": [_step("s1", "one_hot_encoding", ["city"])], "step_id": "s1", "rows": 4},
+        headers=headers,
+    )
+    body = r.json()
+    assert body["status"] == "ok", body
+    values = [row[body["before"]["columns"].index("city")] for row in body["before"]["rows"]]
+    assert all(v is None or isinstance(v, str) for v in values), values

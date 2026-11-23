@@ -790,6 +790,32 @@ PREVIEW_FIT_ROWS = 2000
 PREVIEW_MAX_COLUMNS = 12
 
 
+def _around_step(
+    fitted: Any, frame: pd.DataFrame, chain: list[dict[str, Any]], candidate: dict[str, Any]
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """What enters and what leaves ``candidate``, its own effect only.
+
+    The compiled pipeline also fills missing values and encodes leftovers around the
+    user's steps; showing their output here would hide what this step does (an
+    imputation's "before" would already be filled). The first user step is shown
+    against the raw data.
+    """
+    user_ids = {str(st.get("id")) for st in chain}
+    x: Any = frame
+    before: Any = frame
+    seen_user_step = False
+    for name, step in fitted.steps:
+        if seen_user_step and name not in user_ids:
+            break  # the guards after the last user step
+        before = x if seen_user_step else frame
+        x = step.transform(x)
+        if name in user_ids:
+            seen_user_step = True
+            if name == str(candidate.get("id")):
+                return before, x
+    return (before, x) if seen_user_step else (frame, frame)
+
+
 def _preview_sample(df: pd.DataFrame, columns: list[str], rows: int) -> PipelineStepPreviewSample:
     import json
 
@@ -891,8 +917,9 @@ def preview_pipeline_step(
     initial = list(frame.columns)
     try:
         simulate_schema(chain, initial, column_dtypes=dtypes)
-        before = compile_pipeline_spec(prefix, initial).fit_transform(frame, y)
-        after = compile_pipeline_spec(chain, initial).fit_transform(frame, y)
+        before, after = _around_step(
+            compile_pipeline_spec(chain, initial).fit(frame, y), frame, chain, candidate
+        )
     except StepValidationError as e:
         return invalid(e.step_id, e.message)
     except Exception as e:  # noqa: BLE001 - any fit failure is the answer, not a 500
