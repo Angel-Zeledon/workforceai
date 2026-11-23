@@ -98,7 +98,11 @@
     "confirmDeactivate": "Deactivate {{email}}? They will no longer be able to sign in.",
     "confirmActivate": "Reactivate {{email}}?",
     "confirm": "Confirm",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "search": "Search users",
+    "searchPlaceholder": "Search by name or email",
+    "noMatches": "No users match \"{{q}}\".",
+    "empty": "There are no users yet."
   },
   "backupRestore": {
     "title": "Backup & restore",
@@ -139,7 +143,9 @@
     "empty": "No matching audit rows.",
     "payload": "Payload (scrubbed)",
     "payloadNone": "(none)",
-    "detailsAria": "Details for {{action}} at {{when}}"
+    "detailsAria": "Details for {{action}} at {{when}}",
+    "timezone": "Times are shown in your time zone ({{tz}}).",
+    "pageLabel": "Page {{page}}"
   },
   "queueAdmin": {
     "title": "Queues & workers",
@@ -169,7 +175,11 @@
     "workersEmptyBody": "Workers only appear here while they're processing a job. Start one with <code>pycaret-server worker</code>.",
     "colWorker": "Worker",
     "colInFlight": "In flight",
-    "colLastLock": "Last lock"
+    "colLastLock": "Last lock",
+    "systemLoadError": "Couldn't load the system capabilities.",
+    "queuesLoadError": "Couldn't load the queues.",
+    "workersLoadError": "Couldn't load the workers.",
+    "errorDetail": "Detail: {{detail}}"
   },
   "workerLoad": {
     "loading": "Loading worker activity…",
