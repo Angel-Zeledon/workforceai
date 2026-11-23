@@ -15,7 +15,8 @@
     "submitting": "Creating…",
     "filteredBy": "Showing models of {{project}}",
     "thisProject": "this project",
-    "showAll": "Show all projects"
+    "showAll": "Show all projects",
+    "versionShort": "v{{version}}"
   },
   "modelDetail": {
     "currentVersion": "Current version: <code>{{id}}…</code>",
@@ -53,7 +54,19 @@
     "archive": "Archive",
     "viewLineage": "View lineage",
     "archiveTitle": "Archive this version?",
-    "archiveBody": "The version leaves production and stops being the current one. Deployments already serving it are not changed."
+    "archiveBody": "The version leaves production and stops being the current one. Deployments already serving it are not changed.",
+    "loadErrorTitle": "Model not available",
+    "actionFailed": "The action did not complete. {{message}}",
+    "rollbackTitle": "Roll back to this version?",
+    "rollbackBody": "This version goes to production and becomes the current one, with no approval step. Deployments already serving another version are not changed.",
+    "deleteModel": "Delete model",
+    "deleteTitle": "Delete this model?",
+    "deleteBody": "This permanently deletes {{name}} and all its versions. It cannot be undone.",
+    "deleteTypeName": "Type the model name to confirm",
+    "deleteBlockedProduction": "A version is in production. Archive it before deleting the model.",
+    "deleteBlockedDeployed_one": "This model has {{count}} deployment. Delete it first.",
+    "deleteBlockedDeployed_other": "This model has {{count}} deployments. Delete them first.",
+    "deleting": "Deleting…"
   },
   "deployDialog": {
     "title": "Deploy v{{version}}",
@@ -87,7 +100,9 @@
     "modelId": "Model ID",
     "enabled": "Enabled",
     "customParams": "Custom params",
-    "defaults": "(defaults)"
+    "defaults": "(defaults)",
+    "adminOnly": "Only workspace admins can change the model library.",
+    "toggleAria": "Include {{name}} in compare runs"
   },
   "comments": {
     "aria": "Comments",

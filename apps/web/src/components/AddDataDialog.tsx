@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { connectionsApi, dataSourcesApi, secretsApi } from '@/api/endpoints';
 import type { ConnectionPreview } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { useConnectionTestError } from './connectionTestError';
 import { Dialog } from './Dialog';
 import { Button } from './ui/Button';
 import { Select } from './ui/Select';
@@ -36,6 +37,7 @@ const ROUTES = {
   csv: dataSourcesApi.uploadCsv,
   excel: dataSourcesApi.uploadExcel,
   parquet: dataSourcesApi.uploadParquet,
+  json: dataSourcesApi.uploadJson,
 } as const;
 
 // -------------------------------------------------------------------- dialog
@@ -47,6 +49,8 @@ export interface AddDataDialogProps {
   open: boolean;
   onClose: () => void;
   initialTab?: Tab;
+  /** Called with the new data source's name once it is registered. */
+  onAdded?: (name: string) => void;
 }
 
 export function AddDataDialog({
@@ -54,6 +58,7 @@ export function AddDataDialog({
   open,
   onClose,
   initialTab = 'file',
+  onAdded,
 }: AddDataDialogProps) {
   const { t } = useTranslation('data');
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -81,9 +86,23 @@ export function AddDataDialog({
           ]}
         />
         {tab === 'file' ? (
-          <UploadPanel workspaceId={workspaceId} onDone={onClose} onCancel={onClose} />
+          <UploadPanel
+            workspaceId={workspaceId}
+            onDone={(n) => {
+              onAdded?.(n);
+              onClose();
+            }}
+            onCancel={onClose}
+          />
         ) : (
-          <DatabasePanel workspaceId={workspaceId} onDone={onClose} onCancel={onClose} />
+          <DatabasePanel
+            workspaceId={workspaceId}
+            onDone={(n) => {
+              onAdded?.(n);
+              onClose();
+            }}
+            onCancel={onClose}
+          />
         )}
       </div>
     </Dialog>
@@ -98,7 +117,7 @@ function UploadPanel({
   onCancel,
 }: {
   workspaceId: string;
-  onDone: () => void;
+  onDone: (name: string) => void;
   onCancel: () => void;
 }) {
   const qc = useQueryClient();
@@ -109,11 +128,16 @@ function UploadPanel({
   const [dragging, setDragging] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
+  const [sheet, setSheet] = useState('');
+  // Cancel (or closing the dialog) aborts an upload in flight.
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   const format = file ? formatForFile(file.name) : null;
 
   const choose = (f: File | null) => {
     setProgress(0);
+    setSheet('');
     if (!f) {
       setFile(null);
       return;
@@ -134,14 +158,45 @@ function UploadPanel({
     setName((prev) => prev || f.name);
   };
 
+  // A workbook can hold several sheets: list them so the user picks one.
+  const inspection = useQuery({
+    queryKey: ['excel-sheets', workspaceId, file?.name, file?.size, file?.lastModified],
+    queryFn: () => dataSourcesApi.inspectExcel(workspaceId, file as File),
+    enabled: !!file && format === 'excel',
+    retry: false,
+    staleTime: Infinity,
+  });
+  const sheets = inspection.data?.sheets ?? [];
+  const chosenSheet = sheet || inspection.data?.default_sheet || '';
+
   const upload = useMutation({
     mutationFn: () => {
       if (!file || !format) throw new Error(t('addData.pickFileFirst'));
-      return ROUTES[format](workspaceId, file, name.trim() || file.name, undefined, setProgress);
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
+      if (format === 'excel') {
+        return dataSourcesApi.uploadExcel(
+          workspaceId,
+          file,
+          name.trim() || file.name,
+          undefined,
+          setProgress,
+          chosenSheet || undefined,
+          ctrl.signal,
+        );
+      }
+      return ROUTES[format](
+        workspaceId,
+        file,
+        name.trim() || file.name,
+        undefined,
+        setProgress,
+        ctrl.signal,
+      );
     },
-    onSuccess: () => {
+    onSuccess: (created) => {
       void qc.invalidateQueries({ queryKey: ['data-sources', workspaceId] });
-      onDone();
+      onDone(created.name);
     },
   });
 
@@ -202,10 +257,32 @@ function UploadPanel({
         </Button>
       </div>
       {fileError && <p className="error">{fileError}</p>}
-      {format === 'excel' && (
-        <p className="text-xs text-ink-500">
-          {t('addData.excelFirstSheet')}
-        </p>
+      {format === 'excel' && inspection.isPending && (
+        <p className="text-xs text-ink-500">{t('addData.readingSheets')}</p>
+      )}
+      {format === 'excel' && inspection.error && (
+        <p className="error">{uploadErrorMessage(inspection.error, format, t)}</p>
+      )}
+      {format === 'excel' && sheets.length > 0 && (
+        <div>
+          <label className="field" htmlFor="add-data-sheet">
+            {t('addData.sheetLabel')}
+          </label>
+          <Select
+            id="add-data-sheet"
+            value={chosenSheet}
+            onChange={setSheet}
+            options={sheets.map((s) => ({
+              value: s.name,
+              label: t('addData.sheetOption', {
+                name: s.name,
+                rows: formatInteger(s.rows),
+                columns: formatInteger(s.columns),
+              }),
+            }))}
+          />
+          <p className="mt-1 text-xs text-ink-500">{t('addData.sheetHint')}</p>
+        </div>
       )}
 
       <div>
@@ -249,10 +326,21 @@ function UploadPanel({
         ))}
 
       <div className="flex items-center justify-end gap-2 pt-2">
-        <Button variant="ghost" onClick={onCancel}>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            abortRef.current?.abort();
+            onCancel();
+          }}
+        >
           {t('actions.cancel', { ns: 'common' })}
         </Button>
-        <Button type="submit" variant="primary" disabled={!file || upload.isPending}>
+        <Button
+          type="submit"
+          variant="primary"
+          title={!file ? t('addData.pickFileFirst') : undefined}
+          disabled={!file || upload.isPending || (format === 'excel' && !!inspection.error)}
+        >
           {upload.isPending ? t('addData.uploading') : t('actions.upload', { ns: 'common' })}
         </Button>
       </div>
@@ -267,9 +355,11 @@ const NEW_CONNECTION = '__new__';
 /** A connection that was created but did not pass its test. */
 class TestFailed extends Error {
   detail: string | null;
-  constructor(detail: string | null) {
+  code: string | null;
+  constructor(detail: string | null, code: string | null = null) {
     super(detail ?? 'Connection failed');
     this.detail = detail;
+    this.code = code;
   }
 }
 const HIDDEN_KINDS = new Set(['csv_upload', 'excel_upload', 'parquet_upload', 's3']);
@@ -282,7 +372,7 @@ function DatabasePanel({
   onCancel,
 }: {
   workspaceId: string;
-  onDone: () => void;
+  onDone: (name: string) => void;
   onCancel: () => void;
 }) {
   const qc = useQueryClient();
@@ -294,9 +384,12 @@ function DatabasePanel({
   const [values, setValues] = useState<Record<string, string>>({});
   const [secretId, setSecretId] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [testResult, setTestResult] = useState<{ ok: boolean; error: string | null } | null>(
-    null,
-  );
+  const testErrorText = useConnectionTestError();
+  const [testResult, setTestResult] = useState<{
+    ok: boolean;
+    error: string | null;
+    error_code?: string | null;
+  } | null>(null);
   const [mode, setMode] = useState<'table' | 'query'>('table');
   const [table, setTable] = useState('');
   const [query, setQuery] = useState('');
@@ -361,7 +454,7 @@ function DatabasePanel({
         });
         createdConnection = created.id;
         const result = await connectionsApi.test(workspaceId, created.id);
-        if (!result.ok) throw new TestFailed(result.error);
+        if (!result.ok) throw new TestFailed(result.error, result.error_code ?? null);
         await qc.invalidateQueries({ queryKey: ['connections', workspaceId] });
         if (createdSecret) {
           setSecretId(createdSecret);
@@ -384,6 +477,7 @@ function DatabasePanel({
       setTestResult({
         ok: false,
         error: err instanceof TestFailed ? err.detail : errorMessage(err),
+        error_code: err instanceof TestFailed ? err.code : null,
       }),
   });
 
@@ -412,9 +506,9 @@ function DatabasePanel({
         ...target,
         name: dsName.trim() || undefined,
       }),
-    onSuccess: () => {
+    onSuccess: (created) => {
       void qc.invalidateQueries({ queryKey: ['data-sources', workspaceId] });
-      onDone();
+      onDone(created.name);
     },
   });
 
@@ -511,7 +605,7 @@ function DatabasePanel({
                 className="inline-flex items-center gap-1.5 text-sm text-red-600 dark:text-red-400"
               >
                 <XCircle className="h-4 w-4 shrink-0" aria-hidden />
-                {testResult.error ?? t('addData.testFailed')}
+                {testErrorText(testResult.error_code, testResult.error) || t('addData.testFailed')}
               </span>
             )}
           </div>
@@ -610,6 +704,7 @@ function DatabasePanel({
         </Button>
         <Button
           variant="primary"
+          title={!tested ? t('addData.needTestFirst') : !hasTarget ? t('addData.needTarget') : undefined}
           disabled={!tested || !hasTarget || register.isPending}
           onClick={() => register.mutate()}
         >

@@ -4083,6 +4083,59 @@
       }
     }
   },
+  "setup": {
+    "feature_selection": {
+      "description": "Hace una pasada rápida de importancia y descarta las variables con poca señal antes de entrenar. Acelera los conjuntos de datos con muchas categorías."
+    },
+    "fh": {
+      "description": "Horizonte de pronóstico: cuántos pasos hacia adelante se predicen."
+    },
+    "fold": {
+      "description": "Número de particiones de validación cruzada. Más particiones dan métricas más estables, pero ejecuciones más lentas."
+    },
+    "fold_groups": {
+      "description": "Columna cuyo valor identifica un grupo de filas relacionadas (un paciente, una tienda, un usuario). Cada grupo permanece completo: en una sola partición de validación cruzada y en un solo lado de la división entrenamiento/prueba, para que las puntuaciones no se filtren entre filas relacionadas. La columna no se usa como variable. Requiere una fold_strategy por grupos."
+    },
+    "fold_strategy": {
+      "description": "Cómo dividir cada partición. La estratificada conserva el balance de clases en clasificación; las estrategias por grupo mantienen cada grupo en una sola partición (necesitan fold_groups); expanding y sliding son seguras para series de tiempo."
+    },
+    "log_experiment": {
+      "description": "Registra cada evento del motor en el registro estructurado de la ejecución. Siempre activo en la plataforma: apágalo solo si usas el motor por separado."
+    },
+    "n_jobs": {
+      "description": "Número de procesos en paralelo. -1 usa todos los núcleos de la CPU."
+    },
+    "normalize": {
+      "description": "Escala las variables numéricas a media cero y varianza uno. Ayuda a los modelos basados en distancias (KNN, SVM, redes neuronales)."
+    },
+    "preprocess": {
+      "description": "Interruptor general: si está apagado, los datos llegan al modelo sin tocar. Útil cuando tus datos ya vienen preparados."
+    },
+    "remove_outliers": {
+      "description": "Elimina antes de entrenar las filas que Isolation Forest marca como atípicas. Apagado por defecto: a veces los valores atípicos son información útil."
+    },
+    "seasonal_period": {
+      "description": "Longitud de la estacionalidad en pasos (por ejemplo, 12 para datos mensuales con ciclo anual). Con None el motor la detecta automáticamente."
+    },
+    "session_id": {
+      "description": "Semilla aleatoria. Fíjala para que una ejecución sea reproducible fila por fila; déjala en None para que el motor elija una nueva."
+    },
+    "target": {
+      "description": "Columna que el modelo aprenderá a predecir."
+    },
+    "train_size": {
+      "description": "Fracción de filas usada para entrenar; el resto se reserva (holdout) para evaluar el modelo final."
+    },
+    "transformation": {
+      "description": "Aplica una transformación de potencia (Yeo-Johnson) para acercar las variables numéricas a una distribución normal."
+    },
+    "use_gpu": {
+      "description": "Envía los modelos compatibles con GPU (XGBoost / LightGBM / CatBoost) a sus versiones para GPU. Se ignora sin avisar si no hay GPU disponible."
+    },
+    "verbose": {
+      "description": "Imprime el progreso del motor en la salida estándar (estilo notebook)."
+    }
+  },
   "stepCards": {
     "bag_of_words": {
       "description": "Vectorización por conteo bruto de términos.",
@@ -4153,7 +4206,7 @@
       "name": "Codificación one-hot"
     },
     "ordinal_encoding": {
-      "description": "Codifica las categorías como enteros en orden alfabético; las categorías no vistas durante el ajuste se codifican como -1.",
+      "description": "Codifica las categorías como enteros en orden alfabético; las categorías que no se vieron al ajustar pasan a ser -1.",
       "name": "Codificación ordinal"
     },
     "outlier_treatment": {

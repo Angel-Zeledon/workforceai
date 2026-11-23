@@ -73,6 +73,7 @@ from pycaret_server.llm.consultations import (
     pipeline_suggestion,
     run_explanation,
 )
+from pycaret_server.llm.language import request_language
 from pycaret_server.llm.prompt_safety import plain_text_advice
 from pycaret_server.llm.router import (
     ConsultationContext,
@@ -95,6 +96,7 @@ from pycaret_server.llm.schemas import (
     SuggestPipelineRequest,
     TestConnectionResponse,
 )
+from pycaret_server.llm.verdicts import deployment_review_advice, drift_analysis_advice
 from pycaret_server.ratelimit import enforce_limit
 from pycaret_server.security.egress import EgressBlockedError, check_llm_base_url
 
@@ -178,11 +180,16 @@ def get_settings(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> LLMProviderSettingRead | None:
-    """Return the currently-enabled LLM setting for the workspace, or null."""
+    """Return the workspace's LLM setting, or null when nothing was ever saved.
+
+    The enabled row wins; otherwise the most recently saved row is returned
+    with ``enabled=false`` (its key stays on file). "Usable" means
+    ``enabled and has_api_key``.
+    """
     if db.get(Workspace, workspace_id) is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_access(user, db, workspace_id)
-    row = get_router().get_active_setting(db, workspace_id)
+    row = get_router().get_configured_setting(db, workspace_id)
     return _serialise_setting(row) if row else None
 
 
@@ -278,6 +285,8 @@ def upsert_settings(
         row.model_name = payload.model_name
         row.enabled = payload.enabled
         row.config = dict(payload.config) if payload.config else None
+        # A save that changes nothing must still make this the "latest" row.
+        row.updated_at = datetime.now(UTC)
     db.commit()
     db.refresh(row)
     return _serialise_setting(row)
@@ -386,6 +395,7 @@ def analyze_dataset(
     ctx = ConsultationContext(
         workspace_id=payload.workspace_id,
         user_id=user.id,
+        language=request_language(request),
         consultation_type="dataset_analysis",
         system=system,
         user=user_prompt,
@@ -457,6 +467,7 @@ def design_experiment(
     ctx = ConsultationContext(
         workspace_id=payload.workspace_id,
         user_id=user.id,
+        language=request_language(request),
         consultation_type="experiment_design",
         system=system,
         user=user_prompt,
@@ -531,6 +542,7 @@ def explain_run(
     ctx = ConsultationContext(
         workspace_id=workspace_id,
         user_id=user.id,
+        language=request_language(request),
         consultation_type="run_summary",
         system=system,
         user=user_prompt,
@@ -600,6 +612,7 @@ def debug_run(
     ctx = ConsultationContext(
         workspace_id=workspace_id,
         user_id=user.id,
+        language=request_language(request),
         consultation_type="failure_debugging",
         system=system,
         user=user_prompt,
@@ -680,11 +693,12 @@ def review_deployment(
     ctx = ConsultationContext(
         workspace_id=pipeline.workspace_id,
         user_id=user.id,
+        language=request_language(request),
         consultation_type="deployment_risk_review",
         system=system,
         user=user_prompt,
         output_schema=deployment_risk_review.OUTPUT_SCHEMA,
-        postprocess=plain_text_advice,
+        postprocess=deployment_review_advice,
         project_id=origin_exp.project_id if origin_exp else None,
         experiment_id=origin_exp.id if origin_exp else None,
         run_id=origin_run.id if origin_run else None,
@@ -781,11 +795,12 @@ def analyze_drift(
     ctx = ConsultationContext(
         workspace_id=dep.workspace_id,
         user_id=user.id,
+        language=request_language(request),
         consultation_type="drift_analysis",
         system=system,
         user=user_prompt,
         output_schema=drift_analysis.OUTPUT_SCHEMA,
-        postprocess=plain_text_advice,
+        postprocess=drift_analysis_advice,
         project_id=origin_exp.project_id if origin_exp else None,
         experiment_id=origin_exp.id if origin_exp else None,
         run_id=origin_run.id if origin_run else None,
@@ -865,6 +880,7 @@ def suggest_pipeline(
     ctx = ConsultationContext(
         workspace_id=proj.workspace_id,
         user_id=user.id,
+        language=request_language(request),
         consultation_type="pipeline_recommendation",
         system=system,
         user=user_prompt,

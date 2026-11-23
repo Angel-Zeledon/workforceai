@@ -41,7 +41,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server.api.predict_errors import predict_schema_api_error
 from pycaret_server.api.project_access import (
     is_workspace_admin,
     require_run_role,
@@ -64,7 +63,7 @@ from pycaret_server.db import (
     User,
     get_db,
 )
-from pycaret_server.errors import ApiError
+from pycaret_server.errors import ApiError, from_exception
 from pycaret_server.monitoring.predict_metrics import record_predict_metrics
 from pycaret_server.ratelimit import client_ip, enforce_limit
 from pycaret_server.serving import get_registry
@@ -90,6 +89,11 @@ class PredictResponse(BaseModel):
     )
     latency_ms: float | None = None
     request_id: str
+    ignored_columns: list[str] = Field(
+        default_factory=list,
+        description="Input columns the model was not trained on. They are dropped, not "
+        "an error, and listed here so a typo in a column name is visible.",
+    )
 
 
 _PREDICT_OPENAPI_EXTRA: dict[str, Any] = {
@@ -106,7 +110,8 @@ _PREDICT_OPENAPI_EXTRA: dict[str, Any] = {
                             "minItems": 1,
                             "description": "Rows to score. Each is an object keyed by the "
                             "model's feature names (see `GET /deployments/{id}/endpoint` "
-                            "for the exact columns and an example of this deployment).",
+                            "for the exact columns and an example of this deployment). Extra keys are "
+                            "dropped and named in the response's `ignored_columns`.",
                             "items": {"type": "object", "additionalProperties": True},
                         }
                     },
@@ -903,6 +908,20 @@ def _authorise_prediction(request: Request, db: Session, user: User | None, d: D
     return True
 
 
+def _ignored_columns(slug: str, path: str, rows: list[dict]) -> list[str]:
+    """Row keys the model was not trained on (dropped before scoring)."""
+    expected = get_registry().input_columns(slug, path)
+    if expected is None:
+        return []
+    known = set(expected)
+    seen: dict[str, None] = {}
+    for row in rows:
+        for key in row:
+            if str(key) not in known:
+                seen.setdefault(str(key), None)
+    return list(seen)
+
+
 def _execute_prediction(
     *,
     d: Deployment,
@@ -957,11 +976,14 @@ def _execute_prediction(
     request_id = str(uuid.uuid4())
     try:
         preds, latency = get_registry().predict(d.endpoint_slug, pipe_row.stored_path, rows)
+        ignored = _ignored_columns(d.endpoint_slug, pipe_row.stored_path, rows)
     except Exception as exc:  # noqa: BLE001
         # Rows that do not fit the model's input schema are the caller's to
         # fix: a coded 422 (the column names are the endpoint's contract).
         schema_error = (
-            predict_schema_api_error(exc) if isinstance(exc, PredictSchemaError) else None
+            from_exception(status.HTTP_422_UNPROCESSABLE_CONTENT, exc)
+            if isinstance(exc, PredictSchemaError)
+            else None
         )
         if not log_call:
             # Outsiders on a public deployment leave no trace in the owner's
@@ -1012,6 +1034,7 @@ def _execute_prediction(
             "predictions": preds,
             "latency_ms": latency,
             "request_id": request_id,
+            "ignored_columns": ignored,
         }
 
     d.inference_count += len(rows)
@@ -1051,6 +1074,7 @@ def _execute_prediction(
         "predictions": preds,
         "latency_ms": latency,
         "request_id": request_id,
+        "ignored_columns": ignored,
     }
 
 
@@ -1082,6 +1106,12 @@ def predict(
     deployment come from ``GET /deployments/{deployment_id}/endpoint``.
     Browsers on any origin may call ``public`` and ``api-key`` deployments
     (CORS, credentials not allowed).
+
+    Columns the model was not trained on are dropped, not rejected; their names
+    come back in ``ignored_columns``. Missing values (``null``) in a feature
+    are filled with the training median for numeric columns (models built in
+    Studio); a missing column or a non-numeric value in a numeric column is a
+    422 with a ``code``.
 
     Version-pinned: a slug always serves one specific Pipeline. For an
     "always-production" URL that survives version rollovers, see

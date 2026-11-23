@@ -10,6 +10,8 @@ const m = vi.hoisted(() => ({
   uploadCsv: vi.fn(),
   uploadExcel: vi.fn(),
   uploadParquet: vi.fn(),
+  uploadJson: vi.fn(),
+  inspectExcel: vi.fn(),
   kinds: vi.fn(),
   list: vi.fn(),
   create: vi.fn(),
@@ -28,6 +30,8 @@ vi.mock('@/api/endpoints', () => ({
     uploadCsv: m.uploadCsv,
     uploadExcel: m.uploadExcel,
     uploadParquet: m.uploadParquet,
+    uploadJson: m.uploadJson,
+    inspectExcel: m.inspectExcel,
   },
   connectionsApi: {
     kinds: m.kinds,
@@ -72,6 +76,10 @@ beforeEach(() => {
       { kind: 'snowflake', maturity: 'experimental' },
     ],
   });
+  m.inspectExcel.mockResolvedValue({
+    sheets: [{ name: 'Sheet1', rows: 3, columns: 2 }],
+    default_sheet: 'Sheet1',
+  });
   m.list.mockResolvedValue([]);
   m.secretsList.mockResolvedValue([]);
   m.secretsDelete.mockResolvedValue(undefined);
@@ -84,6 +92,8 @@ describe('formatForFile', () => {
     expect(formatForFile('a.xlsx')).toBe('excel');
     expect(formatForFile('a.xls')).toBe('excel');
     expect(formatForFile('a.parquet')).toBe('parquet');
+    expect(formatForFile('a.json')).toBe('json');
+    expect(formatForFile('a.JSONL')).toBe('json');
     expect(formatForFile('a.txt')).toBeNull();
   });
 });
@@ -94,6 +104,7 @@ describe('Upload a file', () => {
     ['book.xlsx', 'uploadExcel'],
     ['old.xls', 'uploadExcel'],
     ['cols.parquet', 'uploadParquet'],
+    ['recs.jsonl', 'uploadJson'],
   ] as const)('routes %s to %s', async (fileName, fn) => {
     m[fn].mockResolvedValue({ id: 'ds-1' });
     const onClose = renderDialog();
@@ -108,12 +119,54 @@ describe('Upload a file', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
-  it('states that Excel reads the first sheet', async () => {
+  it('lets the user pick a sheet of a multi-sheet workbook', async () => {
+    m.inspectExcel.mockResolvedValue({
+      sheets: [
+        { name: 'Empty', rows: 0, columns: 0 },
+        { name: 'Sales', rows: 120, columns: 6 },
+        { name: 'Costs', rows: 40, columns: 3 },
+      ],
+      default_sheet: 'Sales',
+    });
+    m.uploadExcel.mockResolvedValue({ id: 'ds-1' });
     renderDialog();
-    await userEvent
-      .setup()
-      .upload(screen.getByLabelText('Data file'), new File(['x'], 'b.xlsx'));
-    expect(screen.getByText(/first sheet/i)).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.upload(screen.getByLabelText('Data file'), new File(['x'], 'b.xlsx'));
+    const picker = await screen.findByLabelText('Sheet');
+    // The first non-empty sheet is preselected.
+    expect(picker).toHaveTextContent('Sales (120 rows, 6 columns)');
+    await user.selectOptions(picker, 'Costs');
+    await user.click(screen.getByRole('button', { name: 'Upload' }));
+    await waitFor(() => expect(m.uploadExcel).toHaveBeenCalledTimes(1));
+    expect(m.uploadExcel.mock.calls[0][5]).toBe('Costs');
+  });
+
+  it('uploads the default sheet when the user does not change it', async () => {
+    m.uploadExcel.mockResolvedValue({ id: 'ds-1' });
+    renderDialog();
+    const user = userEvent.setup();
+    await user.upload(screen.getByLabelText('Data file'), new File(['x'], 'b.xlsx'));
+    await screen.findByLabelText('Sheet');
+    await user.click(screen.getByRole('button', { name: 'Upload' }));
+    await waitFor(() => expect(m.uploadExcel).toHaveBeenCalledTimes(1));
+    expect(m.uploadExcel.mock.calls[0][5]).toBe('Sheet1');
+  });
+
+  it('shows a coded workbook error and blocks the upload', async () => {
+    m.inspectExcel.mockRejectedValue(
+      new AxiosError('request failed', 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 422,
+        statusText: '',
+        headers: {},
+        config: {} as never,
+        data: { detail: 'password', code: 'excel_password_protected', params: {} },
+      }),
+    );
+    renderDialog();
+    const user = userEvent.setup();
+    await user.upload(screen.getByLabelText('Data file'), new File(['x'], 'b.xlsx'));
+    expect(await screen.findByText(/password-protected/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Upload' })).toBeDisabled();
   });
 
   it('rejects unsupported extensions', async () => {
@@ -184,7 +237,7 @@ describe('Upload a file', () => {
     const user = userEvent.setup();
     await user.upload(screen.getByLabelText('Data file'), new File(['x'], 'big.csv'));
     await user.click(screen.getByRole('button', { name: 'Upload' }));
-    expect(await screen.findByText('upload exceeds 64 MB cap')).toBeInTheDocument();
+    expect(await screen.findByText(/upload exceeds 64 MB cap/)).toBeInTheDocument();
   });
 });
 

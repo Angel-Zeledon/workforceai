@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAuthStore } from '@/state/auth';
+vi.mock('@/api/endpoints', () => ({ describeApi: { models: vi.fn().mockResolvedValue([]) } }));
+
 import { EventLogDrawer } from './EventLogDrawer';
 
 class FakeWebSocket {
@@ -40,7 +43,11 @@ describe('EventLogDrawer focus management', () => {
 
   it('moves focus in, traps Tab, closes on Escape and restores focus', async () => {
     const user = userEvent.setup();
-    render(<Harness />);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Harness />
+      </QueryClientProvider>,
+    );
     const opener = screen.getByRole('button', { name: 'Open log' });
     await user.click(opener);
 

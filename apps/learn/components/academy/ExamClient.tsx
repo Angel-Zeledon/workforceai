@@ -247,6 +247,9 @@ export function ExamClient({ course, locale, lessonTitles }: { course: CourseVie
   const [notice, setNotice] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  /** Server clock minus browser clock, so the countdown follows the server. */
+  const [skew, setSkew] = useState(0);
+  const lastSaved = useRef('');
   const submittingRef = useRef(false);
   const autoRef = useRef(false);
 
@@ -260,7 +263,10 @@ export function ExamClient({ course, locale, lessonTitles }: { course: CourseVie
 
   const openAttempt = (att: Attempt) => {
     setAttempt(att);
-    setAnswers(loadDraft(att.id));
+    const server = att.answers ?? {};
+    setAnswers(Object.keys(server).length ? server : loadDraft(att.id));
+    lastSaved.current = JSON.stringify(server);
+    setSkew(att.server_now ? Date.parse(att.server_now) - Date.now() : 0);
     autoRef.current = false;
     submittingRef.current = false;
     setConfirming(false);
@@ -306,6 +312,22 @@ export function ExamClient({ course, locale, lessonTitles }: { course: CourseVie
   useEffect(() => {
     if (attempt) saveDraft(attempt.id, answers);
   }, [attempt, answers]);
+
+  // Save the answers on the server as the candidate goes, so a closed tab or a
+  // dropped connection still ends in a graded result.
+  useEffect(() => {
+    if (!attempt || phase !== 'open') return;
+    const body = JSON.stringify(answers);
+    if (body === lastSaved.current) return;
+    const t = window.setTimeout(() => {
+      api(`/me/exams/attempts/${encodeURIComponent(attempt.id)}/answers`, { method: 'PUT', json: { answers } })
+        .then(() => {
+          lastSaved.current = body;
+        })
+        .catch(() => undefined); // retried on the next change; submit sends everything anyway
+    }, 700);
+    return () => window.clearTimeout(t);
+  }, [attempt, answers, phase]);
 
   const finish = useCallback(
     async (att: Attempt, r: ExamResult, note: string | null) => {
@@ -358,9 +380,10 @@ export function ExamClient({ course, locale, lessonTitles }: { course: CourseVie
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, [phase]);
-  const remaining = attempt ? Date.parse(attempt.expires_at) - now : 0;
+  const remaining = attempt ? Date.parse(attempt.expires_at) - (now + skew) : 0;
   useEffect(() => {
-    if (phase === 'open' && attempt && remaining <= 0 && !autoRef.current) {
+    // submit() ignores calls while one is in flight, so a failed auto-submit retries each second
+    if (phase === 'open' && attempt && remaining <= 0) {
       autoRef.current = true;
       void submit();
     }

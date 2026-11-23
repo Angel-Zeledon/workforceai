@@ -6,8 +6,8 @@
  * Toggle is_superuser / is_active inline.
  */
 
-import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { adminApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -19,19 +19,40 @@ import { useUrlTab } from '@/nav/useUrlTab';
 import { AuditLogPanel } from '@/pages/AuditLogViewer';
 import { QueuePanel } from '@/pages/QueueAdmin';
 import { Pagination } from '@/components/ui/Pagination';
-import { clampPage, paginate } from '@/components/ui/paginate';
+import { NotFound } from '@/pages/NotFound';
+import { Search } from 'lucide-react';
 import { EMPTY_VALUE, formatDate, formatInteger } from '@/i18n/format';
+
+const USERS_PAGE_SIZE = 20;
 
 function UsersPanel() {
   const { t } = useTranslation('admin');
   const me = useAuthStore((s) => s.user);
-  const [rawPage, setPage] = useState(0);
+  const [page, setPage] = useState(0);
+  const [search, setSearch] = useState('');
+  const [q, setQ] = useState('');
+  // Search runs on the server, after a pause in typing.
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setQ((prev) => (prev === search.trim() ? prev : search.trim()));
+    }, 300);
+    return () => window.clearTimeout(id);
+  }, [search]);
+  useEffect(() => setPage(0), [q]);
   const qc = useQueryClient();
   const { data, isPending, error } = useQuery({
-    queryKey: ['admin', 'users'],
-    queryFn: () => adminApi.listUsers({ limit: 200 }),
+    queryKey: ['admin', 'users', q, page],
+    queryFn: () =>
+      adminApi.listUsers({ limit: USERS_PAGE_SIZE, offset: page * USERS_PAGE_SIZE, q: q || undefined }),
+    placeholderData: keepPreviousData,
   });
-  const page = clampPage(rawPage, data?.items.length ?? 0);
+  const total = data?.total ?? data?.items.length ?? 0;
+  // A role/status change waits here until the admin confirms it.
+  const [pending, setPending] = useState<{
+    user_id: string;
+    email: string;
+    patch: { is_superuser?: boolean; is_active?: boolean };
+  } | null>(null);
 
   const patch = useMutation({
     mutationFn: (vars: {
@@ -39,11 +60,60 @@ function UsersPanel() {
       patch: { is_superuser?: boolean; is_active?: boolean };
     }) => adminApi.patchUser(vars.user_id, vars.patch),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'users'] }),
+    onSettled: () => setPending(null),
   });
+  const pendingKey = pending
+    ? pending.patch.is_superuser !== undefined
+      ? pending.patch.is_superuser
+        ? 'confirmPromote'
+        : 'confirmDemote'
+      : pending.patch.is_active
+        ? 'confirmActivate'
+        : 'confirmDeactivate'
+    : null;
 
   return (
     <div className="space-y-5">
       <p className="hint">{t('adminUsers.subtitle')}</p>
+
+      <label className="relative block max-w-sm">
+        <span className="sr-only">{t('adminUsers.search')}</span>
+        <Search
+          size={14}
+          aria-hidden
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400"
+        />
+        <input
+          type="search"
+          className="input w-full pl-9"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t('adminUsers.searchPlaceholder')}
+        />
+      </label>
+
+      {patch.error && (
+        <p className="error" role="alert">
+          {errorMessage(patch.error)}
+        </p>
+      )}
+      {pending && pendingKey && (
+        <div role="alertdialog" aria-label={t(`adminUsers.${pendingKey}`, { email: pending.email })} className="card space-y-3">
+          <p className="text-sm text-ink-800 dark:text-ink-100">{t(`adminUsers.${pendingKey}`, { email: pending.email })}</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="btn-primary"
+              disabled={patch.isPending}
+              onClick={() => patch.mutate({ user_id: pending.user_id, patch: pending.patch })}
+            >
+              {t('adminUsers.confirm')}
+            </button>
+            <button className="btn-secondary" onClick={() => setPending(null)}>
+              {t('adminUsers.cancel')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {isPending ? (
         <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
@@ -63,7 +133,14 @@ function UsersPanel() {
               </tr>
             </thead>
             <tbody>
-              {paginate(data?.items ?? [], page).map((u) => {
+              {(data?.items ?? []).length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center hint">
+                    {q ? t('adminUsers.noMatches', { q }) : t('adminUsers.empty')}
+                  </td>
+                </tr>
+              )}
+              {(data?.items ?? []).map((u) => {
                 const isMe = u.id === me?.id;
                 return (
                   <tr
@@ -90,9 +167,11 @@ function UsersPanel() {
                         type="checkbox"
                         checked={u.is_active}
                         disabled={isMe || patch.isPending}
+                        aria-label={t('adminUsers.toggleActive')}
                         onChange={(e) =>
-                          patch.mutate({
+                          setPending({
                             user_id: u.id,
+                            email: u.email,
                             patch: { is_active: e.target.checked },
                           })
                         }
@@ -103,10 +182,13 @@ function UsersPanel() {
                       <input
                         type="checkbox"
                         checked={u.is_superuser}
-                        disabled={patch.isPending}
+                        disabled={isMe || patch.isPending}
+                        title={isMe ? t('adminUsers.cantDemoteSelf') : t('adminUsers.toggleSuperuser')}
+                        aria-label={t('adminUsers.toggleSuperuser')}
                         onChange={(e) =>
-                          patch.mutate({
+                          setPending({
                             user_id: u.id,
+                            email: u.email,
                             patch: { is_superuser: e.target.checked },
                           })
                         }
@@ -120,7 +202,8 @@ function UsersPanel() {
           </div>
           <Pagination
             page={page}
-            total={data?.items.length ?? 0}
+            total={total}
+            pageSize={USERS_PAGE_SIZE}
             onPage={setPage}
             className="border-t border-ink-200 dark:border-ink-800 px-4 py-2"
           />
@@ -128,10 +211,6 @@ function UsersPanel() {
       )}
 
       <BackupRestoreCard />
-
-      {patch.error && (
-        <p className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(patch.error)}</p>
-      )}
     </div>
   );
 }
@@ -150,11 +229,8 @@ export function AdminUsers() {
   });
 
   if (!me?.is_superuser) {
-    return (
-      <div className="card">
-        <p className="error">{t('adminUsers.forbidden')}</p>
-      </div>
-    );
+    // Not a platform admin: the page simply does not exist for you.
+    return <NotFound />;
   }
 
   return (

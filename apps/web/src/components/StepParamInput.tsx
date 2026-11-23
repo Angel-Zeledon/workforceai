@@ -27,6 +27,9 @@ export interface StepParamInputProps {
   disabled?: boolean;
   /** Id for the main control, so a parent `<label htmlFor>` can name it. */
   id?: string;
+  /** Marks the control invalid and points it at its error / help text. */
+  invalid?: boolean;
+  describedBy?: string;
 }
 
 export function StepParamInput({
@@ -38,10 +41,16 @@ export function StepParamInput({
   metricIds,
   disabled,
   id: idProp,
+  invalid,
+  describedBy,
 }: StepParamInputProps) {
   const { t } = useTranslation('studio');
   const autoId = useId();
   const id = idProp ?? autoId;
+  const a11y = {
+    'aria-invalid': invalid || undefined,
+    'aria-describedby': describedBy || undefined,
+  };
 
   switch (param.kind) {
     case 'bool': {
@@ -49,6 +58,7 @@ export function StepParamInput({
       return (
         <button
           id={id}
+          {...a11y}
           type="button"
           role="switch"
           aria-checked={checked}
@@ -74,6 +84,7 @@ export function StepParamInput({
       return (
         <input
           id={id}
+          {...a11y}
           type="number"
           className="input"
           value={num}
@@ -100,6 +111,7 @@ export function StepParamInput({
       return (
         <select
           id={id}
+          {...a11y}
           className="input"
           value={sel}
           onChange={(e) => onChange(e.target.value || null)}
@@ -122,6 +134,7 @@ export function StepParamInput({
         return (
           <input
             id={id}
+          {...a11y}
             type="text"
             className="input"
             placeholder={t('paramInput.columnPlaceholder')}
@@ -135,6 +148,7 @@ export function StepParamInput({
       return (
         <select
           id={id}
+          {...a11y}
           className="input"
           value={sel}
           onChange={(e) => onChange(e.target.value || null)}
@@ -157,7 +171,7 @@ export function StepParamInput({
         return <p className="text-xs text-ink-500 dark:text-ink-400 italic">{t('paramInput.noColumns')}</p>;
       }
       return (
-        <fieldset className="flex flex-wrap gap-x-4 gap-y-1.5 max-h-40 overflow-y-auto">
+        <fieldset className="flex flex-wrap gap-x-4 gap-y-1.5" {...a11y}>
           <legend className="sr-only">{param.name}</legend>
           {columns.map((c) => {
             const checked = selected.includes(c);
@@ -190,6 +204,7 @@ export function StepParamInput({
       return (
         <select
           id={id}
+          {...a11y}
           className="input"
           value={sel}
           onChange={(e) => onChange(e.target.value || null)}
@@ -211,6 +226,7 @@ export function StepParamInput({
       return (
         <select
           id={id}
+          {...a11y}
           className="input"
           value={sel}
           onChange={(e) => onChange(e.target.value || null)}
@@ -245,6 +261,7 @@ export function StepParamInput({
       return (
         <input
           id={id}
+          {...a11y}
           type="text"
           className="input"
           value={sel}

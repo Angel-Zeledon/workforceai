@@ -18,6 +18,7 @@ export function localePrefix(locale: Locale): string {
 
 export function localeFromPath(pathname: string | null | undefined): Locale {
   const seg = (pathname ?? '/').split('/')[1] ?? '';
+  if (seg === 'capacitacion') return 'es'; // /capacitacion/certificado/<ID>
   return isLocale(seg) ? seg : DEFAULT_LOCALE;
 }
 

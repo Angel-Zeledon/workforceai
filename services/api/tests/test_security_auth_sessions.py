@@ -200,16 +200,42 @@ def test_read_scoped_key_cannot_write(client) -> None:
     assert w.status_code == 403
 
 
-def test_write_scoped_and_unscoped_keys_can_write(client) -> None:
+def test_write_scoped_key_can_write(client) -> None:
     t = client.post(
         f"{API}/auth/signup", json={"email": EMAIL, "password": PW, "accept_terms": True}
     ).json()
-    for i, scopes in enumerate((["read", "write"], None)):
-        key = _mint_key(client, _bearer(t["access_token"]), scopes=scopes).json()["token"]
-        w = client.post(
-            f"{API}/workspaces", json={"name": f"ci-{i}"}, headers={"X-PyCaret-Key": key}
-        )
-        assert w.status_code in (200, 201), w.text
+    key = _mint_key(client, _bearer(t["access_token"]), scopes=["read", "write"]).json()["token"]
+    w = client.post(f"{API}/workspaces", json={"name": "ci-0"}, headers={"X-PyCaret-Key": key})
+    assert w.status_code in (200, 201), w.text
+
+
+def test_unscoped_key_is_read_only_never_full_access(client) -> None:
+    """Omitting scopes mints a least-privilege ``read`` key; ``[]`` is refused."""
+    t = client.post(
+        f"{API}/auth/signup", json={"email": EMAIL, "password": PW, "accept_terms": True}
+    ).json()
+    h = _bearer(t["access_token"])
+    minted = _mint_key(client, h, scopes=None)
+    assert minted.status_code == 201
+    assert minted.json()["scopes"] == ["read"]
+    key = minted.json()["token"]
+    assert client.get(f"{API}/workspaces", headers={"X-PyCaret-Key": key}).status_code == 200
+    w = client.post(f"{API}/workspaces", json={"name": "nope"}, headers={"X-PyCaret-Key": key})
+    assert w.status_code == 403
+    empty = client.post(f"{API}/auth/api-keys", json={"name": "e", "scopes": []}, headers=h)
+    assert empty.status_code == 422
+    assert "api_key_scopes_required" in empty.text
+
+
+def test_legacy_stored_empty_scopes_are_read_only() -> None:
+    from pycaret_server.auth.scopes import granted_scopes
+
+    assert granted_scopes(None) == frozenset({"read"})
+    assert granted_scopes([]) == frozenset({"read"})
+    assert granted_scopes(["runs:read"]) == frozenset({"read"})
+    assert granted_scopes(["write"]) == frozenset({"read", "write", "predict"})
+    assert granted_scopes(["predict"]) == frozenset({"predict"})
+    assert granted_scopes(["admin"]) == frozenset({"admin"})
 
 
 @pytest.mark.parametrize("body", [{"scopes": ["admin"]}, {"scopes": ["read", "*"]}])

@@ -82,7 +82,9 @@ class UnsupervisedExperiment(Experiment):
             if estimator not in registry:
                 raise ConfigurationError(
                     f"Unknown model id {estimator!r}. Call "
-                    "Experiment.list_models() for available IDs."
+                    "Experiment.list_models() for available IDs.",
+                    code="model_unknown",
+                    model_id=estimator,
                 )
             container = registry[estimator]
             init_kwargs = dict(container.args)
@@ -139,6 +141,17 @@ class UnsupervisedExperiment(Experiment):
                     ) from e
             else:
                 raise
+
+        # Clusterers with no ``predict`` (sc / hclust / dbscan / optics) get
+        # nearest-training-row assignment so a deployed pipeline can label new rows.
+        if (
+            self.task == TaskType.CLUSTERING
+            and hasattr(model, "labels_")
+            and not hasattr(model, "predict")
+        ):
+            from pycaret.core.inductive import NearestTrainingRowClusterer
+
+            model = NearestTrainingRowClusterer.from_fitted(model, X)
 
         # ---- assemble Pipeline (preprocessor + fitted model)
         pipeline = deepcopy(self.preprocess_pipeline)
@@ -215,7 +228,10 @@ class UnsupervisedExperiment(Experiment):
             if score and hasattr(model, "decision_scores_"):
                 data["Anomaly_Score"] = model.decision_scores_
         else:
-            raise ConfigurationError("assign_model is only valid for clustering / anomaly tasks.")
+            raise ConfigurationError(
+                "assign_model is only valid for clustering / anomaly tasks.",
+                code="assign_unsupported_task",
+            )
 
         self.logger.log(EventKind.MODEL_PREDICTED, payload={"shape": list(data.shape)})
         return data

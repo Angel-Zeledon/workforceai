@@ -49,18 +49,33 @@ def _final_estimator(model: Any) -> Any:
 
 
 def _without_auto_impute(model: Any) -> Any:
-    """``model`` without the engine's ``AutoImputer`` steps.
+    """``model`` without the engine's automatic stages that skl2onnx cannot convert.
 
-    skl2onnx has no converter for them; the ONNX graph then expects complete
-    rows (as every pipeline saved before automatic imputation did).
+    Drops the ``AutoImputer`` guards and ``BoolToInt`` (ONNX inputs are float
+    tensors already), and ``AutoFeaturePrep`` when it only passes numeric
+    columns through. The ONNX graph then expects complete, already imputed
+    rows: it has no imputer, and onnxruntime does not raise on NaN. An
+    ``AutoFeaturePrep`` that encodes categories or dates stays in, and the
+    conversion fails with skl2onnx's own reason.
     """
     steps = getattr(model, "steps", None)
     if not steps:
         return model
     from pycaret.steps.auto_impute import AutoImputer
+    from pycaret.steps.autoprep import AutoFeaturePrep, BoolToInt
     from sklearn.pipeline import Pipeline
 
-    kept = [(n, s) for n, s in steps if not isinstance(s, AutoImputer)]
+    def removable(step: Any) -> bool:
+        if isinstance(step, (AutoImputer, BoolToInt)):
+            return True
+        plan = getattr(step, "_plan", None)
+        return (
+            isinstance(step, AutoFeaturePrep)
+            and plan is not None
+            and all(action == "keep" for _c, action, _i in plan)
+        )
+
+    kept = [(n, s) for n, s in steps if not removable(s)]
     return model if len(kept) == len(steps) else Pipeline(kept)
 
 

@@ -18,7 +18,7 @@ from pycaret.steps.auto_impute import (
     OUTPUT_STEP_NAME,
     AutoImputer,
 )
-from pycaret.steps.compiler import compile_pipeline_spec
+from pycaret.steps.compiler import AUTO_PREP_STEP, compile_pipeline_spec
 
 
 def _frame(n: int = 60, seed: int = 0) -> pd.DataFrame:
@@ -43,10 +43,10 @@ def _frame(n: int = 60, seed: int = 0) -> pd.DataFrame:
 def test_fill_values_are_learned_on_the_fit_rows_only():
     train = pd.DataFrame({"x": [1.0, 2.0, np.nan, 10.0], "c": ["a", "a", None, "b"]})
     guard = AutoImputer().fit(train)
-    assert guard.fill_values_ == {"x": 2.0, "c": "a"}
+    assert guard.fill_values_ == {"x": 2.0}  # categoricals are AutoFeaturePrep's (-1)
     out = guard.transform(pd.DataFrame({"x": [np.nan, 100.0], "c": [None, "zz"]}))
     assert out["x"].tolist() == [2.0, 100.0]
-    assert out["c"].tolist() == ["a", "zz"]  # unseen levels are the encoder's job
+    assert out["c"].tolist() == [None, "zz"]  # left as is, never mode-filled
 
 
 def test_every_column_gets_a_fill_even_when_complete_in_training():
@@ -56,24 +56,31 @@ def test_every_column_gets_a_fill_even_when_complete_in_training():
     rows.loc[rows.index[0], "num"] = np.nan  # complete in training, missing now
     rows.loc[rows.index[1], "cat"] = None
     out = guard.transform(rows)
-    assert not out.isna().any().any()
+    assert not out[["num", "num_miss", "cnt", "flag"]].isna().any().any()
+    assert out.loc[rows.index[1], "cat"] is None
     assert out.loc[rows.index[0], "num"] == pytest.approx(df["num"].median())
 
 
-def test_empty_training_column_and_booleans():
+def test_empty_training_column_is_left_alone_and_booleans_filled():
     df = _frame()
     guard = AutoImputer().fit(df)
-    assert guard.fill_values_["allnull"] == 0.0
+    assert "allnull" not in guard.fill_values_  # no 0.0 constant: AutoFeaturePrep drops it
     rows = pd.DataFrame.from_records(
         [{"num": 1, "num_miss": None, "cnt": 2, "cat": "a", "flag": None, "allnull": None}]
     )
     out = guard.transform(rows)
     assert out["flag"].dtype == bool
-    assert out["allnull"].tolist() == [0.0]
-    # A CSV gives an empty column the object dtype: still the constant 0.0
-    # (never a string the estimator would reject), whatever arrives later.
+    assert out["allnull"].isna().all()
+    # Object-dtype empty column (a CSV): untouched whatever arrives later.
     empty = AutoImputer().fit(pd.DataFrame({"c": pd.Series([None, None], dtype=object)}))
-    assert empty.fit_transform(pd.DataFrame({"c": [None, None]}))["c"].tolist() == [0.0, 0.0]
+    assert empty.transform(pd.DataFrame({"c": ["abc", None]}))["c"].tolist() == ["abc", None]
+
+
+def test_bare_guard_can_fill_an_empty_column_with_a_constant():
+    """Forecasting regressors without steps have no AutoFeaturePrep after the guard."""
+    empty = AutoImputer(fill_empty=True).fit(
+        pd.DataFrame({"c": pd.Series([None, None], dtype=object)})
+    )
     assert empty.transform(pd.DataFrame({"c": ["abc", None]}))["c"].tolist() == [0.0, 0.0]
 
 
@@ -120,13 +127,43 @@ def test_time_ordered_carries_the_last_value_forward():
 # ------------------------------------------------------------- the compiler
 
 
-def test_compiled_pipeline_wraps_the_user_steps():
-    steps = [{"id": "oh", "type": "one_hot_encoding", "columns": ["cat"], "params": {}}]
+def test_compiled_pipeline_order():
+    """input guard -> bool_to_int -> user steps -> output guard -> auto_prepare."""
+    steps = [{"id": "sc", "type": "standard_scaler", "columns": ["num"], "params": {}}]
     pipe = compile_pipeline_spec(steps, list(_frame().columns))
-    assert [n for n, _ in pipe.steps] == [INPUT_STEP_NAME, "oh", OUTPUT_STEP_NAME]
-    assert [n for n, _ in compile_pipeline_spec([], ["num"]).steps] == [INPUT_STEP_NAME]
-    legacy = compile_pipeline_spec([], ["num"], auto_impute=False)
-    assert [n for n, _ in legacy.steps] == ["passthrough"]
+    assert [n for n, _ in pipe.steps] == [
+        INPUT_STEP_NAME,
+        "bool_to_int",
+        "sc",
+        OUTPUT_STEP_NAME,
+        AUTO_PREP_STEP,
+    ]
+    # No user steps: nothing can introduce a NaN, so no output guard.
+    assert [n for n, _ in compile_pipeline_spec([], ["num"]).steps] == [
+        INPUT_STEP_NAME,
+        "bool_to_int",
+        AUTO_PREP_STEP,
+    ]
+    off = compile_pipeline_spec([], ["num"], auto_impute=False)
+    assert [n for n, _ in off.steps] == ["bool_to_int", AUTO_PREP_STEP]
+
+
+def test_missing_categories_and_all_null_columns_are_autoprep_s():
+    """The guard does not mode-fill categoricals (BF1 maps them to -1) and does
+    not turn an all-null column into a constant (BF1 drops it, with a note)."""
+    df = _frame()
+    pipe = compile_pipeline_spec([], list(df.columns))
+    out = pipe.fit_transform(df)
+    assert "allnull" not in out.columns
+    prep = pipe.named_steps[AUTO_PREP_STEP]
+    assert {"code": "all_null_dropped", "column": "allnull"} in prep.notes_
+    rows = df.head(3).copy()
+    rows.loc[rows.index[0], "cat"] = None
+    rows.loc[rows.index[1], "cat"] = "UNSEEN"
+    rows["allnull"] = ["junk", None, 5]  # whatever arrives for a dropped column
+    got = pipe.transform(rows)
+    assert not got.isna().any().any()
+    assert got["cat"].iloc[0] == -1 and got["cat"].iloc[1] == -1
 
 
 def test_user_imputation_step_keeps_its_strategy():
@@ -140,7 +177,7 @@ def test_user_imputation_step_keeps_its_strategy():
         }
     ]
     pipe = compile_pipeline_spec(steps, list(df.columns))
-    assert pipe.steps[0][1].exclude == ("x",)
+    assert pipe.named_steps[INPUT_STEP_NAME].exclude == ("x",)
     out = pipe.fit_transform(df)
     assert out["x"].tolist() == [1.0, 2.0, -1.0, 9.0]
     assert out["z"].tolist() == [1.0, 3.0, 3.0, 4.0]  # z: median of the training rows

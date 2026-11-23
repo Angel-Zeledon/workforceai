@@ -392,7 +392,9 @@ class Experiment(BaseEstimator):
                 f"{sorted(setup_kwargs.keys())}. The legacy escape hatch "
                 "was removed in phase 6. If you need a removed option, "
                 "use PyCaret 3.x or open an issue requesting it as a "
-                "first-class constructor parameter."
+                "first-class constructor parameter.",
+                code="setup_kwargs_unsupported",
+                keys=sorted(setup_kwargs.keys()),
             )
 
         if self.logger is None:
@@ -437,11 +439,14 @@ class Experiment(BaseEstimator):
         if y is None:
             if self.target is None:
                 raise ConfigurationError(
-                    "`target` must be set on the Experiment, or pass y= explicitly."
+                    "`target` must be set on the Experiment, or pass y= explicitly.",
+                    code="target_not_set",
                 )
             if self.target not in X.columns:
                 raise ConfigurationError(
-                    f"target column {self.target!r} not found in the DataFrame."
+                    f"target column {self.target!r} not found in the DataFrame.",
+                    code="target_column_missing",
+                    target=self.target,
                 )
             return X
         if isinstance(y, pd.Series) and y.name:
@@ -555,7 +560,9 @@ class Experiment(BaseEstimator):
         if target_col is None or target_col not in data.columns:
             raise ConfigurationError(
                 "Native setup requires the target column to be present in the "
-                f"DataFrame. Got target={target_col!r}."
+                f"DataFrame. Got target={target_col!r}.",
+                code="target_column_missing",
+                target=target_col,
             )
 
         self._validate_group_config()
@@ -576,7 +583,8 @@ class Experiment(BaseEstimator):
                 "custom_preprocessing cannot be combined with normalize / "
                 "transformation / remove_outliers / feature_selection — those "
                 "flags describe the built-in preprocessing path; a custom "
-                "pipeline replaces it entirely."
+                "pipeline replaces it entirely.",
+                code="custom_preprocessing_conflict",
             )
 
         # Train/test split. Stratify on y for classification; with fold groups,
@@ -719,6 +727,13 @@ class Experiment(BaseEstimator):
         X_transformed = _pd.concat([X_train_transformed, X_test_transformed]).sort_index()
 
         y_transformed = _pd.concat([y_train_transformed, y_test_transformed]).sort_index()
+
+        # The group column is not a feature: strip it from any record that still
+        # carries it at predict time (a deployed pipeline sees whole rows).
+        if groups_column:
+            from pycaret.core.group_cv import DropIfPresent
+
+            preprocess_pipeline.steps.insert(0, ("drop_fold_group", DropIfPresent([groups_column])))
 
         # Phase 3a: outlier removal. Fit IsolationForest on the
         # transformed training set and drop the top `contamination`
@@ -895,7 +910,8 @@ class Experiment(BaseEstimator):
             raise ConfigurationError(
                 "custom_preprocessing cannot be combined with normalize / "
                 "transformation — those flags describe the built-in "
-                "preprocessing path; a custom pipeline replaces it entirely."
+                "preprocessing path; a custom pipeline replaces it entirely.",
+                code="custom_preprocessing_conflict",
             )
 
         # Build the ColumnTransformer — same shape as supervised but
@@ -1089,12 +1105,15 @@ class Experiment(BaseEstimator):
                 raise ConfigurationError(
                     "TS native setup: when passing a multi-column DataFrame, "
                     "either set `target=` to the column name to forecast, or "
-                    "pass a univariate Series."
+                    "pass a univariate Series.",
+                    code="ts_target_required",
                 )
         else:
             raise ConfigurationError(
                 f"TS native setup: data must be a pandas Series or DataFrame, "
-                f"got {type(data).__name__!r}."
+                f"got {type(data).__name__!r}.",
+                code="ts_data_type_invalid",
+                type_name=type(data).__name__,
             )
 
         # ---- forecast horizon
@@ -1123,7 +1142,9 @@ class Experiment(BaseEstimator):
                 X_train = X_test = None
         except Exception as e:
             raise ConfigurationError(
-                f"TS native setup: temporal_train_test_split failed — {e}"
+                f"TS native setup: temporal_train_test_split failed — {e}",
+                code="ts_split_failed",
+                reason=str(e),
             ) from e
 
         # ---- CV fold generator
@@ -1243,12 +1264,14 @@ class Experiment(BaseEstimator):
         if exogenous is not None and not exogenous_present:
             raise ConfigurationError(
                 "exogenous_preprocessing was given but the data has no exogenous "
-                "columns besides the target."
+                "columns besides the target.",
+                code="ts_exogenous_missing",
             )
         if target is not None and not hasattr(target, "inverse_transform"):
             raise ConfigurationError(
                 "target_preprocessing must implement inverse_transform so forecasts "
-                "can be returned on the original scale."
+                "can be returned on the original scale.",
+                code="ts_target_not_invertible",
             )
         if exogenous is None and exogenous_present:
             # No exogenous steps: still give the regressors a missing-value
@@ -1256,7 +1279,7 @@ class Experiment(BaseEstimator):
             # most forecasters reject a NaN in ``X``.
             from pycaret.steps.auto_impute import AutoImputer
 
-            exogenous = AutoImputer(check_schema=False, time_ordered=True)
+            exogenous = AutoImputer(check_schema=False, time_ordered=True, fill_empty=True)
         target_steps: list[tuple[str, Any]] = []
         if target is not None:
             target_steps.append(("target", TabularToSeriesAdaptor(clone(target))))
@@ -1415,7 +1438,9 @@ class Experiment(BaseEstimator):
                     f"groups= needs a group-aware fold_strategy, but this experiment "
                     f"uses {strategy!r}. Set fold_strategy='groupkfold' (or "
                     "'stratifiedgroupkfold' for classification) with fold_groups at "
-                    "setup, or pass a group splitter such as GroupKFold as fold=."
+                    "setup, or pass a group splitter such as GroupKFold as fold=.",
+                    code="cv_groups_need_group_strategy",
+                    strategy=strategy,
                 )
             if self.task == TaskType.CLASSIFICATION:
                 return StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
@@ -1424,7 +1449,9 @@ class Experiment(BaseEstimator):
         if groups is None:
             raise ConfigurationError(
                 f"fold_strategy={strategy!r} needs fold_groups (the column, or one "
-                "label per row, that says which group each row belongs to)."
+                "label per row, that says which group each row belongs to).",
+                code="cv_strategy_needs_groups",
+                strategy=strategy,
             )
         if train_index is None:
             train_index = self._fit_state["X_train_transformed"].index
@@ -1432,7 +1459,10 @@ class Experiment(BaseEstimator):
         if n_groups < n_splits:
             raise ConfigurationError(
                 f"{n_splits} folds need at least {n_splits} groups in the training "
-                f"set, but it has {n_groups}. Lower fold or use a column with more groups."
+                f"set, but it has {n_groups}. Lower fold or use a column with more groups.",
+                code="cv_too_few_groups",
+                n_splits=n_splits,
+                n_groups=n_groups,
             )
         if strategy == "stratifiedgroupkfold":
             inner = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
@@ -1449,12 +1479,15 @@ class Experiment(BaseEstimator):
         if strategy == "stratifiedgroupkfold" and self.task != TaskType.CLASSIFICATION:
             raise ConfigurationError(
                 "fold_strategy='stratifiedgroupkfold' is only for classification "
-                "(it balances classes across folds); use 'groupkfold' for regression."
+                "(it balances classes across folds); use 'groupkfold' for regression.",
+                code="cv_stratified_group_regression",
             )
         if is_group_strategy(strategy) and not has_groups:
             raise ConfigurationError(
                 f"fold_strategy={strategy!r} needs fold_groups (the column, or one "
-                "label per row, that says which group each row belongs to)."
+                "label per row, that says which group each row belongs to).",
+                code="cv_strategy_needs_groups",
+                strategy=strategy,
             )
         if has_groups and not is_group_strategy(strategy):
             choices = (
@@ -1464,7 +1497,10 @@ class Experiment(BaseEstimator):
             )
             raise ConfigurationError(
                 f"fold_groups is set but fold_strategy={strategy!r} ignores groups, so "
-                f"rows of one group would leak across folds. Use fold_strategy={choices}."
+                f"rows of one group would leak across folds. Use fold_strategy={choices}.",
+                code="cv_groups_ignored_by_strategy",
+                strategy=strategy,
+                choices=choices,
             )
 
     def _extract_fold_groups(self, data: pd.DataFrame) -> tuple[pd.Series | None, str | None]:
@@ -1480,10 +1516,16 @@ class Experiment(BaseEstimator):
             if fg == self.target:
                 raise ConfigurationError(
                     f"fold_groups={fg!r} is the target column; pick the column that "
-                    "identifies each row's group (a patient, a store, a user)."
+                    "identifies each row's group (a patient, a store, a user).",
+                    code="cv_group_is_target",
+                    column=fg,
                 )
             if fg not in data.columns:
-                raise ConfigurationError(f"fold_groups column {fg!r} not found in the data.")
+                raise ConfigurationError(
+                    f"fold_groups column {fg!r} not found in the data.",
+                    code="cv_group_column_missing",
+                    column=fg,
+                )
             groups = data[fg]
             column = fg
         else:
@@ -1491,16 +1533,23 @@ class Experiment(BaseEstimator):
             if values.ndim != 1 or len(values) != len(data):
                 raise ConfigurationError(
                     f"fold_groups has {len(values)} labels but the data has {len(data)} "
-                    "rows; pass one label per row, or a column name."
+                    "rows; pass one label per row, or a column name.",
+                    code="cv_group_labels_length",
+                    n_labels=len(values),
+                    n_rows=len(data),
                 )
             groups = _pd.Series(values, index=data.index, name="fold_groups")
         n_missing = int(groups.isna().sum())
         if n_missing:
             raise ConfigurationError(
-                f"fold_groups has {n_missing} missing label(s); every row needs a group."
+                f"fold_groups has {n_missing} missing label(s); every row needs a group.",
+                code="cv_group_labels_missing",
+                n_missing=n_missing,
             )
         if groups.nunique() < 2:
-            raise ConfigurationError("fold_groups needs at least two distinct groups.")
+            raise ConfigurationError(
+                "fold_groups needs at least two distinct groups.", code="cv_group_single"
+            )
         return groups, column
 
     def _group_train_test_split(self, X: Any, y: Any, groups: pd.Series, seed: int) -> tuple:
@@ -1515,14 +1564,19 @@ class Experiment(BaseEstimator):
             train_idx, test_idx = next(splitter.split(X, y, groups.to_numpy()))
         except ValueError as e:
             raise ConfigurationError(
-                f"cannot split {groups.nunique()} groups with train_size={self.train_size}: {e}"
+                f"cannot split {groups.nunique()} groups with train_size={self.train_size}: {e}",
+                code="cv_group_split_failed",
+                n_groups=groups.nunique(),
+                train_size=self.train_size,
+                reason=str(e),
             ) from e
         X_train, X_test = X.iloc[train_idx], X.iloc[test_idx]
         y_train, y_test = y.iloc[train_idx], y.iloc[test_idx]
         if self.task == TaskType.CLASSIFICATION and y_train.nunique() < 2:
             raise ConfigurationError(
                 "the group train/test split left a single class in the training set; "
-                "use more groups or a larger train_size."
+                "use more groups or a larger train_size.",
+                code="cv_group_split_one_class",
             )
         return X_train, X_test, y_train, y_test
 
@@ -1543,7 +1597,11 @@ class Experiment(BaseEstimator):
             if groups == fs.get("fold_groups_column"):
                 return fs["fold_groups"]
             if groups not in fs["X"].columns:
-                raise ConfigurationError(f"groups column {groups!r} not found in the data.")
+                raise ConfigurationError(
+                    f"groups column {groups!r} not found in the data.",
+                    code="cv_call_group_column_missing",
+                    column=groups,
+                )
             labels = fs["X"][groups]
         else:
             train_index = fs["X_train_transformed"].index
@@ -1551,11 +1609,17 @@ class Experiment(BaseEstimator):
             if values.ndim != 1 or len(values) != len(train_index):
                 raise ConfigurationError(
                     f"groups has {len(values)} labels but there are {len(train_index)} "
-                    "training rows; pass one label per training row, or a column name."
+                    "training rows; pass one label per training row, or a column name.",
+                    code="cv_call_group_labels_length",
+                    n_labels=len(values),
+                    n_rows=len(train_index),
                 )
             labels = _pd.Series(values, index=train_index, name="groups")
         if labels.isna().any():
-            raise ConfigurationError("groups has missing labels; every row needs a group.")
+            raise ConfigurationError(
+                "groups has missing labels; every row needs a group.",
+                code="cv_call_group_labels_missing",
+            )
         return labels
 
     def _check_fold_strategy_for_time_series(self) -> None:
@@ -1565,7 +1629,9 @@ class Experiment(BaseEstimator):
         if is_group_strategy(self.fold_strategy):
             raise ConfigurationError(
                 f"fold_strategy={self.fold_strategy!r} is not available for time series: "
-                "folds must follow time order. Use 'expanding' or 'sliding'."
+                "folds must follow time order. Use 'expanding' or 'sliding'.",
+                code="cv_strategy_not_for_ts",
+                strategy=self.fold_strategy,
             )
 
     def _resolve_cv(self, fold: Any | None, groups: Any | None = None) -> Any:
@@ -1606,15 +1672,20 @@ class Experiment(BaseEstimator):
 
         if self.task == TaskType.TIME_SERIES and groups is not None:
             raise ConfigurationError(
-                "groups= is not available for time series: folds must follow time order."
+                "groups= is not available for time series: folds must follow time order.",
+                code="cv_groups_not_for_ts",
             )
         if fold is not None and not hasattr(fold, "split"):
             if isinstance(fold, bool) or not isinstance(fold, int):
                 raise ConfigurationError(
-                    f"fold must be an int, a cross-validator with .split, or None; got {fold!r}."
+                    f"fold must be an int, a cross-validator with .split, or None; got {fold!r}.",
+                    code="fold_invalid",
+                    fold=fold,
                 )
             if fold < 2:
-                raise ConfigurationError(f"fold must be at least 2, got {fold}.")
+                raise ConfigurationError(
+                    f"fold must be at least 2, got {fold}.", code="fold_too_small", fold=fold
+                )
         if self.task == TaskType.TIME_SERIES:
             if fold is None:
                 return self._fit_state["fold_generator"]
@@ -1834,7 +1905,9 @@ class Experiment(BaseEstimator):
             if not registry or estimator not in registry:
                 raise ConfigurationError(
                     f"Unknown model id {estimator!r}. Call "
-                    "Experiment.list_models() for available IDs."
+                    "Experiment.list_models() for available IDs.",
+                    code="model_unknown",
+                    model_id=estimator,
                 )
             container = registry[estimator]
             merged = {**container.args, **estimator_kwargs}

@@ -17,6 +17,7 @@ import { ApiKeysPanel } from '@/pages/ApiKeysScreen';
 import { UsagePlan } from '@/pages/UsagePlan';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { setLanguage } from '@/i18n';
+import { useAuthStore } from '@/state/auth';
 import { expectNoRawLiterals, pseudo, renderPseudo } from '@/i18n/testing';
 import type { BillingOverview, PlanLimits } from '@/api/types';
 
@@ -47,6 +48,7 @@ vi.mock('@/api/endpoints', () => ({
     create: vi.fn(),
     registerAsDataSource: vi.fn(),
   },
+  membersApi: { list: vi.fn().mockResolvedValue([]) },
   secretsApi: { list: () => m.secrets(), create: vi.fn(), delete: vi.fn() },
   llmApi: {
     getSettings: () => m.llm(),
@@ -106,6 +108,7 @@ const CONN = {
 };
 
 beforeEach(() => {
+  useAuthStore.setState({ user: { id: 'u1', is_superuser: true } as never });
   vi.clearAllMocks();
   m.connections.mockResolvedValue([]);
   m.secrets.mockResolvedValue([]);
@@ -209,7 +212,7 @@ describe('no raw literals (settings)', () => {
       provider: 'anthropic',
       base_url: null,
       model_name: 'claude-sonnet-4-6',
-      enabled: false,
+      enabled: true,
       config: null,
       has_api_key: true,
       created_at: new Date(Date.now() - 3_600_000).toISOString(),

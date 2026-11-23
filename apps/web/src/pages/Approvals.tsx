@@ -11,7 +11,10 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { errorMessage } from '@/api/client';
 import { governanceApi } from '@/api/endpoints';
+import { Button } from '@/components/ui/Button';
+import { Dialog } from '@/components/Dialog';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import type { ApprovalStatus, ApprovalWorkflow } from '@/api/types';
 import { Pagination } from '@/components/ui/Pagination';
@@ -55,8 +58,13 @@ export function ApprovalsPanel() {
     [list.data, selectedId],
   );
 
+  // Rejecting and executing ask first (they are not undoable).
+  const [confirming, setConfirming] = useState<'reject' | 'execute' | null>(null);
+
   const onSettled = () => {
     qc.invalidateQueries({ queryKey: ['approvals', wsId] });
+    // Executing a promotion changes the registry: refresh it too.
+    qc.invalidateQueries({ queryKey: ['registered-models'] });
     setComment('');
   };
 
@@ -72,6 +80,12 @@ export function ApprovalsPanel() {
     mutationFn: (id: string) => governanceApi.execute(id),
     onSettled,
   });
+  const actionError = approve.error ?? reject.error ?? exec.error;
+  const resetErrors = () => {
+    approve.reset();
+    reject.reset();
+    exec.reset();
+  };
 
   const [pageRaw, setPage] = useState(0);
   const page = clampPage(pageRaw, list.data?.length ?? 0);
@@ -110,6 +124,16 @@ export function ApprovalsPanel() {
           {list.isLoading && (
             <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
           )}
+          {list.isError && (
+            <div className="card space-y-3" role="alert">
+              <p className="text-sm text-danger-700 dark:text-danger-400">
+                {errorMessage(list.error)}
+              </p>
+              <Button onClick={() => void list.refetch()}>
+                {t('actions.retry', { ns: 'common' })}
+              </Button>
+            </div>
+          )}
           {list.data && list.data.length === 0 && (
             <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center">
               <p className="text-sm text-ink-500">{t('approvals.empty')}</p>
@@ -122,7 +146,10 @@ export function ApprovalsPanel() {
                   key={a.id}
                   approval={a}
                   active={a.id === selectedId}
-                  onClick={() => setSelectedId(a.id)}
+                  onClick={() => {
+                    resetErrors();
+                    setSelectedId(a.id);
+                  }}
                 />
               ))}
             </ul>
@@ -130,15 +157,23 @@ export function ApprovalsPanel() {
           <Pagination page={page} total={list.data?.length ?? 0} onPage={setPage} />
         </section>
 
-        <section>
+        <section className="space-y-3">
+          {actionError && (
+            <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
+              {t('approvals.actionFailed', { message: errorMessage(actionError) })}
+            </p>
+          )}
           {selected ? (
             <ApprovalDetail
               approval={selected}
               comment={comment}
               setComment={setComment}
-              onApprove={() => approve.mutate(selected.id)}
-              onReject={() => reject.mutate(selected.id)}
-              onExecute={() => exec.mutate(selected.id)}
+              onApprove={() => {
+                resetErrors();
+                approve.mutate(selected.id);
+              }}
+              onReject={() => setConfirming('reject')}
+              onExecute={() => setConfirming('execute')}
               isPending={approve.isPending || reject.isPending || exec.isPending}
               canWrite={canWrite}
               isAdmin={isAdmin}
@@ -150,6 +185,44 @@ export function ApprovalsPanel() {
           )}
         </section>
       </div>
+
+      {confirming && selected && (
+        <Dialog
+          open
+          onClose={() => setConfirming(null)}
+          size="sm"
+          title={t(confirming === 'reject' ? 'approvals.rejectTitle' : 'approvals.executeTitle')}
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-ink-700 dark:text-ink-300">
+              {confirming === 'reject'
+                ? t('approvals.rejectBody')
+                : t('approvals.executeBody', {
+                    action: t(`approvals.actions.${selected.action}`, {
+                      defaultValue: selected.action,
+                    }),
+                  })}
+            </p>
+            <div className="flex items-center justify-end gap-2">
+              <button type="button" className="btn-secondary" onClick={() => setConfirming(null)}>
+                {t('actions.cancel', { ns: 'common' })}
+              </button>
+              <button
+                type="button"
+                className={confirming === 'reject' ? 'btn-danger' : 'btn-primary'}
+                onClick={() => {
+                  resetErrors();
+                  if (confirming === 'reject') reject.mutate(selected.id);
+                  else exec.mutate(selected.id);
+                  setConfirming(null);
+                }}
+              >
+                {t(confirming === 'reject' ? 'approvals.reject' : 'approvals.execute')}
+              </button>
+            </div>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }
@@ -176,14 +249,17 @@ function ApprovalRow({
         }`}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="font-medium">{approval.action}</span>
+          <span className="font-medium">
+            {t(`approvals.actions.${approval.action}`, { defaultValue: approval.action })}
+          </span>
           <span className={STATUS_PILL[approval.status]}>
             {STATUS_KEY[approval.status] ? t(STATUS_KEY[approval.status]) : approval.status}
           </span>
         </div>
         <p className="text-xs text-ink-500 mt-1">
-          {approval.target_kind}
-          {approval.target_id ? ` · ${approval.target_id.slice(0, 8)}…` : ''}
+          {t(`approvals.targetKinds.${approval.target_kind}`, {
+            defaultValue: approval.target_kind,
+          })}
         </p>
         <p className="text-xs text-ink-500 mt-1">
           {t('approvals.signatureCount', {
@@ -225,10 +301,14 @@ function ApprovalDetail({
   return (
     <div className="card space-y-4">
       <header>
-        <h3 className="text-base font-semibold">{approval.action}</h3>
+        <h3 className="text-base font-semibold">
+          {t(`approvals.actions.${approval.action}`, { defaultValue: approval.action })}
+        </h3>
         <p className="text-xs text-ink-500 mt-1">
-          {t('approvals.target')} <code>{approval.target_kind}</code>{' '}
-          {approval.target_id ? <code>{approval.target_id}</code> : null}
+          {t('approvals.target')}{' '}
+          {t(`approvals.targetKinds.${approval.target_kind}`, {
+            defaultValue: approval.target_kind,
+          })}
         </p>
       </header>
 
@@ -243,7 +323,7 @@ function ApprovalDetail({
               key={i}
               className="text-xs text-ink-600 dark:text-ink-300 border-l-2 border-accent-500 pl-2"
             >
-              {s.user_id} · {s.approved_at ? t('approvals.signatureApproved') : t('approvals.signatureRejected')}
+              {t('approvals.signer', { n: i + 1 })} · {s.approved_at ? t('approvals.signatureApproved') : t('approvals.signatureRejected')}
               {s.comment ? ` — ${s.comment}` : ''}
             </div>
           ))}

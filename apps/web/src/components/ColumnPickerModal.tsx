@@ -17,7 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { dataSourcesApi } from '@/api/endpoints';
 import { Dialog } from './Dialog';
 import type { DatasetColumn, DatasetColumnKind } from '@/api/endpoints';
-import { formatInteger, formatPercent } from '@/i18n/format';
+import { formatDecimal, formatInteger, formatPercent } from '@/i18n/format';
 
 const KIND_CHIP: Record<DatasetColumnKind, string> = {
   numeric: 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
@@ -27,6 +27,13 @@ const KIND_CHIP: Record<DatasetColumnKind, string> = {
   boolean: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
   text: 'bg-fuchsia-50 text-fuchsia-700 dark:bg-fuchsia-500/15 dark:text-fuchsia-300',
 };
+
+/** A stats value as text: numbers locale-formatted, missing as a dash. */
+function statText(v: number | string | null | undefined): string {
+  if (typeof v === 'number') return formatDecimal(v);
+  if (typeof v === 'string' && v !== '') return v;
+  return formatDecimal(null);
+}
 
 export interface ColumnPickerModalProps {
   open: boolean;
@@ -47,7 +54,8 @@ export function ColumnPickerModal({
 }: ColumnPickerModalProps) {
   const { t } = useTranslation('data');
   const profile = useQuery({
-    queryKey: ['datasets', dataSourceId, 'profile'],
+    // Own key: DataProfile caches a different sample size under ['datasets', id, 'profile'].
+    queryKey: ['datasets', dataSourceId, 'profile', 'picker', 12],
     queryFn: () => dataSourcesApi.profile(dataSourceId, 12),
     enabled: open && !!dataSourceId,
     staleTime: 60_000,
@@ -288,9 +296,9 @@ function PickedColumnSummary({ col }: { col: DatasetColumn }) {
       {col.kind === 'numeric' && col.stats && (
         <div className="mt-1 text-ink-500 font-mono">
           {t('columnPicker.stats', {
-            min: String(col.stats.min),
-            median: String(col.stats.median),
-            max: String(col.stats.max),
+            min: statText(col.stats.min),
+            median: statText(col.stats.median),
+            max: statText(col.stats.max),
           })}
         </div>
       )}

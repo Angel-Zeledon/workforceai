@@ -4,22 +4,24 @@ A Studio spec lists the user's own steps only. Before this guard, a spec with
 no imputation step produced a pipeline that crashed with sklearn's raw
 ``Input X contains NaN`` as soon as a training feature or a row sent to a
 deployment had a missing value. :func:`pycaret.steps.compiler.compile_pipeline_spec`
-now wraps the user's steps between two :class:`AutoImputer` instances:
+builds, in this order: input guard -> ``BoolToInt`` -> the user's steps ->
+output guard (only when there are user steps) -> ``AutoFeaturePrep``.
 
 - the **input guard** runs first, on the raw columns. It learns one fill value
-  per column on the training rows (median for numeric columns, the most
-  frequent value for categorical / boolean ones, ``""`` for text columns) and
-  fills every missing value with it. A column with no value at all in
-  training (whatever its dtype) carried no information, so it becomes the
-  constant 0.0, at fit and at predict time. Columns a user ``imputation`` step handles are left
-  to that step. At predict time it also checks the input schema: a missing
-  column, or a non-numeric value in a numeric column, raises a typed
-  :class:`~pycaret.core.errors.PredictSchemaError`; extra columns are dropped
-  so the rest of the pipeline sees exactly the training layout.
-- the **output guard** runs last, on whatever the user's steps produced, and
-  fills a missing value a step may introduce (an unparseable date in
-  ``date_extraction``, a ``log_transform`` of a negative number, ...) with
-  the training median / mode of that output column.
+  per column on the training rows: the median for numeric columns, the most
+  frequent value for boolean columns, ``""`` for the columns of a text step.
+  Categorical, date and all-null columns are NOT touched: ``AutoFeaturePrep``
+  maps a missing / unseen category or date part to -1 and drops an all-null
+  column (noting ``all_null_dropped``). Columns a user ``imputation`` step
+  handles are left to that step. At predict time it also checks the input
+  schema: a missing column, or a non-numeric value in a numeric column,
+  raises a typed :class:`~pycaret.core.errors.PredictSchemaError`; extra
+  columns are dropped so the rest of the pipeline sees exactly the training
+  layout.
+- the **output guard** runs after the user's steps and fills a missing value
+  a numeric step may introduce (an unparseable date in ``date_extraction``, a
+  ``log_transform`` of a negative number, ...) with the training median of
+  that output column.
 
 Estimators that accept NaN natively also go through the guard: the fill is
 cheap and keeps every pipeline's behaviour the same whatever its model.
@@ -45,14 +47,14 @@ from pycaret.core.errors import PredictSchemaError
 INPUT_STEP_NAME = "_auto_impute_in"
 OUTPUT_STEP_NAME = "_auto_impute_out"
 
-#: Constant a column with no value at all in training is replaced by.
-EMPTY_FILL = 0.0
-
 _KIND_NUMERIC = "numeric"
 _KIND_BOOLEAN = "boolean"
 _KIND_CATEGORICAL = "categorical"
-_KIND_SKIP = "skip"
 _KIND_EMPTY = "empty"
+
+#: Constant an all-null column becomes when ``fill_empty`` is set (no AutoFeaturePrep after).
+EMPTY_FILL = 0.0
+_KIND_SKIP = "skip"
 
 
 def _column_kind(s: pd.Series) -> str:
@@ -62,7 +64,7 @@ def _column_kind(s: pd.Series) -> str:
         return _KIND_SKIP
     if pd.api.types.is_numeric_dtype(s):
         return _KIND_NUMERIC
-    return _KIND_CATEGORICAL
+    return _KIND_SKIP  # categorical / date strings: AutoFeaturePrep maps gaps to -1
 
 
 def _most_frequent(s: pd.Series) -> Any:
@@ -91,6 +93,11 @@ class AutoImputer(TransformerMixin, BaseEstimator):
         Forecasting exogenous columns: carry the last observed value forward
         (within the frame being transformed) before falling back to the
         learned value, so a gap in a regressor keeps its recent level.
+    fill_empty : bool
+        Replace a column with no value at all in training by the constant 0.0.
+        Only for a bare guard that no ``AutoFeaturePrep`` follows (forecasting
+        regressors without steps); compiled pipelines leave such columns to
+        ``AutoFeaturePrep``, which drops them.
     """
 
     def __init__(
@@ -99,11 +106,13 @@ class AutoImputer(TransformerMixin, BaseEstimator):
         text_columns: tuple[str, ...] = (),
         check_schema: bool = True,
         time_ordered: bool = False,
+        fill_empty: bool = False,
     ) -> None:
         self.exclude = exclude
         self.text_columns = text_columns
         self.check_schema = check_schema
         self.time_ordered = time_ordered
+        self.fill_empty = fill_empty
 
     # ------------------------------------------------------------------ fit
 
@@ -125,17 +134,16 @@ class AutoImputer(TransformerMixin, BaseEstimator):
                 fills[col] = ""
                 continue
             kind = _column_kind(s)
-            if kind != _KIND_SKIP and not s.notna().any():
-                # Empty in training (a CSV gives it the object dtype): the model
-                # can learn nothing from it, so it is the same constant everywhere.
-                kind = _KIND_EMPTY
+            if not s.notna().any():
+                # Empty in training: left alone, AutoFeaturePrep drops it (and
+                # notes ``all_null_dropped``); at predict time it is ignored.
+                kind = _KIND_EMPTY if self.fill_empty else _KIND_SKIP
             kinds[col] = kind
             if kind == _KIND_EMPTY:
                 fills[col] = EMPTY_FILL
             elif kind == _KIND_NUMERIC:
-                observed = pd.to_numeric(s, errors="coerce").dropna()
-                fills[col] = float(observed.median()) if len(observed) else EMPTY_FILL
-            elif kind in (_KIND_BOOLEAN, _KIND_CATEGORICAL):
+                fills[col] = float(pd.to_numeric(s, errors="coerce").dropna().median())
+            elif kind == _KIND_BOOLEAN:
                 fills[col] = _most_frequent(s)
         self.kinds_ = kinds
         self.fill_values_ = fills
@@ -152,9 +160,9 @@ class AutoImputer(TransformerMixin, BaseEstimator):
             missing = [c for c in expected if c not in have]
             if missing:
                 raise PredictSchemaError(
-                    "predict_missing_columns",
                     f"the input is missing {len(missing)} column(s) the model was trained "
                     f"on: {', '.join(map(str, missing))}",
+                    code="predict_missing_columns",
                     columns=[str(c) for c in missing],
                     expected=[str(c) for c in expected],
                 )
@@ -217,8 +225,8 @@ class AutoImputer(TransformerMixin, BaseEstimator):
         if self.check_schema and bad.any():
             value = s[bad].iloc[0]
             raise PredictSchemaError(
-                "predict_column_not_numeric",
                 f"column {col!r} must be numeric, but it has the value {value!r}",
+                code="predict_column_not_numeric",
                 column=str(col),
                 value=str(value)[:80],
             )

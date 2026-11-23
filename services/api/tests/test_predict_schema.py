@@ -65,6 +65,7 @@ def test_rows_with_missing_values_and_unseen_categories_score(client):  # noqa: 
     preds = r.json()["predictions"]
     assert len(preds) == 4
     assert all(p["prediction"] in (0, 1) for p in preds)
+    assert r.json()["ignored_columns"] == ["customer_id"]
 
 
 def test_missing_column_is_a_coded_422(client):  # noqa: F811
@@ -74,8 +75,8 @@ def test_missing_column_is_a_coded_422(client):  # noqa: F811
     assert r.status_code == 422, r.text
     body = r.json()
     assert body["code"] == "predict_missing_columns"
-    assert body["params"]["columns"] == "income"
-    assert body["params"]["expected"] == "age, income, city"
+    assert body["params"]["columns"] == ["income"]
+    assert body["params"]["expected"] == ["age", "income", "city"]
 
 
 def test_non_numeric_value_is_a_coded_422(client):  # noqa: F811
@@ -96,7 +97,7 @@ def test_pre_imputation_artifact_still_loads_and_nan_is_coded(client):  # noqa: 
     r = _predict(client, tok, [{"age": None, "income": 2.0, "score": 3.0}])
     assert r.status_code == 422, r.text
     assert r.json()["code"] == "predict_missing_values"
-    assert r.json()["params"]["columns"] == "age"
+    assert r.json()["params"]["columns"] == ["age"]
     r = _predict(client, tok, [{"age": "x", "income": 2.0, "score": 3.0}])
     assert r.status_code == 422, r.text
     assert r.json()["code"] == "predict_invalid_value"
@@ -122,8 +123,9 @@ def test_batch_job_with_gaps_succeeds_and_bad_values_carry_a_code(client):  # no
     assert done["error_details"]["params"] == {"column": "age", "value": "forty"}
 
 
-def test_onnx_export_skips_the_auto_imputer():
-    """skl2onnx has no converter for ``AutoImputer``: the export leaves it out."""
+def test_onnx_export_skips_the_auto_stages():
+    """skl2onnx has no converter for ``AutoImputer`` / ``BoolToInt`` / a pass-through
+    ``AutoFeaturePrep``: the export leaves them out."""
     import pytest
 
     pytest.importorskip("skl2onnx")

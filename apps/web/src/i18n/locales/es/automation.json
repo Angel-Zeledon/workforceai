@@ -1,7 +1,7 @@
 {
   "schedules": {
     "title": "Programaciones",
-    "subtitle": "Monitores de deriva y tareas cron de reentrenamiento, ejecutados en el proceso con APScheduler.",
+    "subtitle": "Tareas que se ejecutan solas con una frecuencia fija: reentrenar un experimento, revisar tus reglas de alerta, predecir por lotes o actualizar un conjunto de datos. Se ejecutan en hora UTC.",
     "activeTitle": "Programaciones activas",
     "empty": "Aún no hay programaciones. Crea una arriba para empezar a monitorear la deriva o reentrenar un modelo con una frecuencia fija.",
     "columns": {
@@ -12,24 +12,25 @@
       "enabled": "Activa",
       "actions": "Acciones"
     },
-    "everySeconds": "cada {{seconds}} s",
+    "everySeconds": "Cada {{seconds}} s",
     "cron": "cron: {{cron}}",
-    "statusOk": "ok",
-    "statusError": "error",
-    "never": "nunca",
+    "statusOk": "Correcta",
+    "statusError": "Con error",
+    "never": "Aún no se ha ejecutado",
     "runNow": "Ejecutar ahora",
-    "deleteConfirm": "¿Eliminar la programación {{id}}?",
+    "deleteConfirm": "¿Eliminar la programación «{{name}}»? Dejará de ejecutarse. Las ejecuciones que ya empezó no se ven afectadas.",
     "kinds": {
       "retrain": "Reentrenar",
       "retrainHint": "Vuelve a ejecutar un experimento con su fuente de datos actual.",
-      "driftMonitor": "Monitor de deriva (heredado)",
+      "driftMonitor": "Instantánea de deriva (heredada)",
       "driftMonitorHint": "Toma una instantánea de la puntuación de deriva de un despliegue.",
-      "driftCheck": "Revisión de reglas de alerta (Fase 10)",
+      "driftCheck": "Revisión de reglas de alerta",
       "driftCheckHint": "Evalúa todas las reglas de alerta del espacio de trabajo; las reglas disparadas se envían a Slack, correo o webhook.",
       "batchPredict": "Predicción por lotes",
       "batchPredictHint": "Ejecuta un despliegue sobre una fuente de datos y guarda las predicciones en el almacenamiento de objetos.",
       "datasetRefresh": "Actualizar conjunto de datos",
-      "datasetRefreshHint": "Vuelve a inspeccionar una fuente de datos y crea una nueva versión."
+      "datasetRefreshHint": "Vuelve a inspeccionar una fuente de datos y crea una nueva versión.",
+      "deploymentRetrain": "Reentrenamiento con salvaguarda"
     },
     "targets": {
       "deployment": "Despliegue",
@@ -40,11 +41,58 @@
     "thisWorkspace": "este espacio de trabajo",
     "newTitle": "Nueva programación",
     "kindLabel": "Tipo",
-    "intervalLabel": "Intervalo (s)",
+    "intervalLabel": "Frecuencia",
     "inputSourceLabel": "Fuente de datos de entrada",
     "inputSourceHint": "Las filas de esta fuente pasan por el pipeline del despliegue; las predicciones se guardan como CSV en el almacenamiento de objetos.",
     "submit": "Crear programación",
-    "submitting": "Creando…"
+    "submitting": "Creando…",
+    "cronCustom": "Programación personalizada (cron {{cron}}, UTC)",
+    "cronSummary": {
+      "everyMinute": "Cada minuto",
+      "everyMinutes": "Cada {{count}} minutos",
+      "hourly": "Cada hora, en el minuto {{minute}}",
+      "everyHours": "Cada {{count}} horas, en el minuto {{minute}}",
+      "daily": "Todos los días a las {{utc}} UTC ({{local}} en tu hora)",
+      "weekly": "Cada {{day}} a las {{utc}} UTC ({{local}} en tu hora)",
+      "monthly": "El día {{day}} de cada mes a las {{utc}} UTC ({{local}} en tu hora)"
+    },
+    "timeNote": "Las fechas se muestran en tu zona horaria ({{zone}}). Las programaciones se ejecutan en hora UTC.",
+    "utcNote": "Se ejecuta a intervalos fijos desde que se crea, así que la zona horaria no influye. Las programaciones cron usan hora UTC; tu zona horaria es {{zone}}.",
+    "adminOnly": "Solo los administradores del espacio de trabajo pueden crear, ejecutar o eliminar programaciones.",
+    "statusSkipped": "Omitida",
+    "running": "Ejecutando…",
+    "runNowAria": "Ejecutar ahora: {{name}}",
+    "deleteAria": "Eliminar: {{name}}",
+    "toggleAria": "Activa: {{name}}",
+    "targetMissing": "(eliminado)",
+    "deleteTitle": "¿Eliminar esta programación?",
+    "deleting": "Eliminando…",
+    "notice": {
+      "created": "Programación creada.",
+      "enabled": "Programación activada: {{name}}.",
+      "disabled": "Programación desactivada: {{name}}.",
+      "deleted": "Programación eliminada: {{name}}.",
+      "ran": "Ejecutada ahora: {{name}}. Terminó correctamente.",
+      "ranFailed": "Ejecutada ahora: {{name}}, pero falló. {{reason}}",
+      "runError": "No se pudo ejecutar {{name}}: {{error}}"
+    },
+    "errors": {
+      "schedule_experiment_missing": "El experimento que reentrena esta programación ya no existe. Elimínala o crea una nueva.",
+      "schedule_run_failed": "La última ejecución falló. Pasa el cursor para ver el detalle técnico.",
+      "schedule_skipped": "La última ejecución no tenía nada que hacer (aún no hay datos suficientes). Pasa el cursor para ver el motivo."
+    },
+    "every": "Cada",
+    "intervalAmountAria": "Cuántas",
+    "intervalUnitAria": "Unidad",
+    "intervalInvalid": "Introduce un número entero de al menos 1 minuto.",
+    "units": {
+      "minutes_one": "minuto",
+      "minutes_other": "minutos",
+      "hours_one": "hora",
+      "hours_other": "horas",
+      "days_one": "día",
+      "days_other": "días"
+    }
   },
   "experimentTemplates": {
     "title": "Plantillas de experimento",
@@ -59,7 +107,7 @@
       "action": "Acción"
     },
     "emptyParams": "(vacío)",
-    "deleteConfirm": "¿Eliminar la plantilla \"{{name}}\"?",
+    "deleteConfirm": "¿Eliminar la plantilla «{{name}}»? Los experimentos ya creados a partir de ella no se ven afectados.",
     "tasks": {
       "classification": "Clasificación",
       "regression": "Regresión",
@@ -75,7 +123,12 @@
     "setupParamsLabel": "setup_params (JSON)",
     "jsonError": "JSON: {{error}}",
     "submit": "Guardar plantilla",
-    "submitting": "Guardando…"
+    "submitting": "Guardando…",
+    "adminOnly": "Solo los administradores del espacio de trabajo pueden crear o eliminar plantillas de experimento.",
+    "deleteAria": "Eliminar la plantilla {{name}}",
+    "deleteTitle": "¿Eliminar esta plantilla?",
+    "deleting": "Eliminando…",
+    "jsonInvalid": "Los parámetros de configuración deben ser un objeto JSON válido, por ejemplo {\"fold\": 5}."
   },
   "webhooks": {
     "title": "Webhooks",
@@ -95,9 +148,9 @@
     "unsigned": "sin firma",
     "unsignedTitle": "Sin secreto HMAC",
     "httpStatus": "HTTP {{code}}",
-    "never": "nunca",
-    "test": "Probar",
-    "deleteConfirm": "¿Eliminar {{url}}?",
+    "never": "Aún no se ha enviado",
+    "test": "Enviar prueba",
+    "deleteConfirm": "¿Eliminar el webhook {{url}}? Dejará de recibir eventos.",
     "newTitle": "Nuevo webhook",
     "urlLabel": "URL de destino",
     "urlPlaceholder": "https://example.com/hook",
@@ -105,7 +158,31 @@
     "secretPlaceholder": "se usa para la firma HMAC",
     "eventTypesLabel": "Tipos de evento",
     "submit": "Crear webhook",
-    "submitting": "Creando…"
+    "submitting": "Creando…",
+    "adminOnly": "Solo los administradores del espacio de trabajo pueden crear, probar o eliminar webhooks.",
+    "noAnswer": "Sin respuesta",
+    "testing": "Enviando…",
+    "testAria": "Enviar un evento de prueba a {{url}}",
+    "deleteAria": "Eliminar {{url}}",
+    "toggleAria": "Activo: {{url}}",
+    "deleteTitle": "¿Eliminar este webhook?",
+    "deleting": "Eliminando…",
+    "urlInvalid": "Introduce una URL completa que empiece por http:// o https://.",
+    "secretShort": "El secreto necesita al menos 8 caracteres.",
+    "notice": {
+      "created": "Webhook creado: {{url}}.",
+      "enabled": "Webhook activado: {{url}}.",
+      "disabled": "Webhook desactivado: {{url}}.",
+      "deleted": "Webhook eliminado: {{url}}.",
+      "testOk": "Prueba enviada a {{url}}: respondió HTTP {{code}}.",
+      "testFailed": "Prueba enviada a {{url}}, pero falló. {{reason}}",
+      "noAnswer": "El servidor no respondió.",
+      "testError": "No se pudo enviar la prueba a {{url}}: {{error}}"
+    },
+    "errors": {
+      "webhook_http_error": "El servidor receptor respondió HTTP {{status}}.",
+      "webhook_unreachable": "No se pudo conectar con el servidor receptor. Revisa la URL y que esté en línea."
+    }
   },
   "approvals": {
     "title": "Aprobaciones",
@@ -133,7 +210,19 @@
     "approve": "Aprobar",
     "reject": "Rechazar",
     "execute": "Ejecutar acción",
-    "commentAria": "Comentario de la revisiÃ³n"
+    "commentAria": "Comentario de la revisión",
+    "actions": {
+      "promote_to_production": "Promover a producción"
+    },
+    "targetKinds": {
+      "registered_model_version": "Versión de modelo"
+    },
+    "signer": "Firmante {{n}}",
+    "actionFailed": "No se pudo completar la acción. {{message}}",
+    "rejectTitle": "¿Rechazar esta solicitud?",
+    "rejectBody": "La solicitud se cierra y no se ejecuta nada. Quien la pidió tendrá que abrir otra.",
+    "executeTitle": "¿Ejecutar esta acción?",
+    "executeBody": "La acción aprobada se ejecuta ahora: {{action}}."
   },
   "lineage": {
     "title": "Linaje",
@@ -149,6 +238,32 @@
       "relation": "Relación",
       "target": "Destino",
       "when": "Cuándo"
+    },
+    "nodeAria": "{{kind}} {{id}}. Enfocar el grafo en este nodo.",
+    "kinds": {
+      "data_source": "Fuente de datos",
+      "dataset": "Conjunto de datos",
+      "experiment": "Experimento",
+      "trial": "Prueba",
+      "run": "Ejecución",
+      "registered_model": "Modelo",
+      "registered_model_version": "Versión de modelo",
+      "deployment": "Despliegue",
+      "analysis": "Análisis",
+      "batch_predict": "Predicción por lotes",
+      "batch_prediction": "Predicción por lotes",
+      "dataset_refresh": "Actualización de datos",
+      "drift_check": "Comprobación de deriva"
+    },
+    "relations": {
+      "produced": "produjo",
+      "trained_on": "entrenado con",
+      "contains": "contiene",
+      "deployed_from": "desplegado desde",
+      "dispatched": "lanzó",
+      "batch_predict_input": "entrada por lotes",
+      "batch_predict_output": "salida por lotes",
+      "run_produced_model": "la ejecución produjo el modelo"
     }
   },
   "gitRepositories": {
@@ -159,7 +274,7 @@
     "publishFailed": "Error al publicar: {{error}}",
     "emptyTitle": "No hay repositorios vinculados",
     "emptyBody": "Agrega un repositorio de GitHub, GitLab, Gitea o Bitbucket y asígnalo a un proyecto para activar la sincronización de manifiestos.",
-    "unlinkConfirm": "¿Desvincular \"{{url}}\"?",
+    "unlinkConfirm": "¿Desvincular «{{url}}»? No se borra nada del repositorio; la plataforma solo deja de publicar en él.",
     "disabled": "desactivado",
     "autoPublishPill": "publicación automática",
     "lastOk": "último ok",
@@ -190,6 +305,17 @@
     "secretNone": "(repositorio público: sin PAT)",
     "selectProjectHint": "(elige un proyecto arriba para activarlo)",
     "submit": "Vincular",
-    "submitting": "Guardando…"
+    "submitting": "Guardando…",
+    "unlinkTitle": "¿Desvincular este repositorio?",
+    "unlinking": "Desvinculando…",
+    "unlinkAria": "Desvincular {{url}}",
+    "autoPublishAria": "Publicación automática: {{url}}",
+    "projectNamed": " · proyecto {{name}}",
+    "errors": {
+      "git_no_token": "Este repositorio no tiene un token de acceso vinculado. Vincula un secreto con token para publicar por https.",
+      "git_commit_failed": "Git no pudo crear el commit. Pasa el cursor para ver el detalle técnico.",
+      "git_push_failed": "Git no pudo subir los cambios al repositorio. Revisa la URL, la rama y que el token tenga permiso de escritura. Pasa el cursor para ver el detalle técnico.",
+      "git_publish_failed": "La última publicación falló. Pasa el cursor para ver el detalle técnico."
+    }
   }
 }

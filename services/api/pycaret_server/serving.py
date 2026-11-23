@@ -209,9 +209,9 @@ def conform_input(pipe: Any, df: pd.DataFrame) -> pd.DataFrame:
     missing = [c for c in expected if c not in by_name]
     if missing:
         raise PredictSchemaError(
-            "predict_missing_columns",
             f"the input is missing {len(missing)} column(s) the model was trained on: "
             + ", ".join(missing),
+            code="predict_missing_columns",
             columns=missing,
             expected=expected,
         )
@@ -252,19 +252,19 @@ def classify_input_error(exc: BaseException, df: pd.DataFrame) -> Exception | No
     if "contains NaN" in msg or "cannot handle missing data" in msg:
         cols = [str(c) for c in df.columns if df[c].isna().any()]
         return PredictSchemaError(
-            "predict_missing_values",
             "the input has missing values in "
             + (", ".join(cols) or "some columns")
             + "; this model was trained before missing values were filled automatically, "
             "so fill them in or retrain the model",
+            code="predict_missing_values",
             columns=cols,
         )
     m = re.search(r"could not convert string to float: (.*)$", msg.splitlines()[0] if msg else "")
     if m:
         value = m.group(1).strip().strip("'\"")[:80]
         return PredictSchemaError(
-            "predict_invalid_value",
             f"the input has the value {value!r} where the model expects a number",
+            code="predict_invalid_value",
             value=value,
         )
     return None

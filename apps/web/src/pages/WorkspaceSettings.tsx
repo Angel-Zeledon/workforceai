@@ -10,6 +10,7 @@ import { Suspense, lazy, useEffect, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { WorkspaceDangerZone } from '@/components/WorkspaceDangerZone';
 import {
   SETTINGS_SECTIONS,
   SETTINGS_SECTION_LABELS,
@@ -39,10 +40,15 @@ function Area({ id, children }: { id: string; children: ReactNode }) {
   );
 }
 
-function SectionBody({ section }: { section: SettingsSection }) {
+function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string }) {
   switch (section) {
     case 'general':
-      return <AdminWorkspace />;
+      return (
+        <div className="space-y-8">
+          <AdminWorkspace />
+          <WorkspaceDangerZone wsId={wsId} />
+        </div>
+      );
     case 'members':
       return <WorkspaceMembers />;
     case 'usage':
@@ -154,7 +160,7 @@ export function WorkspaceSettings() {
 
         <div className="min-w-0 flex-1">
           <Suspense fallback={<div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>}>
-            <SectionBody section={section} />
+            <SectionBody section={section} wsId={wsId} />
           </Suspense>
         </div>
       </div>

@@ -197,6 +197,8 @@ export const ROUTES: readonly RouteDef[] = [
     parent: 'workspace.settings',
   },
 
+  { id: 'workspace.auditLogs', path: `${W}/audit-logs`, level: 'workspace', section: 'settings', title: 'app.pageTitles.auditLog', crumb: 'auditLog', parent: 'workspace.settings' },
+
   // â”€â”€ project level
   { id: 'project.overview', path: P, level: 'project', section: 'overview', title: 'app.pageTitles.project', crumb: 'overview' },
   { id: 'project.notebooks', path: `${P}/notebooks`, level: 'project', section: 'overview', title: 'app.pageTitles.notebooks', crumb: 'notebooks' },

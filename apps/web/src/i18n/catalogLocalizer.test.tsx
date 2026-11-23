@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { StepCatalogPanel } from '@/components/StepCatalogPanel';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { StepWizard } from '@/components/StepWizard';
 import { AlgorithmList } from '@/components/AlgorithmList';
 import { setLanguage } from '@/i18n';
 import { localizeStepCard } from '@/i18n/hyperparams';
@@ -18,6 +19,26 @@ const card = (over: Partial<StepCard>): StepCard => ({
   changes_columns: true,
   ...over,
 });
+
+/** The wizard's transformation slide lists the catalogue. */
+function renderCatalog(catalog: StepCard[]) {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <StepWizard
+        mode="add"
+        initial={null}
+        steps={[]}
+        catalog={catalog}
+        catalogById={new Map(catalog.map((c) => [c.id, c]))}
+        profileColumns={[]}
+        ctx={{ isForecast: false, target: null, dateColumn: null }}
+        startAt="transform"
+        onSubmit={() => undefined}
+        onCancel={() => undefined}
+      />
+    </QueryClientProvider>,
+  );
+}
 
 afterEach(async () => {
   await act(() => setLanguage('en'));
@@ -42,14 +63,14 @@ describe('step catalogue localisation', () => {
   });
 
   it('shows server English under English', () => {
-    render(<StepCatalogPanel catalog={[card({})]} onAddStep={() => undefined} />);
+    renderCatalog([card({})]);
     expect(screen.getByText('Date Extraction')).toBeInTheDocument();
   });
 
   it('shows Spanish step names and descriptions under Spanish, English for unknown steps', async () => {
     await act(() => setLanguage('es'));
     const catalog = [card({}), card({ id: 'brand_new_step', name: 'Brand New', description: 'Server only.' })];
-    render(<StepCatalogPanel catalog={catalog} onAddStep={() => undefined} />);
+    renderCatalog(catalog);
     await waitFor(() => expect(screen.getByText('Extracción de fechas')).toBeInTheDocument());
     expect(screen.getByText(/año\/mes\/día/)).toBeInTheDocument();
     expect(screen.getByText('Brand New')).toBeInTheDocument();

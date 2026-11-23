@@ -65,7 +65,8 @@ export function certificatesHref(locale: Locale): string {
 }
 
 export function verifyHref(locale: Locale, code?: string): string {
-  return `${localePrefix(locale)}/verify/${code ? `?code=${encodeURIComponent(code)}` : ''}`;
+  const base = locale === 'es' ? '/capacitacion/certificado' : '/training/certificate';
+  return `${base}/${code ? `${encodeURIComponent(code)}/` : ''}`;
 }
 
 /** Theory lesson route (same as lib/curriculum.ts, without the filesystem import). */

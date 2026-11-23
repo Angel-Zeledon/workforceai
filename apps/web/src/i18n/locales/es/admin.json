@@ -33,7 +33,8 @@
       "connected": "conectado",
       "ready": "disponible",
       "notSet": "sin configurar",
-      "planned": "planeado"
+      "planned": "planeado",
+      "disabled": "desactivado"
     }
   },
   "adminWorkspace": {
@@ -49,7 +50,8 @@
     "auditTitle": "Registro de auditoría",
     "auditStat": "inmutable",
     "auditDesc": "Cada llamada que modifica algo queda registrada",
-    "modelLibrary": "Biblioteca de modelos"
+    "modelLibrary": "Biblioteca de modelos",
+    "llmDisabled": "Proveedor desactivado"
   },
   "workspaceMembers": {
     "title": "Miembros",
@@ -76,7 +78,13 @@
     "active": "activo",
     "deactivated": "desactivado",
     "remove": "Quitar",
-    "roleAria": "Cambiar el rol de {{member}}"
+    "roleAria": "Cambiar el rol de {{member}}",
+    "inviteHint": "Solo se puede invitar a personas que ya tienen una cuenta.",
+    "inviteSuccess": "{{email}} se añadió a este espacio de trabajo.",
+    "removeTitle": "Quitar miembro",
+    "demoteTitle": "¿Reducir tu propio rol?",
+    "demoteConfirm": "Perderás los permisos de administrador en este espacio de trabajo y no podrás recuperarlos tú mismo.",
+    "demoteAction": "Reducir mi rol"
   },
   "adminUsers": {
     "forbidden": "Se requiere acceso de superusuario.",
@@ -90,7 +98,19 @@
     "colSuperuser": "Superusuario",
     "you": "(tú)",
     "cantDeactivateSelf": "No puedes desactivarte a ti mismo",
-    "toggleActive": "Activar o desactivar"
+    "toggleActive": "Activar o desactivar",
+    "cantDemoteSelf": "No puedes quitarte tu propio acceso de superusuario; pídeselo a otro superusuario",
+    "toggleSuperuser": "Alternar superusuario",
+    "confirmPromote": "¿Convertir a {{email}} en superusuario? Tendrá control total de la instalación.",
+    "confirmDemote": "¿Quitar el acceso de superusuario a {{email}}?",
+    "confirmDeactivate": "¿Desactivar a {{email}}? Ya no podrá iniciar sesión.",
+    "confirmActivate": "¿Reactivar a {{email}}?",
+    "confirm": "Confirmar",
+    "cancel": "Cancelar",
+    "search": "Buscar usuarios",
+    "searchPlaceholder": "Buscar por nombre o correo",
+    "noMatches": "Ningún usuario coincide con \"{{q}}\".",
+    "empty": "Todavía no hay usuarios."
   },
   "backupRestore": {
     "title": "Copia de seguridad y restauración",
@@ -102,7 +122,14 @@
     "downloaded": "Copia de seguridad descargada.",
     "restoreConfirm": "¿Restaurar desde \"{{name}}\"?\n\nEsto BORRA la base de datos y el directorio de artefactos actuales y los reemplaza.",
     "restored_one": "Se restauró {{count}} fila en {{tables}} tablas. Recarga para actualizar el estado de la interfaz.",
-    "restored_other": "Se restauraron {{count}} filas en {{tables}} tablas. Recarga para actualizar el estado de la interfaz."
+    "restored_other": "Se restauraron {{count}} filas en {{tables}} tablas. Recarga para actualizar el estado de la interfaz.",
+    "restoreTitle": "¿Restaurar esta copia?",
+    "restoreTypeToConfirm": "Escribe {{word}} para confirmar.",
+    "restoreWord": "RESTAURAR",
+    "restoreGo": "Restaurar y borrar datos",
+    "cancel": "Cancelar",
+    "reloadHint": "Restauración completada. Recarga la página e inicia sesión de nuevo.",
+    "reload": "Recargar"
   },
   "auditLog": {
     "title": "Registro de auditoría",
@@ -124,7 +151,9 @@
     "empty": "No hay registros de auditoría que coincidan.",
     "payload": "Contenido (con datos sensibles ocultos)",
     "payloadNone": "(ninguno)",
-    "detailsAria": "Detalles de {{action}} del {{when}}"
+    "detailsAria": "Detalles de {{action}} del {{when}}",
+    "timezone": "Las horas se muestran en tu zona horaria ({{tz}}).",
+    "pageLabel": "Página {{page}}"
   },
   "queueAdmin": {
     "title": "Colas y workers",
@@ -154,7 +183,11 @@
     "workersEmptyBody": "Los workers solo aparecen aquí mientras procesan un trabajo. Inicia uno con <code>pycaret-server worker</code>.",
     "colWorker": "Worker",
     "colInFlight": "En proceso",
-    "colLastLock": "Último bloqueo"
+    "colLastLock": "Último bloqueo",
+    "systemLoadError": "No se pudieron cargar las capacidades del sistema.",
+    "queuesLoadError": "No se pudieron cargar las colas.",
+    "workersLoadError": "No se pudieron cargar los workers.",
+    "errorDetail": "Detalle: {{detail}}"
   },
   "workerLoad": {
     "loading": "Cargando la actividad de los workers…",
@@ -187,5 +220,10 @@
       "queues": "Colas y workers",
       "label": "Secciones de administración"
     }
+  },
+  "wsAudit": {
+    "title": "Registro de auditoría",
+    "subtitle": "Cada cambio hecho en este espacio de trabajo, con quién lo hizo y cuándo.",
+    "forbidden": "Solo los administradores del espacio de trabajo pueden ver el registro de auditoría."
   }
 }

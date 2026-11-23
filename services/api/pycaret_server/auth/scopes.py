@@ -13,9 +13,10 @@ then :data:`ROUTE_SCOPE_OVERRIDES` pins the exceptions: deployment inference
 routes that an API key must never reach (``session``: interactive login only).
 
 Granted scopes expand as ``write`` -> ``read`` + ``write`` + ``predict``; a key
-minted before scopes existed (``scopes`` empty) holds ``read`` + ``write`` +
-``predict`` but not ``admin``; a list of only unknown legacy values is
-read-only. ``admin`` is orthogonal (it implies nothing else) and only a
+with no stored scopes (NULL / empty) is least-privilege: ``read`` only, as is a
+list of only unknown legacy values. Keys minted before scopes existed were
+backfilled to an explicit ``read`` + ``write`` + ``predict`` by migration
+``d1e5a7c93b24`` so their behaviour did not change. ``admin`` is orthogonal (it implies nothing else) and only a
 platform superuser may mint it.
 
 Keys act as their owning user, so the workspace / project role checks of
@@ -50,7 +51,6 @@ _EXPANDS = {
     "predict": {"predict"},
     "admin": {"admin"},
 }
-_LEGACY_FULL = frozenset({"read", "write", "predict"})
 _ADMIN_PREFIX = "/api/v1/admin/"
 
 #: ``(method, route path) -> accepted scopes`` exceptions to the method rule.
@@ -107,7 +107,7 @@ def _keep_superuser_dropped(target: User, _context: Any, attrs: Any) -> None:
 def granted_scopes(key_scopes: list[str] | None) -> frozenset[str]:
     """Effective scopes of a key whose stored ``scopes`` are ``key_scopes``."""
     if not key_scopes:
-        return _LEGACY_FULL
+        return frozenset({"read"})
     out: set[str] = set()
     for s in key_scopes:
         out |= _EXPANDS.get(s, set())
