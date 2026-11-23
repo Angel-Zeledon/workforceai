@@ -1,10 +1,10 @@
 /**
  * /workspaces/:wsId/projects/:projectId/experiments/:experimentId
  *
- * Two-column layout:
- *  - Main: experiment header, setup summary, runs table.
- *  - Sidebar: "New run" form. Plan + (model picker for plan=create) +
- *    data-source picker.
+ * Header (primary "New run" for editors, "Delete experiment" in the overflow
+ * for project managers), then tabs: runs table, setup params, comments. The
+ * "New run" dialog holds the plan, the model picker (plan=create) and the
+ * data-source picker.
  *
  * Data-source defaulting (the user-facing fix):
  *   1. If the experiment has previous runs, use whatever the most recent
@@ -18,6 +18,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Plus, Trash2 } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import {
   dataSourcesApi,
@@ -28,6 +29,8 @@ import {
 import { errorMessage } from '@/api/client';
 import { displayExperimentName } from '@/nav/routes';
 import { Dialog } from '@/components/Dialog';
+import { Button } from '@/components/ui/Button';
+import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { CommentsPanel } from '@/components/CommentsPanel';
 import type { Run, RunCreate, RunPlan, RunStatus, TaskType } from '@/api/types';
 import { EMPTY_VALUE, formatDateTime, formatDuration } from '@/i18n/format';
@@ -53,6 +56,13 @@ const TASK_KEY = {
   anomaly: 'experimentDetail.task.anomaly',
   time_series: 'experimentDetail.task.time_series',
 } as const satisfies Record<TaskType, string>;
+
+const PLAN_KEY = {
+  compare: 'experimentDetail.newRun.planShort.compare',
+  create: 'experimentDetail.newRun.planShort.create',
+  search: 'experimentDetail.newRun.planShort.search',
+  setup: 'experimentDetail.newRun.planShort.setup',
+} as const satisfies Record<RunPlan, string>;
 
 const STATUS_PILL: Record<string, string> = {
   queued: 'pill-neutral',
@@ -106,6 +116,9 @@ export function ExperimentDetail() {
   const [runDialogOpen, setRunDialogOpen] = useState(false);
   const [expTab, setExpTab] = useState<'runs' | 'setup' | 'comments'>('runs');
   const [runsPageRaw, setRunsPage] = useState(0);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [typedName, setTypedName] = useState('');
+  const { canEdit, canManage } = useProjectAccess(projectId);
 
   const experiment = useQuery({
     queryKey: ['experiments', projectId, experimentId],
@@ -142,13 +155,21 @@ export function ExperimentDetail() {
 
   // ────────── new-run form state
   const [plan, setPlan] = useState<RunPlan>('compare');
-  const [modelId, setModelId] = useState('lr');
+  const [modelId, setModelId] = useState('');
   const [source, setSource] = useState<string>('');
 
   const csvs = useMemo(
     () => (dataSources.data ?? []).filter((d) => d.kind === 'csv_upload'),
     [dataSources.data],
   );
+
+  // Plan "create" needs a model: start from the first one the engine can run
+  // here instead of a hard-coded id the task may not offer.
+  useEffect(() => {
+    if (modelId || !models.data) return;
+    const first = models.data.find((m) => m.is_available);
+    if (first) setModelId(first.id);
+  }, [modelId, models.data]);
 
   // Resolve sensible default source whenever data lands.
   useEffect(() => {
@@ -232,12 +253,48 @@ export function ExperimentDetail() {
   const runsPage = clampPage(runsPageRaw, runs.data?.length ?? 0);
   const setupEntries = Object.entries(experiment.data?.setup_params ?? {});
   const noCsvs = !dataSources.isLoading && csvs.length === 0;
+  // Training only reads CSV uploads (runs/dispatch.py); say so when others exist.
+  const hiddenSources = (dataSources.data?.length ?? 0) - csvs.length;
+  const experimentName = experiment.data ? displayExperimentName(experiment.data.name) : '';
+
+  const remove = useMutation({
+    mutationFn: () => experimentsApi.remove(projectId, experimentId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['experiments', projectId] });
+      qc.removeQueries({ queryKey: ['experiments', projectId, experimentId] });
+      setDeleteOpen(false);
+      nav(`/workspaces/${wsId}/projects/${projectId}`, { replace: true });
+    },
+  });
+  const closeDelete = () => {
+    if (remove.isPending) return;
+    setDeleteOpen(false);
+    setTypedName('');
+    remove.reset();
+  };
+  const newRun =
+    canEdit && experiment.data
+      ? { label: t('experimentDetail.newRun.title'), icon: Plus, onClick: () => setRunDialogOpen(true) }
+      : undefined;
 
   return (
     <div className="space-y-8">
       {/* ─── Header ──────────────────────────────────────────── */}
       <PageHeader
-        title={experiment.data ? displayExperimentName(experiment.data.name) : t('states.loading', { ns: 'common' })}
+        title={experiment.data ? experimentName : t('states.loading', { ns: 'common' })}
+        primary={newRun}
+        overflow={
+          canManage && experiment.data
+            ? [
+                {
+                  label: t('experimentDetail.delete.action'),
+                  icon: Trash2,
+                  destructive: true,
+                  onSelect: () => setDeleteOpen(true),
+                },
+              ]
+            : []
+        }
         meta={
           experiment.data ? (
             <>
@@ -263,6 +320,13 @@ export function ExperimentDetail() {
         }
       />
 
+      {experiment.isError && (
+        <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 text-sm text-danger-600 dark:text-danger-400">
+          <span>{errorMessage(experiment.error)}</span>
+          <Button onClick={() => void experiment.refetch()}>{t('actions.retry', { ns: 'common' })}</Button>
+        </div>
+      )}
+
       {/* ─── Main ────────────────────────────────────────────── */}
       <Tabs
         tabs={[
@@ -282,8 +346,9 @@ export function ExperimentDetail() {
             <div className="card text-sm text-ink-500 dark:text-ink-400">{t('states.loading', { ns: 'common' })}</div>
           )}
           {runs.error && (
-            <div className="card text-sm text-danger-600">
-              {errorMessage(runs.error)}
+            <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 text-sm text-danger-600 dark:text-danger-400">
+              <span>{errorMessage(runs.error)}</span>
+              <Button onClick={() => void runs.refetch()}>{t('actions.retry', { ns: 'common' })}</Button>
             </div>
           )}
 
@@ -318,7 +383,11 @@ export function ExperimentDetail() {
                           sklearn_dataset?: string;
                           data_source_id?: string;
                         };
-                        const planText = snapshot.plan ?? EMPTY_VALUE;
+                        const planText = snapshot.plan
+                          ? snapshot.plan in PLAN_KEY
+                            ? t(PLAN_KEY[snapshot.plan as RunPlan])
+                            : snapshot.plan
+                          : EMPTY_VALUE;
                         const dsText = snapshot.sklearn_dataset
                           ? snapshot.sklearn_dataset
                           : snapshot.data_source_id
@@ -499,6 +568,11 @@ export function ExperimentDetail() {
                 {t('experimentDetail.newRun.defaultsHint')}
               </p>
             )}
+            {hiddenSources > 0 && (
+              <p className="text-xs text-ink-500 dark:text-ink-400 mt-1.5">
+                {t('experimentDetail.newRun.hiddenSources', { count: hiddenSources })}
+              </p>
+            )}
           </div>
 
           {submitRun.error &&
@@ -520,7 +594,7 @@ export function ExperimentDetail() {
             </button>
             <button
               className="btn-primary"
-              disabled={submitRun.isPending || !source}
+              disabled={submitRun.isPending || !source || (plan === 'create' && !modelId)}
               onClick={() => submitRun.mutate()}
             >
               {submitRun.isPending
@@ -530,10 +604,47 @@ export function ExperimentDetail() {
           </div>
         </div>
       </Dialog>
+
+      {/* ─── Delete experiment (type its name to confirm) ───── */}
+      <Dialog
+        open={deleteOpen}
+        onClose={closeDelete}
+        title={t('experimentDetail.delete.title')}
+        description={t('experimentDetail.delete.body', { name: experimentName })}
+        size="sm"
+        footer={
+          <>
+            <Button onClick={closeDelete} disabled={remove.isPending}>
+              {t('actions.cancel', { ns: 'common' })}
+            </Button>
+            <Button
+              variant="primary"
+              icon={Trash2}
+              disabled={typedName.trim() !== experimentName || remove.isPending}
+              onClick={() => remove.mutate()}
+              className="!border-red-600 !bg-red-600 hover:!bg-red-700"
+            >
+              {remove.isPending ? t('experimentDetail.delete.deleting') : t('experimentDetail.delete.confirm')}
+            </Button>
+          </>
+        }
+      >
+        <label className="field" htmlFor="delete-experiment-name">
+          {t('experimentDetail.delete.typeToConfirm', { name: experimentName })}
+        </label>
+        <input
+          id="delete-experiment-name"
+          className="input"
+          value={typedName}
+          autoComplete="off"
+          onChange={(e) => setTypedName(e.target.value)}
+        />
+        {remove.error && (
+          <p role="alert" className="mt-3 text-sm text-danger-600 dark:text-danger-400">
+            {errorMessage(remove.error)}
+          </p>
+        )}
+      </Dialog>
     </div>
   );
 }
-
-// PlusIcon retired in session 56: the experiment page's "New run" CTA was
-// redundant — runs are auto-submitted at experiment creation, and re-running
-// happens by creating a new experiment. The icon was only used here.

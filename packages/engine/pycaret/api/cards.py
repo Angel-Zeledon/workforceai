@@ -187,6 +187,11 @@ class StepCard:
     applicable_dtypes : list[str]
         Column kinds this step may legally act on: any of "numeric",
         "categorical", "datetime", "text", "boolean", or "any".
+    accepted_dtypes : list[str]
+        Column kinds the step can run on without crashing: a superset of
+        ``applicable_dtypes`` (a numeric step also takes booleans, an encoder
+        also takes numeric columns). Anything else is refused by validation
+        and skipped by the compiler. ``["any"]`` when unrestricted.
     param_schema : list[ParameterCard]
         Parameters this step's `build()` accepts.
     changes_columns : bool
@@ -208,6 +213,7 @@ class StepCard:
     category: str
     description: str = ""
     applicable_dtypes: list[str] = field(default_factory=lambda: ["any"])
+    accepted_dtypes: list[str] = field(default_factory=lambda: ["any"])
     param_schema: list[ParameterCard] = field(default_factory=list)
     changes_columns: bool = False
     time_series_scopes: list[str] = field(default_factory=list)

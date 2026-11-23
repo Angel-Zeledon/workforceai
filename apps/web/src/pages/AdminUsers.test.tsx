@@ -59,6 +59,44 @@ describe('<AdminUsers>', () => {
     await waitFor(() => expect(patchUser).toHaveBeenCalledWith('u2', { is_superuser: true }));
   });
 
+  it('searches on the server after a pause, and resets to the first page', async () => {
+    mount();
+    await screen.findAllByText('bob@x.com');
+    await userEvent.type(screen.getByRole('searchbox', { name: /search users/i }), 'bob');
+    await waitFor(() => {
+      expect(listUsers).toHaveBeenLastCalledWith({ limit: 20, offset: 0, q: 'bob' });
+    });
+  });
+
+  it('pages through more than 200 users with the server total', async () => {
+    const many = Array.from({ length: 20 }, (_, i) => user(`x${i}`, `u${i}@x.com`, false));
+    listUsers.mockResolvedValue({ items: many, total: 450 });
+    mount();
+    await screen.findAllByText('u0@x.com');
+    expect(screen.getByText('1-20 of 450')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /next page/i }));
+    await waitFor(() =>
+      expect(listUsers).toHaveBeenLastCalledWith({ limit: 20, offset: 20, q: undefined }),
+    );
+  });
+
+  it('tells you when a search matches nobody', async () => {
+    listUsers.mockResolvedValue({ items: [], total: 0 });
+    mount();
+    await userEvent.type(screen.getByRole('searchbox', { name: /search users/i }), 'zzz');
+    expect(await screen.findByText(/No users match "zzz"/)).toBeInTheDocument();
+  });
+
+  it('shows the not-found page to a non-superuser instead of an error card', () => {
+    useAuthStore.setState({
+      accessToken: 't', refreshToken: null,
+      user: { id: 'me', email: 'me@x.com', display_name: 'Me', is_active: true, is_superuser: false, created_at: '' },
+    });
+    mount();
+    expect(screen.getByText(/404/)).toBeInTheDocument();
+    expect(listUsers).not.toHaveBeenCalled();
+  });
+
   it('cancel leaves the user untouched', async () => {
     mount();
     await screen.findAllByText('bob@x.com');

@@ -14,6 +14,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Sparkles } from 'lucide-react';
 import { llmApi } from '@/api/endpoints';
+import { RiskFlagPills } from '@/components/RiskFlagPills';
 import { errorMessage } from '@/api/client';
 import { formatInteger } from '@/i18n/format';
 
@@ -57,7 +58,7 @@ export function RunExplainerCard({ runId }: RunExplainerCardProps) {
       {explain.error && <p className="error">{errorMessage(explain.error)}</p>}
 
       {advice && (
-        <div className="space-y-4 border-t border-ink-200 pt-4">
+        <div className="space-y-4 border-t border-ink-200 dark:border-ink-800 pt-4">
           {advice.suggested_action && (
             <div>
               <h3 className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1">
@@ -72,7 +73,7 @@ export function RunExplainerCard({ runId }: RunExplainerCardProps) {
               <h3 className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1">
                 {t('runExplainer.whatHappened')}
               </h3>
-              <p className="text-sm text-ink-600 whitespace-pre-wrap">
+              <p className="text-sm text-ink-600 dark:text-ink-300 whitespace-pre-wrap">
                 {advice.reasoning_summary}
               </p>
             </div>
@@ -83,7 +84,7 @@ export function RunExplainerCard({ runId }: RunExplainerCardProps) {
               <h3 className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1">
                 {t('runExplainer.ideas')}
               </h3>
-              <ul className="text-sm text-ink-600 list-disc list-inside space-y-1">
+              <ul className="text-sm text-ink-600 dark:text-ink-300 list-disc list-inside space-y-1">
                 {nextActions.map((a) => (
                   <li key={a}>
                     <code className="font-mono text-xs text-ink-900 dark:text-ink-50">{a}</code>
@@ -98,13 +99,7 @@ export function RunExplainerCard({ runId }: RunExplainerCardProps) {
               <h3 className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1">
                 {t('runExplainer.flags')}
               </h3>
-              <div className="flex flex-wrap gap-1">
-                {advice.risk_flags.map((r) => (
-                  <span key={r} className="kbd text-warn-500 border-warn-500/50">
-                    {r}
-                  </span>
-                ))}
-              </div>
+              <RiskFlagPills flags={advice.risk_flags} />
             </div>
           )}
 

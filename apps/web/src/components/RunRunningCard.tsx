@@ -20,6 +20,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { runsApi } from '@/api/endpoints';
 import type { RunEvent } from '@/api/types';
+import { useModelNames } from '@/hooks/useModelNames';
+import { eventMessage } from './eventMessage';
 import { EMPTY_VALUE, formatDuration, formatInteger } from '@/i18n/format';
 
 const STATUS_PHRASE = {
@@ -112,7 +114,13 @@ export function RunRunningCard({ runId, status, startedAt }: RunRunningCardProps
     refetchInterval: 1500,
   });
 
+  const names = useModelNames();
   const lastEvent = events.data?.[events.data.length - 1];
+  // Localized sentence from the event's kind + payload; the engine's English
+  // message is shown only for kinds this build does not know.
+  const detail = lastEvent
+    ? (eventMessage(t, lastEvent, (id) => names.resolve(id) ?? id) ?? lastEvent.message ?? null)
+    : null;
   const kindKey = lastEvent
     ? (KIND_PHRASE as Record<string, KindKey | undefined>)[lastEvent.kind]
     : undefined;
@@ -147,10 +155,8 @@ export function RunRunningCard({ runId, status, startedAt }: RunRunningCardProps
             <p className="text-sm font-medium text-ink-900 dark:text-ink-50">
               {stage}
             </p>
-            {lastEvent?.message && lastEvent.message !== stage && (
-              <p className="mt-1 text-xs text-ink-500 dark:text-ink-400 truncate">
-                {lastEvent.message}
-              </p>
+            {detail && detail !== stage && (
+              <p className="mt-1 text-xs text-ink-500 dark:text-ink-400 truncate">{detail}</p>
             )}
           </div>
           <div className="text-right shrink-0">

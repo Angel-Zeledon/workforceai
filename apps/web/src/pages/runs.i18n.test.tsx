@@ -57,7 +57,6 @@ vi.mock('@/components/DeployFromPipelineDialog', () => ({ DeployFromPipelineDial
 vi.mock('@/components/deploy/DeployExportPanel', () => ({ DeployExportPanel: () => null }));
 vi.mock('@/components/PipelineDiagram', () => ({ PipelineDiagram: () => null }));
 vi.mock('@/components/TrainingChart', () => ({ TrainingChart: () => null }));
-vi.mock('@/components/TrialsCard', () => ({ TrialsCard: () => null }));
 vi.mock('@/components/EventLogDrawer', () => ({ EventLogDrawer: () => null }));
 vi.mock('@/components/RunExplainerCard', () => ({ RunExplainerCard: () => null }));
 

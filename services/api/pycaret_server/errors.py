@@ -21,7 +21,7 @@ from typing import Any
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
-__all__ = ["ApiError", "api_error_handler"]
+__all__ = ["ApiError", "api_error_handler", "coded_params", "from_exception"]
 
 
 def _jsonable(value: Any) -> Any:
@@ -59,6 +59,33 @@ class ApiError(HTTPException):
         )
         self.code = code
         self.params: dict[str, Any] = {k: _jsonable(v) for k, v in params.items()}
+
+
+def coded_params(exc: BaseException) -> tuple[str | None, dict[str, Any]]:
+    """``(code, params)`` of an exception raised with a machine-readable code.
+
+    Engine and domain errors (``ConfigurationError``, ``StepValidationError``,
+    ``TimeSeriesDataError``, ``EnsembleRequestError``) carry ``code`` and
+    ``params`` next to their English text; anything else yields ``(None, {})``.
+    """
+    code = getattr(exc, "code", None)
+    if not isinstance(code, str) or not code:
+        return None, {}
+    params = getattr(exc, "params", None)
+    return code, _jsonable(dict(params)) if isinstance(params, dict) else {}
+
+
+def from_exception(
+    status_code: int, exc: BaseException, fallback_code: str = "invalid_request"
+) -> ApiError:
+    """An :class:`ApiError` for ``exc``: its own code when it has one.
+
+    ``fallback_code`` covers an exception that carries none (its English text
+    is then all the client gets, as before).
+    """
+    code, params = coded_params(exc)
+    code = code or fallback_code
+    return ApiError(status_code, code, str(exc), **params)
 
 
 async def api_error_handler(_request: Request, exc: ApiError) -> JSONResponse:

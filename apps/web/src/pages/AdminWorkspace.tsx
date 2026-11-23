@@ -13,7 +13,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { membersApi, llmApi } from '@/api/endpoints';
+import { membersApi } from '@/api/endpoints';
+import { useLlmSettings, useProviderLabel } from '@/hooks/useLlmSettings';
 import { ModelLibrarySection } from '@/components/ModelLibrarySection';
 import { settingsPath } from '@/nav/settingsSections';
 import { SectionHeader } from '@/components/ui/SectionHeader';
@@ -29,11 +30,8 @@ export function AdminWorkspace() {
     queryFn: () => membersApi.list(workspaceId),
     enabled: !!workspaceId,
   });
-  const { data: llm } = useQuery({
-    queryKey: ['workspaces', workspaceId, 'llm', 'settings'],
-    queryFn: () => llmApi.getSettings(workspaceId),
-    enabled: !!workspaceId,
-  });
+  const { data: llm } = useLlmSettings(workspaceId);
+  const providerLabel = useProviderLabel();
 
   return (
     <div className="space-y-5">
@@ -49,12 +47,14 @@ export function AdminWorkspace() {
         />
         <AdminTile
           title={t('adminWorkspace.llmTitle')}
-          stat={llm ? llm.provider : t('adminWorkspace.llmNotSet')}
+          stat={llm ? providerLabel(llm.provider) : t('adminWorkspace.llmNotSet')}
           desc={
             llm
-              ? llm.has_api_key
-                ? t('adminWorkspace.llmKeyEncrypted')
-                : t('adminWorkspace.llmNoKey')
+              ? !llm.has_api_key
+                ? t('adminWorkspace.llmNoKey')
+                : llm.enabled
+                  ? t('adminWorkspace.llmKeyEncrypted')
+                  : t('adminWorkspace.llmDisabled')
               : t('adminWorkspace.llmConfigure')
           }
           href={settingsPath(workspaceId, 'integrations', 'llm')}

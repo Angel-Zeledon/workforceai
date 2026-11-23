@@ -395,8 +395,14 @@ class PipelineSpecValidateRequest(BaseModel):
 
 
 class PipelineSpecValidationError(BaseModel):
+    """``code`` / ``params`` let the web render the problem in the user's language."""
+
     step_id: str
     message: str
+    #: Machine-readable code and params (same as an ``ApiError``) when known,
+    #: so the client can localize the message.
+    code: str | None = None
+    params: dict[str, Any] | None = None
 
 
 class PipelineSpecExecuteRequest(BaseModel):
@@ -415,6 +421,45 @@ class PipelineSpecValidateResponse(BaseModel):
     valid: bool
     errors: list[PipelineSpecValidationError] = Field(default_factory=list)
     remaining_columns: list[str] = Field(default_factory=list)
+
+
+class PipelineStepPreviewRequest(BaseModel):
+    """Body for ``POST /pipeline-specs/{id}/preview-step``.
+
+    ``steps`` is the editor's *unsaved* step list (the candidate included) so
+    a step can be previewed before it is added; ``step_id`` names the
+    candidate. ``available_columns`` uses the ``/validate`` vocabulary and
+    turns on the same dtype check.
+    """
+
+    steps: list[dict[str, Any]] = Field(max_length=200)
+    step_id: str
+    available_columns: dict[str, str] | None = None
+    rows: int = Field(default=5, ge=1, le=20)
+
+    canonical_step_types = field_validator("steps")(_canonical_steps)
+
+
+class PipelineStepPreviewSample(BaseModel):
+    columns: list[str] = Field(default_factory=list)
+    rows: list[list[Any]] = Field(default_factory=list)
+
+
+class PipelineStepPreviewResponse(BaseModel):
+    """``status`` is ``ok``, ``invalid`` (the step would be rejected; see
+    ``error``) or ``unavailable`` (no readable data to preview on, e.g. a
+    non-CSV source; the step itself may still be fine)."""
+
+    status: str
+    error: PipelineSpecValidationError | None = None
+    message: str | None = None
+    input_columns: list[str] = Field(default_factory=list)
+    output_columns: list[str] = Field(default_factory=list)
+    added_columns: list[str] = Field(default_factory=list)
+    removed_columns: list[str] = Field(default_factory=list)
+    before: PipelineStepPreviewSample = Field(default_factory=PipelineStepPreviewSample)
+    after: PipelineStepPreviewSample = Field(default_factory=PipelineStepPreviewSample)
+    sample_rows: int = 0
 
 
 # --------------------------------------------------------- recommendations
@@ -509,6 +554,9 @@ class RunResponse(BaseModel):
     finished_at: datetime | None
     duration_ms: float | None
     error: str | None
+    #: Stable code + params for ``error`` (``runs/failure_codes.py``); the web localizes them.
+    error_code: str | None = None
+    error_params: dict = {}
     leaderboard: list[dict] | dict | None
     metrics_summary: dict | None
     snapshot: dict | None

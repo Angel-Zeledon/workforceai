@@ -8,8 +8,13 @@ import { TrainingChip } from './TrainingChip';
 
 const getRun = vi.fn();
 const trials = vi.fn();
+const cancelRun = vi.fn();
 vi.mock('@/api/endpoints', () => ({
-  runsApi: { get: (id: string) => getRun(id), trials: (id: string) => trials(id) },
+  runsApi: {
+    get: (id: string) => getRun(id),
+    trials: (id: string) => trials(id),
+    cancel: (id: string) => cancelRun(id),
+  },
 }));
 
 const navSpy = vi.fn();
@@ -173,5 +178,27 @@ describe('TrainingChip', () => {
     expect(screen.getByRole('link', { name: 'View' })).toHaveAttribute('href', '/runs/r1?tab=leaderboard');
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(d).toHaveBeenCalled();
+  });
+
+  it('has a labelled progressbar and cancels the run only after confirming', async () => {
+    getRun.mockResolvedValue({ status: 'running', error: null });
+    trials.mockResolvedValue({ items: [tr('dummy', 'succeeded', 100, true), tr('lr', 'running', null)] });
+    cancelRun.mockResolvedValue({});
+    mount();
+    expect(await screen.findByRole('progressbar', { name: 'Training progress' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel training' }));
+    expect(cancelRun).not.toHaveBeenCalled();
+    expect(screen.getByText(/Training stops now/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel run' }));
+    await waitFor(() => expect(cancelRun).toHaveBeenCalledWith('r1'));
+  });
+
+  it('keeps training when the cancel confirmation is dismissed', async () => {
+    getRun.mockResolvedValue({ status: 'running', error: null });
+    trials.mockResolvedValue({ items: [tr('lr', 'running', null)] });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel training' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(cancelRun).not.toHaveBeenCalled();
   });
 });

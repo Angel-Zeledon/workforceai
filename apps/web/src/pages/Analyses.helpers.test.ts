@@ -10,8 +10,9 @@ import {
   type Translate,
 } from './Analyses.helpers';
 
+const translate = i18n.t as unknown as (key: string, opts: Record<string, unknown>) => string;
 const t = ((key: string, opts?: Record<string, unknown>) =>
-  i18n.t(key, { ...opts, ns: 'workspaces' })) as Translate;
+  translate(key, { ...opts, ns: 'workspaces' })) as Translate;
 const exists = (key: string) => i18n.exists(`workspaces:${key}`);
 
 function result(over: Partial<AnalysisResult>): AnalysisResult {

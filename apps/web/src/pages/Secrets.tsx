@@ -14,6 +14,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { Dialog } from '@/components/Dialog';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { errorMessage } from '@/api/client';
 import { secretsApi } from '@/api/endpoints';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Pagination } from '@/components/ui/Pagination';
@@ -57,10 +59,19 @@ export function Secrets() {
     },
   });
 
+  const [removeTarget, setRemoveTarget] = useState<{ id: string; name: string } | null>(null);
   const remove = useMutation({
     mutationFn: (secretId: string) => secretsApi.delete(wsId, secretId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['secrets', wsId] }),
+    onSuccess: () => {
+      setRemoveTarget(null);
+      qc.invalidateQueries({ queryKey: ['secrets', wsId] });
+    },
   });
+
+  const kindLabel = (k: string) => {
+    const opt = KIND_OPTIONS.find((o) => o.value === k);
+    return opt ? t(opt.label) : k;
+  };
 
   const [pageRaw, setPage] = useState(0);
   const page = clampPage(pageRaw, list.data?.length ?? 0);
@@ -69,7 +80,10 @@ export function Secrets() {
     <div className="space-y-6">
       <SectionHeader title={t('secrets.title')} description={t('secrets.subtitle')} action={
           canWrite ? (
-            <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
+            <button type="button" className="btn-primary" onClick={() => {
+                create.reset();
+                setCreateOpen(true);
+              }}>
               {t('secrets.newButton')}
             </button>
           ) : undefined
@@ -105,7 +119,7 @@ export function Secrets() {
                 >
                   <td className="px-4 py-2 font-medium">{s.name}</td>
                   <td className="px-4 py-2">
-                    <span className="pill-neutral">{s.kind}</span>
+                    <span className="pill-neutral">{kindLabel(s.kind)}</span>
                   </td>
                   <td className="px-4 py-2 font-mono text-xs text-ink-500">
                     {s.last4 ? `••••${s.last4}` : '••••'}
@@ -119,9 +133,8 @@ export function Secrets() {
                         type="button"
                         className="text-xs text-danger-700 dark:text-danger-400 hover:underline"
                         onClick={() => {
-                          if (confirm(t('secrets.deleteConfirm', { name: s.name }))) {
-                            remove.mutate(s.id);
-                          }
+                          remove.reset();
+                          setRemoveTarget({ id: s.id, name: s.name });
                         }}
                       >
                         {t('actions.delete', { ns: 'common' })}
@@ -136,6 +149,17 @@ export function Secrets() {
         </div>
       )}
       <Pagination page={page} total={list.data?.length ?? 0} onPage={setPage} />
+
+      <ConfirmDialog
+        open={!!removeTarget}
+        title={t('secrets.deleteTitle')}
+        body={t('secrets.deleteConfirm', { name: removeTarget?.name ?? '' })}
+        confirmLabel={remove.isPending ? t('secrets.deleting') : t('actions.delete', { ns: 'common' })}
+        pending={remove.isPending}
+        error={remove.error ? errorMessage(remove.error) : undefined}
+        onConfirm={() => removeTarget && remove.mutate(removeTarget.id)}
+        onClose={() => setRemoveTarget(null)}
+      />
 
       <Dialog
         open={createOpen}
@@ -205,7 +229,7 @@ export function Secrets() {
           </div>
           {create.error && (
             <p className="text-xs text-danger-700 dark:text-danger-400">
-              {(create.error as Error).message}
+              {errorMessage(create.error)}
             </p>
           )}
         </div>

@@ -4,7 +4,8 @@
  * Public certificate verification (`/verify/?code=...`). Reads the code from
  * window.location on mount (no useSearchParams, so the page stays a plain
  * static file). A valid code renders a printable certificate sheet; revoked
- * and unknown codes get a status card. The API never returns an email.
+ * and unknown codes get a status card. The API returns the holder's email too
+ * (owner decision), shown on the sheet.
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import { BadgeCheck, Check, Copy, LoaderCircle, Printer, SearchX, ShieldAlert } from 'lucide-react';

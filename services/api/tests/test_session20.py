@@ -256,7 +256,7 @@ def test_remove_member_succeeds_when_not_last_admin(client: TestClient) -> None:
 def test_api_key_authenticates_a_protected_route(client: TestClient) -> None:
     """Mint an API key + use it on `/workspaces` instead of the JWT."""
     tok = _bootstrap(client)
-    created = client.post("/api/v1/auth/api-keys", headers=_auth(tok), json={"name": "ci"}).json()
+    created = client.post("/api/v1/auth/api-keys", headers=_auth(tok), json={"name": "ci", "scopes": ["read"]}).json()
     plaintext = created["token"]
 
     r = client.get(
@@ -270,7 +270,7 @@ def test_api_key_authenticates_a_protected_route(client: TestClient) -> None:
 def test_revoked_api_key_is_rejected(client: TestClient) -> None:
     tok = _bootstrap(client)
     created = client.post(
-        "/api/v1/auth/api-keys", headers=_auth(tok), json={"name": "doomed"}
+        "/api/v1/auth/api-keys", headers=_auth(tok), json={"name": "doomed", "scopes": ["read"]}
     ).json()
     plaintext = created["token"]
 
@@ -292,7 +292,7 @@ def test_expired_api_key_is_rejected(client: TestClient, monkeypatch) -> None:
     created = client.post(
         "/api/v1/auth/api-keys",
         headers=_auth(tok),
-        json={"name": "short", "expires_in_days": 1},
+        json={"name": "short", "scopes": ["read"], "expires_in_days": 1},
     ).json()
     plaintext = created["token"]
 
@@ -321,7 +321,7 @@ def test_jwt_takes_precedence_over_api_key_header(client: TestClient) -> None:
     tok = _bootstrap(client)
     # Create + revoke an API key so that if it were consulted, we'd 401.
     created = client.post(
-        "/api/v1/auth/api-keys", headers=_auth(tok), json={"name": "red-herring"}
+        "/api/v1/auth/api-keys", headers=_auth(tok), json={"name": "red-herring", "scopes": ["read"]}
     ).json()
     client.delete(f"/api/v1/auth/api-keys/{created['id']}", headers=_auth(tok))
 

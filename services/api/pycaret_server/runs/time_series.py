@@ -21,7 +21,16 @@ from pycaret_server.api.profile_signals import datetime_like_columns
 
 
 class TimeSeriesDataError(ValueError):
-    """The data cannot be put in a reliable time order (shown to the user)."""
+    """The data cannot be put in a reliable time order (shown to the user).
+
+    ``code`` / ``params`` are the machine-readable twin of the English message
+    (see :mod:`pycaret_server.errors`).
+    """
+
+    def __init__(self, message: str, *, code: str | None = None, **params: Any) -> None:
+        super().__init__(message)
+        self.code = code
+        self.params = params
 
 
 #: ``time_index`` values: sorted by a date column, or the rows' own order.
@@ -55,11 +64,15 @@ def resolve_date_column(
         if explicit not in df.columns:
             raise TimeSeriesDataError(
                 f"The date column {explicit!r} is not in this dataset. Pick another one in "
-                "the forecast settings."
+                "the forecast settings.",
+                code="ts_date_column_missing",
+                column=explicit,
             )
         if explicit == target:
             raise TimeSeriesDataError(
-                f"{explicit!r} is the series being forecast; it cannot also be the date column."
+                f"{explicit!r} is the series being forecast; it cannot also be the date column.",
+                code="ts_date_column_is_target",
+                column=explicit,
             )
         return explicit
     candidates = [c for c in datetime_like_columns(df, _column_kinds(df)) if c != target]
@@ -69,7 +82,9 @@ def resolve_date_column(
         names = ", ".join(repr(c) for c in candidates)
         raise TimeSeriesDataError(
             f"Several columns look like dates ({names}). Choose the one that orders the "
-            "series as the date column in the forecast settings."
+            "series as the date column in the forecast settings.",
+            code="ts_date_column_ambiguous",
+            columns=candidates,
         )
     return candidates[0]
 
@@ -109,7 +124,10 @@ def check_steps_avoid_date_column(steps: Iterable[dict[str, Any]], date_column: 
         if step.get("enabled", True) and date_column in (step.get("columns") or []):
             raise TimeSeriesDataError(
                 f"Step {step.get('id')!r} uses the date column {date_column!r}, which becomes "
-                "the time index of the series and is not a feature. Remove it from that step."
+                "the time index of the series and is not a feature. Remove it from that step.",
+                code="ts_step_uses_date_column",
+                step_id=step.get("id"),
+                date_column=date_column,
             )
 
 
@@ -145,7 +163,12 @@ def prepare_time_series_frame(
         raise TimeSeriesDataError(
             f"The date column {column!r} has {int(bad.sum())} empty or unreadable value(s) "
             f"(first: {first!r} in row {int(bad.to_numpy().argmax()) + 1}). Every row of a "
-            "time series needs a valid date."
+            "time series needs a valid date.",
+            code="ts_date_values_invalid",
+            column=column,
+            n_bad=int(bad.sum()),
+            first=str(first),
+            row=int(bad.to_numpy().argmax()) + 1,
         )
     dup = stamps.duplicated(keep=False)
     if dup.any():
@@ -153,7 +176,11 @@ def prepare_time_series_frame(
         raise TimeSeriesDataError(
             f"The date column {column!r} has {int(stamps.duplicated().sum())} duplicate "
             f"timestamp(s) (for example {first}). A time series needs one row per point in "
-            "time; aggregate the duplicates first."
+            "time; aggregate the duplicates first.",
+            code="ts_date_duplicates",
+            column=column,
+            n_duplicates=int(stamps.duplicated().sum()),
+            example=str(first),
         )
     out = df.drop(columns=[column])
     out.index = pd.DatetimeIndex(stamps, name=column)

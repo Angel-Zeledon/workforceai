@@ -16,21 +16,13 @@ import { formatDate, formatFixed, formatInteger } from '@/i18n/format';
 import { DRIFT_STATUS_LABEL } from './driftStatus';
 import { CodeBox } from '@/components/ui/CodeBox';
 import { Dialog } from '@/components/Dialog';
+import { RiskFlagPills } from '@/components/RiskFlagPills';
+import { VERDICT_FALLBACK_TONE, VERDICT_TONE, driftVerdict } from '@/components/llmVerdict';
 
 export interface DriftAnalysisModalProps {
   report: DriftReportRead;
   open: boolean;
   onClose: () => void;
-}
-
-/** Map the 4 verdict prefixes the analyst prompt promises. */
-function verdictTone(suggestedAction: string): string {
-  const v = suggestedAction.toUpperCase();
-  if (v.startsWith('RETRAIN NOW')) return 'text-danger-700 dark:text-danger-400';
-  if (v.startsWith('INVESTIGATE')) return 'text-warn-700 dark:text-warn-400';
-  if (v.startsWith('MONITOR')) return 'text-ink-700 dark:text-ink-200';
-  if (v.startsWith('NO ACTION')) return 'text-success-700 dark:text-success-400';
-  return 'text-ink-900 dark:text-ink-100';
 }
 
 const SECTION_HEADING = 'text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1';
@@ -54,7 +46,8 @@ export function DriftAnalysisModal({ report, open, onClose }: DriftAnalysisModal
   }, [open]);
 
   const advice = analyze.data?.response_json;
-  const tone = advice?.suggested_action ? verdictTone(advice.suggested_action) : '';
+  const verdict = driftVerdict(advice);
+  const tone = verdict ? VERDICT_TONE[verdict] : VERDICT_FALLBACK_TONE;
 
   // Sort features by drift score descending — helps the user spot the
   // dominant drivers without reading every row.
@@ -147,7 +140,14 @@ export function DriftAnalysisModal({ report, open, onClose }: DriftAnalysisModal
           {advice.suggested_action && (
             <section>
               <h3 className={SECTION_HEADING}>{t('analysis.verdict')}</h3>
-              <p className={`text-lg font-medium ${tone}`}>{advice.suggested_action}</p>
+              {verdict && (
+                <p className={`text-lg font-medium ${tone}`}>
+                  {t(`aiAdvisor.verdicts.${verdict}`, { ns: 'common' })}
+                </p>
+              )}
+              <p className={verdict ? 'text-sm text-ink-600 dark:text-ink-300' : `text-lg font-medium ${tone}`} data-i18n-ignore>
+                {advice.suggested_action}
+              </p>
             </section>
           )}
 
@@ -163,13 +163,7 @@ export function DriftAnalysisModal({ report, open, onClose }: DriftAnalysisModal
           {advice.risk_flags.length > 0 && (
             <section>
               <h3 className={SECTION_HEADING}>{t('analysis.risks')}</h3>
-              <ul className="flex flex-wrap gap-1">
-                {advice.risk_flags.map((r) => (
-                  <li key={r} className="kbd text-warn-700 border-warn-500/50 dark:text-warn-400">
-                    {r}
-                  </li>
-                ))}
-              </ul>
+              <RiskFlagPills flags={advice.risk_flags} />
             </section>
           )}
 

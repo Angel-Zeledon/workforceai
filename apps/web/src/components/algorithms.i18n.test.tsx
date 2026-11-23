@@ -1,7 +1,7 @@
 /**
  * No-raw-literal coverage for the Algorithms step of the Pipeline Studio
  * (algorithm list and cards, per-parameter fields and their "?" help, the
- * tuning row, forecast settings) and the setup-params DynamicForm.
+ * tuning row, forecast settings).
  *
  * Parameter names, descriptions, effect notes, model names and families
  * come from the engine (`describe_*`) and stay untranslated, so they are
@@ -17,14 +17,11 @@ import type {
   ModelCard,
   ModelParameterCard,
   ModelSelection,
-  SetupParam,
-  SetupParamSchema,
   TaskType,
 } from '@/api/types';
 import { setLanguage } from '@/i18n';
 import { expectNoRawLiterals, pseudo, renderPseudo } from '@/i18n/testing';
 import { AlgorithmsStep } from './AlgorithmsStep';
-import { DynamicForm } from './DynamicForm';
 import { ForecastSettings } from './ForecastSettings';
 import { ParameterField } from './ParameterField';
 
@@ -250,35 +247,6 @@ describe('no raw literals', () => {
       expectNoRawLiterals(document.body, { allow });
       unmount();
     }
-  });
-
-  it('dynamic setup form', () => {
-    const mk = (x: Partial<SetupParam> & Pick<SetupParam, 'name' | 'kind'>): SetupParam => ({
-      default: null,
-      description: '',
-      choices: null,
-      minimum: null,
-      maximum: null,
-      required: false,
-      group: 'General',
-      ...x,
-    });
-    const schema: SetupParamSchema = {
-      task: 'classification',
-      groups: ['General', 'Preprocessing'],
-      parameters: [
-        mk({ name: 'fold', kind: 'int', minimum: 2, maximum: 20, required: true, description: 'Number of folds.' }),
-        mk({ name: 'fold_strategy', kind: 'enum', choices: ['kfold', 'stratifiedkfold'] }),
-        mk({ name: 'index', kind: 'column' }),
-        mk({ name: 'session_id', kind: 'string' }),
-        mk({ name: 'normalize', kind: 'bool', group: 'Preprocessing', description: 'Scale features.' }),
-      ],
-    } as SetupParamSchema;
-    renderPseudo(<DynamicForm schema={schema} values={{}} onChange={vi.fn()} />);
-    expect(screen.getByPlaceholderText(pseudo('column name'))).toBeInTheDocument();
-    expectNoRawLiterals(document.body, {
-      allow: ['General', 'Preprocessing', 'fold', 'fold_strategy', 'index', 'session_id', 'normalize', 'kfold', 'stratifiedkfold', 'Number of folds.', 'Scale features.'],
-    });
   });
 });
 

@@ -237,7 +237,7 @@ describe('Upload a file', () => {
     const user = userEvent.setup();
     await user.upload(screen.getByLabelText('Data file'), new File(['x'], 'big.csv'));
     await user.click(screen.getByRole('button', { name: 'Upload' }));
-    expect(await screen.findByText('upload exceeds 64 MB cap')).toBeInTheDocument();
+    expect(await screen.findByText(/upload exceeds 64 MB cap/)).toBeInTheDocument();
   });
 });
 

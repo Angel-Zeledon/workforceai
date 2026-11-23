@@ -469,6 +469,7 @@ class Settings(BaseSettings):
     rate_limit_academy_auth_ip: int = Field(10, ge=0)
     rate_limit_academy_mail_email: int = Field(3, ge=0)
     rate_limit_academy_verify_ip: int = Field(20, ge=0)
+    rate_limit_academy_verify_email: int = Field(20, ge=0)
     rate_limit_academy_auth_window_seconds: int = Field(3600, ge=1)
     rate_limit_academy_public_ip: int = Field(60, ge=0)
     rate_limit_academy_public_window_seconds: int = Field(60, ge=1)

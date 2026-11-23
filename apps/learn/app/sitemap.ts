@@ -69,7 +69,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
       }
     }
   }
-  for (const l of LOCALES) {
-  }
   return out;
 }

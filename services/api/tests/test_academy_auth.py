@@ -119,6 +119,66 @@ def test_wrong_codes_kill_the_code(client, outbox) -> None:
     assert _enter(client, "ada@example.com", right).status_code == 400
 
 
+def test_parallel_wrong_guesses_cannot_exceed_the_cap(tmp_path, monkeypatch, outbox) -> None:
+    """The counter is spent before comparing, so a burst of guesses gets at most 5."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from pycaret_server.db import AcademyLoginToken
+
+    gen = make_client(
+        tmp_path,
+        monkeypatch,
+        PYCARET_RATE_LIMIT_ACADEMY_VERIFY_IP="100",
+        PYCARET_RATE_LIMIT_ACADEMY_VERIFY_EMAIL="100",
+    )
+    c = next(gen)
+    _ask(c)
+    right = email_code(outbox[-1])
+    wrong = [f"{n:06d}" for n in range(111111, 111111 + 20) if f"{n:06d}" != right]
+
+    def guess(code: str) -> int:
+        return _enter(c, "ada@example.com", code).status_code
+
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        codes = list(pool.map(guess, wrong))
+    assert set(codes) == {400}
+    with db_session() as db:
+        assert db.scalar(select(AcademyLoginToken.attempts)) <= 5
+    # The 6th and later tries are refused and the code is dead, even the right one.
+    assert _enter(c, "ada@example.com", right).status_code == 400
+    gen.close()
+
+
+def test_guess_is_spent_even_when_the_row_was_read_stale(client, outbox) -> None:
+    """Interleaving: another request used the last guess after this one read the row."""
+    from pycaret_server.db import AcademyLoginToken
+
+    _ask(client)
+    right = email_code(outbox[-1])
+    with db_session() as db:
+        db.execute(update(AcademyLoginToken).values(attempts=4))
+        db.commit()
+    wrong = "000000" if right != "000000" else "000001"
+    assert _enter(client, "ada@example.com", wrong).status_code == 400  # the 5th
+    assert _enter(client, "ada@example.com", right).status_code == 400  # refused, dead
+    with db_session() as db:
+        assert db.scalar(select(AcademyLoginToken.attempts)) == 5
+
+
+def test_verify_limit_per_address(tmp_path, monkeypatch, outbox) -> None:
+    gen = make_client(
+        tmp_path,
+        monkeypatch,
+        PYCARET_RATE_LIMIT_ACADEMY_VERIFY_IP="100",
+        PYCARET_RATE_LIMIT_ACADEMY_VERIFY_EMAIL="3",
+    )
+    c = next(gen)
+    codes = [_enter(c, "a@example.com", "123456").status_code for _ in range(4)]
+    assert codes == [400, 400, 400, 429]
+    assert _enter(c, "b@example.com", "123456").status_code == 400  # other address unaffected
+    gen.close()
+
+
 def test_code_for_another_address_does_not_work(client, outbox) -> None:
     _ask(client, "ada@example.com")
     code = email_code(outbox[-1])

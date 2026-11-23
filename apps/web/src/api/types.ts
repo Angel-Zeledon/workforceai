@@ -255,6 +255,9 @@ export interface Trial {
   finished_at: string | null;
   duration_ms: number | null;
   error: string | null;
+  /** Machine-readable twin of `error` (translate with `localizeCode`). */
+  error_code?: string | null;
+  error_params?: Record<string, unknown> | null;
   stored_path: string | null;
   sha256: string | null;
   size_bytes: number | null;
@@ -276,6 +279,9 @@ export interface EnsembleOptions {
   supported: boolean;
   /** Why ensembles are unavailable for the whole run (task / run status). */
   reason: string | null;
+  /** Stable code + params of `reason`; the web localizes them (`runs:ensembles.reason.*`). */
+  reason_code?: string | null;
+  reason_params?: Record<string, unknown>;
   task: string;
   min_members: number;
   max_members: number;
@@ -287,6 +293,8 @@ export interface EnsembleOptions {
     id: string;
     eligible: boolean;
     reason: string | null;
+    reason_code?: string | null;
+    reason_params?: Record<string, unknown>;
     /** Classification only; null for other tasks. */
     supports_proba: boolean | null;
   }>;
@@ -628,6 +636,9 @@ export interface Run {
   finished_at: string | null;
   duration_ms: number | null;
   error: string | null;
+  /** Stable code + params for `error` (`runs:failure.<code>`). */
+  error_code?: string | null;
+  error_params?: Record<string, unknown> | null;
   leaderboard: Record<string, unknown>[] | null;
   metrics_summary: Record<string, unknown> | null;
   snapshot: Record<string, unknown> | null;
@@ -928,6 +939,8 @@ export interface LLMAdvice {
   suggested_action: string;
   reasoning_summary: string;
   risk_flags: string[];
+  /** Language-independent verdict code (deployment review / drift analysis), else null. */
+  verdict?: string | null;
 }
 
 export interface LLMProviderSettingRead {
@@ -1267,6 +1280,8 @@ export interface AuditLogRead {
   id: string;
   workspace_id: string | null;
   user_id: string | null;
+  /** Actor's email, resolved server-side; null when the user is gone or the call was anonymous. */
+  user_email?: string | null;
   action: string;
   method: string;
   path: string;
@@ -1364,6 +1379,9 @@ export interface StepCard {
   category: string;
   description: string;
   applicable_dtypes: StepColumnDtype[];
+  /** Kinds the step can actually run on (a superset of `applicable_dtypes`);
+   *  anything else is refused by the API. Absent on older servers. */
+  accepted_dtypes?: StepColumnDtype[];
   param_schema: StepParameterCard[];
   changes_columns: boolean;
   /** Optional `pycaret[<extra>]` the step needs (e.g. `'text'`), or null. */
@@ -1531,12 +1549,44 @@ export interface PipelineFromTemplateRequest {
 export interface PipelineSpecValidationError {
   step_id: string;
   message: string;
+  /** Server error code + params, when known: use them to localize `message`. */
+  code?: string | null;
+  params?: Record<string, unknown> | null;
 }
 
 export interface PipelineSpecValidateResponse {
   valid: boolean;
   errors: PipelineSpecValidationError[];
   remaining_columns: string[];
+}
+
+/** Body for `POST /pipeline-specs/:id/preview-step`: the editor's unsaved
+ *  steps (candidate included) and which one to preview. Nothing is saved. */
+export interface PipelineStepPreviewRequest {
+  steps: PipelineSpecStep[];
+  step_id: string;
+  available_columns?: Record<string, string>;
+  rows?: number;
+}
+
+export interface PipelineStepPreviewSample {
+  columns: string[];
+  rows: unknown[][];
+}
+
+/** `ok`: sample computed; `invalid`: the server would reject the step (see
+ *  `error`); `unavailable`: no readable data to preview on. */
+export interface PipelineStepPreviewResponse {
+  status: 'ok' | 'invalid' | 'unavailable';
+  error: PipelineSpecValidationError | null;
+  message: string | null;
+  input_columns: string[];
+  output_columns: string[];
+  added_columns: string[];
+  removed_columns: string[];
+  before: PipelineStepPreviewSample;
+  after: PipelineStepPreviewSample;
+  sample_rows: number;
 }
 
 /** Payload for `POST /pipeline-specs/:id/execute` — same data-source

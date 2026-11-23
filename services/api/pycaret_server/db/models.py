@@ -2080,7 +2080,7 @@ class AcademyLearner(UUIDMixin, TimestampMixin, Base):
 
 
 class AcademyLoginToken(UUIDMixin, TimestampMixin, Base):
-    """Single-use 6-digit email code. Only a salted SHA-256 is stored.
+    """Single-use 6-digit email code. Only an HMAC-SHA256 (keyed with the JWT secret) is stored.
 
     ``pending_name`` is the name typed when the code was requested; it is
     applied only once the code is entered right, so asking for a code with

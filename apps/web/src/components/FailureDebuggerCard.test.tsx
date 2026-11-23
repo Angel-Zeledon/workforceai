@@ -54,7 +54,7 @@ describe('<FailureDebuggerCard>', () => {
     expect(debugMock).toHaveBeenCalledWith({ run_id: 'r-1' });
     expect(await screen.findByText(/rename target column/i)).toBeInTheDocument();
     expect(screen.getByText(/DATA: target not found/i)).toBeInTheDocument();
-    expect(screen.getByText('needs_dataset_inspection')).toBeInTheDocument();
+    expect(screen.getByText('Needs a look at the dataset')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /re-diagnose/i })).toBeInTheDocument();
   });
 });

@@ -941,9 +941,13 @@ def _compute_dataset_profile(
         elif pd.api.types.is_numeric_dtype(s):
             kind = "numeric"
         else:
-            # Distinguish "categorical" (low cardinality) from free-form "text"
-            ratio = (unique / non_null) if non_null else 0
-            kind = "text" if (non_null > 0 and ratio > 0.5 and unique > 50) else "categorical"
+            # Object columns are resolved by sampling (the engine's own rule, so
+            # the steps' dtype check agrees): date strings are "datetime",
+            # free-form or near-unique strings "text", the rest "categorical".
+            from pycaret.steps.dtypes import infer_kind
+
+            inferred = infer_kind(s)
+            kind = inferred if inferred in ("datetime", "text", "boolean") else "categorical"
         type_counts[kind] = type_counts.get(kind, 0) + 1
 
         col_info: dict = {

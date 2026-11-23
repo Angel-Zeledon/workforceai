@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 from pycaret_server.api.workspaces import _require_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.auth.deps import require_admin as superuser_required
-from pycaret_server.db import AuditLog, Workspace, get_db
+from pycaret_server.db import AuditLog, User, Workspace, get_db
 from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["audit-logs"])
@@ -37,6 +37,7 @@ class AuditLogRead(BaseModel):
     id: str
     workspace_id: str | None
     user_id: str | None
+    user_email: str | None = None
     action: str
     method: str
     path: str
@@ -49,11 +50,12 @@ class AuditLogRead(BaseModel):
     created_at: datetime
 
 
-def _serialise(row: AuditLog) -> AuditLogRead:
+def _serialise(row: AuditLog, emails: dict[str, str] | None = None) -> AuditLogRead:
     return AuditLogRead(
         id=row.id,
         workspace_id=row.workspace_id,
         user_id=row.user_id,
+        user_email=(emails or {}).get(row.user_id) if row.user_id else None,
         action=row.action,
         method=row.method,
         path=row.path,
@@ -65,6 +67,15 @@ def _serialise(row: AuditLog) -> AuditLogRead:
         user_agent=row.user_agent,
         created_at=row.created_at,
     )
+
+
+def _serialise_all(db: Session, rows) -> list[AuditLogRead]:
+    """Serialise rows, resolving each actor's email in one query (no N+1)."""
+    ids = {r.user_id for r in rows if r.user_id}
+    emails: dict[str, str] = {}
+    if ids:
+        emails = dict(db.execute(select(User.id, User.email).where(User.id.in_(ids))).all())
+    return [_serialise(r, emails) for r in rows]
 
 
 def _apply_filters(
@@ -126,7 +137,7 @@ def list_audit_logs_admin(
         stmt = stmt.where(AuditLog.workspace_id == workspace_id)
     stmt = stmt.order_by(AuditLog.created_at.desc()).limit(limit).offset(offset)
     rows = db.scalars(stmt).all()
-    return [_serialise(r) for r in rows]
+    return _serialise_all(db, rows)
 
 
 @router.get(
@@ -163,4 +174,4 @@ def list_audit_logs_for_workspace(
     )
     stmt = stmt.order_by(AuditLog.created_at.desc()).limit(limit).offset(offset)
     rows = db.scalars(stmt).all()
-    return [_serialise(r) for r in rows]
+    return _serialise_all(db, rows)

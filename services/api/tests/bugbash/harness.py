@@ -347,7 +347,8 @@ def _run(world: World, c: Combo, res: dict, finish) -> dict[str, Any]:
         fr = _frame_of(rec.exc_info, ROOT) if rec else ("", "")
         label = "baseline" if t.is_baseline else t.model_id
         res["notes"].append(f"failed trial: {label}; {len(failed)} failed of {len(trials)}")
-        kind = "HANDLED" if exc in CLEAN_TYPES else "CRASH"
+        coded = isinstance((t.params or {}).get("_error"), dict)
+        kind = "HANDLED" if exc in CLEAN_TYPES or coded else "CRASH"
         return finish(kind, f"trial:{label}", exc or "?", msg or (t.error or t.status), fr)
     prim = [t for t in trials if not t.is_baseline]
     for t in trials:

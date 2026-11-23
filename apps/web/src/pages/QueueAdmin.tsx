@@ -10,6 +10,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { queueAdminApi } from '@/api/endpoints';
+import { errorMessage } from '@/api/client';
 import { EMPTY_VALUE, formatInteger, formatRelativeTime } from '@/i18n/format';
 
 function ageLabel(iso: string | null): string {
@@ -46,6 +47,12 @@ export function QueuePanel() {
         {system.isLoading && (
           <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
         )}
+        {system.error && (
+          <div role="alert" className="card text-sm text-danger-700 dark:text-danger-400">
+            <p className="font-medium">{t('queueAdmin.systemLoadError')}</p>
+            <p className="mt-1 text-xs">{errorMessage(system.error)}</p>
+          </div>
+        )}
         {system.data && (
           <div className="card grid gap-3 md:grid-cols-3 text-sm">
             <div>
@@ -61,7 +68,7 @@ export function QueuePanel() {
                   )}
                   {system.data.redis.error && (
                     <span className="ml-2 text-danger-700 dark:text-danger-400">
-                      {system.data.redis.error}
+                      {t('queueAdmin.errorDetail', { detail: system.data.redis.error })}
                     </span>
                   )}
                 </div>
@@ -93,7 +100,7 @@ export function QueuePanel() {
                   </div>
                   {system.data.gpu.error && (
                     <div className="text-xs mt-1 text-ink-500">
-                      {system.data.gpu.error}
+                      {t('queueAdmin.errorDetail', { detail: system.data.gpu.error })}
                     </div>
                   )}
                 </>
@@ -131,8 +138,9 @@ export function QueuePanel() {
           <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
         )}
         {queues.error && (
-          <div className="card text-sm text-danger-700 dark:text-danger-400">
-            {String((queues.error as Error).message)}
+          <div role="alert" className="card text-sm text-danger-700 dark:text-danger-400">
+            <p className="font-medium">{t('queueAdmin.queuesLoadError')}</p>
+            <p className="mt-1 text-xs">{errorMessage(queues.error)}</p>
           </div>
         )}
         {queues.data && queues.data.queues.length === 0 && (
@@ -201,6 +209,12 @@ export function QueuePanel() {
         <h2 className="h-section mb-3">{t('queueAdmin.workersTitle')}</h2>
         {workers.isLoading && (
           <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
+        )}
+        {workers.error && (
+          <div role="alert" className="card text-sm text-danger-700 dark:text-danger-400">
+            <p className="font-medium">{t('queueAdmin.workersLoadError')}</p>
+            <p className="mt-1 text-xs">{errorMessage(workers.error)}</p>
+          </div>
         )}
         {workers.data && workers.data.workers.length === 0 && (
           <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center">
