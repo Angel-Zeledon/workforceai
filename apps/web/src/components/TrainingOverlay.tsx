@@ -13,6 +13,7 @@ import { runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
+import { FailureNote } from '@/components/FailureNote';
 import { NetworkAnimation } from '@/components/NetworkAnimation';
 import { useRunProgress } from '@/hooks/useRunProgress';
 import { formatInteger } from '@/i18n/format';
@@ -106,16 +107,24 @@ export function TrainingOverlay({
         </h2>
         {failed ? (
           <div className="mt-3 space-y-3">
-            <p className="error break-words text-left text-sm">
-              {p.error ??
-                (p.status === 'cancelled'
+            <FailureNote
+              className="error text-left text-sm"
+              error={p.error}
+              code={p.errorCode}
+              params={p.errorParams}
+              fallback={
+                p.status === 'cancelled'
                   ? t('trainingOverlay.cancelled')
-                  : t('trainingOverlay.unfinished'))}
-            </p>
-            {p.firstTrialError && (
-              <p className="line-clamp-3 break-words text-left text-xs text-ink-500 dark:text-ink-400">
-                {p.firstTrialError}
-              </p>
+                  : t('trainingOverlay.unfinished')
+              }
+            />
+            {p.firstTrialError && p.firstTrialError !== p.error && (
+              <FailureNote
+                className="text-left text-xs text-ink-500 dark:text-ink-400"
+                error={p.firstTrialError}
+                code={p.firstTrialErrorCode}
+                params={p.firstTrialErrorParams}
+              />
             )}
             <Link to={`/runs/${runId}`} className="block text-xs text-accent-600 hover:underline">
               {t('trainingOverlay.viewLog')}
