@@ -1539,6 +1539,35 @@ export interface PipelineSpecValidateResponse {
   remaining_columns: string[];
 }
 
+/** Body for `POST /pipeline-specs/:id/preview-step`: the editor's unsaved
+ *  steps (candidate included) and which one to preview. Nothing is saved. */
+export interface PipelineStepPreviewRequest {
+  steps: PipelineSpecStep[];
+  step_id: string;
+  available_columns?: Record<string, string>;
+  rows?: number;
+}
+
+export interface PipelineStepPreviewSample {
+  columns: string[];
+  rows: unknown[][];
+}
+
+/** `ok`: sample computed; `invalid`: the server would reject the step (see
+ *  `error`); `unavailable`: no readable data to preview on. */
+export interface PipelineStepPreviewResponse {
+  status: 'ok' | 'invalid' | 'unavailable';
+  error: PipelineSpecValidationError | null;
+  message: string | null;
+  input_columns: string[];
+  output_columns: string[];
+  added_columns: string[];
+  removed_columns: string[];
+  before: PipelineStepPreviewSample;
+  after: PipelineStepPreviewSample;
+  sample_rows: number;
+}
+
 /** Payload for `POST /pipeline-specs/:id/execute` — same data-source
  *  shape as `RunCreate`; exactly one of the three should be set. */
 export interface PipelineSpecExecuteRequest {

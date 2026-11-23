@@ -57,6 +57,8 @@ import type {
   PipelineSpecRead,
   PipelineSpecUpdate,
   PipelineSpecValidateResponse,
+  PipelineStepPreviewRequest,
+  PipelineStepPreviewResponse,
   PipelineTemplate,
   OnvoCheckout,
   OnvoSyncResult,
@@ -1162,6 +1164,11 @@ export const pipelineSpecsApi = {
       .post<PipelineSpecValidateResponse>(`/pipeline-specs/${spec_id}/validate`, {
         available_columns,
       })
+      .then((r) => r.data),
+  /** Before/after sample of one (possibly unsaved) step on the spec's data. */
+  previewStep: (spec_id: string, body: PipelineStepPreviewRequest) =>
+    api
+      .post<PipelineStepPreviewResponse>(`/pipeline-specs/${spec_id}/preview-step`, body)
       .then((r) => r.data),
   /** Duplicate as a new family; `dataset_id` retargets (422 on bad columns). */
   clone: (spec_id: string, body: PipelineSpecCloneRequest) =>
