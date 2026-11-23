@@ -33,7 +33,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from starlette.responses import PlainTextResponse
+from starlette.responses import JSONResponse, PlainTextResponse
 
 from pycaret_server import mailer
 from pycaret_server.academy import exams
@@ -701,6 +701,17 @@ def _queue_certificate_mail(
         background.add_task(_mail_certificate, learner, cert, locale)
 
 
+def _gone_with_mail(background: BackgroundTasks, slug: str, message: str) -> JSONResponse:
+    """The 410 the exam routes answer once the time is up, as a response (not an
+    ``HTTPException``) so the certificate mail queued on ``background`` still runs:
+    Starlette drops background tasks when an exception handler builds the reply."""
+    return JSONResponse(
+        {"detail": {"code": slug, "message": message}},
+        status_code=status.HTTP_410_GONE,
+        background=background,
+    )
+
+
 def _attempt_out(course: Course, attempt: AcademyExamAttempt) -> dict[str, Any]:
     return {
         "id": attempt.id,
@@ -909,7 +920,12 @@ def get_attempt(
     },
 )
 def save_answers(
-    attempt_id: str, body: SubmitAttempt, request: Request, learner: Learner, db: DB
+    attempt_id: str,
+    body: SubmitAttempt,
+    request: Request,
+    learner: Learner,
+    db: DB,
+    background: BackgroundTasks,
 ) -> dict[str, Any]:
     attempt = _own_attempt(db, learner, attempt_id)
     course = _course_or_404(attempt.course_id)
@@ -917,9 +933,9 @@ def save_answers(
     if attempt.status != "open":
         raise _error(status.HTTP_409_CONFLICT, "already_submitted", "This attempt is closed.")
     if _grace_over(attempt):
-        _close_stale(db, learner, course)
-        raise _error(
-            status.HTTP_410_GONE, "attempt_expired", "The time limit passed for this exam."
+        _close_stale(db, learner, course, background)
+        return _gone_with_mail(  # type: ignore[return-value]
+            background, "attempt_expired", "The time limit passed for this exam."
         )
     saved = db.execute(
         update(AcademyExamAttempt)
@@ -1035,7 +1051,12 @@ def _mail_certificate(learner: AcademyLearner, cert: AcademyCertificate, locale:
     },
 )
 def submit_attempt(
-    attempt_id: str, body: SubmitAttempt, request: Request, learner: Learner, db: DB
+    attempt_id: str,
+    body: SubmitAttempt,
+    request: Request,
+    learner: Learner,
+    db: DB,
+    background: BackgroundTasks,
 ) -> dict[str, Any]:
     attempt = _own_attempt(db, learner, attempt_id)
     course = _course_or_404(attempt.course_id)
@@ -1060,10 +1081,10 @@ def submit_attempt(
     cert = _issue_certificate(db, learner, course, attempt) if attempt.passed else None
     db.commit()
     if cert is not None:
-        _mail_certificate(learner, cert, attempt.locale)
+        _queue_certificate_mail(background, learner, cert, attempt.locale)
     if late:
-        raise _error(
-            status.HTTP_410_GONE,
+        return _gone_with_mail(  # type: ignore[return-value]
+            background,
             "attempt_expired",
             "The time limit passed; the answers saved in time were graded.",
         )
