@@ -6,7 +6,7 @@ Two authentication shapes are accepted by every protected route:
    token in the ``Authorization: Bearer <jwt>`` header, with refresh rotation
    via ``/auth/refresh``.
 
-2. **API key** — programmatic access for SDKs, CI pipelines + scripts. A
+2. **API key** — programmatic access for scripts, CI pipelines + MCP clients. A
    personal key (see ``api_keys.py``) passed in the ``X-API-Key`` header
    (``X-PyCaret-Key`` is the legacy alias, still accepted). We look up the
    SHA-256 hash, reject revoked / expired rows, bump ``last_used_at``. The

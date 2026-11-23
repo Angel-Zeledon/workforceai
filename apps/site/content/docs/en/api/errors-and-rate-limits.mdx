@@ -102,7 +102,7 @@ A good client retries only what is safe to retry.
 4. **`400`, `401`, `403`, `404`, `422`:** do not retry unchanged; the result will be the same.
 5. **Watch the headers.** Slow down when `X-RateLimit-Remaining` gets close to zero, instead of waiting for a `429`.
 
-The [Python SDK](/docs/sdk/python/#errors-and-retries) implements these rules for you. [Pagination and idempotency](/docs/api/pagination-and-idempotency/) explains the idempotency key.
+Build these rules into your HTTP client. [Pagination and idempotency](/docs/api/pagination-and-idempotency/) explains the idempotency key.
 
 ## Related
 

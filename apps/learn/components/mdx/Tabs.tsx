@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * Tabbed panels for MDX, e.g. the same call in Python SDK / curl / MCP.
+ * Tabbed panels for MDX, e.g. the same call in curl / HTTP (Python) / MCP.
  *
  *   <Tabs group="client">
- *   <Tab label="Python SDK">...</Tab>
+ *   <Tab label="HTTP (Python)">...</Tab>
  *   <Tab label="curl">...</Tab>
  *   </Tabs>
  *

@@ -10,15 +10,6 @@ export function needsKey(info: Pick<DeploymentEndpoint, 'auth_mode'>): boolean {
   return info.auth_mode !== 'public';
 }
 
-/** Origin of an absolute URL (`https://host`), for the SDK's `base_url`. */
-export function originOf(url: string): string {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return url;
-  }
-}
-
 function pythonLiteral(v: unknown, indent = 0): string {
   const pad = ' '.repeat(indent);
   if (v === null || v === undefined) return 'None';
@@ -67,13 +58,6 @@ export function buildSnippets(
     `resp = requests.post(url, ${withKey ? 'headers=headers, ' : ''}json=payload, timeout=30)`,
     'resp.raise_for_status()',
     'print(resp.json()["predictions"])',
-    '',
-    '# Or with the mlflow-es SDK (pip install mlflow-es):',
-    'from mlflow_es import Client',
-    '',
-    `client = Client(${JSON.stringify(originOf(info.url))}${withKey ? `, api_key=${JSON.stringify(key)}` : ''})`,
-    `pred = client.deployments.predict(${JSON.stringify(info.endpoint_slug)}, ${pythonLiteral(rows)})`,
-    'print(pred.values)',
   ].join('\n');
 
   const javascript = [

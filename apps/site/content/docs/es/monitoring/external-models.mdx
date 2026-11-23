@@ -1,5 +1,5 @@
 ---
-sourceHash: "fd63b1d49674"
+sourceHash: "0633ea8e08e6"
 title: "Monitorear modelos desplegados en otro lugar"
 description: "Envía predicciones y resultados reales de un modelo que ejecutas fuera de mlflow y monitoréalo aquí."
 status: complete
@@ -32,11 +32,11 @@ Escribe un **Nombre** para el despliegue, elige la **Plataforma** en la que se e
 
 ### Copia la clave
 
-La tarjeta **Copia esta clave ahora: no volverás a verla.** muestra la **Clave de ingesta**, la **URL de monitoreo**, las **Variables de entorno** y un **fragmento de SDK de Python**. Copia lo que necesites y después selecciona **Ya guardé la clave**.
+La tarjeta **Copia esta clave ahora: no volverás a verla.** muestra la **Clave de ingesta**, la **URL de monitoreo**, las **Variables de entorno** y un **fragmento de Python**. Copia lo que necesites y después selecciona **Ya guardé la clave**.
 
 </Steps>
 
-<Screenshot src="/docs/img/external-models-register.png" alt="La pestaña Monitorearlo con la clave de ingesta de un solo uso, la URL de monitoreo y el fragmento del SDK" />
+<Screenshot src="/docs/img/external-models-register.png" alt="La pestaña Monitorearlo con la clave de ingesta de un solo uso, la URL de monitoreo y el fragmento de Python" />
 
 Los despliegues registrados aparecen en **Despliegues registrados para este modelo**, con la plataforma, el prefijo de la clave y el número de registros recibidos.
 
@@ -52,33 +52,43 @@ Si una clave está revocada o es incorrecta, la dirección de ingesta responde `
 
 ## Enviar predicciones y resultados reales
 
-Puedes usar el SDK de Python o llamar a la API REST desde cualquier lenguaje.
+Llama a la API REST desde cualquier lenguaje con cualquier cliente HTTP.
 
 <Tabs group="client">
-<Tab label="SDK de Python">
+<Tab label="HTTP (Python)">
 
-El SDK de monitoreo es un paquete pequeño sin dependencias pesadas. Define las dos variables de entorno de la tarjeta de registro en tu entorno de servicio y después registra desde tu función de predicción:
+Define las dos variables de entorno de la tarjeta de registro en tu entorno de servicio y envía los registros desde tu función de predicción con cualquier cliente HTTP:
 
 ```python
 import os
-from pycaret_monitor import Monitor
+import requests
 
-monitor = Monitor(
-    "https://app.mlflow.es/api/v1/external-deployments/<id>/predictions",
-    os.environ["PYCARET_MONITOR_KEY"],
-)
+MONITOR_URL = os.environ["PYCARET_MONITOR_URL"]
+HEADERS = {"X-PyCaret-Monitor-Key": os.environ["PYCARET_MONITOR_KEY"]}
 
 def predict(row: dict):
     pred = model.predict(row)
-    monitor.log(row, pred, request_id="order-123")  # nunca lanza excepciones
+    try:  # el monitoreo nunca debe romper tus predicciones
+        requests.post(
+            MONITOR_URL,
+            headers=HEADERS,
+            json={"records": [{"request_id": "order-123", "features": row, "prediction": pred}]},
+            timeout=2,
+        )
+    except requests.RequestException:
+        pass
     return pred
 
 # Más adelante, cuando se conoce el resultado real:
-monitor.log_actual("order-123", actual=1)
-monitor.close()  # envía lo que siga en cola
+requests.post(
+    MONITOR_URL.removesuffix("/predictions") + "/actuals",
+    headers=HEADERS,
+    json={"records": [{"request_id": "order-123", "actual": 1}]},
+    timeout=5,
+)
 ```
 
-`log` solo añade el registro a una cola en memoria. Un hilo en segundo plano envía los registros por lotes y reintenta con un retardo creciente, así que el monitoreo nunca ralentiza ni rompe tus predicciones. Si la cola se desborda, los registros más antiguos se descartan con una advertencia.
+Con mucho tráfico, encola los registros y envíalos por lotes desde un proceso en segundo plano para que la llamada no quede en el camino de la predicción.
 
 </Tab>
 <Tab label="curl">
@@ -139,7 +149,7 @@ El despliegue registrado se comporta como cualquier otro en las pantallas de mon
 
 - En la fila del despliegue registrado, selecciona **Monitorización** para ver las métricas y **Deriva** para ver los informes de deriva.
 - Selecciona **Alertas de deriva** para definir umbrales, ejecutar **Comprobar ahora** y ver las alertas. Estas funcionan exactamente como se describe en [Deriva y alertas](/docs/monitoring/drift-and-alerts/).
-- **Detalles de conexión** muestra de nuevo la **URL de monitoreo**, las variables de entorno y el fragmento del SDK (la clave en sí nunca se vuelve a mostrar).
+- **Detalles de conexión** muestra de nuevo la **URL de monitoreo**, las variables de entorno y el fragmento de Python (la clave en sí nunca se vuelve a mostrar).
 
 Los registros cuentan como predicciones, así que **Predicciones** sube con cada registro aceptado. La latencia no está disponible, porque mlflow no ve cuánto tardó tu modelo. Las comprobaciones de deriva comparan tus registros recientes con los primeros recibidos, o con los datos de entrenamiento mientras haya muy pocos.
 

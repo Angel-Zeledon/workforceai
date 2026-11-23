@@ -1,5 +1,5 @@
 ---
-sourceHash: "b70570f3868f"
+sourceHash: "2cd7a5e2fe40"
 title: "Monitorear modelos en producción"
 description: "Vigila el servicio, las entradas y, cuando llegan las etiquetas verdaderas, la exactitud de un modelo desplegado."
 status: complete
@@ -102,7 +102,7 @@ Ahora la capa de datos. Supongamos que el modelo se entrenó con clientes cuya e
 - **Lista de despliegues.** Las columnas Endpoint, Acceso, Predicciones, Errores, p50, p95 y Última predicción dan una vista de conjunto.
 - **Pestaña Monitorizar.** Contiene los umbrales de deriva, las alertas de deriva, los informes de deriva y el reentrenamiento programado del endpoint.
 - **Reglas de alerta.** La pestaña Salud de la página Despliegues te permite crear reglas sobre la latencia p95, la latencia p50, las solicitudes por minuto, la tasa de errores o la puntuación de deriva, sobre una ventana, y notificar por Slack, correo electrónico o webhook.
-- **Modelos servidos fuera.** Un modelo que ejecutas fuera de mlflow puede enviar sus predicciones y sus resultados reales a mlflow con el SDK de Python, y monitorearse de la misma forma, usando una clave de ingesta.
+- **Modelos servidos fuera.** Un modelo que ejecutas fuera de mlflow puede enviar sus predicciones y sus resultados reales a mlflow por HTTP con una clave de ingesta, y monitorearse de la misma forma.
 
 ## Errores comunes
 
