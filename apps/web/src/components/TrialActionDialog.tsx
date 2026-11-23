@@ -25,6 +25,7 @@ import { Dialog } from './Dialog';
 import { runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { blendMethodText, ensembleErrorMessage } from './ensembles/ensembleText';
+import { MAX_ESTIMATORS, MIN_ESTIMATORS, clampEstimators } from './trialActionLimits';
 import { formatFixed } from '@/i18n/format';
 
 // ─── Tune ────────────────────────────────────────────────────────
@@ -150,15 +151,6 @@ export function TuneDialog({
 }
 
 // ─── Ensemble (Bagging / Boosting on a single trial) ─────────────
-
-export const MIN_ESTIMATORS = 2;
-export const MAX_ESTIMATORS = 200;
-
-/** Whole number inside [MIN_ESTIMATORS, MAX_ESTIMATORS]; junk falls back to the minimum. */
-export function clampEstimators(raw: number): number {
-  if (!Number.isFinite(raw)) return MIN_ESTIMATORS;
-  return Math.min(MAX_ESTIMATORS, Math.max(MIN_ESTIMATORS, Math.trunc(raw)));
-}
 
 export function EnsembleDialog({
   open,

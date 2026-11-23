@@ -98,7 +98,7 @@ describe('RunDetail blend / stack dialogs use the ensembles API', () => {
 
 describe('EnsembleDialog n_estimators', () => {
   it('clamps both ends and sends a value inside the allowed range', async () => {
-    const { clampEstimators, MAX_ESTIMATORS, MIN_ESTIMATORS } = await import('./TrialActionDialog');
+    const { clampEstimators, MAX_ESTIMATORS, MIN_ESTIMATORS } = await import('./trialActionLimits');
     expect(clampEstimators(500)).toBe(MAX_ESTIMATORS);
     expect(clampEstimators(1)).toBe(MIN_ESTIMATORS);
     expect(clampEstimators(NaN)).toBe(MIN_ESTIMATORS);

@@ -8,7 +8,6 @@
  */
 import type { TFunction } from 'i18next';
 import { localizeError } from '@/api/errors';
-import type { Trial } from '@/api/types';
 
 type Params = Record<string, unknown> | null | undefined;
 // Keys are built from server codes, so they can't be checked against the catalogue types.
@@ -63,7 +62,11 @@ export function ensembleErrorMessage(t: TFunction<'runs'>, err: unknown): string
  */
 export function ensembleTrialName(
   t: TFunction<'runs'>,
-  trial: Pick<Trial, 'kind' | 'params' | 'parent_trial_ids'>,
+  trial: {
+    kind?: string | null;
+    params?: Record<string, unknown> | null;
+    parent_trial_ids?: string[] | null;
+  },
   metaName: (id: string) => string,
 ): string | null {
   if (trial.kind !== 'blended' && trial.kind !== 'stacked') return null;

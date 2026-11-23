@@ -164,7 +164,66 @@
       "predicted": "Predicción lista",
       "warning": "Advertencia",
       "error": "Error"
-    }
+    },
+    "msg": {
+      "experimentStarted": "Iniciando el experimento",
+      "experimentStartedRows_one": "Iniciando el experimento con {{count}} fila (objetivo: {{target}})",
+      "experimentStartedRows_other": "Iniciando el experimento con {{count}} filas (objetivo: {{target}})",
+      "experimentStartedRowsNoTarget_one": "Iniciando el experimento con {{count}} fila",
+      "experimentStartedRowsNoTarget_other": "Iniciando el experimento con {{count}} filas",
+      "experimentFitted": "Experimento listo",
+      "experimentFinished": "Experimento cerrado",
+      "preprocessorStarted": "Preprocesando los datos",
+      "preprocessorFitted": "Preprocesamiento completo",
+      "dataSplit": "Datos divididos en entrenamiento y prueba",
+      "createStarted": "Entrenando un modelo…",
+      "createStartedModel": "Entrenando {{model}}…",
+      "created": "Modelo entrenado",
+      "createdModel": "{{model}} entrenado",
+      "compareStarted": "Comparando modelos",
+      "compareStartedCount_one": "Comparando {{count}} modelo",
+      "compareStartedCount_other": "Comparando {{count}} modelos",
+      "comparedOkAnon": "Modelo entrenado",
+      "comparedOk": "{{model}} entrenado",
+      "comparedOkIndexed": "{{model}} entrenado ({{index}}/{{total}})",
+      "comparedFailedAnon": "Un modelo falló",
+      "comparedFailed": "{{model}} falló",
+      "comparedFailedIndexed": "{{model}} falló ({{index}}/{{total}})",
+      "compareFinished": "Comparación terminada",
+      "compareFinishedWinner_one": "{{count}} modelo comparado, el mejor: {{winner}}",
+      "compareFinishedWinner_other": "{{count}} modelos comparados, el mejor: {{winner}}",
+      "compareFinishedNoWinner_one": "{{count}} modelo comparado, sin un mejor modelo",
+      "compareFinishedNoWinner_other": "{{count}} modelos comparados, sin un mejor modelo",
+      "tuneStarted": "Ajustando hiperparámetros…",
+      "tuneStartedModel": "Ajustando {{model}}…",
+      "tuned": "Ajuste completo",
+      "tunedModel": "{{model}} ajustado",
+      "ensembleStarted": "Creando un ensamble…",
+      "ensembleStartedModel": "Creando un ensamble de {{model}}…",
+      "ensembled": "Ensamble listo",
+      "blendStarted": "Combinando modelos…",
+      "blendStartedCount_one": "Combinando {{count}} modelo…",
+      "blendStartedCount_other": "Combinando {{count}} modelos…",
+      "blended": "Combinación lista",
+      "stackStarted": "Apilando modelos…",
+      "stackStartedCount_one": "Apilando {{count}} modelo…",
+      "stackStartedCount_other": "Apilando {{count}} modelos…",
+      "stacked": "Apilamiento listo",
+      "calibrateStarted": "Calibrando probabilidades…",
+      "calibrateStartedModel": "Calibrando {{model}}…",
+      "calibrated": "Calibración completa",
+      "finalized": "Modelo reentrenado con todos los datos",
+      "finalizedModel": "{{model}} reentrenado con todos los datos",
+      "predicted": "Predicciones generadas",
+      "saved": "Modelo guardado",
+      "loaded": "Modelo cargado"
+    },
+    "technicalDetails": "Detalles técnicos",
+    "search": "Filtrar eventos",
+    "searchPlaceholder": "Buscar en el registro…",
+    "capped": "Mostrando los últimos {{max}} eventos; se descartaron {{dropped}} anteriores.",
+    "noMatches": "Ningún evento coincide con tu búsqueda.",
+    "status": "Registro de eventos: {{status}}"
   },
   "ensembles": {
     "barAria": "Acciones de ensamble",
@@ -763,5 +822,47 @@
     "noMatch": "Ninguna ejecución coincide con estos filtros.",
     "error": "No se pudieron cargar las ejecuciones.",
     "loading": "Cargando ejecuciones"
+  },
+  "failure": {
+    "failure_cancelled": {
+      "title": "La ejecución se canceló.",
+      "hint": ""
+    },
+    "failure_out_of_memory": {
+      "title": "La máquina se quedó sin memoria.",
+      "hint": "Prueba con menos algoritmos o más ligeros, un conjunto de datos más pequeño o un worker más grande."
+    },
+    "failure_timeout": {
+      "title": "El entrenamiento tardó demasiado y se detuvo.",
+      "hint": "Prueba con menos algoritmos, menos iteraciones de búsqueda o menos datos."
+    },
+    "failure_missing_dependency": {
+      "title": "Falta instalar en el servidor una librería que este modelo necesita.",
+      "hint": "Elige otro algoritmo o pide a un administrador que instale la librería."
+    },
+    "failure_bad_data": {
+      "title": "No se pudieron usar los datos tal como están.",
+      "hint": "Revisa los valores faltantes, el texto en columnas numéricas, la columna objetivo y el número de casos por clase."
+    },
+    "failure_could_not_start": {
+      "title": "No se pudo iniciar el trabajo.",
+      "hint": "Inténtalo de nuevo en un momento. Si sigue pasando, avisa a un administrador."
+    },
+    "failure_trials_failed": {
+      "title": "Modelos con error: {{failed}} de {{total}}.",
+      "hint": "Los demás modelos terminaron y se pueden usar."
+    },
+    "failure_unknown": {
+      "title": "El entrenamiento falló.",
+      "hint": "Los detalles técnicos de abajo explican qué pasó."
+    }
+  },
+  "metricNames": {
+    "accuracy": "Exactitud",
+    "recall": "Sensibilidad",
+    "prec": "Precisión",
+    "tt_sec": "Tiempo de entrenamiento (s)",
+    "silhouette": "Silueta",
+    "r2": "R²"
   }
 }

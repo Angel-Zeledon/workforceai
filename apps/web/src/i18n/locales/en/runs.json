@@ -164,7 +164,66 @@
       "predicted": "Predicted",
       "warning": "Warning",
       "error": "Error"
-    }
+    },
+    "msg": {
+      "experimentStarted": "Starting the experiment",
+      "experimentStartedRows_one": "Starting the experiment on {{count}} row (target: {{target}})",
+      "experimentStartedRows_other": "Starting the experiment on {{count}} rows (target: {{target}})",
+      "experimentStartedRowsNoTarget_one": "Starting the experiment on {{count}} row",
+      "experimentStartedRowsNoTarget_other": "Starting the experiment on {{count}} rows",
+      "experimentFitted": "Experiment ready",
+      "experimentFinished": "Experiment closed",
+      "preprocessorStarted": "Preprocessing the data",
+      "preprocessorFitted": "Preprocessing complete",
+      "dataSplit": "Data split into train and test sets",
+      "createStarted": "Training a model…",
+      "createStartedModel": "Training {{model}}…",
+      "created": "Model trained",
+      "createdModel": "Trained {{model}}",
+      "compareStarted": "Comparing models",
+      "compareStartedCount_one": "Comparing {{count}} model",
+      "compareStartedCount_other": "Comparing {{count}} models",
+      "comparedOkAnon": "Model trained",
+      "comparedOk": "{{model}} trained",
+      "comparedOkIndexed": "{{model}} trained ({{index}}/{{total}})",
+      "comparedFailedAnon": "A model failed",
+      "comparedFailed": "{{model}} failed",
+      "comparedFailedIndexed": "{{model}} failed ({{index}}/{{total}})",
+      "compareFinished": "Comparison finished",
+      "compareFinishedWinner_one": "Compared {{count}} model, best: {{winner}}",
+      "compareFinishedWinner_other": "Compared {{count}} models, best: {{winner}}",
+      "compareFinishedNoWinner_one": "Compared {{count}} model, no best model",
+      "compareFinishedNoWinner_other": "Compared {{count}} models, no best model",
+      "tuneStarted": "Tuning hyperparameters…",
+      "tuneStartedModel": "Tuning {{model}}…",
+      "tuned": "Tuning complete",
+      "tunedModel": "Tuned {{model}}",
+      "ensembleStarted": "Building an ensemble…",
+      "ensembleStartedModel": "Building an ensemble of {{model}}…",
+      "ensembled": "Ensemble ready",
+      "blendStarted": "Blending models…",
+      "blendStartedCount_one": "Blending {{count}} model…",
+      "blendStartedCount_other": "Blending {{count}} models…",
+      "blended": "Blend ready",
+      "stackStarted": "Stacking models…",
+      "stackStartedCount_one": "Stacking {{count}} model…",
+      "stackStartedCount_other": "Stacking {{count}} models…",
+      "stacked": "Stack ready",
+      "calibrateStarted": "Calibrating probabilities…",
+      "calibrateStartedModel": "Calibrating {{model}}…",
+      "calibrated": "Calibration complete",
+      "finalized": "Model refitted on all the data",
+      "finalizedModel": "{{model}} refitted on all the data",
+      "predicted": "Predictions generated",
+      "saved": "Model saved",
+      "loaded": "Model loaded"
+    },
+    "technicalDetails": "Technical details",
+    "search": "Filter events",
+    "searchPlaceholder": "Search the log…",
+    "capped": "Showing the latest {{max}} events; {{dropped}} older ones were dropped.",
+    "noMatches": "No events match your search.",
+    "status": "Event log: {{status}}"
   },
   "ensembles": {
     "barAria": "Ensemble actions",
@@ -763,5 +822,47 @@
     "noMatch": "No runs match these filters.",
     "error": "Could not load runs.",
     "loading": "Loading runs"
+  },
+  "failure": {
+    "failure_cancelled": {
+      "title": "The run was cancelled.",
+      "hint": ""
+    },
+    "failure_out_of_memory": {
+      "title": "The machine ran out of memory.",
+      "hint": "Try fewer or lighter algorithms, a smaller dataset, or a bigger worker."
+    },
+    "failure_timeout": {
+      "title": "Training took too long and was stopped.",
+      "hint": "Try fewer algorithms, fewer search iterations or a smaller dataset."
+    },
+    "failure_missing_dependency": {
+      "title": "A library this model needs is not installed on the server.",
+      "hint": "Pick another algorithm or ask an administrator to install the library."
+    },
+    "failure_bad_data": {
+      "title": "The data could not be used as it is.",
+      "hint": "Check missing values, text in numeric columns, the target column and the class counts."
+    },
+    "failure_could_not_start": {
+      "title": "The job could not be started.",
+      "hint": "Try again in a moment. If it keeps happening, tell an administrator."
+    },
+    "failure_trials_failed": {
+      "title": "Models that failed: {{failed}} of {{total}}.",
+      "hint": "The other models finished and can be used."
+    },
+    "failure_unknown": {
+      "title": "Training failed.",
+      "hint": "The technical details below say what happened."
+    }
+  },
+  "metricNames": {
+    "accuracy": "Accuracy",
+    "recall": "Recall",
+    "prec": "Prec.",
+    "tt_sec": "TT (Sec)",
+    "silhouette": "Silhouette",
+    "r2": "R2"
   }
 }
