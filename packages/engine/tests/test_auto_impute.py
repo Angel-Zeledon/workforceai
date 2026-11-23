@@ -173,13 +173,13 @@ def test_user_imputation_step_keeps_its_strategy():
             "id": "imp",
             "type": "imputation",
             "columns": ["x"],
-            "params": {"strategy": "constant", "fill_value": -1},
+            "params": {"strategy": "mean"},
         }
     ]
     pipe = compile_pipeline_spec(steps, list(df.columns))
     assert pipe.named_steps[INPUT_STEP_NAME].exclude == ("x",)
     out = pipe.fit_transform(df)
-    assert out["x"].tolist() == [1.0, 2.0, -1.0, 9.0]
+    assert out["x"].tolist() == [1.0, 2.0, 4.0, 9.0]
     assert out["z"].tolist() == [1.0, 3.0, 3.0, 4.0]  # z: median of the training rows
 
 

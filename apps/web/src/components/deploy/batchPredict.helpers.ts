@@ -102,7 +102,7 @@ export interface JobErrorText {
 export function describeJobError(t: TFunction<'deploy'>, job: BatchJob): JobErrorText {
   const raw = job.error?.trim() ?? '';
   // A coded failure (bad values for the model's columns) says exactly what to fix.
-  const coded = localizeCode(job.error_details?.code, job.error_details?.params);
+  const coded = localizeCode(job.error_details?.code, job.error_details?.params, null);
   if (coded) return { summary: coded, detail: raw || null };
   if (!raw) return { summary: t('batchPredict.jobError.noMessage'), detail: null };
   const lower = raw.toLowerCase();
