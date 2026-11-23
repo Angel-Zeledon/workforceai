@@ -746,6 +746,11 @@ class RunOrchestrator:
                 )
             )
             session.commit()
+            # The new trial takes its place in the finished run's ranking.
+            try:
+                reconcile_run_status(session, source_run_id)
+            except Exception:  # noqa: BLE001 - ranking never fails the action
+                _log.exception("re-ranking run %s after a follow-on trial failed", source_run_id)
         finally:
             session.close()
 
@@ -1509,8 +1514,21 @@ def _rerank_finished_run(session, run: Run) -> None:
     """
     if run.status != "succeeded":
         return
-    trials = session.scalars(select(Trial).where(Trial.run_id == run.id)).all()
+    # One re-ranker at a time per run (no-op on SQLite).
+    session.execute(select(Run.id).where(Run.id == run.id).with_for_update())
+    trials = session.scalars(
+        select(Trial)
+        .where(Trial.run_id == run.id)
+        .order_by(Trial.rank.is_(None), Trial.rank, Trial.created_at, Trial.id)
+    ).all()
     if not trials or {t.status for t in trials} & {"queued", "running"}:
+        return
+    # Only a trial that has no place yet triggers it; otherwise the stored
+    # ranks (also those of runs finished before ``ranked_by``) stay as they are.
+    if not any(
+        t.status == "succeeded" and t.metrics and not t.is_baseline and t.rank is None
+        for t in trials
+    ):
         return
     leaderboard, row_trials, ranked_by = _ranked_leaderboard(session, run, list(trials))
     if not leaderboard:

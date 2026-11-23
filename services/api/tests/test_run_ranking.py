@@ -227,3 +227,160 @@ def test_late_trials_are_ranked_into_a_finished_run(client):
     finally:
         s.close()
     assert board == ["ens", "a", "b"]
+
+
+def _late(client, task, plan, trials, **late_fields):
+    """Finalise a run, then add one late trial; returns (run_id, ranks by model id)."""
+    from pycaret_server.db import Run, Trial, get_session
+    from pycaret_server.runs.orchestrator import reconcile_run_status
+
+    body, _ = _finalise(client, task, plan, trials)
+    run_id = body["id"]
+    s = get_session()
+    try:
+        base = s.query(Trial).filter(Trial.run_id == run_id).first()
+        s.add(
+            Trial(
+                run_id=run_id,
+                experiment_id=base.experiment_id,
+                workspace_id=base.workspace_id,
+                name="late",
+                model_id="late",
+                kind="blend",
+                **late_fields,
+            )
+        )
+        s.commit()
+        reconcile_run_status(s, run_id)
+        s.expire_all()
+        rows = {
+            x.model_id: (x.rank, x.is_best) for x in s.query(Trial).filter(Trial.run_id == run_id)
+        }
+        board = [r["Model"] for r in s.get(Run, run_id).leaderboard]
+    finally:
+        s.close()
+    return rows, board
+
+
+def test_late_tie_keeps_the_old_best(client):
+    rows, _ = _late(
+        client,
+        "classification",
+        {},
+        [("a", "succeeded", {"Accuracy": 1.0}), ("b", "succeeded", {"Accuracy": 1.0})],
+        status="succeeded",
+        metrics={"Accuracy": 1.0},
+    )
+    assert rows["a"] == (1, True) and rows["b"] == (2, False) and rows["late"] == (3, False)
+
+
+def test_failed_late_trial_changes_nothing(client):
+    rows, board = _late(
+        client,
+        "classification",
+        {},
+        [("a", "succeeded", {"Accuracy": 0.5}), ("b", "succeeded", {"Accuracy": 0.9})],
+        status="failed",
+    )
+    assert rows["b"] == (1, True) and rows["a"] == (2, False) and rows["late"] == (None, False)
+    assert board == ["b", "a"]
+
+
+def test_runs_finished_before_ranked_by_keep_their_ranks(client):
+    """Stored ranks of a legacy run (no ranked_by) are not recomputed by a late failure."""
+    from pycaret_server.db import Run, Trial, get_session
+
+    body, _ = _finalise(
+        client,
+        "classification",
+        {},
+        [("a", "succeeded", {"Accuracy": 0.5, "AUC": 0.9}), ("b", "succeeded", {"Accuracy": 0.9})],
+    )
+    run_id = body["id"]
+    s = get_session()
+    try:
+        run = s.get(Run, run_id)
+        run.metrics_summary = {}
+        by = {t.model_id: t for t in s.query(Trial).filter(Trial.run_id == run_id)}
+        by["a"].rank, by["a"].is_best = 1, True  # the old rule's pick
+        by["b"].rank, by["b"].is_best = 2, False
+        s.commit()
+    finally:
+        s.close()
+    from pycaret_server.runs.orchestrator import reconcile_run_status
+
+    s = get_session()
+    try:
+        base = s.query(Trial).filter(Trial.run_id == run_id).first()
+        s.add(
+            Trial(
+                run_id=run_id,
+                experiment_id=base.experiment_id,
+                workspace_id=base.workspace_id,
+                name="late",
+                model_id="late",
+                kind="blend",
+                status="cancelled",
+            )
+        )
+        s.commit()
+        reconcile_run_status(s, run_id)
+        s.expire_all()
+        rows = {
+            t.model_id: (t.rank, t.is_best) for t in s.query(Trial).filter(Trial.run_id == run_id)
+        }
+    finally:
+        s.close()
+    assert rows["a"] == (1, True) and rows["b"] == (2, False)
+
+
+def test_anomaly_keeps_its_best_when_a_trial_is_added(client):
+    rows, _ = _late(
+        client,
+        "anomaly",
+        {},
+        [("i1", "succeeded", {"Foo": 1.0}), ("i2", "succeeded", {"Foo": 2.0})],
+        status="failed",
+    )
+    assert rows["i1"] == (1, True) and rows["i2"] == (2, False)
+
+
+def test_followon_trial_is_ranked_through_the_real_insert(client):
+    """tune / bagging: ``_insert_followon_trial`` ranks the new trial itself."""
+    from pycaret_server.db import Trial, get_session
+    from pycaret_server.runs.orchestrator import get_orchestrator
+
+    body, _ = _finalise(
+        client,
+        "classification",
+        {},
+        [("a", "succeeded", {"Accuracy": 0.8}), ("b", "succeeded", {"Accuracy": 0.7})],
+    )
+    run_id = body["id"]
+    s = get_session()
+    try:
+        a = s.query(Trial).filter(Trial.run_id == run_id, Trial.model_id == "a").one()
+        ws = a.workspace_id
+        a_id = a.id
+    finally:
+        s.close()
+    get_orchestrator()._insert_followon_trial(
+        run_id=run_id,
+        workspace_id=ws,
+        model_id="a_tuned",
+        kind="tuned",
+        parent_trial_ids=[a_id],
+        metrics={"Accuracy": 0.93},
+        stored_path="x",
+        sha256="s",
+        size_bytes=1,
+        params={},
+    )
+    s = get_session()
+    try:
+        rows = {
+            t.model_id: (t.rank, t.is_best) for t in s.query(Trial).filter(Trial.run_id == run_id)
+        }
+    finally:
+        s.close()
+    assert rows["a_tuned"] == (1, True) and rows["a"] == (2, False) and rows["b"] == (3, False)
