@@ -295,5 +295,6 @@
   },
   "typedConfirm": {
     "label": "Escribe «{{name}}» para confirmar"
-  }
+  },
+  "about": "Qué es {{term}}"
 }

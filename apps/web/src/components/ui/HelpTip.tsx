@@ -1,0 +1,54 @@
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
+import type helpData from '@/i18n/locales/en/help/data.json';
+import type helpDeploy from '@/i18n/locales/en/help/deploy.json';
+import type helpRuns from '@/i18n/locales/en/help/runs.json';
+import type helpStudio from '@/i18n/locales/en/help/studio.json';
+import type helpTerms from '@/i18n/locales/en/help/terms.json';
+import type helpWorkspace from '@/i18n/locales/en/help/workspace.json';
+import { InfoTooltip } from './InfoTooltip';
+
+/** `<area>.<key>` of an entry in `i18n/locales/<lang>/help/<area>.json`. */
+export type HelpId =
+  | `terms.${Extract<keyof typeof helpTerms, string>}`
+  | `data.${Extract<keyof typeof helpData, string>}`
+  | `studio.${Extract<keyof typeof helpStudio, string>}`
+  | `runs.${Extract<keyof typeof helpRuns, string>}`
+  | `deploy.${Extract<keyof typeof helpDeploy, string>}`
+  | `workspace.${Extract<keyof typeof helpWorkspace, string>}`;
+
+export interface HelpTipProps {
+  /** Entry with `title`, `body` and optionally `example`. */
+  id: HelpId;
+  className?: string;
+}
+
+/**
+ * The "?" next to a word or control: hover, focus or tap shows its definition.
+ * Put it right after the visible label, never instead of it.
+ */
+export function HelpTip({ id, className }: HelpTipProps) {
+  const { t } = useTranslation('help');
+  // Keys are checked by `HelpId`; the entries' shape by HelpTip.test.
+  const text = t as unknown as TFunction;
+  const title = text(`${id}.title`);
+  const example = text(`${id}.example`, { defaultValue: '' });
+  return (
+    <InfoTooltip label={text('about', { ns: 'common', defaultValue: 'About {{term}}', term: title })} className={className}>
+      <strong className="block font-semibold text-ink-900 dark:text-ink-50">{title}</strong>
+      <span className="mt-1 block">{text(`${id}.body`)}</span>
+      {example ? <span className="mt-1.5 block text-ink-500 dark:text-ink-400">{example}</span> : null}
+    </InfoTooltip>
+  );
+}
+
+/** A label with its "?" kept on the same line. */
+export function WithHelp({ id, children }: { id: HelpId; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      {children}
+      <HelpTip id={id} />
+    </span>
+  );
+}

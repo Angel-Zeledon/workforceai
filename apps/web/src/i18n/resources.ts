@@ -4,6 +4,8 @@
  *
  * Every namespace is registered here up front (empty ones included) so the
  * per-page-group extraction work only ever edits its own JSON files. The
+ * `help/<area>.json` (the "?" definitions, see `HelpTip`) are joined into one
+ * `help` namespace so each area edits its own file. The
  * English files are the source of truth for the key set and for the typed
  * `t()` keys (see `i18next.d.ts`); `es` must mirror them (enforced by
  * `catalogues.test.ts`).
@@ -18,6 +20,12 @@ import enData from '@/i18n/locales/en/data.json';
 import enDeploy from '@/i18n/locales/en/deploy.json';
 import enErrors from '@/i18n/locales/en/errors.json';
 import enExperiments from '@/i18n/locales/en/experiments.json';
+import enHelpData from '@/i18n/locales/en/help/data.json';
+import enHelpDeploy from '@/i18n/locales/en/help/deploy.json';
+import enHelpRuns from '@/i18n/locales/en/help/runs.json';
+import enHelpStudio from '@/i18n/locales/en/help/studio.json';
+import enHelpTerms from '@/i18n/locales/en/help/terms.json';
+import enHelpWorkspace from '@/i18n/locales/en/help/workspace.json';
 import enModels from '@/i18n/locales/en/models.json';
 import enMonitoring from '@/i18n/locales/en/monitoring.json';
 import enNav from '@/i18n/locales/en/nav.json';
@@ -34,6 +42,12 @@ import esData from '@/i18n/locales/es/data.json';
 import esDeploy from '@/i18n/locales/es/deploy.json';
 import esErrors from '@/i18n/locales/es/errors.json';
 import esExperiments from '@/i18n/locales/es/experiments.json';
+import esHelpData from '@/i18n/locales/es/help/data.json';
+import esHelpDeploy from '@/i18n/locales/es/help/deploy.json';
+import esHelpRuns from '@/i18n/locales/es/help/runs.json';
+import esHelpStudio from '@/i18n/locales/es/help/studio.json';
+import esHelpTerms from '@/i18n/locales/es/help/terms.json';
+import esHelpWorkspace from '@/i18n/locales/es/help/workspace.json';
 import esModels from '@/i18n/locales/es/models.json';
 import esMonitoring from '@/i18n/locales/es/monitoring.json';
 import esNav from '@/i18n/locales/es/nav.json';
@@ -59,6 +73,14 @@ export const en = {
   automation: enAutomation,
   settings: enSettings,
   admin: enAdmin,
+  help: {
+    data: enHelpData,
+    deploy: enHelpDeploy,
+    runs: enHelpRuns,
+    studio: enHelpStudio,
+    terms: enHelpTerms,
+    workspace: enHelpWorkspace,
+  },
 } as const;
 
 export type Namespace = keyof typeof en;
@@ -80,6 +102,14 @@ export const es: Record<Namespace, ResourceKey> = {
   automation: esAutomation,
   settings: esSettings,
   admin: esAdmin,
+  help: {
+    data: esHelpData,
+    deploy: esHelpDeploy,
+    runs: esHelpRuns,
+    studio: esHelpStudio,
+    terms: esHelpTerms,
+    workspace: esHelpWorkspace,
+  },
 };
 
 export const NAMESPACES = Object.keys(en) as Namespace[];

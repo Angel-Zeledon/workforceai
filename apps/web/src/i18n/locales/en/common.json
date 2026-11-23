@@ -295,5 +295,6 @@
   },
   "typedConfirm": {
     "label": "Type \"{{name}}\" to confirm"
-  }
+  },
+  "about": "About {{term}}"
 }

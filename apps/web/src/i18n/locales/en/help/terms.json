@@ -1,0 +1,6 @@
+{
+  "psi": {
+    "title": "PSI (population stability index)",
+    "body": "How different the new data is from the data the model was trained on. Near 0 means the same; 0.2 or more usually means the data changed enough to look into it."
+  }
+}

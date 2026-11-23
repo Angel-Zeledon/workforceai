@@ -1,0 +1,6 @@
+{
+  "psi": {
+    "title": "PSI (índice de estabilidad de población)",
+    "body": "Cuánto difieren los datos nuevos de los datos con los que se entrenó el modelo. Cerca de 0 es que son iguales; 0,2 o más suele indicar que cambiaron lo suficiente como para revisarlo."
+  }
+}
