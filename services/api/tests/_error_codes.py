@@ -50,6 +50,12 @@ ENGINE = Path(__file__).resolve().parents[3] / "packages" / "engine" / "pycaret"
 def _name(func: ast.expr) -> str | None:
     if isinstance(func, ast.Name):
         return func.id
+    if (
+        isinstance(func, ast.Attribute)
+        and func.attr == "__init__"
+        and isinstance(func.value, ast.Name)
+    ):
+        return func.value.id  # ``Base.__init__(self, ...)`` in a coded subclass
     return getattr(func, "attr", None)
 
 
@@ -139,6 +145,8 @@ def scan_coded_raises() -> dict[str, dict]:
                 if name == "StepValidationError":
                     kw["step_id"] = "step_id"
                 idx = CODED_RAISES[name]
+                if isinstance(node.func, ast.Attribute):
+                    idx += 1  # skip the explicit ``self``
                 tpl = _template(node.args[idx], kw) if len(node.args) > idx else None
                 entry = found.setdefault(code, {"template": tpl, "params": sorted(kw), "files": []})
                 entry["params"] = sorted(set(entry["params"]) | set(kw))

@@ -240,7 +240,8 @@
       "blocked": {
         "target": "Columna objetivo: el modelo la predice, así que un paso no puede transformarla.",
         "dateIndex": "Índice de fecha: ordena la serie y no es una variable.",
-        "consumed": "Ya la reemplazó el paso {{index}} ({{step}})."
+        "consumed": "Ya la reemplazó el paso {{index}} ({{step}}).",
+        "dtype": "No disponible: {{step}} con estos ajustes funciona con columnas {{allowed}}, y esta es {{kind}}."
       },
       "issues": {
         "none": "Selecciona al menos una columna para continuar.",

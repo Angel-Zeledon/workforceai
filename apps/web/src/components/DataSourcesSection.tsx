@@ -52,6 +52,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
   });
 
   const [addOpen, setAddOpen] = useState(false);
+  const [addedName, setAddedName] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
   const usage = useQuery({
     queryKey: ['data-sources', workspaceId, deleting?.id, 'usage'],
@@ -101,6 +102,15 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
           )}
         </div>
       </header>
+
+      {addedName && (
+        <div
+          role="status"
+          className="rounded-md bg-success-50 px-3 py-2 text-sm text-success-700 dark:bg-success-500/15 dark:text-success-300"
+        >
+          {t('sources.addedBanner', { name: addedName })}
+        </div>
+      )}
 
       {list.isLoading && (
         <Card>
@@ -220,6 +230,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
         workspaceId={workspaceId}
         open={addOpen}
         onClose={() => setAddOpen(false)}
+        onAdded={setAddedName}
       />
 
       <Dialog

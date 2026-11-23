@@ -397,9 +397,10 @@ class PipelineSpecValidateRequest(BaseModel):
 class PipelineSpecValidationError(BaseModel):
     step_id: str
     message: str
-    # Machine-readable twin of ``message`` (the web translates ``errors:codes.<code>``).
+    #: Machine-readable code and params (same as an ``ApiError``) when known,
+    #: so the client can localize the message.
     code: str | None = None
-    params: dict[str, Any] = {}
+    params: dict[str, Any] | None = None
 
 
 class PipelineSpecExecuteRequest(BaseModel):

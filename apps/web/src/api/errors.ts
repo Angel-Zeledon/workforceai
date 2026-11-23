@@ -157,3 +157,15 @@ export function errorMessage(err: unknown): string {
   const l = localizeError(err);
   return l.details && l.details !== l.message ? `${l.message} (${l.details})` : l.message;
 }
+
+/** Localized text of one `/validate` error: its coded string when the server sent a code we know, else its English message. */
+export function validationErrorText(e: {
+  message: string;
+  code?: string | null;
+  params?: Record<string, unknown> | null;
+}): string {
+  if (e.code && i18n.exists(`errors:codes.${e.code}`)) {
+    return i18n.t(`errors:codes.${e.code}` as 'errors:status.default', interpolable(e.params ?? {}));
+  }
+  return e.message;
+}

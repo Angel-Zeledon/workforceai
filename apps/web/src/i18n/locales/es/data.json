@@ -14,6 +14,7 @@
     "versionsLoading": "Cargando versiones…",
     "versionsEmptyTitle": "Aún no hay versiones",
     "versionsEmptyBody": "Actualiza ahora para capturar la primera versión de esta fuente de datos.",
+    "emptyNextStep": "Crea un pipeline con estos datos",
     "versionLabel": "v{{version}}",
     "rows_one": "{{n}} fila",
     "rows_other": "{{n}} filas",
@@ -29,7 +30,10 @@
     "colSample": "Muestra",
     "nullableYes": "sí",
     "nullableNo": "no",
-    "sampleTitle": "Filas de muestra ({{total}})"
+    "sampleTitle": "Filas de muestra ({{total}})",
+    "sourceError": "No se pudo cargar esta fuente de datos: {{error}}",
+    "versionsError": "No se pudieron cargar las versiones: {{error}}",
+    "retry": "Reintentar"
   },
   "addData": {
     "title": "Agregar datos",
@@ -82,7 +86,9 @@
     "readingSheets": "Leyendo las hojas del libro…",
     "sheetLabel": "Hoja",
     "sheetOption": "{{name}} ({{rows}} filas, {{columns}} columnas)",
-    "sheetHint": "La primera fila se usa como encabezado. Las fórmulas se leen con su último valor guardado."
+    "sheetHint": "La primera fila se usa como encabezado. Las fórmulas se leen con su último valor guardado.",
+    "needTestFirst": "Prueba la conexión primero.",
+    "needTarget": "Elige una tabla o escribe una consulta primero."
   },
   "sources": {
     "title": "Fuentes de datos",
@@ -117,7 +123,8 @@
     "inUseSchedules_one": "Depende de ella {{count}} programación de reentrenamiento",
     "inUseSchedules_other": "Dependen de ella {{count}} programaciones de reentrenamiento",
     "inUseConsequence": "Se conservan, pero sin datos: su próxima ejecución fallará hasta que elijas otra fuente de datos.",
-    "usageUnknown": "No se pudo comprobar si algo todavía usa esta fuente de datos."
+    "usageUnknown": "No se pudo comprobar si algo todavía usa esta fuente de datos.",
+    "addedBanner": "\"{{name}}\" se añadió a tus fuentes de datos."
   },
   "kinds": {
     "numeric": "numérica",
@@ -256,7 +263,21 @@
     "notOnDisk": "no está en el disco",
     "add": "Agregar al espacio de trabajo",
     "adding": "Agregando…",
-    "added": "Agregado al espacio de trabajo"
+    "added": "Agregado al espacio de trabajo",
+    "alreadyAdded": "Ya está en tu espacio",
+    "goToData": "Ir a tus datos",
+    "notOnDiskHint": "El archivo de este ejemplo no está disponible en este servidor.",
+    "tasks": {
+      "classificationBinary": "Clasificación (binaria)",
+      "classificationMulticlass": "Clasificación (multiclase)",
+      "clustering": "Clustering",
+      "regression": "Regresión",
+      "nlpClassification": "PLN / Clasificación",
+      "nlp": "PLN",
+      "nlpRegression": "PLN / Regresión",
+      "associationRules": "Reglas de asociación",
+      "anomalyDetection": "Detección de anomalías"
+    }
   },
   "kindsShort": {
     "numeric": "núm",
@@ -459,5 +480,10 @@
     "rareClass": "El objetivo {{target}} tiene {{count}} clase(s) con menos de {{min_rows}} filas: {{names}}. Una clase así no puede aparecer a la vez en entrenamiento y en prueba, por lo que la validación cruzada fallará o la descartará sin avisar. Únela a una clase vecina o consigue más filas.",
     "highCorrelation": "{{a}} y {{b}} tienen r de Pearson = {{r}} (umbral {{threshold}}), por lo que aportan casi la misma información. Conservar ambas infla su influencia conjunta y vuelve inestables los coeficientes de los modelos lineales; elimina una.",
     "outliers": "{{count}} de {{rows}} valores ({{pct}}%) quedan fuera de 1,5×IQR, por encima del umbral de {{threshold_pct}}%. La media y la desviación estándar se desplazan por esas filas, así que conviene un escalador robusto en lugar de uno estándar, y comprobar que son mediciones reales y no errores de captura."
+  },
+  "nextStep": {
+    "createExperiment": "Crear experimento con este dataset",
+    "createProjectFirst": "Crea un proyecto para empezar un experimento",
+    "projectAria": "Proyecto del nuevo experimento"
   }
 }

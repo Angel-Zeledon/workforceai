@@ -14,6 +14,7 @@
     "versionsLoading": "Loading versions…",
     "versionsEmptyTitle": "No snapshots yet",
     "versionsEmptyBody": "Refresh now to capture the first version of this data source.",
+    "emptyNextStep": "Build a pipeline from it",
     "versionLabel": "v{{version}}",
     "rows_one": "{{n}} row",
     "rows_other": "{{n}} rows",
@@ -29,7 +30,10 @@
     "colSample": "Sample",
     "nullableYes": "yes",
     "nullableNo": "no",
-    "sampleTitle": "Sample rows ({{total}})"
+    "sampleTitle": "Sample rows ({{total}})",
+    "sourceError": "Couldn't load this data source: {{error}}",
+    "versionsError": "Couldn't load versions: {{error}}",
+    "retry": "Retry"
   },
   "addData": {
     "title": "Add data",
@@ -82,7 +86,9 @@
     "readingSheets": "Reading the workbook's sheets…",
     "sheetLabel": "Sheet",
     "sheetOption": "{{name}} ({{rows}} rows, {{columns}} columns)",
-    "sheetHint": "The first row is used as the header. Formulas are read as their last saved values."
+    "sheetHint": "The first row is used as the header. Formulas are read as their last saved values.",
+    "needTestFirst": "Test the connection first.",
+    "needTarget": "Pick a table or write a query first."
   },
   "sources": {
     "title": "Data sources",
@@ -117,7 +123,8 @@
     "inUseSchedules_one": "{{count}} retraining schedule depends on it",
     "inUseSchedules_other": "{{count}} retraining schedules depend on it",
     "inUseConsequence": "They will stay, but without data: their next run will fail until you pick another data source.",
-    "usageUnknown": "Could not check whether anything still uses this data source."
+    "usageUnknown": "Could not check whether anything still uses this data source.",
+    "addedBanner": "\"{{name}}\" was added to your data sources."
   },
   "kinds": {
     "numeric": "numeric",
@@ -256,7 +263,21 @@
     "notOnDisk": "not on disk",
     "add": "Add to workspace",
     "adding": "Adding…",
-    "added": "Added to workspace"
+    "added": "Added to workspace",
+    "alreadyAdded": "Already in your workspace",
+    "goToData": "Go to your data",
+    "notOnDiskHint": "This sample's file isn't available on this server.",
+    "tasks": {
+      "classificationBinary": "Classification (binary)",
+      "classificationMulticlass": "Classification (multiclass)",
+      "clustering": "Clustering",
+      "regression": "Regression",
+      "nlpClassification": "NLP / Classification",
+      "nlp": "NLP",
+      "nlpRegression": "NLP / Regression",
+      "associationRules": "Association rule mining",
+      "anomalyDetection": "Anomaly detection"
+    }
   },
   "kindsShort": {
     "numeric": "num",
@@ -459,5 +480,10 @@
     "rareClass": "Target {{target}} has {{count}} class(es) with fewer than {{min_rows}} rows: {{names}}. Such a class cannot appear in both the training and the test half, so cross-validation will fail or silently drop it. Merge it into a neighbouring class or collect more rows.",
     "highCorrelation": "{{a}} and {{b}} have Pearson r={{r}} (threshold {{threshold}}), so they carry nearly the same information. Keeping both inflates their combined influence and makes linear-model coefficients unstable; drop one.",
     "outliers": "{{count}} of {{rows}} values ({{pct}}%) sit outside 1.5×IQR, above the {{threshold_pct}}% threshold. Mean and standard deviation are pulled by these rows, so prefer a robust scaler over a standard one, and check they are real measurements rather than data-entry errors."
+  },
+  "nextStep": {
+    "createExperiment": "Create experiment with this dataset",
+    "createProjectFirst": "Create a project to start an experiment",
+    "projectAria": "Project for the new experiment"
   }
 }

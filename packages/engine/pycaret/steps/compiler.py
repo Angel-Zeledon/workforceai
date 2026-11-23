@@ -13,7 +13,12 @@ from sklearn.base import BaseEstimator
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline as SkPipeline
 
+from pycaret.steps.autoprep import AutoFeaturePrep, BoolToInt
 from pycaret.steps.base import canonical_step_type, get_step
+from pycaret.steps.dtypes import EMPTY, accepted_kinds, infer_kind, step_accepts
+
+#: Name of the trailing automatic-preparation stage of every compiled pipeline.
+AUTO_PREP_STEP = "auto_prepare"
 
 
 class StepValidationError(Exception):
@@ -30,6 +35,34 @@ class StepValidationError(Exception):
         self.code = code
         self.params: dict = {"step_id": step_id, **params}
         super().__init__(f"step {step_id!r}: {message}")
+
+
+class StepDtypeError(StepValidationError):
+    """A step is configured on a column whose kind it cannot process.
+
+    Carries the pieces a caller needs to build a coded, localized message:
+    the step instance id and type, the column, its kind and the kinds the
+    step accepts.
+    """
+
+    def __init__(
+        self, step_id: str, step_type: str, column: str, dtype: str, accepted: list[str]
+    ) -> None:
+        self.step_type = step_type
+        self.column = column
+        self.dtype = dtype
+        self.accepted = accepted
+        StepValidationError.__init__(
+            self,
+            step_id,
+            f"column {column!r} is {dtype}, but step {step_type!r} only applies to "
+            f"{accepted} columns",
+            code="step_step_id_cannot_run_on_column",
+            step_type=step_type,
+            column=column,
+            dtype=dtype,
+            accepted=", ".join(accepted),
+        )
 
 
 def _opaque_name(step: dict[str, Any]) -> str:
@@ -103,21 +136,12 @@ def simulate_schema(
             )
 
         if column_dtypes is not None:
-            applicable = list(step_cls.applicable_dtypes)
-            if applicable and applicable != ["any"]:
+            accepted = accepted_kinds(step_cls, dict(step.get("params") or {}))
+            if accepted is not None:
                 for c in columns:
                     dtype = column_dtypes.get(c)
-                    if dtype is not None and dtype not in applicable:
-                        raise StepValidationError(
-                            step_id,
-                            f"column {c!r} has dtype {dtype!r}, but step "
-                            f"{step_type!r} only applies to {applicable}",
-                            code="step_dtype_mismatch",
-                            column=c,
-                            dtype=dtype,
-                            step_type=step_type,
-                            applicable=list(applicable),
-                        )
+                    if dtype is not None and dtype != EMPTY and dtype not in accepted:
+                        raise StepDtypeError(step_id, step_type, c, dtype, sorted(accepted))
 
         if not step_cls.changes_columns:
             continue  # values change, column set doesn't
@@ -166,19 +190,44 @@ def compile_pipeline_spec(steps: list[dict[str, Any]], initial_columns: list[str
             transformer = _TextColumnAdapter(transformer)
 
         ct = ColumnTransformer(
-            [(step_id, transformer, columns)],
+            [(step_id, transformer, KindFilter(columns, step_type, params))],
             remainder="passthrough",
             verbose_feature_names_out=False,
         )
         sk_steps.append((step_id, ct))
 
-    if not sk_steps:
-        # Pipeline C from PORPUSE.md: no preprocessing steps at all.
-        sk_steps = [("passthrough", "passthrough")]
+    # Boolean columns become integers up front (so numeric steps can take
+    # them); whatever the steps left non-numeric is made estimator-ready last.
+    sk_steps = [("bool_to_int", BoolToInt()), *sk_steps, (AUTO_PREP_STEP, AutoFeaturePrep())]
 
     pipeline = SkPipeline(sk_steps)
     pipeline.set_output(transform="pandas")
     return pipeline
+
+
+class KindFilter:
+    """Column selector for a step: its configured columns that it can process.
+
+    A ``ColumnTransformer`` calls this with the frame at fit time, so a
+    numeric-only step configured on a string column (or a date step on a
+    number) skips that column instead of crashing inside the estimator.
+    Module-level and stateless so the pipeline stays picklable and clonable.
+    """
+
+    def __init__(self, columns: list[str], step_type: str, params: dict[str, Any]) -> None:
+        self.columns = list(columns)
+        self.step_type = step_type
+        self.params = dict(params)
+
+    def __call__(self, X: pd.DataFrame) -> list[str]:  # noqa: N803
+        step_cls = get_step(self.step_type)
+        if accepted_kinds(step_cls, self.params) is None:
+            return list(self.columns)
+        return [
+            c
+            for c in self.columns
+            if c in X.columns and step_accepts(step_cls, infer_kind(X[c]), self.params)
+        ]
 
 
 class _TextColumnAdapter(BaseEstimator):

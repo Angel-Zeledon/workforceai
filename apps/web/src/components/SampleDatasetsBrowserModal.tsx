@@ -24,9 +24,10 @@
 import { Check } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from './Dialog';
-import { sampleDatasetsApi, type SampleDataset } from '@/api/endpoints';
+import { dataSourcesApi, sampleDatasetsApi, type SampleDataset } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { formatBytes, formatInteger } from '@/i18n/format';
 
@@ -69,6 +70,25 @@ const BUCKET_LABEL = {
 } as const;
 
 type BucketLabelKey = (typeof BUCKET_LABEL)[keyof typeof BUCKET_LABEL];
+
+const TASK_LABEL = {
+  'classification (binary)': 'samples.tasks.classificationBinary',
+  'classification (multiclass)': 'samples.tasks.classificationMulticlass',
+  clustering: 'samples.tasks.clustering',
+  regression: 'samples.tasks.regression',
+  'nlp / classification': 'samples.tasks.nlpClassification',
+  nlp: 'samples.tasks.nlp',
+  'nlp / regression': 'samples.tasks.nlpRegression',
+  'association rule mining': 'samples.tasks.associationRules',
+  'anomaly detection': 'samples.tasks.anomalyDetection',
+} as const;
+
+type TaskLabelKey = (typeof TASK_LABEL)[keyof typeof TASK_LABEL];
+
+/** Localised catalogue task; unknown values fall back to the catalogue text. */
+function taskLabelKey(task: string): TaskLabelKey | null {
+  return (TASK_LABEL as Record<string, TaskLabelKey | undefined>)[task.trim().toLowerCase()] ?? null;
+}
 
 function bucketLabelKey(bucket: string): BucketLabelKey {
   return (BUCKET_LABEL as Record<string, BucketLabelKey | undefined>)[bucket] ?? BUCKET_LABEL.Other;
@@ -129,6 +149,21 @@ function Grid({
 }) {
   const qc = useQueryClient();
   const { t } = useTranslation('data');
+  // Samples already registered in this workspace (config.sample_name), so
+  // re-adding one never reaches the API's 409.
+  const sources = useQuery({
+    queryKey: ['data-sources', workspaceId],
+    queryFn: () => dataSourcesApi.list(workspaceId),
+    enabled: !!workspaceId,
+  });
+  const existing = useMemo(() => {
+    const names = new Set<string>();
+    for (const d of sources.data ?? []) {
+      const n = (d.config as Record<string, unknown> | null)?.sample_name;
+      if (typeof n === 'string') names.add(n);
+    }
+    return names;
+  }, [sources.data]);
   const [search, setSearch] = useState('');
   const [bucket, setBucket] = useState<string>('All');
   // Track per-sample registration state for the "added ✓" UI without doing a
@@ -212,6 +247,17 @@ function Grid({
         </div>
       </div>
 
+      {(Object.keys(added).length > 0 || existing.size > 0) && (
+        <div className="px-6 py-2 shrink-0 border-b border-ink-100 dark:border-ink-800 text-xs">
+          <Link
+            to={`/workspaces/${workspaceId}/datasets`}
+            className="font-medium text-accent-600 underline underline-offset-2 dark:text-accent-400"
+          >
+            {t('samples.goToData')}
+          </Link>
+        </div>
+      )}
+
       {/* Grid */}
       <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4">
         {filtered.length === 0 ? (
@@ -224,6 +270,8 @@ function Grid({
               const b = bucketOf(s.default_task);
               const tone = BUCKET_PALETTE[b] ?? BUCKET_PALETTE.Other;
               const isAdded = added[s.name];
+              const inWorkspace = existing.has(s.name) && !isAdded;
+              const taskKey = taskLabelKey(s.default_task);
               const err = errors[s.name];
               const isPending =
                 register.isPending && register.variables === s.name;
@@ -242,10 +290,10 @@ function Grid({
                       </h3>
                       <p
                         className="text-[11px] text-ink-500 truncate"
-                        title={s.default_task}
-                        data-i18n-ignore
+                        title={taskKey ? t(taskKey) : s.default_task}
+                        {...(taskKey ? {} : { 'data-i18n-ignore': true })}
                       >
-                        {s.default_task}
+                        {taskKey ? t(taskKey) : s.default_task}
                       </p>
                     </div>
                     <span
@@ -303,18 +351,23 @@ function Grid({
 
                   <button
                     type="button"
-                    disabled={!s.available || isAdded || isPending}
+                    disabled={!s.available || isAdded || inWorkspace || isPending}
+                    title={!s.available ? t('samples.notOnDiskHint') : undefined}
                     onClick={() => register.mutate(s.name)}
                     className={`mt-auto text-xs px-3 py-1.5 rounded font-medium transition-colors ${
-                      isAdded
+                      isAdded || inWorkspace
                         ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 cursor-default'
                         : !s.available
                           ? 'bg-ink-100 dark:bg-ink-800 text-ink-400 dark:text-ink-600 cursor-not-allowed'
                           : 'bg-ink-900 dark:bg-ink-50 text-white dark:text-ink-900 hover:opacity-90'
                     }`}
                   >
-                    {isAdded && <Check className="mr-1 inline h-3.5 w-3.5" aria-hidden />}
-                    {isAdded
+                    {(isAdded || inWorkspace) && (
+                      <Check className="mr-1 inline h-3.5 w-3.5" aria-hidden />
+                    )}
+                    {inWorkspace
+                      ? t('samples.alreadyAdded')
+                      : isAdded
                       ? t('samples.added')
                       : isPending
                         ? t('samples.adding')

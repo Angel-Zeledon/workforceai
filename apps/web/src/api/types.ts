@@ -1377,6 +1377,9 @@ export interface StepCard {
   category: string;
   description: string;
   applicable_dtypes: StepColumnDtype[];
+  /** Kinds the step can actually run on (a superset of `applicable_dtypes`);
+   *  anything else is refused by the API. Absent on older servers. */
+  accepted_dtypes?: StepColumnDtype[];
   param_schema: StepParameterCard[];
   changes_columns: boolean;
   /** Optional `pycaret[<extra>]` the step needs (e.g. `'text'`), or null. */
@@ -1544,7 +1547,7 @@ export interface PipelineFromTemplateRequest {
 export interface PipelineSpecValidationError {
   step_id: string;
   message: string;
-  /** Machine-readable twin of `message` (translate with `localizeCode`). */
+  /** Server error code + params, when known: use them to localize `message`. */
   code?: string | null;
   params?: Record<string, unknown> | null;
 }

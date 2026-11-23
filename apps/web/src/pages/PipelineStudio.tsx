@@ -24,6 +24,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
+import { validationErrorText } from '@/api/errors';
 import type { TFunction } from 'i18next';
 import {
   describeApi,
@@ -33,7 +34,6 @@ import {
   dataSourcesApi,
   runsApi,
 } from '@/api/endpoints';
-import { localizeCode } from '@/api/errors';
 import { errorMessage } from '@/api/client';
 import { RecipeRail } from '@/components/RecipeRail';
 import { StepWizard, type WizardStepName } from '@/components/StepWizard';
@@ -401,7 +401,7 @@ export function PipelineStudio() {
 
   const errorsByStepId = useMemo(() => {
     const m: Record<string, string> = {};
-    for (const e of validation?.errors ?? []) m[e.step_id] = localizeCode(e.code, e.params, e.message) ?? e.message;
+    for (const e of validation?.errors ?? []) m[e.step_id] = validationErrorText(e);
     return m;
   }, [validation]);
 
@@ -537,7 +537,7 @@ export function PipelineStudio() {
           }}
           training={trainAction.isPending}
           trainError={trainAction.error}
-          resultsHref={latestRunId ? `/runs/${latestRunId}/results` : null}
+          resultsHref={latestRunId ? `/runs/${latestRunId}?tab=leaderboard` : null}
           datasetRows={profile.data?.shape.rows ?? null}
           dateColumns={(profile.data?.columns ?? [])
             .map((c) => c.name)
