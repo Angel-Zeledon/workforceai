@@ -6,6 +6,7 @@ import {
   formatMetric,
   isLowerBetter,
   pickBest,
+  resolveRanking,
   sortTrials,
   type ResultTrial,
 } from './runResults.helpers';
@@ -74,5 +75,23 @@ describe('metricSlug', () => {
     expect(metricSlug('Prec.')).toBe('prec');
     expect(metricSlug('TT (Sec)')).toBe('tt_sec');
     expect(metricSlug('R2')).toBe('r2');
+  });
+});
+
+describe('resolveRanking caption metric', () => {
+  const ranked = [mk('a', { Accuracy: 0.8 }, { rank: 1 })];
+  it.each([
+    ['classification', 'Accuracy'],
+    ['regression', 'R2'],
+    ['time_series', 'MASE'],
+    ['clustering', 'Silhouette'],
+  ])('server-ranked %s run names %s', (task, metric) => {
+    const r = resolveRanking({ keys: ['Foo'], trials: ranked, task });
+    expect(r.source).toBe('server-rank');
+    expect(r.metric).toBeNull();
+    expect(r.engineMetric).toBe(metric);
+  });
+  it('anomaly has no engine metric', () => {
+    expect(resolveRanking({ keys: [], trials: ranked, task: 'anomaly' }).engineMetric).toBeNull();
   });
 });

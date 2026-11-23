@@ -118,7 +118,25 @@ export function formatMetric(v: number | undefined): string {
 export interface RankingChoice {
   /** Metric the trials are ranked by; null when ranking by server `rank`. */
   metric: string | null;
+  /** Metric the engine ranked by when the server stamped ranks (caption only). */
+  engineMetric?: string | null;
   source: 'spec' | 'plan' | 'server-rank' | 'default' | 'first-key';
+}
+
+/** Engine default ranking metric per task (clustering ranks by Silhouette). */
+export function engineDefaultMetric(task?: string): string | null {
+  switch (task) {
+    case 'classification':
+      return 'Accuracy';
+    case 'regression':
+      return 'R2';
+    case 'time_series':
+      return 'MASE';
+    case 'clustering':
+      return 'Silhouette';
+    default:
+      return null;
+  }
 }
 
 function matchKey(keys: string[], wanted: unknown): string | null {
@@ -144,18 +162,10 @@ export function resolveRanking(opts: {
   if (spec) return { metric: spec, source: 'spec' };
   const plan = matchKey(keys, planParams?.sort) ?? matchKey(keys, planParams?.optimize);
   if (plan) return { metric: plan, source: 'plan' };
+  const defName = engineDefaultMetric(task);
+  const def = matchKey(keys, defName);
   if (trials.some((t) => t.status === 'succeeded' && t.rank != null))
-    return { metric: null, source: 'server-rank' };
-  const def = matchKey(
-    keys,
-    task === 'classification'
-      ? 'Accuracy'
-      : task === 'regression'
-        ? 'R2'
-        : task === 'time_series'
-          ? 'MASE'
-          : null,
-  );
+    return { metric: null, engineMetric: def ?? defName, source: 'server-rank' };
   if (def) return { metric: def, source: 'default' };
   return { metric: keys[0] ?? null, source: 'first-key' };
 }
