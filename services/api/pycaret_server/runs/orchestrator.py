@@ -37,6 +37,7 @@ from pycaret_server.db import Artifact, Experiment, Job, Project, Run, Trial, ge
 from pycaret_server.errors import coded_params
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.leaderboard import best_leaderboard_row
+from pycaret_server.runs.ranking import rank_metrics
 from pycaret_server.runs.logger_bridge import DBEventLogger
 from pycaret_server.runs.plans import (
     PlanName,
@@ -1524,21 +1525,18 @@ def reconcile_run_status(session, run_id: str) -> None:
         row.update(t.metrics or {})
         leaderboard.append(row)
 
-    # Sort by Accuracy / AUC / R2 / Score if present (higher = better),
-    # else by MAE / RMSE (lower = better). This is the same heuristic
-    # the API's primary-metric picker uses.
-    def _sort_key(row: dict[str, Any]) -> float:
-        for k in ("Accuracy", "AUC", "F1", "R2"):
-            v = row.get(k)
-            if isinstance(v, (int, float)):
-                return -float(v)
-        for k in ("MAE", "RMSE", "MSE"):
-            v = row.get(k)
-            if isinstance(v, (int, float)):
-                return float(v)
-        return 0.0
-
-    leaderboard.sort(key=_sort_key)
+    # Rank by the user's chosen metric, else the task default (see
+    # ``runs.ranking``); every "best" reader follows the stamped ranks.
+    exp_row = session.get(Experiment, run.experiment_id)
+    task_value = (exp_row.task if exp_row is not None else None) or (run.snapshot or {}).get(
+        "task"
+    )
+    order, ranked_by = rank_metrics(
+        str(task_value) if task_value else None,
+        [r for r in leaderboard],
+        ((run.snapshot or {}).get("plan_params"),),
+    )
+    leaderboard = [leaderboard[i] for i in order]
     values: dict[str, Any] = {
         "finished_at": finished_at,
         "duration_ms": _duration_ms(run.started_at, finished_at),
@@ -1546,6 +1544,8 @@ def reconcile_run_status(session, run_id: str) -> None:
     }
     if error is not None:
         values["error"] = error
+    if ranked_by is not None:
+        values["metrics_summary"] = {**(run.metrics_summary or {}), "ranked_by": ranked_by}
     if not _claim_run_status(session, run_id, new_status, **values):
         # Another finaliser won: it owns ranks, events, emails, auto-publish.
         session.rollback()

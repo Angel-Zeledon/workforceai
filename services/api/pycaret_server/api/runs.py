@@ -69,6 +69,7 @@ from pycaret_server.db import (
 )
 from pycaret_server.errors import ApiError
 from pycaret_server.retraining import pick_primary_metric
+from pycaret_server.runs.ranking import run_ranked_by
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.dispatch import dispatch_run
 from pycaret_server.runs.failure_codes import error_fields as failure_fields
@@ -115,6 +116,7 @@ def _serialise_run(r: Run, db: Session | None = None) -> RunResponse:
         created_by=r.created_by,
         pipeline_spec_id=r.pipeline_spec_id,
         pipeline_spec_version=r.pipeline_spec_version,
+        ranked_by=run_ranked_by(r),
     )
 
 
@@ -332,6 +334,13 @@ def list_project_runs(
             )
         ).all()
     )
+    exp_tasks = dict(
+        db.execute(
+            select(Experiment.id, Experiment.task).where(
+                Experiment.id.in_({r.experiment_id for r in rows})
+            )
+        ).all()
+    )
     spec_ids = {r.pipeline_spec_id for r in rows if r.pipeline_spec_id}
     spec_names: dict[str, str] = {}
     if spec_ids:
@@ -359,7 +368,9 @@ def list_project_runs(
         value: float | None = None
         if t is not None:
             metrics = dict(t.metrics or {})
-            metric = pick_primary_metric(None, metrics)
+            metric = pick_primary_metric(
+                run_ranked_by(r), metrics, task=exp_tasks.get(r.experiment_id)
+            )
             raw = metrics.get(metric) if metric else None
             value = float(raw) if isinstance(raw, int | float) else None
         items.append(

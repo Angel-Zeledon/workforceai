@@ -111,7 +111,9 @@ def _settings_payload(db: Session, dep: Deployment, sched: ScheduledJob | None) 
     dataset = resolve_latest_dataset(db, spec) if spec is not None else None
     current = _numeric_metrics(current_model_metrics(db, dep))
     pipe = current_pipeline(db, dep)
-    effective = pick_primary_metric(cfg["primary_metric"], current)
+    effective = pick_primary_metric(
+        cfg["primary_metric"], current, deployment_task(db, dep)
+    )
     schedule = dict(sched.schedule or {}) if sched else {}
     problems: list[str] = []
     if pipe is None:
