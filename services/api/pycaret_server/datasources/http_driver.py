@@ -197,12 +197,12 @@ def _send_capped(
     try:
         declared = response.headers.get("content-length")
         if declared and declared.isdigit() and int(declared) > max_bytes:
-            raise DatasourceDriverError(_too_large("payload_too_large", max_bytes))
+            raise DatasourceDriverError(_response_too_large(max_bytes))
         body = bytearray()
         for chunk in response.iter_bytes():
             body.extend(chunk)
             if len(body) > max_bytes:
-                raise DatasourceDriverError(_too_large("payload_too_large", max_bytes))
+                raise DatasourceDriverError(_response_too_large(max_bytes))
     finally:
         response.close()
     # Rebuild a fully read response; the body is already decoded, so the
@@ -220,7 +220,7 @@ def _send_capped(
     )
 
 
-def _too_large(_remaining: int) -> str:
+def _response_too_large(_remaining: int) -> str:
     # Name the whole-read limit, not the budget left for this page.
     limit = MAX_RESPONSE_BYTES
     size = f"{limit // (1024 * 1024)} MB" if limit >= 1024 * 1024 else f"{limit} bytes"
