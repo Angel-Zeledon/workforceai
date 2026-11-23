@@ -364,6 +364,13 @@ def verify(body: VerifyRequest, request: Request, db: DB) -> SessionOut:
     )
     now = _now()
     email = normalize_email(str(body.email))
+    enforce_limit(
+        request,
+        "academy-verify-email",
+        email,
+        settings.rate_limit_academy_verify_email,
+        _window(settings),
+    )
     invalid = _error(
         status.HTTP_400_BAD_REQUEST,
         "invalid_code",
@@ -384,15 +391,24 @@ def verify(body: VerifyRequest, request: Request, db: DB) -> SessionOut:
         if learner is not None
         else None
     )
-    if row is None or not hmac.compare_digest(row.token_hash, _code_hash(email, body.code.strip())):
-        if row is not None:
-            db.execute(
-                update(AcademyLoginToken)
-                .where(AcademyLoginToken.id == row.id)
-                .values(attempts=AcademyLoginToken.attempts + 1)
-                .execution_options(synchronize_session=False)
-            )
-            db.commit()
+    if row is None:
+        raise invalid
+    # Spend a guess BEFORE comparing, in one conditional UPDATE: parallel guesses
+    # cannot all pass a stale "attempts < max" read, so at most max_attempts
+    # comparisons ever happen per code.
+    spent = db.execute(
+        update(AcademyLoginToken)
+        .where(
+            AcademyLoginToken.id == row.id,
+            AcademyLoginToken.used_at.is_(None),
+            AcademyLoginToken.expires_at > now,
+            AcademyLoginToken.attempts < settings.academy_code_max_attempts,
+        )
+        .values(attempts=AcademyLoginToken.attempts + 1)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    db.commit()
+    if spent != 1 or not hmac.compare_digest(row.token_hash, _code_hash(email, body.code.strip())):
         raise invalid
     # Burn the code once, so two racing verifies cannot both win.
     claimed = db.execute(
@@ -637,8 +653,17 @@ def _grace_over(attempt: AcademyExamAttempt) -> bool:
     return _aware(attempt.expires_at) + timedelta(seconds=SUBMIT_GRACE_SECONDS) < _now()
 
 
-def _close_stale(db: Session, learner: AcademyLearner, course: Course) -> None:
-    """Grade, with the saved answers, open attempts whose time (plus grace) ran out."""
+def _close_stale(
+    db: Session,
+    learner: AcademyLearner,
+    course: Course,
+    background: BackgroundTasks | None = None,
+) -> None:
+    """Grade, with the saved answers, open attempts whose time (plus grace) ran out.
+
+    Grading and certificate issuance happen here, in the request; the "you passed"
+    mail goes out afterwards as a background task so a slow SMTP never holds the
+    response."""
     stale = db.scalars(
         select(AcademyExamAttempt).where(
             AcademyExamAttempt.learner_id == learner.id,
@@ -661,7 +686,19 @@ def _close_stale(db: Session, learner: AcademyLearner, course: Course) -> None:
         cert = _issue_certificate(db, learner, course, attempt) if attempt.passed else None
         db.commit()
         if cert is not None:
-            _mail_certificate(learner, cert, attempt.locale)
+            _queue_certificate_mail(background, learner, cert, attempt.locale)
+
+
+def _queue_certificate_mail(
+    background: BackgroundTasks | None,
+    learner: AcademyLearner,
+    cert: AcademyCertificate,
+    locale: str,
+) -> None:
+    if background is None:
+        _mail_certificate(learner, cert, locale)
+    else:
+        background.add_task(_mail_certificate, learner, cert, locale)
 
 
 def _attempt_out(course: Course, attempt: AcademyExamAttempt) -> dict[str, Any]:
@@ -722,9 +759,11 @@ def _open_attempt(db: Session, learner_id: str, course_id: str) -> AcademyExamAt
 
 
 @router.get("/me/exams/{course_id}", summary="Exam status for a course")
-def exam_status(course_id: str, learner: Learner, db: DB) -> dict[str, Any]:
+def exam_status(
+    course_id: str, learner: Learner, db: DB, background: BackgroundTasks
+) -> dict[str, Any]:
     course = _course_or_404(course_id)
-    _close_stale(db, learner, course)
+    _close_stale(db, learner, course, background)
     open_ = _open_attempt(db, learner.id, course.id)
     last = db.scalar(
         select(AcademyExamAttempt)
@@ -766,6 +805,7 @@ def start_attempt(
     response: Response,
     learner: Learner,
     db: DB,
+    background: BackgroundTasks,
     body: StartAttempt | None = None,
 ) -> dict[str, Any]:
     course = _course_or_404(course_id)
@@ -774,7 +814,7 @@ def start_attempt(
         raise _error(
             status.HTTP_409_CONFLICT, "already_certified", "You already passed this course."
         )
-    _close_stale(db, learner, course)
+    _close_stale(db, learner, course, background)
     open_ = _open_attempt(db, learner.id, course.id)
     if open_ is not None:
         response.status_code = status.HTTP_200_OK
@@ -848,10 +888,12 @@ def _own_attempt(db: Session, learner: AcademyLearner, attempt_id: str) -> Acade
 
 
 @router.get("/me/exams/attempts/{attempt_id}", summary="An attempt: questions or result")
-def get_attempt(attempt_id: str, learner: Learner, db: DB) -> dict[str, Any]:
+def get_attempt(
+    attempt_id: str, learner: Learner, db: DB, background: BackgroundTasks
+) -> dict[str, Any]:
     attempt = _own_attempt(db, learner, attempt_id)
     course = _course_or_404(attempt.course_id)
-    _close_stale(db, learner, course)
+    _close_stale(db, learner, course, background)
     db.refresh(attempt)
     if attempt.status == "open":
         return {"status": "open", "attempt": _attempt_out(course, attempt)}

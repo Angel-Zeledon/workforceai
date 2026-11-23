@@ -337,6 +337,51 @@ def test_expired_exam_is_graded_with_the_saved_answers(client, session, outbox) 
     )
 
 
+@pytest.mark.parametrize("path", ["status", "attempt", "start"])
+def test_expiry_mail_is_deferred_and_a_failing_mailer_breaks_nothing(
+    client, session, monkeypatch, path
+) -> None:
+    """The expiry grade runs in the request; the mail is a background task."""
+    from fastapi import BackgroundTasks
+
+    from pycaret_server.api import academy
+
+    attempt = _start(client, session).json()
+    client.put(
+        f"{BASE}/me/exams/attempts/{attempt['id']}/answers",
+        json={"answers": _answers(attempt["id"], 20)},
+        headers=auth(session),
+    )
+    _expire(attempt["id"], 3600)
+    from pycaret_server import mailer
+
+    queued: list[object] = []
+    real_add = BackgroundTasks.add_task
+
+    def spy_add(self, func, *args, **kwargs):
+        queued.append(func)
+        return real_add(self, func, *args, **kwargs)
+
+    def boom(msg):
+        raise RuntimeError("smtp down")
+
+    monkeypatch.setattr(BackgroundTasks, "add_task", spy_add)
+    monkeypatch.setattr(mailer, "deliver", boom)
+    h = auth(session)
+    if path == "status":
+        r = client.get(f"{BASE}/me/exams/{COURSE}", headers=h)
+    elif path == "attempt":
+        r = client.get(f"{BASE}/me/exams/attempts/{attempt['id']}", headers=h)
+    else:
+        r = _start(client, session)  # the stale grade runs first, then the 24 h wait
+    assert r.status_code in (200, 429), r.text
+    assert (
+        academy._mail_certificate in queued
+    )  # handed to the background, not called inside the handler
+    certs = client.get(f"{BASE}/me/certificates", headers=h).json()["certificates"]
+    assert len(certs) == 1  # issued in the request, mail failure never revokes it
+
+
 def test_abandoned_attempt_with_nothing_saved_fails_when_status_is_read(client, session) -> None:
     attempt = _start(client, session).json()
     _expire(attempt["id"], 3600)
