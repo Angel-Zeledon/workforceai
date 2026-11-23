@@ -539,7 +539,11 @@
     "unexpected_server_error": "Algo falló de nuestro lado. Inténtalo de nuevo; si sigue pasando, envíanos esta referencia: {{reference}}.",
     "text_has_a_nul_character": "El texto contiene un carácter invisible que no se puede guardar. Borra el texto, escríbelo de nuevo y vuelve a intentarlo.",
     "analysis_data_is_not_a_readable_csv": "Los datos pegados no se pudieron leer como CSV. Usa una fila de encabezados y valores separados por comas.",
-    "artifact_not_found": "Artefacto no encontrado."
+    "artifact_not_found": "Artefacto no encontrado.",
+    "payment_provider_unreachable": "No se pudo contactar con el proveedor de pagos. No se cobró nada; inténtalo de nuevo en un momento.",
+    "subscription_not_found": "Este espacio de trabajo no tiene esa suscripción.",
+    "google_sign_in_is_not_configured": "El acceso con Google no está configurado en este servidor. Entra con tu correo y contraseña.",
+    "preview_step_not_found": "Ese paso ya no está en el pipeline. Recarga el editor e inténtalo de nuevo."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

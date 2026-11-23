@@ -863,9 +863,10 @@ def _key_workspace_mismatch(request: Request, db: Session, workspace_id: str) ->
     return key is not None and key.workspace_id is not None and key.workspace_id != workspace_id
 
 
-def _anonymous_denied() -> HTTPException:
-    return HTTPException(
+def _anonymous_denied() -> ApiError:
+    return ApiError(
         status.HTTP_401_UNAUTHORIZED,
+        "missing_credentials",
         "missing Authorization or X-API-Key header",
         headers={"WWW-Authenticate": "Bearer"},
     )

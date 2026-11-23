@@ -851,8 +851,11 @@ def preview_pipeline_step(
     steps = [s for s in payload.steps if isinstance(s, dict)]
     index = next((i for i, s in enumerate(steps) if str(s.get("id")) == payload.step_id), None)
     if index is None:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY, f"step {payload.step_id!r} is not in steps"
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "preview_step_not_found",
+            f"step {payload.step_id!r} is not in steps",
+            step_id=payload.step_id,
         )
     candidate = {**steps[index], "enabled": True}
     prefix = [s for s in steps[:index] if s.get("enabled", True)]

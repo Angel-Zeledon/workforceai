@@ -539,7 +539,11 @@
     "unexpected_server_error": "Something went wrong on our side. Try again; if it keeps happening, send us this reference: {{reference}}.",
     "text_has_a_nul_character": "The text contains an invisible character that cannot be stored. Delete the text, type it again and retry.",
     "analysis_data_is_not_a_readable_csv": "The pasted data could not be read as CSV. Use a header row and comma-separated values.",
-    "artifact_not_found": "Artifact not found."
+    "artifact_not_found": "Artifact not found.",
+    "payment_provider_unreachable": "The payment provider could not be reached. Nothing was charged; try again in a moment.",
+    "subscription_not_found": "This workspace has no such subscription.",
+    "google_sign_in_is_not_configured": "Google sign-in is not set up on this server. Sign in with your email and password.",
+    "preview_step_not_found": "That step is no longer in the pipeline. Reload the editor and try again."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",
