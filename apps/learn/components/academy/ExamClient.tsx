@@ -300,6 +300,8 @@ export function ExamClient({ course, locale, lessonTitles }: { course: CourseVie
     async (att: Attempt, r: ExamResult, note: string | null) => {
       clearDraft(att.id);
       setResult(r);
+      // The attempt is spent: do not offer the exam while the fresh status is on its way.
+      setStatus((s) => s && { ...s, open_attempt: null, attempts_left: 0, last_result: r, certificate: r.certificate });
       setAttempt(null);
       setNotice(note);
       setConfirming(false);

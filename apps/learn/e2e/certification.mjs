@@ -182,6 +182,7 @@ try {
   await page.getByRole('button', { name: 'Sí, entregar' }).click();
   await page.getByRole('heading', { name: '¡Aprobaste! Ya tienes tu certificado.' }).waitFor();
   const res = await page.locator('main').innerText();
+  assert.ok(!res.includes('Antes de empezar'), 'the exam is not offered under its own result');
   assert.ok(res.includes('29 / 30') && res.includes('Por tema'), 'score and topics');
   const id = /MLF-[0-9A-Z]{4}-[0-9A-Z]{4}/.exec(res)[0];
   await shot(page, 'passed');
