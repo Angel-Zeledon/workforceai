@@ -32,7 +32,6 @@ import { RunExplainerCard } from '@/components/RunExplainerCard';
 import { RunTrainingPanel } from '@/components/RunTrainingPanel';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import type { MenuEntry } from '@/components/ui/OverflowMenu';
 import { PageHeader, type HeaderAction } from '@/components/ui/PageHeader';
 import { Tabs, type TabItem } from '@/components/ui/Tabs';
@@ -53,7 +52,7 @@ import {
   useRunResults,
   type RunTabId,
 } from './useRunResults';
-import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 const STATUS_PILL: Record<string, string> = {
   queued: 'pill-neutral',

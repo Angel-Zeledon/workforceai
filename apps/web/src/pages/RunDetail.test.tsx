@@ -171,7 +171,10 @@ describe('<RunDetail> header', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /^Pipeline A · / })).toBeInTheDocument();
     expect(screen.getByText('succeeded')).toBeInTheDocument();
     const source = await screen.findByRole('link', { name: 'Pipeline A v3' });
-    expect(source).toHaveAttribute('href', '/workspaces/w1/projects/p1/pipeline-studio/spec1');
+    expect(source).toHaveAttribute(
+      'href',
+      '/workspaces/w1/projects/p1/pipeline-studio/spec1?step=results&run=r1abcdef',
+    );
     expect(await screen.findByText('3 models')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /deploy best model/i }));
@@ -279,7 +282,7 @@ describe('<RunDetail> tabs', () => {
     expect(card).not.toHaveTextContent('2.');
     expect(within(card).getByRole('link', { name: 'Open this pipeline version (v3)' })).toHaveAttribute(
       'href',
-      '/workspaces/w1/projects/p1/pipeline-studio/spec1',
+      '/workspaces/w1/projects/p1/pipeline-studio/spec1?step=columns',
     );
     await userEvent.click(within(card).getByRole('button', { name: 'Train again with these settings' }));
     const dialog = await screen.findByRole('dialog');

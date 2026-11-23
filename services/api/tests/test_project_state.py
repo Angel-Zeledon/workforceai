@@ -96,7 +96,7 @@ def test_oldest_drafts_make_room(world: World, monkeypatch) -> None:
     assert keys == {"flow", "draft:f:s2", "draft:f:s3", "draft:f:s4"}
 
 
-def test_removed_with_the_project_and_the_account(world: World) -> None:
+def test_removed_with_the_project(world: World) -> None:
     from pycaret_server.db import Project, UserProjectState
     from pycaret_server.db import session as sess_mod
 

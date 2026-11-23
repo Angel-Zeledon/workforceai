@@ -60,7 +60,7 @@ def _safe(text: str, fallback: str = "model") -> str:
 
 def _cell(value: Any) -> Any:
     """Spreadsheet programs run cells that start with these as formulas."""
-    if isinstance(value, str) and value[:1] in "=+-@\t\r":
+    if isinstance(value, str) and value and value[0] in "=+-@\t\r":
         return f"'{value}"
     return value
 

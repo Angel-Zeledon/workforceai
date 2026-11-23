@@ -69,6 +69,7 @@ vi.mock('@/api/endpoints', () => ({
 }));
 
 const navigateMock = vi.fn();
+vi.mock('@/components/TrainingChart', () => ({ TrainingChart: () => null }));
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
   return { ...actual, useNavigate: () => navigateMock };
@@ -352,7 +353,7 @@ describe('<PipelineStudio>', () => {
     await screen.findByText('iris.csv');
     await user.click(await screen.findByRole('button', { name: 'Choose a transformation for age' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    for (const stage of ['columns', 'models', 'review'] as const) {
+    for (const stage of ['columns', 'models', 'train'] as const) {
       await go(user, stage);
       const bad = [...container.querySelectorAll<HTMLElement>('*')].filter(
         (el) =>
@@ -872,7 +873,7 @@ describe('<PipelineStudio>', () => {
 
     await unfold(user);
     await user.click(await screen.findByRole('button', { name: /edit columns for standard scaler/i }));
-    expect(screen.getByTestId('where')).toHaveTextContent('step=rec-step-1');
+    expect(screen.getByTestId('where')).toHaveTextContent('op=rec-step-1');
     expect(within(screen.getByTestId('step-editor')).getByRole('checkbox', { name: 'age' })).toBeChecked();
     expect(updateSpecMock).not.toHaveBeenCalled();
   });

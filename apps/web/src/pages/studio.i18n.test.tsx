@@ -79,6 +79,7 @@ vi.mock('@/api/endpoints', () => ({
 // Owned by other groups: covered by their own no-literal tests.
 vi.mock('@/components/RecommendationsPanel', () => ({ RecommendationsPanel: () => null }));
 vi.mock('@/components/TrainingOverlay', () => ({ TrainingOverlay: () => null }));
+vi.mock('@/components/TrainingChart', () => ({ TrainingChart: () => null }));
 vi.mock('@/components/TrainingChip', () => ({ TrainingChip: () => null }));
 vi.mock('@/components/CommentsPanel', () => ({ CommentsPanel: () => null }));
 vi.mock('@/components/WorkerLoadCard', () => ({ WorkerLoadCard: () => null }));

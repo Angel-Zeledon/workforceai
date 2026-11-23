@@ -24,7 +24,6 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSPropertie
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { MessageSquare } from 'lucide-react';
 import {
-  Link,
   useLocation,
   useNavigate,
   useNavigationType,
@@ -109,6 +108,7 @@ import { usePipelineDraft, type PipelineDraft } from '@/hooks/usePipelineDraft';
 import { usePipelineDeployments } from '@/hooks/usePipelineDeployments';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { rememberPlace, usePlaces } from '@/nav/pipelinePlaces';
+import { formatInteger } from '@/i18n/format';
 import { displayExperimentName } from '@/nav/routes';
 import { RunLinksContext, pipelineRunLinks } from '@/nav/runLinks';
 import { useAuthStore } from '@/state/auth';
@@ -869,7 +869,14 @@ export function PipelineStudio() {
   const stages: Record<StageKey, StageInfo> = {
     data: {
       state: !dataSourceId || profile.error ? 'problem' : profile.data ? 'done' : 'todo',
-      summary: profile.data?.name ?? (dataSourceId ? t('datasetStrip.unnamed') : t('datasetStrip.none')),
+      summary: profile.data
+        ? t('canvas.rows', {
+            count: profile.data.shape.rows,
+            formatted: formatInteger(profile.data.shape.rows),
+          })
+        : dataSourceId
+          ? t('datasetStrip.unnamed')
+          : t('datasetStrip.none'),
     },
     columns: {
       state: Object.keys(problems).length > 0 ? 'problem' : steps.length > 0 ? 'done' : 'todo',

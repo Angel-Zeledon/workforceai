@@ -48,6 +48,7 @@ function respond(url: string): unknown {
   return null;
 }
 
+vi.mock('@/components/TrainingChart', () => ({ TrainingChart: () => null }));
 vi.mock('@/api/client', async () => {
   const actual = await vi.importActual<typeof import('@/api/client')>('@/api/client');
   const call = (url: string) => {

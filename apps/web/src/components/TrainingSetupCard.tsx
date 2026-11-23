@@ -50,7 +50,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 const LINK = 'text-accent-600 hover:underline dark:text-accent-400';
 
 /** Starts the run's training again with exactly its settings. */
-export function trainAgain(run: Run): Promise<Run> {
+function trainAgain(run: Run): Promise<Run> {
   const snap = (run.snapshot ?? {}) as Snapshot;
   const source = {
     data_source_id: snap.data_source_id ?? undefined,
