@@ -8,10 +8,9 @@
  *   - SSO / SAML / OAuth — V2 (non-clickable, honestly labelled)
  */
 
-import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { llmApi } from '@/api/endpoints';
+import { llmUsable, useLlmSettings, useProviderLabel } from '@/hooks/useLlmSettings';
 import { settingsPath } from '@/nav/settingsSections';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 
@@ -20,11 +19,9 @@ export function AdminIntegrations() {
   const workspaceId = wsId ?? '';
   const { t } = useTranslation('admin');
 
-  const { data: llm } = useQuery({
-    queryKey: ['workspaces', workspaceId, 'llm', 'settings'],
-    queryFn: () => llmApi.getSettings(workspaceId),
-    enabled: !!workspaceId,
-  });
+  const { data: llm } = useLlmSettings(workspaceId);
+  const llmReady = llmUsable(llm);
+  const providerLabel = useProviderLabel();
 
   // Webhooks aren't part of integrations grid yet — the count is loaded only
   // to update the wire copy on the Notifications card. Cheap and useful.
@@ -36,11 +33,11 @@ export function AdminIntegrations() {
       <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <IntegrationCard
           title={t('adminIntegrations.llmTitle')}
-          status={llm ? `${llm.provider} · ${llm.model_name}` : t('adminIntegrations.llmNotConfigured')}
-          state={llm ? 'connected' : 'not_set'}
+          status={llm ? `${providerLabel(llm.provider)} · ${llm.model_name}` : t('adminIntegrations.llmNotConfigured')}
+          state={llmReady ? 'connected' : llm && llm.has_api_key ? 'disabled' : 'not_set'}
           href={settingsPath(workspaceId, 'integrations', 'llm')}
           desc={t('adminIntegrations.llmDesc')}
-          actionLabel={llm ? t('adminIntegrations.manage') : t('adminIntegrations.connect')}
+          actionLabel={llm && llm.has_api_key ? t('adminIntegrations.manage') : t('adminIntegrations.connect')}
         />
         <IntegrationCard
           title={t('adminIntegrations.webhooksTitle')}
@@ -54,7 +51,7 @@ export function AdminIntegrations() {
           title={t('adminIntegrations.storageTitle')}
           status={t('adminIntegrations.storageStatus')}
           state="ready"
-          href={`/workspaces/${workspaceId}`}
+          href={`/workspaces/${workspaceId}/datasets`}
           desc={t('adminIntegrations.storageDesc')}
           actionLabel={t('adminIntegrations.viewDataSources')}
         />
@@ -81,7 +78,7 @@ function IntegrationCard({
 }: {
   title: string;
   status: string;
-  state: 'connected' | 'ready' | 'not_set' | 'planned';
+  state: 'connected' | 'disabled' | 'ready' | 'not_set' | 'planned';
   href: string | null;
   desc: string;
   actionLabel: string;
@@ -89,6 +86,7 @@ function IntegrationCard({
   const { t } = useTranslation('admin');
   const stateBadge = {
     connected: <span className="pill-success">{t('adminIntegrations.state.connected')}</span>,
+    disabled: <span className="pill-neutral">{t('adminIntegrations.state.disabled')}</span>,
     ready: <span className="pill-neutral">{t('adminIntegrations.state.ready')}</span>,
     not_set: <span className="pill-warn">{t('adminIntegrations.state.notSet')}</span>,
     planned: <span className="pill-neutral">{t('adminIntegrations.state.planned')}</span>,

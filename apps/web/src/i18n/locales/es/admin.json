@@ -33,7 +33,8 @@
       "connected": "conectado",
       "ready": "disponible",
       "notSet": "sin configurar",
-      "planned": "planeado"
+      "planned": "planeado",
+      "disabled": "desactivado"
     }
   },
   "adminWorkspace": {
@@ -49,7 +50,8 @@
     "auditTitle": "Registro de auditoría",
     "auditStat": "inmutable",
     "auditDesc": "Cada llamada que modifica algo queda registrada",
-    "modelLibrary": "Biblioteca de modelos"
+    "modelLibrary": "Biblioteca de modelos",
+    "llmDisabled": "Proveedor desactivado"
   },
   "workspaceMembers": {
     "title": "Miembros",
