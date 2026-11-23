@@ -1,7 +1,7 @@
 ---
-sourceHash: "1354a576f8e4"
+sourceHash: "6ef28b065a87"
 title: "Mejorar un modelo"
-description: "Ajusta el mejor algoritmo, prueba una combinación y comprueba si supera a su mejor componente."
+description: "Ajusta el mejor algoritmo y comprueba si el nuevo candidato supera al punto de partida."
 kind: app
 minutes: 8
 app:
@@ -9,32 +9,41 @@ app:
   demo: true
 theory: ["tuning/search-strategies", "ensembles/blending-and-stacking"]
 docs: ["guides/runs/improve-a-model", "guides/runs/read-a-run"]
-checkpoint: "Deberías ver un nuevo candidato etiquetado como tuned o blended en el ranking, junto a los originales, con el Historial de ajuste o el Aporte de la combinación en su página."
+checkpoint: "Deberías ver un nuevo candidato etiquetado como ajustado en el ranking, junto al original, con el Historial de ajuste y los Mejores hiperparámetros en su página."
 ---
 
-Una primera ejecución te dice qué algoritmos encajan con tus datos. Mejorar significa dedicar más cómputo a los mejores, de una forma que puedas verificar. Cada acción siguiente entrena un nuevo candidato dentro de la misma ejecución y nunca reemplaza a los anteriores, así que siempre puedes comparar con el punto de partida.
+En este paso ajustarás el mejor candidato de tu ejecución y compararás el resultado con tu punto de partida. Importa porque ajustar cuesta cómputo y puede sobreajustar la propia búsqueda, así que necesitas números que te digan si valió la pena.
+
+## La idea
+
+Una primera ejecución te dice qué algoritmos encajan con tus datos. Mejorar es dedicar más cómputo a los mejores. Ajustar busca mejores hiperparámetros (los parámetros de un algoritmo, como la profundidad de un árbol) y puntúa cada intento con validación cruzada. Cada acción entrena un candidato nuevo dentro de la misma ejecución y nunca reemplaza a los anteriores, así que siempre puedes comparar con el inicio.
+
+El riesgo es sobreajustar la búsqueda: cuantas más combinaciones pruebas, más probable es que una parezca buena por azar. El gráfico **Historial de ajuste** muestra el **Puntaje de validación cruzada** de cada prueba y **Mejor hasta ahora**; si la mejor puntuación apareció en las últimas pruebas, una búsqueda más larga aún podría ayudar.
+
+## Paso a paso
 
 <Steps>
 
 1. Abre tu ejecución terminada y selecciona **Ver detalles** en el mejor candidato.
-2. Selecciona **Ajustar**. En el cuadro de diálogo, establece **Iteraciones de búsqueda** (el valor por defecto es 10) y deja **Métrica a optimizar** en la opción por defecto del motor, o elige **Recall** si perder a un cliente que se marcha es costoso. Selecciona **Iniciar ajuste**.
-3. Observa el **Registro de eventos** a la derecha. Cuando termine, aparecerá un nuevo candidato `tuned` en la ejecución. Ábrelo y lee el gráfico **Historial de ajuste** y los **Mejores hiperparámetros**.
-4. Vuelve a la pestaña **Ranking** y selecciona las casillas de dos o tres candidatos. En la barra que aparece, selecciona **Combinar**, elige el **Método** (**Automático** está bien) y selecciona **Iniciar combinación**.
-5. Abre el nuevo candidato `blended` y lee su **Aporte de la combinación**: dice **Supera al mejor modelo base por** o **Queda detrás del mejor modelo base por** y un número.
-6. Selecciona **Comparar** y enfrenta el candidato ajustado o combinado con el mejor original. Lee la columna **Ganador**.
+2. En la cabecera de la página abre **Mejorar** y selecciona **Ajustar**. En el diálogo, establece **Iteraciones de búsqueda** (por defecto 10) y deja **Métrica a optimizar** en la opción predeterminada del motor, o elige **Sensibilidad** si perder a un cliente que se va es costoso. Selecciona **Iniciar ajuste**.
+3. Observa la etapa en el registro de eventos (**Ajustando hiperparámetros** y luego **Ajuste completo**). Aparece en la ejecución un candidato nuevo etiquetado `ajustado`.
+4. Ábrelo y lee **Historial de ajuste**, **Mejores hiperparámetros** y **Ajustado a partir de**, que apunta al original.
+5. Ve a la pestaña **Ranking**, marca el candidato ajustado y el original, y selecciona **Comparar**. Lee la columna **Ganador** y la diferencia.
+6. Decide. Quédate con el modelo ajustado solo si supera al original más que un empate y su **Tiempo de entrenamiento** y **Tamaño del modelo** son aceptables.
 
 </Steps>
 
 <Note>
-Ajustar y combinar son trabajos de entrenamiento. En la demo, vigila el límite de 10 ejecuciones y espera a que cada trabajo termine antes de iniciar el siguiente.
+Ajustar es un trabajo de entrenamiento. En la demo, vigila el límite de 10 ejecuciones y espera a que cada trabajo termine antes de iniciar el siguiente. Combinar y apilar llegan en el paso siguiente.
 </Note>
 
-## Por qué importa
+## Errores comunes
 
-Ajustar busca mejores hiperparámetros de un solo algoritmo. El riesgo es sobreajustar la propia búsqueda: cuantas más combinaciones pruebas, más probable es que una parezca buena por azar. Por eso la nueva puntuación procede de la validación cruzada, y por eso conviene comprobar si la mejor puntuación apareció en las últimas pruebas del **Historial de ajuste**; si es así, una búsqueda más larga aún podría ayudar.
+- Ajustar antes de elegir el algoritmo. Primero compara muchos algoritmos con valores por defecto y luego ajusta el primero o los dos primeros.
+- Creer una mejora pequeña. Si la puntuación apenas se mueve, **Comparar** dirá **empate**.
+- Esperar que el original cambie. Permanece en la ejecución; el modelo ajustado es una fila nueva.
+- Lanzar otro trabajo mientras hay uno en curso. El registro de eventos muestra la etapa actual; espera a que termine.
 
-Una combinación promedia las predicciones de varios modelos, con la idea de que cometen errores distintos. Solo merece la pena si supera a su mejor componente. Si el aporte dice **Queda detrás del mejor modelo base por**, has añadido complejidad sin ganar nada, y el modelo individual más sencillo es la mejor opción.
+## Como científico de datos
 
-<Tip>
-Ajusta después de haber elegido el algoritmo. Comparar muchos algoritmos con los valores por defecto es barato; ajustar solo los dos primeros es más barato que ajustarlos todos.
-</Tip>
+Ajustar es la última ganancia, no la primera: mejores datos y preprocesamiento suelen mover más la puntuación que una búsqueda más amplia. Mantén el presupuesto de búsqueda modesto, fíate solo de puntuaciones con validación cruzada y conserva el original como referencia. mlflow guarda ambos, así que la comparación no te cuesta nada.

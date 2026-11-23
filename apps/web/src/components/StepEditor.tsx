@@ -87,6 +87,14 @@ export function StepEditor({
   /** The columns the user chose, kept while an operation cannot use them all,
    *  so trying another one and coming back loses nothing. */
   const [wanted, setWanted] = useState<string[]>(draft.columns);
+  // The step changed underneath (undo, the board, the list): start again from
+  // what it has now.
+  const stepKey = JSON.stringify(step);
+  const [seenKey, setSeenKey] = useState(stepKey);
+  if (seenKey !== stepKey) {
+    setSeenKey(stepKey);
+    setWanted(draft.columns);
+  }
   const leftOut = wanted.filter((c) => !draft.columns.includes(c));
   const [rejected, setRejected] = useState(false);
   const index = steps.findIndex((s) => s.id === step.id);
@@ -374,6 +382,8 @@ function ColumnChecks({
   const usable = columns.filter((c) => (!c.block || selected.includes(c.name)) && match(c));
   const blocked = columns.filter((c) => c.block && !selected.includes(c.name) && match(c));
   const free = columns.filter((c) => !c.block && !c.isTarget);
+  // Ticked columns the dataset does not have: they can only be unticked.
+  const gone = columns.length > 0 ? selected.filter((n) => !columns.some((c) => c.name === n)) : [];
   const toggle = (name: string) =>
     onChange(selected.includes(name) ? selected.filter((c) => c !== name) : [...selected, name]);
 
@@ -427,7 +437,20 @@ function ColumnChecks({
           />
         ))}
       </ul>
-      {usable.length === 0 && (
+      {gone.length > 0 && (
+        <ul className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2 2xl:grid-cols-3">
+          {gone.map((name) => (
+            <GoneColumn
+              key={name}
+              id={`${uid}-gone-${name}`}
+              name={name}
+              disabled={disabled}
+              onToggle={() => toggle(name)}
+            />
+          ))}
+        </ul>
+      )}
+      {usable.length === 0 && gone.length === 0 && (
         <p className="text-[13px] text-ink-500 dark:text-ink-400">{t('stepForm.columns.noMatches')}</p>
       )}
       {blocked.length > 0 && (
@@ -455,6 +478,39 @@ function ColumnChecks({
         </div>
       )}
     </>
+  );
+}
+
+function GoneColumn({
+  id,
+  name,
+  disabled,
+  onToggle,
+}: {
+  id: string;
+  name: string;
+  disabled?: boolean;
+  onToggle: () => void;
+}) {
+  const { t } = useTranslation('studio');
+  return (
+    <li className="flex items-start gap-2 rounded-[9px] border border-danger-200 bg-danger-50/50 px-2.5 py-1.5 dark:border-danger-500/40 dark:bg-danger-500/10">
+      <input
+        id={id}
+        type="checkbox"
+        className="mt-1 h-4 w-4 shrink-0 accent-accent-600 dark:[color-scheme:dark]"
+        checked
+        disabled={disabled}
+        aria-describedby={`${id}-why`}
+        onChange={onToggle}
+      />
+      <label htmlFor={id} className={`min-w-0 flex-1 ${disabled ? '' : 'cursor-pointer'}`}>
+        <span className="block truncate font-mono text-[12.5px] text-ink-900 dark:text-ink-50">{name}</span>
+        <span id={`${id}-why`} className="mt-0.5 block text-[12px] leading-snug text-danger-700 dark:text-danger-300">
+          {t('stepForm.columns.gone')}
+        </span>
+      </label>
+    </li>
   );
 }
 

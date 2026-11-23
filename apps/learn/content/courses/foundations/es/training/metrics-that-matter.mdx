@@ -1,5 +1,5 @@
 ---
-sourceHash: "2ddf8d97ae14"
+sourceHash: "b344ce8f626a"
 title: "Métricas que importan"
 description: "Elige la métrica que coincide con el coste de una predicción errónea, no la que mejor se ve."
 kind: concept
@@ -8,35 +8,44 @@ theory: ["evaluation/classification-metrics", "evaluation/precision-recall-curve
 docs: ["modeling/metrics", "guides/runs/read-a-run"]
 ---
 
+En este paso aprenderás qué métrica responde a qué pregunta y dónde muestra mlflow cada una: las columnas del ranking, el título de ordenación y la pestaña **Gráficos**. Importa porque el modelo que gana en una métrica puede perder en otra, y elegir la métrica después de ver los resultados es la forma más fácil de engañarte.
+
 ## La idea
 
-Una métrica es una pregunta que le haces a un modelo. Preguntas distintas tienen respuestas distintas, y el modelo que gana en una puede perder en otra, así que la primera decisión es qué pregunta te importa. La respuesta depende del coste de equivocarse.
-
-Piensa en la predicción de bajas de clientes, donde solo una minoría se marcha. Un modelo que predice "se queda" para todos acierta la mayoría de las veces y no sirve para nada. Estas son las principales métricas de clasificación y la pregunta que responde cada una:
+Una métrica es una pregunta que le haces a un modelo, y la pregunta correcta sale del coste de equivocarse. En la predicción de bajas solo una minoría de clientes se marcha, así que un modelo que predice "se queda" para todos acierta casi siempre y no sirve para nada. Las principales métricas de clasificación:
 
 - **Exactitud**: ¿qué fracción de todas las predicciones fue correcta? Engaña cuando una clase es rara.
-- **Recall**: de los clientes que realmente se marcharon, ¿cuántos detectamos? Elígela cuando perder a un cliente que se va es caro.
-- **Precisión** (que se muestra como **Prec.**): de los clientes que marcamos, ¿cuántos se van de verdad? Elígela cuando cada oferta de retención cuesta dinero.
-- **F1**: la media armónica de precisión y recall, un único número cuando ambas importan.
-- **AUC**: lo bien que el modelo ordena a los que se van por encima de los que se quedan, sea cual sea el umbral que elijas.
+- **Sensibilidad** (recall): de los clientes que realmente se marcharon, ¿cuántos detectamos? Elígela cuando perder a un cliente que se va es caro.
+- **Precisión**: de los clientes que marcamos, ¿cuántos se van de verdad? Elígela cuando cada oferta de retención cuesta dinero.
+- **F1**: la media armónica de precisión y sensibilidad, un único número cuando ambas importan.
+- **AUC**: lo bien que el modelo ordena a los que se van por encima de los que se quedan, sea cual sea el umbral.
 - **MCC** y **Kappa**: puntuaciones equilibradas que siguen siendo honestas con clases desbalanceadas.
 
-Para la regresión se aplica la misma lógica: **MAE** es el error medio en las unidades de la variable objetivo, **RMSE** penaliza con más dureza los fallos grandes, y **R2** es la proporción de varianza explicada. Las métricas de error son mejores cuanto más bajas; las demás, cuanto más altas.
+En regresión, **MAE** es el error medio en las unidades de la variable objetivo, **RMSE** penaliza más los fallos grandes y **R2** es la proporción de varianza explicada. Las métricas de error son mejores cuanto más bajas; las demás, cuanto más altas. Además, una puntuación es un promedio sobre las particiones de validación cruzada, así que las diferencias pequeñas son ruido, y solo tiene sentido junto a la **Línea base**: un 90 % de exactitud no impresiona si adivinar siempre la clase mayoritaria da algo parecido.
 
-Dos ideas más te ayudan a no engañarte. Una puntuación es un promedio sobre las particiones de validación cruzada, así que las diferencias pequeñas son ruido. Y una métrica solo tiene sentido junto a la **Baseline**: un modelo con un 90 % de exactitud no impresiona cuando adivinar siempre la clase mayoritaria ya da un resultado parecido.
+## Paso a paso
 
-## Cómo te ayuda mlflow
+<Steps>
 
-Abre una ejecución terminada y mira la tabla **Todos los modelos** en la pestaña **Ranking**. Tiene una columna por métrica, y el título sobre ella indica la métrica de ordenación, por ejemplo `ordenados por Exactitud`. Cuando la ejecución no eligió una métrica, mlflow ordena las ejecuciones de clasificación por **Exactitud**, las de regresión por **R2** y las de series temporales por **MASE**. Haz clic en cualquier encabezado para reordenar; mlflow conoce el sentido de cada métrica. La fila **Línea base** te da la referencia que hay que superar.
+1. Abre una ejecución terminada y ve a la pestaña **Ranking**. En **Todos los modelos** encontrarás una columna por métrica y el título que indica la métrica de ordenación, por ejemplo `ordenados por Exactitud`.
+2. Cuando no se eligió métrica, mlflow ordena las ejecuciones de clasificación por **Exactitud**, las de regresión por **R2** y las de series temporales por **MASE**. Haz clic en un encabezado para reordenar; mlflow conoce el sentido de cada métrica.
+3. Lee la fila **Línea base** como la puntuación que hay que superar.
+4. Selecciona **Ver detalles** de un candidato. En su pestaña **Resumen** la métrica principal aparece marcada y dice si menor o mayor es mejor.
+5. Abre la pestaña **Gráficos**. En **Diagnósticos** y **Curvas**, lee la **Matriz de confusión**, la **Curva ROC**, **Precisión–Exhaustividad** y el **Barrido de umbral**: muestran lo que un solo número esconde.
+6. Si perder un caso positivo es caro, pon **Métrica a optimizar** en **Sensibilidad** al ajustar un modelo, algo que haces en el paso siguiente a la clasificación.
 
-Después, abre **Ver detalles** de un candidato y usa la pestaña **Gráficos**: **Matriz de confusión**, **Curva ROC**, **Precisión–Exhaustividad** y **Barrido de umbral** muestran lo que ocultan los números. Si perder un caso positivo es caro, también puedes poner **Métrica a optimizar** en **Recall** al ajustar un modelo, algo que harás en el siguiente paso.
+</Steps>
 
 ## Errores comunes
 
-- Fiarse de la exactitud con datos desbalanceados. Prefiere F1, MCC, AUC o recall para la clase que te importa.
-- Elegir una métrica después de ver cuál favorece a tu modelo preferido. Decide la métrica antes de entrenar.
-- Leer una diferencia mínima como una victoria. Las diferencias menores que la variación entre particiones son empates.
-- Ignorar la línea base, el tiempo de entrenamiento y el tamaño del modelo al ordenar candidatos.
-- Confundir una métrica de ordenación (AUC) con un umbral de decisión. El AUC no dice dónde cortar la probabilidad para actuar.
+- Fiarse de la exactitud con datos desbalanceados. Mira la **Matriz de confusión** para ver las clases que hay detrás.
+- Elegir la métrica después de ver cuál favorece a tu modelo preferido. Decide antes de entrenar.
+- Leer una diferencia mínima como una victoria. La pestaña **Comparar** marca esas diferencias como **empate**.
+- Ignorar el **Tiempo de entrenamiento** y el **Tamaño del modelo** cuando dos candidatos puntúan igual.
+- Confundir una métrica de ordenación (AUC) con un umbral de decisión. En el **Barrido de umbral** ves qué hace un punto de corte.
+
+## Como científico de datos
+
+Escribe la métrica y el coste de cada tipo de error antes de la primera ejecución, y da siempre la métrica junto a la línea base. Cuando compartas un resultado de mlflow, deja visible el título de ordenación: quien lee "mejor modelo" sin "ordenados por" no puede juzgarlo.
 
 Para profundizar, lee [Métricas de clasificación](/evaluation/classification-metrics/), [Curvas de precisión-exhaustividad](/evaluation/precision-recall-curves/) y [ROC y AUC](/evaluation/roc-auc/).

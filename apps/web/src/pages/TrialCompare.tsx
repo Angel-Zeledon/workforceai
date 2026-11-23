@@ -12,7 +12,7 @@
  * "spot the difference" surface, nothing more.
  */
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -69,7 +69,17 @@ export function TrialComparePanel({ data }: { data: RunResultsData }) {
   });
 
   const task = (trialA.data?.task ?? trialB.data?.task ?? null) as TaskType | null;
-  const [view, setView] = useState<View>('metrics');
+  // In the URL like the pair: leaving and coming back shows the same comparison.
+  const view = params.get('view');
+  const setView = (v: View) =>
+    setParams(
+      (prev) => {
+        const nextParams = new URLSearchParams(prev);
+        nextParams.set('view', v);
+        return nextParams;
+      },
+      { replace: true },
+    );
   const labelOf = (id: string, modelId: string | undefined): string => {
     const row = ranked.find((x) => x.id === id);
     return row ? nameOf(row) : (modelId ?? '');
@@ -121,7 +131,7 @@ export function TrialComparePanel({ data }: { data: RunResultsData }) {
       ? [{ value: 'diagnostics' as const, label: t('trialCompare.diagnostics') }]
       : []),
   ];
-  const activeView = views.some((c) => c.value === view) ? view : views[0]!.value;
+  const activeView: View = views.find((c) => c.value === view)?.value ?? views[0]!.value;
   const loadError = trialA.error || trialB.error;
 
   return (

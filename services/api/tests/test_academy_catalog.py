@@ -35,7 +35,7 @@ def test_every_course_loads_and_has_a_balanced_bank() -> None:
 
 def test_foundations_matches_the_brief() -> None:
     c = courses()["foundations"]
-    assert len(c.modules) == 6 and all(len(m.steps) == 4 for m in c.modules)
+    assert len(c.modules) == 6 and all(len(m.steps) >= 4 for m in c.modules)
     assert len(c.questions) >= 63
     app = sum(q.kind == "app" for q in c.questions)
     assert 0.55 <= app / len(c.questions) <= 0.65

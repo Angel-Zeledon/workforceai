@@ -181,6 +181,18 @@ describe('pipeline editor history', () => {
     expect(await screen.findByText(/No steps yet/)).toBeInTheDocument();
   });
 
+  it('the version picker asks about unsaved edits, even onto a version this tab saved over', async () => {
+    const id = `a${next}`;
+    const { user } = open(id);
+    await chooseOn(user, 'age', /^Standardise/);
+    await user.click(screen.getByRole('button', { name: 'Save version' }));
+    await waitFor(() => expect(where()).toBe(`${id}-saved`));
+    await chooseOn(user, 'fare', /^Logarithm/);
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Version' }), id);
+    expect(await screen.findByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument();
+    expect(where()).toBe(`${id}-saved`);
+  });
+
   it('a step edited in one version never ends in another', async () => {
     const b = `b${next}`;
     const { user, qc } = open(b);
