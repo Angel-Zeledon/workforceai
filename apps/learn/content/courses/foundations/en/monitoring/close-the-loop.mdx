@@ -8,30 +8,43 @@ app:
   demo: true
 theory: ["mlops/retraining", "mlops/reproducibility", "responsible-ml/model-documentation"]
 docs: ["monitoring/retraining", "guides/models/registry"]
+checkpoint: "You should see the Lineage tab of your registered churn model with the chain from data to run to model version, and be able to say where the model came from in under a minute."
 ---
+
+In this step you check that your deployed churn model is maintainable: you trace where it came from in mlflow and review the retraining policy it would follow. It matters because a model is never finished at deployment. The cycle is data, training, deployment, monitoring and back to data, and an incident is a bad moment to improvise how the last step feeds the first.
 
 ## The idea
 
-A model is not finished when it is deployed. The full cycle is data, training, deployment, monitoring, and then back to data. Closing the loop means deciding in advance how the last step feeds the first, so that a decision is never improvised during an incident.
+**A retraining policy** answers four questions. What triggers a retrain: a calendar, a drift alert or a drop in a measured outcome? What data does it use: the latest dataset version, with the labels that have arrived? What must the new model prove: a better primary metric by a stated margin, not merely a different one? And what happens if it does not: the current model stays and the reason is recorded. A schedule suits slowly changing data; for sudden change, retrain when an alert opens.
 
-**A retraining policy** answers four questions. What triggers a retrain: a calendar (weekly, monthly), a drift alert, or a drop in a measured outcome? What data does it use: the latest version of the dataset, with the labels that have arrived? What must the new model prove: a better primary metric by a stated margin, not merely a different one? And what happens if it does not: the current model stays, and the reason is recorded. Retraining on a schedule suits slowly changing data; for sudden change, retrain when an alert opens.
+**Reproducibility** means you can rebuild any past model and explain it. That needs the exact data version, pipeline version, parameters, random seed and artifact, all linked.
 
-**Reproducibility** means you can rebuild any past model and explain it. That needs the exact data version, the pipeline version, the parameters, the random seed and the resulting artifact, all linked. Without it, "why did the score drop?" cannot be answered.
+**Model documentation** is the short text that travels with a model: what it predicts, which data trained it, how it was evaluated, its known limits and its owner.
 
-**Model documentation** is the short text that travels with a model: what it predicts, what data it was trained on, how it was evaluated, known limits, and who owns it. It lets someone who was not in the room decide whether the model fits their use.
+## Step by step
 
-## How mlflow helps
+<Steps>
 
-The pieces are built in. A run keeps its pipeline version and a **Request snapshot** of every parameter on its **Log** tab. The registry stores immutable versions with a checksum, and **Models** > **Lineage** draws the graph from data source to dataset to run to model version to deployment, so you can ask which data trained a production model. Every candidate page has **Export model card**, which saves a Markdown summary of metrics, parameters and pipeline structure, and the run's **Model card** page collects the plots for sharing.
+1. Open the run you registered from. On its **Log** tab, find the **Request snapshot**: every parameter used, recorded with the run.
+2. Select **Models** in the sidebar, open your churn model and read **Versions**. Each version is immutable and carries a checksum.
+3. Select **View lineage** in the model's **...** menu, or open **Lineage**, and follow the chain from data source to dataset to run to model version to deployment. This answers "which data trained the model in production?".
+4. On the run, select **Model card** to see metrics and plots on one page. On a candidate page, **Export model card** saves a Markdown summary of metrics, parameters and pipeline structure to share.
+5. Open your deployment, select **Monitor** and read the **Scheduled retraining** card again: **Frequency**, **Primary metric**, **Required improvement**, **Decision log**. Write down in one line what your policy would be.
+6. To refresh the model by hand, you have two routes. In the **Scheduled retraining** card, **Run now** (enabled once you have saved an enabled schedule) opens **Retrain now**; **Start retrain** trains a new model and replaces the deployed one only if it beats it by the configured margin, and the **Decision log** records why. Only workspace admins can save these settings or run a retrain. Or open the pipeline once its dataset has a new version and train again from **Review & run**: you get a new run to compare, register and deploy yourself.
 
-For the retraining policy, the **Scheduled retraining** card on a deployment's **Monitor** tab holds the schedule, the **Primary metric** and the **Required improvement**, while the **Decision log** records each outcome. These settings are blocked in the demo, but the **Lineage** tab and the model card are not, so open them for your registered churn model and check that you could answer "where did this come from?" in under a minute.
+</Steps>
+
+<Note>
+The demo blocks saving retraining and drift settings and creating alert rules ("Scheduled and automatic jobs are not available in the demo."), but **Lineage** and the model card work. Use them on your registered churn model.
+</Note>
 
 ## Common mistakes
 
-- Retraining on a timer with no margin, so a noisy "improvement" replaces a good model.
-- Retraining without fresh labels, so the new model learns from the same stale picture.
-- Keeping the model but losing the data version or pipeline version behind it.
-- Writing documentation once at launch and never updating it when the model changes.
-- Forgetting an owner. An unowned alert is an ignored alert.
+- Retraining on a timer with no margin, so a noisy "improvement" replaces a good model. When the guard works, the **Decision log** says the improvement "does not reach the required margin".
+- Retraining without fresh labels: the new model learns from the same stale picture.
+- Keeping the model but losing the data or pipeline version behind it. **Lineage** exposes any gap.
+- Writing documentation once and never updating it when the model changes.
 
-To finish, read [Retraining](/mlops/retraining/), [Reproducibility](/mlops/reproducibility/) and [Model documentation](/responsible-ml/model-documentation/).
+## As a data scientist
+
+Decide the policy while things are calm: trigger, data, margin and owner. Keep every model one click from its data and parameters, so "why did the score drop?" has an answer. An unowned alert is an ignored alert, so name a person for each deployment. To finish, read [Retraining](/mlops/retraining/), [Reproducibility](/mlops/reproducibility/) and [Model documentation](/responsible-ml/model-documentation/).

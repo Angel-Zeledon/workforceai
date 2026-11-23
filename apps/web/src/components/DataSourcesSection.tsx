@@ -24,6 +24,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatBytes, formatInteger } from '@/i18n/format';
+import { useProjectQuery } from '@/nav/useProjectQuery';
 
 export interface DataSourcesSectionProps {
   workspaceId: string;
@@ -33,6 +34,8 @@ const ROW_ACTION =
   'inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-ink-600 transition-colors hover:bg-ink-100 disabled:opacity-50 dark:text-ink-300 dark:hover:bg-ink-800';
 
 export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
+  // Inside a project: its datasets keep the project (and its flow bar).
+  const projectQuery = useProjectQuery();
   const qc = useQueryClient();
   const { t } = useTranslation('data');
   const kindLabel = useKindLabel();
@@ -181,7 +184,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
                 </button>
                 <div className="flex shrink-0 items-center gap-1">
                   <Link
-                    to={`/workspaces/${workspaceId}/datasets/${d.id}/profile`}
+                    to={`/workspaces/${workspaceId}/datasets/${d.id}/profile${projectQuery}`}
                     className={ROW_ACTION}
                     title={t('sources.exploreHint')}
                   >
@@ -189,7 +192,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
                     {t('sources.explore')}
                   </Link>
                   <Link
-                    to={`/workspaces/${workspaceId}/datasets/${d.id}`}
+                    to={`/workspaces/${workspaceId}/datasets/${d.id}${projectQuery}`}
                     className={ROW_ACTION}
                     title={t('sources.versionsHint')}
                   >

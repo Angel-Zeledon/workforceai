@@ -1,0 +1,51 @@
+---
+sourceHash: "e54279c16956"
+title: "Predicción por lotes"
+description: "Puntúa un archivo entero con tu modelo desplegado y descarga el resultado."
+kind: app
+minutes: 7
+app:
+  section: deployments
+  demo: true
+theory: ["mlops/deployment"]
+docs: ["guides/deployments/batch-predictions", "guides/deployments/deploy-and-test"]
+checkpoint: "Deberías ver un trabajo por lotes con el estado Listo, un archivo descargado con una columna prediction y una columna de probabilidad por clase, y el trabajo en Trabajos recientes."
+---
+
+En este paso puntuarás un archivo entero con tu modelo desplegado y descargarás el resultado. Importa porque la mayoría de los usos de negocio de un modelo son listas, no llamadas sueltas: clientes a contactar esta semana, pedidos a revisar, piezas a inspeccionar.
+
+## La idea
+
+La predicción por lotes toma un archivo con una fila por registro, deja que el modelo desplegado añada sus predicciones como columnas nuevas y te devuelve el mismo archivo en el mismo formato. Se ejecuta como un trabajo en segundo plano, así que puedes salir de la página y volver a él en **Trabajos recientes**. Es la herramienta adecuada cuando nadie espera la respuesta; usa **Probar una predicción** o el endpoint REST cuando una aplicación la necesita ya.
+
+El modelo solo lee las columnas con las que se entrenó. Cualquier otra cosa de tu archivo, como un ID o un nombre, es una columna adicional. Por defecto **Ignorar columnas adicionales** está activada: las adicionales se conservan en el archivo de resultados pero nunca se envían al modelo, y el trabajo las enumera al terminar.
+
+## Paso a paso
+
+<Steps>
+
+1. Selecciona **Despliegues**, abre tu endpoint y selecciona la pestaña **Probar**. Debajo de **Probar una predicción** está **Predicción por lotes**. El despliegue debe estar activo; si no, el panel dice "Este despliegue no está activo, así que no puede hacer predicciones."
+2. Lee "Tu archivo necesita estas N columnas". Selecciona **Plantilla CSV** para descargar un archivo con solo la cabecera y exactamente esas columnas. La columna objetivo no hace falta.
+3. Rellena algunas filas. Añade una columna que el modelo no use, por ejemplo `customer_id`.
+4. Suelta el archivo en el área o selecciona **búscalo**. Se aceptan CSV, Excel (.xlsx) y Parquet; **Quitar archivo** te deja elegir otro.
+5. Deja marcada **Ignorar columnas adicionales** y selecciona **Ejecutar predicción por lotes**. El progreso muestra **Subir archivo**, **Predecir** y **Descargar**, y el trabajo pasa de **Esperando para empezar** a **Prediciendo** y a **Listo**.
+6. Cuando diga **Predicciones listas** y cuántas filas se predijeron, lee el aviso con las columnas ignoradas y selecciona **Descargar resultado**.
+7. Abre el archivo. Contiene tus columnas originales, incluida la ignorada, más una columna `prediction` y una columna `probability_<class>` por clase.
+8. Desmarca **Ignorar columnas adicionales**, selecciona **Predecir otro archivo** y ejecuta el mismo archivo. Se rechaza con "Las columnas del archivo no coinciden con el modelo" y una lista de **Columnas adicionales**.
+
+</Steps>
+
+<Note>
+Necesitas rol de editor en el espacio de trabajo para iniciar un trabajo por lotes. Cualquier miembro puede ver **Trabajos recientes** y descargar resultados.
+</Note>
+
+## Errores comunes
+
+- Faltan columnas. El fallo enumera las columnas de **Faltan columnas**, que debes añadir; compáralas con la **Plantilla CSV**.
+- Columnas adicionales con la opción desactivada. El mensaje ofrece **Volver a ejecutar ignorando las columnas adicionales** o **Subir otro archivo**.
+- Un valor de tipo equivocado, como texto donde se espera un número. El panel dice que el modelo no pudo predecir con este archivo; abre **Detalles técnicos** para ver el mensaje exacto.
+- Un archivo no admitido o vacío. La app avisa antes de empezar el trabajo.
+
+## Como científico de datos
+
+Puntúa un lote igual que entrenaste: con las mismas definiciones de columnas y la misma lógica de periodo. Conserva en el archivo la columna de ID, porque es con lo que unirás las predicciones a tus datos. Los archivos por lotes no se registran para la deriva, así que sigue enviando una muestra de tráfico real al endpoint si quieres que el monitor vea cómo es la producción.

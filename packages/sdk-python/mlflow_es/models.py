@@ -244,6 +244,8 @@ class BatchJob(_Model):
     error: str | None = None
     n_rows: int | None = None
     output_filename: str | None = None
+    #: Extra input columns kept in the output but not used by the model.
+    ignored_columns: list[str] = field(default_factory=list)
     created_at: str | None = None
     finished_at: str | None = None
 

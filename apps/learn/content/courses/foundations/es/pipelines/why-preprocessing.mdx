@@ -1,5 +1,5 @@
 ---
-sourceHash: "0c52c1b19b7b"
+sourceHash: "25bb32ad1dc2"
 title: "Por qué importa el preprocesamiento"
 description: "Qué hacen la codificación, el escalado y la imputación, y por qué se ajustan solo con filas de entrenamiento."
 kind: concept
@@ -11,33 +11,46 @@ theory: ["features/scaling", "features/encoding", "features/imputation", "featur
 docs: ["modeling/preprocessing", "concepts/pipelines"]
 ---
 
+En este paso aprendes qué hace cada tipo de preprocesamiento y lo localizas en el editor que ya usaste. Importa porque saber por qué existe un paso te permite decidir qué necesita cada columna, en vez de aplicarlo todo.
+
 ## La idea
 
-Los datos sin procesar rara vez están en la forma que un algoritmo puede usar. El preprocesamiento es el conjunto de transformaciones que cierra esa brecha, y tres familias cubren la mayoría de las necesidades.
+Los datos en bruto rara vez tienen la forma que un algoritmo puede usar. Tres familias cubren casi todo.
 
-**La imputación** rellena los valores faltantes, por ejemplo con la mediana de una columna o con la categoría más frecuente. Sin ella, muchos algoritmos se detienen con un error o descartan filas en silencio.
+**Imputación**: rellena valores faltantes, por ejemplo con la mediana o la categoría más frecuente. En la app son las operaciones de **Rellenar vacíos**. Sin ella, muchos algoritmos se detienen o descartan filas sin avisar.
 
-**La codificación** convierte las categorías en números. La codificación one-hot crea una columna de 0/1 por categoría y sirve para columnas con pocas categorías. Otras codificaciones, como la de frecuencia o la codificación por objetivo, sirven para columnas con muchas categorías, pero requieren más cuidado, ya que la codificación por objetivo usa la respuesta para construir una variable.
+**Codificación**: convierte categorías en números. One-hot crea una columna 0/1 por categoría y sirve para pocas categorías. La codificación por objetivo sirve para muchas, pero usa la respuesta para construir una variable, así que exige cuidado. En el editor están en **Convertir categorías en números**.
 
-**El escalado** pone las columnas numéricas en rangos comparables. Un escalador estándar da a cada columna media cero y dispersión unitaria; un escalador robusto usa la mediana y se ve menos afectado por los valores atípicos. Los algoritmos basados en distancias o en gradiente, como los vecinos más cercanos y las redes neuronales, dependen de la escala. Los algoritmos basados en árboles, como los bosques y el boosting, no.
+**Escalado**: pone las columnas numéricas en rangos comparables. **Estandarizar** da media cero y dispersión unitaria; un escalador robusto usa la mediana y lo alteran menos los valores extremos. Los algoritmos basados en distancias o gradientes, como los vecinos más cercanos y las redes neuronales, dependen de la escala. Los basados en árboles, como bosques y boosting, no. Los encuentras en **Escalar números**.
 
-Hay una regla por encima de todas: cada paso que aprende de los datos, como una media, un valor de relleno o un conjunto de categorías, debe aprender solo de las filas de entrenamiento. Después, el mismo paso ajustado transforma las filas de hold-out y cualquier fila futura. Si aprende de todo, la información de la prueba se filtra al entrenamiento.
+Hay una regla por encima de todas: todo paso que aprende de los datos (una media, un valor de relleno, un conjunto de categorías) debe aprender solo de las filas de entrenamiento. Después, el mismo paso ya ajustado transforma las filas de validación y cualquier fila futura. Si aprende de todo, la información de prueba se filtra al entrenamiento.
 
-## Cómo te ayuda mlflow
+## Paso a paso
 
-En **Pipeline Studio**, la parte **Columnas** es una tabla con una fila por columna. **Elegir...** en una fila abre las transformaciones que encajan con el tipo de esa columna, agrupadas en **Rellenar vacíos**, **Convertir categorías en números**, **Escalar números**, **Cambiar la forma de los valores**, **Valores extremos**, **Fechas**, **Texto** y demás, y cada etiqueta muestra **Antes y después** sobre una muestra real. **Sugerencia:** en una fila propone un paso a partir del perfil de datos, con el motivo. **Pasos en orden** muestra toda la cadena, y **Revisar sin ejecutar** en **Revisar y ejecutar** la simula e informa de cuántas columnas llegan a los modelos.
+<Steps>
 
-Las columnas que ningún paso trata no detienen una ejecución: las categorías de texto se codifican de forma ordinal, las fechas se separan en año, mes, día y día de la semana, los booleanos pasan a 0 y 1, y las columnas vacías o de texto libre se descartan. Al predecir, los valores numéricos y booleanos faltantes se rellenan automáticamente con valores aprendidos con las filas de entrenamiento. Elegir tú los pasos sigue dándote el control. mlflow ajusta cada paso solo con filas de entrenamiento y guarda los pasos junto con el modelo, así que un endpoint desplegado aplica las mismas transformaciones a los valores sin procesar que le envíes. Compara el pipeline de churn de la demo: codificación one-hot para `department` y `salary`, y escalado estándar para las columnas numéricas.
+1. Abre el pipeline de churn preparado, parte **Columnas**. Pulsa la etiqueta de `department` y lee su **Antes y después**: las categorías pasan a columnas 0/1.
+2. Pulsa la etiqueta de una columna numérica y compara **Antes y después**: los valores se recentran y se reescalan.
+3. Busca **Sugerencia:** en una columna con celdas vacías y pulsa "?" para leer las cifras detrás de la regla.
+4. En **Pasos en orden**, comprueba que el relleno va antes del escalado.
+5. Abre **Revisar y ejecutar** y selecciona **Revisar sin ejecutar** para ver cuántas columnas llegan a los modelos.
+
+</Steps>
+
+Las columnas que ningún paso trata no detienen una ejecución: las categorías de texto se codifican de forma ordinal, las fechas se dividen en año, mes, día y día de la semana, los booleanos pasan a 0 y 1, y las columnas vacías o de texto libre se descartan. Al predecir, los valores numéricos y booleanos faltantes se rellenan con valores aprendidos en las filas de entrenamiento. Elegir tú los pasos te da control. mlflow guarda los pasos ya ajustados junto con el modelo, así que un endpoint desplegado los aplica a los valores sin procesar que le envías.
 
 ## Errores comunes
 
-- Escalar o imputar antes de dividir, de modo que las filas de prueba influyan en el entrenamiento.
-- Aplicar one-hot a una columna con cientos de categorías, lo que crea una tabla muy ancha.
-- Escalar para un modelo basado en árboles y esperar una mejora; rara vez cambia algo.
-- Rellenar cada valor faltante con la media cuando la columna está sesgada; la mediana suele ser más segura.
-- Codificar una columna ID. No tiene patrón y invita a memorizar.
-- Poner los pasos en el orden equivocado, como escalar antes de imputar.
+- Codificar con one-hot una columna con cientos de categorías: la tabla se vuelve muy ancha. Mira antes los valores de la columna en la tabla.
+- Escalar para un modelo basado en árboles esperando una mejora; casi nunca cambia nada.
+- Rellenar con la media una columna asimétrica; la mediana suele ser más segura.
+- Codificar una columna de identificadores. No tiene ningún patrón e invita a memorizar.
+- Poner los pasos en mal orden. La comprobación avisa "El paso N ya reemplazó..." con un enlace **Abrir el paso N**.
 
-## Adónde ir después
+## Como científico de datos
 
-Para el razonamiento detrás de cada familia, lee [Escalado](/features/scaling/), [Codificación](/features/encoding/), [Imputación](/features/imputation/) y [Transformaciones](/features/transformations/).
+Preparar con todo el conjunto de datos es la filtración silenciosa más común: la puntuación sale mejor en el cuaderno y peor en producción. Hacerlo como pasos del pipeline elimina el problema. Empieza con una preparación simple y una línea base que superar; añade complejidad solo cuando **Antes y después** y la clasificación lo justifiquen.
+
+## Para seguir
+
+Para el razonamiento de cada familia, lee [Escalado](/features/scaling/), [Codificación](/features/encoding/), [Imputación](/features/imputation/) y [Transformaciones](/features/transformations/).

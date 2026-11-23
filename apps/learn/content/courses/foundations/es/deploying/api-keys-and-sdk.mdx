@@ -1,0 +1,62 @@
+---
+sourceHash: "8af699e0cf29"
+title: "Claves de API y SDK"
+description: "Haz que tu propio código llame al modelo: crea una clave de API solo de predicción, lee los fragmentos del endpoint y usa el SDK de Python."
+kind: app
+minutes: 8
+app:
+  section: deployments
+  demo: true
+theory: ["mlops/deployment"]
+docs: ["api/api-keys", "sdk/python"]
+checkpoint: "Deberías ver una clave en Tus claves con el estado activa y el alcance predict (en una cuenta completa), y en la pestaña Resumen una tarjeta Usar este endpoint con código para curl, Python y JavaScript."
+---
+
+En este paso verás cómo llama a tu modelo el código, no una persona: con una clave de API, el endpoint REST y el SDK de Python. Importa porque el valor de un modelo desplegado llega a través de los sistemas que lo usan, y esos sistemas necesitan una credencial estrecha, revocable y que nunca se comparte.
+
+## La idea
+
+Una persona inicia sesión; un script, un trabajo de CI o un servicio usa una clave de API. La clave actúa como tú, con tus roles, y un alcance puede hacer que pueda menos. El alcance **predict (llamar a modelos desplegados)** solo puede llamar a endpoints y trabajos por lotes, y nada más: es la elección correcta para cualquier servicio que solo consume un modelo. Las claves empiezan por `pck_`, se muestran una sola vez al crearlas (solo se guarda un hash), pueden vencer y se pueden revocar en cualquier momento.
+
+La tarjeta **Usar este endpoint**, en la pestaña **Resumen** de un despliegue, muestra el método, la URL, cómo autenticarse según el modo de acceso y fragmentos en curl, Python y JavaScript construidos con las columnas reales de tu modelo.
+
+<Warning>
+Las cuentas demo no pueden crear claves de API. Lee los pasos en la demo y hazlos en una cuenta completa.
+</Warning>
+
+## Paso a paso
+
+<Steps>
+
+1. Abre el menú de usuario, abajo en la barra lateral (**Cuenta**), y selecciona **Claves de API**.
+2. En **Nueva clave de API**, escribe un **Nombre** como `churn-scoring-service`, opcionalmente **Vence en (días)**, y elige el alcance **predict (llamar a modelos desplegados)**. Si no marcas ningún alcance, la clave tiene el acceso por defecto (read, write y predict), así que elige **predict** para un servicio que solo puntúa.
+3. Selecciona **Crear clave**. La tarjeta **Clave de API creada: cópiala ahora** muestra la clave una sola vez. Cópiala en tu gestor de secretos y selecciona **Ya la guardé**.
+4. En **Tus claves**, comprueba el **Prefijo**, el estado y **Último uso**. Selecciona **Revocar** para desactivar una clave que ya no necesitas; no se puede deshacer.
+5. Abre tu despliegue, luego **Resumen** y **Usar este endpoint**. La tarjeta también ofrece **Crear clave de API con permiso predict**, que crea una y la incluye en los fragmentos.
+6. Elige **curl**, **Python** o **JavaScript** y lee el fragmento. La clave viaja en la cabecera `X-API-Key` y el cuerpo es `{"rows": [{...}]}`.
+7. Para usar el SDK de Python, ejecuta `pip install mlflow-es` y usa el ejemplo de abajo.
+
+</Steps>
+
+```python
+from mlflow_es import Client
+
+client = Client(api_key="pck_...")   # en código real, léela de una variable de entorno
+pred = client.deployments.predict("churn-demo", {"tenure": 3, "plan": "basic"})
+print(pred.values)
+
+job = client.deployments.batch_predict("churn-demo", "to_score.csv")
+job = client.deployments.wait_batch(job.id)
+client.deployments.download_batch(job.id, "scored.csv")
+```
+
+## Errores comunes
+
+- Pegar la clave en el código, en un repositorio o en un chat. Si se filtra, revócala y crea otra.
+- Dar a un servicio una clave demasiado amplia. Un alcance incorrecto devuelve 403; una clave ausente o no válida devuelve 401.
+- Perder la clave al cerrar la tarjeta. No se puede volver a mostrar; crea una nueva.
+- Llamar desde fuera de la app a un endpoint en modo espacio de trabajo. Cambia el despliegue al modo clave de API en una cuenta completa.
+
+## Como científico de datos
+
+Crea una clave por consumidor y ponle el nombre de ese consumidor: así ves en **Último uso** quién depende del modelo y puedes revocar una sin romper las demás. Pon fecha de vencimiento a las claves de experimentos. Trata el contrato del endpoint (nombres y tipos de columnas) como una API: cambiarlo rompe a quienes llaman aunque el modelo mejore.
