@@ -57,7 +57,7 @@ def test_api_key_and_jwt_forwarded_per_request(mcp_http):
 
     resp = _call(mcp_http, "pck_alice", "list_projects", {})
     assert resp.status_code == 200
-    assert resp.json()["result"]["structuredContent"] == {"workspaces": []}
+    assert resp.json()["result"]["structuredContent"]["workspaces"] == []
     first = route.calls.last.request.headers
     assert first["x-api-key"] == "pck_alice" and "authorization" not in first
 
