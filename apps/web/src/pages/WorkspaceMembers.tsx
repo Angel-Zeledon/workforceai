@@ -145,7 +145,7 @@ export function WorkspaceMembers() {
             onSubmit={(e) => {
               e.preventDefault();
               setInvited(null);
-              if (inviteEmail.trim()) invite.mutate();
+              if (inviteEmail.trim() && !invite.isPending) invite.mutate();
             }}
             className="flex flex-wrap items-end gap-3"
           >

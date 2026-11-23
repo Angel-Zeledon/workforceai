@@ -31,6 +31,7 @@ import { Dialog } from '@/components/Dialog';
 import { llmSettingsKey, useLlmSettings } from '@/hooks/useLlmSettings';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatInteger, formatRelativeTime } from '@/i18n/format';
+import { llmFixKind } from '@/pages/llmTestHint';
 import { HelpLabel } from '@/components/workspace/HelpLabel';
 
 type ProviderChoice = {
@@ -242,7 +243,19 @@ export function LLMSettings() {
                     provider: test.data.provider,
                     model: test.data.model_name,
                   })
-                : (test.data.error ?? t('llmSettings.testFailed'))}
+                : (
+                    <>
+                      <span>{t(`llmSettings.testFix.${llmFixKind(test.data.error)}`)}</span>
+                      {test.data.error && (
+                        <details className="mt-1 text-xs">
+                          <summary className="cursor-pointer">{t('app.crash.details', { ns: 'common' })}</summary>
+                          <pre data-i18n-ignore className="mt-1 whitespace-pre-wrap break-words font-mono">
+                            {test.data.error}
+                          </pre>
+                        </details>
+                      )}
+                    </>
+                  )}
             </div>
           )}
           {test.error && (
@@ -253,7 +266,7 @@ export function LLMSettings() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (canSave) save.mutate();
+            if (canSave && !save.isPending) save.mutate();
           }}
           className="card space-y-5"
         >

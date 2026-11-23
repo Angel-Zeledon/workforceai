@@ -105,5 +105,25 @@
   "demoAccount": {
     "title": "Cuenta de demostración",
     "body": "Una cuenta temporal con datos de ejemplo para probar el producto. Caduca, y puedes crear una cuenta real cuando quieras."
+  },
+  "quotaDatasets": {
+    "title": "Límite de conjuntos de datos",
+    "body": "Cuántos conjuntos de datos puede guardar este espacio con tu plan. Al llegar al límite no puedes añadir otro hasta borrar uno o ampliar el plan."
+  },
+  "quotaStorage": {
+    "title": "Límite de almacenamiento",
+    "body": "Espacio total para tus archivos de datos y modelos guardados. Al llegar al límite se rechazan subidas y resultados nuevos hasta que liberes espacio o amplíes el plan."
+  },
+  "quotaTrials": {
+    "title": "Pruebas simultáneas",
+    "body": "Cuántos entrenamientos de modelos pueden correr a la vez. Los demás esperan en cola y empiezan cuando se libera un hueco."
+  },
+  "quotaMembers": {
+    "title": "Límite de miembros",
+    "body": "Cuántas personas pueden pertenecer a este espacio con tu plan. Al llegar al límite no puedes añadir a otra hasta que alguien salga o amplíes el plan."
+  },
+  "flowSteps": {
+    "title": "Pasos del proyecto",
+    "body": "El orden habitual de trabajo en un proyecto: datos, experimento, resultados y despliegue. Puedes abrir cualquier paso cuando quieras. Una marca significa que ese paso ya tiene trabajo."
   }
 }

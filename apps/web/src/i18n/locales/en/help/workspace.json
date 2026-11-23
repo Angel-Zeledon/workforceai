@@ -105,5 +105,25 @@
   "demoAccount": {
     "title": "Demo account",
     "body": "A temporary account with sample data so you can try the product. It expires, and you can create a real account any time."
+  },
+  "quotaDatasets": {
+    "title": "Datasets limit",
+    "body": "How many datasets this workspace can hold on your plan. At the limit you can't add another until you delete one or upgrade."
+  },
+  "quotaStorage": {
+    "title": "Storage limit",
+    "body": "Total space for your data files and saved models. At the limit, new uploads and training results are refused until you free space or upgrade."
+  },
+  "quotaTrials": {
+    "title": "Concurrent trials",
+    "body": "How many model trainings can run at the same time. Extra ones wait in line and start when a slot frees up."
+  },
+  "quotaMembers": {
+    "title": "Members limit",
+    "body": "How many people can belong to this workspace on your plan. At the limit you can't add another until someone leaves or you upgrade."
+  },
+  "flowSteps": {
+    "title": "Project steps",
+    "body": "The usual order of work in a project: data, experiment, results, deployment. You can open any step at any time. A tick means that step already has work in it."
   }
 }

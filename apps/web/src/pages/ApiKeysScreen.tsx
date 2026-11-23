@@ -134,7 +134,7 @@ export function ApiKeysPanel() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (name.trim() && !noScopes) create.mutate();
+                if (name.trim() && !noScopes && !create.isPending) create.mutate();
               }}
               className="space-y-4"
             >

@@ -23,6 +23,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime, formatRelativeTime } from '@/i18n/format';
 import { HelpLabel } from '@/components/workspace/HelpLabel';
+import { HelpTip } from '@/components/ui/HelpTip';
 
 type NextStepKind = 'data' | 'train' | 'running' | 'fix' | 'compare';
 
@@ -104,6 +105,7 @@ export function WorkspaceDetail() {
     <div className="space-y-6">
       <PageHeader
         title={ws.data?.name ?? t('states.loading', { ns: 'common' })}
+        status={<HelpTip id="workspace.workspace" />}
         meta={ws.data?.description ? <span>{ws.data.description}</span> : undefined}
         primary={
           canWrite
@@ -293,7 +295,7 @@ function NewProjectDialog({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (name.trim()) create.mutate();
+          if (name.trim() && !create.isPending) create.mutate();
         }}
         className="space-y-4"
       >
