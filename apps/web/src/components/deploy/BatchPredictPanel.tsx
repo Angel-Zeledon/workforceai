@@ -85,7 +85,7 @@ export function BatchPredictPanel({
   const { t } = useTranslation('deploy');
   const qc = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
-  const [ignoreExtra, setIgnoreExtra] = useState(false);
+  const [ignoreExtra, setIgnoreExtra] = useState(true);
   const [uploadFraction, setUploadFraction] = useState<number | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -623,12 +623,27 @@ function DoneStep({ job, onReset }: { job: BatchJob; onReset: () => void }) {
           {errorMessage(download.error)}
         </p>
       )}
+      <IgnoredColumns columns={job.ignored_columns} />
       <Warnings warnings={job.warnings} />
       <div className="flex justify-end">
         <Button variant="secondary" icon={RotateCcw} onClick={onReset}>
           {t('batchPredict.another')}
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** Columns the model does not use: dropped from the prediction, kept in the result file. */
+function IgnoredColumns({ columns }: { columns?: string[] }) {
+  const { t } = useTranslation('deploy');
+  if (!columns || columns.length === 0) return null;
+  return (
+    <div className="space-y-1.5 rounded-lg border border-[#ececef] px-3 py-2.5 dark:border-ink-800">
+      <p className="text-[12.5px] text-ink-700 dark:text-ink-200">
+        {t('batchPredict.ignoredColumns', { count: columns.length })}
+      </p>
+      <ColumnChips columns={columns} />
     </div>
   );
 }

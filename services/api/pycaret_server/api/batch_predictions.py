@@ -59,6 +59,9 @@ def _serialise(b: BatchPrediction) -> dict:
         "output_filename": b.output_filename,
         "n_rows": b.n_rows,
         "options": dict(b.options or {}),
+        # Columns of the upload the model does not use (dropped from its input,
+        # kept in the output); same name as the online endpoint's field.
+        "ignored_columns": list((b.options or {}).get("ignored_columns") or []),
         "error": b.error,
         "error_details": b.error_details,
         "warnings": list(b.warnings or []),
@@ -141,15 +144,17 @@ async def create_batch_job(
     file: Annotated[UploadFile, File(...)],
     request: Request,
     response: Response,
-    ignore_extra_columns: bool = False,
+    ignore_extra_columns: bool | None = None,
     idempotency_key: Annotated[str | None, Header(alias=idempotency.HEADER)] = None,
 ) -> dict:
     """Upload a CSV / Excel / Parquet file and queue a batch prediction.
 
     The job validates the file's columns against the model's input schema:
-    missing columns always fail it; unexpected columns fail it too unless
-    ``ignore_extra_columns=true`` (they are then passed through to the
-    output untouched). Poll ``GET /batch-jobs/{id}``.
+    missing columns always fail it. Unexpected columns are ignored by default,
+    as the online endpoint does: they are not fed to the model, stay in the
+    output file untouched and are named in the job's ``ignored_columns``.
+    Send ``ignore_extra_columns=false`` explicitly to make them fail the job
+    instead (strict mode). Poll ``GET /batch-jobs/{id}``.
 
     An ``Idempotency-Key`` header makes retries safe: a repeat with the same
     key, deployment, file (name and SHA-256 of its contents) and options
@@ -157,6 +162,7 @@ async def create_batch_job(
     """
     d = _get_deployment(db, deployment_ref)
     require_workspace_writer(user, db, d.workspace_id)
+    ignore_extra_columns = True if ignore_extra_columns is None else ignore_extra_columns
     content_hash = (
         await _hash_upload(file, get_settings().batch_max_upload_bytes)
         if idempotency_key is not None

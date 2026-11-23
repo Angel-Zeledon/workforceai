@@ -82,6 +82,7 @@ import {
   formatNumber,
 } from '@/i18n/format';
 import { plotTitleKey } from './plotTitles';
+import { ensembleMetricKey, isLowerBetter, type ResultTrial } from './runResults.helpers';
 
 const ASCENDING_METRICS = new Set(['MAE', 'MSE', 'RMSE', 'RMSLE', 'MAPE', 'TT (Sec)']);
 
@@ -819,6 +820,7 @@ function OverviewTab({
           parentTrialIds={parentTrialIds}
           ownMetrics={metrics}
           kind={kind}
+          snapshot={snapshot}
         />
       )}
 
@@ -2414,12 +2416,14 @@ function EnsembleContributionSection({
   parentTrialIds,
   ownMetrics,
   kind,
+  snapshot,
 }: {
   runId: string;
   trialId: string;
   parentTrialIds: string[];
   ownMetrics: Record<string, number | string>;
   kind: string;
+  snapshot?: Record<string, unknown>;
 }) {
   const { t } = useTranslation('runs');
   // Plotly does not read Tailwind's `dark` class: pick zinc tones per theme.
@@ -2431,6 +2435,14 @@ function EnsembleContributionSection({
     staleTime: 30_000,
   });
 
+  const cardsTask = snapshot?.task as TaskType | undefined;
+  const metricCards = useQuery({
+    queryKey: ['describe', 'metrics', cardsTask],
+    queryFn: () => describeApi.metrics(cardsTask!),
+    enabled: !!cardsTask,
+    staleTime: 10 * 60 * 1000,
+  });
+
   const parents = useMemo(() => {
     const byId: Record<string, { id: string; model_id: string; metrics: Record<string, number | string> }> = {};
     for (const item of trialsList.data?.items ?? []) byId[item.id] = item;
@@ -2439,11 +2451,15 @@ function EnsembleContributionSection({
 
   if (parents.length === 0) return null;
 
-  // Use the first numeric metric on the ensemble as the comparison axis.
-  const metricKey = Object.entries(ownMetrics).find(
-    ([, v]) => typeof v === 'number',
-  )?.[0];
+  // Compare on the run's ranking metric (falls back to the first numeric one).
+  const metricKey = ensembleMetricKey({
+    ownMetrics,
+    trials: (trialsList.data?.items ?? []) as ResultTrial[],
+    task: snapshot?.task as string | undefined,
+    planParams: (snapshot?.plan_params as Record<string, unknown> | undefined) ?? null,
+  });
   if (!metricKey) return null;
+  const lowerBetter = isLowerBetter(metricKey, metricCards.data);
 
   const ownScore = ownMetrics[metricKey] as number;
   const rows = parents.map((p) => ({
@@ -2459,11 +2475,16 @@ function EnsembleContributionSection({
   });
 
   // Highlight the ensemble row + flag whether it beat the best base.
-  const bestBase = parents.reduce<number>((acc, p) => {
-    const v = p.metrics[metricKey];
-    return typeof v === 'number' && v > acc ? v : acc;
-  }, Number.NEGATIVE_INFINITY);
-  const winning = ownScore >= bestBase;
+  const bestBase = parents.reduce<number>(
+    (acc, p) => {
+      const v = p.metrics[metricKey];
+      if (typeof v !== 'number') return acc;
+      return lowerBetter ? Math.min(acc, v) : Math.max(acc, v);
+    },
+    lowerBetter ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY,
+  );
+  const winning = lowerBetter ? ownScore <= bestBase : ownScore >= bestBase;
+  const delta = Math.abs(ownScore - bestBase);
 
   const chartData: Plotly.Data[] = [
     {
@@ -2527,8 +2548,8 @@ function EnsembleContributionSection({
           }
         >
           {winning
-            ? t('trialDetail.beatBest', { delta: formatFixed(ownScore - bestBase, 4) })
-            : t('trialDetail.trailsBest', { delta: formatFixed(bestBase - ownScore, 4) })}
+            ? t('trialDetail.beatBest', { delta: formatFixed(delta, 4) })
+            : t('trialDetail.trailsBest', { delta: formatFixed(delta, 4) })}
         </span>
       </div>
       <div className="card p-3">
@@ -2547,6 +2568,9 @@ function EnsembleContributionSection({
             useResizeHandler
           />
         </ChartTextAlternative>
+        <p className="mt-2 text-[11.5px] text-ink-500 dark:text-ink-400">
+          {lowerBetter ? t('trialDetail.lowerIsBetter') : t('trialDetail.higherIsBetter')}
+        </p>
       </div>
     </section>
   );

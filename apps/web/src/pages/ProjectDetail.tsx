@@ -4,8 +4,7 @@
  * Layout (navigation spec 2.6):
  *   - PageHeader v2: the next workflow step is the one primary action;
  *     Notebooks, Analyses and Members live in the Tools overflow menu.
- *   - FlowStepper (data -> pipeline -> train -> compare -> deploy ->
- *     monitor) whose states come from real API counts.
+ *   - The next workflow step (the project flow bar itself lives in Layout).
  *   - Recent runs and recent pipelines cards.
  *
  * Experiments, Data and Members are no longer tabs: runs have their own
@@ -30,8 +29,7 @@ import {
 import { errorMessage } from '@/api/client';
 import type { Run } from '@/api/types';
 import { Dialog } from '@/components/Dialog';
-import { FlowStepper } from '@/components/FlowStepper';
-import { deriveFlow, type FlowStepKey } from '@/components/flowSteps';
+import { deriveFlow } from '@/components/flowSteps';
 import { ProjectMembersSection } from '@/components/ProjectMembersSection';
 import { RenameDialog } from '@/components/RenameDialog';
 import { ResourceLoadError } from '@/components/ResourceLoadError';
@@ -189,14 +187,6 @@ export function ProjectDetail() {
   }, [ready, allRuns, deployments.data, dataSources.data, specs.data, experiments.data]);
 
   const trainHref = model?.latestSpec ? `${studioHref}/${model.latestSpec.id}` : studioHref;
-  const hrefs: Partial<Record<FlowStepKey, string>> = {
-    data: dataHref,
-    pipeline: studioHref,
-    train: trainHref,
-    compare: model?.bestRun ? `/runs/${model.bestRun.id}?tab=leaderboard` : undefined,
-    deploy: model?.bestRun ? `/runs/${model.bestRun.id}?tab=leaderboard` : undefined,
-    monitor: model?.deployment ? `/deployments/${model.deployment.id}` : undefined,
-  };
 
   /** The next step as the page's one primary action (hidden when it needs edit rights we lack). */
   let primary: HeaderAction | undefined;
@@ -313,7 +303,6 @@ export function ProjectDetail() {
         <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
       ) : (
         <>
-          <FlowStepper steps={model.flow.steps} hrefs={hrefs} />
           {model.flow.next ? (
             <p className="text-[12.5px] text-ink-500">
               {t('flow.nextStep')}{' '}

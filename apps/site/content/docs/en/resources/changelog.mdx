@@ -12,7 +12,9 @@ This page lists what changed in mlflow, newest first. Each entry says what is ne
 
 ### Breaking changes
 
-- **Drift alert webhooks are sent once per incident.** The `drift.alert` webhook is now sent when a feature's drift first goes above its threshold and opens an alert. It is no longer sent after every check, and it is not repeated while the alert stays open. The payload keeps its earlier fields and adds the alert id, the threshold, the highest PSI and the list of features over their threshold. If your integration counted on one message per check, change it. See [Webhooks](/docs/api/webhooks/).
+- **Batch predictions ignore extra columns by default.** A file with columns the model does not use no longer fails: they are left out of the model's input, kept in the result file and listed in the job's `ignored_columns`, as the online endpoint does. To keep the old strict behavior, send `ignore_extra_columns=false`. An idempotency key reused from before this change may no longer match, because the default option value changed.
+
+- **Drift alert webhooks are sent once per incident.** The `drift.alert` webhook is now sent when a feature's drift first reaches or goes above its threshold and opens an alert. It is no longer sent after every check, and it is not repeated while the alert stays open. The payload keeps its earlier fields and adds the alert id, the threshold, the highest PSI and the list of features over their threshold. If your integration counted on one message per check, change it. See [Webhooks](/docs/api/webhooks/).
 - **API keys without scopes cannot use the administration endpoints.** A key created without scopes still has `read`, `write` and `predict`. The endpoints under `/admin` (users, backup and restore, queues, workers, audit logs) now need a key created with the `admin` scope. See [API keys and scopes](/docs/api/api-keys/).
 
 ### New

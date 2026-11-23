@@ -130,7 +130,7 @@ export function RunLeaderboard({
 }) {
   const { t } = useTranslation('runs');
   const navigate = useNavigate();
-  const { runId, run, trials, snap, task, cards, nameOf, items, metricKeys, primary, byServerRank, best, ranked } =
+  const { runId, run, trials, snap, task, cards, nameOf, items, metricKeys, primary, engineMetric, byServerRank, best, ranked } =
     data;
   // Engine metric names ("Prec.", "TT (Sec)") in the interface language; unknown ones show as sent.
   const metricName = (k: string) =>
@@ -340,7 +340,9 @@ export function RunLeaderboard({
                 {primary
                   ? ` · ${t('runResults.rankedBy', { metric: primary })}`
                   : byServerRank
-                    ? ` · ${t('runResults.rankedByEngine')}`
+                    ? engineMetric
+                      ? ` · ${t('runResults.rankedBy', { metric: metricName(engineMetric) })}`
+                      : ` · ${t('runResults.rankedByEngine')}`
                     : ''}
               </span>
             </>

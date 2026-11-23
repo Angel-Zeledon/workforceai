@@ -13,7 +13,9 @@ Esta página enumera lo que cambió en mlflow, de lo más reciente a lo más ant
 
 ### Cambios incompatibles
 
-- **Los webhooks de alerta de deriva se envían una vez por incidente.** El webhook `drift.alert` ahora se envía cuando la deriva de una variable supera por primera vez su umbral y abre una alerta. Ya no se envía después de cada comprobación, y no se repite mientras la alerta sigue abierta. El cuerpo conserva sus campos anteriores y agrega el id de la alerta, el umbral, el PSI más alto y la lista de variables que superan su umbral. Si tu integración contaba con un mensaje por cada comprobación, cámbiala. Consulta [Webhooks](/docs/api/webhooks/).
+- **Las predicciones por lotes ignoran las columnas extra por defecto.** Un archivo con columnas que el modelo no usa ya no falla: quedan fuera de la entrada del modelo, se conservan en el archivo de resultados y se listan en `ignored_columns` del trabajo, igual que en el endpoint en línea. Para mantener el comportamiento estricto anterior, envía `ignore_extra_columns=false`. Una clave de idempotencia anterior a este cambio puede dejar de coincidir, porque cambió el valor por defecto de la opción.
+
+- **Los webhooks de alerta de deriva se envían una vez por incidente.** El webhook `drift.alert` ahora se envía cuando la deriva de una variable alcanza o supera por primera vez su umbral y abre una alerta. Ya no se envía después de cada comprobación, y no se repite mientras la alerta sigue abierta. El cuerpo conserva sus campos anteriores y agrega el id de la alerta, el umbral, el PSI más alto y la lista de variables que superan su umbral. Si tu integración contaba con un mensaje por cada comprobación, cámbiala. Consulta [Webhooks](/docs/api/webhooks/).
 - **Las claves de API sin alcances no pueden usar los endpoints de administración.** Una clave creada sin alcances mantiene `read`, `write` y `predict`. Los endpoints bajo `/admin` (usuarios, copia y restauración, colas, workers, registros de auditoría) ahora necesitan una clave creada con el alcance `admin`. Consulta [Claves de API y alcances](/docs/api/api-keys/).
 
 ### Nuevo

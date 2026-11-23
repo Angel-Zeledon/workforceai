@@ -27,7 +27,7 @@ Drop a file on the area or select **browse**. Accepted types are **CSV**, **Exce
 
 ### Choose how to treat extra columns
 
-Turn on **Ignore extra columns** if your file has columns the model does not use, for example an ID or a name. They are kept in the result file but not sent to the model. When it is off, any extra column makes the job fail.
+**Ignore extra columns** is on by default. If your file has columns the model does not use, for example an ID or a name, they are kept in the result file but not sent to the model, and the job lists them as ignored columns. Turn it off to reject files that have extra columns: any extra column then makes the job fail.
 
 ### Run it
 
@@ -87,7 +87,7 @@ You need an editor role or higher in the workspace to start a batch job. Any mem
 
 <Endpoint method="POST" path="/api/v1/deployments/{slug}/batch" />
 
-Send the file as a multipart form field named `file`. Add the query parameter `ignore_extra_columns=true` to allow extra columns. The server answers `202` with a job, then you poll it and download the result. An API key with the `predict` scope is enough for all four steps.
+Send the file as a multipart form field named `file`. Extra columns are ignored by default, as the online endpoint does. Add the query parameter `ignore_extra_columns=false` to make any extra column fail the job instead. The server answers `202` with a job, then you poll it and download the result. An API key with the `predict` scope is enough for all four steps.
 
 <Tabs group="client">
 <Tab label="curl">
@@ -127,7 +127,7 @@ else:
 </Tab>
 </Tabs>
 
-The job object has `status` (`queued`, `running`, `succeeded` or `failed`), `n_rows`, `error`, `error_details` (the missing and extra columns of a schema mismatch), `warnings` and `download_url`. To list the latest jobs of a deployment, call `GET /api/v1/deployments/{slug}/batch-jobs`.
+The job object has `status` (`queued`, `running`, `succeeded` or `failed`), `n_rows`, `error`, `error_details` (the missing and extra columns of a schema mismatch), `ignored_columns` (the extra columns that were left out of the model's input), `warnings` and `download_url`. To list the latest jobs of a deployment, call `GET /api/v1/deployments/{slug}/batch-jobs`.
 
 Errors when queueing a job: `409` if the deployment is not active, `413` if the file is over the size limit, `415` for an unsupported file type and `400` for an empty file.
 

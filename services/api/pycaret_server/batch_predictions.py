@@ -284,9 +284,13 @@ def execute_batch(batch_id: str) -> tuple[str, str | None]:
             uri = _artifact_uri(session, d)
             expected, warnings = _expected_columns(session, d, uri)
             b.warnings = warnings or None
-            model_input = validate_columns(
-                df, expected, ignore_extra=bool((b.options or {}).get("ignore_extra_columns"))
-            )
+            # Lenient unless the job explicitly asked for strict (False), like
+            # the online endpoint; rows queued before the option existed too.
+            ignore_extra = (b.options or {}).get("ignore_extra_columns") is not False
+            model_input = validate_columns(df, expected, ignore_extra=ignore_extra)
+            if expected is not None:
+                ignored = [str(c) for c in df.columns if str(c) not in expected]
+                b.options = {**(b.options or {}), "ignored_columns": ignored}
             try:
                 preds, _latency = get_registry().predict_frame(d.endpoint_slug, uri, model_input)
             except PredictSchemaError as exc:
