@@ -144,11 +144,15 @@ export function Datasets() {
               icon={Camera}
               title={t('datasets.versionsEmptyTitle')}
               description={t('datasets.versionsEmptyBody')}
-              action={{
-                label: t('datasets.refresh'),
-                onClick: () => refresh.mutate(),
-                disabled: refresh.isPending,
-              }}
+              action={
+                canWrite
+                  ? {
+                      label: t('datasets.refresh'),
+                      onClick: () => refresh.mutate(),
+                      disabled: refresh.isPending,
+                    }
+                  : undefined
+              }
               nextStep={{ label: t('datasets.emptyNextStep'), to: `/workspaces/${wsId}` }}
             />
           )}
