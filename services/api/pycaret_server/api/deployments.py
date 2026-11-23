@@ -41,6 +41,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server import body_fields
 from pycaret_server.api.project_access import (
     is_workspace_admin,
     require_run_role,
@@ -255,9 +256,11 @@ def promote_run(
             "run has no promotable artifact (no Trial with is_best=True, and no legacy pipeline_pickle Artifact)",
         )
 
-    name = payload.get("name")
+    name = body_fields.text(payload, "name", max_length=128)
     if not name:
         raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
+    description = body_fields.text(payload, "description")
+    tags = body_fields.text_list(payload, "tags")
 
     # Versioning: pipelines that share (workspace_id, name) are revisions of
     # the same logical model. Compute family_id + next version by looking
@@ -289,8 +292,8 @@ def promote_run(
     pipe = Pipeline(
         workspace_id=p.workspace_id,
         name=str(name),
-        description=payload.get("description"),
-        tags=list(payload.get("tags") or []),
+        description=description,
+        tags=tags,
         model_id=model_id,
         origin_run_id=run_id,
         stored_path=stored_path,
@@ -483,7 +486,7 @@ def create_deployment(
         raise ApiError(status.HTTP_404_NOT_FOUND, "pipeline_not_found", "pipeline not found")
     require_workspace_writer(user, db, p.workspace_id)
 
-    slug = payload.get("endpoint_slug")
+    slug = body_fields.text(payload, "endpoint_slug")
     if not slug or not _SLUG_RE.match(slug):
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -566,7 +569,7 @@ def create_deployment_from_version(
     v = db.get(RegisteredModelVersion, version_id)
     if v is None or v.registered_model_id != model_id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "version_not_found", "version not found")
-    slug = payload.get("endpoint_slug")
+    slug = body_fields.text(payload, "endpoint_slug")
     if not slug or not _SLUG_RE.match(slug):
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -783,7 +786,7 @@ def rollback_deployment(
     d = _get_internal_deployment(db, deployment_id)
     require_workspace_writer(user, db, d.workspace_id)
 
-    target_id = (payload or {}).get("pipeline_id")
+    target_id = body_fields.text(payload, "pipeline_id")
     if not target_id:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST, "pipeline_id_is_required", "pipeline_id is required"

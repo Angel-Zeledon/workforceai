@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server import body_fields
 from pycaret_server.api.data_sources import invalidate_profile_cache
 from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
@@ -359,16 +360,16 @@ def create_secret(
     LLM provider settings); the response never echoes the plaintext.
     """
     require_workspace_writer(user, db, workspace_id)
-    name = payload.get("name")
+    name = body_fields.text(payload, "name", max_length=128)
     value = payload.get("value")
-    if not name or not isinstance(name, str):
+    if not name:
         raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
     if not value or not isinstance(value, str):
         raise ApiError(status.HTTP_400_BAD_REQUEST, "value_is_required", "value is required")
     s = Secret(
         workspace_id=workspace_id,
         name=name,
-        kind=str(payload.get("kind") or "opaque"),
+        kind=body_fields.text(payload, "kind", max_length=32) or "opaque",
         value_encrypted=encrypt(value),
         last4=value[-4:] if len(value) > 4 else None,
         created_by=user.id,
@@ -455,8 +456,8 @@ def create_connection(
     be a secret of this workspace that the caller may bind (DC-2).
     """
     membership = require_workspace_writer(user, db, workspace_id)
-    name = payload.get("name")
-    kind = payload.get("kind")
+    name = body_fields.text(payload, "name", max_length=128)
+    kind = body_fields.text(payload, "kind")
     if not name or not kind:
         raise ApiError(status.HTTP_400_BAD_REQUEST, "name_kind_required", "name + kind required")
     connector_kinds = [k for k in list_kinds() if k not in UPLOAD_KINDS]
@@ -546,10 +547,23 @@ def register_datasource_from_connection(
     from pycaret_server.billing.plans import check_dataset_count
     from pycaret_server.db import DataSource
 
+    if len(name) > 128:
+        raise body_fields.too_long("name", 128)
+    if db.scalar(
+        select(DataSource.id).where(
+            DataSource.workspace_id == workspace_id, DataSource.name == name
+        )
+    ):
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "data_source_name_already_exists",
+            f"data source {name!r} already exists",
+            name=name,
+        )
     check_dataset_count(db, workspace_id)
     ds = DataSource(
         workspace_id=workspace_id,
-        name=str(name),
+        name=name,
         kind=c.kind,
         description=payload.description,
         config=config,

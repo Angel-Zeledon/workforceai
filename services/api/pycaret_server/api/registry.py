@@ -29,9 +29,11 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from pycaret_server import body_fields
 from pycaret_server.api.governance import min_production_approvals, requested_approvals
 from pycaret_server.api.project_access import (
     is_workspace_admin,
+    own_project_id,
     require_workspace_writer,
 )
 from pycaret_server.api.workspaces import _require_access
@@ -40,6 +42,7 @@ from pycaret_server.db import (
     Deployment,
     RegisteredModel,
     RegisteredModelVersion,
+    WorkspaceMember,
     get_db,
 )
 from pycaret_server.errors import ApiError
@@ -150,6 +153,20 @@ def list_models(
     return [_serialise_model(m, numbers) for m in rows]
 
 
+def _owner(db: Session, workspace_id: str, user_id: str | None) -> str | None:
+    """``user_id`` when it is a member of the workspace (else 404)."""
+    if not user_id:
+        return None
+    member = db.scalar(
+        select(WorkspaceMember.user_id).where(
+            WorkspaceMember.workspace_id == workspace_id, WorkspaceMember.user_id == user_id
+        )
+    )
+    if member is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "user_not_found", "user not found")
+    return member
+
+
 @router.post(
     "/workspaces/{workspace_id}/registered-models",
     status_code=status.HTTP_201_CREATED,
@@ -162,8 +179,8 @@ def create_model(
 ) -> dict:
     """Body: ``{name, description?, project_id?, tags?}``."""
     require_workspace_writer(user, db, workspace_id)
-    name = payload.get("name")
-    if not name or not isinstance(name, str):
+    name = body_fields.text(payload, "name", max_length=128)
+    if not name:
         raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
     if (
         db.scalar(
@@ -182,11 +199,14 @@ def create_model(
         )
     m = RegisteredModel(
         workspace_id=workspace_id,
-        project_id=payload.get("project_id"),
+        project_id=own_project_id(
+            db, user, workspace_id, body_fields.text(payload, "project_id")
+        ),
         name=name,
-        description=payload.get("description"),
-        tags=list(payload.get("tags") or []),
-        owner_user_id=payload.get("owner_user_id") or user.id,
+        description=body_fields.text(payload, "description"),
+        tags=body_fields.text_list(payload, "tags"),
+        owner_user_id=_owner(db, workspace_id, body_fields.text(payload, "owner_user_id"))
+        or user.id,
         created_by=user.id,
     )
     db.add(m)
@@ -294,7 +314,7 @@ def set_version_status(
     v = db.get(RegisteredModelVersion, version_id)
     if v is None or v.registered_model_id != model_id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "version_not_found", "version not found")
-    new_status = payload.get("status")
+    new_status = body_fields.text(payload, "status")
     if new_status not in ("staging", "production", "archived"):
         raise ApiError(status.HTTP_400_BAD_REQUEST, "invalid_status", "invalid status")
     if new_status == "production" or payload.get("set_current"):

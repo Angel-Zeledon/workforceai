@@ -45,6 +45,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from pycaret_server import body_fields
 from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
@@ -604,8 +605,9 @@ def register_connector(
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     require_workspace_writer(user, db, ws.id)
 
-    name = payload.get("name")
-    kind = payload.get("kind")
+    name = body_fields.text(payload, "name", max_length=128)
+    kind = body_fields.text(payload, "kind")
+    description = body_fields.text(payload, "description")
     if not name:
         raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
     allowed = _registrable_kinds()
@@ -636,7 +638,7 @@ def register_connector(
         workspace_id=workspace_id,
         name=str(name),
         kind=str(kind),
-        description=payload.get("description"),
+        description=description,
         # Location keys, ``connection_id`` and the sample flag are server-only:
         # a caller-chosen ``path`` was read as an upload (DC-1) and a
         # caller-chosen ``connection_id`` borrowed that connection's secret (DC-2).
