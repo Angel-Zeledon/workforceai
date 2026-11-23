@@ -35,7 +35,7 @@
     "an_account_with_this_email_already_exists": "An account with this email already exists.",
     "analysis_column_not_found": "Column '{{column}}' was not found in the data.",
     "analysis_column_not_numeric": "Column '{{column}}' has no numeric values.",
-    "analysis_failed_name_exc": "Analysis failed: {{name__}}: {{exc}}",
+    "analysis_failed_name_exc": "The analysis could not be computed on this data ({{name__}}: {{exc}}). Check the columns you chose and that the data has enough rows.",
     "analysis_groups_required": "This analysis needs at least 2 groups, but the grouping column has {{count}}.",
     "analysis_not_found": "Analysis not found.",
     "analysis_predictors_required": "Pick at least one predictor column.",

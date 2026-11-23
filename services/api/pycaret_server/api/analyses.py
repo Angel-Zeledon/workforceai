@@ -28,7 +28,12 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from pycaret_server import body_fields
-from pycaret_server.analyses import AnalysisProcedureError, list_kinds, run_analysis
+from pycaret_server.analyses import (
+    AnalysisProcedureError,
+    AnalysisResult,
+    list_kinds,
+    run_analysis,
+)
 from pycaret_server.api.project_access import (
     ProjectRole,
     own_data_source_id,
@@ -78,6 +83,30 @@ def _procedure_error(exc: AnalysisProcedureError) -> ApiError:
     """A procedure's refusal as a 400 carrying its own code + params."""
     code = exc.code
     return ApiError(status.HTTP_400_BAD_REQUEST, code, str(exc), **exc.params)
+
+
+def _run(kind: str, df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
+    """Run the procedure; every refusal is coded (the data or settings decide it)."""
+    try:
+        return run_analysis(kind, df, params)
+    except AnalysisProcedureError as exc:
+        raise _procedure_error(exc) from exc
+    except Exception as exc:  # noqa: BLE001
+        setting = exc.args[0] if isinstance(exc, KeyError) and exc.args else None
+        if isinstance(setting, str) and setting not in params and setting not in df.columns:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "field_required",
+                f"{setting!r} is required",
+                field=setting,
+            ) from exc
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "analysis_failed_name_exc",
+            f"analysis failed: {type(exc).__name__}: {exc}",
+            name__=type(exc).__name__,
+            exc=exc,
+        ) from exc
 
 
 def _resolve_df(
@@ -277,18 +306,7 @@ def run_persisted_analysis(
     data_source_id = body_fields.text(body, "data_source_id") or a.data_source_id
     df = _resolve_df(db, data_source_id, body_fields.text(body, "inline_csv"), user)
     started = datetime.now(UTC)
-    try:
-        result = run_analysis(a.kind, df, params)
-    except AnalysisProcedureError as exc:
-        raise _procedure_error(exc) from exc
-    except Exception as exc:  # noqa: BLE001
-        raise ApiError(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "analysis_failed_name_exc",
-            f"analysis failed: {type(exc).__name__}: {exc}",
-            name__=type(exc).__name__,
-            exc=exc,
-        ) from exc
+    result = _run(a.kind, df, params)
     finished = datetime.now(UTC)
 
     duration_ms = (finished - started).total_seconds() * 1000
@@ -346,19 +364,8 @@ def run_transient_analysis(
         body_fields.text(payload, "inline_csv"),
         user,
     )
-    try:
-        result = run_analysis(kind, df, params)
-    except AnalysisProcedureError as exc:
-        raise _procedure_error(exc) from exc
-    except Exception as exc:  # noqa: BLE001
-        raise ApiError(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "analysis_failed_name_exc",
-            f"analysis failed: {type(exc).__name__}: {exc}",
-            name__=type(exc).__name__,
-            exc=exc,
-        ) from exc
-    return {"kind": kind, "result": result.to_dict()}
+    result = _run(kind, df, params)
+    return {"kind": kind, "result": finite(result.to_dict())}
 
 
 @router.get("/analyses/{analysis_id}/results")

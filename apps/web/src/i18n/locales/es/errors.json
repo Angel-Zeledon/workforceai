@@ -35,7 +35,7 @@
     "an_account_with_this_email_already_exists": "Ya existe una cuenta con este correo.",
     "analysis_column_not_found": "No se encontró la columna '{{column}}' en los datos.",
     "analysis_column_not_numeric": "La columna '{{column}}' no tiene valores numéricos.",
-    "analysis_failed_name_exc": "El análisis falló: {{name__}}: {{exc}}",
+    "analysis_failed_name_exc": "No se pudo calcular el análisis con estos datos ({{name__}}: {{exc}}). Revisa las columnas elegidas y que haya suficientes filas.",
     "analysis_groups_required": "Este análisis necesita al menos 2 grupos, pero la columna de agrupación tiene {{count}}.",
     "analysis_not_found": "No se encontró el análisis.",
     "analysis_predictors_required": "Elige al menos una columna predictora.",
