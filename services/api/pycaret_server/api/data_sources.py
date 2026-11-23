@@ -732,6 +732,40 @@ def dataset_profile(
     sample_rows: int = 10,
     target_column: str | None = None,
 ) -> dict:
+    """Profile of the dataset, plus ``target_resolution`` (how the target was chosen).
+
+    See :func:`_dataset_profile_cached` for the profile itself. ``target_resolution``
+    is ``{column, source: "request" | "experiment" | "experiment_latest", ...}``
+    or ``None``; when several Experiments disagree the most recently updated
+    one is used and ``candidates`` lists every label.
+    """
+    from pycaret_server.api.recommendations import target_resolution_for
+
+    ds = db.get(DataSource, data_source_id)
+    if ds is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
+    resolution = target_resolution_for(db, data_source_id, target_column)
+    profile = _dataset_profile_cached(
+        data_source_id,
+        user,
+        db,
+        sample_rows=sample_rows,
+        target_column=(
+            target_column
+            if target_column is not None
+            else (resolution["column"] if resolution else None)
+        ),
+    )
+    return {**profile, "target_resolution": resolution}
+
+
+def _dataset_profile_cached(
+    data_source_id: str,
+    user: CurrentUser,
+    db: Session,
+    sample_rows: int = 10,
+    target_column: str | None = None,
+) -> dict:
     """Return a rich one-shot profile of the dataset.
 
     Drives the EDA dashboard. Single endpoint so the dashboard renders
@@ -959,7 +993,9 @@ def _compute_dataset_profile(
             "unique": unique,
             "cardinality_pct": (unique / non_null) if non_null else 0.0,
             "is_constant": unique <= 1,
-            "is_id_like": unique == n_rows and n_rows > 0,
+            # Filled in below once ``integer_valued`` is known: only string or
+            # whole-number columns can be identifiers.
+            "is_id_like": False,
             # Whole numbers only (an integer column read as float because of a
             # missing value still counts): lets privacy-sensitive consumers
             # treat an all-distinct one as an identifier, not a measurement.
@@ -1047,6 +1083,18 @@ def _compute_dataset_profile(
             col_info["sample_values"] = [_safe(v) for v in clean.drop_duplicates().head(5).tolist()]
         except Exception:  # noqa: BLE001
             pass
+
+        # One distinct value per row only reads as an identifier for strings and
+        # whole numbers; an all-distinct continuous float (price, temperature)
+        # is a measurement. A single row is too little to call anything an ID.
+        col_info["is_id_like"] = bool(
+            n_rows > 1
+            and unique == n_rows
+            and (
+                kind in ("categorical", "text")
+                or (kind == "numeric" and col_info["integer_valued"])
+            )
+        )
 
         columns.append(col_info)
 
