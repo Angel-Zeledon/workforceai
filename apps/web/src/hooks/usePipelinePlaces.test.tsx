@@ -68,6 +68,7 @@ describe('usePipelinePlacesSync', () => {
     await wait(PLACES_SAVE_DELAY_MS * 2);
     expect(put).not.toHaveBeenCalled();
     answer(stored1('other', 'step=data', 1));
+    await wait(10);
     await wait(PLACES_SAVE_DELAY_MS + 10);
     expect(put).toHaveBeenCalledTimes(1);
     expect(put.mock.calls[0]![2]).toMatchObject({

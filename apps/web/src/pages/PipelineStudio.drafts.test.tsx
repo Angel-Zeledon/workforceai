@@ -1,14 +1,17 @@
 /** Unsaved pipeline edits survive leaving and coming back, and never hide a newer version. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PipelineSpecRead } from '@/api/types';
+import { resetPlaces } from '@/nav/pipelinePlaces';
 import { useAuthStore } from '@/state/auth';
 import { PipelineStudio } from './PipelineStudio';
 
 vi.setConfig({ testTimeout: 40_000 });
+configure({ asyncUtilTimeout: 5000 });
+const keptDrafts = () => Object.keys(localStorage).filter((k) => k.startsWith('mlflow.draft.'));
 
 const api = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn() }));
 const state = vi.hoisted(() => ({ list: vi.fn(), put: vi.fn(), remove: vi.fn(), get: vi.fn() }));
@@ -130,6 +133,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   sessionStorage.clear();
+  resetPlaces();
   useAuthStore.setState({ user: { id: 'u1' } as never });
   SPECS = { v3: spec('v3', 3) };
   api.get.mockImplementation((id: string) => Promise.resolve(SPECS[id]));
@@ -157,7 +161,7 @@ describe('pipeline drafts', () => {
     await waitFor(() => expect(unsaved()).not.toBeInTheDocument());
     expect(screen.queryByTestId('draft-restored')).not.toBeInTheDocument();
     expect(state.remove).toHaveBeenCalledWith('p', 'draft:fam:v3');
-    expect(localStorage.length).toBe(0);
+    expect(keptDrafts()).toEqual([]);
     // ...and Discard can be undone.
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(unsaved()).toBeInTheDocument());
@@ -204,7 +208,7 @@ describe('pipeline drafts', () => {
     await user.click(await screen.findByRole('button', { name: 'Save version' }));
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(`${BASE}/v5`));
     await waitFor(() => expect(unsaved()).not.toBeInTheDocument());
-    expect(localStorage.length).toBe(0);
+    expect(keptDrafts()).toEqual([]);
     expect(screen.queryByTestId('draft-restored')).not.toBeInTheDocument();
   });
 

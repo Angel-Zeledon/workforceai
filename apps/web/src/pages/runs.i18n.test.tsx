@@ -130,7 +130,7 @@ beforeEach(() => {
   api.experiment.mockResolvedValue({ name: 'House prices', task: 'regression', target: 'price' });
   api.models.mockResolvedValue([]);
   api.metrics.mockResolvedValue([]);
-  api.spec.mockResolvedValue({ model_selection: { mode: 'compare', sort: 'RMSE' } });
+  api.spec.mockResolvedValue({ name: 'House prices', model_selection: { mode: 'compare', sort: 'RMSE' } });
   api.pipelines.mockResolvedValue([]);
   api.ensembleOptions.mockResolvedValue({
     supported: true,
@@ -184,7 +184,7 @@ describe('no raw literals: run pages', () => {
     });
     at('/runs/r1', '/runs/:runId', <RunDetail />);
     await screen.findByText(pseudo('Best model'));
-    await screen.findByText(pseudo('Select 2 to 10 models to blend or stack them into a new model.'));
+    await screen.findByText(pseudo('Select models to download them together, or 2 to 10 to blend or stack them into a new model.'));
     await userEvent.click(screen.getByRole('button', { name: pseudo('Show error') }));
     await screen.findByText(/ValueError: boom/);
     expectNoRawLiterals(document.body, {

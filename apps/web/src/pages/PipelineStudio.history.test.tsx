@@ -232,11 +232,9 @@ describe('leaving with unsaved work', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Leave without saving?' });
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('button', { name: /Standardise, step 1/ })).toBeInTheDocument();
-    // The profile link asks too.
-    await user.click(screen.getByRole('link', { name: 'Explore the data' }));
-    await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }),
-    );
+    // Moving between the steps of the pipeline is not leaving.
+    await user.click(screen.getByRole('button', { name: 'See the data' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'elsewhere' }));
     await user.click(await screen.findByRole('button', { name: 'Leave without saving' }));
     expect(await screen.findByText('another page')).toBeInTheDocument();

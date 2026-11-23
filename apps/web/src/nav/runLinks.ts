@@ -41,7 +41,8 @@ export function pipelineRunLinks(params: URLSearchParams): RunLinks {
     const next = new URLSearchParams(params);
     next.delete('op');
     next.delete('stage');
-    if (next.get('run') !== runId) for (const p of RUN_VIEW) next.delete(p);
+    const shown = next.get('run');
+    if (shown && shown !== runId) for (const p of RUN_VIEW) next.delete(p);
     next.delete('model');
     next.delete('mtab');
     next.set('run', runId);
