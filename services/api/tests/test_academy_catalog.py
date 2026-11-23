@@ -40,7 +40,7 @@ def test_foundations_matches_the_brief() -> None:
     app = sum(q.kind == "app" for q in c.questions)
     assert 0.55 <= app / len(c.questions) <= 0.65
     assert c.exam.questions == 20 and c.exam.draw == {"app": 12, "concept": 8}
-    assert c.exam.pass_score == 0.8 and c.exam.max_attempts == 3
+    assert c.exam.pass_score == 0.8 and c.exam.max_attempts == 1
 
 
 @pytest.mark.skipif(not SITE_COURSES.is_dir(), reason="learning site not in this checkout")

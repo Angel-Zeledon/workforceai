@@ -18,6 +18,8 @@ import { LOCALES, localeFromPath, localePrefix, t, type Locale } from '@/lib/i18
 import { APP_URL, SITE_URL } from '@/lib/urls';
 
 function counterpart(pathname: string, target: Locale): string {
+  const cert = /^\/(?:training\/certificate|capacitacion\/certificado)\/(.*)$/.exec(pathname);
+  if (cert) return `${target === 'es' ? '/capacitacion/certificado' : '/training/certificate'}/${cert[1]}`;
   const current = localeFromPath(pathname);
   const bare = current === 'en' ? pathname : pathname.slice(localePrefix(current).length) || '/';
   return `${localePrefix(target)}${bare}`;

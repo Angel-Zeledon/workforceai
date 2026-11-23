@@ -22,6 +22,7 @@ from pycaret_server.db.base import Base, TimestampMixin, UUIDMixin
 from pycaret_server.db.models import (
     AcademyCertificate,
     AcademyExamAttempt,
+    AcademyExamStart,
     AcademyLearner,
     AcademyLoginToken,
     AcademyProgress,
@@ -92,6 +93,7 @@ from pycaret_server.db.session import (
 
 __all__ = [
     "AcademyCertificate",
+    "AcademyExamStart",
     "AcademyExamAttempt",
     "AcademyLearner",
     "AcademyLoginToken",

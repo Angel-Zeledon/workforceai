@@ -342,19 +342,23 @@ users and get no access to the app.
 | Variable | Default | Meaning |
 |---|---|---|
 | `PYCARET_ACADEMY_ENABLED` | `true` | `false` answers 404 on every academy route |
-| `PYCARET_ACADEMY_SITE_URL` | `https://learning.mlflow.es` | base of magic links and of the verify link on certificates |
+| `PYCARET_ACADEMY_SITE_URL` | `https://learning.mlflow.es` | base of the verify link in the certificate mail and PDF |
 | `PYCARET_ACADEMY_CORS_ORIGINS` | `["https://learning.mlflow.es"]` | browsers allowed to call `/api/v1/academy/*` (add `http://localhost:3022` for local dev) |
-| `PYCARET_ACADEMY_LOGIN_TTL_MINUTES` | `30` | magic-link lifetime |
+| `PYCARET_ACADEMY_CODE_TTL_MINUTES` / `_CODE_MAX_ATTEMPTS` | `10` / `5` | lifetime of the emailed 6-digit code and wrong guesses before it dies |
 | `PYCARET_ACADEMY_SESSION_TTL_DAYS` | `14` | learner session lifetime |
 | `PYCARET_RATE_LIMIT_ACADEMY_AUTH_IP` / `_MAIL_EMAIL` / `_VERIFY_IP` | `10` / `3` / `20` | per hour (`PYCARET_RATE_LIMIT_ACADEMY_AUTH_WINDOW_SECONDS`) |
+| `PYCARET_RATE_LIMIT_ACADEMY_MAIL_GLOBAL` | `300` | code mails per hour across all addresses and IPs (ceiling) |
 | `PYCARET_RATE_LIMIT_ACADEMY_PUBLIC_IP` | `60` | certificate lookups per minute per IP |
 | `PYCARET_RATE_LIMIT_ACADEMY_WRITE` | `600` | progress / exam writes per hour per learner |
 
-Sign-up and sign-in need SMTP (they answer 503 without `PYCARET_SMTP_HOST`).
+Email codes, starting an exam and the certificate mail need SMTP (503 `email_unavailable` without `PYCARET_SMTP_HOST`).
 Behind the proxy keep `PYCARET_TRUST_FORWARDED_FOR=true` so the per-IP limits
-see the client address. Deploy: run migrations (`d5a8e3c1f7b2`), then rebuild
+see the client address. Deploy: run migrations (`d5a8e3c1f7b2`, then `e7c3b9a1d4f6`), then rebuild
 the `learn` image (it calls `https://app.mlflow.es/api/v1/academy` unless
-`NEXT_PUBLIC_ACADEMY_API` is set at build time).
+`NEXT_PUBLIC_ACADEMY_API` is set at build time). The learn image's nginx config
+(`infra/docker/nginx.site.conf`) serves one static page for every certificate ID
+(`/training/certificate/<ID>`, `/capacitacion/certificado/<ID>`), so rebuild it
+with the image.
 
 To revoke a certificate (it then verifies as "revoked"):
 

@@ -23,5 +23,5 @@ exam:
   draw: {app: 12, concept: 8}
   pass_score: 0.8
   time_limit_minutes: 40
-  max_attempts: 3
+  max_attempts: 1
   attempt_window_hours: 24
