@@ -30,12 +30,12 @@ In this step you check that your deployed churn model is maintainable: you trace
 3. Select **View lineage** in the model's **...** menu, or open **Lineage**, and follow the chain from data source to dataset to run to model version to deployment. This answers "which data trained the model in production?".
 4. On the run, select **Model card** to see metrics and plots on one page. On a candidate page, **Export model card** saves a Markdown summary of metrics, parameters and pipeline structure to share.
 5. Open your deployment, select **Monitor** and read the **Scheduled retraining** card again: **Frequency**, **Primary metric**, **Required improvement**, **Decision log**. Write down in one line what your policy would be.
-6. To refresh the model by hand, open the pipeline once its dataset has a new version and train again from **Review & run**. You get a new run to compare, register and deploy.
+6. To refresh the model by hand, you have two routes. In the **Scheduled retraining** card, **Run now** (enabled once you have saved an enabled schedule) opens **Retrain now**; **Start retrain** trains a new model and replaces the deployed one only if it beats it by the configured margin, and the **Decision log** records why. Only workspace admins can save these settings or run a retrain. Or open the pipeline once its dataset has a new version and train again from **Review & run**: you get a new run to compare, register and deploy yourself.
 
 </Steps>
 
 <Note>
-The retraining settings are blocked in the demo, but **Lineage** and the model card are not. Use them on your registered churn model.
+The demo blocks saving retraining and drift settings and creating alert rules ("Scheduled and automatic jobs are not available in the demo."), but **Lineage** and the model card work. Use them on your registered churn model.
 </Note>
 
 ## Common mistakes

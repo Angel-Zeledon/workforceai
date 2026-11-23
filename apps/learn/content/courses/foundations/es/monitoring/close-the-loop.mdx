@@ -1,5 +1,5 @@
 ---
-sourceHash: "4f99e34675e8"
+sourceHash: "c8ccef1aef0d"
 title: "Cerrar el ciclo"
 description: "Una política de reentrenamiento, reproducibilidad y documentación del modelo: lo que hace mantenible un modelo desplegado."
 kind: concept
@@ -31,12 +31,12 @@ En este paso compruebas que tu modelo de bajas desplegado es mantenible: rastrea
 3. Selecciona **Ver linaje** en el menú **...** del modelo, o abre **Linaje**, y sigue la cadena desde la fuente de datos hasta el conjunto de datos, la ejecución, la versión del modelo y el despliegue. Responde a "¿con qué datos se entrenó el modelo en producción?".
 4. En la ejecución, selecciona **Ficha del modelo** para ver métricas y gráficos en una página. En la página de un candidato, **Exportar ficha del modelo** guarda un resumen en Markdown con métricas, parámetros y estructura del pipeline para compartirlo.
 5. Abre tu despliegue, selecciona **Monitorizar** y vuelve a leer la tarjeta **Reentrenamiento programado**: **Frecuencia**, **Métrica principal**, **Mejora requerida**, **Registro de decisiones**. Escribe en una línea cuál sería tu política.
-6. Para refrescar el modelo a mano, abre el pipeline cuando su conjunto de datos tenga una versión nueva y entrena de nuevo desde **Revisar y ejecutar**. Obtienes una ejecución nueva que comparar, registrar y desplegar.
+6. Para refrescar el modelo a mano tienes dos caminos. En la tarjeta **Reentrenamiento programado**, **Ejecutar ahora** (se activa cuando has guardado una programación activa) abre **Reentrenar ahora**; **Iniciar reentrenamiento** entrena un modelo nuevo y solo sustituye al desplegado si lo supera por el margen configurado, y el **Registro de decisiones** anota el motivo. Solo los administradores del espacio de trabajo pueden guardar estos ajustes o lanzar un reentrenamiento. O bien abre el pipeline cuando su conjunto de datos tenga una versión nueva y entrena de nuevo desde **Revisar y ejecutar**: obtienes una ejecución nueva que comparar, registrar y desplegar tú mismo.
 
 </Steps>
 
 <Note>
-Los ajustes de reentrenamiento están bloqueados en la demo, pero **Linaje** y la ficha del modelo no. Úsalos con tu modelo de bajas registrado.
+La demo bloquea guardar los ajustes de reentrenamiento y de deriva y crear reglas de alerta, pero **Linaje** y la ficha del modelo funcionan. Úsalos con tu modelo de bajas registrado.
 </Note>
 
 ## Errores comunes
