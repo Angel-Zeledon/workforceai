@@ -491,6 +491,7 @@ export function verifyMetadata(locale: Locale): Metadata {
   return {
     title: a.verifyTitle,
     description: a.verifyMetaDescription,
+    robots: noindex,
     alternates: { canonical: href(locale), languages: languages(href) },
     openGraph: { url: `${LEARN_URL}${href(locale)}`, title: `${a.verifyTitle} · Mlflow Learning`, description: a.verifyMetaDescription, locale: OG_LOCALE[locale] },
   };

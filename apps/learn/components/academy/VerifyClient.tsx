@@ -49,7 +49,10 @@ export function VerifyClient({ locale }: { locale: Locale }) {
   };
 
   useEffect(() => {
-    const code = new URLSearchParams(window.location.search).get('code');
+    // /training/certificate/<ID>/ or /capacitacion/certificado/<ID>/ (nginx serves one page
+    // for every ID); the older ?code= form keeps working.
+    const fromPath = /\/(?:certificate|certificado)\/([^/]+)\/?$/.exec(window.location.pathname)?.[1];
+    const code = fromPath ? decodeURIComponent(fromPath) : new URLSearchParams(window.location.search).get('code');
     if (code) {
       setInput(code);
       void check(code);
@@ -139,6 +142,7 @@ export function VerifyClient({ locale }: { locale: Locale }) {
               <p className="relative mt-2 break-words text-3xl font-bold tracking-tight text-accent-700 sm:text-[2.5rem] sm:leading-tight">
                 {cert.name}
               </p>
+              {cert.email && <p className="relative mt-1 break-all text-sm text-ink-500">{cert.email}</p>}
               <p className="relative mx-auto mt-3 max-w-[56ch] text-base leading-7 text-ink-700">
                 {a.sheetBody} <span className="font-semibold text-ink-900">{cert.course_title[locale] ?? cert.course_title.en}</span>
               </p>

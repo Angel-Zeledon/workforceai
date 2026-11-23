@@ -40,7 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: "if(location.pathname.indexOf('/es/')===0||location.pathname==='/es')document.documentElement.lang='es';",
+            __html: "if(/^\/(es|capacitacion)(\/|$)/.test(location.pathname))document.documentElement.lang='es';",
           }}
         />
       </head>
