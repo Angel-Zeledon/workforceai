@@ -65,8 +65,8 @@ RUN uv sync \
 # Without them those tasks are missing or fail. Deliberately NOT the server's
 # own `notebook` extra: it adds jupyter-client, a kernel launcher the hosted
 # API must not carry. Same lock file, nothing re-resolved.
-RUN uv sync     --inexact     --package pycaret     --extra boosting --extra anomaly --extra timeseries --extra interpret     --extra tuning --extra notebook     --no-dev     --no-default-groups     --frozen     --no-install-workspace
-RUN uv sync     --inexact     --package pycaret-server     --extra prod --extra export --extra parquet --extra excel     --no-dev     --no-default-groups     --frozen     --no-install-workspace
+RUN uv sync --inexact --package pycaret --extra boosting --extra anomaly --extra timeseries --extra interpret --extra tuning --extra notebook --no-dev --no-default-groups --frozen --no-install-workspace
+RUN uv sync --inexact --package pycaret-server --extra prod --extra export --extra parquet --extra excel --no-dev --no-default-groups --frozen --no-install-workspace
 
 ############################################################
 # Stage 2 — runtime
@@ -78,7 +78,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/app/.venv/bin:${PATH}"
 
 # LightGBM and XGBoost need the OpenMP runtime, which the slim image lacks.
-RUN apt-get update && \n    apt-get install -y --no-install-recommends libgomp1 && \n    rm -rf /var/lib/apt/lists/*
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends libgomp1 && \
+    rm -rf /var/lib/apt/lists/*
 
 # Non-root runtime user
 RUN useradd --create-home --uid 10001 pycaret
