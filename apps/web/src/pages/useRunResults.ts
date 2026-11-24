@@ -148,6 +148,9 @@ export function useRunResults(runId: string) {
   const primary = ranking.metric;
   const byServerRank = ranking.source === 'server-rank';
 
+  // No metric ranks these models (anomaly detection): none is "the best".
+  const unranked = byServerRank ? !ranking.engineMetric : !primary;
+
   const contenders = useMemo(() => items.filter((t) => !t.is_baseline), [items]);
   const best = byServerRank
     ? (sortByServerRank(contenders).find((t) => t.status === 'succeeded' && t.rank != null) ?? null)
@@ -183,6 +186,7 @@ export function useRunResults(runId: string) {
     primary,
     engineMetric: ranking.engineMetric ?? null,
     byServerRank,
+    unranked,
     best,
     ranked,
     trainAgainPath,

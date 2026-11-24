@@ -20,7 +20,10 @@ describe('ensemble text', () => {
       /referencia/,
     );
     expect(ensembleReasonText(tr(), 'ensemble_task_unsupported', { task: 'time_series' }, 'x')).toContain(
-      'time series',
+      'ejecuciones de pronóstico',
+    );
+    expect(ensembleReasonText(tr(), 'ensemble_task_unsupported', { task: 'anomaly' }, 'x')).toContain(
+      'detección de anomalías',
     );
     expect(ensembleReasonText(tr(), 'ensemble_from_the_future', {}, 'Server English')).toBe(
       'Server English',

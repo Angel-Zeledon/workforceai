@@ -101,6 +101,9 @@ class UseCaseTemplate:
         elif self.task in ("classification", "regression"):
             # Five folds keep a case well inside the Free plan's one-minute budget.
             selection["validation"] = {"fold": CV_FOLDS}
+        if self.metric and self.task != "anomaly":
+            # Results are ranked by the metric the case recommends.
+            selection["sort"] = self.metric
         return selection
 
     def steps_list(self) -> list[dict[str, Any]]:

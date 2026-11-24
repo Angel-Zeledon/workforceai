@@ -706,6 +706,7 @@
     "back": "Volver a los resultados",
     "modelOf": "Modelo: {{model}}",
     "deployBest": "Desplegar el mejor modelo",
+    "deployOne": "Desplegar un modelo",
     "openRun": "Abrir la página de esta ejecución",
     "runsError": "No se pudieron cargar las ejecuciones de este pipeline."
   },

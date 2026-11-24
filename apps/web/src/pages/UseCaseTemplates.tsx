@@ -133,7 +133,7 @@ export function UseCaseTemplates() {
       const { title, description } = templateText(t, tpl);
       return useCaseTemplatesApi.use(wsId, tpl.id, {
         project_name: title,
-        pipeline_name: `${title} v${tpl.version}`,
+        pipeline_name: title,
         description: t('useCases.projectDescription', { title, description }),
       });
     },
@@ -324,21 +324,52 @@ function TemplateCard({
         <span className="font-medium">{t('useCases.who')}: </span>
         {tpl.who}
       </p>
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
-        <Button variant="ghost" aria-label={t('useCases.detailsAria', { title: tpl.title })} onClick={onDetails}>
-          {t('useCases.details')}
-        </Button>
-        <div className="flex flex-wrap items-center gap-2">
-          <CaseActions
-            template={tpl}
-            busy={busy}
+      {existing ? (
+        // One row, like the other cards: the way in first, the rest compact.
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
+          <Button
+            variant="primary"
+            icon={FolderOpen}
+            aria-label={t('useCases.openExistingAria', { title: tpl.title })}
+            onClick={() => onOpen(existing)}
+          >
+            {t('useCases.openExisting')}
+          </Button>
+          <Button
+            variant="ghost"
+            className="!px-2 !text-[13px]"
+            aria-label={t('useCases.detailsAria', { title: tpl.title })}
+            onClick={onDetails}
+          >
+            {t('useCases.details')}
+          </Button>
+          <Button
+            variant="secondary"
+            className="!px-2.5 !text-[13px]"
             disabled={disabled}
-            existing={existing}
-            onUse={onUse}
-            onOpen={onOpen}
-          />
+            aria-label={t('useCases.createAnotherAria', { title: tpl.title })}
+            onClick={onUse}
+          >
+            {busy ? t('useCases.submitting') : t('useCases.createAnother')}
+          </Button>
         </div>
-      </div>
+      ) : (
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
+          <Button variant="ghost" aria-label={t('useCases.detailsAria', { title: tpl.title })} onClick={onDetails}>
+            {t('useCases.details')}
+          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <CaseActions
+              template={tpl}
+              busy={busy}
+              disabled={disabled}
+              existing={existing}
+              onUse={onUse}
+              onOpen={onOpen}
+            />
+          </div>
+        </div>
+      )}
     </li>
   );
 }

@@ -463,6 +463,7 @@
       "forecast": "Pronóstico"
     },
     "deployBest": "Desplegar el mejor modelo",
+    "deployOne": "Desplegar un modelo",
     "deployDescription": "Descarga el modelo, obtén un kit de despliegue, despliégalo en este servidor o registra un despliegue externo.",
     "openInPipeline": "Abrir en el pipeline",
     "trainAgain": "Entrenar de nuevo",
@@ -649,6 +650,7 @@
     "trainedFailed_other": "{{count}} entrenados, {{failed}} con error",
     "rankedBy": "ordenados por {{metric}}",
     "rankedByEngine": "ordenados por el motor",
+    "unrankedNote": "Estos modelos no tienen una puntuación para ordenarlos, así que ninguno es mejor que otro.",
     "model": "Modelo",
     "size": "Tamaño",
     "noModels": "No se entrenó ningún modelo en esta ejecución.",

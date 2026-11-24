@@ -463,6 +463,7 @@
       "forecast": "Forecast"
     },
     "deployBest": "Deploy best model",
+    "deployOne": "Deploy a model",
     "deployDescription": "Download the model, get a deployment kit, deploy it on this server or register an external deployment.",
     "openInPipeline": "Open in pipeline",
     "trainAgain": "Train again",
@@ -649,6 +650,7 @@
     "trainedFailed_other": "{{count}} trained, {{failed}} failed",
     "rankedBy": "ranked by {{metric}}",
     "rankedByEngine": "ranked by engine",
+    "unrankedNote": "These models have no score to rank them, so none is better than the others.",
     "model": "Model",
     "size": "Size",
     "noModels": "No models were trained in this run.",

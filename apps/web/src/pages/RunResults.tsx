@@ -152,7 +152,7 @@ export function RunLeaderboard({
   const { t } = useTranslation('runs');
   const navigate = useNavigate();
   const links = useRunLinks();
-  const { runId, run, trials, experiment, snap, task, cards, nameOf, items, metricKeys, primary, engineMetric, byServerRank, best, ranked } =
+  const { runId, run, trials, experiment, snap, task, cards, nameOf, items, metricKeys, primary, engineMetric, byServerRank, unranked, best, ranked } =
     data;
   // Engine metric names ("Prec.", "TT (Sec)") in the interface language; unknown ones show as sent.
   const metricName = (k: string) =>
@@ -344,7 +344,7 @@ export function RunLeaderboard({
         </Card>
       ) : task === 'anomaly' && items.some((t) => t.status === 'succeeded') ? (
         <AnomalyScoreCard runId={runId} trials={items} nameOf={(t) => nameOf(t as ResultTrial)} />
-      ) : best ? (
+      ) : best && !unranked ? (
         <Card className="border-accent-200 bg-gradient-to-br from-accent-50/70 to-white dark:from-accent-950/40 dark:to-ink-900">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0">
@@ -461,6 +461,11 @@ export function RunLeaderboard({
             )}
           </p>
         ) : null}
+        {unranked && items.length > 0 ? (
+          <p className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-500 dark:text-ink-400">
+            <Info className="h-3.5 w-3.5 shrink-0" aria-hidden /> {t('runResults.unrankedNote')}
+          </p>
+        ) : null}
         <Card
           header={
             <>
@@ -477,7 +482,9 @@ export function RunLeaderboard({
                   : byServerRank
                     ? engineMetric
                       ? ` · ${t('runResults.rankedBy', { metric: metricName(engineMetric) })}`
-                      : ` · ${t('runResults.rankedByEngine')}`
+                      : unranked
+                        ? ''
+                        : ` · ${t('runResults.rankedByEngine')}`
                     : ''}
               </span>
               {items.length > 0 && (
@@ -636,7 +643,7 @@ export function RunLeaderboard({
                             </Link>
                           )}
                           {usesRecipes && !trial.is_baseline && <RecipeChip recipe={trial.recipe} />}
-                          {best?.id === trial.id && (
+                          {best?.id === trial.id && !unranked && (
                             <Trophy
                               role="img"
                               className="ml-1.5 inline h-3.5 w-3.5 text-accent-600"

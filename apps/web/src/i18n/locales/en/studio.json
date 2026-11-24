@@ -706,6 +706,7 @@
     "back": "Back to results",
     "modelOf": "Model: {{model}}",
     "deployBest": "Deploy the best model",
+    "deployOne": "Deploy a model",
     "openRun": "Open this run's page",
     "runsError": "The runs of this pipeline could not be loaded."
   },
