@@ -1174,5 +1174,10 @@
       "label": "Monthly impact:",
       "range": "(likely {{low}} to {{high}}; estimate from your numbers and {{rows}} test rows)"
     }
+  },
+  "plotText": {
+    "anomalyScore": "Anomaly score",
+    "count": "Count",
+    "threshold": "threshold = {{value}}"
   }
 }

@@ -1174,5 +1174,10 @@
       "label": "Impacto mensual:",
       "range": "(probable {{low}} a {{high}}; estimación a partir de tus números y {{rows}} filas de prueba)"
     }
+  },
+  "plotText": {
+    "anomalyScore": "Puntaje de anomalía",
+    "count": "Cantidad",
+    "threshold": "umbral = {{value}}"
   }
 }
