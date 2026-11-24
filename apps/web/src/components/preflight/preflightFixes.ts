@@ -84,7 +84,8 @@ export function applyFix(fix: PreflightFix, ctx: FixContext): FixResult | null {
     case 'drop_rare_classes':
       return { selection: withValidation(selection, { drop_rare_classes: true }) };
     case 'clear_groups': {
-      const { fold_groups: _g, ...rest } = selection.validation ?? {};
+      const rest = { ...selection.validation };
+      delete rest.fold_groups;
       if (isGroupStrategy(rest.fold_strategy)) delete rest.fold_strategy;
       return { selection: { ...selection, validation: rest } };
     }
@@ -100,7 +101,8 @@ export function applyFix(fix: PreflightFix, ctx: FixContext): FixResult | null {
     case 'set_date_column':
       return { selection: withForecast(selection, { date_column: str(p.column) }) };
     case 'clear_date_column': {
-      const { date_column: _d, ...rest } = selection.forecast ?? {};
+      const rest = { ...selection.forecast };
+      delete rest.date_column;
       return { selection: { ...selection, forecast: rest } };
     }
     case 'set_duplicates':
