@@ -772,3 +772,63 @@ def test_bigquery_invalid_names_get_a_clear_422(
     assert expected in r.json()["detail"]
     assert "server log" not in r.text
     assert fake.got_tables == []  # rejected before any BigQuery call
+
+
+def test_registering_the_same_table_twice_is_a_409_not_a_500(
+    client: TestClient, monkeypatch
+) -> None:
+    headers, ws_id, cid = _setup_conn(client, monkeypatch)
+    url = f"/api/v1/workspaces/{ws_id}/data-sources/from-connection"
+    body = {"connection_id": cid, "table": "public.orders"}
+    assert client.post(url, headers=headers, json=body).status_code == 201
+    again = client.post(url, headers=headers, json=body)
+    assert again.status_code == 409, again.text
+    assert again.json()["code"] == "data_source_name_already_exists"
+    # a blank name falls back to the default, an over-long one is refused
+    assert client.post(url, headers=headers, json={**body, "name": "  "}).status_code == 409
+    long = client.post(url, headers=headers, json={**body, "name": "n" * 130})
+    assert long.status_code == 422
+    assert long.json()["code"] == "data_source_name_too_long"
+
+
+@pytest.mark.parametrize(
+    ("query", "code"),
+    [
+        ("SELECT 1;", "sql_single_statement"),
+        ("SELECT 1 -- note", "sql_comments_not_allowed"),
+        ("DELETE FROM orders", "sql_only_select"),
+        ("SELECT * FROM orders; DROP TABLE orders", "sql_single_statement"),
+        ("WITH x AS (SELECT 1) UPDATE t SET a = 1", "sql_forbidden_keyword"),
+    ],
+)
+def test_common_sql_slips_get_coded_errors_with_the_fix(
+    client: TestClient, monkeypatch, query: str, code: str
+) -> None:
+    headers, ws_id, cid = _setup_conn(client, monkeypatch)
+    r = client.post(
+        f"/api/v1/workspaces/{ws_id}/connections/{cid}/preview",
+        headers=headers,
+        json={"query": query},
+    )
+    assert r.status_code == 422, r.text
+    assert r.json()["code"] == code
+
+
+def test_blank_or_overlong_connection_and_secret_names_are_coded_4xx(
+    client: TestClient, monkeypatch
+) -> None:
+    headers, ws_id, _cid = _setup_conn(client, monkeypatch)
+    base = f"/api/v1/workspaces/{ws_id}"
+    for url, body in (
+        (f"{base}/secrets", {"name": "   ", "value": "pw"}),
+        (f"{base}/connections", {"name": "   ", "kind": "postgres", "config": {}}),
+    ):
+        r = client.post(url, headers=headers, json=body)
+        assert r.status_code == 400, r.text
+    for url, body in (
+        (f"{base}/secrets", {"name": "s" * 129, "value": "pw"}),
+        (f"{base}/connections", {"name": "c" * 129, "kind": "postgres", "config": {}}),
+    ):
+        r = client.post(url, headers=headers, json=body)
+        assert r.status_code == 422, r.text
+        assert r.json()["code"] == "data_source_name_too_long"

@@ -69,6 +69,7 @@ vi.mock('@/api/endpoints', () => ({
 }));
 
 const navigateMock = vi.fn();
+vi.mock('@/components/TrainingChart', () => ({ TrainingChart: () => null }));
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
   return { ...actual, useNavigate: () => navigateMock };
@@ -80,15 +81,15 @@ async function standardiseAge(user: ReturnType<typeof userEvent.setup>) {
   await user.click(within(screen.getByTestId('operation-picker')).getByRole('button', { name: /^Standardise/ }));
 }
 
-const go = (user: ReturnType<typeof userEvent.setup>, stage: 'columns' | 'models' | 'review') =>
+const go = (user: ReturnType<typeof userEvent.setup>, stage: 'columns' | 'models' | 'train' | 'results' | 'deploy' | 'data') =>
   user.click(screen.getByTestId(`stage-${stage}`));
 
-/** Pick the only algorithm and start training from Review & run. */
+/** Pick the only algorithm and start training from Train. */
 async function pickAndTrain(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByText('iris.csv');
   await go(user, 'models');
   await user.click(await screen.findByRole('checkbox', { name: 'Logistic Regression' }));
-  await user.click(screen.getByRole('button', { name: /Next: Review & run/ }));
+  await user.click(screen.getByRole('button', { name: /Next: Train/ }));
   await user.click(screen.getByRole('button', { name: 'Train 1 model' }));
 }
 
@@ -339,10 +340,7 @@ describe('<PipelineStudio>', () => {
     expect(await screen.findByText('iris.csv')).toBeInTheDocument();
     expect(screen.getByTestId('dataset-strip')).toHaveTextContent('150 rows · 3 cols');
     expect(screen.getByTestId('dataset-strip')).toHaveTextContent('Predicts target');
-    expect(screen.getByRole('link', { name: 'Explore the data' })).toHaveAttribute(
-      'href',
-      '/workspaces/ws-1/datasets/src-1/profile',
-    );
+    expect(screen.getByRole('button', { name: 'See the data' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'What to do with each column' })).toBeInTheDocument();
     expect(screen.getByText('No changes')).toBeInTheDocument();
     expect(screen.getByTestId('step-list')).toHaveTextContent('No steps yet');
@@ -355,7 +353,7 @@ describe('<PipelineStudio>', () => {
     await screen.findByText('iris.csv');
     await user.click(await screen.findByRole('button', { name: 'Choose a transformation for age' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    for (const stage of ['columns', 'models', 'review'] as const) {
+    for (const stage of ['columns', 'models', 'train'] as const) {
       await go(user, stage);
       const bad = [...container.querySelectorAll<HTMLElement>('*')].filter(
         (el) =>
@@ -371,11 +369,11 @@ describe('<PipelineStudio>', () => {
     render(wrap(<Where />));
     await screen.findByText('iris.csv');
     expect(screen.getByTestId('stage-columns')).toHaveAttribute('aria-current', 'page');
-    await go(user, 'review');
-    expect(screen.getByTestId('where')).toHaveTextContent('?stage=review');
-    expect(screen.getByRole('heading', { name: 'Review and run' })).toHaveFocus();
+    await go(user, 'train');
+    expect(screen.getByTestId('where')).toHaveTextContent('?step=train');
+    expect(screen.getByRole('heading', { name: 'Train' })).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Back: Models' }));
-    expect(screen.getByTestId('where')).toHaveTextContent('?stage=models');
+    expect(screen.getByTestId('where')).toHaveTextContent('?step=models');
     expect(screen.getByRole('heading', { name: 'Which models to try' })).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Back: Columns' }));
     expect(screen.getByRole('heading', { name: 'What to do with each column' })).toHaveFocus();
@@ -383,7 +381,7 @@ describe('<PipelineStudio>', () => {
   });
 
   it('a link to a part opens it', async () => {
-    render(wrap(undefined, '?stage=models'));
+    render(wrap(undefined, '?step=models'));
     expect(await screen.findByRole('heading', { name: 'Which models to try' })).toBeInTheDocument();
   });
 
@@ -395,7 +393,7 @@ describe('<PipelineStudio>', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Logistic Regression' }));
     await go(user, 'columns');
     expect(screen.getByRole('button', { name: /Standardise, step 1: change it for age/ })).toBeInTheDocument();
-    await go(user, 'review');
+    await go(user, 'train');
     expect(screen.getByText('Logistic Regression')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Step 1: Standardise. Open it', description: '' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Train 1 model' })).toBeEnabled();
@@ -438,11 +436,11 @@ describe('<PipelineStudio>', () => {
       await screen.findByText('iris.csv');
       await go(user, 'models');
       await user.click(screen.getByRole('button', { name: /^Step 1: Standardise/ }));
-      expect(screen.getByTestId('where')).toHaveTextContent('?stage=columns&step=s1');
+      expect(screen.getByTestId('where')).toHaveTextContent('?step=columns&op=s1');
       await changeToMinMax(user);
       expect(screen.queryByText('Unsaved changes')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Save step' }));
-      expect(screen.getByTestId('where')).toHaveTextContent('?stage=columns');
+      expect(screen.getByTestId('where')).toHaveTextContent('?step=columns');
       expect(screen.getByRole('button', { name: /Scale from 0 to 1, step 1/ })).toBeInTheDocument();
       expect(screen.getByTestId('undo-toast')).toHaveTextContent('Step 1 updated.');
       await user.click(screen.getByRole('button', { name: 'Undo' }));
@@ -464,7 +462,7 @@ describe('<PipelineStudio>', () => {
       render(wrap());
       await user.click(await screen.findByRole('button', { name: /^Step 1: Standardise/ }));
       await changeToMinMax(user);
-      await go(user, 'review');
+      await go(user, 'train');
       expect(screen.getByRole('button', { name: 'Step 1: Scale from 0 to 1. Open it', description: '' })).toBeInTheDocument();
     });
 
@@ -538,7 +536,7 @@ describe('<PipelineStudio>', () => {
     await user.click(screen.getByRole('button', { name: 'Save version' }));
     await waitFor(() =>
       expect(navigateMock).toHaveBeenCalledWith(
-        '/workspaces/ws-1/projects/proj-1/pipeline-studio/spec-2?stage=models',
+        '/workspaces/ws-1/projects/proj-1/pipeline-studio/spec-2?step=models',
         { replace: true },
       ),
     );
@@ -551,7 +549,7 @@ describe('<PipelineStudio>', () => {
     render(wrap());
 
     await standardiseAge(user);
-    await go(user, 'review');
+    await go(user, 'train');
     await user.click(screen.getByRole('button', { name: 'Check without running' }));
 
     await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
@@ -617,9 +615,7 @@ describe('<PipelineStudio>', () => {
     expect(await screen.findByTestId('training-chip')).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'same family' }));
-    // Navigation is stubbed here, so the page is still on the version it saved
-    // over: a push to the newer one is a move to another version and asks.
-    await user.click(await screen.findByRole('button', { name: 'Leave without saving' }));
+    // Already on the version that was saved to train: nothing to ask.
     await waitFor(() => expect(getSpecMock).toHaveBeenCalledWith('spec-2'));
     expect(screen.getByTestId('training-chip')).toBeInTheDocument();
 
@@ -684,26 +680,20 @@ describe('<PipelineStudio>', () => {
     listForExperimentMock.mockResolvedValue([makeRun('run-9', 'running')]);
     getRunMock.mockResolvedValue(makeRun('run-9', 'running'));
     runTrialsMock.mockResolvedValue({ run_id: 'run-9', items: [] });
-    render(wrap(undefined, '?stage=review'));
+    render(wrap(undefined, '?step=train'));
 
-    expect(await screen.findByTestId('pipeline-run-status')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /open full run/i })).toHaveAttribute(
-      'href',
-      '/runs/run-9',
-    );
+    const panel = await screen.findByTestId('pipeline-train-run');
+    expect(panel).toHaveTextContent('Training of this pipeline');
+    await waitFor(() => expect(getRunMock).toHaveBeenCalledWith('run-9'));
   });
 
-  it('shows no live-status block when no run of this pipeline is in flight', async () => {
+  it('the results of its runs are one click away, inside the pipeline', async () => {
     listForExperimentMock.mockResolvedValue([makeRun('run-8', 'succeeded')]);
-    render(wrap(undefined, '?stage=review'));
+    const user = userEvent.setup();
+    render(wrap(<Where />, '?step=train'));
 
-    expect(await screen.findByText('iris.csv')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'See the latest results' })).toHaveAttribute(
-      'href',
-      '/runs/run-8?tab=leaderboard',
-    );
-    expect(screen.queryByTestId('pipeline-run-status')).not.toBeInTheDocument();
-    expect(getRunMock).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole('button', { name: 'See the latest results' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('?step=results');
   });
 
   it('renders an error banner when Save fails', async () => {
@@ -725,7 +715,7 @@ describe('<PipelineStudio>', () => {
   it('renders an error banner when Validate fails', async () => {
     validateSpecMock.mockRejectedValue(new Error('validate exploded'));
     const user = userEvent.setup();
-    render(wrap(undefined, '?stage=review'));
+    render(wrap(undefined, '?step=train'));
 
     await user.click(await screen.findByRole('button', { name: 'Check without running' }));
 
@@ -777,12 +767,12 @@ describe('<PipelineStudio>', () => {
       remaining_columns: [],
     });
     const user = userEvent.setup();
-    render(wrap(<Where />, '?stage=review'));
+    render(wrap(<Where />, '?step=train'));
     await user.click(await screen.findByRole('button', { name: 'Check without running' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('it would break');
     await user.click(within(alert).getByRole('button', { name: 'Open step 1' }));
-    expect(screen.getByTestId('where')).toHaveTextContent('?stage=columns&step=s1');
+    expect(screen.getByTestId('where')).toHaveTextContent('?step=columns&op=s1');
     expect(screen.getByTestId('step-editor')).toBeInTheDocument();
   });
 
@@ -798,7 +788,7 @@ describe('<PipelineStudio>', () => {
 
   it('says in words why it cannot train yet', async () => {
     const user = userEvent.setup();
-    render(wrap(undefined, '?stage=review'));
+    render(wrap(undefined, '?step=train'));
     const train = await screen.findByRole('button', { name: 'Train 0 models' });
     await screen.findByText('iris.csv');
     expect(train).toBeDisabled();
@@ -880,7 +870,7 @@ describe('<PipelineStudio>', () => {
 
     await unfold(user);
     await user.click(await screen.findByRole('button', { name: /edit columns for standard scaler/i }));
-    expect(screen.getByTestId('where')).toHaveTextContent('step=rec-step-1');
+    expect(screen.getByTestId('where')).toHaveTextContent('op=rec-step-1');
     expect(within(screen.getByTestId('step-editor')).getByRole('checkbox', { name: 'age' })).toBeChecked();
     expect(updateSpecMock).not.toHaveBeenCalled();
   });
@@ -982,7 +972,7 @@ describe('<PipelineStudio>', () => {
     await user.click(screen.getByRole('button', { name: 'Accept' }));
 
     expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
-    expect(screen.getByTestId('stage-columns')).toHaveTextContent('1 step');
+    expect(screen.getByTestId('stage-columns')).toHaveTextContent('1 transformation');
     expect(screen.getByTestId('stage-models')).toHaveTextContent('1 chosen');
     await waitFor(() => expect(recordDecisionMock).toHaveBeenCalledWith('c-1', 'accepted'));
     expect(updateSpecMock).not.toHaveBeenCalled();
@@ -1083,7 +1073,7 @@ describe('<PipelineStudio> for a time-series pipeline', () => {
   it('validates with the target column included', async () => {
     validateSpecMock.mockResolvedValue({ valid: true, errors: [], remaining_columns: ['age'] });
     const user = userEvent.setup();
-    render(wrap(undefined, '?stage=review'));
+    render(wrap(undefined, '?step=train'));
     await screen.findByText('iris.csv');
     await user.click(screen.getByRole('button', { name: 'Check without running' }));
     await waitFor(() => expect(validateSpecMock).toHaveBeenCalled());
@@ -1099,7 +1089,7 @@ describe('<PipelineStudio> for a viewer', () => {
     expect(await screen.findByTestId('read-only-note')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Choose a transformation for age' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save version' })).toBeDisabled();
-    await go(user, 'review');
+    await go(user, 'train');
     expect(screen.getByRole('button', { name: /^Train/ })).toBeDisabled();
     expect(screen.getByText('Only project editors can train.')).toBeInTheDocument();
   });

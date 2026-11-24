@@ -112,7 +112,7 @@ describe('TrainingOverlay', () => {
     mount({ onBackToAlgorithms: back });
     expect(await screen.findByText('boom')).toBeInTheDocument();
     expect(screen.getByText('ValueError: NaN')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /view run log/i })).toHaveAttribute('href', '/runs/r1');
+    expect(screen.getByRole('link', { name: /view run log/i })).toHaveAttribute('href', '/runs/r1?tab=log');
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: 'Training failed' })).toHaveFocus(),
     );
@@ -166,7 +166,7 @@ describe('TrainingChip', () => {
     trials.mockResolvedValue({ items: [tr('lr', 'succeeded', 5), tr('rf', 'running', null)] });
     chip();
     expect(await screen.findByText(/2 of 2/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'View' })).toHaveAttribute('href', '/runs/r1');
+    expect(screen.getByRole('link', { name: 'View' })).toHaveAttribute('href', '/runs/r1?tab=log');
   });
 
   it('links to results when done and can be dismissed', async () => {

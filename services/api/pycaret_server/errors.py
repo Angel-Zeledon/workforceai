@@ -2,7 +2,7 @@
 
 Every user-facing failure raised by the API goes through :class:`ApiError`.
 The response body keeps the historical ``detail`` string (so scripts and the
-SDKs keep working) and adds two sibling fields the web app translates from::
+existing clients keep working) and adds two sibling fields the web app translates from::
 
     {"detail": "Run not found", "code": "run_not_found", "params": {}}
 
@@ -20,6 +20,8 @@ from typing import Any
 
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
+
+from pycaret_server.safe_json import SafeJSONResponse
 
 __all__ = ["ApiError", "api_error_handler", "coded_params", "from_exception"]
 
@@ -90,7 +92,7 @@ def from_exception(
 
 async def api_error_handler(_request: Request, exc: ApiError) -> JSONResponse:
     """Render ``{detail, code, params}`` for an :class:`ApiError`."""
-    return JSONResponse(
+    return SafeJSONResponse(
         {"detail": exc.detail, "code": exc.code, "params": exc.params},
         status_code=exc.status_code,
         headers=exc.headers,

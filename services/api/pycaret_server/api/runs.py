@@ -35,7 +35,7 @@ from pycaret.core.tasks import TaskType
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from pycaret_server import idempotency
+from pycaret_server import body_fields, idempotency
 from pycaret_server.api.project_access import (
     ProjectRole,
     require_experiment_role,
@@ -68,12 +68,19 @@ from pycaret_server.db import (
     get_db,
 )
 from pycaret_server.errors import ApiError
+from pycaret_server.model_names import clean_model_name
 from pycaret_server.retraining import pick_primary_metric
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.dispatch import dispatch_run
 from pycaret_server.runs.failure_codes import error_fields as failure_fields
 from pycaret_server.runs.orchestrator import TrialActionSpec, get_orchestrator
 from pycaret_server.runs.ranking import run_ranked_by
+from pycaret_server.tuning_limits import (
+    MAX_TUNING_FOLDS,
+    MAX_TUNING_ITER,
+    MIN_TUNING_FOLDS,
+    MIN_TUNING_ITER,
+)
 
 router = APIRouter(tags=["runs"])
 
@@ -862,6 +869,8 @@ def download_trial(
     stored_uri = t.stored_path
     file_stem = "baseline" if t.is_baseline else t.model_id
     safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in file_stem) or "trial"
+    # Plain values from here on: free the connection before the bytes go out.
+    db.close()
     if store.scheme != "file":
         presigned = store.presigned_url(stored_uri)
         if presigned:
@@ -1023,7 +1032,18 @@ def export_trial(
             "trial has no stored pipeline (older runs predate trial-level artifacts)",
         )
 
-    ctx = build_export_context(r, t, db)
+    try:
+        ctx = build_export_context(r, t, db)
+    except FileNotFoundError as exc:
+        raise ApiError(
+            status.HTTP_410_GONE,
+            "trial_pipeline_file_no_longer_exists_on",
+            "trial pipeline file no longer exists on disk",
+        ) from exc
+
+    # The context is self-contained: rendering and sending need no connection.
+    model_id = t.model_id
+    db.close()
 
     if export_format == "python_script":
         from pycaret_server.exports import python_script
@@ -1068,7 +1088,7 @@ def export_trial(
 
         content = bundle.render(ctx)
 
-    safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in t.model_id) or "trial"
+    safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in model_id) or "trial"
     filename = _export_filename(export_format, safe)
     body = content.encode("utf-8") if isinstance(content, str) else content
     return Response(
@@ -1108,6 +1128,7 @@ def promote_trial(
     the user doesn't need to mentally map them.
     """
     r, t = _trial_access(run_id, trial_id, user, db, "editor")
+    name = clean_model_name(payload.get("name"))
     if t.is_baseline:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -1128,9 +1149,9 @@ def promote_trial(
             "trial has no stored pipeline artifact",
         )
 
-    name = payload.get("name")
-    if not name:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
+    description = body_fields.text(payload, "description")
+    tags = body_fields.text_list(payload, "tags")
+    notes = body_fields.text(payload, "notes")
 
     # ── Pipeline (legacy artifact pointer used by predict / rollback)
     prior = db.scalar(
@@ -1152,8 +1173,8 @@ def promote_trial(
     pipe = Pipeline(
         workspace_id=t.workspace_id,
         name=str(name),
-        description=payload.get("description"),
-        tags=list(payload.get("tags") or []),
+        description=description,
+        tags=tags,
         model_id=t.model_id,
         origin_run_id=run_id,
         stored_path=t.stored_path,
@@ -1187,8 +1208,8 @@ def promote_trial(
         rm = RegisteredModel(
             workspace_id=t.workspace_id,
             name=str(name),
-            description=payload.get("description"),
-            tags=list(payload.get("tags") or []),
+            description=description,
+            tags=tags,
             created_by=user.id,
         )
         db.add(rm)
@@ -1207,7 +1228,7 @@ def promote_trial(
         status="staging",
         promoted_by=user.id,
         promoted_at=datetime.now(UTC),
-        notes=payload.get("notes"),
+        notes=notes,
     )
     db.add(rmv)
     db.flush()
@@ -1535,11 +1556,28 @@ def tune_trial(
             f"run status is {r.status!r}; only succeeded runs can be tuned against",
             status_=r.status,
         )
-    action_params = {k: payload[k] for k in ("n_iter", "optimize", "fold", "round") if k in payload}
+    action_params = _tune_params(payload)
     spec = _build_action_spec_from_trial(r, t, action="tune", action_params=action_params, db=db)
     _check_action_quota(db, spec)
     _submit_action(spec)
     return {"action": "tune", "run_id": run_id, "source_trial_id": trial_id, "status": "queued"}
+
+
+def _tune_params(payload: dict) -> dict[str, Any]:
+    """The tune knobs of a request body, within the limits Studio specs have."""
+    out: dict[str, Any] = {}
+    for key, low, high in (
+        ("n_iter", MIN_TUNING_ITER, MAX_TUNING_ITER),
+        ("fold", MIN_TUNING_FOLDS, MAX_TUNING_FOLDS),
+        ("round", 0, 10),
+    ):
+        value = body_fields.integer(payload, key, ge=low, le=high)
+        if value is not None:
+            out[key] = value
+    optimize = body_fields.text(payload, "optimize", max_length=64)
+    if optimize:
+        out["optimize"] = optimize
+    return out
 
 
 #: Bounds of the Bagging / Boosting estimator count (mirrored by the web dialog).
@@ -1578,7 +1616,7 @@ def ensemble_trial(
     if "n_estimators" in payload:
         try:
             n_estimators = int(payload["n_estimators"])
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             n_estimators = -1
         if not MIN_ESTIMATORS <= n_estimators <= MAX_ESTIMATORS:
             raise ApiError(
@@ -1589,8 +1627,9 @@ def ensemble_trial(
                 max=MAX_ESTIMATORS,
             )
         action_params["n_estimators"] = n_estimators
-    if "fold" in payload:
-        action_params["fold"] = payload["fold"]
+    fold = body_fields.integer(payload, "fold", ge=MIN_TUNING_FOLDS, le=MAX_TUNING_FOLDS)
+    if fold is not None:
+        action_params["fold"] = fold
     spec = _build_action_spec_from_trial(
         r, t, action="ensemble", action_params=action_params, db=db
     )
@@ -1876,6 +1915,25 @@ def trial_cv(
 # ─────────────────────────────────────────────── cohort / slice metrics
 
 
+def _same_label_space(y: Any, y_test: Any, preds: Any) -> tuple[Any, Any]:
+    """Truth and predictions as text labels.
+
+    A model saved before ``LabelPipeline`` predicts the codes ``0..n-1`` of the
+    sorted training classes; map those back when they are not classes themselves.
+    """
+    import numpy as np
+    import pandas as pd
+
+    classes = np.unique(y.dropna())
+    out = np.asarray(preds)
+    known = set(classes.tolist())
+    if not set(np.unique(out).tolist()) <= known and out.dtype.kind in "iuf":
+        codes = out.astype(int)
+        if len(codes) and codes.min() >= 0 and codes.max() < len(classes):
+            out = classes[codes]
+    return pd.Series(y_test).astype(str), np.asarray([str(v) for v in out], dtype=object)
+
+
 @router.get("/runs/{run_id}/trials/{trial_id}/cohorts")
 def trial_cohorts(
     run_id: str,
@@ -1999,6 +2057,8 @@ def trial_cohorts(
         grouping = series.astype(str).fillna("(missing)")
 
     preds = pipe.predict(X_test)
+    if task == "classification":
+        y_test, preds = _same_label_space(y, y_test, preds)
     cohorts: list[dict] = []
     if task == "classification":
         from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
@@ -2037,7 +2097,8 @@ def trial_cohorts(
                     "value": str(value),
                     "n": int(len(sub_y)),
                     "metrics": {
-                        "r2": float(r2_score(sub_y, sub_pred)),
+                        # One row has no variance to explain.
+                        "r2": float(r2_score(sub_y, sub_pred)) if len(sub_y) > 1 else None,
                         "mae": float(mean_absolute_error(sub_y, sub_pred)),
                         "rmse": float(np.sqrt(mean_squared_error(sub_y, sub_pred))),
                     },

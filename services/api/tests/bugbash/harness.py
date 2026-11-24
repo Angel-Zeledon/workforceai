@@ -25,6 +25,7 @@ import json
 import logging
 import math
 import os
+import re
 import sys
 import tempfile
 import time
@@ -39,17 +40,20 @@ for p in (ROOT / "packages" / "engine", ROOT / "services" / "api", HERE):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
+import frames  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
-
-import frames  # noqa: E402
 
 #: Exception types that carry a plain-English, user-directed message by design.
 CLEAN_TYPES = {
     "StepValidationError", "TimeSeriesDataError", "ConfigurationError", "UnknownModelError",
     "UnknownMetricError", "MissingStepExtraError", "HTTPException", "EnsembleRequestError",
-    "PlanLimitExceeded",
+    "PlanLimitExceeded", "PredictSchemaError",
 }  # fmt: skip
+
+
+def _clean(exc: BaseException) -> bool:
+    return bool(getattr(exc, "code", None)) or type(exc).__name__ in CLEAN_TYPES
 
 
 @dataclass
@@ -67,6 +71,7 @@ class Combo:
     predict: bool = True
     explain: bool = False
     note: str = ""
+    action: str | None = None  # tune | Bagging | Boosting
 
     def to_json(self) -> dict[str, Any]:
         return self.__dict__.copy()
@@ -223,8 +228,8 @@ def run_combo(world: World, c: Combo) -> dict[str, Any]:
 
 def _run(world: World, c: Combo, res: dict, finish) -> dict[str, Any]:
     from fastapi import HTTPException
-
     from pycaret.steps.compiler import StepValidationError, simulate_schema
+
     from pycaret_server.api import model_selection as ms
     from pycaret_server.api.cv_settings import validation_setup_params
     from pycaret_server.api.pipeline_specs import check_time_series_steps, check_validation_columns
@@ -348,6 +353,7 @@ def _run(world: World, c: Combo, res: dict, finish) -> dict[str, Any]:
         label = "baseline" if t.is_baseline else t.model_id
         res["notes"].append(f"failed trial: {label}; {len(failed)} failed of {len(trials)}")
         coded = isinstance((t.params or {}).get("_error"), dict)
+        res["has_code"] = coded
         kind = "HANDLED" if exc in CLEAN_TYPES or coded else "CRASH"
         return finish(kind, f"trial:{label}", exc or "?", msg or (t.error or t.status), fr)
     prim = [t for t in trials if not t.is_baseline]
@@ -376,6 +382,11 @@ def _run(world: World, c: Combo, res: dict, finish) -> dict[str, Any]:
             r = _predict(world, c, df, t.stored_path, f"trial:{t.model_id}")
             if r:
                 return finish(*r)
+    # ---- tune / bag / boost, as the results screen does
+    if c.action and prim:
+        r = _action(world, c, df, run_id, prim[0])
+        if r:
+            return finish(*r)
     # ---- finalize + predict
     if c.finalize and task in ("classification", "regression"):
         with world.sess_mod.session_factory() as db:
@@ -405,13 +416,18 @@ def _load_pipe(uri: str):
     return cloudpickle.loads(get_object_store().get_bytes(uri))
 
 
-def _check_preds(pipe, X: pd.DataFrame, stage: str, task: str):
-    y = pipe.predict(X)
+def _check_preds(pipe, X: pd.DataFrame, stage: str, task: str, labels: set | None = None):
+    from pycaret_server.serving import conform_input, predict_typed
+
+    X = conform_input(pipe, X)
+    y = predict_typed(pipe, X)
     if len(y) != len(X):
         return ("WRONG", stage, "", f"{len(y)} predictions for {len(X)} rows")
     arr = pd.Series(list(y))
     if arr.isna().any():
         return ("WRONG", stage, "", f"NaN predictions: {int(arr.isna().sum())}/{len(arr)}")
+    if task == "classification" and labels is not None and not set(map(str, y)) <= labels:
+        return ("WRONG", stage, "", f"predicted {sorted(set(map(str, y)))}, trained on {sorted(labels)}")
     if task == "classification" and hasattr(pipe, "predict_proba"):
         try:
             pr = np.asarray(pipe.predict_proba(X), dtype=float)
@@ -434,19 +450,53 @@ def _probe(world: World, c: Combo, train: pd.DataFrame, pipe, stage_fmt: str):
     """Run fresh / unseen-category / NaN probes; return the first failure and
     note the others (so one root cause does not hide another)."""
     fails = []
-    for mode in ("fresh", "unseen", "nan"):
+    tgt = c.profile.get("target_name", "y")
+    labels = None
+    if c.task == "classification" and tgt in train and "finalize" not in stage_fmt:
+        labels = set(map(str, train[tgt].dropna().unique()))
+        # A target with gaps is read as float; "1.0" and "1" are the same class.
+        labels |= {str(int(float(v))) for v in labels if re.fullmatch(r"-?\d+\.0", v)}
+    for mode in ("fresh", "unseen", "nan", "missing", "extra", "reordered", "mistyped", "onerow"):
         stage = stage_fmt % mode
         X = frames.predict_rows(c.profile, train, mode=mode)
         try:
-            bad = _check_preds(pipe, X, stage, c.task)
+            bad = _check_preds(pipe, X, stage, c.task, labels)
         except Exception as e:  # noqa: BLE001
-            kind = "HANDLED" if type(e).__name__ in CLEAN_TYPES else "CRASH"
+            kind = "HANDLED" if _clean(e) else "CRASH"
             bad = (kind, stage, type(e).__name__, str(e), _frame_of(sys.exc_info(), ROOT))
+            if kind == "HANDLED" and mode in ("missing", "mistyped", "unseen"):
+                bad = None  # a coded refusal is the right answer here
         if bad:
             fails.append(bad)
     for extra in fails[1:]:
         world.notes.append(f"also {extra[0]} at {extra[1]}: {extra[2]}: {str(extra[3])[:100]}")
     return fails[0] if fails else None
+
+
+def _action(world: World, c: Combo, train: pd.DataFrame, run_id: str, trial: Any):
+    from types import SimpleNamespace
+
+    from pycaret.core.label_pipeline import with_original_labels, without_labels
+
+    from pycaret_server.db import Job
+    from pycaret_server.runs.orchestrator import _fit_experiment_from_payload
+
+    stage = f"action:{c.action}"
+    try:
+        with world.sess_mod.session_factory() as db:
+            job = db.query(Job).filter(Job.run_id == run_id, Job.kind == "trial").first()
+            payload = dict(job.payload)
+        run = SimpleNamespace(id=run_id, experiment_id=payload["experiment_id"], snapshot={})
+        exp, _spec = _fit_experiment_from_payload(payload, run)
+        pipe = without_labels(_load_pipe(trial.stored_path))
+        if c.action == "tune":
+            out = exp.tune_model(pipe, n_iter=2)
+        else:
+            out = exp.ensemble_model(pipe, method=c.action, n_estimators=3)
+        return _probe(world, c, train, with_original_labels(out.pipeline, exp), stage + ":%s")
+    except Exception as e:  # noqa: BLE001
+        kind = "HANDLED" if _clean(e) else "CRASH"
+        return (kind, stage, type(e).__name__, str(e), _frame_of(sys.exc_info(), ROOT))
 
 
 def _finalize(world: World, c: Combo, train: pd.DataFrame, payload: dict, run_id: str):
@@ -465,13 +515,13 @@ def _finalize(world: World, c: Combo, train: pd.DataFrame, payload: dict, run_id
         if bad:
             return bad
     except Exception as e:  # noqa: BLE001
-        kind = "HANDLED" if type(e).__name__ in CLEAN_TYPES else "CRASH"
+        kind = "HANDLED" if _clean(e) else "CRASH"
         return (kind, stage, type(e).__name__, str(e), _frame_of(sys.exc_info(), ROOT))
     return None
 
 
 def _ensemble(world: World, c: Combo, run_id: str, prim: list):
-    from pycaret_server.db import Job, Run, Trial
+    from pycaret_server.db import Run, Trial
     from pycaret_server.runs import ensembles as ens
 
     spec = c.ensemble or {}
@@ -509,5 +559,5 @@ def _ensemble(world: World, c: Combo, run_id: str, prim: list):
         train = frames.build_frame(c.profile)
         return _predict(world, c, train, uri, f"ensemble:{spec['kind']}")
     except Exception as e:  # noqa: BLE001
-        kind = "HANDLED" if type(e).__name__ in CLEAN_TYPES else "CRASH"
+        kind = "HANDLED" if _clean(e) else "CRASH"
         return (kind, "ensemble-setup", type(e).__name__, str(e), _frame_of(sys.exc_info(), ROOT))

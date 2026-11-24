@@ -130,11 +130,10 @@ def test_forecast_without_preprocessing_keeps_minimal_pipeline():
 def test_anomaly_scores_go_through_the_pipeline_preprocessing():
     """Plots must score rows the way the detector was trained (Task 29 review)."""
     pytest.importorskip("pyod")
-    from sklearn.pipeline import Pipeline
-    from sklearn.preprocessing import StandardScaler
-
     from pycaret.plots.anomaly import _scores_and_labels
     from pyod.models.iforest import IForest
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
 
     rng = np.random.default_rng(0)
     X = pd.DataFrame({"a": rng.normal(1000, 50, 200), "b": rng.normal(0, 1, 200)})

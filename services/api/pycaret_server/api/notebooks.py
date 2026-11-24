@@ -26,6 +26,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server import body_fields
 from pycaret_server.api.project_access import ProjectRole, require_project_role
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Notebook, NotebookSession, Project, get_db
@@ -127,17 +128,17 @@ def create_notebook(
 ) -> dict:
     """Body: ``{name, kernel?, path?, description?, tags?}``."""
     p = _project_access(project_id, user, db, "editor")
-    name = payload.get("name")
-    if not name or not isinstance(name, str):
+    name = body_fields.text(payload, "name", max_length=256)
+    if not name:
         raise ApiError(status.HTTP_400_BAD_REQUEST, "name_required", "name required")
     n = Notebook(
         workspace_id=p.workspace_id,
         project_id=project_id,
         name=name,
-        kernel=str(payload.get("kernel") or "python3"),
-        path=payload.get("path") or f"notebooks/{name}.ipynb",
-        description=payload.get("description"),
-        tags=list(payload.get("tags") or []),
+        kernel=body_fields.text(payload, "kernel", max_length=64) or "python3",
+        path=body_fields.text(payload, "path", max_length=512) or f"notebooks/{name}.ipynb",
+        description=body_fields.text(payload, "description"),
+        tags=body_fields.text_list(payload, "tags"),
         last_modified_at=datetime.now(UTC),
         created_by=user.id,
     )
@@ -165,9 +166,16 @@ def patch_notebook(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     n = _notebook_access(notebook_id, user, db, "editor")
-    for key in ("name", "description", "kernel", "path"):
-        if key in payload and (payload[key] is None or isinstance(payload[key], str)):
-            setattr(n, key, payload[key])
+    for key, limit, required in (
+        ("name", 256, True),
+        ("description", None, False),
+        ("kernel", 64, True),
+        ("path", 512, False),
+    ):
+        if key in payload:
+            value = body_fields.text(payload, key, max_length=limit)
+            if value or not required:
+                setattr(n, key, value)
     if "tags" in payload and isinstance(payload["tags"], list):
         n.tags = [str(t) for t in payload["tags"]]
     db.commit()
@@ -230,6 +238,10 @@ def start_session(
     """
     n = _notebook_access(notebook_id, user, db, "editor")
     body = payload or {}
+    env = {
+        str(k): body_fields.text({"env": v}, "env") or ""
+        for k, v in body_fields.mapping(body, "env").items()
+    }
 
     # Reuse a live session if one exists for this (user, notebook).
     live = db.scalar(
@@ -266,13 +278,9 @@ def start_session(
         notebook_id=notebook_id,
         user_id=user.id,
         status="starting",
-        idle_timeout_seconds=int(body.get("idle_timeout_seconds") or 1800),
-        cpu_limit=(
-            float(body["cpu_limit"]) if isinstance(body.get("cpu_limit"), (int, float)) else None
-        ),
-        memory_mb_limit=(
-            int(body["memory_mb_limit"]) if isinstance(body.get("memory_mb_limit"), int) else None
-        ),
+        idle_timeout_seconds=body_fields.integer(body, "idle_timeout_seconds", ge=0) or 1800,
+        cpu_limit=body_fields.number(body, "cpu_limit", ge=0, le=1024),
+        memory_mb_limit=body_fields.integer(body, "memory_mb_limit", ge=0),
     )
     db.add(s)
     db.commit()
@@ -287,7 +295,7 @@ def start_session(
             kernel=n.kernel,
             cpu_limit=s.cpu_limit,
             memory_mb_limit=s.memory_mb_limit,
-            env=dict(body.get("env") or {}),
+            env=env,
         )
     except Exception as exc:  # noqa: BLE001
         s.status = "failed"

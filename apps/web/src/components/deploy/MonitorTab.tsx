@@ -1,3 +1,5 @@
+import { WithHelp } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/deploy/HelpLabel';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,7 +15,7 @@ import { Select } from '@/components/ui/Select';
 import { CopyField } from './CopyField';
 import { formatInteger } from '@/i18n/format';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
-import { buildSdkSnippet, platformOptions } from './deployExport.helpers';
+import { buildMonitorSnippet, platformOptions } from './deployExport.helpers';
 
 /** A one-time reveal: held in component state only, gone when the tab unmounts. */
 interface Revealed {
@@ -118,8 +120,7 @@ export function MonitorTab({
             className="mt-1 w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100"
           />
         </label>
-        <label className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
-          {t('monitorTab.platform')}
+        <HelpLabel help="deploy.platform" label={t('monitorTab.platform')} className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
           <Select
             className="mt-1"
             aria-label={t('monitorTab.platform')}
@@ -127,7 +128,7 @@ export function MonitorTab({
             value={platform}
             onChange={setPlatform}
           />
-        </label>
+        </HelpLabel>
         <Button
           variant="primary"
           icon={Plus}
@@ -162,9 +163,9 @@ export function MonitorTab({
             value={`PYCARET_MONITOR_URL=${revealed.monitorUrl}\nPYCARET_MONITOR_KEY=${revealed.key}`}
           />
           <CopyField
-            label={t('monitorTab.sdkSnippet')}
+            label={t('monitorTab.snippet')}
             multiline
-            value={buildSdkSnippet(revealed.monitorUrl)}
+            value={buildMonitorSnippet(revealed.monitorUrl)}
           />
           <Button variant="ghost" onClick={() => setRevealed(null)}>
             {t('monitorTab.saved')}
@@ -174,7 +175,7 @@ export function MonitorTab({
 
       <div>
         <h3 className="mb-2 text-[13px] font-semibold text-ink-900 dark:text-ink-50">
-          {t('monitorTab.registeredTitle')}
+          <WithHelp id="deploy.externalDeployment">{t('monitorTab.registeredTitle')}</WithHelp>
         </h3>
         {mine.length === 0 ? (
           <p className="text-[12px] text-ink-500">{t('monitorTab.none')}</p>
@@ -241,9 +242,9 @@ export function MonitorTab({
 PYCARET_MONITOR_KEY=${t('monitorTab.keyPlaceholder')}`}
                       />
                       <CopyField
-                        label={t('monitorTab.sdkSnippetFor', { name: e.name })}
+                        label={t('monitorTab.snippetFor', { name: e.name })}
                         multiline
-                        value={buildSdkSnippet(e.monitor_url)}
+                        value={buildMonitorSnippet(e.monitor_url)}
                       />
                     </div>
                   )}

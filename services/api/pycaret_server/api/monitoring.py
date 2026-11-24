@@ -26,7 +26,8 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server.api.project_access import require_workspace_writer
+from pycaret_server import body_fields
+from pycaret_server.api.project_access import own_deployment_id, require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import AlertRule, Deployment, MetricPoint, get_db
@@ -93,30 +94,40 @@ def create_rule(
             raise ApiError(
                 status.HTTP_400_BAD_REQUEST, "key_is_required", f"{key} is required", key=key
             )
-    if payload["comparator"] not in _VALID_COMPARATORS:
+    if body_fields.text(payload, "comparator") not in _VALID_COMPARATORS:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "comparator_must_be_one_of_valid_comparators",
             f"comparator must be one of {sorted(_VALID_COMPARATORS)}",
             valid_comparators=sorted(_VALID_COMPARATORS),
         )
-    if payload["destination_kind"] not in _VALID_DESTINATIONS:
+    if body_fields.text(payload, "destination_kind") not in _VALID_DESTINATIONS:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "destination_kind_must_be_one_of_valid",
             f"destination_kind must be one of {sorted(_VALID_DESTINATIONS)}",
             valid_destinations=sorted(_VALID_DESTINATIONS),
         )
+    name = body_fields.text(payload, "name", max_length=128)
+    metric = body_fields.text(payload, "metric", max_length=64)
+    threshold = body_fields.number(payload, "threshold")
+    for key, value in (("name", name), ("metric", metric), ("threshold", threshold)):
+        if value in (None, ""):
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST, "key_is_required", f"{key} is required", key=key
+            )
     r = AlertRule(
         workspace_id=workspace_id,
-        deployment_id=payload.get("deployment_id"),
-        name=str(payload["name"]),
-        metric=str(payload["metric"]),
+        deployment_id=own_deployment_id(
+            db, workspace_id, body_fields.text(payload, "deployment_id")
+        ),
+        name=name,
+        metric=metric,
         comparator=str(payload["comparator"]),
-        threshold=float(payload["threshold"]),
-        window_seconds=int(payload.get("window_seconds") or 300),
+        threshold=threshold,
+        window_seconds=body_fields.integer(payload, "window_seconds", ge=0) or 300,
         destination_kind=str(payload["destination_kind"]),
-        destination_config=dict(payload.get("destination_config") or {}),
+        destination_config=body_fields.mapping(payload, "destination_config"),
         enabled=bool(payload.get("enabled", True)),
         created_by=user.id,
     )
@@ -140,13 +151,25 @@ def patch_rule(
     if "enabled" in payload:
         r.enabled = bool(payload["enabled"])
     if "threshold" in payload:
-        r.threshold = float(payload["threshold"])
-    if "comparator" in payload and payload["comparator"] in _VALID_COMPARATORS:
-        r.comparator = str(payload["comparator"])
-    if "window_seconds" in payload:
-        r.window_seconds = int(payload["window_seconds"])
+        threshold = body_fields.number(payload, "threshold")
+        if threshold is None:
+            raise body_fields.invalid("threshold")
+        r.threshold = threshold
+    comparator = body_fields.text(payload, "comparator")
+    if comparator is not None:
+        if comparator not in _VALID_COMPARATORS:
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                "comparator_must_be_one_of_valid_comparators",
+                f"comparator must be one of {sorted(_VALID_COMPARATORS)}",
+                valid_comparators=sorted(_VALID_COMPARATORS),
+            )
+        r.comparator = comparator
+    window = body_fields.integer(payload, "window_seconds", ge=1)
+    if window is not None:
+        r.window_seconds = window
     if "destination_config" in payload:
-        r.destination_config = dict(payload["destination_config"] or {})
+        r.destination_config = body_fields.mapping(payload, "destination_config")
     db.commit()
     db.refresh(r)
     return _serialise_rule(r)
@@ -188,7 +211,8 @@ def read_metrics(
     if d is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
     _require_access(user, db, d.workspace_id)
-    cutoff = datetime.now(UTC) - timedelta(seconds=max(60, int(since_seconds)))
+    # Ten years at most: a larger window overflows the date arithmetic.
+    cutoff = datetime.now(UTC) - timedelta(seconds=max(60, min(int(since_seconds), 315_360_000)))
     q = (
         select(MetricPoint)
         .where(
@@ -236,9 +260,10 @@ def ingest_metric(
     d = db.get(Deployment, deployment_id)
     if d is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
-    _require_access(user, db, d.workspace_id)
-    metric = payload.get("metric")
-    value = payload.get("value")
+    # Metric points feed the alert rules: read-only roles cannot write them.
+    require_workspace_writer(user, db, d.workspace_id)
+    metric = body_fields.text(payload, "metric", max_length=64)
+    value = body_fields.number(payload, "value")
     if not metric or value is None:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST, "metric_value_required", "metric + value required"
@@ -247,7 +272,7 @@ def ingest_metric(
     ts_bucket: datetime
     if ts:
         try:
-            ts_bucket = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+            ts_bucket = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
         except Exception:  # noqa: BLE001
             raise ApiError(
                 status.HTTP_400_BAD_REQUEST, "invalid_ts_ts", f"invalid ts {ts!r}", ts=ts
@@ -258,10 +283,10 @@ def ingest_metric(
         id=str(uuid.uuid4()),
         workspace_id=d.workspace_id,
         deployment_id=deployment_id,
-        metric=str(metric),
+        metric=metric,
         ts_bucket=ts_bucket,
-        value=float(value),
-        count=int(payload.get("count") or 1),
+        value=value,
+        count=body_fields.integer(payload, "count", ge=0) or 1,
         extra=payload.get("extra"),
     )
     db.add(p)

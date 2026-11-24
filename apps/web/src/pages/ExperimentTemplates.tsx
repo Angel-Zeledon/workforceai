@@ -18,6 +18,7 @@ import { clampPage, paginate } from '@/components/ui/paginate';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { ConfirmDeleteDialog } from '@/components/automation/ConfirmDeleteDialog';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 const TASKS = ['classification', 'regression', 'clustering', 'anomaly', 'time_series'];
 
@@ -197,7 +198,7 @@ function NewTemplateForm({ workspaceId }: { workspaceId: string }) {
   const create = useMutation({
     mutationFn: () =>
       templatesApi.create(workspaceId, {
-        name,
+        name: name.trim(),
         description,
         task,
         setup_params: parseSetupParams(setupParamsText) ?? {},
@@ -221,13 +222,16 @@ function NewTemplateForm({ workspaceId }: { workspaceId: string }) {
           <input
             id="t-name"
             className="input"
+            maxLength={128}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t('experimentTemplates.namePlaceholder')}
           />
         </div>
         <div>
-          <label className="field" htmlFor="t-task">{t('experimentTemplates.taskLabel')}</label>
+          <WithHelp id="studio.task">
+            <label className="field" htmlFor="t-task">{t('experimentTemplates.taskLabel')}</label>
+          </WithHelp>
           <select
             id="t-task"
             className="input"
@@ -249,7 +253,9 @@ function NewTemplateForm({ workspaceId }: { workspaceId: string }) {
           />
         </div>
         <div className="md:col-span-2">
-          <label className="field" htmlFor="t-setup">{t('experimentTemplates.setupParamsLabel')}</label>
+          <WithHelp id="studio.setupParams">
+            <label className="field" htmlFor="t-setup">{t('experimentTemplates.setupParamsLabel')}</label>
+          </WithHelp>
           <textarea
             id="t-setup"
             className="input font-mono text-xs"

@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   uploadParquet: vi.fn(),
   uploadJson: vi.fn(),
   inspectExcel: vi.fn(),
+  dsList: vi.fn(),
   kinds: vi.fn(),
   list: vi.fn(),
   create: vi.fn(),
@@ -32,6 +33,7 @@ vi.mock('@/api/endpoints', () => ({
     uploadParquet: m.uploadParquet,
     uploadJson: m.uploadJson,
     inspectExcel: m.inspectExcel,
+    list: m.dsList,
   },
   connectionsApi: {
     kinds: m.kinds,
@@ -68,6 +70,7 @@ function renderDialog(onClose = vi.fn()) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  m.dsList.mockResolvedValue([]);
   m.kinds.mockResolvedValue({
     kinds: ['csv_upload', 'postgres', 'snowflake'],
     catalogue: [
@@ -400,5 +403,32 @@ describe('Connect a database', () => {
     fireEvent.change(await screen.findByLabelText('Table'), { target: { value: 't' } });
     fireEvent.click(screen.getByRole('button', { name: 'Preview rows' }));
     expect(await screen.findAllByRole('columnheader')).toHaveLength(2);
+  });
+});
+
+describe('AddDataDialog careless-user states', () => {
+  it('refuses a name that is already taken, with the reason beside the field', async () => {
+    m.dsList.mockResolvedValue([{ id: 'x', name: 'sales.csv' }]);
+    renderDialog();
+    const input = screen.getByLabelText(/data file|archivo de datos/i);
+    await userEvent.upload(input, new File(['a,b\n1,2\n'], 'sales.csv', { type: 'text/csv' }));
+    expect(await screen.findByText(/already exists|ya existe/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^upload$|^subir$/i })).toBeDisabled();
+    // typing another name clears it and allows the upload
+    const name = screen.getByDisplayValue('sales.csv');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'sales-2024');
+    await waitFor(() => expect(screen.queryByText(/already exists|ya existe/i)).toBeNull());
+    expect(screen.getByRole('button', { name: /^upload$|^subir$/i })).toBeEnabled();
+  });
+
+  it('refuses a name longer than the server accepts', async () => {
+    renderDialog();
+    await userEvent.upload(
+      screen.getByLabelText(/data file|archivo de datos/i),
+      new File(['a,b\n1,2\n'], `${'n'.repeat(130)}.csv`, { type: 'text/csv' }),
+    );
+    expect(await screen.findByText(/too long|demasiado largo/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^upload$|^subir$/i })).toBeDisabled();
   });
 });

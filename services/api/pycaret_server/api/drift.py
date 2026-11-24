@@ -35,9 +35,18 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
-from pycaret_server.db import Deployment, DriftReport, get_db
+from pycaret_server.db import (
+    Artifact,
+    Deployment,
+    DriftReport,
+    Experiment,
+    Project,
+    Run,
+    get_db,
+)
 from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["drift"])
@@ -81,7 +90,7 @@ class DriftReportCreate(BaseModel):
             "score: float, baseline_mean?: float, current_mean?: float}."
         ),
     )
-    sample_size: int | None = Field(default=None, ge=0)
+    sample_size: int | None = Field(default=None, ge=0, le=2**31 - 1)
     baseline_artifact_id: str | None = None
 
 
@@ -120,6 +129,19 @@ def _serialise(r: DriftReport) -> DriftReportRead:
 # ─────────────────────────────────────────────────────────────── routes
 
 
+def _owns_artifact(db: Session, workspace_id: str, artifact_id: str) -> bool:
+    return (
+        db.scalar(
+            select(Artifact.id)
+            .join(Run, Run.id == Artifact.run_id)
+            .join(Experiment, Experiment.id == Run.experiment_id)
+            .join(Project, Project.id == Experiment.project_id)
+            .where(Artifact.id == artifact_id, Project.workspace_id == workspace_id)
+        )
+        is not None
+    )
+
+
 @router.post(
     "/deployments/{deployment_id}/drift-reports",
     response_model=DriftReportRead,
@@ -135,7 +157,12 @@ def create_drift_report(
     dep = db.get(Deployment, deployment_id)
     if dep is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
-    _require_access(user, db, dep.workspace_id)
+    # A report raises drift alerts, so read-only roles cannot record one.
+    require_workspace_writer(user, db, dep.workspace_id)
+    if payload.baseline_artifact_id and not _owns_artifact(
+        db, dep.workspace_id, payload.baseline_artifact_id
+    ):
+        raise ApiError(status.HTTP_404_NOT_FOUND, "artifact_not_found", "artifact not found")
 
     if payload.window_end < payload.window_start:
         raise ApiError(

@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server import body_fields
 from pycaret_server.api.connections import check_secret_binding
 from pycaret_server.api.project_access import require_project_role, require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
@@ -102,8 +103,8 @@ def create_repo(
     caller may bind (audit DC-2), since it is sent to the chosen repo URL.
     """
     membership = require_workspace_writer(user, db, workspace_id)
-    provider = payload.get("provider")
-    url = payload.get("url")
+    provider = body_fields.text(payload, "provider")
+    url = body_fields.text(payload, "url", max_length=512)
     if not provider or not url:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST, "provider_url_are_required", "provider + url are required"
@@ -114,7 +115,7 @@ def create_repo(
             "provider_must_be_github_gitlab_gitea_bitbucket",
             "provider must be github | gitlab | gitea | bitbucket",
         )
-    project_id = payload.get("project_id")
+    project_id = body_fields.text(payload, "project_id") or None
     if project_id:
         _check_bindable_project(db, user, workspace_id, project_id)
     secret_id = check_secret_binding(db, user, workspace_id, payload.get("secret_id"), membership)
@@ -123,8 +124,8 @@ def create_repo(
         project_id=project_id,
         provider=str(provider),
         url=str(url),
-        default_branch=str(payload.get("default_branch") or "main"),
-        path_prefix=payload.get("path_prefix"),
+        default_branch=body_fields.text(payload, "default_branch", max_length=128) or "main",
+        path_prefix=body_fields.text(payload, "path_prefix", max_length=256),
         secret_id=secret_id,
         enabled=bool(payload.get("enabled", True)),
         auto_publish=bool(payload.get("auto_publish", False)),
@@ -152,9 +153,10 @@ def patch_repo(
     r = db.get(GitRepository, repo_id)
     if r is None or r.workspace_id != workspace_id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "repo_not_found", "repo not found")
-    for field in ("default_branch", "path_prefix"):
-        if field in payload:
-            setattr(r, field, payload[field])
+    if "default_branch" in payload:
+        r.default_branch = body_fields.text(payload, "default_branch", max_length=128) or "main"
+    if "path_prefix" in payload:
+        r.path_prefix = body_fields.text(payload, "path_prefix", max_length=256)
     if "secret_id" in payload:
         r.secret_id = check_secret_binding(db, user, workspace_id, payload["secret_id"], membership)
     if "enabled" in payload:
@@ -162,7 +164,7 @@ def patch_repo(
     if "auto_publish" in payload:
         r.auto_publish = bool(payload["auto_publish"])
     if "project_id" in payload:
-        pid = payload["project_id"]
+        pid = body_fields.text(payload, "project_id")
         if pid:
             _check_bindable_project(db, user, workspace_id, pid)
         r.project_id = pid or None
@@ -213,7 +215,7 @@ def publish_repo(
             "repo_is_disabled_enable_it_first",
             "repo is disabled — enable it first",
         )
-    project_id = (payload or {}).get("project_id") or r.project_id
+    project_id = body_fields.text(payload or {}, "project_id") or r.project_id
     if not project_id:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -231,6 +233,6 @@ def publish_repo(
         db,
         r,
         project_id,
-        commit_message=(payload or {}).get("commit_message"),
+        commit_message=body_fields.text(payload or {}, "commit_message"),
     )
     return result

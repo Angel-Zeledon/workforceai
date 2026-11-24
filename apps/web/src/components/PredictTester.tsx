@@ -14,12 +14,21 @@
  * is not active.
  */
 
+import { HelpTip } from '@/components/ui/HelpTip';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { formatFixed } from '@/i18n/format';
+import { parseRows } from '@/components/deploy/rowsInput';
+
+const PROBLEM_KEY = {
+  json: 'tester.jsonError',
+  notRows: 'tester.problem_notRows',
+  empty: 'tester.problem_empty',
+  notObjects: 'tester.problem_notObjects',
+} as const;
 
 export interface PredictTesterProps {
   endpointSlug: string;
@@ -52,7 +61,6 @@ export function PredictTester({ endpointSlug, pipelineId, active = true }: Predi
   }, [schema.data]);
 
   const [text, setText] = useState(seedJson);
-  const [parseError, setParseError] = useState(false);
   // The user's own edits are never overwritten by a late-arriving schema.
   const edited = useRef(false);
 
@@ -65,58 +73,42 @@ export function PredictTester({ endpointSlug, pipelineId, active = true }: Predi
     if (edited.current && !switched) return;
     edited.current = false;
     setText(seedJson);
-    setParseError(false);
   }, [seedJson, pipelineId]);
 
   const predict = useMutation({
     mutationFn: () => {
-      let rows: Record<string, unknown>[];
-      try {
-        const parsed = JSON.parse(text);
-        if (!Array.isArray(parsed)) {
-          throw new Error(t('tester.notArray'));
-        }
-        rows = parsed as Record<string, unknown>[];
-      } catch (e) {
-        // Never surface the browser's (English) SyntaxError text.
-        throw new Error(
-          e instanceof SyntaxError || !(e as Error).message
-            ? t('tester.invalidJson')
-            : (e as Error).message,
-        );
-      }
-      return deploymentsApi.predict(endpointSlug, { rows });
+      const parsed = parseRows(text);
+      // Never surface the browser's (English) SyntaxError text.
+      if (!parsed.ok) throw new Error(t(PROBLEM_KEY[parsed.problem]));
+      return deploymentsApi.predict(endpointSlug, { rows: parsed.rows });
     },
   });
 
   const handleChange = (next: string) => {
     edited.current = true;
     setText(next);
-    if (!next.trim()) {
-      setParseError(false);
-      return;
-    }
-    // Live-validate only as a hint; the actual parse happens in mutate so
-    // errors show up in the same error slot as API errors.
-    try {
-      if (!Array.isArray(JSON.parse(next))) throw new Error('not an array');
-      setParseError(false);
-    } catch {
-      setParseError(true);
-    }
   };
+  // Live hint only; the same parse runs again on send. A blank box is not an
+  // error yet (the example hint is showing), it just cannot be sent.
+  const problem = useMemo(() => {
+    if (!text.trim()) return null;
+    const parsed = parseRows(text);
+    return parsed.ok ? null : parsed.problem;
+  }, [text]);
+  const parseError = problem !== null;
 
   const schemaPending = !!pipelineId && schema.isPending && !schema.isError;
-  const canSend = active && !schemaPending && !parseError && !predict.isPending;
+  const canSend = active && !schemaPending && !parseError && !!text.trim() && !predict.isPending;
 
   return (
     <div className="card space-y-4">
       <h2 className="text-sm font-medium text-ink-900 dark:text-ink-100">{t('tester.title')}</h2>
 
       <div>
-        <label className="field" htmlFor="rows">
-          {t('tester.rowsLabel')}
-        </label>
+        <div className="mb-1 flex items-center gap-1">
+<label className="field" htmlFor="rows">{t('tester.rowsLabel')}</label>
+<HelpTip id="deploy.jsonRows" />
+</div>
         <textarea
           id="rows"
           rows={10}
@@ -126,9 +118,9 @@ export function PredictTester({ endpointSlug, pipelineId, active = true }: Predi
           spellCheck={false}
           placeholder={t('tester.placeholder')}
         />
-        {parseError && (
+        {problem && (
           <p role="alert" className="hint text-danger-700 dark:text-danger-400 mt-1">
-            {t('tester.jsonError')}
+            {t(PROBLEM_KEY[problem])}
           </p>
         )}
         {seedJson && text === seedJson && (

@@ -20,6 +20,7 @@ import {
   minRowsForForecast,
   resolveForecast,
 } from './ForecastSettings.helpers';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 const inputCls =
   'w-20 rounded-lg border border-ink-200 bg-white px-2 py-1 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
@@ -105,7 +106,7 @@ export function ForecastSettings({
       header={
         <>
           <CalendarRange className="h-4 w-4 text-accent-600 dark:text-accent-400" aria-hidden />
-          <span>{t('forecast.title')}</span>
+          <WithHelp id="studio.forecastSettings">{t('forecast.title')}</WithHelp>
         </>
       }
     >

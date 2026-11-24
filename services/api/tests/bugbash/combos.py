@@ -512,7 +512,36 @@ def ts_steps() -> list[Combo]:
     return out
 
 
+def careless() -> list[Combo]:
+    """Small, dirty uploads a first-time user brings, with the cheap models."""
+    out = []
+    feats = ["año ñandú", "\U0001f600", " padded ", "cat ü", "yes_no", "unique_str", "mixed", "euro",
+             "weird name (%)", "num_dup", "inf_num", "huge_num", "allnull", "const", "flag_miss", "text", "date"]  # fmt: skip
+    for f in feats:
+        for task, tgt, m in (("classification", "str_bin", "lr"), ("regression", "reg", "lr"),
+                             ("clustering", None, "kmeans"), ("anomaly", None, "iforest")):  # fmt: skip
+            out.append(Combo(_id("ca", task[:3], f), "careless", task, prof(tgt, _uniq(["num1", f]), n=40), models=M(m)))  # fmt: skip
+            if task != "classification":
+                continue
+            out.append(Combo(_id("ca-only", f), "careless", task, prof(tgt, [f], n=40), models=M("dt")))  # fmt: skip
+    for n in (1, 2, 3, 4, 5, 8):
+        for task, tgt, m in (("classification", "str_bin", "dt"), ("regression", "reg", "lr"),
+                             ("clustering", None, "kmeans"), ("anomaly", None, "knn"), ("anomaly", None, "iforest")):  # fmt: skip
+            out.append(Combo(_id("ca-n", n, task[:3], m), "careless", task, prof(tgt, ["num1", "cat_low"], n=n), models=M(m)))  # fmt: skip
+    for tgt in ("str_bin", "str_multi", "bin_bool", "imbalanced", "one_sample", "target_const", "target_missing", "target_allnull"):
+        for act in ("tune", "Bagging", "Boosting"):
+            out.append(Combo(_id("ca-act", tgt, act), "careless", "classification", prof(tgt, ["num1", "cat_low"], n=60), models=M("dt"), action=act))  # fmt: skip
+    for tgt in ("reg", "reg_missing", "reg_const", "str_bin"):
+        for act in ("tune", "Bagging", "Boosting"):
+            out.append(Combo(_id("ca-act-r", tgt, act), "careless", "regression", prof(tgt, ["num1", "cat_low"], n=60), models=M("dt"), action=act))  # fmt: skip
+    for shape in ("irregular", "dup_dates", "bad_dates", "null_dates", "missing", "unsorted", "const", "str_target", "no_date", "neg"):
+        for m in ("naive", "exp_smooth", "lr_cds_dt"):
+            out.append(Combo(_id("ca-ts", shape, m), "careless", "time_series", prof("ts", [], n=36, ts_shape=shape), models=M(m), forecast={"fh": 3, "fold": 2}))  # fmt: skip
+    return out
+
+
 GROUPS = {
+    "careless": careless,
     "frames_cls": frames_cls, "frames_reg": frames_reg, "frames_feat": frames_feat,
     "frames_unsup": frames_unsup, "frames_ts": frames_ts, "steps_cls": steps_cls,
     "steps_reg": steps_reg, "step_pairs": step_pairs, "step_params": step_params,

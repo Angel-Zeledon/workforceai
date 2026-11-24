@@ -41,6 +41,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server import body_fields
 from pycaret_server.api.project_access import (
     is_workspace_admin,
     require_run_role,
@@ -64,6 +65,7 @@ from pycaret_server.db import (
     get_db,
 )
 from pycaret_server.errors import ApiError, from_exception
+from pycaret_server.model_names import clean_model_name
 from pycaret_server.monitoring.predict_metrics import record_predict_metrics
 from pycaret_server.ratelimit import client_ip, enforce_limit
 from pycaret_server.serving import get_registry
@@ -255,9 +257,9 @@ def promote_run(
             "run has no promotable artifact (no Trial with is_best=True, and no legacy pipeline_pickle Artifact)",
         )
 
-    name = payload.get("name")
-    if not name:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
+    name = clean_model_name(payload.get("name"))
+    description = body_fields.text(payload, "description")
+    tags = body_fields.text_list(payload, "tags")
 
     # Versioning: pipelines that share (workspace_id, name) are revisions of
     # the same logical model. Compute family_id + next version by looking
@@ -289,8 +291,8 @@ def promote_run(
     pipe = Pipeline(
         workspace_id=p.workspace_id,
         name=str(name),
-        description=payload.get("description"),
-        tags=list(payload.get("tags") or []),
+        description=description,
+        tags=tags,
         model_id=model_id,
         origin_run_id=run_id,
         stored_path=stored_path,
@@ -484,7 +486,7 @@ def create_deployment(
     require_workspace_writer(user, db, p.workspace_id)
 
     slug = payload.get("endpoint_slug")
-    if not slug or not _SLUG_RE.match(slug):
+    if not isinstance(slug, str) or not _SLUG_RE.match(slug):
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "endpoint_slug_must_match_a_z0_9",
@@ -567,7 +569,7 @@ def create_deployment_from_version(
     if v is None or v.registered_model_id != model_id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "version_not_found", "version not found")
     slug = payload.get("endpoint_slug")
-    if not slug or not _SLUG_RE.match(slug):
+    if not isinstance(slug, str) or not _SLUG_RE.match(slug):
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "endpoint_slug_must_match_a_z0_9",
@@ -784,7 +786,7 @@ def rollback_deployment(
     require_workspace_writer(user, db, d.workspace_id)
 
     target_id = (payload or {}).get("pipeline_id")
-    if not target_id:
+    if not target_id or not isinstance(target_id, str):
         raise ApiError(
             status.HTTP_400_BAD_REQUEST, "pipeline_id_is_required", "pipeline_id is required"
         )
@@ -860,9 +862,10 @@ def _key_workspace_mismatch(request: Request, db: Session, workspace_id: str) ->
     return key is not None and key.workspace_id is not None and key.workspace_id != workspace_id
 
 
-def _anonymous_denied() -> HTTPException:
-    return HTTPException(
+def _anonymous_denied() -> ApiError:
+    return ApiError(
         status.HTTP_401_UNAUTHORIZED,
+        "missing_credentials",
         "missing Authorization or X-API-Key header",
         headers={"WWW-Authenticate": "Bearer"},
     )

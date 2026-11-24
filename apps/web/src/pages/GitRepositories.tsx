@@ -21,6 +21,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime } from '@/i18n/format';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { HelpTip } from '@/components/ui/HelpTip';
 
 const PROVIDER_OPTIONS: { value: GitProvider; label: string }[] = [
   { value: 'github', label: 'GitHub' },
@@ -95,7 +96,7 @@ export function GitRepositories() {
 
   return (
     <div className="space-y-6">
-      <SectionHeader title={t('gitRepositories.title')} description={t('gitRepositories.subtitle')} action={
+      <SectionHeader help={<HelpTip id="workspace.gitRepository" />} title={t('gitRepositories.title')} description={t('gitRepositories.subtitle')} action={
           canWrite ? (
             <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
               {t('gitRepositories.linkButton')}

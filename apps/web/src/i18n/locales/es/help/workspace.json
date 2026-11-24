@@ -1,1 +1,129 @@
-{}
+{
+  "workspace": {
+    "title": "Espacio de trabajo",
+    "body": "Un espacio compartido para tu equipo. Reúne tus proyectos, miembros, conexiones, claves y plan, y solo sus miembros pueden ver lo que hay dentro.",
+    "example": "Ejemplo: un espacio por empresa o por equipo."
+  },
+  "project": {
+    "title": "Proyecto",
+    "body": "Un problema que quieres resolver, como \"Fuga de clientes\". Mantiene juntos los datos, experimentos, modelos y despliegues de ese problema."
+  },
+  "projectTags": {
+    "title": "Etiquetas",
+    "body": "Palabras cortas, separadas por comas, que te ayudan a encontrar un proyecto más adelante. No cambian cómo funciona nada.",
+    "example": "Ejemplo: fuga, marketing, 2026"
+  },
+  "memberRole": {
+    "title": "Rol",
+    "body": "Lo que una persona puede hacer en este espacio. Quien solo ve puede mirar. Un miembro además trabaja en proyectos. Un administrador además gestiona personas, claves y ajustes."
+  },
+  "invitation": {
+    "title": "Invitación",
+    "body": "Enviamos un enlace a este correo. La persona entra con el rol que elijas cuando lo abre. Mientras tanto aparece como pendiente y puedes cancelarla."
+  },
+  "memberStatus": {
+    "title": "Estado",
+    "body": "Las personas activas pueden entrar y trabajar. Pendiente significa que se envió la invitación y aún no la han aceptado."
+  },
+  "apiKey": {
+    "title": "Clave de API",
+    "body": "Una contraseña para programas, como scripts u otras aplicaciones, para que usen PyCaret por ti sin iniciar sesión. Solo se muestra una vez: cópiala al crearla."
+  },
+  "apiKeyScopes": {
+    "title": "Permisos",
+    "body": "Lo que la clave puede hacer. Leer solo consulta, escribir además crea y modifica, predecir solo pide predicciones a modelos desplegados. Dale a cada clave lo mínimo que necesite."
+  },
+  "apiKeyExpiry": {
+    "title": "Caduca a los",
+    "body": "Días que faltan para que la clave deje de funcionar. Déjalo vacío para una clave que no caduca. Una vida corta es más segura si la clave se filtra.",
+    "example": "Ejemplo: 90"
+  },
+  "apiKeyPrefix": {
+    "title": "Prefijo",
+    "body": "Los primeros caracteres de la clave, para distinguir unas de otras. No bastan para usarla."
+  },
+  "apiKeyLastUsed": {
+    "title": "Último uso",
+    "body": "Cuándo usó un programa esta clave por última vez. Si nunca se usó o no la reconoces, conviene revocarla."
+  },
+  "auditLog": {
+    "title": "Registro de auditoría",
+    "body": "Un historial de quién hizo qué y cuándo en este espacio: inicios de sesión, altas, cambios y borrados. Nadie puede editarlo."
+  },
+  "auditTargetType": {
+    "title": "Tipo de objeto",
+    "body": "La clase de cosa que tocó la acción, como proyecto, conjunto de datos o clave de API. Úsalo para acotar la lista."
+  },
+  "auditStatus": {
+    "title": "Código de resultado",
+    "body": "Cómo terminó la acción. 2xx salió bien, 4xx fue rechazada (por ejemplo, sin permiso) y 5xx indica un problema del servidor."
+  },
+  "llmProvider": {
+    "title": "Proveedor de IA",
+    "body": "La empresa cuyo modelo hace funcionar al asistente. Lo que le preguntas se envía a ese proveedor, con tu propia clave."
+  },
+  "llmModel": {
+    "title": "Modelo",
+    "body": "El nombre exacto del modelo en el proveedor. Los modelos grandes suelen responder mejor, pero son más lentos y cuestan más."
+  },
+  "llmApiKey": {
+    "title": "Clave de API del proveedor",
+    "body": "Tu clave de la web del proveedor de IA. Se guarda en el servidor y no se vuelve a mostrar. Para cambiarla, escribe una nueva."
+  },
+  "llmBaseUrl": {
+    "title": "URL base",
+    "body": "La dirección web con la que habla el asistente. Déjala vacía para usar la del proveedor. Cámbiala solo si usas un proxy o tu propio servidor."
+  },
+  "plan": {
+    "title": "Plan",
+    "body": "Tu nivel de suscripción. Define límites como ejecuciones, miembros y almacenamiento."
+  },
+  "usage": {
+    "title": "Uso",
+    "body": "Cuánto has usado frente a lo que permite tu plan. Al llegar a un límite se bloquea el trabajo de ese tipo y te explicamos cómo ampliar el plan."
+  },
+  "paidThrough": {
+    "title": "Pagado hasta",
+    "body": "La fecha hasta la que este pago cubre tu plan."
+  },
+  "backup": {
+    "title": "Copia de seguridad y restauración",
+    "body": "Una copia de seguridad es un archivo con una copia de tus datos. Restaurar reemplaza lo que hay ahora por esa copia, así que descarga antes una copia nueva."
+  },
+  "superuser": {
+    "title": "Superusuario",
+    "body": "Administrador de toda la instalación: ve todos los espacios y usuarios y puede cambiar ajustes globales. Dáselo a muy pocas personas."
+  },
+  "userActive": {
+    "title": "Activo",
+    "body": "Un usuario inactivo no puede entrar. Su trabajo se conserva y puedes volver a activarlo cuando quieras."
+  },
+  "gitRepository": {
+    "title": "Repositorio Git",
+    "body": "Un repositorio de código que conectas para guardar allí exportaciones, como cuadernos o scripts. Usa una dirección en la que tengas permiso de escritura."
+  },
+  "demoAccount": {
+    "title": "Cuenta de demostración",
+    "body": "Una cuenta temporal con datos de ejemplo para probar el producto. Caduca, y puedes crear una cuenta real cuando quieras."
+  },
+  "quotaDatasets": {
+    "title": "Límite de conjuntos de datos",
+    "body": "Cuántos conjuntos de datos puede guardar este espacio con tu plan. Al llegar al límite no puedes añadir otro hasta borrar uno o ampliar el plan."
+  },
+  "quotaStorage": {
+    "title": "Límite de almacenamiento",
+    "body": "Espacio total para tus archivos de datos y modelos guardados. Al llegar al límite se rechazan subidas y resultados nuevos hasta que liberes espacio o amplíes el plan."
+  },
+  "quotaTrials": {
+    "title": "Pruebas simultáneas",
+    "body": "Cuántos entrenamientos de modelos pueden correr a la vez. Los demás esperan en cola y empiezan cuando se libera un hueco."
+  },
+  "quotaMembers": {
+    "title": "Límite de miembros",
+    "body": "Cuántas personas pueden pertenecer a este espacio con tu plan. Al llegar al límite no puedes añadir a otra hasta que alguien salga o amplíes el plan."
+  },
+  "flowSteps": {
+    "title": "Pasos del proyecto",
+    "body": "El orden habitual de trabajo en un proyecto: datos, experimento, resultados y despliegue. Puedes abrir cualquier paso cuando quieras. Una marca significa que ese paso ya tiene trabajo."
+  }
+}

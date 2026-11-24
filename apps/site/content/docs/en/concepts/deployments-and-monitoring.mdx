@@ -57,7 +57,7 @@ You choose where a model runs. In the **Deploy anywhere** dialog of a run:
 
 Model files run code when they are loaded, so only open files you trust. See [Deploy anywhere](/docs/deploy/overview/).
 
-If a model runs outside mlflow, you can still watch it. **Register deployment** in the **Monitor** tab of the model gives you an ingestion key, and the monitoring SDK sends predictions back so that mlflow can show their volume and drift. See [External models](/docs/monitoring/external-models/).
+If a model runs outside mlflow, you can still watch it. **Register deployment** in the **Monitor** tab of the model gives you an ingestion key, and a plain HTTP call from your serving code sends predictions back so that mlflow can show their volume and drift. See [External models](/docs/monitoring/external-models/).
 
 ## Monitoring, drift and retraining
 

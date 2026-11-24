@@ -11,7 +11,11 @@ from sqlalchemy.orm import Session
 
 from pycaret_server.api.comments import delete_comments_for_experiment
 from pycaret_server.api.cv_settings import check_group_settings
-from pycaret_server.api.project_access import require_experiment_role, require_project_role
+from pycaret_server.api.project_access import (
+    own_data_source_id,
+    require_experiment_role,
+    require_project_role,
+)
 from pycaret_server.api.schemas import ExperimentCreate, ExperimentResponse, RunStats
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Experiment, Run, get_db
@@ -125,7 +129,8 @@ def create_experiment(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> ExperimentResponse:
-    require_project_role(db, user, project_id, "editor")
+    project = require_project_role(db, user, project_id, "editor")
+    data_source_id = own_data_source_id(db, project.workspace_id, payload.data_source_id)
 
     # Validate task
     try:
@@ -167,7 +172,7 @@ def create_experiment(
         task=payload.task,
         target=payload.target,
         setup_params=dict(payload.setup_params),
-        data_source_id=payload.data_source_id,
+        data_source_id=data_source_id,
         created_by=user.id,
     )
     db.add(e)

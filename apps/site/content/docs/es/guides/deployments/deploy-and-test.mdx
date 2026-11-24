@@ -1,5 +1,5 @@
 ---
-sourceHash: "a59a1ec829b6"
+sourceHash: "16560f52be67"
 title: "Desplegar y probar un modelo"
 description: "Crea un endpoint, elige su modo de acceso, envía una predicción de prueba y llámalo desde tu código."
 status: complete
@@ -115,20 +115,6 @@ curl -s https://app.mlflow.es/api/v1/deployments/churn-prod/predict \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"rows": [{"tenure": 14, "plan": "basic", "monthly_charges": 53.5}]}'
-```
-
-</Tab>
-<Tab label="SDK de Python">
-
-```python
-from mlflow_es import Client
-
-client = Client.from_env()
-result = client.deployments.predict(
-    "churn-prod",
-    [{"tenure": 14, "plan": "basic", "monthly_charges": 53.5}],
-)
-print(result.values)
 ```
 
 </Tab>

@@ -211,6 +211,7 @@
     "templateLabel": "Start from template",
     "templatePlaceholder": "— pick to pre-fill setup params —",
     "templateHint": "Templates pre-fill the advanced configuration. You can still tweak any param before submitting.",
+    "optionsDropped": "You changed the task, so the options you had set (or filled from a template) were reset. Pick the template again if you want them back.",
     "tasks": {
       "classification": {
         "label": "Classification",

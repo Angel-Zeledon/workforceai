@@ -114,10 +114,9 @@ export const DOCS_NAV: DocsNavSection[] = [
     ],
   },
   {
-    id: 'sdks',
-    title: { en: 'SDK and MCP', es: 'SDK y MCP' },
+    id: 'mcp',
+    title: { en: 'MCP', es: 'MCP' },
     items: [
-      'sdk/python',
       'mcp/server',
     ],
   },

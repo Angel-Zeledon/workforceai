@@ -153,7 +153,7 @@ describe('admin: no raw literals', () => {
     unmount();
     useAuthStore.setState({ user: { ...ADMIN, is_superuser: false } as never });
     renderPseudo(at(<AdminUsers />, '/admin/users', '/admin/users'));
-    expect(screen.getByText(pseudo('Superuser access required.'))).toBeInTheDocument();
+    expect(screen.getByText(pseudo('Page not found'))).toBeInTheDocument();
     expectNoRawLiterals();
   });
 
