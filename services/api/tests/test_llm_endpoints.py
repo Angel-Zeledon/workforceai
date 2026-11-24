@@ -1872,7 +1872,7 @@ def test_official_provider_message_has_control_characters_removed(ctx: Ctx) -> N
     ctx.endpoint(p["id"])
     ctx.fake.script = [httpx.Response(400, json={"error": {"message": "bad\x00 thing\x1b[31m"}})]
     r = ctx.chat(ctx.key())
-    assert r.json()["params"]["detail"] == "bad thing [31m"
+    assert r.json()["params"]["detail"] == "bad  thing [31m"
 
 
 # ------------------------------------------------- probe hardening
