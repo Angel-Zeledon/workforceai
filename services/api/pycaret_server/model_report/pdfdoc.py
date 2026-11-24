@@ -51,7 +51,10 @@ def wrap(text: str, font: str, size: float, width: float) -> list[str]:
 class Document:
     """Collects blocks top to bottom and starts a new page when one is full."""
 
-    def __init__(self, *, title: str, brand: str, footer_note: str, page_label: str) -> None:
+    def __init__(
+        self, *, title: str, brand: str, footer_note: str, page_label: str, compact: bool = False
+    ) -> None:
+        self.k = 0.93 if compact else 1.0
         self.title = title
         self.brand = brand
         self.footer_note = footer_note
@@ -82,6 +85,15 @@ class Document:
             return self._new_page()
         return True
 
+    def ensure_room(self, height: float) -> None:
+        """Keep the next block of ``height`` points together on one page."""
+        self._room(height)
+
+    def fill_of_last_page(self) -> float:
+        """Share (0..1) of the last page's writable height already used."""
+        top, bottom = PAGE_H - MARGIN, MARGIN + 28
+        return max(0.0, min(1.0, (top - self.y) / (top - bottom)))
+
     # ---------------------------------------------------------------- blocks
     def title_block(self, title: str, subtitle: str) -> None:
         c = self._c
@@ -98,17 +110,18 @@ class Document:
         self.y -= 8
 
     def heading(self, text: str) -> None:
-        if not self._room(60):
+        if not self._room(70):
             return
-        self.y -= 10
+        self.y -= 10 * self.k
         self._c.text(MARGIN, self.y - 12, text, "F2", 13.5, ACCENT)
         self._c.stroke_color(RULE)
         self._c.line(MARGIN, self.y - 18, PAGE_W - MARGIN, self.y - 18, 0.8)
-        self.y -= 28
+        self.y -= 28 * self.k
 
     def paragraph(
-        self, text: str, *, size: float = 10.5, bold: bool = False, color: str = INK9
+        self, text: str, *, size: float | None = None, bold: bool = False, color: str = INK9
     ) -> None:
+        size = (size or 10.5) * self.k
         font = "F2" if bold else "F1"
         for line in wrap(text, font, size, CONTENT_W):
             if not self._room(size + 5):
@@ -117,7 +130,8 @@ class Document:
             self.y -= size + 4.5
         self.y -= 3
 
-    def bullets(self, items: list[str], *, size: float = 10.5) -> None:
+    def bullets(self, items: list[str], *, size: float | None = None) -> None:
+        size = (size or 10.5) * self.k
         indent = 14.0
         for item in items:
             lines = wrap(item, "F1", size, CONTENT_W - indent)
@@ -164,8 +178,72 @@ class Document:
             self.y -= size + 7
         self.y -= 4
 
-    def note(self, text: str) -> None:
-        self.paragraph(text, size=9, color=INK6)
+    def note(self, text: str, *, size: float = 9) -> None:
+        self.paragraph(text, size=size, color=INK6)
+
+    def line_chart(
+        self,
+        history: list[float],
+        actual: list[float],
+        forecast: list[float],
+        *,
+        labels: tuple[str, str] | None = None,
+        legend: tuple[str, str, str] = ("", "", ""),
+        height: float = 120.0,
+    ) -> None:
+        """History (grey) followed by the real values (dark) and the forecast (blue)."""
+        n = len(history) + len(actual)
+        if n < 2 or not forecast or not self._room(height + 46):
+            return
+        c = self._c
+        left, w = MARGIN + 4, CONTENT_W - 8
+        top = self.y
+        base = top - height
+        vals = history + actual + forecast
+        lo, hi = min(vals), max(vals)
+        span = (hi - lo) or 1.0
+        lo -= span * 0.05
+        span *= 1.1
+
+        def px(i: int) -> float:
+            return left + w * i / max(1, n - 1)
+
+        def py(v: float) -> float:
+            return base + height * (v - lo) / span
+
+        c.fill_color("#fafafa")
+        c.rect(left, base, w, height)
+        c.stroke_color(RULE)
+        c.line(left, base, left + w, base, 0.6)
+        for frac in (0.25, 0.5, 0.75):
+            c.line(left, base + height * frac, left + w, base + height * frac, 0.3)
+
+        def poly(points: list[tuple[float, float]], color: str, width: float) -> None:
+            c.stroke_color(color)
+            for (x1, y1), (x2, y2) in zip(points, points[1:], strict=False):
+                c.line(x1, y1, x2, y2, width)
+
+        hist_pts = [(px(i), py(v)) for i, v in enumerate(history)]
+        act_pts = [(px(len(history) + i), py(v)) for i, v in enumerate(actual)]
+        if hist_pts and act_pts:
+            hist_pts.append(act_pts[0])
+        poly(hist_pts, "#a1a1aa", 1.1)
+        poly(act_pts, INK9, 1.5)
+        poly([(px(len(history) + i), py(v)) for i, v in enumerate(forecast)], "#2563eb", 1.5)
+        self.y = base - 11
+        if labels:
+            c.text(left, self.y - 6, labels[0], "F1", 8, INK6)
+            c.text(left + w - text_width(labels[1], "F1", 8), self.y - 6, labels[1], "F1", 8, INK6)
+        self.y -= 13
+        x = left
+        for color, text in zip(("#a1a1aa", INK9, "#2563eb"), legend, strict=True):
+            if not text:
+                continue
+            c.stroke_color(color)
+            c.line(x, self.y - 4, x + 14, self.y - 4, 2)
+            c.text(x + 18, self.y - 7, text, "F1", 8, INK6)
+            x += 28 + text_width(text, "F1", 8)
+        self.y -= 16
 
     # ---------------------------------------------------------------- output
     def render(self) -> bytes:
