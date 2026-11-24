@@ -53,8 +53,13 @@ def test_traits_of_well_known_models() -> None:
     assert algorithm_traits(CLF, "knn").scale_sensitive
     assert algorithm_traits(CLF, "lr").scale_sensitive
     assert algorithm_traits(CLF, "rf").tree_based
-    assert algorithm_traits(CLF, "catboost").handles_categorical_natively
-    assert algorithm_traits(CLF, "lightgbm").handles_missing_natively
+    import importlib.util
+
+    # Traits come from the installed estimator, so only check what is installed.
+    if importlib.util.find_spec("catboost"):
+        assert algorithm_traits(CLF, "catboost").handles_categorical_natively
+    if importlib.util.find_spec("lightgbm"):
+        assert algorithm_traits(CLF, "lightgbm").handles_missing_natively
     assert not algorithm_traits(CLF, "nb").scale_sensitive
     assert not algorithm_traits(TaskType.REGRESSION, "lr").scale_sensitive  # least squares
     assert algorithm_traits(TaskType.CLUSTERING, "kmeans").scale_sensitive

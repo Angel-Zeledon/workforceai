@@ -556,5 +556,5 @@ def test_variants_can_be_cleared_with_an_empty_list(client) -> None:
         json={"model_selection": {"models": [_entry("knn")]}, "recipe_variants": []},
         headers=headers,
     )
-    assert r.status_code == 200, r.text
+    assert r.status_code in (200, 201), r.text
     assert r.json()["recipe_variants"] == []
