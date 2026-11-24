@@ -1,0 +1,449 @@
+"""Synthetic sample datasets for the use-case gallery.
+
+Every dataset is generated here, from a fixed seed, so the committed CSVs under
+``<repo>/datasets/`` can be rebuilt byte for byte::
+
+    python -m pycaret_server.use_case_data --out datasets
+
+Nothing comes from a third party and no row describes a real person: ids are
+sequential codes, names and places are generic. The data carries the quirks
+real exports have (missing values, rare categories, typos in a numeric
+column, a few extreme values) so the recommended preprocessing steps have
+something to do. ``generate(name)`` is pure and deterministic; the files are
+checked against it in the test-suite.
+
+Each generator returns ``(frame, truth)``. ``truth`` is a boolean array of the
+rows we planted as anomalies (anomaly case only) and is *never* written to the
+CSV; it exists so the measured score range can be reproduced.
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections.abc import Callable
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+#: One seed per dataset, so adding a case never shifts another one.
+SEEDS: dict[str, int] = {
+    "caso_abandono": 1101,
+    "caso_ventas": 1102,
+    "caso_riesgo_pago": 1103,
+    "caso_vivienda": 1104,
+    "caso_leads": 1105,
+    "caso_segmentos": 1106,
+    "caso_transacciones": 1107,
+    "caso_demanda": 1108,
+}
+
+
+def _sigmoid(x: np.ndarray) -> np.ndarray:
+    return 1.0 / (1.0 + np.exp(-x))
+
+
+def _pick(rng: np.random.Generator, values: list[str], p: list[float], n: int) -> np.ndarray:
+    return rng.choice(np.array(values, dtype=object), size=n, p=p)
+
+
+def _blank(rng: np.random.Generator, col: pd.Series, share: float) -> pd.Series:
+    """Blank out ``share`` of ``col`` at random (missing at random)."""
+    out = col.astype(object) if col.dtype == object else col.astype(float)
+    out[rng.random(len(col)) < share] = np.nan
+    return out
+
+
+# ──────────────────────────────────────────────────────────── cases
+
+
+def _abandono(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
+    n = 1600
+    antig = np.clip(rng.gamma(2.2, 14.0, n), 1, 72).round().astype(int)
+    contrato = _pick(rng, ["mensual", "anual", "bienal"], [0.55, 0.28, 0.17], n)
+    plan = _pick(rng, ["basico", "estandar", "premium"], [0.40, 0.40, 0.20], n)
+    pago = _pick(
+        rng, ["tarjeta", "domiciliacion", "transferencia", "efectivo"], [0.38, 0.40, 0.14, 0.08], n
+    )
+    base = {"basico": 19.0, "estandar": 34.0, "premium": 59.0}
+    cuota = np.array([base[p] for p in plan]) + rng.normal(0, 3.0, n)
+    soporte = rng.poisson(np.where(plan == "basico", 1.6, 0.9), n)
+    retrasos = rng.poisson(np.where(pago == "efectivo", 1.4, 0.35), n)
+    uso = np.clip(rng.lognormal(2.6, 0.7, n), 0.5, 400).round(1)
+    edad = np.clip(rng.normal(43, 14, n), 18, 85).round().astype(int)
+    canal = _pick(rng, ["web", "tienda", "telefono", "agente"], [0.45, 0.25, 0.18, 0.12], n)
+    alta = pd.Timestamp("2024-12-31") - pd.to_timedelta(antig * 30 + rng.integers(0, 30, n), "D")
+    z = (
+        -0.4
+        + np.where(contrato == "mensual", 1.05, np.where(contrato == "anual", -0.1, -0.9))
+        - 0.035 * antig
+        + 0.28 * soporte
+        + 0.35 * retrasos
+        + 0.012 * (cuota - 35)
+        - 0.004 * (uso - 15)
+        + np.where(pago == "efectivo", 0.4, 0.0)
+        + rng.normal(0, 0.55, n)
+    )
+    abandono = (rng.random(n) < _sigmoid(z)).astype(int)
+    df = pd.DataFrame(
+        {
+            "id_cliente": [f"C{i + 1:05d}" for i in range(n)],
+            "fecha_alta": alta.strftime("%Y-%m-%d"),
+            "antiguedad_meses": antig,
+            "edad": edad,
+            "tipo_contrato": contrato,
+            "plan": plan,
+            "metodo_pago": pago,
+            "canal_alta": canal,
+            "cuota_mensual": cuota.round(2),
+            "uso_mensual_gb": uso,
+            "llamadas_soporte_3m": soporte,
+            "retrasos_pago_12m": retrasos,
+            "abandono": abandono,
+        }
+    )
+    df["uso_mensual_gb"] = _blank(rng, df["uso_mensual_gb"], 0.07)
+    df["canal_alta"] = _blank(rng, df["canal_alta"], 0.04)
+    return df, None
+
+
+def _ventas(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
+    n = 72
+    mes = pd.date_range("2019-01-01", periods=n, freq="MS")
+    t = np.arange(n)
+    season = np.array([0.86, 0.82, 0.92, 0.97, 1.02, 1.00, 0.94, 0.80, 1.00, 1.05, 1.18, 1.38])
+    promo = (rng.random(n) < 0.2).astype(int)
+    publi = np.clip(rng.normal(8.0, 1.8, n) + 3.0 * promo, 2, None).round(2)
+    # A pandemic-like dip in 2020 that a forecaster has to live with.
+    shock = np.where((t >= 14) & (t <= 17), 0.72, 1.0)
+    base = (52_000 + 520 * t) * season[mes.month - 1] * shock
+    ventas = base * (1 + 0.06 * promo) * np.exp(rng.normal(0, 0.035, n))
+    temp = (14 - 9 * np.cos(2 * np.pi * (mes.month - 1) / 12) + rng.normal(0, 1.4, n)).round(1)
+    df = pd.DataFrame(
+        {
+            "mes": mes.strftime("%Y-%m-%d"),
+            "ventas": ventas.round(2),
+            "promocion": promo,
+            "gasto_publicidad_miles": publi,
+            "temperatura_media": temp,
+        }
+    )
+    df["gasto_publicidad_miles"] = _blank(rng, df["gasto_publicidad_miles"], 0.06)
+    return df, None
+
+
+def _riesgo_pago(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
+    n = 2000
+    edad = np.clip(rng.normal(41, 12, n), 19, 79).round().astype(int)
+    ingresos = np.clip(rng.lognormal(10.3, 0.45, n), 9_000, 250_000).round(0)
+    antig = np.clip(rng.gamma(2.0, 4.5, n), 0, 40).round(1)
+    vivienda = _pick(rng, ["alquiler", "propiedad", "hipoteca", "familiar"], [0.34, 0.16, 0.36, 0.14], n)
+    finalidad = _pick(rng, ["consumo", "coche", "reforma", "estudios", "otros"], [0.35, 0.25, 0.2, 0.08, 0.12], n)
+    importe = np.clip(rng.lognormal(8.7, 0.7, n), 500, 60_000).round(-1)
+    plazo = rng.choice([12, 24, 36, 48, 60, 72], n, p=[0.1, 0.2, 0.28, 0.2, 0.15, 0.07])
+    cuota_anual = importe / (plazo / 12.0) * 1.06
+    ratio = np.clip((cuota_anual + rng.gamma(2.0, 2000, n)) / ingresos, 0.02, 1.5).round(3)
+    activos = rng.poisson(np.clip(1 + (ingresos - 25_000) / 60_000, 0.3, 3.5), n)
+    impagos = rng.poisson(np.where(vivienda == "alquiler", 0.35, 0.15), n)
+    historial = np.clip(edad - 18 - rng.gamma(2.0, 3.0, n), 0, 50).round(1)
+    z = (
+        -3.4
+        + 4.6 * ratio
+        + 0.8 * impagos
+        - 0.045 * antig
+        + 0.1 * activos
+        - 0.012 * (edad - 40)
+        + np.where(finalidad == "consumo", 0.35, np.where(finalidad == "estudios", -0.25, 0.0))
+        + np.where(vivienda == "propiedad", -0.45, np.where(vivienda == "alquiler", 0.25, 0.0))
+        + rng.normal(0, 0.5, n)
+    )
+    impago = (rng.random(n) < _sigmoid(z)).astype(int)
+    df = pd.DataFrame(
+        {
+            "id_solicitud": [f"S{i + 1:05d}" for i in range(n)],
+            "edad": edad,
+            "ingresos_anuales": ingresos,
+            "antiguedad_laboral_anios": antig,
+            "situacion_vivienda": vivienda,
+            "finalidad": finalidad,
+            "importe_prestamo": importe,
+            "plazo_meses": plazo,
+            "ratio_deuda_ingresos": ratio,
+            "creditos_activos": activos,
+            "impagos_previos": impagos,
+            "historial_crediticio_anios": historial,
+            "impago": impago,
+        }
+    )
+    df["ingresos_anuales"] = _blank(rng, df["ingresos_anuales"], 0.06)
+    df["historial_crediticio_anios"] = _blank(rng, df["historial_crediticio_anios"], 0.09)
+    return df, None
+
+
+def _vivienda(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
+    n = 1600
+    tipo = _pick(rng, ["piso", "atico", "casa", "duplex"], [0.62, 0.08, 0.22, 0.08], n)
+    zona = _pick(rng, ["centro", "norte", "sur", "este", "periferia"], [0.14, 0.22, 0.18, 0.2, 0.26], n)
+    sup = np.clip(
+        rng.normal(np.where(tipo == "casa", 150, 88), np.where(tipo == "casa", 45, 28), n), 28, 420
+    ).round().astype(int)
+    hab = np.clip((sup / 30 + rng.normal(0, 0.7, n)).round(), 1, 8).astype(int)
+    banios = np.clip((hab / 2.2 + rng.normal(0, 0.5, n)).round(), 1, 5).astype(int)
+    antig = np.clip(rng.gamma(2.2, 14, n), 0, 120).round().astype(int)
+    estado = _pick(rng, ["nuevo", "buen_estado", "a_reformar"], [0.15, 0.6, 0.25], n)
+    ascensor = _pick(rng, ["si", "no"], [0.55, 0.45], n)
+    garaje = (rng.random(n) < np.where(zona == "centro", 0.25, 0.55)).astype(int)
+    dist = np.clip(
+        rng.gamma(2.0, np.select([zona == "centro", zona == "periferia"], [0.8, 5.5], 3.0), n),
+        0.1,
+        30,
+    ).round(1)
+    planta = rng.integers(0, 10, n).astype(float)
+    planta[tipo == "casa"] = np.nan
+    zona_f = {"centro": 1.55, "norte": 1.25, "este": 1.0, "sur": 0.9, "periferia": 0.78}
+    estado_f = {"nuevo": 1.15, "buen_estado": 1.0, "a_reformar": 0.78}
+    tipo_f = {"piso": 1.0, "atico": 1.2, "casa": 1.1, "duplex": 1.1}
+    precio = (
+        2300
+        * sup
+        * np.array([zona_f[z] for z in zona])
+        * np.array([estado_f[e] for e in estado])
+        * np.array([tipo_f[x] for x in tipo])
+        * (1 + 0.05 * garaje + 0.04 * (ascensor == "si") - 0.002 * antig - 0.012 * dist)
+        * np.exp(rng.normal(0, 0.09, n))
+    )
+    df = pd.DataFrame(
+        {
+            "id_anuncio": [f"A{i + 1:05d}" for i in range(n)],
+            "tipo_inmueble": tipo,
+            "zona": zona,
+            "superficie_m2": sup.astype(float),
+            "habitaciones": hab,
+            "banios": banios,
+            "antiguedad_anios": antig,
+            "estado": estado,
+            "planta": planta,
+            "ascensor": ascensor,
+            "garaje": garaje,
+            "distancia_centro_km": dist,
+            "precio_eur": (precio / 100).round() * 100,
+        }
+    )
+    # Typos real listings carry: a surface typed in the wrong unit.
+    typo = rng.choice(n, 9, replace=False)
+    df.loc[typo, "superficie_m2"] = df.loc[typo, "superficie_m2"] * 10
+    df["estado"] = _blank(rng, df["estado"], 0.05)
+    df["antiguedad_anios"] = _blank(rng, df["antiguedad_anios"], 0.04)
+    return df, None
+
+
+def _leads(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
+    n = 1500
+    origen = _pick(rng, ["web_organico", "publicidad", "referido", "evento", "llamada_fria"], [0.3, 0.28, 0.12, 0.12, 0.18], n)
+    sector = _pick(rng, ["retail", "industria", "salud", "servicios", "educacion"], [0.25, 0.2, 0.15, 0.3, 0.1], n)
+    tam = _pick(rng, ["1-10", "11-50", "51-200", "mas_de_200"], [0.35, 0.33, 0.2, 0.12], n)
+    cargo = _pick(rng, ["direccion", "responsable", "tecnico", "otro"], [0.2, 0.35, 0.3, 0.15], n)
+    visitas = rng.poisson(np.where(origen == "web_organico", 7, 3.5), n)
+    descargas = rng.poisson(np.clip(visitas / 4.0, 0.1, None), n)
+    emails = np.clip(rng.poisson(3, n) + (descargas > 0) * rng.poisson(2, n), 0, 20)
+    demo = (rng.random(n) < _sigmoid(-2.4 + 0.25 * descargas + 0.08 * visitas)).astype(int)
+    dias = np.clip(rng.gamma(1.6, 18, n), 0, 240).round().astype(int)
+    primer = pd.Timestamp("2025-06-30") - pd.to_timedelta(dias, "D")
+    z = (
+        -3.1
+        + 2.2 * demo
+        + 0.16 * visitas
+        + 0.22 * descargas
+        + 0.05 * emails
+        - 0.011 * dias
+        + np.where(origen == "referido", 1.0, np.where(origen == "llamada_fria", -0.7, 0.0))
+        + np.where(cargo == "direccion", 0.55, np.where(cargo == "otro", -0.4, 0.0))
+        + np.where(tam == "mas_de_200", 0.45, 0.0)
+        + rng.normal(0, 0.5, n)
+    )
+    conv = (rng.random(n) < _sigmoid(z)).astype(int)
+    df = pd.DataFrame(
+        {
+            "id_lead": [f"L{i + 1:05d}" for i in range(n)],
+            "fecha_primer_contacto": primer.strftime("%Y-%m-%d"),
+            "origen": origen,
+            "sector": sector,
+            "tamano_empresa": tam,
+            "cargo": cargo,
+            "visitas_web_30d": visitas,
+            "descargas_contenido": descargas,
+            "emails_abiertos": emails,
+            "demo_solicitada": demo,
+            "dias_desde_primer_contacto": dias,
+            "convertido": conv,
+        }
+    )
+    df["cargo"] = _blank(rng, df["cargo"], 0.12)
+    df["sector"] = _blank(rng, df["sector"], 0.05)
+    return df, None
+
+
+def _segmentos(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
+    n = 1200
+    grupo = rng.choice(4, n, p=[0.34, 0.27, 0.23, 0.16])
+    # (edad, ingresos, gasto, frecuencia, ticket, online)
+    centro = np.array(
+        [
+            [29, 24_000, 1_100, 9, 55, 0.80],
+            [46, 52_000, 3_900, 22, 130, 0.45],
+            [61, 38_000, 1_900, 12, 105, 0.15],
+            [38, 96_000, 9_200, 34, 240, 0.60],
+        ]
+    )
+    sd = np.array([5, 4_500, 450, 3, 14, 0.09])
+    x = centro[grupo] + rng.normal(0, 1, (n, 6)) * sd
+    df = pd.DataFrame(
+        {
+            "id_cliente": [f"K{i + 1:05d}" for i in range(n)],
+            "edad": np.clip(x[:, 0], 18, 90).round().astype(int),
+            "ingresos_anuales": np.clip(x[:, 1], 8_000, None).round(-2),
+            "gasto_anual": np.clip(x[:, 2], 50, None).round(0),
+            "compras_al_anio": np.clip(x[:, 3], 1, None).round().astype(int),
+            "ticket_medio": np.clip(x[:, 4], 5, None).round(2),
+            "pct_compras_online": np.clip(x[:, 5], 0, 1).round(2),
+            "canal_preferido": np.where(
+                rng.random(n) < 0.8,
+                np.where(x[:, 5] > 0.5, "online", "tienda"),
+                _pick(rng, ["online", "tienda", "app"], [0.3, 0.5, 0.2], n),
+            ),
+        }
+    )
+    df["ingresos_anuales"] = _blank(rng, df["ingresos_anuales"], 0.08)
+    return df, None
+
+
+def _transacciones(rng: np.random.Generator) -> tuple[pd.DataFrame, np.ndarray]:
+    n = 2000
+    cat = _pick(rng, ["alimentacion", "ocio", "transporte", "ropa", "salud", "hogar"], [0.3, 0.15, 0.17, 0.15, 0.08, 0.15], n)
+    canal = _pick(rng, ["tpv", "online", "cajero"], [0.55, 0.35, 0.10], n)
+    pais = _pick(rng, ["ES", "FR", "PT", "IT", "DE"], [0.9, 0.04, 0.03, 0.02, 0.01], n)
+    hora = np.clip(rng.normal(14, 4.5, n), 0, 23).astype(int)
+    importe = np.clip(rng.lognormal(3.3, 0.8, n), 1, None)
+    dist = np.clip(rng.gamma(1.4, 4.0, n), 0, None)
+    n24 = 1 + rng.poisson(1.2, n)
+    medio = np.clip(rng.lognormal(3.4, 0.4, n), 8, None)
+    antig = np.clip(rng.gamma(2.5, 14, n), 1, 150).round()
+    truth = np.zeros(n, dtype=bool)
+    bad = rng.choice(n, 60, replace=False)
+    truth[bad] = True
+    k = len(bad)
+    kind = rng.integers(0, 3, k)
+    importe[bad] = np.where(kind == 0, medio[bad] * rng.uniform(12, 40, k), importe[bad] * 1.8)
+    canal[bad] = np.where(kind == 1, "online", canal[bad])
+    pais[bad] = np.where(kind == 1, _pick(rng, ["BR", "RO", "NG", "TH"], [0.3, 0.3, 0.2, 0.2], k), pais[bad])
+    hora[bad] = np.where(kind == 1, rng.integers(1, 5, k), hora[bad])
+    n24[bad] = np.where(kind == 2, rng.integers(9, 20, k), n24[bad])
+    dist[bad] = np.where(kind == 2, rng.uniform(150, 900, k), dist[bad])
+    fecha = pd.Timestamp("2025-03-01") + pd.to_timedelta(rng.integers(0, 90, n), "D")
+    stamp = fecha + pd.to_timedelta(hora, "h") + pd.to_timedelta(rng.integers(0, 60, n), "m")
+    df = pd.DataFrame(
+        {
+            "id_transaccion": [f"T{i + 1:06d}" for i in range(n)],
+            "fecha_hora": stamp.strftime("%Y-%m-%d %H:%M:%S"),
+            "importe": importe.round(2),
+            "categoria_comercio": cat,
+            "canal": canal,
+            "pais_comercio": pais,
+            "distancia_domicilio_km": dist.round(1),
+            "operaciones_24h": n24,
+            "importe_medio_30d": medio.round(2),
+            "antiguedad_tarjeta_meses": antig,
+        }
+    )
+    df["antiguedad_tarjeta_meses"] = _blank(rng, df["antiguedad_tarjeta_meses"], 0.05)
+    return df, truth
+
+
+def _demanda(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
+    productos = [
+        ("P01", "bebidas", 1.6), ("P02", "bebidas", 2.4), ("P03", "bebidas", 1.1),
+        ("P04", "limpieza", 4.2), ("P05", "limpieza", 6.9), ("P06", "limpieza", 3.1),
+        ("P07", "snacks", 2.0), ("P08", "snacks", 1.3), ("P09", "snacks", 3.5),
+        ("P10", "higiene", 5.4), ("P11", "higiene", 8.8), ("P12", "higiene", 2.9),
+    ]  # fmt: skip
+    semanas = pd.date_range("2023-01-02", periods=104, freq="W-MON")
+    rows = []
+    for pid, cat, precio in productos:
+        base = rng.uniform(40, 160)
+        for i, sem in enumerate(semanas):
+            woy = sem.isocalendar().week
+            seas = 1 + (0.35 if cat == "bebidas" else 0.05) * np.sin(2 * np.pi * (woy - 14) / 52)
+            promo = int(rng.random() < 0.18)
+            desc = float(rng.choice([10, 15, 20, 30])) if promo else 0.0
+            festivo = int(woy in (1, 15, 16, 33, 44, 52))
+            temp = 15 - 9 * np.cos(2 * np.pi * (sem.month - 1) / 12) + rng.normal(0, 2)
+            lam = (
+                base
+                * seas
+                * (1 + 0.012 * i / 10)
+                * (1 + 0.025 * desc)
+                * (1 + 0.15 * festivo)
+                * (1 + (0.01 * (temp - 15) if cat == "bebidas" else 0))
+                * (precio / 3.0) ** -0.4
+            )
+            rows.append(
+                (sem.strftime("%Y-%m-%d"), pid, cat, precio, promo, desc, festivo,
+                 round(float(temp), 1), int(rng.poisson(lam)))
+            )  # fmt: skip
+    df = pd.DataFrame(
+        rows,
+        columns=[
+            "semana", "id_producto", "categoria", "precio_unitario", "promocion",
+            "descuento_pct", "semana_festiva", "temperatura_media", "unidades_vendidas",
+        ],
+    )  # fmt: skip
+    # Weeks a product was not sold at all (out of stock): rows simply missing.
+    df = df.drop(rng.choice(len(df), 60, replace=False)).reset_index(drop=True)
+    df["temperatura_media"] = _blank(rng, df["temperatura_media"], 0.04)
+    df["precio_unitario"] = (
+        df["precio_unitario"] * (1 - df["descuento_pct"] / 100.0)
+    ).round(2)
+    return df, None
+
+
+_GENERATORS: dict[str, Callable[[np.random.Generator], tuple[pd.DataFrame, np.ndarray | None]]] = {
+    "caso_abandono": _abandono,
+    "caso_ventas": _ventas,
+    "caso_riesgo_pago": _riesgo_pago,
+    "caso_vivienda": _vivienda,
+    "caso_leads": _leads,
+    "caso_segmentos": _segmentos,
+    "caso_transacciones": _transacciones,
+    "caso_demanda": _demanda,
+}
+
+DATASET_NAMES: tuple[str, ...] = tuple(_GENERATORS)
+
+
+def generate(name: str) -> tuple[pd.DataFrame, np.ndarray | None]:
+    """Build dataset ``name`` from its fixed seed: ``(frame, planted_anomalies or None)``."""
+    if name not in _GENERATORS:
+        raise KeyError(f"unknown use-case dataset {name!r}")
+    return _GENERATORS[name](np.random.default_rng(SEEDS[name]))
+
+
+def to_csv_bytes(df: pd.DataFrame) -> bytes:
+    """The exact bytes committed for ``df``: UTF-8, ``\\n`` line ends, no index."""
+    return df.to_csv(index=False, lineterminator="\n").encode("utf-8")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--out", type=Path, default=Path("datasets"), help="target directory")
+    args = parser.parse_args(argv)
+    args.out.mkdir(parents=True, exist_ok=True)
+    for name in DATASET_NAMES:
+        frame, _ = generate(name)
+        path = args.out / f"{name}.csv"
+        path.write_bytes(to_csv_bytes(frame))
+        print(f"{path}  {len(frame)} rows  {path.stat().st_size} bytes")  # noqa: T201
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
