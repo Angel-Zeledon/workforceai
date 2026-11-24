@@ -53,6 +53,12 @@ export interface AuthConfig {
   demo_enabled?: boolean;
   /** True when "Continue with Google" is configured. */
   google_enabled?: boolean;
+  /** Notebook runtime: 'local' (stub), 'docker' or 'lite' (in the browser). */
+  notebook_backend?: string;
+  /** Origin serving JupyterLite (lite backend only). */
+  notebook_origin?: string | null;
+  notebook_max_bytes?: number;
+  notebook_sample_max_bytes?: number;
 }
 
 /** `POST /auth/demo`: a signed-in session for a new demo account. */
@@ -530,6 +536,28 @@ export interface Notebook {
   tags: string[];
   created_at: string | null;
   created_by: string;
+}
+
+/** `GET /notebooks/{id}/content`: the ipynb plus the digest to send back on save. */
+export interface NotebookContent {
+  notebook_id: string;
+  content: Record<string, unknown>;
+  sha256: string | null;
+  last_modified_at: string | null;
+}
+
+export interface NotebookSaved {
+  notebook_id: string;
+  size_bytes: number;
+  sha256: string;
+  last_modified_at: string;
+}
+
+/** CSV bytes handed to a browser notebook by "Add data". */
+export interface NotebookDataSample {
+  bytes: ArrayBuffer;
+  rows: number;
+  truncated: boolean;
 }
 
 export type NotebookSessionStatus =

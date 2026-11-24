@@ -1,0 +1,165 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createHostBridge } from '../../notebook-bridge/bridge.js';
+import { NS, VERSION } from '../../notebook-bridge/protocol.js';
+
+const APP = 'https://app.test';
+
+type Handler = (e: unknown) => void;
+
+function setup() {
+  let handler: Handler | null = null;
+  const win = {
+    addEventListener: (_t: string, f: Handler) => {
+      handler = f;
+    },
+    removeEventListener: () => {
+      handler = null;
+    },
+  };
+  const parent = { postMessage: vi.fn() };
+  const files = new Map<string, unknown>([['old-secret.csv', 1]]);
+  const contents = {
+    get: vi.fn(async (path: string) =>
+      path === ''
+        ? { content: [...files.keys()].map((p) => ({ path: p })) }
+        : { content: files.get(path) },
+    ),
+    save: vi.fn(async (path: string, model: { content: unknown }) => {
+      files.set(path, model.content);
+    }),
+    delete: vi.fn(async (path: string) => {
+      files.delete(path);
+    }),
+  };
+  const runCommand = vi.fn(async () => undefined);
+  const bridge = createHostBridge({ win, parent, appOrigin: APP, contents, runCommand });
+  bridge.start();
+  const send = async (data: unknown, source: unknown = parent, origin = APP) => {
+    handler?.({ source, origin, data });
+    await new Promise((r) => setTimeout(r, 0));
+  };
+  const msg = (type: string, fields: object = {}) => ({ ns: NS, v: VERSION, type, id: 'a1', ...fields });
+  return { parent, contents, files, runCommand, send, msg, bridge, getHandler: () => handler };
+}
+
+const NB = JSON.stringify({ cells: [], nbformat: 4, metadata: {} });
+
+describe('notebook host bridge', () => {
+  it('announces itself to the app origin only', () => {
+    const { parent } = setup();
+    expect(parent.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ ns: NS, type: 'ready' }),
+      APP,
+    );
+  });
+
+  it('refuses a wildcard or null origin', () => {
+    for (const bad of ['*', 'null', '']) {
+      expect(() =>
+        createHostBridge({
+          win: { addEventListener: () => undefined, removeEventListener: () => undefined },
+          parent: null,
+          appOrigin: bad,
+          contents: { get: vi.fn(), save: vi.fn(), delete: vi.fn() },
+          runCommand: vi.fn(),
+        }),
+      ).toThrow();
+    }
+  });
+
+  it('ignores a message from the wrong origin', async () => {
+    const t = setup();
+    t.parent.postMessage.mockClear();
+    await t.send(t.msg('load', { path: 'a.ipynb', content: NB }), t.parent, 'https://evil.test');
+    expect(t.contents.save).not.toHaveBeenCalled();
+    expect(t.parent.postMessage).not.toHaveBeenCalled();
+  });
+
+  it('ignores a message from another window, even on the right origin', async () => {
+    const t = setup();
+    t.parent.postMessage.mockClear();
+    await t.send(t.msg('load', { path: 'a.ipynb', content: NB }), { postMessage: vi.fn() });
+    expect(t.contents.save).not.toHaveBeenCalled();
+    expect(t.parent.postMessage).not.toHaveBeenCalled();
+  });
+
+  it('ignores foreign, unversioned and unknown messages', async () => {
+    const t = setup();
+    t.parent.postMessage.mockClear();
+    await t.send('hello');
+    await t.send(null);
+    await t.send({ ns: 'other', v: 1, type: 'load', id: 'x' });
+    await t.send({ ns: NS, v: 2, type: 'load', id: 'x' });
+    await t.send(t.msg('format-disk'));
+    await t.send(t.msg('hello', { id: undefined }));
+    await t.send(t.msg('hello', { id: 'x'.repeat(65) }));
+    expect(t.parent.postMessage).not.toHaveBeenCalled();
+  });
+
+  it('answers hello', async () => {
+    const t = setup();
+    t.parent.postMessage.mockClear();
+    await t.send(t.msg('hello'));
+    expect(t.parent.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'result', id: 'a1', ok: true }),
+      APP,
+    );
+  });
+
+  it('load wipes the drive, writes the notebook and opens it', async () => {
+    const t = setup();
+    await t.send(t.msg('load', { path: 'a.ipynb', content: NB }));
+    expect(t.files.has('old-secret.csv')).toBe(false);
+    expect(t.files.has('a.ipynb')).toBe(true);
+    expect(t.runCommand).toHaveBeenCalledWith('docmanager:open', { path: 'a.ipynb' });
+  });
+
+  it.each([
+    ['../a.ipynb', NB, 'bad_path'],
+    ['dir/a.ipynb', NB, 'bad_path'],
+    ['a.txt', NB, 'bad_path'],
+    ['a.ipynb', 'not json', 'bad_notebook'],
+    ['a.ipynb', '{"cells": 3}', 'bad_notebook'],
+  ])('load rejects %s / %s', async (path, content, error) => {
+    const t = setup();
+    t.parent.postMessage.mockClear();
+    await t.send(t.msg('load', { path, content }));
+    expect(t.parent.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ ok: false, error }),
+      APP,
+    );
+    expect(t.files.has('old-secret.csv')).toBe(true);
+  });
+
+  it('export saves the open notebook first, then returns the drive copy', async () => {
+    const t = setup();
+    t.files.set('a.ipynb', { cells: [], nbformat: 4 });
+    t.parent.postMessage.mockClear();
+    await t.send(t.msg('export', { path: 'a.ipynb' }));
+    expect(t.runCommand).toHaveBeenCalledWith('docmanager:save');
+    const reply = t.parent.postMessage.mock.calls[0][0];
+    expect(reply.ok).toBe(true);
+    expect(JSON.parse(reply.content).nbformat).toBe(4);
+  });
+
+  it('add-file stores bytes under a plain name only', async () => {
+    const t = setup();
+    await t.send(t.msg('add-file', { name: 'data.csv', bytes: new TextEncoder().encode('a,b').buffer }));
+    expect(t.contents.save).toHaveBeenCalledWith(
+      'data.csv',
+      expect.objectContaining({ type: 'file', format: 'base64', content: btoa('a,b') }),
+    );
+    t.contents.save.mockClear();
+    for (const name of ['../x.csv', 'a/b.csv', '.hidden', 'a..b/../c']) {
+      await t.send(t.msg('add-file', { name, bytes: new ArrayBuffer(1) }));
+    }
+    await t.send(t.msg('add-file', { name: 'ok.csv', bytes: 'not a buffer' }));
+    expect(t.contents.save).not.toHaveBeenCalled();
+  });
+
+  it('stop detaches the listener', () => {
+    const t = setup();
+    t.bridge.stop();
+    expect(t.getHandler()).toBeNull();
+  });
+});

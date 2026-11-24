@@ -1,0 +1,157 @@
+/**
+ * Notebook-side half of the bridge (runs inside the JupyterLite page).
+ *
+ * The page on the notebook origin holds no app session. It only does what the
+ * app asks over `postMessage`, and only for messages that come from the page
+ * that framed it (`event.source === parent`) AND from the configured app origin
+ * (`event.origin === appOrigin`). Everything else is dropped without a reply.
+ *
+ * Requests: `hello`, `load {path, content}`, `export {path}`,
+ * `add-file {name, bytes}`. The drive is wiped on every `load`, so another
+ * notebook's files never stay readable by the next (possibly hostile) one.
+ */
+
+import {
+  FILE_NAME_RE,
+  MAX_ID_LEN,
+  NOTEBOOK_PATH_RE,
+  REQUESTS,
+  isEnvelope,
+  makeMessage,
+} from './protocol.js';
+
+const DEFAULT_MAX_NOTEBOOK_BYTES = 10 * 1024 * 1024;
+const DEFAULT_MAX_FILE_BYTES = 25 * 1024 * 1024;
+
+/** Base64 of bytes, in chunks (spreading a large array overflows the stack). */
+export function bytesToBase64(bytes) {
+  let bin = '';
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+  }
+  return btoa(bin);
+}
+
+/**
+ * @param {object} opts
+ * @param {{ addEventListener: Function, removeEventListener: Function }} opts.win
+ *   Window to listen on.
+ * @param {{ postMessage: Function } | null} opts.parent  The embedding window.
+ * @param {string} opts.appOrigin  Exact origin of the app (no wildcard).
+ * @param {{ get: Function, save: Function, delete: Function }} opts.contents
+ *   JupyterLab contents manager.
+ * @param {(command: string, args?: object) => Promise<unknown>} opts.runCommand
+ * @param {number} [opts.maxNotebookBytes]
+ * @param {number} [opts.maxFileBytes]
+ * @returns {{ start: () => void, stop: () => void }}
+ */
+export function createHostBridge(opts) {
+  const { win, parent, appOrigin, contents, runCommand } = opts;
+  const maxNotebook = opts.maxNotebookBytes ?? DEFAULT_MAX_NOTEBOOK_BYTES;
+  const maxFile = opts.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
+
+  if (!appOrigin || appOrigin === '*' || appOrigin === 'null') {
+    throw new Error('appOrigin must be one exact origin');
+  }
+
+  const reply = (msg) => {
+    if (parent) parent.postMessage(msg, appOrigin);
+  };
+
+  async function wipe() {
+    const listing = await contents.get('', { content: true });
+    for (const item of listing.content ?? []) {
+      await contents.delete(item.path);
+    }
+  }
+
+  const handlers = {
+    async hello() {
+      return {};
+    },
+
+    async load(req) {
+      if (typeof req.path !== 'string' || !NOTEBOOK_PATH_RE.test(req.path)) {
+        return { error: 'bad_path' };
+      }
+      if (typeof req.content !== 'string' || req.content.length > maxNotebook) {
+        return { error: 'too_large' };
+      }
+      let nb;
+      try {
+        nb = JSON.parse(req.content);
+      } catch {
+        return { error: 'bad_notebook' };
+      }
+      if (nb === null || typeof nb !== 'object' || !Array.isArray(nb.cells)) {
+        return { error: 'bad_notebook' };
+      }
+      await wipe();
+      await contents.save(req.path, {
+        type: 'notebook',
+        format: 'json',
+        content: nb,
+      });
+      await runCommand('docmanager:open', { path: req.path });
+      return {};
+    },
+
+    async export(req) {
+      if (typeof req.path !== 'string' || !NOTEBOOK_PATH_RE.test(req.path)) {
+        return { error: 'bad_path' };
+      }
+      // Flush what is on screen into the drive first.
+      try {
+        await runCommand('docmanager:save');
+      } catch {
+        /* no notebook focused: the drive copy is still the latest saved one */
+      }
+      const model = await contents.get(req.path, { content: true, type: 'notebook' });
+      const text = JSON.stringify(model.content);
+      if (text.length > maxNotebook) return { error: 'too_large' };
+      return { content: text };
+    },
+
+    async 'add-file'(req) {
+      if (typeof req.name !== 'string' || !FILE_NAME_RE.test(req.name) || req.name.includes('..')) {
+        return { error: 'bad_name' };
+      }
+      if (!(req.bytes instanceof ArrayBuffer) || req.bytes.byteLength > maxFile) {
+        return { error: 'too_large' };
+      }
+      await contents.save(req.name, {
+        type: 'file',
+        format: 'base64',
+        content: bytesToBase64(new Uint8Array(req.bytes)),
+      });
+      return { name: req.name, size: req.bytes.byteLength };
+    },
+  };
+
+  async function onMessage(event) {
+    // Strict gate: the framing page, on the app origin, speaking our protocol.
+    if (event.source !== parent || event.origin !== appOrigin) return;
+    const data = event.data;
+    if (!isEnvelope(data) || !REQUESTS.includes(data.type)) return;
+    const id = data.id;
+    if (typeof id !== 'string' || id.length === 0 || id.length > MAX_ID_LEN) return;
+    let out;
+    try {
+      out = await handlers[data.type](data);
+    } catch {
+      out = { error: 'failed' };
+    }
+    reply(makeMessage('result', { id, ok: !out.error, ...out }));
+  }
+
+  return {
+    start() {
+      win.addEventListener('message', onMessage);
+      reply(makeMessage('ready'));
+    },
+    stop() {
+      win.removeEventListener('message', onMessage);
+    },
+  };
+}

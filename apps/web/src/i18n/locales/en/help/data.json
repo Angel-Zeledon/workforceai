@@ -85,7 +85,7 @@
   },
   "notebook": {
     "title": "Notebook",
-    "body": "A JupyterLab session started for this project, where you can write Python and work with your data freely. It runs on the server and uses its resources, so close it when you finish."
+    "body": "A Python notebook for this project. In this install it runs in your own browser, on a separate site, so nothing runs on the server and a notebook from someone else cannot reach your account. Save it to keep your work in the project."
   },
   "lineage": {
     "title": "Lineage",

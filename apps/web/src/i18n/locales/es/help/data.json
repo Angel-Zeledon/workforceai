@@ -85,7 +85,7 @@
   },
   "notebook": {
     "title": "Notebook",
-    "body": "Una sesión de JupyterLab iniciada para este proyecto, donde puedes escribir Python y trabajar con tus datos libremente. Se ejecuta en el servidor y consume sus recursos, así que ciérrala al terminar."
+    "body": "Un notebook de Python para este proyecto. En esta instalación se ejecuta en tu propio navegador, en un sitio aparte, así que nada se ejecuta en el servidor y el notebook de otra persona no puede acceder a tu cuenta. Guárdalo para conservar tu trabajo en el proyecto."
   },
   "lineage": {
     "title": "Linaje",
