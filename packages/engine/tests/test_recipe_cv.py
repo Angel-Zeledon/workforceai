@@ -112,6 +112,17 @@ def test_feature_selection_on_noise_no_longer_looks_predictive() -> None:
     assert auc < 0.65  # 0.75+ when the selection saw the validation rows
 
 
+def test_target_encoding_of_a_noise_column_scores_at_chance() -> None:
+    rng = np.random.default_rng(0)
+    n = 200
+    df = pd.DataFrame({"noise": rng.integers(0, 60, n).astype(str), "x": rng.normal(size=n)})
+    df["target"] = rng.integers(0, 2, n)
+    steps = [{"id": "te", "type": "target_encoding", "columns": ["noise"], "params": {}}]
+    exp = _spec_exp(df, steps, fold=5)
+    auc = exp.create_model("rf").metrics.loc["Mean", "AUC"]
+    assert auc < 0.58  # 0.64 when the encoding saw the validation rows
+
+
 def test_classic_preprocessing_flags_are_refitted_per_fold_too() -> None:
     df = _data()
     exp = ClassificationExperiment(
