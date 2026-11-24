@@ -163,6 +163,11 @@ def ctx(_pw_client, monkeypatch) -> Ctx:  # noqa: F811
     get_settings.cache_clear()
 
 
+@pytest.fixture
+def ctx_app(_pw_client):  # noqa: F811
+    return _pw_client.app
+
+
 def _session():
     from pycaret_server.db import session as sess_mod
 
@@ -193,6 +198,41 @@ def test_demo_accounts_are_refused() -> None:
 
     assert demo.route_restriction("POST", "/llm/v1/chat/completions")
     assert demo.route_restriction("POST", "/llm/v1/embeddings")
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("POST", "/workspaces/{workspace_id}/llm-providers"),
+        ("POST", "/workspaces/{workspace_id}/llm-providers/test"),
+        ("PATCH", "/llm-providers/{provider_id}"),
+        ("DELETE", "/llm-providers/{provider_id}"),
+        ("PUT", "/workspaces/{workspace_id}/llm-prices"),
+        ("DELETE", "/workspaces/{workspace_id}/llm-prices"),
+        ("POST", "/workspaces/{workspace_id}/llm-endpoints"),
+        ("PATCH", "/llm-endpoints/{endpoint_id}"),
+        ("DELETE", "/llm-endpoints/{endpoint_id}"),
+    ],
+)
+def test_demo_accounts_cannot_manage_or_probe_llm_endpoints(method: str, path: str) -> None:
+    from pycaret_server import demo
+
+    assert demo.route_restriction(method, f"/api/v1{path}")
+
+
+def test_every_llm_write_route_is_restricted_for_demo(ctx_app) -> None:
+    """A new write route under the LLM management API must not forget the demo list."""
+    from pycaret_server import demo
+
+    missing = []
+    for route in ctx_app.routes:
+        path = getattr(route, "path", "")
+        if not (("/llm-" in path) and path.startswith("/api/v1")):
+            continue
+        for m in getattr(route, "methods", set()) & {"POST", "PATCH", "PUT", "DELETE"}:
+            if not demo.route_restriction(m, path):
+                missing.append((m, path))
+    assert missing == []
 
 
 # --------------------------------------------------------------- providers
@@ -1177,3 +1217,31 @@ def test_nothing_sensitive_reaches_logs_or_rows(ctx: Ctx, caplog) -> None:
             assert "TOP-SECRET" not in json.dumps(
                 {c.name: str(getattr(row, c.name)) for c in row.__table__.columns}
             )
+
+
+# ------------------------------------------------------------------- audit
+
+
+def test_gateway_bodies_never_reach_the_audit_log(ctx: Ctx) -> None:
+    from sqlalchemy import select
+
+    from pycaret_server.db import AuditLog
+
+    ctx.endpoint(ctx.provider()["id"])
+    r = ctx.chat(ctx.key(), messages=[{"role": "user", "content": "TOP-SECRET-PROMPT"}])
+    assert r.status_code == 200
+    with _session()() as db:
+        rows = db.scalars(select(AuditLog).where(AuditLog.path.like("/llm/v1%"))).all()
+        everything = " ".join(str(a.payload) for a in db.scalars(select(AuditLog)).all())
+    assert rows == [] and "TOP-SECRET-PROMPT" not in everything
+
+
+def test_provider_writes_keep_only_field_names_in_the_audit_log(ctx: Ctx) -> None:
+    from sqlalchemy import select
+
+    from pycaret_server.db import AuditLog
+
+    ctx.provider(key="sk-AUDIT-LEAK")
+    with _session()() as db:
+        dump = " ".join(str(a.payload) for a in db.scalars(select(AuditLog)).all())
+    assert "sk-AUDIT-LEAK" not in dump and "llm.example.test" not in dump

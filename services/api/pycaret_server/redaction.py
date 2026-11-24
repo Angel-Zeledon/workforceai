@@ -62,6 +62,8 @@ _SECRET_ROUTES = (
     re.compile(r"^/webhooks(/|$)"),
     re.compile(r"^/workspaces/[^/]+/connections(/|$)"),
     re.compile(r"^/workspaces/[^/]+/llm/settings(/|$)"),
+    re.compile(r"^/workspaces/[^/]+/llm-providers(/|$)"),
+    re.compile(r"^/llm-providers(/|$)"),
     re.compile(r"^/auth/api-keys(/|$)"),
 )
 

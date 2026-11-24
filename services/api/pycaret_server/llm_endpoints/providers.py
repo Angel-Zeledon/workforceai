@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import ipaddress
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
+from pycaret_server.config import get_settings
 from pycaret_server.security.egress import (
     EgressBlockedError,
     EgressPolicy,
@@ -54,13 +57,64 @@ def normalise_base_url(url: str) -> str:
     return url.strip().rstrip("/")
 
 
+def allowed_ports() -> frozenset[int]:
+    out: set[int] = set()
+    for raw in get_settings().llm_ep_allowed_ports.split(","):
+        raw = raw.strip()
+        if raw.isdigit() and 0 < int(raw) < 65536:
+            out.add(int(raw))
+    return frozenset(out)
+
+
+def check_port(host: str, port: int | None, policy: EgressPolicy | None = None) -> None:
+    """Hosted servers dial only the usual web ports (a provider URL is not a port scanner).
+
+    Self-hosted private egress and operator allow-listed hosts may use any port.
+    """
+    if port is None:
+        return
+    policy = policy or current_policy()
+    h = host.strip().strip("[]").lower().rstrip(".")
+    exempt = policy.allow_private or policy.host_allowlisted(h)
+    if not exempt:
+        try:
+            exempt = policy.ip_allowlisted(ipaddress.ip_address(h))
+        except ValueError:
+            exempt = False
+    if not exempt and port not in allowed_ports():
+        raise EgressBlockedError("This port is not allowed for an LLM provider.")
+
+
 def validate_base_url(url: str, policy: EgressPolicy | None = None) -> str:
     """The cleaned URL, or :class:`EgressBlockedError` (https only, no private hosts)."""
     clean = normalise_base_url(url)
     if not clean:
         raise EgressBlockedError("The base URL is empty.")
-    check_llm_base_url(clean, policy or current_policy())
+    policy = policy or current_policy()
+    check_llm_base_url(clean, policy)
+    parts = urlsplit(clean)
+    if parts.query or parts.fragment or "?" in clean or "#" in clean:
+        raise EgressBlockedError("The base URL must not contain a query string or a fragment.")
+    try:
+        port = parts.port
+    except ValueError as exc:
+        raise EgressBlockedError("The base URL has an invalid port.") from exc
+    check_port(parts.hostname or "", port, policy)
     return clean
+
+
+def official_host(kind: str) -> str | None:
+    """Host of a public hosted provider's preset (the only hosts whose error text is shown)."""
+    if kind not in PUBLIC_KINDS:
+        return None
+    preset = PRESETS.get(kind)
+    return (urlsplit(preset.base_url).hostname or None) if preset else None
+
+
+def is_official(kind: str, base_url: str) -> bool:
+    """True when ``base_url`` is the preset host of ``kind`` (not any public host)."""
+    host = official_host(kind)
+    return bool(host) and (urlsplit(base_url).hostname or "").lower() == host
 
 
 def target_url(protocol: str, base_url: str, path: str) -> str:

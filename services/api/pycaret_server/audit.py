@@ -72,6 +72,9 @@ SKIP_PATH_PREFIXES = (
     # MCP envelopes (uploaded CSV text, prediction rows, unauthenticated
     # probes). The REST call each tool makes gets its own attributed row.
     "/mcp",
+    # LLM gateway: bodies are prompts (up to the request cap). Prompts are
+    # never logged or stored; each call gets a metadata-only llm_usage row.
+    "/llm/v1",
     "/healthz",
     "/openapi.json",
     "/docs",
