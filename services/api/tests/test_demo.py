@@ -140,7 +140,7 @@ def test_create_signs_in_with_seeded_project(client) -> None:
         headers=_auth(body),
     )
     assert proj.status_code == 200, proj.text
-    assert proj.json()["name"] == "Churn prediction"
+    assert proj.json()["name"] == "Customer churn"
     spec = client.get(f"/api/v1/pipeline-specs/{info['pipeline_spec_id']}", headers=_auth(body))
     assert spec.status_code == 200
     # Nothing is trained synchronously.
