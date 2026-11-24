@@ -12,8 +12,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -35,7 +36,7 @@ from pycaret_server.llm_endpoints.prices import (
     usd_to_micro,
 )
 from pycaret_server.llm_endpoints.providers import PRESETS, validate_base_url
-from pycaret_server.ratelimit import enforce_limit
+from pycaret_server.ratelimit import client_ip, enforce_limit
 from pycaret_server.security.egress import EgressBlockedError, current_policy
 
 router = APIRouter(tags=["llm-endpoints"])
@@ -340,11 +341,23 @@ async def test_provider(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, Any]:
     """Probe ``GET <base>/models`` and say what to fix. Admin only; saved or unsaved values."""
-    from fastapi.concurrency import run_in_threadpool
+    from pycaret_server.auth.deps import _require_verified
 
     _enabled()
     _require_admin(user, db, workspace_id)
-    enforce_limit(request, "llm_ep_test", user.id, 20, 300)
+    # A session login does not go through the verified-email check on its own.
+    _require_verified(user)
+    # The probe dials a caller-chosen host: limit it per user, per client address and per
+    # workspace, so a handful of free accounts cannot turn it into a scanner. The limiter is
+    # synchronous (Redis when configured), so it runs off the event loop.
+    cfg = get_settings()
+    await run_in_threadpool(enforce_limit, request, "llm_ep_test", user.id, 20, 300)
+    await run_in_threadpool(
+        enforce_limit, request, "llm_ep_test_ip", client_ip(request), cfg.llm_ep_test_per_ip, 300
+    )
+    await run_in_threadpool(
+        enforce_limit, request, "llm_ep_test_ws", workspace_id, cfg.llm_ep_test_per_workspace, 300
+    )
     kind, url, key, protocol = payload.kind, payload.base_url, payload.api_key, None
     if payload.provider_id:
         row = _provider(db, payload.provider_id)
@@ -631,6 +644,16 @@ def delete_endpoint(
 # -------------------------------------------------------------------- usage
 
 
+def _day_expr(db: Session) -> Any:
+    """``YYYY-MM-DD`` (UTC) of ``created_at`` in SQL, per dialect."""
+    name = db.get_bind().dialect.name
+    if name == "postgresql":
+        return func.to_char(func.timezone("UTC", LlmUsage.created_at), "YYYY-MM-DD")
+    if name == "sqlite":
+        return func.strftime("%Y-%m-%d", LlmUsage.created_at)
+    return func.date_format(LlmUsage.created_at, "%Y-%m-%d")
+
+
 def _usage_row(u: LlmUsage) -> dict[str, Any]:
     return {
         "id": u.id,
@@ -659,7 +682,7 @@ def list_usage(
     db: Annotated[Session, Depends(get_db)],
     endpoint_id: str | None = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
 ) -> list[dict[str, Any]]:
     """Call metadata, newest first (no prompts or responses are stored)."""
     _enabled()
@@ -682,13 +705,28 @@ def endpoint_usage(
     _enabled()
     e = _endpoint(db, endpoint_id)
     _require_access(user, db, e.workspace_id)
-    since = datetime.now(UTC) - timedelta(days=days)
-    rows = db.scalars(
-        select(LlmUsage).where(LlmUsage.endpoint_id == e.id, LlmUsage.created_at >= since)
+    now = datetime.now(UTC)
+    since = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    day = _day_expr(db)
+    cond = (LlmUsage.endpoint_id == e.id, LlmUsage.created_at >= since)
+    # Aggregated by the database: never one row per call in memory.
+    agg = db.execute(
+        select(
+            day.label("d"),
+            func.count().label("calls"),
+            func.coalesce(func.sum(LlmUsage.input_tokens), 0).label("tin"),
+            func.coalesce(func.sum(LlmUsage.output_tokens), 0).label("tout"),
+            func.coalesce(func.sum(LlmUsage.cost_micro), 0).label("cost"),
+            func.coalesce(
+                func.sum(case((LlmUsage.status.in_(("ok", "cancelled")), 0), else_=1)), 0
+            ).label("errors"),
+        )
+        .where(*cond)
+        .group_by(day)
     ).all()
     daily: dict[str, dict[str, Any]] = {}
     for i in range(days):
-        d = (datetime.now(UTC) - timedelta(days=days - 1 - i)).strftime("%Y-%m-%d")
+        d = (now - timedelta(days=days - 1 - i)).strftime("%Y-%m-%d")
         daily[d] = {
             "day": d,
             "calls": 0,
@@ -697,23 +735,23 @@ def endpoint_usage(
             "cost_micro": 0,
             "errors": 0,
         }
-    lat: list[int] = []
-    for r in rows:
-        d = (
-            (r.created_at if r.created_at.tzinfo else r.created_at.replace(tzinfo=UTC))
-            .astimezone(UTC)
-            .strftime("%Y-%m-%d")
-        )
-        slot = daily.get(d)
+    totals = {"calls": 0, "input_tokens": 0, "output_tokens": 0, "cost_micro": 0, "errors": 0}
+    for r in agg:
+        slot = daily.get(str(r.d))
         if slot is None:
             continue
-        slot["calls"] += 1
-        slot["input_tokens"] += r.input_tokens
-        slot["output_tokens"] += r.output_tokens
-        slot["cost_micro"] += r.cost_micro
-        slot["errors"] += 0 if r.status in ("ok", "cancelled") else 1
-        if r.status == "ok":
-            lat.append(r.latency_ms)
+        slot.update(
+            calls=int(r.calls),
+            input_tokens=int(r.tin),
+            output_tokens=int(r.tout),
+            cost_micro=int(r.cost),
+            errors=int(r.errors),
+        )
+        totals["calls"] += int(r.calls)
+        totals["input_tokens"] += int(r.tin)
+        totals["output_tokens"] += int(r.tout)
+        totals["cost_micro"] += int(r.cost)
+        totals["errors"] += int(r.errors)
     series = [
         {
             **{k: v for k, v in s.items() if k != "cost_micro"},
@@ -721,18 +759,32 @@ def endpoint_usage(
         }
         for s in daily.values()
     ]
-    lat.sort()
+    ok_where = (*cond, LlmUsage.status == "ok")
+    n_ok = int(db.scalar(select(func.count()).where(*ok_where)) or 0)
+
+    def _pct(frac: float) -> int | None:
+        if not n_ok:
+            return None
+        k = min(int(n_ok * frac), n_ok - 1)
+        return db.scalar(
+            select(LlmUsage.latency_ms)
+            .where(*ok_where)
+            .order_by(LlmUsage.latency_ms)
+            .offset(k)
+            .limit(1)
+        )
+
     return {
         "days": days,
         "daily": series,
         "totals": {
-            "calls": len(rows),
-            "input_tokens": sum(r.input_tokens for r in rows),
-            "output_tokens": sum(r.output_tokens for r in rows),
-            "cost_usd": micro_to_usd(sum(r.cost_micro for r in rows)),
-            "errors": sum(1 for r in rows if r.status not in ("ok", "cancelled")),
-            "p50_latency_ms": lat[len(lat) // 2] if lat else None,
-            "p95_latency_ms": lat[min(int(len(lat) * 0.95), len(lat) - 1)] if lat else None,
+            "calls": totals["calls"],
+            "input_tokens": totals["input_tokens"],
+            "output_tokens": totals["output_tokens"],
+            "cost_usd": micro_to_usd(totals["cost_micro"]),
+            "errors": totals["errors"],
+            "p50_latency_ms": _pct(0.5),
+            "p95_latency_ms": _pct(0.95),
         },
         "endpoint": _endpoint_read(db, e),
     }
@@ -807,6 +859,35 @@ def delete_price(
     row = db.scalar(
         select(LlmPrice).where(LlmPrice.workspace_id == workspace_id, LlmPrice.model == model)
     )
-    if row is not None:
-        db.delete(row)
-        db.commit()
+    if row is None:
+        return
+    # A budget is enforced with the price of the model: without one every call costs 0.
+    # Refuse while a budgeted endpoint still uses the model and nothing else would price it.
+    remaining = {
+        r.model: (r.input_per_mtok, r.output_per_mtok)
+        for r in db.scalars(select(LlmPrice).where(LlmPrice.workspace_id == workspace_id))
+        if r.id != row.id
+    }
+    for e in db.scalars(
+        select(LlmEndpoint).where(
+            LlmEndpoint.workspace_id == workspace_id, LlmEndpoint.monthly_budget_micro.is_not(None)
+        )
+    ):
+        for pid, used in (
+            (e.primary_provider_id, e.primary_model),
+            (e.fallback_provider_id, e.fallback_model),
+        ):
+            if not pid or used != model:
+                continue
+            prov = db.get(LlmProvider, pid)
+            preset = PRESETS.get(prov.kind) if prov is not None else None
+            if price_for(used, remaining, local=bool(preset and preset.local)) is None:
+                raise ApiError(
+                    status.HTTP_409_CONFLICT,
+                    "llm_price_in_use",
+                    "a budgeted endpoint uses this price: remove its budget first",
+                    model=model,
+                    endpoint=e.name,
+                )
+    db.delete(row)
+    db.commit()

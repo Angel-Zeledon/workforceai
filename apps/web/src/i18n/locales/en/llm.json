@@ -37,6 +37,7 @@
     "testOkNoList": "Connected in {{ms}} ms.",
     "modelsSeen": "Models seen: {{list}}",
     "fix": {
+      "unreachable": "This server cannot reach that address. Use a public https address and check how it is written.",
       "blocked_address": "This server cannot connect to that address. Use a public https address.",
       "dns": "The name does not resolve. Check the spelling of the address.",
       "connect": "Nothing answered. Is the server running, and is the port reachable from this server?",

@@ -66,6 +66,8 @@ Los precios salen de una tabla pequeña (dólares por millón de tokens) al fina
 
 En el plan gratuito alojado un endpoint debe tener presupuesto y límite de llamadas, y los valores tienen tope (2 endpoints, 5 dólares al mes, 1.024 tokens de salida, 20 llamadas por minuto). Las cuentas demo temporales no pueden usar esta función.
 
+Cualquier miembro del workspace que pueda escribir (no los lectores) puede llamar a todos los endpoints del workspace y, por tanto, gasta las claves de proveedor que guardó un administrador. El presupuesto y el límite de llamadas del endpoint son el freno: configúralos. No se puede borrar un precio mientras un endpoint con presupuesto dependa de él. Las llamadas también tienen tope por usuario, por workspace y por servidor; una respuesta sin streaming se limita a 2 MB, un stream a 8 MB y al límite de tiempo de stream, y las filas de uso se conservan 90 días.
+
 ## Llámalo
 
 Crea una clave API con el alcance **llm** (Cuenta, Claves API). Una clave ligada a un workspace usa ese workspace; cualquier otra debe enviar el workspace en la cabecera `X-Workspace-Id`.

@@ -619,6 +619,7 @@
     "llm_provider_in_use": "{{endpoints}} endpoint(s) todavía usan este proveedor. Cámbialos o elimínalos primero.",
     "llm_fallback_incomplete": "Un respaldo necesita proveedor y modelo.",
     "llm_price_required": "Añade un precio para el modelo {{model}} antes de fijar un presupuesto.",
+    "llm_price_in_use": "El precio de {{model}} lo usa un endpoint con presupuesto ({{endpoint}}). Quita antes su presupuesto.",
     "llm_plan_cap": "Este valor supera lo que permite tu plan ({{field}}, máximo {{max}}).",
     "llm_endpoint_name_invalid": "Usa minúsculas, dígitos, puntos, guiones bajos o guiones (hasta 63 caracteres).",
     "llm_endpoint_name_taken": "Ya existe un endpoint con ese nombre."

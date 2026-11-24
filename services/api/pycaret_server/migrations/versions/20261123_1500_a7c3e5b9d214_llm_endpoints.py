@@ -25,6 +25,9 @@ def _ts() -> list[sa.Column]:
 
 
 def upgrade() -> None:
+    # The provider FKs of llm_endpoints deliberately have no ON DELETE action (NO ACTION is
+    # checked at the end of the statement): Postgres checks RESTRICT immediately, which
+    # would fail a workspace delete that removes providers before endpoints.
     op.create_table(
         "llm_providers",
         sa.Column("id", sa.String(length=36), primary_key=True),
@@ -62,14 +65,14 @@ def upgrade() -> None:
         sa.Column(
             "primary_provider_id",
             sa.String(length=36),
-            sa.ForeignKey("llm_providers.id", ondelete="RESTRICT"),
+            sa.ForeignKey("llm_providers.id"),
             nullable=False,
         ),
         sa.Column("primary_model", sa.String(length=160), nullable=False),
         sa.Column(
             "fallback_provider_id",
             sa.String(length=36),
-            sa.ForeignKey("llm_providers.id", ondelete="RESTRICT"),
+            sa.ForeignKey("llm_providers.id"),
         ),
         sa.Column("fallback_model", sa.String(length=160)),
         sa.Column("monthly_budget_micro", sa.BigInteger()),
@@ -118,8 +121,14 @@ def upgrade() -> None:
             sa.ForeignKey("llm_endpoints.id", ondelete="SET NULL"),
         ),
         sa.Column("endpoint_name", sa.String(length=64), nullable=False),
-        sa.Column("api_key_id", sa.String(length=36)),
-        sa.Column("user_id", sa.String(length=36)),
+        sa.Column(
+            "api_key_id",
+            sa.String(length=36),
+            sa.ForeignKey("api_keys.id", ondelete="SET NULL"),
+        ),
+        sa.Column(
+            "user_id", sa.String(length=36), sa.ForeignKey("users.id", ondelete="SET NULL")
+        ),
         sa.Column("request_id", sa.String(length=40), nullable=False),
         sa.Column("model", sa.String(length=160), nullable=False),
         sa.Column("kind", sa.String(length=16), nullable=False),

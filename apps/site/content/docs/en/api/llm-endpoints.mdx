@@ -65,6 +65,8 @@ Prices come from a small table (US dollars per million tokens) at the bottom of 
 
 On the free hosted plan an endpoint must have a budget and a rate limit, and the values are capped (2 endpoints, 5 dollars a month, 1,024 output tokens, 20 calls a minute). Temporary demo accounts cannot use this feature.
 
+Anyone in the workspace who can write (not viewers) can call every endpoint of the workspace, and so spends the provider keys an admin saved. The endpoint budget and rate limit are the brakes; set them. A price cannot be removed while a budgeted endpoint depends on it. Calls are also capped per user, per workspace and per server, a non-streaming answer is limited to 2 MB, a stream to 8 MB and the stream time limit, and usage rows are kept for 90 days.
+
 ## Call it
 
 Create an API key with the **llm** scope (Account, API keys). A key bound to one workspace uses that workspace; any other key must send the workspace in the `X-Workspace-Id` header.

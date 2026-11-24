@@ -10,6 +10,7 @@ import type { LlmConfig, LlmPreset, LlmProvider, LlmProviderTestResult } from '@
 import { formatInteger } from '@/i18n/format';
 
 const FIX_REASONS = [
+  'unreachable',
   'blocked_address',
   'dns',
   'connect',

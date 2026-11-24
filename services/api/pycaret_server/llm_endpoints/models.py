@@ -57,13 +57,12 @@ class LlmEndpoint(UUIDMixin, TimestampMixin, Base):
         ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
     )
     name: Mapped[str] = mapped_column(String(64), nullable=False)
-    primary_provider_id: Mapped[str] = mapped_column(
-        ForeignKey("llm_providers.id", ondelete="RESTRICT"), nullable=False
-    )
+    # No ``ondelete`` (NO ACTION, checked at the end of the statement): RESTRICT is
+    # immediate on Postgres and would fail a workspace delete that removes the
+    # providers before the endpoints. The API refuses to delete a provider in use.
+    primary_provider_id: Mapped[str] = mapped_column(ForeignKey("llm_providers.id"), nullable=False)
     primary_model: Mapped[str] = mapped_column(String(160), nullable=False)
-    fallback_provider_id: Mapped[str | None] = mapped_column(
-        ForeignKey("llm_providers.id", ondelete="RESTRICT")
-    )
+    fallback_provider_id: Mapped[str | None] = mapped_column(ForeignKey("llm_providers.id"))
     fallback_model: Mapped[str | None] = mapped_column(String(160))
     #: Monthly budget in micro-USD; ``None`` = no budget.
     monthly_budget_micro: Mapped[int | None] = mapped_column(BigInteger)
@@ -108,8 +107,13 @@ class LlmUsage(UUIDMixin, Base):
         ForeignKey("llm_endpoints.id", ondelete="SET NULL")
     )
     endpoint_name: Mapped[str] = mapped_column(String(64), nullable=False)
-    api_key_id: Mapped[str | None] = mapped_column(String(36))
-    user_id: Mapped[str | None] = mapped_column(String(36))
+    #: Pseudonymous ids: cleared (not kept) when the key or the account is deleted.
+    api_key_id: Mapped[str | None] = mapped_column(
+        ForeignKey("api_keys.id", ondelete="SET NULL"), index=False
+    )
+    user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=False
+    )
     request_id: Mapped[str] = mapped_column(String(40), nullable=False)
     #: Model that answered (or was last tried).
     model: Mapped[str] = mapped_column(String(160), nullable=False, default="")

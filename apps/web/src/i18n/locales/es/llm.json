@@ -37,6 +37,7 @@
     "testOkNoList": "Conectado en {{ms}} ms.",
     "modelsSeen": "Modelos vistos: {{list}}",
     "fix": {
+      "unreachable": "Este servidor no puede llegar a esa dirección. Usa una dirección https pública y revisa cómo está escrita.",
       "blocked_address": "Este servidor no puede conectarse a esa dirección. Usa una dirección https pública.",
       "dns": "El nombre no se resuelve. Revisa cómo está escrita la dirección.",
       "connect": "Nadie respondió. ¿Está el servidor encendido y su puerto es accesible desde este servidor?",

@@ -619,6 +619,7 @@
     "llm_provider_in_use": "{{endpoints}} endpoint(s) still use this provider. Change or delete them first.",
     "llm_fallback_incomplete": "A fallback needs both a provider and a model.",
     "llm_price_required": "Add a price for the model {{model}} before setting a budget.",
+    "llm_price_in_use": "The price of {{model}} is used by a budgeted endpoint ({{endpoint}}). Remove its budget first.",
     "llm_plan_cap": "This value is above what your plan allows ({{field}}, maximum {{max}}).",
     "llm_endpoint_name_invalid": "Use lowercase letters, digits, dots, underscores or dashes (up to 63 characters).",
     "llm_endpoint_name_taken": "An endpoint with that name already exists."
