@@ -412,7 +412,6 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
                 modelId: td.model_id,
                 name: friendlyName || td.model_id,
                 isBaseline: td.is_baseline,
-                status: td.status,
                 hasArtifact: td.has_artifact,
               }}
             />
