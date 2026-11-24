@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server import body_fields
 from pycaret_server.api.data_sources import (
     _check_name_available,
     clean_source_name,
@@ -363,15 +364,15 @@ def create_secret(
     LLM provider settings); the response never echoes the plaintext.
     """
     require_workspace_writer(user, db, workspace_id)
-    name = payload.get("name")
+    name = body_fields.text(payload, "name")
     value = payload.get("value")
-    name = clean_source_name(name if isinstance(name, str) else None)
+    name = clean_source_name(name)
     if not value or not isinstance(value, str):
         raise ApiError(status.HTTP_400_BAD_REQUEST, "value_is_required", "value is required")
     s = Secret(
         workspace_id=workspace_id,
         name=name,
-        kind=str(payload.get("kind") or "opaque"),
+        kind=body_fields.text(payload, "kind", max_length=32) or "opaque",
         value_encrypted=encrypt(value),
         last4=value[-4:] if len(value) > 4 else None,
         created_by=user.id,
@@ -458,9 +459,9 @@ def create_connection(
     be a secret of this workspace that the caller may bind (DC-2).
     """
     membership = require_workspace_writer(user, db, workspace_id)
-    name = payload.get("name")
-    kind = payload.get("kind")
-    if not isinstance(name, str) or not name.strip() or not kind:
+    name = body_fields.text(payload, "name")
+    kind = body_fields.text(payload, "kind")
+    if not name or not name.strip() or not kind:
         raise ApiError(status.HTTP_400_BAD_REQUEST, "name_kind_required", "name + kind required")
     name = clean_source_name(name)
     connector_kinds = [k for k in list_kinds() if k not in UPLOAD_KINDS]
@@ -558,7 +559,7 @@ def register_datasource_from_connection(
     check_dataset_count(db, workspace_id)
     ds = DataSource(
         workspace_id=workspace_id,
-        name=str(name),
+        name=name,
         kind=c.kind,
         description=payload.description,
         config=config,

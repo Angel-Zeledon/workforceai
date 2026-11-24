@@ -32,6 +32,7 @@ FEATURES = (
     "num1", "num2", "int_cnt", "num_miss", "cat_low", "cat_high", "cat_rare", "cat_miss",
     "flag", "flag_miss", "date", "datetime", "text", "allnull", "const", "const_cat",
     "num_dup", "weird name (%)", "num_as_str", "neg_num", "huge_num", "inf_num",
+    "año ñandú", "\U0001f600", " padded ", "cat ü", "yes_no", "unique_str", "mixed", "euro",
 )  # fmt: skip
 
 TARGETS = (
@@ -95,6 +96,18 @@ def _feature(name: str, n: int, rng: np.random.Generator, base: np.ndarray) -> p
         return pd.Series(-np.abs(rng.normal(size=n)) - 1)
     if name == "huge_num":
         return pd.Series(rng.normal(size=n) * 1e12)
+    if name in ("año ñandú", "\U0001f600", " padded "):
+        return pd.Series(rng.normal(size=n))
+    if name == "cat ü":
+        return pd.Series(rng.choice(["sí", "nó", "日本"], n))
+    if name == "yes_no":
+        return pd.Series(rng.choice(["Yes", "No"], n))
+    if name == "unique_str":
+        return pd.Series([f"row-{i:06d}" for i in range(n)])
+    if name == "mixed":
+        return pd.Series([i if i % 3 else "n/d" for i in range(n)], dtype=object)
+    if name == "euro":
+        return pd.Series([f"{i},50" for i in range(n)])
     if name == "inf_num":
         s = pd.Series(rng.normal(size=n))
         s[0] = np.inf
@@ -191,6 +204,13 @@ def _build_ts(profile: dict[str, Any], n: int, rng: np.random.Generator) -> pd.D
         out.loc[[3, 7, 8], "y"] = np.nan
     if shape == "dup_dates" and n > 5:
         out.loc[4, "ds"] = out.loc[3, "ds"]
+    if shape == "irregular":
+        ds = pd.Series(pd.to_datetime(out["ds"]))
+        out["ds"] = (ds + pd.to_timedelta(rng.integers(0, 9, n), unit="D")).dt.strftime("%Y-%m-%d")
+    if shape == "bad_dates":
+        out.loc[2, "ds"] = "not a date"
+    if shape == "null_dates":
+        out.loc[2, "ds"] = None
     if shape == "unsorted":
         out = out.sample(frac=1.0, random_state=1).reset_index(drop=True)
     if shape == "neg":
@@ -221,4 +241,15 @@ def predict_rows(profile: dict[str, Any], train: pd.DataFrame, *, mode: str) -> 
         ):
             fresh[c] = fresh[c].astype(float)
             fresh.loc[fresh.index[0], c] = np.nan
+        elif mode == "mistyped" and pd.api.types.is_numeric_dtype(fresh[c]):
+            fresh[c] = "hello"
+    if mode == "missing" and cols:
+        fresh = fresh.drop(columns=cols[0])
+    elif mode == "extra":
+        fresh["zz extra"] = "x"
+        fresh[tgt] = 0
+    elif mode == "reordered":
+        fresh = fresh[cols[::-1]]
+    elif mode == "onerow":
+        fresh = fresh.head(1)
     return fresh

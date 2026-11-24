@@ -32,7 +32,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
 
-import pandas as pd
 from fastapi import (
     APIRouter,
     Depends,
@@ -45,11 +44,14 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from pycaret_server import body_fields
 from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.billing.plans import check_dataset_count, check_dataset_upload
 from pycaret_server.config import get_settings
+from pycaret_server.datasources.csv_text import canonicalise_file
+from pycaret_server.datasources.csv_text import csv_summary as _csv_summary
 from pycaret_server.datasources.normalize import (
     NormalizeError,
     check_excel_container,
@@ -190,38 +192,6 @@ def _staging_dir() -> Iterator[Path]:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def _csv_summary(path: Path) -> tuple[list[str], int]:
-    """Column names and data-row count of a staged CSV.
-
-    An empty file, a header-only file and a file that is not UTF-8 (Excel's
-    "CSV" export on Windows is Latin-1) each get their own coded error that
-    says what to do, instead of a raw pandas message.
-    """
-    try:
-        sample = pd.read_csv(path, nrows=5)
-        with path.open(encoding="utf-8") as fh:
-            rows = sum(1 for _ in fh) - 1
-    except pd.errors.EmptyDataError as exc:
-        raise ApiError(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "csv_file_empty",
-            "the file is empty; choose a file that has a header row and data",
-        ) from exc
-    except UnicodeDecodeError as exc:
-        raise ApiError(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "csv_not_utf8",
-            "the file is not UTF-8 text; re-save it as CSV UTF-8 and upload it again",
-        ) from exc
-    if rows < 1:
-        raise ApiError(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "csv_has_no_rows",
-            "the file has a header but no data rows; add data and upload it again",
-        )
-    return [str(c) for c in sample.columns], rows
-
-
 def check_upload_rows(rows: int) -> None:
     """Raise :class:`DecompressedTooLarge` (-> 413) past ``upload_max_rows``."""
     limit = get_settings().upload_max_rows
@@ -357,8 +327,15 @@ async def upload_csv(
         # Sample the file with pandas so the UI has column metadata immediately.
         # Parsing is blocking work: run it off the event loop.
         try:
+            if await run_in_threadpool(canonicalise_file, target):
+                # What is stored (and checked on every read) is the rewritten file.
+                data = target.read_bytes()
+                sha256_hex, total = hashlib.sha256(data).hexdigest(), len(data)
+                check_dataset_upload(db, workspace_id, total)
             columns, rows_est = await run_in_threadpool(_csv_summary, target)
             check_upload_rows(rows_est)
+        except NormalizeError as exc:
+            raise _normalize_error(exc) from exc
         except ApiError:
             raise
         except DecompressedTooLarge as exc:
@@ -654,9 +631,9 @@ def register_connector(
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     require_workspace_writer(user, db, ws.id)
 
-    name = payload.get("name")
-    kind = payload.get("kind")
-    name = clean_source_name(name if isinstance(name, str) else None)
+    name = clean_source_name(body_fields.text(payload, "name"))
+    kind = body_fields.text(payload, "kind")
+    description = body_fields.text(payload, "description")
     allowed = _registrable_kinds()
     if kind not in allowed:
         raise ApiError(
@@ -685,7 +662,7 @@ def register_connector(
         workspace_id=workspace_id,
         name=str(name),
         kind=str(kind),
-        description=payload.get("description"),
+        description=description,
         # Location keys, ``connection_id`` and the sample flag are server-only:
         # a caller-chosen ``path`` was read as an upload (DC-1) and a
         # caller-chosen ``connection_id`` borrowed that connection's secret (DC-2).

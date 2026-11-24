@@ -230,7 +230,7 @@ def _upload_csv(client, headers, ws_id, content: bytes, name: str = "ds"):
     [
         (b"", "csv_file_empty"),
         (b"a,b,c\n", "csv_has_no_rows"),
-        ("a,b\n1,caf\xe9\n".encode("latin-1") * 1, "csv_not_utf8"),
+        (b"a,b\n1,\x00\x01\n", "csv_not_text"),
     ],
 )
 def test_bad_csv_gets_a_coded_422_that_says_what_to_do(client: TestClient, content, code) -> None:
@@ -239,6 +239,14 @@ def test_bad_csv_gets_a_coded_422_that_says_what_to_do(client: TestClient, conte
     r = _upload_csv(client, headers, ws_id, content)
     assert r.status_code == 422, r.text
     assert r.json()["code"] == code
+
+
+def test_an_excel_csv_that_is_not_utf8_is_read(client: TestClient) -> None:
+    headers = _auth(_bootstrap(client))
+    ws_id = _workspace_id(client, headers)
+    r = _upload_csv(client, headers, ws_id, "a,caf\xe9\n1,ni\xf1o\n".encode("latin-1"))
+    assert r.status_code == 201, r.text
+    assert r.json()["config"]["columns"] == ["a", "caf\xe9"]
 
 
 def test_upload_name_is_trimmed_and_blank_or_long_names_are_refused(client: TestClient) -> None:

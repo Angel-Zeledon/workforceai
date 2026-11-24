@@ -144,6 +144,7 @@ def main() -> None:
     ap.add_argument("--groups")
     ap.add_argument("--only", help="substring filter on combo id")
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--every", type=int, default=1, help="every Nth combo of each group")
     ap.add_argument("--out", default="bugbash_results.jsonl")
     ap.add_argument("--combo-timeout", type=float, default=240)
     ap.add_argument("--list", action="store_true")
@@ -159,6 +160,14 @@ def main() -> None:
     cs = combos.build_all(a.groups.split(",") if a.groups else None)
     if a.only:
         cs = [c for c in cs if a.only in c.id]
+    if a.every > 1:  # a compact pass: every Nth combo of each group
+        seen: collections.Counter = collections.Counter()
+        kept = []
+        for c in cs:
+            if seen[c.group] % a.every == 0 or c.group == "careless":
+                kept.append(c)
+            seen[c.group] += 1
+        cs = kept
     if a.limit:
         cs = cs[: a.limit]
     if a.list:

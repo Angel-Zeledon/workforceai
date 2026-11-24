@@ -17,6 +17,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from pycaret_server.config import get_settings
+from pycaret_server.safe_json import dumps as json_dumps
 
 settings = get_settings()
 
@@ -49,6 +50,8 @@ engine = create_engine(
     echo=settings.debug,
     connect_args=_connect_args,
     future=True,
+    # Postgres refuses the ``NaN`` token Python would write (safe_json).
+    json_serializer=json_dumps,
     **_pool_kwargs,
 )
 

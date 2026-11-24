@@ -41,6 +41,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server import body_fields
 from pycaret_server.api.project_access import (
     is_workspace_admin,
     require_run_role,
@@ -64,6 +65,7 @@ from pycaret_server.db import (
     get_db,
 )
 from pycaret_server.errors import ApiError, from_exception
+from pycaret_server.model_names import clean_model_name
 from pycaret_server.monitoring.predict_metrics import record_predict_metrics
 from pycaret_server.ratelimit import client_ip, enforce_limit
 from pycaret_server.serving import get_registry
@@ -255,9 +257,9 @@ def promote_run(
             "run has no promotable artifact (no Trial with is_best=True, and no legacy pipeline_pickle Artifact)",
         )
 
-    name = payload.get("name")
-    if not name:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
+    name = clean_model_name(payload.get("name"))
+    description = body_fields.text(payload, "description")
+    tags = body_fields.text_list(payload, "tags")
 
     # Versioning: pipelines that share (workspace_id, name) are revisions of
     # the same logical model. Compute family_id + next version by looking
@@ -289,8 +291,8 @@ def promote_run(
     pipe = Pipeline(
         workspace_id=p.workspace_id,
         name=str(name),
-        description=payload.get("description"),
-        tags=list(payload.get("tags") or []),
+        description=description,
+        tags=tags,
         model_id=model_id,
         origin_run_id=run_id,
         stored_path=stored_path,
@@ -860,9 +862,10 @@ def _key_workspace_mismatch(request: Request, db: Session, workspace_id: str) ->
     return key is not None and key.workspace_id is not None and key.workspace_id != workspace_id
 
 
-def _anonymous_denied() -> HTTPException:
-    return HTTPException(
+def _anonymous_denied() -> ApiError:
+    return ApiError(
         status.HTTP_401_UNAUTHORIZED,
+        "missing_credentials",
         "missing Authorization or X-API-Key header",
         headers={"WWW-Authenticate": "Bearer"},
     )

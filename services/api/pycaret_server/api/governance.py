@@ -29,6 +29,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server import body_fields
 from pycaret_server.api.project_access import is_workspace_admin, require_workspace_writer
 from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.auth import CurrentUser
@@ -73,7 +74,7 @@ def requested_approvals(raw: Any) -> int:
         )
     try:
         value = int(raw)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "required_approvals_must_be_an_integer",
@@ -84,6 +85,13 @@ def requested_approvals(raw: Any) -> int:
             status.HTTP_400_BAD_REQUEST,
             "required_approvals_must_be_an_integer",
             "required_approvals must be an integer",
+        )
+    if value > 1000:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "field_out_of_range",
+            "'required_approvals' is out of range",
+            field="required_approvals",
         )
     if value < 1:
         raise ApiError(
@@ -197,8 +205,9 @@ def open_approval(
 ) -> dict:
     """Body: ``{target_kind, target_id?, action, required_approvals?, request_payload?}``."""
     require_workspace_writer(user, db, workspace_id)
-    target_kind = payload.get("target_kind")
-    action = payload.get("action")
+    target_kind = body_fields.text(payload, "target_kind", max_length=64)
+    action = body_fields.text(payload, "action", max_length=64)
+    target_id = body_fields.text(payload, "target_id", max_length=36)
     if not target_kind or not action:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -207,12 +216,12 @@ def open_approval(
         )
     required = requested_approvals(payload.get("required_approvals"))
     if (str(target_kind), str(action)) == PROMOTE_ACTION:
-        promotion_target(db, workspace_id, payload.get("target_id"))
+        promotion_target(db, workspace_id, target_id)
         required = max(required, min_production_approvals(db, workspace_id))
     w = ApprovalWorkflow(
         workspace_id=workspace_id,
         target_kind=str(target_kind),
-        target_id=payload.get("target_id"),
+        target_id=target_id,
         action=str(action),
         status="pending",
         required_approvals=required,

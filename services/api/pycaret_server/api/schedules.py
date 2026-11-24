@@ -324,6 +324,10 @@ def _check_window_sizes(spec: dict[str, Any]) -> None:
             )
 
 
+#: Longest interval between two runs of a schedule: ten years.
+MAX_INTERVAL_SECONDS = 315_360_000
+
+
 def _validate_schedule(schedule: dict[str, Any]) -> None:
     if not isinstance(schedule, dict):
         raise ApiError(
@@ -332,7 +336,7 @@ def _validate_schedule(schedule: dict[str, Any]) -> None:
     if "interval_seconds" in schedule:
         try:
             n = int(schedule["interval_seconds"])
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError, OverflowError) as exc:
             raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
                 "schedule_interval_seconds_must_be_an_integer",
@@ -343,6 +347,14 @@ def _validate_schedule(schedule: dict[str, Any]) -> None:
                 status.HTTP_400_BAD_REQUEST,
                 "schedule_interval_seconds_must_be_30",
                 "schedule.interval_seconds must be >= 30",
+            )
+        if n > MAX_INTERVAL_SECONDS:
+            # A larger interval overflows the scheduler's date arithmetic.
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "field_out_of_range",
+                "'interval_seconds' is out of range",
+                field="interval_seconds",
             )
     elif "cron" in schedule:
         if not isinstance(schedule["cron"], str) or not schedule["cron"].strip():

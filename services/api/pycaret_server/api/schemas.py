@@ -254,7 +254,7 @@ class ExperimentCreate(BaseModel):
     task: str = Field(
         description="classification | regression | clustering | anomaly | time_series"
     )
-    target: str | None = None
+    target: str | None = Field(default=None, max_length=128)
     setup_params: dict = Field(default_factory=dict)
     data_source_id: str | None = None
 
@@ -303,7 +303,7 @@ def _canonical_steps(steps: list[dict[str, Any]] | None) -> list[dict[str, Any]]
 class PipelineSpecCreate(BaseModel):
     name: str
     task: str
-    target_column: str | None = None
+    target_column: str | None = Field(default=None, max_length=128)
     dataset_id: str | None = None
     steps: list[dict[str, Any]] = Field(default_factory=list)
     model_selection: dict[str, Any] = Field(default_factory=dict)
