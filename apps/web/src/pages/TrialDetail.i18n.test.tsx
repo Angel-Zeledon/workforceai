@@ -211,7 +211,7 @@ describe('no raw literals: trial detail', () => {
 
   it('pipeline tab', async () => {
     const user = await openTab('Pipeline');
-    await user.click(panel().getByRole('button', { name: new RegExp(pseudo('Standardize').replace(/[[\]().]/g, '\$&')) }));
+    await user.click(panel().getByRole('button', { name: new RegExp(pseudo('Standardize').replace(/[[\]().]/g, '\\$&')) }));
     await screen.findByText('with_mean');
     expectNoRawLiterals(document.body, { allow: DATA });
   });
