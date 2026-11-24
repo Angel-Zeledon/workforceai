@@ -175,7 +175,7 @@ def test_clustering_without_baseline_or_explain(world: World) -> None:
     assert "Quality of the grouping (silhouette): 0.42" in txt
     assert "simple rule" not in txt
     assert "What weighs most in its answers" not in txt
-    assert "Name each group with someone who knows the business" in txt
+    assert "Gather more rows" in txt  # only 300 rows
 
 
 def test_missing_explainability_is_said(world: World) -> None:
