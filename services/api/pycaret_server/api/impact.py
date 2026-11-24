@@ -21,7 +21,7 @@ from pycaret_server.db import Trial, get_db
 from pycaret_server.errors import ApiError
 from pycaret_server.runs import impact as agg
 
-router = APIRouter(tags=["impact"])
+router = APIRouter(tags=["runs"])
 
 #: Tasks the calculator covers, by the shape of their answer.
 _KINDS = {"classification": "classification", "regression": "regression", "time_series": "forecast"}
