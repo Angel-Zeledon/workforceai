@@ -162,3 +162,12 @@ def test_nan_is_stored_as_null(world: World) -> None:
     # The request hygiene layer turns NaN into null before any route sees it.
     assert r.status_code == 200
     assert r.json()["value"] == {"x": None}
+
+
+def test_impact_inputs_are_stored_per_pipeline_and_private(world: World) -> None:
+    key = "impact:spec-1"
+    assert _put(world, "viewer", key, {"v": 1, "inputs": {"cases": 1000}}).status_code == 200
+    assert _get(world, "viewer", key).json()["value"]["inputs"] == {"cases": 1000}
+    assert _get(world, "editor", key).json()["value"] is None
+    assert _put(world, "editor", "impact:bad key", {}).status_code == 422
+    assert _put(world, "editor", "impact:" + "a" * 41, {}).status_code == 422

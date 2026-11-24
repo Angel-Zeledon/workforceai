@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from pycaret_server.api.profile_signals import datetime_like_columns
@@ -77,7 +78,10 @@ def resolve_date_column(
         return explicit
     candidates = [c for c in datetime_like_columns(df, _column_kinds(df)) if c != target]
     if not candidates:
-        return None
+        # A date column with a typo in it is still the date column: the caller
+        # reports (or leaves out) the bad rows instead of training on its text.
+        almost = [c for c in df.columns if c != target and _mostly_dates(df[c])]
+        return almost[0] if len(almost) == 1 else None
     if len(candidates) > 1:
         names = ", ".join(repr(c) for c in candidates)
         raise TimeSeriesDataError(
@@ -87,6 +91,19 @@ def resolve_date_column(
             columns=candidates,
         )
     return candidates[0]
+
+
+def _mostly_dates(s: pd.Series) -> bool:
+    """Text of which at least 80% (but not all) reads as dates."""
+    if not pd.api.types.is_object_dtype(s):
+        return False
+    text = s.dropna().astype(str)
+    if len(text) < 5:
+        return False
+    plausible = text[text.str.contains(r"\d[-/:.]\d", regex=True)]
+    if len(plausible) < 0.8 * len(text):
+        return False
+    return bool(pd.to_datetime(plausible, errors="coerce").notna().sum() >= 0.8 * len(text))
 
 
 def date_column_from_schema(schema: dict[str, Any] | None, target: str | None) -> str | None:
@@ -131,12 +148,116 @@ def check_steps_avoid_date_column(steps: Iterable[dict[str, Any]], date_column: 
             )
 
 
+def _note(code: str, **params: Any) -> dict[str, Any]:
+    return {"code": code, "params": params}
+
+
+def numeric_target(y: pd.Series, target: str) -> tuple[pd.Series, list[dict[str, Any]]]:
+    """The series as numbers (infinite values missing), or why it is not one."""
+    from pycaret_server.runs.number_text import parse_number_text
+
+    notes: list[dict[str, Any]] = []
+    if pd.api.types.is_bool_dtype(y):
+        y = y.astype(float)
+    elif not pd.api.types.is_numeric_dtype(y):
+        parsed = parse_number_text(y)
+        if parsed is None:
+            if not y.notna().any():
+                raise TimeSeriesDataError(
+                    f"The series {target!r} has no values.", code="ts_target_empty", target=target
+                )
+            examples = ", ".join(str(v)[:30] for v in y.dropna().unique()[:3])
+            raise TimeSeriesDataError(
+                f"The series {target!r} holds text ({examples}); a forecast needs numbers.",
+                code="ts_target_not_numeric",
+                target=target,
+                examples=examples,
+            )
+        example = str(y.dropna().iloc[0])[:30]
+        y = parsed
+        notes.append(_note("preflight_target_read_as_number", target=target, example=example))
+    y = y.astype(float)
+    y = y.mask(~np.isfinite(y.to_numpy(na_value=np.nan)))
+    if not y.notna().any():
+        raise TimeSeriesDataError(
+            f"The series {target!r} has no values.", code="ts_target_empty", target=target
+        )
+    if float(y.abs().max()) > LARGEST_VALUE:
+        raise TimeSeriesDataError(
+            f"The series {target!r} has values too large to compute errors with.",
+            code="ts_target_too_large",
+            target=target,
+        )
+    if 0 < float(y.abs().max()) < 1 / LARGEST_VALUE:
+        raise TimeSeriesDataError(
+            f"The series {target!r} has values too small to compute errors with.",
+            code="ts_target_too_small",
+            target=target,
+        )
+    return y, notes
+
+
+#: Above this, squares overflow and every error metric is undefined.
+LARGEST_VALUE = 1e100
+_GRID_FREQS = ("h", "D", "B", "W", "MS", "ME", "QS", "QE", "YS", "YE")
+#: A date grid with more than this share of holes is irregular, not gappy.
+MAX_GAP_SHARE = 0.25
+
+
+def _fill_missing_dates(out: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+    """``out`` on its regular calendar when only some dates are missing."""
+    index = out.index
+    if len(index) < 6:
+        return out, 0
+    step = pd.Series(index[1:] - index[:-1]).mode()
+    if step.empty:
+        return out, 0
+    freqs: list[Any] = [*_GRID_FREQS]
+    weekday = index[0].strftime("%a").upper()
+    freqs.insert(3, f"W-{weekday}")
+    if step.iloc[0] < pd.Timedelta(days=1):
+        freqs.insert(0, step.iloc[0])
+    for freq in freqs:
+        try:
+            grid = pd.date_range(index[0], index[-1], freq=freq)
+        except (ValueError, TypeError, OverflowError):
+            continue
+        holes = len(grid) - len(index)
+        if 0 < holes <= MAX_GAP_SHARE * len(grid) and index.isin(grid).all():
+            filled = out.reindex(grid)
+            filled.index.name = index.name
+            return filled, holes
+    return out, 0
+
+
+def _fill_series(out: pd.DataFrame, target: str) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
+    """Complete the series: ends without a value go, holes are interpolated."""
+    notes: list[dict[str, Any]] = []
+    valid = out[target].notna().to_numpy()
+    if valid.all():
+        return out, notes
+    first, last = int(valid.argmax()), len(valid) - int(valid[::-1].argmax())
+    ends = len(out) - (last - first)
+    if ends:
+        out = out.iloc[first:last]
+        notes.append(_note("preflight_series_ends_dropped", dropped=ends))
+    holes = int(out[target].isna().sum())
+    if holes:
+        out = out.assign(
+            **{target: out[target].interpolate(method="linear", limit_direction="both")}
+        )
+        notes.append(_note("preflight_series_gaps_filled", count=holes))
+    return out, notes
+
+
 def prepare_time_series_frame(
     df: pd.DataFrame,
     target: str | None,
     *,
     date_column: str | None = None,
     steps: Iterable[dict[str, Any]] = (),
+    duplicates: str | None = None,
+    bad_dates: str | None = None,
 ) -> pd.DataFrame:
     """Return ``df`` sorted and indexed by its date column.
 
@@ -145,19 +266,36 @@ def prepare_time_series_frame(
     a fresh ``RangeIndex`` so relative forecast horizons still work. Without
     any date column the rows keep their file order on a ``RangeIndex``. The
     result's ``attrs["time_index"]`` says which (``TIME_INDEX_DATE`` /
-    ``TIME_INDEX_ROW_ORDER``). Raises ``TimeSeriesDataError`` when several
-    columns look like dates and none was chosen, a step uses the date column,
-    or it has missing / unparseable values or duplicate timestamps.
+    ``TIME_INDEX_ROW_ORDER``) and ``attrs["notes"]`` what was repaired: text
+    numbers read as numbers, missing dates of a regular calendar added, missing
+    values interpolated. ``duplicates`` (``mean`` / ``sum`` / ``last``) merges
+    rows with the same date and ``bad_dates="drop"`` leaves out rows without a
+    readable one; both are the user's choice. Raises ``TimeSeriesDataError``
+    when several columns look like dates and none was chosen, a step uses the
+    date column, the target is not a number, or the dates have missing /
+    unparseable values or duplicates and no choice was made.
     """
+    notes: list[dict[str, Any]] = []
     column = resolve_date_column(df, target, date_column)
+    if target is not None and target in df.columns:
+        y, notes = numeric_target(df[target], target)
+        df = df.assign(**{target: y})
     if column is None:
         out = df.reset_index(drop=True)
+        if target is not None and target in out.columns:
+            out, filled = _fill_series(out, target)
+            out, notes = out.reset_index(drop=True), [*notes, *filled]
         out.attrs["time_index"] = TIME_INDEX_ROW_ORDER
+        out.attrs["notes"] = notes
         return out
     check_steps_avoid_date_column(steps, column)
     raw = df[column]
-    stamps = pd.to_datetime(raw, errors="coerce")
+    stamps = parse_dates(raw)
     bad = stamps.isna()
+    if bad.any() and bad_dates == "drop" and not bad.all():
+        notes.append(_note("preflight_bad_dates_dropped", dropped=int(bad.sum())))
+        df, raw, stamps = df.loc[~bad], raw[~bad], stamps[~bad]
+        bad = stamps.isna()
     if bad.any():
         first = raw[bad].iloc[0]
         raise TimeSeriesDataError(
@@ -171,6 +309,11 @@ def prepare_time_series_frame(
             row=int(bad.to_numpy().argmax()) + 1,
         )
     dup = stamps.duplicated(keep=False)
+    if dup.any() and duplicates in DUPLICATE_RULES:
+        merged = int(stamps.duplicated().sum())
+        df, stamps = _merge_duplicates(df, column, target, stamps, duplicates)
+        notes.append(_note("preflight_duplicate_dates_merged", merged=merged))
+        dup = stamps.duplicated(keep=False)
     if dup.any():
         first = stamps[dup].iloc[0]
         raise TimeSeriesDataError(
@@ -187,6 +330,16 @@ def prepare_time_series_frame(
     out = out.sort_index()
     freq = pd.infer_freq(out.index) if len(out) >= 3 else None
     if freq is None:
+        out, holes = _fill_missing_dates(out)
+        if holes:
+            notes.append(_note("preflight_dates_filled", count=holes))
+            freq = pd.infer_freq(out.index)
+    if target is not None and target in out.columns:
+        out, filled = _fill_series(out, target)
+        notes += filled
+    if freq is None:
+        if len(out) >= 3:
+            notes.append(_note("preflight_irregular_dates", column=column))
         out = out.reset_index(drop=True)
     else:
         try:
@@ -195,4 +348,31 @@ def prepare_time_series_frame(
             out.index = pd.DatetimeIndex(out.index, freq=freq)
     out.attrs["time_index"] = TIME_INDEX_DATE
     out.attrs["date_column"] = column
+    out.attrs["notes"] = notes
     return out
+
+
+#: How rows with the same date become one (the user's choice).
+DUPLICATE_RULES = ("mean", "sum", "last")
+
+
+def _merge_duplicates(
+    df: pd.DataFrame, column: str, target: str | None, stamps: pd.Series, rule: str
+) -> tuple[pd.DataFrame, pd.Series]:
+    """One row per date: ``rule`` for the series, the last value of the rest."""
+    how = {c: "last" for c in df.columns if c != column}
+    if target in how:
+        how[target] = rule
+    out = df.drop(columns=[column]).groupby(stamps.to_numpy()).agg(how)
+    out = out.reset_index(names=column)
+    return out, pd.Series(pd.to_datetime(out[column]), index=out.index)
+
+
+def parse_dates(raw: pd.Series) -> pd.Series:
+    """``raw`` as timestamps; ``202001`` / ``20200131`` / ``2020`` are dates, not epochs."""
+    if pd.api.types.is_integer_dtype(raw):
+        text = raw.astype(str)
+        for length, fmt in ((8, "%Y%m%d"), (6, "%Y%m"), (4, "%Y")):
+            if (text.str.len() == length).all():
+                return pd.to_datetime(text, format=fmt, errors="coerce")
+    return pd.to_datetime(raw, errors="coerce")

@@ -59,6 +59,7 @@ import {
 } from '@/components/TrialActionDialog';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
 import { ModelDownloadButton } from '@/components/ModelDownload';
+import { ModelReportButton } from '@/components/ModelReportButton';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
 import { EventLogDrawer } from '@/components/EventLogDrawer';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
@@ -76,6 +77,7 @@ import { useUrlTab } from '@/nav/useUrlTab';
 import { ModelCardPanel } from './ModelCard';
 import { RecipeApplied } from '@/components/RecipeApplied';
 import { PLOT_COLORS, usePlotlyTheme } from '@/hooks/usePlotlyTheme';
+import { ImpactPanel } from '@/components/impact/ImpactPanel';
 import { ChartTextAlternative } from '@/components/ChartTextAlternative';
 import {
   EMPTY_VALUE,
@@ -98,6 +100,7 @@ type Tab =
   | 'predict'
   | 'validation'
   | 'modelCard'
+  | 'impact'
   | 'artifact'
   | 'deploy';
 type PlotCategory = 'diagnostics' | 'explainability' | 'curves' | 'raw';
@@ -247,6 +250,7 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
       { value: 'predict', label: t('trialDetail.tabs.predict') },
       { value: 'validation', label: t('trialDetail.tabs.validation') },
       { value: 'modelCard', label: t('trialDetail.tabs.modelCard') },
+      ...(['clustering', 'anomaly'].includes(String(task)) ? [] : [{ value: 'impact' as const, label: t('trialDetail.tabs.impact') }]),
       { value: 'artifact', label: t('trialDetail.tabs.artifact') },
       { value: 'deploy', label: t('runResults.deployTab') },
     ],
@@ -393,17 +397,29 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
         }
         meta={<span className="font-mono">{td.model_id}</span>}
         actions={
-          <ModelDownloadButton
-            model={{
-              runId,
-              trialId,
-              modelId: td.model_id,
-              name: friendlyName || td.model_id,
-              isBaseline: td.is_baseline,
-              hasArtifact: td.has_artifact,
-              sizeBytes: td.size_bytes,
-            }}
-          />
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <ModelDownloadButton
+              model={{
+                runId,
+                trialId,
+                modelId: td.model_id,
+                name: friendlyName || td.model_id,
+                isBaseline: td.is_baseline,
+                hasArtifact: td.has_artifact,
+                sizeBytes: td.size_bytes,
+              }}
+            />
+            <ModelReportButton
+              model={{
+                runId,
+                trialId,
+                modelId: td.model_id,
+                name: friendlyName || td.model_id,
+                isBaseline: td.is_baseline,
+                hasArtifact: td.has_artifact,
+              }}
+            />
+          </span>
         }
         primary={
           !canEdit
@@ -609,6 +625,7 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
           />
         )}
         {tab.value === 'modelCard' && <ModelCardPanel runId={runId} />}
+        {tab.value === 'impact' && <ImpactPanel runId={runId} trialId={trialId} />}
         {tab.value === 'artifact' && <ArtifactTab trial={td} />}
         {tab.value === 'deploy' && (
           <DeployExportPanel

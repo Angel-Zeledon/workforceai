@@ -783,7 +783,8 @@
       "predict": "Predict",
       "validation": "Validation",
       "artifact": "Artifact",
-      "modelCard": "Model card"
+      "modelCard": "Model card",
+      "impact": "Impact"
     },
     "rankBest": "{{rank}} · Best",
     "builtFrom_one": "Built from {{count}} source trial",
@@ -1051,6 +1052,125 @@
         "recipe_non_negative_added": "Columns were shifted up because this algorithm only accepts values of zero or more.",
         "recipe_base_used": "The base steps were used as they are."
       }
+    }
+  },
+  "modelReport": {
+    "button": "Report for my boss",
+    "buttonShort": "Report",
+    "generating": "Preparing the report...",
+    "aria": "Download the plain-language report of {{model}}",
+    "language": "Report language",
+    "langEs": "Español",
+    "langEn": "English",
+    "failed": "Could not create the report: {{error}}",
+    "menu": "Report for my boss (PDF)",
+    "noModel": "Only a finished model has a report."
+  },
+  "impact": {
+    "title": "Impact",
+    "lead": "What this model could be worth each month, using your own numbers. It is an estimate based on how the model did on test rows it never saw, not a promise.",
+    "yourNumbers": "Your numbers",
+    "saving": "Saving...",
+    "saved": "Saved",
+    "saveFailed": "Could not save your numbers",
+    "loading": "Reading the test rows...",
+    "perMonth": "per month",
+    "perUnit": "per unit",
+    "each": "each",
+    "f": {
+      "cases": "Cases per month",
+      "currency": "Currency",
+      "value": "Value of catching a real case",
+      "actCost": "Cost of acting on someone",
+      "missCost": "Cost of missing a real case",
+      "success": "Success rate of the action",
+      "positiveClass": "Case to catch",
+      "over": "Cost of predicting too high",
+      "under": "Cost of predicting too low",
+      "overForecast": "Cost of overstock",
+      "underForecast": "Cost of stock-out"
+    },
+    "fillIn": {
+      "classification": "Enter how many cases you have per month and what a catch is worth (or what a miss costs) to see the estimate.",
+      "error": "Enter how many predictions you make per month and what each unit of error costs to see the estimate."
+    },
+    "noPositives": "The test rows have no real cases of this kind, so nothing can be estimated.",
+    "noRows": "There are no usable test rows to estimate from.",
+    "unavailable": {
+      "clustering": "Not available for clustering: groups have no right or wrong answer to put a price on.",
+      "anomaly": "Not available for anomaly detection: there is no known answer to compare with, so a monthly value cannot be estimated honestly."
+    },
+    "warn": {
+      "small_holdout": "The test set is small, so this estimate is rough. Treat the range as the answer, not the single number.",
+      "few_positives": "There are very few real cases in the test rows, so the catch rate is uncertain.",
+      "few_negatives": "There are very few non-cases in the test rows, so the false alarm rate is uncertain.",
+      "wide_range": "The range is wider than the estimate itself: the data is too thin to say if this pays off."
+    },
+    "r": {
+      "net": "Estimated net value",
+      "rangeLine": "Likely between {{low}} and {{high}}",
+      "gain": "Better than the best simple rule by",
+      "gainSub": "Compared with doing nothing, acting on everyone or the baseline model",
+      "threshold": "Best decision threshold",
+      "thresholdSub": "Act when the model probability is at least this",
+      "beats": "At this threshold the model beats every simple rule.",
+      "doesNotBeat": "With these numbers the model does not beat the best simple rule. Check your numbers, or a simple rule may be enough.",
+      "compare": "Compared with the alternatives",
+      "option": "Option",
+      "perMonth": "Net per month",
+      "model": "This model (threshold {{threshold}})",
+      "people": "People per month at threshold {{threshold}}",
+      "tp": "Caught",
+      "fp": "Acted on by mistake",
+      "fn": "Missed",
+      "tn": "Correctly left alone",
+      "prevalence": "Real cases are {{pct}} of the test rows; the same share is assumed for your monthly cases.",
+      "modelCost": "Monthly cost of this model errors",
+      "baselineCost": "Monthly cost with {{baseline}}",
+      "saving": "Estimated saving per month",
+      "savingRangeLine": "Cautious range: {{low}} to {{high}}",
+      "avgErrors": "On average per prediction: {{over}} units too high, {{under}} units too low."
+    },
+    "baselineMean": "Always predicting the average",
+    "baselineNaive": "Repeating the last known value",
+    "chart": {
+      "title": "Net value by decision threshold",
+      "axis": "Decision threshold (act when probability is at least)",
+      "nothing": "Do nothing",
+      "everyone": "Act on everyone",
+      "baseline": "Baseline model",
+      "best": "Best: {{threshold}}",
+      "summary": "Best threshold {{best}} gives {{value}} per month. Doing nothing gives {{nothing}}; acting on everyone gives {{everyone}}."
+    },
+    "recommendOnly": "Recommendation only: {{threshold}} is the threshold that looks best for your numbers. Deployments keep using the model default decision; nothing in your deployments changes.",
+    "copy": "Copy summary",
+    "copied": "Copied",
+    "downloadCsv": "Download CSV",
+    "estimateNote": "Estimate from your numbers and {{rows}} test rows.",
+    "sum": {
+      "title": "Impact estimate",
+      "item": "Item",
+      "value": "Value",
+      "positive": "Case to catch",
+      "threshold": "Best threshold",
+      "net": "Estimated net per month",
+      "range": "Likely range (low / high)",
+      "nothing": "Do nothing",
+      "everyone": "Act on everyone",
+      "baseline": "Baseline model",
+      "gain": "Better than best simple rule",
+      "tp": "People caught per month",
+      "fp": "Acted on by mistake per month",
+      "fn": "Missed per month",
+      "tn": "Correctly left alone per month",
+      "modelCost": "Model error cost per month",
+      "modelRange": "Model range (low / high)",
+      "saving": "Estimated saving per month",
+      "savingRange": "Cautious saving range (low / high)"
+    },
+    "line": {
+      "label": "Monthly impact:",
+      "range": "(likely {{low}} to {{high}}; estimate from your numbers and {{rows}} test rows)"
     }
   }
 }

@@ -7,6 +7,8 @@ worker stores it through the same mechanism as every other coded engine error
 
 from __future__ import annotations
 
+import re
+
 from pycaret.steps.compiler import StepValidationError
 
 
@@ -15,6 +17,33 @@ def coded_step_failure(exc: BaseException) -> BaseException:
     if not isinstance(exc, ValueError):
         return exc
     text = str(exc)
+    m = re.search(r"n_components=(\d+) must be (strictly less than|between \d+ and) .*?(\d+)", text)
+    if m:
+        return StepValidationError(
+            "",
+            f"the step keeps {m[1]} components but the data only allows {m[3]}",
+            code="step_components_exceed_data",
+            components=int(m[1]),
+            allowed=int(m[3]),
+        )
+    m = re.search(
+        r"(?:could not convert string to float|invalid literal for int\(\) with base 10): (.*)$",
+        text.splitlines()[0] if text else "",
+    )
+    if m:
+        value = m[1].strip().strip("'\"")[:60]
+        return StepValidationError(
+            "",
+            f"a step needs numbers but the column has the value {value!r}",
+            code="step_value_not_numeric",
+            value=value,
+        )
+    if "contains infinity or a value too large" in text or "Input contains infinity" in text:
+        return StepValidationError(
+            "",
+            "a step produced or received values too large to work with",
+            code="step_values_too_large",
+        )
     if "No feature in X meets the variance threshold" in text:
         return StepValidationError(
             "",

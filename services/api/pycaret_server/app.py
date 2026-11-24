@@ -44,9 +44,11 @@ from pycaret_server.api import (
     git_repos,
     google_auth,
     governance,
+    impact,
     llm,
     members,
     model_library,
+    model_report,
     monitoring,
     notebooks,
     pipeline_specs,
@@ -348,6 +350,7 @@ def create_app() -> FastAPI:
         retraining.router,
         llm.router,
         model_library.router,
+        model_report.router,
         schedules.router,
         templates.router,
         webhooks.router,
@@ -381,6 +384,8 @@ def create_app() -> FastAPI:
         recommendations.router,
         # Where each person left each pipeline, and their drafts.
         project_state.router,
+        # Impact calculator: the holdout aggregated, priced in the browser.
+        impact.router,
         use_case_templates.router,
         # Studio v2 — Blend / Stack ensembles from the results screen.
         ensembles.router,

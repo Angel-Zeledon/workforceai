@@ -114,5 +114,64 @@
   "leakFree": {
     "title": "Validado sin fuga de datos",
     "body": "En cada partición de la validación cruzada, las transformaciones se aprendieron solo con las filas de entrenamiento de esa partición, así que la puntuación no usa información de las filas con las que se evalúa."
+  },
+  "modelReport": {
+    "title": "Informe para mi jefe",
+    "body": "Un PDF de 2 a 3 páginas que explica este modelo en palabras sencillas: qué predice, qué tan bueno es frente a una regla simple, qué pesa más, dónde falla y qué hacer después. Cada frase sale de datos guardados de este modelo. No es asesoría legal ni financiera."
+  },
+  "impactCases": {
+    "title": "Casos al mes",
+    "body": "Cuántas personas, pedidos o artículos puntuaría el modelo en un mes típico.",
+    "example": "Ejemplo: 2.000 clientes al mes."
+  },
+  "impactValue": {
+    "title": "Valor de detectar un caso real",
+    "body": "Lo que ganas cada vez que el modelo encuentra un caso real y actúas, antes del costo de actuar.",
+    "example": "Ejemplo: un cliente que conservas vale 300."
+  },
+  "impactActCost": {
+    "title": "Costo de actuar sobre alguien",
+    "body": "Lo que cuesta actuar sobre una persona que marca el modelo, acierte o no.",
+    "example": "Ejemplo: una llamada o una oferta cuesta 5."
+  },
+  "impactMissCost": {
+    "title": "Costo de perder un caso real",
+    "body": "Lo que pierdes cuando un caso real queda sin atender. Deja 0 si perderlo no cuesta más que el valor que no ganaste.",
+    "example": "Ejemplo: un cliente perdido cuesta 100 en ingresos."
+  },
+  "impactSuccess": {
+    "title": "Tasa de éxito de la acción",
+    "body": "De los casos reales sobre los que actúas, la proporción en que la acción funciona. 100% significa que siempre funciona.",
+    "example": "Ejemplo: el 40% de los clientes que reciben la oferta se queda."
+  },
+  "impactCurrency": {
+    "title": "Moneda",
+    "body": "Solo cambia cómo se escriben los importes. No se convierte nada.",
+    "example": "Ejemplo: elige EUR si tus importes están en euros."
+  },
+  "impactClass": {
+    "title": "Caso a detectar",
+    "body": "Qué respuesta cuenta como el caso que quieres encontrar. Las demás se tratan como todo lo demás.",
+    "example": "Ejemplo: en datos de abandono, la clase que significa que el cliente se va."
+  },
+  "impactOver": {
+    "title": "Costo de predecir de más",
+    "body": "Lo que te cuesta cada unidad por encima del valor real.",
+    "example": "Ejemplo: cada unidad sin vender cuesta 2 de almacenaje."
+  },
+  "impactUnder": {
+    "title": "Costo de predecir de menos",
+    "body": "Lo que te cuesta cada unidad por debajo del valor real.",
+    "example": "Ejemplo: cada venta perdida cuesta 8 de margen."
+  },
+  "impactThreshold": {
+    "title": "Umbral de decisión",
+    "body": "El modelo da a cada caso una probabilidad. Actúas sobre los que están en el umbral o por encima. Más alto significa menos acciones, pero más seguras.",
+    "example": "Ejemplo: con 0,30 actúas sobre quien tenga 30% de probabilidad o más."
+  },
+  "impactRange": {
+    "title": "Rango",
+    "body": "Las filas de prueba son solo una muestra, así que el resultado real puede variar. El rango cubre los valores probables (confianza cercana al 95%). Un conjunto de prueba pequeño da un rango amplio.",
+    "example": "Ejemplo: de 4.000 a 9.000 significa que la verdad probablemente está entre ambos."
   }
 }

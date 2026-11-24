@@ -71,3 +71,46 @@ def test_every_fold_failing_raises_the_models_own_reason():
 def test_a_clean_fit_has_no_warnings():
     exp = ClassificationExperiment(target="y", fold=3, session_id=1).fit(_frame())
     assert exp.create_model("dt").warnings == []
+
+
+def _series(n: int = 40, freq: str = "D") -> pd.DataFrame:
+    rng = np.random.default_rng(0)
+    idx = pd.period_range("2022-01-01", periods=n, freq=freq)
+    return pd.DataFrame({"y": 50 + np.arange(n) + rng.normal(size=n)}, index=idx)
+
+
+@pytest.mark.parametrize("model", ["ets", "exp_smooth"])
+def test_smoothing_models_work_on_a_series_without_a_season(model):
+    exp = TimeSeriesExperiment(target="y", fh=3, fold=2, session_id=1).fit(_series())
+    res = exp.create_model(model)
+    assert np.isfinite(res.metrics.loc["Mean", "MAE"])
+
+
+@pytest.mark.parametrize("model", ["snaive", "stlf"])
+def test_seasonal_models_say_they_need_a_season(model):
+    exp = TimeSeriesExperiment(target="y", fh=3, fold=2, session_id=1).fit(_series())
+    with pytest.raises(ConfigurationError) as ei:
+        exp.create_model(model)
+    assert ei.value.code == "model_needs_season"
+
+
+def test_small_errors_are_not_rounded_to_zero():
+    from pycaret.core.experiment import round_metrics
+
+    df = pd.DataFrame({"MAE": [0.0000123456, 12.34567, 0.0, np.nan], "n": [1, 2, 3, 4]})
+    out = round_metrics(df, 4)
+    assert out["MAE"].tolist()[:3] == [1.235e-05, 12.3457, 0.0]
+    assert np.isnan(out["MAE"].iloc[3])
+
+
+def test_a_forecaster_that_fails_every_window_says_why():
+    y = _series()
+    exp = TimeSeriesExperiment(target="y", fh=3, fold=2, session_id=1).fit(y)
+    from sktime.forecasting.naive import NaiveForecaster
+
+    class Broken(NaiveForecaster):
+        def _predict(self, fh, X=None):  # noqa: N803
+            raise ValueError("broken: cannot look ahead")
+
+    res = exp.create_model(Broken())
+    assert res.warnings and res.warnings[0]["code"] == "cv_folds_failed"

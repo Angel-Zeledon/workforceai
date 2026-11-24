@@ -46,6 +46,8 @@ export interface ResultTrial {
   /** Trial kind and ensemble record (blend / stack names are composed from them). */
   kind?: string | null;
   params?: Record<string, unknown> | null;
+  /** Repairs and cautions the worker recorded while training. */
+  notes?: { code: string; params: Record<string, unknown> }[];
   parent_trial_ids?: string[] | null;
   has_artifact: boolean;
   rank?: number | null;
