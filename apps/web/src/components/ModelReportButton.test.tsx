@@ -32,7 +32,7 @@ describe('ModelReportButton', () => {
   it('downloads the PDF in the interface language by default', async () => {
     vi.mocked(fetchFile).mockResolvedValue({ blob: new Blob(['%PDF']) });
     render(<ModelReportButton model={model} />);
-    await userEvent.click(screen.getByRole('button', { name: /Download the plain-language report/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Report for my boss/ }));
     await waitFor(() => expect(saveBlob).toHaveBeenCalled());
     expect(vi.mocked(fetchFile).mock.calls[0]![0]).toBe('/runs/run12345-x/trials/t1/report.pdf?lang=en');
     expect(vi.mocked(saveBlob).mock.calls[0]![1]).toBe('lr_run-run12345_report_en.pdf');
@@ -42,7 +42,7 @@ describe('ModelReportButton', () => {
     vi.mocked(fetchFile).mockResolvedValue({ blob: new Blob(['%PDF']) });
     render(<ModelReportButton model={model} />);
     await userEvent.selectOptions(screen.getByLabelText('Report language'), 'es');
-    await userEvent.click(screen.getByRole('button', { name: /Download the plain-language report/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Report for my boss/ }));
     await waitFor(() => expect(fetchFile).toHaveBeenCalled());
     expect(vi.mocked(fetchFile).mock.calls[0]![0]).toContain('lang=es');
   });
@@ -52,12 +52,12 @@ describe('ModelReportButton', () => {
       Object.assign(new Error('x'), { response: { status: 409, data: { detail: 'not finished' } } }),
     );
     render(<ModelReportButton model={model} />);
-    await userEvent.click(screen.getByRole('button', { name: /Download the plain-language report/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Report for my boss/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not create the report');
   });
 
   it('is disabled while the model is still training', () => {
     render(<ModelReportButton model={{ ...model, status: 'running', hasArtifact: false }} />);
-    expect(screen.getByRole('button', { name: /Download the plain-language report/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Report for my boss/ })).toBeDisabled();
   });
 });

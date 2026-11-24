@@ -1058,7 +1058,7 @@
     "button": "Report for my boss",
     "buttonShort": "Report",
     "generating": "Preparing the report...",
-    "aria": "Download the plain-language report of {{model}}",
+    "aria": "Report for my boss: {{model}}",
     "language": "Report language",
     "langEs": "Español",
     "langEn": "English",

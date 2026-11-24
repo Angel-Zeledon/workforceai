@@ -233,3 +233,15 @@ export function errorImpact(model: ErrorSums, baseline: ErrorSums, inputs: Error
     warnings: model.n < FEW_CLASS_ROWS ? ['small_holdout'] : [],
   };
 }
+
+/** Labels whose lines are closer than a text line become one label ("A · B"). */
+export function mergeLabels(items: Array<{ y: number; label: string }>, gap = 12): Array<{ y: number; label: string }> {
+  const sorted = [...items].sort((p, q) => p.y - q.y);
+  const out: Array<{ y: number; label: string }> = [];
+  for (const it of sorted) {
+    const last = out[out.length - 1];
+    if (last && it.y - last.y < gap) last.label = `${last.label} · ${it.label}`;
+    else out.push({ ...it });
+  }
+  return out;
+}

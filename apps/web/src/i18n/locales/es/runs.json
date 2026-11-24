@@ -1058,7 +1058,7 @@
     "button": "Informe para mi jefe",
     "buttonShort": "Informe",
     "generating": "Preparando el informe...",
-    "aria": "Descargar el informe en lenguaje sencillo de {{model}}",
+    "aria": "Informe para mi jefe: {{model}}",
     "language": "Idioma del informe",
     "langEs": "Español",
     "langEn": "English",
