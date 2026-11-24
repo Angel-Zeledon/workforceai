@@ -67,6 +67,9 @@ describe('formatting', () => {
   it('metrics', () => {
     expect(formatMetric(0.912345)).toBe('0.9123');
     expect(formatMetric(undefined)).toBe('—');
+    expect(formatMetric(5837.6312)).toBe('5,837.63');
+    expect(formatMetric(99.98765)).toBe('99.9877');
+    expect(formatMetric(-1234.5678)).toBe('-1,234.57');
   });
 });
 

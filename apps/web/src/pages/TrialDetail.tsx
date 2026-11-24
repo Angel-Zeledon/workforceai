@@ -967,10 +967,10 @@ function OverviewTab({
                         {metricName(name)}
                       </td>
                       <td className="px-4 py-2 text-right font-mono tabular-nums text-ink-900 dark:text-ink-50">
-                        {formatFixed(mine, 4)}
+                        {formatMetric(mine)}
                       </td>
                       <td className="px-4 py-2 text-right font-mono tabular-nums text-ink-500 dark:text-ink-400">
-                        {formatFixed(best, 4)}
+                        {formatMetric(best)}
                       </td>
                       <td
                         className={`px-4 py-2 text-right font-mono tabular-nums ${
