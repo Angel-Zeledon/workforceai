@@ -39,6 +39,7 @@ def test_trial_and_deployment_predict_the_original_labels(client):  # noqa: F811
         time.sleep(0.5)
     assert status == "succeeded"
     trials = client.get(f"/api/v1/runs/{run}/trials", headers=h).json()
+    trials = trials["items"] if isinstance(trials, dict) else trials
     trial = next(t for t in trials if t["model_id"] == "lr" and not t.get("is_baseline"))["id"]
 
     new = [{"x": 3.0, "seg": "a"}, {"x": -3.0, "seg": "b"}]

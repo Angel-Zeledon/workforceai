@@ -153,10 +153,12 @@ def test_a_person_has_a_total_cap_over_every_project(world: World, monkeypatch) 
         assert db.query(UserProjectState).filter_by(user_id=world.ids["owner"]).count() == 1
 
 
-def test_nan_is_refused(world: World) -> None:
+def test_nan_is_stored_as_null(world: World) -> None:
     r = world.client.put(
         _url(world, "pipelines"),
         content='{"value": {"x": NaN}}',
         headers={**world.h("editor"), "Content-Type": "application/json"},
     )
-    assert r.status_code == 422
+    # The request hygiene layer turns NaN into null before any route sees it.
+    assert r.status_code == 200
+    assert r.json()["value"] == {"x": None}

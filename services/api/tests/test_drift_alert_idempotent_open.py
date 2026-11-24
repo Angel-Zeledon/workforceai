@@ -80,8 +80,9 @@ def test_two_concurrent_openers_make_one_alert_and_one_notification(client, fire
 
 def test_unique_index_rejects_a_second_live_alert(client):
     import pytest
-    from pycaret_server.db import DriftAlert
     from sqlalchemy.exc import IntegrityError
+
+    from pycaret_server.db import DriftAlert
 
     _tok, ws = _bootstrap(client)
     ids = _seed(ws)
