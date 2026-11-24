@@ -4,6 +4,7 @@
  * Keep call sites small — TanStack Query wraps these.
  */
 
+import type { TrialImpact } from '@/components/impact/impactMath';
 import { api } from './client';
 import type {
   ApiKeyCreateRequest,
@@ -559,6 +560,12 @@ export const runsApi = {
           { mean: number; std: number; min: number; max: number }
         >;
       }>(`/runs/${run_id}/trials/${trial_id}/cv`, { params: { folds } })
+      .then((r) => r.data),
+  trialImpact: (run_id: string, trial_id: string, positive_class?: string) =>
+    api
+      .get<TrialImpact>(`/runs/${run_id}/trials/${trial_id}/impact`, {
+        params: positive_class ? { positive_class } : undefined,
+      })
       .then((r) => r.data),
   trialCohorts: (run_id: string, trial_id: string, column: string) =>
     api

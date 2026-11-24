@@ -783,7 +783,8 @@
       "predict": "Predecir",
       "validation": "Validación",
       "artifact": "Artefacto",
-      "modelCard": "Ficha del modelo"
+      "modelCard": "Ficha del modelo",
+      "impact": "Impacto"
     },
     "rankBest": "{{rank}} · Mejor",
     "builtFrom_one": "Creado a partir de {{count}} prueba de origen",
@@ -1035,5 +1036,112 @@
     "failed": "No se pudo crear el informe: {{error}}",
     "menu": "Informe para mi jefe (PDF)",
     "noModel": "Solo un modelo terminado tiene informe."
+  },
+  "impact": {
+    "title": "Impacto",
+    "lead": "Lo que este modelo podría valer cada mes, con tus propios números. Es una estimación basada en cómo le fue con filas de prueba que nunca vio, no una promesa.",
+    "yourNumbers": "Tus números",
+    "saving": "Guardando...",
+    "saved": "Guardado",
+    "saveFailed": "No se pudieron guardar tus números",
+    "loading": "Leyendo las filas de prueba...",
+    "perMonth": "al mes",
+    "perUnit": "por unidad",
+    "each": "cada uno",
+    "f": {
+      "cases": "Casos al mes",
+      "currency": "Moneda",
+      "value": "Valor de detectar un caso real",
+      "actCost": "Costo de actuar sobre alguien",
+      "missCost": "Costo de perder un caso real",
+      "success": "Tasa de éxito de la acción",
+      "positiveClass": "Caso a detectar",
+      "over": "Costo de predecir de más",
+      "under": "Costo de predecir de menos",
+      "overForecast": "Costo de sobrestock",
+      "underForecast": "Costo de quiebre de stock"
+    },
+    "fillIn": {
+      "classification": "Escribe cuántos casos tienes al mes y cuánto vale detectar uno (o cuánto cuesta perderlo) para ver la estimación.",
+      "error": "Escribe cuántas predicciones haces al mes y cuánto cuesta cada unidad de error para ver la estimación."
+    },
+    "noPositives": "Las filas de prueba no tienen casos reales de este tipo, así que no se puede estimar nada.",
+    "noRows": "No hay filas de prueba utilizables para estimar.",
+    "unavailable": {
+      "clustering": "No disponible para clustering: los grupos no tienen una respuesta correcta o incorrecta a la que ponerle precio.",
+      "anomaly": "No disponible para detección de anomalías: no hay una respuesta conocida con la que comparar, así que no se puede estimar un valor mensual con honestidad."
+    },
+    "warn": {
+      "small_holdout": "El conjunto de prueba es pequeño, así que esta estimación es aproximada. Toma el rango como respuesta, no el número solo.",
+      "few_positives": "Hay muy pocos casos reales en las filas de prueba, así que la tasa de detección es incierta.",
+      "few_negatives": "Hay muy pocos no-casos en las filas de prueba, así que la tasa de falsas alarmas es incierta.",
+      "wide_range": "El rango es más ancho que la propia estimación: los datos son muy escasos para decir si esto compensa."
+    },
+    "r": {
+      "net": "Valor neto estimado",
+      "rangeLine": "Probablemente entre {{low}} y {{high}}",
+      "gain": "Mejor que la mejor regla simple por",
+      "gainSub": "Frente a no hacer nada, actuar sobre todos o el modelo base",
+      "threshold": "Mejor umbral de decisión",
+      "thresholdSub": "Actúa cuando la probabilidad del modelo sea al menos esta",
+      "beats": "Con este umbral el modelo supera a cualquier regla simple.",
+      "doesNotBeat": "Con estos números el modelo no supera a la mejor regla simple. Revisa tus números; quizá una regla simple baste.",
+      "compare": "Frente a las alternativas",
+      "option": "Opción",
+      "perMonth": "Neto al mes",
+      "model": "Este modelo (umbral {{threshold}})",
+      "people": "Personas al mes con umbral {{threshold}}",
+      "tp": "Detectados",
+      "fp": "Atendidos por error",
+      "fn": "Perdidos",
+      "tn": "Bien dejados en paz",
+      "prevalence": "Los casos reales son el {{pct}} de las filas de prueba; se supone la misma proporción en tus casos mensuales.",
+      "modelCost": "Costo mensual de los errores de este modelo",
+      "baselineCost": "Costo mensual con {{baseline}}",
+      "saving": "Ahorro estimado al mes",
+      "savingRangeLine": "Rango prudente: {{low}} a {{high}}",
+      "avgErrors": "En promedio por predicción: {{over}} unidades de más, {{under}} unidades de menos."
+    },
+    "baselineMean": "Predecir siempre el promedio",
+    "baselineNaive": "Repetir el último valor conocido",
+    "chart": {
+      "title": "Valor neto por umbral de decisión",
+      "axis": "Umbral de decisión (actuar cuando la probabilidad sea al menos)",
+      "nothing": "No hacer nada",
+      "everyone": "Actuar sobre todos",
+      "baseline": "Modelo base",
+      "best": "Mejor: {{threshold}}",
+      "summary": "El mejor umbral {{best}} da {{value}} al mes. No hacer nada da {{nothing}}; actuar sobre todos da {{everyone}}."
+    },
+    "recommendOnly": "Solo una recomendación: {{threshold}} es el umbral que mejor se ve con tus números. Los despliegues siguen usando la decisión por defecto del modelo; nada cambia en tus despliegues.",
+    "copy": "Copiar resumen",
+    "copied": "Copiado",
+    "downloadCsv": "Descargar CSV",
+    "estimateNote": "Estimación a partir de tus números y {{rows}} filas de prueba.",
+    "sum": {
+      "title": "Estimación de impacto",
+      "item": "Concepto",
+      "value": "Valor",
+      "positive": "Caso a detectar",
+      "threshold": "Mejor umbral",
+      "net": "Neto estimado al mes",
+      "range": "Rango probable (bajo / alto)",
+      "nothing": "No hacer nada",
+      "everyone": "Actuar sobre todos",
+      "baseline": "Modelo base",
+      "gain": "Mejor que la mejor regla simple",
+      "tp": "Personas detectadas al mes",
+      "fp": "Atendidas por error al mes",
+      "fn": "Perdidas al mes",
+      "tn": "Bien dejadas en paz al mes",
+      "modelCost": "Costo de errores del modelo al mes",
+      "modelRange": "Rango del modelo (bajo / alto)",
+      "saving": "Ahorro estimado al mes",
+      "savingRange": "Rango prudente del ahorro (bajo / alto)"
+    },
+    "line": {
+      "label": "Impacto mensual:",
+      "range": "(probable {{low}} a {{high}}; estimación a partir de tus números y {{rows}} filas de prueba)"
+    }
   }
 }

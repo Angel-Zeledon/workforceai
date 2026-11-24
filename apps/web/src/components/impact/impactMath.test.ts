@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { classificationImpact, errorImpact, netValue, wilson, type ThresholdCounts } from './impactMath';
+
+// 100 holdout rows: 10 positives, 90 negatives.
+const counts: ThresholdCounts = {
+  thresholds: [0, 0.5, 1],
+  tp: [10, 8, 0],
+  fp: [90, 18, 0],
+  n_pos: 10,
+  n_neg: 90,
+  baseline: { tp: 0, fp: 0 },
+};
+// 1000 cases a month, a catch is worth 100, contacting costs 5, a miss costs 20.
+const inputs = { cases: 1000, value: 100, actCost: 5, missCost: 20, success: 1 };
+
+describe('classification impact (worked by hand)', () => {
+  it('prices each rule', () => {
+    // nothing: 100 positives missed * 20
+    expect(netValue(inputs, 0.1, 0, 0)).toBeCloseTo(-2000);
+    // everyone: 100*(100-5) - 900*5 - 0 misses = 5000
+    expect(netValue(inputs, 0.1, 1, 1)).toBeCloseTo(5000);
+    // threshold .5: 80*115 - 180*5 - 20 misses*20 = 9200 - 900 - ... = 6300
+    expect(netValue(inputs, 0.1, 0.8, 0.2)).toBeCloseTo(6300);
+  });
+
+  it('picks the best threshold and compares with the references', () => {
+    const r = classificationImpact(counts, inputs)!;
+    expect(r.best.threshold).toBe(0.5);
+    expect(r.nothing).toBeCloseTo(-2000);
+    expect(r.everyone).toBeCloseTo(5000);
+    expect(r.baseline).toBeCloseTo(-2000);
+    expect(r.reference).toBeCloseTo(5000);
+    expect(r.gain).toBeCloseTo(1300);
+    expect(r.gainVsNothing).toBeCloseTo(8300);
+  });
+
+  it('shows the confusion in people per month', () => {
+    const c = classificationImpact(counts, inputs)!.confusion;
+    expect([c.tp, c.fn, c.fp, c.tn].map(Math.round)).toEqual([80, 20, 180, 720]);
+  });
+
+  it('a success rate below 1 lowers the value of a catch only', () => {
+    const r = classificationImpact(counts, { ...inputs, success: 0.5 })!;
+    // 80*(50+20-5) - 180*5 - 2000 = 5200 - 900 - 2000
+    expect(r.best.net).toBeCloseTo(2300);
+  });
+
+  it('range brackets the estimate and warns on a small holdout', () => {
+    const r = classificationImpact(counts, inputs)!;
+    expect(r.range.low).toBeLessThan(r.best.net);
+    expect(r.range.high).toBeGreaterThan(r.best.net);
+    expect(r.warnings).toEqual(expect.arrayContaining(['small_holdout', 'few_positives']));
+  });
+
+  it('has nothing to say without positives', () => {
+    expect(classificationImpact({ ...counts, n_pos: 0 }, inputs)).toBeNull();
+  });
+});
+
+describe('wilson', () => {
+  it('matches the textbook interval for 5 of 10', () => {
+    const w = wilson(5, 10);
+    expect(w.low).toBeCloseTo(0.2366, 3);
+    expect(w.high).toBeCloseTo(0.7634, 3);
+  });
+  it('is everything when nothing was observed', () => {
+    expect(wilson(0, 0)).toEqual({ low: 0, high: 1 });
+  });
+});
+
+describe('error impact', () => {
+  const model = { n: 4, sum_over: 3, sum_over_sq: 5, sum_under: 3, sum_under_sq: 9, n_over: 2, n_under: 1 };
+  const base = { n: 4, sum_over: 0, sum_over_sq: 0, sum_under: 12, sum_under_sq: 40, n_over: 0, n_under: 4 };
+  it('prices over and under estimation', () => {
+    const r = errorImpact(model, base, { cases: 100, overCost: 2, underCost: 5 })!;
+    expect(r.model.perCase).toBeCloseTo(5.25); // (2*3 + 5*3) / 4
+    expect(r.model.monthly).toBeCloseTo(525);
+    expect(r.baseline.monthly).toBeCloseTo(1500); // 5*12/4 * 100
+    expect(r.saving).toBeCloseTo(975);
+    expect(r.savingRange.low).toBeLessThan(r.saving);
+    expect(r.warnings).toEqual(['small_holdout']);
+  });
+  it('is null with no rows', () => {
+    expect(errorImpact({ ...model, n: 0 }, base, { cases: 1, overCost: 1, underCost: 1 })).toBeNull();
+  });
+});

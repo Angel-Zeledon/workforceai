@@ -27,6 +27,7 @@ import { runsApi } from '@/api/endpoints';
 import { localizeCode } from '@/api/errors';
 import type { EnsembleKind } from '@/api/types';
 import { modelsZipFilename, modelsZipPath } from '@/api/downloads';
+import { ImpactLine } from '@/components/impact/ImpactLine';
 import { AnomalyScoreCard } from '@/components/AnomalyScoreCard';
 import { ModelDownloadButton } from '@/components/ModelDownload';
 import { ModelReportButton } from '@/components/ModelReportButton';
@@ -373,6 +374,14 @@ export function RunLeaderboard({
                   </dd>
                 </div>
               </dl>
+              <ImpactLine
+                runId={runId}
+                trialId={best.id}
+                task={task}
+                projectId={r.project_id}
+                pipelineId={r.pipeline_spec_id}
+                experimentId={r.experiment_id}
+              />
             </div>
             <div className="flex gap-2">
               <Button onClick={() => navigate(links.model(runId, best.id))}>
