@@ -74,3 +74,44 @@ def test_headers_template_pins_the_app_origin_and_the_connect_policy() -> None:
     assert "connect-src 'self' data: blob:" in text
     assert "default-src 'none'" in text
     assert "*" not in text.split("frame-ancestors", 1)[1].split(";")[0]
+
+
+def _run_origin_check(value: str | None) -> int:
+    import os
+    import shutil
+    import subprocess
+
+    sh = shutil.which("sh")
+    if sh is None:
+        pytest.skip("no POSIX sh")
+    env = {k: v for k, v in os.environ.items() if k != "APP_ORIGIN"}
+    if value is not None:
+        env["APP_ORIGIN"] = value
+    script = INFRA / "notebooks" / "05-check-app-origin.sh"
+    return subprocess.run([sh, str(script)], env=env, capture_output=True).returncode
+
+
+def test_app_origin_check_accepts_one_origin_and_rejects_the_rest() -> None:
+    assert _run_origin_check("https://app.example.com") == 0
+    assert _run_origin_check("https://app.example.com:8443") == 0
+    for bad in (
+        None,
+        "",
+        "https://app.example.com/path",
+        "app.example.com",
+        "https://http://app.example.com",
+        "*",
+    ):
+        assert _run_origin_check(bad) != 0, bad
+
+
+def test_app_origin_check_rejects_a_value_with_a_second_line() -> None:
+    assert _run_origin_check("https://a.example.com\nhttps://b.example.com") != 0
+    assert _run_origin_check("https://a.example.com\n x") != 0
+    assert _run_origin_check("https://a.example.com\r") != 0
+
+
+def test_ingress_does_not_wait_for_notebooks_to_be_healthy() -> None:
+    compose = (INFRA / "docker" / "docker-compose.prod.yml").read_text(encoding="utf-8")
+    assert "      notebooks:\n        condition: service_started" in compose
+    assert "notebooks:\n        condition: service_healthy" not in compose

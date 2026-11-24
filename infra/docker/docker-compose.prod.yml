@@ -351,8 +351,10 @@ services:
         condition: service_healthy
       learn:
         condition: service_healthy
+      # service_started, not service_healthy: the ingress also serves the app,
+      # so a broken or disabled notebooks container must not keep it from starting.
       notebooks:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
       # --resolve, not https://127.0.0.1/ — do not "simplify" this. Caddy's
       # site block is keyed on PYCARET_APP_DOMAIN, so a request whose Host header
