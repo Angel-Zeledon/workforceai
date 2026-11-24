@@ -105,8 +105,10 @@ def test_valid_manual_params_accepted(client):
     }
     r = _create(client, headers, pid, selection)
     assert r.status_code == 201, r.text
-    # Ranges are search-space hints, not limits.
-    assert _create(client, headers, pid, _manual("rf", {"n_estimators": 100000})).status_code == 201
+    # Search-space ranges are hints; the hard limit (10000 trees) is enforced.
+    assert _create(client, headers, pid, _manual("rf", {"n_estimators": 9000})).status_code == 201
+    r = _create(client, headers, pid, _manual("rf", {"n_estimators": 100000}))
+    assert r.status_code == 422 and r.json()["code"] == "param_out_of_range", r.text
     # None is legal where the default is None; bool is legal for bool kinds.
     ok = _manual("rf", {"max_depth": None, "bootstrap": False, "min_impurity_decrease": 1})
     assert _create(client, headers, pid, ok).status_code == 201
