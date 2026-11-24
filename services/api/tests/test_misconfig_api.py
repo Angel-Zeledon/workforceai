@@ -328,7 +328,7 @@ def test_text_among_numbers_in_a_series_is_skipped_by_choice(client: TestClient)
     headers, project = _project(client)
     ds = pd.date_range("2018-01-01", periods=48, freq="MS").strftime("%Y-%m-%d")
     df = pd.DataFrame({"ds": ds, "y": [f"{10 + i}" for i in range(48)]})
-    df.loc[[5, 20], "y"] = "N/D"
+    df.loc[[5, 12, 20, 27, 33, 40], "y"] = "N/D"
     block = {"fh": 3, "fold": 2}
     plain = _spec(client, headers, project, [{"id": "naive"}], "time_series", forecast=block)
     r = client.post(
