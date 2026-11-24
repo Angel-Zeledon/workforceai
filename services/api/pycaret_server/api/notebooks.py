@@ -14,7 +14,7 @@ Endpoints:
 
 A "session" is a live JupyterLab container. The platform proxies
 ``/notebooks/sessions/{id}/iframe`` to the per-session URL exposed by
-the manager â€” that's the URL the frontend embeds.
+the manager — that's the URL the frontend embeds.
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ def _serialise_session(s: NotebookSession) -> dict:
         "status": s.status,
         "container_id": s.container_id,
         "port": s.port,
-        # NEVER include the token in a list response â€” only on the
+        # NEVER include the token in a list response — only on the
         # POST /sessions response so the iframe URL builder can use it.
         "started_at": s.started_at.isoformat() if s.started_at else None,
         "last_active_at": s.last_active_at.isoformat() if s.last_active_at else None,
@@ -114,7 +114,7 @@ def _session_access(session_id: str, user, db: Session, min_role: ProjectRole) -
     return s
 
 
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ notebook CRUD
+# ─────────────────────────────────────────────── notebook CRUD
 
 
 @router.get("/projects/{project_id}/notebooks")
@@ -227,7 +227,7 @@ def delete_notebook(
     return None
 
 
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ session lifecycle
+# ─────────────────────────────────────────────── session lifecycle
 
 
 @router.post(
@@ -243,12 +243,12 @@ def start_session(
     """Start (or reuse) a JupyterLab session for this notebook.
 
     Body knobs (all optional):
-      * ``cpu_limit`` â€” float, e.g. 2.0
-      * ``memory_mb_limit`` â€” int, e.g. 4096
-      * ``idle_timeout_seconds`` â€” int, default 1800
-      * ``env`` â€” extra env vars passed into the container
+      * ``cpu_limit`` — float, e.g. 2.0
+      * ``memory_mb_limit`` — int, e.g. 4096
+      * ``idle_timeout_seconds`` — int, default 1800
+      * ``env`` — extra env vars passed into the container
 
-    Response includes the iframe URL (with token) â€” this is the ONE
+    Response includes the iframe URL (with token) — this is the ONE
     response that surfaces the JupyterLab token; subsequent reads omit
     it for security.
     """
@@ -337,7 +337,7 @@ def start_session(
 
     out = _serialise_session(s)
     out["url"] = manager.proxy_url(descriptor)
-    # First-response only â€” token comes back so the iframe URL has it.
+    # First-response only — token comes back so the iframe URL has it.
     out["token"] = descriptor.token
     return out
 
@@ -391,7 +391,7 @@ def stop_session(
     return None
 
 
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ content + health
+# ─────────────────────────────────────────────── content + health
 
 
 _DEFAULT_NB_BYTES = (
@@ -496,7 +496,7 @@ def save_notebook_content(
 ) -> dict[str, Any]:
     """Persist ``.ipynb`` content to object storage.
 
-    Body: ``{content: <ipynb-json>, base_sha256?: str | null}`` â€” must be a JSON object with at
+    Body: ``{content: <ipynb-json>, base_sha256?: str | null}`` — must be a JSON object with at
     least ``nbformat`` + ``cells``. Returns the new ``object_uri`` plus
     a ``size_bytes``/``sha256`` digest so a stale-tab detector can
     refuse a clobbering save. When ``base_sha256`` is present (``null`` for a
@@ -505,7 +505,7 @@ def save_notebook_content(
     than ``PYCARET_NOTEBOOK_MAX_BYTES`` is refused with 413.
 
     The bytes land at ``notebooks/<notebook_id>.ipynb`` on whichever
-    object store ``get_object_store()`` resolves to â€” same backend as
+    object store ``get_object_store()`` resolves to — same backend as
     Run artifacts.
     """
     import hashlib
@@ -602,7 +602,7 @@ def session_health(
     Returns ``{alive, status, last_active_at, idle_seconds, reap_in_seconds}``.
     Frontend uses it to flash "session expiring in 3m" before the
     reaper sweeps. ``alive`` is the container's actual liveness as the
-    manager reports it, not just the DB status â€” a container that
+    manager reports it, not just the DB status — a container that
     crashed out-of-band shows ``alive=False`` even if the row is still
     ``running``.
     """
@@ -616,7 +616,7 @@ def session_health(
             alive = False
     last = s.last_active_at or s.started_at
     now = datetime.now(UTC)
-    # SQLite drops tzinfo on round-trip â€” coerce to UTC before
+    # SQLite drops tzinfo on round-trip — coerce to UTC before
     # subtracting so we never trip on naive/aware mismatch.
     if last is not None and last.tzinfo is None:
         last = last.replace(tzinfo=UTC)
@@ -637,7 +637,7 @@ def session_health(
     }
 
 
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ reaper helper
+# ─────────────────────────────────────────────── reaper helper
 
 
 def reap_idle_sessions(db: Session) -> int:
@@ -676,7 +676,7 @@ def reap_idle_sessions(db: Session) -> int:
     return stopped
 
 
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ dataset sample for "Add data"
+# ─────────────────────────────────────────────── dataset sample for "Add data"
 
 
 def _frame_to_csv_within(df: Any, max_bytes: int) -> tuple[bytes, int, bool]:
@@ -763,7 +763,7 @@ def notebook_data_sample(
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "data_source_returned_no_rows_nothing_to",
-            "data source returned no rows â€” nothing to profile",
+            "data source returned no rows — nothing to profile",
         )
     blob, rows, truncated = _frame_to_csv_within(df, limit)
     return Response(
