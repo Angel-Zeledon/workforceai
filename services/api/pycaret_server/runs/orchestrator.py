@@ -862,8 +862,10 @@ class RunOrchestrator:
     def _save_trial_artifact(self, run_id: str, model_id: str, model: Any) -> dict[str, Any]:
         """Pickle one trial's fitted pipeline via the ObjectStore.
 
-        Each trial's bytes live at ``runs/<run_id>/trials/<safe_id>.pkl``
-        on whichever backend ``get_object_store()`` resolves to.
+        Each trial's bytes live at ``runs/<run_id>/trials/<safe_id>-<unique>.pkl``
+        on whichever backend ``get_object_store()`` resolves to. The unique
+        suffix matters: one run can hold several trials of the same algorithm
+        (a tuned copy, an ensemble member) and they must never share a file.
         """
         try:
             import cloudpickle
@@ -874,7 +876,9 @@ class RunOrchestrator:
         safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in model_id) or "trial"
         blob = cloudpickle.dumps(model)
         sha = hashlib.sha256(blob).hexdigest()
-        uri = get_object_store().put_bytes(f"runs/{run_id}/trials/{safe}.pkl", blob)
+        uri = get_object_store().put_bytes(
+            f"runs/{run_id}/trials/{safe}-{uuid.uuid4().hex[:12]}.pkl", blob
+        )
         return {
             "stored_path": uri,
             "sha256": sha,
