@@ -6,10 +6,14 @@ import {
   kitPath,
   modelFilename,
   modelPath,
+  reportFilename,
+  reportPath,
   type ModelFormat,
+  type ReportLang,
 } from '@/api/downloads';
 import { KIT_TARGETS } from '@/components/deploy/deployExport.helpers';
 import type { MenuEntry } from '@/components/ui/OverflowMenu';
+import { currentLanguage } from '@/i18n';
 import { useDownloads } from '@/state/downloads';
 
 export interface DownloadableModel {
@@ -40,6 +44,24 @@ export function useNoFileReason(): (m: DownloadableModel) => string | null {
   };
 }
 
+/** Language of the interface as a report language (English unless it is Spanish). */
+export const uiReportLang = (): ReportLang => (currentLanguage() === 'es' ? 'es' : 'en');
+/** Key of a model's report in the tray. */
+export const reportKey = (m: DownloadableModel, lang: ReportLang) => `${m.trialId}:report:${lang}`;
+
+/** Starts the download of the plain-language PDF report of a model. */
+export function useModelReport(): (m: DownloadableModel, lang?: ReportLang) => Promise<boolean> {
+  const start = useDownloads((s) => s.start);
+  const { t } = useTranslation('runs');
+  return (m, lang = uiReportLang()) =>
+    start({
+      key: reportKey(m, lang),
+      label: `${t('modelReport.buttonShort')} · ${m.name}`,
+      path: reportPath(m.runId, m.trialId, lang),
+      filename: reportFilename(m.modelId, m.runId, lang),
+    });
+}
+
 /** Starts the one-click download (the stored model file). */
 export function useModelDownload(): (m: DownloadableModel, format?: ModelFormat) => Promise<boolean> {
   const start = useDownloads((s) => s.start);
@@ -58,6 +80,7 @@ export function useModelFormats(): (m: DownloadableModel) => MenuEntry[] {
   const { t } = useTranslation('runs');
   const { t: td } = useTranslation('deploy');
   const download = useModelDownload();
+  const report = useModelReport();
   const start = useDownloads((s) => s.start);
   const items = useDownloads((s) => s.items);
   const noFile = useNoFileReason();
@@ -75,7 +98,18 @@ export function useModelFormats(): (m: DownloadableModel) => MenuEntry[] {
         onSelect: () => void download(m, format),
       };
     };
+    const canReport = m.status ? m.status === 'succeeded' : true;
     return [
+      {
+        label: t('modelReport.menu'),
+        hint: '.pdf',
+        title: canReport ? undefined : t('modelReport.noModel'),
+        disabled:
+          !canReport ||
+          items.some((i) => i.key === reportKey(m, uiReportLang()) && i.status === 'running'),
+        onSelect: () => void report(m),
+      },
+      { type: 'separator' },
       { type: 'heading', label: t('downloads.menu.model') },
       entry('model', t('downloads.menu.file'), '.pkl'),
       entry('joblib', 'joblib', '.joblib'),

@@ -514,7 +514,9 @@ class RecommendationResponse(BaseModel):
 
 
 # ``pipelines`` or ``draft:<family id>:<spec id>``.
-PROJECT_STATE_KEY_PATTERN = r"^(pipelines|draft:[A-Za-z0-9_-]{1,40}:[A-Za-z0-9_-]{1,40})$"
+PROJECT_STATE_KEY_PATTERN = (
+    r"^(pipelines|impact:[A-Za-z0-9_-]{1,40}|draft:[A-Za-z0-9_-]{1,40}:[A-Za-z0-9_-]{1,40})$"
+)
 
 
 class ProjectStateWrite(BaseModel):
