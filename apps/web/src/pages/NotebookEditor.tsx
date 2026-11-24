@@ -38,7 +38,7 @@ export const DRIVE_PATH = 'notebook.ipynb';
  * opening a path that is already open only focuses the old tab, and the next
  * export would then save the stale on-screen model over what was just loaded.
  */
-export const drivePathFor = (push: number) =>
+const drivePathFor = (push: number) =>
   push <= 1 ? DRIVE_PATH : `notebook-${push}.ipynb`;
 
 type Foreign = 'created' | 'edited' | null;
