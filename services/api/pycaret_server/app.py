@@ -97,6 +97,7 @@ from pycaret_server.safe_json import SafeJSONResponse
 from pycaret_server.scheduler import (
     register_jobs_from_db,
     schedule_demo_purge,
+    schedule_llm_maintenance,
     schedule_onvo_sync,
     shutdown_scheduler,
 )
@@ -164,6 +165,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("demo purge scheduling failed")
+    try:
+        schedule_llm_maintenance()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("llm maintenance scheduling failed")
     try:
         schedule_onvo_sync()
     except Exception:  # noqa: BLE001

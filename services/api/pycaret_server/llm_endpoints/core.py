@@ -8,15 +8,18 @@ then talks to the network.
 
 from __future__ import annotations
 
+import logging
 import threading
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import status
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from pycaret_server.config import get_settings
@@ -32,10 +35,13 @@ from pycaret_server.llm_endpoints.prices import (
 )
 from pycaret_server.llm_endpoints.providers import PRESETS
 from pycaret_server.llm_endpoints.upstream import (
+    MAX_TOKENS,
     ProviderRT,
     estimate_input_tokens,
     output_cap,
 )
+
+_log = logging.getLogger(__name__)
 
 
 def period_now() -> str:
@@ -192,6 +198,17 @@ def prepare(
             attempts=0,
             reason="no_provider",
         )
+    if ep.monthly_budget_micro is not None:
+        for a in attempts:
+            if a.price is None:
+                # A price was removed after the budget was set: without it every call
+                # would cost 0 and the budget would never stop anything.
+                raise ApiError(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    "llm_price_required",
+                    "add a price for this model before setting a budget",
+                    model=a.model,
+                )
     cap = ep.max_output_tokens
     est_in = estimate_input_tokens(req)
     out = output_cap(req, cap) if kind == "chat" else 0
@@ -213,7 +230,11 @@ def prepare(
         rate_limit_per_min=ep.rate_limit_per_min,
     )
     s = get_settings()
-    plan.concurrency_keys = [(f"ws:{workspace_id}", s.llm_ep_max_concurrent_workspace)]
+    plan.concurrency_keys = [
+        ("total", s.llm_ep_max_concurrent_total),
+        (f"ws:{workspace_id}", s.llm_ep_max_concurrent_workspace),
+        (f"user:{user.id}", s.llm_ep_max_concurrent_user),
+    ]
     if api_key_id:
         plan.concurrency_keys.append((f"key:{api_key_id}", s.llm_ep_max_concurrent_key))
     return plan
@@ -255,8 +276,12 @@ def budget_state(plan: Plan) -> dict[str, float]:
         }
 
 
-def finalize(
+def _write_settlement(
     plan: Plan,
+    cost: int,
+    user_id: str | None,
+    key_id: str | None,
+    release_reservation: bool,
     *,
     status_: str,
     http_status: int,
@@ -267,10 +292,7 @@ def finalize(
     attempt: Attempt | None,
     latency_ms: int,
     fallback_used: bool,
-    release_reservation: bool = True,
-) -> int:
-    """Release the reservation, add the real cost, write the usage row. Returns micro-USD."""
-    cost = plan.cost_for(attempt, tokens_in, tokens_out)
+) -> None:
     with session_factory()() as db:
         if plan.budget_micro is not None and release_reservation:
             db.execute(
@@ -292,8 +314,8 @@ def finalize(
                 workspace_id=plan.workspace_id,
                 endpoint_id=plan.endpoint_id,
                 endpoint_name=plan.endpoint_name,
-                api_key_id=plan.api_key_id,
-                user_id=plan.user_id,
+                api_key_id=key_id,
+                user_id=user_id,
                 request_id=plan.request_id,
                 model=(attempt.model if attempt else "")[:160],
                 kind=plan.kind,
@@ -311,17 +333,129 @@ def finalize(
             )
         )
         db.commit()
+
+
+def finalize(
+    plan: Plan,
+    *,
+    status_: str,
+    http_status: int,
+    error_code: str | None,
+    tokens_in: int,
+    tokens_out: int,
+    estimated: bool,
+    attempt: Attempt | None,
+    latency_ms: int,
+    fallback_used: bool,
+    release_reservation: bool = True,
+) -> int:
+    """Release the reservation, add the real cost, write the usage row. Returns micro-USD."""
+    tokens_in = max(0, min(int(tokens_in), MAX_TOKENS))
+    tokens_out = max(0, min(int(tokens_out), MAX_TOKENS))
+    cost = plan.cost_for(attempt, tokens_in, tokens_out)
+    # The user or key may have been deleted while the call ran (their FK is SET NULL):
+    # keep the cost and the row, drop the pseudonymous ids.
+    for user_id, key_id in ((plan.user_id, plan.api_key_id), (None, None)):
+        try:
+            _write_settlement(
+                plan, cost, user_id, key_id, release_reservation,
+                status_=status_, http_status=http_status, error_code=error_code,
+                tokens_in=tokens_in, tokens_out=tokens_out, estimated=estimated,
+                attempt=attempt, latency_ms=latency_ms, fallback_used=fallback_used,
+            )  # fmt: skip
+            break
+        except IntegrityError:
+            if user_id is None and key_id is None:
+                raise
     return cost
 
 
 # ------------------------------------------------------------ concurrency
+#
+# Slots are counted in this process, or in Redis when the Redis backend is on
+# (several API processes then share one count). A Redis slot expires on its
+# own, so a crashed process cannot hold one forever.
 
 _lock = threading.Lock()
 _inflight: dict[str, int] = {}
 
+#: Take one slot on every key or none. KEYS = slot sets, ARGV = now, expiry, token, limits...
+_LUA_ACQUIRE = """
+local now = tonumber(ARGV[1])
+for i, key in ipairs(KEYS) do
+  redis.call('ZREMRANGEBYSCORE', key, '-inf', now)
+  if redis.call('ZCARD', key) >= tonumber(ARGV[3 + i]) then return 0 end
+end
+for i, key in ipairs(KEYS) do
+  redis.call('ZADD', key, tonumber(ARGV[2]), ARGV[3])
+  redis.call('EXPIRE', key, math.ceil(tonumber(ARGV[2]) - now) + 1)
+end
+return 1
+"""
 
-def acquire(keys: list[tuple[str, int]]) -> Callable[[], None] | None:
-    """Take one slot on every key, or none. Returns the release function, or ``None`` if full."""
+_redis_client: Any = None
+_redis_down_until = 0.0
+_SLOT_PREFIX = "pycaret:llm:slots:"
+
+
+def _redis() -> Any:
+    """The shared Redis client, or ``None`` (memory mode, or Redis recently failed)."""
+    global _redis_client
+    if time.monotonic() < _redis_down_until:
+        return None
+    if _redis_client is None:
+        s = get_settings()
+        if s.runs_backend != "redis" or not s.redis_url:
+            return None
+        try:
+            import redis
+
+            _redis_client = redis.Redis.from_url(
+                s.redis_url, socket_timeout=0.5, socket_connect_timeout=0.5
+            )
+        except Exception:  # noqa: BLE001 - missing package / bad URL: memory mode
+            _log.warning("llm concurrency: redis unavailable, using memory", exc_info=True)
+            return None
+    return _redis_client
+
+
+def _redis_failed() -> None:
+    global _redis_down_until
+    _redis_down_until = time.monotonic() + 30.0
+    _log.warning("llm concurrency: redis error, using memory for 30 s", exc_info=True)
+
+
+def _acquire_redis(client: Any, keys: list[tuple[str, int]]) -> Callable[[], None] | None:
+    token = uuid.uuid4().hex
+    now = time.time()
+    # A slot outlives the longest call (stream cap or timeout) plus a margin.
+    s = get_settings()
+    ttl = max(s.llm_ep_max_stream_seconds, s.llm_ep_timeout_seconds) + 120
+    names = [_SLOT_PREFIX + k for k, _ in keys]
+    got = client.eval(
+        _LUA_ACQUIRE, len(names), *names, now, now + ttl, token, *[n for _, n in keys]
+    )
+    if not int(got):
+        return None
+    done = False
+
+    def release() -> None:
+        nonlocal done
+        if done:
+            return
+        done = True
+        try:
+            pipe = client.pipeline()
+            for n in names:
+                pipe.zrem(n, token)
+            pipe.execute()
+        except Exception:  # noqa: BLE001 - the slot expires on its own
+            _log.warning("llm concurrency: could not release a redis slot", exc_info=True)
+
+    return release
+
+
+def _acquire_memory(keys: list[tuple[str, int]]) -> Callable[[], None] | None:
     taken: list[str] = []
     with _lock:
         for key, limit in keys:
@@ -347,6 +481,74 @@ def acquire(keys: list[tuple[str, int]]) -> Callable[[], None] | None:
     return release
 
 
+def acquire(keys: list[tuple[str, int]]) -> Callable[[], None] | None:
+    """Take one slot on every key, or none. Returns the release function, or ``None`` if full.
+
+    Blocking (Redis): call it from a worker thread. ``release`` is idempotent.
+    """
+    client = _redis()
+    if client is not None:
+        try:
+            return _acquire_redis(client, keys)
+        except Exception:  # noqa: BLE001 - degrade to this process's own count
+            _redis_failed()
+    return _acquire_memory(keys)
+
+
 def reset_for_tests() -> None:
+    global _redis_client, _redis_down_until
     with _lock:
         _inflight.clear()
+    _redis_client, _redis_down_until = None, 0.0
+
+
+# ------------------------------------------------------------ maintenance
+
+
+def sweep_stale_reservations() -> int:
+    """Release reservations nothing can still hold. Returns the endpoints repaired.
+
+    A call that dies without settling (a crash, a failed database write) leaves
+    its worst-case cost in ``reserved_micro``. Every reserve and settle touches
+    ``updated_at``, and no call outlives the stream cap, so an endpoint that holds
+    a reservation and has not been touched for longer than that has none in flight.
+    """
+    s = get_settings()
+    limit = max(s.llm_ep_max_stream_seconds, s.llm_ep_timeout_seconds) + 300
+    cutoff = datetime.now(UTC) - timedelta(seconds=limit)
+    with session_factory()() as db:
+        res = db.execute(
+            update(LlmEndpoint)
+            .where(LlmEndpoint.reserved_micro > 0, LlmEndpoint.updated_at < cutoff)
+            .values(reserved_micro=0)
+        )
+        db.commit()
+        return int(res.rowcount or 0)
+
+
+def purge_old_usage(batch: int = 5000, max_batches: int = 200) -> int:
+    """Delete usage rows past the retention window, in small batches. Returns rows deleted."""
+    cutoff = datetime.now(UTC) - timedelta(days=get_settings().llm_ep_usage_retention_days)
+    total = 0
+    for _ in range(max_batches):
+        with session_factory()() as db:
+            ids = db.scalars(
+                select(LlmUsage.id).where(LlmUsage.created_at < cutoff).limit(batch)
+            ).all()
+            if not ids:
+                break
+            db.execute(delete(LlmUsage).where(LlmUsage.id.in_(ids)))
+            db.commit()
+            total += len(ids)
+        if len(ids) < batch:
+            break
+    return total
+
+
+def run_maintenance() -> None:
+    """Scheduler entry: sweep stale reservations, then prune old usage rows."""
+    for fn in (sweep_stale_reservations, purge_old_usage):
+        try:
+            fn()
+        except Exception:  # noqa: BLE001 - the next tick retries
+            _log.exception("llm endpoints maintenance step failed: %s", fn.__name__)

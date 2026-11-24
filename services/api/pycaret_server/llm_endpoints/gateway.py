@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import time
 from collections.abc import AsyncIterator
 from typing import Annotated, Any
@@ -20,9 +21,10 @@ from typing import Annotated, Any
 import anyio
 from fastapi import APIRouter, Depends, Header, Request, status
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
 
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
@@ -34,8 +36,13 @@ from pycaret_server.llm_endpoints.models import LlmEndpoint
 from pycaret_server.llm_endpoints.prices import micro_to_usd
 from pycaret_server.llm_endpoints.upstream import UpstreamFailure, estimate_tokens
 from pycaret_server.ratelimit import get_rate_limiter
+from pycaret_server.safe_json import SafeJSONResponse
 
 router = APIRouter(prefix="/llm/v1", tags=["llm-gateway"])
+_log = logging.getLogger(__name__)
+
+#: Seconds past the stream cap after which a stream nobody finished is closed anyway.
+WATCHDOG_GRACE = 30.0
 
 _UNSUPPORTED = ("n",)
 
@@ -69,7 +76,7 @@ async def _read_json(request: Request) -> dict[str, Any]:
         chunks.append(part)
     try:
         data = json.loads(b"".join(chunks))
-    except ValueError:
+    except (ValueError, RecursionError):  # RecursionError: a body of nested brackets
         data = None
     if not isinstance(data, dict):
         raise ApiError(
@@ -80,30 +87,49 @@ async def _read_json(request: Request) -> dict[str, Any]:
     return data
 
 
+def _invalid(message: str) -> ApiError:
+    return ApiError(status.HTTP_400_BAD_REQUEST, "llm_invalid_request", message)
+
+
+def _check_chat_shape(req: dict[str, Any]) -> None:
+    """Types of the fields the gateway reads or translates (a wrong one is a 400, not a 500)."""
+    msgs = req.get("messages")
+    if not isinstance(msgs, list) or not msgs or len(msgs) > 2000:
+        raise _invalid("'messages' must be a non-empty list")
+    for m in msgs:
+        if not isinstance(m, dict) or not isinstance(m.get("role"), str):
+            raise _invalid("every message must be an object with a 'role'")
+        calls = m.get("tool_calls")
+        if calls is not None and (
+            not isinstance(calls, list) or not all(isinstance(c, dict) for c in calls)
+        ):
+            raise _invalid("'tool_calls' must be a list of objects")
+    tools = req.get("tools")
+    if tools is not None and (
+        not isinstance(tools, list) or not all(isinstance(t, dict) for t in tools)
+    ):
+        raise _invalid("'tools' must be a list of objects")
+    for name, kinds in (
+        ("tool_choice", (str, dict)),
+        ("response_format", (dict,)),
+        ("stop", (str, list)),
+        ("stream_options", (dict,)),
+    ):
+        v = req.get(name)
+        if v is not None and not isinstance(v, kinds):
+            raise _invalid(f"'{name}' has the wrong type")
+    if req.get("n") not in (None, 1):
+        raise _invalid("only n=1 is supported")
+
+
 def _check_shape(req: dict[str, Any], kind: str) -> str:
     model = req.get("model")
     if not isinstance(model, str) or not model.strip():
-        raise ApiError(
-            status.HTTP_400_BAD_REQUEST,
-            "llm_invalid_request",
-            "'model' (the endpoint name) is required",
-        )
+        raise _invalid("'model' (the endpoint name) is required")
     if kind == "chat":
-        msgs = req.get("messages")
-        if not isinstance(msgs, list) or not msgs or len(msgs) > 2000:
-            raise ApiError(
-                status.HTTP_400_BAD_REQUEST,
-                "llm_invalid_request",
-                "'messages' must be a non-empty list",
-            )
-        if req.get("n") not in (None, 1):
-            raise ApiError(
-                status.HTTP_400_BAD_REQUEST,
-                "llm_invalid_request",
-                "only n=1 is supported",
-            )
+        _check_chat_shape(req)
     elif req.get("input") in (None, "", []):
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "llm_invalid_request", "'input' is required")
+        raise _invalid("'input' is required")
     return model.strip()
 
 
@@ -123,11 +149,60 @@ async def _shielded(fn: Any, *args: Any, **kwargs: Any) -> Any:
         return await run_in_threadpool(fn, *args, **kwargs)
 
 
+async def _release(release: Any) -> None:
+    """Give a slot back; a shared (Redis) slot is released from a worker thread."""
+    if getattr(release, "blocking", False):
+        await _shielded(release)
+    else:
+        release()
+
+
+class Settlement:
+    """Writes the usage row and frees the reservation exactly once, whatever happens.
+
+    ``finalize`` can fail (database down, pool timeout): that is logged and never
+    skips the slot release. A reservation left behind is repaired by the
+    maintenance sweep (``core.sweep_stale_reservations``).
+    """
+
+    def __init__(self, plan: Plan, started: float) -> None:
+        self.plan = plan
+        self.started = started
+        self.done = False
+
+    async def __call__(
+        self,
+        *,
+        status_: str,
+        http_status: int,
+        error_code: str | None,
+        tokens_in: int = 0,
+        tokens_out: int = 0,
+        estimated: bool = False,
+        attempt: Attempt | None = None,
+        fallback_used: bool = False,
+    ) -> int:
+        if self.done:
+            return 0
+        self.done = True
+        try:
+            return await _shielded(
+                core.finalize, self.plan, status_=status_, http_status=http_status,
+                error_code=error_code, tokens_in=tokens_in, tokens_out=tokens_out,
+                estimated=estimated, attempt=attempt, fallback_used=fallback_used,
+                latency_ms=int((time.monotonic() - self.started) * 1000),
+            )  # fmt: skip
+        except Exception:  # noqa: BLE001 - never let accounting skip the release
+            _log.exception("llm usage settlement failed (request %s)", self.plan.request_id)
+            return 0
+
+
 async def _admit(request: Request, plan: Plan) -> Any:
     """Rate limit, concurrency slot, budget reservation. Returns the release function."""
     if plan.rate_limit_per_min:
-        retry = get_rate_limiter(request).hit(
-            f"llm_ep:{plan.endpoint_id}", plan.rate_limit_per_min, 60
+        # The limiter is synchronous (Redis when configured): never on the event loop.
+        retry = await _thread(
+            get_rate_limiter(request).hit, f"llm_ep:{plan.endpoint_id}", plan.rate_limit_per_min, 60
         )
         if retry:
             raise ApiError(
@@ -136,7 +211,7 @@ async def _admit(request: Request, plan: Plan) -> Any:
                 "this endpoint is receiving too many calls, retry after the delay",
                 headers={"Retry-After": str(retry), **_hdr(plan)},
             )
-    release = core.acquire(plan.concurrency_keys)
+    release = await _thread(core.acquire, plan.concurrency_keys)
     if release is None:
         raise ApiError(
             status.HTTP_429_TOO_MANY_REQUESTS,
@@ -157,7 +232,7 @@ async def _admit(request: Request, plan: Plan) -> Any:
                 budget_usd=state["budget_usd"],
             )
     except BaseException:
-        release()
+        await _release(release)
         raise
     return release
 
@@ -191,20 +266,17 @@ def _failure_error(plan: Plan, failures: list[UpstreamFailure]) -> ApiError:
 
 
 async def _fail(
-    plan: Plan, failures: list[UpstreamFailure], started: float, attempt: Attempt | None
+    plan: Plan,
+    failures: list[UpstreamFailure],
+    settle: Settlement,
+    attempt: Attempt | None,
 ) -> ApiError:
     err = _failure_error(plan, failures)
-    await _shielded(
-        core.finalize,
-        plan,
+    await settle(
         status_="timeout" if err.status_code == 504 else "error",
         http_status=err.status_code,
         error_code=err.code,
-        tokens_in=0,
-        tokens_out=0,
-        estimated=False,
         attempt=attempt,
-        latency_ms=int((time.monotonic() - started) * 1000),
         fallback_used=len(failures) > 1,
     )
     return err
@@ -213,9 +285,10 @@ async def _fail(
 # ---------------------------------------------------------------- non-stream
 
 
-async def _run_plain(plan: Plan, req: dict[str, Any], release: Any) -> JSONResponse:
+async def _run_plain(plan: Plan, req: dict[str, Any], release: Any) -> SafeJSONResponse:
     s = get_settings()
     started = time.monotonic()
+    settle = Settlement(plan, started)
     deadline = started + s.llm_ep_timeout_seconds
     client = upstream.make_client()
     failures: list[UpstreamFailure] = []
@@ -239,9 +312,10 @@ async def _run_plain(plan: Plan, req: dict[str, Any], release: Any) -> JSONRespo
                 if not f.retryable or time.monotonic() >= deadline:
                     break
                 continue
-            cost = await _shielded(
-                core.finalize,
-                plan,
+            except Exception:  # noqa: BLE001 - an odd request or answer must still settle
+                failures.append(UpstreamFailure("bad_response", retryable=False))
+                break
+            cost = await settle(
                 status_="ok",
                 http_status=200,
                 error_code=None,
@@ -249,22 +323,29 @@ async def _run_plain(plan: Plan, req: dict[str, Any], release: Any) -> JSONRespo
                 tokens_out=res.output_tokens,
                 estimated=res.estimated,
                 attempt=attempt,
-                latency_ms=int((time.monotonic() - started) * 1000),
                 fallback_used=i > 0,
             )
-            return JSONResponse(res.body, headers=_hdr(plan, cost))
-        raise await _fail(plan, failures, started, attempt)
+            return SafeJSONResponse(res.body, headers=_hdr(plan, cost))
+        raise await _fail(plan, failures, settle, attempt)
+    except ApiError:
+        await settle(status_="error", http_status=500, error_code="llm_internal", attempt=attempt)
+        raise
     except asyncio.CancelledError:
-        await _shielded(
-            core.finalize, plan, status_="cancelled", http_status=499, error_code="cancelled",
-            tokens_in=0, tokens_out=0, estimated=False, attempt=attempt,
-            latency_ms=int((time.monotonic() - started) * 1000), fallback_used=len(failures) > 0,
+        await settle(
+            status_="cancelled", http_status=499, error_code="cancelled", attempt=attempt,
+            fallback_used=len(failures) > 0,
         )  # fmt: skip
+        raise
+    except Exception:
+        _log.exception("llm gateway call failed (request %s)", plan.request_id)
+        await settle(status_="error", http_status=500, error_code="llm_internal", attempt=attempt)
         raise
     finally:
         with anyio.CancelScope(shield=True):
-            await client.aclose()
-        release()
+            try:
+                await client.aclose()
+            finally:
+                await _release(release)
 
 
 # -------------------------------------------------------------------- stream
@@ -274,32 +355,120 @@ def _sse(obj: dict[str, Any]) -> bytes:
     return b"data: " + json.dumps(obj, ensure_ascii=False).encode() + b"\n\n"
 
 
+class StreamLease:
+    """Owns everything a stream holds (client, upstream response, slot, reservation).
+
+    ``close`` is idempotent and is reachable from three places, so nothing leaks
+    even if the response body generator never starts: the generator's own
+    ``finally``, the response's background task (runs when the response ends)
+    and a watchdog timer that fires past the stream cap.
+    """
+
+    def __init__(
+        self, plan: Plan, client: Any, release: Any, started: float, req: dict[str, Any]
+    ) -> None:
+        self.plan = plan
+        self.client = client
+        self.release = release
+        self.req = req
+        self.settle = Settlement(plan, started)
+        self.stream: upstream.OpenStream | None = None
+        self.attempt: Attempt | None = None
+        self.fallback_used = False
+        self.closed = False
+        self._timer: asyncio.TimerHandle | None = None
+        self._task: asyncio.Task[Any] | None = None
+
+    def arm_watchdog(self, seconds: float) -> None:
+        loop = asyncio.get_running_loop()
+        self._timer = loop.call_later(seconds, self._fire)
+
+    def _fire(self) -> None:
+        self._task = asyncio.ensure_future(self.close("timeout", 504, "llm_stream_failed"))
+
+    async def close(
+        self,
+        state: str,
+        http_status: int,
+        code: str | None,
+        usage: dict[str, Any] | None = None,
+        out_chars: int = 0,
+    ) -> tuple[int, int, bool]:
+        """Drop the connection, settle and free the slot.
+
+        Returns ``(tokens_in, tokens_out, estimated)``.
+        """
+        estimated = usage is None
+        if usage is not None:
+            tin = upstream.safe_int(usage.get("prompt_tokens"))
+            tout = upstream.safe_int(usage.get("completion_tokens"))
+        else:
+            tin = upstream.estimate_input_tokens(self.req)
+            tout = estimate_tokens("x" * out_chars) if out_chars else 0
+        if self.closed:
+            return tin, tout, estimated
+        self.closed = True
+        if self._timer is not None:
+            self._timer.cancel()
+        with anyio.CancelScope(shield=True):
+            try:
+                try:
+                    if self.stream is not None:
+                        await self.stream.aclose()
+                finally:
+                    await self.client.aclose()
+            except Exception:  # noqa: BLE001 - closing is best effort
+                _log.debug("llm stream close failed", exc_info=True)
+            finally:
+                try:
+                    await self.settle(
+                        status_=state, http_status=http_status, error_code=code,
+                        tokens_in=tin, tokens_out=tout, estimated=estimated,
+                        attempt=self.attempt, fallback_used=self.fallback_used,
+                    )  # fmt: skip
+                finally:
+                    await _release(self.release)
+        return tin, tout, estimated
+
+    async def abandon(self) -> None:
+        """The response ended without its body generator doing the cleanup."""
+        await self.close("cancelled", 499, "cancelled")
+
+
+def _stream_error(code: str) -> bytes:
+    return _sse(
+        {"error": {"message": "the provider stream failed", "type": "upstream_error", "code": code}}
+    )
+
+
 async def _stream_body(
-    plan: Plan,
-    stream: upstream.OpenStream,
-    attempt: Attempt,
-    fallback_used: bool,
-    wants_usage: bool,
-    started: float,
-    client: Any,
-    release: Any,
-    req: dict[str, Any],
+    lease: StreamLease, stream: upstream.OpenStream, wants_usage: bool
 ) -> AsyncIterator[bytes]:
+    plan, attempt = lease.plan, lease.attempt
     s = get_settings()
-    deadline = started + s.llm_ep_max_stream_seconds
+    deadline = lease.settle.started + s.llm_ep_max_stream_seconds
     usage: dict[str, Any] | None = None
     out_chars = 0
-    state = "ok"
-    http_status = 200
-    code: str | None = None
+    state, http_status, code = "ok", 200, None
+    chunks = stream.chunks().__aiter__()
     try:
-        async for chunk in stream.chunks():
+        while True:
+            # The deadline is wall-clock: keep-alives and pings that produce no chunk
+            # must not be able to hold the connection past it.
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise UpstreamFailure("timeout")
+            try:
+                async with asyncio.timeout(remaining):
+                    chunk = await chunks.__anext__()
+            except StopAsyncIteration:
+                break
+            except TimeoutError:
+                raise UpstreamFailure("timeout") from None
             if isinstance(chunk.get("usage"), dict):
                 usage = chunk["usage"]
-                tin, tout = (
-                    int(usage.get("prompt_tokens") or 0),
-                    int(usage.get("completion_tokens") or 0),
-                )
+                tin = upstream.safe_int(usage.get("prompt_tokens"))
+                tout = upstream.safe_int(usage.get("completion_tokens"))
                 usage["cost_usd"] = micro_to_usd(plan.cost_for(attempt, tin, tout))
                 if not chunk.get("choices"):
                     if wants_usage:
@@ -308,59 +477,22 @@ async def _stream_body(
                 if not wants_usage:
                     chunk.pop("usage", None)
             for c in chunk.get("choices") or []:
-                piece = (c.get("delta") or {}).get("content")
+                piece = (c.get("delta") or {}).get("content") if isinstance(c, dict) else None
                 if isinstance(piece, str):
                     out_chars += len(piece)
             yield _sse(chunk)
-            if time.monotonic() > deadline:
-                raise UpstreamFailure("timeout")
     except UpstreamFailure as f:
         state, http_status = ("timeout", 504) if f.reason == "timeout" else ("error", 502)
         code = "llm_stream_failed"
-        yield _sse(
-            {
-                "error": {
-                    "message": "the provider stream failed",
-                    "type": "upstream_error",
-                    "code": code,
-                }
-            }
-        )
+        yield _stream_error(code)
     except (asyncio.CancelledError, GeneratorExit):
         state, http_status, code = "cancelled", 499, "cancelled"
         raise
     except Exception:  # noqa: BLE001 - never leak provider text
         state, http_status, code = "error", 502, "llm_stream_failed"
-        yield _sse(
-            {
-                "error": {
-                    "message": "the provider stream failed",
-                    "type": "upstream_error",
-                    "code": code,
-                }
-            }
-        )
+        yield _stream_error(code)
     finally:
-        with anyio.CancelScope(shield=True):
-            await stream.aclose()
-            await client.aclose()
-            estimated = usage is None
-            if usage is not None:
-                tin, tout = (
-                    int(usage.get("prompt_tokens") or 0),
-                    int(usage.get("completion_tokens") or 0),
-                )
-            else:
-                tin, tout = (
-                    upstream.estimate_input_tokens(req),
-                    (estimate_tokens("x" * out_chars) if out_chars else 0),
-                )
-            await run_in_threadpool(
-                core.finalize, plan, status_=state, http_status=http_status, error_code=code,
-                tokens_in=tin, tokens_out=tout, estimated=estimated, attempt=attempt,
-                latency_ms=int((time.monotonic() - started) * 1000), fallback_used=fallback_used,
-            )  # fmt: skip
-            release()
+        tin, tout, _est = await lease.close(state, http_status, code, usage, out_chars)
     if state == "ok":
         if usage is None and wants_usage:
             yield _sse(
@@ -385,6 +517,7 @@ async def _run_stream(
     s = get_settings()
     started = time.monotonic()
     client = upstream.make_client()
+    lease = StreamLease(plan, client, release, started, req)
     failures: list[UpstreamFailure] = []
     attempt: Attempt | None = None
     try:
@@ -399,16 +532,27 @@ async def _run_stream(
                 if not f.retryable:
                     break
                 continue
-            body = _stream_body(
-                plan, stream, attempt, i > 0, wants_usage, started, client, release, req
-            )
+            lease.stream, lease.attempt, lease.fallback_used = stream, attempt, i > 0
+            lease.arm_watchdog(s.llm_ep_max_stream_seconds + WATCHDOG_GRACE)
             headers = {**_hdr(plan), "cache-control": "no-cache", "x-accel-buffering": "no"}
-            return StreamingResponse(body, media_type="text/event-stream", headers=headers)
-        raise await _fail(plan, failures, started, attempt)
-    except BaseException:
+            return StreamingResponse(
+                _stream_body(lease, stream, wants_usage),
+                media_type="text/event-stream",
+                headers=headers,
+                background=BackgroundTask(lease.abandon),
+            )
+        raise await _fail(plan, failures, lease.settle, attempt)
+    except BaseException as exc:
+        if isinstance(exc, asyncio.CancelledError):
+            await lease.settle(status_="cancelled", http_status=499, error_code="cancelled")
+        elif not isinstance(exc, ApiError):
+            _log.exception("llm gateway stream failed (request %s)", plan.request_id)
+            await lease.settle(status_="error", http_status=500, error_code="llm_internal")
         with anyio.CancelScope(shield=True):
-            await client.aclose()
-        release()
+            try:
+                await client.aclose()
+            finally:
+                await _release(release)
         raise
 
 

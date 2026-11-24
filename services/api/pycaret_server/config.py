@@ -515,9 +515,11 @@ class Settings(BaseSettings):
     # TCP ports a provider URL may use on a hosted server (self-hosted private
     # egress and allow-listed hosts are exempt). Comma separated.
     llm_ep_allowed_ports: str = "443,80"
-    # Usage rows: raw days kept (then rolled up per day), rollup days kept.
-    llm_ep_usage_raw_days: int = Field(30, ge=1, le=366)
-    llm_ep_usage_rollup_days: int = Field(400, ge=1)
+    # Usage rows older than this many days are deleted by the maintenance job.
+    llm_ep_usage_retention_days: int = Field(90, ge=1, le=3650)
+    # Per-IP and per-workspace limits of the "test connection" probe (per 5 minutes).
+    llm_ep_test_per_ip: int = Field(30, ge=1)
+    llm_ep_test_per_workspace: int = Field(30, ge=1)
     # Hard ceilings an endpoint may be configured with.
     llm_ep_max_output_tokens: int = Field(32_000, ge=1)
     # Hosted free plan caps: endpoints, monthly budget (USD), output tokens, calls/min.
