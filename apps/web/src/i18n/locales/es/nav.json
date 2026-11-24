@@ -60,6 +60,7 @@
     "projects": "Proyectos",
     "overview": "Resumen",
     "data": "Datos",
+    "notebook": "Notebook",
     "pipelines": "Pipelines",
     "runs": "Ejecuciones",
     "models": "Modelos",
