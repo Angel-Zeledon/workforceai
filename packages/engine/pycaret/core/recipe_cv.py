@@ -37,12 +37,15 @@ MODEL_STEP = "model"
 
 #: Transformed fold frames kept in memory per experiment.
 MAX_CACHE_BYTES = 256 * 1024 * 1024
+#: Budget of a cache recreated inside a worker process. With ``n_jobs=-1`` every
+#: loky worker holds one, so the sum stays bounded.
+WORKER_CACHE_BYTES = 48 * 1024 * 1024
 
 
 # ------------------------------------------------------------------- cache
 
 _LIVE: weakref.WeakValueDictionary[str, FoldCache] = weakref.WeakValueDictionary()
-# Caches recreated in a worker process, kept between its tasks (most recent two).
+# Caches recreated in a worker process, kept between its tasks (the most recent one).
 _RECREATED: OrderedDict[str, FoldCache] = OrderedDict()
 _LOCK = threading.Lock()
 
@@ -51,9 +54,9 @@ def _cache_for(token: str) -> FoldCache:
     with _LOCK:
         cache = _LIVE.get(token)
         if cache is None:
-            cache = FoldCache(token=token)
+            cache = FoldCache(token=token, max_bytes=WORKER_CACHE_BYTES)
             _RECREATED[token] = cache
-            while len(_RECREATED) > 2:
+            while len(_RECREATED) > 1:
                 _RECREATED.popitem(last=False)
         return cache
 

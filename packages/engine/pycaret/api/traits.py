@@ -53,9 +53,8 @@ _MARGIN_MODULES = ("sklearn.svm",)
 _GRADIENT_MODULES = ("sklearn.neural_network", "pycaret.deep")
 _REGULARISED_MODULES = ("sklearn.linear_model",)
 _SCALE_FREE_MODULES = ("sklearn.naive_bayes", "sklearn.dummy", "sklearn.discriminant_analysis")
-_NON_NEGATIVE_CLASSES = frozenset(
-    {"MultinomialNB", "ComplementNB", "CategoricalNB", "PoissonRegressor", "GammaRegressor"}
-)
+# Poisson / Gamma regression need a non-negative *target*, not non-negative features.
+_NON_NEGATIVE_CLASSES = frozenset({"MultinomialNB", "ComplementNB", "CategoricalNB"})
 
 # (task, id) overrides, and ids that are scale free whatever their module.
 _OVERRIDES: dict[tuple[TaskType, str], AlgorithmTraits] = {

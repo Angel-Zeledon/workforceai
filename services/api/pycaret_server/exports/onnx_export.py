@@ -83,6 +83,72 @@ def _without_auto_impute(model: Any) -> Any:
     return model if len(kept) == len(steps) else Pipeline(kept)
 
 
+_RECIPE_CONVERTERS_DONE = False
+
+
+def _register_recipe_converters() -> None:
+    """Teach skl2onnx the engine's automatic recipe stages (scale / shift).
+
+    ``AutoScaler`` is a per-column affine map and ``NonNegativeShift`` an
+    affine map followed by a clip at zero, so each becomes a few ONNX nodes
+    over the concatenated float input (columns in ``feature_names_in_`` order).
+    """
+    global _RECIPE_CONVERTERS_DONE
+    if _RECIPE_CONVERTERS_DONE:
+        return
+    import numpy as np
+    from onnx import TensorProto
+    from pycaret.steps.recipes import AutoScaler, NonNegativeShift
+    from skl2onnx import update_registered_converter
+    from skl2onnx.common.data_types import FloatTensorType
+
+    def shape_calculator(operator: Any) -> None:
+        n = operator.inputs[0].get_first_dimension()
+        width = len(operator.raw_operator.feature_names_in_)
+        operator.outputs[0].type = FloatTensorType([n, width])
+
+    def _vectors(op: Any) -> tuple[Any, Any]:
+        names = list(op.feature_names_in_)
+        mul = np.ones(len(names), dtype=np.float32)
+        add = np.zeros(len(names), dtype=np.float32)
+        if isinstance(op, AutoScaler):
+            for i, c in enumerate(names):
+                if c in op.stats_:
+                    mean, std = op.stats_[c]
+                    mul[i] = 1.0 / std
+                    add[i] = -mean / std
+        else:
+            for i, c in enumerate(names):
+                add[i] = -float(op.shifts_.get(c, 0.0))
+        return mul, add
+
+    def converter(scope: Any, operator: Any, container: Any) -> None:
+        op = operator.raw_operator
+        mul, add = _vectors(op)
+        x = operator.inputs[0].full_name
+        out = operator.outputs[0].full_name
+        mul_name = scope.get_unique_variable_name("recipe_mul")
+        add_name = scope.get_unique_variable_name("recipe_add")
+        container.add_initializer(mul_name, TensorProto.FLOAT, list(mul.shape), mul.tolist())
+        container.add_initializer(add_name, TensorProto.FLOAT, list(add.shape), add.tolist())
+        scaled = scope.get_unique_variable_name("recipe_scaled")
+        container.add_node("Mul", [x, mul_name], scaled, name=scope.get_unique_operator_name("Mul"))
+        if isinstance(op, NonNegativeShift):
+            shifted = scope.get_unique_variable_name("recipe_shifted")
+            container.add_node(
+                "Add", [scaled, add_name], shifted, name=scope.get_unique_operator_name("Add")
+            )
+            container.add_node("Relu", [shifted], out, name=scope.get_unique_operator_name("Relu"))
+        else:
+            container.add_node(
+                "Add", [scaled, add_name], out, name=scope.get_unique_operator_name("Add")
+            )
+
+    for cls in (AutoScaler, NonNegativeShift):
+        update_registered_converter(cls, f"Pycaret{cls.__name__}", shape_calculator, converter)
+    _RECIPE_CONVERTERS_DONE = True
+
+
 def _check_known_incompatible(model: Any) -> None:
     est = _final_estimator(model)
     module = type(est).__module__.split(".")[0]
@@ -124,6 +190,7 @@ def render(ctx: ExportContext) -> bytes:
         )
         initial_types.append((col["name"], tensor_type))
 
+    _register_recipe_converters()
     pipeline = _without_auto_impute(ctx.pipeline)
     est = _final_estimator(pipeline)
     options = {id(est): {"zipmap": False}} if hasattr(est, "predict_proba") else None

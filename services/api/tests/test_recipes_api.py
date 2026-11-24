@@ -369,3 +369,192 @@ def test_a_tuned_trial_keeps_its_recipe(client) -> None:
     import pandas as pd
 
     assert len(pipeline.predict(pd.DataFrame(_iris_rows()))) == 12
+
+# ------------------------------------------------------- review fixes
+
+
+def test_same_algorithm_twice_keeps_one_artifact_each(client) -> None:
+    import io
+    import zipfile
+
+    import pandas as pd
+
+    headers, pid = _project(client)
+    models = [_entry("knn", {"mode": "base"}), _entry("knn", {"mode": "auto"})]
+    spec = _spec(client, headers, pid, {"models": models})
+    run_id = client.post(
+        f"/api/v1/pipeline-specs/{spec['id']}/execute",
+        json={"sklearn_dataset": "iris"},
+        headers=headers,
+    ).json()["id"]
+    _wait_run(client, headers, run_id)
+    items = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
+    by_name = {t["name"]: t for t in items}
+    base, auto = by_name["knn"], by_name["knn@auto"]
+
+    from pycaret_server.db import Trial, get_session
+
+    s = get_session()
+    try:
+        rows = {n: s.get(Trial, by_name[n]["id"]) for n in ("knn", "knn@auto")}
+        paths = {n: r.stored_path for n, r in rows.items()}
+        hashes = {n: r.sha256 for n, r in rows.items()}
+    finally:
+        s.close()
+    assert paths["knn"] != paths["knn@auto"]
+    assert hashes["knn"] != hashes["knn@auto"]
+
+    # Each stored pipeline is its own: the auto one carries the scaling stage.
+    def step_types(trial_id: str) -> list[str]:
+        model = _load(trial_id)
+        return [type(step).__name__ for _name, step in getattr(model, "steps", [])]
+
+    assert "AutoScaler" in step_types(auto["id"])
+    assert "AutoScaler" not in step_types(base["id"])
+    raw = pd.DataFrame(_iris_rows())
+    for t in (base, auto):
+        assert len(_load(t["id"]).predict(raw)) == len(raw)
+
+    # The detail carries the recipe, and the download names use the trial name.
+    detail = client.get(f"/api/v1/runs/{run_id}/trials/{auto['id']}", headers=headers).json()
+    assert detail["recipe"]["mode"] == "auto"
+    dl = client.get(f"/api/v1/runs/{run_id}/models/download", headers=headers)
+    assert dl.status_code == 200, dl.text
+    names = zipfile.ZipFile(io.BytesIO(dl.content)).namelist()
+    assert any(n.endswith("_knn_auto.pkl") for n in names), names
+    assert any(n.endswith("_knn.pkl") for n in names), names
+
+
+def test_a_scheduled_retrain_keeps_the_recipe(client) -> None:
+    from types import SimpleNamespace
+
+    headers, pid = _project(client)
+    spec = _spec(client, headers, pid, {"models": [_entry("knn", {"mode": "auto"})]})
+    run_id = client.post(
+        f"/api/v1/pipeline-specs/{spec['id']}/execute",
+        json={"sklearn_dataset": "iris"},
+        headers=headers,
+    ).json()["id"]
+    _wait_run(client, headers, run_id)
+    items = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
+    src = next(t for t in items if t["name"] == "knn@auto")
+
+    from pycaret_server.db import Run, get_session
+    from pycaret_server.worker import _handle_retrain
+
+    s = get_session()
+    try:
+        _handle_retrain(SimpleNamespace(payload={"trial_id": src["id"]}), s)
+        new_id = next(r.id for r in s.query(Run).all() if r.id != run_id)
+    finally:
+        s.close()
+    _wait_run(client, headers, new_id)
+    again = client.get(f"/api/v1/runs/{new_id}/trials", headers=headers).json()["items"]
+    trial = next(t for t in again if t["name"] == "knn@auto")
+    assert trial["recipe"]["mode"] == "auto"
+    assert [st["type"] for st in trial["recipe"]["steps"]] == ["_auto_scale"]
+
+
+def test_trial_entries_are_refused_on_the_public_run_endpoint(client) -> None:
+    headers, pid = _project(client)
+    spec = _spec(client, headers, pid, {"models": [_entry("knn")]})
+    entries = [{"id": "knn", "recipe": {"mode": "auto"}, "params": {"evil": 1}}]  # no key either
+    r = client.post(
+        f"/api/v1/experiments/{spec['experiment_id']}/runs",
+        json={
+            "plan": "compare",
+            "sklearn_dataset": "iris",
+            "plan_params": {"trial_entries": entries},
+        },
+        headers=headers,
+    )
+    assert r.status_code == 422, r.text
+    assert r.json()["code"] == "run_param_not_allowed"
+    assert r.json()["params"]["name"] == "trial_entries"
+
+
+def test_a_replay_without_its_spec_is_refused_not_trained_on_base(client) -> None:
+    from pycaret_server.api.schemas import RunCreate
+    from pycaret_server.db import Experiment, get_session
+    from pycaret_server.errors import ApiError
+    from pycaret_server.runs.dispatch import dispatch_run
+
+    headers, pid = _project(client)
+    spec = _spec(client, headers, pid, {"models": [_entry("knn")]})
+    s = get_session()
+    try:
+        exp = s.get(Experiment, spec["experiment_id"])
+        body = RunCreate(
+            plan="compare",
+            sklearn_dataset="iris",
+            plan_params={
+                "trial_entries": [{"key": "knn@auto", "id": "knn", "recipe": {"mode": "auto"}}]
+            },
+        )
+        with pytest.raises(ApiError) as caught:
+            dispatch_run(s, exp, body, user_id=exp.created_by)
+        assert caught.value.code == "run_param_not_allowed"
+    finally:
+        s.close()
+
+
+def test_variant_ids_and_sizes_are_checked(client) -> None:
+    headers, pid = _project(client)
+    for reserved in ("auto", "base", "AUTO"):
+        r = client.post(
+            f"/api/v1/projects/{pid}/pipeline-specs",
+            json={
+                "name": f"x{reserved}",
+                "task": "classification",
+                "target_column": "target",
+                "recipe_variants": [{"id": reserved, "name": "n", "steps": []}],
+            },
+            headers=headers,
+        )
+        assert r.status_code == 422, r.text
+        assert r.json()["code"] == "recipe_variant_id_reserved"
+
+    too_many = [{**_robust([IRIS[0]]), "id": f"s{i}"} for i in range(41)]
+    r = client.post(
+        f"/api/v1/projects/{pid}/pipeline-specs",
+        json={
+            "name": "big",
+            "task": "classification",
+            "target_column": "target",
+            "recipe_variants": [{"id": "v1", "name": "n", "steps": too_many}],
+        },
+        headers=headers,
+    )
+    assert r.status_code == 422, r.text
+    assert r.json()["code"] == "recipe_variant_too_many_steps"
+
+    # An unhashable variant_id is a coded 422, not a 500.
+    for bad in (["v1"], {"a": 1}, 3):
+        r = client.post(
+            f"/api/v1/projects/{pid}/pipeline-specs",
+            json={
+                "name": "badref",
+                "task": "classification",
+                "target_column": "target",
+                "model_selection": {
+                    "models": [_entry("knn", {"mode": "custom", "variant_id": bad})]
+                },
+                "recipe_variants": [{"id": "v1", "name": "n", "steps": []}],
+            },
+            headers=headers,
+        )
+        assert r.status_code == 422, r.text
+        assert r.json()["code"] == "recipe_variant_not_found"
+
+
+def test_variants_can_be_cleared_with_an_empty_list(client) -> None:
+    headers, pid = _project(client)
+    variants = [{"id": "v1", "name": "Robust", "steps": [_robust(IRIS[:2])]}]
+    spec = _spec(client, headers, pid, {"models": [_entry("knn")]}, variants=variants)
+    r = client.patch(
+        f"/api/v1/pipeline-specs/{spec['id']}",
+        json={"model_selection": {"models": [_entry("knn")]}, "recipe_variants": []},
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["recipe_variants"] == []

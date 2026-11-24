@@ -1584,6 +1584,8 @@ export interface PipelineSpecUpdate {
   expect_latest?: boolean;
   steps?: PipelineSpecStep[] | null;
   model_selection?: ModelSelection | null;
+  /** Replaces the saved variants (`[]` removes them); omitted keeps them. */
+  recipe_variants?: RecipeVariant[] | null;
 }
 
 /** `GET/POST /pipeline-specs/...` response shape. Note: task/target live

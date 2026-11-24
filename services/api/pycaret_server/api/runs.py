@@ -612,6 +612,7 @@ def get_trial(
         "is_baseline": bool(t.is_baseline),
         "fitted_pipeline_id": t.fitted_pipeline_id,
         "params": dict(params),
+        "recipe": _trial_recipe(t),
         "pipeline_steps": pipeline_steps,
         "pipeline_tree": pipeline_tree,
         "available_plots": available_plots,

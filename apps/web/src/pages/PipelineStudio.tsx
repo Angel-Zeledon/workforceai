@@ -789,6 +789,9 @@ export function PipelineStudio() {
         expect_latest: !opts?.force,
         steps: savedSteps,
         model_selection: savedSelection,
+        // Always explicit: without it the server keeps the saved variants, so
+        // removing the last one would never stick.
+        recipe_variants: savedSelection.recipe_variants ?? [],
       }),
     onSuccess: (updated) => {
       keepDrafts.current = true;
