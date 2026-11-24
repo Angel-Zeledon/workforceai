@@ -171,8 +171,8 @@ describe('NotebookEditor', () => {
   });
 
   it('autosaves on a timer', async () => {
-    await ready();
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    await ready();
     h.client.exportNotebook.mockResolvedValue('{"cells":[7],"nbformat":4}');
     h.saveContent.mockResolvedValue({ sha256: 'sha-2', last_modified_at: null });
     await act(async () => {
