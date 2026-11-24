@@ -6,6 +6,11 @@
     "disabledExtensions": [
       "@jupyterlab/extensionmanager-extension",
       "@jupyterlab/help-extension"
-    ]
+    ],
+    "litePluginSettings": {
+      "@jupyterlite/pyodide-kernel-extension:kernel": {
+        "disablePyPIFallback": true
+      }
+    }
   }
 }

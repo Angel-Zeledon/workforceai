@@ -26,7 +26,8 @@ ARG JUPYTERLITE_CORE_VERSION=0.5.1
 ARG JUPYTERLITE_PYODIDE_KERNEL_VERSION=0.5.2
 ARG PYODIDE_VERSION=0.27.2
 # Packages the notebooks need; their dependencies are added automatically.
-ARG NOTEBOOK_PYODIDE_PACKAGES="numpy pandas scikit-learn matplotlib scipy micropip packaging pyodide-http ssl openssl sqlite3 joblib threadpoolctl"
+# ipython and jedi are for the kernel itself: without them it never starts.
+ARG NOTEBOOK_PYODIDE_PACKAGES="numpy pandas scikit-learn matplotlib scipy micropip packaging pyodide-http ssl openssl sqlite3 joblib threadpoolctl ipython jedi"
 # Fail the build when the served site grows past this (MB).
 ARG NOTEBOOK_MAX_SITE_MB=190
 
@@ -38,6 +39,11 @@ WORKDIR /lite
 RUN pip install --no-cache-dir \
       "jupyterlite-core==${JUPYTERLITE_CORE_VERSION}" \
       "jupyterlite-pyodide-kernel==${JUPYTERLITE_PYODIDE_KERNEL_VERSION}"
+
+# `comm` is the one kernel requirement that is not in Pyodide; bundled so the
+# kernel starts without asking any package index.
+ARG COMM_VERSION=0.2.2
+RUN pip download --no-cache-dir --no-deps --only-binary :all: -d /lite-wheels "comm==${COMM_VERSION}"
 
 # Pyodide release tarball, checked against the digest the operator pins (set
 # PYODIDE_SHA256 when bumping; the release publishes no digest, so this one was
@@ -52,6 +58,7 @@ RUN jupyter lite build \
       --lite-dir /lite \
       --output-dir /lite/_output \
       --pyodide /tmp/pyodide.tar.bz2 \
+      --piplite-wheels "$(ls /lite-wheels/comm-*.whl)" \
     && rm /tmp/pyodide.tar.bz2 \
     && find /lite/_output -name "*.map" -delete
 

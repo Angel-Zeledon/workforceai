@@ -94,6 +94,12 @@ export function createHostBridge(opts) {
         content: nb,
       });
       await runCommand('docmanager:open', { path: req.path });
+      // One notebook, no Launcher tab. Cosmetic: never fail a load over it.
+      try {
+        await runCommand('application:close-other-tabs');
+      } catch {
+        /* this JupyterLab has no such command */
+      }
       return {};
     },
 
