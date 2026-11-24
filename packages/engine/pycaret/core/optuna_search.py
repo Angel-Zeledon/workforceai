@@ -107,8 +107,12 @@ def run_optuna_search(
     seed: int | None,
     n_jobs: int | None,
     fit_kwargs: dict | None = None,
+    param_prefix: str = "",
 ) -> OptunaSearch:
     """TPE search over ``space``: at most ``n_trials`` candidates within ``timeout`` s.
+
+    ``param_prefix`` goes before every parameter when it is set on ``estimator``
+    (a pipeline's model step); the study and the history keep the plain names.
 
     Each candidate is a clone of ``estimator`` with the sampled params, scored by
     ``cross_validate`` (higher is better: sklearn scorers are signed that way).
@@ -151,7 +155,9 @@ def run_optuna_search(
             mean: float | None = None
             std: float | None = None
             try:
-                model = clone(estimator).set_params(**params)
+                model = clone(estimator).set_params(
+                    **{f"{param_prefix}{k}": v for k, v in params.items()}
+                )
                 scores = cross_validate(
                     model,
                     X,
@@ -189,7 +195,9 @@ def run_optuna_search(
     if not completed:
         raise RuntimeError("optuna search failed: no candidate produced a finite CV score")
     best_params = {k: _plain(v) for k, v in study.best_params.items()}
-    best_estimator = clone(estimator).set_params(**best_params)
+    best_estimator = clone(estimator).set_params(
+        **{f"{param_prefix}{k}": v for k, v in best_params.items()}
+    )
     best_estimator.fit(X, y, **(fit_kwargs or {}))
 
     cv_results = {

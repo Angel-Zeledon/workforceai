@@ -19,6 +19,7 @@ from pycaret.core.results import (
     BlendResult,
     CalibrateResult,
     CompareResult,
+    CreateResult,
     EnsembleResult,
     FinalizeResult,
     StackResult,
@@ -619,7 +620,8 @@ class SupervisedExperiment(Experiment):
             require_optuna()  # fail before any work when the extra is missing
         t0 = time.perf_counter()
 
-        # ---- resolve estimator → (bare model, model_id)
+        # ---- resolve estimator → (bare model, model_id) and the recipe before it
+        recipe = self._recipe_of(estimator)
         if isinstance(estimator, SkPipeline):
             model_id, bare_model = estimator.steps[-1]
         elif isinstance(estimator, str):
@@ -675,14 +677,14 @@ class SupervisedExperiment(Experiment):
                 )
         if not search_space:
             # No tuning possible — fall through to a plain CV fit.
-            tuned = self.create_model(
+            tuned = self._create_combined(
                 bare_model,
                 fold=fold,
                 groups=groups,
-                cross_validation=True,
                 fit_kwargs=fit_kwargs,
                 round=round,
-                verbose=verbose,
+                recipe=recipe,
+                step_name=model_id,
             )
             self.logger.log(
                 EventKind.MODEL_TUNED,
@@ -703,17 +705,23 @@ class SupervisedExperiment(Experiment):
         else:
             scoring = self._REG_OPTIMIZE_SKLEARN.get(optimize or "R2", "r2")
 
-        # ---- pull transformed train data + CV generator from fit-time snapshot
-        X_train = self._fit_state["X_train_transformed"]
+        # ---- raw training rows + CV generator. The recipe is refitted on each
+        # fold's training rows; the cache keeps that to one fit per fold.
+        from pycaret.core.recipe_cv import MODEL_STEP, strip_prefix, with_model
+
+        X_train = self._fit_state["X_train"]
         y_train = self._fit_state["y_train_transformed"]
         cv = self._resolve_cv(fold, groups)
+        candidate = recipe.member(deepcopy(bare_model), self._training_cache())
+        prefix = f"{MODEL_STEP}__"
+        search_fit_kwargs = {f"{prefix}{k}": v for k, v in fit_kwargs.items()}
 
         # ---- run the search
         if use_optuna:
             from pycaret.core.optuna_search import run_optuna_search
 
             search = run_optuna_search(
-                bare_model,
+                candidate,
                 search_space,
                 X_train,
                 y_train,
@@ -723,12 +731,13 @@ class SupervisedExperiment(Experiment):
                 timeout=timeout,
                 seed=self.session_id,
                 n_jobs=self.n_jobs,
-                fit_kwargs=fit_kwargs,
+                fit_kwargs=search_fit_kwargs,
+                param_prefix=prefix,
             )
         elif grid:
             search = GridSearchCV(
-                estimator=deepcopy(bare_model),
-                param_grid=search_space,
+                estimator=candidate,
+                param_grid={f"{prefix}{k}": v for k, v in search_space.items()},
                 cv=cv,
                 scoring=scoring,
                 n_jobs=self.n_jobs,
@@ -737,8 +746,8 @@ class SupervisedExperiment(Experiment):
             )
         else:
             search = RandomizedSearchCV(
-                estimator=deepcopy(bare_model),
-                param_distributions=search_space,
+                estimator=candidate,
+                param_distributions={f"{prefix}{k}": v for k, v in search_space.items()},
                 n_iter=n_iter,
                 cv=cv,
                 scoring=scoring,
@@ -748,25 +757,27 @@ class SupervisedExperiment(Experiment):
                 error_score=0.0,
             )
         if not use_optuna:
-            search.fit(X_train, y_train, **fit_kwargs)
-        best_params = _plain_params(search.best_params_)
+            search.fit(X_train, y_train, **search_fit_kwargs)
+        best_params = _plain_params(strip_prefix(search.best_params_, prefix))
 
-        # ---- assemble the tuned Pipeline
-        tuned_pipeline = deepcopy(self.preprocess_pipeline)
-        tuned_pipeline.steps.append((model_id, search.best_estimator_))
+        # ---- assemble the tuned Pipeline from the recipe its model was fitted on
+        best_member = search.best_estimator_
+        best_model = best_member.steps[-1][1]
+        tuned_pipeline = with_model(deepcopy(best_member.steps[0][1].fitted_), model_id, best_model)
+        search.best_estimator_ = tuned_pipeline
 
         # ---- cv_results_ DataFrame + per-fold metrics (re-uses session-24 helper)
         try:
             cv_results_df = _pd.DataFrame(search.cv_results_)
+            cv_results_df.columns = [
+                c.replace(f"param_{prefix}", "param_", 1) for c in cv_results_df.columns
+            ]
+            cv_results_df["params"] = [strip_prefix(p, prefix) for p in cv_results_df["params"]]
         except Exception:
             cv_results_df = None
         try:
             metrics_df = self._cross_validate_supervised(
-                model=search.best_estimator_,
-                X=X_train,
-                y=y_train,
-                cv=cv,
-                round_=round,
+                model=best_model, X=X_train, y=y_train, cv=cv, round_=round, recipe=recipe
             )
         except Exception:
             metrics_df = None
@@ -844,13 +855,42 @@ class SupervisedExperiment(Experiment):
             return self._resolve_supervised_estimator(estimator, {})
         return estimator, type(estimator).__name__
 
-    def _wrap_in_pipeline(self, model: Any, name: str) -> Any:
-        """Build the canonical Pipeline shape: preprocessing + (name, model)."""
+    def _create_combined(
+        self,
+        model: Any,
+        *,
+        fold: Any | None,
+        groups: Any | None,
+        fit_kwargs: dict | None,
+        round: int,
+        step_name: str,
+        recipe: Any | None = None,
+        raw: bool = False,
+    ) -> CreateResult:
+        """Cross-validate and train a model built by another verb."""
+        return self._create_model_supervised_native(
+            model,
+            fold=fold,
+            cross_validation=True,
+            groups=groups,
+            fit_kwargs=fit_kwargs or {},
+            round=round,
+            verbose=False,
+            estimator_kwargs={},
+            recipe=recipe,
+            raw=raw,
+            step_name=step_name,
+        )
+
+    def _members(self, estimators: list[Any]) -> list[tuple[str, Any, Any]]:
+        """``(unique name, bare model, recipe)`` per estimator of a combination."""
         from copy import deepcopy
 
-        pipeline = deepcopy(self.preprocess_pipeline)
-        pipeline.steps.append((name, model))
-        return pipeline
+        out = []
+        for i, est in enumerate(estimators):
+            bare, mid = self._unwrap_estimator(est)
+            out.append((f"{mid}_{i}", deepcopy(bare), self._recipe_of(est)))
+        return out
 
     def ensemble_model(
         self,
@@ -933,18 +973,17 @@ class SupervisedExperiment(Experiment):
         else:
             raise ValueError(f"method must be 'Bagging' or 'Boosting', got {method!r}")
 
-        # Train via create_model so we get CV metrics + a Pipeline.
-        created = self.create_model(
+        # Train via create_model so we get CV metrics + a Pipeline: the source's
+        # recipe first, refitted in each fold, then the bagged / boosted model.
+        created = self._create_combined(
             meta,
             fold=fold,
             groups=groups,
-            cross_validation=True,
-            fit_kwargs=fit_kwargs or {},
+            fit_kwargs=fit_kwargs,
             round=round,
-            verbose=False,
+            recipe=self._recipe_of(estimator),
+            step_name=wrapped_name,
         )
-        # Replace the auto-named pipeline step with our descriptive name.
-        created.pipeline.steps[-1] = (wrapped_name, created.pipeline.steps[-1][1])
 
         self.logger.log(
             EventKind.MODEL_ENSEMBLED,
@@ -983,14 +1022,13 @@ class SupervisedExperiment(Experiment):
                 verbose=verbose,
             )
 
-        from copy import deepcopy
-
         t0 = time.perf_counter()
-        unwrapped: list[tuple[str, Any]] = []
-        for i, est in enumerate(estimators):
-            bare, mid = self._unwrap_estimator(est)
-            # Voting estimator names must be unique strings.
-            unwrapped.append((f"{mid}_{i}", deepcopy(bare)))
+        members = self._members(estimators)
+        # Members that share one recipe get one shared preprocessing; otherwise
+        # every member takes raw rows and applies its own.
+        shared = len({r.key for _n, _m, r in members}) == 1
+        cache = self._training_cache()
+        unwrapped = [(n, m if shared else r.member(m, cache)) for n, m, r in members]
 
         self.logger.log(
             EventKind.MODEL_BLEND_STARTED,
@@ -1003,7 +1041,7 @@ class SupervisedExperiment(Experiment):
             voting = method
             if voting == "auto":
                 voting = (
-                    "soft" if all(hasattr(m, "predict_proba") for _, m in unwrapped) else "hard"
+                    "soft" if all(hasattr(m, "predict_proba") for _, m, _r in members) else "hard"
                 )
             meta = VotingClassifier(
                 estimators=unwrapped,
@@ -1016,16 +1054,16 @@ class SupervisedExperiment(Experiment):
 
             meta = VotingRegressor(estimators=unwrapped, weights=weights, n_jobs=self.n_jobs)
 
-        created = self.create_model(
+        created = self._create_combined(
             meta,
             fold=fold,
             groups=groups,
-            cross_validation=True,
-            fit_kwargs=fit_kwargs or {},
+            fit_kwargs=fit_kwargs,
             round=round,
-            verbose=False,
+            recipe=members[0][2] if shared else None,
+            raw=not shared,
+            step_name="Voting",
         )
-        created.pipeline.steps[-1] = ("Voting", created.pipeline.steps[-1][1])
         self.logger.log(
             EventKind.MODEL_BLENDED,
             duration_ms=(time.perf_counter() - t0) * 1000,
@@ -1065,10 +1103,10 @@ class SupervisedExperiment(Experiment):
         from copy import deepcopy
 
         t0 = time.perf_counter()
-        unwrapped: list[tuple[str, Any]] = []
-        for i, est in enumerate(estimators):
-            bare, mid = self._unwrap_estimator(est)
-            unwrapped.append((f"{mid}_{i}", deepcopy(bare)))
+        # Members take raw rows, so the inner folds that feed the meta-learner
+        # refit the recipe too.
+        cache = self._training_cache()
+        unwrapped = [(n, r.member(m, cache)) for n, m, r in self._members(estimators)]
 
         if meta_model is not None:
             meta_bare, meta_id = self._unwrap_estimator(meta_model)
@@ -1109,18 +1147,14 @@ class SupervisedExperiment(Experiment):
                 n_jobs=self.n_jobs,
             )
 
-        created = self.create_model(
+        created = self._create_combined(
             meta,
             fold=fold,
             groups=groups,
-            cross_validation=True,
-            fit_kwargs=fit_kwargs or {},
+            fit_kwargs=fit_kwargs,
             round=round,
-            verbose=False,
-        )
-        created.pipeline.steps[-1] = (
-            f"Stacking[{meta_id}]",
-            created.pipeline.steps[-1][1],
+            raw=True,
+            step_name=f"Stacking[{meta_id}]",
         )
         self.logger.log(
             EventKind.MODEL_STACKED,
@@ -1169,8 +1203,10 @@ class SupervisedExperiment(Experiment):
             payload={"estimator": model_id, "method": method},
         )
 
+        # The calibration folds refit the recipe as well: each takes raw rows.
+        member = self._recipe_of(estimator).member(deepcopy(bare), self._training_cache())
         meta = CalibratedClassifierCV(
-            estimator=deepcopy(bare),
+            estimator=member,
             method=method,
             cv=cv
             if isinstance(cv, str)
@@ -1178,18 +1214,14 @@ class SupervisedExperiment(Experiment):
             n_jobs=self.n_jobs,
         )
 
-        created = self.create_model(
+        created = self._create_combined(
             meta,
             fold=fold,
             groups=groups,
-            cross_validation=True,
-            fit_kwargs=fit_kwargs or {},
+            fit_kwargs=fit_kwargs,
             round=round,
-            verbose=False,
-        )
-        created.pipeline.steps[-1] = (
-            f"Calibrated[{model_id}]",
-            created.pipeline.steps[-1][1],
+            raw=True,
+            step_name=f"Calibrated[{model_id}]",
         )
         self.logger.log(
             EventKind.MODEL_CALIBRATED,
@@ -1213,16 +1245,17 @@ class SupervisedExperiment(Experiment):
 
         from copy import deepcopy
 
+        import pandas as pd
+
+        from pycaret.core.recipe_cv import with_model
+
         t0 = time.perf_counter()
         bare, model_id = self._unwrap_estimator(estimator)
-        # Re-fit on the FULL transformed dataset (train + test combined).
-        # `_fit_state["X_transformed"]` is the union; same for y.
-        X_full = self._fit_state["X_transformed"]
+        # Re-fit the whole pipeline (recipe + model) on every row, train + test.
+        X_full = pd.concat([self._fit_state["X_train"], self._fit_state["X_test"]]).sort_index()
         y_full = self._fit_state["y_transformed"]
-        finalized_model = deepcopy(bare)
-        finalized_model.fit(X_full, y_full)
-
-        pipeline = self._wrap_in_pipeline(finalized_model, model_id)
+        pipeline = with_model(self._recipe_of(estimator).pre, model_id, deepcopy(bare))
+        pipeline.fit(X_full, y_full)
         self.logger.log(
             EventKind.MODEL_FINALIZED,
             duration_ms=(time.perf_counter() - t0) * 1000,
@@ -1341,9 +1374,14 @@ class SupervisedExperiment(Experiment):
 
         # Background for explainers that need one (Kernel / Permutation).
         # Use training data when available, sampled down for speed.
+        # through the pipeline's own recipe.
         background = (
             self._fit_state.get("X_train_transformed") if hasattr(self, "_fit_state") else None
         )
+        if hasattr(estimator, "steps") and len(estimator.steps) > 1:
+            X_train = self._fit_state.get("X_train") if hasattr(self, "_fit_state") else None
+            if X_train is not None:
+                background = estimator[:-1].transform(X_train)
         if background is None or len(background) == 0:
             background = X_transformed
         if len(background) > background_size:
