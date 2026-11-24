@@ -388,6 +388,8 @@
     "trial_has_no_stored_pipeline_cannot_use": "El intento no tiene un pipeline guardado, no se puede usar como origen.",
     "trial_has_no_stored_pipeline_older_runs": "El intento no tiene un pipeline guardado (las ejecuciones antiguas no guardaban artefactos por intento).",
     "trial_is_promoted_to_a_pipeline_un": "El intento está promovido a pipeline. Retira la promoción antes de borrarlo.",
+    "trial_not_finished_no_report": "El modelo aún no terminó de entrenarse, así que todavía no hay informe.",
+    "report_too_large": "El informe es demasiado grande para generarlo.",
     "trial_not_found": "No se encontró el intento.",
     "trial_not_found_in_this_workspace": "No se encontró el intento en este espacio de trabajo.",
     "trial_pipeline_file_no_longer_exists_on": "El archivo del pipeline del intento ya no existe en el disco.",

@@ -1015,5 +1015,17 @@
     "tt_sec": "TT (Sec)",
     "silhouette": "Silhouette",
     "r2": "R2"
+  },
+  "modelReport": {
+    "button": "Report for my boss",
+    "buttonShort": "Report",
+    "generating": "Preparing the report...",
+    "aria": "Download the plain-language report of {{model}}",
+    "language": "Report language",
+    "langEs": "Español",
+    "langEn": "English",
+    "failed": "Could not create the report: {{error}}",
+    "menu": "Report for my boss (PDF)",
+    "noModel": "Only a finished model has a report."
   }
 }

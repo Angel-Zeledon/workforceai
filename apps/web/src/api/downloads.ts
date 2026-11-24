@@ -97,3 +97,14 @@ export function kitFilename(modelId: string, runId: string, target: string): str
 export function modelsZipFilename(name: string | null, runId: string): string {
   return `${safe(name ?? 'models')}_run-${runId.slice(0, 8)}_models.zip`;
 }
+
+/** Languages a plain-language model report can be written in. */
+export type ReportLang = 'es' | 'en';
+
+export function reportPath(runId: string, trialId: string, lang: ReportLang): string {
+  return `${trialBase(runId, trialId)}/report.pdf?lang=${lang}`;
+}
+
+export function reportFilename(modelId: string, runId: string, lang: ReportLang): string {
+  return `${safe(modelId)}_run-${runId.slice(0, 8)}_report_${lang}.pdf`;
+}

@@ -59,6 +59,7 @@ import {
 } from '@/components/TrialActionDialog';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
 import { ModelDownloadButton } from '@/components/ModelDownload';
+import { ModelReportButton } from '@/components/ModelReportButton';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
 import { EventLogDrawer } from '@/components/EventLogDrawer';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
@@ -392,17 +393,30 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
         }
         meta={<span className="font-mono">{td.model_id}</span>}
         actions={
-          <ModelDownloadButton
-            model={{
-              runId,
-              trialId,
-              modelId: td.model_id,
-              name: friendlyName || td.model_id,
-              isBaseline: td.is_baseline,
-              hasArtifact: td.has_artifact,
-              sizeBytes: td.size_bytes,
-            }}
-          />
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <ModelDownloadButton
+              model={{
+                runId,
+                trialId,
+                modelId: td.model_id,
+                name: friendlyName || td.model_id,
+                isBaseline: td.is_baseline,
+                hasArtifact: td.has_artifact,
+                sizeBytes: td.size_bytes,
+              }}
+            />
+            <ModelReportButton
+              model={{
+                runId,
+                trialId,
+                modelId: td.model_id,
+                name: friendlyName || td.model_id,
+                isBaseline: td.is_baseline,
+                status: td.status,
+                hasArtifact: td.has_artifact,
+              }}
+            />
+          </span>
         }
         primary={
           !canEdit
