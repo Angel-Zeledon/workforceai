@@ -649,7 +649,7 @@
     "recipe_mode_invalid": "Model '{{model_id}}': the recipe mode must be base, auto or custom.",
     "recipe_variant_not_found": "Model '{{model_id}}' uses the recipe variant '{{variant_id}}', which this pipeline does not have.",
     "recipe_variants_must_be_list": "The recipe variants must be a list.",
-    "recipe_variants_too_many": "A pipeline can have at most {{max}} recipe variants.",
+    "recipe_variants_over_limit": "A pipeline can have at most {{max}} recipe variants.",
     "recipe_variant_id_invalid": "Recipe variant number {{i}} needs an id of 1 to 40 letters, digits, hyphens or underscores.",
     "recipe_variant_id_duplicate": "The recipe variant '{{variant_id}}' is listed more than once.",
     "recipe_variant_name_invalid": "The recipe variant '{{variant_id}}' needs a name of up to {{max}} characters.",

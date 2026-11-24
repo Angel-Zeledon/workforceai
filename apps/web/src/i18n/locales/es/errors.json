@@ -649,7 +649,7 @@
     "recipe_mode_invalid": "Modelo «{{model_id}}»: el modo de la receta debe ser base, auto o custom.",
     "recipe_variant_not_found": "El modelo «{{model_id}}» usa la variante de receta «{{variant_id}}», que este pipeline no tiene.",
     "recipe_variants_must_be_list": "Las variantes de receta deben ser una lista.",
-    "recipe_variants_too_many": "Un pipeline puede tener como máximo {{max}} variantes de receta.",
+    "recipe_variants_over_limit": "Un pipeline puede tener como máximo {{max}} variantes de receta.",
     "recipe_variant_id_invalid": "La variante de receta número {{i}} necesita un id de 1 a 40 letras, dígitos, guiones o guiones bajos.",
     "recipe_variant_id_duplicate": "La variante de receta «{{variant_id}}» aparece más de una vez.",
     "recipe_variant_name_invalid": "La variante de receta «{{variant_id}}» necesita un nombre de hasta {{max}} caracteres.",

@@ -58,7 +58,8 @@ import { RunStateNotice } from '@/components/RunStateNotice';
 import { useRunLinks } from '@/nav/runLinks';
 import { pageParam, useUrlState } from '@/nav/useUrlState';
 import { clampPage, paginate } from '@/components/ui/paginate';
-import { RecipeChip, useRecipeLabel } from '@/components/RecipeChip';
+import { RecipeChip } from '@/components/RecipeChip';
+import { useRecipeLabel } from '@/components/useRecipeLabel';
 import { runIsLeakFree, runUsesRecipes, trialRecipeKey } from '@/components/recipes.helpers';
 import { Select } from '@/components/ui/Select';
 

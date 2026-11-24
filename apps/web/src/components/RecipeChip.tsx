@@ -1,16 +1,7 @@
 /** The recipe a model trained with, as a small label (and the text of it). */
 import { useTranslation } from 'react-i18next';
 import type { TrialRecipe } from '@/api/types';
-
-/** "Base", "Automatic" or the variant's name, in the interface language. */
-export function useRecipeLabel(): (recipe: TrialRecipe | null | undefined) => string {
-  const { t } = useTranslation('runs');
-  return (recipe) => {
-    if (!recipe || recipe.mode === 'base') return t('recipes.base');
-    if (recipe.mode === 'auto') return t('recipes.auto');
-    return recipe.name ?? recipe.variant_id ?? t('recipes.base');
-  };
-}
+import { useRecipeLabel } from './useRecipeLabel';
 
 export function RecipeChip({ recipe }: { recipe: TrialRecipe | null | undefined }) {
   const { t } = useTranslation('runs');

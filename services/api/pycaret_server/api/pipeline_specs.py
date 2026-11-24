@@ -201,7 +201,7 @@ def check_recipe_variants(variants: Any) -> list[dict[str, Any]]:
     if len(variants) > MAX_RECIPE_VARIANTS:
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "recipe_variants_too_many",
+            "recipe_variants_over_limit",
             f"a pipeline can have at most {MAX_RECIPE_VARIANTS} recipe variants",
             max=MAX_RECIPE_VARIANTS,
         )

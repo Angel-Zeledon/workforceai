@@ -4,7 +4,7 @@
  */
 import { useTranslation } from 'react-i18next';
 import type { AppliedStep, TrialRecipe } from '@/api/types';
-import { useRecipeLabel } from './RecipeChip';
+import { useRecipeLabel } from './useRecipeLabel';
 
 const MAX_COLUMNS = 8;
 
