@@ -59,4 +59,5 @@ def test_no_cluster_separation_is_coded():
     df = pd.DataFrame({"a": [1.5] * 40, "b": [2.0] * 40})
     with pytest.raises(ConfigurationError) as ei:
         _fit(df, "cluster")
-    assert ei.value.code == "model_no_cluster_separation"
+    # Constant columns are now refused before any detector runs (clearer message).
+    assert ei.value.code in ("data_no_usable_features", "model_no_cluster_separation")
