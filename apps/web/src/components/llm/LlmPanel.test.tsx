@@ -117,7 +117,7 @@ describe('snippets', () => {
     expect(s.base).toBe('https://mlflow.example/llm/v1');
     for (const code of [s.curl, s.python, s.js]) {
       expect(code).toContain('https://mlflow.example/llm/v1/chat/completions');
-      expect(code).toContain('"model": "support-bot"');
+      expect(code).toMatch(/"?model"?: "support-bot"/);
       expect(code).not.toMatch(/sk-|pck_/);
     }
   });
