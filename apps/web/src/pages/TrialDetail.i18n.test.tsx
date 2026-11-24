@@ -97,7 +97,7 @@ const TRIAL = {
 const DATA = [
   'rf', 'Random Forest', 'Accuracy', 'AUC', 'Acme', 'Flowers', 'Iris exp', 'Looks solid.',
   'classification', 'species', '5', '42', 'max_depth', '4', 'criterion', 'gini', 'scaler',
-  'StandardScaler', 'model', 'RandomForestClassifier', 'sklearn.preprocessing', 'sklearn.ensemble',
+  'StandardScaler', 'model', 'RandomForestClassifier', 'Random Forest Classifier', 'sklearn.preprocessing', 'sklearn.ensemble',
   'with_mean', 'true', 'iris-rf', 'lr', 'knn', 'mystery_plot', 'sepal_length', 'float64',
   'setosa', 'abc123', '/data/rf.pkl', 'petal_width', 'low', 'high', '★', 'Accuracy★',
   // Breadcrumb ids shown until the workspace / project / experiment names load.

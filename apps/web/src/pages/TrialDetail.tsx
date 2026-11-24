@@ -64,6 +64,7 @@ import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog'
 import { EventLogDrawer } from '@/components/EventLogDrawer';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
 import { PipelineDiagram } from '@/components/PipelineDiagram';
+import { plainStepName } from '@/components/pipelineNames';
 import type { PipelineNode, PlotEnvelope, TaskType } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -180,14 +181,6 @@ function formatParam(v: unknown): string {
   } catch {
     return String(v);
   }
-}
-
-function shortModuleHint(mod: string): string {
-  // sklearn.linear_model._logistic → sklearn.linear_model
-  if (!mod) return '';
-  const parts = mod.split('.');
-  if (parts.length <= 2) return mod;
-  return `${parts[0]}.${parts[1]}`;
 }
 
 // ─────────────────────────────────────────────── page
@@ -1013,6 +1006,7 @@ function OverviewTab({
 
 function PipelineTab({ steps }: { steps: Step[] }) {
   const { t } = useTranslation('runs');
+  const { t: st } = useTranslation('studio');
   const [openIdx, setOpenIdx] = useState<number | null>(null);
 
   if (steps.length === 0) {
@@ -1064,18 +1058,12 @@ function PipelineTab({ steps }: { steps: Step[] }) {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-xs text-ink-500 dark:text-ink-400">
-                      {step.name}
-                    </span>
                     <span className="text-sm font-medium text-ink-900 dark:text-ink-50 truncate">
-                      {step.class}
+                      {plainStepName(step, st as unknown as (k: string) => string)}
                     </span>
                     {step.is_estimator && (
                       <span className="pill-accent">{t('trialDetail.estimator')}</span>
                     )}
-                  </div>
-                  <div className="text-xs text-ink-500 dark:text-ink-400 font-mono truncate">
-                    {shortModuleHint(step.module)}
                   </div>
                 </div>
                 <div className="text-xs text-ink-500 dark:text-ink-400 flex-shrink-0 flex items-center gap-2">
@@ -1104,6 +1092,9 @@ function PipelineTab({ steps }: { steps: Step[] }) {
                     </p>
                   ) : (
                     <div className="overflow-x-auto">
+                      <p className="mb-2 text-xs text-ink-500 dark:text-ink-400">
+                        {st('diagram.technicalName')}: <span className="font-mono">{step.class}</span>
+                      </p>
                       <table className="w-full text-xs">
                         <tbody>
                           {Object.entries(step.params)
