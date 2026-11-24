@@ -91,3 +91,66 @@ class NearestTrainingRowClusterer(ClusterMixin, BaseEstimator):
         if name in ("estimator", "_nn", "_fitted") or name.startswith("_"):
             raise AttributeError(name)
         return getattr(self.estimator, name)
+
+
+#: pyod detectors whose ``decision_function`` only compares the given rows with
+#: each other: a single new row crashes, a small batch gets a meaningless score.
+BATCH_ONLY_DETECTORS: tuple[str, ...] = ("sod", "sos", "cof")
+#: pyod detectors that only run on arrays of floats (numba code).
+FLOAT_ONLY_DETECTORS: tuple[str, ...] = ("abod",)
+
+#: Training rows kept to score new rows against.
+MAX_CONTEXT_ROWS = 1000
+
+
+class TabularDetector(BaseEstimator):
+    """A fitted anomaly detector that can score any new rows.
+
+    Rows are handed to the detector as a float array. With ``context`` (the
+    batch-only detectors) new rows are scored together with a sample of the
+    training rows, a few at a time, so each one is judged against the data the
+    model learned from and not against the other rows of the request.
+    """
+
+    def __init__(self, estimator: Any, context: Any = None) -> None:
+        self.estimator = estimator
+        self.context = context
+
+    @classmethod
+    def from_fitted(cls, estimator: Any, X: Any, *, keep_rows: bool) -> TabularDetector:
+        """Wrap ``estimator``, already fitted on ``X``."""
+        context = None
+        if keep_rows:
+            context = np.asarray(X, dtype=float)
+            if len(context) > MAX_CONTEXT_ROWS:
+                pick = np.random.RandomState(0).choice(len(context), MAX_CONTEXT_ROWS, False)
+                context = context[np.sort(pick)]
+        return cls(estimator, context)
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("__") or name in ("estimator", "context"):
+            raise AttributeError(name)
+        return getattr(self.estimator, name)
+
+    def fit(self, X: Any, y: Any = None) -> TabularDetector:  # noqa: N803
+        rows = np.asarray(X, dtype=float)
+        self.estimator.fit(rows)
+        if self.context is not None:
+            self.context = self.from_fitted(self.estimator, rows, keep_rows=True).context
+        return self
+
+    def decision_function(self, X: Any) -> np.ndarray:  # noqa: N803
+        rows = np.asarray(X, dtype=float)
+        if self.context is None:
+            return np.asarray(self.estimator.decision_function(rows))
+        base = self.context
+        chunk = max(1, len(base) // 10)
+        scores = [
+            np.asarray(self.estimator.decision_function(np.vstack([base, part])))[len(base) :]
+            for part in (rows[i : i + chunk] for i in range(0, len(rows), chunk))
+        ]
+        return np.concatenate(scores) if scores else np.zeros(0)
+
+    def predict(self, X: Any) -> np.ndarray:  # noqa: N803
+        scores = self.decision_function(X)
+        return (scores > self.estimator.threshold_).astype(int)

@@ -8,11 +8,13 @@ import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.decomposition import PCA
-from sklearn.ensemble import ExtraTreesClassifier
+from sklearn.ensemble import ExtraTreesClassifier, ExtraTreesRegressor
 from sklearn.feature_selection import SelectFromModel, VarianceThreshold
+from sklearn.utils.multiclass import type_of_target
 
 from pycaret.api.cards import ParameterCard, ParameterKind
 from pycaret.steps.base import TransformStep, register_step
+from pycaret.steps.validation import StepValidationError
 
 
 @register_step
@@ -102,9 +104,36 @@ class CorrelationRemovalStep(TransformStep):
         return _CorrelationRemovalTransformer(threshold=float(params.get("threshold", 0.95)))
 
 
+class _ImportanceSelector(SelectFromModel):
+    """``SelectFromModel`` whose forest matches the target: the importance of a
+    feature for a continuous target comes from a regressor, else a classifier."""
+
+    def __init__(self, n_estimators: int = 100) -> None:
+        self.n_estimators = n_estimators
+        super().__init__(
+            ExtraTreesClassifier(n_estimators=n_estimators, random_state=0), threshold="median"
+        )
+
+    def get_params(self, deep: bool = True) -> dict[str, Any]:
+        return {"n_estimators": self.n_estimators}
+
+    def fit(self, X: Any, y: Any = None, **fit_params: Any) -> _ImportanceSelector:  # noqa: N803
+        if y is None:
+            raise StepValidationError(
+                "",
+                "feature selection learns from the target, and this task has none",
+                code="step_needs_target",
+                step_type="feature_selection",
+            )
+        if type_of_target(np.asarray(y)).startswith("continuous"):
+            self.estimator = ExtraTreesRegressor(n_estimators=self.n_estimators, random_state=0)
+        return super().fit(X, y, **fit_params)
+
+
 @register_step
 class FeatureSelectionStep(TransformStep):
     id = "feature_selection"
+    requires_target = True
     name = "Feature Selection"
     category = "feature_selection"
     description = "Keeps features whose importance (from an ExtraTrees model) is above the median."
@@ -117,5 +146,4 @@ class FeatureSelectionStep(TransformStep):
 
     @classmethod
     def build(cls, params: dict[str, Any]) -> SelectFromModel:
-        estimator = ExtraTreesClassifier(n_estimators=100, random_state=0)
-        return SelectFromModel(estimator, threshold="median")
+        return _ImportanceSelector()

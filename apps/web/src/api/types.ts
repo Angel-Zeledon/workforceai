@@ -1419,6 +1419,10 @@ export interface ForecastSettings {
   fold_strategy?: FoldStrategy;
   /** Column that orders the series (becomes its time index); detected when omitted. */
   date_column?: string;
+  /** How rows that share a date become one (refused when omitted). */
+  duplicates?: 'mean' | 'sum' | 'last';
+  /** Leave out rows without a readable date (refused when omitted). */
+  bad_dates?: 'drop';
 }
 
 /** Cross-validation splitters of a classification / regression pipeline. The
@@ -1432,6 +1436,8 @@ export interface ValidationSettings {
   fold_strategy?: CvFoldStrategy;
   /** Column naming each row's group (a patient, a store); not used as a feature. */
   fold_groups?: string;
+  /** Classification: leave out classes with a single row. */
+  drop_rare_classes?: boolean;
 }
 
 /** One step instance inside a `PipelineSpec.steps` array. `id` here is a

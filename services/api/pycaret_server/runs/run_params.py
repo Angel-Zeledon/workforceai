@@ -72,7 +72,12 @@ _OUTSIDE_NAMES = frozenset({"init_model", "xgb_model", "model_file", "memory"})
 _OUTSIDE_EXCEPTIONS = frozenset({"fit_path"})
 
 #: ``setup_params`` keys starting with ``_`` the server writes itself.
-_SERVER_SETUP_KEYS = frozenset({"_date_column", "_time_index"})
+#: ``_duplicates``, ``_bad_dates`` and ``_drop_rare_classes`` are data choices
+#: from the saved model selection; the orchestrator consumes them before the
+#: engine sees the data, so they never reach an estimator.
+_SERVER_SETUP_KEYS = frozenset(
+    {"_date_column", "_time_index", "_duplicates", "_bad_dates", "_drop_rare_classes"}
+)
 _FORBIDDEN_SETUP_KEYS = frozenset({"logger", "custom_preprocessing", "task"})
 
 

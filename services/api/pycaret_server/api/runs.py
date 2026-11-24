@@ -115,7 +115,7 @@ def _serialise_run(r: Run, db: Session | None = None) -> RunResponse:
         finished_at=r.finished_at,
         duration_ms=r.duration_ms,
         error=r.error,
-        **failure_fields(r.error),
+        **_run_failure_fields(r, db),
         leaderboard=r.leaderboard,
         metrics_summary=r.metrics_summary,
         snapshot=r.snapshot,
@@ -413,6 +413,26 @@ def get_run(
     return _serialise_run(_run_access(run_id, user, db, "viewer"), db)
 
 
+def _run_failure_fields(run: Run, db: Session | None) -> dict[str, Any]:
+    """``error_code`` / ``error_params`` of a run.
+
+    When every model failed for the same coded reason, that reason (it says what
+    to change) is the run's; otherwise the code of the run's own text.
+    """
+    if run.status == "failed" and db is not None:
+        codes = [
+            (t.params or {}).get("_error")
+            for t in db.scalars(select(Trial).where(Trial.run_id == run.id)).all()
+            if t.status == "failed" and not t.is_baseline
+        ]
+        first = codes[0] if codes else None
+        if isinstance(first, dict) and first.get("code"):
+            same = all(isinstance(c, dict) and c.get("code") == first["code"] for c in codes)
+            if same:
+                return {"error_code": first["code"], "error_params": first.get("params") or {}}
+    return failure_fields(run.error)
+
+
 def _trial_failure_fields(trial: Trial) -> dict[str, Any]:
     """``error_code`` / ``error_params`` for a trial row.
 
@@ -456,6 +476,8 @@ def _trial_response_dict(trial: Trial, rank_override: int | None = None) -> dict
         "kind": trial.kind or "compare",
         "parent_trial_ids": trial.parent_trial_ids or [],
         "created_at": trial.created_at.isoformat() if trial.created_at else None,
+        # Repairs and cautions recorded while training (``{"code", "params"}``).
+        "notes": list((trial.params or {}).get("_notes") or []),
     }
 
 

@@ -5,6 +5,7 @@ import type { ModelCard, TaskType } from '@/api/types';
 import { useCatalogLocalizer } from '@/i18n/hyperparams';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { ModelSuitabilityNote } from './preflight/ModelSuitabilityNote';
 import { TASK_TABS, groupModels, taskLabelKey } from './AlgorithmsStep.helpers';
 
 export interface AlgorithmListProps {
@@ -80,7 +81,10 @@ export function AlgorithmList({ task, models, selectedIds, onToggle, disabled }:
                   aria-label={m.name}
                   onChange={() => onToggle(m.id)}
                 />
-                <span className="truncate">{m.name}</span>
+                <span className="min-w-0">
+                  <span className="block truncate">{m.name}</span>
+                  <ModelSuitabilityNote modelId={m.id} />
+                </span>
               </label>
             );
           })}
