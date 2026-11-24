@@ -30,6 +30,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.schemas import RunCreate
+from pycaret_server.billing.account_limits import admit_run, check_inline_data
 from pycaret_server.billing.plans import check_trial_dispatch
 from pycaret_server.config import get_settings
 from pycaret_server.db import (
@@ -44,6 +45,7 @@ from pycaret_server.db import (
 )
 from pycaret_server.errors import ApiError
 from pycaret_server.runs.decompose import model_ids_for_compare
+from pycaret_server.runs.run_params import check_run_params
 
 _log = logging.getLogger(__name__)
 
@@ -184,6 +186,14 @@ def dispatch_run(
                 "the data source's file could not be read; upload it again",
             )
 
+    payload.plan_params = check_run_params(
+        task=experiment.task,
+        plan=payload.plan,
+        model_id=payload.model_id,
+        plan_params=payload.plan_params,
+        setup_params={**(experiment.setup_params or {}), **(setup_overrides or {})},
+        dispatch_keys=_COMPARE_ONLY_KEYS,
+    )
     effective_target = payload.target or experiment.target
 
     snapshot: dict[str, Any] = {
@@ -216,6 +226,8 @@ def dispatch_run(
             disabled=disabled_models(db, project.workspace_id, experiment.task),
         )
         check_trial_dispatch(db, project.workspace_id, requested=requested, use_gpu=use_gpu)
+        check_inline_data(db, project.workspace_id, payload.data_inline)
+        admit_run(db, project.workspace_id, user_id)
         # Demo workspaces: one training at a time, a fixed budget (demo.py).
         # The claim is committed together with the Run row below.
         from pycaret_server import demo

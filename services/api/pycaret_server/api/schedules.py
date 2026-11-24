@@ -41,6 +41,7 @@ from sqlalchemy.orm import Session
 
 from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
+from pycaret_server.billing.account_limits import check_schedule
 from pycaret_server.db import Deployment, Experiment, Project, ScheduledJob, get_db
 from pycaret_server.errors import ApiError
 from pycaret_server.scheduler import classify_last_error, schedule_job, unschedule_job
@@ -417,6 +418,7 @@ def create_schedule(
         )
     _validate_target(db, payload.kind, payload.target_id, workspace_id)
     _validate_schedule(payload.schedule)
+    check_schedule(db, workspace_id, payload.schedule)
     validate_spec(payload.kind, payload.spec)
     if payload.kind in ("drift_monitor", "deployment_retrain"):
         # One per deployment: its spec carries the deployment's thresholds /
@@ -480,6 +482,7 @@ def patch_schedule(
 
     if payload.schedule is not None:
         _validate_schedule(payload.schedule)
+        check_schedule(db, row.workspace_id, payload.schedule)
         row.schedule = payload.schedule
     if payload.spec is not None:
         validate_spec(row.kind, payload.spec)

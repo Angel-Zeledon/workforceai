@@ -24,6 +24,74 @@ class DecompressedTooLarge(ValueError):
     """The file would expand past the configured decompressed-size cap."""
 
 
+class TableTooLarge(DecompressedTooLarge):
+    """The table has more columns or cells than the server accepts.
+
+    ``code`` / ``params`` follow ``errors.ApiError`` (``upload_too_many_columns``
+    or ``upload_too_many_cells``).
+    """
+
+    def __init__(self, code: str, message: str, **params: int) -> None:
+        super().__init__(message)
+        self.code = code
+        self.params = params
+
+
+#: Longest first line read to count a CSV's columns.
+_MAX_HEADER_CHARS = 8 * 1024 * 1024
+
+
+#: Formats pandas holds as Python objects (Excel, JSON) get this fraction of
+#: ``upload_max_cells``: such a cell takes about ten times the memory.
+OBJECT_CELLS_DIVISOR = 10
+
+
+def check_table_shape(rows: int, columns: int, *, objects: bool = False) -> None:
+    """Raise :class:`TableTooLarge` past ``upload_max_columns`` / ``upload_max_cells``.
+
+    Called before pandas builds the table, so a file that is small on disk
+    (sparse JSON records, a workbook with one far cell, a header with a
+    million names) cannot exhaust memory.
+    """
+    from pycaret_server.config import get_settings
+
+    s = get_settings()
+    max_cells = s.upload_max_cells // (OBJECT_CELLS_DIVISOR if objects else 1)
+    if columns > s.upload_max_columns:
+        raise TableTooLarge(
+            "upload_too_many_columns",
+            f"the file has {columns} columns, more than the {s.upload_max_columns} allowed",
+            columns=columns,
+            cap=s.upload_max_columns,
+        )
+    if rows * columns > max_cells:
+        raise TableTooLarge(
+            "upload_too_many_cells",
+            f"the table has {rows * columns} cells (rows x columns), more than the "
+            f"{max_cells} allowed",
+            cells=rows * columns,
+            cap=max_cells,
+        )
+
+
+def csv_header_columns(source: Source) -> int:
+    """Number of columns in a CSV's first line, without parsing the file."""
+    import csv
+
+    with _open(source) as fh:
+        head = fh.readline(_MAX_HEADER_CHARS).decode("utf-8", "replace")
+    if len(head) >= _MAX_HEADER_CHARS:
+        return head.count(",") + 1
+    from pycaret_server.config import get_settings
+
+    if head.count(",") <= get_settings().upload_max_columns:
+        return head.count(",") + 1
+    try:  # quoted commas only overcount, so parse just the suspicious case
+        return len(next(csv.reader([head])))
+    except (csv.Error, StopIteration):
+        return head.count(",") + 1
+
+
 def _open(source: Source):
     return io.BytesIO(source) if isinstance(source, bytes) else open(source, "rb")  # noqa: SIM115
 

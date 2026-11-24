@@ -161,6 +161,9 @@ def canonicalise_file(path: Path) -> bool:
 
 def csv_summary(path: Path) -> tuple[list[str], int]:
     """Column names and row count. Reads every line, so a broken one is found now."""
+    from pycaret_server.datasources.tabular_limits import check_table_shape, csv_header_columns
+
+    check_table_shape(0, csv_header_columns(path))
     columns: list[str] = []
     rows = 0
     try:
@@ -175,4 +178,5 @@ def csv_summary(path: Path) -> tuple[list[str], int]:
             "csv_has_no_rows",
             "the file has a header but no data rows; add data and upload it again",
         )
+    check_table_shape(rows, len(columns))
     return columns, rows

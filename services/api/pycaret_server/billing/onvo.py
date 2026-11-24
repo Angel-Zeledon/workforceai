@@ -34,8 +34,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from pycaret_server import mailer
-from pycaret_server.billing import onvo_api
-from pycaret_server.billing.plans import PLAN_LABELS
+from pycaret_server.billing import onvo_api, payment_mode
+from pycaret_server.billing.plans import PAID_PLANS, PLAN_LABELS
 from pycaret_server.config import get_settings
 from pycaret_server.db import (
     AuditLog,
@@ -255,15 +255,47 @@ def _apply(db: Session, ws: Workspace, fresh: dict[str, Any], plan: str, trigger
     return _Applied("applied" if changed else "unchanged", payment)
 
 
+def _drop_test_plan(db: Session, ws: Workspace, trigger: str) -> None:
+    """Take back a plan a test payment gave a workspace that may not have one.
+
+    ``onvo_subscription_status`` says the plan came from this subscription;
+    it becomes ``test_mode`` so the subscription is neither swept nor shown
+    as live again.
+    """
+    if ws.onvo_subscription_status not in LIVE_STATES:
+        return
+    before = ws.plan
+    if not ws.stripe_subscription_id and ws.plan in PAID_PLANS:
+        ws.plan = "free"
+        ws.plan_status = None
+        ws.plan_updated_at = datetime.now(UTC)
+        _audit(
+            db,
+            ws,
+            "billing.plan_changed",
+            trigger,
+            {"provider": PROVIDER, "from": before, "to": "free", "status": "test_mode"},
+        )
+    ws.onvo_subscription_status = "test_mode"
+    ws.onvo_cancel_at_period_end = False
+    ws.onvo_period_end = None
+    db.commit()
+    _log.warning("billing: a test-mode payment does not grant a plan in production")
+
+
 def sync_subscription(db: Session, ws: Workspace, subscription_id: str, trigger: str) -> str:
     """Read one ONVO subscription from ONVO and apply what it says to ``ws``.
 
     Returns the outcome (``applied`` / ``unchanged`` / ``stale`` /
-    ``duplicate`` / ``ignored_*``). Raises :class:`onvo_api.OnvoError` when
+    ``duplicate`` / ``ignored_*``). A test-mode payment in production is
+    ``ignored_test_mode`` outside superusers' workspaces. Raises :class:`onvo_api.OnvoError` when
     ONVO cannot be read, so a webhook answers 5xx and ONVO retries.
     """
     if not onvo_api.valid_id(subscription_id) or subscription_id != ws.onvo_subscription_id:
         return "ignored_not_current"
+    if not payment_mode.may_upgrade(db, ws, PROVIDER):
+        _drop_test_plan(db, ws, trigger)
+        return "ignored_test_mode"
     fresh = onvo_api.normalize_subscription(onvo_api.get_subscription(subscription_id))
     if fresh["id"] != subscription_id:
         return "ignored_not_current"

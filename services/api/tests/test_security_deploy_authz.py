@@ -91,6 +91,7 @@ def _api_key(user_id: str, workspace_id: str | None, plaintext: str) -> dict[str
                 prefix=plaintext[:8],
                 user_id=user_id,
                 workspace_id=workspace_id,
+                scopes=["predict"],
             )
         )
         db.commit()
