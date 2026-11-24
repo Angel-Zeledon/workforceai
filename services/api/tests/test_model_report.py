@@ -323,6 +323,9 @@ def test_forecast_es_words_and_chart() -> None:
     assert "Pronostica «ventas» mes a mes." in txt
     assert "72 meses de historia, del 1 de enero de 2019 al 1 de diciembre de 2024" in txt
     assert "Mira hacia adelante 12 meses." in txt
+    # The error is the cross-validation average, not the error of the last months.
+    assert "pruebas con datos pasados, en promedio se equivoca en 5.838" in txt
+    assert "se comparó" not in txt
     assert "se equivoca en 5.838" in txt and "un 7 % de error" in txt
     assert "repetir el último valor conocido se equivoca un 27 % menos" in txt
     assert "es peor que esa regla simple" in txt  # 5838 vs 4000 seasonal naive
