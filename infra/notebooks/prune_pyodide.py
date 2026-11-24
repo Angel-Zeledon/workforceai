@@ -12,6 +12,7 @@ instead of shipping a notebook that cannot ``import pandas``.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -19,23 +20,28 @@ from pathlib import Path
 _DROP_SUFFIXES = (".d.ts", ".map")
 
 
+def _norm(name: str) -> str:
+    """PEP 503 name: the lock says ``prompt-toolkit``, ipython ``prompt_toolkit``."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
 def closure(packages: dict[str, dict], roots: list[str]) -> set[str]:
-    """Names reachable from ``roots`` through ``depends`` (lower-case keys)."""
-    by_key = {k.lower(): k for k in packages}
-    missing = [r for r in roots if r.lower() not in by_key]
+    """Names reachable from ``roots`` through ``depends`` (normalised names)."""
+    by_key = {_norm(k): k for k in packages}
+    missing = [r for r in roots if _norm(r) not in by_key]
     if missing:
         raise SystemExit(f"not in pyodide-lock.json: {', '.join(missing)}")
     keep: set[str] = set()
-    todo = [by_key[r.lower()] for r in roots]
+    todo = [by_key[_norm(r)] for r in roots]
     while todo:
         name = todo.pop()
         if name in keep:
             continue
         keep.add(name)
         for dep in packages[name].get("depends", []):
-            if dep.lower() not in by_key:
+            if _norm(dep) not in by_key:
                 raise SystemExit(f"{name} depends on {dep}, which is not in the lock")
-            todo.append(by_key[dep.lower()])
+            todo.append(by_key[_norm(dep)])
     return keep
 
 
