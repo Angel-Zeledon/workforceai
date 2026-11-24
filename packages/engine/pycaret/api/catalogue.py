@@ -52,6 +52,7 @@ from typing import TYPE_CHECKING, Any
 
 from pycaret.api.cards import MetricCard, ModelCard, ParameterCard, ParameterKind
 from pycaret.api.param_knowledge import effect_for, is_specific_effect
+from pycaret.api.traits import algorithm_traits
 from pycaret.api.param_ranges import (
     docstring_valid_range,
     option_sort_key,
@@ -403,6 +404,7 @@ def _model_card(task: TaskType, container: Any, *, with_hyperparameters: bool) -
         hyperparameters=(hyperparameter_cards(container, task) if with_hyperparameters else []),
         tags=list(_MODEL_TAGS.get((task, model_id), [])),
         family=model_family(task, class_def),
+        traits=algorithm_traits(task, model_id).to_dict(),
     )
 
 

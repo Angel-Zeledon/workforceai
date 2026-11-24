@@ -17,6 +17,7 @@ from pycaret.steps.auto_impute import INPUT_STEP_NAME, OUTPUT_STEP_NAME, AutoImp
 from pycaret.steps.autoprep import AutoFeaturePrep, BoolToInt
 from pycaret.steps.base import canonical_step_type, get_step
 from pycaret.steps.dtypes import EMPTY, accepted_kinds, infer_kind, step_accepts
+from pycaret.steps.recipes import auto_stages, is_auto_step
 from pycaret.steps.validation import StepValidationError, check_step_specs
 
 __all__ = ["StepValidationError", "compile_pipeline_spec", "simulate_schema"]
@@ -187,6 +188,10 @@ def compile_pipeline_spec(
     (forecasting exogenous columns) carries the last value forward before the
     fallback.
     """
+    # Internal recipe stages (automatic scaling ...) are not user steps: they
+    # are validated nowhere and appended after the automatic preparation.
+    internal = [s for s in steps if is_auto_step(s)]
+    steps = [s for s in steps if not is_auto_step(s)]
     simulate_schema(steps, initial_columns)  # raises on any invalid reference
 
     sk_steps: list[tuple[str, Any]] = []
@@ -219,7 +224,13 @@ def compile_pipeline_spec(
     head: list[tuple[str, Any]] = []
     if auto_impute:
         head.append((INPUT_STEP_NAME, _input_guard(steps, time_ordered=time_ordered)))
-    sk_steps = [*head, ("bool_to_int", BoolToInt()), *sk_steps, (AUTO_PREP_STEP, AutoFeaturePrep())]
+    sk_steps = [
+        *head,
+        ("bool_to_int", BoolToInt()),
+        *sk_steps,
+        (AUTO_PREP_STEP, AutoFeaturePrep()),
+        *auto_stages(internal),
+    ]
 
     pipeline = SkPipeline(sk_steps)
     pipeline.set_output(transform="pandas")
