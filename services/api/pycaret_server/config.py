@@ -488,6 +488,25 @@ class Settings(BaseSettings):
     # /llm routes (audit LL-3). 0 disables.
     rate_limit_llm_user: int = Field(30, ge=0)
     rate_limit_llm_window_seconds: int = Field(300, ge=1)
+    # --- LLM endpoints (gateway at /llm/v1, package ``llm_endpoints``) ---
+    # Kill switch: off unless the operator turns it on (PYCARET_LLM_ENDPOINTS_ENABLED).
+    llm_endpoints_enabled: bool = False
+    # Largest accepted request body (bytes) and the time caps of one call (s):
+    # whole non-streaming call, wait for the first byte, whole stream.
+    llm_ep_max_request_bytes: int = Field(1_000_000, ge=1024)
+    llm_ep_timeout_seconds: int = Field(120, ge=5, le=900)
+    llm_ep_first_byte_seconds: int = Field(60, ge=2, le=900)
+    llm_ep_max_stream_seconds: int = Field(600, ge=10, le=3600)
+    # Calls in flight at once, per workspace and per API key (this process).
+    llm_ep_max_concurrent_workspace: int = Field(8, ge=1)
+    llm_ep_max_concurrent_key: int = Field(4, ge=1)
+    # Hard ceilings an endpoint may be configured with.
+    llm_ep_max_output_tokens: int = Field(32_000, ge=1)
+    # Hosted free plan caps: endpoints, monthly budget (USD), output tokens, calls/min.
+    llm_ep_free_max_endpoints: int = Field(2, ge=0)
+    llm_ep_free_max_budget_usd: float = Field(5.0, ge=0)
+    llm_ep_free_max_output_tokens: int = Field(1024, ge=1)
+    llm_ep_free_max_rate_per_min: int = Field(20, ge=1)
     # Public API: requests per API key per window (every route; sessions are
     # not counted). Responses carry X-RateLimit-* headers. 0 disables.
     rate_limit_api_key: int = Field(600, ge=0)

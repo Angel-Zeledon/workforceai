@@ -92,8 +92,12 @@ def from_exception(
 
 async def api_error_handler(_request: Request, exc: ApiError) -> JSONResponse:
     """Render ``{detail, code, params}`` for an :class:`ApiError`."""
+    body: dict[str, Any] = {"detail": exc.detail, "code": exc.code, "params": exc.params}
+    if _request.url.path.startswith("/llm/v1/"):
+        # OpenAI clients read ``error.message``; the app's own fields stay beside it.
+        body["error"] = {"message": exc.detail, "type": "mlflow_error", "code": exc.code}
     return SafeJSONResponse(
-        {"detail": exc.detail, "code": exc.code, "params": exc.params},
+        body,
         status_code=exc.status_code,
         headers=exc.headers,
     )

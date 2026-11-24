@@ -1,0 +1,129 @@
+"""Tables of the LLM endpoints feature (own namespace, additive migration).
+
+Money is stored as integer micro-USD (1 USD = 1_000_000) so budgets can be
+reserved and settled with exact integer arithmetic in one SQL statement.
+Because prices are USD per million tokens, ``tokens * price`` is already
+micro-USD.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from pycaret_server.db.base import Base, TimestampMixin, UUIDMixin
+
+
+class LlmProvider(UUIDMixin, TimestampMixin, Base):
+    """An upstream LLM server a workspace connects (key sealed with Fernet)."""
+
+    __tablename__ = "llm_providers"
+    __table_args__ = (UniqueConstraint("workspace_id", "name", name="uq_llm_provider_name"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: Preset: openai, anthropic, gemini, deepseek, ollama, lmstudio, vllm, llamacpp, litellm, runpod, custom.
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    #: ``openai`` (chat completions compatible) or ``anthropic`` (messages).
+    protocol: Mapped[str] = mapped_column(String(16), nullable=False)
+    base_url: Mapped[str] = mapped_column(String(512), nullable=False)
+    api_key_encrypted: Mapped[str | None] = mapped_column(Text)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class LlmEndpoint(UUIDMixin, TimestampMixin, Base):
+    """An alias callers use as ``model``: primary + optional fallback + limits."""
+
+    __tablename__ = "llm_endpoints"
+    __table_args__ = (UniqueConstraint("workspace_id", "name", name="uq_llm_endpoint_name"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    primary_provider_id: Mapped[str] = mapped_column(
+        ForeignKey("llm_providers.id", ondelete="RESTRICT"), nullable=False
+    )
+    primary_model: Mapped[str] = mapped_column(String(160), nullable=False)
+    fallback_provider_id: Mapped[str | None] = mapped_column(
+        ForeignKey("llm_providers.id", ondelete="RESTRICT")
+    )
+    fallback_model: Mapped[str | None] = mapped_column(String(160))
+    #: Monthly budget in micro-USD; ``None`` = no budget.
+    monthly_budget_micro: Mapped[int | None] = mapped_column(BigInteger)
+    max_output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=1024)
+    #: Calls per minute; ``None`` = only the workspace / key caps apply.
+    rate_limit_per_min: Mapped[int | None] = mapped_column(Integer)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: ``YYYY-MM`` (UTC) the two counters below belong to.
+    period_key: Mapped[str] = mapped_column(String(7), nullable=False, default="")
+    spent_micro: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    reserved_micro: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class LlmPrice(UUIDMixin, TimestampMixin, Base):
+    """A workspace's own USD price per 1M tokens for one model name."""
+
+    __tablename__ = "llm_prices"
+    __table_args__ = (UniqueConstraint("workspace_id", "model", name="uq_llm_price_model"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    model: Mapped[str] = mapped_column(String(160), nullable=False)
+    input_per_mtok: Mapped[float] = mapped_column(Float, nullable=False)
+    output_per_mtok: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+class LlmUsage(UUIDMixin, Base):
+    """One call: metadata only (no prompt, no response)."""
+
+    __tablename__ = "llm_usage"
+    __table_args__ = (
+        Index("ix_llm_usage_ws_created", "workspace_id", "created_at"),
+        Index("ix_llm_usage_ep_created", "endpoint_id", "created_at"),
+    )
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    endpoint_id: Mapped[str | None] = mapped_column(
+        ForeignKey("llm_endpoints.id", ondelete="SET NULL")
+    )
+    endpoint_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    api_key_id: Mapped[str | None] = mapped_column(String(36))
+    user_id: Mapped[str | None] = mapped_column(String(36))
+    request_id: Mapped[str] = mapped_column(String(40), nullable=False)
+    #: Model that answered (or was last tried).
+    model: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    kind: Mapped[str] = mapped_column(String(16), nullable=False, default="chat")
+    stream: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    #: ``ok`` | ``error`` | ``cancelled`` | ``budget`` | ``timeout``
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    http_status: Mapped[int] = mapped_column(Integer, nullable=False, default=200)
+    error_code: Mapped[str | None] = mapped_column(String(48))
+    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    #: True when the provider reported no usage and the counts are estimates.
+    estimated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    cost_micro: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    fallback_used: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

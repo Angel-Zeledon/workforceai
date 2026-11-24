@@ -393,6 +393,14 @@ def create_app() -> FastAPI:
     ):
         app.include_router(router, prefix="/api/v1")
 
+    # LLM endpoints: management API under /api/v1, the OpenAI-format gateway at
+    # /llm/v1 (404 llm_endpoints_disabled unless PYCARET_LLM_ENDPOINTS_ENABLED).
+    from pycaret_server.llm_endpoints import gateway as llm_gateway
+    from pycaret_server.llm_endpoints import manage as llm_manage
+
+    app.include_router(llm_manage.router, prefix="/api/v1")
+    app.include_router(llm_gateway.router)
+
     # Optional remote MCP endpoint (PYCARET_MCP_ENABLED); off by default. A
     # plain route rather than Mount, so the exact URL /mcp answers instead of
     # 307-redirecting to /mcp/ (not every MCP client re-POSTs on a redirect).

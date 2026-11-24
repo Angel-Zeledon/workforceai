@@ -39,7 +39,7 @@ from pycaret_server.db import User
 from pycaret_server.errors import ApiError
 
 #: The scope vocabulary accepted when minting a key.
-API_KEY_SCOPES = frozenset({"read", "write", "predict", "admin"})
+API_KEY_SCOPES = frozenset({"read", "write", "predict", "admin", "llm"})
 
 #: Pseudo-scope of routes that refuse API keys altogether.
 SESSION_ONLY = "session"
@@ -50,6 +50,8 @@ _EXPANDS = {
     "write": {"read", "write", "predict"},
     "predict": {"predict"},
     "admin": {"admin"},
+    # Paid LLM calls through /llm/v1 only; ``write`` does not imply it.
+    "llm": {"llm"},
 }
 _ADMIN_PREFIX = "/api/v1/admin/"
 
@@ -68,6 +70,10 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     # Which models an agent holding a predict-only key may call, and how.
     ("GET", "/api/v1/agent-tools"): frozenset({"read", "predict"}),
     ("GET", "/api/v1/agent-tools/{endpoint_slug}"): frozenset({"read", "predict"}),
+    # LLM endpoints gateway (OpenAI format): its own scope, spends money.
+    ("POST", "/llm/v1/chat/completions"): frozenset({"llm"}),
+    ("POST", "/llm/v1/embeddings"): frozenset({"llm"}),
+    ("GET", "/llm/v1/models"): frozenset({"llm"}),
     # POST routes that change nothing.
     ("POST", "/api/v1/runs/{run_id}/wait"): frozenset({"read"}),
     ("POST", "/api/v1/pipeline-specs/{spec_id}/validate"): frozenset({"read"}),
