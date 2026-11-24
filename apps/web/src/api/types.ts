@@ -1769,6 +1769,9 @@ export interface PlanLimits {
   max_storage_bytes: number | null;
   max_members: number | null;
   gpu: boolean;
+  /** Abuse limits; absent from older servers. */
+  max_runs_per_day?: number | null;
+  max_trial_seconds?: number | null;
 }
 
 export interface UsageItem {
@@ -1816,6 +1819,11 @@ export interface BillingOverview {
   period_end: string | null;
   cancel_at_period_end: boolean;
   onvo_mode: 'test' | 'live' | null;
+  /** False while this viewer cannot buy yet: show "Payments open soon". */
+  payments_open?: boolean;
+  sales_email?: string;
+  /** The owner's free workspaces share one storage cap. */
+  storage_shared?: boolean;
 }
 
 /** A payment a provider confirmed for the workspace. */

@@ -21,15 +21,17 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
+from pycaret_server.config import get_settings
 from pycaret_server.db import User, Workspace, WorkspaceMember, get_db
 from pycaret_server.errors import ApiError
+from pycaret_server.ratelimit import enforce_limit
 
 router = APIRouter(
     prefix="/workspaces/{workspace_id}/members",
@@ -125,6 +127,7 @@ def list_members(
 def invite_member(
     workspace_id: str,
     payload: InviteRequest,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> MemberRead:
@@ -136,6 +139,14 @@ def invite_member(
     if db.get(Workspace, workspace_id) is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_admin(user, db, workspace_id)
+    settings = get_settings()
+    enforce_limit(
+        request,
+        "member-add",
+        user.id,
+        settings.rate_limit_member_add_user,
+        settings.rate_limit_member_add_window_seconds,
+    )
 
     target = db.scalar(select(User).where(User.email == payload.email))
     if target is None:

@@ -30,8 +30,10 @@ from pycaret_server import body_fields
 from pycaret_server.api.project_access import own_deployment_id, require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
+from pycaret_server.config import get_settings
 from pycaret_server.db import AlertRule, Deployment, MetricPoint, get_db
 from pycaret_server.errors import ApiError
+from pycaret_server.security.destinations import require_public_destination
 
 router = APIRouter(tags=["monitoring"])
 
@@ -116,6 +118,9 @@ def create_rule(
             raise ApiError(
                 status.HTTP_400_BAD_REQUEST, "key_is_required", f"{key} is required", key=key
             )
+    _check_destination(
+        db, workspace_id, str(payload["destination_kind"]), payload.get("destination_config")
+    )
     r = AlertRule(
         workspace_id=workspace_id,
         deployment_id=own_deployment_id(
@@ -135,6 +140,29 @@ def create_rule(
     db.commit()
     db.refresh(r)
     return _serialise_rule(r)
+
+
+def _check_destination(db: Session, workspace_id: str, kind: str, config: Any) -> None:
+    """Refuse an alert destination the server must not write to.
+
+    URLs must be public (egress policy). While public sign-up is open, email
+    alerts go to members of the workspace only.
+    """
+    cfg = config if isinstance(config, dict) else {}
+    url = cfg.get("webhook_url") if kind == "slack" else cfg.get("url")
+    if kind in ("slack", "webhook") and url:
+        require_public_destination(str(url))
+    if kind == "email" and get_settings().allow_public_signup:
+        from pycaret_server.monitoring.delivery import member_emails
+
+        to = cfg.get("to")
+        wanted = {str(t).strip().lower() for t in to} if isinstance(to, list) else set()
+        if wanted - member_emails(db, workspace_id):
+            raise ApiError(
+                422,
+                "alert_recipients_must_be_members",
+                "email alerts can only be sent to members of the workspace",
+            )
 
 
 @router.patch("/alert-rules/{rule_id}")
@@ -169,6 +197,7 @@ def patch_rule(
     if window is not None:
         r.window_seconds = window
     if "destination_config" in payload:
+        _check_destination(db, r.workspace_id, r.destination_kind, payload["destination_config"])
         r.destination_config = body_fields.mapping(payload, "destination_config")
     db.commit()
     db.refresh(r)
@@ -318,6 +347,7 @@ def evaluate_rules_for_workspace(db: Session, workspace_id: str) -> list[dict[st
     for r in rules:
         window_start = now - timedelta(seconds=r.window_seconds)
         q = select(MetricPoint).where(
+            MetricPoint.workspace_id == workspace_id,
             MetricPoint.metric == r.metric,
             MetricPoint.ts_bucket >= window_start,
         )
@@ -336,6 +366,7 @@ def evaluate_rules_for_workspace(db: Session, workspace_id: str) -> list[dict[st
             fired.append(
                 {
                     "rule_id": r.id,
+                    "workspace_id": workspace_id,
                     "name": r.name,
                     "metric": r.metric,
                     "agg_value": agg,

@@ -33,6 +33,7 @@ from pycaret_server.auth import CurrentUser
 from pycaret_server.crypto import encrypt as _encrypt_secret
 from pycaret_server.db import WebhookSubscription, get_db
 from pycaret_server.errors import ApiError
+from pycaret_server.security.destinations import require_public_destination
 
 router = APIRouter(tags=["webhooks"])
 
@@ -102,6 +103,7 @@ def _validate_url(url: str) -> None:
             "webhook_url_must_be_an_http_or_https_url",
             "webhook url must be an http:// or https:// URL",
         )
+    require_public_destination(url)
 
 
 def _serialise(row: WebhookSubscription) -> WebhookRead:

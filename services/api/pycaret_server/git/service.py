@@ -25,8 +25,9 @@ import re
 import subprocess
 import tempfile
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
+from urllib.parse import urlsplit
 
 import yaml
 from sqlalchemy import select
@@ -49,6 +50,42 @@ def _safe_dir_name(name: str) -> str:
     return out or "unnamed"
 
 
+#: Seconds one git command may take.
+GIT_TIMEOUT_SECONDS = 120
+#: What a branch name may look like: never an option, a refspec or a path up.
+_BRANCH = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]{0,199}")
+
+
+class GitTargetError(ValueError):
+    """A repository URL, branch or path prefix the server refuses to use."""
+
+
+def check_target(url: str, branch: str | None, path_prefix: str | None) -> None:
+    """Refuse a git target that could reach outside a public https repository.
+
+    - the URL is ``https`` without credentials, to an address the egress
+      policy allows (so no ``file:``, ``ext::``, ``ssh`` or ``-option``);
+    - the branch cannot be read as an option or a refspec;
+    - the path prefix stays inside the clone.
+    """
+    from pycaret_server.security.egress import EgressBlockedError, check_url
+
+    raw = str(url or "").strip()
+    parts = urlsplit(raw)
+    if parts.scheme.lower() != "https" or parts.username or parts.password or raw != str(url):
+        raise GitTargetError("the repository URL must be an https:// URL without credentials")
+    try:
+        check_url(raw, schemes=("https",), resolve_host=False)
+    except EgressBlockedError as exc:
+        raise GitTargetError(str(exc)) from exc
+    name = str(branch or "")
+    if not _BRANCH.fullmatch(name) or ".." in name or "//" in name or name.endswith((".", "/")):
+        raise GitTargetError("the branch name is not valid")
+    prefix = PurePosixPath(str(path_prefix or "").replace("\\", "/").strip("/"))
+    if ".." in prefix.parts or ".git" in {p.lower() for p in prefix.parts} or ":" in str(prefix):
+        raise GitTargetError("the path prefix must stay inside the repository")
+
+
 def _auth_url(repo: GitRepository, pat: str | None) -> str:
     """Inject a PAT into the clone URL for HTTPS push."""
     if not pat:
@@ -58,16 +95,68 @@ def _auth_url(repo: GitRepository, pat: str | None) -> str:
     return repo.url
 
 
-def _git(args: list[str], cwd: str) -> tuple[int, str, str]:
-    """Run a git command; return (rc, stdout, stderr)."""
-    res = subprocess.run(
-        ["git", *args],
-        cwd=cwd,
-        capture_output=True,
-        text=True,
-        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},  # never prompt
-    )
+# Passed to git; nothing else of this process's environment is (it holds the
+# server's own secrets).
+_GIT_ENV = ("PATH", "SYSTEMROOT", "SSL_CERT_FILE", "SSL_CERT_DIR", "LANG", "TEMP", "TMP")
+
+
+def _git(args: list[str], cwd: str, *, pin: str | None = None) -> tuple[int, str, str]:
+    """Run a git command; return (rc, stdout, stderr).
+
+    Only https transports are allowed, redirects are not followed, symlinks
+    in a cloned repository are checked out as plain files (so writing the
+    layout cannot leave the clone) and no hook or user configuration runs.
+    ``pin`` is ``host:port:ip``: git then dials the address the egress policy
+    checked.
+    """
+    config = [
+        "protocol.allow=never",
+        "protocol.https.allow=always",
+        "http.followRedirects=false",
+        "core.symlinks=false",
+        "core.hooksPath=/dev/null",
+        "credential.helper=",
+    ]
+    if pin:
+        config.append(f"http.curloptResolve={pin}")
+    flags = [x for c in config for x in ("-c", c)]
+    env = {k: v for k in _GIT_ENV if (v := os.environ.get(k))}
+    env |= {
+        "GIT_TERMINAL_PROMPT": "0",  # never prompt
+        "GIT_ALLOW_PROTOCOL": "https",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "HOME": cwd,
+    }
+    try:
+        res = subprocess.run(
+            ["git", *flags, *args],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=GIT_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return 124, "", f"git {args[0]} took longer than {GIT_TIMEOUT_SECONDS} s"
+    except FileNotFoundError:
+        return 127, "", "git is not installed on this server"
     return res.returncode, res.stdout, res.stderr
+
+
+def _pinned(url: str) -> str:
+    """``host:port:ip`` of a checked https URL (raises when it is refused)."""
+    from pycaret_server.security.egress import EgressBlockedError, check_host
+
+    parts = urlsplit(url)
+    host, port = str(parts.hostname), parts.port or 443
+    try:
+        ips = check_host(host, port)
+    except EgressBlockedError as exc:
+        raise GitTargetError(str(exc)) from exc
+    except OSError as exc:
+        raise GitTargetError(f"could not reach {host}") from exc
+    return f"{host}:{port}:{','.join(f'[{ip}]' if ':' in ip else ip for ip in ips)}"
 
 
 def publish_project(
@@ -83,6 +172,12 @@ def publish_project(
     with the result (``last_push_status``, ``last_push_sha``, …) on the
     way out.
     """
+    try:
+        # Rows saved before the checks existed are refused here too.
+        check_target(repo.url, repo.default_branch, repo.path_prefix)
+        pin = _pinned(repo.url)
+    except GitTargetError as exc:
+        return _record_result(db, repo, ok=False, error=f"push failed: {exc}")
     pat = _resolve_pat(db, repo)
     if pat is None and repo.url.startswith("https://"):
         return _record_result(db, repo, ok=False, error="no PAT secret configured for this repo")
@@ -93,8 +188,20 @@ def publish_project(
         clone_dir = Path(tmp) / "repo"
         url = _auth_url(repo, pat)
         rc, _so, se = _git(
-            ["clone", "--depth", "1", "--branch", repo.default_branch, url, str(clone_dir)],
+            [
+                "clone",
+                "--depth",
+                "1",
+                "--single-branch",
+                "--no-tags",
+                "--branch",
+                repo.default_branch,
+                "--",
+                url,
+                str(clone_dir),
+            ],
             cwd=tmp,
+            pin=pin,
         )
         if rc != 0:
             # Fresh repos may not have the default branch yet — init locally.
@@ -105,6 +212,8 @@ def publish_project(
 
         prefix = (repo.path_prefix or "").strip("/")
         base = clone_dir / prefix if prefix else clone_dir
+        if not base.resolve().is_relative_to(clone_dir.resolve()):
+            return _record_result(db, repo, ok=False, error="push failed: invalid path prefix")
         _write_layout(base, db, experiments)
 
         # Stage + commit + push. ``git commit`` returns non-zero on
@@ -123,8 +232,9 @@ def publish_project(
             return _record_result(db, repo, ok=False, error=f"commit failed: {se}")
 
         rc, so, se = _git(
-            ["push", "origin", repo.default_branch],
+            ["push", "origin", f"HEAD:refs/heads/{repo.default_branch}"],
             cwd=str(clone_dir),
+            pin=pin,
         )
         if rc != 0:
             return _record_result(db, repo, ok=False, error=f"push failed: {se}")

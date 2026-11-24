@@ -73,6 +73,19 @@ x-backend-env: &backend-env
   PYCARET_SMTP_FROM: ${PYCARET_SMTP_FROM:-}
   PYCARET_ALLOW_PUBLIC_SIGNUP: ${PYCARET_ALLOW_PUBLIC_SIGNUP:-false}
   PYCARET_REQUIRE_EMAIL_VERIFICATION: ${PYCARET_REQUIRE_EMAIL_VERIFICATION:-}
+  # Payments and plan limits (OPERATIONS.md § Payments, § Opening public
+  # sign-up). Plan limits are enforced only while a provider is configured.
+  PYCARET_ONVO_MODE: ${MLFLOW_ONVO_MODE:-${PYCARET_ONVO_MODE:-test}}
+  PYCARET_ONVO_SECRET_KEY: ${MLFLOW_ONVO_SECRET_KEY:-${PYCARET_ONVO_SECRET_KEY:-}}
+  PYCARET_ONVO_PUBLISHABLE_KEY: ${MLFLOW_ONVO_PUBLISHABLE_KEY:-${PYCARET_ONVO_PUBLISHABLE_KEY:-}}
+  PYCARET_ONVO_WEBHOOK_SECRET: ${MLFLOW_ONVO_WEBHOOK_SECRET:-${PYCARET_ONVO_WEBHOOK_SECRET:-}}
+  PYCARET_ONVO_PRICE_ID_PRO: ${MLFLOW_ONVO_PRICE_ID_PRO:-${PYCARET_ONVO_PRICE_ID_PRO:-}}
+  PYCARET_ONVO_PRICE_ID_TEAM: ${MLFLOW_ONVO_PRICE_ID_TEAM:-${PYCARET_ONVO_PRICE_ID_TEAM:-}}
+  PYCARET_PLAN_PRICE_LABEL_PRO: ${MLFLOW_PLAN_PRICE_LABEL_PRO:-${PYCARET_PLAN_PRICE_LABEL_PRO:-Price set by operator}}
+  PYCARET_PLAN_PRICE_LABEL_TEAM: ${MLFLOW_PLAN_PRICE_LABEL_TEAM:-${PYCARET_PLAN_PRICE_LABEL_TEAM:-Price set by operator}}
+  # Passed through only when set (JSON; an empty value would not parse).
+  PYCARET_PLAN_LIMITS:
+  PYCARET_SIGNUP_BLOCKED_EMAIL_DOMAINS: ${PYCARET_SIGNUP_BLOCKED_EMAIL_DOMAINS:-}
   # Temporary demo accounts (OPERATIONS.md § Demo accounts). Relies on the
   # forwarded-for trust below to tell visitors apart.
   PYCARET_DEMO_ENABLED: ${PYCARET_DEMO_ENABLED:-false}
@@ -178,6 +191,10 @@ services:
       dockerfile: infra/docker/Dockerfile.api
     image: pycaret-api:${PYCARET_VERSION:-local}
     command: ["pycaret-server", "worker", "--queues", "default"]
+    # One training at a time; keeps a stranger's model from starving the host.
+    mem_limit: ${PYCARET_WORKER_MEMORY:-6g}
+    cpus: ${PYCARET_WORKER_CPUS:-2}
+    pids_limit: 512
     depends_on:
       api:
         condition: service_healthy

@@ -518,3 +518,184 @@ def test_sweep_applies_renewals_without_webhooks(onvo: World, fake: FakeOnvo) ->
     assert sweep() == 1
     assert len(_payments(onvo).json()) == 2
     assert sweep() == 0
+
+
+# ------------------------------------------------- test mode in production
+
+
+@pytest.fixture
+def prod(onvo: World, monkeypatch) -> World:
+    """The same server with ``environment=prod`` (ONVO still in test mode)."""
+    from pycaret_server.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "environment", "prod")
+    return onvo
+
+
+def _own_ws(w: World, who: str, name: str) -> str:
+    """A workspace ``who`` created, with the billing rows a checkout would leave."""
+    from pycaret_server.db import Workspace, WorkspaceMember
+
+    with _db() as db:
+        ws = Workspace(name=name, created_by=w.ids[who])
+        db.add(ws)
+        db.flush()
+        db.add(WorkspaceMember(workspace_id=ws.id, user_id=w.ids[who], role="admin"))
+        db.commit()
+        return ws.id
+
+
+def _overview(w: World, who: str, ws_id: str | None = None) -> dict:
+    r = w.client.get(f"/api/v1/workspaces/{ws_id or w.ws}/billing", headers=w.h(who))
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_prod_test_mode_public_sees_payments_open_soon(prod: World, fake: FakeOnvo) -> None:
+    body = _overview(prod, "wsadmin")
+    assert body["payments_open"] is False
+    assert body["sales_email"] == "sales@mlflow.es"
+    plans = {p["id"]: p for p in body["plans"]}
+    assert set(plans) == {"free", "pro", "team"}  # the plans stay visible
+    assert all(p["purchasable"] is False and p["providers"] == [] for p in plans.values())
+    r = _checkout(prod, who="wsadmin")
+    assert r.status_code == 403 and r.json()["code"] == "payments_open_soon"
+    assert r.json()["params"] == {"sales": "sales@mlflow.es"}
+    assert fake.calls == []  # nothing was opened at ONVO
+
+
+def test_prod_test_mode_superuser_can_still_buy(prod: World, fake: FakeOnvo) -> None:
+    body = _overview(prod, "admin")
+    assert body["payments_open"] is True
+    assert {p["id"] for p in body["plans"] if p["purchasable"]} == {"pro", "team"}
+    sid = _checkout(prod, who="admin").json()["subscription_id"]
+    fake.set_state(sid, "active", "2026-12-22T00:00:00Z")
+    # The workspace admin cannot confirm it, the superuser can.
+    assert _confirm(prod, sid, who="wsadmin").json()["code"] == "payments_open_soon"
+    assert _ws(prod.ws).plan == "free"
+    assert _confirm(prod, sid, who="admin").json()["plan"] == "pro"
+
+
+def test_prod_test_mode_superuser_cannot_upgrade_someone_elses_workspace(
+    prod: World, fake: FakeOnvo
+) -> None:
+    ws = _own_ws(prod, "wsadmin", "Public")
+    r = prod.client.post(
+        f"/api/v1/workspaces/{ws}/billing/onvo/checkout",
+        json={"plan": "pro"},
+        headers=prod.h("admin"),
+    )
+    assert r.status_code == 403 and r.json()["code"] == "test_payment_workspace_not_allowed"
+    assert fake.calls == []
+
+
+def _pending_public(w: World, fake: FakeOnvo) -> tuple[str, str]:
+    """A public workspace whose test subscription was opened before the rule."""
+    from pycaret_server.db import Workspace
+
+    ws_id = _own_ws(w, "wsadmin", "Public")
+    fake.subs["cmsubscriptionpub1"] = {
+        "id": "cmsubscriptionpub1",
+        "customerId": "cmcustomerpub1",
+        "status": "active",
+        "items": [{"priceId": PRICE_PRO, "quantity": 1}],
+        "metadata": {},
+        "currentPeriodEnd": "2026-12-22T00:00:00Z",
+        "cancelAtPeriodEnd": None,
+        "updatedAt": fake._stamp(),
+    }
+    with _db() as db:
+        ws = db.get(Workspace, ws_id)
+        ws.onvo_customer_id = "cmcustomerpub1"
+        ws.onvo_subscription_id = "cmsubscriptionpub1"
+        ws.onvo_subscription_status = "incomplete"
+        ws.onvo_checkout_created_at = datetime.now(UTC)
+        db.commit()
+    return ws_id, "cmsubscriptionpub1"
+
+
+def test_prod_test_mode_confirm_webhook_and_sweep_never_upgrade(
+    prod: World, fake: FakeOnvo, mails
+) -> None:
+    from pycaret_server.billing import onvo as onvo_mod
+
+    ws_id, sid = _pending_public(prod, fake)
+    r = prod.client.post(
+        f"/api/v1/workspaces/{ws_id}/billing/onvo/confirm",
+        json={"subscription_id": sid},
+        headers=prod.h("wsadmin"),
+    )
+    assert r.status_code == 403
+    r = _hook(
+        prod,
+        {
+            "type": "payment-intent.succeeded",
+            "data": {"id": "cmpi0001", "subscriptionId": sid, "customerId": "cmcustomerpub1"},
+        },
+    )
+    assert r.status_code == 200 and r.json()["outcome"] == "ignored_test_mode"
+    assert onvo_mod.sweep() == 0
+    ws = _ws(ws_id)
+    assert (ws.plan, ws.plan_status) == ("free", None)
+    assert mails == [] and _audit_actions(ws_id) == []
+
+
+def test_prod_test_mode_takes_back_an_earlier_test_upgrade(prod: World, fake: FakeOnvo) -> None:
+    from pycaret_server.billing import onvo as onvo_mod
+    from pycaret_server.db import Workspace
+
+    ws_id, _ = _pending_public(prod, fake)
+    with _db() as db:
+        ws = db.get(Workspace, ws_id)
+        ws.plan, ws.plan_status, ws.onvo_subscription_status = "pro", "active", "active"
+        db.commit()
+    onvo_mod.sweep()
+    ws = _ws(ws_id)
+    assert (ws.plan, ws.plan_status) == ("free", None)
+    assert _audit_actions(ws_id) == ["billing.plan_changed"]
+    body = _overview(prod, "wsadmin", ws_id)
+    assert body["has_subscription"] is False
+
+
+def test_prod_test_mode_keeps_a_plan_sales_granted(prod: World, fake: FakeOnvo) -> None:
+    from pycaret_server.billing import onvo as onvo_mod
+    from pycaret_server.db import Workspace
+
+    ws_id, _ = _pending_public(prod, fake)
+    with _db() as db:
+        db.get(Workspace, ws_id).plan = "pro"  # set by the operator, not by a payment
+        db.commit()
+    onvo_mod.sweep()
+    assert _ws(ws_id).plan == "pro"
+
+
+def test_prod_stripe_test_key_is_gated_too(world: World, monkeypatch) -> None:
+    from pycaret_server.config import get_settings
+
+    _set_env(
+        monkeypatch,
+        PYCARET_STRIPE_SECRET_KEY="sk_test_x",
+        PYCARET_STRIPE_WEBHOOK_SECRET="whsec_x",
+        PYCARET_STRIPE_PRICE_ID_PRO="price_pro",
+    )
+    monkeypatch.setattr(get_settings(), "environment", "prod")
+    for path, body in (("checkout", {"plan": "pro"}), ("portal", {})):
+        r = world.client.post(
+            f"/api/v1/workspaces/{world.ws}/billing/{path}", json=body, headers=world.h("wsadmin")
+        )
+        assert r.status_code == 403 and r.json()["code"] == "payments_open_soon", path
+    from pycaret_server.billing import payment_mode
+
+    monkeypatch.setattr(get_settings(), "environment", "staging")
+    assert payment_mode.is_test_provider("stripe") is False
+
+
+def test_live_mode_in_prod_is_open(onvo: World, monkeypatch) -> None:
+    from pycaret_server.config import get_settings
+
+    s = get_settings()
+    monkeypatch.setattr(s, "environment", "prod")
+    monkeypatch.setattr(s, "onvo_mode", "live")
+    from pycaret_server.billing import payment_mode
+
+    assert payment_mode.is_test_provider("onvo") is False

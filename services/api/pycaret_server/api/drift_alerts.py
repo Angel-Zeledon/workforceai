@@ -30,6 +30,7 @@ from pycaret_server.api.drift import _serialise as _serialise_report
 from pycaret_server.api.schedules import _validate_schedule, validate_spec
 from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
+from pycaret_server.billing.account_limits import check_schedule
 from pycaret_server.db import (
     Deployment,
     DriftAlert,
@@ -219,6 +220,7 @@ def put_drift_settings(
     else:
         schedule = {"interval_seconds": payload.interval_seconds or DEFAULT_INTERVAL_SECONDS}
     _validate_schedule(schedule)
+    check_schedule(db, dep.workspace_id, schedule)
     spec = {
         "psi_threshold": payload.psi_threshold,
         "feature_thresholds": {
