@@ -20,6 +20,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { DEFAULT_PAGE_SIZE } from '@/components/ui/paginate';
 import { EMPTY_VALUE, formatDateTime, formatDecimal } from '@/i18n/format';
 import { displayExperimentName } from '@/nav/routes';
+import { openInPipelineHref } from '@/nav/runLinks';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { useUrlState } from '@/nav/useUrlState';
 
@@ -152,7 +153,11 @@ export function ProjectRuns() {
               </thead>
               <tbody>
                 {items.map((r) => (
-                  <RunRow key={r.id} run={r} />
+                  <RunRow
+                    key={r.id}
+                    run={r}
+                    pipelineHref={openInPipelineHref({ ...r, workspace_id: wsId, project_id: projectId })}
+                  />
                 ))}
               </tbody>
             </table>
@@ -164,7 +169,7 @@ export function ProjectRuns() {
   );
 }
 
-function RunRow({ run }: { run: ProjectRunItem }) {
+function RunRow({ run, pipelineHref }: { run: ProjectRunItem; pipelineHref: string | null }) {
   const { t } = useTranslation('runs');
   const { resolve } = useModelNames();
   const bestName = resolve(run.best_model_id, run.best_model_name);
@@ -178,7 +183,14 @@ function RunRow({ run }: { run: ProjectRunItem }) {
         >
           {run.pipeline_name ?? (run.experiment_name ? displayExperimentName(run.experiment_name) : run.id.slice(0, 8))}
         </Link>
-        <div className="text-xs text-ink-500 dark:text-ink-400">{formatDateTime(run.started_at ?? run.created_at)}</div>
+        <div className="flex flex-wrap gap-x-3 text-xs text-ink-500 dark:text-ink-400">
+          <span>{formatDateTime(run.started_at ?? run.created_at)}</span>
+          {pipelineHref && (
+            <Link to={pipelineHref} className="text-accent-600 hover:underline dark:text-accent-400">
+              {t('runPage.openInPipeline')}
+            </Link>
+          )}
+        </div>
       </td>
       <td className="px-4 py-2">
         <RunStatusPill status={run.status} />

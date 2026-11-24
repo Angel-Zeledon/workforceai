@@ -15,7 +15,7 @@ export function Card({ header, children, className = '' }: CardProps) {
       {header ? (
         <header
           data-slot="header"
-          className="flex items-center gap-2.5 px-3.5 py-3 text-sm font-semibold text-ink-900 dark:text-ink-50"
+          className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 px-3.5 py-3 text-sm font-semibold text-ink-900 dark:text-ink-50"
         >
           {header}
         </header>

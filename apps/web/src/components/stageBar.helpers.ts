@@ -1,18 +1,41 @@
-/**
- * Parts of the pipeline editor, in order. They are sub-steps of "Pipeline" in
- * the project flow bar, so their names never repeat that bar's.
- */
-export const STAGES = ['columns', 'models', 'review'] as const;
+/** The steps of a pipeline, in order. They only exist inside the pipeline page. */
+export const STAGES = ['data', 'columns', 'models', 'train', 'results', 'deploy'] as const;
 export type StageKey = (typeof STAGES)[number];
 export type StageState = 'done' | 'todo' | 'problem';
 
 export interface StageInfo {
   state: StageState;
-  /** One short line of what is in it ("5 steps"). */
+  /** One short line of what is in it ("5 transformations"). */
   summary: string;
 }
 
-/** Part named in the URL (`?stage=`); the columns when there is none. */
-export function stageFromParam(value: string | null): StageKey {
-  return STAGES.find((s) => s === value) ?? 'columns';
+export interface StagePlace {
+  stage: StageKey;
+  /** Transformation open in the editor (`?op=`). */
+  op: string | null;
+  /** The URL says which step to show. */
+  explicit: boolean;
+}
+
+/**
+ * Step named in the URL (`?step=`); the columns when there is none. Links made
+ * before the steps were unified used `?stage=` and `?step=<transformation>`.
+ */
+export function readPlace(params: URLSearchParams): StagePlace {
+  const step = params.get('step');
+  const key = STAGES.find((s) => s === step);
+  if (key) return { stage: key, op: params.get('op'), explicit: true };
+  const old = params.get('stage');
+  const stage = old === 'review' ? 'train' : (STAGES.find((s) => s === old) ?? 'columns');
+  return { stage, op: params.get('op') ?? step, explicit: old !== null || step !== null };
+}
+
+/** The params with another step open; everything else stays as it was left. */
+export function placeParams(params: URLSearchParams, stage: StageKey, op: string | null = null): URLSearchParams {
+  const next = new URLSearchParams(params);
+  next.delete('stage');
+  next.set('step', stage);
+  if (op) next.set('op', op);
+  else next.delete('op');
+  return next;
 }

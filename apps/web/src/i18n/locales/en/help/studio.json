@@ -61,7 +61,7 @@
     "body": "The algorithms that learn from your data. Pick several to compare them on the same split and keep the best, or pick one to train just that."
   },
   "reviewStage": {
-    "title": "Review and run",
+    "title": "Train",
     "body": "A last look before training: the dataset, the steps, the models and anything that would fail. Check validates without training; Train starts the run."
   },
   "forecastSettings": {

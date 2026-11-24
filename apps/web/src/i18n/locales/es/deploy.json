@@ -44,6 +44,7 @@
     "loadError": "No se pudieron cargar los despliegues."
   },
   "detail": {
+    "openInPipeline": "Abrir en el pipeline",
     "access": "Acceso: {{mode}}",
     "model": "Modelo <link/>",
     "breadcrumbAria": "Ruta de navegación",

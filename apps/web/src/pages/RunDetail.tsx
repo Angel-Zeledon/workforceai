@@ -3,8 +3,8 @@
  *
  *   Leaderboard  best model, ranked trials, Blend / Stack / Compare picks
  *   Compare      two trials side by side (`&a=<trial>&b=<trial>`)
- *   Log          live progress, worker load, event log, failure diagnosis
- *                and the frozen request snapshot
+ *   Training     (`?tab=log`) how it was trained, live progress, worker load,
+ *                event log, failure diagnosis and the frozen request snapshot
  *   Comments     discussion thread
  *   Forecast     forecast workbench (time-series runs only)
  *
@@ -18,7 +18,8 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
-import { BookMarked, Download, FileText, ListTree, Rocket, RotateCcw } from 'lucide-react';
+import { BookMarked, Download, FileArchive, FileText, ListTree, Rocket, RotateCcw, Workflow } from 'lucide-react';
+import { modelsZipFilename, modelsZipPath } from '@/api/downloads';
 import { pipelinesApi, runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { Pipeline } from '@/api/types';
@@ -26,14 +27,11 @@ import { CommentsPanel } from '@/components/CommentsPanel';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
 import { Dialog } from '@/components/Dialog';
 import { EventLogDrawer } from '@/components/EventLogDrawer';
-import { FailureDebuggerCard } from '@/components/FailureDebuggerCard';
+import { useModelFormats } from '@/hooks/useModelDownload';
 import { RunExplainerCard } from '@/components/RunExplainerCard';
-import { RunRunningCard } from '@/components/RunRunningCard';
-import { TrainingChart } from '@/components/TrainingChart';
-import { WorkerLoadCard } from '@/components/WorkerLoadCard';
+import { RunTrainingPanel } from '@/components/RunTrainingPanel';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import type { MenuEntry } from '@/components/ui/OverflowMenu';
 import { PageHeader, type HeaderAction } from '@/components/ui/PageHeader';
 import { Tabs, type TabItem } from '@/components/ui/Tabs';
@@ -41,7 +39,9 @@ import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatDateTime, formatDuration, formatInteger } from '@/i18n/format';
 import { displayExperimentName } from '@/nav/routes';
+import { openInPipelineHref } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
+import { useDownloads } from '@/state/downloads';
 import { ForecastPanel } from './ForecastWorkbench';
 import { RunLeaderboard } from './RunResults';
 import { TrialComparePanel } from './TrialCompare';
@@ -52,7 +52,7 @@ import {
   useRunResults,
   type RunTabId,
 } from './useRunResults';
-import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 const STATUS_PILL: Record<string, string> = {
   queued: 'pill-neutral',
@@ -126,6 +126,8 @@ export function RunDetail() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const startDownload = useDownloads((s) => s.start);
+  const modelFormats = useModelFormats();
   const [deployOpen, setDeployOpen] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
 
@@ -160,7 +162,7 @@ export function RunDetail() {
   // ── Meta line: where the run came from, what it trained, when.
   const sourceHref = trainAgainPath;
   const source = spec.data ? (
-    <Link to={sourceHref ?? '#'} className="text-accent-600 hover:underline dark:text-accent-400">
+    <Link to={sourceHref ? `${sourceHref}?step=results&run=${runId}` : '#'} className="text-accent-600 hover:underline dark:text-accent-400">
       {r.pipeline_spec_version != null
         ? t('runPage.pipelineVersion', { name: spec.data.name, version: r.pipeline_spec_version })
         : spec.data.name}
@@ -209,7 +211,7 @@ export function RunDetail() {
 
   // ── Actions (spec 2.4): one primary, at most two secondary, the rest in "...".
   const trainAgain: HeaderAction | null = trainAgainPath
-    ? { label: t('runPage.trainAgain'), icon: RotateCcw, to: trainAgainPath }
+    ? { label: t('runPage.trainAgain'), icon: RotateCcw, to: `${trainAgainPath}?step=train&run=${runId}` }
     : null;
   const eventLog: HeaderAction = {
     label: t('runPage.eventLog'),
@@ -221,31 +223,62 @@ export function RunDetail() {
     : !pending && trainAgain
       ? trainAgain
       : undefined;
+  const withFile = items.filter((x) => x.has_artifact);
+  const downloadMenu: HeaderAction | null =
+    withFile.length > 0
+      ? {
+          label: t('actions.download', { ns: 'common' }),
+          icon: Download,
+          menu: [
+            {
+              label: t('downloads.all', { n: withFile.length }),
+              icon: FileArchive,
+              onSelect: () =>
+                void startDownload({
+                  key: `${runId}:zip:all`,
+                  label: t('downloads.allLabel', { count: withFile.length, n: withFile.length }),
+                  path: modelsZipPath(runId),
+                  filename: modelsZipFilename(
+                    experiment.data ? displayExperimentName(experiment.data.name) : null,
+                    runId,
+                  ),
+                  expectedBytes: withFile.reduce((sum, x) => sum + (x.size_bytes ?? 0), 0) || null,
+                }),
+            },
+            ...(best
+              ? [
+                  { type: 'heading' as const, label: t('runPage.downloadBest') },
+                  ...modelFormats({
+                    runId,
+                    trialId: best.id,
+                    modelId: best.model_id,
+                    name: data.nameOf(best),
+                    isBaseline: best.is_baseline,
+                    status: best.status,
+                    hasArtifact: best.has_artifact,
+                    sizeBytes: best.size_bytes,
+                  }),
+                ]
+              : []),
+          ],
+        }
+      : null;
   const secondary: HeaderAction[] = pending
     ? [eventLog]
-    : succeeded && trainAgain
-      ? [trainAgain]
-      : [];
+    : [...(succeeded && trainAgain ? [trainAgain] : []), ...(downloadMenu ? [downloadMenu] : [])];
   const runName = spec.data?.name ?? (experiment.data ? displayExperimentName(experiment.data.name) : null);
   const title = runName
     ? t('runPage.titleNamed', { name: runName, date: formatDateTime(r.started_at ?? r.created_at) })
     : t('runPage.title', { id: runId.slice(0, 6) });
+  const inPipeline = openInPipelineHref(r);
   const overflow: MenuEntry[] = [
+    ...(inPipeline ? [{ label: t('runPage.openInPipeline'), icon: Workflow, to: inPipeline }] : []),
     ...(!pending ? [{ label: t('runPage.eventLog'), icon: FileText, onSelect: () => setLogOpen(true) }] : []),
     ...(succeeded
       ? [{ label: t('runPage.modelCard'), icon: ListTree, to: `/runs/${runId}/model-card` }]
       : []),
     ...(succeeded && best && canEdit
       ? [{ label: t('runPage.registerBest'), icon: BookMarked, onSelect: () => setRegisterOpen(true) }]
-      : []),
-    ...(best?.has_artifact
-      ? [
-          {
-            label: t('runPage.downloadBest'),
-            icon: Download,
-            onSelect: () => void runsApi.trialDownload(runId, best.id, `${best.model_id}.pkl`),
-          },
-        ]
       : []),
     ...(canEdit && pending
       ? [
@@ -301,7 +334,8 @@ export function RunDetail() {
         )}
         {tab.value === 'compare' && <TrialComparePanel data={data} />}
         {tab.value === 'log' && (
-          <RunLogPanel
+          <RunTrainingPanel
+            data={data}
             runId={runId}
             status={r.status}
             error={r.error}
@@ -333,93 +367,6 @@ export function RunDetail() {
 
       {/* Event log drawer — slides in from the right. */}
       <EventLogDrawer runId={runId} open={logOpen} onClose={() => setLogOpen(false)} />
-    </div>
-  );
-}
-
-// ─── Log tab ─────────────────────────────────────────────────────
-
-function RunLogPanel({
-  runId,
-  status,
-  error,
-  startedAt,
-  snapshot,
-  onOpenEvents,
-}: {
-  runId: string;
-  status: string;
-  error: string | null;
-  startedAt: string;
-  snapshot: Record<string, unknown>;
-  onOpenEvents: () => void;
-}) {
-  const { t } = useTranslation('runs');
-  const pending = isRunPending(status);
-  const entries = Object.entries(snapshot);
-  return (
-    <div className="space-y-5">
-      {error && (
-        <pre className="card text-xs whitespace-pre-wrap break-words text-danger-600 dark:text-danger-500">
-          {error}
-        </pre>
-      )}
-      {status === 'failed' && <FailureDebuggerCard runId={runId} />}
-
-      {/* While pending: animated progress card. */}
-      {pending && (
-        <RunRunningCard runId={runId} status={status as 'queued' | 'running'} startedAt={startedAt} />
-      )}
-
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-ink-900 dark:text-ink-50">
-              {t('runPage.eventLog')}
-              <HelpTip id="runs.runLog" />
-              {pending && (
-                <span className="inline-flex h-1.5 w-1.5 rounded-full bg-accent-500 animate-pulse motion-reduce:animate-none" />
-              )}
-            </h2>
-            <p className="mt-0.5 text-[12.5px] text-ink-500 dark:text-ink-400">{t('eventLog.subtitle')}</p>
-          </div>
-          <Button icon={FileText} onClick={onOpenEvents}>
-            {t('runPage.openEventLog')}
-          </Button>
-        </div>
-      </Card>
-
-      {/* Live worker load — per-trial status grid + ETA, also a timing summary afterwards. */}
-      <WorkerLoadCard runId={runId} runIsTerminal={!pending} />
-
-      {/* Live training chart — per-trial primary metric as ``model.created`` events land. */}
-      <TrainingChart runId={runId} />
-
-      {/* Request snapshot — exactly what was submitted, for reproducibility. */}
-      <section>
-        <h2 className="h-section">{t('runDetail.tabs.request')}</h2>
-        <p className="text-xs text-ink-500 dark:text-ink-400 mb-3">{t('runDetail.snapshotHint')}</p>
-        {entries.length === 0 ? (
-          <p className="text-sm text-ink-500 dark:text-ink-400">{t('runDetail.snapshotEmpty')}</p>
-        ) : (
-          <dl className="card divide-y divide-ink-100 dark:divide-ink-800 p-0">
-            {entries.map(([k, v]) => (
-              <div key={k} className="grid grid-cols-3 gap-4 px-4 py-2.5 text-sm">
-                <dt className="text-ink-500 dark:text-ink-400 font-mono text-xs col-span-1 truncate">{k}</dt>
-                <dd className="text-ink-900 dark:text-ink-50 font-mono text-xs col-span-2 break-all">
-                  {v == null ? (
-                    <span className="text-ink-500 dark:text-ink-400">—</span>
-                  ) : typeof v === 'object' ? (
-                    JSON.stringify(v)
-                  ) : (
-                    String(v)
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </section>
     </div>
   );
 }

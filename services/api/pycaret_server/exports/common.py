@@ -70,9 +70,23 @@ def uri_to_local_path(uri: str) -> str:
 
 
 def load_pipeline(stored_path: str) -> Any:
-    """Load a trial's fitted pipeline from its stored artifact URI."""
+    """Load a trial's fitted pipeline from its stored artifact URI.
+
+    Raises ``FileNotFoundError`` when the artifact is gone.
+    """
     import joblib
 
+    if "://" in stored_path and not stored_path.startswith("file://"):
+        # An object-store URI is not a path.
+        import io
+
+        from pycaret_server.storage import get_object_store
+
+        try:
+            blob = get_object_store().get_bytes(stored_path)
+        except Exception as exc:  # noqa: BLE001 - driver-specific "no such key"
+            raise FileNotFoundError(stored_path) from exc
+        return joblib.load(io.BytesIO(blob))
     return joblib.load(uri_to_local_path(stored_path))
 
 

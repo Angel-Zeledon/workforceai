@@ -16,7 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Activity, ArrowLeft, CircleAlert, Clock, Gauge, Info, Timer, Trash2 } from 'lucide-react';
-import { deploymentsApi, pipelinesApi, schedulesApi } from '@/api/endpoints';
+import { deploymentsApi, pipelinesApi, runsApi, schedulesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { DeploymentVersionsCard } from '@/components/DeploymentVersionsCard';
 import { DriftReportsCard } from '@/components/DriftReportsCard';
@@ -38,6 +38,7 @@ import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
 import { formatDateTime, formatInteger } from '@/i18n/format';
+import { openInPipelineHref } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
@@ -102,6 +103,14 @@ export function DeploymentDetail() {
   });
 
   const d = deployment.data;
+  // The pipeline whose run trained this model (same cache as the breadcrumb).
+  const run = useQuery({
+    queryKey: ['runs', d?.run_id],
+    queryFn: () => runsApi.get(d!.run_id!),
+    enabled: !!d?.run_id,
+    retry: false,
+  });
+  const inPipeline = run.data ? openInPipelineHref(run.data, 'deploy') : null;
 
   return (
     <div className="space-y-5">
@@ -144,6 +153,11 @@ export function DeploymentDetail() {
                     }}
                   />
                 </span>
+              )}
+              {inPipeline && (
+                <Link to={inPipeline} className="text-accent-600 hover:underline dark:text-accent-400">
+                  {t('detail.openInPipeline')}
+                </Link>
               )}
             </>
           ) : undefined

@@ -61,7 +61,7 @@
     "body": "Los algoritmos que aprenden de tus datos. Elige varios para compararlos con el mismo reparto y quedarte con el mejor, o uno solo para entrenar únicamente ese."
   },
   "reviewStage": {
-    "title": "Revisar y ejecutar",
+    "title": "Entrenar",
     "body": "Un último vistazo antes de entrenar: el dataset, los pasos, los modelos y todo lo que fallaría. Comprobar valida sin entrenar; Entrenar inicia la ejecución."
   },
   "forecastSettings": {

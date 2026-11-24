@@ -115,13 +115,16 @@ describe('Parts of the pipeline', () => {
         stages={{
           columns: { state: 'done', summary: '2 steps' },
           models: { state: 'todo', summary: 'None chosen' },
-          review: { state: 'problem', summary: 'Last run failed' },
+          train: { state: 'problem', summary: 'Last run failed' },
+          data: { state: 'done', summary: 'd.csv' },
+          results: { state: 'todo', summary: 'Train first' },
+          deploy: { state: 'todo', summary: 'Train first' },
         }}
         onGo={vi.fn()}
       />,
     );
-    expect(screen.getByRole('button', { name: /Columns.*done/ })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('button', { name: /2\. Columns.*done/ })).not.toHaveAttribute('aria-current');
     expect(screen.getByRole('button', { name: /Models.*You are here/ })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('button', { name: /Review & run.*needs attention/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Train.*needs attention/ })).toBeInTheDocument();
   });
 });

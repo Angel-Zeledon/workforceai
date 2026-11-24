@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
-import { Blend, GitCompare, Layers, X } from 'lucide-react';
+import { Blend, Download, GitCompare, Layers, X } from 'lucide-react';
 import { runsApi } from '@/api/endpoints';
 import type { EnsembleKind, EnsembleOptions } from '@/api/types';
 import { Dialog } from '@/components/Dialog';
@@ -27,15 +27,23 @@ import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 export function EnsembleActionBar({
   count,
   onCombine,
+  combineBlocked,
   onClear,
   onCompare,
+  onDownload,
+  downloading = false,
 }: {
   count: number;
-  /** Opens the Blend / Stack chooser (`CombineDialog`). */
-  onCombine: () => void;
+  /** Opens the Blend / Stack chooser (`CombineDialog`); left out when it is not available here. */
+  onCombine?: () => void;
+  /** Why the picked models cannot be combined. */
+  combineBlocked?: string | null;
   onClear: () => void;
   /** Set when exactly two models are picked: opens the run's Compare tab. */
   onCompare?: () => void;
+  /** Downloads the picked models as one zip. */
+  onDownload?: () => void;
+  downloading?: boolean;
 }) {
   const { t } = useTranslation('runs');
   return (
@@ -62,9 +70,29 @@ export function EnsembleActionBar({
             {t('runPage.compareSelected')}
           </Button>
         )}
-        <Button variant="primary" icon={Blend} onClick={onCombine}>
-          {t('ensembles.combine')}
-        </Button>
+        {onDownload && (
+          <Button icon={Download} onClick={onDownload} disabled={downloading}>
+            {downloading ? t('downloads.downloading') : t('downloads.selected', { n: count })}
+          </Button>
+        )}
+        {onCombine && (
+          <span title={combineBlocked ?? undefined}>
+            <Button
+              variant="primary"
+              icon={Blend}
+              onClick={onCombine}
+              disabled={!!combineBlocked}
+              aria-describedby={combineBlocked ? 'combine-why' : undefined}
+            >
+              {t('ensembles.combine')}
+            </Button>
+            {combineBlocked && (
+              <span id="combine-why" className="sr-only">
+                {combineBlocked}
+              </span>
+            )}
+          </span>
+        )}
       </div>
     </div>
   );

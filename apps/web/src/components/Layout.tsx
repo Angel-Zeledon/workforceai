@@ -39,7 +39,8 @@ import { parentCrumb, sectionHref } from '@/nav/resolve';
 import { MAIN_NAV, MOBILE_TAB_SECTIONS, SETTINGS_NAV, type NavItemDef, type NavLevel, type NavSection } from '@/nav/routes';
 import { requestProjectPicker, resolveNavTarget } from '@/nav/stableNav';
 import { useNavContext } from '@/nav/useNavContext';
-import { useTrackFlow } from '@/hooks/useTrackFlow';
+import { DownloadTray } from '@/components/DownloadTray';
+import { usePipelinePlacesSync } from '@/hooks/usePipelinePlaces';
 import {
   forgetProject,
   landingPath,
@@ -98,7 +99,7 @@ export function Layout() {
 
   const nav = useNavContext();
   useTrackLastProject();
-  useTrackFlow(nav);
+  usePipelinePlacesSync(nav.level === 'project' ? nav.projectId : undefined);
   const landing = useLandingRedirect(!me.isFetching);
 
   const workspaces = useQuery({
@@ -318,6 +319,7 @@ export function Layout() {
           workspaceName={workspaceName}
           projectName={projectName}
         />
+        <DownloadTray />
         <AIAdvisorWidget />
       </div>
     </BreadcrumbHost>

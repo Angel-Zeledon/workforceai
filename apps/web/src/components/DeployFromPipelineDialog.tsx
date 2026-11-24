@@ -17,6 +17,7 @@ import { errorMessage } from '@/api/client';
 import { parseApiError } from '@/api/errors';
 import { SLUG_RE, nextFreeSlug, normalizeSlugInput, slugProblem } from '@/components/deploy/slug.helpers';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { useRunLinks } from '@/nav/runLinks';
 import { Dialog } from './Dialog';
 import { AdvancedSection } from './ui/AdvancedSection';
 
@@ -39,6 +40,7 @@ export function DeployFromPipelineDialog({
   const { isAdmin } = useWorkspaceAccess(workspaceId);
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const links = useRunLinks();
   const fieldId = useId();
   const slugId = `${fieldId}-slug`;
   const slugHintId = `${fieldId}-slug-hint`;
@@ -79,7 +81,7 @@ export function DeployFromPipelineDialog({
     onSuccess: (d) => {
       qc.invalidateQueries({ queryKey: ['deployments'] });
       onClose();
-      navigate(`/deployments/${d.id}`);
+      navigate(links.deployment(d.id));
     },
   });
 

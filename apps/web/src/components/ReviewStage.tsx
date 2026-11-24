@@ -6,11 +6,9 @@
 
 import type { ReactNode } from 'react';
 import { Check, CircleAlert, Play } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { PipelineSpecStep } from '@/api/types';
 import { Button } from '@/components/ui/Button';
-import { buttonClass } from '@/components/ui/buttonStyles';
 import type { StageKey } from './stageBar.helpers';
 import type { OpText } from './useOpText';
 import { HelpTip } from '@/components/ui/HelpTip';
@@ -39,7 +37,8 @@ export interface ReviewStageProps {
   dirty: boolean;
   onGo: (stage: StageKey) => void;
   onOpenStep: (stepId: string) => void;
-  resultsHref: string | null;
+  /** Opens the Results step; left out when nothing was trained. */
+  onResults: (() => void) | null;
   children?: ReactNode;
 }
 
@@ -62,7 +61,7 @@ export function ReviewStage({
   dirty,
   onGo,
   onOpenStep,
-  resultsHref,
+  onResults,
   children,
 }: ReviewStageProps) {
   const { t } = useTranslation('studio');
@@ -191,10 +190,10 @@ export function ReviewStage({
         <Button disabled={checking} onClick={onCheck} className="!py-2.5">
           {checking ? t('reviewStage.checking') : t('reviewStage.check')}
         </Button>
-        {resultsHref && (
-          <Link to={resultsHref} className={buttonClass('ghost', '!py-2.5')}>
+        {onResults && (
+          <Button variant="ghost" className="!py-2.5" onClick={onResults}>
             {t('reviewStage.latest')}
-          </Link>
+          </Button>
         )}
       </div>
       {blocker ? (

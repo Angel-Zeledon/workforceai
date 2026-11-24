@@ -52,12 +52,14 @@ from pycaret_server.api import (
     pipeline_templates,
     plots,
     project_members,
+    project_state,
     projects,
     public_contact,
     queue_admin,
     recommendations,
     registry,
     retraining,
+    run_downloads,
     runs,
     sample_data,
     schedules,
@@ -316,6 +318,7 @@ def create_app() -> FastAPI:
         comments.router,
         experiments.router,
         runs.router,
+        run_downloads.router,
         trials.router,
         data_sources.router,
         deployments.router,
@@ -358,6 +361,8 @@ def create_app() -> FastAPI:
         pipeline_steps.router,
         # Sub-project C — deterministic (rule-based) recommendation engine.
         recommendations.router,
+        # Where each person left each pipeline, and their drafts.
+        project_state.router,
         use_case_templates.router,
         # Studio v2 — Blend / Stack ensembles from the results screen.
         ensembles.router,

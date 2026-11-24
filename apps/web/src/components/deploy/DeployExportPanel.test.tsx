@@ -270,6 +270,21 @@ describe('Monitor tab', () => {
 });
 
 describe('CopyField', () => {
+  it('shows a long value on one line, whole in the tooltip, and keeps several lines for snippets', () => {
+    const url = `https://app.example/api/v1/deployments/${'x'.repeat(120)}/predict`;
+    render(
+      <>
+        <CopyField label="URL" value={url} />
+        <CopyField label="Code" value={'a\nb'} multiline />
+      </>,
+    );
+    const field = screen.getByLabelText('URL');
+    expect(field.tagName).toBe('INPUT');
+    expect(field).toHaveValue(url);
+    expect(field).toHaveAttribute('title', url);
+    expect(screen.getByLabelText('Code').tagName).toBe('TEXTAREA');
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });

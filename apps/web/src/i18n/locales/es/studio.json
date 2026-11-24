@@ -170,6 +170,7 @@
     "versionAria": "Versión",
     "unsaved": "Cambios sin guardar",
     "openLatest": "Abrir la última versión",
+    "saveAnyway": "Guardar lo mío como versión nueva",
     "comments": "Comentarios",
     "commentsBody": "Un hilo por pipeline, compartido por todas sus versiones.",
     "noDataSource": "Ya no hay una fuente de datos detrás del conjunto de datos de este pipeline; es posible que se haya eliminado. No podrás revisar ni entrenar hasta que vuelvas a conectar los datos.",
@@ -384,11 +385,14 @@
     }
   },
   "stages": {
-    "aria": "Partes de este pipeline",
+    "aria": "Pasos de este pipeline",
     "names": {
+      "data": "Datos",
       "columns": "Columnas",
       "models": "Modelos",
-      "review": "Revisar y ejecutar"
+      "train": "Entrenar",
+      "results": "Resultados",
+      "deploy": "Desplegar"
     },
     "state": {
       "done": "completada",
@@ -398,19 +402,25 @@
     "here": "Estás aquí",
     "summary": {
       "columns_zero": "Sin cambios aún",
-      "columns_one": "{{count}} paso",
-      "columns_other": "{{count}} pasos",
+      "columns_one": "{{count}} transformación",
+      "columns_other": "{{count}} transformaciones",
       "models_zero": "Ninguno elegido",
       "models_one": "{{count}} elegido",
       "models_other": "{{count}} elegidos",
       "notTrained": "Sin ejecutar",
       "training": "En marcha",
       "trained": "Última ejecución lista",
-      "failed": "Falló la última ejecución"
+      "failed": "Falló la última ejecución",
+      "results_one": "{{count}} ejecución con resultados",
+      "results_other": "{{count}} ejecuciones con resultados",
+      "trainFirst": "Primero entrena",
+      "notDeployed": "Sin desplegar",
+      "deploy_one": "{{count}} endpoint",
+      "deploy_other": "{{count}} endpoints"
     },
     "back": "Atrás: {{stage}}",
     "next": "Siguiente: {{stage}}",
-    "navAria": "Parte anterior y siguiente"
+    "navAria": "Paso anterior y siguiente"
   },
   "board": {
     "title": "Qué hacer con cada columna",
@@ -532,7 +542,7 @@
     "notSaved": "Aún no se aplica: corrige el ajuste marcado."
   },
   "stepList": {
-    "title": "Pasos en orden",
+    "title": "Transformaciones en orden",
     "lead": "Pulsa cualquier paso para verlo o rehacerlo.",
     "count_one": "{{count}} paso",
     "count_other": "{{count}} pasos",
@@ -626,11 +636,11 @@
     "targetAria": "Acerca de la columna objetivo",
     "targetHint": "Se eligió al crear el pipeline. Para predecir otra columna, duplica el pipeline desde la lista y elige otra.",
     "dateIndex": "Fechas en",
-    "profileLink": "Explorar los datos"
+    "profileLink": "Ver los datos"
   },
   "reviewStage": {
-    "title": "Revisar y ejecutar",
-    "lead": "Esto es lo que se va a ejecutar. Pulsa «Cambiar» para volver a cualquier parte.",
+    "title": "Entrenar",
+    "lead": "Esto es lo que se va a entrenar. Pulsa «Cambiar» para volver a cualquier paso.",
     "change": "Cambiar",
     "changeAria": "Cambiar: {{stage}}",
     "noSteps": "Las columnas entran como están. Los vacíos y las categorías se preparan automáticamente.",
@@ -650,6 +660,84 @@
     "latest": "Ver los últimos resultados",
     "dataset": "Datos",
     "predicts": "predice {{target}}"
+  },
+  "runPicker": {
+    "label_one": "Ejecución",
+    "label_other": "Ejecución ({{count}} en total)",
+    "unknown": "Ejecución actual",
+    "newest": "Más reciente"
+  },
+  "dataStage": {
+    "title": "Datos",
+    "lead": "Los datos de los que aprende este pipeline.",
+    "change": "Usar otros datos",
+    "changeBody": "Las transformaciones son de estas columnas, así que se crea una copia del pipeline (versión {{version}}, la última guardada) con los datos que elijas y se abre. Este pipeline queda igual.",
+    "changeUnsaved": "Tus cambios sin guardar no van en la copia. Guarda antes una versión para incluirlos.",
+    "chooseDataset": "Elige los datos",
+    "changeSubmit": "Crear la copia y abrirla",
+    "explore": "Explorarlos en Datos",
+    "rows": "Filas",
+    "columns": "Columnas",
+    "empty": "Celdas vacías",
+    "duplicates": "Filas repetidas",
+    "noTarget": "Sin columna que predecir: este pipeline busca patrones.",
+    "warnings_zero": "Avisos",
+    "warnings_one": "{{count}} aviso",
+    "warnings_other": "{{count}} avisos",
+    "noWarnings": "No hay nada que avisar sobre estos datos.",
+    "fewer": "Mostrar menos",
+    "allWarnings": "Mostrar los {{n}}",
+    "sample_one": "{{count}} fila de ejemplo",
+    "sample_other": "{{count}} filas de ejemplo",
+    "quality": "Calidad de los datos: {{score}} de 100"
+  },
+  "trainStage": {
+    "runTitle": "Entrenamiento de este pipeline",
+    "seeResults": "Ver sus resultados",
+    "gone": "Esta ejecución ya no está disponible. Elige otra."
+  },
+  "resultsStage": {
+    "title": "Resultados",
+    "lead": "Los modelos que entrenó este pipeline. Abre, compara, descarga o despliega cualquiera.",
+    "tabsAria": "Secciones de los resultados",
+    "noneTitle": "Todavía no hay resultados",
+    "noneBody": "Los resultados aparecen aquí cuando se entrena este pipeline.",
+    "goTrain": "Ir a Entrenar",
+    "back": "Volver a los resultados",
+    "modelOf": "Modelo: {{model}}",
+    "deployBest": "Desplegar el mejor modelo",
+    "openRun": "Abrir la página de esta ejecución",
+    "runsError": "No se pudieron cargar las ejecuciones de este pipeline."
+  },
+  "deployStage": {
+    "title": "Desplegar",
+    "lead": "Pon a trabajar cualquier modelo de este pipeline y pruébalo aquí.",
+    "noneTitle": "Todavía no hay un modelo para desplegar",
+    "noneBody": "Primero entrena este pipeline: cada modelo que entrene se puede desplegar.",
+    "trainingTitle": "Los modelos todavía se están entrenando",
+    "trainingBody": "Se pueden desplegar en cuanto termine el entrenamiento.",
+    "existing_zero": "Endpoints de este pipeline",
+    "existing_one": "{{count}} endpoint de este pipeline",
+    "existing_other": "{{count}} endpoints de este pipeline",
+    "noDeployments": "Ningún modelo de este pipeline está desplegado. Despliega uno abajo.",
+    "tryIt": "URL y prueba",
+    "hide": "Ocultar",
+    "openDeployment": "Abrir su página",
+    "newTitle": "Desplegar un modelo",
+    "noModelsTitle": "Esta ejecución no tiene modelos para desplegar",
+    "noModelsBody": "Elige otra ejecución, o mira por qué no terminaron sus modelos.",
+    "goResults": "Ir a Resultados",
+    "viewerOnly": "Solo los editores del proyecto pueden desplegar un modelo."
+  },
+  "draft": {
+    "restored": "Recuperamos tus cambios sin guardar",
+    "from": "del {{date}}",
+    "newerSaved": "Se hicieron sobre la versión {{version}} y después se guardó la versión {{newest}}. No se reemplaza nada: al guardar se pregunta antes y la versión {{newest}} se conserva.",
+    "discard": "Descartar",
+    "discarded": "Cambios sin guardar descartados",
+    "other": "Tienes cambios sin guardar hechos sobre la versión {{version}} ({{date}}).",
+    "openOther": "Abrirlos",
+    "kept": "Queda como borrador hasta que lo guardes: puedes salir y volver."
   },
   "leave": {
     "title": "¿Salir sin guardar?",

@@ -16,6 +16,7 @@ import { useMemo, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useRunLinks } from '@/nav/runLinks';
 import { runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { PipelineDiagram } from '@/components/PipelineDiagram';
@@ -310,6 +311,7 @@ function TrialCard({
   isBest: boolean;
   picker: ReactNode;
 }) {
+  const links = useRunLinks();
   const { t } = useTranslation('runs');
   return (
     <div className="card space-y-2">
@@ -323,7 +325,7 @@ function TrialCard({
               {isBest ? t('trialCompare.rankBest', { rank }) : t('trialCompare.rank', { rank })}
             </span>
           )}
-          <Link to={`/runs/${runId}/trials/${trialId}`} className="text-xs text-accent-600 hover:underline">
+          <Link to={links.model(runId, trialId)} className="text-xs text-accent-600 hover:underline">
             {t('trialCompare.open')}
           </Link>
         </div>

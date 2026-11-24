@@ -44,6 +44,7 @@
     "loadError": "Could not load the deployments."
   },
   "detail": {
+    "openInPipeline": "Open in pipeline",
     "access": "Access: {{mode}}",
     "model": "Model <link/>",
     "breadcrumbAria": "Breadcrumb",

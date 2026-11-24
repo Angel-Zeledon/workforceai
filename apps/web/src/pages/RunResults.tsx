@@ -26,7 +26,12 @@ import {
 import { runsApi } from '@/api/endpoints';
 import { localizeCode } from '@/api/errors';
 import type { EnsembleKind } from '@/api/types';
+import { modelsZipFilename, modelsZipPath } from '@/api/downloads';
 import { AnomalyScoreCard } from '@/components/AnomalyScoreCard';
+import { ModelDownloadButton } from '@/components/ModelDownload';
+import { useNoFileReason, type DownloadableModel } from '@/hooks/useModelDownload';
+import { displayExperimentName } from '@/nav/routes';
+import { useDownloadRunning, useDownloads } from '@/state/downloads';
 import { NO_DATE_NOTICE_KEY } from '@/components/ForecastSettings.helpers';
 import { CombineDialog, EnsembleActionBar, EnsembleDialog } from '@/components/ensembles/EnsembleActions';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
@@ -47,6 +52,7 @@ import {
 import type { RunResultsData } from './useRunResults';
 import { Pagination } from '@/components/ui/Pagination';
 import { RunStateNotice } from '@/components/RunStateNotice';
+import { useRunLinks } from '@/nav/runLinks';
 import { pageParam, useUrlState } from '@/nav/useUrlState';
 import { clampPage, paginate } from '@/components/ui/paginate';
 
@@ -77,14 +83,13 @@ function StatusCell({ status }: { status: ResultTrial['status'] }) {
   return <span className="text-ink-500 dark:text-ink-400">{t('trialStatus.cancelled')}</span>;
 }
 
-/** Row checkbox for Blend / Stack; the wrapper's title says why it's disabled. */
+/** Row checkbox (download, compare, Blend / Stack); the wrapper's title says why it's disabled. */
 function PickBox({
   id,
   label,
   checked,
   eligible,
   reason,
-  max,
   onToggle,
 }: {
   id: string;
@@ -92,23 +97,15 @@ function PickBox({
   checked: boolean;
   eligible: boolean;
   reason: string | null;
-  /** Set when the selection is full (blocks new picks, not un-picks). */
-  max: number | null;
   onToggle: () => void;
 }) {
-  const { t } = useTranslation('runs');
-  const full = !checked && max !== null;
-  const title = !eligible
-    ? (reason ?? undefined)
-    : full
-      ? t('runResults.maxMembers', { max })
-      : undefined;
+  const title = eligible ? undefined : (reason ?? undefined);
   return (
     <span title={title}>
       <Checkbox
         checked={checked}
         onChange={onToggle}
-        disabled={!eligible || full}
+        disabled={!eligible}
         aria-label={label}
         aria-describedby={title ? `pick-why-${id}` : undefined}
       />
@@ -137,14 +134,18 @@ const sortBtn = 'inline-flex items-center gap-1 hover:text-ink-900 dark:hover:te
 export function RunLeaderboard({
   data,
   onCompare,
+  previousRunId,
 }: {
   data: RunResultsData;
+  /** Last run with results, offered when this one has none. */
+  previousRunId?: string | null;
   /** Opens the Compare tab for two picked models. */
   onCompare?: (a: string, b: string) => void;
 }) {
   const { t } = useTranslation('runs');
   const navigate = useNavigate();
-  const { runId, run, trials, snap, task, cards, nameOf, items, metricKeys, primary, engineMetric, byServerRank, best, ranked } =
+  const links = useRunLinks();
+  const { runId, run, trials, experiment, snap, task, cards, nameOf, items, metricKeys, primary, engineMetric, byServerRank, best, ranked } =
     data;
   // Engine metric names ("Prec.", "TT (Sec)") in the interface language; unknown ones show as sent.
   const metricName = (k: string) =>
@@ -197,10 +198,43 @@ export function RunLeaderboard({
   );
   const [ensembleKind, setEnsembleKind] = useState<EnsembleKind | null>(null);
   const [combineOpen, setCombineOpen] = useState(false);
-  // Only keep picks that are (still) eligible, in leaderboard order.
+  // Models that can be combined, in leaderboard order.
   const members = items
     .filter((t) => picked.includes(t.id) && eligibility.get(t.id)?.eligible)
     .map((t) => ({ id: t.id, name: nameOf(t) }));
+  // Anyone may pick models to download; editors also to combine.
+  const chosen = items.filter(
+    (t) => picked.includes(t.id) && (t.has_artifact || eligibility.get(t.id)?.eligible),
+  );
+  const noFileReason = useNoFileReason();
+  const startDownload = useDownloads((s) => s.start);
+  const asDownload = (trial: ResultTrial): DownloadableModel => ({
+    runId,
+    trialId: trial.id,
+    modelId: trial.model_id,
+    name: nameOf(trial),
+    isBaseline: trial.is_baseline,
+    status: trial.status,
+    hasArtifact: trial.has_artifact,
+    sizeBytes: trial.size_bytes,
+  });
+  const withFile = items.filter((x) => x.has_artifact);
+  const zipName = experiment.data ? displayExperimentName(experiment.data.name) : null;
+  const downloadZip = (rowsToGet: ResultTrial[] | null) => {
+    const list = rowsToGet ?? withFile;
+    void startDownload({
+      key: `${runId}:zip:${rowsToGet ? list.map((x) => x.id).join(',') : 'all'}`,
+      label: rowsToGet
+        ? t('downloads.selectedLabel', { count: list.length, n: list.length })
+        : t('downloads.allLabel', { count: list.length, n: list.length }),
+      path: modelsZipPath(runId, rowsToGet ? list.map((x) => x.id) : undefined),
+      filename: modelsZipFilename(zipName, runId),
+      expectedBytes: list.reduce((sum, x) => sum + (x.size_bytes ?? 0), 0) || null,
+    });
+  };
+  const downloadingAll = useDownloadRunning(`${runId}:zip:all`);
+  const chosenFiles = chosen.filter((x) => x.has_artifact);
+  const downloadingChosen = useDownloadRunning(`${runId}:zip:${chosenFiles.map((x) => x.id).join(',')}`);
   const togglePicked = (id: string) =>
     setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
 
@@ -240,7 +274,18 @@ export function RunLeaderboard({
   })();
   // Two picked models open the Compare tab (Blend / Stack need the same picks).
   const comparePair =
-    onCompare && members.length === 2 ? ([members[0]!.id, members[1]!.id] as const) : null;
+    onCompare && chosen.length === 2 && chosen.every((x) => x.status === 'succeeded')
+      ? ([chosen[0]!.id, chosen[1]!.id] as const)
+      : null;
+  const combineBlocked = !ens
+    ? null
+    : members.length < chosen.length
+      ? t('runResults.notCombinable')
+      : members.length < ens.min_members
+        ? t('runResults.minMembers', { min: ens.min_members })
+        : members.length > ens.max_members
+          ? t('runResults.maxMembers', { max: ens.max_members })
+          : null;
 
   const sortIcon = (k: SortKey) =>
     sort?.key === k ? (
@@ -253,7 +298,7 @@ export function RunLeaderboard({
 
   return (
     <div className="space-y-4">
-      <RunStateNotice run={r} />
+      <RunStateNotice run={r} previousRunId={previousRunId} />
       {task === 'time_series' && snap.setup_params?._time_index === 'row_order' && (
         <p
           data-testid="no-date-notice"
@@ -329,19 +374,10 @@ export function RunLeaderboard({
               </dl>
             </div>
             <div className="flex gap-2">
-              <Button onClick={() => navigate(`/runs/${runId}/trials/${best.id}`)}>
+              <Button onClick={() => navigate(links.model(runId, best.id))}>
                 {t('runResults.viewDetails')}
               </Button>
-              {best.has_artifact && (
-                <Button
-                  icon={Download}
-                  onClick={() =>
-                    void runsApi.trialDownload(runId, best.id, `${best.model_id}.pkl`)
-                  }
-                >
-                  {t('actions.download', { ns: 'common' })}
-                </Button>
-              )}
+              <ModelDownloadButton model={asDownload(best)} />
             </div>
           </div>
         </Card>
@@ -408,11 +444,31 @@ export function RunLeaderboard({
                       : ` · ${t('runResults.rankedByEngine')}`
                     : ''}
               </span>
+              {items.length > 0 && (
+                <span
+                  className="ml-auto"
+                  title={withFile.length === 0 ? t('downloads.noneWithFile') : undefined}
+                >
+                  <Button
+                    icon={Download}
+                    disabled={withFile.length === 0 || downloadingAll}
+                    onClick={() => downloadZip(null)}
+                  >
+                    {downloadingAll ? t('downloads.downloading') : t('downloads.all', { n: withFile.length })}
+                  </Button>
+                </span>
+              )}
             </>
           }
           className="overflow-hidden"
         >
-          <div className="-mx-3.5 -my-3 overflow-x-auto">
+          {/* Scrolls sideways on its own; the model's downloads stay in view. */}
+          <div
+            role="region"
+            aria-label={t('runResults.tableAria')}
+            tabIndex={0}
+            className="-mx-3.5 -my-3 overflow-x-auto [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500"
+          >
             <table className="w-full text-sm">
               <thead>
                 <tr>
@@ -447,13 +503,18 @@ export function RunLeaderboard({
                   <th className={th}>
                     <WithHelp id="runs.trialStatus">{t('fields.status', { ns: 'common' })}</WithHelp>
                   </th>
+                  <th
+                    className={`${th} sticky right-0 border-l border-[#ececef] bg-white text-right dark:border-ink-800 dark:bg-ink-900`}
+                  >
+                    {t('actions.download', { ns: 'common' })}
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {rows.length === 0 && (
                   <tr>
                     <td
-                      colSpan={metricKeys.length + 5}
+                      colSpan={metricKeys.length + 6}
                       className="px-3.5 py-6 text-center text-sm text-ink-500 dark:text-ink-400"
                     >
                       {t('runResults.noModels')}
@@ -468,19 +529,18 @@ export function RunLeaderboard({
                       <tr className="border-t border-[#f1f1f3] dark:border-ink-800">
                         <td className="w-8 whitespace-nowrap pl-3.5">
                           <span className="inline-flex items-center gap-2 align-middle">
-                          {ens && (
+                          {(ens || withFile.length > 0) && (
                             <PickBox
                               id={trial.id}
                               label={t('runResults.pickAria', { model: nameOf(trial) })}
-                              checked={members.some((m) => m.id === trial.id)}
-                              eligible={!!eligibility.get(trial.id)?.eligible}
+                              checked={chosen.some((m) => m.id === trial.id)}
+                              eligible={trial.has_artifact || !!eligibility.get(trial.id)?.eligible}
                               reason={(() => {
                                 const row = eligibility.get(trial.id);
                                 return row?.reason
                                   ? ensembleReasonText(t, row.reason_code, row.reason_params, row.reason)
-                                  : null;
+                                  : noFileReason(asDownload(trial));
                               })()}
-                              max={members.length >= ens.max_members ? ens.max_members : null}
                               onToggle={() => togglePicked(trial.id)}
                             />
                           )}
@@ -507,7 +567,7 @@ export function RunLeaderboard({
                           ) : (
                             <Link
                               className="hover:text-accent-600"
-                              to={`/runs/${runId}/trials/${trial.id}`}
+                              to={links.model(runId, trial.id)}
                             >
                               {nameOf(trial)}
                             </Link>
@@ -534,11 +594,14 @@ export function RunLeaderboard({
                         <td className="whitespace-nowrap px-3.5 py-2">
                           <StatusCell status={trial.status} />
                         </td>
+                        <td className="sticky right-0 whitespace-nowrap border-l border-[#ececef] bg-white px-3.5 py-1.5 text-right shadow-[-8px_0_8px_-8px_rgba(9,9,11,0.12)] dark:border-ink-800 dark:bg-ink-900">
+                          <ModelDownloadButton compact iconOnly={links.embedded} model={asDownload(trial)} />
+                        </td>
                       </tr>
                       {failed && open && (
                         <tr className="bg-red-50/60 dark:bg-red-950/20">
                           <td />
-                          <td colSpan={metricKeys.length + 4} className="px-3.5 py-2.5">
+                          <td colSpan={metricKeys.length + 5} className="px-3.5 py-2.5">
                             <p className="mb-1 text-[12px] font-medium text-red-700 dark:text-red-300">
                               {t('runResults.whyFailed')}
                             </p>
@@ -560,12 +623,15 @@ export function RunLeaderboard({
           </div>
         </Card>
         <Pagination page={modelsPage} total={rows.length} onPage={setModelsPage} />
-        {ens && members.length >= ens.min_members && (
+        {chosen.length > 0 && (
           <EnsembleActionBar
-            count={members.length}
-            onCombine={() => setCombineOpen(true)}
+            count={chosen.length}
+            onCombine={ens ? () => setCombineOpen(true) : undefined}
+            combineBlocked={combineBlocked}
             onClear={() => setPicked([])}
             onCompare={comparePair ? () => onCompare?.(comparePair[0], comparePair[1]) : undefined}
+            onDownload={chosenFiles.length > 0 ? () => downloadZip(chosenFiles) : undefined}
+            downloading={downloadingChosen}
           />
         )}
         {ens && (

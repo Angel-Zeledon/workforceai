@@ -19,6 +19,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { useTranslation } from 'react-i18next';
+import { useRunLinks } from '@/nav/runLinks';
 
 import { plotsApi, registryApi, runsApi } from '../api/endpoints';
 import { errorMessage } from '../api/client';
@@ -280,6 +281,7 @@ function NoPipelineEmptyState({
   canPromote: boolean;
   runId: string;
 }) {
+  const links = useRunLinks();
   const { t } = useTranslation('runs');
   return (
     <div className="rounded-xl bg-white dark:bg-ink-900 border border-dashed border-ink-300 dark:border-ink-700 px-6 py-14 text-center">
@@ -303,7 +305,7 @@ function NoPipelineEmptyState({
             {t('modelCard.promoteTitle')}
           </button>
         )}
-        <Link to={`/runs/${runId}`} className="btn-ghost">
+        <Link to={links.results(runId)} className="btn-ghost">
           {t('modelCard.backToRun')}
         </Link>
       </div>
