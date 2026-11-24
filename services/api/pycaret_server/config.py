@@ -417,8 +417,13 @@ class Settings(BaseSettings):
     # served from a SEPARATE origin, ``notebook_origin`` (scheme://host[:port],
     # e.g. https://notebooks.mlflow.es). Nothing executes on this server.
     notebook_origin: str | None = None
-    # Largest .ipynb a save may store (outputs included).
-    notebook_max_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)
+    # Largest .ipynb a save may store (outputs included). The web proxy
+    # (nginx ``client_max_body_size 8m``) refuses a larger request body before
+    # the API sees it, so the limit stays at 7 MiB or less: the PUT body (the
+    # notebook plus a few dozen bytes of JSON envelope) then always fits, and
+    # a too-big notebook gets the coded ``notebook_too_large`` answer instead
+    # of a bare proxy 413.
+    notebook_max_bytes: int = Field(default=7 * 1024 * 1024, ge=1024, le=7 * 1024 * 1024)
     # Largest dataset sample handed to a browser notebook ("Add data").
     notebook_sample_max_bytes: int = Field(default=20 * 1024 * 1024, ge=1024)
 
@@ -527,6 +532,9 @@ class Settings(BaseSettings):
     # Per-IP request limit on the demo route (on top of the one-per-IP rule).
     rate_limit_demo_ip: int = Field(5, ge=0)
     rate_limit_demo_window_seconds: int = Field(3600, ge=1)
+    # Browser-notebook "Add data" downloads, per signed-in user.
+    rate_limit_notebook_sample: int = Field(20, ge=0)
+    rate_limit_notebook_sample_window_seconds: int = Field(600, ge=1)
     demo_purge_grace_days: int = Field(3, ge=0)
     demo_purge_interval_minutes: int = Field(60, ge=1)
     # Quotas of a demo workspace.

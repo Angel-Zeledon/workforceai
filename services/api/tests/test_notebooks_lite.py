@@ -248,3 +248,128 @@ def test_data_sample_unknown_source(client: TestClient) -> None:
     h = _headers(_bootstrap(client))
     r = client.get("/api/v1/data-sources/nope/notebook-sample", headers=h)
     assert r.status_code == 404
+
+
+def test_default_save_limit_fits_the_proxy_body_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """nginx refuses request bodies over 8m: a save must never be allowed to get there."""
+    from pycaret_server.config import Settings
+
+    monkeypatch.delenv("PYCARET_NOTEBOOK_MAX_BYTES", raising=False)
+    assert Settings().notebook_max_bytes <= 7 * 1024 * 1024
+    with pytest.raises(ValueError):
+        Settings(notebook_max_bytes=8 * 1024 * 1024)
+
+
+def test_save_size_counts_utf8_bytes_not_escapes(client: TestClient) -> None:
+    """Non-ASCII text is sized (and stored) as UTF-8, the way the browser counts it."""
+    h = _headers(_bootstrap(client))
+    _, p_id = _make_project(client, h)
+    n_id = _make_notebook(client, h, p_id)
+    # 1200 chars of 2 bytes each = 2400 UTF-8 bytes (< 4096); as 6-byte \uXXXX escapes
+    # it would be 7200 and be refused although the browser measured it as fine.
+    ok = {**NB, "metadata": {"pad": "é" * 1200}}
+    r = client.put(f"/api/v1/notebooks/{n_id}/content", json={"content": ok}, headers=h)
+    assert r.status_code == 200, r.text
+    assert r.json()["size_bytes"] < 4096
+    got = client.get(f"/api/v1/notebooks/{n_id}/content", headers=h).json()
+    assert got["content"]["metadata"]["pad"] == "é" * 1200
+
+
+def test_content_names_who_wrote_it(client: TestClient) -> None:
+    h = _headers(_bootstrap(client))
+    _, p_id = _make_project(client, h)
+    n_id = _make_notebook(client, h, p_id)
+    url = f"/api/v1/notebooks/{n_id}/content"
+    created_by = client.get(f"/api/v1/notebooks/{n_id}", headers=h).json()["created_by"]
+    first = client.get(url, headers=h).json()
+    assert first["created_by"] == created_by
+    assert first["last_modified_by"] is None
+    saved = client.put(url, json={"content": NB, "base_sha256": None}, headers=h)
+    assert saved.json()["last_modified_by"] == created_by
+    again = client.get(url, headers=h).json()
+    assert again["last_modified_by"] == created_by
+    assert client.get(f"/api/v1/notebooks/{n_id}", headers=h).json()["last_modified_by"] == (
+        created_by
+    )
+
+
+def test_data_sample_is_rate_limited_per_user(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pycaret_server.config import get_settings
+
+    h = _headers(_bootstrap(client))
+    ds = _upload(client, h, b"a,b\n1,x\n")
+    monkeypatch.setenv("PYCARET_RATE_LIMIT_NOTEBOOK_SAMPLE", "2")
+    get_settings.cache_clear()
+    url = f"/api/v1/data-sources/{ds}/notebook-sample"
+    assert client.get(url, headers=h).status_code == 200
+    assert client.get(url, headers=h).status_code == 200
+    third = client.get(url, headers=h)
+    assert third.status_code == 429
+    assert third.json()["code"] == "too_many_requests_try_again_later"
+
+
+def test_data_sample_big_csv_is_cut_before_parsing_it_whole(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import pandas as pd
+
+    h = _headers(_bootstrap(client))
+    rows = "\n".join(f"{i},{'v' * 20}" for i in range(2000))
+    ds = _upload(client, h, f"id,val\n{rows}\n".encode())
+    seen: list[int | None] = []
+    real = pd.read_csv
+
+    def spy(*a, **kw):  # noqa: ANN002, ANN003
+        seen.append(kw.get("nrows"))
+        return real(*a, **kw)
+
+    monkeypatch.setattr(pd, "read_csv", spy)
+    r = client.get(f"/api/v1/data-sources/{ds}/notebook-sample", headers=h)
+    assert r.status_code == 200
+    assert r.headers["x-sample-truncated"] == "1"
+    assert seen and all(n is not None and n < 2000 for n in seen)
+
+
+def test_data_sample_remote_source_is_not_read_whole(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A database source is asked for a bounded sample; read_full is never called."""
+    from pycaret_server.datasources.base import SchemaDescription
+
+    h = _headers(_bootstrap(client))
+    ds_id = _upload(client, h, b"a\n1\n")
+    from pycaret_server.db import DataSource
+    from pycaret_server.db import session as sess_mod
+
+    calls: dict[str, int] = {"introspect": 0, "read_full": 0}
+
+    class Fake:
+        def introspect(self, *, config, secret_value, sample_rows=20):  # noqa: ANN001, ANN201
+            calls["introspect"] += 1
+            calls["rows"] = sample_rows
+            data = [{"a": i, "b": "x"} for i in range(5)]
+            return SchemaDescription(
+                columns=[], row_count=1_000_000, byte_count=None, sample_rows=data
+            )
+
+        def read_full(self, **_kw):  # noqa: ANN003, ANN201
+            calls["read_full"] += 1
+            raise AssertionError("whole table must not be read")
+
+    with sess_mod.session_factory() as db:
+        row = db.get(DataSource, ds_id)
+        row.kind = "parquet"
+        db.commit()
+    monkeypatch.setattr("pycaret_server.datasources.get_driver", lambda kind: Fake())
+    monkeypatch.setattr(
+        "pycaret_server.api.connections.resolve_datasource_read",
+        lambda db, ds: (ds.config or {}, None),
+    )
+    r = client.get(f"/api/v1/data-sources/{ds_id}/notebook-sample", headers=h)
+    assert r.status_code == 200, r.text
+    assert calls["read_full"] == 0 and calls["introspect"] == 1
+    assert calls["rows"] <= 5000
+    assert r.headers["x-sample-truncated"] == "1"
+    assert r.headers["x-sample-rows"] == "5"

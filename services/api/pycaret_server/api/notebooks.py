@@ -22,7 +22,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -52,6 +52,7 @@ def _serialise_notebook(n: Notebook) -> dict:
         "tags": list(n.tags or []),
         "created_at": n.created_at.isoformat() if n.created_at else None,
         "created_by": n.created_by,
+        "last_modified_by": n.last_modified_by,
     }
 
 
@@ -456,6 +457,8 @@ def get_notebook_content(
             ),
             "sha256": None,
             "last_modified_at": (n.last_modified_at.isoformat() if n.last_modified_at else None),
+            "created_by": n.created_by,
+            "last_modified_by": n.last_modified_by,
         }
     from pycaret_server.storage import get_object_store
 
@@ -484,6 +487,8 @@ def get_notebook_content(
         "content": content,
         "sha256": hashlib.sha256(blob).hexdigest(),
         "last_modified_at": (n.last_modified_at.isoformat() if n.last_modified_at else None),
+        "created_by": n.created_by,
+        "last_modified_by": n.last_modified_by,
     }
 
 
@@ -527,7 +532,9 @@ def save_notebook_content(
             "content must be an .ipynb (nbformat + cells required)",
         )
     try:
-        blob = json.dumps(content).encode("utf-8")
+        # UTF-8 as is (not ``\uXXXX`` escapes): the size checked here is then the
+        # same one the browser counts, and it is what lands in the object store.
+        blob = json.dumps(content, ensure_ascii=False).encode("utf-8")
     except Exception as exc:  # noqa: BLE001
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -581,6 +588,7 @@ def save_notebook_content(
         ) from exc
     n.object_uri = uri
     n.last_modified_at = datetime.now(UTC)
+    n.last_modified_by = user.id
     db.commit()
     return {
         "notebook_id": notebook_id,
@@ -588,6 +596,7 @@ def save_notebook_content(
         "size_bytes": len(blob),
         "sha256": hashlib.sha256(blob).hexdigest(),
         "last_modified_at": n.last_modified_at.isoformat(),
+        "last_modified_by": n.last_modified_by,
     }
 
 
@@ -697,9 +706,28 @@ def _frame_to_csv_within(df: Any, max_bytes: int) -> tuple[bytes, int, bool]:
         rows = max(1, int(rows * 0.7))
 
 
+# Rows handed over from a database / remote source: the driver reads only
+# these (``introspect`` runs a LIMIT), never the whole table.
+_NOTEBOOK_SAMPLE_REMOTE_ROWS = 5000
+
+
+def _limit_notebook_sample(request: Request, user: Any) -> None:
+    from pycaret_server.ratelimit import enforce_limit
+
+    settings = get_settings()
+    enforce_limit(
+        request,
+        "notebook-sample",
+        str(user.id),
+        settings.rate_limit_notebook_sample,
+        settings.rate_limit_notebook_sample_window_seconds,
+    )
+
+
 @router.get("/data-sources/{data_source_id}/notebook-sample")
 def notebook_data_sample(
     data_source_id: str,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
     max_bytes: int | None = None,
@@ -710,6 +738,13 @@ def notebook_data_sample(
     dataset, then hands the bytes to the sandboxed notebook origin. The body is
     capped at ``min(max_bytes, PYCARET_NOTEBOOK_SAMPLE_MAX_BYTES)``; the headers
     ``X-Sample-Rows`` and ``X-Sample-Truncated`` say what was sent.
+
+    Access is the same as the dataset profile (workspace membership for files,
+    a SQL role for database sources): whoever can already read the dataset
+    through the existing endpoints can read this. Per-user rate limited
+    (``rate_limit_notebook_sample``). Uploaded CSVs bigger than the cap are cut
+    by rows before pandas parses them; other sources are asked for at most
+    ``_NOTEBOOK_SAMPLE_REMOTE_ROWS`` rows, never read whole.
     """
     import io
 
@@ -723,8 +758,10 @@ def notebook_data_sample(
     if ds is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
     _require_profile_access(user, db, ds)
+    _limit_notebook_sample(request, user)
     cap = get_settings().notebook_sample_max_bytes
     limit = cap if max_bytes is None else max(1024, min(max_bytes, cap))
+    cut_at_source = False  # the source had more rows than were read
 
     import pandas as pd
 
@@ -732,13 +769,21 @@ def notebook_data_sample(
         try:
             raw = read_upload_bytes(ds.config or {}, workspace_id=ds.workspace_id, db=db)
             if len(raw) <= limit:
-                rows = max(0, raw.count(b"\n") - 1)
+                rows = max(0, raw.count(b"
+") - 1)
                 return Response(
                     raw,
                     media_type="text/csv; charset=utf-8",
                     headers={"X-Sample-Rows": str(rows), "X-Sample-Truncated": "0"},
                 )
-            df = pd.read_csv(io.BytesIO(raw))
+            # Over the cap: parse only the leading rows that can fit (a little
+            # slack for rows of uneven width), not the whole file.
+            lines = max(1, raw.count(b"
+"))
+            nrows = max(1, int(lines * (limit / len(raw)) * 1.1))
+            df = pd.read_csv(io.BytesIO(raw), nrows=nrows)
+            cut_at_source = True
+            del raw
         except Exception as exc:  # noqa: BLE001
             raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
@@ -752,13 +797,22 @@ def notebook_data_sample(
         try:
             driver = get_driver(ds.kind)
             read_config, secret_value = resolve_datasource_read(db, ds)
-            df = driver.read_full(config=read_config, secret_value=secret_value)
+            described = driver.introspect(
+                config=read_config,
+                secret_value=secret_value,
+                sample_rows=_NOTEBOOK_SAMPLE_REMOTE_ROWS,
+            )
+            df = pd.DataFrame(described.sample_rows or [])
+            total = described.row_count
         except Exception as exc:  # noqa: BLE001
             raise ApiError(
                 status.HTTP_502_BAD_GATEWAY,
                 "upstream_error",
                 safe_driver_error(exc, "read the data source"),
             ) from exc
+        cut_at_source = (total is not None and total > len(df)) or (
+            len(df) >= _NOTEBOOK_SAMPLE_REMOTE_ROWS
+        )
     if df is None or getattr(df, "empty", False):
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -766,6 +820,7 @@ def notebook_data_sample(
             "data source returned no rows — nothing to profile",
         )
     blob, rows, truncated = _frame_to_csv_within(df, limit)
+    truncated = truncated or cut_at_source
     return Response(
         blob,
         media_type="text/csv; charset=utf-8",

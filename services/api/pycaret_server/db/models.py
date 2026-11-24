@@ -1242,6 +1242,11 @@ class Notebook(UUIDMixin, TimestampMixin, Base):
     created_by: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
+    # Who saved the stored bytes last (None until the first save). The browser
+    # editor warns before "Add data" when this is somebody else.
+    last_modified_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
 
 
 class NotebookSession(UUIDMixin, TimestampMixin, Base):
