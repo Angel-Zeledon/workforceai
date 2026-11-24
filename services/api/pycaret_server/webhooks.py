@@ -34,12 +34,13 @@ import time
 import uuid
 from datetime import UTC, datetime
 
-import requests
+import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.crypto import decrypt as _decrypt_secret
 from pycaret_server.db import WebhookSubscription, get_session
+from pycaret_server.security.egress import EgressBlockedError, guarded_http_client
 
 _log = logging.getLogger(__name__)
 _DEFAULT_TIMEOUT = 5.0
@@ -109,6 +110,16 @@ def _filters_match(filters: dict | None, payload: dict) -> bool:
     return True
 
 
+def _post(url: str, body: bytes, headers: dict[str, str]) -> httpx.Response:
+    """POST through the egress guard: never to private or metadata addresses.
+
+    Redirects are not followed, so a public host cannot bounce the signed
+    body (or the request itself) anywhere else.
+    """
+    with guarded_http_client(timeout=_DEFAULT_TIMEOUT, follow_redirects=False) as client:
+        return client.post(url, content=body, headers=headers)
+
+
 def _deliver(
     s: Session,
     row: WebhookSubscription,
@@ -149,12 +160,16 @@ def _deliver(
     for attempt in range(total):
         retryable = True
         try:
-            resp = requests.post(row.url, data=body, headers=headers, timeout=_DEFAULT_TIMEOUT)
+            resp = _post(row.url, body, headers)
             row.last_status_code = resp.status_code
-            row.last_error = None if resp.ok else f"HTTP {resp.status_code}"
-            if resp.ok:
+            row.last_error = None if resp.is_success else f"HTTP {resp.status_code}"
+            if resp.is_success:
                 break
             retryable = resp.status_code == 429 or resp.status_code >= 500
+        except EgressBlockedError as exc:
+            row.last_status_code = None
+            row.last_error = f"{type(exc).__name__}: {exc}"
+            retryable = False
         except Exception as exc:  # noqa: BLE001
             row.last_status_code = None
             row.last_error = f"{type(exc).__name__}: {exc}"

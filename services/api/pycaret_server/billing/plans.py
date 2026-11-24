@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from pycaret_server.config import PlanLimits, get_settings
 from pycaret_server.db import (
+    BatchPrediction,
     Dataset,
     DataSource,
     Experiment,
@@ -160,10 +161,11 @@ class Usage:
     artifact_bytes: int
     active_trials: int
     members: int
+    batch_bytes: int = 0
 
     @property
     def storage_bytes(self) -> int:
-        return self.dataset_bytes + self.artifact_bytes
+        return self.dataset_bytes + self.artifact_bytes + self.batch_bytes
 
 
 def _dataset_count(db: Session, workspace_id: str) -> int:
@@ -264,12 +266,65 @@ def _member_count(db: Session, workspace_id: str) -> int:
     )
 
 
+def storage_pool(db: Session, workspace_id: str) -> list[str]:
+    """Workspaces whose stored bytes count together against one storage cap.
+
+    The free storage is per owner, not per workspace: every free workspace
+    the same person created shares it. A paid workspace has its own.
+    """
+    ws = db.get(Workspace, workspace_id)
+    if ws is None or effective_plan(ws) != "free":
+        return [workspace_id]
+    rows = db.execute(
+        select(Workspace.id, Workspace.plan).where(Workspace.created_by == ws.created_by)
+    ).all()
+    pool = [wid for wid, plan in rows if plan not in PAID_PLANS]
+    return pool or [workspace_id]
+
+
+def _batch_bytes(db: Session, workspace_id: str) -> int:
+    """Batch prediction files: the input, and an output about the same size."""
+    return 2 * int(
+        db.scalar(
+            select(func.coalesce(func.sum(BatchPrediction.input_bytes), 0)).where(
+                BatchPrediction.workspace_id == workspace_id
+            )
+        )
+        or 0
+    )
+
+
+def _stored_bytes(db: Session, workspace_id: str) -> int:
+    return sum(
+        _dataset_bytes(db, wid) + _artifact_bytes(db, wid) + _batch_bytes(db, wid)
+        for wid in storage_pool(db, workspace_id)
+    )
+
+
+def check_storage_left(db: Session, workspace_id: str, adding: int = 0) -> None:
+    """Refuse an action that stores more bytes while the storage is full."""
+    plan, limits = _workspace_limits(db, workspace_id)
+    if limits is None or limits.max_storage_bytes is None:
+        return
+    used = _stored_bytes(db, workspace_id)
+    full = used + adding > limits.max_storage_bytes if adding else used >= limits.max_storage_bytes
+    if full:
+        raise PlanLimitExceeded(
+            limit="storage", current=used, max_=limits.max_storage_bytes, plan=plan
+        )
+
+
 def workspace_usage(db: Session, workspace_id: str) -> Usage:
-    """Real counts for the Usage & plan page (no estimates)."""
+    """Real counts for the Usage & plan page (no estimates).
+
+    Bytes cover the workspace's whole storage pool (see :func:`storage_pool`).
+    """
+    pool = storage_pool(db, workspace_id)
     return Usage(
         datasets=_dataset_count(db, workspace_id),
-        dataset_bytes=_dataset_bytes(db, workspace_id),
-        artifact_bytes=_artifact_bytes(db, workspace_id),
+        dataset_bytes=sum(_dataset_bytes(db, wid) for wid in pool),
+        artifact_bytes=sum(_artifact_bytes(db, wid) for wid in pool),
+        batch_bytes=sum(_batch_bytes(db, wid) for wid in pool),
         active_trials=_active_trials(db, workspace_id),
         members=_member_count(db, workspace_id),
     )
@@ -310,12 +365,19 @@ def check_dataset_upload(db: Session, workspace_id: str, size_bytes: int) -> Non
             limit="dataset_size", current=size_bytes, max_=limits.max_dataset_bytes, plan=plan
         )
     check_dataset_count(db, workspace_id)
-    if limits.max_storage_bytes is not None:
-        used = _dataset_bytes(db, workspace_id) + _artifact_bytes(db, workspace_id)
-        if used + size_bytes > limits.max_storage_bytes:
-            raise PlanLimitExceeded(
-                limit="storage", current=used, max_=limits.max_storage_bytes, plan=plan
-            )
+    check_storage_left(db, workspace_id, size_bytes)
+
+
+def check_batch_upload(db: Session, workspace_id: str, size_bytes: int) -> None:
+    """Refuse a batch prediction file over the per-dataset size or storage cap."""
+    plan, limits = _workspace_limits(db, workspace_id)
+    if limits is None:
+        return
+    if limits.max_dataset_bytes is not None and size_bytes > limits.max_dataset_bytes:
+        raise PlanLimitExceeded(
+            limit="dataset_size", current=size_bytes, max_=limits.max_dataset_bytes, plan=plan
+        )
+    check_storage_left(db, workspace_id, 2 * size_bytes)
 
 
 def check_trial_dispatch(
@@ -358,7 +420,7 @@ def check_member_invite(db: Session, workspace_id: str, *, adding: int = 1) -> N
         )
 
 
-def reserve_action_slot(db: Session, *, run_id: str) -> str:
+def reserve_action_slot(db: Session, *, run_id: str, requested_by: str | None = None) -> str:
     """Record an in-flight tune / bag / boost action so it holds a slot.
 
     Returns the Job id; the orchestrator marks it running and then terminal.
@@ -369,7 +431,10 @@ def reserve_action_slot(db: Session, *, run_id: str) -> str:
         status="queued",
         run_id=run_id,
         queue="default",
-        payload={"note": "concurrency slot for an in-process trial action"},
+        payload={
+            "note": "concurrency slot for an in-process trial action",
+            "requested_by": requested_by,
+        },
     )
     db.add(job)
     db.commit()

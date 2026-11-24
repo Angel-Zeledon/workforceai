@@ -1494,13 +1494,14 @@ def _build_action_spec_from_trial(
     )
 
 
-def _check_action_quota(db: Session, spec: TrialActionSpec) -> None:
+def _check_action_quota(db: Session, spec: TrialActionSpec, user_id: str) -> None:
     """A tune / bag / boost action is one trial of work: apply the plan quota.
 
     The result Trial row only exists once the action finishes, so admitted
     actions hold their slot through a ``trial_action`` Job until then.
     """
     from pycaret_server import demo
+    from pycaret_server.billing.account_limits import admit_run
     from pycaret_server.billing.plans import check_trial_dispatch, reserve_action_slot
     from pycaret_server.config import get_settings
 
@@ -1510,11 +1511,33 @@ def _check_action_quota(db: Session, spec: TrialActionSpec) -> None:
         requested=1,
         use_gpu=bool((spec.setup_params or {}).get("use_gpu")),
     )
+    admit_run(db, spec.workspace_id, user_id)
     # A demo workspace also holds a slot job, so its one-at-a-time rule sees
     # the action; the slot's commit persists the demo budget claim.
     is_demo_ws = demo.claim_training(db, spec.workspace_id)
     if get_settings().billing_enabled or is_demo_ws:
-        spec.slot_job_id = reserve_action_slot(db, run_id=spec.run_id)
+        spec.slot_job_id = reserve_action_slot(db, run_id=spec.run_id, requested_by=user_id)
+
+
+#: Most folds a tune / bag action may ask for.
+MAX_ACTION_FOLDS = 20
+
+
+def _check_int_option(params: dict, name: str, low: int, high: int) -> None:
+    """422 unless ``params[name]`` (when given) is a whole number in range."""
+    value = params.get(name)
+    if value is None:
+        params.pop(name, None)
+        return
+    if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "run_option_out_of_range",
+            f"{name} must be a whole number between {low} and {high}",
+            name=name,
+            low=low,
+            high=high,
+        )
 
 
 def _submit_action(spec: TrialActionSpec) -> None:
@@ -1558,7 +1581,7 @@ def tune_trial(
         )
     action_params = _tune_params(payload)
     spec = _build_action_spec_from_trial(r, t, action="tune", action_params=action_params, db=db)
-    _check_action_quota(db, spec)
+    _check_action_quota(db, spec, user.id)
     _submit_action(spec)
     return {"action": "tune", "run_id": run_id, "source_trial_id": trial_id, "status": "queued"}
 
@@ -1633,7 +1656,7 @@ def ensemble_trial(
     spec = _build_action_spec_from_trial(
         r, t, action="ensemble", action_params=action_params, db=db
     )
-    _check_action_quota(db, spec)
+    _check_action_quota(db, spec, user.id)
     _submit_action(spec)
     return {
         "action": "ensemble",

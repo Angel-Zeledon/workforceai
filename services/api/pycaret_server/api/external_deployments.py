@@ -42,6 +42,7 @@ from sqlalchemy.orm import Session
 from pycaret_server.api.project_access import require_trial_role, require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
+from pycaret_server.billing.account_limits import require_log_bytes
 from pycaret_server.config import get_settings
 from pycaret_server.db import (
     Deployment,
@@ -509,6 +510,7 @@ def ingest_predictions(
     reported per index. Re-sent ``request_id`` values are ignored (idempotent)."""
     records = _records_from(body)
     _rate_limit(ext, len(records))
+    require_log_bytes(db, ext.workspace_id, len(json.dumps(records, default=str)))
 
     schema = ext.input_schema or {}
     cols = [c["name"] for c in schema.get("columns", []) if isinstance(c, dict) and "name" in c]

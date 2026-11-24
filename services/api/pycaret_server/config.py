@@ -80,6 +80,22 @@ class PlanLimits(BaseModel):
     max_storage_bytes: int | None = Field(default=None, ge=0)
     max_members: int | None = Field(default=None, ge=0)
     gpu: bool = True
+    # --- Abuse limits (billing/account_limits.py) ---
+    max_projects: int | None = Field(default=None, ge=0)
+    max_dataset_rows: int | None = Field(default=None, ge=0)
+    max_dataset_columns: int | None = Field(default=None, ge=0)
+    # Per person, whatever the workspace. A user's plan for owned workspaces
+    # is the best plan among the workspaces they created.
+    max_owned_workspaces: int | None = Field(default=None, ge=0)
+    max_concurrent_runs_per_user: int | None = Field(default=None, ge=0)
+    max_runs_per_day: int | None = Field(default=None, ge=0)
+    # Training time of one trial, and of all the trials of one run.
+    max_trial_seconds: int | None = Field(default=None, ge=1)
+    max_run_seconds: int | None = Field(default=None, ge=1)
+    # Bytes of prediction logs (served and ingested) stored per UTC day.
+    max_log_bytes_per_day: int | None = Field(default=None, ge=0)
+    # Shortest allowed time between two ticks of a schedule.
+    min_schedule_seconds: int | None = Field(default=None, ge=1)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -93,6 +109,16 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_storage_bytes": 1 * _GB,
         "max_members": 3,
         "gpu": False,
+        "max_projects": 10,
+        "max_dataset_rows": 500_000,
+        "max_dataset_columns": 2_000,
+        "max_owned_workspaces": 2,
+        "max_concurrent_runs_per_user": 2,
+        "max_runs_per_day": 50,
+        "max_trial_seconds": 15 * 60,
+        "max_run_seconds": 60 * 60,
+        "min_schedule_seconds": 60 * 60,
+        "max_log_bytes_per_day": 50 * _MB,
     },
     "pro": {
         "max_dataset_bytes": 250 * _MB,
@@ -101,6 +127,14 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_storage_bytes": 25 * _GB,
         "max_members": 10,
         "gpu": True,
+        "max_projects": 100,
+        "max_owned_workspaces": 10,
+        "max_concurrent_runs_per_user": 10,
+        "max_runs_per_day": 1_000,
+        "max_trial_seconds": 2 * 60 * 60,
+        "max_run_seconds": 8 * 60 * 60,
+        "min_schedule_seconds": 5 * 60,
+        "max_log_bytes_per_day": 1 * _GB,
     },
     "team": {
         "max_dataset_bytes": 1 * _GB,
@@ -109,6 +143,14 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_storage_bytes": 250 * _GB,
         "max_members": 100,
         "gpu": True,
+        "max_projects": 1_000,
+        "max_owned_workspaces": 50,
+        "max_concurrent_runs_per_user": 40,
+        "max_runs_per_day": 5_000,
+        "max_trial_seconds": 4 * 60 * 60,
+        "max_run_seconds": 24 * 60 * 60,
+        "min_schedule_seconds": 60,
+        "max_log_bytes_per_day": 10 * _GB,
     },
 }
 
@@ -259,6 +301,15 @@ class Settings(BaseSettings):
     refresh_reuse_grace_seconds: int = Field(30, ge=0)
     rate_limit_signup_ip: int = Field(5, ge=0)
     rate_limit_signup_window_seconds: int = Field(3600, ge=1)
+    # Sign-ups of all clients together per window (verification mail ceiling).
+    rate_limit_signup_global: int = Field(300, ge=0)
+    # Mail domains (comma-separated, subdomains included) that cannot sign up
+    # on a hosted server, on top of the built-in throwaway list.
+    signup_blocked_email_domains: str = ""
+    # Members one user may add per hour across workspaces: the answer says
+    # whether an address has an account, so it must not be free to probe.
+    rate_limit_member_add_user: int = Field(60, ge=0)
+    rate_limit_member_add_window_seconds: int = Field(3600, ge=1)
     # Honour X-Forwarded-For only behind a trusted reverse proxy. The client IP
     # is the entry ``forwarded_for_hops`` from the right (the proxy appends it).
     trust_forwarded_for: bool = False
@@ -342,6 +393,14 @@ class Settings(BaseSettings):
     # Data rows a CSV or Parquet data-source upload may hold (batch input
     # has its own ``batch_max_rows``).
     upload_max_rows: int = Field(default=10_000_000, ge=1)
+    # Columns, and cells (rows x columns), a data-source upload may hold.
+    # Checked before pandas builds the table: a small JSON file whose records
+    # all use different keys expands to a huge one.
+    upload_max_columns: int = Field(default=20_000, ge=1)
+    upload_max_cells: int = Field(default=200_000_000, ge=1)
+    # Hosted plans: cells of ``data_inline`` in one run request (each trial
+    # stores a copy of the rows).
+    inline_data_max_cells: int = Field(default=200_000, ge=1)
 
     # --- Phase 8: notebook runtime ---
     # ``local`` (default) — no container spawn; sessions show up as
@@ -733,6 +792,11 @@ class Settings(BaseSettings):
             problems.append(
                 "PYCARET_STRIPE_SECRET_KEY and PYCARET_STRIPE_WEBHOOK_SECRET must be set together"
             )
+        if self.allow_public_signup and self.notebook_backend.strip().lower() != "local":
+            # A notebook is a shell on the host: never for self-registered users.
+            problems.append(
+                "PYCARET_NOTEBOOK_BACKEND must be 'local' while PYCARET_ALLOW_PUBLIC_SIGNUP is on"
+            )
         # Half-configured ONVO would silently leave payments off.
         problems.extend(self.onvo_problems())
         if problems:
@@ -785,6 +849,8 @@ _EXTRA_ALIAS_NAMES = frozenset(
         "SAMPLE_DATASETS_DIR",
         "SMTP_FROM_NAME",
         "STORAGE_PUBLIC_ENDPOINT_URL",
+        "UPLOAD_MAX_CELLS",
+        "UPLOAD_MAX_COLUMNS",
         "UPLOAD_MAX_DECOMPRESSED_BYTES",
         "UPLOAD_MAX_ROWS",
         "UPLOAD_MAX_ZIP_ENTRIES",

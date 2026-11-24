@@ -482,6 +482,11 @@ def serve(
     _log.info("worker %s starting; queues=%s redis=%s", worker_id, queues, safe_url)
 
     from pycaret_server.runs import queue_redis
+    from pycaret_server.runs.time_limit import set_dedicated_worker
+
+    # One job at a time: a training that ignores its time limit (one long
+    # native call) may be stopped by replacing this process.
+    set_dedicated_worker(True)
 
     if not queue_redis.is_healthy(redis_url):
         _log.error("Redis at %s is not reachable — refusing to start", safe_url)

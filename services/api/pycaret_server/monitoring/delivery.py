@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import json
 import logging
-import smtplib
-import urllib.error
-import urllib.request
 from email.message import EmailMessage
 from typing import Any
 
+from sqlalchemy import func, select
+
+from pycaret_server import mailer
 from pycaret_server.config import get_settings
+from pycaret_server.db import User, WorkspaceMember, get_session
+from pycaret_server.security.egress import guarded_http_client
 
 _log = logging.getLogger(__name__)
 
@@ -81,21 +83,68 @@ def _send_email(
     to_list = config.get("to")
     if not isinstance(to_list, list) or not to_list:
         return False, "email config needs to: [...]"
+    if settings.allow_public_signup:
+        # Anyone can open a workspace here: without this the server's mail
+        # account would send a stranger's text to any address.
+        with get_session() as db:
+            allowed = member_emails(db, str(fired.get("workspace_id") or ""))
+        to_list = [t for t in to_list if str(t).strip().lower() in allowed]
+        if not to_list:
+            return False, "email recipients must be members of the workspace"
     msg = EmailMessage()
-    msg["Subject"] = f"mlflow alert: {fired.get('name', 'fired')}"
+    msg["Subject"] = " ".join(f"mlflow alert: {fired.get('name', 'fired')}".split())[:200]
     msg["From"] = settings.smtp_from or settings.smtp_username or "pycaret@localhost"
     msg["To"] = ", ".join(map(str, to_list))
     msg.set_content(text + "\n\n" + json.dumps(fired, indent=2, default=str))
     try:
-        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as s:
-            if settings.smtp_use_tls:
-                s.starttls()
-            if settings.smtp_username and settings.smtp_password:
-                s.login(settings.smtp_username, settings.smtp_password)
-            s.send_message(msg)
+        mailer.deliver(msg)
         return True, None
     except Exception as exc:  # noqa: BLE001
         return False, f"{type(exc).__name__}: {exc}"
+
+
+def member_emails(db: Any, workspace_id: str) -> set[str]:
+    """Lower-cased addresses of the active members of ``workspace_id``."""
+    rows = db.scalars(
+        select(func.lower(User.email))
+        .join(WorkspaceMember, WorkspaceMember.user_id == User.id)
+        .where(WorkspaceMember.workspace_id == workspace_id, User.is_active.is_(True))
+    ).all()
+    return {str(e) for e in rows}
+
+
+# Headers an alert rule may not set: framing, routing, and the ones cloud
+# metadata services ask for.
+_BLOCKED_HEADERS = frozenset(
+    {
+        "host",
+        "content-length",
+        "content-type",
+        "transfer-encoding",
+        "connection",
+        "upgrade",
+        "te",
+        "trailer",
+        "expect",
+        "proxy-authorization",
+        "metadata",
+        "metadata-flavor",
+        "x-aws-ec2-metadata-token",
+        "x-aws-ec2-metadata-token-ttl-seconds",
+        "x-forwarded-for",
+        "x-forwarded-host",
+        "x-forwarded-proto",
+        "x-real-ip",
+    }
+)
+
+
+def _safe_headers(headers: Any) -> dict[str, str]:
+    if not isinstance(headers, dict):
+        return {}
+    return {
+        str(k): str(v) for k, v in headers.items() if str(k).strip().lower() not in _BLOCKED_HEADERS
+    }
 
 
 def _http_post_json(
@@ -104,18 +153,12 @@ def _http_post_json(
     extra_headers: dict[str, str] | None = None,
 ) -> tuple[bool, str | None]:
     data = json.dumps(body, default=str).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=data,
-        headers={"Content-Type": "application/json", **(extra_headers or {})},
-        method="POST",
-    )
+    headers = {"Content-Type": "application/json", **_safe_headers(extra_headers)}
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:  # noqa: S310
-            if 200 <= resp.status < 300:
-                return True, None
-            return False, f"http {resp.status}"
-    except urllib.error.HTTPError as exc:
-        return False, f"http {exc.code}: {exc.reason}"
+        with guarded_http_client(timeout=10, follow_redirects=False) as client:
+            resp = client.post(url, content=data, headers=headers)
+        if resp.is_success:
+            return True, None
+        return False, f"http {resp.status_code}"
     except Exception as exc:  # noqa: BLE001
         return False, f"{type(exc).__name__}: {exc}"

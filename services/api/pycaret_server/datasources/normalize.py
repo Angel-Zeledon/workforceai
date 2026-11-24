@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from pycaret_server.datasources.tabular_limits import check_table_shape
+
 #: Encrypted OOXML workbooks are OLE2 containers holding this stream.
 _ENCRYPTED_MARKER = "EncryptedPackage".encode("utf-16-le")
 
@@ -60,9 +62,7 @@ def check_excel_container(path: Path) -> str:
             "excel_xls_not_supported",
             "legacy .xls workbooks are not supported; save the file as .xlsx and upload it again",
         )
-    raise NormalizeError(
-        "excel_corrupt", "the file is not a valid Excel workbook (.xlsx)"
-    )
+    raise NormalizeError("excel_corrupt", "the file is not a valid Excel workbook (.xlsx)")
 
 
 def _open_workbook(path: Path):
@@ -97,6 +97,19 @@ def inspect_excel(path: Path) -> list[SheetInfo]:
     return sheets
 
 
+def inspect_excel_bytes(blob: bytes) -> list[SheetInfo]:
+    """Sheet sizes of a workbook held in memory; ``[]`` when it is not a readable one."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="pycaret-xlsx-") as tmp:
+        path = Path(tmp) / "book.xlsx"
+        path.write_bytes(blob)
+        try:
+            return inspect_excel(path)
+        except NormalizeError:
+            return []  # the caller's own parse reports what is wrong with it
+
+
 def default_sheet(sheets: list[SheetInfo]) -> str:
     """First sheet that holds data (a header plus at least one row)."""
     return next((s.name for s in sheets if not s.empty), sheets[0].name)
@@ -112,6 +125,9 @@ def excel_to_csv(path: Path, out: Path, sheet_name: str | None) -> tuple[list[Sh
         raise NormalizeError(
             "excel_sheet_not_found", f"sheet {sheet!r} not found in the workbook", sheet=sheet
         )
+    # pandas pads every row to the widest one: refuse a far-off cell up front.
+    chosen = next(s for s in sheets if s.name == sheet)
+    check_table_shape(chosen.rows, chosen.columns, objects=True)
     try:
         df = pd.read_excel(io.BytesIO(path.read_bytes()), sheet_name=sheet, engine="openpyxl")
     except Exception as exc:  # noqa: BLE001
@@ -160,14 +176,29 @@ def json_to_csv(path: Path, out: Path) -> int:
         lists = [v for v in records.values() if isinstance(v, list)]
         records = lists[0] if len(lists) == 1 else [records]
     if not isinstance(records, list) or not all(isinstance(r, dict) for r in records):
-        raise NormalizeError(
-            "json_unreadable", "the JSON must be a list of records (objects)"
-        )
+        raise NormalizeError("json_unreadable", "the JSON must be a list of records (objects)")
+    # Records with different keys make a table as wide as the union of them.
+    keys: set[str] = set()
+    for r in records:
+        keys.update(_flat_keys(r))
+        check_table_shape(len(records), len(keys), objects=True)
     df = _clean_frame(pd.json_normalize(records))
     if df.shape[1] == 0 or len(df) == 0:
         raise NormalizeError("file_empty", "the file has no data")
     _write_csv(df, out)
     return int(len(df))
+
+
+def _flat_keys(record: dict[str, Any], prefix: str = "") -> set[str]:
+    """Column names ``pd.json_normalize`` gives one record."""
+    out: set[str] = set()
+    for k, v in record.items():
+        name = f"{prefix}{k}"
+        if isinstance(v, dict) and v:
+            out |= _flat_keys(v, f"{name}.")
+        else:
+            out.add(name)
+    return out
 
 
 def _clean_frame(df):

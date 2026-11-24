@@ -465,6 +465,7 @@ def create_ensemble_trial(
     user_id: str | None = None,
 ) -> Trial:
     """Persist the queued ensemble Trial + its Job, then submit the Job."""
+    from pycaret_server.billing.account_limits import admit_run
     from pycaret_server.billing.plans import check_trial_dispatch
     from pycaret_server.config import get_settings
 
@@ -472,6 +473,7 @@ def create_ensemble_trial(
     workspace_id = members[0].workspace_id
     setup_params = {**dict(snapshot.get("setup_params") or {}), **setup_override}
     check_trial_dispatch(db, workspace_id, requested=1, use_gpu=bool(setup_params.get("use_gpu")))
+    admit_run(db, workspace_id, user_id)
     from pycaret_server import demo
 
     demo.claim_training(db, workspace_id)  # committed with the Trial below
@@ -590,6 +592,13 @@ def _check_soft_voting(pipelines: list[Any], names: list[str]) -> None:
 
 
 def execute_ensemble_job(job_id: str) -> None:
+    """Fit one ensemble trial within the time its plan allows for one model."""
+    from pycaret_server.runs.orchestrator import run_trial_job_limited
+
+    run_trial_job_limited(job_id, _execute_ensemble_job, whole_run=False)
+
+
+def _execute_ensemble_job(job_id: str) -> None:
     """Fit one ensemble trial. Shared by the in-process executor and the worker.
 
     Never changes ``Run.status``: a failure lands on the ensemble trial only.
