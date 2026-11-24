@@ -150,6 +150,11 @@ services:
     environment:
       <<: *backend-env
       PYCARET_CORS_ORIGINS: '["https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}"]'
+      # Hosted MCP endpoint at https://<app domain>/mcp (OPERATIONS.md, MCP).
+      # The app domain is always an accepted Host; list extra ones here.
+      PYCARET_MCP_ENABLED: ${PYCARET_MCP_ENABLED:-false}
+      PYCARET_MCP_ALLOWED_HOSTS: ${PYCARET_MCP_ALLOWED_HOSTS:-}
+      PYCARET_MCP_ALLOWED_ORIGINS: ${PYCARET_MCP_ALLOWED_ORIGINS:-}
     volumes:
       - artifacts:/data/artifacts
     healthcheck:

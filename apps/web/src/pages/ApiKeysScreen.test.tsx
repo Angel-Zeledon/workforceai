@@ -8,6 +8,12 @@ import { ApiKeysPanel } from './ApiKeysScreen';
 const listMock = vi.fn();
 const createMock = vi.fn();
 const revokeMock = vi.fn();
+const workspacesMock = vi.fn(() =>
+  Promise.resolve([
+    { id: 'w1', name: 'Sales' },
+    { id: 'w2', name: 'Research' },
+  ]),
+);
 
 vi.mock('@/api/endpoints', () => ({
   apiKeysApi: {
@@ -15,6 +21,7 @@ vi.mock('@/api/endpoints', () => ({
     create: (body: unknown) => createMock(body),
     revoke: (id: string) => revokeMock(id),
   },
+  workspacesApi: { list: () => workspacesMock() },
 }));
 
 function wrap(ui: React.ReactNode) {
@@ -31,6 +38,33 @@ describe('<ApiKeysPanel>', () => {
     listMock.mockResolvedValue([]);
     render(wrap(<ApiKeysPanel />));
     expect(await screen.findByText(/no api keys yet/i)).toBeInTheDocument();
+  });
+
+  it('can limit a key to one workspace and says so in the list', async () => {
+    const created = {
+      id: 'k-2',
+      name: 'agent',
+      prefix: 'pck_bound123',
+      workspace_id: 'w2',
+      scopes: ['read'],
+      expires_at: null,
+      last_used_at: null,
+      revoked_at: null,
+      created_at: new Date().toISOString(),
+    };
+    listMock.mockResolvedValue([created]);
+    createMock.mockResolvedValue({ ...created, token: 'pck_bound123_secret' });
+    const user = userEvent.setup();
+    render(wrap(<ApiKeysPanel />));
+    expect(await screen.findByText(/only research/i)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/^name/i), 'agent');
+    await user.selectOptions(screen.getByLabelText(/^workspace/i), 'w2');
+    await user.click(screen.getByRole('button', { name: /create key/i }));
+    await waitFor(() =>
+      expect(createMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ name: 'agent', workspace_id: 'w2', scopes: ['read'] }),
+      ),
+    );
   });
 
   it('create flow shows the one-time plaintext panel on success', async () => {
