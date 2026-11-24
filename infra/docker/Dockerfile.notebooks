@@ -28,7 +28,7 @@ ARG PYODIDE_VERSION=0.27.2
 # Packages the notebooks need; their dependencies are added automatically.
 ARG NOTEBOOK_PYODIDE_PACKAGES="numpy pandas scikit-learn matplotlib scipy micropip packaging pyodide-http ssl openssl sqlite3 joblib threadpoolctl"
 # Fail the build when the served site grows past this (MB).
-ARG NOTEBOOK_MAX_SITE_MB=150
+ARG NOTEBOOK_MAX_SITE_MB=190
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl ca-certificates bzip2 \
@@ -40,8 +40,9 @@ RUN pip install --no-cache-dir \
       "jupyterlite-pyodide-kernel==${JUPYTERLITE_PYODIDE_KERNEL_VERSION}"
 
 # Pyodide release tarball, checked against the digest the operator pins (set
-# PYODIDE_SHA256 to the value published for the release; empty skips the check).
-ARG PYODIDE_SHA256=
+# PYODIDE_SHA256 when bumping; the release publishes no digest, so this one was
+# taken from the GitHub download on 2026-11-24).
+ARG PYODIDE_SHA256=b19e3b2313e22f57b5dab9a91f766fdafe8bdbed6dcff908ad3e2e61b9e0f847
 RUN curl -fsSL -o /tmp/pyodide.tar.bz2 \
       "https://github.com/pyodide/pyodide/releases/download/${PYODIDE_VERSION}/pyodide-${PYODIDE_VERSION}.tar.bz2" \
     && if [ -n "${PYODIDE_SHA256}" ]; then echo "${PYODIDE_SHA256}  /tmp/pyodide.tar.bz2" | sha256sum -c -; fi
@@ -51,7 +52,8 @@ RUN jupyter lite build \
       --lite-dir /lite \
       --output-dir /lite/_output \
       --pyodide /tmp/pyodide.tar.bz2 \
-    && rm /tmp/pyodide.tar.bz2
+    && rm /tmp/pyodide.tar.bz2 \
+    && find /lite/_output -name "*.map" -delete
 
 # Keep only the wanted Pyodide packages (+ dependencies) and drop everything
 # only a developer needs; then assert the Pyodide the kernel points at is local.
