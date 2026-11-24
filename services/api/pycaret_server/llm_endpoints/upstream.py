@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import threading
 import time
 import uuid
 import weakref
@@ -94,14 +95,44 @@ def _dns_limiter() -> Any:
     return lim
 
 
+class DnsBusy(OSError):
+    """Every lookup slot is taken (abandoned lookups still hold theirs)."""
+
+
+_DNS_SLOTS: dict[int, threading.BoundedSemaphore] = {}
+_DNS_SLOTS_LOCK = threading.Lock()
+
+
+def _dns_slots() -> threading.BoundedSemaphore:
+    n = get_settings().llm_ep_dns_threads
+    with _DNS_SLOTS_LOCK:
+        return _DNS_SLOTS.setdefault(n, threading.BoundedSemaphore(n))
+
+
+def _lookup(host: str, port: int) -> list[str]:
+    """``check_host`` holding a slot for as long as the thread lives.
+
+    anyio frees its limiter token when a call is abandoned, but the thread keeps
+    running until ``getaddrinfo`` returns; this semaphore is released only then,
+    so live lookup threads can never exceed ``llm_ep_dns_threads``.
+    """
+    slots = _dns_slots()
+    if not slots.acquire(blocking=False):
+        raise DnsBusy("no free lookup slot")
+    try:
+        return check_host(host, port)
+    finally:
+        slots.release()
+
+
 async def resolve_checked(host: str, port: int) -> list[str]:
-    """``check_host`` off the loop: dedicated limiter, abandoned on cancel, hard timeout."""
+    """``check_host`` off the loop: bounded threads, abandoned on cancel, hard timeout."""
     import anyio
 
     try:
         with anyio.fail_after(get_settings().llm_ep_dns_timeout_seconds):
             return await anyio.to_thread.run_sync(
-                check_host, host, port, limiter=_dns_limiter(), abandon_on_cancel=True
+                _lookup, host, port, limiter=_dns_limiter(), abandon_on_cancel=True
             )
     except TimeoutError:
         raise OSError(f"could not resolve {host!r} in time") from None
@@ -126,6 +157,8 @@ def _guarded_async_backend() -> Any:
                 ips = await resolve_checked(host, port)
             except EgressBlockedError:
                 raise
+            except DnsBusy as exc:
+                raise httpcore.ConnectError("lookup slots busy") from exc
             except OSError as exc:
                 raise httpcore.ConnectError(f"could not resolve {host!r}") from exc
             last: Exception | None = None
@@ -192,6 +225,8 @@ def classify_exception(exc: BaseException) -> UpstreamFailure:
     while cur is not None and id(cur) not in seen:
         if isinstance(cur, EgressBlockedError):
             return UpstreamFailure("blocked_address")
+        if isinstance(cur, DnsBusy):
+            return UpstreamFailure("busy", retryable=False)
         seen.add(id(cur))
         cur = cur.__cause__ or cur.__context__
     if isinstance(exc, (httpx.TimeoutException, TimeoutError)):
@@ -859,6 +894,8 @@ def _probe_result(
 ) -> dict[str, Any]:
     if reason in _UNREACHABLE:
         reason = "unreachable"
+    elif reason == "busy":
+        reason = "timeout"
     return {"ok": ok, "reason": reason, "status": status, "models": models, "latency_ms": latency}
 
 

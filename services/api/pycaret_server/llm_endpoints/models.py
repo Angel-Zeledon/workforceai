@@ -98,6 +98,10 @@ class LlmUsage(UUIDMixin, Base):
     __table_args__ = (
         Index("ix_llm_usage_ws_created", "workspace_id", "created_at"),
         Index("ix_llm_usage_ep_created", "endpoint_id", "created_at"),
+        # Retention purge scans by age; the SET NULL FKs scan by id on user / key delete.
+        Index("ix_llm_usage_created", "created_at"),
+        Index("ix_llm_usage_user", "user_id"),
+        Index("ix_llm_usage_key", "api_key_id"),
     )
 
     workspace_id: Mapped[str] = mapped_column(

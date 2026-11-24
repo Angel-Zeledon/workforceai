@@ -24,7 +24,8 @@ from sqlalchemy.orm import Session
 
 from pycaret_server.config import get_settings
 from pycaret_server.crypto import decrypt
-from pycaret_server.db import ApiKey, User
+from pycaret_server.billing.plans import effective_plan
+from pycaret_server.db import ApiKey, User, Workspace
 from pycaret_server.errors import ApiError
 from pycaret_server.llm_endpoints.models import LlmEndpoint, LlmPrice, LlmProvider, LlmUsage
 from pycaret_server.llm_endpoints.prices import (
@@ -84,6 +85,8 @@ class Plan:
     reserved_micro: int = 0
     rate_limit_per_min: int | None = None
     concurrency_keys: list[tuple[str, int]] = field(default_factory=list)
+    #: Stream time limit of this call (0 = the server default).
+    max_stream_seconds: int = 0
 
     def cost_for(self, attempt: Attempt | None, tokens_in: int, tokens_out: int) -> int:
         if attempt is None or attempt.price is None:
@@ -105,6 +108,7 @@ def prepare(
     kind: str,
     stream: bool,
     req: dict[str, Any],
+    ip: str | None = None,
 ) -> Plan:
     """Authorize the caller and resolve alias -> providers, prices and the reservation."""
     from pycaret_server.api.workspaces import _require_access
@@ -230,11 +234,19 @@ def prepare(
         rate_limit_per_min=ep.rate_limit_per_min,
     )
     s = get_settings()
+    ws_row = db.get(Workspace, workspace_id)
+    free = ws_row is not None and effective_plan(ws_row) == "free"
+    plan.max_stream_seconds = s.llm_ep_free_max_stream_seconds if free else 0
     plan.concurrency_keys = [
         ("total", s.llm_ep_max_concurrent_total),
-        (f"ws:{workspace_id}", s.llm_ep_max_concurrent_workspace),
+        (
+            f"ws:{workspace_id}",
+            s.llm_ep_max_concurrent_workspace_free if free else s.llm_ep_max_concurrent_workspace,
+        ),
         (f"user:{user.id}", s.llm_ep_max_concurrent_user),
     ]
+    if ip:
+        plan.concurrency_keys.append((f"ip:{ip}", s.llm_ep_max_concurrent_ip))
     if api_key_id:
         plan.concurrency_keys.append((f"key:{api_key_id}", s.llm_ep_max_concurrent_key))
     return plan
@@ -264,6 +276,19 @@ def reserve(plan: Plan) -> bool:
         )
         db.commit()
         return res.rowcount == 1
+
+
+def unreserve(plan: Plan) -> None:
+    """Give a reservation back when the call never started (cancelled while admitting)."""
+    if plan.budget_micro is None or not plan.reserved_micro:
+        return
+    with session_factory()() as db:
+        db.execute(
+            update(LlmEndpoint)
+            .where(LlmEndpoint.id == plan.endpoint_id, LlmEndpoint.period_key == plan.period)
+            .values(reserved_micro=LlmEndpoint.reserved_micro - plan.reserved_micro)
+        )
+        db.commit()
 
 
 def budget_state(plan: Plan) -> dict[str, float]:
@@ -534,7 +559,10 @@ def purge_old_usage(batch: int = 5000, max_batches: int = 200) -> int:
     for _ in range(max_batches):
         with session_factory()() as db:
             ids = db.scalars(
-                select(LlmUsage.id).where(LlmUsage.created_at < cutoff).limit(batch)
+                select(LlmUsage.id)
+                .where(LlmUsage.created_at < cutoff)
+                .order_by(LlmUsage.id)
+                .limit(batch)
             ).all()
             if not ids:
                 break

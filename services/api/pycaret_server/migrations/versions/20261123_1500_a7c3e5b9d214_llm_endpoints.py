@@ -146,6 +146,9 @@ def upgrade() -> None:
     )
     op.create_index("ix_llm_usage_ws_created", "llm_usage", ["workspace_id", "created_at"])
     op.create_index("ix_llm_usage_ep_created", "llm_usage", ["endpoint_id", "created_at"])
+    op.create_index("ix_llm_usage_created", "llm_usage", ["created_at"])
+    op.create_index("ix_llm_usage_user", "llm_usage", ["user_id"])
+    op.create_index("ix_llm_usage_key", "llm_usage", ["api_key_id"])
 
 
 def downgrade() -> None:

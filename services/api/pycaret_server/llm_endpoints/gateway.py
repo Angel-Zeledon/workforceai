@@ -35,7 +35,7 @@ from pycaret_server.llm_endpoints.core import Attempt, Plan
 from pycaret_server.llm_endpoints.models import LlmEndpoint
 from pycaret_server.llm_endpoints.prices import micro_to_usd
 from pycaret_server.llm_endpoints.upstream import UpstreamFailure, estimate_tokens
-from pycaret_server.ratelimit import get_rate_limiter
+from pycaret_server.ratelimit import client_ip, get_rate_limiter
 from pycaret_server.safe_json import SafeJSONResponse
 
 router = APIRouter(prefix="/llm/v1", tags=["llm-gateway"])
@@ -211,16 +211,28 @@ async def _admit(request: Request, plan: Plan) -> Any:
                 "this endpoint is receiving too many calls, retry after the delay",
                 headers={"Retry-After": str(retry), **_hdr(plan)},
             )
-    release = await _thread(core.acquire, plan.concurrency_keys)
-    if release is None:
-        raise ApiError(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "llm_too_many_concurrent",
-            "too many calls in flight, retry shortly",
-            headers={"Retry-After": "1", **_hdr(plan)},
-        )
+    # acquire and reserve run in threads that a cancelled request cannot interrupt, so they
+    # are shielded: whatever they took is handed back here if the request is cancelled.
+    took: dict[str, Any] = {}
+
+    def acquire() -> Any:
+        took["release"] = core.acquire(plan.concurrency_keys)
+        return took["release"]
+
+    def reserve() -> bool:
+        took["reserved"] = bool(core.reserve(plan)) and plan.budget_micro is not None
+        return bool(took["reserved"]) or plan.budget_micro is None
+
     try:
-        ok = await _thread(core.reserve, plan)
+        release = await _shielded(acquire)
+        if release is None:
+            raise ApiError(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "llm_too_many_concurrent",
+                "too many calls in flight, retry shortly",
+                headers={"Retry-After": "1", **_hdr(plan)},
+            )
+        ok = await _shielded(reserve)
         if not ok:
             state = await _thread(core.budget_state, plan)
             raise ApiError(
@@ -232,13 +244,27 @@ async def _admit(request: Request, plan: Plan) -> Any:
                 budget_usd=state["budget_usd"],
             )
     except BaseException:
-        await _release(release)
+        with anyio.CancelScope(shield=True):
+            if took.get("reserved"):
+                try:
+                    await _shielded(core.unreserve, plan)
+                except Exception:  # noqa: BLE001 - the sweeper repairs it
+                    _log.exception("could not give a reservation back (%s)", plan.request_id)
+            if took.get("release") is not None:
+                await _release(took["release"])
         raise
     return release
 
 
 def _failure_error(plan: Plan, failures: list[UpstreamFailure]) -> ApiError:
     last = failures[-1]
+    if last.reason == "busy":
+        return ApiError(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "llm_busy",
+            "the server is busy resolving provider addresses, retry shortly",
+            headers={"Retry-After": "2", **_hdr(plan)},
+        )
     if all(f.reason == "timeout" for f in failures):
         return ApiError(
             status.HTTP_504_GATEWAY_TIMEOUT,
@@ -331,8 +357,10 @@ async def _run_plain(plan: Plan, req: dict[str, Any], release: Any) -> SafeJSONR
         await settle(status_="error", http_status=500, error_code="llm_internal", attempt=attempt)
         raise
     except asyncio.CancelledError:
+        # The provider may have billed the prompt already: charge the estimated input.
         await settle(
             status_="cancelled", http_status=499, error_code="cancelled", attempt=attempt,
+            tokens_in=upstream.estimate_input_tokens(req), estimated=True,
             fallback_used=len(failures) > 0,
         )  # fmt: skip
         raise
@@ -446,7 +474,8 @@ async def _stream_body(
 ) -> AsyncIterator[bytes]:
     plan, attempt = lease.plan, lease.attempt
     s = get_settings()
-    deadline = lease.settle.started + s.llm_ep_max_stream_seconds
+    limit = plan.max_stream_seconds or s.llm_ep_max_stream_seconds
+    deadline = lease.settle.started + min(limit, s.llm_ep_max_stream_seconds)
     usage: dict[str, Any] | None = None
     out_chars = 0
     state, http_status, code = "ok", 200, None
@@ -533,7 +562,9 @@ async def _run_stream(
                     break
                 continue
             lease.stream, lease.attempt, lease.fallback_used = stream, attempt, i > 0
-            lease.arm_watchdog(s.llm_ep_max_stream_seconds + WATCHDOG_GRACE)
+            lease.arm_watchdog(
+                min(plan.max_stream_seconds or 10**9, s.llm_ep_max_stream_seconds) + WATCHDOG_GRACE
+            )
             headers = {**_hdr(plan), "cache-control": "no-cache", "x-accel-buffering": "no"}
             return StreamingResponse(
                 _stream_body(lease, stream, wants_usage),
@@ -566,10 +597,11 @@ async def _call(request: Request, user: Any, db: Session, workspace: str | None,
     stream = kind == "chat" and bool(req.get("stream"))
     api_key_id = getattr(request.state, "api_key_id", None)
     plan = await _thread(
-        core.prepare, db, user, api_key_id, workspace, alias, kind=kind, stream=stream, req=req
-    )
+        core.prepare, db, user, api_key_id, workspace, alias, kind=kind, stream=stream, req=req,
+        ip=client_ip(request),
+    )  # fmt: skip
     # Nothing below holds a database connection while the provider answers.
-    db.close()
+    await _thread(db.close)
     release = await _admit(request, plan)
     if kind == "embeddings":
         return await _run_plain(plan, req, release)

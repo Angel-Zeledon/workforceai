@@ -500,10 +500,15 @@ class Settings(BaseSettings):
     # Calls in flight at once: per workspace, API key and user, and in total.
     # Shared across API processes when the Redis backend is on, per process
     # otherwise (a crashed process's slots expire on their own in Redis).
-    llm_ep_max_concurrent_workspace: int = Field(8, ge=1)
+    # Defaults suit a small shared server with open sign-up (env: PYCARET_LLM_EP_MAX_CONCURRENT_*).
+    llm_ep_max_concurrent_workspace: int = Field(4, ge=1)
+    llm_ep_max_concurrent_workspace_free: int = Field(2, ge=1)
     llm_ep_max_concurrent_key: int = Field(4, ge=1)
-    llm_ep_max_concurrent_user: int = Field(6, ge=1)
-    llm_ep_max_concurrent_total: int = Field(64, ge=1)
+    llm_ep_max_concurrent_user: int = Field(2, ge=1)
+    llm_ep_max_concurrent_ip: int = Field(4, ge=1)
+    llm_ep_max_concurrent_total: int = Field(16, ge=1)
+    # Stream time limit of workspaces on the hosted free plan (seconds).
+    llm_ep_free_max_stream_seconds: int = Field(180, ge=10, le=3600)
     # Provider answers are untrusted: caps on a non-streaming body, on a whole
     # stream and on one SSE line (bytes). A longer one aborts the call.
     llm_ep_max_response_bytes: int = Field(2_000_000, ge=1024)
