@@ -115,7 +115,7 @@ def test_use_template_creates_project_dataset_pipeline(client: TestClient, templ
     # Named after the case (the version is a badge, not part of the name) and
     # ranked by the metric the case recommends.
     assert spec["name"] == template.title
-    if template.task == "anomaly":
+    if template.task in ("anomaly", "clustering"):
         assert "sort" not in spec["model_selection"]
     else:
         assert spec["model_selection"]["sort"] == template.metric

@@ -101,7 +101,7 @@ class UseCaseTemplate:
         elif self.task in ("classification", "regression"):
             # Five folds keep a case well inside the Free plan's one-minute budget.
             selection["validation"] = {"fold": CV_FOLDS}
-        if self.metric and self.task != "anomaly":
+        if self.metric and self.task in ("classification", "regression", "time_series"):
             # Results are ranked by the metric the case recommends.
             selection["sort"] = self.metric
         return selection
