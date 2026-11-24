@@ -264,7 +264,7 @@ export function NotebookEditor() {
     }
   };
 
-  const useSavedVersion = async () => {
+  const loadSavedVersion = async () => {
     setActionError(null);
     try {
       const fresh = await notebooksApi.content(notebookId);
@@ -415,7 +415,7 @@ export function NotebookEditor() {
       <ConflictDialog
         open={saveState === 'conflict'}
         onOverwrite={() => void save(true, conflictSha)}
-        onUseSaved={() => void useSavedVersion()}
+        onUseSaved={() => void loadSavedVersion()}
         onDownload={() => void download()}
         onClose={() => undefined}
       />

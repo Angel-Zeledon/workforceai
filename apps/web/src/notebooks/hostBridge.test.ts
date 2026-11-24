@@ -9,8 +9,8 @@ type Handler = (e: unknown) => void;
 function setup() {
   let handler: Handler | null = null;
   const win = {
-    addEventListener: (_t: string, f: Handler) => {
-      handler = f;
+    addEventListener: (_t: string, f: unknown) => {
+      handler = f as Handler;
     },
     removeEventListener: () => {
       handler = null;
@@ -24,8 +24,8 @@ function setup() {
         ? { content: [...files.keys()].map((p) => ({ path: p })) }
         : { content: files.get(path) },
     ),
-    save: vi.fn(async (path: string, model: { content: unknown }) => {
-      files.set(path, model.content);
+    save: vi.fn(async (path: string, model: object) => {
+      files.set(path, (model as { content: unknown }).content);
     }),
     delete: vi.fn(async (path: string) => {
       files.delete(path);

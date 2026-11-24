@@ -117,7 +117,7 @@ export function createHostBridge(opts) {
       if (typeof req.name !== 'string' || !FILE_NAME_RE.test(req.name) || req.name.includes('..')) {
         return { error: 'bad_name' };
       }
-      if (!(req.bytes instanceof ArrayBuffer) || req.bytes.byteLength > maxFile) {
+      if (Object.prototype.toString.call(req.bytes) !== '[object ArrayBuffer]' || req.bytes.byteLength > maxFile) {
         return { error: 'too_large' };
       }
       await contents.save(req.name, {

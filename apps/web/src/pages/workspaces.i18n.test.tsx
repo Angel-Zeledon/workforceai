@@ -54,6 +54,7 @@ vi.mock('@/api/endpoints', () => ({
   onboardingApi: { get: api.onboarding },
   sampleDatasetsApi: { quickstart: vi.fn() },
   useCaseTemplatesApi: { list: api.templates, use: vi.fn() },
+  authApi: { config: () => Promise.resolve({ notebook_backend: 'docker' }) },
   notebooksApi: { forProject: api.notebooks, create: vi.fn(), startSession: api.startSession },
   analysesApi: {
     forProject: api.analyses,
