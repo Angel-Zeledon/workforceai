@@ -2425,8 +2425,8 @@ name = "mlflow-es-mcp"
 version = "0.1.0a0"
 source = { editable = "packages/mcp-server" }
 dependencies = [
+    { name = "httpx" },
     { name = "mcp" },
-    { name = "mlflow-es" },
 ]
 
 [package.optional-dependencies]
@@ -2435,14 +2435,22 @@ test = [
     { name = "respx" },
 ]
 
+[package.dev-dependencies]
+internal = [
+    { name = "mlflow-es" },
+]
+
 [package.metadata]
 requires-dist = [
+    { name = "httpx", specifier = ">=0.27" },
     { name = "mcp", specifier = ">=2.3" },
-    { name = "mlflow-es", editable = "packages/sdk-python" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=8.3" },
     { name = "respx", marker = "extra == 'test'", specifier = ">=0.21" },
 ]
 provides-extras = ["test"]
+
+[package.metadata.requires-dev]
+internal = [{ name = "mlflow-es", editable = "packages/sdk-python" }]
 
 [[package]]
 name = "mpmath"

@@ -230,7 +230,7 @@ def test_x_api_key_and_legacy_header_are_both_accepted(client) -> None:
 
 
 def test_api_key_cannot_mint_keys_or_change_credentials(client) -> None:
-    key = _mint(client, _signup(client), None)
+    key = _mint(client, _signup(client), ["write"])
     h = {"X-API-Key": key}
     r = client.post(f"{API}/auth/api-keys", json={"name": "child"}, headers=h)
     assert r.status_code == 403 and "interactive session" in r.json()["detail"]

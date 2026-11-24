@@ -14,9 +14,10 @@ only) and ``admin`` (installation-admin routes; superusers only). Omitting
 refused (422 ``api_key_scopes_required``) rather than widened to full access. The route -> scope table and its
 enforcement live in ``auth.scopes``. Minting a key needs an interactive
 session (``POST`` is session-only), so a leaked key cannot outlive its
-revocation by minting a successor. Workspace-bound keys are refused until
-binding is enforced. Revocation sets ``revoked_at`` (soft delete — audit
-trail preserved).
+revocation by minting a successor. ``workspace_id`` limits the key to one
+workspace its owner belongs to (enforced by ``auth.workspace_binding``); such
+a key never carries ``admin``. Revocation sets ``revoked_at`` (soft delete —
+audit trail preserved).
 """
 
 from __future__ import annotations
@@ -31,9 +32,10 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.auth.scopes import API_KEY_SCOPES
-from pycaret_server.db import ApiKey, get_db
+from pycaret_server.db import ApiKey, Workspace, get_db
 from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["api-keys"])
@@ -46,20 +48,15 @@ _KEY_PREFIX = "pck_"
 
 class ApiKeyCreate(BaseModel):
     name: str = Field(min_length=1, max_length=128)
-    workspace_id: str | None = None
+    workspace_id: str | None = Field(
+        default=None,
+        max_length=64,
+        description="Limit the key to this workspace; None = every workspace of its owner",
+    )
     expires_in_days: int | None = Field(
         default=None, ge=1, le=3650, description="Optional expiry; None = never"
     )
     scopes: list[str] | None = None
-
-    @field_validator("workspace_id")
-    @classmethod
-    def _no_workspace_binding(cls, v: str | None) -> str | None:
-        # Stored but never enforced before AU-4, so a "workspace key" carried
-        # the user's full rights. Refuse it until binding is enforced.
-        if v is not None:
-            raise ValueError("workspace-bound API keys are not supported yet")
-        return v
 
     @field_validator("scopes")
     @classmethod
@@ -143,6 +140,17 @@ def create_api_key(
             "scope_admin_can_only_be_granted_by",
             "scope 'admin' can only be granted by a platform superuser",
         )
+    if payload.workspace_id is not None:
+        if payload.scopes and "admin" in payload.scopes:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "workspace_bound_key_cannot_have_admin_scope",
+                "an API key limited to one workspace cannot have the 'admin' scope",
+            )
+        # Any member may mint one: the key never exceeds the member's own role.
+        _require_access(user, db, payload.workspace_id)
+        if db.get(Workspace, payload.workspace_id) is None:  # superuser, unknown id
+            raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     plaintext, prefix, token_hash = _mint_token()
     expires_at = (
         datetime.now(UTC) + timedelta(days=payload.expires_in_days)

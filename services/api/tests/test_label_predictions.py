@@ -53,7 +53,7 @@ def test_trial_and_deployment_predict_the_original_labels(client):  # noqa: F811
     assert r.status_code == 200, r.text
     assert all(0 <= c["metrics"]["accuracy"] <= 1 for c in r.json()["rows"])
     assert max(c["metrics"]["accuracy"] for c in r.json()["rows"]) > 0.6
-    for kind in ("confusion_matrix", "auc"):
+    for kind in ("confusion_matrix", "roc_curve"):
         r = client.get(f"{base}/plots/{kind}", headers=h)
         assert r.status_code == 200, (kind, r.text[:300])
 

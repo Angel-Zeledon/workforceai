@@ -447,10 +447,24 @@ class Settings(BaseSettings):
     # the audit log behave as for a direct REST call. Needs ``mlflow-es-mcp``
     # installed in the image.
     mcp_enabled: bool = False
-    # Host / Origin values the /mcp endpoint accepts besides loopback
-    # (comma-separated; ``name:*`` matches any port). Others get 421 / 403.
+    # Host / Origin values the /mcp endpoint accepts besides loopback and the
+    # host of ``public_base_url`` (comma-separated; ``name:*`` matches any
+    # port). Others get 421 / 403. Non-browser clients send no Origin.
     mcp_allowed_hosts: str = ""
     mcp_allowed_origins: str = ""
+    # Admission limits of /mcp (``mcp_gate``): requests per client IP and per
+    # API key, and rejected keys per client IP. 0 disables one. The REST calls
+    # a tool makes also count against ``rate_limit_api_key``.
+    rate_limit_mcp_ip: int = Field(240, ge=0)
+    rate_limit_mcp_key: int = Field(120, ge=0)
+    rate_limit_mcp_window_seconds: int = Field(60, ge=1)
+    rate_limit_mcp_failures: int = Field(20, ge=0)
+    rate_limit_mcp_failures_window_seconds: int = Field(300, ge=1)
+    # MCP requests one API key may have in progress, per API process.
+    mcp_max_concurrent_per_key: int = Field(4, ge=0)
+    # Largest file ``upload_dataset(url=...)`` downloads over /mcp. Buffered
+    # in memory while it goes through the upload route, so keep it modest.
+    mcp_max_url_upload_bytes: int = Field(25 * _MB, ge=1)
     # Password-reset rate limits (Task 37 limiter): per IP and per email on the
     # request route, per IP on the confirm route.
     rate_limit_reset_ip: int = Field(5, ge=0)

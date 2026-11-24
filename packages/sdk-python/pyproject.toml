@@ -15,6 +15,8 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
   "Typing :: Typed",
+  # Internal package: package indexes refuse uploads that carry this classifier.
+  "Private :: Do Not Upload",
 ]
 # One runtime dependency on purpose: customers embed this in notebooks, CI
 # jobs and serving code next to whatever else they already run.
