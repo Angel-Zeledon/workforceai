@@ -394,7 +394,7 @@ describe('<PipelineStudio>', () => {
     await go(user, 'columns');
     expect(screen.getByRole('button', { name: /Standardise, step 1: change it for age/ })).toBeInTheDocument();
     await go(user, 'train');
-    expect(screen.getByText('Logistic Regression')).toBeInTheDocument();
+    expect(screen.getByText('Logistic Regression × Automatic')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Step 1: Standardise. Open it', description: '' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Train 1 model' })).toBeEnabled();
     await go(user, 'models');
@@ -579,7 +579,8 @@ describe('<PipelineStudio>', () => {
     expect(updateSpecMock).toHaveBeenCalledWith(
       'spec-1',
       expect.objectContaining({
-        model_selection: { mode: 'compare', models: [{ id: 'lr', mode: 'auto', params: {} }] },
+        model_selection: { mode: 'compare', models: [{ id: 'lr', recipe: { mode: 'auto' }, mode: 'auto', params: {} }],
+        },
       }),
     );
 
