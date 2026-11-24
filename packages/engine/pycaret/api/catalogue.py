@@ -58,6 +58,7 @@ from pycaret.api.param_ranges import (
     sklearn_options,
     sklearn_valid_range,
 )
+from pycaret.api.traits import algorithm_traits
 from pycaret.core.tasks import TaskType
 
 if TYPE_CHECKING:
@@ -403,6 +404,7 @@ def _model_card(task: TaskType, container: Any, *, with_hyperparameters: bool) -
         hyperparameters=(hyperparameter_cards(container, task) if with_hyperparameters else []),
         tags=list(_MODEL_TAGS.get((task, model_id), [])),
         family=model_family(task, class_def),
+        traits=algorithm_traits(task, model_id).to_dict(),
     )
 
 

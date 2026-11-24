@@ -157,7 +157,10 @@ describe('AlgorithmsStep', () => {
     );
     expect(onChange).not.toHaveBeenCalled();
     await user.click(screen.getByRole('checkbox', { name: 'Extra Trees' }));
-    expect(onChange).toHaveBeenLastCalledWith({ mode: 'compare', models: [{ id: 'et', mode: 'auto', params: {} }] });
+    expect(onChange).toHaveBeenLastCalledWith({
+      mode: 'compare',
+      models: [{ id: 'et', recipe: { mode: 'auto' }, mode: 'auto', params: {} }],
+    });
   });
 
   it('renders a control per parameter kind in Manual mode', async () => {

@@ -136,6 +136,9 @@ export function UseEndpointCard({
               <p className="hint mt-2">
                 {d.columns.length > 0 ? t('endpoint.payloadFromSchema') : t('endpoint.payloadNoSchema')}
               </p>
+              <p className="hint mt-1" data-testid="send-original-note">
+                {t('endpoint.sendOriginal')}
+              </p>
             </div>
 
             <div className="flex flex-wrap gap-4 text-[13px]">

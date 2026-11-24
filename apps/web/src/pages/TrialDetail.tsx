@@ -75,6 +75,7 @@ import type { MenuEntry } from '@/components/ui/OverflowMenu';
 import { useRunLinks } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { ModelCardPanel } from './ModelCard';
+import { RecipeApplied } from '@/components/RecipeApplied';
 import { PLOT_COLORS, usePlotlyTheme } from '@/hooks/usePlotlyTheme';
 import { ImpactPanel } from '@/components/impact/ImpactPanel';
 import { ChartTextAlternative } from '@/components/ChartTextAlternative';
@@ -593,7 +594,12 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
             parentTrialIds={td.parent_trial_ids ?? []}
           />
         )}
-        {tab.value === 'pipeline' && <PipelineTab steps={td.pipeline_steps ?? []} />}
+        {tab.value === 'pipeline' && (
+          <>
+            <RecipeApplied recipe={td.recipe} />
+            <PipelineTab steps={td.pipeline_steps ?? []} />
+          </>
+        )}
         {tab.value === 'params' && <ParamsTab entries={finalEstimatorParams} />}
         {tab.value === 'plots' && (
           <PlotsTab

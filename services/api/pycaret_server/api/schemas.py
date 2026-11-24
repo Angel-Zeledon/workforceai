@@ -307,6 +307,10 @@ class PipelineSpecCreate(BaseModel):
     dataset_id: str | None = None
     steps: list[dict[str, Any]] = Field(default_factory=list)
     model_selection: dict[str, Any] = Field(default_factory=dict)
+    #: Named alternative step lists (``[{id, name, steps}]``) a model entry can
+    #: pick with ``recipe: {mode: "custom", variant_id}``. Stored inside
+    #: ``model_selection`` (``recipe_variants``); validated like ``steps``.
+    recipe_variants: list[dict[str, Any]] | None = None
 
     canonical_step_types = field_validator("steps")(_canonical_steps)
 
@@ -316,6 +320,8 @@ class PipelineSpecUpdate(BaseModel):
     expect_latest: bool = False
     steps: list[dict[str, Any]] | None = None
     model_selection: dict[str, Any] | None = None
+    #: ``None`` keeps the current variants; a list replaces them.
+    recipe_variants: list[dict[str, Any]] | None = None
 
     canonical_step_types = field_validator("steps")(_canonical_steps)
 
@@ -335,6 +341,8 @@ class PipelineSpecResponse(BaseModel):
     version: int
     steps: list[dict[str, Any]]
     model_selection: dict[str, Any]
+    #: Mirror of ``model_selection.recipe_variants`` (``[]`` when there are none).
+    recipe_variants: list[dict[str, Any]] = Field(default_factory=list)
     created_at: datetime
     created_by: str
 
@@ -401,6 +409,8 @@ class PipelineSpecValidateRequest(BaseModel):
     don't match the actual type of the column(s) it targets."""
 
     available_columns: dict[str, str]
+    #: Variants to check too (default: the ones saved with the spec).
+    recipe_variants: list[dict[str, Any]] | None = None
 
 
 class PipelineSpecValidationError(BaseModel):
@@ -412,6 +422,8 @@ class PipelineSpecValidationError(BaseModel):
     #: so the client can localize the message.
     code: str | None = None
     params: dict[str, Any] | None = None
+    #: Set when the problem is in a recipe variant's steps.
+    variant_id: str | None = None
 
 
 class PipelineSpecExecuteRequest(BaseModel):
@@ -490,6 +502,13 @@ class PipelineStepPreviewRequest(BaseModel):
     step_id: str
     available_columns: dict[str, str] | None = None
     rows: int = Field(default=5, ge=1, le=20)
+    #: Preview the steps one model would train with: ``recipe`` is
+    #: ``{mode: base|auto|custom, variant_id?}`` and ``model_id`` the
+    #: algorithm; ``recipe_variants`` overrides the saved variants. For
+    #: ``custom`` the candidate step is looked up in the variant's steps.
+    recipe: dict[str, Any] | None = None
+    model_id: str | None = None
+    recipe_variants: list[dict[str, Any]] | None = None
 
     canonical_step_types = field_validator("steps")(_canonical_steps)
 
@@ -514,6 +533,8 @@ class PipelineStepPreviewResponse(BaseModel):
     before: PipelineStepPreviewSample = Field(default_factory=PipelineStepPreviewSample)
     after: PipelineStepPreviewSample = Field(default_factory=PipelineStepPreviewSample)
     sample_rows: int = 0
+    #: Coded notes of the recipe resolution (auto mode), ``{code, params}`` each.
+    recipe_notes: list[dict[str, Any]] = Field(default_factory=list)
 
 
 # --------------------------------------------------------- recommendations

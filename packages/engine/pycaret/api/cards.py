@@ -131,6 +131,7 @@ class ModelCard:
     hyperparameters: list[ParameterCard] = field(default_factory=list)
     tags: list[str] = field(default_factory=list)
     family: str = "Other"
+    traits: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)

@@ -79,7 +79,7 @@ def _entries(trials: list[Trial], picked: set[str] | None) -> list[_Entry]:
         elif not t.stored_path or not store.exists(t.stored_path):
             out.append(_Entry(t, None, "missing"))
         else:
-            stem = "baseline" if t.is_baseline else _safe(t.model_id)
+            stem = "baseline" if t.is_baseline else _safe(t.name or t.model_id)
             name = f"models/{i:02d}_{stem}.pkl"
             while name in used:
                 name = f"models/{i:02d}_{stem}_{t.id[:8]}.pkl"

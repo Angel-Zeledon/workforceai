@@ -42,6 +42,7 @@ export function entriesFromSelection(sel: ModelSelection): ModelSelectionEntry[]
   if (sel.models && sel.models.length > 0) {
     return sel.models.map((m) => ({
       id: m.id,
+      ...(m.recipe ? { recipe: { ...m.recipe } } : {}),
       mode: m.mode === 'manual' ? 'manual' : 'auto',
       params: { ...(m.params ?? {}) },
       ...(m.tuning && m.tuning.method !== 'none' ? { tuning: { ...m.tuning } } : {}),
@@ -66,6 +67,7 @@ export function selectionFromEntries(
     mode: 'compare',
     models: entries.map((e) => ({
       id: e.id,
+      ...(e.recipe ? { recipe: { ...e.recipe } } : {}),
       mode: e.mode,
       params: e.mode === 'manual' ? { ...e.params } : {},
       ...(e.tuning && e.tuning.method !== 'none' ? { tuning: { ...e.tuning } } : {}),
@@ -73,6 +75,7 @@ export function selectionFromEntries(
   };
   if (base.n_select !== undefined) next.n_select = base.n_select;
   if (base.sort !== undefined) next.sort = base.sort;
+  if (base.recipe_variants && base.recipe_variants.length > 0) next.recipe_variants = base.recipe_variants;
   if (forecast) next.forecast = { ...forecast };
   if (validation) next.validation = { ...validation };
   return next;

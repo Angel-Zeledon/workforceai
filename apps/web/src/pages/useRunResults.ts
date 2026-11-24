@@ -116,6 +116,16 @@ export function useRunResults(runId: string) {
       );
       if (composed) return composed;
       const catalogue = (modelList ?? []).find((m) => m.id === t.model_id)?.name;
+      // `knn@auto`, `lr@robust`: the algorithm's name, then its recipe in brackets.
+      if (t.name && t.name.includes('@') && t.recipe && t.recipe.mode !== 'members') {
+        const recipe =
+          t.recipe.mode === 'base'
+            ? tr('recipes.base')
+            : t.recipe.mode === 'auto'
+              ? tr('recipes.auto')
+              : (t.recipe.name ?? t.name.split('@')[1]);
+        return `${catalogue ?? t.name.split('@')[0]} (${recipe})`;
+      }
       // The API falls back to the raw estimator id when a trial has no name.
       return t.name && t.name !== t.model_id ? t.name : (catalogue ?? t.name ?? t.model_id);
     },

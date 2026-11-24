@@ -402,6 +402,7 @@
     "payloadFromSchema": "El cuerpo usa las columnas reales del modelo, con una fila de ejemplo de sus datos de entrenamiento.",
     "payloadNoSchema": "No se conocen las columnas del modelo, así que el cuerpo está vacío: añade una clave por variable.",
     "docs": "Documentación de la API",
-    "openapi": "Esquema OpenAPI"
+    "openapi": "Esquema OpenAPI",
+    "sendOriginal": "Envía las columnas originales: nosotros aplicamos las mismas transformaciones por ti."
   }
 }

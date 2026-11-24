@@ -111,6 +111,10 @@
     "title": "Runs",
     "body": "Each row is one training run. A run tries several models on your data and ranks them. Open one to see its results."
   },
+  "leakFree": {
+    "title": "Validated without leakage",
+    "body": "In every cross-validation fold, the transformations were learned only from that fold's training rows, so the score does not borrow information from the rows it is judged on."
+  },
   "modelReport": {
     "title": "Report for my boss",
     "body": "A 2 to 3 page PDF that explains this model in plain words: what it predicts, how good it is compared with a simple rule, what weighs most, where it fails and what to do next. Every sentence comes from data stored for this model. It is not legal or financial advice."

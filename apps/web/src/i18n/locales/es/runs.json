@@ -1025,6 +1025,35 @@
     "silhouette": "Silueta",
     "r2": "R²"
   },
+  "recipes": {
+    "filterLabel": "Transformaciones",
+    "filterAll": "Todas las recetas",
+    "base": "Base",
+    "auto": "Automática",
+    "chipAria": "Transformaciones: {{name}}",
+    "leakFree": "Validado sin fuga de datos",
+    "applied": {
+      "title": "Qué se aplicó a este modelo",
+      "lead": "En este orden, sobre las columnas originales, antes de que el modelo las viera.",
+      "recipe": "Transformaciones: {{name}}",
+      "empty": "No se registraron detalles de este modelo.",
+      "fill_missing": "Se rellenaron los valores vacíos de {{columns}}",
+      "fill_missing_none": "No hizo falta rellenar valores vacíos",
+      "step": "{{type}} en {{columns}}",
+      "step_nocols": "{{type}}",
+      "auto_prepare": "Preparación automática de fechas, categorías y columnas de texto",
+      "auto_scale": "Automática: se estandarizó {{columns}}",
+      "auto_non_negative": "Automática: se desplazó {{columns}} a cero o más",
+      "other": "{{kind}}",
+      "notesTitle": "Por qué lo hizo Automática",
+      "notes": {
+        "recipe_scaling_added": "Se añadió la estandarización porque este algoritmo es sensible a la escala.",
+        "recipe_scaling_dropped": "Se quitaron los pasos de escalado porque este algoritmo no los necesita.",
+        "recipe_non_negative_added": "Se desplazaron las columnas hacia arriba porque este algoritmo solo acepta valores de cero o más.",
+        "recipe_base_used": "Se usaron los pasos de la base tal cual."
+      }
+    }
+  },
   "modelReport": {
     "button": "Informe para mi jefe",
     "buttonShort": "Informe",

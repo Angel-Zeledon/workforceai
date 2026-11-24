@@ -688,6 +688,9 @@ class RunOrchestrator:
             # new trial's params so the UI can render an optimization-history
             # chart without a separate endpoint.
             extra_params: dict[str, Any] = dict(artifact.get("params") or {})
+            inherited = _source_recipe(spec.source_trial_ids or [])
+            if inherited is not None:
+                extra_params["_recipe"] = inherited
             if action == "tune":
                 best_params = getattr(result, "best_params", None)
                 cv_results = getattr(result, "cv_results", None)
@@ -1484,6 +1487,9 @@ def _execute_trial_job(job_id: str) -> None:
                 trial_params["_notes"] = [*spec.preflight_notes, *metric_notes]
             if tuning_skipped is not None:
                 trial_params["_tuning_skipped"] = tuning_skipped
+            if isinstance(payload.get("recipe"), dict):
+                # What this model's data went through (its own recipe).
+                trial_params["_recipe"] = _recipe_record(payload["recipe"], model)
             if isinstance(tuning.get("fallback"), dict):
                 # The submitted grid was too big, so a random search ran; the
                 # web renders this as a localised note from code + params.
@@ -1570,6 +1576,38 @@ def _execute_trial_job(job_id: str) -> None:
 
 
 TERMINAL_TRIAL_STATES = ("succeeded", "failed", "cancelled")
+
+
+def _source_recipe(trial_ids: list[str]) -> dict[str, Any] | None:
+    """The recipe a follow-on trial (tune / ensemble of one model) inherits.
+
+    The saved source pipeline already carries its recipe, so the follow-on
+    model is fitted on it; this only copies the description.
+    """
+    if not trial_ids:
+        return None
+    session = get_session()
+    try:
+        src = session.get(Trial, trial_ids[0])
+        recipe = (src.params or {}).get("_recipe") if src is not None else None
+        return dict(recipe) if isinstance(recipe, dict) else None
+    finally:
+        session.close()
+
+
+def _recipe_record(recipe: dict[str, Any], model: Any) -> dict[str, Any]:
+    """``recipe`` plus, when it can be read off the fitted model, what was applied."""
+    record = dict(recipe)
+    try:
+        import json
+
+        from pycaret.steps.recipes import describe_fitted
+
+        applied = describe_fitted(model, list(recipe.get("steps") or []))
+        record["applied"] = json.loads(json.dumps(applied, default=str))
+    except Exception:  # noqa: BLE001 - the description never fails a trial
+        _log.warning("could not describe the fitted recipe", exc_info=True)
+    return record
 
 
 def _payload_rows(payload: dict[str, Any]) -> int:

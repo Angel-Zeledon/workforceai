@@ -18,6 +18,7 @@ import type {
   ValidationSettings as ValidationSettingsValue,
 } from '@/api/types';
 import { AlgorithmCard } from './AlgorithmCard';
+import { AlgorithmRecipe } from './AlgorithmRecipe';
 import { AlgorithmList } from './AlgorithmList';
 import {
   entriesFromSelection,
@@ -26,6 +27,13 @@ import {
 } from './AlgorithmsStep.helpers';
 import { ForecastSettings } from './ForecastSettings';
 import { resolveForecast } from './ForecastSettings.helpers';
+import {
+  entryKey,
+  freeRecipes,
+  recipeKey,
+  recipesAvailable,
+  variantsOf,
+} from './recipes.helpers';
 import { ValidationSettings } from './ValidationSettings';
 import { hasValidationSettings } from './ValidationSettings.helpers';
 
@@ -99,13 +107,20 @@ export function AlgorithmsStep({
   const n = entries.length;
   const err = parseTrainError(trainError);
 
+  const hasRecipes = recipesAvailable(task);
+  const variants = variantsOf(modelSelection);
+
+  // New algorithms start with Automatic; saved ones keep what they had.
   const toggle = (id: string) =>
-    update((d) => ({
-      ...d,
-      entries: d.entries.some((e) => e.id === id)
-        ? d.entries.filter((e) => e.id !== id)
-        : [...d.entries, { id, mode: 'auto', params: {} }],
-    }));
+    update((d) => {
+      if (d.entries.some((e) => e.id === id)) {
+        return { ...d, entries: d.entries.filter((e) => e.id !== id) };
+      }
+      const fresh: ModelSelectionEntry = hasRecipes
+        ? { id, recipe: { mode: 'auto' }, mode: 'auto', params: {} }
+        : { id, mode: 'auto', params: {} };
+      return { ...d, entries: [...d.entries, fresh] };
+    });
 
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -142,25 +157,77 @@ export function AlgorithmsStep({
         >
           {t('algorithms.step.selected', { count: n })}
         </p>
-        {entries.map((entry) => (
-          <AlgorithmCard
-            key={entry.id}
-            task={task}
-            entry={entry}
-            name={nameOf(entry.id)}
-            error={err && err.modelId === entry.id ? err : null}
-            onChange={(next) =>
-              update((d) => ({
-                ...d,
-                entries: d.entries.map((e) => (e.id === next.id ? next : e)),
-              }))
-            }
-            onRemove={() =>
-              update((d) => ({ ...d, entries: d.entries.filter((e) => e.id !== entry.id) }))
-            }
-            disabled={disabled}
-          />
-        ))}
+        {entries.map((entry) => {
+          const key = entryKey(entry);
+          const traits = models.find((m) => m.id === entry.id)?.traits;
+          const sameModel = entries.filter((e) => e.id === entry.id);
+          const recipeName = (e: ModelSelectionEntry) => {
+            const r = e.recipe;
+            if (!r || r.mode === 'base') return t('algorithms.recipe.base');
+            if (r.mode === 'auto') return t('algorithms.recipe.auto');
+            return variants.find((v) => v.id === r.variant_id)?.name ?? t('algorithms.recipe.missing');
+          };
+          // Two cards of one algorithm are told apart by their recipe.
+          const name =
+            hasRecipes && sameModel.length > 1
+              ? `${nameOf(entry.id)} (${recipeName(entry)})`
+              : nameOf(entry.id);
+          return (
+            <AlgorithmCard
+              key={key}
+              task={task}
+              entry={entry}
+              name={name}
+              error={err && err.modelId === entry.id ? err : null}
+              onChange={(next) =>
+                update((d) => ({
+                  ...d,
+                  entries: d.entries.map((e) => (entryKey(e) === key ? next : e)),
+                }))
+              }
+              onRemove={() =>
+                update((d) => ({ ...d, entries: d.entries.filter((e) => entryKey(e) !== key) }))
+              }
+              disabled={disabled}
+              recipe={
+                hasRecipes ? (
+                  <AlgorithmRecipe
+                    entry={entry}
+                    name={name}
+                    traits={traits}
+                    variants={variants}
+                    taken={sameModel.filter((e) => e !== entry).map((e) => recipeKey(e.recipe))}
+                    free={freeRecipes(entries, entry.id, variants)}
+                    disabled={disabled}
+                    onChange={(recipe) =>
+                      update((d) => ({
+                        ...d,
+                        entries: d.entries.map((e) => (entryKey(e) === key ? { ...e, recipe } : e)),
+                      }))
+                    }
+                    onAddAgain={() =>
+                      update((d) => {
+                        const next = freeRecipes(d.entries, entry.id, variants)[0];
+                        if (!next) return d;
+                        const at = d.entries.findIndex((e) => entryKey(e) === key);
+                        const copy: ModelSelectionEntry = {
+                          id: entry.id,
+                          recipe: next,
+                          mode: 'auto',
+                          params: {},
+                        };
+                        return {
+                          ...d,
+                          entries: [...d.entries.slice(0, at + 1), copy, ...d.entries.slice(at + 1)],
+                        };
+                      })
+                    }
+                  />
+                ) : undefined
+              }
+            />
+          );
+        })}
         {err && !err.modelId && (
           <p role="alert" className="mb-2 text-sm text-danger-700 dark:text-danger-400">
             {err.message}

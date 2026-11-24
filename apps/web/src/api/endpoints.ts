@@ -105,6 +105,7 @@ import type {
   Secret,
   Trial,
   TrialKind,
+  TrialRecipe,
   SignupPending,
   User,
   WorkerRow,
@@ -425,6 +426,7 @@ export const runsApi = {
         is_baseline?: boolean;
         parent_trial_ids: string[];
         created_at: string | null;
+        recipe?: TrialRecipe | null;
       }>(`/runs/${run_id}/trials/${trial_id}`)
       .then((r) => r.data),
   trialDownload: (run_id: string, trial_id: string, filename: string): Promise<void> =>

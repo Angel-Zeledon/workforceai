@@ -58,6 +58,10 @@ import { RunStateNotice } from '@/components/RunStateNotice';
 import { useRunLinks } from '@/nav/runLinks';
 import { pageParam, useUrlState } from '@/nav/useUrlState';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { RecipeChip } from '@/components/RecipeChip';
+import { useRecipeLabel } from '@/components/useRecipeLabel';
+import { runIsLeakFree, runUsesRecipes, trialRecipeKey } from '@/components/recipes.helpers';
+import { Select } from '@/components/ui/Select';
 
 /** A metric name, or '__time' / '__size' for the built-in columns. */
 type SortKey = string;
@@ -163,7 +167,7 @@ export function RunLeaderboard({
   const sort = useMemo(() => parseSort(sortParam), [sortParam]);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
-  const rows = useMemo(() => {
+  const sortedRows = useMemo(() => {
     if (!sort) return ranked;
     if (sort.key === '__time' || sort.key === '__size') {
       const f = sort.key === '__time' ? 'duration_ms' : 'size_bytes';
@@ -176,6 +180,25 @@ export function RunLeaderboard({
     }
     return sortTrials(items, sort.key, isLowerBetter(sort.key, cards), sort.desc);
   }, [items, sort, ranked, cards]);
+
+  // Recipes: a chip per row and a filter, only when models trained with more than the base.
+  const recipeLabel = useRecipeLabel();
+  const usesRecipes = runUsesRecipes(items);
+  const leakFree = runIsLeakFree(items);
+  const recipeFilter = params.get('rcp');
+  const recipeOptions = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const x of items) if (!x.is_baseline && !seen.has(trialRecipeKey(x))) seen.set(trialRecipeKey(x), recipeLabel(x.recipe));
+    return [...seen].map(([value, label]) => ({ value, label }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items]);
+  const rows = useMemo(
+    () =>
+      usesRecipes && recipeFilter
+        ? sortedRows.filter((x) => trialRecipeKey(x) === recipeFilter)
+        : sortedRows,
+    [sortedRows, usesRecipes, recipeFilter],
+  );
 
   // Blend / Stack: which choices the server offers, and the picked members.
   const ensembleOptions = useQuery({
@@ -331,6 +354,7 @@ export function RunLeaderboard({
               </div>
               <h2 className="mt-1 truncate text-lg font-semibold text-ink-900 dark:text-ink-50">
                 {nameOf(best)}
+                {usesRecipes && <RecipeChip recipe={best.recipe} />}
               </h2>
               <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
                 {Object.entries(best.metrics)
@@ -474,6 +498,33 @@ export function RunLeaderboard({
           }
           className="overflow-hidden"
         >
+          {(usesRecipes || leakFree) && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-0.5 pb-3">
+              {usesRecipes && (
+                <div className="flex items-center gap-2 text-[12.5px] text-ink-700 dark:text-ink-200">
+                  <label htmlFor="recipe-filter" className="font-medium">
+                    {t('recipes.filterLabel')}
+                  </label>
+                  <Select
+                    id="recipe-filter"
+                    className="w-48"
+                    value={recipeFilter ?? ''}
+                    options={[{ value: '', label: t('recipes.filterAll') }, ...recipeOptions]}
+                    onChange={(v) => patch({ rcp: v, page: pageParam(0) })}
+                  />
+                </div>
+              )}
+              {leakFree && (
+                <p
+                  data-testid="leak-free-note"
+                  className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-600 dark:text-ink-300"
+                >
+                  {t('recipes.leakFree')}
+                  <HelpTip id="runs.leakFree" />
+                </p>
+              )}
+            </div>
+          )}
           {/* Scrolls sideways on its own; the model's downloads stay in view. */}
           <div
             role="region"
@@ -584,6 +635,7 @@ export function RunLeaderboard({
                               {nameOf(trial)}
                             </Link>
                           )}
+                          {usesRecipes && !trial.is_baseline && <RecipeChip recipe={trial.recipe} />}
                           {best?.id === trial.id && (
                             <Trophy
                               role="img"

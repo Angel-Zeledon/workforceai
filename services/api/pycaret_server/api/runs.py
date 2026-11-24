@@ -446,6 +446,21 @@ def _trial_failure_fields(trial: Trial) -> dict[str, Any]:
     return failure_fields(trial.error)
 
 
+def _trial_recipe(trial: Trial) -> dict[str, Any]:
+    """The recipe a trial was trained with (the base steps for rows that predate recipes)."""
+    recorded = (trial.params or {}).get("_recipe")
+    if isinstance(recorded, dict):
+        return recorded
+    steps: list[Any] = []
+    try:
+        steps = list(
+            ((trial.run.snapshot if trial.run else None) or {}).get("pipeline_spec_steps") or []
+        )
+    except Exception:  # noqa: BLE001 - a detached row just shows no steps
+        steps = []
+    return {"mode": "base", "variant_id": None, "name": "Base", "steps": steps, "notes": []}
+
+
 def _trial_response_dict(trial: Trial, rank_override: int | None = None) -> dict:
     """Serialise a Phase 0-v2 Trial row directly — no compat shim.
 
@@ -476,6 +491,7 @@ def _trial_response_dict(trial: Trial, rank_override: int | None = None) -> dict
         "kind": trial.kind or "compare",
         "parent_trial_ids": trial.parent_trial_ids or [],
         "created_at": trial.created_at.isoformat() if trial.created_at else None,
+        "recipe": _trial_recipe(trial),
         # Repairs and cautions recorded while training (``{"code", "params"}``).
         "notes": list((trial.params or {}).get("_notes") or []),
     }
@@ -596,6 +612,7 @@ def get_trial(
         "is_baseline": bool(t.is_baseline),
         "fitted_pipeline_id": t.fitted_pipeline_id,
         "params": dict(params),
+        "recipe": _trial_recipe(t),
         "pipeline_steps": pipeline_steps,
         "pipeline_tree": pipeline_tree,
         "available_plots": available_plots,

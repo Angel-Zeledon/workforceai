@@ -398,6 +398,7 @@ class Experiment(BaseEstimator):
             data = X
 
         self._experiment_id = str(uuid.uuid4())
+        self._fold_cache = None  # rebuilt for this data on the first cross-validation
         # Phase 6: ``self._legacy`` is a no-op shim — present so existing
         # drain-lock test patterns (``monkeypatch.setattr(exp._legacy, ...)``)
         # keep working. Production code never reads anything off it.
@@ -1848,10 +1849,17 @@ class Experiment(BaseEstimator):
         round: int,
         verbose: bool,
         estimator_kwargs: dict,
+        recipe: Any | None = None,
+        raw: bool = False,
+        step_name: str | None = None,
     ) -> CreateResult:
-        """Native supervised create_model (classification + regression)."""
-        from copy import deepcopy
+        """Native supervised create_model (classification + regression).
 
+        ``recipe`` is the preprocessing to put before the model (the
+        experiment's own by default). With ``raw`` the estimator takes raw rows
+        itself (its members carry their recipes). ``step_name`` renames the
+        model's pipeline step.
+        """
         t0 = time.perf_counter()
 
         # ---- resolve estimator: str → registry → instance; else use as-is
@@ -1863,24 +1871,18 @@ class Experiment(BaseEstimator):
             payload={"estimator": model_id},
         )
 
-        # ---- pull transformed training data from the fit-time snapshot
-        X_train = self._fit_state["X_train_transformed"]
-        y_train = self._fit_state["y_train_transformed"]
-
-        # ---- CV (optional) + collect the metrics DataFrame
-        metrics_df = None
-        if cross_validation:
-            cv = self._resolve_cv(fold, groups)
-            metrics_df = self._cross_validate_supervised(
-                model=model, X=X_train, y=y_train, cv=cv, round_=round
-            )
-
-        # ---- final fit on the full training set
-        model.fit(X_train, y_train, **fit_kwargs)
-
-        # ---- assemble a full Pipeline: preprocessor + trained model
-        pipeline = deepcopy(self.preprocess_pipeline)
-        pipeline.steps.append((model_id, model))
+        # ---- CV (optional) on the raw training rows, refitting the recipe in
+        # each fold, then the final fit on the full training set.
+        if not raw and recipe is None:
+            recipe = self._own_recipe()
+        pipeline, metrics_df = self._train_on_recipe(
+            model,
+            step_name or model_id,
+            None if raw else recipe,
+            cv=self._resolve_cv(fold, groups) if cross_validation else None,
+            fit_kwargs=fit_kwargs,
+            round_=round,
+        )
 
         # ---- emit event + build result
         # Widen the event payload with the mean-row + per-fold metrics
@@ -1953,6 +1955,115 @@ class Experiment(BaseEstimator):
             }
         ]
 
+    # ------------------------------------------------ recipes in cross-validation
+
+    def _training_cache(self) -> Any:
+        """The fold cache of this data, or ``None`` when rows cannot be told apart."""
+        from pycaret.core.recipe_cv import FoldCache
+
+        if not self._fit_state["X_train"].index.is_unique:
+            return None
+        if getattr(self, "_fold_cache", None) is None:
+            self._fold_cache = FoldCache()
+            # The fit on the full training set already happened in ``fit``.
+            self._own_recipe().cached(self._fold_cache).pin(
+                self._fit_state["X_train"],
+                self.preprocess_pipeline,
+                self._fit_state["X_train_transformed"],
+            )
+        return self._fold_cache
+
+    def _own_recipe(self) -> Any:
+        """The experiment's own preprocessing, unfitted."""
+        from pycaret.core.recipe_cv import Recipe
+
+        return Recipe.of(self.preprocess_pipeline)
+
+    def _recipe_of(self, estimator: Any) -> Any:
+        """The recipe ``estimator`` brings (a pipeline's own preprocessing), else
+        the experiment's."""
+        from sklearn.pipeline import Pipeline as SkPipeline
+
+        from pycaret.core.recipe_cv import Recipe
+
+        if isinstance(estimator, SkPipeline) and len(estimator.steps) > 1:
+            return Recipe.of(SkPipeline(list(estimator.steps[:-1])))
+        return self._own_recipe()
+
+    def _recipe_on_train(self, recipe: Any) -> tuple[Any, Any]:
+        """``(fitted recipe, training frame it produces)`` on the full training set."""
+        if recipe.key == self._own_recipe().key:
+            return self.preprocess_pipeline, self._fit_state["X_train_transformed"]
+        cached = recipe.cached(self._training_cache())
+        frame = cached.fit_transform(
+            self._fit_state["X_train"], self._fit_state["y_train_transformed"]
+        )
+        return cached.fitted_, frame
+
+    def _train_on_recipe(
+        self,
+        model: Any,
+        step_name: str,
+        recipe: Any | None,
+        *,
+        cv: Any | None,
+        fit_kwargs: dict,
+        round_: int,
+    ) -> tuple[Any, pd.DataFrame | None]:
+        """Cross-validate (with ``cv``) and fit ``model`` after ``recipe``.
+
+        Returns the saved form (raw row in, prediction out) and the per-fold
+        metrics. ``recipe=None``: the model takes raw rows itself.
+        """
+        from copy import deepcopy
+
+        from sklearn.pipeline import Pipeline as SkPipeline
+
+        from pycaret.core.recipe_cv import (
+            flatten_shared,
+            materialise,
+            recipe_of_member,
+            with_model,
+        )
+
+        X_train = self._fit_state["X_train"]
+        y_train = self._fit_state["y_train_transformed"]
+        metrics_df = None
+        if cv is not None:
+            metrics_df = self._cross_validate_supervised(
+                model=model, X=X_train, y=y_train, cv=cv, round_=round_, recipe=recipe
+            )
+        if recipe is not None:
+            fitted, frame = self._recipe_on_train(recipe)
+            model.fit(frame, y_train, **fit_kwargs)
+            return with_model(deepcopy(fitted), step_name, model), metrics_df
+
+        model.fit(X_train, y_train, **fit_kwargs)
+        members = list(getattr(model, "estimators_", None) or [])
+        own = self.preprocess_pipeline
+        if members and all(recipe_of_member(m) is own for m in members):
+            # Same recipe for everyone: one shared preprocessing, bare members.
+            return with_model(deepcopy(own), step_name, flatten_shared(model)), metrics_df
+        names = {n: self._member_label(n) for n, _ in getattr(model, "estimators", None) or []}
+        names["estimator"] = step_name
+        plain = materialise(model, names)
+        return SkPipeline([*self._raw_input_guard(X_train), (step_name, plain)]), metrics_df
+
+    @staticmethod
+    def _member_label(member_name: str) -> str:
+        """``lr_0`` (a member of a combined model) -> ``lr``."""
+        stem, _, tail = member_name.rpartition("_")
+        return stem if stem and tail.isdigit() else member_name
+
+    @staticmethod
+    def _raw_input_guard(X_train: pd.DataFrame) -> list[tuple[str, Any]]:
+        """Checks the columns of a raw row and drops extra ones; the values are
+        left to each member's own recipe."""
+        from pycaret.steps.auto_impute import INPUT_STEP_NAME, AutoImputer
+
+        guard = AutoImputer(exclude=tuple(X_train.columns), check_schema=True)
+        return [(INPUT_STEP_NAME, guard.fit(X_train))]
+
     def _resolve_supervised_estimator(
         self, estimator: Any, estimator_kwargs: dict
     ) -> tuple[Any, str]:
@@ -1984,9 +2095,13 @@ class Experiment(BaseEstimator):
         y: Any,
         cv: Any,
         round_: int = 4,
+        recipe: Any | None = None,
     ) -> pd.DataFrame | None:
         """Run k-fold CV + build a per-fold DataFrame of metrics.
 
+        ``X`` holds raw rows. ``recipe`` (the preprocessing) is refitted on
+        each fold's training rows, so nothing it learns comes from the rows the
+        fold is scored on; without one the model takes the raw rows itself.
         Uses ``deepcopy(model)`` per fold so fits don't leak across folds.
         Metric columns come from the task's metric registry (same one
         used by ``predict_model``); index is ``Fold 0..N-1`` then
@@ -2005,6 +2120,7 @@ class Experiment(BaseEstimator):
         except Exception:
             return None
 
+        cache = self._training_cache() if recipe is not None else None
         per_fold: list[dict] = []
         failures: list[BaseException] = []
         self._cv_failures = failures
@@ -2020,6 +2136,10 @@ class Experiment(BaseEstimator):
 
             m = deepcopy(model)
             try:
+                if recipe is not None:
+                    prep = recipe.cached(cache)
+                    X_tr = prep.fit_transform(X_tr, y_tr)
+                    X_val = prep.transform(X_val)
                 m.fit(X_tr, y_tr)
                 preds = m.predict(X_val)
             except Exception as e:  # noqa: BLE001

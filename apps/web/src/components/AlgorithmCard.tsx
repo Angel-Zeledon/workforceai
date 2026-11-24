@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, SlidersHorizontal, Sparkles, X } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { describeApi } from '@/api/endpoints';
 import type { ModelSelectionEntry, TaskType } from '@/api/types';
@@ -22,6 +22,8 @@ export interface AlgorithmCardProps {
   error?: { message: string; param: string | null } | null;
   /** Read-only: every control is off. */
   disabled?: boolean;
+  /** Shown under the header (the Transformations row). */
+  recipe?: ReactNode;
 }
 
 export function AlgorithmCard({
@@ -32,6 +34,7 @@ export function AlgorithmCard({
   onRemove,
   error,
   disabled,
+  recipe,
 }: AlgorithmCardProps) {
   const { t } = useTranslation('experiments');
   const [open, setOpen] = useState(true);
@@ -58,7 +61,12 @@ export function AlgorithmCard({
   // A disabled row shows None, so a stale choice must not stay in the payload.
   useEffect(() => {
     if (tuningReason !== null && entry.tuning) {
-      onChange({ id: entry.id, mode: entry.mode, params: entry.params });
+      onChange({
+        id: entry.id,
+        ...(entry.recipe ? { recipe: entry.recipe } : {}),
+        mode: entry.mode,
+        params: entry.params,
+      });
     }
   }, [tuningReason, entry, onChange]);
 
@@ -132,6 +140,7 @@ export function AlgorithmCard({
           <X className="h-4 w-4" />
         </button>
       </header>
+      {recipe}
       {error && !paramRendered && (
         <p role="alert" className="px-3.5 pb-2 text-xs text-danger-600 dark:text-danger-500">
           {error.message}
