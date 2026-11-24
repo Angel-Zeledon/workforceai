@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { runsApi } from '@/api/endpoints';
 import { formatInteger } from '@/i18n/format';
 import { classificationImpact, errorImpact } from './impactMath';
-import { useMoney } from './ImpactPanel';
+import { useMoney } from './useMoney';
 import { classificationInputs, errorInputs, impactKey, isConfigured, useSavedImpact } from './impactState';
 
 const SKIP = ['clustering', 'anomaly'];

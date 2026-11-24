@@ -66,7 +66,7 @@ describe('<ImpactPanel>', () => {
   it('asks for the numbers first, with a help tip on every input', async () => {
     mount(<ImpactPanel runId="r1" trialId="t1" />);
     expect(await screen.findByText(/enter how many cases/i)).toBeInTheDocument();
-    for (const name of [/cases per month/i, /value of catching/i, /cost of acting/i, /cost of missing/i, /success rate/i, /currency/i]) {
+    for (const name of [/^cases per month$/i, /^value of catching a real case$/i, /^cost of acting on someone$/i, /^cost of missing a real case$/i, /^success rate of the action$/i, /^currency$/i]) {
       expect(screen.getByLabelText(name)).toBeInTheDocument();
     }
     expect(screen.getAllByRole('button', { name: /about/i }).length).toBeGreaterThanOrEqual(6);
@@ -75,7 +75,7 @@ describe('<ImpactPanel>', () => {
   it('shows the estimate, the best threshold, the people and the honest note', async () => {
     stateGet.mockResolvedValue({ key: 'impact:s1', value: SAVED, updated_at: 'x' });
     mount(<ImpactPanel runId="r1" trialId="t1" />);
-    expect(await screen.findByText('$6,300')).toBeInTheDocument();
+    expect((await screen.findAllByText('$6,300')).length).toBeGreaterThan(0);
     expect(screen.getByText(/estimate from your numbers and 100 test rows/i)).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /net value by decision threshold/i })).toBeInTheDocument();
     expect(screen.getByText(/recommendation only/i)).toBeInTheDocument();
@@ -88,7 +88,7 @@ describe('<ImpactPanel>', () => {
   it('saves what is typed under the pipeline key', async () => {
     const user = userEvent.setup();
     mount(<ImpactPanel runId="r1" trialId="t1" />);
-    await user.type(await screen.findByLabelText(/cases per month/i), '500');
+    await user.type(await screen.findByLabelText(/^cases per month$/i), '500');
     await waitFor(() => expect(statePut).toHaveBeenCalled(), { timeout: 3000 });
     const [project, key, value] = statePut.mock.calls.at(-1)!;
     expect([project, key]).toEqual(['p1', 'impact:s1']);

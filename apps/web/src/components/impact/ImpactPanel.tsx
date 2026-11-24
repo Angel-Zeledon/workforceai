@@ -14,6 +14,7 @@ import { Card } from '@/components/ui/Card';
 import { HelpTip, type HelpId } from '@/components/ui/HelpTip';
 import { formatInteger, formatNumber, formatPercent } from '@/i18n/format';
 import { ImpactChart } from './ImpactChart';
+import { useMoney } from './useMoney';
 import { curveCsv, summaryCsv, summaryText, type SummaryRow } from './impactExport';
 import {
   classificationImpact,
@@ -33,12 +34,6 @@ import {
 } from './impactState';
 
 const UNSUPPORTED = ['clustering', 'anomaly'];
-
-/** Currency formatter of the active language (cents only for small amounts). */
-export function useMoney(currency: string) {
-  return (v: number) =>
-    formatNumber(v, { style: 'currency', currency, maximumFractionDigits: Math.abs(v) < 100 ? 2 : 0 });
-}
 
 function Field({
   label,
@@ -250,9 +245,15 @@ function Result({ data, saved, money }: { data: TrialImpact; saved: ImpactSaved;
   return <ErrorResult data={data} impact={err} money={money} />;
 }
 
-function Warnings({ items }: { items: string[] }) {
+function Warnings({ items }: { items: ReadonlyArray<'small_holdout' | 'few_positives' | 'few_negatives' | 'wide_range'> }) {
   const { t } = useTranslation('runs');
   if (items.length === 0) return null;
+  const text = {
+    small_holdout: t('impact.warn.small_holdout'),
+    few_positives: t('impact.warn.few_positives'),
+    few_negatives: t('impact.warn.few_negatives'),
+    wide_range: t('impact.warn.wide_range'),
+  };
   return (
     <div
       role="note"
@@ -261,7 +262,7 @@ function Warnings({ items }: { items: string[] }) {
       <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       <ul className="space-y-1">
         {items.map((w) => (
-          <li key={w}>{t(`impact.warn.${w}`)}</li>
+          <li key={w}>{text[w]}</li>
         ))}
       </ul>
     </div>
