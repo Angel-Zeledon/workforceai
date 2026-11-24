@@ -68,7 +68,6 @@ from pycaret_server.datasources.tabular_limits import (
     TableTooLarge,
     check_decompressed,
     check_table_shape,
-    csv_header_columns,
     parquet_info,
     zip_uncompressed_size,
 )

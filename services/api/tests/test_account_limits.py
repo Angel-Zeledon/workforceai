@@ -218,7 +218,7 @@ def test_tune_and_blend_count_as_runs(hosted: World, monkeypatch) -> None:
     _set_limits(monkeypatch, max_runs_per_day=1, max_concurrent_runs_per_user=1)
     url = f"/api/v1/runs/{hosted.run}/trials/{hosted.trial}/tune"
     r = hosted.client.post(url, json={"n_iter": 10**9}, headers=hosted.h("editor"))
-    assert r.status_code == 422 and r.json()["code"] == "run_option_out_of_range"
+    assert r.status_code == 422 and r.json()["code"] == "field_out_of_range"
     r = hosted.client.post(url, json={"fold": 10**6}, headers=hosted.h("editor"))
     assert r.status_code == 422
     r = hosted.client.post(url, json={"n_iter": 5}, headers=hosted.h("editor"))

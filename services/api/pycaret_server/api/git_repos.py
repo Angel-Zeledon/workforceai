@@ -182,6 +182,12 @@ def patch_repo(
         if pid:
             _check_bindable_project(db, user, workspace_id, pid)
         r.project_id = pid or None
+    if "default_branch" in payload:
+        r.default_branch = body_fields.text(payload, "default_branch", max_length=128) or "main"
+    if "path_prefix" in payload:
+        r.path_prefix = body_fields.text(payload, "path_prefix", max_length=256)
+    if "default_branch" in payload or "path_prefix" in payload:
+        _check_git_target(r.url, r.default_branch or "", r.path_prefix)
     db.commit()
     db.refresh(r)
     return _serialise(r)
