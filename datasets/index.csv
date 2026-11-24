@@ -55,3 +55,11 @@ house,Multivariate,Regression,SalePrice,None,1461,81,Y
 insurance,Multivariate,Regression,charges,None,1338,7,N
 parkinsons,Multivariate,Regression,PPE,None,5875,22,N
 traffic,Multivariate,Regression,traffic_volume,None,48204,8,N
+caso_abandono,Multivariate,Classification (Binary),abandono,None,1600,13,Y
+caso_ventas,Time Series,Time Series Forecasting,ventas,None,72,5,Y
+caso_riesgo_pago,Multivariate,Classification (Binary),impago,None,2000,13,Y
+caso_vivienda,Multivariate,Regression,precio_eur,None,1600,13,Y
+caso_leads,Multivariate,Classification (Binary),convertido,None,1500,12,Y
+caso_segmentos,Multivariate,Clustering,None,None,1200,8,Y
+caso_transacciones,Multivariate,Anomaly Detection,None,None,2000,10,Y
+caso_demanda,Multivariate,Regression,unidades_vendidas,None,1188,9,Y

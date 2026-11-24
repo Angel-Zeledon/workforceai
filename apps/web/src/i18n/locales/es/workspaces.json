@@ -103,57 +103,108 @@
   },
   "useCases": {
     "title": "Casos de uso",
-    "subtitle": "Empieza con una plantilla seleccionada: crea un proyecto, un conjunto de datos y un pipeline a partir de una muestra incluida.",
-    "loadingAria": "Cargando plantillas",
-    "emptyTitle": "No hay plantillas disponibles",
-    "emptyBody": "El servidor no tiene plantillas de casos de uso registradas.",
+    "subtitle": "Elige un caso ya preparado. Un clic crea un proyecto con datos de ejemplo realistas y un pipeline listo; un segundo clic lo entrena.",
+    "loadingAria": "Cargando casos de uso",
+    "emptyTitle": "No hay casos de uso disponibles",
+    "emptyBody": "El servidor no tiene casos de uso registrados.",
     "emptyNextStep": "Crear un proyecto vacío",
-    "sampleDataset": "Conjunto de datos de ejemplo:",
+    "sampleDataset": "Datos de ejemplo:",
     "target": "Variable objetivo:",
     "algorithms": "Algoritmos:",
     "preprocessing": "Preprocesamiento:",
     "version": "v{{version}}",
-    "submit": "Usar esta plantilla",
+    "readOnly": "Tu rol es de solo lectura, así que no puedes crear proyectos a partir de un caso de uso.",
+    "projectDescription": "Creado a partir del caso de uso {{title}}: {{description}}",
+    "tryIt": "Probar",
+    "tryItAria": "Probar: {{title}}",
     "submitting": "Creando…",
-    "readOnly": "Tu rol es de solo lectura, así que no puedes crear proyectos a partir de una plantilla.",
-    "projectDescription": "Creado a partir de la plantilla {{title}}: {{description}}",
-    "items": {
-      "churn-prediction": {
-        "title": "Predicción de abandono",
-        "description": "Predice qué empleados es probable que se vayan, un sustituto del abandono de clientes."
-      },
-      "price-regression": {
-        "title": "Regresión de precios",
-        "description": "Estima el precio de diamantes a partir de los quilates, el corte, el color y la claridad."
-      },
-      "credit-default": {
-        "title": "Riesgo de impago de crédito",
-        "description": "Predice qué clientes de tarjeta de crédito dejarán de pagar su próximo recibo."
-      },
-      "customer-segmentation": {
-        "title": "Segmentación de clientes",
-        "description": "Agrupa clientes por edad, ingresos, puntuación de gasto y ahorros."
-      }
+    "details": "Ver detalles",
+    "detailsAria": "Ver detalles: {{title}}",
+    "minutes": "Unos {{count}} min",
+    "who": "Quién lo usa",
+    "alreadyStarted": "Ya empezado",
+    "openExisting": "Abrir mi proyecto",
+    "openExistingAria": "Abrir mi proyecto: {{title}}",
+    "createAnother": "Crear otro",
+    "createAnotherAria": "Crear otro proyecto: {{title}}",
+    "back": "Todos los casos",
+    "detail": {
+      "problem": "El problema",
+      "how": "Cómo funciona",
+      "how1": "Probar crea un proyecto, los datos de ejemplo y un pipeline listo.",
+      "how2": "Llegas al paso Entrenar. Pulsa Entrenar para ejecutarlo; tarda menos de un minuto.",
+      "how3": "Lee los resultados y compáralos con el rango esperado de abajo.",
+      "data": "Los datos",
+      "dataIntro": "Muestra sintética hecha para este caso ({{name}}): sin personas ni empresas reales.",
+      "columnName": "Columna",
+      "columnRole": "Papel",
+      "columnMeaning": "Qué significa",
+      "tableAria": "Columnas de los datos de ejemplo",
+      "steps": "Transformaciones recomendadas",
+      "stepsIntro": "Son los pasos por columna que ya vienen puestos en tu pipeline.",
+      "onColumns": "sobre {{columns}}",
+      "models": "Modelos recomendados",
+      "metric": "Cómo juzgarlo",
+      "expected": "Esperado en la muestra: {{metric}} entre {{low}} y {{high}}.",
+      "expectedFlagged": "Esperado en la muestra: entre {{low}} y {{high}} de las anomalías plantadas aparecen entre las filas que marca.",
+      "expectedNote": "Medido entrenando este caso con su muestra; tus datos serán distintos.",
+      "own": "Usa tus propios datos",
+      "ownColumns": "Columnas que necesitas",
+      "ownTarget": "Tu columna objetivo es {{target}}.",
+      "ownNoTarget": "Este caso no tiene columna objetivo.",
+      "downloadCsv": "Descargar plantilla CSV",
+      "downloadXlsx": "Descargar plantilla Excel",
+      "downloadError": "No se pudo descargar la plantilla.",
+      "downloadHint": "La plantilla trae los nombres de columna correctos y tres filas de ejemplo."
+    },
+    "roles": {
+      "id": "Identificador (se descarta)",
+      "date": "Fecha",
+      "feature": "Entrada",
+      "target": "Objetivo"
+    },
+    "metricNames": {
+      "AUC": "AUC",
+      "MAE": "MAE (error medio)",
+      "MASE": "MASE",
+      "Silhouette": "Silueta",
+      "share_flagged": "Filas marcadas"
     },
     "algorithmNames": {
       "classification": {
         "lr": "Regresión logística",
-        "rf": "Bosque aleatorio",
+        "rf": "Random forest",
         "gbc": "Gradient boosting"
       },
       "regression": {
         "lr": "Regresión lineal",
-        "rf": "Bosque aleatorio",
+        "rf": "Random forest",
         "gbr": "Gradient boosting"
       },
       "clustering": {
-        "kmeans": "K-medias",
-        "hclust": "Clustering jerárquico"
+        "kmeans": "K-means",
+        "hclust": "Agrupamiento jerárquico"
+      },
+      "anomaly": {
+        "iforest": "Isolation forest",
+        "knn": "K vecinos más cercanos",
+        "pca": "PCA"
+      },
+      "time_series": {
+        "naive": "Ingenuo (naive)",
+        "snaive": "Ingenuo estacional",
+        "ets": "Suavizado exponencial (ETS)",
+        "theta": "Theta"
       }
     },
     "stepTypes": {
       "one_hot_encoding": "Codificación one-hot",
-      "standard_scaler": "Escalado estándar"
+      "standard_scaler": "Escalado estándar",
+      "drop_columns": "Descartar columnas",
+      "imputation": "Rellenar valores que faltan",
+      "date_extraction": "Extraer partes de la fecha",
+      "outlier_treatment": "Limitar valores extremos",
+      "log_transform": "Transformación logarítmica"
     }
   },
   "notebooks": {
