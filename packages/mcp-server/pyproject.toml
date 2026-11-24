@@ -1,7 +1,7 @@
 [project]
 name = "mlflow-es-mcp"
 version = "0.1.0a0"
-description = "Model Context Protocol server for the mlflow.es platform: train, register, deploy and query models from any MCP client."
+description = "Internal: the Model Context Protocol server hosted by the mlflow.es API at /mcp. Not published."
 readme = "README.md"
 license = "MIT"
 authors = [{ name = "PyCaret developers" }]
@@ -14,16 +14,31 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
   "Typing :: Typed",
+  # Package indexes refuse uploads that carry this classifier.
+  "Private :: Do Not Upload",
 ]
-# Built on the SDK so every tool call is an ordinary authenticated REST call:
-# the MCP server holds no privileges of its own.
+# Every tool call is an ordinary authenticated REST call made through the
+# internal client in ../sdk-python (import `mlflow_es`). That package is NOT
+# listed here on purpose: neither name is registered on PyPI, so a plain
+# `pip install ./packages/mcp-server` would fetch `mlflow-es` from whoever
+# claims it there (dependency confusion). It is wired as a uv workspace source
+# in the `internal` group below, which never reaches package metadata.
 dependencies = [
-  "mlflow-es",
+  "httpx>=0.27",
   "mcp>=2.3",
 ]
 
 [project.optional-dependencies]
 test = ["pytest>=8.3", "respx>=0.21"]
+
+[dependency-groups]
+internal = ["mlflow-es"]
+
+[tool.uv]
+default-groups = ["internal"]
+
+[tool.uv.sources]
+mlflow-es = { workspace = true }
 
 [project.scripts]
 mlflow-es-mcp = "mlflow_es_mcp.cli:main"

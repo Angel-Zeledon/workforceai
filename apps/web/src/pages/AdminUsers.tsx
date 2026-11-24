@@ -22,6 +22,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { NotFound } from '@/pages/NotFound';
 import { Search } from 'lucide-react';
 import { EMPTY_VALUE, formatDate, formatInteger } from '@/i18n/format';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 const USERS_PAGE_SIZE = 20;
 
@@ -128,8 +129,8 @@ function UsersPanel() {
                 <th className="px-4 py-2 text-left font-medium">{t('adminUsers.colUser')}</th>
                 <th className="px-4 py-2 text-right font-medium">{t('adminUsers.colWorkspaces')}</th>
                 <th className="px-4 py-2 text-left font-medium">{t('adminUsers.colJoined')}</th>
-                <th className="px-4 py-2 text-center font-medium">{t('adminUsers.colActive')}</th>
-                <th className="px-4 py-2 text-center font-medium">{t('adminUsers.colSuperuser')}</th>
+                <th className="px-4 py-2 text-center font-medium"><WithHelp id="workspace.userActive">{t('adminUsers.colActive')}</WithHelp></th>
+                <th className="px-4 py-2 text-center font-medium"><WithHelp id="workspace.superuser">{t('adminUsers.colSuperuser')}</WithHelp></th>
               </tr>
             </thead>
             <tbody>

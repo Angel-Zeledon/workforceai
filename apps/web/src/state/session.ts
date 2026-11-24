@@ -5,20 +5,25 @@
 import { authApi } from '@/api/endpoints';
 import { COOKIE_NOTICE_KEY } from '@/components/CookieNotice';
 import { LANGUAGE_STORAGE_KEY } from '@/i18n';
+import { forgetPlacesInMemory as resetPlaces } from '@/nav/pipelinePlaces';
 import { REFRESH_KEY, useAuthStore } from '@/state/auth';
+import { runBeforeSignOut } from '@/state/beforeSignOut';
+import { useDownloads } from '@/state/downloads';
 import { UI_PREFS_KEY } from '@/state/uiPrefs';
 
 /** Device-level keys that survive a sign-out (theme, language, cookie notice). */
 const DEVICE_KEYS = new Set<string>([UI_PREFS_KEY, LANGUAGE_STORAGE_KEY, COOKIE_NOTICE_KEY]);
 
 /** App-owned localStorage keys use one of these prefixes. */
-const APP_PREFIXES = ['pycaret.', 'pycaret-'];
+const APP_PREFIXES = ['pycaret.', 'pycaret-', 'mlflow.draft.', 'mlflow.pipelines.', 'mlflow.flow.'];
 
 /**
  * Remove the signed-out user's local data: every app-owned localStorage key
  * except device preferences, and all of sessionStorage.
  */
 export function clearUserStorage(): void {
+  useDownloads.getState().reset();
+  resetPlaces();
   try {
     const doomed: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
@@ -44,6 +49,7 @@ export function clearUserStorage(): void {
  * sends this tab to /login and `<SessionSync>` wipes the query cache.
  */
 export async function signOut(): Promise<void> {
+  await runBeforeSignOut();
   const refreshToken = useAuthStore.getState().refreshToken;
   if (refreshToken) {
     try {

@@ -1,5 +1,5 @@
 ---
-sourceHash: "eb9c3fb43ad7"
+sourceHash: "ff144e11f517"
 title: "Elige dónde desplegar"
 description: "Ejecuta un modelo en mlflow, en tu propia nube con un kit de despliegue, o descárgalo como archivo."
 status: complete
@@ -74,7 +74,7 @@ El servicio de un kit no comprueba quién hace la llamada y no usa TLS. Nunca lo
 
 ## Monitorear modelos desplegados en otro lugar
 
-Un modelo que ejecutas en tu propia nube puede seguir informando a mlflow. Abre la pestaña **Monitorearlo**, elige un **Nombre** y una **Plataforma**, y selecciona **Registrar despliegue**. mlflow muestra una **Clave de ingesta**, una **URL de monitoreo**, **Variables de entorno** listas para usar y un **Fragmento del SDK de Python**. La clave se muestra una sola vez, así que cópiala antes de salir del panel.
+Un modelo que ejecutas en tu propia nube puede seguir informando a mlflow. Abre la pestaña **Monitorearlo**, elige un **Nombre** y una **Plataforma**, y selecciona **Registrar despliegue**. mlflow muestra una **Clave de ingesta**, una **URL de monitoreo**, **Variables de entorno** listas para usar y un **Fragmento de Python**. La clave se muestra una sola vez, así que cópiala antes de salir del panel.
 
 Cuando el servicio de tu kit tiene configuradas la URL de monitoreo y la clave, envía cada predicción a mlflow en segundo plano. Si mlflow no es accesible, las predicciones siguen funcionando y los registros se descartan. Después, el volumen de predicciones del modelo y su deriva aparecen en mlflow junto a tus otros despliegues. Para el procedimiento completo, lee [Monitorear modelos desplegados en otro lugar](/docs/monitoring/external-models/).
 

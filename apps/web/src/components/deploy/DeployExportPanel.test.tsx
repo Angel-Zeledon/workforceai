@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CopyField } from './CopyField';
 import { DeployExportPanel } from './DeployExportPanel';
-import { buildSdkSnippet, pickDefaultTrial, selectCandidates } from './deployExport.helpers';
+import { buildMonitorSnippet, pickDefaultTrial, selectCandidates } from './deployExport.helpers';
 import { trialKitPath } from '@/api/endpoints';
 
 const m = vi.hoisted(() => ({
@@ -89,9 +89,9 @@ describe('helpers', () => {
     expect(pickDefaultTrial(trials, 't2')?.id).toBe('t2');
   });
 
-  it('builds kit path and SDK snippet', () => {
+  it('builds kit path and monitor snippet', () => {
     expect(trialKitPath('r1', 't1', 'aws-ecs')).toBe('/runs/r1/trials/t1/export/kit?target=aws-ecs');
-    expect(buildSdkSnippet(MONITOR_URL)).toContain(MONITOR_URL);
+    expect(buildMonitorSnippet(MONITOR_URL)).toContain(MONITOR_URL);
   });
 });
 
@@ -211,7 +211,7 @@ describe('Monitor tab', () => {
     expect((screen.getByLabelText('Ingestion key') as HTMLTextAreaElement).value).toContain('pcm_SECRETKEY');
     expect(JSON.stringify({ ...localStorage })).not.toContain('pcm_SECRETKEY');
     expect(JSON.stringify({ ...sessionStorage })).not.toContain('pcm_SECRETKEY');
-    const snippet = (screen.getByLabelText('Python SDK snippet') as HTMLTextAreaElement).value;
+    const snippet = (screen.getByLabelText('Python snippet') as HTMLTextAreaElement).value;
     expect(snippet).toContain(MONITOR_URL);
     const env = (screen.getByLabelText('Environment variables') as HTMLTextAreaElement).value;
     expect(env).toContain('PYCARET_MONITOR_URL=');
@@ -243,7 +243,7 @@ describe('Monitor tab', () => {
       .value;
     expect(env).toContain('PYCARET_MONITOR_KEY=<your key>');
     expect(
-      (screen.getByLabelText('Python SDK snippet for prod-ecs') as HTMLTextAreaElement).value,
+      (screen.getByLabelText('Python snippet for prod-ecs') as HTMLTextAreaElement).value,
     ).toContain(MONITOR_URL);
 
     const rotateFlow = async (expected: string) => {
@@ -270,6 +270,21 @@ describe('Monitor tab', () => {
 });
 
 describe('CopyField', () => {
+  it('shows a long value on one line, whole in the tooltip, and keeps several lines for snippets', () => {
+    const url = `https://app.example/api/v1/deployments/${'x'.repeat(120)}/predict`;
+    render(
+      <>
+        <CopyField label="URL" value={url} />
+        <CopyField label="Code" value={'a\nb'} multiline />
+      </>,
+    );
+    const field = screen.getByLabelText('URL');
+    expect(field.tagName).toBe('INPUT');
+    expect(field).toHaveValue(url);
+    expect(field).toHaveAttribute('title', url);
+    expect(screen.getByLabelText('Code').tagName).toBe('TEXTAREA');
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });

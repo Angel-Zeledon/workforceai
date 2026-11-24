@@ -2,9 +2,9 @@ import { useEffect, useState, type RefObject } from 'react';
 
 /**
  * The shell's `<main>` is an (unused) scroll box, which would trap anything
- * sticky inside the editor. While mounted it clips sideways only, and the bars
- * stuck above it (top bar, project flow bar) are measured so the editor's own
- * sticky parts rest right under them (`--shell-top`).
+ * sticky inside the editor. While mounted it clips sideways only, and the bar
+ * stuck above it (top bar) is measured so the editor's own sticky parts rest
+ * right under it (`--shell-top`).
  */
 export function useShellTop(ref: RefObject<HTMLElement>, ready: boolean): number {
   const [top, setTop] = useState(0);

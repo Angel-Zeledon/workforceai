@@ -11,7 +11,6 @@ import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Award,
-  BadgeCheck,
   Check,
   Circle,
   CircleCheck,
@@ -21,24 +20,22 @@ import {
   LoaderCircle,
   Menu,
   MousePointerClick,
-  ShieldCheck,
   UserRound,
   X,
 } from 'lucide-react';
 
 import {
   api,
+  examFacts,
   formatDate,
   openSignIn,
-  percent,
   useAcademySession,
   useApiCourse,
   useCourseProgress,
-  type ExamRules,
   type ExamStatus,
 } from '@/lib/academy';
-import { ta, type AcademyDict } from '@/lib/academy-i18n';
-import { catalogHref, certificatesHref, examHref, verifyHref, type CourseView, type StepKind } from '@/lib/course-links';
+import { ta } from '@/lib/academy-i18n';
+import { catalogHref, examHref, verifyHref, type CourseView, type StepKind } from '@/lib/course-links';
 import { fmt, type Locale } from '@/lib/i18n';
 
 const card = 'rounded-[14px] border border-line bg-surface';
@@ -81,13 +78,13 @@ function allKeys(course: CourseView): string[] {
   return course.modules.flatMap((m) => m.steps.map((s) => s.key));
 }
 
-/** Progress bar on a catalog card: shown once there is any progress or the learner is signed in. */
+/** Progress bar on a catalog card: informative, shown once there is any progress. */
 export function CatalogProgress({ course, locale }: { course: CourseView; locale: Locale }) {
   const a = ta(locale);
-  const { done, ready, signedIn } = useCourseProgress(course.id);
+  const { done, ready } = useCourseProgress(course.id);
   const keys = allKeys(course);
   const n = keys.filter((k) => done.has(k)).length;
-  if (!ready || (!signedIn && n === 0)) return null;
+  if (!ready || n === 0) return null;
   return (
     <div className="mt-4">
       <Bar n={n} m={keys.length} label={fmt(a.progressDone, { n, m: keys.length })} />
@@ -119,21 +116,22 @@ export function CourseCta({ course, locale, className }: { course: CourseView; l
   );
 }
 
-/** Progress summary card on the course page. */
+/** Progress summary card on the course page: informative, shown once there is any progress. */
 export function CourseProgressCard({ course, locale }: { course: CourseView; locale: Locale }) {
   const a = ta(locale);
   const { done, ready, signedIn } = useCourseProgress(course.id);
   const keys = allKeys(course);
   const n = keys.filter((k) => done.has(k)).length;
+  if (!ready || n === 0) return null;
   return (
     <section className={`${card} p-4`} aria-labelledby="course-progress">
       <h2 id="course-progress" className="text-sm font-semibold text-ink-900">
         {a.yourProgress}
       </h2>
       <div className="mt-3">
-        <Bar n={ready ? n : 0} m={keys.length} label={fmt(a.progressDone, { n: ready ? n : 0, m: keys.length })} />
+        <Bar n={n} m={keys.length} label={fmt(a.progressDone, { n, m: keys.length })} />
       </div>
-      {ready && <p className="mt-2 text-xs text-ink-500">{signedIn ? a.progressSynced : a.progressLocal}</p>}
+      <p className="mt-2 text-xs text-ink-500">{signedIn ? a.progressSynced : a.progressLocal}</p>
     </section>
   );
 }
@@ -150,7 +148,7 @@ export function ModuleList({ course, locale }: { course: CourseView; locale: Loc
           <li key={m.id} className={`${card} p-4 sm:p-5`}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <p className="text-xs font-medium text-accent-700">{fmt(a.moduleN, { n: m.index })}</p>
-              <p className="text-xs tabular-nums text-ink-500">{fmt(a.progressDone, { n, m: m.steps.length })}</p>
+              {n > 0 && <p className="text-xs tabular-nums text-ink-500">{fmt(a.progressDone, { n, m: m.steps.length })}</p>}
             </div>
             <h3 className="mt-1 text-base font-semibold text-ink-900">{m.title}</h3>
             <p className="mt-1 text-sm leading-6 text-ink-600">{m.description}</p>
@@ -235,7 +233,7 @@ export function StepDoneButton({ courseId, stepKey, locale }: { courseId: string
       ) : (
         ready &&
         !signedIn && (
-          <button type="button" onClick={() => openSignIn('signup')} className="text-xs text-ink-500 hover:text-accent-700">
+          <button type="button" onClick={() => openSignIn()} className="text-xs text-ink-500 hover:text-accent-700">
             {a.progressLocal}
           </button>
         )
@@ -260,6 +258,13 @@ export function CourseSidebar({ course, currentKey, locale }: { course: CourseVi
         </Link>
         <Link href={course.href} className="block text-sm font-semibold text-ink-900 hover:text-accent-700">
           {course.title}
+        </Link>
+        <Link
+          href={examHref(locale, course.id)}
+          className="mt-2 flex items-center gap-2 rounded-lg border border-accent-200 bg-accent-50/60 px-2.5 py-2 text-[13px] font-medium text-accent-700 hover:border-accent-300"
+        >
+          <GraduationCap className="h-4 w-4 shrink-0" aria-hidden />
+          {a.goToExam}
         </Link>
       </div>
       {course.modules.map((m) => (
@@ -294,13 +299,6 @@ export function CourseSidebar({ course, currentKey, locale }: { course: CourseVi
           </ol>
         </div>
       ))}
-      <Link
-        href={examHref(locale, course.id)}
-        className="flex items-center gap-2 rounded-lg border-t border-line px-2 pt-4 text-[13px] font-medium text-ink-800 hover:text-accent-700"
-      >
-        <GraduationCap className="h-4 w-4 text-ink-400" aria-hidden />
-        {a.examTitle}
-      </Link>
     </nav>
   );
 
@@ -343,7 +341,7 @@ export function SignInPrompt({ locale, title, body }: { locale: Locale; title?: 
   const { session, ready } = useAcademySession();
   if (!ready || session) return null;
   return (
-    <section className={`${card} border-accent-200 bg-accent-50/50 p-4`}>
+    <section className={`${card} p-4`}>
       <h2 className="flex items-center gap-2 text-sm font-semibold text-ink-900">
         <UserRound className="h-4 w-4 text-accent-600" aria-hidden />
         {title ?? a.signInToSave}
@@ -352,8 +350,8 @@ export function SignInPrompt({ locale, title, body }: { locale: Locale; title?: 
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
-          onClick={() => openSignIn('signup')}
-          className="inline-flex items-center gap-1.5 rounded-[9px] bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700"
+          onClick={() => openSignIn()}
+          className="inline-flex items-center gap-1.5 rounded-[9px] border border-line px-3 py-1.5 text-sm font-medium text-ink-800 hover:border-ink-300"
         >
           {a.createAccount}
         </button>
@@ -362,53 +360,7 @@ export function SignInPrompt({ locale, title, body }: { locale: Locale; title?: 
   );
 }
 
-export function RulesList({ rules, a }: { rules: ExamRules; a: AcademyDict }) {
-  return (
-    <ul className="flex flex-wrap gap-1.5 text-xs text-ink-700">
-      {[
-        fmt(a.rulesQuestions, { n: rules.questions }),
-        fmt(a.rulesPass, { n: percent(rules.pass_score) }),
-        fmt(a.rulesTime, { n: rules.time_limit_minutes }),
-        fmt(a.rulesAttempts, { n: rules.max_attempts, h: rules.attempt_window_hours }),
-      ].map((r) => (
-        <li key={r} className="rounded-md border border-line bg-canvas px-2 py-0.5">
-          {r}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** One-line status of the learner's exam (attempts, next attempt, passed). */
-export function ExamStatusLine({ status, locale }: { status: ExamStatus; locale: Locale }) {
-  const a = ta(locale);
-  if (status.certificate) {
-    return (
-      <p className="flex items-center gap-1.5 text-sm font-medium text-emerald-700">
-        <BadgeCheck className="h-4 w-4" aria-hidden />
-        {a.examPassed} &middot; {fmt(a.scoreLabel, { n: percent(status.certificate.score) })}
-      </p>
-    );
-  }
-  if (status.open_attempt) {
-    return <p className="text-sm text-ink-700">{fmt(a.openAttemptUntil, { time: formatDate(status.open_attempt.expires_at, locale, true) })}</p>;
-  }
-  return (
-    <div className="space-y-0.5 text-sm text-ink-700">
-      {status.attempts_left > 0 ? (
-        <p>{fmt(a.attemptsLeft, { n: status.attempts_left, m: status.rules.max_attempts })}</p>
-      ) : (
-        <p>{a.noAttemptsLeft}</p>
-      )}
-      {status.next_attempt_at && status.attempts_left === 0 && (
-        <p className="text-ink-500">{fmt(a.nextAttemptAt, { time: formatDate(status.next_attempt_at, locale, true) })}</p>
-      )}
-      {status.last_result && <p className="text-ink-500">{fmt(a.lastScore, { n: percent(status.last_result.score) })}</p>}
-    </div>
-  );
-}
-
-/** Exam card (rules + learner status) and, when earned, the certificate card. */
+/** Exam card of the course page: what it is, the learner's state and the way in. */
 export function ExamCards({ course, locale }: { course: CourseView; locale: Locale }) {
   const a = ta(locale);
   const { session, ready } = useAcademySession();
@@ -430,60 +382,52 @@ export function ExamCards({ course, locale }: { course: CourseView; locale: Loca
     };
   }, [token, course.id]);
 
-  const rules = status?.rules ?? apiCourse?.exam ?? null;
+  const facts = examFacts(status?.rules ?? apiCourse?.exam);
   const cert = status?.certificate ?? null;
-  const cta = status?.open_attempt ? a.resumeExam : a.goToExam;
+  const primary =
+    'mt-4 inline-flex items-center gap-1.5 rounded-[9px] bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-700';
+
+  if (cert) {
+    return (
+      <section className="rounded-[14px] border border-emerald-200 bg-emerald-50/40 p-4" aria-labelledby="certificate-card">
+        <h2 id="certificate-card" className="flex items-center gap-2 text-sm font-semibold text-ink-900">
+          <Award className="h-4 w-4 text-emerald-600" aria-hidden />
+          {a.certificate}
+        </h2>
+        <p className="mt-1.5 text-sm leading-6 text-ink-700">{a.certificateEarned}</p>
+        <p className="mt-2 text-xs text-ink-500">
+          {a.certificateCode}: <span className="font-mono text-ink-800">{cert.code}</span>
+        </p>
+        <a href={verifyHref(locale, cert.code)} className={primary}>
+          {a.viewCertificate}
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+        </a>
+      </section>
+    );
+  }
 
   return (
-    <>
-      <section className={`${card} p-4`} aria-labelledby="exam-card">
-        <h2 id="exam-card" className="flex items-center gap-2 text-sm font-semibold text-ink-900">
-          <GraduationCap className="h-4 w-4 text-accent-600" aria-hidden />
-          {a.examTitle}
-        </h2>
-        <p className="mt-1.5 text-sm leading-6 text-ink-600">{a.examBlurb}</p>
-        {rules && (
-          <div className="mt-3">
-            <RulesList rules={rules} a={a} />
-          </div>
-        )}
-        {ready && token && status && (
-          <div className="mt-3 border-t border-line pt-3">
-            <ExamStatusLine status={status} locale={locale} />
-          </div>
-        )}
-        {!cert && (
-          <Link
-            href={examHref(locale, course.id)}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-[9px] border border-line px-3 py-1.5 text-sm font-medium text-ink-800 hover:border-accent-300 hover:text-accent-700"
-          >
-            {cta}
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-          </Link>
-        )}
-      </section>
-      {cert && (
-        <section className={`${card} border-emerald-200 bg-emerald-50/40 p-4`} aria-labelledby="certificate-card">
-          <h2 id="certificate-card" className="flex items-center gap-2 text-sm font-semibold text-ink-900">
-            <Award className="h-4 w-4 text-emerald-600" aria-hidden />
-            {a.certificate}
-          </h2>
-          <p className="mt-1.5 text-sm leading-6 text-ink-700">{a.certificateEarned}</p>
-          <p className="mt-2 text-xs text-ink-500">
-            {a.certificateCode}: <span className="font-mono text-ink-800">{cert.code}</span>
-          </p>
-          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            <Link href={certificatesHref(locale)} className="inline-flex items-center gap-1 text-accent-700 hover:underline">
-              <Award className="h-3.5 w-3.5" aria-hidden />
-              {a.viewCertificates}
-            </Link>
-            <Link href={verifyHref(locale, cert.code)} className="inline-flex items-center gap-1 text-accent-700 hover:underline">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
-              {a.verifyPage}
-            </Link>
-          </div>
-        </section>
+    <section className="rounded-[14px] border border-accent-200 bg-accent-50/50 p-4" aria-labelledby="exam-card">
+      <h2 id="exam-card" className="flex items-center gap-2 text-sm font-semibold text-ink-900">
+        <GraduationCap className="h-4 w-4 shrink-0 text-accent-600" aria-hidden />
+        {a.examTitle}
+      </h2>
+      <p className="mt-1.5 text-sm leading-6 text-ink-700">{a.examBlurb}</p>
+      <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5 text-ink-600">
+        {a.certPoints.slice(0, 2).map((p) => (
+          <li key={p}>{fmt(p, facts)}</li>
+        ))}
+      </ul>
+      {ready && status?.open_attempt && (
+        <p className="mt-3 text-sm text-ink-700">{fmt(a.openAttemptUntil, { time: formatDate(status.open_attempt.expires_at, locale, true) })}</p>
       )}
-    </>
+      {ready && status?.next_attempt_at && (
+        <p className="mt-3 text-sm text-ink-700">{fmt(a.nextAttemptAt, { time: formatDate(status.next_attempt_at, locale, true) })}</p>
+      )}
+      <Link href={examHref(locale, course.id)} className={primary}>
+        {status?.open_attempt ? a.resumeExam : a.goToExam}
+        <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+      </Link>
+    </section>
   );
 }

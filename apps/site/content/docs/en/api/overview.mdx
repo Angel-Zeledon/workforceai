@@ -53,20 +53,11 @@ curl -s "$BASE/auth/me" -H "X-API-Key: $MLFLOW_API_KEY"
 ```
 
 </Tab>
-<Tab label="Python SDK">
-
-```python
-from mlflow_es import Client
-
-client = Client(api_key="pck_...")
-print(client.auth.me())
-```
-
-</Tab>
 <Tab label="MCP">
 
 ```bash
-claude mcp add mlflow-es --env MLFLOW_ES_API_KEY=pck_... -- uvx mlflow-es-mcp
+claude mcp add --transport http mlflow https://app.mlflow.es/mcp 
+  --header "Authorization: Bearer pck_..."
 ```
 
 Then ask the assistant to list your projects.
@@ -129,13 +120,12 @@ For whole files, `POST /deployments/{endpoint_slug}/batch` queues a batch job. A
 - **Rate limits.** Requests made with an API key are limited per key, and responses carry headers that show your remaining budget.
 - **Audit.** Every request that changes data (`POST`, `PATCH`, `PUT`, `DELETE`) is recorded in the audit log with the user it was made for. Reads are not recorded.
 
-## Clients
+## Three ways to use mlflow
 
-You do not have to write HTTP calls by hand.
+mlflow is available in exactly three ways: the web app, this REST API and the MCP server. They share one account, the same roles and the same API keys.
 
 <CardGrid>
-<Card title="Python SDK" href="/docs/sdk/python/">Typed methods, automatic retries and waiting helpers. Install with pip.</Card>
 <Card title="MCP server" href="/docs/mcp/server/">Let an AI assistant such as Claude work with your workspace through your API key.</Card>
-<Card title="Generated clients" href="/docs/api/api-keys/">Generate a client in any language from the OpenAPI schema, and authenticate with an API key.</Card>
+<Card title="OpenAPI schema" href="/docs/api/api-keys/">Import the OpenAPI schema into your own tooling, and authenticate with an API key.</Card>
 <Card title="Webhooks" href="/docs/api/webhooks/">Receive events over HTTP instead of polling.</Card>
 </CardGrid>

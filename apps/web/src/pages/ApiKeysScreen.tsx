@@ -3,9 +3,8 @@
  * `<ApiKeysPanel />` is the tab body; the old
  * `/account/api-keys` URL redirects to the tab (see App.tsx).
  *
- * Not workspace-scoped: keys are issued against the current user. A workspace
- * scope can be attached at creation time for fine-grained access control;
- * middleware that enforces it is session-20 work.
+ * Keys belong to the current user. One can be limited to a single workspace at
+ * creation time (enforced by the API); such a key cannot have `admin`.
  *
  * UX: list of existing keys with prefix + expiry + revoked-at. "New key"
  * button opens an inline form; on success a confirmation panel shows the
@@ -17,7 +16,7 @@ import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
-import { apiKeysApi } from '@/api/endpoints';
+import { apiKeysApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { ApiKeyCreateResponse } from '@/api/types';
 import { useAuthStore } from '@/state/auth';
@@ -26,6 +25,8 @@ import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDate, formatInteger } from '@/i18n/format';
 import { CodeBox } from '@/components/ui/CodeBox';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { HelpLabel } from '@/components/workspace/HelpLabel';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 function isActive(k: {
   revoked_at: string | null;
@@ -50,7 +51,15 @@ export function ApiKeysPanel() {
     queryFn: () => apiKeysApi.list(),
   });
 
+  const workspaces = useQuery({
+    queryKey: ['workspaces'],
+    queryFn: () => workspacesApi.list(),
+  });
+  const workspaceName = (id: string) => workspaces.data?.find((w) => w.id === id)?.name ?? id;
+
   const [name, setName] = useState('');
+  // '' = every workspace of the user.
+  const [workspaceId, setWorkspaceId] = useState('');
   const [expiresInDays, setExpiresInDays] = useState<string>('');
   const [scopes, setScopes] = useState<string[]>([...DEFAULT_SCOPES]);
   // Holds the one-time plaintext after a successful create.
@@ -64,11 +73,13 @@ export function ApiKeysPanel() {
         name: name.trim(),
         expires_in_days: expiresInDays ? Number.parseInt(expiresInDays, 10) : null,
         scopes,
+        ...(workspaceId ? { workspace_id: workspaceId } : {}),
       }),
     onSuccess: (resp) => {
       setJustCreated(resp);
       setName('');
       setExpiresInDays('');
+      setWorkspaceId('');
       setScopes([...DEFAULT_SCOPES]);
       qc.invalidateQueries({ queryKey: ['api-keys'] });
     },
@@ -132,14 +143,14 @@ export function ApiKeysPanel() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (name.trim() && !noScopes) create.mutate();
+                if (name.trim() && !noScopes && !create.isPending) create.mutate();
               }}
               className="space-y-4"
             >
               <div>
-                <label className="field" htmlFor="key-name">
+                <HelpLabel htmlFor="key-name" help="workspace.apiKey">
                   {t('apiKeys.nameLabel')} <span className="text-danger-700 dark:text-danger-400">*</span>
-                </label>
+                </HelpLabel>
                 <input
                   id="key-name"
                   className="input"
@@ -150,9 +161,9 @@ export function ApiKeysPanel() {
                 />
               </div>
               <div>
-                <label className="field" htmlFor="key-expiry">
+                <HelpLabel htmlFor="key-expiry" help="workspace.apiKeyExpiry">
                   {t('apiKeys.expiryLabel')}
-                </label>
+                </HelpLabel>
                 <input
                   id="key-expiry"
                   type="number"
@@ -164,10 +175,34 @@ export function ApiKeysPanel() {
                   placeholder={t('apiKeys.expiryPlaceholder')}
                 />
               </div>
+              <div>
+                <label className="field" htmlFor="key-workspace">
+                  {t('apiKeys.workspaceLabel')}
+                </label>
+                <select
+                  id="key-workspace"
+                  className="input"
+                  value={workspaceId}
+                  onChange={(e) => {
+                    setWorkspaceId(e.target.value);
+                    if (e.target.value) setScopes((prev) => prev.filter((x) => x !== 'admin'));
+                  }}
+                >
+                  <option value="">{t('apiKeys.workspaceAll')}</option>
+                  {(workspaces.data ?? []).map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="hint mt-1">{t('apiKeys.workspaceHint')}</p>
+              </div>
               <fieldset>
-                <legend className="field">{t('apiKeys.scopesLabel')}</legend>
+                <legend className="field">
+                  <WithHelp id="workspace.apiKeyScopes">{t('apiKeys.scopesLabel')}</WithHelp>
+                </legend>
                 <div className="flex flex-wrap gap-4">
-                  {KEY_SCOPES.filter((sc) => sc !== 'admin' || isSuperuser).map((sc) => (
+                  {KEY_SCOPES.filter((sc) => sc !== 'admin' || (isSuperuser && !workspaceId)).map((sc) => (
                     <label key={sc} className="flex items-center gap-2 text-sm text-ink-700 dark:text-ink-300">
                       <input
                         type="checkbox"
@@ -222,10 +257,10 @@ export function ApiKeysPanel() {
                   <thead className="bg-white text-ink-500 dark:bg-ink-900">
                     <tr>
                       <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
-                      <th className="px-4 py-2 text-left font-medium">{t('apiKeys.prefixColumn')}</th>
+                      <th className="px-4 py-2 text-left font-medium"><WithHelp id="workspace.apiKeyPrefix">{t('apiKeys.prefixColumn')}</WithHelp></th>
                       <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
-                      <th className="px-4 py-2 text-left font-medium">{t('apiKeys.scopesColumn')}</th>
-                      <th className="px-4 py-2 text-left font-medium">{t('apiKeys.lastUsedColumn')}</th>
+                      <th className="px-4 py-2 text-left font-medium"><WithHelp id="workspace.apiKeyScopes">{t('apiKeys.scopesColumn')}</WithHelp></th>
+                      <th className="px-4 py-2 text-left font-medium"><WithHelp id="workspace.apiKeyLastUsed">{t('apiKeys.lastUsedColumn')}</WithHelp></th>
                       <th className="px-4 py-2 text-left font-medium">{t('apiKeys.expiresColumn')}</th>
                       <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
                       <th className="px-4 py-2 text-right font-medium">{t('apiKeys.actionColumn')}</th>
@@ -237,7 +272,14 @@ export function ApiKeysPanel() {
                         key={k.id}
                         className="border-t border-ink-200 hover:bg-ink-50 dark:border-ink-800 dark:hover:bg-ink-800/40"
                       >
-                        <td className="px-4 py-2 font-medium text-ink-900 dark:text-ink-50">{k.name}</td>
+                        <td className="px-4 py-2 font-medium text-ink-900 dark:text-ink-50">
+                          {k.name}
+                          {k.workspace_id && (
+                            <span className="block text-xs font-normal text-ink-500">
+                              {t('apiKeys.onlyWorkspace', { name: workspaceName(k.workspace_id) })}
+                            </span>
+                          )}
+                        </td>
                         <td className="px-4 py-2 font-mono text-xs text-ink-500">
                           {k.prefix}…
                         </td>

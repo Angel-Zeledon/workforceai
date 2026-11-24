@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 # ---------------------------------------------------------------- auth
 
@@ -191,12 +191,16 @@ class SignupRequest(BaseModel):
 
 
 class WorkspaceCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     name: str = Field(min_length=1, max_length=128)
     description: str | None = None
 
 
 class WorkspaceUpdate(BaseModel):
     """Partial workspace update; omitted fields are left untouched."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
 
     name: str | None = Field(default=None, min_length=1, max_length=128)
     description: str | None = None
@@ -214,6 +218,8 @@ class WorkspaceResponse(BaseModel):
 
 
 class ProjectCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     name: str = Field(min_length=1, max_length=128)
     description: str | None = None
     tags: list[str] = Field(default_factory=list)
@@ -221,6 +227,8 @@ class ProjectCreate(BaseModel):
 
 class ProjectUpdate(BaseModel):
     """Partial project update; omitted fields are left untouched."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
 
     name: str | None = Field(default=None, min_length=1, max_length=128)
     description: str | None = None
@@ -293,7 +301,7 @@ def _canonical_steps(steps: list[dict[str, Any]] | None) -> list[dict[str, Any]]
 
 
 class PipelineSpecCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=128)
+    name: str
     task: str
     target_column: str | None = Field(default=None, max_length=128)
     dataset_id: str | None = None
@@ -304,7 +312,8 @@ class PipelineSpecCreate(BaseModel):
 
 
 class PipelineSpecUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=128)
+    name: str | None = None
+    expect_latest: bool = False
     steps: list[dict[str, Any]] | None = None
     model_selection: dict[str, Any] | None = None
 
@@ -502,6 +511,28 @@ class RecommendationResponse(BaseModel):
     # lists every distinct label). ``None`` when no target resolved.
     target_resolution: TargetResolution | None = None
     recommendations: list[dict[str, Any]] = Field(default_factory=list)
+
+
+# ``pipelines`` or ``draft:<family id>:<spec id>``.
+PROJECT_STATE_KEY_PATTERN = r"^(pipelines|draft:[A-Za-z0-9_-]{1,40}:[A-Za-z0-9_-]{1,40})$"
+
+
+class ProjectStateWrite(BaseModel):
+    """Request body for ``PUT /projects/{id}/my-state/{key}``."""
+
+    value: dict[str, Any]
+
+
+class ProjectStateItem(BaseModel):
+    """One of the caller's own values in a project; ``value`` is null when unset."""
+
+    key: str
+    value: dict[str, Any] | None = None
+    updated_at: datetime | None = None
+
+
+class ProjectStateList(BaseModel):
+    items: list[ProjectStateItem] = Field(default_factory=list)
 
 
 # Engine rule ids are snake_case (``impute_numeric``, ``pca_many_variables``).

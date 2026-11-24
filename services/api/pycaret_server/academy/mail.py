@@ -13,12 +13,12 @@ _COPY = {
         "code_intro": "Hi {first}, use this code to confirm your email on Mlflow Learning:",
         "code_expiry": "The code works once and expires in {minutes} minutes.",
         "ignore": "If you did not ask for this, you can ignore this email; nothing changes.",
-        "cert_subject": "Your Mlflow certificate: {course}",
-        "cert_heading": "You passed the exam",
-        "cert_intro": "Congratulations, {first}. You passed the final exam of {course}. Your certificate is attached as a PDF.",
+        "cert_subject": "Your Mlflow user certificate",
+        "cert_heading": "Congratulations, {first}!",
+        "cert_intro": "You passed the Mlflow user certification exam ({course}) with {score} %. Your certificate is attached as a PDF, and anyone can verify it with the ID {code}.",
         "cert_id": "Certificate ID: {code}",
-        "cert_verify": "Anyone can check it at the link below.",
-        "cert_cta": "Verify the certificate",
+        "cert_cta": "View my certificate",
+        "cert_footer": "You get this email because this address was used for the Mlflow certification.",
         "hint": "If the button does not work, paste this link into your browser:",
     },
     "es": {
@@ -27,12 +27,12 @@ _COPY = {
         "code_intro": "Hola, {first}: usa este código para confirmar tu correo en Mlflow Learning:",
         "code_expiry": "El código funciona una sola vez y caduca en {minutes} minutos.",
         "ignore": "Si no lo has pedido tú, ignora este correo; no cambia nada.",
-        "cert_subject": "Tu certificado de Mlflow: {course}",
-        "cert_heading": "Has aprobado el examen",
-        "cert_intro": "Enhorabuena, {first}. Has aprobado el examen final de {course}. Tu certificado va adjunto en PDF.",
-        "cert_id": "ID del certificado: {code}",
-        "cert_verify": "Cualquiera puede comprobarlo en el enlace de abajo.",
-        "cert_cta": "Verificar el certificado",
+        "cert_subject": "Tu certificado de usuario de Mlflow",
+        "cert_heading": "¡Felicidades, {first}!",
+        "cert_intro": "Aprobaste el examen de certificación de usuario de Mlflow ({course}) con {score} %. Tu certificado va adjunto en PDF, y cualquiera puede verificarlo con el código {code}.",
+        "cert_id": "Código del certificado: {code}",
+        "cert_cta": "Ver mi certificado",
+        "cert_footer": "Recibes este correo porque esta dirección se usó en la certificación de Mlflow.",
         "hint": "Si el botón no funciona, pega este enlace en tu navegador:",
     },
 }
@@ -51,24 +51,28 @@ def code_message(*, locale: str, name: str, code: str, ttl_minutes: int) -> tupl
     page = mailer.render_html(
         brand=BRAND,
         heading=c["code_heading"],
-        paragraphs=[intro, "  ".join(code), expiry, c["ignore"]],
+        paragraphs=[intro, code, expiry, c["ignore"]],
     )
     return c["code_subject"].format(code=code), text, page
 
 
 def certificate_message(
-    *, locale: str, name: str, course_title: str, code: str, verify_url: str
+    *, locale: str, name: str, course_title: str, code: str, verify_url: str, score: float
 ) -> tuple[str, str, str]:
     """Return ``(subject, text, html)`` for the "you passed" mail (PDF attached)."""
     c = _COPY.get(locale, _COPY["en"])
-    intro = c["cert_intro"].format(first=_first(name), course=course_title)
+    heading = c["cert_heading"].format(first=_first(name))
+    intro = c["cert_intro"].format(course=course_title, score=round(score * 100), code=code)
     ident = c["cert_id"].format(code=code)
-    text = f"{intro}\n\n{ident}\n{c['cert_verify']} {verify_url}\n\n{BRAND}\n"
+    text = (
+        f"{heading}\n\n{intro}\n\n{ident}\n{c['cert_cta']}: {verify_url}\n\n"
+        f"{c['cert_footer']}\n{BRAND}\n"
+    )
     page = mailer.render_html(
         brand=BRAND,
-        heading=c["cert_heading"],
-        paragraphs=[intro, ident, c["cert_verify"]],
+        heading=heading,
+        paragraphs=[intro, ident, c["cert_footer"]],
         cta=(c["cert_cta"], verify_url),
         link_hint=c["hint"],
     )
-    return c["cert_subject"].format(course=course_title), text, page
+    return c["cert_subject"], text, page

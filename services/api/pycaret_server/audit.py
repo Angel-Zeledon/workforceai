@@ -69,6 +69,9 @@ SKIP_PATH_PREFIXES = (
     "/api/v1/public/contact",
     # Learning-site accounts are not app users, and exam answers stay out of the log.
     "/api/v1/academy",
+    # MCP envelopes (uploaded CSV text, prediction rows, unauthenticated
+    # probes). The REST call each tool makes gets its own attributed row.
+    "/mcp",
     "/healthz",
     "/openapi.json",
     "/docs",

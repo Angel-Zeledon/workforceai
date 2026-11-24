@@ -40,9 +40,11 @@
     "colModel": "Model",
     "searchPlaceholder": "Search by endpoint or model",
     "searchAria": "Search deployments",
-    "noMatches": "No deployment matches \"{{query}}\"."
+    "noMatches": "No deployment matches \"{{query}}\".",
+    "loadError": "Could not load the deployments."
   },
   "detail": {
+    "openInPipeline": "Open in pipeline",
     "access": "Access: {{mode}}",
     "model": "Model <link/>",
     "breadcrumbAria": "Breadcrumb",
@@ -75,7 +77,9 @@
     "workspaceId": "Workspace ID",
     "pipelineId": "Pipeline ID",
     "unavailableTitle": "Deployment unavailable",
-    "backToWorkspaces": "Back to workspaces"
+    "backToWorkspaces": "Back to workspaces",
+    "deleteSchedules_one": "{{count}} schedule targets this deployment. It will fail until you delete or change it.",
+    "deleteSchedules_other": "{{count}} schedules target this deployment. They will fail until you delete or change them."
   },
   "fromPipeline": {
     "advancedHint": "Access control",
@@ -90,7 +94,13 @@
     "authApiKey": "API key",
     "authPublic": "Public (any signed-in user)",
     "submit": "Deploy",
-    "submitting": "Deploying…"
+    "submitting": "Deploying…",
+    "slugProblem_short": "Too short: use at least 3 characters.",
+    "slugProblem_long": "Too long: use 64 characters at most.",
+    "slugProblem_edge": "A name cannot start or end with a dash.",
+    "slugProblem_chars": "Use only lowercase letters, digits and dashes (for example iris-prod).",
+    "slugTaken": "The name \"{{slug}}\" is already used by another deployment.",
+    "useName": "Use \"{{slug}}\" instead"
   },
   "review": {
     "title": "Pre-deploy risk review",
@@ -139,7 +149,10 @@
     "probaHeader": "P({{label}})",
     "exampleNote": "Example row taken from the training data. Edit the values before sending.",
     "placeholder": "[{\"column\": \"value\"}]",
-    "inactive": "This deployment is not active, so it cannot run predictions. Reactivate it to send a request."
+    "inactive": "This deployment is not active, so it cannot run predictions. Deploy the model again from Models to get an active endpoint.",
+    "problem_notRows": "The input must be a list of rows, like [{\"column\": \"value\"}].",
+    "problem_empty": "The list is empty. Add at least one row to predict.",
+    "problem_notObjects": "Each row must be an object with column names, like {\"column\": \"value\"}."
   },
   "logs": {
     "title": "Recent predictions",
@@ -164,7 +177,7 @@
     "title": "Batch predict",
     "aboutAria": "About batch predictions",
     "about": "Upload a file with one row per record you want a prediction for. The model reads the columns it was trained on and adds its predictions as new columns. You get the same file back, in the same format, ready to download. Files are processed in the background, so you can leave this page and come back to them under Recent jobs.",
-    "inactive": "This deployment is not active, so it cannot run predictions. Reactivate it to upload a file.",
+    "inactive": "This deployment is not active, so it cannot run predictions. Deploy the model again from Models to get an active endpoint.",
     "unsupportedFile": "\"{{name}}\" is not a supported file. Upload a .csv, .xlsx (Excel) or .parquet file.",
     "uploading": "Uploading {{name}}",
     "fileFallback": "file",
@@ -330,7 +343,7 @@
   },
   "monitorTab": {
     "noWorkspace": "Workspace is not available for this run.",
-    "intro": "Run the model anywhere and still see predictions and drift here. Register it to get an ingestion key, then send predictions with the pycaret-monitor SDK.",
+    "intro": "Run the model anywhere and still see predictions and drift here. Register it to get an ingestion key, then send predictions to it over HTTP.",
     "platform": "Platform",
     "registering": "Registering...",
     "register": "Register deployment",
@@ -339,7 +352,7 @@
     "ingestionKey": "Ingestion key",
     "monitorUrl": "Monitor URL",
     "envVars": "Environment variables",
-    "sdkSnippet": "Python SDK snippet",
+    "snippet": "Python snippet",
     "saved": "I have saved the key",
     "registeredTitle": "Registered deployments for this model",
     "none": "None yet.",
@@ -351,7 +364,7 @@
     "connectionDetails": "Connection details",
     "monitorUrlFor": "Monitor URL for {{name}}",
     "envVarsFor": "Environment variables for {{name}}",
-    "sdkSnippetFor": "Python SDK snippet for {{name}}",
+    "snippetFor": "Python snippet for {{name}}",
     "keyPlaceholder": "<your key>",
     "driftAlerts": "Drift alerts",
     "driftAlertsAria": "Drift alerts for {{name}}",

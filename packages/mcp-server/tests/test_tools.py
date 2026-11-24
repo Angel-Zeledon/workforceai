@@ -12,6 +12,7 @@ import respx
 from mcp.client import Client as MCPClient
 
 from mlflow_es_mcp import ServerConfig, build_server
+from mlflow_es_mcp.results import DATA_NOTICE, MAX_RESULT_CHARS, finish
 from mlflow_es_mcp.safe_fetch import UnsafeURLError, check_url
 
 BASE = "https://api.test"
@@ -19,6 +20,10 @@ API = f"{BASE}/api/v1"
 CFG = ServerConfig(base_url=BASE, api_key="pck_stdio", extra_client_kwargs={"max_retries": 0})
 
 READ_ONLY = {
+    "list_workspaces",
+    "list_pipelines",
+    "list_runs",
+    "list_models",
     "list_projects",
     "list_datasets",
     "describe_dataset",
@@ -26,6 +31,7 @@ READ_ONLY = {
     "get_leaderboard",
     "get_drift_report",
 }
+PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {"start_training_run", "register_model", "deploy_model"}
 
 
@@ -48,18 +54,23 @@ def test_tool_catalogue_and_annotations():
             return (await c.list_tools()).tools
 
     tools = {t.name: t for t in asyncio.run(go())}
-    assert set(tools) == READ_ONLY | REQUIRES_CONFIRM | {"upload_dataset", "predict"}
+    lookups = READ_ONLY | PREDICT_LOOKUPS
+    assert set(tools) == lookups | REQUIRES_CONFIRM | {"upload_dataset", "predict"}
     for name, tool in tools.items():
         assert tool.description and tool.input_schema["type"] == "object"
         assert "ctx" not in tool.input_schema["properties"]
-        assert tool.annotations.read_only_hint is (name in READ_ONLY), name
+        assert tool.annotations.read_only_hint is (name in lookups), name
     for name in REQUIRES_CONFIRM:
         assert "confirm" in tools[name].input_schema["properties"]
         assert tools[name].annotations.idempotent_hint is False
     assert tools["start_training_run"].meta["mlflow.es/costly"] is True
     scopes = {name: t.meta["mlflow.es/scope"] for name, t in tools.items()}
     assert {n for n, sc in scopes.items() if sc == "read"} == READ_ONLY
-    assert scopes["predict"] == "predict"
+    assert {n for n, sc in scopes.items() if sc == "predict"} == PREDICT_LOOKUPS | {"predict"}
+    # Nothing destructive, and no tool can open an endpoint to the world.
+    assert not [n for n in tools if n.startswith(("delete", "remove", "revoke"))]
+    modes = tools["deploy_model"].input_schema["properties"]["auth_mode"]["enum"]
+    assert modes == ["workspace", "api-key"]
     assert {n for n, sc in scopes.items() if sc == "write"} == REQUIRES_CONFIRM | {"upload_dataset"}
 
 
@@ -107,10 +118,10 @@ def test_deploy_preview_reads_pipeline_and_slug_but_writes_nothing():
         call(
             server,
             "deploy_model",
-            {"pipeline_id": "pi", "endpoint_slug": "x-v1", "auth_mode": "public"},
+            {"pipeline_id": "pi", "endpoint_slug": "x-v1", "auth_mode": "api-key"},
         )
     )
-    assert out["status"] == "preview" and "unauthenticated" in out["warning"]
+    assert out["status"] == "preview"
     assert out["would_deploy"]["model"] == {"name": "churn", "version": 3}
     assert out["would_deploy"]["slug_available"] is True
     taken = payload(
@@ -168,6 +179,7 @@ def test_start_training_run_with_confirm():
         )
     )
     assert out == {
+        "data_notice": DATA_NOTICE,
         "status": "queued",
         "run_id": "r1",
         "experiment_id": "e1",
@@ -306,9 +318,180 @@ def test_url_upload_refuses_loopback_by_default():
         {"workspace_id": "w1", "name": "y", "url": "http://localhost:8020/api/v1/admin"},
     )
     assert result.is_error and "non-public" in result.content[0].text
+    assert "127.0.0.1" not in result.content[0].text and "::1" not in result.content[0].text
 
 
 def test_stdio_without_key_is_a_clear_error():
     server = build_server(ServerConfig(base_url=BASE, api_key=None))
     result = call(server, "list_projects")
     assert result.is_error and "MLFLOW_ES_API_KEY" in result.content[0].text
+
+
+@respx.mock
+def test_listing_tools_trim_and_count():
+    respx.get(f"{API}/workspaces").mock(
+        return_value=httpx.Response(200, json=[{"id": "w1", "name": "Default"}])
+    )
+    respx.get(f"{API}/projects/p1/pipeline-specs").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {"id": "s1", "name": "A", "version": 2, "steps": [{"type": "impute", "x": 1}]},
+                {"id": "s2", "name": "B", "version": 1, "steps": []},
+            ],
+        )
+    )
+    runs = respx.get(f"{API}/projects/p1/runs").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "items": [{"id": "r1", "status": "succeeded", "best_model_name": "LR"}],
+                "total": 7,
+            },
+        )
+    )
+    respx.get(f"{API}/workspaces/w1/pipelines").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {
+                    "id": "pi1",
+                    "name": "churn",
+                    "version": 3,
+                    "stored_path": "s3://secret/location",
+                    "registered_model_version_id": "v3",
+                },
+                {"id": "pi0", "name": "churn", "version": 2},
+            ],
+        )
+    )
+    respx.get(f"{API}/workspaces/w1/registered-models").mock(
+        return_value=httpx.Response(200, json=[{"id": "m", "current_version_id": "v3"}])
+    )
+    server = build_server(CFG)
+    ws = payload(call(server, "list_workspaces"))
+    assert ws["workspaces"] == [{"workspace_id": "w1", "name": "Default"}]
+    specs = payload(call(server, "list_pipelines", {"project_id": "p1", "limit": 1}))
+    assert specs["total"] == 2 and specs["truncated"] is True
+    assert specs["pipelines"][0]["steps"] == ["impute"]
+    out = payload(call(server, "list_runs", {"project_id": "p1", "status": "succeeded"}))
+    assert out["runs"][0]["run_id"] == "r1" and out["total"] == 7 and out["truncated"] is True
+    assert runs.calls.last.request.url.params["status"] == "succeeded"
+    models = payload(call(server, "list_models", {"workspace_id": "w1"}))
+    assert [m["in_production"] for m in models["models"]] == [True, False]
+    assert "s3://" not in json.dumps(models)
+
+
+@respx.mock
+def test_deployment_discovery():
+    tools = respx.get(f"{API}/agent-tools").mock(
+        return_value=httpx.Response(200, json=[{"slug": "churn-v1", "title": "churn"}])
+    )
+    respx.get(f"{API}/agent-tools/churn-v1").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "slug": "churn-v1",
+                "columns": [
+                    {"name": f"c{i}", "type": "number", "required": i == 250} for i in range(251)
+                ],
+                "example_request": {"rows": [{"c250": 1}]},
+            },
+        )
+    )
+    server = build_server(CFG)
+    out = payload(call(server, "list_deployments", {"workspace_id": "w1"}))
+    assert out["deployments"][0]["slug"] == "churn-v1"
+    assert tools.calls.last.request.url.params["workspace_id"] == "w1"
+    d = payload(call(server, "describe_deployment", {"endpoint_slug": "churn-v1"}))
+    assert d["columns"][0]["name"] == "c250" and d["columns_truncated"] is True
+
+
+@pytest.mark.parametrize(
+    ("tool", "args"),
+    [
+        ("describe_dataset", {"dataset_id": "../admin/users"}),
+        ("list_projects", {"workspace_id": "w1/projects?x="}),
+        ("describe_deployment", {"endpoint_slug": "a/../../auth/me"}),
+        ("predict", {"endpoint_slug": "../x", "rows": [{"a": 1}]}),
+        ("get_run_status", {"run_id": "r1/cancel"}),
+    ],
+)
+@respx.mock
+def test_ids_cannot_escape_their_route(tool, args):
+    result = call(build_server(CFG), tool, args)
+    assert result.is_error
+    assert respx.calls.call_count == 0
+
+
+@respx.mock
+def test_results_are_labelled_cleaned_and_bounded():
+    hidden = "churn\u202e\U000e0041\x07" + "x" * 900
+    respx.get(f"{API}/workspaces").mock(
+        return_value=httpx.Response(200, json=[{"id": "w1", "name": hidden}])
+    )
+    result = call(build_server(CFG), "list_workspaces")
+    out = payload(result)
+    assert out["data_notice"] == DATA_NOTICE
+    assert list(json.loads(result.content[0].text))[0] == "data_notice"
+    name = out["workspaces"][0]["name"]
+    assert name.startswith("churnxxx") and name.endswith("[truncated]") and len(name) < 600
+    with pytest.raises(Exception, match="too large"):
+        finish({"rows": ["y" * 400] * (MAX_RESULT_CHARS // 400 + 1)})
+
+
+def test_predict_row_limit_is_in_the_schema_and_enforced():
+    result = call(
+        build_server(CFG), "predict", {"endpoint_slug": "m-v1", "rows": [{"a": 1}] * 1001}
+    )
+    assert result.is_error
+
+
+def test_downloads_are_capped():
+    import threading
+
+    from mlflow_es_mcp import server as srv
+
+    release = threading.Event()
+    started = threading.Semaphore(0)
+
+    def slow(url, max_bytes, timeout):
+        started.release()
+        release.wait(10)
+        return b"a\n1\n", "y.csv"
+
+    server = build_server(CFG, fetch=slow)
+    args = {"workspace_id": "w1", "name": "y", "url": "https://example.com/y.csv"}
+
+    async def go():
+        import anyio
+
+        async with MCPClient(server) as c:
+            refused = []
+
+            async def one():
+                r = await c.call_tool("upload_dataset", args)
+                refused.append(r)
+
+            async with anyio.create_task_group() as tg:
+                for _ in range(srv.MAX_CONCURRENT_DOWNLOADS):
+                    tg.start_soon(one)
+                for _ in range(srv.MAX_CONCURRENT_DOWNLOADS):
+                    await anyio.to_thread.run_sync(started.acquire)
+                extra = await c.call_tool("upload_dataset", args)
+                release.set()
+            return extra
+
+    with respx.mock:
+        respx.post(f"{API}/workspaces/w1/data-sources/upload").mock(
+            return_value=httpx.Response(201, json={"id": "d1", "name": "y"})
+        )
+        extra = asyncio.run(go())
+    assert extra.is_error and "too many downloads" in extra.content[0].text
+
+
+@respx.mock
+def test_calls_identify_the_server_in_the_user_agent():
+    route = respx.get(f"{API}/workspaces").mock(return_value=httpx.Response(200, json=[]))
+    payload(call(build_server(CFG), "list_workspaces"))
+    assert route.calls.last.request.headers["user-agent"].startswith("mlflow-es-mcp/")

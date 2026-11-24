@@ -391,10 +391,6 @@
     }
   },
   "flow": {
-    "bar": {
-      "aria": "Project steps",
-      "current": "(you are here)"
-    },
     "aria": "Project workflow",
     "nextStep": "Next step:",
     "steps": {

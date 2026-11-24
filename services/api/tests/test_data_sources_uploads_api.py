@@ -211,3 +211,70 @@ def test_delete_data_source_removes_uploaded_file(client: TestClient) -> None:
     r2 = client.delete(f"/api/v1/data-sources/{ds['id']}", headers=headers)
     assert r2.status_code == 204
     assert local_file(uri) is None
+
+
+# ------------------------------------------------ careless-user uploads (CSV)
+
+
+def _upload_csv(client, headers, ws_id, content: bytes, name: str = "ds"):
+    return client.post(
+        f"/api/v1/workspaces/{ws_id}/data-sources/upload",
+        headers=headers,
+        files={"file": ("f.csv", content, "text/csv")},
+        data={"name": name},
+    )
+
+
+@pytest.mark.parametrize(
+    ("content", "code"),
+    [
+        (b"", "csv_file_empty"),
+        (b"a,b,c\n", "csv_has_no_rows"),
+        (b"a,b\n1,\x00\x01\n", "csv_not_text"),
+    ],
+)
+def test_bad_csv_gets_a_coded_422_that_says_what_to_do(client: TestClient, content, code) -> None:
+    headers = _auth(_bootstrap(client))
+    ws_id = _workspace_id(client, headers)
+    r = _upload_csv(client, headers, ws_id, content)
+    assert r.status_code == 422, r.text
+    assert r.json()["code"] == code
+
+
+def test_an_excel_csv_that_is_not_utf8_is_read(client: TestClient) -> None:
+    headers = _auth(_bootstrap(client))
+    ws_id = _workspace_id(client, headers)
+    r = _upload_csv(client, headers, ws_id, "a,caf\xe9\n1,ni\xf1o\n".encode("latin-1"))
+    assert r.status_code == 201, r.text
+    assert r.json()["config"]["columns"] == ["a", "caf\xe9"]
+
+
+def test_upload_name_is_trimmed_and_blank_or_long_names_are_refused(client: TestClient) -> None:
+    headers = _auth(_bootstrap(client))
+    ws_id = _workspace_id(client, headers)
+    ok = _upload_csv(client, headers, ws_id, b"a\n1\n", name="  sales  ")
+    assert ok.status_code == 201, ok.text
+    assert ok.json()["name"] == "sales"
+    # the trimmed name is what collides
+    dup = _upload_csv(client, headers, ws_id, b"a\n1\n", name="sales ")
+    assert dup.status_code == 409
+    assert dup.json()["code"] == "data_source_name_already_exists"
+    blank = _upload_csv(client, headers, ws_id, b"a\n1\n", name="   ")
+    assert blank.status_code == 400
+    assert blank.json()["code"] == "name_is_required"
+    long = _upload_csv(client, headers, ws_id, b"a\n1\n", name="x" * 129)
+    assert long.status_code == 422
+    assert long.json()["code"] == "data_source_name_too_long"
+
+
+def test_profile_with_an_unknown_target_column_is_never_a_500(client: TestClient) -> None:
+    """A stale link or a renamed column must not take the profile page down."""
+    headers = _auth(_bootstrap(client))
+    ws_id = _workspace_id(client, headers)
+    ds = _upload_csv(client, headers, ws_id, b"a,b\n1,x\n2,y\n3,x\n", name="tiny").json()
+    r = client.get(
+        f"/api/v1/data-sources/{ds['id']}/profile",
+        headers=headers,
+        params={"target_column": "no_such_column"},
+    )
+    assert r.status_code < 500, r.text

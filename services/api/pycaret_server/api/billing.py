@@ -467,8 +467,9 @@ async def _read_capped_body(request: Request, limit: int) -> bytes:
 
 
 def _onvo_unavailable() -> HTTPException:
-    return HTTPException(
+    return ApiError(
         status.HTTP_502_BAD_GATEWAY,
+        "payment_provider_unreachable",
         "ONVO could not be reached. Nothing was charged; try again.",
     )
 
@@ -485,7 +486,7 @@ def _ensure_onvo_customer(db: Session, ws: Workspace, user: User) -> str:
         .execution_options(populate_existing=True)
     )
     if locked is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     if not locked.onvo_customer_id:
         locked.onvo_customer_id = customer_id
     stored = str(locked.onvo_customer_id)
@@ -531,7 +532,11 @@ def start_onvo_checkout(
     """
     ws = _require_billing_manager(db, user, workspace_id, "onvo")
     if ws.stripe_subscription_id or onvo_mod.has_live_subscription(ws):
-        raise HTTPException(status.HTTP_409_CONFLICT, "this workspace already has a subscription")
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "this_workspace_already_has_a_subscription_change",
+            "this workspace already has a subscription; change it from Manage billing",
+        )
     price_id = onvo_mod.price_for_plan(payload.plan)
     if not price_id:
         raise gateway.BillingUnavailable(f"no ONVO price configured for the {payload.plan} plan")
@@ -539,8 +544,10 @@ def start_onvo_checkout(
     try:
         sub_id = _reusable_pending(db, ws, price_id)
         if onvo_mod.has_live_subscription(ws):
-            raise HTTPException(
-                status.HTTP_409_CONFLICT, "this workspace already has a subscription"
+            raise ApiError(
+                status.HTTP_409_CONFLICT,
+                "this_workspace_already_has_a_subscription_change",
+                "this workspace already has a subscription; change it from Manage billing",
             )
         customer_id = ws.onvo_customer_id or _ensure_onvo_customer(db, ws, user)
         if not sub_id:
@@ -592,7 +599,11 @@ def confirm_onvo(
     """
     ws = _require_billing_manager(db, user, workspace_id, "onvo")
     if payload.subscription_id != ws.onvo_subscription_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "this workspace has no such subscription")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND,
+            "subscription_not_found",
+            "this workspace has no such subscription",
+        )
     try:
         outcome = onvo_mod.sync_subscription(db, ws, payload.subscription_id, "confirm")
     except onvo_api.OnvoError as exc:
@@ -615,7 +626,11 @@ def cancel_onvo(
     """
     ws = _require_billing_manager(db, user, workspace_id, "onvo")
     if not onvo_mod.has_live_subscription(ws):
-        raise HTTPException(status.HTTP_409_CONFLICT, "this workspace has no ONVO subscription")
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "subscription_not_found",
+            "this workspace has no ONVO subscription",
+        )
     sub_id = str(ws.onvo_subscription_id)
     trigger = "cancel" if payload.cancel_at_period_end else "resume"
     try:
@@ -636,7 +651,11 @@ def list_payments(
     """Payments a provider confirmed for this workspace, newest first."""
     ws = _workspace(db, user, workspace_id)
     if not _can_manage(user, db, ws.id):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "workspace owner or admin required")
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "workspace_owner_or_admin_required",
+            "workspace owner or admin required",
+        )
     rows = db.scalars(
         select(BillingPayment)
         .where(BillingPayment.workspace_id == ws.id)

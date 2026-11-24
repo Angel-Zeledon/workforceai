@@ -18,6 +18,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Dialog } from '@/components/Dialog';
 import { errorMessage } from '@/api/client';
+import { parseApiError } from '@/api/errors';
 import { deploymentsApi, governanceApi, registryApi } from '@/api/endpoints';
 import type {
   Deployment,
@@ -26,12 +27,14 @@ import type {
 } from '@/api/types';
 import { Rocket, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { ModelDownloadButton } from '@/components/ModelDownload';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { OverflowMenu, type MenuEntry } from '@/components/ui/OverflowMenu';
 import { statusLabel } from '@/components/deploy/deploymentStatus';
 import { formatDateTime, formatDecimal } from '@/i18n/format';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { StatusChip, type ChipTone } from '@/components/deploy/StatusChip';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 // Mirrors services/api/pycaret_server/api/deployments.py:_SLUG_RE.
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
@@ -97,13 +100,16 @@ export function RegisteredModelDetail() {
     mutationFn: ({
       versionId,
       status,
+      noCurrent,
     }: {
       versionId: string;
       status: RegisteredModelVersionStatus;
+      noCurrent?: boolean;
     }) =>
       registryApi.setStatus(modelId, versionId, {
         status,
         set_current: status === 'production',
+        ...(noCurrent ? { no_current: true } : {}),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['registered-models', 'versions', modelId] });
@@ -169,6 +175,19 @@ export function RegisteredModelDetail() {
   // rollback never looks like a dead button.
   const actionError =
     setStatus.error ?? rollback.error ?? requestPromotion.error ?? executeApproval.error;
+
+  // Archiving the current version is refused with a way out: make another one current, or (admins) none.
+  const blocked = setStatus.error ? parseApiError(setStatus.error) : null;
+  const leaveBlock =
+    blocked?.code === 'current_version_cannot_leave'
+      ? {
+          versionId: setStatus.variables?.versionId ?? '',
+          suggestedId: typeof blocked.params.suggested_version_id === 'string' ? blocked.params.suggested_version_id : null,
+          suggested: blocked.params.suggested_version,
+        }
+      : null;
+
+  const pendingRequest = requestPromotion.error ? parseApiError(requestPromotion.error).code === 'promotion_already_requested' : false;
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const hasProduction = allVersions.some((v) => v.status === 'production');
@@ -311,14 +330,47 @@ export function RegisteredModelDetail() {
       )}
 
       {actionError && (
-        <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
-          {t('modelDetail.actionFailed', { message: errorMessage(actionError) })}
-        </p>
+        <div role="alert" className="space-y-2 text-sm text-danger-700 dark:text-danger-400">
+          <p>{t('modelDetail.actionFailed', { message: errorMessage(actionError) })}</p>
+          {pendingRequest && (
+            <button
+              type="button"
+              className="btn-secondary text-xs"
+              onClick={() => nav(`/workspaces/${wsId}/models?tab=approvals`)}
+            >
+              {t('modelDetail.openPending')}
+            </button>
+          )}
+          {leaveBlock && (
+            <div className="flex flex-wrap gap-2">
+              {leaveBlock.suggestedId && (
+                <button
+                  type="button"
+                  className="btn-secondary text-xs"
+                  disabled={busy}
+                  onClick={() => rollback.mutate(leaveBlock.suggestedId!)}
+                >
+                  {t('modelDetail.makeCurrentFirst', { version: String(leaveBlock.suggested ?? '') })}
+                </button>
+              )}
+              {isAdmin && (
+                <button
+                  type="button"
+                  className="btn-secondary text-xs"
+                  disabled={busy}
+                  onClick={() => setStatus.mutate({ versionId: leaveBlock.versionId, status: 'archived', noCurrent: true })}
+                >
+                  {t('modelDetail.noCurrent')}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       <section>
         <h2 className="h-section mb-3">
-          {t('modelDetail.versionsTitle', { n: versions.data?.length ?? 0 })}
+          <WithHelp id="runs.versions">{t('modelDetail.versionsTitle', { n: versions.data?.length ?? 0 })}</WithHelp>
         </h2>
         {versions.isLoading && (
           <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
@@ -346,6 +398,7 @@ export function RegisteredModelDetail() {
               <VersionRow
                 key={v.id}
                 version={v}
+                modelName={model.data?.name ?? 'model'}
                 isCurrent={v.id === model.data?.current_version_id}
                 deployments={deploymentsByVersion.get(v.id) ?? []}
                 onPromote={() => requestPromotion.mutate(v.id)}
@@ -405,6 +458,7 @@ export function RegisteredModelDetail() {
 
 function VersionRow({
   version,
+  modelName,
   isCurrent,
   deployments,
   onPromote,
@@ -416,6 +470,7 @@ function VersionRow({
   disabled,
 }: {
   version: RegisteredModelVersion;
+  modelName: string;
   isCurrent: boolean;
   deployments: Deployment[];
   onPromote: () => void;
@@ -530,20 +585,34 @@ function VersionRow({
           </div>
         )}
       </div>
-      {canWrite && (
-        <div className="shrink-0 flex items-center gap-1">
-          <button
-            type="button"
-            className="btn-secondary text-xs"
-            onClick={onDeploy}
-            disabled={disabled}
-            title={t('modelDetail.deployTitle')}
-          >
-            {t('modelDetail.deploy')}
-          </button>
-          {rowMenu.length > 0 && <OverflowMenu items={rowMenu} />}
-        </div>
-      )}
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+        {/* Every version can be downloaded, not only the current one. */}
+        <ModelDownloadButton
+          compact
+          model={{
+            runId: version.run_id ?? '',
+            trialId: version.trial_id ?? version.id,
+            modelId: `${modelName}_v${version.version}`,
+            name: `${modelName} v${version.version}`,
+            hasArtifact: !!version.run_id && !!version.trial_id && !!version.stored_path,
+            sizeBytes: version.size_bytes,
+          }}
+        />
+        {canWrite && (
+          <>
+            <button
+              type="button"
+              className="btn-secondary text-xs"
+              onClick={onDeploy}
+              disabled={disabled}
+              title={t('modelDetail.deployTitle')}
+            >
+              {t('modelDetail.deploy')}
+            </button>
+            {rowMenu.length > 0 && <OverflowMenu items={rowMenu} />}
+          </>
+        )}
+      </div>
     </li>
   );
 }

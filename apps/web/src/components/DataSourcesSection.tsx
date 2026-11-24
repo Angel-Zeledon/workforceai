@@ -13,6 +13,8 @@ import { dataSourcesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Dialog } from './Dialog';
 import { Button } from './ui/Button';
+import { WithHelp } from '@/components/ui/HelpTip';
+
 import { Card } from './ui/Card';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { AddDataDialog } from './AddDataDialog';
@@ -83,7 +85,9 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
     <section>
       <header className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="h-section">{t('sources.title')}</h2>
+          <h2 className="h-section">
+            <WithHelp id="data.dataSource">{t('sources.title')}</WithHelp>
+          </h2>
           <p className="mt-0.5 text-sm text-ink-500">
             {t('sources.subtitle')}
           </p>

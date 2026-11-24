@@ -20,6 +20,8 @@ from pycaret.core.errors import PredictSchemaError
 from sqlalchemy.orm import Session
 
 from pycaret_server.config import get_settings
+from pycaret_server.datasources.csv_text import canonical_csv, csv_error
+from pycaret_server.datasources.normalize import NormalizeError
 from pycaret_server.db import (
     BatchPrediction,
     Deployment,
@@ -47,9 +49,18 @@ _OUTPUT_SUFFIX = {"csv": ".csv", "excel": ".xlsx", "parquet": ".parquet"}
 class BatchError(Exception):
     """A user-facing failure; ``details`` is stored on the row as JSON."""
 
-    def __init__(self, message: str, details: dict | None = None) -> None:
+    def __init__(
+        self,
+        message: str,
+        details: dict | None = None,
+        *,
+        code: str | None = None,
+        **params: object,
+    ) -> None:
         super().__init__(message)
         self.details = details
+        if code is not None:
+            self.details = {"code": code, "params": params}
 
 
 # The input key the upload route writes (``api/batch_predictions.py``).
@@ -122,6 +133,7 @@ def read_frame(blob: bytes, fmt: str) -> pd.DataFrame:
     max_rows, max_cols = settings.batch_max_rows, settings.batch_max_columns
     try:
         if fmt == "csv":
+            blob = canonical_csv(blob)
             n_cols = len(pd.read_csv(io.BytesIO(blob), nrows=0).columns)
             _check_shape(None, n_cols, max_rows, max_cols)
             df = pd.read_csv(io.BytesIO(blob), nrows=max_rows + 1)
@@ -136,9 +148,21 @@ def read_frame(blob: bytes, fmt: str) -> pd.DataFrame:
     except BatchError:
         raise
     except DecompressedTooLarge as exc:
-        raise BatchError(f"the uploaded {fmt} file is too large: {exc}") from exc
+        raise BatchError(
+            f"the uploaded {fmt} file is too large: {exc}", code="batch_file_too_large"
+        ) from exc
     except Exception as exc:  # noqa: BLE001
-        raise BatchError(f"could not parse the uploaded {fmt} file: {exc}") from exc
+        if fmt == "csv":
+            bad = exc if isinstance(exc, NormalizeError) else csv_error(exc)
+            raise BatchError(
+                f"could not parse the uploaded csv file: {bad.message}",
+                {"code": bad.code, "params": bad.params},
+            ) from exc
+        raise BatchError(
+            f"could not parse the uploaded {fmt} file: {exc}",
+            code="batch_file_not_readable",
+            format=fmt,
+        ) from exc
     _check_shape(len(df), df.shape[1], max_rows, max_cols)
     return df
 
@@ -147,12 +171,17 @@ def _check_shape(rows: int | None, cols: int, max_rows: int, max_cols: int) -> N
     if cols > max_cols:
         raise BatchError(
             f"the uploaded file has {cols:,} columns, more than the {max_cols:,} allowed "
-            "(PYCARET_BATCH_MAX_COLUMNS)"
+            "(PYCARET_BATCH_MAX_COLUMNS)",
+            code="batch_file_has_too_many_columns",
+            columns=cols,
+            max_columns=max_cols,
         )
     if rows is not None and rows > max_rows:
         raise BatchError(
             f"the uploaded file has more than {max_rows:,} rows "
-            "(PYCARET_BATCH_MAX_ROWS); split it into smaller files"
+            "(PYCARET_BATCH_MAX_ROWS); split it into smaller files",
+            code="batch_file_has_too_many_rows",
+            max_rows=max_rows,
         )
 
 
@@ -206,7 +235,7 @@ def _artifact_uri(db: Session, d: Deployment) -> str:
         v = db.get(RegisteredModelVersion, d.registered_model_version_id)
         if v is not None and v.stored_path:
             return v.stored_path
-    raise BatchError("deployment has no resolvable model artifact")
+    raise BatchError("deployment has no resolvable model artifact", code="batch_model_not_found")
 
 
 def _fallback_columns(db: Session, d: Deployment) -> list[str] | None:
@@ -270,17 +299,17 @@ def execute_batch(batch_id: str) -> tuple[str, str | None]:
         try:
             d = session.get(Deployment, b.deployment_id)
             if d is None:
-                raise BatchError("deployment no longer exists")
+                raise BatchError("deployment no longer exists", code="deployment_not_found")
             # The row is stored, so it is checked before any byte is read: its
             # deployment must be of its own workspace and its input the object
             # the upload route wrote for it. The error never names the location.
             if d.workspace_id != b.workspace_id or not is_batch_input_uri(b.input_uri, b.id):
                 _log.warning("refused batch prediction %s: input or deployment mismatch", b.id)
-                raise BatchError(_INPUT_UNREADABLE)
+                raise BatchError(_INPUT_UNREADABLE, code="batch_input_unreadable")
             store = get_object_store()
             df = read_frame(store.get_bytes(b.input_uri), b.input_format)
             if df.empty:
-                raise BatchError("the uploaded file has no rows")
+                raise BatchError("the uploaded file has no rows", code="batch_file_has_no_rows")
             uri = _artifact_uri(session, d)
             expected, warnings = _expected_columns(session, d, uri)
             b.warnings = warnings or None
@@ -301,7 +330,12 @@ def execute_batch(batch_id: str) -> tuple[str, str | None]:
                     f"prediction failed: {exc}", {"code": code, "params": params}
                 ) from exc
             except Exception as exc:  # noqa: BLE001
-                raise BatchError(f"prediction failed: {type(exc).__name__}: {exc}") from exc
+                _log.warning("batch prediction %s failed", batch_id, exc_info=True)
+                raise BatchError(
+                    f"prediction failed: {type(exc).__name__}: {exc}",
+                    code="prediction_failed_exc",
+                    exc=str(exc)[:300],
+                ) from exc
             out = df.copy()
             for col in preds.columns:
                 name = col

@@ -1,1 +1,94 @@
-{}
+{
+  "dataSource": {
+    "title": "Data source",
+    "body": "A table you can train on: an uploaded file or a database table or query. Experiments and analyses read from it, so deleting one leaves them without data.",
+    "example": "Example: sales.csv, or the orders table of your database."
+  },
+  "version": {
+    "title": "Version",
+    "body": "Each refresh saves a snapshot of the data as it is at that moment. Old versions stay, so you can see how the table changed. Refreshing re-reads the source and adds a new version."
+  },
+  "schema": {
+    "title": "Schema",
+    "body": "The list of columns of this version, with the kind of value each holds and a sample. Check it before training: a number stored as text, for example, is not used as a number."
+  },
+  "dtype": {
+    "title": "Data type",
+    "body": "How the column is stored: whole numbers (int), decimals (float), text (object) or dates. It decides which charts and steps can use the column.",
+    "example": "Example: int64, float64, object."
+  },
+  "nullable": {
+    "title": "Nullable",
+    "body": "Whether the column has empty cells. Yes means some rows have no value here, and you may need to fill or drop them before training."
+  },
+  "connector": {
+    "title": "Connector",
+    "body": "The kind of system your data lives in, such as PostgreSQL or Snowflake. Pick the one that matches. Experimental means it has not been proven against the real service yet."
+  },
+  "connection": {
+    "title": "Connection",
+    "body": "The saved address and login for one database. Create it once and reuse it for many tables. Testing it checks that PyCaret can reach the database before you import anything."
+  },
+  "credentials": {
+    "title": "Credentials",
+    "body": "The password or key used to log in. It is stored encrypted as a secret and is never shown again. Pick an existing secret to reuse it, or type a new one."
+  },
+  "sqlQuery": {
+    "title": "SQL query",
+    "body": "Instead of a whole table, import the result of a SELECT. Only reading is allowed: statements that change data are refused. The query runs again each time you refresh.",
+    "example": "Example: SELECT * FROM orders WHERE total > 100"
+  },
+  "sheet": {
+    "title": "Sheet",
+    "body": "An Excel file can hold several sheets. Only the one you pick is imported, as a single table; its first row becomes the column names."
+  },
+  "qualityScore": {
+    "title": "Quality score",
+    "body": "A 0 to 100 summary of how ready the data is to train on. It drops for missing values, duplicates, outliers, columns that leak the answer and unbalanced classes. Open the parts below to see what to fix."
+  },
+  "suggestedTask": {
+    "title": "Suggested task",
+    "body": "The kind of model that fits the data, chosen by simple rules: a number to predict means regression, a few categories means classification. You can change it when you create the experiment."
+  },
+  "columnTypes": {
+    "title": "Column types",
+    "body": "How many columns are numbers, categories or text, and dates. Models treat each kind differently, so a column of the wrong kind can hurt results."
+  },
+  "memory": {
+    "title": "Memory",
+    "body": "How much space the data takes in memory when it is loaded. Very large tables train slower; consider sampling or dropping unused columns."
+  },
+  "aiConsultant": {
+    "title": "AI dataset consultant",
+    "body": "Sends a small sample of this data to your configured AI provider and gets back suggestions: what to predict, which kind of model, and risks. It only advises; nothing is applied until you choose."
+  },
+  "procedure": {
+    "title": "Analysis procedure",
+    "body": "The statistical test or method to run, such as a t-test to compare two averages. Pick by the question you want to answer; the form then asks for the columns it needs."
+  },
+  "pValue": {
+    "title": "p-value",
+    "body": "How likely a difference this big would appear by pure chance if nothing was really going on. Below 0.05 is usually read as a real effect; it does not say the effect is large.",
+    "example": "Example: 0.003 means about 3 in 1,000."
+  },
+  "effectSize": {
+    "title": "Effect size",
+    "body": "How big the difference or relationship is, regardless of how many rows you have. A tiny difference can be significant with lots of data, so look at this next to the p-value."
+  },
+  "confidenceInterval": {
+    "title": "Confidence interval",
+    "body": "The range where the true value most likely lies (usually 95% sure). A narrow range means a precise estimate; if it includes 0, the effect may not be real."
+  },
+  "testStatistic": {
+    "title": "Test statistic",
+    "body": "The single number the test computes from your data. Bigger values (further from 0) mean the data differs more from nothing going on. It is turned into the p-value."
+  },
+  "notebook": {
+    "title": "Notebook",
+    "body": "A JupyterLab session started for this project, where you can write Python and work with your data freely. It runs on the server and uses its resources, so close it when you finish."
+  },
+  "lineage": {
+    "title": "Lineage",
+    "body": "A map of where things came from: which data source fed which experiment, and which model came out of it. Use it to see what would be affected before you change or delete something."
+  }
+}

@@ -23,7 +23,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server import body_fields
-from pycaret_server.api.data_sources import invalidate_profile_cache
+from pycaret_server.api.data_sources import (
+    _check_name_available,
+    clean_source_name,
+    invalidate_profile_cache,
+)
 from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.auth import CurrentUser
@@ -58,7 +62,7 @@ from pycaret_server.db import (
     Secret,
     get_db,
 )
-from pycaret_server.errors import ApiError
+from pycaret_server.errors import ApiError, from_exception
 
 _log = logging.getLogger(__name__)
 
@@ -264,7 +268,7 @@ def _check_query(query: str, kind: str) -> str:
     try:
         return validate_readonly_query(query, dialect=kind)
     except QueryRejectedError as exc:
-        raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)) from exc
+        raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, exc) from exc
 
 
 class _TargetPayload(BaseModel):
@@ -360,10 +364,9 @@ def create_secret(
     LLM provider settings); the response never echoes the plaintext.
     """
     require_workspace_writer(user, db, workspace_id)
-    name = body_fields.text(payload, "name", max_length=128)
+    name = body_fields.text(payload, "name")
     value = payload.get("value")
-    if not name:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
+    name = clean_source_name(name)
     if not value or not isinstance(value, str):
         raise ApiError(status.HTTP_400_BAD_REQUEST, "value_is_required", "value is required")
     s = Secret(
@@ -456,10 +459,11 @@ def create_connection(
     be a secret of this workspace that the caller may bind (DC-2).
     """
     membership = require_workspace_writer(user, db, workspace_id)
-    name = body_fields.text(payload, "name", max_length=128)
+    name = body_fields.text(payload, "name")
     kind = body_fields.text(payload, "kind")
-    if not name or not kind:
+    if not name or not name.strip() or not kind:
         raise ApiError(status.HTTP_400_BAD_REQUEST, "name_kind_required", "name + kind required")
+    name = clean_source_name(name)
     connector_kinds = [k for k in list_kinds() if k not in UPLOAD_KINDS]
     if kind not in connector_kinds:
         raise ApiError(
@@ -542,24 +546,16 @@ def register_datasource_from_connection(
     config = _target_config(c, payload.table, payload.query)
     # The only place ``connection_id`` is ever written (DC-2).
     config["connection_id"] = c.id  # back-link so we can rotate creds
-    name = payload.name or f"{c.name}:{payload.table or 'query'}"
-
     from pycaret_server.billing.plans import check_dataset_count
     from pycaret_server.db import DataSource
 
-    if len(name) > 128:
-        raise body_fields.too_long("name", 128)
-    if db.scalar(
-        select(DataSource.id).where(
-            DataSource.workspace_id == workspace_id, DataSource.name == name
-        )
-    ):
-        raise ApiError(
-            status.HTTP_409_CONFLICT,
-            "data_source_name_already_exists",
-            f"data source {name!r} already exists",
-            name=name,
-        )
+    # Registering the same table twice would collide on the default name: a
+    # coded 409 (never a database error) tells the user to pick another name.
+    name = _check_name_available(
+        db,
+        workspace_id,
+        (payload.name or "").strip() or f"{c.name}:{payload.table or 'query'}",
+    )
     check_dataset_count(db, workspace_id)
     ds = DataSource(
         workspace_id=workspace_id,
@@ -613,7 +609,7 @@ def preview_connection(
             config=config, secret_value=_resolve_secret(db, c), sample_rows=payload.limit
         )
     except (QueryRejectedError, RowCapExceededError) as exc:
-        raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)) from exc
+        raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, exc) from exc
     except Exception as exc:  # noqa: BLE001
         raise ApiError(
             status.HTTP_400_BAD_REQUEST, "bad_request", _safe_error(exc, "preview")
@@ -799,7 +795,7 @@ def refresh_dataset(
             sample_rows=20,
         )
     except (QueryRejectedError, RowCapExceededError) as exc:
-        raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)) from exc
+        raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, exc) from exc
     except Exception as exc:  # noqa: BLE001
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,

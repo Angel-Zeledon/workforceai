@@ -254,7 +254,7 @@ describe('errorMessage', () => {
     );
   });
 
-  it('joins Pydantic array detail into one string', () => {
+  it('turns a Pydantic array detail into one readable sentence (the first recognised problem)', () => {
     const msg = errorMessage(
       ax({
         detail: [
@@ -268,9 +268,7 @@ describe('errorMessage', () => {
       }),
     );
     expect(typeof msg).toBe('string');
-    expect(msg).toBe(
-      'Some of the information you entered is not valid. (email: value is not a valid email address; password: too long)',
-    );
+    expect(msg).toMatch(/^Email doesn't look like an email address\./);
   });
 
   it('uses message/detail of an object detail', () => {

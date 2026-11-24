@@ -7,6 +7,7 @@
  * reloads the new artifact.
  */
 
+import { WithHelp } from '@/components/ui/HelpTip';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -59,7 +60,7 @@ export function DeploymentVersionsCard({
   if (!currentPipelineId) {
     return (
       <section>
-        <h2 className="h-section mb-3">{t('versions.title')}</h2>
+        <h2 className="h-section mb-3"><WithHelp id="deploy.versions">{t('versions.title')}</WithHelp></h2>
         <p className="text-sm text-ink-500">{t('versions.single')}</p>
       </section>
     );
@@ -67,7 +68,7 @@ export function DeploymentVersionsCard({
   if (versions.isError) {
     return (
       <section>
-        <h2 className="h-section mb-3">{t('versions.title')}</h2>
+        <h2 className="h-section mb-3"><WithHelp id="deploy.versions">{t('versions.title')}</WithHelp></h2>
         <RetryErrorCard
           title={t('versions.loadError')}
           error={versions.error}
@@ -79,7 +80,7 @@ export function DeploymentVersionsCard({
   if (versions.isPending) {
     return (
       <section>
-        <h2 className="h-section mb-3">{t('versions.title')}</h2>
+        <h2 className="h-section mb-3"><WithHelp id="deploy.versions">{t('versions.title')}</WithHelp></h2>
         <div className="card text-sm text-ink-500">{t('versions.loading')}</div>
       </section>
     );
@@ -88,7 +89,7 @@ export function DeploymentVersionsCard({
   if (items.length <= 1) {
     return (
       <section>
-        <h2 className="h-section mb-3">{t('versions.title')}</h2>
+        <h2 className="h-section mb-3"><WithHelp id="deploy.versions">{t('versions.title')}</WithHelp></h2>
         <p className="text-sm text-ink-500">{t('versions.single')}</p>
       </section>
     );
@@ -96,7 +97,7 @@ export function DeploymentVersionsCard({
 
   return (
     <section>
-      <h2 className="h-section mb-3">{t('versions.title')}</h2>
+      <h2 className="h-section mb-3"><WithHelp id="deploy.versions">{t('versions.title')}</WithHelp></h2>
       <div className="card overflow-hidden p-0">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -105,7 +106,7 @@ export function DeploymentVersionsCard({
                 <th className="px-4 py-2 text-left font-medium w-12">{t('versions.colVersion')}</th>
                 <th className="px-4 py-2 text-left font-medium">{t('versions.colModel')}</th>
                 <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
-                <th className="px-4 py-2 text-left font-medium">{t('versions.colSha')}</th>
+                <th className="px-4 py-2 text-left font-medium"><WithHelp id="deploy.sha256">{t('versions.colSha')}</WithHelp></th>
                 <th className="px-4 py-2 text-right font-medium">{t('versions.colAction')}</th>
               </tr>
             </thead>

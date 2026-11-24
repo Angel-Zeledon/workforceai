@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
-import { Blend, GitCompare, Layers, X } from 'lucide-react';
+import { Blend, Download, GitCompare, Layers, X } from 'lucide-react';
 import { runsApi } from '@/api/endpoints';
 import type { EnsembleKind, EnsembleOptions } from '@/api/types';
 import { Dialog } from '@/components/Dialog';
@@ -22,19 +22,28 @@ import {
   softVotingBlocker,
   type EnsembleMember,
 } from './ensembles.helpers';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 
 export function EnsembleActionBar({
   count,
   onCombine,
+  combineBlocked,
   onClear,
   onCompare,
+  onDownload,
+  downloading = false,
 }: {
   count: number;
-  /** Opens the Blend / Stack chooser (`CombineDialog`). */
-  onCombine: () => void;
+  /** Opens the Blend / Stack chooser (`CombineDialog`); left out when it is not available here. */
+  onCombine?: () => void;
+  /** Why the picked models cannot be combined. */
+  combineBlocked?: string | null;
   onClear: () => void;
   /** Set when exactly two models are picked: opens the run's Compare tab. */
   onCompare?: () => void;
+  /** Downloads the picked models as one zip. */
+  onDownload?: () => void;
+  downloading?: boolean;
 }) {
   const { t } = useTranslation('runs');
   return (
@@ -61,9 +70,29 @@ export function EnsembleActionBar({
             {t('runPage.compareSelected')}
           </Button>
         )}
-        <Button variant="primary" icon={Blend} onClick={onCombine}>
-          {t('ensembles.combine')}
-        </Button>
+        {onDownload && (
+          <Button icon={Download} onClick={onDownload} disabled={downloading}>
+            {downloading ? t('downloads.downloading') : t('downloads.selected', { n: count })}
+          </Button>
+        )}
+        {onCombine && (
+          <span title={combineBlocked ?? undefined}>
+            <Button
+              variant="primary"
+              icon={Blend}
+              onClick={onCombine}
+              disabled={!!combineBlocked}
+              aria-describedby={combineBlocked ? 'combine-why' : undefined}
+            >
+              {t('ensembles.combine')}
+            </Button>
+            {combineBlocked && (
+              <span id="combine-why" className="sr-only">
+                {combineBlocked}
+              </span>
+            )}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -218,7 +247,7 @@ export function EnsembleDialog({
               id="blend-method-label"
               className="text-[13px] font-medium text-ink-900 dark:text-ink-50"
             >
-              {t('ensembles.method')}
+              <WithHelp id="runs.blend">{t('ensembles.method')}</WithHelp>
             </p>
             {options.blend_methods.length > 1 ? (
               <SegmentedControl<string>
@@ -247,12 +276,15 @@ export function EnsembleDialog({
           </div>
         ) : (
           <div className="space-y-2">
-            <label
-              htmlFor="stack-meta-learner"
-              className="block text-[13px] font-medium text-ink-900 dark:text-ink-50"
-            >
-              {t('ensembles.metaLearner')}
-            </label>
+            <div className="flex items-center gap-1">
+              <label
+                htmlFor="stack-meta-learner"
+                className="block text-[13px] font-medium text-ink-900 dark:text-ink-50"
+              >
+                {t('ensembles.metaLearner')}
+              </label>
+              <HelpTip id="runs.metaLearner" />
+            </div>
             <Select
               id="stack-meta-learner"
               value={metaLearner}

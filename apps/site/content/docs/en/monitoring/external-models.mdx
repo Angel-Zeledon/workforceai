@@ -31,11 +31,11 @@ Enter a **Name** for the deployment, choose the **Platform** it runs on (for exa
 
 ### Copy the key
 
-The card **Copy this key now - you won't see this again.** shows the **Ingestion key**, the **Monitor URL**, the **Environment variables** and a **Python SDK snippet**. Copy what you need, then select **I have saved the key**.
+The card **Copy this key now - you won't see this again.** shows the **Ingestion key**, the **Monitor URL**, the **Environment variables** and a **Python snippet**. Copy what you need, then select **I have saved the key**.
 
 </Steps>
 
-<Screenshot src="/docs/img/external-models-register.png" alt="The Monitor it tab with the one-time ingestion key, monitor URL and SDK snippet" />
+<Screenshot src="/docs/img/external-models-register.png" alt="The Monitor it tab with the one-time ingestion key, monitor URL and Python snippet" />
 
 Registered deployments are listed under **Registered deployments for this model**, with the platform, the key prefix and the number of records received.
 
@@ -51,33 +51,43 @@ If a key is revoked or wrong, the ingestion address answers `401`.
 
 ## Send predictions and actuals
 
-You can use the Python SDK or call the REST API from any language.
+Call the REST API from any language with any HTTP client.
 
 <Tabs group="client">
-<Tab label="Python SDK">
+<Tab label="HTTP (Python)">
 
-The monitor SDK is a small package with no heavy dependencies. Set the two environment variables from the registration card in your serving environment, then log from your predict function:
+Set the two environment variables from the registration card in your serving environment, then post records from your predict function with any HTTP client:
 
 ```python
 import os
-from pycaret_monitor import Monitor
+import requests
 
-monitor = Monitor(
-    "https://app.mlflow.es/api/v1/external-deployments/<id>/predictions",
-    os.environ["PYCARET_MONITOR_KEY"],
-)
+MONITOR_URL = os.environ["PYCARET_MONITOR_URL"]
+HEADERS = {"X-PyCaret-Monitor-Key": os.environ["PYCARET_MONITOR_KEY"]}
 
 def predict(row: dict):
     pred = model.predict(row)
-    monitor.log(row, pred, request_id="order-123")  # never raises
+    try:  # monitoring must never break your predictions
+        requests.post(
+            MONITOR_URL,
+            headers=HEADERS,
+            json={"records": [{"request_id": "order-123", "features": row, "prediction": pred}]},
+            timeout=2,
+        )
+    except requests.RequestException:
+        pass
     return pred
 
 # Later, when the real outcome is known:
-monitor.log_actual("order-123", actual=1)
-monitor.close()  # sends what is still queued
+requests.post(
+    MONITOR_URL.removesuffix("/predictions") + "/actuals",
+    headers=HEADERS,
+    json={"records": [{"request_id": "order-123", "actual": 1}]},
+    timeout=5,
+)
 ```
 
-`log` only adds the record to a queue in memory. A background thread sends records in batches and retries with a growing delay, so monitoring never slows down or breaks your predictions. If the queue overflows, the oldest records are dropped with a warning.
+For high traffic, queue the records and send them in batches from a background worker so the call never sits on the prediction path.
 
 </Tab>
 <Tab label="curl">
@@ -138,7 +148,7 @@ The registered deployment behaves like any other in the monitoring screens, even
 
 - On the registered row, select **Monitoring** to see the metrics and **Drift** to see the drift reports.
 - Select **Drift alerts** to set thresholds, run **Check now** and see the alerts. These work exactly as described in [Drift and alerts](/docs/monitoring/drift-and-alerts/).
-- **Connection details** shows the **Monitor URL**, the environment variables and the SDK snippet again (the key itself is never shown again).
+- **Connection details** shows the **Monitor URL**, the environment variables and the Python snippet again (the key itself is never shown again).
 
 Records count as predictions, so **Predictions** goes up with each accepted record. Latency is not available, because mlflow does not see how long your model took. Drift checks compare your recent records with the first ones received, or with the training data while there are too few.
 

@@ -21,6 +21,7 @@ import { Card } from '@/components/ui/Card';
 import { Select } from '@/components/ui/Select';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import type { PipelineSpecRead, PipelineTemplate } from '@/api/types';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 /** Latest Dataset snapshot id for a data source, refreshing if none. */
 async function resolveDatasetId(dataSourceId: string, failMessage: string): Promise<string> {
@@ -77,6 +78,7 @@ function DataSourceSelect({
   onChange,
   emptyLabel,
   id,
+  except,
 }: {
   wsId: string;
   open: boolean;
@@ -84,13 +86,15 @@ function DataSourceSelect({
   onChange: (v: string) => void;
   emptyLabel: string;
   id: string;
+  /** Data source left out (the one in use). */
+  except?: string;
 }) {
   const sources = useQuery({
     queryKey: ['data-sources', wsId],
     queryFn: () => dataSourcesApi.list(wsId),
     enabled: open && !!wsId,
   });
-  const csvs = (sources.data ?? []).filter((d) => d.kind === 'csv_upload');
+  const csvs = (sources.data ?? []).filter((d) => d.kind === 'csv_upload' && d.id !== except);
   return (
     <Select
       id={id}
@@ -109,11 +113,19 @@ export function DuplicateDialog({
   wsId,
   projectId,
   onClose,
+  otherDataset = false,
+  unsaved = false,
+  onCreated,
 }: {
   spec: PipelineSpecRead | null;
   wsId: string;
   projectId: string;
   onClose: () => void;
+  /** The copy is made to use another dataset: one must be chosen. */
+  otherDataset?: boolean;
+  /** There are edits on screen that the copy will not have. */
+  unsaved?: boolean;
+  onCreated?: (created: PipelineSpecRead) => void;
 }) {
   const { t } = useTranslation('studio');
   const qc = useQueryClient();
@@ -132,10 +144,11 @@ export function DuplicateDialog({
         ...(target.trim() ? { target_column: target.trim() } : {}),
       });
     },
-    onSuccess: () => {
+    onSuccess: (created) => {
       qc.invalidateQueries({ queryKey: ['pipeline-specs', projectId] });
       qc.invalidateQueries({ queryKey: ['experiments', projectId] });
       onClose();
+      onCreated?.(created);
     },
   });
   const { reset } = dup;
@@ -151,14 +164,19 @@ export function DuplicateDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title={t('management.duplicateTitle')}
-      description={t('management.duplicateBody')}
+      title={otherDataset ? t('dataStage.change') : t('management.duplicateTitle')}
+      description={
+        otherDataset && spec
+          ? t('dataStage.changeBody', { version: spec.version })
+          : t('management.duplicateBody')
+      }
       footer={
         <DialogFooter
           onClose={onClose}
           onSubmit={() => dup.mutate()}
           pending={dup.isPending}
-          label={t('management.duplicateSubmit')}
+          disabled={otherDataset && !dataSourceId}
+          label={otherDataset ? t('dataStage.changeSubmit') : t('management.duplicateSubmit')}
           pendingLabel={t('management.duplicateSubmitting')}
         />
       }
@@ -172,7 +190,7 @@ export function DuplicateDialog({
             id="dup-name"
             className="input"
             value={name}
-            maxLength={128}
+            maxLength={100}
             onChange={(e) => setName(e.target.value)}
             placeholder={spec ? t('management.copyName', { name: spec.name }) : ''}
           />
@@ -187,9 +205,15 @@ export function DuplicateDialog({
             open={open}
             value={dataSourceId}
             onChange={setDataSourceId}
-            emptyLabel={t('management.sameDataset')}
+            emptyLabel={otherDataset ? t('dataStage.chooseDataset') : t('management.sameDataset')}
+            except={otherDataset ? (spec?.data_source_id ?? undefined) : undefined}
           />
         </div>
+        {otherDataset && unsaved && (
+          <p role="note" className="text-[13px] text-warn-700 dark:text-warn-400">
+            {t('dataStage.changeUnsaved')}
+          </p>
+        )}
         <div>
           <label className="field" htmlFor="dup-target">
             {t('management.targetOptionalLabel')}
@@ -427,7 +451,7 @@ function UseTemplateDialog({
             id="use-tpl-name"
             className="input"
             value={name}
-            maxLength={128}
+            maxLength={100}
             onChange={(e) => setName(e.target.value)}
           />
         </div>
@@ -488,7 +512,9 @@ export function TemplatesGallery({
   if (!templates.data) return null;
   return (
     <section aria-label={t('management.templatesAria')} className="space-y-3">
-      <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50">{t('management.templatesTitle')}</h2>
+      <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50">
+        <WithHelp id="studio.pipelineTemplate">{t('management.templatesTitle')}</WithHelp>
+      </h2>
       {templates.data.length === 0 ? (
         <p className="rounded-xl border border-dashed border-ink-300 p-4 text-sm text-ink-500 dark:text-ink-400 dark:border-ink-700">
           {t('management.templatesEmpty')}

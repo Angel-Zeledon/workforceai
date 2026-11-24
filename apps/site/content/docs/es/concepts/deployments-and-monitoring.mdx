@@ -1,5 +1,5 @@
 ---
-sourceHash: "d3425a754390"
+sourceHash: "f6ad0f0b164c"
 title: "Despliegues y monitorización"
 description: "Endpoints, modos de acceso, versiones, monitorización, deriva y reentrenamiento en un solo modelo mental."
 status: complete
@@ -58,7 +58,7 @@ Tú eliges dónde se ejecuta un modelo. En el diálogo **Desplegar en cualquier 
 
 Los archivos de modelo ejecutan código al cargarse, así que abre solo archivos en los que confíes. Consulta [Despliega en cualquier lugar](/docs/deploy/overview/).
 
-Si un modelo se ejecuta fuera de mlflow, igualmente puedes vigilarlo. **Registrar despliegue** en la pestaña **Monitorizar** del modelo te entrega una clave de ingesta, y el SDK de monitorización envía las predicciones de vuelta para que mlflow muestre su volumen y su deriva. Consulta [Modelos externos](/docs/monitoring/external-models/).
+Si un modelo se ejecuta fuera de mlflow, igualmente puedes vigilarlo. **Registrar despliegue** en la pestaña **Monitorizar** del modelo te entrega una clave de ingesta, y una llamada HTTP simple desde tu código de servicio envía las predicciones de vuelta para que mlflow muestre su volumen y su deriva. Consulta [Modelos externos](/docs/monitoring/external-models/).
 
 ## Monitorización, deriva y reentrenamiento
 

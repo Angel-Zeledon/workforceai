@@ -1,1 +1,114 @@
-{}
+{
+  "leaderboard": {
+    "title": "Tabla de posiciones",
+    "body": "Todos los modelos que se probaron en esta ejecución, ordenados por la métrica principal. Haz clic en el título de una columna para ordenar por ella. El mejor aparece destacado arriba."
+  },
+  "bestModel": {
+    "title": "Mejor modelo",
+    "body": "El modelo con la mejor nota en la métrica principal. Es el mejor de los probados, no una garantía con datos nuevos; mira también las otras métricas."
+  },
+  "trainingTime": {
+    "title": "Tiempo de entrenamiento",
+    "body": "Cuánto tardó en entrenarse este modelo. Los más lentos cuestan más al reentrenar y pueden responder más despacio una vez desplegados."
+  },
+  "modelSize": {
+    "title": "Tamaño del modelo",
+    "body": "El espacio en disco que ocupa el modelo guardado. Los modelos grandes tardan más en cargar y usan más memoria al servirse."
+  },
+  "trialStatus": {
+    "title": "Estado del modelo",
+    "body": "Si este modelo terminó de entrenarse, sigue en curso o en espera, falló o se detuvo. Abre uno fallido para ver el motivo."
+  },
+  "pickModels": {
+    "title": "Combinar modelos",
+    "body": "Marca dos o más modelos para mezclarlos o apilarlos en un modelo nuevo. Combinar suele rendir un poco más que cualquiera por separado."
+  },
+  "blend": {
+    "title": "Mezcla (blend)",
+    "body": "El modelo nuevo promedia las respuestas de los modelos elegidos, como preguntar a varios expertos y quedarse con la respuesta común. Es simple y difícil que se sobreajuste."
+  },
+  "stack": {
+    "title": "Apilado (stack)",
+    "body": "Un segundo modelo aprende cuánta confianza darle a cada modelo elegido. Puede superar a una mezcla, pero tarda más en entrenarse y puede sobreajustarse con pocos datos."
+  },
+  "metaLearner": {
+    "title": "Metamodelo",
+    "body": "El modelo pequeño que aprende a combinar los modelos apilados. Uno simple, como un modelo lineal, suele ser la opción más segura."
+  },
+  "compare": {
+    "title": "Comparar dos modelos",
+    "body": "Pone dos modelos lado a lado: cada métrica, quién gana en cada una y por cuánto. Elige los que te cuesta decidir."
+  },
+  "winner": {
+    "title": "Ganador",
+    "body": "El modelo con el mejor valor en esa métrica. En las métricas de error gana el número más bajo; en las de puntaje, el más alto."
+  },
+  "delta": {
+    "title": "Diferencia",
+    "body": "Qué tan lejos está este modelo del otro en esa métrica. Verde significa que es mejor y rojo que es peor."
+  },
+  "vsBest": {
+    "title": "Frente al mejor modelo",
+    "body": "Este modelo contra el ganador de la ejecución, métrica por métrica, para ver qué sacrificas si lo eliges."
+  },
+  "tuning": {
+    "title": "Historial de ajuste",
+    "body": "Cada combinación de ajustes que se probó al afinar el modelo, con su nota. Úsalo para ver si afinar sirvió y si probar más ayudaría."
+  },
+  "plots": {
+    "title": "Gráficos de diagnóstico",
+    "body": "Gráficos que muestran cómo se comporta el modelo, por ejemplo dónde se equivoca. Ayudan a decidir si confiar en él, no solo qué nota sacó."
+  },
+  "validation": {
+    "title": "Validación",
+    "body": "Revisa cómo se comporta el modelo con datos con los que no entrenó, partidos de varias formas. Notas que saltan mucho indican que el resultado no es estable."
+  },
+  "fold": {
+    "title": "Pliegue (fold)",
+    "body": "Una ronda de validación: los datos se parten en partes y cada parte hace su turno como datos de prueba no vistos. Notas parecidas entre pliegues son buena señal."
+  },
+  "cohorts": {
+    "title": "Notas por grupo",
+    "body": "Las mismas métricas calculadas por separado para cada valor de una columna. Un modelo con buena nota global puede fallar con un grupo concreto."
+  },
+  "sha256": {
+    "title": "Suma de verificación (SHA-256)",
+    "body": "Una huella digital del archivo del modelo. Si el archivo cambia en lo más mínimo, la huella cambia; sirve para comprobar que dos copias son idénticas."
+  },
+  "modelCard": {
+    "title": "Ficha del modelo",
+    "body": "Un resumen de una página del modelo: con qué se entrenó, qué nota saca y cuáles son sus límites. Pensada para quien no lo construyó."
+  },
+  "promote": {
+    "title": "Promover al registro",
+    "body": "Guarda este modelo como una versión con nombre y número en el registro para poder revisarlo y desplegarlo. El modelo entrenado no cambia."
+  },
+  "promoted": {
+    "title": "Versiones promovidas",
+    "body": "Versiones del registro guardadas a partir de esta ejecución. Abre una para revisarla, pedir aprobación o desplegarla."
+  },
+  "registry": {
+    "title": "Registro de modelos",
+    "body": "El estante de modelos que tu equipo decidió conservar. Cada nombre guarda versiones numeradas, así siempre sabes cuál es el modelo exacto en uso."
+  },
+  "currentVersion": {
+    "title": "Versión actual",
+    "body": "La versión de este modelo que está en uso ahora. Las versiones anteriores siguen disponibles por si quieres volver a ellas."
+  },
+  "versions": {
+    "title": "Versiones",
+    "body": "Cada vez que promueves un modelo con este nombre se crea una versión numerada nueva. Una versión guardada nunca cambia."
+  },
+  "approvals": {
+    "title": "Aprobaciones",
+    "body": "Solicitudes que esperan a que alguien con permiso diga sí o no, por ejemplo poner en uso una versión de un modelo. Nada sale en vivo hasta que se aprueba."
+  },
+  "runLog": {
+    "title": "Registro de la ejecución",
+    "body": "Un registro paso a paso de lo que hizo el entrenamiento y cuándo. Ábrelo si una ejecución es lenta o falló y quieres ver dónde."
+  },
+  "runColumns": {
+    "title": "Ejecuciones",
+    "body": "Cada fila es una ejecución de entrenamiento. Una ejecución prueba varios modelos con tus datos y los ordena. Abre una para ver sus resultados."
+  }
+}

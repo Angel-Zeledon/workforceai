@@ -8,7 +8,7 @@ lessons:
   - "craft/ml-workflow"
 ---
 
-mlflow is a visual platform for building, deploying and monitoring machine learning models. You connect a dataset, decide how every column is prepared, choose the algorithms to train, compare the results, and publish the best model as an endpoint that other software can call. You can do all of it on screen, and everything you do on screen is also available through an API, a Python SDK and an assistant (MCP) server.
+mlflow is a visual platform for building, deploying and monitoring machine learning models. You connect a dataset, decide how every column is prepared, choose the algorithms to train, compare the results, and publish the best model as an endpoint that other software can call. You can do all of it on screen, and everything you do on screen is also available through the REST API and the MCP server for AI assistants.
 
 It is made for people who want a model that works and a record of how it was made: analysts, data scientists, engineers who need predictions in an application, and teams that need to review and govern models. You do not need to write Python to use it, and the code export is optional.
 
@@ -53,10 +53,9 @@ Pipelines are built from a set of building blocks:
 | Explore, build and review models on screen | The web app at [app.mlflow.es](https://app.mlflow.es). See the [Tour of the app](/docs/getting-started/tour/). |
 | Call a deployed model from your application | The deployment's REST endpoint. See [Deployments and monitoring](/docs/concepts/deployments-and-monitoring/). |
 | Script anything the app can do | The [REST API](/docs/api/overview/) with an [API key](/docs/api/api-keys/). |
-| Work from Python or a notebook | The [Python SDK](/docs/sdk/python/). |
 | Let an AI assistant read your projects and models | The [MCP server](/docs/mcp/server/). |
 
-The app, the API, the SDK and the MCP server all use the same account, the same workspaces and the same permissions. A key is limited to what its owner can do.
+There are three ways to use mlflow: the web app, the REST API and the MCP server. All three use the same account, the same workspaces and the same permissions. A key is limited to what its owner can do.
 
 ## Where it runs
 
