@@ -313,7 +313,7 @@ async def _run_plain(plan: Plan, req: dict[str, Any], release: Any) -> SafeJSONR
                     break
                 continue
             except Exception:  # noqa: BLE001 - an odd request or answer must still settle
-                failures.append(UpstreamFailure("bad_response", retryable=False))
+                failures.append(UpstreamFailure("bad_response"))
                 break
             cost = await settle(
                 status_="ok",

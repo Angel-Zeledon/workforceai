@@ -452,6 +452,7 @@ def _acquire_redis(client: Any, keys: list[tuple[str, int]]) -> Callable[[], Non
         except Exception:  # noqa: BLE001 - the slot expires on its own
             _log.warning("llm concurrency: could not release a redis slot", exc_info=True)
 
+    release.blocking = True  # type: ignore[attr-defined]
     return release
 
 
