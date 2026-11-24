@@ -296,6 +296,14 @@ export type TrialExportFormat =
   | 'bundle'
   | 'kit';
 
+/** Answer of `GET .../export/onnx/support`. */
+export interface OnnxSupport {
+  supported: boolean;
+  /** Error code naming the reason when not supported (`onnx_step_unsupported` ...). */
+  code: string | null;
+  params: Record<string, unknown>;
+}
+
 /** Deployment-kit targets accepted by `export/kit?target=`. */
 export type KitTarget =
   | 'docker'
@@ -447,6 +455,15 @@ export const runsApi = {
     filename: string,
   ): Promise<void> =>
     downloadBlob(trialExportPath(run_id, trial_id, format), filename),
+  /**
+   * Whether the trial can be downloaded as ONNX (cheap check, nothing is
+   * converted). When not, `code` + `params` explain why in both languages
+   * (`errors:codes.*`).
+   */
+  trialOnnxSupport: (run_id: string, trial_id: string): Promise<OnnxSupport> =>
+    api
+      .get<OnnxSupport>(`${trialExportPath(run_id, trial_id, 'onnx')}/support`)
+      .then((r) => r.data),
   /** Download a deployment kit (zip) for one platform target. */
   trialKit: (
     run_id: string,

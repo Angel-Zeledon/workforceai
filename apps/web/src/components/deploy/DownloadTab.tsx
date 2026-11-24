@@ -5,6 +5,7 @@ import { errorMessage } from '@/api/client';
 import { runsApi } from '@/api/endpoints';
 import type { TrialExportFormat } from '@/api/endpoints';
 import { Button } from '@/components/ui/Button';
+import { onnxRefusal, useOnnxSupport } from '@/hooks/useOnnxSupport';
 import { safeStem } from './deployExport.helpers';
 
 interface Format {
@@ -63,6 +64,10 @@ export function DownloadTab({
   // Formats the server refused for a trial (e.g. ONNX not convertible), with its reason.
   const [refused, setRefused] = useState<Record<string, string>>({});
   const refusedKey = (f: TrialExportFormat) => `${trialId}:${f}`;
+  // ONNX cannot represent every pipeline: ask first and say why, instead of failing on click.
+  const onnx = useOnnxSupport(runId, trialId, true);
+  const onnxReason =
+    onnx && !onnx.supported ? (onnxRefusal(onnx) ?? t('download.onnxUnavailable')) : undefined;
 
   const download = async (f: Format) => {
     setBusy(f.format);
@@ -88,7 +93,7 @@ export function DownloadTab({
       </p>
       <ul className="grid gap-2.5 sm:grid-cols-2">
         {FORMATS.map((f) => {
-          const reason = refused[refusedKey(f.format)];
+          const reason = refused[refusedKey(f.format)] ?? (f.format === 'onnx' ? onnxReason : undefined);
           return (
             <li
               key={f.format}
