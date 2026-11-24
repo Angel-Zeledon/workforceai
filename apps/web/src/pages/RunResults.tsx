@@ -572,7 +572,7 @@ export function RunLeaderboard({
                     <WithHelp id="runs.trialStatus">{t('fields.status', { ns: 'common' })}</WithHelp>
                   </th>
                   <th
-                    className={`${th} sticky right-0 border-l border-[#ececef] bg-white text-right dark:border-ink-800 dark:bg-ink-900`}
+                    className={`${th} sticky right-0 z-10 bg-white text-right shadow-[inset_1px_0_0_#ececef] dark:bg-ink-900 dark:shadow-[inset_1px_0_0_#27272a]`}
                   >
                     {t('actions.download', { ns: 'common' })}
                   </th>
@@ -664,7 +664,8 @@ export function RunLeaderboard({
                         <td className="whitespace-nowrap px-3.5 py-2">
                           <StatusCell status={trial.status} />
                         </td>
-                        <td className="sticky right-0 whitespace-nowrap border-l border-[#ececef] bg-white px-3.5 py-1.5 text-right shadow-[-8px_0_8px_-8px_rgba(9,9,11,0.12)] dark:border-ink-800 dark:bg-ink-900">
+                        {/* Borders as inset shadows: a collapsed-table border does not travel with a sticky cell. */}
+                        <td className="sticky right-0 z-10 whitespace-nowrap bg-white px-3.5 py-1.5 text-right shadow-[inset_1px_0_0_#ececef,inset_0_1px_0_#f1f1f3,-8px_0_8px_-8px_rgba(9,9,11,0.12)] dark:bg-ink-900 dark:shadow-[inset_1px_0_0_#27272a,inset_0_1px_0_#27272a,-8px_0_8px_-8px_rgba(0,0,0,0.5)]">
                           <ModelDownloadButton compact iconOnly={links.embedded} model={asDownload(trial)} />
                         </td>
                       </tr>
