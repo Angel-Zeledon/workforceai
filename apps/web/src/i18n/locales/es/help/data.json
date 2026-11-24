@@ -85,7 +85,7 @@
   },
   "notebook": {
     "title": "Notebook",
-    "body": "Un notebook de Python para este proyecto. En esta instalación se ejecuta en tu propio navegador, en un sitio aparte, así que nada se ejecuta en el servidor y un notebook no puede acceder a tu cuenta ni a la API de la aplicación. Aun así, el código de un notebook puede leer los datos que le añadas y enviarlos a internet, así que añade datos solo a notebooks que hayas escrito tú o en los que confíes. Guárdalo para conservar tu trabajo en el proyecto."
+    "body": "Un notebook de Python para este proyecto. Se ejecuta en tu navegador, así que nada corre en el servidor y no puede acceder a tu cuenta ni a la API. Su código sí puede leer los datos que añadas y enviarlos a internet: añade datos solo a notebooks tuyos o de confianza."
   },
   "lineage": {
     "title": "Linaje",
