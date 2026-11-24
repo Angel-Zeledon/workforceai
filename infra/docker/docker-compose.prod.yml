@@ -72,6 +72,11 @@ x-backend-env: &backend-env
   PYCARET_SMTP_PASSWORD: ${PYCARET_SMTP_PASSWORD:-}
   PYCARET_SMTP_FROM: ${PYCARET_SMTP_FROM:-}
   PYCARET_ALLOW_PUBLIC_SIGNUP: ${PYCARET_ALLOW_PUBLIC_SIGNUP:-false}
+  # Notebooks (OPERATIONS.md): `lite` runs them in the visitor's browser from the
+  # separate `notebooks` service below (own origin, own domain); `local` shows the
+  # "unavailable" placeholder. `docker` is for closed, self-hosted installs only.
+  PYCARET_NOTEBOOK_BACKEND: ${PYCARET_NOTEBOOK_BACKEND:-local}
+  PYCARET_NOTEBOOK_ORIGIN: ${PYCARET_NOTEBOOK_ORIGIN:-}
   PYCARET_REQUIRE_EMAIL_VERIFICATION: ${PYCARET_REQUIRE_EMAIL_VERIFICATION:-}
   # Payments and plan limits (OPERATIONS.md § Payments, § Opening public
   # sign-up). Plan limits are enforced only while a provider is configured.
@@ -294,6 +299,31 @@ services:
     restart: unless-stopped
     logging: *default-logging
 
+  # JupyterLite + Pyodide on its OWN origin (e.g. notebooks.mlflow.es). Never
+  # serve it from the app's origin: a shared notebook is untrusted code. Set
+  # PYCARET_NOTEBOOK_DOMAIN (Caddy host) and PYCARET_NOTEBOOK_ORIGIN
+  # (https://<that domain>, for the api) together with PYCARET_NOTEBOOK_BACKEND=lite.
+  notebooks:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.notebooks
+    image: pycaret-notebooks:${PYCARET_VERSION:-local}
+    environment:
+      # The one origin allowed to frame the notebooks and to message them.
+      APP_ORIGIN: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+    logging: *default-logging
+
   caddy:
     image: caddy:2-alpine
     ports:
@@ -306,6 +336,7 @@ services:
       PYCARET_APP_DOMAIN: ${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}
       PYCARET_SITE_DOMAIN: ${PYCARET_SITE_DOMAIN:-http://site.invalid}
       PYCARET_LEARN_DOMAIN: ${PYCARET_LEARN_DOMAIN:-http://learn.invalid}
+      PYCARET_NOTEBOOK_DOMAIN: ${PYCARET_NOTEBOOK_DOMAIN:-http://notebooks.invalid}
       PYCARET_ACME_EMAIL: ${PYCARET_ACME_EMAIL:-admin@example.com}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
@@ -319,6 +350,8 @@ services:
       site:
         condition: service_healthy
       learn:
+        condition: service_healthy
+      notebooks:
         condition: service_healthy
     healthcheck:
       # --resolve, not https://127.0.0.1/ — do not "simplify" this. Caddy's

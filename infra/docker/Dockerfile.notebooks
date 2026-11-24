@@ -1,0 +1,92 @@
+# notebooks.mlflow.es: JupyterLite + Pyodide, static, served on its OWN origin.
+#
+# Notebooks run entirely in the visitor's browser. A shared notebook is
+# untrusted code, so this image is deployed on a different origin than the app
+# (never a subdomain-less path of it), holds no cookies and no session, and only
+# talks to the app through the postMessage bridge in apps/web/notebook-bridge.
+#
+# Build (context = repo root):
+#   docker build -f infra/docker/Dockerfile.notebooks -t pycaret-notebooks .
+# Run (APP_ORIGIN is required: the one origin allowed to frame this site and
+# to send it messages):
+#   docker run --rm -p 8080:8080 -e APP_ORIGIN=https://app.mlflow.es pycaret-notebooks
+#
+# Everything is self-hosted: Pyodide and its packages are copied into the image
+# (pruned to NOTEBOOK_PYODIDE_PACKAGES + their dependencies), so the runtime
+# needs no CDN and the CSP can keep `connect-src 'self'`. Consequence: pip
+# installs of packages that are not in the image do not work in the notebook.
+#
+# Bump versions together: jupyterlite-pyodide-kernel X.Y expects the Pyodide
+# release it was built against (see its release notes) -> PYODIDE_VERSION.
+
+# ───────────────────────────────────────── build stage
+FROM python:3.12-slim AS builder
+
+ARG JUPYTERLITE_CORE_VERSION=0.5.1
+ARG JUPYTERLITE_PYODIDE_KERNEL_VERSION=0.5.2
+ARG PYODIDE_VERSION=0.27.2
+# Packages the notebooks need; their dependencies are added automatically.
+ARG NOTEBOOK_PYODIDE_PACKAGES="numpy pandas scikit-learn matplotlib scipy micropip packaging pyodide-http ssl openssl sqlite3 joblib threadpoolctl"
+# Fail the build when the served site grows past this (MB).
+ARG NOTEBOOK_MAX_SITE_MB=150
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates bzip2 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /lite
+RUN pip install --no-cache-dir \
+      "jupyterlite-core==${JUPYTERLITE_CORE_VERSION}" \
+      "jupyterlite-pyodide-kernel==${JUPYTERLITE_PYODIDE_KERNEL_VERSION}"
+
+# Pyodide release tarball, checked against the digest the operator pins (set
+# PYODIDE_SHA256 to the value published for the release; empty skips the check).
+ARG PYODIDE_SHA256=
+RUN curl -fsSL -o /tmp/pyodide.tar.bz2 \
+      "https://github.com/pyodide/pyodide/releases/download/${PYODIDE_VERSION}/pyodide-${PYODIDE_VERSION}.tar.bz2" \
+    && if [ -n "${PYODIDE_SHA256}" ]; then echo "${PYODIDE_SHA256}  /tmp/pyodide.tar.bz2" | sha256sum -c -; fi
+
+COPY infra/notebooks/jupyter-lite.json /lite/jupyter-lite.json
+RUN jupyter lite build \
+      --lite-dir /lite \
+      --output-dir /lite/_output \
+      --pyodide /tmp/pyodide.tar.bz2 \
+    && rm /tmp/pyodide.tar.bz2
+
+# Keep only the wanted Pyodide packages (+ dependencies) and drop everything
+# only a developer needs; then assert the Pyodide the kernel points at is local.
+COPY infra/notebooks/prune_pyodide.py /tmp/prune_pyodide.py
+RUN python /tmp/prune_pyodide.py /lite/_output/static/pyodide ${NOTEBOOK_PYODIDE_PACKAGES} \
+    && grep -q '"pyodideUrl"' /lite/_output/jupyter-lite.json \
+    && ! grep -Eq 'https?://[^"]*pyodide' /lite/_output/jupyter-lite.json
+
+# The bridge: three small ES modules, loaded by lab/index.html. config.js is
+# generated at container start from APP_ORIGIN (see nginx template).
+COPY apps/web/notebook-bridge/protocol.js apps/web/notebook-bridge/bridge.js apps/web/notebook-bridge/boot.js /lite/_output/bridge/
+COPY infra/notebooks/inject_bridge.py /tmp/inject_bridge.py
+RUN python /tmp/inject_bridge.py /lite/_output/lab/index.html
+
+RUN SIZE_MB=$(du -sm /lite/_output | cut -f1) \
+    && echo "notebook site: ${SIZE_MB} MB" \
+    && [ "${SIZE_MB}" -le "${NOTEBOOK_MAX_SITE_MB}" ] \
+    || { echo "site is larger than ${NOTEBOOK_MAX_SITE_MB} MB; trim NOTEBOOK_PYODIDE_PACKAGES"; exit 1; }
+
+# ───────────────────────────────────────── runtime stage
+FROM nginxinc/nginx-unprivileged:1.27-alpine
+
+LABEL org.opencontainers.image.title="pycaret-notebooks"
+LABEL org.opencontainers.image.description="JupyterLite + Pyodide notebooks (static, own origin)"
+LABEL org.opencontainers.image.source="https://github.com/pycaret/pycaret"
+
+USER root
+# *.template files are rendered with the container env by the base image's
+# entrypoint (/docker-entrypoint.d/20-envsubst-on-templates.sh).
+COPY infra/notebooks/nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY infra/notebooks/security-headers.inc.template /etc/nginx/templates/security-headers.inc.template
+COPY --chmod=0755 infra/notebooks/05-check-app-origin.sh /docker-entrypoint.d/05-check-app-origin.sh
+COPY --from=builder --chown=nginx:nginx /lite/_output /usr/share/nginx/html
+USER nginx
+
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
+CMD ["nginx", "-g", "daemon off;"]

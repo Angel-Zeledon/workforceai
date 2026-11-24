@@ -1,0 +1,76 @@
+"""Build helpers of the notebooks image (infra/notebooks): pruning and bridge injection."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+INFRA = Path(__file__).resolve().parents[3] / "infra"
+
+
+def _load(name: str):
+    spec = importlib.util.spec_from_file_location(name, INFRA / "notebooks" / f"{name}.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+LOCK = {
+    "packages": {
+        "numpy": {"file_name": "numpy.whl", "depends": []},
+        "pandas": {"file_name": "pandas.whl", "depends": ["numpy", "python-dateutil"]},
+        "python-dateutil": {"file_name": "dateutil.whl", "depends": ["six"]},
+        "six": {"file_name": "six.whl", "depends": []},
+        "scipy": {"file_name": "scipy.whl", "depends": ["numpy"]},
+        "bokeh": {"file_name": "bokeh.whl", "depends": ["numpy"]},
+    }
+}
+
+
+def _site(tmp_path: Path) -> Path:
+    (tmp_path / "pyodide-lock.json").write_text(json.dumps(LOCK))
+    for pkg in LOCK["packages"].values():
+        (tmp_path / pkg["file_name"]).write_bytes(b"x")
+    (tmp_path / "pyodide.d.ts").write_text("//")
+    (tmp_path / "pyodide.js.map").write_text("{}")
+    (tmp_path / "pyodide.asm.wasm").write_bytes(b"\0asm")
+    return tmp_path
+
+
+def test_prune_keeps_requested_packages_and_their_dependencies(tmp_path: Path) -> None:
+    prune = _load("prune_pyodide")
+    site = _site(tmp_path)
+    assert prune.main(["x", str(site), "Pandas"]) == 0
+    left = {p.name for p in site.iterdir()}
+    assert {"pandas.whl", "numpy.whl", "dateutil.whl", "six.whl", "pyodide.asm.wasm"} <= left
+    assert not ({"scipy.whl", "bokeh.whl", "pyodide.d.ts", "pyodide.js.map"} & left)
+    lock = json.loads((site / "pyodide-lock.json").read_text())
+    assert set(lock["packages"]) == {"numpy", "pandas", "python-dateutil", "six"}
+
+
+def test_prune_fails_on_an_unknown_package(tmp_path: Path) -> None:
+    prune = _load("prune_pyodide")
+    with pytest.raises(SystemExit, match="not in pyodide-lock"):
+        prune.main(["x", str(_site(tmp_path)), "pandsa"])
+
+
+def test_inject_adds_the_bridge_once_and_requires_a_head() -> None:
+    inject = _load("inject_bridge")
+    html = "<html><head><title>x</title></head><body></body></html>"
+    out = inject.inject(html)
+    assert out.index("/bridge/config.js") < out.index("/bridge/boot.js") < out.index("</head>")
+    assert inject.inject(out) == out
+    with pytest.raises(SystemExit):
+        inject.inject("<html><body></body></html>")
+
+
+def test_headers_template_pins_the_app_origin_and_the_connect_policy() -> None:
+    text = (INFRA / "notebooks" / "security-headers.inc.template").read_text()
+    assert "frame-ancestors ${APP_ORIGIN}" in text
+    assert "connect-src 'self' data: blob:" in text
+    assert "default-src 'none'" in text
+    assert "*" not in text.split("frame-ancestors", 1)[1].split(";")[0]

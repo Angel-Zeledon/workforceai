@@ -4,6 +4,15 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-11-23 · Browser notebooks: JupyterLite + Pyodide on a separate origin
+
+- **Decision:** notebooks run in the visitor's browser. A static image (`Dockerfile.notebooks`: `jupyterlite-core` + `jupyterlite-pyodide-kernel`, Pyodide self-hosted and pruned to numpy/pandas/scikit-learn/matplotlib) is served on its own origin. The app embeds it in a sandboxed iframe; the only channel is a postMessage bridge that checks `event.source` and `event.origin` both ways. The app, not the notebook, fetches and saves the .ipynb and fetches datasets with the user's session.
+- **Why a separate origin:** a shared notebook is untrusted code; on the app's origin it could read the session. On its own origin with no cookies it can only reach what the bridge hands it. CSP: `frame-ancestors` the app origin only, `connect-src 'self'`.
+- **Alternatives considered:** a server-side Jupyter container per user (rejected: code execution on our hosts, cost, abuse surface); JupyterLite on the app origin (rejected: session theft); Pyodide from a CDN (rejected: widens `connect-src`, availability and supply-chain exposure).
+- **Cost:** two build-time Python dependencies (pinned in the Dockerfile) and a heavy first load (Pyodide download, then browser cache). `%pip install` of packages outside the image does not work by design.
+
+---
+
 ## 2026-11-21 · MDX docs on mlflow.es and a separate static learning site with build-time KaTeX
 
 - **Decision:** product docs live in `apps/site` under `/docs` (MDX in `content/docs/<locale>/`, compiled at build time with `next-mdx-remote-client`, `remark-gfm`, `rehype-slug`, Shiki); ML theory lessons are a new static Next.js app `apps/learn` for `learning.mlflow.es`, with the same MDX kit plus `katex` (rendered to HTML at build time through `<M tex>` / `<MathBlock tex>`, so no math JavaScript ships). Both are static exports served by nginx.

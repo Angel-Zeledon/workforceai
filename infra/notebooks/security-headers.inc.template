@@ -1,0 +1,14 @@
+# Rendered by the base image's entrypoint (envsubst) into
+# /etc/nginx/conf.d/security-headers.inc and included by every location:
+# nginx drops server-level add_header lines in a location that has its own.
+#
+# This origin holds no cookies and no session; the CSP limits what hostile
+# notebook code can load or send. 'unsafe-eval' / 'wasm-unsafe-eval' are what
+# Pyodide and JupyterLab need; connect-src stays 'self', so a notebook cannot
+# post data to another host or download packages from a CDN.
+add_header Content-Security-Policy "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob:; frame-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors ${APP_ORIGIN}" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "no-referrer" always;
+add_header Cross-Origin-Opener-Policy "same-origin" always;
+add_header Cross-Origin-Resource-Policy "same-origin" always;
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), display-capture=()" always;

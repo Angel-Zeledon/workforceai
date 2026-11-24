@@ -2,6 +2,7 @@
 #
 #   {$PYCARET_SITE_DOMAIN}  → site:8080  static landing (apex, e.g. mlflow.es)
 #   {$PYCARET_LEARN_DOMAIN} → learn:8080 static lessons (e.g. learning.mlflow.es)
+#   {$PYCARET_NOTEBOOK_DOMAIN} → notebooks:8080 in-browser notebooks (e.g. notebooks.mlflow.es)
 #   {$PYCARET_APP_DOMAIN}   → web:8080   the app (e.g. app.mlflow.es)
 #
 # docker-compose.prod.yml resolves both before Caddy sees them:
@@ -31,6 +32,14 @@
 {$PYCARET_LEARN_DOMAIN:http://learn.invalid} {
 	encode zstd gzip
 	reverse_proxy learn:8080
+}
+
+# JupyterLite notebooks: a different ORIGIN from the app on purpose (a shared
+# notebook is untrusted code and must not share the app's origin or cookies).
+# Security headers (CSP frame-ancestors, ...) come from the container's nginx.
+{$PYCARET_NOTEBOOK_DOMAIN:http://notebooks.invalid} {
+	encode zstd gzip
+	reverse_proxy notebooks:8080
 }
 
 {$PYCARET_APP_DOMAIN:localhost} {

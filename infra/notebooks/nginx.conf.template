@@ -1,0 +1,59 @@
+# nginx config for the notebooks origin (JupyterLite + Pyodide, static).
+# Rendered with the container env (APP_ORIGIN) by the base image; runs as the
+# unprivileged nginx user on :8080. Headers: security-headers.inc.template.
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+    absolute_redirect off;
+
+    gzip on;
+    gzip_vary on;
+    gzip_comp_level 5;
+    gzip_min_length 256;
+    gzip_proxied any;
+    gzip_types text/plain text/css application/json application/javascript
+               text/javascript application/wasm image/svg+xml;
+
+    # Only static files: nothing here takes a body or proxies anywhere.
+    client_max_body_size 1k;
+    if ($request_method !~ ^(GET|HEAD|OPTIONS)$) {
+        return 405;
+    }
+
+    # The app origin the bridge talks to (validated at start by
+    # 05-check-app-origin.sh, so it is safe inside a JS string).
+    location = /bridge/config.js {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "no-store";
+        default_type application/javascript;
+        return 200 "globalThis.__PYCARET_APP_ORIGIN__ = '${APP_ORIGIN}';\n";
+    }
+
+    # Bridge and page shell: small, revalidated on every load.
+    location /bridge/ {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "no-cache";
+        try_files $uri =404;
+    }
+
+    # Pyodide, wheels and JupyterLab chunks: large, rarely change, cached.
+    location /static/ {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "public, max-age=86400";
+        try_files $uri =404;
+    }
+
+    location / {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "no-cache";
+        try_files $uri $uri/ $uri/index.html =404;
+    }
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+}
