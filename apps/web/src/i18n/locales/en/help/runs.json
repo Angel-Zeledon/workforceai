@@ -110,5 +110,60 @@
   "runColumns": {
     "title": "Runs",
     "body": "Each row is one training run. A run tries several models on your data and ranks them. Open one to see its results."
+  },
+  "impactCases": {
+    "title": "Cases per month",
+    "body": "How many people, orders or items the model would score in a typical month.",
+    "example": "Example: 2,000 customers a month."
+  },
+  "impactValue": {
+    "title": "Value of catching a real case",
+    "body": "What you gain each time the model finds a real case and you act on it, before the cost of acting.",
+    "example": "Example: a customer you keep is worth 300."
+  },
+  "impactActCost": {
+    "title": "Cost of acting on someone",
+    "body": "What it costs to act on one person the model flags, whether the flag was right or not.",
+    "example": "Example: a call or an offer costs 5."
+  },
+  "impactMissCost": {
+    "title": "Cost of missing a real case",
+    "body": "What you lose when a real case is never acted on. Leave 0 if a miss costs nothing beyond the value you did not gain.",
+    "example": "Example: a lost customer costs 100 in lost revenue."
+  },
+  "impactSuccess": {
+    "title": "Success rate of the action",
+    "body": "Out of the real cases you act on, the share where the action works. 100% means it always works.",
+    "example": "Example: 40% of the customers who get the offer stay."
+  },
+  "impactCurrency": {
+    "title": "Currency",
+    "body": "Only changes how amounts are written. Nothing is converted.",
+    "example": "Example: pick EUR if your amounts are in euros."
+  },
+  "impactClass": {
+    "title": "Case to catch",
+    "body": "Which answer counts as the case you want to find. The others are treated as everything else.",
+    "example": "Example: in churn data, the class meaning the customer leaves."
+  },
+  "impactOver": {
+    "title": "Cost of predicting too high",
+    "body": "What each unit above the real value costs you.",
+    "example": "Example: each unsold unit costs 2 in storage."
+  },
+  "impactUnder": {
+    "title": "Cost of predicting too low",
+    "body": "What each unit below the real value costs you.",
+    "example": "Example: each missed sale costs 8 in lost margin."
+  },
+  "impactThreshold": {
+    "title": "Decision threshold",
+    "body": "The model gives each case a probability. You act on those at or above the threshold. Higher means fewer, surer actions.",
+    "example": "Example: at 0.30 you act on anyone with a 30% chance or more."
+  },
+  "impactRange": {
+    "title": "Range",
+    "body": "The test rows are only a sample, so the real result can differ. The range covers the likely values (about 95% confidence). A small test set gives a wide range.",
+    "example": "Example: 4,000 to 9,000 means the truth is probably in between."
   }
 }
