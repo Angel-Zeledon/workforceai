@@ -353,7 +353,7 @@ export function RunLeaderboard({
                 <HelpTip id="runs.bestModel" />
               </div>
               <h2 className="mt-1 truncate text-lg font-semibold text-ink-900 dark:text-ink-50">
-                {nameOf(best)}
+                {nameOf(best, usesRecipes)}
                 {usesRecipes && <RecipeChip recipe={best.recipe} />}
               </h2>
               <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
@@ -631,13 +631,13 @@ export function RunLeaderboard({
                         </td>
                         <td className="whitespace-nowrap px-3.5 py-2 font-medium text-ink-900 dark:text-ink-50">
                           {failed ? (
-                            nameOf(trial)
+                            nameOf(trial, usesRecipes)
                           ) : (
                             <Link
                               className="hover:text-accent-600"
                               to={links.model(runId, trial.id)}
                             >
-                              {nameOf(trial)}
+                              {nameOf(trial, usesRecipes)}
                             </Link>
                           )}
                           {usesRecipes && !trial.is_baseline && <RecipeChip recipe={trial.recipe} />}

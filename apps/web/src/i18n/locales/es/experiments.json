@@ -107,6 +107,7 @@
       "legacyHint": "Este pipeline se guardó antes de las recetas, así que mantiene los pasos de la base. Prueba Automática para adaptarlos a cada algoritmo.",
       "autoDetail": {
         "scale": "base + Estandarizar",
+        "scaleCovered": "igual que la base: ya escala",
         "noScale": "base sin escalado",
         "nonNegative": "base + desplazada a no negativos",
         "same": "igual que la base"

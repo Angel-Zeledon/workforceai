@@ -1043,11 +1043,13 @@
       "step_nocols": "{{type}}",
       "auto_prepare": "Automatic preparation of dates, categories and text columns",
       "auto_scale": "Automatic: standardised {{columns}}",
+      "auto_scale_none": "Automatic: nothing to standardise, the base steps already scale the numeric columns",
       "auto_non_negative": "Automatic: shifted {{columns}} to zero or more",
       "other": "{{kind}}",
       "notesTitle": "Why Automatic did this",
       "notes": {
         "recipe_scaling_added": "Standardising was added because this algorithm is sensitive to scale.",
+        "recipe_scaling_already": "Nothing was added: the base steps already scale every numeric column.",
         "recipe_scaling_dropped": "Scaling steps were left out because this algorithm does not need them.",
         "recipe_non_negative_added": "Columns were shifted up because this algorithm only accepts values of zero or more.",
         "recipe_base_used": "The base steps were used as they are."

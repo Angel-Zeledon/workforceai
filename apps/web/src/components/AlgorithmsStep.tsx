@@ -14,9 +14,11 @@ import type {
   ModelCard,
   ModelSelection,
   ModelSelectionEntry,
+  PipelineSpecStep,
   TaskType,
   ValidationSettings as ValidationSettingsValue,
 } from '@/api/types';
+import type { DatasetColumn } from '@/api/endpoints';
 import { AlgorithmCard } from './AlgorithmCard';
 import { AlgorithmRecipe } from './AlgorithmRecipe';
 import { AlgorithmList } from './AlgorithmList';
@@ -30,6 +32,7 @@ import { resolveForecast } from './ForecastSettings.helpers';
 import {
   entryKey,
   freeRecipes,
+  baseAlreadyScales,
   recipeKey,
   recipesAvailable,
   variantsOf,
@@ -54,6 +57,10 @@ export interface AlgorithmsStepProps {
   dateCandidates?: string[];
   /** Classification / regression: columns that may hold the CV groups. */
   groupColumns?: string[];
+  /** The dataset's columns and the pipeline's steps: tell when Automatic would not need to scale. */
+  datasetColumns?: DatasetColumn[];
+  steps?: PipelineSpecStep[];
+  target?: string | null;
 }
 
 interface Draft {
@@ -75,6 +82,9 @@ export function AlgorithmsStep({
   dateColumns,
   dateCandidates,
   groupColumns,
+  datasetColumns,
+  steps,
+  target,
 }: AlgorithmsStepProps) {
   const { t } = useTranslation('experiments');
   const isForecast = task === 'time_series';
@@ -108,6 +118,7 @@ export function AlgorithmsStep({
   const err = parseTrainError(trainError);
 
   const hasRecipes = recipesAvailable(task);
+  const baseScales = hasRecipes && baseAlreadyScales(datasetColumns, target ?? null, steps);
   const variants = variantsOf(modelSelection);
 
   // New algorithms start with Automatic; saved ones keep what they had.
@@ -195,6 +206,7 @@ export function AlgorithmsStep({
                     entry={entry}
                     name={name}
                     traits={traits}
+                    baseScales={baseScales}
                     variants={variants}
                     taken={sameModel.filter((e) => e !== entry).map((e) => recipeKey(e.recipe))}
                     free={freeRecipes(entries, entry.id, variants)}

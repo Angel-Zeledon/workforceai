@@ -40,7 +40,9 @@ export function RecipeApplied({ recipe }: { recipe: TrialRecipe | null | undefin
       case 'auto_prepare':
         return tx('recipes.applied.auto_prepare');
       case 'auto_scale':
-        return tx('recipes.applied.auto_scale', { columns });
+        return columns
+          ? tx('recipes.applied.auto_scale', { columns })
+          : tx('recipes.applied.auto_scale_none');
       case 'auto_non_negative':
         return tx('recipes.applied.auto_non_negative', { columns });
       default:
@@ -49,7 +51,11 @@ export function RecipeApplied({ recipe }: { recipe: TrialRecipe | null | undefin
   };
 
   const applied = recipe.applied ?? [];
-  const notes = (recipe.notes ?? []).filter((n) => n.code !== 'recipe_base_used');
+  // Fitted facts beat the plan: the scaling stage ran but found nothing left to scale.
+  const scaledNothing = applied.some((a) => a.kind === 'auto_scale' && (a.columns ?? []).length === 0);
+  const notes = (recipe.notes ?? [])
+    .filter((n) => n.code !== 'recipe_base_used')
+    .map((n) => (n.code === 'recipe_scaling_added' && scaledNothing ? { ...n, code: 'recipe_scaling_already' } : n));
   return (
     <section
       aria-labelledby="recipe-applied-title"

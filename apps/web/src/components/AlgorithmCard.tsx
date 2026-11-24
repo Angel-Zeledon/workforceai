@@ -119,7 +119,7 @@ export function AlgorithmCard({
         >
           {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
         </button>
-        <span className="min-w-0 flex-1 basis-28 truncate">{name}</span>
+        <span className="min-w-0 flex-1 basis-28 break-words">{name}</span>
         <SegmentedControl
           aria-label={t('algorithms.card.modeAria', { name })}
           className="!p-0.5 !text-xs font-medium"

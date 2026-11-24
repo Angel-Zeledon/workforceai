@@ -3,6 +3,7 @@ import type { ModelSelection, PipelineSpecStep } from '@/api/types';
 import {
   addVariant,
   autoKind,
+  baseAlreadyScales,
   deleteVariant,
   entryKey,
   freeRecipes,
@@ -118,5 +119,48 @@ describe('recipes.helpers', () => {
     expect(runIsLeakFree([base, auto])).toBe(true);
     expect(trialRecipeKey({})).toBe('base');
     expect(trialRecipeKey({ recipe: { mode: 'custom', variant_id: 'a' } })).toBe('custom:a');
+  });
+});
+
+describe('baseAlreadyScales', () => {
+  const num = (name: string, unique = 50) => ({ name, kind: 'numeric' as const, unique });
+  const step = (type: string, columns: string[], params: Record<string, unknown> = {}) => ({
+    id: type + columns.join(''),
+    type,
+    columns,
+    params,
+    enabled: true,
+  });
+
+  it('is true only when every numeric column is scaled and nothing can add new numbers', () => {
+    const cols = [num('a'), num('b'), { name: 'y', kind: 'categorical' as const, unique: 2 }];
+    expect(baseAlreadyScales(cols, 'y', [step('standard_scaler', ['a', 'b'])])).toBe(true);
+    expect(baseAlreadyScales(cols, 'y', [step('standard_scaler', ['a'])])).toBe(false);
+    expect(baseAlreadyScales(cols, 'y', [])).toBe(false);
+    // A dropped column no longer needs scaling; a renamed one keeps its scaling.
+    expect(baseAlreadyScales(cols, 'y', [step('standard_scaler', ['a']), step('drop_columns', ['b'])])).toBe(true);
+    expect(
+      baseAlreadyScales(cols, 'y', [
+        step('standard_scaler', ['a', 'b']),
+        step('rename_columns', ['a'], { mapping: { a: 'z' } }),
+      ]),
+    ).toBe(true);
+  });
+
+  it('does not guess when something is unclear', () => {
+    const scaledAll = step('standard_scaler', ['a']);
+    // Unknown step, an un-encoded category or date, a two-valued number, no column info.
+    expect(baseAlreadyScales([num('a')], null, [scaledAll, step('date_extraction', ['d'])])).toBe(false);
+    expect(baseAlreadyScales([num('a'), { name: 'c', kind: 'categorical', unique: 4 }], null, [scaledAll])).toBe(false);
+    expect(
+      baseAlreadyScales([num('a'), { name: 'c', kind: 'categorical', unique: 4 }], null, [scaledAll, step('one_hot_encoding', ['c'])]),
+    ).toBe(true);
+    expect(baseAlreadyScales([num('a'), num('f', 2)], null, [scaledAll])).toBe(false);
+    expect(baseAlreadyScales(undefined, null, [scaledAll])).toBe(false);
+  });
+
+  it('autoKind names the covered case', () => {
+    expect(autoKind({ scale_sensitive: true } as never, true)).toBe('scaleCovered');
+    expect(autoKind({ scale_sensitive: true } as never, false)).toBe('scale');
   });
 });

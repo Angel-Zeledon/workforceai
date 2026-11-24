@@ -5,6 +5,7 @@
  * Variants live in `model_selection.recipe_variants`, so drafts, undo and
  * saving carry them with the models.
  */
+import type { DatasetColumn } from '@/api/endpoints';
 import type {
   ModelSelection,
   ModelSelectionEntry,
@@ -131,13 +132,13 @@ export function freeRecipes(
   return all.filter((r) => !used.has(recipeKey(r)));
 }
 
-export type AutoKind = 'scale' | 'noScale' | 'nonNegative' | 'same';
+export type AutoKind = 'scale' | 'scaleCovered' | 'noScale' | 'nonNegative' | 'same';
 
 /** What Automatic does for an algorithm, from its traits (the engine has the last word). */
-export function autoKind(traits: ModelTraits | undefined): AutoKind {
+export function autoKind(traits: ModelTraits | undefined, baseScales = false): AutoKind {
   if (!traits) return 'same';
   if (traits.needs_non_negative) return 'nonNegative';
-  if (traits.scale_sensitive) return 'scale';
+  if (traits.scale_sensitive) return baseScales ? 'scaleCovered' : 'scale';
   if (traits.tree_based) return 'noScale';
   return 'same';
 }
@@ -165,4 +166,77 @@ export function trialRecipeKey(t: Pick<Trial, 'recipe'>): string {
   if (!r || r.mode === 'base') return 'base';
   if (r.mode === 'custom') return `custom:${r.variant_id ?? ''}`;
   return r.mode;
+}
+
+const SCALERS = new Set([
+  'standard_scaler',
+  'minmax_scaler',
+  'robust_scaler',
+  'maxabs_scaler',
+  'power_transformer',
+  'quantile_transformer',
+]);
+/** Steps that cannot create a numeric column the automatic scaling would still have to scale. */
+const KEEPS_COLUMNS = new Set([
+  'imputation_mean',
+  'imputation_median',
+  'imputation_most_frequent',
+  'imputation_constant',
+  'drop_columns',
+  'rename_columns',
+  'one_hot_encoding',
+  ...SCALERS,
+]);
+
+/**
+ * True only when the base steps already scale every numeric column, so
+ * Automatic would add nothing. Decided from what the screen knows (column
+ * kinds and the steps); any doubt (a date, text or category column that is
+ * not one-hot encoded, a step that makes new numbers, a two-valued number)
+ * answers false: the engine has the last word and the results page says what
+ * it really did.
+ */
+export function baseAlreadyScales(
+  columns: Pick<DatasetColumn, 'name' | 'kind' | 'unique'>[] | undefined,
+  target: string | null,
+  steps: PipelineSpecStep[] | undefined,
+): boolean {
+  if (!columns || columns.length === 0 || !steps) return false;
+  const active = steps.filter((s) => s.enabled !== false);
+  if (active.some((s) => !KEEPS_COLUMNS.has(s.type))) return false;
+  const todo = new Set<string>();
+  const scaled = new Set<string>();
+  for (const c of columns) {
+    if (c.name === target) continue;
+    if (c.kind === 'numeric') {
+      if (c.unique <= 2) return false; // may or may not count as binary
+      todo.add(c.name);
+    } else if (c.kind !== 'boolean') {
+      todo.add(`#${c.name}`); // needs a one-hot step to be certain
+    }
+  }
+  const names = new Set(columns.map((c) => c.name));
+  for (const s of active) {
+    const cols = s.columns.filter((c) => names.has(c) || scaled.has(c) || todo.has(c));
+    if (SCALERS.has(s.type)) for (const c of s.columns) scaled.add(c);
+    else if (s.type === 'drop_columns') {
+      for (const c of s.columns) {
+        todo.delete(c);
+        todo.delete(`#${c}`);
+        scaled.delete(c);
+      }
+    } else if (s.type === 'one_hot_encoding') for (const c of cols) todo.delete(`#${c}`);
+    else if (s.type === 'rename_columns') {
+      const mapping = (s.params.mapping ?? {}) as Record<string, string>;
+      for (const c of s.columns) {
+        const to = mapping[c];
+        if (!to || to === c) continue;
+        if (todo.delete(c)) todo.add(to);
+        if (todo.delete(`#${c}`)) todo.add(`#${to}`);
+        if (scaled.delete(c)) scaled.add(to);
+      }
+    }
+  }
+  for (const c of todo) if (c.startsWith('#') || !scaled.has(c)) return false;
+  return true;
 }
