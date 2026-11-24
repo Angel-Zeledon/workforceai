@@ -85,7 +85,7 @@
   },
   "notebook": {
     "title": "Notebook",
-    "body": "A Python notebook for this project. In this install it runs in your own browser, on a separate site, so nothing runs on the server and a notebook from someone else cannot reach your account. Save it to keep your work in the project."
+    "body": "A Python notebook for this project. In this install it runs in your own browser, on a separate site, so nothing runs on the server and a notebook cannot reach your account or the app's API. Code in a notebook can still read data you add to it and send it to the internet, so only add data to notebooks you wrote or trust. Save it to keep your work in the project."
   },
   "lineage": {
     "title": "Lineage",

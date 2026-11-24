@@ -45,6 +45,26 @@ function setup() {
 const NB = JSON.stringify({ cells: [], nbformat: 4, metadata: {} });
 
 describe('notebook host bridge', () => {
+  it('accepts a notebook under a fresh name on every load', async () => {
+    const t = setup();
+    await t.send(t.msg('load', { path: 'notebook.ipynb', content: NB }));
+    await t.send(t.msg('load', { path: 'notebook-2.ipynb', content: NB }));
+    expect([...t.files.keys()]).toEqual(['notebook-2.ipynb']);
+    expect(t.runCommand).toHaveBeenCalledWith('docmanager:open', { path: 'notebook-2.ipynb' });
+  });
+
+  it('sizes a notebook in UTF-8 bytes', async () => {
+    const t = setup();
+    t.parent.postMessage.mockClear();
+    // 33M characters (under 64M by .length) but 66 MB of UTF-8.
+    await t.send(t.msg('load', { path: 'a.ipynb', content: 'é'.repeat(33 * 1024 * 1024) }));
+    expect(t.parent.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ ok: false, error: 'too_large' }),
+      APP,
+    );
+    expect(t.contents.save).not.toHaveBeenCalled();
+  });
+
   it('announces itself to the app origin only', () => {
     const { parent } = setup();
     expect(parent.postMessage).toHaveBeenCalledWith(

@@ -18,9 +18,12 @@ import {
   REQUESTS,
   isEnvelope,
   makeMessage,
+  utf8Length,
 } from './protocol.js';
 
-const DEFAULT_MAX_NOTEBOOK_BYTES = 10 * 1024 * 1024;
+// Generous on purpose: the app enforces the server's limit and, when a notebook
+// is over it, needs the text (and so its size) to say by how much.
+const DEFAULT_MAX_NOTEBOOK_BYTES = 64 * 1024 * 1024;
 const DEFAULT_MAX_FILE_BYTES = 25 * 1024 * 1024;
 
 /** Base64 of bytes, in chunks (spreading a large array overflows the stack). */
@@ -75,7 +78,7 @@ export function createHostBridge(opts) {
       if (typeof req.path !== 'string' || !NOTEBOOK_PATH_RE.test(req.path)) {
         return { error: 'bad_path' };
       }
-      if (typeof req.content !== 'string' || req.content.length > maxNotebook) {
+      if (typeof req.content !== 'string' || utf8Length(req.content) > maxNotebook) {
         return { error: 'too_large' };
       }
       let nb;
@@ -115,7 +118,7 @@ export function createHostBridge(opts) {
       }
       const model = await contents.get(req.path, { content: true, type: 'notebook' });
       const text = JSON.stringify(model.content);
-      if (text.length > maxNotebook) return { error: 'too_large' };
+      if (utf8Length(text) > maxNotebook) return { error: 'too_large' };
       return { content: text };
     },
 

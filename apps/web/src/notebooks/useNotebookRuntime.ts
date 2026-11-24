@@ -18,7 +18,7 @@ export function useNotebookRuntime() {
     loading: cfg.isLoading,
     lite: cfg.data?.notebook_backend === 'lite' && !!origin,
     origin,
-    maxNotebookBytes: cfg.data?.notebook_max_bytes || 10 * 1024 * 1024,
+    maxNotebookBytes: cfg.data?.notebook_max_bytes || 7 * 1024 * 1024,
     sampleMaxBytes: cfg.data?.notebook_sample_max_bytes || 20 * 1024 * 1024,
   };
 }

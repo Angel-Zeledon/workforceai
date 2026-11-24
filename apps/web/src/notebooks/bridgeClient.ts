@@ -8,7 +8,7 @@
  * the app uses it. Nothing the notebook sends is ever executed or rendered.
  */
 
-import { isEnvelope, makeMessage } from '../../notebook-bridge/protocol.js';
+import { isEnvelope, makeMessage, utf8Length } from '../../notebook-bridge/protocol.js';
 
 export type BridgeErrorCode =
   | 'timeout'
@@ -21,10 +21,13 @@ export type BridgeErrorCode =
 
 export class NotebookBridgeError extends Error {
   readonly code: BridgeErrorCode;
-  constructor(code: BridgeErrorCode) {
+  /** For `too_large`: the notebook's size in UTF-8 bytes, when known. */
+  readonly sizeBytes?: number;
+  constructor(code: BridgeErrorCode, sizeBytes?: number) {
     super(code);
     this.name = 'NotebookBridgeError';
     this.code = code;
+    this.sizeBytes = sizeBytes;
   }
 }
 
@@ -127,9 +130,9 @@ export function createBridgeClient(opts: BridgeClientOptions): BridgeClient {
     exportNotebook: async (path) => {
       const res = await request('export', { path });
       const text = res.content;
-      if (typeof text !== 'string' || text.length > opts.maxNotebookBytes) {
-        throw new NotebookBridgeError('too_large');
-      }
+      if (typeof text !== 'string') throw new NotebookBridgeError('bad_notebook');
+      const size = utf8Length(text);
+      if (size > opts.maxNotebookBytes) throw new NotebookBridgeError('too_large', size);
       let parsed: unknown;
       try {
         parsed = JSON.parse(text);

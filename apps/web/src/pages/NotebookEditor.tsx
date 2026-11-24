@@ -29,9 +29,19 @@ import {
   type BridgeClient,
 } from '@/notebooks/bridgeClient';
 import { browserCanRunNotebooks, useNotebookRuntime } from '@/notebooks/useNotebookRuntime';
+import { useAuthStore } from '@/state/auth';
 
 /** The notebook's name inside the in-browser drive (one notebook per page). */
 export const DRIVE_PATH = 'notebook.ipynb';
+/**
+ * Every later push of saved content ("Use saved version") goes to a fresh name:
+ * opening a path that is already open only focuses the old tab, and the next
+ * export would then save the stale on-screen model over what was just loaded.
+ */
+export const drivePathFor = (push: number) =>
+  push <= 1 ? DRIVE_PATH : `notebook-${push}.ipynb`;
+
+type Foreign = 'created' | 'edited' | null;
 /** Seconds between automatic saves. */
 export const AUTOSAVE_MS = 20_000;
 /** After this long without the page announcing itself, say it is slow. */
@@ -77,6 +87,7 @@ export function NotebookEditor() {
     notebookId = '',
   } = useParams<{ wsId: string; projectId: string; notebookId: string }>();
   const { canEdit } = useProjectAccess(projectId);
+  const me = useAuthStore((s) => s.user?.id ?? null);
   const runtime = useNotebookRuntime();
   const online = useOnline();
   const supported = useMemo(browserCanRunNotebooks, []);
@@ -111,6 +122,8 @@ export function NotebookEditor() {
   const shaRef = useRef<string | null>(null);
   const lastTextRef = useRef<string | null>(null);
   const busy = useRef(false);
+  const pushes = useRef(0);
+  const pathRef = useRef(DRIVE_PATH);
   const phaseRef = useRef<Phase>('frame');
   phaseRef.current = phase;
 
@@ -123,11 +136,13 @@ export function NotebookEditor() {
       const client = clientRef.current;
       if (!client) return;
       setPhase('loading');
+      const path = drivePathFor(++pushes.current);
       try {
-        await client.load(DRIVE_PATH, JSON.stringify(data.content));
+        await client.load(path, JSON.stringify(data.content));
+        pathRef.current = path;
         shaRef.current = data.sha256;
         // Baseline: what the page hands back right after loading is "unchanged".
-        lastTextRef.current = await client.exportNotebook(DRIVE_PATH).catch(() => null);
+        lastTextRef.current = await client.exportNotebook(path).catch(() => null);
         setPhase('ready');
       } catch {
         setPhase('error');
@@ -135,6 +150,7 @@ export function NotebookEditor() {
     },
     [],
   );
+  const sizeRef = useRef(0);
   const contentRef = useRef(content.data);
   contentRef.current = content.data;
 
@@ -145,6 +161,9 @@ export function NotebookEditor() {
       frame: () => iframeRef.current?.contentWindow ?? null,
       maxNotebookBytes: runtime.maxNotebookBytes,
       onReady: () => {
+        // Only the first announcement of a frame load starts a push: the page
+        // is untrusted and could repeat `ready` to wipe the drive again and again.
+        if (frameReady.current) return;
         frameReady.current = true;
         if (contentRef.current) void push(contentRef.current);
       },
@@ -183,6 +202,16 @@ export function NotebookEditor() {
     }
   }, [content.data, push]);
 
+  const tooLarge = useCallback(
+    (size: number) =>
+      t('codes.notebook_too_large', {
+        ns: 'errors',
+        size_bytes: size,
+        max_bytes: runtime.maxNotebookBytes,
+      }),
+    [runtime.maxNotebookBytes, t],
+  );
+
   /** Save what is on screen. Resolves false when it could not be saved. */
   const save = useCallback(
     async (manual: boolean, overwriteSha?: string | null): Promise<boolean> => {
@@ -192,10 +221,16 @@ export function NotebookEditor() {
       busy.current = true;
       try {
         if (manual) setSaveState('saving');
-        const text = await client.exportNotebook(DRIVE_PATH);
+        const text = await client.exportNotebook(pathRef.current);
         if (text === lastTextRef.current && overwriteSha === undefined) {
           if (manual) setSaveState('saved');
           return true;
+        }
+        sizeRef.current = new Blob([text]).size;
+        if (sizeRef.current > runtime.maxNotebookBytes) {
+          setSaveState('error');
+          setSaveError(tooLarge(sizeRef.current));
+          return false;
         }
         const parsed = JSON.parse(text) as Record<string, unknown>;
         const res = await notebooksApi.saveContent(
@@ -209,6 +244,8 @@ export function NotebookEditor() {
           content: parsed,
           sha256: res.sha256,
           last_modified_at: res.last_modified_at,
+          created_by: contentRef.current?.created_by ?? meta.data?.created_by ?? '',
+          last_modified_by: res.last_modified_by,
         });
         shaRef.current = res.sha256;
         lastTextRef.current = text;
@@ -224,6 +261,13 @@ export function NotebookEditor() {
           const sha = apiErr.params.current_sha256;
           setConflictSha(typeof sha === 'string' ? sha : null);
           setSaveState('conflict');
+        } else if (apiErr.status === 413 && !apiErr.code) {
+          // The proxy refused the body before the API could answer with a code.
+          setSaveState('error');
+          setSaveError(tooLarge(sizeRef.current));
+        } else if (err instanceof NotebookBridgeError && err.code === 'too_large' && err.sizeBytes) {
+          setSaveState('error');
+          setSaveError(tooLarge(err.sizeBytes));
         } else {
           setSaveState('error');
           setSaveError(
@@ -235,7 +279,7 @@ export function NotebookEditor() {
         busy.current = false;
       }
     },
-    [canEdit, notebookId, projectId, qc, saveState, t],
+    [canEdit, meta.data?.created_by, notebookId, projectId, qc, runtime.maxNotebookBytes, saveState, t, tooLarge],
   );
 
   useEffect(() => {
@@ -252,7 +296,7 @@ export function NotebookEditor() {
   const download = async () => {
     setActionError(null);
     try {
-      const text = await clientRef.current!.exportNotebook(DRIVE_PATH);
+      const text = await clientRef.current!.exportNotebook(pathRef.current);
       const url = URL.createObjectURL(new Blob([text], { type: 'application/x-ipynb+json' }));
       const a = document.createElement('a');
       a.href = url;
@@ -268,6 +312,7 @@ export function NotebookEditor() {
     setActionError(null);
     try {
       const fresh = await notebooksApi.content(notebookId);
+      qc.setQueryData(contentKey(notebookId), fresh);
       setConflictSha(null);
       setSaveState('idle');
       await push(fresh);
@@ -279,6 +324,18 @@ export function NotebookEditor() {
   const reloadFrame = () => {
     setFrameKey((k) => k + 1);
   };
+
+  // Code written by somebody else can read whatever data is added to the notebook.
+  const createdBy = content.data?.created_by ?? meta.data?.created_by;
+  const editedBy = content.data?.last_modified_by ?? meta.data?.last_modified_by ?? null;
+  const foreign: Foreign =
+    !createdBy && !editedBy
+      ? null
+      : createdBy && createdBy !== me
+        ? 'created'
+        : editedBy && editedBy !== me
+          ? 'edited'
+          : null;
 
   const title = meta.data?.name ?? t('notebooks.title');
   const loadError = meta.isError ? meta.error : content.isError ? content.error : null;
@@ -405,7 +462,7 @@ export function NotebookEditor() {
             src={`${origin}/lab/index.html?reset`}
             title={t('notebooks.lite.iframeTitle')}
             className="h-[75vh] w-full rounded-lg border border-ink-200 dark:border-ink-800"
-            sandbox="allow-scripts allow-same-origin allow-downloads allow-modals allow-popups"
+            sandbox="allow-scripts allow-same-origin allow-downloads"
             referrerPolicy="no-referrer"
             allow=""
           />
@@ -424,6 +481,7 @@ export function NotebookEditor() {
         onClose={() => setDataOpen(false)}
         workspaceId={wsId}
         client={clientRef}
+        foreign={foreign}
       />
     </div>
   );
@@ -469,11 +527,14 @@ function AddDataDialog({
   onClose,
   workspaceId,
   client,
+  foreign,
 }: {
   open: boolean;
   onClose: () => void;
   workspaceId: string;
   client: { current: BridgeClient | null };
+  /** The notebook was created / last edited by somebody else. */
+  foreign: Foreign;
 }) {
   const { t } = useTranslation('workspaces');
   const sources = useQuery({
@@ -482,6 +543,7 @@ function AddDataDialog({
     enabled: open && !!workspaceId,
   });
   const [selected, setSelected] = useState('');
+  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ file: string; rows: number; truncated: boolean } | null>(null);
@@ -489,6 +551,7 @@ function AddDataDialog({
   const add = async () => {
     const ds = sources.data?.find((d) => d.id === selected);
     if (!ds || !client.current) return;
+    setConfirming(false);
     setBusy(true);
     setError(null);
     setDone(null);
@@ -504,23 +567,51 @@ function AddDataDialog({
     }
   };
 
+  const close = () => {
+    setConfirming(false);
+    onClose();
+  };
+
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={close}
       title={t('notebooks.lite.addData')}
       size="sm"
       footer={
-        <div className="flex justify-end gap-2">
-          <Button onClick={onClose}>{t('notebooks.lite.close')}</Button>
-          <Button variant="primary" disabled={!selected || busy} onClick={() => void add()}>
-            {busy ? t('notebooks.lite.adding') : t('notebooks.lite.add')}
-          </Button>
-        </div>
+        confirming ? (
+          <div className="flex justify-end gap-2">
+            <Button onClick={() => setConfirming(false)}>{t('notebooks.lite.goBack')}</Button>
+            <Button variant="primary" onClick={() => void add()}>
+              {t('notebooks.lite.addAnyway')}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex justify-end gap-2">
+            <Button onClick={close}>{t('notebooks.lite.close')}</Button>
+            <Button
+              variant="primary"
+              disabled={!selected || busy}
+              onClick={() => (foreign ? setConfirming(true) : void add())}
+            >
+              {busy ? t('notebooks.lite.adding') : t('notebooks.lite.add')}
+            </Button>
+          </div>
+        )
       }
     >
       <div className="space-y-3">
         <p className="text-sm text-ink-600 dark:text-ink-300">{t('notebooks.lite.addDataBody')}</p>
+        {confirming && foreign && (
+          <p
+            role="alert"
+            className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"
+          >
+            {foreign === 'created'
+              ? t('notebooks.lite.foreignCreated')
+              : t('notebooks.lite.foreignEdited')}
+          </p>
+        )}
         {sources.isError && (
           <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
             {errorMessage(sources.error)}
@@ -536,6 +627,7 @@ function AddDataDialog({
             value={selected}
             onChange={(e) => {
               setSelected(e.target.value);
+              setConfirming(false);
               setDone(null);
             }}
           >

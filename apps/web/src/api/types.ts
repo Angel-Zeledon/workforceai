@@ -536,6 +536,8 @@ export interface Notebook {
   tags: string[];
   created_at: string | null;
   created_by: string;
+  /** Who saved the stored bytes last; null before the first save. */
+  last_modified_by: string | null;
 }
 
 /** `GET /notebooks/{id}/content`: the ipynb plus the digest to send back on save. */
@@ -544,6 +546,8 @@ export interface NotebookContent {
   content: Record<string, unknown>;
   sha256: string | null;
   last_modified_at: string | null;
+  created_by: string;
+  last_modified_by: string | null;
 }
 
 export interface NotebookSaved {
@@ -551,6 +555,7 @@ export interface NotebookSaved {
   size_bytes: number;
   sha256: string;
   last_modified_at: string;
+  last_modified_by: string;
 }
 
 /** CSV bytes handed to a browser notebook by "Add data". */

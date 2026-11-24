@@ -23,6 +23,16 @@ export const NOTEBOOK_PATH_RE = /^[A-Za-z0-9_][A-Za-z0-9_. -]{0,99}\.ipynb$/;
 export const FILE_NAME_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/;
 
 /**
+ * Size of a string in UTF-8 bytes: the unit the server counts a notebook in
+ * (`.length` counts UTF-16 units and undercounts non-ASCII text up to 3x).
+ * @param {string} text
+ * @returns {number}
+ */
+export function utf8Length(text) {
+  return new TextEncoder().encode(text).length;
+}
+
+/**
  * True for a well-formed envelope of this protocol and version.
  * @param {unknown} data
  * @returns {boolean}

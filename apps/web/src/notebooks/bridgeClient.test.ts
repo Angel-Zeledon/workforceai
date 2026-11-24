@@ -85,13 +85,21 @@ describe('bridge client', () => {
       ['not json', 'bad_notebook'],
       ['{"cells":1,"nbformat":4}', 'bad_notebook'],
       ['{"cells":[]}', 'bad_notebook'],
-      [42, 'too_large'],
+      [42, 'bad_notebook'],
       ['x'.repeat(1001), 'too_large'],
     ] as const) {
       const p = t.client.exportNotebook('a.ipynb');
       t.deliver(t.result({ id: t.lastId(), ok: true, content }));
       await expect(p).rejects.toMatchObject({ code });
     }
+  });
+
+  it('counts the size in UTF-8 bytes, not UTF-16 units', async () => {
+    const t = setup();
+    // 600 characters, 1200 bytes: under the 1000 limit by .length, over it by bytes.
+    const p = t.client.exportNotebook('a.ipynb');
+    t.deliver(t.result({ id: t.lastId(), ok: true, content: 'é'.repeat(600) }));
+    await expect(p).rejects.toMatchObject({ code: 'too_large', sizeBytes: 1200 });
   });
 
   it('reports ready from the page, and only from the right sender', () => {

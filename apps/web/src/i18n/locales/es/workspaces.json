@@ -241,7 +241,7 @@
     "lite": {
       "subtitle": "Notebooks de Python que se ejecutan en tu navegador.",
       "kernelName": "Python (navegador)",
-      "privacyNote": "Se ejecuta en tu navegador; nada se ejecuta en nuestros servidores. El código de un notebook no es de confianza y no puede acceder a tu cuenta.",
+      "privacyNote": "Se ejecuta en tu navegador; nada se ejecuta en nuestros servidores. El código de un notebook no puede acceder a tu cuenta ni a la API de la aplicación. Sí puede leer los datos que añadas al notebook y enviarlos a internet, así que añade datos solo a notebooks que hayas escrito tú o en los que confíes.",
       "viewerNote": "Tienes acceso de solo lectura: puedes abrir y ejecutar notebooks, pero tus cambios no se guardan.",
       "template": "Empezar desde",
       "templates": {
@@ -269,7 +269,11 @@
       "close": "Cerrar",
       "add": "Añadir",
       "adding": "Añadiendo…",
-      "addDataBody": "Elige un dataset para copiarlo a este notebook. Solo el dataset que elijas llega a tu navegador, como archivo CSV; el notebook no puede acceder a nada más.",
+      "addDataBody": "Elige un dataset para copiarlo a este notebook como archivo CSV. Solo se copia ese dataset, pero el código del notebook puede leerlo y enviarlo a internet.",
+      "foreignCreated": "Este notebook lo creó otra persona de este espacio de trabajo. Su código puede leer los datos que añadas y sacarlos de tu navegador. Añade los datos solo si confías en el notebook.",
+      "foreignEdited": "Este notebook lo editó por última vez otra persona de este espacio de trabajo. Su código puede leer los datos que añadas y sacarlos de tu navegador. Añade los datos solo si confías en el notebook.",
+      "addAnyway": "Añadir de todos modos",
+      "goBack": "Volver",
       "dataset": "Dataset",
       "pickDataset": "Elige un dataset",
       "noDatasets": "Este espacio de trabajo aún no tiene datasets.",

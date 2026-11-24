@@ -241,7 +241,7 @@
     "lite": {
       "subtitle": "Python notebooks that run in your browser.",
       "kernelName": "Python (browser)",
-      "privacyNote": "Runs in your browser; nothing runs on our servers. Notebook code is untrusted and cannot reach your account.",
+      "privacyNote": "Runs in your browser; nothing runs on our servers. Code in a notebook cannot reach your account or the app's API. It can, however, read any data you add to the notebook and send it to the internet, so only add data to notebooks you wrote or trust.",
       "viewerNote": "You have view-only access: you can open and run notebooks, but your changes are not saved.",
       "template": "Start from",
       "templates": {
@@ -269,7 +269,11 @@
       "close": "Close",
       "add": "Add",
       "adding": "Adding…",
-      "addDataBody": "Pick a dataset to copy into this notebook. Only the dataset you choose is sent to your browser, as a CSV file; the notebook cannot reach anything else.",
+      "addDataBody": "Pick a dataset to copy into this notebook as a CSV file. Only that dataset is copied, but code in the notebook can read it and send it to the internet.",
+      "foreignCreated": "This notebook was created by someone else in this workspace. Its code can read the data you add and send it out of your browser. Add the data only if you trust the notebook.",
+      "foreignEdited": "This notebook was last edited by someone else in this workspace. Its code can read the data you add and send it out of your browser. Add the data only if you trust the notebook.",
+      "addAnyway": "Add anyway",
+      "goBack": "Go back",
       "dataset": "Dataset",
       "pickDataset": "Choose a dataset",
       "noDatasets": "This workspace has no datasets yet.",
