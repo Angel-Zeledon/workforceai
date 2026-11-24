@@ -67,7 +67,7 @@ from pycaret_server.db import (
     User,
     get_db,
 )
-from pycaret_server.errors import ApiError
+from pycaret_server.errors import ApiError, from_exception
 from pycaret_server.model_names import clean_model_name
 from pycaret_server.retraining import pick_primary_metric
 from pycaret_server.runs.broker import event_broker
@@ -989,6 +989,40 @@ def _export_filename(export_format: str, safe_model_id: str) -> str:
     }[export_format]
 
 
+@router.get("/runs/{run_id}/trials/{trial_id}/export/onnx/support")
+def onnx_export_support(
+    run_id: str,
+    trial_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Whether this trial can be downloaded as ONNX, and if not, why (coded).
+
+    Cheap: it compiles the preprocessing and checks the model, without
+    converting or running anything, so the download menu can disable the
+    option with the reason instead of promising a file that answers 422.
+    """
+    from pycaret_server.errors import coded_params
+    from pycaret_server.exports import OnnxNotSupportedError, build_export_context
+
+    r, t = _trial_access(run_id, trial_id, user, db, "viewer")
+    if not t.stored_path:
+        return {"supported": False, "code": "trial_has_no_stored_pipeline_older_runs", "params": {}}
+    try:
+        ctx = build_export_context(r, t, db)
+    except FileNotFoundError:
+        return {"supported": False, "code": "trial_pipeline_file_no_longer_exists_on", "params": {}}
+    db.close()
+    from pycaret_server.exports import onnx_export
+
+    try:
+        onnx_export.support(ctx)
+    except OnnxNotSupportedError as exc:
+        code, params = coded_params(exc)
+        return {"supported": False, "code": code or "invalid_request", "params": params}
+    return {"supported": True, "code": None, "params": {}}
+
+
 @router.get("/runs/{run_id}/trials/{trial_id}/export/{export_format}")
 def export_trial(
     run_id: str,
@@ -1115,9 +1149,7 @@ def export_trial(
         try:
             content = onnx_export.render(ctx)
         except OnnxNotSupportedError as exc:
-            raise ApiError(
-                status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)
-            ) from exc
+            raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, exc) from exc
     elif export_format == "mlflow":
         from pycaret_server.exports import mlflow_export
 

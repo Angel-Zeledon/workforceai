@@ -50,6 +50,8 @@ class ExportContext:
     """``[{"name": ..., "dtype": ...}, ...]`` for the feature columns."""
     sample_row: dict[str, Any] = field(default_factory=dict)
     """One real feature row from the holdout dataset, JSON-safe."""
+    frame: Any = None
+    """Up to ``FRAME_ROWS`` real feature rows (a DataFrame) the ONNX export checks itself against."""
 
 
 def uri_to_local_path(uri: str) -> str:
@@ -90,8 +92,12 @@ def load_pipeline(stored_path: str) -> Any:
     return joblib.load(uri_to_local_path(stored_path))
 
 
-def _input_schema(run: Run, db: Session) -> tuple[list[dict[str, str]], dict[str, Any]]:
-    """Resolve ``(columns, sample_row)`` for the run's feature schema.
+#: Rows kept on the context for the ONNX self-check.
+FRAME_ROWS = 400
+
+
+def _input_schema(run: Run, db: Session) -> tuple[list[dict[str, str]], dict[str, Any], Any]:
+    """Resolve ``(columns, sample_row, frame)`` for the run's feature schema.
 
     Mirrors ``pycaret_server.api.runs._input_schema_for_run`` closely enough
     to serve the same purpose (prefilling a working example), without
@@ -102,7 +108,7 @@ def _input_schema(run: Run, db: Session) -> tuple[list[dict[str, str]], dict[str
     snap = run.snapshot or {}
     df = load_run_frame(run, db)
     if df is None:
-        return [], {}
+        return [], {}, None
     target = snap.get("target")
     if not target and snap.get("sklearn_dataset"):
         try:
@@ -121,7 +127,7 @@ def _input_schema(run: Run, db: Session) -> tuple[list[dict[str, str]], dict[str
         if len(s) > 0:
             v = s.dropna().iloc[0] if s.dropna().shape[0] else s.iloc[0]
             sample_row[str(col)] = _jsonable(v)
-    return columns, sample_row
+    return columns, sample_row, feature_df.head(FRAME_ROWS).reset_index(drop=True)
 
 
 def _jsonable(v: Any) -> Any:
@@ -153,7 +159,7 @@ def build_export_context(run: Run, trial: Trial, db: Session) -> ExportContext:
         except Exception:  # noqa: BLE001
             pass
 
-    columns, sample_row = _input_schema(run, db)
+    columns, sample_row, frame = _input_schema(run, db)
 
     return ExportContext(
         run_id=run.id,
@@ -166,4 +172,5 @@ def build_export_context(run: Run, trial: Trial, db: Session) -> ExportContext:
         pipeline=load_pipeline(trial.stored_path),
         columns=columns,
         sample_row=sample_row,
+        frame=frame,
     )
