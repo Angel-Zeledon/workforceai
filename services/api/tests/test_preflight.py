@@ -86,7 +86,7 @@ def test_folds_reduced_for_a_small_class_with_note():
 def test_folds_reduced_for_few_rows():
     pre = preflight_supervised(_frame(12), "y", "regression", {"fold": 10})
     assert pre.setup_params["fold"] == 8
-    assert pre.notes[0]["code"] == "preflight_folds_reduced_rows"
+    assert "preflight_folds_reduced_rows" in [n["code"] for n in pre.notes]
 
 
 def test_group_folds_and_other_tasks_skip_fold_logic():
@@ -95,8 +95,9 @@ def test_group_folds_and_other_tasks_skip_fold_logic():
         _frame(60, y), "y", "classification", {"fold": 10, "fold_strategy": "groupkfold"}
     )
     assert pre.setup_params["fold"] == 10
-    df = _frame(5)
+    df = _frame(12)
     assert preflight_supervised(df, "y", "clustering", {}).df is df
+    assert preflight_supervised(_frame(5), "y", "time_series", {}).notes == []
 
 
 def test_metrics_empty_and_all_nan_fail_coded():
@@ -142,3 +143,46 @@ def test_runtime_step_errors_are_coded():
     assert coded_params(e)[0] == "step_variance_removed_all"
     other = ValueError("boom")
     assert coded_step_failure(other) is other
+
+
+NOTE_FILES = (
+    "preflight",
+    "result_checks",
+    "run_preflight",
+    "suitability",
+    "time_series",
+    "ts_preflight",
+)
+
+
+def test_every_note_and_warning_has_an_english_and_spanish_text():
+    """Codes sent as notes / preflight warnings, with the params their text uses."""
+    import ast
+    import json
+    import re
+    from pathlib import Path
+
+    import pycaret_server
+
+    root = Path(pycaret_server.__file__).parent / "runs"
+    sent: dict[str, set[str]] = {"cv_folds_failed": {"failed", "total", "reason"}}
+    sent["model_settings_impossible"] = {"reason"}
+    for name in NOTE_FILES:
+        for node in ast.walk(ast.parse((root / f"{name}.py").read_text(encoding="utf8"))):
+            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)):
+                continue
+            if node.func.id not in ("_note", "_warn", "warn", "_found") or not node.args:
+                continue
+            code = node.args[0]
+            if isinstance(code, ast.Constant):
+                kw = {k.arg for k in node.keywords if k.arg and k.arg != "fixes"}
+                sent.setdefault(code.value, set()).update(kw)
+    assert len(sent) > 60
+    locales = Path(__file__).resolve().parents[3] / "apps" / "web" / "src" / "i18n" / "locales"
+    for lang in ("en", "es"):
+        notes = json.loads((locales / lang / "errors.json").read_text(encoding="utf8"))["notes"]
+        assert not sorted(set(sent) - set(notes)), lang
+        assert not sorted(set(notes) - set(sent)), f"{lang}: notes nothing sends"
+        for code, params in sent.items():
+            used = set(re.findall(r"\{\{(\w+)\}\}", notes[code]))
+            assert used <= params, (lang, code, used - params)

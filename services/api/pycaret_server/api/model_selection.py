@@ -13,6 +13,7 @@ from typing import Any
 
 from pycaret.api.cards import ParameterCard, ParameterKind
 from pycaret.api.catalogue import model_card, tuning_space
+from pycaret.api.param_checks import allowed_values
 from pycaret.core.tasks import TaskType
 
 from pycaret_server.api.cv_settings import validate_validation_block
@@ -40,7 +41,13 @@ _MODES = ("auto", "manual")
 
 # Forecast settings of a time-series selection (``selection["forecast"]``).
 # Mirrored by ``apps/web/src/components/ForecastSettings.helpers.ts``.
-FORECAST_KEYS = ("fh", "fold", "fold_strategy", "date_column")
+FORECAST_KEYS = ("fh", "fold", "fold_strategy", "date_column", "duplicates", "bad_dates")
+#: What to do with rows that share a date / have no readable one (the user's
+#: choice; without it such data is refused). Reserved setup-param keys.
+DUPLICATES_SETUP_KEY = "_duplicates"
+BAD_DATES_SETUP_KEY = "_bad_dates"
+DUPLICATE_CHOICES = ("mean", "sum", "last")
+BAD_DATE_CHOICES = ("drop",)
 #: Reserved setup-param key carrying the explicit date column to the worker
 #: (not a ``TimeSeriesExperiment`` argument; the worker pops it).
 DATE_COLUMN_SETUP_KEY = "_date_column"
@@ -120,6 +127,10 @@ def _check_value(model_id: str, card: ParameterCard, value: Any) -> None:
             param=card.name,
             value=value,
         )
+
+
+def _is_default(card: ParameterCard, value: Any) -> bool:
+    return _same_value(value, card.default) and type(value) is type(card.default)
 
 
 def _int_in(value: Any, low: int, high: int) -> bool:
@@ -321,6 +332,18 @@ def _validate_forecast(task: str, forecast: Any) -> None:
             f"fold_strategy must be one of {list(FOLD_STRATEGIES)}",
             fold_strategies=list(FOLD_STRATEGIES),
         )
+    if forecast.get("duplicates") not in (None, *DUPLICATE_CHOICES):
+        raise _unprocessable(
+            "forecast_duplicates_invalid",
+            f"duplicates must be one of {list(DUPLICATE_CHOICES)}",
+            choices=list(DUPLICATE_CHOICES),
+        )
+    if forecast.get("bad_dates") not in (None, *BAD_DATE_CHOICES):
+        raise _unprocessable(
+            "forecast_bad_dates_invalid",
+            f"bad_dates must be one of {list(BAD_DATE_CHOICES)}",
+            choices=list(BAD_DATE_CHOICES),
+        )
     date_column = forecast.get("date_column")
     if date_column is not None and (not isinstance(date_column, str) or not date_column.strip()):
         raise _unprocessable(
@@ -348,7 +371,21 @@ def forecast_setup_params(task: str, selection: dict[str, Any] | None) -> dict[s
     }
     if forecast.get("date_column"):
         out[DATE_COLUMN_SETUP_KEY] = forecast["date_column"]
+    if forecast.get("duplicates"):
+        out[DUPLICATES_SETUP_KEY] = forecast["duplicates"]
+    if forecast.get("bad_dates"):
+        out[BAD_DATES_SETUP_KEY] = forecast["bad_dates"]
     return out
+
+
+def time_series_choices(setup: dict[str, Any] | None) -> dict[str, Any]:
+    """The data choices in ``setup`` as ``prepare_time_series_frame`` arguments."""
+    setup = setup or {}
+    return {
+        "date_column": setup.get(DATE_COLUMN_SETUP_KEY),
+        "duplicates": setup.get(DUPLICATES_SETUP_KEY),
+        "bad_dates": setup.get(BAD_DATES_SETUP_KEY),
+    }
 
 
 def min_rows_for_forecast(setup: dict[str, Any]) -> int:
@@ -437,6 +474,17 @@ def validate_model_selection(task: str, selection: dict[str, Any] | None) -> Non
                         name=name,
                     )
                 _check_value(model_id, param, value)
+                allowed = allowed_values(task_type, model_id, name, value)
+                if allowed is not None and not _is_default(param, value):
+                    raise _unprocessable(
+                        "param_out_of_range",
+                        f"model {model_id!r} parameter {name!r}: {value!r} is outside what it "
+                        f"accepts ({allowed})",
+                        model_id=model_id,
+                        param=name,
+                        value=value,
+                        allowed=allowed,
+                    )
         if entry.get("tuning") is not None:
             fixed = set(params) if mode == "manual" else set()
             _validate_tuning(task_type, model_id, entry["tuning"], fixed)

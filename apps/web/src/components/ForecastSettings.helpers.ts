@@ -7,8 +7,9 @@ export const DEFAULT_FOLD_STRATEGY: FoldStrategy = 'expanding';
 export const FH_RANGE = { min: 1, max: 500 } as const;
 export const FORECAST_FOLDS_RANGE = { min: 2, max: 10 } as const;
 
-export type ResolvedForecast = Required<Omit<ForecastSettings, 'date_column'>> &
-  Pick<ForecastSettings, 'date_column'>;
+type OptionalForecast = 'date_column' | 'duplicates' | 'bad_dates';
+export type ResolvedForecast = Required<Omit<ForecastSettings, OptionalForecast>> &
+  Pick<ForecastSettings, OptionalForecast>;
 
 /** Stored settings with the server defaults filled in (`date_column` stays optional). */
 export function resolveForecast(f: ForecastSettings | undefined): ResolvedForecast {
@@ -17,6 +18,8 @@ export function resolveForecast(f: ForecastSettings | undefined): ResolvedForeca
     fold: f?.fold ?? DEFAULT_FORECAST_FOLDS,
     fold_strategy: f?.fold_strategy ?? DEFAULT_FOLD_STRATEGY,
     ...(f?.date_column ? { date_column: f.date_column } : {}),
+    ...(f?.duplicates ? { duplicates: f.duplicates } : {}),
+    ...(f?.bad_dates ? { bad_dates: f.bad_dates } : {}),
   };
 }
 

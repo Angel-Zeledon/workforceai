@@ -52,6 +52,9 @@ class TransformStep(ABC):
     description: ClassVar[str] = ""
     applicable_dtypes: ClassVar[list[str]] = ["any"]
     changes_columns: ClassVar[bool] = False
+    #: Learns from the target, so it cannot run where there is none
+    #: (clustering, anomaly detection).
+    requires_target: ClassVar[bool] = False
     #: Name of the optional ``pycaret[<extra>]`` this step needs, or ``None``.
     requires_extra: ClassVar[str | None] = None
 

@@ -44,6 +44,7 @@ CODED_RAISES = {
     "EnsembleRequestError": 0,
     "StepValidationError": 1,
     "PredictSchemaError": 0,
+    "ModelFailure": 0,
     "BatchError": 0,
     "QueryRejectedError": 0,
 }

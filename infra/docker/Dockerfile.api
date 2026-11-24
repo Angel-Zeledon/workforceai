@@ -60,6 +60,14 @@ RUN uv sync \
     --frozen \
     --no-install-workspace
 
+# The model libraries the product offers: gradient boosting, anomaly detection,
+# forecasting, SHAP and Optuna, plus nbformat (notebook export) and ONNX export.
+# Without them those tasks are missing or fail. Deliberately NOT the server's
+# own `notebook` extra: it adds jupyter-client, a kernel launcher the hosted
+# API must not carry. Same lock file, nothing re-resolved.
+RUN uv sync --inexact --package pycaret --extra boosting --extra anomaly --extra timeseries --extra interpret --extra tuning --extra notebook --no-dev --no-default-groups --frozen --no-install-workspace
+RUN uv sync --inexact --package pycaret-server --extra prod --extra export --extra parquet --extra excel --no-dev --no-default-groups --frozen --no-install-workspace
+
 ############################################################
 # Stage 2 — runtime
 ############################################################
@@ -68,6 +76,11 @@ FROM python:3.13-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/app/.venv/bin:${PATH}"
+
+# LightGBM and XGBoost need the OpenMP runtime, which the slim image lacks.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends libgomp1 && \
+    rm -rf /var/lib/apt/lists/*
 
 # Non-root runtime user
 RUN useradd --create-home --uid 10001 pycaret
@@ -101,6 +114,9 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.11.7,source=/uv,target=/usr/local/bin/uv
     /app/.venv/bin/python -c "import mlflow_es_mcp.http_app, mlflow_es; \
         assert mlflow_es.__file__.startswith('/app/packages/'), mlflow_es.__file__" && \
     mkdir -p /data/artifacts && chown -R pycaret:pycaret /data
+
+# Fail the build when a task the product offers would be missing its models.
+RUN /app/.venv/bin/python /app/services/api/scripts/check_image_models.py
 
 ENV PYCARET_DATABASE_URL=sqlite:////data/pycaret.db \
     PYCARET_ARTIFACT_DIR=/data/artifacts

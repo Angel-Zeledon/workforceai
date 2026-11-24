@@ -38,6 +38,8 @@ from pycaret_server.api.project_access import (
 )
 from pycaret_server.api.runs import _serialise_run
 from pycaret_server.api.schemas import (
+    PipelinePreflightRequest,
+    PipelinePreflightResponse,
     PipelineSpecCloneRequest,
     PipelineSpecCreate,
     PipelineSpecExecuteRequest,
@@ -56,6 +58,8 @@ from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Dataset, DataSource, Experiment, PipelineSpec, Project, get_db
 from pycaret_server.errors import ApiError, coded_params, from_exception
 from pycaret_server.runs.dispatch import dispatch_run
+from pycaret_server.runs.run_preflight import Issue, refuse_blocking, run_preflight, suitability
+from pycaret_server.runs.step_failures import coded_step_failure
 
 router = APIRouter(tags=["pipeline-specs"])
 
@@ -903,10 +907,15 @@ def preview_pipeline_step(
     target = exp.target or None
     is_forecast = exp.task == TaskType.TIME_SERIES.value
 
-    def invalid(step_id: str, message: str) -> PipelineStepPreviewResponse:
+    def invalid(
+        step_id: str, message: str, exc: BaseException | None = None
+    ) -> PipelineStepPreviewResponse:
+        code, params = coded_params(exc) if exc is not None else (None, None)
         return PipelineStepPreviewResponse(
             status="invalid",
-            error=PipelineSpecValidationError(step_id=step_id, message=message),
+            error=PipelineSpecValidationError(
+                step_id=step_id, message=message, code=code, params=params
+            ),
         )
 
     data_source_id = _data_source_ids(db, [spec]).get(spec.dataset_id or "")
@@ -964,9 +973,11 @@ def preview_pipeline_step(
             compile_pipeline_spec(chain, initial).fit(frame, y), frame, chain, candidate
         )
     except StepValidationError as e:
-        return invalid(e.step_id, e.message)
+        return invalid(e.step_id, e.message, e)
     except Exception as e:  # noqa: BLE001 - any fit failure is the answer, not a 500
-        return invalid(str(candidate.get("id")), f"{type(e).__name__}: {e}"[:500])
+        return invalid(
+            str(candidate.get("id")), f"{type(e).__name__}: {e}"[:500], coded_step_failure(e)
+        )
 
     before = pd.DataFrame(before)
     after = pd.DataFrame(after)
@@ -1036,6 +1047,18 @@ def execute_pipeline_spec(
             ),
         )
         _check_time_series_data(db, spec, experiment, payload, setup_overrides)
+    df = _execute_frame(db, experiment, payload)
+    if df is not None:
+        # Anything that would fail (or mean nothing) on this data is said now,
+        # with what to change, instead of once per trial.
+        refuse_blocking(
+            df,
+            task=experiment.task,
+            target=experiment.target,
+            selection=model_selection,
+            setup_params={**(experiment.setup_params or {}), **setup_overrides},
+            steps=list(spec.steps_json or []),
+        )
     plan, model_id, plan_params = run_plan_from_selection(model_selection)
     run_payload = RunCreate(
         plan=plan,
@@ -1054,6 +1077,78 @@ def execute_pipeline_spec(
         setup_overrides=setup_overrides or None,
     )
     return _serialise_run(run, db)
+
+
+@router.post("/pipeline-specs/{spec_id}/preflight", response_model=PipelinePreflightResponse)
+def preflight_pipeline_spec(
+    spec_id: str,
+    payload: PipelinePreflightRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> PipelinePreflightResponse:
+    """What is wrong with running this pipeline, before it runs.
+
+    Reads the pipeline's dataset (or the data named in the body) and reports
+    every problem with a severity (``block``, ``model``, ``warning``), a coded
+    reason and the changes that fix it. ``steps`` / ``model_selection`` may be
+    the editor's unsaved ones. ``suitability`` lists the same per algorithm of
+    the catalogue, for the Models step. Nothing is saved or trained.
+    """
+    spec, exp, _proj = require_spec_role(db, user, spec_id, "viewer", include_deleted=True)
+    steps = list(payload.steps if payload.steps is not None else spec.steps_json or [])
+    selection = dict(
+        payload.model_selection
+        if payload.model_selection is not None
+        else spec.model_selection_json or {}
+    )
+    data = PipelineSpecExecuteRequest(
+        sklearn_dataset=payload.sklearn_dataset,
+        data_inline=payload.data_inline,
+        data_source_id=payload.data_source_id,
+    )
+    if not (data.sklearn_dataset or data.data_inline or data.data_source_id):
+        data.data_source_id = _data_source_ids(db, [spec]).get(spec.dataset_id or "")
+    df = _execute_frame(db, exp, data)
+    if df is None:
+        return PipelinePreflightResponse(status="unavailable")
+    try:
+        check_spec_steps(steps)
+        validate_model_selection(exp.task, selection)
+        setup = {
+            **(exp.setup_params or {}),
+            **forecast_setup_params(exp.task, selection),
+            **validation_setup_params(exp.task, selection),
+        }
+    except ApiError as e:
+        # A setting that is wrong whatever the data is: the only issue to show.
+        issue = Issue(
+            code=e.code,
+            severity="block",
+            params=dict(e.params),
+            model_id=e.params.get("model_id"),
+            step_id=e.params.get("step_id"),
+            message=str(e.detail),
+        )
+        return PipelinePreflightResponse(status="ok", rows=len(df), issues=[issue.to_json()])
+    issues = run_preflight(
+        df,
+        task=exp.task,
+        target=exp.target,
+        selection=selection,
+        setup_params=setup,
+        steps=steps,
+    )
+    fold = setup.get("fold")
+    return PipelinePreflightResponse(
+        status="ok",
+        rows=len(df),
+        issues=[i.to_json() for i in issues],
+        suitability=suitability(
+            df, exp.task, exp.target, int(fold) if isinstance(fold, int) else 10
+        )
+        if payload.suitability
+        else {},
+    )
 
 
 def _check_execute_step_kinds(
@@ -1155,7 +1250,7 @@ def _check_time_series_data(
     how the series is ordered in ``setup`` (``TIME_INDEX_SETUP_KEY``), which
     lands on the run snapshot.
     """
-    from pycaret_server.api.model_selection import DATE_COLUMN_SETUP_KEY, TIME_INDEX_SETUP_KEY
+    from pycaret_server.api.model_selection import TIME_INDEX_SETUP_KEY, time_series_choices
     from pycaret_server.runs.time_series import TimeSeriesDataError, prepare_time_series_frame
 
     df = _execute_frame(db, experiment, payload)
@@ -1165,8 +1260,8 @@ def _check_time_series_data(
             prepared = prepare_time_series_frame(
                 df,
                 experiment.target,
-                date_column=setup.get(DATE_COLUMN_SETUP_KEY),
                 steps=list(spec.steps_json or []),
+                **time_series_choices(setup),
             )
         except TimeSeriesDataError as e:
             raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, e) from e

@@ -246,6 +246,28 @@ class _LegacyShim:
         return None
 
 
+def round_metrics(df: pd.DataFrame, digits: int = 4) -> pd.DataFrame:
+    """``df.round(digits)`` that keeps ``digits`` significant figures of small values.
+
+    A target measured in thousandths has errors in hundred-thousandths; plain
+    rounding shows every model as perfect (0.0) and ranks them at random.
+    """
+
+    def one(v: Any) -> Any:
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v:
+            return v
+        if v != 0 and abs(v) < 10 ** -(digits - 2):
+            return float(f"{v:.{digits}g}")
+        return round(v, digits)
+
+    return df.map(one)
+
+
+def _nothing_varies(frame: pd.DataFrame) -> bool:
+    """No column left, or every one holds a single value: nothing to learn from."""
+    return all(frame[c].nunique(dropna=False) <= 1 for c in frame.columns)
+
+
 class Experiment(BaseEstimator):
     """Task-agnostic base for every PyCaret 4.0 experiment.
 
@@ -643,7 +665,7 @@ class Experiment(BaseEstimator):
             )
             # y is passed so target-aware steps (target_encoding) can fit; steps
             # that ignore y are unaffected. Fit sees training rows only.
-            preprocess_pipeline.fit(X_train, y_train_transformed)
+            X_train_out = preprocess_pipeline.fit_transform(X_train, y_train_transformed)
             # Post-review fix: a Pipeline whose only step is the
             # ``"passthrough"`` sentinel (e.g. `compile_pipeline_spec([], ...)`
             # — a PipelineSpec with zero enabled steps) *has*
@@ -660,11 +682,17 @@ class Experiment(BaseEstimator):
                 feature_names_out if feature_names_out is not None else X_train.columns
             )
             X_train_transformed = _pd.DataFrame(
-                preprocess_pipeline.transform(X_train), columns=ordered_cols, index=X_train.index
+                X_train_out, columns=ordered_cols, index=X_train.index
             )
             X_test_transformed = _pd.DataFrame(
                 preprocess_pipeline.transform(X_test), columns=ordered_cols, index=X_test.index
             )
+            if _nothing_varies(X_train_transformed):
+                raise ConfigurationError(
+                    "no usable feature column is left to learn from: every column is empty, "
+                    "constant, free text, or removed by a step",
+                    code="data_no_usable_features",
+                )
         else:
             transformers: list = []
             if numeric_cols:
@@ -945,6 +973,12 @@ class Experiment(BaseEstimator):
             X_transformed = _pd.DataFrame(
                 preprocess_pipeline.transform(X), columns=ordered_cols, index=X.index
             )
+            if _nothing_varies(X_transformed):
+                raise ConfigurationError(
+                    "no usable feature column is left to learn from: every column is empty, "
+                    "constant, free text, or removed by a step",
+                    code="data_no_usable_features",
+                )
         else:
             transformers: list = []
             if numeric_cols:
@@ -1131,7 +1165,11 @@ class Experiment(BaseEstimator):
         # ---- seasonality auto-detection (lightweight port of legacy)
         seasonality_present, primary_sp_to_use, all_sps_to_use = self._auto_detect_seasonality(y)
         strictly_positive = bool(np.all(y > 0))
-        seasonality_type = "mul" if (seasonality_present and strictly_positive) else "add"
+        # No season: ETS / exponential smoothing must not be asked for one (they
+        # refuse a seasonal component with a period of 1).
+        seasonality_type: str | None = None
+        if seasonality_present:
+            seasonality_type = "mul" if strictly_positive else "add"
 
         # ---- temporal train/test split
         try:
@@ -1894,7 +1932,26 @@ class Experiment(BaseEstimator):
             model_id=model_id,
             metrics=metrics_df,
             params=self._safe_params(model),
+            warnings=self._cv_warnings() if cross_validation else [],
         )
+
+    def _cv_warnings(self) -> list[dict[str, Any]]:
+        """``cv_folds_failed`` for the last cross-validation, when folds failed."""
+        failures = getattr(self, "_cv_failures", None) or []
+        if not failures:
+            return []
+        from pycaret.api.param_checks import clean_reason
+
+        return [
+            {
+                "code": "cv_folds_failed",
+                "params": {
+                    "failed": len(failures),
+                    "total": getattr(self, "_cv_total", len(failures)),
+                    "reason": clean_reason(failures[0]),
+                },
+            }
+        ]
 
     def _resolve_supervised_estimator(
         self, estimator: Any, estimator_kwargs: dict
@@ -1949,6 +2006,8 @@ class Experiment(BaseEstimator):
             return None
 
         per_fold: list[dict] = []
+        failures: list[BaseException] = []
+        self._cv_failures = failures
         try:
             split_iter = cv.split(X, y)
         except TypeError:
@@ -1962,14 +2021,11 @@ class Experiment(BaseEstimator):
             m = deepcopy(model)
             try:
                 m.fit(X_tr, y_tr)
-            except Exception:
-                # A single-fold fit failure shouldn't sink the whole CV;
-                # record zeros + continue.
-                per_fold.append({})
-                continue
-            try:
                 preds = m.predict(X_val)
-            except Exception:
+            except Exception as e:  # noqa: BLE001
+                # A single-fold failure shouldn't sink the whole CV: the fold is
+                # left out of the averages and reported (``CreateResult.warnings``).
+                failures.append(e)
                 per_fold.append({})
                 continue
             try:
@@ -1989,7 +2045,13 @@ class Experiment(BaseEstimator):
             per_fold.append(scores)
 
         if not per_fold or not any(per_fold):
+            if failures and len(failures) == len(per_fold):
+                # No fold could be trained: the reason is the model's error, not
+                # "no metrics".
+                raise failures[0]
             return None
+        if failures:
+            self._cv_total = len(per_fold)
 
         df = _pd.DataFrame(per_fold)
         df.index = [f"Fold {i}" for i in range(len(df))]
@@ -1997,7 +2059,7 @@ class Experiment(BaseEstimator):
         # (if any ever sneak in) don't break the mean call.
         df.loc["Mean"] = df.mean(numeric_only=True)
         df.loc["Std"] = df.std(numeric_only=True)
-        return df.round(round_)
+        return round_metrics(df, round_)
 
     def predict_model(
         self,

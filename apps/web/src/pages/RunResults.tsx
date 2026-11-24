@@ -9,6 +9,7 @@ import { Fragment, useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { FailureNote } from '@/components/FailureNote';
+import { TrialWarnings } from '@/components/preflight/TrialWarnings';
 import { ensembleReasonText } from '@/components/ensembles/ensembleText';
 import { useTranslation } from 'react-i18next';
 import {
@@ -590,6 +591,7 @@ export function RunLeaderboard({
                               aria-label={t('runResults.bestModel')}
                             />
                           )}
+                          <TrialWarnings notes={trial.notes} model={nameOf(trial)} />
                         </td>
                         {metricKeys.map((k) => (
                           <td key={k} className="px-3.5 py-2 text-right font-mono tabular-nums">
