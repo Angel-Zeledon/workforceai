@@ -153,7 +153,8 @@ async def _admit(request: Request, plan: Plan) -> Any:
                 "llm_budget_exceeded",
                 "the monthly budget of this endpoint is used up",
                 headers=_hdr(plan),
-                **state,
+                spent_usd=state["spent_usd"],
+                budget_usd=state["budget_usd"],
             )
     except BaseException:
         release()

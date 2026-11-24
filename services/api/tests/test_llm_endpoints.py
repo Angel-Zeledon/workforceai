@@ -991,7 +991,7 @@ def test_client_disconnect_closes_upstream_and_settles() -> None:
     async def run() -> None:
         gen = gateway._stream_body(
             plan, FakeStream(), core.Attempt(upstream.ProviderRT("p", "p", "custom", "openai", "https://x/v1"), "m", None),
-            False, False, 0.0, FakeClient(), lambda: released.append(True), {"messages": []},
+            False, False, __import__("time").monotonic(), FakeClient(), lambda: released.append(True), {"messages": []},
         )  # fmt: skip
         first = await gen.__anext__()
         assert b"data:" in first
