@@ -100,6 +100,10 @@ def auth_config() -> AuthConfigResponse:
         email_verification_required=email_verification.verification_required(),
         demo_enabled=settings.demo_enabled,
         google_enabled=google_auth.is_enabled(),
+        notebook_backend=settings.notebook_backend,
+        notebook_origin=(settings.notebook_origin if settings.notebook_backend == "lite" else None),
+        notebook_max_bytes=settings.notebook_max_bytes,
+        notebook_sample_max_bytes=settings.notebook_sample_max_bytes,
     )
 
 

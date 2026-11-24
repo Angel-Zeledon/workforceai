@@ -14,7 +14,7 @@ Endpoints:
 
 A "session" is a live JupyterLab container. The platform proxies
 ``/notebooks/sessions/{id}/iframe`` to the per-session URL exposed by
-the manager — that's the URL the frontend embeds.
+the manager â€” that's the URL the frontend embeds.
 """
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 from pycaret_server import body_fields
 from pycaret_server.api.project_access import ProjectRole, require_project_role
 from pycaret_server.auth import CurrentUser
+from pycaret_server.config import get_settings
 from pycaret_server.db import Notebook, NotebookSession, Project, get_db
 from pycaret_server.errors import ApiError
 from pycaret_server.notebooks import get_notebook_manager
@@ -63,7 +64,7 @@ def _serialise_session(s: NotebookSession) -> dict:
         "status": s.status,
         "container_id": s.container_id,
         "port": s.port,
-        # NEVER include the token in a list response — only on the
+        # NEVER include the token in a list response â€” only on the
         # POST /sessions response so the iframe URL builder can use it.
         "started_at": s.started_at.isoformat() if s.started_at else None,
         "last_active_at": s.last_active_at.isoformat() if s.last_active_at else None,
@@ -73,6 +74,21 @@ def _serialise_session(s: NotebookSession) -> dict:
         "memory_mb_limit": s.memory_mb_limit,
         "error": s.error,
     }
+
+
+def _is_lite() -> bool:
+    """``True`` when notebooks run in the user's browser (JupyterLite)."""
+    return get_settings().notebook_backend == "lite"
+
+
+def _no_sessions_in_lite() -> None:
+    """Sessions are server-side containers; the browser backend has none."""
+    if _is_lite():
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "notebook_sessions_unavailable_in_browser_mode",
+            "notebooks run in your browser in this install; there are no server sessions",
+        )
 
 
 def _project_access(project_id: str, user, db: Session, min_role: ProjectRole) -> Project:
@@ -98,7 +114,7 @@ def _session_access(session_id: str, user, db: Session, min_role: ProjectRole) -
     return s
 
 
-# ─────────────────────────────────────────────── notebook CRUD
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ notebook CRUD
 
 
 @router.get("/projects/{project_id}/notebooks")
@@ -211,7 +227,7 @@ def delete_notebook(
     return None
 
 
-# ─────────────────────────────────────────────── session lifecycle
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ session lifecycle
 
 
 @router.post(
@@ -227,15 +243,16 @@ def start_session(
     """Start (or reuse) a JupyterLab session for this notebook.
 
     Body knobs (all optional):
-      * ``cpu_limit`` — float, e.g. 2.0
-      * ``memory_mb_limit`` — int, e.g. 4096
-      * ``idle_timeout_seconds`` — int, default 1800
-      * ``env`` — extra env vars passed into the container
+      * ``cpu_limit`` â€” float, e.g. 2.0
+      * ``memory_mb_limit`` â€” int, e.g. 4096
+      * ``idle_timeout_seconds`` â€” int, default 1800
+      * ``env`` â€” extra env vars passed into the container
 
-    Response includes the iframe URL (with token) — this is the ONE
+    Response includes the iframe URL (with token) â€” this is the ONE
     response that surfaces the JupyterLab token; subsequent reads omit
     it for security.
     """
+    _no_sessions_in_lite()
     n = _notebook_access(notebook_id, user, db, "editor")
     body = payload or {}
     env = {
@@ -320,7 +337,7 @@ def start_session(
 
     out = _serialise_session(s)
     out["url"] = manager.proxy_url(descriptor)
-    # First-response only — token comes back so the iframe URL has it.
+    # First-response only â€” token comes back so the iframe URL has it.
     out["token"] = descriptor.token
     return out
 
@@ -346,6 +363,7 @@ def heartbeat(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
+    _no_sessions_in_lite()
     s = db.get(NotebookSession, session_id)
     if s is None or s.user_id != user.id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "session_not_found", "session not found")
@@ -360,6 +378,7 @@ def stop_session(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
+    _no_sessions_in_lite()
     s = _session_access(session_id, user, db, "editor")
     if s.container_id:
         try:
@@ -372,7 +391,7 @@ def stop_session(
     return None
 
 
-# ─────────────────────────────────────────────── content + health
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ content + health
 
 
 _DEFAULT_NB_BYTES = (
@@ -388,6 +407,22 @@ _DEFAULT_NB_BYTES = (
 )
 
 
+# Starter for the in-browser backend: a blank notebook on the Pyodide kernel.
+_LITE_NB = {
+    "cells": [],
+    "metadata": {
+        "kernelspec": {
+            "name": "python",
+            "display_name": "Python (Pyodide)",
+            "language": "python",
+        },
+        "language_info": {"name": "python"},
+    },
+    "nbformat": 4,
+    "nbformat_minor": 5,
+}
+
+
 @router.get("/notebooks/{notebook_id}/content")
 def get_notebook_content(
     notebook_id: str,
@@ -396,6 +431,9 @@ def get_notebook_content(
 ) -> dict[str, Any]:
     """Return the persisted ``.ipynb`` JSON (or a starter notebook).
 
+    ``sha256`` is the digest of the stored bytes (``None`` before the first
+    save); send it back as ``base_sha256`` on ``PUT`` to detect a newer save.
+
     Phase 8.1 hardening: lets clients (JupyterLab plugin, custom
     runners, the future in-browser editor) round-trip notebook contents
     through the platform without depending on a per-session live
@@ -403,6 +441,7 @@ def get_notebook_content(
     ``notebooks.object_uri``; if the row has never been saved, we
     return a canonical empty-notebook so the editor can boot cleanly.
     """
+    import hashlib
     import json
 
     n = _notebook_access(notebook_id, user, db, "viewer")
@@ -410,7 +449,12 @@ def get_notebook_content(
         return {
             "notebook_id": notebook_id,
             "object_uri": None,
-            "content": json.loads(_DEFAULT_NB_BYTES.decode("utf-8")),
+            "content": (
+                json.loads(json.dumps(_LITE_NB))
+                if _is_lite()
+                else json.loads(_DEFAULT_NB_BYTES.decode("utf-8"))
+            ),
+            "sha256": None,
             "last_modified_at": (n.last_modified_at.isoformat() if n.last_modified_at else None),
         }
     from pycaret_server.storage import get_object_store
@@ -438,6 +482,7 @@ def get_notebook_content(
         "notebook_id": notebook_id,
         "object_uri": n.object_uri,
         "content": content,
+        "sha256": hashlib.sha256(blob).hexdigest(),
         "last_modified_at": (n.last_modified_at.isoformat() if n.last_modified_at else None),
     }
 
@@ -451,13 +496,16 @@ def save_notebook_content(
 ) -> dict[str, Any]:
     """Persist ``.ipynb`` content to object storage.
 
-    Body: ``{content: <ipynb-json>}`` — must be a JSON object with at
+    Body: ``{content: <ipynb-json>, base_sha256?: str | null}`` â€” must be a JSON object with at
     least ``nbformat`` + ``cells``. Returns the new ``object_uri`` plus
     a ``size_bytes``/``sha256`` digest so a stale-tab detector can
-    refuse a clobbering save.
+    refuse a clobbering save. When ``base_sha256`` is present (``null`` for a
+    never-saved notebook) it must match the stored digest, else 409
+    ``notebook_version_conflict`` with ``current_sha256``; a notebook larger
+    than ``PYCARET_NOTEBOOK_MAX_BYTES`` is refused with 413.
 
     The bytes land at ``notebooks/<notebook_id>.ipynb`` on whichever
-    object store ``get_object_store()`` resolves to — same backend as
+    object store ``get_object_store()`` resolves to â€” same backend as
     Run artifacts.
     """
     import hashlib
@@ -488,9 +536,40 @@ def save_notebook_content(
             exc=exc,
         ) from exc
 
+    max_bytes = get_settings().notebook_max_bytes
+    if len(blob) > max_bytes:
+        raise ApiError(
+            413,
+            "notebook_too_large",
+            f"notebook is {len(blob)} bytes; the limit is {max_bytes}",
+            size_bytes=len(blob),
+            max_bytes=max_bytes,
+        )
+
     from pycaret_server.storage import get_object_store
 
     store = get_object_store()
+    if "base_sha256" in payload:
+        base = payload["base_sha256"]
+        if base is not None and not isinstance(base, str):
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                "base_sha256_must_be_a_string_or_null",
+                "base_sha256 must be a string or null",
+            )
+        current: str | None = None
+        if n.object_uri:
+            try:
+                current = hashlib.sha256(store.get_bytes(n.object_uri)).hexdigest()
+            except Exception:  # noqa: BLE001
+                current = None
+        if current != base:
+            raise ApiError(
+                status.HTTP_409_CONFLICT,
+                "notebook_version_conflict",
+                "the notebook was saved elsewhere since you opened it",
+                current_sha256=current,
+            )
     try:
         uri = store.put_bytes(f"notebooks/{notebook_id}.ipynb", blob)
     except Exception as exc:  # noqa: BLE001
@@ -523,7 +602,7 @@ def session_health(
     Returns ``{alive, status, last_active_at, idle_seconds, reap_in_seconds}``.
     Frontend uses it to flash "session expiring in 3m" before the
     reaper sweeps. ``alive`` is the container's actual liveness as the
-    manager reports it, not just the DB status — a container that
+    manager reports it, not just the DB status â€” a container that
     crashed out-of-band shows ``alive=False`` even if the row is still
     ``running``.
     """
@@ -537,7 +616,7 @@ def session_health(
             alive = False
     last = s.last_active_at or s.started_at
     now = datetime.now(UTC)
-    # SQLite drops tzinfo on round-trip — coerce to UTC before
+    # SQLite drops tzinfo on round-trip â€” coerce to UTC before
     # subtracting so we never trip on naive/aware mismatch.
     if last is not None and last.tzinfo is None:
         last = last.replace(tzinfo=UTC)
@@ -558,7 +637,7 @@ def session_health(
     }
 
 
-# ─────────────────────────────────────────────── reaper helper
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ reaper helper
 
 
 def reap_idle_sessions(db: Session) -> int:
@@ -595,3 +674,100 @@ def reap_idle_sessions(db: Session) -> int:
     if stopped:
         db.commit()
     return stopped
+
+
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ dataset sample for "Add data"
+
+
+def _frame_to_csv_within(df: Any, max_bytes: int) -> tuple[bytes, int, bool]:
+    """CSV of the leading rows of ``df`` that fits ``max_bytes``.
+
+    Returns ``(csv_bytes, rows_included, truncated)``. Each shrink step keeps
+    a deterministic prefix (no random sampling), so the user sees "first N rows".
+    """
+    total = len(df)
+    blob = df.to_csv(index=False).encode("utf-8")
+    if len(blob) <= max_bytes:
+        return blob, total, False
+    rows = max(1, int(total * (max_bytes / len(blob)) * 0.9))
+    while True:
+        blob = df.head(rows).to_csv(index=False).encode("utf-8")
+        if len(blob) <= max_bytes or rows <= 1:
+            return blob, min(rows, total), True
+        rows = max(1, int(rows * 0.7))
+
+
+@router.get("/data-sources/{data_source_id}/notebook-sample")
+def notebook_data_sample(
+    data_source_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    max_bytes: int | None = None,
+):
+    """CSV of a dataset (or its first rows) for a browser notebook's "Add data".
+
+    The web app fetches this with the user's session after the user picks the
+    dataset, then hands the bytes to the sandboxed notebook origin. The body is
+    capped at ``min(max_bytes, PYCARET_NOTEBOOK_SAMPLE_MAX_BYTES)``; the headers
+    ``X-Sample-Rows`` and ``X-Sample-Truncated`` say what was sent.
+    """
+    import io
+
+    from fastapi.responses import Response
+
+    from pycaret_server.api.data_sources import _require_profile_access
+    from pycaret_server.datasources.uploads import read_upload_bytes
+    from pycaret_server.db import DataSource
+
+    ds = db.get(DataSource, data_source_id)
+    if ds is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
+    _require_profile_access(user, db, ds)
+    cap = get_settings().notebook_sample_max_bytes
+    limit = cap if max_bytes is None else max(1024, min(max_bytes, cap))
+
+    import pandas as pd
+
+    if ds.kind == "csv_upload":
+        try:
+            raw = read_upload_bytes(ds.config or {}, workspace_id=ds.workspace_id, db=db)
+            if len(raw) <= limit:
+                rows = max(0, raw.count(b"\n") - 1)
+                return Response(
+                    raw,
+                    media_type="text/csv; charset=utf-8",
+                    headers={"X-Sample-Rows": str(rows), "X-Sample-Truncated": "0"},
+                )
+            df = pd.read_csv(io.BytesIO(raw))
+        except Exception as exc:  # noqa: BLE001
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                "could_not_read_the_uploaded_csv_check",
+                "could not read the uploaded CSV; check the file or upload it again",
+            ) from exc
+    else:
+        from pycaret_server.api.connections import resolve_datasource_read, safe_driver_error
+        from pycaret_server.datasources import get_driver
+
+        try:
+            driver = get_driver(ds.kind)
+            read_config, secret_value = resolve_datasource_read(db, ds)
+            df = driver.read_full(config=read_config, secret_value=secret_value)
+        except Exception as exc:  # noqa: BLE001
+            raise ApiError(
+                status.HTTP_502_BAD_GATEWAY,
+                "upstream_error",
+                safe_driver_error(exc, "read the data source"),
+            ) from exc
+    if df is None or getattr(df, "empty", False):
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "data_source_returned_no_rows_nothing_to",
+            "data source returned no rows â€” nothing to profile",
+        )
+    blob, rows, truncated = _frame_to_csv_within(df, limit)
+    return Response(
+        blob,
+        media_type="text/csv; charset=utf-8",
+        headers={"X-Sample-Rows": str(rows), "X-Sample-Truncated": "1" if truncated else "0"},
+    )
