@@ -1,21 +1,23 @@
 ---
-title: "API keys and the SDK"
-description: "Let your own code call the model: create a predict-only API key, read the endpoint snippets and use the Python SDK."
+title: "API keys, API and MCP"
+description: "Let your own code call the model: create a predict-only API key, read the endpoint snippets and connect an AI assistant through the MCP server."
 kind: app
 minutes: 8
 app:
   section: deployments
   demo: true
 theory: ["mlops/deployment"]
-docs: ["api/api-keys", "sdk/python"]
+docs: ["api/api-keys", "mcp/server"]
 checkpoint: "You should see a key under Your keys with the status active and the predict scope (in a full account), and on the Overview tab a Use this endpoint card with code for curl, Python and JavaScript."
 ---
 
-In this step you will learn how code, not a person, calls your model: with an API key, the REST endpoint and the Python SDK. It matters because the value of a deployed model comes from the systems that use it, and those systems need a credential that is narrow, revocable and never shared.
+In this step you will learn how code, not a person, calls your model: with an API key, the REST endpoint and the MCP server. It matters because the value of a deployed model comes from the systems that use it, and those systems need a credential that is narrow, revocable and never shared.
 
 ## The idea
 
 A person signs in with a session; a script, a CI job or a service uses an API key. A key acts as you, with your roles, and a scope can make it do less. The scope **predict (call deployed models)** can call endpoints and batch jobs and nothing else, which is the right choice for any service that only consumes a model. Keys start with `pck_`, are shown once when created (only a hash is stored), can expire and can be revoked at any time.
+
+mlflow offers three ways in: the web app (what you have used so far), the REST API and the MCP server, which lets an AI assistant such as Claude work with your workspace. The API and the MCP server both authenticate with an API key.
 
 The card **Use this endpoint** on the **Overview** tab of a deployment shows the method, the URL, how to authenticate for the endpoint's access mode and snippets in curl, Python and JavaScript, built with your model's real feature columns.
 
@@ -33,20 +35,16 @@ Demo accounts cannot create API keys ("Demo accounts cannot create API keys. Cre
 4. In **Your keys**, check the **Prefix**, the status (**active**) and **Last used**. Select **Revoke** to disable a key you no longer need; this cannot be undone.
 5. Open your deployment, then **Overview**, then **Use this endpoint**. The card also offers **Create API key with predict scope**, which creates one and fills it into the snippets.
 6. Pick **curl**, **Python** or **JavaScript** and read the snippet. The key travels in the `X-API-Key` header and the body is `{"rows": [{...}]}`.
-7. To use the Python SDK instead, run `pip install mlflow-es` and use the example below.
+7. To let an AI assistant use mlflow instead, give the MCP server a key (the **predict** scope is enough for scoring only) as described in the MCP server page of the documentation.
 
 </Steps>
 
-```python
-from mlflow_es import Client
-
-client = Client(api_key="pck_...")   # read it from an environment variable in real code
-pred = client.deployments.predict("churn-demo", {"tenure": 3, "plan": "basic"})
-print(pred.values)
-
-job = client.deployments.batch_predict("churn-demo", "to_score.csv")
-job = client.deployments.wait_batch(job.id)
-client.deployments.download_batch(job.id, "scored.csv")
+```bash
+# Plain HTTP: no library needed. Read the key from an environment variable.
+curl -s -X POST "$ENDPOINT_URL" 
+  -H "X-API-Key: $MLFLOW_API_KEY" 
+  -H "Content-Type: application/json" 
+  -d '{"rows": [{"tenure": 3, "plan": "basic"}]}'
 ```
 
 ## What you should see

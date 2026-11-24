@@ -144,6 +144,13 @@
     "noKeyBody": "El consultor de conjuntos de datos, el diseñador de experimentos, el depurador de ejecuciones y todas las demás funciones con LLM fallarán con un error 400 hasta que guardes una clave abajo.",
     "testOk": "conectado en {{ms}} ms ({{provider}} · {{model}})",
     "testFailed": "falló",
+    "testFix": {
+      "auth": "El proveedor rechazó la clave. Cópiala de nuevo desde su web (sin espacios en los extremos) o usa Reemplazar clave.",
+      "model": "El proveedor no conoce este modelo. Revisa que el nombre no tenga erratas o elige uno que tu cuenta pueda usar.",
+      "network": "No pudimos llegar al proveedor. Si pusiste una URL base, revísala; bórrala para usar la dirección del proveedor.",
+      "limit": "El proveedor lo rechazó por un límite o por facturación. Revisa tu plan y tu saldo en su web y vuelve a probar.",
+      "other": "La prueba falló. Revisa la clave, el modelo y la URL base, y vuelve a probar."
+    },
     "clearFailed": "No se pudo borrar: {{error}}",
     "providerLabel": "Proveedor",
     "comingLater": "{{label}} — (próximamente)",

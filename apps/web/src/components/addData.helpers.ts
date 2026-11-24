@@ -19,6 +19,9 @@ export function formatForFile(fileName: string): UploadFormat | null {
 /** Mirrors the server's upload cap (`_MAX_UPLOAD_BYTES` in api/data_sources.py). */
 export const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
 
+/** `data_sources.name` column length on the server (`MAX_SOURCE_NAME`). */
+export const MAX_NAME_LENGTH = 128;
+
 /** Message when `file` is over the server limit, otherwise null. */
 export function sizeError(file: File, t: TFunction<'data'>): string | null {
   if (file.size <= MAX_UPLOAD_BYTES) return null;

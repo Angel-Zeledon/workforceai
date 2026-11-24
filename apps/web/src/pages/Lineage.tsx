@@ -22,6 +22,7 @@ import { lineageApi } from '@/api/endpoints';
 import { Button } from '@/components/ui/Button';
 import type { LineageEdge } from '@/api/types';
 import { Pagination } from '@/components/ui/Pagination';
+import { WithHelp } from '@/components/ui/HelpTip';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime, formatInteger } from '@/i18n/format';
 
@@ -177,9 +178,11 @@ export function LineagePanel() {
   return (
     <div className="space-y-6">
       <p className="text-sm text-ink-500">
-        {focusNode
-          ? t('lineage.subtitleFocus', { node: `${kindLabel(focusNode.kind)} ${focusNode.id.slice(0, 8)}` })
-          : t('lineage.subtitleAll')}
+        <WithHelp id="data.lineage">
+          {focusNode
+            ? t('lineage.subtitleFocus', { node: `${kindLabel(focusNode.kind)} ${focusNode.id.slice(0, 8)}` })
+            : t('lineage.subtitleAll')}
+        </WithHelp>
       </p>
 
       {focusNode && (

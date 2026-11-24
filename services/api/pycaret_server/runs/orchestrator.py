@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+from pycaret.core.label_pipeline import with_original_labels, without_labels
 from pycaret.core.tasks import TaskType
 from sqlalchemy import select, update
 
@@ -509,7 +510,9 @@ class RunOrchestrator:
 
             artifact_row = None
             if outcome.best_model is not None:
-                artifact_row = self._save_pipeline(spec.run_id, outcome.best_model)
+                artifact_row = self._save_pipeline(
+                    spec.run_id, with_original_labels(outcome.best_model, exp)
+                )
 
             # Session 25: keep every fitted candidate so the UI can offer
             # model-detail / download / per-trial promote.
@@ -521,7 +524,7 @@ class RunOrchestrator:
                 mid = ranked_ids[idx] if idx < len(ranked_ids) else f"trial_{idx}"
                 try:
                     trial_artifacts[str(mid)] = self._save_trial_artifact(
-                        spec.run_id, str(mid), model
+                        spec.run_id, str(mid), with_original_labels(model, exp)
                     )
                 except Exception:  # noqa: BLE001 — one bad pickle shouldn't kill the run
                     _log.exception("failed to persist trial %s", mid)
@@ -629,6 +632,7 @@ class RunOrchestrator:
                     sources.append(cloudpickle.loads(Path(p).read_bytes()))
             if not sources:
                 raise ValueError("no source trial pickles provided")
+            sources = [without_labels(m) for m in sources]
 
             params = dict(spec.action_params or {})
             action = spec.action
@@ -651,7 +655,9 @@ class RunOrchestrator:
                 raise RuntimeError(f"{action} returned no pipeline — engine misbehaved")
 
             # Pickle + insert Trial row in the source run.
-            artifact = self._save_trial_artifact(run_id, output_model_id, pipeline)
+            artifact = self._save_trial_artifact(
+                run_id, output_model_id, with_original_labels(pipeline, exp)
+            )
 
             metrics_payload: dict[str, Any] = {}
             if metrics_df is not None and hasattr(metrics_df, "loc"):
@@ -1430,7 +1436,9 @@ def _execute_trial_job(job_id: str) -> None:
             # The baseline shares model_id "dummy" with a user-selected dummy
             # trial; key its artifact on "baseline" so they never collide.
             artifact = orchestrator._save_trial_artifact(  # noqa: SLF001
-                run_id, "baseline" if trial.is_baseline else trial.model_id, model
+                run_id,
+                "baseline" if trial.is_baseline else trial.model_id,
+                with_original_labels(model, exp),
             )
 
             trial_params = dict(artifact["params"] or {})

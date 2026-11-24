@@ -4,6 +4,8 @@
  * `DriftAlertList` is also used workspace-wide on the drift dashboard.
  */
 
+import { WithHelp } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/deploy/HelpLabel';
 import { useEffect, useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -137,6 +139,7 @@ function ThresholdsCard({
       for (const row of overrides) {
         const name = row.feature.trim();
         if (!name) continue;
+        if (name in feature_thresholds) throw new Error(t('alerts.featureDuplicate', { name }));
         const v = parsePositive(row.value);
         if (v == null) throw new Error(t('alerts.featureThresholdInvalid', { name }));
         feature_thresholds[name] = v;
@@ -230,8 +233,7 @@ function ThresholdsCard({
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className={LABEL}>
-            {t('alerts.frequency')}
+          <HelpLabel help="deploy.checkFrequency" label={t('alerts.frequency')} className={LABEL}>
             <Select
               className="mt-1"
               aria-label={t('alerts.frequencyAria')}
@@ -245,9 +247,8 @@ function ThresholdsCard({
               onChange={setFrequency}
               disabled={!enabled}
             />
-          </label>
-          <label className={LABEL}>
-            {t('alerts.psiLabel')}
+          </HelpLabel>
+          <HelpLabel help="deploy.psiThreshold" label={t('alerts.psiLabel')} className={LABEL}>
             <input
               className={`mt-1 ${INPUT}`}
               inputMode="decimal"
@@ -258,46 +259,42 @@ function ThresholdsCard({
             <span id={`${listId}-default`} className="mt-1 block font-normal text-ink-500">
               {t('alerts.default', { value: settings.default_psi_threshold })}
             </span>
-          </label>
+          </HelpLabel>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className={LABEL}>
-            {t('alerts.minSamples')}
+          <HelpLabel help="deploy.minValues" label={t('alerts.minSamples')} className={LABEL}>
             <input
               className={`mt-1 ${INPUT}`}
               inputMode="numeric"
               value={minSamples}
               onChange={(e) => setMinSamples(e.target.value)}
             />
-          </label>
-          <label className={LABEL}>
-            {t('alerts.referenceRows')}
+          </HelpLabel>
+          <HelpLabel help="deploy.referenceWindow" label={t('alerts.referenceRows')} className={LABEL}>
             <input
               className={`mt-1 ${INPUT}`}
               inputMode="numeric"
               value={referenceRows}
               onChange={(e) => setReferenceRows(e.target.value)}
             />
-          </label>
-          <label className={LABEL}>
-            {t('alerts.windowRows')}
+          </HelpLabel>
+          <HelpLabel help="deploy.currentWindow" label={t('alerts.windowRows')} className={LABEL}>
             <input
               className={`mt-1 ${INPUT}`}
               inputMode="numeric"
               value={windowRows}
               onChange={(e) => setWindowRows(e.target.value)}
             />
-          </label>
-          <label className={LABEL}>
-            {t('alerts.resolveAfter')}
+          </HelpLabel>
+          <HelpLabel help="deploy.resolveAfter" label={t('alerts.resolveAfter')} className={LABEL}>
             <input
               className={`mt-1 ${INPUT}`}
               inputMode="numeric"
               value={resolveAfter}
               onChange={(e) => setResolveAfter(e.target.value)}
             />
-          </label>
+          </HelpLabel>
         </div>
         <p className="text-[12px] text-ink-500 dark:text-ink-400">
           {t('alerts.resolveHint', { percent: Math.round(resolveRatio * 100) })}
@@ -305,7 +302,7 @@ function ThresholdsCard({
 
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-2">
-            <span className={LABEL}>{t('alerts.overrides')}</span>
+            <span className={LABEL}><WithHelp id="deploy.featureOverrides">{t('alerts.overrides')}</WithHelp></span>
             <Button
               variant="ghost"
               icon={Plus}

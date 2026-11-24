@@ -29,9 +29,11 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from pycaret_server import body_fields
 from pycaret_server.api.governance import min_production_approvals, requested_approvals
 from pycaret_server.api.project_access import (
     is_workspace_admin,
+    own_project_id,
     require_workspace_writer,
 )
 from pycaret_server.api.workspaces import _require_access
@@ -40,9 +42,11 @@ from pycaret_server.db import (
     Deployment,
     RegisteredModel,
     RegisteredModelVersion,
+    WorkspaceMember,
     get_db,
 )
 from pycaret_server.errors import ApiError
+from pycaret_server.model_names import clean_model_name
 
 router = APIRouter(tags=["registry"])
 
@@ -150,6 +154,20 @@ def list_models(
     return [_serialise_model(m, numbers) for m in rows]
 
 
+def _owner(db: Session, workspace_id: str, user_id: str | None) -> str | None:
+    """``user_id`` when it is a member of the workspace (else 404)."""
+    if not user_id:
+        return None
+    member = db.scalar(
+        select(WorkspaceMember.user_id).where(
+            WorkspaceMember.workspace_id == workspace_id, WorkspaceMember.user_id == user_id
+        )
+    )
+    if member is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "user_not_found", "user not found")
+    return member
+
+
 @router.post(
     "/workspaces/{workspace_id}/registered-models",
     status_code=status.HTTP_201_CREATED,
@@ -162,9 +180,7 @@ def create_model(
 ) -> dict:
     """Body: ``{name, description?, project_id?, tags?}``."""
     require_workspace_writer(user, db, workspace_id)
-    name = payload.get("name")
-    if not name or not isinstance(name, str):
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
+    name = clean_model_name(payload.get("name"))
     if (
         db.scalar(
             select(RegisteredModel).where(
@@ -182,11 +198,12 @@ def create_model(
         )
     m = RegisteredModel(
         workspace_id=workspace_id,
-        project_id=payload.get("project_id"),
+        project_id=own_project_id(db, user, workspace_id, body_fields.text(payload, "project_id")),
         name=name,
-        description=payload.get("description"),
-        tags=list(payload.get("tags") or []),
-        owner_user_id=payload.get("owner_user_id") or user.id,
+        description=body_fields.text(payload, "description"),
+        tags=body_fields.text_list(payload, "tags"),
+        owner_user_id=_owner(db, workspace_id, body_fields.text(payload, "owner_user_id"))
+        or user.id,
         created_by=user.id,
     )
     db.add(m)
@@ -294,11 +311,34 @@ def set_version_status(
     v = db.get(RegisteredModelVersion, version_id)
     if v is None or v.registered_model_id != model_id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "version_not_found", "version not found")
-    new_status = payload.get("status")
+    new_status = body_fields.text(payload, "status")
     if new_status not in ("staging", "production", "archived"):
         raise ApiError(status.HTTP_400_BAD_REQUEST, "invalid_status", "invalid status")
     if new_status == "production" or payload.get("set_current"):
         _require_direct_promoter(user, db, m.workspace_id)
+    leaves_current = new_status != "production" and m.current_version_id == v.id
+    if leaves_current:
+        if payload.get("no_current") is True:
+            # An admin's explicit choice: the model will have no current version.
+            _require_direct_promoter(user, db, m.workspace_id)
+        else:
+            other = db.scalar(
+                select(RegisteredModelVersion)
+                .where(
+                    RegisteredModelVersion.registered_model_id == model_id,
+                    RegisteredModelVersion.id != v.id,
+                )
+                .order_by(RegisteredModelVersion.version.desc())
+                .limit(1)
+            )
+            raise ApiError(
+                status.HTTP_409_CONFLICT,
+                "current_version_cannot_leave",
+                f"version {v.version} is the current version; make another version current first",
+                version=v.version,
+                suggested_version=other.version if other else None,
+                suggested_version_id=other.id if other else None,
+            )
     # Only one production version per model at a time — archive any
     # existing prod version when a new one moves in.
     if new_status == "production":
@@ -314,7 +354,9 @@ def set_version_status(
     v.status = new_status
     v.promoted_at = datetime.now(UTC)
     v.promoted_by = user.id
-    if payload.get("set_current", new_status == "production"):
+    if leaves_current:
+        m.current_version_id = None
+    elif payload.get("set_current", new_status == "production"):
         m.current_version_id = v.id
     db.commit()
     db.refresh(v)
@@ -357,6 +399,23 @@ def request_promotion(
             status.HTTP_400_BAD_REQUEST,
             "version_is_already_in_production_nothing_to",
             "version is already in production — nothing to approve",
+        )
+
+    pending = db.scalar(
+        select(ApprovalWorkflow).where(
+            ApprovalWorkflow.target_kind == "registered_model_version",
+            ApprovalWorkflow.target_id == version_id,
+            ApprovalWorkflow.action == "promote_to_production",
+            ApprovalWorkflow.status == "pending",
+        )
+    )
+    if pending is not None:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "promotion_already_requested",
+            "a promotion request for this version is already waiting for approval",
+            approval_id=pending.id,
+            version=v.version,
         )
 
     # The workspace sets the floor; the requester may only ask for more.

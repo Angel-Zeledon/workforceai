@@ -40,6 +40,7 @@ import { PageHeader, type HeaderAction } from '@/components/ui/PageHeader';
 import type { MenuEntry } from '@/components/ui/OverflowMenu';
 import { displayExperimentName } from '@/nav/routes';
 import { formatDate } from '@/i18n/format';
+import { HelpTip } from '@/components/ui/HelpTip';
 
 /** Fan-out cap: the newest experiments are enough for "recent" and the counts. */
 const MAX_EXPERIMENTS = 25;
@@ -278,7 +279,12 @@ export function ProjectDetail() {
     <div className="space-y-5">
       <PageHeader
         title={project.data?.name ?? t('states.loading', { ns: 'common' })}
-        status={readOnly ? <span className="pill-neutral">{t('project.readOnly')}</span> : undefined}
+        status={
+          <>
+            {readOnly ? <span className="pill-neutral">{t('project.readOnly')}</span> : null}
+            <HelpTip id="workspace.project" />
+          </>
+        }
         meta={
           project.data && (project.data.description || project.data.tags.length > 0) ? (
             <>

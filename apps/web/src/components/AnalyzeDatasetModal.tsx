@@ -18,6 +18,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { llmApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useEffect } from 'react';
@@ -99,7 +100,9 @@ export function AnalyzeDatasetModal({
       </p>
 
       {!analyze.isPending && !analyze.data && !analyze.error && (
-        <p className="hint">{t('analyze.intro')}</p>
+        <p className="hint">
+          {t('analyze.intro')} <HelpTip id="data.aiConsultant" className="align-text-bottom" />
+        </p>
       )}
       {analyze.isPending && (
         <p className="hint" role="status">

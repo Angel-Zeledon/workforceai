@@ -22,14 +22,16 @@ export function DeployExportPanel({
   workspaceId,
   trials,
   defaultTrialId,
+  initialTab = 'download',
 }: {
   runId: string;
   workspaceId: string | null | undefined;
   trials: PanelTrial[];
   defaultTrialId?: string | null;
+  initialTab?: TabId;
 }) {
   const { t } = useTranslation('deploy');
-  const [tab, setTab] = useState<TabId>('download');
+  const [tab, setTab] = useState<TabId>(initialTab);
   const [chosen, setChosen] = useState<string | null>(null);
   const candidates = selectCandidates(trials);
   const trial =

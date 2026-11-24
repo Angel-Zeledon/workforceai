@@ -61,6 +61,7 @@ vi.mock('@/api/endpoints', () => ({
 // Owned by other groups: covered by their own no-literal tests.
 vi.mock('@/components/ColumnPickerModal', () => ({ ColumnPickerModal: () => null }));
 vi.mock('@/components/PlanLimitNotice', () => ({ PlanLimitNotice: () => null }));
+vi.mock('@/hooks/useProjectAccess', () => ({ useProjectAccess: () => ({ canEdit: true, loading: false }) }));
 
 const CSV = {
   id: 'ds-1',
@@ -163,7 +164,7 @@ describe('no raw literals', () => {
     setupNewExperiment({ csvs: [], suggestion: { task: null, target: null, reason: 'churn is categorical.' } });
     renderPseudo(<NewExperiment />, { wrapper: wrapper(NEW_PATH, NEW_ROUTE) });
     await screen.findByText(pseudo('No data sources in this workspace yet'));
-    expect(screen.getByText(pseudo('Give the experiment a name to continue.'))).toBeInTheDocument();
+    expect(screen.getByText(/Missing: .*a name/)).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: DATA });
   });
 
@@ -224,8 +225,8 @@ describe('no raw literals', () => {
     expectNoRawLiterals(document.body, {
       allow: [
         ...SCHEMA.parameters.map((p) => p.description),
-        'custom_flag',
-        'custom_text',
+        'Custom flag',
+        'Custom text',
         'timeseries',
       ],
     });

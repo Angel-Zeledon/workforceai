@@ -28,6 +28,7 @@ import { formatInteger, formatPercent } from '@/i18n/format';
 import { setupParamKey, useHyperparamLocalizer } from '@/i18n/hyperparams';
 import type { ParamValues } from './DynamicForm.helpers';
 import { resolveValidation, withGroupColumn } from './ValidationSettings.helpers';
+import { HelpTip, WithHelp, type HelpId } from '@/components/ui/HelpTip';
 
 export interface ExperimentConfigFormProps {
   schema: SetupParamSchema;
@@ -100,6 +101,7 @@ export function ExperimentConfigForm({
     <div className="space-y-6">
       {/* ── Train/test split ─────────────────────────────────────── */}
       <SubSection
+        help="terms.train_test_split"
         title={t('configForm.split.title')}
         hint={byName.get('train_size')?.description}
       >
@@ -113,6 +115,7 @@ export function ExperimentConfigForm({
 
       {/* ── Preprocessing cards ──────────────────────────────────── */}
       <SubSection
+        help="studio.preprocessing"
         title={t('configForm.preprocessing.title')}
         hint={t('configForm.preprocessing.hint')}
       >
@@ -155,6 +158,7 @@ export function ExperimentConfigForm({
       <AdvancedSection formId="experiment-config" hint={t('configForm.advancedHint')}>
         {/* ── CV / reproducibility / compute ──────────────────────── */}
         <SubSection
+          help="terms.cross_validation"
           title={t('configForm.cv.title')}
           hint={t('configForm.cv.hint')}
         >
@@ -171,7 +175,7 @@ export function ExperimentConfigForm({
               )}
             </Field>
 
-            <Field label={t('configForm.cv.foldStrategy')} hint={byName.get('fold_strategy')?.description}>
+            <Field label={t('configForm.cv.foldStrategy')} help="terms.fold_strategy" hint={byName.get('fold_strategy')?.description}>
               {() => (
                 <Segmented
                   options={(byName.get('fold_strategy')?.choices ?? []).map((c) => ({
@@ -188,7 +192,7 @@ export function ExperimentConfigForm({
             </Field>
 
             {byName.has('fold_groups') && (
-              <Field label={t('configForm.cv.groupColumn')}>
+              <Field label={t('configForm.cv.groupColumn')} help="terms.group_folds">
                 {(labelId) => (
                   <GroupColumnPicker
                     labelId={labelId}
@@ -222,7 +226,7 @@ export function ExperimentConfigForm({
               </Field>
             )}
 
-            <Field label={t('configForm.cv.seed')} hint={byName.get('session_id')?.description}>
+            <Field label={t('configForm.cv.seed')} help="terms.random_seed" hint={byName.get('session_id')?.description}>
               {(labelId) => (
                 <SeedInput
                   labelId={labelId}
@@ -233,7 +237,7 @@ export function ExperimentConfigForm({
               )}
             </Field>
 
-            <Field label={t('configForm.cv.useGpu')} hint={byName.get('use_gpu')?.description}>
+            <Field label={t('configForm.cv.useGpu')} help="studio.useGpu" hint={byName.get('use_gpu')?.description}>
               {(labelId) => (
                 <ToggleRow
                   labelId={labelId}
@@ -277,17 +281,19 @@ export function ExperimentConfigForm({
 function SubSection({
   title,
   hint,
+  help,
   children,
 }: {
   title: string;
   hint?: string;
+  help?: HelpId;
   children: React.ReactNode;
 }) {
   return (
     <section>
       <header className="mb-2">
         <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50">
-          {title}
+          {help ? <WithHelp id={help}>{title}</WithHelp> : title}
         </h3>
         {hint && <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5">{hint}</p>}
       </header>
@@ -299,18 +305,23 @@ function SubSection({
 function Field({
   label,
   hint,
+  help,
   children,
 }: {
   label: string;
   hint?: string;
+  help?: HelpId;
   /** Receives the label's id so the control(s) can point `aria-labelledby` at it. */
   children: (labelId: string) => React.ReactNode;
 }) {
   const labelId = useId();
   return (
     <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-3">
-      <span id={labelId} className="text-xs font-medium text-ink-700 dark:text-ink-300">
-        {label}
+      <span className="inline-flex items-center gap-1">
+        <span id={labelId} className="text-xs font-medium text-ink-700 dark:text-ink-300">
+          {label}
+        </span>
+        {help && <HelpTip id={help} />}
       </span>
       <div role="group" aria-labelledby={labelId} className="mt-2">
         {children(labelId)}

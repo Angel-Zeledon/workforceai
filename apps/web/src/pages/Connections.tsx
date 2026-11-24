@@ -29,6 +29,8 @@ import {
 } from '@/components/connectionForm.helpers';
 import type { Connection } from '@/api/types';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import { WithHelp } from '@/components/ui/HelpTip';
+
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime } from '@/i18n/format';
@@ -79,7 +81,7 @@ export function Connections() {
 
   return (
     <div className="space-y-6">
-      <SectionHeader title={t('connections.title')} description={t('connections.subtitle')} action={
+      <SectionHeader title={<WithHelp id="data.connection">{t('connections.title')}</WithHelp>} description={t('connections.subtitle')} action={
           canWrite ? (
             <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
               {t('connections.newButton')}

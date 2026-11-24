@@ -64,6 +64,7 @@ from pycaret_server.db import (
     Run,
     User,
     UserIdentity,
+    UserProjectState,
     Workspace,
     WorkspaceMember,
     get_db,
@@ -851,6 +852,11 @@ def delete_me(
     db.execute(
         delete(RecommendationDismissal)
         .where(RecommendationDismissal.user_id == user.id)
+        .execution_options(synchronize_session=False)
+    )
+    db.execute(
+        delete(UserProjectState)
+        .where(UserProjectState.user_id == user.id)
         .execution_options(synchronize_session=False)
     )
 

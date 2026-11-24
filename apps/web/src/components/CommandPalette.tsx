@@ -95,14 +95,14 @@ export function CommandPalette({ wsId, projectId, workspaceName, projectName, ..
     enabled: open && !!wsId,
     staleTime: 30_000,
   });
-  const { canWrite } = useWorkspaceAccess(open ? wsId : undefined);
+  const { canWrite, isAdmin: isWorkspaceAdmin } = useWorkspaceAccess(open ? wsId : undefined);
   const theme = useUIPrefs((s) => s.theme);
   const setTheme = useUIPrefs((s) => s.setTheme);
   const language = currentLanguage();
   const commands = useMemo<Command[]>(
     () => [
       ...buildCommands(
-        { level, wsId, projectId, workspaceName, projectName, isSuperuser, projects: projects.data },
+        { level, wsId, projectId, workspaceName, projectName, isSuperuser, isWorkspaceAdmin, projects: projects.data },
         tn,
       ),
       ...buildActionCommands(
@@ -110,7 +110,7 @@ export function CommandPalette({ wsId, projectId, workspaceName, projectName, ..
         tn,
       ),
     ],
-    [level, wsId, projectId, workspaceName, projectName, isSuperuser, projects.data, tn, canWrite, theme, setTheme, language],
+    [level, wsId, projectId, workspaceName, projectName, isSuperuser, isWorkspaceAdmin, projects.data, tn, canWrite, theme, setTheme, language],
   );
 
   const filtered = useMemo(() => {

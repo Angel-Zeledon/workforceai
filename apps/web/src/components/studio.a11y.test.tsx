@@ -89,8 +89,8 @@ describe('ExperimentConfigForm', () => {
     expect(screen.getByRole('button', { name: 'More folds' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Stratified', pressed: true })).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Use GPU' })).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'custom_flag' })).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'custom_text' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Custom flag' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Custom text' })).toBeInTheDocument();
     // Preprocessing cards are toggle buttons; their inner switch is decorative.
     expect(screen.getByRole('button', { name: /Normalize/, pressed: false })).toBeInTheDocument();
     expect(screen.queryByRole('switch', { name: /Normalize/ })).toBeNull();
@@ -115,13 +115,16 @@ describe('Parts of the pipeline', () => {
         stages={{
           columns: { state: 'done', summary: '2 steps' },
           models: { state: 'todo', summary: 'None chosen' },
-          review: { state: 'problem', summary: 'Last run failed' },
+          train: { state: 'problem', summary: 'Last run failed' },
+          data: { state: 'done', summary: 'd.csv' },
+          results: { state: 'todo', summary: 'Train first' },
+          deploy: { state: 'todo', summary: 'Train first' },
         }}
         onGo={vi.fn()}
       />,
     );
-    expect(screen.getByRole('button', { name: /Columns.*done/ })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('button', { name: /2\. Columns.*done/ })).not.toHaveAttribute('aria-current');
     expect(screen.getByRole('button', { name: /Models.*You are here/ })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('button', { name: /Review & run.*needs attention/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Train.*needs attention/ })).toBeInTheDocument();
   });
 });

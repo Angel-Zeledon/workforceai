@@ -36,6 +36,8 @@ from sqlalchemy.orm import Session
 from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.config import get_settings
 from pycaret_server.db import (
+    DataSource,
+    Deployment,
     Experiment,
     PipelineSpec,
     Project,
@@ -74,6 +76,41 @@ def require_workspace_writer(user: Any, db: Session, workspace_id: str) -> Works
             "your workspace role is read-only",
         )
     return m
+
+
+def own_data_source_id(db: Session, workspace_id: str, data_source_id: str | None) -> str | None:
+    """``data_source_id`` when it is a data source of ``workspace_id`` (else 404).
+
+    An id from a request body must never attach another workspace's dataset:
+    the link is read back (dataset usage, target suggestions) on their side.
+    """
+    if not data_source_id:
+        return None
+    ds = db.get(DataSource, data_source_id)
+    if ds is None or ds.workspace_id != workspace_id:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
+    return ds.id
+
+
+def own_deployment_id(db: Session, workspace_id: str, deployment_id: str | None) -> str | None:
+    """``deployment_id`` when it is a deployment of ``workspace_id`` (else 404)."""
+    if not deployment_id:
+        return None
+    d = db.get(Deployment, deployment_id)
+    if d is None or d.workspace_id != workspace_id:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
+    return d.id
+
+
+def own_project_id(db: Session, user: Any, workspace_id: str, project_id: str | None) -> str | None:
+    """``project_id`` when it is a project of ``workspace_id`` the caller can see (else 404)."""
+    if not project_id:
+        return None
+    p = db.get(Project, project_id)
+    if p is None or p.workspace_id != workspace_id:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "project_not_found", "project not found")
+    require_project_role(db, user, p, "viewer")
+    return p.id
 
 
 def role_at_least(role: str | None, min_role: str) -> bool:

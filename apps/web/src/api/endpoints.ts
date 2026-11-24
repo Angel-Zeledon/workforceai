@@ -807,7 +807,7 @@ export const registryApi = {
   setStatus: (
     model_id: string,
     version_id: string,
-    body: { status: RegisteredModelVersion['status']; set_current?: boolean },
+    body: { status: RegisteredModelVersion['status']; set_current?: boolean; no_current?: boolean },
   ) =>
     api
       .post<RegisteredModelVersion>(

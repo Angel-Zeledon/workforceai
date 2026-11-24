@@ -52,12 +52,14 @@ from pycaret_server.api import (
     pipeline_templates,
     plots,
     project_members,
+    project_state,
     projects,
     public_contact,
     queue_admin,
     recommendations,
     registry,
     retraining,
+    run_downloads,
     runs,
     sample_data,
     schedules,
@@ -72,7 +74,6 @@ from pycaret_server.audit import AuditLogMiddleware
 from pycaret_server.config import Settings, get_settings, warn_on_weak_secrets
 from pycaret_server.db import Base
 from pycaret_server.db.bootstrap import ensure_schema
-from pycaret_server.errors import ApiError, api_error_handler
 from pycaret_server.ingest_limit import IngestBodyLimitMiddleware
 from pycaret_server.llm.router import reset_router as reset_llm_router
 from pycaret_server.openapi import (
@@ -84,7 +85,10 @@ from pycaret_server.openapi import (
 )
 from pycaret_server.predict_cors import PredictCorsMiddleware
 from pycaret_server.ratelimit import RateLimitHeadersMiddleware
+from pycaret_server.request_errors import install_error_handlers
+from pycaret_server.request_hygiene import RequestHygieneMiddleware
 from pycaret_server.runs.orchestrator import reset_orchestrator
+from pycaret_server.safe_json import SafeJSONResponse
 from pycaret_server.scheduler import (
     register_jobs_from_db,
     schedule_demo_purge,
@@ -263,11 +267,13 @@ def create_app() -> FastAPI:
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
+        default_response_class=SafeJSONResponse,
         lifespan=_lifespan_with(mcp_holder) if settings.mcp_enabled else _lifespan,
     )
 
-    # {detail, code, params} body for ApiError (see pycaret_server.errors).
-    app.add_exception_handler(ApiError, api_error_handler)  # type: ignore[arg-type]
+    # {detail, code, params} body for every failure (see pycaret_server.errors
+    # and pycaret_server.request_errors).
+    install_error_handlers(app)
 
     # CORS for the React UI dev server. In prod, set PYCARET_CORS_ORIGINS.
     app.add_middleware(
@@ -281,6 +287,9 @@ def create_app() -> FastAPI:
     # Audit-log middleware records POST/PATCH/PUT/DELETE on /api/v1/*.
     # Added here so every route is covered. See pycaret_server.audit.
     app.add_middleware(AuditLogMiddleware)
+    # Text Postgres cannot store (NUL, half an emoji) and NaN in JSON bodies,
+    # before the audit log and the routes read them.
+    app.add_middleware(RequestHygieneMiddleware)
     # Outermost of the two: refuse oversize ingestion bodies before anything
     # (audit included) reads them.
     app.add_middleware(IngestBodyLimitMiddleware)
@@ -309,6 +318,7 @@ def create_app() -> FastAPI:
         comments.router,
         experiments.router,
         runs.router,
+        run_downloads.router,
         trials.router,
         data_sources.router,
         deployments.router,
@@ -351,6 +361,8 @@ def create_app() -> FastAPI:
         pipeline_steps.router,
         # Sub-project C — deterministic (rule-based) recommendation engine.
         recommendations.router,
+        # Where each person left each pipeline, and their drafts.
+        project_state.router,
         use_case_templates.router,
         # Studio v2 — Blend / Stack ensembles from the results screen.
         ensembles.router,

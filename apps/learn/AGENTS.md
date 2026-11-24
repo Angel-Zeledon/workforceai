@@ -21,17 +21,26 @@ lib/docs-catalog.json                        docs titles (generated: npm run cat
 lib/progress.ts                              reader progress in localStorage (best effort)
 
 app/courses/..., app/verify/, app/es/...     training courses (academy), thin wrappers
+app/training/, app/capacitacion/             certification exam (exam/, examen/) and public
+                                             certificate pages (certificate/, certificado/), en / es
 content/courses/index.json                   course catalog order
 content/courses/<id>/course.json             course metadata, modules, steps (en/es)
 content/courses/<id>/<locale>/<module>/<step>.mdx  one file per step and locale (en is the source)
 components/academy/                          CoursePages (server), CourseWidgets, ExamClient,
-                                             SignInDialog, AccountButton, SignInLanding,
+                                             CertificationBand, EmailCodeForm, SignInDialog,
+                                             AccountButton, SignInLanding,
                                              CertificatesClient, VerifyClient, CertificateActions
 lib/courses.ts                               course loader (build time, fs), fallback, step params
 lib/course-links.ts                          course routes + view types (client-safe)
 lib/academy.ts                               academy API client, learner session, course progress
 lib/academy-i18n.ts                          academy UI strings
+e2e/certification.mjs                        browser walk of the certification flow (see its header)
 ```
+
+**The exam never depends on the modules** (owner's rule, modelled on StockAI):
+modules are only for studying, progress is informative, and every page links
+straight to the exam (`certificationHref`). `services/api/tests/test_academy_site.py`
+fails when a page gates it, hides it or words it as the end of a course.
 
 Courses format and API: `docs/superpowers/specs/2026-11-22-academy-design.md`
 (sections 6 to 8). `NEXT_PUBLIC_ACADEMY_API` overrides the API base

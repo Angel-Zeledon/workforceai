@@ -1,7 +1,7 @@
 """Daily usage ledger per user (hosted-plan abuse limits: runs, logged bytes).
 
 Revision ID: f2a6d8c4b1e9
-Revises: e7c3b9a1d4f6
+Revises: f3b8d1a6c2e4
 Create Date: 2026-11-23 12:00:00.000000+00:00
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 revision = "f2a6d8c4b1e9"
-down_revision = "e7c3b9a1d4f6"
+down_revision = "f3b8d1a6c2e4"
 branch_labels = None
 depends_on = None
 

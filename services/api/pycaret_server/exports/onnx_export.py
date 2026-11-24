@@ -61,6 +61,10 @@ def _without_auto_impute(model: Any) -> Any:
     steps = getattr(model, "steps", None)
     if not steps:
         return model
+    from pycaret.core.label_pipeline import without_labels
+
+    # The converter only knows the plain Pipeline (the graph predicts codes).
+    model = without_labels(model)
     from pycaret.steps.auto_impute import AutoImputer
     from pycaret.steps.autoprep import AutoFeaturePrep, BoolToInt
     from sklearn.pipeline import Pipeline

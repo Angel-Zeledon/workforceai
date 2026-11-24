@@ -194,7 +194,7 @@ describe('signup', () => {
     renderAt('/signup');
     await submit(user);
     expect(
-      await screen.findByText(/email: value is not a valid email address/),
+      await screen.findByText(/Email doesn't look like an email address/),
     ).toBeInTheDocument();
   });
 

@@ -130,7 +130,7 @@ beforeEach(() => {
   api.experiment.mockResolvedValue({ name: 'House prices', task: 'regression', target: 'price' });
   api.models.mockResolvedValue([]);
   api.metrics.mockResolvedValue([]);
-  api.spec.mockResolvedValue({ model_selection: { mode: 'compare', sort: 'RMSE' } });
+  api.spec.mockResolvedValue({ name: 'House prices', model_selection: { mode: 'compare', sort: 'RMSE' } });
   api.pipelines.mockResolvedValue([]);
   api.ensembleOptions.mockResolvedValue({
     supported: true,
@@ -159,10 +159,10 @@ describe('no raw literals: run pages', () => {
     await screen.findByText(pseudo('succeeded'));
     await screen.findByText(/No trial from this run has been promoted yet/);
     expectNoRawLiterals(document.body, { allow: ['r1', 'House prices', ...FORMATTED] });
-    await userEvent.click(screen.getByRole('tab', { name: pseudo('Log') }));
+    await userEvent.click(screen.getByRole('tab', { name: pseudo('Training') }));
     await screen.findByText(pseudo('Frozen copy of every parameter the engine received when this run was submitted. Use it to reproduce the result.'));
     expectNoRawLiterals(document.body, {
-      allow: ['r1', 'House prices', 'task', 'regression', 'fold', '5', ...FORMATTED],
+      allow: ['r1', 'House prices', 'price ·', /[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M ·/, 'task', 'regression', 'fold', '5', ...FORMATTED],
     });
   });
 
@@ -184,7 +184,7 @@ describe('no raw literals: run pages', () => {
     });
     at('/runs/r1', '/runs/:runId', <RunDetail />);
     await screen.findByText(pseudo('Best model'));
-    await screen.findByText(pseudo('Select 2 to 10 models to blend or stack them into a new model.'));
+    await screen.findByText(pseudo('Select models to download them together, or 2 to 10 to blend or stack them into a new model.'));
     await userEvent.click(screen.getByRole('button', { name: pseudo('Show error') }));
     await screen.findByText(/ValueError: boom/);
     expectNoRawLiterals(document.body, {

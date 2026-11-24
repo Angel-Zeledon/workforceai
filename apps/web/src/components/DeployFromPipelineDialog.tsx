@@ -7,17 +7,20 @@
  * dialog so it can be triggered from anywhere a Pipeline id is known.
  */
 
+import { HelpTip } from '@/components/ui/HelpTip';
 import { useEffect, useId, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { deploymentsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { parseApiError } from '@/api/errors';
+import { SLUG_RE, nextFreeSlug, normalizeSlugInput, slugProblem } from '@/components/deploy/slug.helpers';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { useRunLinks } from '@/nav/runLinks';
 import { Dialog } from './Dialog';
 import { AdvancedSection } from './ui/AdvancedSection';
 
-const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
 
 export function DeployFromPipelineDialog({
   open,
@@ -37,6 +40,7 @@ export function DeployFromPipelineDialog({
   const { isAdmin } = useWorkspaceAccess(workspaceId);
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const links = useRunLinks();
   const fieldId = useId();
   const slugId = `${fieldId}-slug`;
   const slugHintId = `${fieldId}-slug-hint`;
@@ -67,6 +71,7 @@ export function DeployFromPipelineDialog({
   }, [open]);
 
   const slugValid = SLUG_RE.test(slug);
+  const problem = slugProblem(slug);
   const deploy = useMutation({
     mutationFn: () =>
       deploymentsApi.create(pipelineId, {
@@ -76,9 +81,11 @@ export function DeployFromPipelineDialog({
     onSuccess: (d) => {
       qc.invalidateQueries({ queryKey: ['deployments'] });
       onClose();
-      navigate(`/deployments/${d.id}`);
+      navigate(links.deployment(d.id));
     },
   });
+
+  const slugTaken = !!deploy.error && parseApiError(deploy.error).code === 'endpoint_slug_slug_already_in_use';
 
   return (
     <Dialog
@@ -97,20 +104,26 @@ export function DeployFromPipelineDialog({
         }}
       >
         <div>
-          <label htmlFor={slugId} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
-            {t('fromPipeline.slugLabel')}
-          </label>
+          <div className="mb-1 flex items-center gap-1">
+<label htmlFor={slugId} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">{t('fromPipeline.slugLabel')}</label>
+<HelpTip id="deploy.endpoint" />
+</div>
           <input
             id={slugId}
             aria-describedby={slugHintId}
             className="input"
             value={slug}
             onChange={(e) =>
-              setSlug(e.target.value.toLowerCase().replace(/\s+/g, '-'))
+              setSlug(normalizeSlugInput(e.target.value))
             }
             placeholder={t('fromPipeline.slugPlaceholder')}
             required
           />
+          {problem && (
+            <p role="alert" className="mt-1 text-[11px] text-danger-700 dark:text-danger-400">
+              {t(`fromPipeline.slugProblem_${problem}`)}
+            </p>
+          )}
           <p id={slugHintId} className="text-[11px] text-ink-500 dark:text-ink-400 mt-1">
             <Trans
               t={t}
@@ -127,9 +140,10 @@ export function DeployFromPipelineDialog({
         </div>
         <AdvancedSection formId="deploy" hint={t('fromPipeline.advancedHint')}>
           <div>
-            <label htmlFor={authId} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
-              {t('fromPipeline.authLabel')}
-            </label>
+            <div className="mb-1 flex items-center gap-1">
+<label htmlFor={authId} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">{t('fromPipeline.authLabel')}</label>
+<HelpTip id="deploy.accessMode" />
+</div>
             <select
               id={authId}
               className="input"
@@ -145,9 +159,23 @@ export function DeployFromPipelineDialog({
           </div>
         </AdvancedSection>
         {deploy.error && (
-          <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">
-            {errorMessage(deploy.error)}
-          </p>
+          <div role="alert" className="space-y-1.5 text-xs text-danger-700 dark:text-danger-400">
+            <p>
+              {slugTaken ? t('fromPipeline.slugTaken', { slug }) : errorMessage(deploy.error)}
+            </p>
+            {slugTaken && (
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => {
+                  setSlug(nextFreeSlug(slug));
+                  deploy.reset();
+                }}
+              >
+                {t('fromPipeline.useName', { slug: nextFreeSlug(slug) })}
+              </button>
+            )}
+          </div>
         )}
         <div className="flex items-center justify-end gap-2 pt-2">
           <button

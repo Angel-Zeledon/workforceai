@@ -143,20 +143,6 @@ console.log((await resp.json()).predictions);
 ```
 
 </Tab>
-<Tab label="Python SDK">
-
-```python
-from mlflow_es import Client
-
-client = Client.from_env()
-result = client.deployments.predict(
-    "churn-prod",
-    [{"tenure": 14, "plan": "basic", "monthly_charges": 53.5}],
-)
-print(result.values)
-```
-
-</Tab>
 </Tabs>
 
 A successful response looks like this. The values are an example.

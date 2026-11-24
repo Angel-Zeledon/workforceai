@@ -1,28 +1,36 @@
 /**
- * Moving around inside a pipeline: Columns, Models, Review & run. A vertical
- * list beside the page on wide screens and compact tabs under the project flow
- * bar below `xl`; both always visible, every part clickable at any time.
- * `StageNav` closes each part with the previous / next one by name.
+ * Moving around inside a pipeline: its six steps, numbered. A vertical list
+ * beside the page on wide screens and a row of tabs under the top bar below
+ * `xl` (it scrolls sideways on phones); both always visible, every step
+ * clickable at any time. `StageNav` closes each step with the previous / next
+ * one by name.
  */
 
 import {
   ArrowLeft,
   ArrowRight,
+  BarChart3,
   Boxes,
   CircleAlert,
   CircleCheck,
-  ClipboardCheck,
+  Database,
+  Play,
+  Rocket,
   Table2,
   type LucideIcon,
 } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { STAGES, type StageInfo, type StageKey, type StageState } from './stageBar.helpers';
 
 const ICONS: Record<StageKey, LucideIcon> = {
+  data: Database,
   columns: Table2,
   models: Boxes,
-  review: ClipboardCheck,
+  train: Play,
+  results: BarChart3,
+  deploy: Rocket,
 };
 
 export interface StageBarProps {
@@ -59,7 +67,7 @@ export function StageList({ current, stages, onGo }: StageBarProps) {
       className="rounded-[12px] border border-[#ececef] bg-white p-1.5 dark:border-ink-800 dark:bg-ink-900"
     >
       <ul className="space-y-0.5">
-        {STAGES.map((key) => {
+        {STAGES.map((key, i) => {
           const { state, summary } = stages[key];
           const here = key === current;
           const Icon = ICONS[key];
@@ -95,7 +103,7 @@ export function StageList({ current, stages, onGo }: StageBarProps) {
                       here ? 'font-semibold' : 'font-medium'
                     }`}
                   >
-                    {t(`stages.names.${key}`)}
+                    {i + 1}. {t(`stages.names.${key}`)}
                   </span>
                   <span className="mt-0.5 block truncate text-[12px] leading-tight text-ink-500 dark:text-ink-400">
                     {summary}
@@ -117,30 +125,46 @@ export function StageList({ current, stages, onGo }: StageBarProps) {
 /** Below `xl`: compact tabs that stay under the shell's bars. */
 export function StageTabs({ current, stages, onGo }: StageBarProps) {
   const { t } = useTranslation('studio');
+  const rowRef = useRef<HTMLUListElement>(null);
+  const hereRef = useRef<HTMLButtonElement>(null);
+  // Keep the step one is on in view (scrolls the row only).
+  useEffect(() => {
+    const row = rowRef.current;
+    const el = hereRef.current;
+    if (!row || !el || row.scrollWidth <= row.clientWidth) return;
+    row.scrollLeft = el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2;
+    // The state icons arrive later and move the tabs.
+  }, [current, stages]);
   return (
     <nav
       aria-label={t('stages.aria')}
       data-testid="stage-tabs"
-      className="sticky top-[var(--shell-top,0px)] z-[8] -mx-4 border-b border-[#ececef] bg-canvas px-4 dark:border-ink-800 dark:bg-ink-950 sm:-mx-6 sm:px-6"
+      className="sticky top-[var(--shell-top,0px)] z-[8] -mx-4 border-b border-[#ececef] bg-canvas dark:border-ink-800 dark:bg-ink-950 sm:-mx-6"
     >
-      <ul className="flex h-11 items-stretch gap-1 sm:gap-4">
-        {STAGES.map((key) => {
+      <ul
+        ref={rowRef}
+        className="relative flex h-11 items-stretch gap-1 overflow-x-auto px-4 [scrollbar-width:none] sm:gap-3 sm:px-6 [&::-webkit-scrollbar]:hidden"
+      >
+        {STAGES.map((key, i) => {
           const here = key === current;
           return (
-            <li key={key} className="min-w-0 flex-auto sm:flex-none">
+            <li key={key} className="flex-none">
               <button
+                ref={here ? hereRef : undefined}
                 type="button"
                 data-testid={`stage-${key}`}
                 data-state={stages[key].state}
                 aria-current={here ? 'page' : undefined}
                 onClick={() => onGo(key)}
-                className={`flex h-full w-full items-center justify-center gap-1.5 border-b-2 px-1 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500 ${
+                className={`flex h-full w-full items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-1.5 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500 ${
                   here
                     ? 'border-accent-600 font-semibold text-ink-900 dark:border-accent-400 dark:text-ink-50'
                     : 'border-transparent font-medium text-ink-600 hover:text-ink-900 dark:text-ink-300 dark:hover:text-ink-50'
                 }`}
               >
-                <span className="truncate">{t(`stages.names.${key}`)}</span>
+                <span>
+                  {i + 1}. {t(`stages.names.${key}`)}
+                </span>
                 <StateIcon state={stages[key].state} />
                 <span className="sr-only">
                   {here ? t('stages.here') : t(`stages.state.${stages[key].state}`)}

@@ -34,6 +34,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from pycaret.core.label_pipeline import with_original_labels, without_labels
 from sqlalchemy.orm import Session
 
 from pycaret_server.db import Job, Run, Trial, get_session
@@ -573,8 +574,8 @@ def _load_pipeline(uri: str) -> Any:
     from pycaret_server.storage import get_object_store
 
     if "://" in uri:
-        return cloudpickle.loads(get_object_store().get_bytes(uri))
-    return cloudpickle.loads(Path(uri).read_bytes())
+        return without_labels(cloudpickle.loads(get_object_store().get_bytes(uri)))
+    return without_labels(cloudpickle.loads(Path(uri).read_bytes()))
 
 
 def _check_soft_voting(pipelines: list[Any], names: list[str]) -> None:
@@ -676,7 +677,7 @@ def _execute_ensemble_job(job_id: str) -> None:
                 import cloudpickle
             except ImportError:
                 import pickle as cloudpickle  # type: ignore[no-redef]
-            blob = cloudpickle.dumps(pipeline)
+            blob = cloudpickle.dumps(with_original_labels(pipeline, exp))
             # Keyed by the trial id: a fresh, never-reused key, so no earlier
             # artifact (member or ensemble) is ever overwritten.
             uri = get_object_store().put_bytes(

@@ -69,7 +69,7 @@ pycaret/                              repo root
 │   │   │   ├── containers/           model-registry containers (being drained)
 │   │   │   └── internal/             LEGACY god-class (drain in Phase 5)
 │   │   └── tests/                    32 engine tests
-│   ├── sdk-python/                   (V2) Python client (README stub)
+│   ├── sdk-python/                   (V2) internal, unpublished
 │   └── shared-schemas/               (V2) JSON schemas shared Python ↔ TS
 │
 ├── services/                         LONG-RUNNING DEPLOYABLES

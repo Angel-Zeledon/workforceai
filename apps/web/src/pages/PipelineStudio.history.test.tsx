@@ -141,11 +141,11 @@ describe('pipeline editor history', () => {
     const { user } = open(id);
     await chooseOn(user, 'age', /^Standardise/);
     await user.click(screen.getByTestId('stage-models'));
-    await user.click(screen.getByTestId('stage-review'));
+    await user.click(screen.getByTestId('stage-train'));
     await user.click(screen.getByRole('button', { name: 'Save version' }));
-    await waitFor(() => expect(where()).toBe(`${id}-saved?stage=review`));
+    await waitFor(() => expect(where()).toBe(`${id}-saved?step=train`));
     await user.click(screen.getByRole('button', { name: 'browser back' }));
-    await waitFor(() => expect(where()).toBe(`${id}-saved?stage=models`));
+    await waitFor(() => expect(where()).toBe(`${id}-saved?step=models`));
     await user.click(screen.getByRole('button', { name: 'browser back' }));
     await waitFor(() => expect(where()).toBe(`${id}-saved`));
     expect(screen.getByRole('button', { name: /Standardise, step 1: change it for age/ })).toBeInTheDocument();
@@ -158,7 +158,7 @@ describe('pipeline editor history', () => {
     await chooseOn(user, 'age', /^Standardise/);
     await user.click(screen.getByTestId('stage-models'));
     await user.click(screen.getByRole('button', { name: 'Save version' }));
-    await waitFor(() => expect(where()).toBe(`${id}-saved?stage=models`));
+    await waitFor(() => expect(where()).toBe(`${id}-saved?step=models`));
     await user.click(screen.getByRole('button', { name: /^Step 1/ }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'What this step does' }), 'Logarithm');
     await user.click(screen.getByRole('button', { name: 'Save step' }));
@@ -218,7 +218,7 @@ describe('pipeline editor history', () => {
     expect(screen.getByRole('searchbox', { name: 'Find a column' })).toHaveValue('a');
     expect(screen.getByRole('checkbox', { name: 'Select fare' })).toBeChecked();
     await chooseOn(user, 'fare', /^Logarithm/);
-    await user.click(screen.getByTestId('stage-review'));
+    await user.click(screen.getByTestId('stage-train'));
     await user.click(screen.getByRole('button', { name: 'Check without running' }));
     expect(await screen.findByText('All good: 2 columns reach the models.')).toBeInTheDocument();
   });
@@ -232,11 +232,9 @@ describe('leaving with unsaved work', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Leave without saving?' });
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('button', { name: /Standardise, step 1/ })).toBeInTheDocument();
-    // The profile link asks too.
-    await user.click(screen.getByRole('link', { name: 'Explore the data' }));
-    await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }),
-    );
+    // Moving between the steps of the pipeline is not leaving.
+    await user.click(screen.getByRole('button', { name: 'See the data' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'elsewhere' }));
     await user.click(await screen.findByRole('button', { name: 'Leave without saving' }));
     expect(await screen.findByText('another page')).toBeInTheDocument();

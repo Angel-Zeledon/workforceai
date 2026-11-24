@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server import body_fields
 from pycaret_server.api.project_access import (
     ProjectRole,
     require_experiment_role,
@@ -154,6 +155,8 @@ def patch_trial_direct(
                 "name_must_be_a_string_or_null",
                 "name must be a string or null",
             )
+        if name and len(name) > 128:
+            raise body_fields.too_long("name", 128)
         t.name = name if name else None
     if "notes" in payload:
         notes = payload["notes"]

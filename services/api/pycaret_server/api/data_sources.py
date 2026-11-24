@@ -32,7 +32,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
 
-import pandas as pd
 from fastapi import (
     APIRouter,
     Depends,
@@ -45,12 +44,15 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from pycaret_server import body_fields
 from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.billing.account_limits import check_dataset_shape
 from pycaret_server.billing.plans import check_dataset_count, check_dataset_upload
 from pycaret_server.config import get_settings
+from pycaret_server.datasources.csv_text import canonicalise_file
+from pycaret_server.datasources.csv_text import csv_summary as _csv_summary
 from pycaret_server.datasources.normalize import (
     NormalizeError,
     check_excel_container,
@@ -81,7 +83,7 @@ from pycaret_server.datasources.uploads import (
     upload_uri,
 )
 from pycaret_server.db import Analysis, DataSource, Experiment, ScheduledJob, Workspace, get_db
-from pycaret_server.errors import ApiError
+from pycaret_server.errors import ApiError, from_exception
 
 router = APIRouter(tags=["data-sources"])
 _log = logging.getLogger(__name__)
@@ -194,16 +196,6 @@ def _staging_dir() -> Iterator[Path]:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def _csv_summary(path: Path) -> tuple[list[str], int]:
-    """Column names and data-row count of a staged CSV."""
-    check_table_shape(0, csv_header_columns(path))
-    sample = pd.read_csv(path, nrows=5)
-    with path.open(encoding="utf-8") as fh:
-        rows = sum(1 for _ in fh) - 1
-    check_table_shape(max(0, rows), len(sample.columns))
-    return [str(c) for c in sample.columns], max(0, rows)
-
-
 def _table_too_large(exc: DecompressedTooLarge) -> ApiError:
     """413 for a file that expands past a limit; coded when the limit is the shape."""
     if isinstance(exc, TableTooLarge):
@@ -274,7 +266,28 @@ async def _stream_upload_to_disk(
     return hasher.hexdigest(), total
 
 
-def _check_name_available(db: Session, workspace_id: str, name: str) -> None:
+#: ``data_sources.name`` is ``String(128)``.
+MAX_SOURCE_NAME = 128
+
+
+def clean_source_name(name: str | None) -> str:
+    """The trimmed name, or a coded 4xx when it is blank or too long for the column."""
+    cleaned = (name or "").strip()
+    if not cleaned:
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
+    if len(cleaned) > MAX_SOURCE_NAME:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "data_source_name_too_long",
+            f"the name is longer than {MAX_SOURCE_NAME} characters; use a shorter one",
+            max=MAX_SOURCE_NAME,
+        )
+    return cleaned
+
+
+def _check_name_available(db: Session, workspace_id: str, name: str) -> str:
+    """Validate ``name`` for a new data source in the workspace; return the trimmed name."""
+    name = clean_source_name(name)
     if (
         db.scalar(
             select(DataSource).where(
@@ -289,6 +302,7 @@ def _check_name_available(db: Session, workspace_id: str, name: str) -> None:
             f"data source {name!r} already exists",
             name=name,
         )
+    return name
 
 
 # ------------------------------------------------------------------- upload CSV
@@ -317,7 +331,7 @@ async def upload_csv(
     if ws is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     require_workspace_writer(user, db, ws.id)
-    _check_name_available(db, workspace_id, name)
+    name = _check_name_available(db, workspace_id, name)
     check_dataset_count(db, workspace_id)
 
     file_id = str(uuid.uuid4())
@@ -329,8 +343,17 @@ async def upload_csv(
         # Sample the file with pandas so the UI has column metadata immediately.
         # Parsing is blocking work: run it off the event loop.
         try:
+            if await run_in_threadpool(canonicalise_file, target):
+                # What is stored (and checked on every read) is the rewritten file.
+                data = target.read_bytes()
+                sha256_hex, total = hashlib.sha256(data).hexdigest(), len(data)
+                check_dataset_upload(db, workspace_id, total)
             columns, rows_est = await run_in_threadpool(_csv_summary, target)
             check_upload_rows(rows_est)
+        except NormalizeError as exc:
+            raise _normalize_error(exc) from exc
+        except ApiError:
+            raise
         except DecompressedTooLarge as exc:
             raise _table_too_large(exc) from exc
         except Exception as exc:  # noqa: BLE001
@@ -394,7 +417,7 @@ async def _register_normalized(
     if ws is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     require_workspace_writer(user, db, ws.id)
-    _check_name_available(db, workspace_id, name)
+    name = _check_name_available(db, workspace_id, name)
     check_dataset_count(db, workspace_id)
 
     file_id = str(uuid.uuid4())
@@ -410,6 +433,8 @@ async def _register_normalized(
             check_upload_rows(rows)
         except NormalizeError as exc:
             raise _normalize_error(exc) from exc
+        except ApiError:
+            raise
         except DecompressedTooLarge as exc:
             raise _table_too_large(exc) from exc
         except Exception as exc:  # noqa: BLE001
@@ -623,10 +648,9 @@ def register_connector(
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     require_workspace_writer(user, db, ws.id)
 
-    name = payload.get("name")
-    kind = payload.get("kind")
-    if not name:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
+    name = clean_source_name(body_fields.text(payload, "name"))
+    kind = body_fields.text(payload, "kind")
+    description = body_fields.text(payload, "description")
     allowed = _registrable_kinds()
     if kind not in allowed:
         raise ApiError(
@@ -655,7 +679,7 @@ def register_connector(
         workspace_id=workspace_id,
         name=str(name),
         kind=str(kind),
-        description=payload.get("description"),
+        description=description,
         # Location keys, ``connection_id`` and the sample flag are server-only:
         # a caller-chosen ``path`` was read as an upload (DC-1) and a
         # caller-chosen ``connection_id`` borrowed that connection's secret (DC-2).
@@ -897,7 +921,7 @@ def _dataset_profile_cached(
     try:
         df = driver.read_full(config=read_config, secret_value=secret_value)
     except (QueryRejectedError, RowCapExceededError) as exc:
-        raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)) from exc
+        raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, exc) from exc
     except DatasourceDriverError as exc:
         raise ApiError(
             status.HTTP_502_BAD_GATEWAY,

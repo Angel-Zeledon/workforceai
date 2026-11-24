@@ -55,7 +55,7 @@ describe('Account hub', () => {
 
   it('opens on the API keys tab from the URL and hides the admin scope for non-superusers', async () => {
     mount(<AccountSettings />, '/account?tab=api-keys');
-    expect(await screen.findByLabelText(/predict/)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/^predict \(/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/admin \(/)).not.toBeInTheDocument();
   });
 
@@ -64,19 +64,19 @@ describe('Account hub', () => {
     createKey.mockResolvedValue({ id: 'k', name: 'ci', prefix: 'p', token: 'tok', scopes: ['predict', 'admin'] });
     mount(<AccountSettings />, '/account?tab=api-keys');
     await userEvent.type(await screen.findByLabelText(/^Name/), 'ci');
-    await userEvent.click(screen.getByLabelText(/predict/));
+    await userEvent.click(screen.getByLabelText(/^predict \(/));
     await userEvent.click(screen.getByLabelText(/admin \(/));
     await userEvent.click(screen.getByRole('button', { name: 'Create key' }));
-    await waitFor(() => expect(createKey).toHaveBeenCalledWith(expect.objectContaining({ name: 'ci', scopes: ['predict', 'admin'] })));
+    await waitFor(() => expect(createKey).toHaveBeenCalledWith(expect.objectContaining({ name: 'ci', scopes: ['read', 'predict', 'admin'] })));
     expect(await screen.findByText(/X-API-Key/)).toBeInTheDocument();
   });
 });
 
 describe('Platform admin hub', () => {
-  it('is superuser-only', () => {
+  it('is superuser-only: anyone else gets the not-found page', () => {
     setUser(false);
     mount(<AdminUsers />, '/admin/users');
-    expect(screen.getByText(/superuser access required/i)).toBeInTheDocument();
+    expect(screen.getByText('Page not found')).toBeInTheDocument();
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   });
 

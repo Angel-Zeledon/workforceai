@@ -3,6 +3,7 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useRunProgress } from '@/hooks/useRunProgress';
+import { useRunLinks } from '@/nav/runLinks';
 
 export function TrainingChip({
   runId,
@@ -13,6 +14,7 @@ export function TrainingChip({
 }) {
   const { t } = useTranslation('runs');
   const p = useRunProgress(runId);
+  const links = useRunLinks();
   const done = p.status === 'succeeded';
   const failed = p.status === 'failed' || p.status === 'cancelled';
   const label = done
@@ -29,7 +31,7 @@ export function TrainingChip({
     >
       <span className="text-ink-700 dark:text-ink-300">{label}</span>
       <Link
-        to={done ? `/runs/${runId}?tab=leaderboard` : `/runs/${runId}`}
+        to={done ? links.results(runId) : links.training(runId)}
         className="text-accent-600 hover:underline"
       >
         {t('actions.view', { ns: 'common' })}

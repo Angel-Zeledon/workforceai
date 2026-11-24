@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/Button';
 import { FailureNote } from '@/components/FailureNote';
 import { NetworkAnimation } from '@/components/NetworkAnimation';
 import { useRunProgress } from '@/hooks/useRunProgress';
+import { useRunLinks } from '@/nav/runLinks';
 import { formatInteger } from '@/i18n/format';
 
 /** Time left as a catalogue key plus its (rounded) amount. */
@@ -29,6 +30,8 @@ export interface TrainingOverlayProps {
   runId: string;
   /** Hide the overlay without cancelling the run. */
   onBackground: () => void;
+  /** Training ended well (the results open right after). */
+  onSucceeded?: () => void;
   /** Failure path: return to the algorithm picker. */
   onBackToAlgorithms: () => void;
 }
@@ -36,9 +39,11 @@ export interface TrainingOverlayProps {
 export function TrainingOverlay({
   runId,
   onBackground,
+  onSucceeded,
   onBackToAlgorithms,
 }: TrainingOverlayProps) {
   const { t } = useTranslation('runs');
+  const links = useRunLinks();
   const nav = useNavigate();
   const p = useRunProgress(runId);
   const qc = useQueryClient();
@@ -52,9 +57,10 @@ export function TrainingOverlay({
   useEffect(() => {
     if (p.status === 'succeeded' && !navigated.current) {
       navigated.current = true;
-      nav(`/runs/${runId}?tab=leaderboard`, { replace: true });
+      onSucceeded?.();
+      nav(links.results(runId), { replace: true });
     }
-  }, [p.status, runId, nav]);
+  }, [p.status, runId, nav, links, onSucceeded]);
 
   const failed = p.status === 'failed' || p.status === 'cancelled';
 
@@ -126,7 +132,7 @@ export function TrainingOverlay({
                 params={p.firstTrialErrorParams}
               />
             )}
-            <Link to={`/runs/${runId}`} className="block text-xs text-accent-600 hover:underline">
+            <Link to={links.training(runId)} className="block text-xs text-accent-600 hover:underline">
               {t('trainingOverlay.viewLog')}
             </Link>
             <button type="button" className="btn-primary" onClick={onBackToAlgorithms}>

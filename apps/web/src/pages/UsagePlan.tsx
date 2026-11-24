@@ -49,6 +49,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { formatBytes } from '@/pages/usagePlan.helpers';
 import { formatDate, formatInteger, formatNumber } from '@/i18n/format';
+import { HelpTip, WithHelp, type HelpId } from '@/components/ui/HelpTip';
 
 type PaidPlan = 'pro' | 'team';
 
@@ -86,6 +87,13 @@ const USAGE_ICONS: Record<UsageItem['key'], ComponentType<{ className?: string }
   members: Users,
 };
 
+const QUOTA_HELP = {
+  datasets: 'workspace.quotaDatasets',
+  storage: 'workspace.quotaStorage',
+  concurrent_trials: 'workspace.quotaTrials',
+  members: 'workspace.quotaMembers',
+} as const satisfies Record<UsageItem['key'], HelpId>;
+
 function meterTone(ratio: number): string {
   if (ratio >= 1) return 'bg-red-500';
   if (ratio >= 0.8) return 'bg-amber-500';
@@ -111,6 +119,7 @@ function UsageMeter({ item }: { item: UsageItem }) {
         <div className="flex min-w-0 items-center gap-2 text-sm font-medium text-ink-800 dark:text-ink-100">
           <Icon className="h-4 w-4 shrink-0 text-ink-500" aria-hidden />
           <span className="truncate">{label}</span>
+          <HelpTip id={QUOTA_HELP[item.key]} />
           {level === 'near' && <span className="pill-warn shrink-0">{t('usagePlan.nearLimit')}</span>}
           {level === 'at' && <span className="pill-danger shrink-0">{t('usagePlan.atLimit')}</span>}
         </div>
@@ -301,7 +310,7 @@ function PaymentsList({ wsId }: { wsId: string }) {
                   {t('usagePlan.payments.amount')}
                 </th>
                 <th scope="col" className="px-3.5 py-2 font-medium">{t('usagePlan.payments.provider')}</th>
-                <th scope="col" className="px-3.5 py-2 font-medium">{t('usagePlan.payments.paidThrough')}</th>
+                <th scope="col" className="px-3.5 py-2 font-medium"><WithHelp id="workspace.paidThrough">{t('usagePlan.payments.paidThrough')}</WithHelp></th>
               </tr>
             </thead>
             <tbody>
@@ -386,6 +395,7 @@ export function UsagePlan() {
   return (
     <div className="space-y-6">
       <SectionHeader
+        help={<HelpTip id="workspace.plan" />}
         title={t('usagePlan.title')}
         description={selfHosted ? t('usagePlan.subtitleSelfHosted') : t('usagePlan.subtitle')}
         action={
@@ -523,9 +533,12 @@ export function UsagePlan() {
           </Card>
 
           <section aria-labelledby="usage-heading" className="space-y-3">
-            <h2 id="usage-heading" className="text-sm font-semibold text-ink-900 dark:text-ink-50">
-              {t('usagePlan.usageHeading')}
-            </h2>
+            <div className="flex items-center gap-1.5">
+              <h2 id="usage-heading" className="text-sm font-semibold text-ink-900 dark:text-ink-50">
+                {t('usagePlan.usageHeading')}
+              </h2>
+              <HelpTip id="workspace.usage" />
+            </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {data.usage.map((item) => (
                 <UsageMeter key={item.key} item={item} />

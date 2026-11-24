@@ -20,7 +20,7 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -33,15 +33,15 @@ router = APIRouter(tags=["experiment-templates"])
 
 
 class TemplateCreate(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=128)
     description: str | None = None
-    task: str
+    task: str = Field(max_length=32)
     setup_params: dict[str, Any]
     plan_params: dict[str, Any] | None = None
 
 
 class TemplatePatch(BaseModel):
-    name: str | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=128)
     description: str | None = None
     setup_params: dict[str, Any] | None = None
     plan_params: dict[str, Any] | None = None

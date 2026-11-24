@@ -405,7 +405,9 @@ def analyze_dataset(
     try:
         _advice, row = get_router().consult(db, ctx)
     except NoLLMConfigured as exc:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "no_llm_provider_configured_enabled_for_this", str(exc)
+        ) from exc
     except RuntimeError as exc:
         # Audit row was already persisted — surface the error to the caller but
         # don't 500, since the failure is in an *advisory* subsystem.
@@ -477,7 +479,9 @@ def design_experiment(
     try:
         _advice, row = get_router().consult(db, ctx)
     except NoLLMConfigured as exc:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "no_llm_provider_configured_enabled_for_this", str(exc)
+        ) from exc
     except RuntimeError as exc:
         raise ApiError(status.HTTP_502_BAD_GATEWAY, "upstream_error", str(exc)) from exc
     return _serialise_consultation(row)
@@ -555,7 +559,9 @@ def explain_run(
     try:
         _advice, row = get_router().consult(db, ctx)
     except NoLLMConfigured as exc:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "no_llm_provider_configured_enabled_for_this", str(exc)
+        ) from exc
     except RuntimeError as exc:
         raise ApiError(status.HTTP_502_BAD_GATEWAY, "upstream_error", str(exc)) from exc
     return _serialise_consultation(row)
@@ -625,7 +631,9 @@ def debug_run(
     try:
         _advice, row = get_router().consult(db, ctx)
     except NoLLMConfigured as exc:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "no_llm_provider_configured_enabled_for_this", str(exc)
+        ) from exc
     except RuntimeError as exc:
         raise ApiError(status.HTTP_502_BAD_GATEWAY, "upstream_error", str(exc)) from exc
     return _serialise_consultation(row)
@@ -706,7 +714,9 @@ def review_deployment(
     try:
         _advice, row = get_router().consult(db, ctx)
     except NoLLMConfigured as exc:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "no_llm_provider_configured_enabled_for_this", str(exc)
+        ) from exc
     except RuntimeError as exc:
         raise ApiError(status.HTTP_502_BAD_GATEWAY, "upstream_error", str(exc)) from exc
     return _serialise_consultation(row)
@@ -808,7 +818,9 @@ def analyze_drift(
     try:
         _advice, row = get_router().consult(db, ctx)
     except NoLLMConfigured as exc:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "no_llm_provider_configured_enabled_for_this", str(exc)
+        ) from exc
     except RuntimeError as exc:
         raise ApiError(status.HTTP_502_BAD_GATEWAY, "upstream_error", str(exc)) from exc
     return _serialise_consultation(row)
@@ -893,7 +905,9 @@ def suggest_pipeline(
     try:
         _advice, row = get_router().consult(db, ctx)
     except NoLLMConfigured as exc:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "no_llm_provider_configured_enabled_for_this", str(exc)
+        ) from exc
     except ConsultationFailed as exc:
         return _serialise_consultation(exc.row)
     return _serialise_consultation(row)

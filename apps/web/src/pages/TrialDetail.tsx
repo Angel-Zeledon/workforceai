@@ -20,15 +20,14 @@
  *   from the trial pickle. No promote required.
  * - Artifact: file metadata + sha256 + on-disk path.
  *
- * Download is fetched via axios (responseType: 'blob') so the auth
- * interceptor attaches the bearer token; a plain `<a download>` skips
+ * Download (`ModelDownloadButton`) is fetched with the bearer token and goes
+ * on in the shell's tray; a plain `<a download>` skips
  * headers and 401s.
  */
 
 import {
   ArrowRight,
   Check,
-  Download,
   FileText,
   GitCompare,
   Rocket,
@@ -59,6 +58,7 @@ import {
   TuneDialog,
 } from '@/components/TrialActionDialog';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
+import { ModelDownloadButton } from '@/components/ModelDownload';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
 import { EventLogDrawer } from '@/components/EventLogDrawer';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
@@ -68,7 +68,10 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { Tabs } from '@/components/ui/Tabs';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { MetricHelp } from '@/components/MetricHelp';
 import type { MenuEntry } from '@/components/ui/OverflowMenu';
+import { useRunLinks } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { ModelCardPanel } from './ModelCard';
 import { PLOT_COLORS, usePlotlyTheme } from '@/hooks/usePlotlyTheme';
@@ -185,12 +188,19 @@ function shortModuleHint(mod: string): string {
 
 // ─────────────────────────────────────────────── page
 
+/** `/runs/:runId/trials/:trialId`: a model opened from the history. */
 export function TrialDetail() {
   const { runId = '', trialId = '' } = useParams<{
     runId: string;
     trialId: string;
   }>();
+  return <TrialView runId={runId} trialId={trialId} />;
+}
+
+/** One trained model; also shown inside its pipeline (Results step). */
+export function TrialView({ runId, trialId }: { runId: string; trialId: string }) {
   const { t } = useTranslation('runs');
+  const links = useRunLinks();
   const qc = useQueryClient();
 
   const trial = useQuery({
@@ -239,6 +249,8 @@ export function TrialDetail() {
       { value: 'artifact', label: t('trialDetail.tabs.artifact') },
       { value: 'deploy', label: t('runResults.deployTab') },
     ],
+    // Inside a pipeline `?tab=` belongs to its results.
+    param: links.embedded ? 'mtab' : 'tab',
     'aria-label': t('trialDetail.sectionsAria'),
   });
 
@@ -312,20 +324,7 @@ export function TrialDetail() {
       qc.invalidateQueries({ queryKey: ['runs', runId, 'trials'] });
       qc.invalidateQueries({ queryKey: ['runs', runId] });
       qc.removeQueries({ queryKey: ['runs', runId, 'trials', trialId] });
-      nav(`/runs/${runId}`, { replace: true });
-    },
-  });
-
-  // ─── download via blob (auth-bearing) ──────────────────────────
-  const download = useMutation({
-    mutationFn: async () => {
-      const t = trial.data;
-      if (!t) return;
-      // Matches the server's Content-Disposition: the baseline downloads as
-      // baseline.pkl so it never shares a name with a user-selected dummy.
-      const stem = t.is_baseline ? 'baseline' : t.model_id || 'trial';
-      const safe = stem.replace(/[^a-zA-Z0-9._-]/g, '_');
-      await runsApi.trialDownload(runId, trialId, `${safe}.pkl`);
+      nav(links.results(runId), { replace: true });
     },
   });
 
@@ -365,6 +364,8 @@ export function TrialDetail() {
       {/* ─── Header: one primary, Compare + Improve, the rest in the overflow ─── */}
       <PageHeader
         title={friendlyName || td.model_id}
+        level={links.embedded ? 2 : 1}
+        breadcrumb={links.embedded ? null : undefined}
         status={
           <span className="inline-flex flex-wrap items-center gap-2 align-middle">
             <span className={`pill-${td.is_best ? 'success' : 'neutral'} capitalize`}>
@@ -390,6 +391,19 @@ export function TrialDetail() {
           </span>
         }
         meta={<span className="font-mono">{td.model_id}</span>}
+        actions={
+          <ModelDownloadButton
+            model={{
+              runId,
+              trialId,
+              modelId: td.model_id,
+              name: friendlyName || td.model_id,
+              isBaseline: td.is_baseline,
+              hasArtifact: td.has_artifact,
+              sizeBytes: td.size_bytes,
+            }}
+          />
+        }
         primary={
           !canEdit
             ? undefined
@@ -435,13 +449,6 @@ export function TrialDetail() {
             : []),
         ]}
         overflow={[
-          {
-            label: download.isPending ? t('trialDetail.downloading') : t('trialDetail.download'),
-            icon: Download,
-            hint: !td.has_artifact ? t('trialDetail.noArtifact') : undefined,
-            disabled: !td.has_artifact || download.isPending,
-            onSelect: () => download.mutate(),
-          },
           {
             label: t('trialDetail.exportCard'),
             icon: FileText,
@@ -506,11 +513,6 @@ export function TrialDetail() {
             {t('trialDetail.withdrawError', { error: errorMessage(unpromote.error) })}
           </p>
         )}
-        {download.error && (
-          <p className="mt-2 text-xs text-danger-700 dark:text-danger-400">
-            {t('trialDetail.downloadError', { error: errorMessage(download.error) })}
-          </p>
-        )}
 
       {/* ─── KPI strip ─── */}
       {numericMetrics.length > 0 && (
@@ -529,6 +531,9 @@ export function TrialDetail() {
               >
                 <div className="text-xs font-medium text-ink-500 dark:text-ink-400 uppercase tracking-wider">
                   {k}
+                  <span className="ml-1 inline-block align-middle normal-case tracking-normal">
+                    <MetricHelp metric={k} />
+                  </span>
                   {k === primaryMetric && (
                     <span className="ml-1 text-accent-500" title={t('trialDetail.primaryMetric')}>
                       <Star className="inline h-3 w-3 fill-current" aria-hidden />
@@ -773,6 +778,7 @@ function OverviewTab({
   params: Record<string, unknown>;
   parentTrialIds: string[];
 }) {
+  const links = useRunLinks();
   const { t } = useTranslation('runs');
   // Build a per-metric delta vs the winner. Only show when this trial
   // isn't the best and the winner has a comparable numeric value.
@@ -870,9 +876,12 @@ function OverviewTab({
                     <dd className="mt-1 font-mono text-xs text-ink-900 dark:text-ink-50 break-all">
                       {isDataset ? (
                         <Link
-                          to={`/workspaces/${dataSourceWsId}/datasets/${value}/profile${
-                            _run?.project_id ? `?project=${_run.project_id}` : ''
-                          }`}
+                          to={
+                            links.dataset ??
+                            `/workspaces/${dataSourceWsId}/datasets/${value}/profile${
+                              _run?.project_id ? `?project=${_run.project_id}` : ''
+                            }`
+                          }
                           className="text-accent-600 hover:underline"
                         >
                           {formatParam(value)}
@@ -894,7 +903,7 @@ function OverviewTab({
       {deltas && deltas.length > 0 && (
         <section>
           <h2 className="h-section mb-3">
-            {t('trialDetail.vsBest')}
+            <WithHelp id="runs.vsBest">{t('trialDetail.vsBest')}</WithHelp>
             <span className="ml-2 text-xs text-ink-500 dark:text-ink-400 font-normal">
               {t('trialDetail.vsBestHint')}
             </span>
@@ -911,7 +920,7 @@ function OverviewTab({
                     {t('trialDetail.best')}
                   </th>
                   <th className="px-4 py-2.5 text-right font-medium tabular-nums">
-                    {t('trialDetail.delta')}
+                    <WithHelp id="runs.delta">{t('trialDetail.delta')}</WithHelp>
                   </th>
                 </tr>
               </thead>
@@ -1213,6 +1222,9 @@ function PlotsTab({
 
   return (
     <div>
+      <div className="mb-2 flex justify-end">
+        <HelpTip id="runs.plots" />
+      </div>
       {groups.length > 1 && (
         <div className="inline-flex rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-0.5 text-xs mb-4">
           {groups.map((g) => (
@@ -1275,7 +1287,7 @@ function TrialPlotCard({
     return { ...q.data.figure, layout };
   }, [q.data]);
 
-  return (
+  const plot = (
     <PlotlyFigure
       figure={figure}
       loading={q.isLoading}
@@ -1285,6 +1297,15 @@ function TrialPlotCard({
       height={300}
       hideToolbar
     />
+  );
+  if (!kind.toLowerCase().includes('shap')) return plot;
+  return (
+    <div className="space-y-1">
+      <div className="flex justify-end">
+        <HelpTip id="terms.shap" />
+      </div>
+      {plot}
+    </div>
   );
 }
 
@@ -1303,14 +1324,17 @@ function ArtifactTab({ trial }: { trial: ArtifactTabTrial }) {
     <div className="card">
       <dl className="grid grid-cols-1 sm:grid-cols-3 gap-y-3 gap-x-6 text-sm">
         <div>
-          <dt className="text-xs text-ink-500 dark:text-ink-400 uppercase tracking-wide">{t('runResults.size')}</dt>
+          <dt className="inline-flex items-center gap-1 text-xs text-ink-500 dark:text-ink-400 uppercase tracking-wide">
+            {t('runResults.size')}
+            <HelpTip id="runs.modelSize" />
+          </dt>
           <dd className="mt-1 font-mono text-ink-900 dark:text-ink-50">
             {formatBytes(trial.size_bytes)}
           </dd>
         </div>
         <div className="sm:col-span-2">
           <dt className="text-xs text-ink-500 dark:text-ink-400 uppercase tracking-wide">
-            {t('trialDetail.sha256')}
+            <WithHelp id="runs.sha256">{t('trialDetail.sha256')}</WithHelp>
           </dt>
           <dd className="mt-1 font-mono text-xs text-ink-700 dark:text-ink-300 break-all">
             {trial.sha256 ?? EMPTY_VALUE}
@@ -1656,6 +1680,7 @@ function CompareDialog({
   currentTrialId: string;
   items: TrialListItem[];
 }) {
+  const links = useRunLinks();
   const { t } = useTranslation('runs');
   const others = items.filter((x) => x.id !== currentTrialId);
   return (
@@ -1672,7 +1697,7 @@ function CompareDialog({
           {others.map((x) => (
             <li key={x.id}>
               <Link
-                to={`/runs/${runId}?tab=compare&a=${currentTrialId}&b=${x.id}`}
+                to={links.compare(runId, currentTrialId, x.id)}
                 onClick={onClose}
                 className="flex items-center justify-between gap-3 py-2 px-1 hover:bg-ink-50 dark:hover:bg-ink-950/40 rounded"
               >
@@ -1980,7 +2005,7 @@ function CVPanel({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <p className="text-xs text-ink-500 dark:text-ink-400">
-          {t('validation.cvHint')}
+          {t('validation.cvHint')} <HelpTip id="runs.validation" />
         </p>
         <label className="text-xs text-ink-500 dark:text-ink-400 inline-flex items-center gap-2">
           {t('validation.folds')}
@@ -2011,13 +2036,18 @@ function CVPanel({
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:text-ink-400 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
-                  <th className="px-3 py-2 text-left font-medium">{t('validation.fold')}</th>
+                  <th className="px-3 py-2 text-left font-medium">
+                    <WithHelp id="runs.fold">{t('validation.fold')}</WithHelp>
+                  </th>
                   {cv.data.scoring.map((m) => (
                     <th
                       key={m}
                       className="px-3 py-2 text-right font-medium tabular-nums"
                     >
-                      {m}
+                      <span className="inline-flex items-center gap-1">
+                        {m}
+                        <MetricHelp metric={m} />
+                      </span>
                     </th>
                   ))}
                 </tr>
@@ -2107,7 +2137,7 @@ function CohortPanel({ runId, trialId }: { runId: string; trialId: string }) {
           </select>
         </label>
         <p className="text-xs text-ink-500 dark:text-ink-400">
-          {t('validation.cohortHint')}
+          {t('validation.cohortHint')} <HelpTip id="runs.cohorts" />
         </p>
       </div>
       {cohorts.isPending && column && (
@@ -2132,7 +2162,10 @@ function CohortPanel({ runId, trialId }: { runId: string; trialId: string }) {
                     key={m}
                     className="px-3 py-2 text-right font-medium tabular-nums"
                   >
-                    {m}
+                    <span className="inline-flex items-center gap-1">
+                      {m}
+                      <MetricHelp metric={m} />
+                    </span>
                   </th>
                 ))}
               </tr>
@@ -2334,7 +2367,9 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
 
   return (
     <section>
-      <h2 className="h-section mb-1">{t('tuning.title')}</h2>
+      <h2 className="h-section mb-1">
+        <WithHelp id="runs.tuning">{t('tuning.title')}</WithHelp>
+      </h2>
       {fallback && (
         <p className="mb-2 text-xs text-amber-700 dark:text-amber-400" data-testid="grid-fallback-note">
           {fallback.combinations != null
@@ -2601,6 +2636,7 @@ function ParentLineage({
   parentTrialIds: string[];
   kind: string | undefined;
 }) {
+  const links = useRunLinks();
   const { t } = useTranslation('runs');
   // Resolve each parent's display name lazily. The trials list is already
   // cached on the run page so this is usually a cache hit.
@@ -2635,7 +2671,7 @@ function ParentLineage({
         return (
           <span key={pid} className="inline-flex items-center gap-1">
             <Link
-              to={`/runs/${runId}/trials/${pid}`}
+              to={links.model(runId, pid)}
               className="px-1.5 py-0.5 rounded bg-ink-100 dark:bg-ink-800 font-mono text-[11px] text-ink-700 dark:text-ink-300 hover:text-accent-600 hover:underline"
             >
               {label}

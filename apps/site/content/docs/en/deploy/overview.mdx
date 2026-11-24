@@ -73,7 +73,7 @@ A kit's service does not check who is calling and does not use TLS. Never expose
 
 ## Monitoring models deployed elsewhere
 
-A model you run in your own cloud can still report to mlflow. Open the **Monitor it** tab, choose a name and a **Platform**, and select **Register deployment**. mlflow shows an **Ingestion key**, a **Monitor URL**, ready-made **Environment variables** and a **Python SDK snippet**. The key is shown once, so copy it before you leave the panel.
+A model you run in your own cloud can still report to mlflow. Open the **Monitor it** tab, choose a name and a **Platform**, and select **Register deployment**. mlflow shows an **Ingestion key**, a **Monitor URL**, ready-made **Environment variables** and a **Python snippet**. The key is shown once, so copy it before you leave the panel.
 
 When the service in your kit has both the monitor URL and the key set, it sends each prediction to mlflow in the background. If mlflow cannot be reached, predictions still work and the records are dropped. After that, the model's prediction volume and drift appear in mlflow next to your other deployments. For the full procedure, read [Monitor models deployed elsewhere](/docs/monitoring/external-models/).
 

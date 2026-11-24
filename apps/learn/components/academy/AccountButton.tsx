@@ -47,7 +47,7 @@ export function AccountButton() {
     return (
       <button
         type="button"
-        onClick={() => openSignIn('signin')}
+        onClick={() => openSignIn()}
         aria-label={a.signIn}
         className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[9px] px-1.5 py-1.5 text-sm text-ink-700 transition-colors hover:bg-ink-100 hover:text-ink-900 sm:px-2"
       >

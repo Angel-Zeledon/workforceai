@@ -411,7 +411,8 @@ users and get no access to the app.
 | `PYCARET_ACADEMY_CORS_ORIGINS` | `["https://learning.mlflow.es"]` | browsers allowed to call `/api/v1/academy/*` (add `http://localhost:3022` for local dev) |
 | `PYCARET_ACADEMY_CODE_TTL_MINUTES` / `_CODE_MAX_ATTEMPTS` | `10` / `5` | lifetime of the emailed 6-digit code and wrong guesses before it dies |
 | `PYCARET_ACADEMY_SESSION_TTL_DAYS` | `14` | learner session lifetime |
-| `PYCARET_RATE_LIMIT_ACADEMY_AUTH_IP` / `_MAIL_EMAIL` / `_VERIFY_IP` | `10` / `3` / `20` | per hour (`PYCARET_RATE_LIMIT_ACADEMY_AUTH_WINDOW_SECONDS`) |
+| `PYCARET_RATE_LIMIT_ACADEMY_AUTH_IP` / `_VERIFY_IP` / `_VERIFY_EMAIL` | `10` / `20` / `20` | per hour (`PYCARET_RATE_LIMIT_ACADEMY_AUTH_WINDOW_SECONDS`) |
+| `PYCARET_RATE_LIMIT_ACADEMY_MAIL_EMAIL` | `3` | code mails per address per 15 minutes (`PYCARET_RATE_LIMIT_ACADEMY_MAIL_EMAIL_WINDOW_SECONDS`, 900) |
 | `PYCARET_RATE_LIMIT_ACADEMY_MAIL_GLOBAL` | `300` | code mails per hour across all addresses and IPs (ceiling) |
 | `PYCARET_RATE_LIMIT_ACADEMY_PUBLIC_IP` | `60` | certificate lookups per minute per IP |
 | `PYCARET_RATE_LIMIT_ACADEMY_WRITE` | `600` | progress / exam writes per hour per learner |

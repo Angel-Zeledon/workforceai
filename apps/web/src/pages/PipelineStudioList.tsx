@@ -9,7 +9,7 @@
  * the sub-project brief calls for.
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -38,6 +38,7 @@ import { clampPage, paginate } from '@/components/ui/paginate';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { formatDate } from '@/i18n/format';
 import { displayExperimentName } from '@/nav/routes';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 interface TaskOption {
   value: TaskType;
@@ -53,6 +54,9 @@ const TASK_OPTIONS: TaskOption[] = [
   { value: 'anomaly', label: 'list.taskOptions.anomaly', needsTarget: false },
   { value: 'time_series', label: 'list.taskOptions.time_series', needsTarget: true },
 ];
+
+/** Longest pipeline name the API accepts. */
+const PIPELINE_NAME_MAX = 100;
 
 export function PipelineStudioList() {
   const { wsId = '', projectId = '' } = useParams<{ wsId: string; projectId: string }>();
@@ -285,6 +289,21 @@ function CreatePipelineDialog({
     },
   });
 
+  // A reopened dialog starts clean: no error left over from the last attempt.
+  const resetCreate = create.reset;
+  useEffect(() => {
+    if (open) resetCreate();
+  }, [open, resetCreate]);
+
+  // Why the button is off, written next to it instead of leaving it greyed out silently.
+  const missing = !name.trim()
+    ? 'list.needName'
+    : !dataSourceId
+      ? 'list.needDataSource'
+      : taskCfg.needsTarget && !target.trim()
+        ? 'list.needTarget'
+        : null;
+
   const canSubmit =
     name.trim().length > 0 &&
     dataSourceId !== '' &&
@@ -317,15 +336,18 @@ function CreatePipelineDialog({
             id="pipeline-name"
             className="input"
             value={name}
+            maxLength={PIPELINE_NAME_MAX}
             onChange={(e) => setName(e.target.value)}
             placeholder={t('list.namePlaceholder')}
           />
         </div>
 
         <div>
-          <label className="field" htmlFor="pipeline-task">
-            {t('list.taskLabel')}
-          </label>
+          <WithHelp id="studio.task">
+            <label className="field" htmlFor="pipeline-task">
+              {t('list.taskLabel')}
+            </label>
+          </WithHelp>
           <Select
             id="pipeline-task"
             value={task}
@@ -338,12 +360,17 @@ function CreatePipelineDialog({
         </div>
 
         <div>
-          <label className="field" htmlFor="pipeline-dataset">
-            {t('management.datasetLabel')}
-          </label>
+          <WithHelp id="studio.pipelineData">
+            <label className="field" htmlFor="pipeline-dataset">
+              {t('management.datasetLabel')}
+            </label>
+          </WithHelp>
           {csvs.length === 0 ? (
             <p className="text-xs text-ink-500 dark:text-ink-400">
-              {t('list.noCsvSources')}
+              {t('list.noCsvSources')}{' '}
+              <Link className="font-medium text-accent-600 hover:underline dark:text-accent-400" to={`/workspaces/${wsId}`}>
+                {t('list.uploadCsv')}
+              </Link>
             </p>
           ) : (
             <Select
@@ -360,9 +387,11 @@ function CreatePipelineDialog({
 
         {taskCfg.needsTarget && dataSourceId && (
           <div>
-            <label className="field" htmlFor="pipeline-target">
-              {t('management.targetLabel')}
-            </label>
+            <WithHelp id="terms.target">
+              <label className="field" htmlFor="pipeline-target">
+                {t('management.targetLabel')}
+              </label>
+            </WithHelp>
             {profile.data?.columns && profile.data.columns.length > 0 ? (
               <Select
                 id="pipeline-target"
@@ -390,7 +419,16 @@ function CreatePipelineDialog({
           </div>
         )}
 
-        {create.error && <p className="error">{errorMessage(create.error)}</p>}
+        {missing && !create.error && (
+          <p className="text-xs text-ink-500 dark:text-ink-400" data-testid="create-missing">
+            {t(missing)}
+          </p>
+        )}
+        {create.error && (
+          <p className="error" role="alert">
+            {errorMessage(create.error)}
+          </p>
+        )}
       </div>
     </Dialog>
   );

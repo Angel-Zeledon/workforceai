@@ -13,6 +13,15 @@
 > (`GET /certificates/{id}/pdf?locale=`) and is emailed with the verification
 > link on pass (a failed mail is logged, never revokes). Public pages:
 > `/training/certificate/<ID>` (en), `/capacitacion/certificado/<ID>` (es), noindex.
+>
+> **Revision 3 (2026-11-23).** The exam has its own page, `/training/exam/` (en) and
+> `/capacitacion/examen/` (es), reached from a "Certification" entry in the header of
+> every page, the home, the catalog, the course page and the step sidebar (the old
+> `/courses/<id>/exam/` still works). The name + email form and the code are on that
+> page, not in a dialog. It is the "Mlflow user certification exam"; certificate, PDF
+> and mail say the holder passed it, never that a course was completed. One question
+> at a time with a navigator; a code mail that fails answers 502 `email_failed`;
+> 3 code mails per address per 15 minutes.
 
 # Academy: training courses, exams and certificates on learning.mlflow.es
 
