@@ -33,6 +33,7 @@ export interface ResolvedValidation {
   fold: number;
   fold_strategy: CvFoldStrategy;
   fold_groups?: string;
+  drop_rare_classes?: boolean;
 }
 
 /** Stored settings with the engine defaults filled in. */
@@ -44,6 +45,7 @@ export function resolveValidation(
     fold: v?.fold ?? DEFAULT_CV_FOLDS,
     fold_strategy: v?.fold_strategy ?? defaultStrategy(task),
     ...(v?.fold_groups ? { fold_groups: v.fold_groups } : {}),
+    ...(v?.drop_rare_classes ? { drop_rare_classes: true } : {}),
   };
 }
 
@@ -56,7 +58,11 @@ export function withGroupColumn(
 ): ResolvedValidation {
   if (!column) {
     const fold_strategy = isGroupStrategy(v.fold_strategy) ? defaultStrategy(task) : v.fold_strategy;
-    return { fold: v.fold, fold_strategy };
+    return {
+      fold: v.fold,
+      fold_strategy,
+      ...(v.drop_rare_classes ? { drop_rare_classes: true } : {}),
+    };
   }
   const fold_strategy = isGroupStrategy(v.fold_strategy)
     ? v.fold_strategy

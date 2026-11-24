@@ -31,6 +31,17 @@ from pycaret_server.errors import ApiError
 #: Fewer rows than this cannot be split into train / holdout / folds sensibly.
 MIN_ROWS = 10
 _SUPERVISED = ("classification", "regression")
+_UNSUPERVISED = ("clustering", "anomaly")
+#: Reserved setup-param key: leave out the rows of classes with a single row.
+DROP_RARE_KEY = "_drop_rare_classes"
+#: More distinct values than this is not a category to predict...
+MAX_CLASSES = 20
+#: ...when each of them has fewer rows than this on average.
+MIN_ROWS_PER_CLASS = 5
+#: Above this, squares overflow and every error metric is undefined.
+LARGEST_TARGET = 1e100
+#: Below this, squares underflow to zero and every model looks perfect.
+SMALLEST_TARGET = 1e-100
 _GROUP_STRATEGIES = ("groupkfold", "stratifiedgroupkfold")
 _UNPROCESSABLE = status.HTTP_422_UNPROCESSABLE_ENTITY
 
@@ -54,6 +65,138 @@ def _as_int(value: Any) -> int | None:
     return int(value) if float(value).is_integer() else None
 
 
+def preflight_unsupervised(df: pd.DataFrame, task: str) -> Preflight:
+    """Refuse data a clustering / anomaly trial cannot learn anything from."""
+    rows = len(df)
+    if rows < MIN_ROWS:
+        raise ApiError(
+            _UNPROCESSABLE,
+            "data_too_few_rows_unsupervised",
+            f"{rows} rows is too few to find groups or anomalies (at least {MIN_ROWS} are needed)",
+            rows=rows,
+            minimum=MIN_ROWS,
+        )
+    if len(df.drop_duplicates()) == 1:
+        raise ApiError(
+            _UNPROCESSABLE,
+            "data_rows_identical",
+            f"the {rows} rows are identical; there is nothing to tell apart",
+            rows=rows,
+        )
+    df, notes = _inf_as_missing(df, None)
+    return Preflight(df, {}, notes)
+
+
+def _inf_as_missing(df: pd.DataFrame, target: str | None) -> tuple[pd.DataFrame, list]:
+    """Infinite and absurdly large feature values become missing, noted."""
+    from pycaret.steps.auto_impute import unusable_numbers
+
+    numeric = [c for c in df.select_dtypes(include="number").columns if c != target]
+    count = 0
+    out = df
+    for c in numeric:
+        bad = unusable_numbers(df[c])
+        if bad.any():
+            out = out.copy() if out is df else out
+            out[c] = df[c].astype(float).mask(bad)
+            count += int(bad.sum())
+    return out, ([_note("preflight_inf_as_missing", count=count)] if count else [])
+
+
+def _check_target_kind(y: pd.Series, target: str, task: str) -> tuple[pd.Series, list]:
+    """``y`` ready to train on, or the reason it cannot be predicted as ``task``."""
+    from pycaret.steps.dtypes import infer_kind
+
+    from pycaret_server.runs.number_text import parse_number_text
+
+    notes: list[dict[str, Any]] = []
+    few_values = int(y.nunique(dropna=True)) <= MAX_CLASSES
+    if infer_kind(y) == "datetime" and not (task == "classification" and few_values):
+        raise ApiError(
+            _UNPROCESSABLE,
+            "data_target_is_date",
+            f"the target column {target!r} holds dates, which cannot be predicted directly",
+            target=target,
+        )
+    if task == "regression":
+        if pd.api.types.is_bool_dtype(y):
+            y = y.astype(int)
+        elif not pd.api.types.is_numeric_dtype(y):
+            parsed = parse_number_text(y)
+            if parsed is None:
+                examples = [str(v)[:30] for v in y.dropna().unique()[:3]]
+                raise ApiError(
+                    _UNPROCESSABLE,
+                    "data_target_is_text",
+                    f"the target column {target!r} holds text ({', '.join(examples)}); "
+                    "regression predicts a number",
+                    target=target,
+                    examples=", ".join(examples),
+                )
+            example = str(y.dropna().iloc[0])[:30]
+            y = parsed
+            notes.append(_note("preflight_target_read_as_number", target=target, example=example))
+        if float(y.abs().max()) > LARGEST_TARGET:
+            raise ApiError(
+                _UNPROCESSABLE,
+                "data_target_too_large",
+                f"the target column {target!r} has values too large to compute errors with",
+                target=target,
+            )
+        biggest = float(y.abs().max())
+        if 0 < biggest < SMALLEST_TARGET:
+            raise ApiError(
+                _UNPROCESSABLE,
+                "data_target_too_small",
+                f"the target column {target!r} has values too small to compute errors with",
+                target=target,
+            )
+        if y.nunique(dropna=True) == 2:
+            values = sorted(y.dropna().unique())
+            notes.append(
+                _note(
+                    "preflight_target_two_values",
+                    target=target,
+                    first=f"{values[0]:g}",
+                    second=f"{values[1]:g}",
+                )
+            )
+        return y, notes
+    n, classes = len(y.dropna()), int(y.nunique(dropna=True))
+    if classes > MAX_CLASSES and n / max(classes, 1) < MIN_ROWS_PER_CLASS:
+        if pd.api.types.is_numeric_dtype(y) or parse_number_text(y) is not None:
+            raise ApiError(
+                _UNPROCESSABLE,
+                "data_target_looks_continuous",
+                f"the target column {target!r} has {classes} different numbers in {n} rows: "
+                "that is a quantity to estimate, not a category",
+                target=target,
+                classes=classes,
+                rows=n,
+            )
+        raise ApiError(
+            _UNPROCESSABLE,
+            "data_target_looks_like_id",
+            f"the target column {target!r} has {classes} different values in {n} rows, too few "
+            "rows of each to learn from",
+            target=target,
+            classes=classes,
+            rows=n,
+        )
+    return y, notes
+
+
+def _merge_spelling(y: pd.Series) -> tuple[pd.Series, list]:
+    """Text classes that differ only in surrounding spaces are one class."""
+    if pd.api.types.is_numeric_dtype(y) or pd.api.types.is_bool_dtype(y):
+        return y, []
+    clean = y.map(lambda v: v.strip() if isinstance(v, str) else v)
+    before, after = int(y.nunique()), int(clean.nunique())
+    if after == before:
+        return y, []
+    return clean, [_note("preflight_target_spaces_merged", before=before, after=after)]
+
+
 def preflight_supervised(
     df: pd.DataFrame,
     target: str | None,
@@ -63,6 +206,10 @@ def preflight_supervised(
 ) -> Preflight:
     """Repair or refuse ``df`` for a classification / regression trial."""
     params = dict(setup_params)
+    drop_rare = bool(params.pop(DROP_RARE_KEY, False))
+    if task in _UNSUPERVISED:
+        pre = preflight_unsupervised(df, task)
+        return Preflight(pre.df, params, pre.notes)
     if task not in _SUPERVISED or not target or target not in df.columns:
         return Preflight(df, params)
     notes: list[dict[str, Any]] = []
@@ -90,13 +237,8 @@ def preflight_supervised(
             )
 
     # Infinite feature values: treat as missing (the imputers handle NaN).
-    numeric = [c for c in df.select_dtypes(include="number").columns if c != target]
-    if numeric:
-        block = df[numeric]
-        n_inf = int(np.isinf(block.to_numpy(dtype=float, na_value=np.nan)).sum())
-        if n_inf:
-            df[numeric] = block.replace([np.inf, -np.inf], np.nan)
-            notes.append(_note("preflight_inf_as_missing", count=n_inf))
+    df, inf_notes = _inf_as_missing(df, target)
+    notes += inf_notes
 
     # Rows without a usable target.
     y = df[target]
@@ -119,6 +261,12 @@ def preflight_supervised(
             _note("preflight_target_rows_dropped", dropped=dropped, total=len(df) + dropped)
         )
 
+    y, kind_notes = _check_target_kind(y, target, task)
+    notes += kind_notes
+    if task == "classification":
+        y, spelling = _merge_spelling(y)
+        notes += spelling
+    df = df.assign(**{target: y})
     rows = len(df)
     if y.nunique(dropna=True) < 2:
         only = y.dropna().iloc[0] if len(y.dropna()) else ""
@@ -149,6 +297,19 @@ def preflight_supervised(
     if is_clf:
         counts = y.value_counts()
         singles = [str(k) for k, v in counts.items() if v < 2]
+        if singles and drop_rare and n_classes - len(singles) >= 2:
+            df = df.loc[~y.astype(str).isin(singles)]
+            y = df[target]
+            rows, n_train = len(df), int(math.floor(len(df) * train_size))
+            counts, n_classes = y.value_counts(), int(y.nunique())
+            notes.append(
+                _note(
+                    "preflight_rare_classes_dropped",
+                    classes=", ".join(singles[:5]),
+                    dropped=len(singles),
+                )
+            )
+            singles = []
         if singles:
             raise ApiError(
                 _UNPROCESSABLE,
@@ -207,14 +368,14 @@ def preflight_supervised(
 def sanitize_metrics(
     metrics: dict[str, Any] | None, task: str
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Check a finished trial's CV metrics (supervised tasks only).
+    """Check a finished trial's CV metrics (supervised and forecasting tasks).
 
     An empty table, or one with no finite number in it, raises a coded
     :class:`ApiError` so the trial is *failed* rather than "succeeded" with
     nothing to rank. Individually non-finite metrics are left out and named in a
     note.
     """
-    if task not in _SUPERVISED:
+    if task not in (*_SUPERVISED, "time_series"):
         return dict(metrics or {}), []
     if not metrics:
         raise ApiError(

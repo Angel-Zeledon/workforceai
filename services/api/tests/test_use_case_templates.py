@@ -64,7 +64,7 @@ def test_every_template_points_at_real_data() -> None:
 
     catalog = {s.name: s for s in _read_catalog()}
     ids = [t.id for t in TEMPLATES]
-    assert len(ids) == len(set(ids)) == 4
+    assert len(ids) == len(set(ids)) == 8
     for t in TEMPLATES:
         sample = catalog.get(t.sample_dataset)
         assert sample is not None and sample.available, t.id
@@ -73,10 +73,12 @@ def test_every_template_points_at_real_data() -> None:
         if t.target is not None:
             assert t.target in columns, t.id
         else:
-            assert t.task == "clustering", t.id
+            assert t.task in ("clustering", "anomaly"), t.id
         task = TaskType(t.task)
         known = model_containers(task)
         assert t.algorithms and all(a in known for a in t.algorithms), t.id
+        # The registry's columns are exactly the file's header, in order.
+        assert [c.name for c in t.columns] == columns, t.id
         # Steps reference existing columns and compile against the schema.
         simulate_schema(t.steps_list(), columns)
         assert t.version >= 1 and t.title and t.description
@@ -108,6 +110,7 @@ def test_use_template_creates_project_dataset_pipeline(client: TestClient, templ
         exp = db.get(Experiment, spec["experiment_id"])
         assert (exp.task, exp.target) == (template.task, template.target)
     assert [s["type"] for s in spec["steps"]] == [s["type"] for s in template.steps]
+    assert spec["model_selection"].get("forecast") == template.forecast
     assert [m["id"] for m in spec["model_selection"]["models"]] == list(template.algorithms)
 
 

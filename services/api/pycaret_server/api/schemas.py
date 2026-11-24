@@ -433,6 +433,51 @@ class PipelineSpecExecuteRequest(BaseModel):
     data_source_id: str | None = None
 
 
+class PipelinePreflightRequest(PipelineSpecExecuteRequest):
+    """Body for ``POST /pipeline-specs/{id}/preflight``.
+
+    Without a data source the pipeline's own dataset is checked; ``steps`` and
+    ``model_selection`` default to the saved ones.
+    """
+
+    steps: list[dict[str, Any]] | None = Field(default=None, max_length=200)
+    model_selection: dict[str, Any] | None = None
+    #: Also judge every algorithm of the catalogue (the Models step).
+    suitability: bool = False
+
+    @field_validator("steps")
+    @classmethod
+    def _canonical(cls, steps: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+        return _canonical_steps(steps) if steps is not None else None
+
+
+class PreflightFix(BaseModel):
+    """One change that solves an issue; the web applies it in one click."""
+
+    action: str
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
+class PreflightIssue(BaseModel):
+    """A problem found before training; ``code`` + ``params`` are its localized text."""
+
+    code: str
+    severity: str
+    params: dict[str, Any] = Field(default_factory=dict)
+    model_id: str | None = None
+    step_id: str | None = None
+    fixes: list[PreflightFix] = Field(default_factory=list)
+    message: str = ""
+
+
+class PipelinePreflightResponse(BaseModel):
+    #: ``ok`` (checked) or ``unavailable`` (the data cannot be read here).
+    status: str
+    rows: int | None = None
+    issues: list[PreflightIssue] = Field(default_factory=list)
+    suitability: dict[str, list[PreflightIssue]] = Field(default_factory=dict)
+
+
 class PipelineSpecValidateResponse(BaseModel):
     valid: bool
     errors: list[PipelineSpecValidationError] = Field(default_factory=list)
@@ -521,7 +566,9 @@ class RecommendationResponse(BaseModel):
 
 
 # ``pipelines`` or ``draft:<family id>:<spec id>``.
-PROJECT_STATE_KEY_PATTERN = r"^(pipelines|draft:[A-Za-z0-9_-]{1,40}:[A-Za-z0-9_-]{1,40})$"
+PROJECT_STATE_KEY_PATTERN = (
+    r"^(pipelines|impact:[A-Za-z0-9_-]{1,40}|draft:[A-Za-z0-9_-]{1,40}:[A-Za-z0-9_-]{1,40})$"
+)
 
 
 class ProjectStateWrite(BaseModel):

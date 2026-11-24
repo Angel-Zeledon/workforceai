@@ -52,6 +52,10 @@ class CreateResult:
         The estimator's fitted parameters (from `get_params()`), handy for
         logging/UI display.
     events : list[Event]
+    warnings : list of dict
+        Caveats about the fit, ``{"code", "params"}`` each. Today:
+        ``cv_folds_failed`` when some cross-validation folds could not be
+        trained or scored, so the metrics average only the others.
     """
 
     pipeline: Pipeline
@@ -59,6 +63,7 @@ class CreateResult:
     metrics: pd.DataFrame
     params: dict[str, Any] = field(default_factory=dict)
     events: list[Event] = field(default_factory=list)
+    warnings: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

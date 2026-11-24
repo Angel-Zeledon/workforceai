@@ -103,37 +103,72 @@
   },
   "useCases": {
     "title": "Use cases",
-    "subtitle": "Start from a curated template: it creates a project, dataset and pipeline from a bundled sample.",
-    "loadingAria": "Loading templates",
-    "emptyTitle": "No templates available",
-    "emptyBody": "The server has no use-case templates registered.",
+    "subtitle": "Pick a ready-made case. One click creates a project with realistic sample data and a ready pipeline; a second click trains it.",
+    "loadingAria": "Loading use cases",
+    "emptyTitle": "No use cases available",
+    "emptyBody": "The server has no use cases registered.",
     "emptyNextStep": "Create an empty project instead",
     "sampleDataset": "Sample dataset:",
     "target": "Target:",
     "algorithms": "Algorithms:",
     "preprocessing": "Preprocessing:",
     "version": "v{{version}}",
-    "submit": "Use this template",
+    "readOnly": "Your role is read-only, so you cannot create projects from a use case.",
+    "projectDescription": "Created from the {{title}} use case: {{description}}",
+    "tryIt": "Try it",
+    "tryItAria": "Try it: {{title}}",
     "submitting": "Creating…",
-    "readOnly": "Your role is read-only, so you cannot create projects from a template.",
-    "projectDescription": "Created from the {{title}} template: {{description}}",
-    "items": {
-      "churn-prediction": {
-        "title": "Churn prediction",
-        "description": "Predict which employees are likely to leave, a stand-in for customer churn."
-      },
-      "price-regression": {
-        "title": "Price regression",
-        "description": "Estimate diamond prices from carat weight, cut, colour and clarity."
-      },
-      "credit-default": {
-        "title": "Credit default risk",
-        "description": "Predict which credit-card clients will default on their next payment."
-      },
-      "customer-segmentation": {
-        "title": "Customer segmentation",
-        "description": "Group customers by age, income, spending score and savings."
-      }
+    "details": "See details",
+    "detailsAria": "See details: {{title}}",
+    "minutes": "About {{count}} min",
+    "who": "Who uses it",
+    "alreadyStarted": "Already started",
+    "openExisting": "Open my project",
+    "openExistingAria": "Open my project: {{title}}",
+    "createAnother": "Create another",
+    "createAnotherAria": "Create another project: {{title}}",
+    "back": "All use cases",
+    "detail": {
+      "problem": "The problem",
+      "how": "How it works",
+      "how1": "Try it creates a project, the sample data and a ready pipeline.",
+      "how2": "You land on the Train step. Press Train to run it; it takes under a minute.",
+      "how3": "Read the results and compare them with the expected range below.",
+      "data": "The data",
+      "dataIntro": "Synthetic sample made for this case ({{name}}): no real people or companies.",
+      "columnName": "Column",
+      "columnRole": "Role",
+      "columnMeaning": "What it means",
+      "tableAria": "Columns of the sample data",
+      "steps": "Recommended transformations",
+      "stepsIntro": "These are the column steps already set in your pipeline.",
+      "onColumns": "on {{columns}}",
+      "models": "Recommended models",
+      "metric": "How to judge it",
+      "expected": "Expected on the sample: {{metric}} between {{low}} and {{high}}.",
+      "expectedFlagged": "Expected on the sample: about {{low}} to {{high}} of the planted anomalies appear among the rows it flags.",
+      "expectedNote": "Measured by training this case on its sample; your own data will differ.",
+      "own": "Use your own data",
+      "ownColumns": "Columns you need",
+      "ownTarget": "Your target column is {{target}}.",
+      "ownNoTarget": "This case has no target column.",
+      "downloadCsv": "Download CSV template",
+      "downloadXlsx": "Download Excel template",
+      "downloadError": "Could not download the template.",
+      "downloadHint": "The template has the right column names and three example rows."
+    },
+    "roles": {
+      "id": "Identifier (dropped)",
+      "date": "Date",
+      "feature": "Input",
+      "target": "Target"
+    },
+    "metricNames": {
+      "AUC": "AUC",
+      "MAE": "MAE (average error)",
+      "MASE": "MASE",
+      "Silhouette": "Silhouette",
+      "share_flagged": "Flagged rows"
     },
     "algorithmNames": {
       "classification": {
@@ -149,11 +184,27 @@
       "clustering": {
         "kmeans": "K-means",
         "hclust": "Hierarchical clustering"
+      },
+      "anomaly": {
+        "iforest": "Isolation forest",
+        "knn": "K-nearest neighbours",
+        "pca": "PCA"
+      },
+      "time_series": {
+        "naive": "Naive",
+        "snaive": "Seasonal naive",
+        "ets": "Exponential smoothing (ETS)",
+        "theta": "Theta"
       }
     },
     "stepTypes": {
       "one_hot_encoding": "One-hot encoding",
-      "standard_scaler": "Standard scaling"
+      "standard_scaler": "Standard scaling",
+      "drop_columns": "Drop columns",
+      "imputation": "Fill missing values",
+      "date_extraction": "Extract date parts",
+      "outlier_treatment": "Cap outliers",
+      "log_transform": "Log transform"
     }
   },
   "notebooks": {

@@ -53,7 +53,12 @@ vi.mock('@/api/endpoints', () => ({
   runsApi: { listForExperiment: api.runsForExperiment },
   onboardingApi: { get: api.onboarding },
   sampleDatasetsApi: { quickstart: vi.fn() },
-  useCaseTemplatesApi: { list: api.templates, use: vi.fn() },
+  useCaseTemplatesApi: {
+    list: api.templates,
+    use: vi.fn(),
+    usage: vi.fn().mockResolvedValue({}),
+    downloadTemplate: vi.fn(),
+  },
   authApi: { config: () => Promise.resolve({ notebook_backend: 'docker' }) },
   notebooksApi: { forProject: api.notebooks, create: vi.fn(), startSession: api.startSession },
   analysesApi: {
@@ -288,25 +293,47 @@ describe('no raw literals', () => {
     api.templates.mockResolvedValue([
       {
         id: 'churn-prediction',
-        version: 1,
-        title: 'Churn prediction',
-        description: 'Predict who leaves.',
+        version: 2,
+        title: 'Customer churn',
+        description: 'Find who leaves.',
         task: 'classification',
-        sample_dataset: 'employee',
-        target: 'left',
+        sample_dataset: 'caso_abandono',
+        target: 'abandono',
         algorithms: ['lr', 'rf'],
         preprocessing: [],
+        icon: 'user-minus',
+        minutes: 3,
+        problem: 'Customers cancel.',
+        who: 'Retention teams.',
+        metric_why: 'AUC ranks.',
+        models_why: 'Simple baseline.',
+        own_data: 'One row per customer.',
+        expected: { metric: 'AUC', low: 0.65, high: 0.8 },
+        columns: [
+          { name: 'plan', role: 'feature', kind: 'categorical', meaning: 'Plan tier.' },
+          { name: 'abandono', role: 'target', kind: 'binary', meaning: 'Cancelled.' },
+        ],
+        steps: [{ id: 's', type: 'one_hot_encoding', columns: ['plan'], why: 'Makes 0/1.' }],
+        forecast: null,
       },
     ]);
     renderPseudo(...at('/workspaces/w1/use-cases', '/workspaces/:wsId/use-cases', <UseCaseTemplates />));
-    await screen.findByText(pseudo('Churn prediction'));
-    expectNoRawLiterals(document.body, { allow: ['Acme ML', 'Churn prediction', 'Predict who leaves.', 'employee', 'left', 'lr, rf'] });
+    await screen.findByText('Customer churn');
+    const allow = [
+      'Acme ML', 'Customer churn', 'Find who leaves.', 'Retention teams.', 'Customers cancel.',
+      'AUC ranks.', 'Simple baseline.', 'One row per customer.', 'Plan tier.', 'Cancelled.',
+      'Makes 0/1.', 'plan', 'abandono', 'caso_abandono', 'plan, abandono', 'AUC', /^lr, rf$/,
+    ];
+    expectNoRawLiterals(document.body, { allow });
+    await userEvent.click(screen.getAllByRole('button', { name: /Customer churn/ })[0]);
+    await screen.findByRole('article');
+    expectNoRawLiterals(document.body, { allow });
   });
 
   it('use-case templates empty state', async () => {
     api.templates.mockResolvedValue([]);
     renderPseudo(...at('/workspaces/w1/use-cases', '/workspaces/:wsId/use-cases', <UseCaseTemplates />));
-    await screen.findByText(pseudo('No templates available'));
+    await screen.findByText(pseudo('No use cases available'));
     expectNoRawLiterals(document.body, { allow: ['Acme ML'] });
   });
 

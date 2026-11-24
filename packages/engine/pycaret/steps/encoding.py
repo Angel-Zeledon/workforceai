@@ -8,10 +8,12 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.model_selection import KFold
 from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder
 
 from pycaret.api.cards import ParameterCard, ParameterKind
 from pycaret.steps.base import InputNamesMixin, TransformStep, register_step
+from pycaret.steps.validation import StepValidationError
 
 
 @register_step
@@ -117,7 +119,12 @@ class _TargetEncodingTransformer(InputNamesMixin, BaseEstimator, TransformerMixi
 
     def fit(self, X, y=None):  # noqa: N803
         if y is None:
-            raise ValueError("target_encoding requires y at fit time")
+            raise StepValidationError(
+                "",
+                "target encoding learns from the target, and this task has none",
+                code="step_needs_target",
+                step_type="target_encoding",
+            )
         self._remember_input_names(X)
         df = pd.DataFrame(X)
         y_arr = pd.Series(np.asarray(y), index=df.index)
@@ -133,6 +140,26 @@ class _TargetEncodingTransformer(InputNamesMixin, BaseEstimator, TransformerMixi
             self.category_means_.append(smoothed.to_dict())
         return self
 
+    def fit_transform(self, X, y=None):  # noqa: N803
+        """Fit, and encode the training rows with means of *other* rows.
+
+        A row encoded with a mean that includes its own target gives the model
+        the answer (an ID column would score a perfect 1.0), so the training
+        rows are encoded out of fold; new rows use every training row.
+        """
+        self.fit(X, y)
+        df = pd.DataFrame(X).reset_index(drop=True)
+        n = len(df)
+        if n < 4:
+            return self.transform(X)
+        y_arr = np.asarray(y)
+        out = np.zeros(df.shape, dtype=float)
+        folds = KFold(n_splits=min(5, n), shuffle=True, random_state=0)
+        for rest, held in folds.split(df):
+            part = _TargetEncodingTransformer(self.smoothing).fit(df.iloc[rest], y_arr[rest])
+            out[held] = part.transform(df.iloc[held])
+        return out
+
     def transform(self, X):  # noqa: N803
         df = pd.DataFrame(X)
         out = np.full(df.shape, self.global_mean_, dtype=float)
@@ -147,6 +174,7 @@ class _TargetEncodingTransformer(InputNamesMixin, BaseEstimator, TransformerMixi
 @register_step
 class TargetEncodingStep(TransformStep):
     id = "target_encoding"
+    requires_target = True
     name = "Target Encoding"
     category = "encoding"
     description = "Replaces each category with a smoothed mean of the target."

@@ -4,6 +4,7 @@
  * Keep call sites small — TanStack Query wraps these.
  */
 
+import type { TrialImpact } from '@/components/impact/impactMath';
 import { api } from './client';
 import type {
   ApiKeyCreateRequest,
@@ -562,6 +563,12 @@ export const runsApi = {
           { mean: number; std: number; min: number; max: number }
         >;
       }>(`/runs/${run_id}/trials/${trial_id}/cv`, { params: { folds } })
+      .then((r) => r.data),
+  trialImpact: (run_id: string, trial_id: string, positive_class?: string) =>
+    api
+      .get<TrialImpact>(`/runs/${run_id}/trials/${trial_id}/impact`, {
+        params: positive_class ? { positive_class } : undefined,
+      })
       .then((r) => r.data),
   trialCohorts: (run_id: string, trial_id: string, column: string) =>
     api
@@ -1986,6 +1993,20 @@ export const onboardingApi = {
       .then((r) => r.data),
 };
 
+export interface UseCaseColumn {
+  name: string;
+  role: 'id' | 'date' | 'feature' | 'target';
+  kind: string;
+  meaning: string;
+}
+
+export interface UseCaseStep {
+  id: string;
+  type: string;
+  columns: string[];
+  why: string;
+}
+
 export interface UseCaseTemplate {
   id: string;
   version: number;
@@ -1996,6 +2017,25 @@ export interface UseCaseTemplate {
   target: string | null;
   algorithms: string[];
   preprocessing: Array<{ id: string; type: string; columns: string[] }>;
+  icon: string;
+  minutes: number;
+  /** Plain-language fields, in the language asked for. */
+  problem: string;
+  who: string;
+  metric_why: string;
+  models_why: string;
+  own_data: string;
+  /** Score range measured by training the case on its own sample. */
+  expected: { metric: string; low: number; high: number };
+  columns: UseCaseColumn[];
+  steps: UseCaseStep[];
+  forecast: Record<string, unknown> | null;
+}
+
+export interface UseCaseUsage {
+  project_id: string;
+  project_name: string;
+  pipeline_spec_id: string;
 }
 
 export interface UseCaseTemplateResult extends QuickstartSampleResult {
@@ -2004,7 +2044,19 @@ export interface UseCaseTemplateResult extends QuickstartSampleResult {
 }
 
 export const useCaseTemplatesApi = {
-  list: () => api.get<UseCaseTemplate[]>('/use-case-templates').then((r) => r.data),
+  list: (lang = 'en') =>
+    api.get<UseCaseTemplate[]>('/use-case-templates', { params: { lang } }).then((r) => r.data),
+  /** Cases that already have a project in the workspace, by template id. */
+  usage: (workspace_id: string) =>
+    api
+      .get<Record<string, UseCaseUsage>>(`/workspaces/${workspace_id}/use-case-templates/usage`)
+      .then((r) => r.data),
+  /** Download the columns to fill with your own data (CSV or XLSX). */
+  downloadTemplate: (template_id: string, format: 'csv' | 'xlsx', lang = 'en') =>
+    downloadBlob(
+      `/use-case-templates/${encodeURIComponent(template_id)}/data-template?format=${format}&lang=${encodeURIComponent(lang)}`,
+      `${template_id}-template.${format}`,
+    ),
   /** One transactional call: project + dataset + pipeline from a template. */
   use: (
     workspace_id: string,

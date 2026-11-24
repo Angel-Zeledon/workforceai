@@ -9,6 +9,7 @@ import { Fragment, useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { FailureNote } from '@/components/FailureNote';
+import { TrialWarnings } from '@/components/preflight/TrialWarnings';
 import { ensembleReasonText } from '@/components/ensembles/ensembleText';
 import { useTranslation } from 'react-i18next';
 import {
@@ -27,8 +28,10 @@ import { runsApi } from '@/api/endpoints';
 import { localizeCode } from '@/api/errors';
 import type { EnsembleKind } from '@/api/types';
 import { modelsZipFilename, modelsZipPath } from '@/api/downloads';
+import { ImpactLine } from '@/components/impact/ImpactLine';
 import { AnomalyScoreCard } from '@/components/AnomalyScoreCard';
 import { ModelDownloadButton } from '@/components/ModelDownload';
+import { ModelReportButton } from '@/components/ModelReportButton';
 import { useNoFileReason, type DownloadableModel } from '@/hooks/useModelDownload';
 import { displayExperimentName } from '@/nav/routes';
 import { useDownloadRunning, useDownloads } from '@/state/downloads';
@@ -372,12 +375,21 @@ export function RunLeaderboard({
                   </dd>
                 </div>
               </dl>
+              <ImpactLine
+                runId={runId}
+                trialId={best.id}
+                task={task}
+                projectId={r.project_id}
+                pipelineId={r.pipeline_spec_id}
+                experimentId={r.experiment_id}
+              />
             </div>
             <div className="flex gap-2">
               <Button onClick={() => navigate(links.model(runId, best.id))}>
                 {t('runResults.viewDetails')}
               </Button>
               <ModelDownloadButton model={asDownload(best)} />
+              <ModelReportButton model={asDownload(best)} />
             </div>
           </div>
         </Card>
@@ -579,6 +591,7 @@ export function RunLeaderboard({
                               aria-label={t('runResults.bestModel')}
                             />
                           )}
+                          <TrialWarnings notes={trial.notes} model={nameOf(trial)} />
                         </td>
                         {metricKeys.map((k) => (
                           <td key={k} className="px-3.5 py-2 text-right font-mono tabular-nums">

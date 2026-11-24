@@ -67,6 +67,24 @@ def _column_kind(s: pd.Series) -> str:
     return _KIND_SKIP  # categorical / date strings: AutoFeaturePrep maps gaps to -1
 
 
+#: Beyond this a value overflows the 32-bit floats tree models work in.
+LARGEST_VALUE = 1e37
+
+
+def unusable_numbers(s: pd.Series) -> pd.Series:
+    """Mask of the infinite or absurdly large values of a numeric column."""
+    values = s.to_numpy(dtype=float, na_value=np.nan)
+    with np.errstate(invalid="ignore"):
+        return pd.Series(np.abs(values) > LARGEST_VALUE, index=s.index)
+
+
+def _without_unusable(s: pd.Series) -> pd.Series:
+    if pd.api.types.is_bool_dtype(s) or not pd.api.types.is_numeric_dtype(s):
+        return s
+    bad = unusable_numbers(s)
+    return s.astype(float).mask(bad) if bad.any() else s
+
+
 def _most_frequent(s: pd.Series) -> Any:
     counts = s.dropna().value_counts(sort=True)
     if counts.empty:
@@ -125,7 +143,7 @@ class AutoImputer(TransformerMixin, BaseEstimator):
         kinds: dict[Any, str] = {}
         fills: dict[Any, Any] = {}
         for col in df.columns:
-            s = df[col]
+            s = _without_unusable(df[col])
             if col in skip:
                 kinds[col] = _KIND_SKIP
                 continue
@@ -169,6 +187,7 @@ class AutoImputer(TransformerMixin, BaseEstimator):
             df = df[expected]
         df = df.copy()
         for col in df.columns:
+            df[col] = _without_unusable(df[col])
             kind = self.kinds_.get(col)
             if kind is None or kind == _KIND_SKIP:
                 continue
