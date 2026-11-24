@@ -373,10 +373,8 @@ export function RunLeaderboard({
                 {Object.keys(best.metrics).length > MAX_BEST_METRICS && (
                   <div>
                     <dt className="text-[11px] text-ink-500 dark:text-ink-400">{t('runResults.more')}</dt>
-                    <dd className="text-[13px] text-ink-500 dark:text-ink-400">
-                      {t('runResults.moreCount', {
-                        count: Object.keys(best.metrics).length - MAX_BEST_METRICS,
-                      })}
+                    <dd className="font-mono text-[15px] tabular-nums text-ink-500 dark:text-ink-400">
+                      +{Object.keys(best.metrics).length - MAX_BEST_METRICS}
                     </dd>
                   </div>
                 )}

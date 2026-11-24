@@ -633,8 +633,6 @@
     "trialsError": "Could not load the trained models.",
     "bestModel": "Best model",
     "more": "More",
-    "moreCount_one": "+{{count}} more",
-    "moreCount_other": "+{{count}} more",
     "trainingTime": "Training time",
     "modelSize": "Model size",
     "viewDetails": "View details",

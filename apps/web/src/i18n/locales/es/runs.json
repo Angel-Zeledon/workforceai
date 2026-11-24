@@ -633,8 +633,6 @@
     "trialsError": "No se pudieron cargar los modelos entrenados.",
     "bestModel": "Mejor modelo",
     "more": "Más",
-    "moreCount_one": "+{{count}} más",
-    "moreCount_other": "+{{count}} más",
     "trainingTime": "Tiempo de entrenamiento",
     "modelSize": "Tamaño del modelo",
     "viewDetails": "Ver detalles",
