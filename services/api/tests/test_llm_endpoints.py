@@ -1235,7 +1235,7 @@ def test_gateway_bodies_never_reach_the_audit_log(ctx: Ctx) -> None:
     ctx.endpoint(ctx.provider()["id"])
     r = ctx.chat(ctx.key(), messages=[{"role": "user", "content": "TOP-SECRET-PROMPT"}])
     assert r.status_code == 200
-    with _session()() as db:
+    with _session() as db:
         rows = db.scalars(select(AuditLog).where(AuditLog.path.like("/llm/v1%"))).all()
         everything = " ".join(str(a.payload) for a in db.scalars(select(AuditLog)).all())
     assert rows == [] and "TOP-SECRET-PROMPT" not in everything
@@ -1247,7 +1247,7 @@ def test_provider_writes_keep_only_field_names_in_the_audit_log(ctx: Ctx) -> Non
     from pycaret_server.db import AuditLog
 
     ctx.provider(key="sk-AUDIT-LEAK")
-    with _session()() as db:
+    with _session() as db:
         dump = " ".join(str(a.payload) for a in db.scalars(select(AuditLog)).all())
     assert "sk-AUDIT-LEAK" not in dump and "llm.example.test" not in dump
 
@@ -1272,7 +1272,7 @@ def _set(monkeypatch, **values: Any) -> None:
 def _endpoint_row(endpoint_id: str):
     from pycaret_server.llm_endpoints.models import LlmEndpoint
 
-    with _session()() as db:
+    with _session() as db:
         row = db.get(LlmEndpoint, endpoint_id)
         db.expunge(row)
         return row
@@ -1283,7 +1283,7 @@ def _usage_rows():
 
     from pycaret_server.llm_endpoints.models import LlmUsage
 
-    with _session()() as db:
+    with _session() as db:
         return list(db.scalars(select(LlmUsage).order_by(LlmUsage.created_at)))
 
 
@@ -1544,7 +1544,7 @@ def test_the_sweeper_releases_only_stale_reservations(ctx: Ctx) -> None:
     stale = ctx.endpoint(p["id"], "stale", monthly_budget_usd=5)
     fresh = ctx.endpoint(p["id"], "fresh", monthly_budget_usd=5)
     old = datetime.now(UTC) - timedelta(hours=3)
-    with _session()() as db:
+    with _session() as db:
         db.execute(update(LlmEndpoint).values(reserved_micro=7000))
         db.execute(update(LlmEndpoint).where(LlmEndpoint.id == stale["id"]).values(updated_at=old))
         db.commit()
@@ -1562,7 +1562,7 @@ def test_maintenance_prunes_usage_past_retention(ctx: Ctx, monkeypatch) -> None:
     e = ctx.endpoint(ctx.provider()["id"])
     _set(monkeypatch, llm_ep_usage_retention_days=30)
     now = datetime.now(UTC)
-    with _session()() as db:
+    with _session() as db:
         for days in (1, 10, 31, 60, 200):
             db.add(
                 LlmUsage(
@@ -1680,7 +1680,7 @@ def test_usage_endpoint_aggregates_in_sql(ctx: Ctx) -> None:
 
     e = ctx.endpoint(ctx.provider()["id"])
     now = datetime.now(UTC)
-    with _session()() as db:
+    with _session() as db:
         for i in range(60):
             db.add(
                 LlmUsage(
@@ -2023,7 +2023,7 @@ def test_a_budgeted_endpoint_without_a_price_refuses_calls(ctx: Ctx) -> None:
         headers=ctx.w.h("admin"),
     )
     ctx.endpoint(p["id"], primary_model="my-own-model", monthly_budget_usd=5)
-    with _session()() as db:
+    with _session() as db:
         db.execute(delete(LlmPrice))
         db.commit()
     r = ctx.chat(ctx.key())
