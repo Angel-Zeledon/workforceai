@@ -1,4 +1,4 @@
-import type { MetricCard } from '@/api/types';
+import type { MetricCard, TrialRecipe } from '@/api/types';
 import {
   EMPTY_VALUE,
   formatBytes as sharedFormatBytes,
@@ -51,6 +51,8 @@ export interface ResultTrial {
   rank?: number | null;
   /** Baseline reference trial: never the "best" model nor a deploy candidate. */
   is_baseline?: boolean;
+  /** The transformations this model trained with. */
+  recipe?: TrialRecipe | null;
 }
 
 /**

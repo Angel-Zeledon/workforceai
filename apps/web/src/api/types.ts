@@ -268,6 +268,35 @@ export interface Trial {
   notes: string | null;
   created_at: string | null;
   updated_at: string | null;
+  /** The transformations this model trained with (absent on very old rows). */
+  recipe?: TrialRecipe | null;
+}
+
+/** What one entry of `TrialRecipe.applied` says (extra fields are ignored). */
+export interface AppliedStep {
+  kind: 'fill_missing' | 'step' | 'auto_prepare' | 'auto_scale' | 'auto_non_negative' | string;
+  columns?: string[];
+  type?: string;
+  step_id?: string;
+  notes?: unknown[];
+}
+
+export interface RecipeNote {
+  code: string;
+  params?: Record<string, unknown>;
+}
+
+/** `Trial.recipe`: the transformations a model trained with. */
+export interface TrialRecipe {
+  mode: 'base' | 'auto' | 'custom' | 'members';
+  variant_id?: string | null;
+  /** "Base", "Automatic", the variant's name, or a text for ensembles. */
+  name?: string;
+  steps?: PipelineSpecStep[];
+  notes?: RecipeNote[];
+  /** What was really fitted, in order; only on newer trials. */
+  applied?: AppliedStep[];
+  members?: Array<{ trial_id: string; name: string; recipe: TrialRecipe }>;
 }
 
 // ─────────────────────────────────────────── Blend / Stack ensembles
@@ -684,6 +713,26 @@ export interface SetupParamSchema {
   groups: string[];
 }
 
+/** Why an algorithm gets different automatic transformations. */
+export type TraitReason =
+  | 'distance_based'
+  | 'margin_based'
+  | 'gradient_based'
+  | 'regularised'
+  | 'tree_splits'
+  | 'scale_free'
+  | 'non_negative_input'
+  | 'not_assessed';
+
+export interface ModelTraits {
+  scale_sensitive: boolean;
+  tree_based: boolean;
+  needs_non_negative: boolean;
+  handles_categorical_natively: boolean;
+  handles_missing_natively: boolean;
+  reason: TraitReason | string;
+}
+
 export interface ModelCard {
   id: string;
   name: string;
@@ -696,6 +745,8 @@ export interface ModelCard {
   hyperparameters: ModelParameterCard[];
   tags: string[];
   family: string;
+  /** What the algorithm needs from its inputs (drives the Automatic recipe). */
+  traits?: ModelTraits;
   /** Search methods this server can run; only sent by `GET /describe/models/{id}`. */
   tuning_methods?: Exclude<TuningMethod, 'none'>[];
   /** Limits and defaults of the tuning controls; only sent by `GET /describe/models/{id}`. */
@@ -1461,8 +1512,25 @@ export interface TuningConfig {
   fallback?: { from: 'grid'; reason: string; combinations: number | null; limit: number; n_iter: number };
 }
 
+/** Which transformations a model trains with: the base steps, an automatic
+ *  adaptation of them to the algorithm, or a named variant of the steps. */
+export interface RecipeChoice {
+  mode: 'base' | 'auto' | 'custom';
+  /** `custom` only. */
+  variant_id?: string;
+}
+
+/** A named copy of the pipeline's steps (`recipe_variants`, max 12). */
+export interface RecipeVariant {
+  id: string;
+  name: string;
+  steps: PipelineSpecStep[];
+}
+
 export interface ModelSelectionEntry {
   id: string;
+  /** Omitted = base steps (how every older pipeline trains). */
+  recipe?: RecipeChoice;
   mode: 'auto' | 'manual';
   /** Estimator kwargs; only sent for `manual` entries. */
   params: Record<string, unknown>;
@@ -1487,6 +1555,8 @@ export interface ModelSelection {
   forecast?: ForecastSettings;
   /** Classification / regression only: folds, fold strategy and group column. */
   validation?: ValidationSettings;
+  /** Named variants of the steps that models may use instead of the base. */
+  recipe_variants?: RecipeVariant[];
   [key: string]: unknown;
 }
 

@@ -94,6 +94,33 @@
       "reasonNone": "Select at least one algorithm to train.",
       "reasonSeries": "The series is too short for these forecast settings. Shorten the horizon or the folds.",
       "reasonValidation": "Fix the validation settings in Models to continue."
+    },
+    "recipe": {
+      "title": "Transformations",
+      "auto": "Automatic",
+      "base": "Base",
+      "missing": "(deleted variant)",
+      "selectAria": "Transformations for {{name}}",
+      "whyAria": "Why these transformations for {{name}}",
+      "addAgain": "Add again with another recipe",
+      "noneLeft": "This algorithm already uses every recipe.",
+      "legacyHint": "This pipeline was saved before recipes, so it keeps the base steps. Try Automatic to adapt them to each algorithm.",
+      "autoDetail": {
+        "scale": "base + Standardise",
+        "noScale": "base without scaling",
+        "nonNegative": "base + shifted to non-negative",
+        "same": "same as base"
+      },
+      "reason": {
+        "distance_based": "This algorithm compares distances between rows, so columns on a larger scale would count for more unless they are standardised.",
+        "margin_based": "This algorithm looks for a boundary between classes and works best when every column has a similar scale.",
+        "gradient_based": "This algorithm learns step by step and trains faster and more reliably when columns have a similar scale.",
+        "regularised": "This algorithm penalises large weights, so columns must share a scale to be treated fairly.",
+        "tree_splits": "This algorithm splits on thresholds, so scaling changes nothing and Automatic skips it.",
+        "scale_free": "This algorithm does not depend on the scale of the columns, so Automatic keeps the base as it is.",
+        "non_negative_input": "This algorithm only accepts values that are zero or more, so Automatic shifts the columns up.",
+        "not_assessed": "We have not studied this algorithm, so Automatic keeps the base steps."
+      }
     }
   },
   "forecast": {

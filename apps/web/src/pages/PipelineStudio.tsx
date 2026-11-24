@@ -56,6 +56,17 @@ import { AcrossColumns } from '@/components/AcrossColumns';
 import { AlgorithmsStep } from '@/components/AlgorithmsStep';
 import { entriesFromSelection, parseTrainError, trainBlocker } from '@/components/AlgorithmsStep.helpers';
 import { ColumnBoard } from '@/components/ColumnBoard';
+import { RecipeSwitcher } from '@/components/RecipeSwitcher';
+import {
+  addVariant,
+  deleteVariant,
+  recipesAvailable,
+  renameVariant,
+  setVariantSteps,
+  variantUses,
+  variantsOf,
+  withVariants,
+} from '@/components/recipes.helpers';
 import {
   applyOperation,
   columnSuggestions,
@@ -124,7 +135,10 @@ const PipelineDeployStage = lazy(() =>
 );
 
 function normalizeModelSelection(sel: ModelSelection | undefined): ModelSelection {
-  return { mode: 'single', ...(sel ?? {}) };
+  const next: ModelSelection = { mode: 'single', ...(sel ?? {}) };
+  // No variants is the same as the key being absent.
+  if (next.recipe_variants && next.recipe_variants.length === 0) delete next.recipe_variants;
+  return next;
 }
 
 /**
@@ -254,8 +268,21 @@ export function PipelineStudio() {
   //    loads (initial open, or navigating between versions), but left
   //    alone on background refetches of the same version so in-progress
   //    edits are never clobbered.
-  const [steps, setSteps] = useState<PipelineSpecStep[]>([]);
+  const [baseSteps, setBaseSteps] = useState<PipelineSpecStep[]>([]);
   const [modelSelection, setModelSelection] = useState<ModelSelection>({ mode: 'single' });
+  // Recipes: while the Columns part shows a variant, `steps` are that variant's
+  // (they live in `modelSelection.recipe_variants`); everywhere else the base's.
+  const recipeParam = searchParams.get('recipe');
+  const variant =
+    readPlace(searchParams).stage === 'columns'
+      ? (variantsOf(modelSelection).find((v) => v.id === recipeParam) ?? null)
+      : null;
+  const steps = variant ? variant.steps : baseSteps;
+  const variantId = variant?.id ?? null;
+  function setSteps(next: PipelineSpecStep[]) {
+    if (variantId) setModelSelection((ms) => setVariantSteps(ms, variantId, next));
+    else setBaseSteps(next);
+  }
   /** Steps being edited as a whole, not saved into `steps` yet. */
   const [drafts, setDrafts] = useState<Record<string, PipelineSpecStep>>({});
   const [undo, setUndo] = useState<{
@@ -309,7 +336,7 @@ export function PipelineStudio() {
 
   /** Puts kept edits back on screen. */
   function applyDraft(draft: PipelineDraft) {
-    setSteps(draft.steps);
+    setBaseSteps(draft.steps);
     setModelSelection(normalizeModelSelection(draft.modelSelection));
     setDrafts(draft.open);
     setValidation(null);
@@ -330,7 +357,7 @@ export function PipelineStudio() {
       }
       runStateFamilyId.current = spec.data.family_id;
       const loaded = spec.data.steps;
-      setSteps(loaded);
+      setBaseSteps(loaded);
       setModelSelection(normalizeModelSelection(spec.data.model_selection));
       const keep = keepDrafts.current;
       keepDrafts.current = false;
@@ -506,6 +533,12 @@ export function PipelineStudio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [steps, drafts, profileColumns, catalogById, ctx],
   );
+  /** What a save sends: the base steps and the selection, each with its finished drafts. */
+  const savedSteps = variant ? baseSteps : effectiveSteps;
+  const savedSelection = useMemo(
+    () => (variantId ? setVariantSteps(modelSelection, variantId, effectiveSteps) : modelSelection),
+    [modelSelection, variantId, effectiveSteps],
+  );
   const unfinished = useMemo(
     () =>
       new Set(
@@ -651,7 +684,8 @@ export function PipelineStudio() {
     modelSelection: ModelSelection;
   }) {
     changeSteps(next.steps);
-    setModelSelection(next.modelSelection);
+    // The assistant only knows the base: variants stay as they are.
+    setModelSelection(withVariants(next.modelSelection, variantsOf(modelSelection)));
   }
 
   // ── Save / Check / Run ───────────────────────────────────────────
@@ -659,10 +693,10 @@ export function PipelineStudio() {
   const dirty = useMemo(() => {
     if (!spec.data || loadedForSpecId !== spec.data.id) return false;
     return (
-      !same(effectiveSteps, spec.data.steps) ||
-      !same(modelSelection, normalizeModelSelection(spec.data.model_selection))
+      !same(savedSteps, spec.data.steps) ||
+      !same(savedSelection, normalizeModelSelection(spec.data.model_selection))
     );
-  }, [effectiveSteps, modelSelection, spec.data, loadedForSpecId]);
+  }, [savedSteps, savedSelection, spec.data, loadedForSpecId]);
 
   // ── Keeping unsaved edits ────────────────────────────────────────
 
@@ -678,7 +712,7 @@ export function PipelineStudio() {
 
   useEffect(() => {
     if (!loaded || !spec.data || readOnly) return;
-    const content = JSON.stringify([steps, modelSelection, drafts]);
+    const content = JSON.stringify([baseSteps, modelSelection, drafts]);
     if (content === lastKept.current) return;
     const first = lastKept.current === null;
     lastKept.current = content;
@@ -691,7 +725,7 @@ export function PipelineStudio() {
           v: 1,
           specId: spec.data.id,
           version: spec.data.version,
-          steps,
+          steps: baseSteps,
           modelSelection,
           open: drafts,
           at,
@@ -704,12 +738,12 @@ export function PipelineStudio() {
       setDraftKept(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, spec.data, readOnly, steps, modelSelection, drafts, dirty, unfinished]);
+  }, [loaded, spec.data, readOnly, baseSteps, modelSelection, drafts, dirty, unfinished]);
 
   function discardDraft() {
     if (!spec.data) return;
-    setUndo({ id: newStepId(), message: t('draft.discarded'), steps, modelSelection, drafts });
-    setSteps(spec.data.steps);
+    setUndo({ id: newStepId(), message: t('draft.discarded'), steps: baseSteps, modelSelection, drafts });
+    setBaseSteps(spec.data.steps);
     setModelSelection(normalizeModelSelection(spec.data.model_selection));
     setDrafts({});
     setValidation(null);
@@ -752,8 +786,8 @@ export function PipelineStudio() {
         name: spec.data?.name,
         // Asked for explicitly: a new version on top of one saved meanwhile.
         expect_latest: !opts?.force,
-        steps: effectiveSteps,
-        model_selection: modelSelection,
+        steps: savedSteps,
+        model_selection: savedSelection,
       }),
     onSuccess: (updated) => {
       keepDrafts.current = true;
@@ -856,9 +890,18 @@ export function PipelineStudio() {
   const blockerKey = task
     ? trainBlocker(task, modelSelection, profile.data?.shape.rows ?? null)
     : 'algorithms.step.reasonNone';
-  const modelNames = entriesFromSelection(modelSelection).map(
-    (e) => models.data?.find((m) => m.id === e.id)?.name ?? e.id,
-  );
+  const modelNames = entriesFromSelection(modelSelection).map((e) => {
+    const name = models.data?.find((m) => m.id === e.id)?.name ?? e.id;
+    if (!task || !recipesAvailable(task)) return name;
+    const r = e.recipe;
+    const recipe =
+      !r || r.mode === 'base'
+        ? t('recipes.baseShort')
+        : r.mode === 'auto'
+          ? t('recipes.auto')
+          : (variantsOf(modelSelection).find((v) => v.id === r.variant_id)?.name ?? t('recipes.missing'));
+    return `${name} × ${recipe}`;
+  });
 
   if (spec.isLoading || restoring) {
     return <p className="text-sm text-ink-500 dark:text-ink-400">{t('editor.loading')}</p>;
@@ -955,6 +998,33 @@ export function PipelineStudio() {
     return typeof id === 'string' ? id : null;
   })();
   const trainErr = trainAction.error && trainAction.error !== save.error ? trainAction.error : null;
+
+  // ── Recipes (Columns part) ───────────────────────────────────────
+
+  const variants = variantsOf(modelSelection);
+  const showRecipes = !!task && recipesAvailable(task);
+  function chooseRecipe(id: string | null) {
+    setUndo(null);
+    setValidation(null);
+    setPlace({ recipe: id, op: null });
+  }
+  function newVariant(name: string) {
+    const r = addVariant(modelSelection, name, baseSteps);
+    setModelSelection(r.selection);
+    chooseRecipe(r.id);
+  }
+  function removeVariant(id: string) {
+    setUndo({
+      id: newStepId(),
+      message: t('recipes.deleted', { name: variants.find((v) => v.id === id)?.name ?? '' }),
+      steps: baseSteps,
+      modelSelection,
+      drafts: {},
+    });
+    setModelSelection(deleteVariant(modelSelection, id));
+    setFormKey((k) => k + 1);
+    chooseRecipe(null);
+  }
 
   const stepList = (
     <StepList
@@ -1176,11 +1246,32 @@ export function PipelineStudio() {
                   />
                 </p>
               )}
+              {showRecipes && (
+                <RecipeSwitcher
+                  variants={variants}
+                  activeId={variantId}
+                  onSelect={chooseRecipe}
+                  onNew={newVariant}
+                  onRename={(id, name) => setModelSelection(renameVariant(modelSelection, id, name))}
+                  onDelete={removeVariant}
+                  usesOf={(id) => variantUses(modelSelection, id)}
+                  readOnly={readOnly}
+                  lockedReason={unfinished.size > 0 ? t('recipes.locked') : null}
+                />
+              )}
+              {isForecast && (
+                <p
+                  data-testid="recipes-forecast-note"
+                  className="text-[12.5px] text-ink-500 dark:text-ink-400"
+                >
+                  {t('recipes.forecastNote')}
+                </p>
+              )}
               {!wide && stepList}
               {profile.data && catalog.data ? (
                 <div>
                   <ColumnBoard
-                    key={spec.data.family_id}
+                    key={`${spec.data.family_id}:${variantId ?? ''}`}
                     steps={steps}
                     profileColumns={profileColumns}
                     catalog={stepCatalog}
@@ -1228,7 +1319,7 @@ export function PipelineStudio() {
                 </p>
               )}
               {/* The LLM assistant only knows tabular pipelines. */}
-              {!isForecast && (
+              {!isForecast && !variant && (
                 <PipelineAssistantPanel
                   workspaceId={wsId}
                   pipelineSpecId={spec.data.id}
@@ -1411,7 +1502,8 @@ export function PipelineStudio() {
           key={undo.id}
           message={undo.message}
           onUndo={() => {
-            setSteps(undo.steps);
+            if (undo.modelSelection) setBaseSteps(undo.steps);
+            else setSteps(undo.steps);
             if (undo.modelSelection) {
               setModelSelection(undo.modelSelection);
               setDrafts(undo.drafts ?? {});

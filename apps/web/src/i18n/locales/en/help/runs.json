@@ -110,5 +110,9 @@
   "runColumns": {
     "title": "Runs",
     "body": "Each row is one training run. A run tries several models on your data and ranks them. Open one to see its results."
+  },
+  "leakFree": {
+    "title": "Validated without leakage",
+    "body": "In every cross-validation fold, the transformations were learned only from that fold's training rows, so the score does not borrow information from the rows it is judged on."
   }
 }

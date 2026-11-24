@@ -1023,5 +1023,34 @@
     "tt_sec": "TT (Sec)",
     "silhouette": "Silhouette",
     "r2": "R2"
+  },
+  "recipes": {
+    "filterLabel": "Transformations",
+    "filterAll": "All recipes",
+    "base": "Base",
+    "auto": "Automatic",
+    "chipAria": "Transformations: {{name}}",
+    "leakFree": "Validated without leakage",
+    "applied": {
+      "title": "What was applied to this model",
+      "lead": "In this order, on the original columns, before the model saw them.",
+      "recipe": "Transformations: {{name}}",
+      "empty": "No details were recorded for this model.",
+      "fill_missing": "Filled missing values in {{columns}}",
+      "fill_missing_none": "No missing values needed filling",
+      "step": "{{type}} on {{columns}}",
+      "step_nocols": "{{type}}",
+      "auto_prepare": "Automatic preparation of dates, categories and text columns",
+      "auto_scale": "Automatic: standardised {{columns}}",
+      "auto_non_negative": "Automatic: shifted {{columns}} to zero or more",
+      "other": "{{kind}}",
+      "notesTitle": "Why Automatic did this",
+      "notes": {
+        "recipe_scaling_added": "Standardising was added because this algorithm is sensitive to scale.",
+        "recipe_scaling_dropped": "Scaling steps were left out because this algorithm does not need them.",
+        "recipe_non_negative_added": "Columns were shifted up because this algorithm only accepts values of zero or more.",
+        "recipe_base_used": "The base steps were used as they are."
+      }
+    }
   }
 }

@@ -110,5 +110,9 @@
   "runColumns": {
     "title": "Ejecuciones",
     "body": "Cada fila es una ejecución de entrenamiento. Una ejecución prueba varios modelos con tus datos y los ordena. Abre una para ver sus resultados."
+  },
+  "leakFree": {
+    "title": "Validado sin fuga de datos",
+    "body": "En cada partición de la validación cruzada, las transformaciones se aprendieron solo con las filas de entrenamiento de esa partición, así que la puntuación no usa información de las filas con las que se evalúa."
   }
 }

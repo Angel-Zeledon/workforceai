@@ -79,5 +79,9 @@
   "algorithms": {
     "title": "Algorithms",
     "body": "The models this template trains and compares. Each is a different way of learning from the data."
+  },
+  "recipes": {
+    "title": "Recipes",
+    "body": "A recipe is the list of transformations a model trains with. The base is your list; a variant is a copy you can change, and Automatic adapts the base to each algorithm."
   }
 }

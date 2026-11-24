@@ -94,6 +94,33 @@
       "reasonNone": "Selecciona al menos un algoritmo para entrenar.",
       "reasonSeries": "La serie es demasiado corta para esta configuración del pronóstico. Reduce el horizonte o las particiones.",
       "reasonValidation": "Corrige los ajustes de validación en Modelos para continuar."
+    },
+    "recipe": {
+      "title": "Transformaciones",
+      "auto": "Automática",
+      "base": "Base",
+      "missing": "(variante eliminada)",
+      "selectAria": "Transformaciones de {{name}}",
+      "whyAria": "Por qué estas transformaciones en {{name}}",
+      "addAgain": "Añadir de nuevo con otra receta",
+      "noneLeft": "Este algoritmo ya usa todas las recetas.",
+      "legacyHint": "Este pipeline se guardó antes de las recetas, así que mantiene los pasos de la base. Prueba Automática para adaptarlos a cada algoritmo.",
+      "autoDetail": {
+        "scale": "base + Estandarizar",
+        "noScale": "base sin escalado",
+        "nonNegative": "base + desplazada a no negativos",
+        "same": "igual que la base"
+      },
+      "reason": {
+        "distance_based": "Este algoritmo compara distancias entre filas, así que las columnas de mayor escala pesarían más si no se estandarizan.",
+        "margin_based": "Este algoritmo busca una frontera entre clases y funciona mejor cuando todas las columnas tienen una escala parecida.",
+        "gradient_based": "Este algoritmo aprende paso a paso y entrena más rápido y con más fiabilidad si las columnas tienen una escala parecida.",
+        "regularised": "Este algoritmo penaliza los pesos grandes, así que las columnas deben compartir escala para tratarse con justicia.",
+        "tree_splits": "Este algoritmo corta por umbrales, así que escalar no cambia nada y Automática lo omite.",
+        "scale_free": "Este algoritmo no depende de la escala de las columnas, así que Automática deja la base tal cual.",
+        "non_negative_input": "Este algoritmo solo acepta valores de cero o más, así que Automática desplaza las columnas hacia arriba.",
+        "not_assessed": "No hemos estudiado este algoritmo, así que Automática mantiene los pasos de la base."
+      }
     }
   },
   "forecast": {

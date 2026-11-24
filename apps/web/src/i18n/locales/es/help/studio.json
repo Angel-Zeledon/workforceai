@@ -79,5 +79,9 @@
   "algorithms": {
     "title": "Algoritmos",
     "body": "Los modelos que esta plantilla entrena y compara. Cada uno es una forma distinta de aprender de los datos."
+  },
+  "recipes": {
+    "title": "Recetas",
+    "body": "Una receta es la lista de transformaciones con la que se entrena un modelo. La base es tu lista; una variante es una copia que puedes cambiar, y Automática adapta la base a cada algoritmo."
   }
 }
