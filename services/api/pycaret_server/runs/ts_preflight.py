@@ -54,8 +54,10 @@ def time_series_issues(
         ]
     try:
         # The series itself first: "not a number" outranks a date problem.
-        numeric_target(df[target], target)
-        frame = prepare_time_series_frame(df, target, steps=steps, **time_series_choices(setup))
+        choices = time_series_choices(setup)
+        if not choices["drop_text"]:  # with the choice, the frame below skips those rows
+            numeric_target(df[target], target)
+        frame = prepare_time_series_frame(df, target, steps=steps, **choices)
     except TimeSeriesDataError as e:
         return df, [from_exception(e, _date_fixes(e))]
     issues: list[Any] = [warn(n["code"], **n["params"]) for n in frame.attrs.get("notes") or []]
