@@ -34,6 +34,7 @@ export interface ResolvedValidation {
   fold_strategy: CvFoldStrategy;
   fold_groups?: string;
   drop_rare_classes?: boolean;
+  drop_text_target?: boolean;
 }
 
 /** Stored settings with the engine defaults filled in. */
@@ -46,6 +47,7 @@ export function resolveValidation(
     fold_strategy: v?.fold_strategy ?? defaultStrategy(task),
     ...(v?.fold_groups ? { fold_groups: v.fold_groups } : {}),
     ...(v?.drop_rare_classes ? { drop_rare_classes: true } : {}),
+    ...(v?.drop_text_target ? { drop_text_target: true } : {}),
   };
 }
 
@@ -62,6 +64,7 @@ export function withGroupColumn(
       fold: v.fold,
       fold_strategy,
       ...(v.drop_rare_classes ? { drop_rare_classes: true } : {}),
+      ...(v.drop_text_target ? { drop_text_target: true } : {}),
     };
   }
   const fold_strategy = isGroupStrategy(v.fold_strategy)

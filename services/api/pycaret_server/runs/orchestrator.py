@@ -55,7 +55,12 @@ from pycaret_server.runs.plans import (
     load_inline,
     load_sklearn_dataset,
 )
-from pycaret_server.runs.preflight import DROP_RARE_KEY, preflight_supervised, sanitize_metrics
+from pycaret_server.runs.preflight import (
+    DROP_RARE_KEY,
+    DROP_TEXT_KEY,
+    preflight_supervised,
+    sanitize_metrics,
+)
 from pycaret_server.runs.ranking import rank_metrics
 from pycaret_server.runs.result_checks import drop_absurd_metrics, result_notes
 from pycaret_server.runs.step_failures import coded_step_failure
@@ -266,7 +271,7 @@ def _build_experiment(task: TaskType, target: str | None, setup_params: dict[str
     # Consumed when the data is loaded (``RunOrchestrator._load_data``).
     kwargs.pop("_date_column", None)
     kwargs.pop("_time_index", None)  # bookkeeping recorded at execute time
-    for key in ("_duplicates", "_bad_dates", DROP_RARE_KEY):
+    for key in ("_duplicates", "_bad_dates", DROP_RARE_KEY, DROP_TEXT_KEY):
         kwargs.pop(key, None)  # data choices, consumed before the engine sees the data
 
     # Pipeline Studio: caller (``_execute`` / ``execute_trial_job``) smuggles

@@ -111,6 +111,8 @@ def _date_fixes(e: TimeSeriesDataError) -> list[dict[str, Any]]:
         return [_fix("drop_bad_dates", rows=params.get("n_bad")), _fix("clear_date_column")]
     if e.code in ("ts_date_column_missing", "ts_date_column_is_target"):
         return [_fix("clear_date_column")]
+    if e.code == "ts_target_mostly_numbers":
+        return [_fix("drop_text_targets", rows=params.get("rows"), scope="forecast"), _fix("pick_target")]
     if e.code == "ts_step_uses_date_column":
         return [_fix("open_step", step_id=str(params.get("step_id")))]
     return [_fix("pick_target")]

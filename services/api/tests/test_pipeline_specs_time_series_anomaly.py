@@ -604,14 +604,22 @@ def test_validate_endpoint_reports_a_step_using_the_date_column(client):
         selection={"forecast": {"date_column": "month"}},
         dataset_id=two_id,
     )
-    assert explicit.status_code == 201, explicit.text
-    # Saved with a step on 'shipped'; then the user picks 'shipped' as date.
-    r = client.patch(
-        f"/api/v1/pipeline-specs/{explicit.json()['id']}",
-        json={"model_selection": {"forecast": {"date_column": "shipped"}}},
-        headers=headers,
+    # A date column is also refused by the column-type rule of the step.
+    assert explicit.status_code == 422, explicit.text
+    assert "is datetime" in explicit.json()["detail"]
+    # With the date column chosen, the clearer coded message comes first.
+    chosen = _create(
+        client,
+        headers,
+        pid,
+        task="time_series",
+        target="sales",
+        steps=[_step("s1", "standard_scaler", ["month"])],
+        selection={"forecast": {"date_column": "month"}},
+        dataset_id=two_id,
     )
-    assert r.status_code == 422 and "uses the date column 'shipped'" in r.json()["detail"]
+    assert chosen.status_code == 422, chosen.text
+    assert "uses the date column 'month'" in chosen.json()["detail"]
 
     ok = _create(
         client,

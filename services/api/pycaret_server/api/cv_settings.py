@@ -29,6 +29,9 @@ VALIDATION_KEYS = ("fold", "fold_strategy", "fold_groups")
 #: ``validation.drop_rare_classes``: leave out classes with a single row (they
 #: cannot be in both the training and the test part). Not an engine argument.
 DROP_RARE_CLASSES = "drop_rare_classes"
+#: ``validation.drop_text_target`` (regression): leave out the rows whose target
+#: is text in a column of numbers ("N/D"). Not an engine argument.
+DROP_TEXT_TARGET = "drop_text_target"
 GROUP_FOLD_STRATEGIES = ("groupkfold", "stratifiedgroupkfold")
 MIN_CV_FOLDS, MAX_CV_FOLDS = 2, 20
 _STRATEGIES: dict[TaskType, tuple[str, ...]] = {
@@ -169,7 +172,7 @@ def validate_validation_block(task: str, block: Any) -> None:
         )
     if not isinstance(block, dict):
         raise _unprocessable("where_must_be_an_object", f"{where} must be an object", where=where)
-    unknown = set(block) - {*VALIDATION_KEYS, DROP_RARE_CLASSES}
+    unknown = set(block) - {*VALIDATION_KEYS, DROP_RARE_CLASSES, DROP_TEXT_TARGET}
     if unknown:
         raise _unprocessable(
             "where_unknown_keys_unknown",
@@ -189,6 +192,12 @@ def validate_validation_block(task: str, block: Any) -> None:
         raise _unprocessable(
             "validation_drop_rare_classes_must_be_boolean",
             f"{where}: {DROP_RARE_CLASSES} must be true or false",
+            where=where,
+        )
+    if not isinstance(block.get(DROP_TEXT_TARGET, False), bool):
+        raise _unprocessable(
+            "validation_drop_text_target_must_be_boolean",
+            f"{where}: {DROP_TEXT_TARGET} must be true or false",
             where=where,
         )
     strategy = block.get("fold_strategy")
@@ -218,4 +227,8 @@ def validation_setup_params(task: str, selection: dict[str, Any] | None) -> dict
         from pycaret_server.runs.preflight import DROP_RARE_KEY
 
         out[DROP_RARE_KEY] = True
+    if block.get(DROP_TEXT_TARGET) and _task(task) == TaskType.REGRESSION:
+        from pycaret_server.runs.preflight import DROP_TEXT_KEY
+
+        out[DROP_TEXT_KEY] = True
     return out

@@ -301,6 +301,8 @@ def _data_fixes(e: ApiError, df: pd.DataFrame, target: str, task: str) -> list[F
         return fixes
     if code == "data_target_looks_continuous":
         return [_fix("switch_task", task="regression"), _fix("pick_target")]
+    if code == "data_target_mostly_numbers":
+        return [_fix("drop_text_targets", rows=e.params.get("rows")), _fix("pick_target")]
     if code == "data_target_is_text":
         return [_fix("switch_task", task="classification"), _fix("pick_target")]
     if code in (

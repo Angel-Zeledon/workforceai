@@ -1474,6 +1474,8 @@ export interface ForecastSettings {
   duplicates?: 'mean' | 'sum' | 'last';
   /** Leave out rows without a readable date (refused when omitted). */
   bad_dates?: 'drop';
+  /** Leave out rows whose value is text in a column of numbers. */
+  drop_text_target?: boolean;
 }
 
 /** Cross-validation splitters of a classification / regression pipeline. The
@@ -1489,6 +1491,8 @@ export interface ValidationSettings {
   fold_groups?: string;
   /** Classification: leave out classes with a single row. */
   drop_rare_classes?: boolean;
+  /** Regression: leave out rows whose target is text in a column of numbers. */
+  drop_text_target?: boolean;
 }
 
 /** One step instance inside a `PipelineSpec.steps` array. `id` here is a

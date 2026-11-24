@@ -429,8 +429,9 @@ class PipelineSpecValidationError(BaseModel):
 class PipelineSpecExecuteRequest(BaseModel):
     """Request body for ``POST /api/v1/pipeline-specs/{id}/execute``.
 
-    Same data-source shape as ``RunCreate`` — exactly one of these three
-    should be provided; ``dispatch_run`` validates that.
+    Same data-source shape as ``RunCreate`` — at most one of these three;
+    ``dispatch_run`` validates that. With none, the run uses the pipeline's
+    own dataset (400 when the pipeline has none).
     """
 
     sklearn_dataset: str | None = None
