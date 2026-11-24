@@ -490,3 +490,33 @@ def test_clustering_end_to_end(world: World) -> None:
     _no_internal(txt)
     assert "Encontró 3 grupos entre 400 filas" in txt
     assert "customer_id" not in txt
+
+
+def test_forecast_chart_only_when_the_forecast_covers_the_test_window() -> None:
+    import numpy as np
+    import pandas as pd
+
+    from pycaret_server.model_report.facts_other import forecast_facts
+
+    df = pd.DataFrame(
+        {
+            "month": pd.date_range("2021-01-01", periods=36, freq="MS"),
+            "sales": np.arange(36, dtype=float) + 10,
+        }
+    )
+    snap = {"setup_params": {"fh": 6, "_date_column": "month"}}
+
+    class Fake:
+        def __init__(self, last: str) -> None:
+            self.last = pd.Period(last, "M")
+
+        def predict(self, fh=None, X=None):  # noqa: N803 - sktime's name
+            ix = pd.period_range(self.last + 1, periods=6, freq="M")
+            return pd.Series(np.arange(6, dtype=float), index=ix)
+
+    trained_before_test = forecast_facts(Fake("2023-06"), df, "sales", snap, {})
+    assert trained_before_test is not None
+    assert len(trained_before_test["chart"]["forecast"]) == 6
+    assert trained_before_test["chart"]["actual"] == [40.0, 41.0, 42.0, 43.0, 44.0, 45.0]
+    trained_on_everything = forecast_facts(Fake("2023-12"), df, "sales", snap, {})
+    assert trained_on_everything is not None and "chart" not in trained_on_everything

@@ -319,7 +319,10 @@ def forecast_facts(
         if isinstance(pred, pd.DataFrame):
             pred = pred.iloc[:, 0]
         pred_v = [float(v) for v in pred.to_numpy()]
-        if len(pred_v) == fh:
+        # A model refitted on every row forecasts the dates *after* the test
+        # window; drawing those next to it would compare different dates.
+        same_dates = list(map(str, pred.index)) == list(map(str, y_test.index))
+        if len(pred_v) == fh and same_dates:
             out["chart"] = {
                 "history": [float(v) for v in y_train.iloc[-MAX_CHART_POINTS:].to_numpy()],
                 "actual": [float(v) for v in y_test.to_numpy()],
