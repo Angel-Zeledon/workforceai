@@ -590,6 +590,8 @@ def run_plan_from_selection(
             "forecast",
             "validation",
             "recipe_variants",
+            # Built below from the validated models, never taken from the client.
+            "trial_entries",
         )
         plan_params = {k: v for k, v in selection.items() if k not in drop}
         plan_params.pop("exclude", None)
@@ -628,6 +630,7 @@ def run_plan_from_selection(
     plan_params = {
         k: v
         for k, v in selection.items()
-        if k not in ("mode", "model_id", "forecast", "validation", "recipe_variants")
+        if k
+        not in ("mode", "model_id", "forecast", "validation", "recipe_variants", "trial_entries")
     }
     return ("compare" if mode == "compare" else "create"), selection.get("model_id"), plan_params

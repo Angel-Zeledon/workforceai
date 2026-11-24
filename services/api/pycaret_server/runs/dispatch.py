@@ -192,7 +192,16 @@ def dispatch_run(
                 "the data source's file could not be read; upload it again",
             )
 
-    _check_trial_entries(payload, trusted=pipeline_spec is not None or recipe_source is not None)
+    if pipeline_spec is not None:
+        variants = (pipeline_spec.model_selection_json or {}).get("recipe_variants")
+    else:
+        variants = (recipe_source or {}).get("recipe_variants")
+    _check_trial_entries(
+        payload,
+        experiment.task,
+        variants,
+        trusted=pipeline_spec is not None or recipe_source is not None,
+    )
     payload.plan_params = check_run_params(
         task=experiment.task,
         plan=payload.plan,
@@ -220,7 +229,6 @@ def dispatch_run(
     }
     if pipeline_spec is not None:
         snapshot["pipeline_spec_steps"] = list(pipeline_spec.steps_json or [])
-        variants = (pipeline_spec.model_selection_json or {}).get("recipe_variants")
         if variants:
             snapshot["recipe_variants"] = list(variants)
     elif recipe_source is not None and recipe_source.get("pipeline_spec_steps") is not None:
@@ -400,8 +408,14 @@ def _trial_demand(
     return requested, use_gpu
 
 
-def _check_trial_entries(payload: RunCreate, *, trusted: bool) -> None:
-    """``trial_entries`` is server-built: refuse it from anyone else, and check its shape."""
+def _check_trial_entries(
+    payload: RunCreate, task: str, variants: list[dict[str, Any]] | None, *, trusted: bool
+) -> None:
+    """``trial_entries`` is server-built: refuse it from anyone else.
+
+    A saved schedule also reaches this with a spec, so every entry goes through
+    the same checks as a model of a saved pipeline (id, params, tuning, recipe).
+    """
     params = payload.plan_params or {}
     if "trial_entries" not in params:
         return
@@ -427,6 +441,20 @@ def _check_trial_entries(payload: RunCreate, *, trusted: bool) -> None:
             "run_trial_entries_invalid",
             "trial_entries must be a list of {key, id, recipe, params, tuning} objects",
         )
+    # Imported here: ``api.model_selection`` is also used by the API layer.
+    from pycaret_server.api.model_selection import validate_model_selection
+
+    models = [
+        {
+            "id": e["id"],
+            "mode": "manual" if e.get("params") else "auto",
+            "params": e.get("params") or {},
+            "tuning": e.get("tuning"),
+            "recipe": e.get("recipe"),
+        }
+        for e in entries
+    ]
+    validate_model_selection(task, {"models": models, "recipe_variants": variants})
 
 
 def _trial_entries(
