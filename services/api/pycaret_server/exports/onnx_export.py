@@ -281,7 +281,7 @@ def _build_model(ctx: ExportContext) -> bytes:
         opset_imports=[oh.make_opsetid(d, v) for d, v in opsets.items()],
         producer_name="pycaret-control-plane",
     )
-    model.ir_version = est_model.ir_version
+    model.ir_version = max(est_model.ir_version, 10)  # opset 20 needs IR 9+
     for key, value in (
         ("pycaret.missing_number", "NaN"),
         ("pycaret.missing_text", "empty string"),
