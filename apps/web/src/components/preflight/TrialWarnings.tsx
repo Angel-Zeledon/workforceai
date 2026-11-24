@@ -4,14 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { trialNotes } from '@/api/errors';
 
 export function TrialWarnings({
-  params,
+  notes: recorded,
   model,
 }: {
-  params: Record<string, unknown> | null | undefined;
+  notes: { code: string; params: Record<string, unknown> }[] | undefined;
   model: string;
 }) {
   const { t } = useTranslation('errors');
-  const notes = trialNotes(params);
+  const notes = trialNotes({ _notes: recorded });
   if (notes.length === 0) return null;
   return (
     <details className="mt-1 max-w-[46ch] whitespace-normal text-[12px] font-normal">

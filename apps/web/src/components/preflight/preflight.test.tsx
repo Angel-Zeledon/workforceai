@@ -186,12 +186,12 @@ describe('ModelSuitabilityNote', () => {
 
 describe('TrialWarnings', () => {
   it('lists the cautions of a trained model and is silent without any', async () => {
-    const { container, rerender } = render(<TrialWarnings params={{}} model="dt" />);
+    const { container, rerender } = render(<TrialWarnings notes={[]} model="dt" />);
     expect(container).toBeEmptyDOMElement();
     rerender(
       <TrialWarnings
         model="dt"
-        params={{ _notes: [{ code: 'result_constant_predictions', params: {} }] }}
+        notes={[{ code: 'result_constant_predictions', params: {} }]}
       />,
     );
     await userEvent.click(screen.getByText('1 caution'));

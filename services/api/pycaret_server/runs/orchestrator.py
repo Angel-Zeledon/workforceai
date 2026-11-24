@@ -1656,6 +1656,10 @@ def reconcile_run_status(session, run_id: str) -> None:
     error: str | None = None
     if "failed" in statuses and "succeeded" not in statuses:
         new_status = "failed"
+        texts = {t.error for t in trials if t.status == "failed" and t.error}
+        # One reason for all: it is the run's reason. Several: how many failed.
+        n_failed = sum(1 for t in trials if t.status == "failed")
+        error = texts.pop() if len(texts) == 1 else f"{n_failed} of {len(trials)} trials failed"
     elif "cancelled" in statuses and "succeeded" not in statuses:
         new_status = "cancelled"
     elif "failed" in statuses:

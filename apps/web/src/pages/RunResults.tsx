@@ -465,7 +465,7 @@ export function RunLeaderboard({
                               aria-label={t('runResults.bestModel')}
                             />
                           )}
-                          <TrialWarnings params={trial.params} model={nameOf(trial)} />
+                          <TrialWarnings notes={trial.notes} model={nameOf(trial)} />
                         </td>
                         {metricKeys.map((k) => (
                           <td key={k} className="px-3.5 py-2 text-right font-mono tabular-nums">

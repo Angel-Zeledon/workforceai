@@ -2,6 +2,7 @@ import logging
 import os
 
 import pytest
+
 from pycaret.internal.logging import create_logger
 
 
