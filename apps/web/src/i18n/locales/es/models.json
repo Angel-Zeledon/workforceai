@@ -66,7 +66,10 @@
     "deleteBlockedProduction": "Hay una versión en producción. Archívala antes de borrar el modelo.",
     "deleteBlockedDeployed_one": "Este modelo tiene {{count}} despliegue. Bórralo primero.",
     "deleteBlockedDeployed_other": "Este modelo tiene {{count}} despliegues. Bórralos primero.",
-    "deleting": "Borrando…"
+    "deleting": "Borrando…",
+    "makeCurrentFirst": "Hacer actual la versión {{version}} primero",
+    "noCurrent": "Ninguna versión será la actual",
+    "openPending": "Abrir la solicitud pendiente"
   },
   "deployDialog": {
     "title": "Desplegar v{{version}}",

@@ -16,6 +16,7 @@ from _academy import (
     auth,
     body_text,
     db_session,
+    email_code,
     install_outbox,
     make_client,
     sign_up,
@@ -289,7 +290,47 @@ def test_exam_needs_no_account_progress(client, session) -> None:
     """Modules are optional preparation: zero progress can still start and pass."""
     got = client.get(f"{BASE}/me/progress", params={"course": COURSE}, headers=auth(session))
     assert got.json()["courses"][COURSE] == []
+    status = client.get(f"{BASE}/me/exams/{COURSE}", headers=auth(session)).json()
+    assert status["attempts_left"] == 1 and status["next_attempt_at"] is None
     assert _start(client, session).status_code == 201
+
+
+def test_a_brand_new_learner_certifies_without_opening_one_lesson(client, outbox) -> None:
+    """The whole flow, as on StockAI: name and email, the 6-digit code, the exam,
+    the certificate with its ID, the mail with the PDF and the public page."""
+    ask = client.post(
+        f"{BASE}/auth/code",
+        json={"name": "Grace Hopper", "email": "grace@example.com", "locale": "es"},
+    )
+    assert ask.status_code == 202
+    code = email_code(outbox[-1])
+    wrong = "000000" if code != "000000" else "111111"
+    enter = {"email": "grace@example.com"}
+    bad = client.post(f"{BASE}/auth/verify", json={**enter, "code": wrong})
+    assert bad.status_code == 400 and bad.json()["detail"]["code"] == "invalid_code"
+    learner = client.post(f"{BASE}/auth/verify", json={**enter, "code": code}).json()
+
+    attempt = _start(client, learner, locale="es").json()
+    assert len(attempt["questions"]) == 30
+    res = client.post(
+        f"{BASE}/me/exams/attempts/{attempt['id']}/submit",
+        json={"answers": _answers(attempt["id"], 24)},
+        headers=auth(learner),
+    ).json()
+    assert res["passed"] is True and res["correct"] == 24
+    cert = res["certificate"]
+    assert re.fullmatch(r"MLF-[0-9A-Z]{4}-[0-9A-Z]{4}", cert["code"])
+    # No step was ever marked as done.
+    progress = client.get(f"{BASE}/me/progress", headers=auth(learner)).json()["courses"]
+    assert not any(progress.values())
+
+    public = client.get(f"{BASE}/certificates/{cert['code']}").json()
+    assert public["name"] == "Grace Hopper" and public["email"] == "grace@example.com"
+    assert public["status"] == "valid" and public["score"] == 0.8
+    (mail,) = [m for m in outbox if m["Subject"] == "Tu certificado de usuario de Mlflow"]
+    text = body_text(mail)
+    assert "¡Felicidades, Grace!" in text and "80 %" in text
+    assert f"/capacitacion/certificado/{cert['code']}" in text
 
 
 def _expire(attempt_id: str, seconds: int = 120) -> None:
@@ -388,8 +429,9 @@ def test_expiry_mail_is_deferred_and_a_failing_mailer_breaks_nothing(
             f"{BASE}/me/exams/attempts/{attempt['id']}/submit", json={"answers": {}}, headers=h
         )
     else:
-        r = _start(client, session)  # the stale grade runs first, then the 24 h wait
-    assert r.status_code in (200, 410, 429), r.text
+        r = _start(client, session)  # the stale grade runs first: it is the pass
+        assert r.status_code == 409 and r.json()["detail"]["code"] == "already_certified"
+    assert r.status_code in (200, 409, 410), r.text
     if path in ("save", "late_submit"):
         assert r.json()["detail"]["code"] == "attempt_expired"
     assert (
@@ -505,7 +547,10 @@ def test_public_lookup_is_rate_limited(tmp_path, monkeypatch, outbox) -> None:
 
 @pytest.mark.parametrize(
     "locale, words",
-    [("en", b"Certificate of completion"), ("es", b"Certificado de finalizaci\\363n")],
+    [
+        ("en", b"passed the Mlflow user certification exam"),
+        ("es", b"aprob\\363 el examen de certificaci\\363n de usuario de Mlflow"),
+    ],
 )
 def test_public_pdf_in_the_asked_language(client, session, locale, words) -> None:
     cert = _pass(client, session)
@@ -516,6 +561,9 @@ def test_public_pdf_in_the_asked_language(client, session, locale, words) -> Non
     assert pdf.startswith(b"%PDF-1.4") and pdf.rstrip().endswith(b"%%EOF")
     assert words in pdf and cert["code"].encode() in pdf and b"Ada Lovelace" in pdf
     assert b"ada@example.com" in pdf and b"learning.mlflow.es/" in pdf
+    assert b"/S /URI /URI (https://learning.mlflow.es/" in pdf  # the line is a link
+    # The certificate is for the exam; it says nothing about finishing a course.
+    assert b"complet" not in pdf and b"finaliza" not in pdf
     assert client.get(f"{BASE}/certificates/MLF-0000-0000/pdf").status_code == 404
 
 

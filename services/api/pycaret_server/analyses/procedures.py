@@ -787,7 +787,7 @@ def _verdict(p: float | None, alpha: float) -> str:
 def _code(code: str, p: float | None, alpha: float = 0.05, **params: float) -> dict[str, Any]:
     """Keyword args for :class:`AnalysisResult`: a code the web translates plus its numbers.
 
-    ``interpretation`` keeps the English prose for API/SDK consumers; the web
+    ``interpretation`` keeps the English prose for API consumers; the web
     renders ``interpretation_code`` + ``interpretation_params`` in its own language.
     """
     out: dict[str, Any] = {"verdict": _verdict(p, alpha), "alpha": alpha, **params}

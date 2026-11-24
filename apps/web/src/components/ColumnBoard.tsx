@@ -45,6 +45,7 @@ import { recommendationReasonText } from './recommendationText';
 import type { PreviewFn } from './StepPreview';
 import type { WizardContext } from './stepWizard.helpers';
 import type { OpText } from './useOpText';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 export interface ColumnBoardProps {
   steps: PipelineSpecStep[];
@@ -418,8 +419,12 @@ export function ColumnBoard({
                 />
               </th>
               <th scope="col" className="px-2 py-2 font-medium">{t('board.headColumn')}</th>
-              <th scope="col" className="px-2 py-2 font-medium">{t('board.headValues')}</th>
-              <th scope="col" className="px-2 py-2 font-medium">{t('board.headOps')}</th>
+              <th scope="col" className="px-2 py-2 font-medium">
+                <WithHelp id="studio.valuesColumn">{t('board.headValues')}</WithHelp>
+              </th>
+              <th scope="col" className="px-2 py-2 font-medium">
+                <WithHelp id="studio.columnOperations">{t('board.headOps')}</WithHelp>
+              </th>
             </tr>
           </thead>
           <tbody className="block divide-y divide-[#ececef] dark:divide-ink-800 md:table-row-group">
@@ -615,18 +620,30 @@ function RowGroup({
               </span>
               <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] text-ink-500 dark:text-ink-400">
                 <KindLabel kind={c.kind} />
-                {row.block === 'target' && <span className="pill-accent !text-[11px]">{t('board.badges.target')}</span>}
+                {row.block === 'target' && (
+                  <WithHelp id="terms.target">
+                    <span className="pill-accent !text-[11px]">{t('board.badges.target')}</span>
+                  </WithHelp>
+                )}
                 {row.isTargetSeries && (
-                  <span className="pill-accent !text-[11px]">{t('board.badges.targetSeries')}</span>
+                  <WithHelp id="studio.targetSeries">
+                    <span className="pill-accent !text-[11px]">{t('board.badges.targetSeries')}</span>
+                  </WithHelp>
                 )}
                 {row.block === 'dateIndex' && (
-                  <span className="pill-accent !text-[11px]">{t('board.badges.dateIndex')}</span>
+                  <WithHelp id="studio.dateIndex">
+                    <span className="pill-accent !text-[11px]">{t('board.badges.dateIndex')}</span>
+                  </WithHelp>
                 )}
                 {c.is_id_like && !row.block && (
-                  <span className="pill-warn !text-[11px]">{t('board.badges.idLike')}</span>
+                  <WithHelp id="studio.idLikeColumn">
+                    <span className="pill-warn !text-[11px]">{t('board.badges.idLike')}</span>
+                  </WithHelp>
                 )}
                 {c.is_constant && !row.block && (
-                  <span className="pill-warn !text-[11px]">{t('board.badges.constant')}</span>
+                  <WithHelp id="studio.constantColumn">
+                    <span className="pill-warn !text-[11px]">{t('board.badges.constant')}</span>
+                  </WithHelp>
                 )}
               </span>
             </span>

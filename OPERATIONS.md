@@ -346,7 +346,8 @@ users and get no access to the app.
 | `PYCARET_ACADEMY_CORS_ORIGINS` | `["https://learning.mlflow.es"]` | browsers allowed to call `/api/v1/academy/*` (add `http://localhost:3022` for local dev) |
 | `PYCARET_ACADEMY_CODE_TTL_MINUTES` / `_CODE_MAX_ATTEMPTS` | `10` / `5` | lifetime of the emailed 6-digit code and wrong guesses before it dies |
 | `PYCARET_ACADEMY_SESSION_TTL_DAYS` | `14` | learner session lifetime |
-| `PYCARET_RATE_LIMIT_ACADEMY_AUTH_IP` / `_MAIL_EMAIL` / `_VERIFY_IP` | `10` / `3` / `20` | per hour (`PYCARET_RATE_LIMIT_ACADEMY_AUTH_WINDOW_SECONDS`) |
+| `PYCARET_RATE_LIMIT_ACADEMY_AUTH_IP` / `_VERIFY_IP` / `_VERIFY_EMAIL` | `10` / `20` / `20` | per hour (`PYCARET_RATE_LIMIT_ACADEMY_AUTH_WINDOW_SECONDS`) |
+| `PYCARET_RATE_LIMIT_ACADEMY_MAIL_EMAIL` | `3` | code mails per address per 15 minutes (`PYCARET_RATE_LIMIT_ACADEMY_MAIL_EMAIL_WINDOW_SECONDS`, 900) |
 | `PYCARET_RATE_LIMIT_ACADEMY_MAIL_GLOBAL` | `300` | code mails per hour across all addresses and IPs (ceiling) |
 | `PYCARET_RATE_LIMIT_ACADEMY_PUBLIC_IP` | `60` | certificate lookups per minute per IP |
 | `PYCARET_RATE_LIMIT_ACADEMY_WRITE` | `600` | progress / exam writes per hour per learner |
@@ -436,6 +437,54 @@ Errors come back as `/login?google_error=<code>` (`signup_disabled`,
 `account_inactive`, `terms_required`, `state_invalid`, `cancelled`,
 `token_invalid`, `exchange_failed`, `provider_unavailable`), shown translated
 (en, es). The server log has the reason without secrets.
+
+## Hosted MCP endpoint
+
+`https://<app domain>/mcp` (Streamable HTTP) lets AI agents use the platform
+with an API key. Off by default. The API image already contains it and the web
+image already routes it, so turning it on is configuration only.
+
+| Setting | Default | What |
+|---|---|---|
+| `PYCARET_MCP_ENABLED` | `false` | Serve `/mcp` (404 otherwise) |
+| `PYCARET_MCP_ALLOWED_HOSTS` | empty | Extra `Host` values. The host of `PYCARET_PUBLIC_BASE_URL` is always accepted |
+| `PYCARET_MCP_ALLOWED_ORIGINS` | empty | Browser `Origin`s. Agents send none, so leave it empty |
+| `PYCARET_RATE_LIMIT_MCP_IP` | 240 | Requests per client IP and window |
+| `PYCARET_RATE_LIMIT_MCP_KEY` | 120 | Requests per API key and window |
+| `PYCARET_RATE_LIMIT_MCP_WINDOW_SECONDS` | 60 | That window |
+| `PYCARET_RATE_LIMIT_MCP_FAILURES` | 20 | Rejected keys per client IP ... |
+| `PYCARET_RATE_LIMIT_MCP_FAILURES_WINDOW_SECONDS` | 300 | ... in this window |
+| `PYCARET_MCP_MAX_CONCURRENT_PER_KEY` | 4 | Calls in progress per key and API process |
+| `PYCARET_MCP_MAX_URL_UPLOAD_BYTES` | 26214400 | Largest file `upload_dataset(url=...)` fetches |
+
+Client IPs come from the same forwarded-for rule as the REST API
+(`PYCARET_TRUST_FORWARDED_FOR`, hops = 2 behind caddy + nginx). Every REST call
+a tool makes also counts against `PYCARET_RATE_LIMIT_API_KEY`. The endpoint is
+stateless: several API processes or replicas need no sticky sessions.
+
+### Smoke test
+
+```bash
+KEY=pck_...   # a throwaway key with scope read, limited to one workspace
+URL=https://app.mlflow.es/mcp
+H='-H content-type:application/json -H accept:application/json,text/event-stream'
+
+# 1. No key: 401 with WWW-Authenticate, at once. GET: 405.
+curl -sS -o /dev/null -w '%{http_code} %{time_total}s\n' $H -d '{}' $URL
+curl -sS -o /dev/null -w '%{http_code}\n' $URL
+# 2. initialize: "serverInfo":{"name":"mlflow-es",...}
+curl -sS $H -H "Authorization: Bearer $KEY" $URL -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}'
+# 3. tools/list: 17 tools
+curl -sS $H -H "Authorization: Bearer $KEY" -H 'MCP-Protocol-Version: 2025-06-18' $URL -d '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' | grep -o '"name":"[a-z_]*"' | sort
+# 4. A call: only the key's workspace
+curl -sS $H -H "Authorization: Bearer $KEY" -H 'MCP-Protocol-Version: 2025-06-18' $URL -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_workspaces","arguments":{}}}'
+# 5. A foreign Origin: 403. OAuth probes: 404 (not the web app).
+curl -sS -o /dev/null -w '%{http_code}\n' $H -H "Authorization: Bearer $KEY" -H 'Origin: https://evil.example' -d '{"jsonrpc":"2.0","id":4,"method":"tools/list"}' $URL
+curl -sS -o /dev/null -w '%{http_code}\n' https://app.mlflow.es/.well-known/oauth-protected-resource
+```
+
+Revoke the key afterwards. To turn the endpoint off, unset
+`PYCARET_MCP_ENABLED` and recreate the api container.
 
 ## Troubleshooting
 

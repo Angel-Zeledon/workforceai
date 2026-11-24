@@ -377,3 +377,50 @@ def test_profile_cache_is_keyed_on_the_target(client: TestClient) -> None:
     # …and back again: the cache holds one entry per source, so each change
     # of target recomputes rather than serving the previous target's payload.
     assert _profile(client, headers, ds_id)["target"] is None
+
+
+def _messy_csv() -> bytes:
+    """Columns that raise most kinds of warning, plus repeated rows."""
+    lcg = _Lcg()
+    rows = ["row_id,gap,flat,code,a,b,twin,spread,y"]
+    for i in range(300):
+        a = lcg.next() % 1000
+        y = 1 if i % 100 == 0 else 0
+        gap = "" if i % 4 else str(lcg.next() % 50)
+        spread = 100000 if i % 60 == 0 else lcg.next() % 10
+        rows.append(f"{i},{gap},7,code-{i % 180},{a},{a * 2 + 1},{a},{spread},{y}")
+    rows += rows[1:4]
+    return ("\n".join(rows) + "\n").encode()
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_every_warning_the_server_sends_has_a_sentence(client: TestClient, lang: str) -> None:
+    """The Data page and the pipeline's Data step show warnings by kind + params."""
+    import json
+    import re
+    from pathlib import Path
+
+    locales = Path(__file__).resolve().parents[3] / "apps" / "web" / "src" / "i18n" / "locales"
+    texts = json.loads((locales / lang / "data.json").read_text(encoding="utf8"))["warningText"]
+    tok = _bootstrap(client)
+    h = _headers(tok)
+    ws = client.get("/api/v1/workspaces", headers=h).json()[0]["id"]
+    seen: dict[str, dict] = {}
+    for name, csv_bytes, target in (
+        ("messy.csv", _messy_csv(), "y"),
+        ("leaky.csv", _build_leaky_csv(), "churn"),
+    ):
+        ds = _upload_csv(client, h, ws, csv_bytes, name)
+        for w in _profile(client, h, ds, target_column=target)["warnings"]:
+            seen[w["kind"]] = w
+    # The common ones really fire, so the loop below checks real output.
+    assert {"missing", "constant", "possible_leakage"} <= set(seen), sorted(seen)
+    for kind, w in seen.items():
+        key = re.sub(r"_([a-z])", lambda m: m[1].upper(), kind)
+        if kind == "possible_leakage":
+            key = f"possibleLeakage_{w['params']['verdict']}"
+        variants = [texts[k] for k in (key, f"{key}_one", f"{key}_other") if k in texts]
+        assert variants, f"{lang}: no text for {kind}"
+        sent = set(w["params"]) | {"measure"}
+        for text in variants:
+            assert set(re.findall(r"{{(\w+)", text)) <= sent, (kind, text, w["params"])

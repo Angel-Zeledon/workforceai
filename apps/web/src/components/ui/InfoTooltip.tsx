@@ -104,6 +104,7 @@ export function InfoTooltip({ label, children, className = '' }: InfoTooltipProp
       <button
         ref={buttonRef}
         type="button"
+        data-tooltip-trigger=""
         aria-label={label}
         aria-describedby={open ? id : undefined}
         onPointerEnter={(e) => {

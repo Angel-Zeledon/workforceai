@@ -331,6 +331,11 @@ class Settings(BaseSettings):
     # and batch inputs are refused before parsing when they would expand
     # past it, so a small upload cannot exhaust memory.
     upload_max_decompressed_bytes: int = Field(default=1024**3, ge=1)
+    # "Download all models" archives one person may start per window.
+    rate_limit_models_archive_user: int = Field(10, ge=0)
+    rate_limit_models_archive_window_seconds: int = Field(600, ge=1)
+    # Model files one "download all models" archive may add up to.
+    model_archive_max_bytes: int = Field(default=2 * 1024**3, ge=1)
     # Entries a zip container (an .xlsx workbook) may declare: a 64 MB zip
     # can hold about a million, which costs memory in the directory read.
     upload_max_zip_entries: int = Field(default=10_000, ge=1)
@@ -383,10 +388,24 @@ class Settings(BaseSettings):
     # the audit log behave as for a direct REST call. Needs ``mlflow-es-mcp``
     # installed in the image.
     mcp_enabled: bool = False
-    # Host / Origin values the /mcp endpoint accepts besides loopback
-    # (comma-separated; ``name:*`` matches any port). Others get 421 / 403.
+    # Host / Origin values the /mcp endpoint accepts besides loopback and the
+    # host of ``public_base_url`` (comma-separated; ``name:*`` matches any
+    # port). Others get 421 / 403. Non-browser clients send no Origin.
     mcp_allowed_hosts: str = ""
     mcp_allowed_origins: str = ""
+    # Admission limits of /mcp (``mcp_gate``): requests per client IP and per
+    # API key, and rejected keys per client IP. 0 disables one. The REST calls
+    # a tool makes also count against ``rate_limit_api_key``.
+    rate_limit_mcp_ip: int = Field(240, ge=0)
+    rate_limit_mcp_key: int = Field(120, ge=0)
+    rate_limit_mcp_window_seconds: int = Field(60, ge=1)
+    rate_limit_mcp_failures: int = Field(20, ge=0)
+    rate_limit_mcp_failures_window_seconds: int = Field(300, ge=1)
+    # MCP requests one API key may have in progress, per API process.
+    mcp_max_concurrent_per_key: int = Field(4, ge=0)
+    # Largest file ``upload_dataset(url=...)`` downloads over /mcp. Buffered
+    # in memory while it goes through the upload route, so keep it modest.
+    mcp_max_url_upload_bytes: int = Field(25 * _MB, ge=1)
     # Password-reset rate limits (Task 37 limiter): per IP and per email on the
     # request route, per IP on the confirm route.
     rate_limit_reset_ip: int = Field(5, ge=0)
@@ -455,8 +474,8 @@ class Settings(BaseSettings):
     # Learner accounts are separate from app users. Off = every academy route
     # answers 404. Sign-up / sign-in need SMTP (503 without it).
     academy_enabled: bool = True
-    # Base URL of the learning site: magic links and the verify link printed
-    # on certificates are built from it, never from the request.
+    # Base URL of the learning site: the verify link printed on certificates
+    # is built from it, never from the request.
     academy_site_url: str = "https://learning.mlflow.es"
     # Browsers on these origins may call /api/v1/academy/* (no credentials).
     academy_cors_origins: list[str] = Field(default_factory=lambda: ["https://learning.mlflow.es"])
@@ -467,7 +486,10 @@ class Settings(BaseSettings):
     rate_limit_academy_mail_global: int = Field(300, ge=0)
     academy_session_ttl_days: int = Field(14, ge=1, le=90)
     rate_limit_academy_auth_ip: int = Field(10, ge=0)
+    # Code mails per address: 3 per 15 minutes. A learner who lost two codes is
+    # not locked out for an hour; guesses stay bounded by the verify limits.
     rate_limit_academy_mail_email: int = Field(3, ge=0)
+    rate_limit_academy_mail_email_window_seconds: int = Field(900, ge=1)
     rate_limit_academy_verify_ip: int = Field(20, ge=0)
     rate_limit_academy_verify_email: int = Field(20, ge=0)
     rate_limit_academy_auth_window_seconds: int = Field(3600, ge=1)

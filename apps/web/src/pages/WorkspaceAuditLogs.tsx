@@ -8,13 +8,14 @@ import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { AuditLogPanel } from '@/pages/AuditLogViewer';
+import { HelpTip } from '@/components/ui/HelpTip';
 
 export function WorkspaceAuditLogs() {
   const { wsId } = useParams<{ wsId: string }>();
   const { t } = useTranslation('admin');
   return (
     <div className="space-y-5">
-      <SectionHeader title={t('wsAudit.title')} description={t('wsAudit.subtitle')} />
+      <SectionHeader help={<HelpTip id="workspace.auditLog" />} title={t('wsAudit.title')} description={t('wsAudit.subtitle')} />
       <AuditLogPanel workspaceId={wsId ?? ''} />
     </div>
   );

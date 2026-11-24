@@ -18,6 +18,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDate } from '@/i18n/format';
+import { HelpTip } from '@/components/ui/HelpTip';
 
 export function Workspaces() {
   const { t } = useTranslation('workspaces');
@@ -34,6 +35,7 @@ export function Workspaces() {
       {/* ─── Hero ─────────────────────────────────────────────── */}
       <PageHeader
         title={t('list.title')}
+        status={<HelpTip id="workspace.workspace" />}
         meta={t('list.subtitle')}
         primary={
           count > 0
@@ -130,7 +132,7 @@ function NewWorkspaceDialog({
 
   const create = useMutation({
     mutationFn: () =>
-      workspacesApi.create({ name, description: description || undefined }),
+      workspacesApi.create({ name: name.trim(), description: description || undefined }),
     onSuccess: (ws) => {
       qc.invalidateQueries({ queryKey: ['workspaces'] });
       onClose();
@@ -154,7 +156,7 @@ function NewWorkspaceDialog({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (name.trim()) create.mutate();
+          if (name.trim() && !create.isPending) create.mutate();
         }}
         className="space-y-4"
       >
@@ -164,6 +166,7 @@ function NewWorkspaceDialog({
           </label>
           <input
             id="ws-name"
+            maxLength={128}
             className="input"
             value={name}
             onChange={(e) => setName(e.target.value)}

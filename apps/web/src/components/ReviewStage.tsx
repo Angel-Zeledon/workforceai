@@ -6,14 +6,13 @@
 
 import type { ReactNode } from 'react';
 import { Check, CircleAlert, Play } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { PipelineSpecStep } from '@/api/types';
 import { Button } from '@/components/ui/Button';
-import { buttonClass } from '@/components/ui/buttonStyles';
 import { usePreflightStore } from './preflight/preflightStore';
 import type { StageKey } from './stageBar.helpers';
 import type { OpText } from './useOpText';
+import { HelpTip } from '@/components/ui/HelpTip';
 
 export interface ReviewStageProps {
   dataset: string;
@@ -39,9 +38,10 @@ export interface ReviewStageProps {
   dirty: boolean;
   onGo: (stage: StageKey) => void;
   onOpenStep: (stepId: string) => void;
-  resultsHref: string | null;
   /** The check on the real data (`PreflightPanel`). */
   preflight?: ReactNode;
+  /** Opens the Results step; left out when nothing was trained. */
+  onResults: (() => void) | null;
   children?: ReactNode;
 }
 
@@ -64,8 +64,8 @@ export function ReviewStage({
   dirty,
   onGo,
   onOpenStep,
-  resultsHref,
   preflight,
+  onResults,
   children,
 }: ReviewStageProps) {
   const { t } = useTranslation('studio');
@@ -75,6 +75,7 @@ export function ReviewStage({
   const bad = steps.map((s, i) => ({ s, i })).filter(({ s }) => problems[s.id]);
   return (
     <section aria-labelledby="review-stage-title">
+      <div className="flex items-center gap-1.5">
       <h2
         id="review-stage-title"
         tabIndex={-1}
@@ -83,6 +84,8 @@ export function ReviewStage({
       >
         {t('reviewStage.title')}
       </h2>
+      <HelpTip id="studio.reviewStage" />
+      </div>
       <p className="mt-0.5 text-[13px] text-ink-600 dark:text-ink-300">{t('reviewStage.lead')}</p>
 
       <ul className="mt-3 divide-y divide-[#ececef] rounded-[12px] border border-[#ececef] bg-white dark:divide-ink-800 dark:border-ink-800 dark:bg-ink-900">
@@ -194,10 +197,10 @@ export function ReviewStage({
         <Button disabled={checking} onClick={onCheck} className="!py-2.5">
           {checking ? t('reviewStage.checking') : t('reviewStage.check')}
         </Button>
-        {resultsHref && (
-          <Link to={resultsHref} className={buttonClass('ghost', '!py-2.5')}>
+        {onResults && (
+          <Button variant="ghost" className="!py-2.5" onClick={onResults}>
             {t('reviewStage.latest')}
-          </Link>
+          </Button>
         )}
       </div>
       {!blocker && refused > 0 && (

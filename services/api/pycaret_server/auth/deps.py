@@ -6,13 +6,13 @@ Two authentication shapes are accepted by every protected route:
    token in the ``Authorization: Bearer <jwt>`` header, with refresh rotation
    via ``/auth/refresh``.
 
-2. **API key** — programmatic access for SDKs, CI pipelines + scripts. A
+2. **API key** — programmatic access for scripts, CI pipelines + MCP clients. A
    personal key (see ``api_keys.py``) passed in the ``X-API-Key`` header
    (``X-PyCaret-Key`` is the legacy alias, still accepted). We look up the
    SHA-256 hash, reject revoked / expired rows, bump ``last_used_at``. The
    key's scopes, the superuser-bypass rule and the per-key rate limit live
-   in ``auth.scopes.apply_api_key_policy`` (AU-4 + public API). Workspace-bound
-   keys are not supported yet and fail closed.
+   in ``auth.scopes.apply_api_key_policy`` (AU-4 + public API). A key bound to
+   a workspace only acts inside it; see ``auth.workspace_binding``.
 
 An access token's ``tv`` claim must equal ``User.token_version`` (AU-3):
 password change / reset and refresh-token reuse bump the counter, which
@@ -46,6 +46,7 @@ from sqlalchemy.orm import Session
 from pycaret_server import demo
 from pycaret_server.auth.scopes import apply_api_key_policy
 from pycaret_server.auth.tokens import TokenPayload, decode_token
+from pycaret_server.auth.workspace_binding import bind_session
 from pycaret_server.db import ApiKey, User, get_db
 from pycaret_server.errors import ApiError
 
@@ -91,9 +92,10 @@ def _auth_error(code: str, detail: str) -> ApiError:
 def _resolve_api_key(db: Session, header_value: str) -> tuple[User, ApiKey]:
     """Validate an API key header value and return the associated user and key.
 
-    Checks (in order): key exists, not revoked, not expired, not
-    workspace-bound, user exists and is active. Updates ``last_used_at``
-    on success.
+    Checks (in order): key exists, not revoked, not expired, user exists and
+    is active. Updates ``last_used_at`` on success, and limits ``db`` to the
+    key's workspace when it is bound to one (every later authorization check
+    of this request runs on that session).
     """
     token_hash = hashlib.sha256(header_value.encode("utf-8")).hexdigest()
     key = db.scalar(select(ApiKey).where(ApiKey.token_hash == token_hash))
@@ -109,15 +111,6 @@ def _resolve_api_key(db: Session, header_value: str) -> tuple[User, ApiKey]:
             expires = expires.replace(tzinfo=UTC)
         if expires <= datetime.now(UTC):
             raise _auth_error("api_key_expired", "API key expired")
-    if key.workspace_id is not None:
-        # The binding was stored but never enforced, so such a key carried
-        # the user's full rights. Fail closed until binding is enforced.
-        raise ApiError(
-            status.HTTP_403_FORBIDDEN,
-            "workspace_bound_api_keys_are_not_supported",
-            "workspace-bound API keys are not supported yet; create an unbound key",
-        )
-
     user = db.get(User, key.user_id) if key.user_id else None
     if user is None or not user.is_active:
         raise _auth_error("api_key_user_inactive", "API key's user not found or inactive")
@@ -129,6 +122,8 @@ def _resolve_api_key(db: Session, header_value: str) -> tuple[User, ApiKey]:
         db.commit()
     except Exception:
         db.rollback()
+    if key.workspace_id is not None:
+        bind_session(db, key.workspace_id)
     return user, key
 
 

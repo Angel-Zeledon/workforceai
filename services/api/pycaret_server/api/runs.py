@@ -68,6 +68,7 @@ from pycaret_server.db import (
     get_db,
 )
 from pycaret_server.errors import ApiError
+from pycaret_server.model_names import clean_model_name
 from pycaret_server.retraining import pick_primary_metric
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.dispatch import dispatch_run
@@ -890,6 +891,8 @@ def download_trial(
     stored_uri = t.stored_path
     file_stem = "baseline" if t.is_baseline else t.model_id
     safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in file_stem) or "trial"
+    # Plain values from here on: free the connection before the bytes go out.
+    db.close()
     if store.scheme != "file":
         presigned = store.presigned_url(stored_uri)
         if presigned:
@@ -1051,7 +1054,18 @@ def export_trial(
             "trial has no stored pipeline (older runs predate trial-level artifacts)",
         )
 
-    ctx = build_export_context(r, t, db)
+    try:
+        ctx = build_export_context(r, t, db)
+    except FileNotFoundError as exc:
+        raise ApiError(
+            status.HTTP_410_GONE,
+            "trial_pipeline_file_no_longer_exists_on",
+            "trial pipeline file no longer exists on disk",
+        ) from exc
+
+    # The context is self-contained: rendering and sending need no connection.
+    model_id = t.model_id
+    db.close()
 
     if export_format == "python_script":
         from pycaret_server.exports import python_script
@@ -1096,7 +1110,7 @@ def export_trial(
 
         content = bundle.render(ctx)
 
-    safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in t.model_id) or "trial"
+    safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in model_id) or "trial"
     filename = _export_filename(export_format, safe)
     body = content.encode("utf-8") if isinstance(content, str) else content
     return Response(
@@ -1136,6 +1150,7 @@ def promote_trial(
     the user doesn't need to mentally map them.
     """
     r, t = _trial_access(run_id, trial_id, user, db, "editor")
+    name = clean_model_name(payload.get("name"))
     if t.is_baseline:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -1156,9 +1171,6 @@ def promote_trial(
             "trial has no stored pipeline artifact",
         )
 
-    name = body_fields.text(payload, "name", max_length=128)
-    if not name:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
     description = body_fields.text(payload, "description")
     tags = body_fields.text_list(payload, "tags")
     notes = body_fields.text(payload, "notes")

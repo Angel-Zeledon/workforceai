@@ -4,6 +4,8 @@
  * records every promoted / kept / failed / skipped retrain with its numbers.
  */
 
+import { WithHelp } from '@/components/ui/HelpTip';
+import { HelpLabel } from '@/components/deploy/HelpLabel';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -232,8 +234,7 @@ function ScheduleCard({
         )}
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className={LABEL}>
-            {t('retrain.frequency')}
+          <HelpLabel help="deploy.retrainFrequency" label={t('retrain.frequency')} className={LABEL}>
             <Select
               className="mt-1"
               aria-label={t('retrain.frequencyAria')}
@@ -247,9 +248,8 @@ function ScheduleCard({
               onChange={setFrequency}
               disabled={!enabled}
             />
-          </label>
-          <label className={LABEL}>
-            {t('retrain.primaryMetric')}
+          </HelpLabel>
+          <HelpLabel help="deploy.retrainMetric" label={t('retrain.primaryMetric')} className={LABEL}>
             <Select
               className="mt-1"
               aria-label={t('retrain.primaryMetric')}
@@ -257,9 +257,8 @@ function ScheduleCard({
               value={metric}
               onChange={setMetric}
             />
-          </label>
-          <label className={LABEL}>
-            {t('retrain.improvement')}
+          </HelpLabel>
+          <HelpLabel help="deploy.requiredImprovement" label={t('retrain.improvement')} className={LABEL}>
             <input
               className={`mt-1 ${INPUT}`}
               inputMode="decimal"
@@ -267,9 +266,8 @@ function ScheduleCard({
               value={margin}
               onChange={(e) => setMargin(e.target.value)}
             />
-          </label>
-          <label className={LABEL}>
-            {t('retrain.marginType')}
+          </HelpLabel>
+          <HelpLabel help="deploy.marginType" label={t('retrain.marginType')} className={LABEL}>
             <Select
               className="mt-1"
               aria-label={t('retrain.marginType')}
@@ -280,9 +278,8 @@ function ScheduleCard({
               value={marginType}
               onChange={(v) => setMarginType(v as 'absolute' | 'relative')}
             />
-          </label>
-          <label className={LABEL}>
-            {t('retrain.timeout')}
+          </HelpLabel>
+          <HelpLabel help="deploy.retrainTimeout" label={t('retrain.timeout')} className={LABEL}>
             <input
               className={`mt-1 ${INPUT}`}
               inputMode="decimal"
@@ -290,7 +287,7 @@ function ScheduleCard({
               value={timeoutHours}
               onChange={(e) => setTimeoutHours(e.target.value)}
             />
-          </label>
+          </HelpLabel>
         </div>
 
         {settings.last_status === 'error' && settings.last_error && (
@@ -398,7 +395,7 @@ function DecisionLog({ deploymentId }: { deploymentId: string }) {
     <Card
       header={
         <>
-          <span>{t('retrain.logTitle')}</span>
+          <WithHelp id="deploy.decisionLog">{t('retrain.logTitle')}</WithHelp>
           <span className="text-[12px] font-normal text-ink-500">
             {t('retrain.total', { n: formatInteger(total) })}
           </span>

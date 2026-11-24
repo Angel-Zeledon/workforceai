@@ -458,12 +458,13 @@
     "tabs": {
       "leaderboard": "Ranking",
       "compare": "Comparar",
-      "log": "Registro",
+      "log": "Entrenamiento",
       "comments": "Comentarios",
       "forecast": "Pronóstico"
     },
     "deployBest": "Desplegar el mejor modelo",
     "deployDescription": "Descarga el modelo, obtén un kit de despliegue, despliégalo en este servidor o registra un despliegue externo.",
+    "openInPipeline": "Abrir en el pipeline",
     "trainAgain": "Entrenar de nuevo",
     "eventLog": "Registro de eventos",
     "openEventLog": "Abrir registro de eventos",
@@ -485,10 +486,81 @@
       "pickB": "Modelo B"
     }
   },
+  "trainingSetup": {
+    "title": "Cómo se entrenó",
+    "titlePending": "Qué se está entrenando",
+    "lead": "La configuración que usó esta ejecución. No se puede cambiar aquí.",
+    "openVersion": "Abrir esta versión del pipeline (v{{version}})",
+    "openPipeline": "Abrir este pipeline",
+    "trainAgain": "Entrenar otra vez con esta configuración",
+    "confirmTitle": "¿Entrenar otra vez con esta configuración?",
+    "confirmBody": "Empieza una ejecución nueva con la misma versión del pipeline, los mismos modelos y la misma validación, sobre los datos como están hoy. Esta ejecución queda igual.",
+    "dataset": "Datos",
+    "datasetVersion": "versión {{version}}",
+    "datasetGone": "El conjunto de datos ya no está disponible",
+    "inline_one": "{{n}} fila enviada con la solicitud",
+    "inline_other": "{{n}} filas enviadas con la solicitud",
+    "target": "Predice",
+    "noTarget": "Sin columna objetivo",
+    "pipeline": "Pipeline",
+    "steps": "Pasos",
+    "noSteps": "Sin pasos: solo la preparación automática.",
+    "models": "Modelos",
+    "modelsPending": "Aún sin lista",
+    "validation": "Validación",
+    "folds_one": "{{n}} partición",
+    "folds_other": "{{n}} particiones",
+    "groups": "grupos: {{column}}",
+    "trainSize": "{{percent}} % de las filas para entrenar",
+    "horizon": "horizonte {{n}}",
+    "metric": "Ordenados por",
+    "seed": "Semilla aleatoria",
+    "defaults": "Predeterminada",
+    "when": "Cuándo",
+    "took": "duró {{duration}}"
+  },
+  "downloads": {
+    "downloadModel": "Descargar {{model}}",
+    "formatsAria": "Formatos para descargar {{model}}",
+    "downloading": "Descargando...",
+    "all": "Descargar todos los modelos ({{n}})",
+    "selected": "Descargar seleccionados ({{n}})",
+    "allLabel_one": "{{n}} modelo (zip)",
+    "allLabel_other": "Los {{n}} modelos (zip)",
+    "selectedLabel_one": "{{n}} modelo seleccionado (zip)",
+    "selectedLabel_other": "{{n}} modelos seleccionados (zip)",
+    "noneWithFile": "Ningún modelo de esta ejecución tiene un archivo para descargar.",
+    "notPossible": "no es posible",
+    "menu": {
+      "header": "Descargar un modelo",
+      "model": "Archivo del modelo",
+      "file": "Modelo, tal como se entrenó",
+      "use": "Para usarlo en otro lugar",
+      "bundle": "Paquete: modelo, script, requisitos",
+      "script": "Script de Python",
+      "kit": "Kit de despliegue"
+    },
+    "reason": {
+      "failed": "Su entrenamiento falló, así que no hay archivo del modelo.",
+      "training": "Todavía se está entrenando.",
+      "cancelled": "Su entrenamiento se canceló, así que no hay archivo del modelo.",
+      "missing": "Su archivo no está guardado (ejecuciones antiguas, o se eliminó)."
+    },
+    "trayAria": "Descargas",
+    "preparing": "Preparando el archivo...",
+    "progress": "{{percent}} % · {{size}}",
+    "received": "{{size}} recibidos",
+    "done": "Descargado · {{size}}",
+    "failed": "No se pudo descargar: {{error}}",
+    "progressAria": "Progreso de la descarga de {{name}}",
+    "retry": "Reintentar {{name}}",
+    "cancel": "Cancelar {{name}}",
+    "dismiss": "Quitar {{name}}"
+  },
   "runState": {
     "seeTraining": "Ver el entrenamiento",
     "seeHowTrained": "Ver cómo se entrenó",
-    "previousResults": "Volver a los resultados que estabas viendo",
+    "previousResults": "Ver la última ejecución con resultados",
     "queued": {
       "title": "Esta ejecución está esperando para empezar",
       "body": "Sus modelos aparecerán aquí a medida que terminen de entrenarse."
@@ -546,6 +618,9 @@
   },
   "runResults": {
     "maxMembers": "Un ensamble puede combinar como máximo {{max}} modelos.",
+    "tableAria": "Tabla de modelos (se desplaza de lado)",
+    "minMembers": "Elige al menos {{min}} modelos para combinarlos.",
+    "notCombinable": "Algunos de los modelos elegidos no se pueden combinar.",
     "loading": "Cargando resultados…",
     "runError": "No se pudo cargar esta ejecución.",
     "title": "Resultados del entrenamiento",
@@ -567,7 +642,7 @@
     "allModels": "Todos los modelos",
     "deployTab": "Desplegar y exportar",
     "sectionsAria": "Secciones de resultados de la ejecución",
-    "pickHint": "Selecciona de {{min}} a {{max}} modelos para combinarlos o apilarlos en un modelo nuevo.",
+    "pickHint": "Selecciona modelos para descargarlos juntos, o de {{min}} a {{max}} para combinarlos o apilarlos en un modelo nuevo.",
     "trained_one": "{{count}} entrenado",
     "trained_other": "{{count}} entrenados",
     "trainedFailed_one": "{{count}} entrenado, {{failed}} con error",
@@ -577,7 +652,7 @@
     "model": "Modelo",
     "size": "Tamaño",
     "noModels": "No se entrenó ningún modelo en esta ejecución.",
-    "pickAria": "Seleccionar {{model}} para un ensamble",
+    "pickAria": "Seleccionar {{model}}",
     "hideError": "Ocultar error",
     "showError": "Mostrar error",
     "whyFailed": "Por qué falló este modelo",
@@ -586,7 +661,11 @@
     "horizonFolds_one": "horizonte {{fh}} · {{count}} partición",
     "horizonFolds_other": "horizonte {{fh}} · {{count}} particiones",
     "horizonFoldsKind_one": "horizonte {{fh}} · {{count}} partición {{strategy}}",
-    "horizonFoldsKind_other": "horizonte {{fh}} · {{count}} particiones {{strategy}}"
+    "horizonFoldsKind_other": "horizonte {{fh}} · {{count}} particiones {{strategy}}",
+    "allFailedWhy": "Por qué fallaron",
+    "editPipeline": "Editar pipeline",
+    "failedGroup_one": "{{count}} modelo falló por este motivo",
+    "failedGroup_other": "{{count}} modelos fallaron por este motivo"
   },
   "forecastWorkbench": {
     "title": "Mesa de trabajo de pronósticos",
@@ -625,7 +704,8 @@
     "plotLabel": "{{side}} · {{model}}",
     "rank": "Puesto #{{rank}}",
     "rankBest": "Puesto #{{rank}} · Mejor",
-    "open": "Abrir →"
+    "open": "Abrir →",
+    "sameModel": "Elegiste el mismo modelo en los dos lados. Elige un modelo distinto en una de las listas para compararlos."
   },
   "plotTitles": {
     "confusion_matrix": "Matriz de confusión",
@@ -677,7 +757,10 @@
     "title": "Ficha del modelo",
     "subtitle": "Diagnósticos del modelo producido por la ejecución {{id}}.",
     "loadingRun": "Cargando los detalles de la ejecución…",
-    "noPlots": "Todavía no hay gráficos de diagnóstico para el tipo de tarea \"{{task}}\"."
+    "noPlots": "Todavía no hay gráficos de diagnóstico para el tipo de tarea \"{{task}}\".",
+    "nameCount": "{{count}} de {{max}} caracteres",
+    "nameExistsNext": "Ya existe un modelo llamado \"{{name}}\". Esto le agrega la versión {{next}}; las versiones existentes no cambian.",
+    "nameExists": "Ya existe un modelo llamado \"{{name}}\". Esto le agrega una versión nueva; las versiones existentes no cambian."
   },
   "trialDetail": {
     "context": {

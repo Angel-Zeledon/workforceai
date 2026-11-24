@@ -211,6 +211,7 @@
     "templateLabel": "Empezar desde una plantilla",
     "templatePlaceholder": "— elige una para prellenar los parámetros de setup —",
     "templateHint": "Las plantillas prellenan la configuración avanzada. Igual puedes ajustar cualquier parámetro antes de enviar.",
+    "optionsDropped": "Cambiaste la tarea, así que se restablecieron las opciones que habías fijado (o rellenado desde una plantilla). Vuelve a elegir la plantilla si las quieres de nuevo.",
     "tasks": {
       "classification": {
         "label": "Clasificación",

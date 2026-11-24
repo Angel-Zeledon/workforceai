@@ -8,6 +8,7 @@
  * at-a-glance p50 / p95 latency, inference count, and error count.
  */
 
+import { WithHelp } from '@/components/ui/HelpTip';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +19,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { DriftBody } from '@/components/monitoring/DriftBody';
 import { MonitoringBody } from '@/components/monitoring/MonitoringBody';
 import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
+import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { ChevronRight, Rocket, Search } from 'lucide-react';
 import { authLabel, formatLatency, statusLabel, statusTone } from '@/components/deploy/deploymentStatus';
 import { StatusChip } from '@/components/deploy/StatusChip';
@@ -85,7 +86,7 @@ export function Deployments() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title={t('deployments.title')}
+        title={<WithHelp id="deploy.deployment">{t('deployments.title')}</WithHelp>}
         meta={<span>{t('deployments.subtitle')}</span>}
         primary={{ label: t('deployments.deployModel'), icon: Rocket, to: modelsPath }}
         tabs={<Tabs {...tab.tabsProps} />}
@@ -101,7 +102,13 @@ export function Deployments() {
           <>
 
       {deployments.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}
-      {deployments.error && <p className="error">{errorMessage(deployments.error)}</p>}
+      {deployments.error && !deployments.data && (
+        <RetryErrorCard
+          title={t('deployments.loadError')}
+          error={deployments.error}
+          onRetry={() => void deployments.refetch()}
+        />
+      )}
 
       {deployments.data && deployments.data.length === 0 && (
         <EmptyState
@@ -184,14 +191,14 @@ export function Deployments() {
             <table className="w-full text-[13px]">
               <thead className="border-b border-[#ececef] text-ink-500 dark:border-ink-800">
                 <tr>
-                  <th className={TH}>{t('deployments.colEndpoint')}</th>
+                  <th className={TH}><WithHelp id="deploy.endpoint">{t('deployments.colEndpoint')}</WithHelp></th>
                   <th className={TH}>{t('deployments.colModel')}</th>
-                  <th className={TH}>{t('fields.status', { ns: 'common' })}</th>
-                  <th className={TH}>{t('deployments.colAccess')}</th>
+                  <th className={TH}><WithHelp id="deploy.status">{t('fields.status', { ns: 'common' })}</WithHelp></th>
+                  <th className={TH}><WithHelp id="deploy.accessMode">{t('deployments.colAccess')}</WithHelp></th>
                   <th className={`${TH} text-right`}>{t('deployments.colPredictions')}</th>
-                  <th className={`${TH} text-right`}>{t('deployments.colErrors')}</th>
-                  <th className={`${TH} text-right`}>{t('deployments.colP50')}</th>
-                  <th className={`${TH} text-right`}>{t('deployments.colP95')}</th>
+                  <th className={`${TH} text-right`}><WithHelp id="deploy.errorsCount">{t('deployments.colErrors')}</WithHelp></th>
+                  <th className={`${TH} text-right`}><WithHelp id="deploy.latencyP50">{t('deployments.colP50')}</WithHelp></th>
+                  <th className={`${TH} text-right`}><WithHelp id="deploy.latencyP95">{t('deployments.colP95')}</WithHelp></th>
                   <th className={TH}>{t('deployments.colLastPrediction')}</th>
                 </tr>
               </thead>

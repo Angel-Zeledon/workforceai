@@ -26,6 +26,8 @@ import { Dialog } from '@/components/Dialog';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
 import type { AnalysisKind, AnalysisResult } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { WithHelp, type HelpId } from '@/components/ui/HelpTip';
+
 import { OverflowMenu } from '@/components/ui/OverflowMenu';
 import { Pagination } from '@/components/ui/Pagination';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
@@ -439,7 +441,9 @@ function AnalysisWizard({
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <section className="card space-y-4">
           <label className="field">
-            <span className="muted small">{t('analyses.procedure')}</span>
+            <span className="muted small">
+              <WithHelp id="data.procedure">{t('analyses.procedure')}</WithHelp>
+            </span>
             <select
               className="input w-full"
               value={kind}
@@ -726,7 +730,9 @@ function AnalysisResultPane({
                   <tr>
                     <th className="px-4 py-2 text-left font-medium">{t('analyses.historyWhen')}</th>
                     <th className="px-4 py-2 text-right font-medium">{t('analyses.historyStat')}</th>
-                    <th className="px-4 py-2 text-right font-medium">{t('analyses.pValue')}</th>
+                    <th className="px-4 py-2 text-right font-medium">
+                      <WithHelp id="data.pValue">{t('analyses.pValue')}</WithHelp>
+                    </th>
                     <th className="px-4 py-2 text-right font-medium">{t('analyses.historyDuration')}</th>
                   </tr>
                 </thead>
@@ -816,15 +822,17 @@ function AnalysisResultCard({ result }: { result: AnalysisResult }) {
   return (
     <div className="card space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label={t('analyses.testStatistic')} value={result.test_statistic} />
+        <Stat label={t('analyses.testStatistic')} help="data.testStatistic" value={result.test_statistic} />
         <Stat
           label={t('analyses.pValue')}
+          help="data.pValue"
           value={result.p_value}
           format={(v) => (v < 0.001 ? formatScientific(v) : formatFixed(v, 4))}
         />
-        <Stat label={effectName} value={result.effect_size} />
+        <Stat label={effectName} help="data.effectSize" value={result.effect_size} />
         <Stat
           label={t('analyses.confidenceInterval')}
+          help="data.confidenceInterval"
           value={
             result.ci_low !== null && result.ci_high !== null
               ? `${formatFixed(result.ci_low, 3)} … ${formatFixed(result.ci_high, 3)}`
@@ -874,16 +882,18 @@ function AnalysisResultCard({ result }: { result: AnalysisResult }) {
 
 function Stat({
   label,
+  help,
   value,
   format,
 }: {
   label: string;
+  help?: HelpId;
   value: number | string | null;
   format?: (v: number) => string;
 }) {
   return (
     <div>
-      <p className="muted small">{label}</p>
+      <p className="muted small">{help ? <WithHelp id={help}>{label}</WithHelp> : label}</p>
       <p className="mt-1 text-base font-semibold tabular-nums">
         {value === null || value === undefined
           ? EMPTY_VALUE

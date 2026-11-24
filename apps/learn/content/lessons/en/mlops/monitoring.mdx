@@ -101,7 +101,7 @@ Now the data layer. Suppose the model was trained on customers whose average age
 - **Deployments list.** The columns Endpoint, Access, Predictions, Errors, p50, p95 and Last prediction give a fleet view.
 - **Monitor tab.** Holds drift thresholds, drift alerts, drift reports and scheduled retraining for the endpoint.
 - **Alert rules.** The Health tab of the Deployments page lets you create rules on p95 latency, p50 latency, requests per minute, error rate or drift score, over a window, and notify by Slack, email or webhook.
-- **Models served elsewhere.** A model you run outside mlflow can send its predictions and true outcomes to mlflow with the Python SDK and be monitored in the same way, using an ingestion key.
+- **Models served elsewhere.** A model you run outside mlflow can send its predictions and true outcomes to mlflow over HTTP with an ingestion key and be monitored in the same way.
 
 ## Common mistakes
 

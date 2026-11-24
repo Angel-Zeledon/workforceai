@@ -40,10 +40,9 @@ for p in (ROOT / "packages" / "engine", ROOT / "services" / "api", HERE):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
+import frames  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
-
-import frames  # noqa: E402
 
 #: Exception types that carry a plain-English, user-directed message by design.
 CLEAN_TYPES = {
@@ -229,8 +228,8 @@ def run_combo(world: World, c: Combo) -> dict[str, Any]:
 
 def _run(world: World, c: Combo, res: dict, finish) -> dict[str, Any]:
     from fastapi import HTTPException
-
     from pycaret.steps.compiler import StepValidationError, simulate_schema
+
     from pycaret_server.api import model_selection as ms
     from pycaret_server.api.cv_settings import validation_setup_params
     from pycaret_server.api.pipeline_specs import check_time_series_steps, check_validation_columns
@@ -522,7 +521,7 @@ def _finalize(world: World, c: Combo, train: pd.DataFrame, payload: dict, run_id
 
 
 def _ensemble(world: World, c: Combo, run_id: str, prim: list):
-    from pycaret_server.db import Job, Run, Trial
+    from pycaret_server.db import Run, Trial
     from pycaret_server.runs import ensembles as ens
 
     spec = c.ensemble or {}

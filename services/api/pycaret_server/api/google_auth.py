@@ -13,20 +13,29 @@ from datetime import UTC, datetime
 from typing import Annotated
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from pycaret_server import google_auth as g
 from pycaret_server.auth import create_refresh_token
-from pycaret_server.db import get_db
 from pycaret_server.db import Session as UserSession
+from pycaret_server.db import get_db
+from pycaret_server.errors import ApiError
 from pycaret_server.ratelimit import limit_by_ip
 
 router = APIRouter(prefix="/auth/google", tags=["auth"])
 _log = logging.getLogger(__name__)
 
 _LIMIT = Depends(limit_by_ip("login", "rate_limit_login_ip", "rate_limit_login_window_seconds"))
+
+
+def _not_configured() -> ApiError:
+    return ApiError(
+        status.HTTP_404_NOT_FOUND,
+        "google_sign_in_is_not_configured",
+        "Google sign-in is not configured",
+    )
 
 
 def _redirect(path: str) -> RedirectResponse:
@@ -50,7 +59,7 @@ def start(
 ) -> RedirectResponse:
     """Redirect to Google. ``terms`` records that the page showed the terms notice."""
     if not g.is_enabled():
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Google sign-in is not configured")
+        raise _not_configured()
     flow = g.new_flow(intent, terms)
     r = RedirectResponse(g.authorization_url(flow), status_code=status.HTTP_302_FOUND)
     r.headers["Cache-Control"] = "no-store"
@@ -75,7 +84,7 @@ def callback(
     error: str | None = None,
 ) -> RedirectResponse:
     if not g.is_enabled():
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Google sign-in is not configured")
+        raise _not_configured()
     cookie = request.cookies.get(g.COOKIE_NAME)
     intent = g.peek_intent(cookie)
     try:

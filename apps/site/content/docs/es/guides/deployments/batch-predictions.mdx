@@ -1,5 +1,5 @@
 ---
-sourceHash: "7c2a36cbab5f"
+sourceHash: "b024ead7ba32"
 title: "Predicciones por lotes"
 description: "Puntúa un archivo CSV, Excel o Parquet completo con un despliegue y descarga los resultados."
 status: complete
@@ -111,21 +111,6 @@ curl -s "$BASE/batch-jobs/$JOB_ID/download" \
 ```
 
 </Tab>
-<Tab label="SDK de Python">
-
-```python
-from mlflow_es import Client
-
-client = Client.from_env()
-job = client.deployments.batch_predict("churn-prod", "new_customers.csv")
-job = client.deployments.wait_batch(job.id)
-if job.status == "succeeded":
-    client.deployments.download_batch(job.id, "new_customers_predictions.csv")
-else:
-    print(job.error)
-```
-
-</Tab>
 </Tabs>
 
 El objeto del trabajo tiene `status` (`queued`, `running`, `succeeded` o `failed`), `n_rows`, `error`, `error_details` (las columnas que faltan y las extra de un desajuste de esquema), `warnings` y `download_url`. Para listar los trabajos más recientes de un despliegue, llama a `GET /api/v1/deployments/{slug}/batch-jobs`.
@@ -134,7 +119,7 @@ Errores al encolar un trabajo: `409` si el despliegue no está activo, `413` si 
 
 ### Reintentar de forma segura
 
-Envía un encabezado `Idempotency-Key` con un valor único, como un UUID. Si tu cliente agota el tiempo de espera y envía la misma solicitud otra vez con la misma clave, el despliegue, el nombre del archivo, el contenido del archivo y las opciones, mlflow devuelve el trabajo que ya encoló (con el encabezado `Idempotent-Replayed: true`) en lugar de puntuar el archivo dos veces. Una clave se recuerda durante 24 horas. Reutilizar una clave para otro archivo devuelve un `422`. El SDK de Python añade una clave por ti. Consulta [Paginación e idempotencia](/docs/api/pagination-and-idempotency/) para ver las reglas completas.
+Envía un encabezado `Idempotency-Key` con un valor único, como un UUID. Si tu cliente agota el tiempo de espera y envía la misma solicitud otra vez con la misma clave, el despliegue, el nombre del archivo, el contenido del archivo y las opciones, mlflow devuelve el trabajo que ya encoló (con el encabezado `Idempotent-Replayed: true`) en lugar de puntuar el archivo dos veces. Una clave se recuerda durante 24 horas. Reutilizar una clave para otro archivo devuelve un `422`. Consulta [Paginación e idempotencia](/docs/api/pagination-and-idempotency/) para ver las reglas completas.
 
 ## Siguientes pasos
 

@@ -352,6 +352,7 @@ describe('no raw literals', () => {
       <AnalyzeDatasetModal workspaceId="ws-1" dataSourceId="ds-1" dataSourceName="churn.csv" open onClose={() => {}} />,
       { wrapper: wrap() },
     );
+    await userEvent.click(await screen.findByRole('button', { name: pseudo('Analyze') }));
     await screen.findByText(pseudo('Suggested action'));
     expect(screen.getByText('Run a classification compare.')).toBeInTheDocument();
     expectNoRawLiterals();

@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -22,6 +23,7 @@ from pycaret_server import __version__
 from pycaret_server.api import (
     academy,
     admin,
+    agent_tools,
     analyses,
     api_keys,
     audit,
@@ -52,12 +54,14 @@ from pycaret_server.api import (
     pipeline_templates,
     plots,
     project_members,
+    project_state,
     projects,
     public_contact,
     queue_admin,
     recommendations,
     registry,
     retraining,
+    run_downloads,
     runs,
     sample_data,
     schedules,
@@ -74,6 +78,7 @@ from pycaret_server.db import Base
 from pycaret_server.db.bootstrap import ensure_schema
 from pycaret_server.ingest_limit import IngestBodyLimitMiddleware
 from pycaret_server.llm.router import reset_router as reset_llm_router
+from pycaret_server.mcp_gate import McpGate
 from pycaret_server.openapi import (
     API_DESCRIPTION,
     API_TITLE,
@@ -201,15 +206,25 @@ def _split_csv(value: str) -> list[str]:
     return [v.strip() for v in value.split(",") if v.strip()]
 
 
+def _mcp_allowed_hosts(settings: Settings) -> list[str]:
+    """Configured hosts plus the installation's own public host name."""
+    hosts = _split_csv(settings.mcp_allowed_hosts)
+    for url in (settings.public_base_url, settings.public_url):
+        netloc = urlsplit(url or "").netloc.rpartition("@")[2]
+        if netloc and netloc not in hosts:
+            hosts.append(netloc)
+    return hosts
+
+
 def _build_mcp_app(settings: Settings, api_app: FastAPI) -> Any:
     """The Streamable HTTP MCP app for the optional ``/mcp`` route.
 
-    Lives in the separate ``mlflow-es-mcp`` package and acts only through
-    ordinary REST requests carrying the caller's own bearer key, so it
-    changes nothing in this process's auth. Those requests are dispatched in
+    Lives in the separate, internal ``mlflow-es-mcp`` package and acts only
+    through ordinary REST requests carrying the caller's own API key, so it
+    adds no authorization of its own. Those requests are dispatched in
     process into ``api_app`` with the MCP caller's peer address and proxy
     headers, not over loopback, so per-IP rate limits and the audit log see
-    the real client.
+    the real client. The caller is admitted by :class:`~pycaret_server.mcp_gate.McpGate`.
     """
     try:
         from mlflow_es_mcp.http_app import create_http_app
@@ -217,20 +232,24 @@ def _build_mcp_app(settings: Settings, api_app: FastAPI) -> Any:
         from mlflow_es_mcp.server import ServerConfig
     except ImportError as exc:  # pragma: no cover - depends on the image
         raise RuntimeError(
-            "PYCARET_MCP_ENABLED=true needs the mlflow-es-mcp package installed"
+            "PYCARET_MCP_ENABLED=true needs the packages packages/sdk-python and "
+            "packages/mcp-server of this repository installed (infra/docker/Dockerfile.api "
+            "does it); they are not published on any package index"
         ) from exc
     config = ServerConfig(
         # Never dialled: the transport hands requests straight to api_app.
         base_url="http://pycaret-api.internal",
-        # The key header every API version accepts. After the public-API work
-        # (DEVAPI) lands, the preferred ``X-API-Key`` works too.
-        api_key_header="X-PyCaret-Key",
+        api_key_header="X-API-Key",
         transport_factory=in_process_transport_factory(api_app),
+        # No retries: a 429 with Retry-After must not park a tool thread.
+        extra_client_kwargs={"max_retries": 0},
+        max_upload_bytes=settings.mcp_max_url_upload_bytes,
+        website_url=settings.public_base_url or None,
     )
     return create_http_app(
         config,
         path="/mcp",
-        allowed_hosts=_split_csv(settings.mcp_allowed_hosts),
+        allowed_hosts=_mcp_allowed_hosts(settings),
         allowed_origins=_split_csv(settings.mcp_allowed_origins),
     )
 
@@ -316,9 +335,11 @@ def create_app() -> FastAPI:
         comments.router,
         experiments.router,
         runs.router,
+        run_downloads.router,
         trials.router,
         data_sources.router,
         deployments.router,
+        agent_tools.router,
         external_deployments.router,
         batch_predictions.router,
         drift.router,
@@ -358,6 +379,8 @@ def create_app() -> FastAPI:
         pipeline_steps.router,
         # Sub-project C — deterministic (rule-based) recommendation engine.
         recommendations.router,
+        # Where each person left each pipeline, and their drafts.
+        project_state.router,
         use_case_templates.router,
         # Studio v2 — Blend / Stack ensembles from the results screen.
         ensembles.router,
@@ -376,7 +399,7 @@ def create_app() -> FastAPI:
     if settings.mcp_enabled:
         mcp_app = _build_mcp_app(settings, app)
         mcp_holder.append(mcp_app)
-        app.router.add_route("/mcp", mcp_app, include_in_schema=False)
+        app.router.add_route("/mcp", McpGate(mcp_app), include_in_schema=False)
 
     # Health + version endpoints at root.
     @app.get("/", tags=["meta"])

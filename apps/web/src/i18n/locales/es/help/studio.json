@@ -1,1 +1,83 @@
-{}
+{
+  "task": {
+    "title": "Tarea",
+    "body": "Qué tipo de respuesta quieres. Clasificación elige una categoría, regresión un número, agrupamiento encuentra grupos, anomalías marca filas raras y pronóstico predice el futuro de una serie."
+  },
+  "pipelineData": {
+    "title": "Dataset",
+    "body": "Los datos sobre los que se construye este pipeline. Al crearlo se guarda una copia de ellos, así que los cambios posteriores en el archivo no alteran este pipeline."
+  },
+  "pipelineVersion": {
+    "title": "Versión del pipeline",
+    "body": "Cada vez que guardas se conserva una versión nueva y las anteriores quedan como estaban. Cambia de versión para comparar o volver atrás; cada ejecución recuerda la que usó."
+  },
+  "savedVersion": {
+    "title": "Cambios sin guardar",
+    "body": "Lo que ves aquí aún no está guardado. Guarda una versión para conservarlo y usarlo en una ejecución; si sales sin guardar, te lo preguntamos."
+  },
+  "pipelineTemplate": {
+    "title": "Plantillas de pipeline",
+    "body": "Una receta guardada de pasos y modelos. Empieza un pipeline nuevo desde una en vez de armarlo otra vez, y luego ajústalo a tus datos."
+  },
+  "experimentTemplate": {
+    "title": "Plantilla de experimento",
+    "body": "Un conjunto guardado de opciones de configuración. Al elegir una se rellenan las opciones avanzadas de abajo; aun así puedes cambiar cualquiera."
+  },
+  "setupParams": {
+    "title": "Parámetros de configuración",
+    "body": "Las opciones con las que el motor prepara los datos y valida los modelos, en JSON. Solo se aplican las que escribas; el resto queda con su valor por defecto."
+  },
+  "idLikeColumn": {
+    "title": "Parece un identificador",
+    "body": "Casi todos los valores son distintos, como un número de pedido o un correo. No dice nada general sobre filas nuevas, así que usarla como pista suele hacer que el modelo solo memorice.",
+    "example": "id_cliente: distinto en cada fila."
+  },
+  "constantColumn": {
+    "title": "Columna constante",
+    "body": "Todas las filas tienen el mismo valor, así que no sirve para distinguirlas. Lo mejor es dejarla fuera."
+  },
+  "dateIndex": {
+    "title": "Índice de fechas",
+    "body": "La columna que pone las filas en orden de tiempo. El pronóstico la necesita para saber qué fue antes de qué."
+  },
+  "targetSeries": {
+    "title": "Serie a pronosticar",
+    "body": "El número que cambia con el tiempo y que quieres predecir, por ejemplo las ventas diarias."
+  },
+  "valuesColumn": {
+    "title": "Valores",
+    "body": "Unos valores de muestra, cuántos distintos hay y cuántas celdas están vacías. Si hay muchas vacías, quizá convenga rellenarlas antes de entrenar."
+  },
+  "columnOperations": {
+    "title": "Pasos de una columna",
+    "body": "Cambios que se aplican a una columna antes de entrenar, como rellenar celdas vacías o convertir texto en números. Se ejecutan en el orden que ves en Pasos."
+  },
+  "preprocessing": {
+    "title": "Preparación de datos",
+    "body": "Cambios que se aplican a los datos antes de que los vean los modelos, como escalar números o quitar filas raras. Se repiten igual con los datos nuevos cuando usas el modelo."
+  },
+  "modelsStage": {
+    "title": "Modelos",
+    "body": "Los algoritmos que aprenden de tus datos. Elige varios para compararlos con el mismo reparto y quedarte con el mejor, o uno solo para entrenar únicamente ese."
+  },
+  "reviewStage": {
+    "title": "Entrenar",
+    "body": "Un último vistazo antes de entrenar: el dataset, los pasos, los modelos y todo lo que fallaría. Comprobar valida sin entrenar; Entrenar inicia la ejecución."
+  },
+  "forecastSettings": {
+    "title": "Ajustes de pronóstico",
+    "body": "Hasta dónde predecir y cómo probarlo. Los modelos se prueban prediciendo un tramo reciente que no han visto, en orden de tiempo, nunca mezclando filas."
+  },
+  "useGpu": {
+    "title": "Usar GPU",
+    "body": "Entrena en la tarjeta gráfica si el servidor tiene una y el modelo lo permite, lo que puede ir más rápido con datos grandes. Si no está disponible, se usa el procesador."
+  },
+  "paramMode": {
+    "title": "Automático o manual",
+    "body": "Automático usa los ajustes recomendados del modelo. Manual te deja fijar sus hiperparámetros tú mismo, lo cual solo ayuda si sabes qué cambiar."
+  },
+  "algorithms": {
+    "title": "Algoritmos",
+    "body": "Los modelos que esta plantilla entrena y compara. Cada uno es una forma distinta de aprender de los datos."
+  }
+}

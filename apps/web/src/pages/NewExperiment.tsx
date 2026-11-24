@@ -47,6 +47,7 @@ import { formatInteger } from '@/i18n/format';
 import { ExperimentDesignerModal } from '@/components/ExperimentDesignerModal';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { planLimitFromError } from '@/api/planLimit';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 
 // ─── Task definitions ─────────────────────────────────────────────
 
@@ -167,6 +168,8 @@ export function NewExperiment() {
   const [searchParams] = useSearchParams();
   const [dataSourceId, setDataSourceId] = useState<string>(searchParams.get('dataSource') ?? '');
   const [params, setParams] = useState<ParamValues>({});
+  // Switching task drops the options set so far; say so instead of doing it silently.
+  const [droppedOptions, setDroppedOptions] = useState(false);
   const [askAI, setAskAI] = useState(false);
 
   const taskCfg = TASKS.find((x) => x.value === task)!;
@@ -319,6 +322,7 @@ export function NewExperiment() {
             >
               {t('newExperiment.templateLabel')}
             </label>
+            <HelpTip id="studio.experimentTemplate" />
             <select
               id={templateSelectId}
               className="input flex-1 max-w-md"
@@ -326,6 +330,7 @@ export function NewExperiment() {
               onChange={(e) => {
                 const tpl = templates.data?.items.find((x) => x.id === e.target.value);
                 if (!tpl) return;
+                setDroppedOptions(false);
                 setParams(tpl.setup_params as ParamValues);
               }}
             >
@@ -357,6 +362,7 @@ export function NewExperiment() {
             <input
               id="name"
               className="input max-w-md"
+              maxLength={128}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t('newExperiment.identity.namePlaceholder')}
@@ -365,7 +371,9 @@ export function NewExperiment() {
           </div>
 
           <div>
-            <div className="field mb-2">{t('newExperiment.identity.taskLabel')}</div>
+            <div className="field mb-2">
+              <WithHelp id="studio.task">{t('newExperiment.identity.taskLabel')}</WithHelp>
+            </div>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {TASKS.map((opt) => (
                 <TaskPill
@@ -373,6 +381,7 @@ export function NewExperiment() {
                   task={opt}
                   selected={task === opt.value}
                   onClick={() => {
+                    setDroppedOptions(Object.keys(params).length > 0 && opt.value !== task);
                     setTask(opt.value);
                     setParams({});
                     setTouchedFor(dataSourceId);
@@ -380,6 +389,11 @@ export function NewExperiment() {
                 />
               ))}
             </div>
+            {droppedOptions && (
+              <p role="status" data-testid="options-dropped" className="hint mt-2">
+                {t('newExperiment.optionsDropped')}
+              </p>
+            )}
             {suggestion && (
               <p data-testid="task-suggestion" className="hint mt-2">
                 {suggestion.task && suggestion.target ? (
@@ -466,9 +480,11 @@ export function NewExperiment() {
 
             {needsTarget && selectedDS && (
               <div className="mt-5 pt-5 border-t border-ink-100 dark:border-ink-800">
-                <label className="field" htmlFor="target">
-                  {t('newExperiment.data.targetLabel')} <span className="text-danger-500">*</span>
-                </label>
+                <WithHelp id="terms.target">
+                  <label className="field" htmlFor="target">
+                    {t('newExperiment.data.targetLabel')} <span className="text-danger-500">*</span>
+                  </label>
+                </WithHelp>
                 <div className="flex items-center gap-2 max-w-md">
                   {cols && cols.length > 0 ? (
                     <select

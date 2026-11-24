@@ -1,5 +1,5 @@
 ---
-sourceHash: "ea30b71e1da0"
+sourceHash: "1a3e9ccf323a"
 title: "Dominios, TLS y proxies inversos"
 description: "Sirve la aplicación y la landing en tus dominios con Caddy, o detrás de un proxy que ya tengas."
 status: complete
@@ -115,7 +115,7 @@ Asegúrate de que tu proxy define `X-Forwarded-Proto` y `Host`, como en el ejemp
 
 Los navegadores solo permiten que una página web llame a una API de otro origen si la API lo permite. En la configuración estándar, la aplicación y la API comparten un nombre de host, así que el navegador nunca hace una llamada entre orígenes y no hace falta nada más. El instalador define igualmente `PYCARET_CORS_ORIGINS` con tu propia dirección, `["https://<tu dominio>"]`, como lista JSON.
 
-El ajuste solo importa si una página web de otro origen debe llamar a la API desde el navegador. En ese caso, añade ese origen a la lista. Los scripts, el SDK de Python, el servidor MCP y los kits de despliegue no son navegadores, así que no se ven afectados por CORS. Se autentican con una [clave de API](/docs/api/api-keys/).
+El ajuste solo importa si una página web de otro origen debe llamar a la API desde el navegador. En ese caso, añade ese origen a la lista. Los scripts, el servidor MCP y los kits de despliegue no son navegadores, así que no se ven afectados por CORS. Se autentican con una [clave de API](/docs/api/api-keys/).
 
 Dos ajustes relacionados usan la dirección pública y deben coincidir con ella:
 

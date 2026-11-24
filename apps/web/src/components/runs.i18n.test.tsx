@@ -190,6 +190,10 @@ describe('no raw literals: live training', () => {
       <TrainingChart runId="r1" />,
       { wrapper },
     );
+    await waitFor(() => expect(FakeWebSocket.instances.length).toBeGreaterThan(0));
+    act(() => {
+      FakeWebSocket.instances[0]._open();
+    });
     await screen.findByText(pseudo('Waiting for trial results…'));
     expectNoRawLiterals(document.body, { allow: [NUMERIC] });
   });
@@ -280,7 +284,7 @@ describe('no raw literals: results widgets', () => {
       target_column: 'churn',
       recommendations: [
         {
-          rule: 'drop_constant',
+          rule: 'drop_constant_columns',
           step: { id: 's1', type: 'drop_columns', columns: [], params: {}, enabled: true },
           reasoning: 'Column flag is constant.',
         },
@@ -307,7 +311,7 @@ describe('no raw literals: results widgets', () => {
     );
     await screen.findByText('Column flag is constant.');
     expectNoRawLiterals(document.body, {
-      allow: ['Drop columns', 'drop_constant', 'Column flag is constant.', 'churn'],
+      allow: ['Drop columns', 'Column flag is constant.', 'churn'],
     });
   });
 });

@@ -1,9 +1,11 @@
 'use client';
 
 /**
- * Header and footer for learning.mlflow.es: brand, "Learn" label, links back
- * to mlflow.es (docs) and app.mlflow.es, and the EN / ES switch. Labels follow
- * the locale of the current path.
+ * Header and footer for learning.mlflow.es: brand, "Learn" label, the sections
+ * (courses, certification exam, theory, verify a certificate), links back to
+ * mlflow.es (docs) and app.mlflow.es, and the EN / ES switch. Labels follow
+ * the locale of the current path. Under 1024px the sections are a row below
+ * the header that scrolls sideways (and away with the page).
  */
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -13,13 +15,23 @@ import { AccountButton } from '@/components/academy/AccountButton';
 import { SignInDialog } from '@/components/academy/SignInDialog';
 import { Wordmark } from '@/components/Wordmark';
 import { ta } from '@/lib/academy-i18n';
-import { catalogHref, verifyHref } from '@/lib/course-links';
+import { catalogHref, certificationHref, verifyHref } from '@/lib/course-links';
 import { LOCALES, localeFromPath, localePrefix, t, type Locale } from '@/lib/i18n';
 import { APP_URL, SITE_URL } from '@/lib/urls';
 
+/** English path -> Spanish path of the pages that are not `/es` + the same path. */
+const TRANSLATED: [string, string][] = [
+  ['/training/certificate', '/capacitacion/certificado'],
+  ['/training/exam', '/capacitacion/examen'],
+  ['/training', '/capacitacion'],
+];
+
 function counterpart(pathname: string, target: Locale): string {
-  const cert = /^\/(?:training\/certificate|capacitacion\/certificado)\/(.*)$/.exec(pathname);
-  if (cert) return `${target === 'es' ? '/capacitacion/certificado' : '/training/certificate'}/${cert[1]}`;
+  for (const [en, es] of TRANSLATED) {
+    for (const from of [en, es]) {
+      if (pathname === from || pathname.startsWith(`${from}/`)) return (target === 'es' ? es : en) + pathname.slice(from.length);
+    }
+  }
   const current = localeFromPath(pathname);
   const bare = current === 'en' ? pathname : pathname.slice(localePrefix(current).length) || '/';
   return `${localePrefix(target)}${bare}`;
@@ -46,10 +58,37 @@ function LocaleSwitch() {
   );
 }
 
-export function LearnHeader() {
-  const locale = localeFromPath(usePathname());
+interface NavItem {
+  href: string;
+  label: string;
+  active: boolean;
+  /** Only from 1280px. */
+  wide?: boolean;
+}
+
+function navItems(locale: Locale, pathname: string): NavItem[] {
   const d = t(locale);
-  const link = 'text-ink-600 transition-colors hover:text-ink-900';
+  const home = `${localePrefix(locale)}/`;
+  const exam = certificationHref(locale);
+  const verify = verifyHref(locale);
+  const inCourses = pathname.startsWith(catalogHref(locale)) && !/\/exam\/?$/.test(pathname);
+  return [
+    { href: catalogHref(locale), label: d.courses, active: inCourses },
+    { href: exam, label: d.certification, active: pathname.startsWith(exam) || /\/courses\/[^/]+\/exam\/?$/.test(pathname) },
+    { href: home, label: d.curriculum, active: pathname === home },
+    { href: verify, label: d.verifyCertificate, active: pathname.startsWith(verify) },
+    { href: `${SITE_URL}${localePrefix(locale)}/docs/`, label: d.docs, active: false, wide: true },
+    { href: SITE_URL, label: 'mlflow.es', active: false, wide: true },
+  ];
+}
+
+export function LearnHeader() {
+  const pathname = usePathname() ?? '/';
+  const locale = localeFromPath(pathname);
+  const d = t(locale);
+  const items = navItems(locale, pathname);
+  const link = (it: NavItem) =>
+    `whitespace-nowrap transition-colors ${it.active ? 'font-medium text-accent-700' : 'text-ink-600 hover:text-ink-900'} ${it.wide ? 'hidden xl:inline' : ''}`;
   return (
     <>
       <header className="sticky top-0 print:hidden z-40 border-b border-ink-100 bg-surface/80 backdrop-blur supports-[backdrop-filter]:bg-surface/60">
@@ -59,22 +98,12 @@ export function LearnHeader() {
               <Wordmark size={32} />
               <span className="rounded-md bg-accent-50 px-1.5 py-0.5 text-xs font-semibold text-accent-700">{d.learn}</span>
             </Link>
-            <Link href={catalogHref(locale)} className={`text-sm md:hidden ${link}`}>
-              {d.courses}
-            </Link>
-            <nav className="hidden items-center gap-6 text-sm md:flex">
-              <Link href={catalogHref(locale)} className={link}>
-                {d.courses}
-              </Link>
-              <Link href={`${localePrefix(locale)}/`} className={link}>
-                {d.curriculum}
-              </Link>
-              <a href={`${SITE_URL}${localePrefix(locale)}/docs/`} className={link}>
-                {d.docs}
-              </a>
-              <a href={SITE_URL} className={link}>
-                mlflow.es
-              </a>
+            <nav aria-label="mlflow learning" className="hidden items-center gap-6 text-sm lg:flex">
+              {items.map((it) => (
+                <Link key={it.href} href={it.href} aria-current={it.active ? 'page' : undefined} className={link(it)}>
+                  {it.label}
+                </Link>
+              ))}
             </nav>
           </div>
           <div className="flex shrink-0 items-center gap-2 text-sm sm:gap-3">
@@ -90,6 +119,19 @@ export function LearnHeader() {
           </div>
         </div>
       </header>
+      <nav aria-label="mlflow learning" className="overflow-x-auto border-b border-ink-100 px-4 sm:px-6 lg:hidden print:hidden">
+        <ul className="flex gap-5 text-sm">
+          {items
+            .filter((it) => !it.wide)
+            .map((it) => (
+              <li key={it.href}>
+                <Link href={it.href} aria-current={it.active ? 'page' : undefined} className={`block py-2.5 ${link(it)}`}>
+                  {it.label}
+                </Link>
+              </li>
+            ))}
+        </ul>
+      </nav>
       {/* outside the header: its backdrop-filter would contain the fixed overlay */}
       <SignInDialog />
     </>
@@ -103,6 +145,7 @@ export function LearnFooter() {
   const links = [
     { href: catalogHref(locale), label: d.courses },
     { href: `${localePrefix(locale)}/`, label: d.curriculum },
+    { href: certificationHref(locale), label: a.examTitle },
     { href: verifyHref(locale), label: a.verifyTitle },
     { href: `${SITE_URL}${localePrefix(locale)}/docs/`, label: d.docs },
     { href: SITE_URL, label: 'mlflow.es' },

@@ -1,3 +1,4 @@
+import { WithHelp } from '@/components/ui/HelpTip';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, KeyRound, Plug } from 'lucide-react';
@@ -48,7 +49,7 @@ export function UseEndpointCard({
   const header = (
     <>
       <Plug className="h-4 w-4 text-ink-500" aria-hidden />
-      <span>{t('endpoint.title')}</span>
+      <WithHelp id="deploy.useEndpoint">{t('endpoint.title')}</WithHelp>
     </>
   );
 

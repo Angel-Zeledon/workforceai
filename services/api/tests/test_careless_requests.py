@@ -193,7 +193,10 @@ def test_untyped_bodies_never_crash(world: World):
                 assert 200 <= r.status_code < 500, (url, field, bad, r.text)
                 if r.status_code >= 300:
                     assert r.json()["code"], (url, field, bad, r.text)
-                else:  # only a long text is an acceptable value for some fields
+                elif field not in (
+                    "tags",
+                    "params",
+                ):  # only a long text is acceptable, for some fields
                     assert not isinstance(bad, (list, dict)), (url, field, bad, r.text)
 
 
@@ -241,7 +244,7 @@ def test_saved_analysis_runs_and_keeps_its_results(world: World):
     """It used to fail for everyone: results were written to columns Run lost."""
     a = _post(
         world, f"/projects/{world.project}/analyses",
-        {"name": "t", "kind": "ttest", "params": {"measure_column": "v", "group_column": "g"}},
+        {"name": "t", "kind": "ttest", "params": {"measure_column": "v", "grouping_column": "g"}},
     ).json()  # fmt: skip
     csv = "g,v\n" + "\n".join(f"{'a' if i % 2 else 'b'},{i}" for i in range(20))
     r = _post(world, f"/analyses/{a['id']}/run", {"inline_csv": csv})
@@ -259,7 +262,12 @@ def test_saved_analysis_runs_and_keeps_its_results(world: World):
 def test_analysis_with_unreadable_data_or_wrong_columns_is_the_callers_to_fix(world: World):
     r = _post(world, "/analyses/run-once", {"kind": "ttest", "inline_csv": "  "})
     _coded(r, 422, "analysis_data_is_not_a_readable_csv")
-    r = _post(world, "/analyses/run-once", {"kind": "ttest", "inline_csv": "a\n1\n", "params": {"measure_column": "zz"}})  # fmt: skip
+    body = {"kind": "ttest", "inline_csv": "a\n1\n", "params": {"measure_column": "zz"}}
+    assert _coded(_post(world, "/analyses/run-once", body), 422, "field_required") == {
+        "field": "grouping_column"
+    }
+    body["params"]["grouping_column"] = "a"
+    r = _post(world, "/analyses/run-once", body)
     assert r.status_code in (400, 422) and r.json()["code"], r.text
 
 

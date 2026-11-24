@@ -246,16 +246,8 @@ def test_unknown_scopes_are_rejected(client, body) -> None:
     assert _mint_key(client, _bearer(t["access_token"]), **body).status_code == 422
 
 
-def test_workspace_bound_keys_are_rejected_on_create(client) -> None:
-    t = client.post(
-        f"{API}/auth/signup", json={"email": EMAIL, "password": PW, "accept_terms": True}
-    ).json()
-    h = _bearer(t["access_token"])
-    ws = client.get(f"{API}/workspaces", headers=h).json()[0]["id"]
-    assert _mint_key(client, h, workspace_id=ws).status_code == 422
-
-
-def test_legacy_workspace_bound_key_fails_closed(client) -> None:
+def test_legacy_workspace_bound_key_acts_in_its_workspace_only(client) -> None:
+    """Rows bound before enforcement existed are limited, not widened."""
     from pycaret_server.db import ApiKey
 
     t = client.post(
@@ -263,14 +255,15 @@ def test_legacy_workspace_bound_key_fails_closed(client) -> None:
     ).json()
     h = _bearer(t["access_token"])
     ws = client.get(f"{API}/workspaces", headers=h).json()[0]["id"]
+    second = client.post(f"{API}/workspaces", json={"name": "Second"}, headers=h).json()["id"]
     key = _mint_key(client, h).json()
     with _db() as db:
         row = db.get(ApiKey, key["id"])
         row.workspace_id = ws
         db.commit()
-    r = client.get(f"{API}/auth/me", headers={"X-PyCaret-Key": key["token"]})
-    assert r.status_code == 403, "a valid but unsupported key is forbidden, not expired"
-    assert "workspace-bound" in r.json()["detail"]
+    k = {"X-PyCaret-Key": key["token"]}
+    assert client.get(f"{API}/workspaces/{ws}", headers=k).status_code == 200
+    assert client.get(f"{API}/workspaces/{second}", headers=k).status_code == 403
 
 
 def test_legacy_unknown_scope_key_is_read_only(client) -> None:

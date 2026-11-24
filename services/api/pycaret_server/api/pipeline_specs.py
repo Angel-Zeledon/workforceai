@@ -123,6 +123,30 @@ def _schema_kinds(schema: dict[str, Any] | None) -> dict[str, str]:
     return out
 
 
+PIPELINE_NAME_MAX = 100
+"""Longest pipeline name: the backing experiment is ``pipeline-studio:<name> (n)`` in a 128-char column."""
+
+
+def clean_pipeline_name(raw: str) -> str:
+    """Trim a pipeline name; refuse an empty or over-long one with a coded error."""
+    name = (raw or "").strip()
+    if not name:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "pipeline_name_empty",
+            "the pipeline needs a name",
+        )
+    if len(name) > PIPELINE_NAME_MAX:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "pipeline_name_too_long",
+            f"the pipeline name is longer than {PIPELINE_NAME_MAX} characters",
+            max=PIPELINE_NAME_MAX,
+            length=len(name),
+        )
+    return name
+
+
 def _step_error(e: StepValidationError) -> HTTPException:
     code, params = coded_params(e)
     if code is not None:
@@ -389,6 +413,7 @@ def create_spec_family(
     given and ``validate_columns`` is true, the steps' column references
     against its schema.
     """
+    name = clean_pipeline_name(name)
     try:
         parsed = TaskType(task)
     except ValueError as e:
@@ -474,6 +499,7 @@ def create_pipeline_spec(
     db: Annotated[Session, Depends(get_db)],
 ) -> PipelineSpecResponse:
     project = _project_for(db, project_id, user, "editor")
+    pipeline_name = clean_pipeline_name(payload.name)
     if payload.dataset_id is not None:
         # A dangling id is tolerated (see tests), another workspace's dataset is not.
         dataset = db.get(Dataset, payload.dataset_id)
@@ -529,7 +555,7 @@ def create_pipeline_spec(
         .join(Experiment, Experiment.id == PipelineSpec.experiment_id)
         .where(
             Experiment.project_id == project_id,
-            PipelineSpec.name == payload.name,
+            PipelineSpec.name == pipeline_name,
             PipelineSpec.deleted_at.is_(None),
         )
         .limit(1)
@@ -538,15 +564,15 @@ def create_pipeline_spec(
         raise ApiError(
             status.HTTP_409_CONFLICT,
             "a_pipeline_named_name_already_exists",
-            f"a pipeline named {payload.name!r} already exists",
-            name=payload.name,
+            f"a pipeline named {pipeline_name!r} already exists",
+            name=pipeline_name,
         )
 
     # Reuse the existing Experiment-creation path as the backing container
     # (Run.experiment_id is NOT NULL, so every PipelineSpec needs one).
     experiment = Experiment(
         project_id=project_id,
-        name=_unique_experiment_name(db, project_id, payload.name),
+        name=_unique_experiment_name(db, project_id, pipeline_name),
         task=payload.task,
         target=payload.target_column,
         setup_params={},
@@ -558,7 +584,7 @@ def create_pipeline_spec(
     spec = PipelineSpec(
         experiment_id=experiment.id,
         dataset_id=payload.dataset_id,
-        name=payload.name,
+        name=pipeline_name,
         family_id=str(uuid.uuid4()),
         version=1,
         steps_json=list(payload.steps),
@@ -696,17 +722,31 @@ def update_pipeline_spec(
             ),
         )
 
-    latest_version = db.scalar(
-        select(PipelineSpec.version)
-        .where(PipelineSpec.family_id == current.family_id)
+    latest = db.execute(
+        select(PipelineSpec.version, PipelineSpec.id)
+        .where(PipelineSpec.family_id == current.family_id, PipelineSpec.deleted_at.is_(None))
         .order_by(PipelineSpec.version.desc())
         .limit(1)
-    )
+    ).first()
+    latest_version = latest[0] if latest else None
+    if payload.expect_latest and latest is not None and latest[1] != current.id:
+        # Saved from another tab or person meanwhile: do not bury their version.
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "pipeline_changed_elsewhere",
+            "this pipeline has a newer version",
+            latest_id=latest[1],
+            latest_version=latest[0],
+        )
 
     new_spec = PipelineSpec(
         experiment_id=current.experiment_id,
         dataset_id=current.dataset_id,
-        name=payload.name if payload.name is not None else current.name,
+        name=(
+            current.name
+            if payload.name is None or payload.name == current.name
+            else clean_pipeline_name(payload.name)
+        ),
         family_id=current.family_id,
         version=(latest_version or current.version) + 1,
         steps_json=payload.steps if payload.steps is not None else list(current.steps_json or []),
@@ -855,8 +895,11 @@ def preview_pipeline_step(
     steps = [s for s in payload.steps if isinstance(s, dict)]
     index = next((i for i, s in enumerate(steps) if str(s.get("id")) == payload.step_id), None)
     if index is None:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY, f"step {payload.step_id!r} is not in steps"
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "preview_step_not_found",
+            f"step {payload.step_id!r} is not in steps",
+            step_id=payload.step_id,
         )
     candidate = {**steps[index], "enabled": True}
     prefix = [s for s in steps[:index] if s.get("enabled", True)]
@@ -1272,7 +1315,7 @@ def clone_pipeline_spec(
         db,
         user,
         proj,
-        name=(payload.name or "").strip() or f"{spec.name} (copy)",
+        name=(payload.name or "").strip() or f"{spec.name[: PIPELINE_NAME_MAX - 7]} (copy)",
         task=exp.task,
         target_column=target,
         dataset_id=dataset_id,

@@ -231,7 +231,7 @@ describe('<PipelineStudioList>', () => {
     await waitFor(() =>
       expect(screen.getByRole('option', { name: 'iris.csv' })).toBeInTheDocument(),
     );
-    await user.selectOptions(screen.getByLabelText(/dataset/i), 'src-1');
+    await user.selectOptions(screen.getByLabelText(/^dataset$/i), 'src-1');
     await waitFor(() =>
       expect(screen.getByRole('option', { name: 'species' })).toBeInTheDocument(),
     );
@@ -415,5 +415,22 @@ describe('<PipelineStudioList>', () => {
     removeTemplateMock.mockResolvedValueOnce(undefined);
     await userEvent.click(screen.getByRole('button', { name: /^delete template$/i }));
     await waitFor(() => expect(removeTemplateMock).toHaveBeenCalledTimes(2));
+  });
+
+  it('the create dialog says what is missing, caps the name and explains the task', async () => {
+    listSpecsMock.mockResolvedValue([]);
+    const user = userEvent.setup();
+    render(wrap());
+    await user.click(await screen.findByRole('button', { name: /^new$/i }));
+    await user.click(screen.getByRole('menuitem', { name: /^new pipeline$/i }));
+    const dialog = await screen.findByRole('dialog');
+    // No data source in the workspace: the way out is a link, not a dead end.
+    expect(within(dialog).getByRole('link', { name: /upload a csv/i })).toHaveAttribute('href', '/workspaces/ws-1');
+    expect(within(dialog).getByTestId('create-missing')).toHaveTextContent(/give it a name/i);
+    expect(within(dialog).getByLabelText(/^name$/i)).toHaveAttribute('maxlength', '100');
+    await user.hover(within(dialog).getByRole('button', { name: /about task/i }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/classification picks a category/i);
+    await user.type(within(dialog).getByLabelText(/^name$/i), 'Churn');
+    expect(within(dialog).getByTestId('create-missing')).toHaveTextContent(/pick a data source/i);
   });
 });

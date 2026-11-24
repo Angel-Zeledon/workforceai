@@ -9,9 +9,9 @@ any origin on those two modes only (never with credentials), plus the
 from __future__ import annotations
 
 import pytest
+from _project_world import World, client, make_world  # noqa: F401
 from fastapi.testclient import TestClient
 from test_security_deploy_authz import _deployment, fake_predict  # noqa: F401
-from _project_world import World, client, make_world  # noqa: F401
 
 PREDICT = "/api/v1/deployments/{slug}/predict"
 ROWS = {"rows": [{"x": 1}]}

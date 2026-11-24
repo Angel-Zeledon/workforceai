@@ -127,7 +127,7 @@ describe('<DriftAlertsPanel>', () => {
   it('hides Check now, Save and Acknowledge for non-admin read-only roles', async () => {
     listMock.mockResolvedValue({ items: [ALERT], total: 1 });
     render(wrap(<DriftAlertsPanel deploymentId="d-1" canWrite={false} canAdmin={false} />));
-    await screen.findByLabelText(/PSI threshold/i);
+    await screen.findByLabelText(/^PSI threshold/i);
     await screen.findByText(/Max PSI/);
     expect(screen.queryByRole('button', { name: /check now/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /save thresholds/i })).not.toBeInTheDocument();
@@ -137,7 +137,7 @@ describe('<DriftAlertsPanel>', () => {
   it('non-admin writers keep Acknowledge but lose Check now and Save', async () => {
     listMock.mockResolvedValue({ items: [ALERT], total: 1 });
     render(wrap(<DriftAlertsPanel deploymentId="d-1" canWrite canAdmin={false} />));
-    await screen.findByLabelText(/PSI threshold/i);
+    await screen.findByLabelText(/^PSI threshold/i);
     expect(await screen.findByRole('button', { name: /acknowledge/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /check now/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /save thresholds/i })).not.toBeInTheDocument();
@@ -149,7 +149,7 @@ describe('<DriftAlertsPanel>', () => {
     const user = userEvent.setup();
     render(wrap(<DriftAlertsPanel deploymentId="d-1" />));
 
-    const threshold = await screen.findByLabelText(/PSI threshold/i);
+    const threshold = await screen.findByLabelText(/^PSI threshold/i);
     await user.clear(threshold);
     await user.type(threshold, '0.25');
     await user.selectOptions(screen.getByLabelText('Check frequency'), String(6 * 3600));
@@ -178,11 +178,24 @@ describe('<DriftAlertsPanel>', () => {
   it('rejects a non-positive threshold without calling the API', async () => {
     const user = userEvent.setup();
     render(wrap(<DriftAlertsPanel deploymentId="d-1" />));
-    const threshold = await screen.findByLabelText(/PSI threshold/i);
+    const threshold = await screen.findByLabelText(/^PSI threshold/i);
     await user.clear(threshold);
     await user.type(threshold, '0');
     await user.click(screen.getByRole('button', { name: /save thresholds/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/greater than 0/i);
+    expect(saveMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects the same feature twice in the overrides without calling the API', async () => {
+    const user = userEvent.setup();
+    render(wrap(<DriftAlertsPanel deploymentId="d-1" />));
+    await screen.findByLabelText(/^PSI threshold/i);
+    for (let i = 1; i <= 2; i += 1) {
+      await user.click(screen.getByRole('button', { name: /add override/i }));
+      await user.type(screen.getByLabelText(`Override ${i} feature`), 'age');
+    }
+    await user.click(screen.getByRole('button', { name: /save thresholds/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/"age" appears twice/i);
     expect(saveMock).not.toHaveBeenCalled();
   });
 
@@ -208,7 +221,7 @@ describe('<DriftAlertsPanel>', () => {
   it('rejects a minimum larger than the current window without calling the API', async () => {
     const user = userEvent.setup();
     render(wrap(<DriftAlertsPanel deploymentId="d-1" />));
-    const win = await screen.findByLabelText(/current window/i);
+    const win = await screen.findByLabelText(/^current window/i);
     await user.clear(win);
     await user.type(win, '300');
     await user.click(screen.getByRole('button', { name: /save thresholds/i }));
