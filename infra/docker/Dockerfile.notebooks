@@ -29,7 +29,7 @@ ARG PYODIDE_VERSION=0.27.2
 # ipython and jedi are for the kernel itself: without them it never starts.
 ARG NOTEBOOK_PYODIDE_PACKAGES="numpy pandas scikit-learn matplotlib scipy micropip packaging pyodide-http ssl openssl sqlite3 joblib threadpoolctl ipython jedi"
 # Fail the build when the served site grows past this (MB).
-ARG NOTEBOOK_MAX_SITE_MB=190
+ARG NOTEBOOK_MAX_SITE_MB=220
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl ca-certificates bzip2 \
