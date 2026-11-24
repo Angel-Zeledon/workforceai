@@ -271,6 +271,15 @@ def run_retrain(job_id: str) -> None:
             or (None if spec.get("sklearn_dataset") else exp.data_source_id),
         )
         try:
+            # A replay of a recipe-aware run keeps its recipes: it needs the
+            # pipeline it was built from (``spec.pipeline_spec_id``). Without
+            # it ``trial_entries`` is refused instead of training the base.
+            from pycaret_server.db import PipelineSpec
+
+            spec_id = spec.get("pipeline_spec_id")
+            pipeline_spec = s.get(PipelineSpec, spec_id) if spec_id else None
+            if pipeline_spec is not None and pipeline_spec.experiment_id != exp.id:
+                pipeline_spec = None
             # Phase 0 attribution: scheduled runs are tagged so the Run
             # detail page can render "triggered by schedule <name>".
             run = dispatch_run(
@@ -280,6 +289,7 @@ def run_retrain(job_id: str) -> None:
                 user_id=job.created_by,
                 triggered_by="schedule",
                 triggered_by_id=job_id,
+                pipeline_spec=pipeline_spec,
             )
             job.last_run_at = datetime.now(UTC)
             job.last_status = "ok"

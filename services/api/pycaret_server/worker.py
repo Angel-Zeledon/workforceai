@@ -185,9 +185,36 @@ def _handle_retrain(job: Job, session) -> None:
         raise ValueError(f"experiment for trial {trial_id} missing")
     src_run = session.get(Run, trial.run_id) if trial.run_id else None
     snap = dict((src_run.snapshot if src_run else None) or {})
+    # A trial trained with a recipe retrains with the same recipe: the source
+    # run's steps and variants travel on its snapshot.
+    plan_params: dict = {}
+    recipe_source = None
+    old = (trial.params or {}).get("_recipe")
+    if (
+        snap.get("pipeline_spec_steps") is not None
+        and isinstance(old, dict)
+        and old.get("mode") in ("base", "auto", "custom")
+    ):
+        ref = {"mode": old["mode"]}
+        if old["mode"] == "custom":
+            ref["variant_id"] = old.get("variant_id")
+        plan_params["trial_entries"] = [
+            {
+                "key": trial.name or trial.model_id,
+                "id": trial.model_id,
+                "recipe": ref,
+                "params": {},
+                "tuning": None,
+            }
+        ]
+        recipe_source = {
+            "pipeline_spec_steps": snap.get("pipeline_spec_steps"),
+            "recipe_variants": snap.get("recipe_variants"),
+        }
     create_payload = RunCreate(
         plan="create",
         model_id=trial.model_id,
+        plan_params=plan_params,
         sklearn_dataset=snap.get("sklearn_dataset"),
         data_source_id=snap.get("data_source_id"),
         target=snap.get("target"),
@@ -217,6 +244,7 @@ def _handle_retrain(job: Job, session) -> None:
         user_id=actor_user_id,
         triggered_by=str(p.get("triggered_by") or "drift"),
         triggered_by_id=tb_id,
+        recipe_source=recipe_source,
     )
 
 

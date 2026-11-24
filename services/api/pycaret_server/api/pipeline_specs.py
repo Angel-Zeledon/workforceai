@@ -175,6 +175,10 @@ def check_spec_steps(steps: list[dict[str, Any]]) -> None:
 MAX_RECIPE_VARIANTS = 12
 _VARIANT_ID = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 VARIANT_NAME_MAX = 64
+MAX_VARIANT_STEPS = 40
+# Ids that name a recipe mode in a trial key (``lr@auto``): a custom variant
+# may not shadow them.
+RESERVED_VARIANT_IDS = frozenset({"auto", "base"})
 
 
 def check_recipe_variants(variants: Any) -> list[dict[str, Any]]:
@@ -212,6 +216,13 @@ def check_recipe_variants(variants: Any) -> list[dict[str, Any]]:
                 f"recipe_variants[{i}].id must be 1-40 letters, digits, '-' or '_'",
                 i=i,
             )
+        if vid.lower() in RESERVED_VARIANT_IDS:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "recipe_variant_id_reserved",
+                f"recipe variant id {vid!r} is reserved; pick another id",
+                variant_id=vid,
+            )
         if vid in seen:
             raise ApiError(
                 status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -229,7 +240,6 @@ def check_recipe_variants(variants: Any) -> list[dict[str, Any]]:
                 variant_id=vid,
                 max=VARIANT_NAME_MAX,
             )
-        steps = canonicalize_steps(v.get("steps") if isinstance(v.get("steps"), list) else [])
         if not isinstance(v.get("steps", []), list):
             raise ApiError(
                 status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -237,6 +247,15 @@ def check_recipe_variants(variants: Any) -> list[dict[str, Any]]:
                 f"recipe variant {vid!r}: steps must be a list",
                 variant_id=vid,
             )
+        if len(v.get("steps") or []) > MAX_VARIANT_STEPS:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "recipe_variant_too_many_steps",
+                f"recipe variant {vid!r} can have at most {MAX_VARIANT_STEPS} steps",
+                variant_id=vid,
+                max=MAX_VARIANT_STEPS,
+            )
+        steps = canonicalize_steps(v.get("steps") if isinstance(v.get("steps"), list) else [])
         try:
             check_step_specs(steps)
         except StepValidationError as e:

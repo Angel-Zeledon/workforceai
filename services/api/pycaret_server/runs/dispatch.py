@@ -115,6 +115,7 @@ def dispatch_run(
     triggered_by_id: str | None = None,
     pipeline_spec: PipelineSpec | None = None,
     setup_overrides: dict[str, Any] | None = None,
+    recipe_source: dict[str, Any] | None = None,
 ) -> Run:
     """Validate ``payload``, persist a queued ``Run`` + its Trials +
     their Jobs, and submit. Returns the Run row.
@@ -122,6 +123,11 @@ def dispatch_run(
     ``setup_overrides`` are merged over the experiment's setup params for
     this run only (e.g. a Pipeline Studio forecast horizon); they land on
     the Run snapshot so every Trial-Job and any later re-fit sees them.
+
+    ``recipe_source`` (``{"pipeline_spec_steps", "recipe_variants"}``, taken from
+    an earlier run's snapshot) lets a server-side replay keep that run's
+    recipes without a live spec. ``plan_params.trial_entries`` is honoured only
+    when the server built it, i.e. with ``pipeline_spec`` or ``recipe_source``.
 
     Raises ``HTTPException`` on validation failure (route handlers
     bubble it up; the scheduler converts).
@@ -186,6 +192,7 @@ def dispatch_run(
                 "the data source's file could not be read; upload it again",
             )
 
+    _check_trial_entries(payload, trusted=pipeline_spec is not None or recipe_source is not None)
     payload.plan_params = check_run_params(
         task=experiment.task,
         plan=payload.plan,
@@ -216,6 +223,10 @@ def dispatch_run(
         variants = (pipeline_spec.model_selection_json or {}).get("recipe_variants")
         if variants:
             snapshot["recipe_variants"] = list(variants)
+    elif recipe_source is not None and recipe_source.get("pipeline_spec_steps") is not None:
+        snapshot["pipeline_spec_steps"] = list(recipe_source["pipeline_spec_steps"])
+        if recipe_source.get("recipe_variants"):
+            snapshot["recipe_variants"] = list(recipe_source["recipe_variants"])
 
     # Plan quota (Task 28): refuse before any Run / Trial row exists.
     project = db.get(Project, experiment.project_id)
@@ -299,7 +310,14 @@ def dispatch_run(
         )
     elif payload.plan == "create":
         _spawn_trials(
-            db, r, experiment, [str(payload.model_id)], snapshot, user_id=user_id, kind="manual"
+            db,
+            r,
+            experiment,
+            [str(payload.model_id)],
+            snapshot,
+            user_id=user_id,
+            kind="manual",
+            entries=_trial_entries(dict(payload.plan_params or {}), frozenset()) or None,
         )
     elif payload.plan == "search":
         # Search decomposes into a variant × model grid. Each cell
@@ -380,6 +398,35 @@ def _trial_demand(
     if explicit_queue:
         use_gpu = explicit_queue == "gpu"
     return requested, use_gpu
+
+
+def _check_trial_entries(payload: RunCreate, *, trusted: bool) -> None:
+    """``trial_entries`` is server-built: refuse it from anyone else, and check its shape."""
+    params = payload.plan_params or {}
+    if "trial_entries" not in params:
+        return
+    if not trusted:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "run_param_not_allowed",
+            "the parameter 'trial_entries' is not allowed in a run",
+            name="trial_entries",
+        )
+    entries = params["trial_entries"]
+    ok = isinstance(entries, list) and all(
+        isinstance(e, dict)
+        and isinstance(e.get("key"), str)
+        and isinstance(e.get("id"), str)
+        and isinstance(e.get("params", {}), dict)
+        and (e.get("recipe") is None or isinstance(e.get("recipe"), dict))
+        for e in entries
+    )
+    if not ok:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "run_trial_entries_invalid",
+            "trial_entries must be a list of {key, id, recipe, params, tuning} objects",
+        )
 
 
 def _trial_entries(

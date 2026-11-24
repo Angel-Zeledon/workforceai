@@ -449,7 +449,8 @@ def _check_recipe(task: str, model_id: str, recipe: Any, variant_ids: set[Any]) 
             model_id=model_id,
             modes=list(RECIPE_MODES),
         )
-    if mode == "custom" and recipe.get("variant_id") not in variant_ids:
+    wanted = recipe.get("variant_id")
+    if mode == "custom" and (not isinstance(wanted, str) or wanted not in variant_ids):
         raise _unprocessable(
             "recipe_variant_not_found",
             f"model {model_id!r}: recipe variant {recipe.get('variant_id')!r} does not exist",
@@ -479,7 +480,9 @@ def validate_model_selection(task: str, selection: dict[str, Any] | None) -> Non
         return  # the caller reports invalid tasks itself
     seen: set[str] = set()
     variant_ids = {
-        v.get("id") for v in (selection or {}).get("recipe_variants") or [] if isinstance(v, dict)
+        v.get("id")
+        for v in (selection or {}).get("recipe_variants") or []
+        if isinstance(v, dict) and isinstance(v.get("id"), str)
     }
     for i, entry in enumerate(models):
         if not isinstance(entry, dict):
