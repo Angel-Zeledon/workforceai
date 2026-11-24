@@ -137,8 +137,12 @@ def _riesgo_pago(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
     edad = np.clip(rng.normal(41, 12, n), 19, 79).round().astype(int)
     ingresos = np.clip(rng.lognormal(10.3, 0.45, n), 9_000, 250_000).round(0)
     antig = np.clip(rng.gamma(2.0, 4.5, n), 0, 40).round(1)
-    vivienda = _pick(rng, ["alquiler", "propiedad", "hipoteca", "familiar"], [0.34, 0.16, 0.36, 0.14], n)
-    finalidad = _pick(rng, ["consumo", "coche", "reforma", "estudios", "otros"], [0.35, 0.25, 0.2, 0.08, 0.12], n)
+    vivienda = _pick(
+        rng, ["alquiler", "propiedad", "hipoteca", "familiar"], [0.34, 0.16, 0.36, 0.14], n
+    )
+    finalidad = _pick(
+        rng, ["consumo", "coche", "reforma", "estudios", "otros"], [0.35, 0.25, 0.2, 0.08, 0.12], n
+    )
     importe = np.clip(rng.lognormal(8.7, 0.7, n), 500, 60_000).round(-1)
     plazo = rng.choice([12, 24, 36, 48, 60, 72], n, p=[0.1, 0.2, 0.28, 0.2, 0.15, 0.07])
     cuota_anual = importe / (plazo / 12.0) * 1.06
@@ -183,10 +187,18 @@ def _riesgo_pago(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
 def _vivienda(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
     n = 1600
     tipo = _pick(rng, ["piso", "atico", "casa", "duplex"], [0.62, 0.08, 0.22, 0.08], n)
-    zona = _pick(rng, ["centro", "norte", "sur", "este", "periferia"], [0.14, 0.22, 0.18, 0.2, 0.26], n)
-    sup = np.clip(
-        rng.normal(np.where(tipo == "casa", 150, 88), np.where(tipo == "casa", 45, 28), n), 28, 420
-    ).round().astype(int)
+    zona = _pick(
+        rng, ["centro", "norte", "sur", "este", "periferia"], [0.14, 0.22, 0.18, 0.2, 0.26], n
+    )
+    sup = (
+        np.clip(
+            rng.normal(np.where(tipo == "casa", 150, 88), np.where(tipo == "casa", 45, 28), n),
+            28,
+            420,
+        )
+        .round()
+        .astype(int)
+    )
     hab = np.clip((sup / 30 + rng.normal(0, 0.7, n)).round(), 1, 8).astype(int)
     banios = np.clip((hab / 2.2 + rng.normal(0, 0.5, n)).round(), 1, 5).astype(int)
     antig = np.clip(rng.gamma(2.2, 14, n), 0, 120).round().astype(int)
@@ -239,8 +251,18 @@ def _vivienda(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
 
 def _leads(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
     n = 1500
-    origen = _pick(rng, ["web_organico", "publicidad", "referido", "evento", "llamada_fria"], [0.3, 0.28, 0.12, 0.12, 0.18], n)
-    sector = _pick(rng, ["retail", "industria", "salud", "servicios", "educacion"], [0.25, 0.2, 0.15, 0.3, 0.1], n)
+    origen = _pick(
+        rng,
+        ["web_organico", "publicidad", "referido", "evento", "llamada_fria"],
+        [0.3, 0.28, 0.12, 0.12, 0.18],
+        n,
+    )
+    sector = _pick(
+        rng,
+        ["retail", "industria", "salud", "servicios", "educacion"],
+        [0.25, 0.2, 0.15, 0.3, 0.1],
+        n,
+    )
     tam = _pick(rng, ["1-10", "11-50", "51-200", "mas_de_200"], [0.35, 0.33, 0.2, 0.12], n)
     cargo = _pick(rng, ["direccion", "responsable", "tecnico", "otro"], [0.2, 0.35, 0.3, 0.15], n)
     visitas = rng.poisson(np.where(origen == "web_organico", 7, 3.5), n)
@@ -319,7 +341,12 @@ def _segmentos(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
 
 def _transacciones(rng: np.random.Generator) -> tuple[pd.DataFrame, np.ndarray]:
     n = 2000
-    cat = _pick(rng, ["alimentacion", "ocio", "transporte", "ropa", "salud", "hogar"], [0.3, 0.15, 0.17, 0.15, 0.08, 0.15], n)
+    cat = _pick(
+        rng,
+        ["alimentacion", "ocio", "transporte", "ropa", "salud", "hogar"],
+        [0.3, 0.15, 0.17, 0.15, 0.08, 0.15],
+        n,
+    )
     canal = _pick(rng, ["tpv", "online", "cajero"], [0.55, 0.35, 0.10], n)
     pais = _pick(rng, ["ES", "FR", "PT", "IT", "DE"], [0.9, 0.04, 0.03, 0.02, 0.01], n)
     hora = np.clip(rng.normal(14, 4.5, n), 0, 23).astype(int)
@@ -335,7 +362,9 @@ def _transacciones(rng: np.random.Generator) -> tuple[pd.DataFrame, np.ndarray]:
     kind = rng.integers(0, 3, k)
     importe[bad] = np.where(kind == 0, medio[bad] * rng.uniform(12, 40, k), importe[bad] * 1.8)
     canal[bad] = np.where(kind == 1, "online", canal[bad])
-    pais[bad] = np.where(kind == 1, _pick(rng, ["BR", "RO", "NG", "TH"], [0.3, 0.3, 0.2, 0.2], k), pais[bad])
+    pais[bad] = np.where(
+        kind == 1, _pick(rng, ["BR", "RO", "NG", "TH"], [0.3, 0.3, 0.2, 0.2], k), pais[bad]
+    )
     hora[bad] = np.where(kind == 1, rng.integers(1, 5, k), hora[bad])
     n24[bad] = np.where(kind == 2, rng.integers(9, 20, k), n24[bad])
     dist[bad] = np.where(kind == 2, rng.uniform(150, 900, k), dist[bad])
@@ -400,9 +429,7 @@ def _demanda(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
     # Weeks a product was not sold at all (out of stock): rows simply missing.
     df = df.drop(rng.choice(len(df), 60, replace=False)).reset_index(drop=True)
     df["temperatura_media"] = _blank(rng, df["temperatura_media"], 0.04)
-    df["precio_unitario"] = (
-        df["precio_unitario"] * (1 - df["descuento_pct"] / 100.0)
-    ).round(2)
+    df["precio_unitario"] = (df["precio_unitario"] * (1 - df["descuento_pct"] / 100.0)).round(2)
     return df, None
 
 
