@@ -26,6 +26,7 @@ import enHelpRuns from '@/i18n/locales/en/help/runs.json';
 import enHelpStudio from '@/i18n/locales/en/help/studio.json';
 import enHelpTerms from '@/i18n/locales/en/help/terms.json';
 import enHelpWorkspace from '@/i18n/locales/en/help/workspace.json';
+import enLlm from '@/i18n/locales/en/llm.json';
 import enModels from '@/i18n/locales/en/models.json';
 import enMonitoring from '@/i18n/locales/en/monitoring.json';
 import enNav from '@/i18n/locales/en/nav.json';
@@ -48,6 +49,7 @@ import esHelpRuns from '@/i18n/locales/es/help/runs.json';
 import esHelpStudio from '@/i18n/locales/es/help/studio.json';
 import esHelpTerms from '@/i18n/locales/es/help/terms.json';
 import esHelpWorkspace from '@/i18n/locales/es/help/workspace.json';
+import esLlm from '@/i18n/locales/es/llm.json';
 import esModels from '@/i18n/locales/es/models.json';
 import esMonitoring from '@/i18n/locales/es/monitoring.json';
 import esNav from '@/i18n/locales/es/nav.json';
@@ -68,6 +70,7 @@ export const en = {
   experiments: enExperiments,
   runs: enRuns,
   models: enModels,
+  llm: enLlm,
   deploy: enDeploy,
   monitoring: enMonitoring,
   automation: enAutomation,
@@ -97,6 +100,7 @@ export const es: Record<Namespace, ResourceKey> = {
   experiments: esExperiments,
   runs: esRuns,
   models: esModels,
+  llm: esLlm,
   deploy: esDeploy,
   monitoring: esMonitoring,
   automation: esAutomation,

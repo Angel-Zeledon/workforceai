@@ -27,9 +27,10 @@ import { useNavContext } from '@/nav/useNavContext';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { ApprovalsPanel } from '@/pages/Approvals';
 import { LineagePanel } from '@/pages/Lineage';
+import { LlmPanel } from '@/components/llm/LlmPanel';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 
-export type ModelsTab = 'registry' | 'approvals' | 'lineage';
+export type ModelsTab = 'registry' | 'approvals' | 'lineage' | 'llms';
 
 export function RegisteredModels() {
   const { t } = useTranslation('models');
@@ -57,6 +58,7 @@ export function RegisteredModels() {
       { value: 'registry', label: t('tabs.registry') },
       { value: 'approvals', label: t('tabs.approvals'), badge: pendingCount > 0 ? pendingCount : undefined },
       { value: 'lineage', label: t('tabs.lineage') },
+      { value: 'llms', label: t('tabs.llms') },
     ],
     'aria-label': t('tabs.label'),
   });
@@ -115,6 +117,7 @@ export function RegisteredModels() {
       <div {...tab.panelProps} className="space-y-5">
         {tab.value === 'approvals' && <ApprovalsPanel />}
         {tab.value === 'lineage' && <LineagePanel />}
+        {tab.value === 'llms' && <LlmPanel wsId={wsId} />}
         {tab.value === 'registry' && (
           <>
             {projectId && (

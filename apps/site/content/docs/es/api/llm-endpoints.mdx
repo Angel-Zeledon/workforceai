@@ -1,0 +1,129 @@
+---
+sourceHash: "c9109368fb5a"
+title: "Endpoints LLM"
+description: "Una sola dirección compatible con OpenAI delante de tus propias claves o servidores locales, con respaldo y presupuesto mensual."
+status: complete
+updated: "2026-11-23"
+lessons: []
+---
+
+Un endpoint LLM es un nombre que tus aplicaciones usan como `model`. mlflow reenvía la llamada al proveedor y modelo que elegiste, prueba un respaldo si el primero falla y se detiene en el presupuesto mensual que fijaste. Tú aportas tus claves o servidores: mlflow no vende tokens ni ejecuta modelos en sus propias máquinas.
+
+La función está apagada hasta que el administrador del servidor define `PYCARET_LLM_ENDPOINTS_ENABLED=true`. Cuando está activa, abre tu workspace, luego **Modelos** y la pestaña **LLMs**.
+
+## Proveedores
+
+Un proveedor es un servidor que ejecuta modelos. Los administradores del workspace los añaden; todos los miembros los ven.
+
+| Proveedor | URL base | Necesita clave |
+| --- | --- | --- |
+| OpenAI | `https://api.openai.com/v1` | sí |
+| Anthropic | `https://api.anthropic.com` | sí |
+| Google Gemini (compatible con OpenAI) | `https://generativelanguage.googleapis.com/v1beta/openai` | sí |
+| DeepSeek | `https://api.deepseek.com/v1` | sí |
+| Ollama, LM Studio, vLLM, llama.cpp, LiteLLM | tu servidor, terminado en `/v1` | depende |
+| RunPod (vLLM), cualquier servidor compatible con OpenAI | la dirección que te den | normalmente |
+
+La clave se cifra al guardarla y no se vuelve a mostrar. Usa **Probar conexión** antes de guardar: pide al servidor su lista de modelos y te dice qué corregir cuando no puede conectarse.
+
+### Servidores locales
+
+La app alojada en app.mlflow.es no puede alcanzar un servidor en tu propio equipo o red de oficina, y por seguridad nunca se conecta a direcciones privadas. Tienes dos opciones:
+
+- **Exponerlo con https.** Pon tu servidor detrás de un túnel como Cloudflare Tunnel o ngrok, o en un host público con certificado, y usa esa dirección `https://`. Protégelo con una clave: Ollama no tiene login propio.
+- **Usar una instalación propia.** El operador puede permitir direcciones privadas con `PYCARET_ALLOW_PRIVATE_EGRESS=true` (o listar hosts concretos en `PYCARET_EGRESS_ALLOWED_HOSTS`). Entonces se acepta `http://` simple para esos hosts. Las direcciones de metadatos de la nube siguen bloqueadas.
+
+Comandos para iniciar los servidores más comunes:
+
+```bash
+# Ollama
+ollama serve
+ollama pull llama3.2
+
+# vLLM (necesita GPU)
+vllm serve meta-llama/Llama-3.2-3B-Instruct --api-key mi-secreto
+
+# llama.cpp
+llama-server -m modelo.gguf --port 8080 --api-key mi-secreto
+
+# Proxy LiteLLM
+litellm --config config.yaml --port 4000
+```
+
+LM Studio: carga un modelo y ve a **Developer > Start Server** (puerto 1234).
+
+## Endpoints
+
+Un endpoint tiene:
+
+- un **nombre**, que tus apps envían como `model` (minúsculas, dígitos, puntos, guiones);
+- un proveedor y modelo **principal**;
+- un **respaldo** opcional (proveedor y modelo), usado solo cuando el principal falla antes de empezar a responder. Una respuesta que ya empezó a llegar nunca se cambia;
+- un **presupuesto mensual** en dólares. El costo del peor caso de una llamada se reserva antes de empezar, así que dos llamadas simultáneas no pueden gastar de más, y las llamadas se detienen al 100%. Un mes nuevo parte de cero;
+- **máximo de tokens de salida** y **llamadas por minuto**.
+
+Los precios salen de una tabla pequeña (dólares por millón de tokens) al final de la página. Los valores incluidos son orientativos; pon allí el precio real de tu proveedor. Un modelo sin precio no puede tener presupuesto; los modelos locales son gratis.
+
+En el plan gratuito alojado un endpoint debe tener presupuesto y límite de llamadas, y los valores tienen tope (2 endpoints, 5 dólares al mes, 1.024 tokens de salida, 20 llamadas por minuto). Las cuentas demo temporales no pueden usar esta función.
+
+## Llámalo
+
+Crea una clave API con el alcance **llm** (Cuenta, Claves API). Una clave ligada a un workspace usa ese workspace; cualquier otra debe enviar el workspace en la cabecera `X-Workspace-Id`.
+
+```bash
+curl https://app.mlflow.es/llm/v1/chat/completions \
+  -H "Authorization: Bearer $MLFLOW_ES_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "soporte", "messages": [{"role": "user", "content": "Hola"}]}'
+```
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://app.mlflow.es/llm/v1/chat/completions",
+    headers={"Authorization": f"Bearer {os.environ['MLFLOW_ES_KEY']}"},
+    json={"model": "soporte", "messages": [{"role": "user", "content": "Hola"}]},
+    timeout=120,
+)
+print(r.json()["choices"][0]["message"]["content"])
+```
+
+```js
+const res = await fetch("https://app.mlflow.es/llm/v1/chat/completions", {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${process.env.MLFLOW_ES_KEY}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({ model: "soporte", messages: [{ role: "user", content: "Hola" }] }),
+});
+console.log((await res.json()).choices[0].message.content);
+```
+
+La API es compatible con OpenAI, así que cualquier cliente de OpenAI funciona si fijas su URL base en `https://app.mlflow.es/llm/v1` y su clave en tu clave de mlflow.
+
+| Ruta | Qué hace |
+| --- | --- |
+| `POST /llm/v1/chat/completions` | Chat. Admite `stream: true` (server-sent events), `tools`, `tool_choice` y modo JSON (`response_format`). |
+| `POST /llm/v1/embeddings` | Embeddings, solo con proveedores compatibles con OpenAI. |
+| `GET /llm/v1/models` | Los nombres de endpoint del workspace. |
+
+Cada respuesta lleva `x-request-id`; las respuestas sin streaming llevan también `x-mlflow-cost-usd`. En streaming, pide `stream_options: {"include_usage": true}` y el último fragmento trae el uso y un campo `cost_usd`.
+
+### Errores
+
+| Estado | `code` | Significado |
+| --- | --- | --- |
+| 402 | `llm_budget_exceeded` | Se agotó el presupuesto mensual. |
+| 429 | `llm_rate_limited`, `llm_too_many_concurrent` | Espera los segundos de `Retry-After`. |
+| 502 | `llm_all_failed` | Fallaron todos los proveedores del endpoint. |
+| 504 | `llm_upstream_timeout` | El proveedor no respondió a tiempo. |
+| 400 | `llm_upstream_rejected` | El proveedor rechazó la solicitud misma (no se prueba respaldo). |
+| 413 | `llm_request_too_large` | La solicitud supera el límite de tamaño. |
+
+Los errores traen `error.message` (estilo OpenAI) y los habituales `detail`, `code` y `params`.
+
+## Privacidad
+
+De cada llamada solo se guardan metadatos: hora, endpoint, modelo, conteo de tokens, costo, latencia y estado. Los prompts y las respuestas no se almacenan ni se registran en logs. Si el proveedor no informa los tokens, se estiman y se marcan como tales.

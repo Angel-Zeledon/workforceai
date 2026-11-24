@@ -59,8 +59,9 @@
     "body": "Cómo terminó la acción. 2xx salió bien, 4xx fue rechazada (por ejemplo, sin permiso) y 5xx indica un problema del servidor."
   },
   "llmProvider": {
-    "title": "Proveedor de IA",
-    "body": "La empresa cuyo modelo hace funcionar al asistente. Lo que le preguntas se envía a ese proveedor, con tu propia clave."
+    "title": "Proveedor",
+    "body": "Un servidor que ejecuta modelos de lenguaje y responde en formato OpenAI o Anthropic. Tu clave se guarda cifrada y no se vuelve a mostrar.",
+    "example": "OpenAI, Anthropic, Gemini, o tu propio Ollama, vLLM o LiteLLM."
   },
   "llmModel": {
     "title": "Modelo",
@@ -125,5 +126,23 @@
   "flowSteps": {
     "title": "Pasos del proyecto",
     "body": "El orden habitual de trabajo en un proyecto: datos, experimento, resultados y despliegue. Puedes abrir cualquier paso cuando quieras. Una marca significa que ese paso ya tiene trabajo."
+  },
+  "llmEndpoint": {
+    "title": "Endpoint LLM",
+    "body": "Un nombre que tus apps envían como modelo. Decide qué proveedor y modelo responden, cuál es el respaldo y cuánto puede gastar.",
+    "example": "bot-soporte -> gpt-4o-mini, con respaldo a un llama3.2 local."
+  },
+  "llmFallback": {
+    "title": "Respaldo",
+    "body": "Un segundo proveedor y modelo que se prueba cuando el principal falla antes de empezar a responder. Una respuesta que ya empezó a llegar nunca se cambia."
+  },
+  "llmBudget": {
+    "title": "Presupuesto mensual",
+    "body": "Lo máximo que este endpoint puede costar por mes calendario. El costo del peor caso de una llamada se reserva antes de empezar, y las llamadas se detienen al 100%.",
+    "example": "5 USD al mes."
+  },
+  "llmPrice": {
+    "title": "Precio por millón de tokens",
+    "body": "Lo que cuesta un modelo. Define el costo que ves y el presupuesto. Los valores incluidos son orientativos: pon aquí el precio real de tu proveedor."
   }
 }

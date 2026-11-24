@@ -38,7 +38,7 @@ function isActive(k: {
 }
 
 /** Scopes a key can be limited to. `admin` is only offered to superusers. */
-const KEY_SCOPES = ['read', 'write', 'predict', 'admin'] as const;
+const KEY_SCOPES = ['read', 'write', 'predict', 'llm', 'admin'] as const;
 /** Least privilege: a new key starts read-only; the API also treats "no scopes" as read. */
 const DEFAULT_SCOPES: readonly string[] = ['read'];
 
