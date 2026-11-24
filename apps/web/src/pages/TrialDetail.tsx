@@ -88,7 +88,7 @@ import {
   formatNumber,
 } from '@/i18n/format';
 import { plotTitleKey } from './plotTitles';
-import { ensembleMetricKey, isLowerBetter, type ResultTrial } from './runResults.helpers';
+import { ensembleMetricKey, isLowerBetter, metricSlug, type ResultTrial } from './runResults.helpers';
 
 const ASCENDING_METRICS = new Set(['MAE', 'MSE', 'RMSE', 'RMSLE', 'MAPE', 'TT (Sec)']);
 
@@ -192,6 +192,16 @@ function shortModuleHint(mod: string): string {
 
 // ─────────────────────────────────────────────── page
 
+/** Engine metric names ("Prec.", "ACCURACY") in the interface language; unknown ones as sent. */
+function useMetricName(): (k: string) => string {
+  const { t } = useTranslation('runs');
+  return (k) =>
+    (t as unknown as (key: string, o: { defaultValue: string }) => string)(
+      `metricNames.${metricSlug(k)}`,
+      { defaultValue: k },
+    );
+}
+
 /** `/runs/:runId/trials/:trialId`: a model opened from the history. */
 export function TrialDetail() {
   const { runId = '', trialId = '' } = useParams<{
@@ -204,6 +214,7 @@ export function TrialDetail() {
 /** One trained model; also shown inside its pipeline (Results step). */
 export function TrialView({ runId, trialId }: { runId: string; trialId: string }) {
   const { t } = useTranslation('runs');
+  const metricName = useMetricName();
   const links = useRunLinks();
   const qc = useQueryClient();
 
@@ -244,13 +255,13 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
   const tab = useUrlTab<Tab>({
     tabs: [
       { value: 'overview', label: t('trialDetail.tabs.overview') },
+      ...(['clustering', 'anomaly'].includes(String(task)) ? [] : [{ value: 'impact' as const, label: t('trialDetail.tabs.impact') }]),
       { value: 'pipeline', label: t('trialDetail.tabs.pipeline'), badge: tdForTabs?.pipeline_steps?.length || 0 },
       { value: 'params', label: t('trialDetail.tabs.params'), badge: Object.keys(tdForTabs?.params ?? {}).length },
       { value: 'plots', label: t('trialDetail.tabs.plots'), badge: tdForTabs?.available_plots?.length || 0 },
       { value: 'predict', label: t('trialDetail.tabs.predict') },
       { value: 'validation', label: t('trialDetail.tabs.validation') },
       { value: 'modelCard', label: t('trialDetail.tabs.modelCard') },
-      ...(['clustering', 'anomaly'].includes(String(task)) ? [] : [{ value: 'impact' as const, label: t('trialDetail.tabs.impact') }]),
       { value: 'artifact', label: t('trialDetail.tabs.artifact') },
       { value: 'deploy', label: t('runResults.deployTab') },
     ],
@@ -395,7 +406,6 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
             )}
           </span>
         }
-        meta={<span className="font-mono">{td.model_id}</span>}
         actions={
           <span className="inline-flex flex-wrap items-center gap-2">
             <ModelDownloadButton
@@ -546,8 +556,8 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
                 key={k}
                 className="rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 px-4 py-3"
               >
-                <div className="text-xs font-medium text-ink-500 dark:text-ink-400 uppercase tracking-wider">
-                  {k}
+                <div className="text-xs font-medium text-ink-500 dark:text-ink-400">
+                  {metricName(k)}
                   <span className="ml-1 inline-block align-middle normal-case tracking-normal">
                     <MetricHelp metric={k} />
                   </span>
@@ -803,6 +813,7 @@ function OverviewTab({
 }) {
   const links = useRunLinks();
   const { t } = useTranslation('runs');
+  const metricName = useMetricName();
   // Build a per-metric delta vs the winner. Only show when this trial
   // isn't the best and the winner has a comparable numeric value.
   const deltas = useMemo(() => {
@@ -959,8 +970,8 @@ function OverviewTab({
                       key={name}
                       className="border-t border-ink-200 dark:border-ink-800"
                     >
-                      <td className="px-4 py-2 font-mono text-xs text-ink-700 dark:text-ink-300">
-                        {name}
+                      <td className="px-4 py-2 text-xs text-ink-700 dark:text-ink-300">
+                        {metricName(name)}
                       </td>
                       <td className="px-4 py-2 text-right font-mono tabular-nums text-ink-900 dark:text-ink-50">
                         {formatFixed(mine, 4)}
