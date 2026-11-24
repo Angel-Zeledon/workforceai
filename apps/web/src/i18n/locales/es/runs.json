@@ -1023,5 +1023,17 @@
     "tt_sec": "Tiempo de entrenamiento (s)",
     "silhouette": "Silueta",
     "r2": "R²"
+  },
+  "modelReport": {
+    "button": "Informe para mi jefe",
+    "buttonShort": "Informe",
+    "generating": "Preparando el informe...",
+    "aria": "Descargar el informe en lenguaje sencillo de {{model}}",
+    "language": "Idioma del informe",
+    "langEs": "Español",
+    "langEn": "English",
+    "failed": "No se pudo crear el informe: {{error}}",
+    "menu": "Informe para mi jefe (PDF)",
+    "noModel": "Solo un modelo terminado tiene informe."
   }
 }

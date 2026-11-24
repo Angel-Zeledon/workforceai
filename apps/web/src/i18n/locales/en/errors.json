@@ -388,6 +388,8 @@
     "trial_has_no_stored_pipeline_cannot_use": "Trial has no stored pipeline — cannot use as source.",
     "trial_has_no_stored_pipeline_older_runs": "Trial has no stored pipeline (older runs predate trial-level artifacts)",
     "trial_is_promoted_to_a_pipeline_un": "Trial is promoted to a Pipeline — un-promote it before deleting.",
+    "trial_not_finished_no_report": "The model has not finished training, so there is no report yet.",
+    "report_too_large": "The report is too large to generate.",
     "trial_not_found": "Trial not found.",
     "trial_not_found_in_this_workspace": "Trial not found in this workspace.",
     "trial_pipeline_file_no_longer_exists_on": "Trial pipeline file no longer exists on disk.",

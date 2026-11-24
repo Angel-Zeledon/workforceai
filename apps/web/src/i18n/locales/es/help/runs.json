@@ -110,5 +110,9 @@
   "runColumns": {
     "title": "Ejecuciones",
     "body": "Cada fila es una ejecución de entrenamiento. Una ejecución prueba varios modelos con tus datos y los ordena. Abre una para ver sus resultados."
+  },
+  "modelReport": {
+    "title": "Informe para mi jefe",
+    "body": "Un PDF de 2 a 3 páginas que explica este modelo en palabras sencillas: qué predice, qué tan bueno es frente a una regla simple, qué pesa más, dónde falla y qué hacer después. Cada frase sale de datos guardados de este modelo. No es asesoría legal ni financiera."
   }
 }

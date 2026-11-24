@@ -29,6 +29,7 @@ import type { EnsembleKind } from '@/api/types';
 import { modelsZipFilename, modelsZipPath } from '@/api/downloads';
 import { AnomalyScoreCard } from '@/components/AnomalyScoreCard';
 import { ModelDownloadButton } from '@/components/ModelDownload';
+import { ModelReportButton } from '@/components/ModelReportButton';
 import { useNoFileReason, type DownloadableModel } from '@/hooks/useModelDownload';
 import { displayExperimentName } from '@/nav/routes';
 import { useDownloadRunning, useDownloads } from '@/state/downloads';
@@ -378,6 +379,7 @@ export function RunLeaderboard({
                 {t('runResults.viewDetails')}
               </Button>
               <ModelDownloadButton model={asDownload(best)} />
+              <ModelReportButton model={asDownload(best)} />
             </div>
           </div>
         </Card>
