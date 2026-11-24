@@ -972,7 +972,7 @@ def test_concurrency_cap_per_workspace(ctx: Ctx) -> None:
     from pycaret_server.llm_endpoints import core
 
     ctx.endpoint(ctx.provider()["id"])
-    held = [core.acquire([(f"ws:{ctx.w.ws}", 8)]) for _ in range(8)]
+    held = [core.acquire([(f"ws:{ctx.w.ws}", 4)]) for _ in range(4)]
     assert all(held)
     r = ctx.chat(ctx.key())
     assert r.status_code == 429 and r.json()["code"] == "llm_too_many_concurrent"
