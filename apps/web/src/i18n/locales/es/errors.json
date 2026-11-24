@@ -654,6 +654,8 @@
     "llm_budget_exceeded": "Se agotó el presupuesto mensual de este endpoint ({{spent_usd}} de {{budget_usd}}).",
     "llm_rate_limited": "Este endpoint recibe demasiadas llamadas. Reintenta tras la espera indicada.",
     "llm_too_many_concurrent": "Demasiadas llamadas en curso. Reintenta en un momento.",
+    "llm_busy": "El servidor esta ocupado resolviendo direcciones de proveedores. Reintenta en un momento.",
+    "llm_provider_key_required": "Vuelve a introducir la clave de API al cambiar la URL base.",
     "llm_upstream_timeout": "El proveedor no respondió a tiempo.",
     "llm_upstream_rejected": "El proveedor rechazó la solicitud (HTTP {{status}}). {{detail}}",
     "llm_request_too_large": "La solicitud es demasiado grande (límite {{max_bytes}} bytes).",

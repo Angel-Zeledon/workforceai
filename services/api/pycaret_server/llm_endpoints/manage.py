@@ -8,6 +8,7 @@ is sealed with the Fernet secrets key and never returned (``has_api_key``).
 from __future__ import annotations
 
 import re
+import time
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
@@ -193,6 +194,15 @@ def _provider_read(p: LlmProvider) -> ProviderRead:
     )
 
 
+def _key_reentry() -> None:
+    """The stored key is never sent to a new address unless the admin types it again."""
+    raise ApiError(
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "llm_provider_key_required",
+        "enter the API key again when you change the base URL",
+    )
+
+
 def _check_url(kind: str, url: str) -> str:
     try:
         return validate_base_url(url)
@@ -287,7 +297,11 @@ def update_provider(
     if payload.name is not None:
         row.name = payload.name.strip()
     if payload.base_url is not None:
-        row.base_url = _check_url(row.kind, payload.base_url)
+        new_url = _check_url(row.kind, payload.base_url)
+        if new_url != row.base_url and row.api_key_encrypted and not payload.api_key:
+            if not payload.clear_api_key:
+                _key_reentry()
+        row.base_url = new_url
     if payload.clear_api_key:
         row.api_key_encrypted = None
     elif payload.api_key:
@@ -344,7 +358,7 @@ async def test_provider(
     from pycaret_server.auth.deps import _require_verified
 
     _enabled()
-    _require_admin(user, db, workspace_id)
+    await run_in_threadpool(_require_admin, user, db, workspace_id)
     # A session login does not go through the verified-email check on its own.
     _require_verified(user)
     # The probe dials a caller-chosen host: limit it per user, per client address and per
@@ -360,15 +374,22 @@ async def test_provider(
     )
     kind, url, key, protocol = payload.kind, payload.base_url, payload.api_key, None
     if payload.provider_id:
-        row = _provider(db, payload.provider_id)
-        if row.workspace_id != workspace_id:
-            raise ApiError(
-                status.HTTP_404_NOT_FOUND, "llm_provider_not_found", "LLM provider not found"
-            )
-        kind = kind or row.kind
-        url = url or row.base_url
-        protocol = row.protocol
-        key = key or (decrypt(row.api_key_encrypted) if row.api_key_encrypted else None)
+        # Database and decryption work, off the event loop.
+        def _stored() -> tuple[str, str, str, str | None]:
+            row = _provider(db, payload.provider_id or "")
+            if row.workspace_id != workspace_id:
+                raise ApiError(
+                    status.HTTP_404_NOT_FOUND, "llm_provider_not_found", "LLM provider not found"
+                )
+            stored = decrypt(row.api_key_encrypted) if row.api_key_encrypted else None
+            return row.kind, row.base_url, row.protocol, stored
+
+        s_kind, s_url, protocol, s_key = await run_in_threadpool(_stored)
+        kind = kind or s_kind
+        if url and url != s_url and not key and s_key:
+            _key_reentry()  # the stored key never goes to a different address
+        url = url or s_url
+        key = key or s_key
     preset = PRESETS.get(kind or "")
     if preset is None or not (url or preset.base_url):
         raise ApiError(
@@ -635,6 +656,8 @@ def delete_endpoint(
     endpoint_id: str, user: CurrentUser, db: Annotated[Session, Depends(get_db)]
 ) -> None:
     _enabled()
+    # Note: a writer can delete and recreate an endpoint, which restarts its budget counter;
+    # the monthly budget limits honest writers, it is not a defence against a malicious one.
     e = _endpoint(db, endpoint_id)
     require_workspace_writer(user, db, e.workspace_id)
     db.delete(e)
@@ -694,9 +717,43 @@ def list_usage(
     return [_usage_row(r) for r in rows]
 
 
+#: Percentiles come from the newest rows only, never the whole window.
+PCT_WINDOW_ROWS = 20_000
+_PCT_TTL = 60.0
+_PCT_CACHE: dict[tuple[str, int], tuple[float, tuple[int | None, int | None]]] = {}
+
+
+def _latency_percentiles(
+    db: Session, endpoint_id: str, days: int, cond: tuple[Any, ...]
+) -> tuple[int | None, int | None]:
+    """p50 / p95 of ok calls: one bounded query (newest rows), cached for a minute."""
+    now = time.monotonic()
+    hit = _PCT_CACHE.get((endpoint_id, days))
+    if hit and now - hit[0] < _PCT_TTL:
+        return hit[1]
+    rows = sorted(
+        int(v or 0)
+        for v in db.scalars(
+            select(LlmUsage.latency_ms)
+            .where(*cond, LlmUsage.status == "ok")
+            .order_by(LlmUsage.created_at.desc())
+            .limit(PCT_WINDOW_ROWS)
+        )
+    )
+    out: tuple[int | None, int | None] = (None, None)
+    if rows:
+        n = len(rows)
+        out = (rows[min(int(n * 0.5), n - 1)], rows[min(int(n * 0.95), n - 1)])
+    if len(_PCT_CACHE) > 512:
+        _PCT_CACHE.clear()
+    _PCT_CACHE[(endpoint_id, days)] = (now, out)
+    return out
+
+
 @router.get("/llm-endpoints/{endpoint_id}/usage")
 def endpoint_usage(
     endpoint_id: str,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
     days: Annotated[int, Query(ge=1, le=90)] = 30,
@@ -705,6 +762,8 @@ def endpoint_usage(
     _enabled()
     e = _endpoint(db, endpoint_id)
     _require_access(user, db, e.workspace_id)
+    # Every member can read this and it scans a window: cap how often.
+    enforce_limit(request, "llm_ep_usage", user.id, get_settings().llm_ep_usage_per_minute, 60)
     now = datetime.now(UTC)
     since = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
     day = _day_expr(db)
@@ -759,20 +818,7 @@ def endpoint_usage(
         }
         for s in daily.values()
     ]
-    ok_where = (*cond, LlmUsage.status == "ok")
-    n_ok = int(db.scalar(select(func.count()).where(*ok_where)) or 0)
-
-    def _pct(frac: float) -> int | None:
-        if not n_ok:
-            return None
-        k = min(int(n_ok * frac), n_ok - 1)
-        return db.scalar(
-            select(LlmUsage.latency_ms)
-            .where(*ok_where)
-            .order_by(LlmUsage.latency_ms)
-            .offset(k)
-            .limit(1)
-        )
+    p50, p95 = _latency_percentiles(db, e.id, days, cond)
 
     return {
         "days": days,
@@ -783,8 +829,8 @@ def endpoint_usage(
             "output_tokens": totals["output_tokens"],
             "cost_usd": micro_to_usd(totals["cost_micro"]),
             "errors": totals["errors"],
-            "p50_latency_ms": _pct(0.5),
-            "p95_latency_ms": _pct(0.95),
+            "p50_latency_ms": p50,
+            "p95_latency_ms": p95,
         },
         "endpoint": _endpoint_read(db, e),
     }

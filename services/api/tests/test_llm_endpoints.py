@@ -2074,3 +2074,285 @@ def test_hostile_token_counts_are_clamped(ctx: Ctx) -> None:
     assert r.status_code == 200
     row = _usage_rows()[-1]
     assert row.input_tokens == 1_000_000_000 and row.output_tokens == 1_000_000_000
+
+
+# ------------------------------------------------ hardening round S1-S8
+
+
+def _add_usage(ctx: Ctx, endpoint_id: str, latencies: list[int]) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from pycaret_server.llm_endpoints.models import LlmUsage
+
+    now = datetime.now(UTC)
+    with _session() as db:
+        for i, lat in enumerate(latencies):
+            db.add(
+                LlmUsage(
+                    workspace_id=ctx.w.ws, endpoint_id=endpoint_id, endpoint_name="support",
+                    request_id=f"p{i}", status="ok", latency_ms=lat,
+                    created_at=now - timedelta(seconds=len(latencies) - i),
+                )  # fmt: skip
+            )
+        db.commit()
+
+
+def test_s1_usage_percentiles_use_a_bounded_window_and_are_cached(ctx: Ctx, monkeypatch) -> None:
+    from pycaret_server.llm_endpoints import manage
+
+    manage._PCT_CACHE.clear()
+    monkeypatch.setattr(manage, "PCT_WINDOW_ROWS", 10)
+    e = ctx.endpoint(ctx.provider()["id"])
+    # 90 old slow calls, then the 10 newest fast ones: only the newest 10 count.
+    _add_usage(ctx, e["id"], [5000] * 90 + [10] * 10)
+    url = f"{API}/llm-endpoints/{e['id']}/usage?days=7"
+    t = ctx.c.get(url, headers=ctx.w.h("admin")).json()["totals"]
+    assert t["p50_latency_ms"] == 10 and t["p95_latency_ms"] == 10
+    # Inside the TTL the rows are not queried again, even if new ones arrive.
+    _add_usage(ctx, e["id"], [9999] * 5)
+    t2 = ctx.c.get(url, headers=ctx.w.h("admin")).json()["totals"]
+    assert t2["p95_latency_ms"] == 10 and len(manage._PCT_CACHE) == 1
+
+
+def test_s1_usage_route_is_rate_limited(ctx: Ctx, monkeypatch) -> None:
+    e = ctx.endpoint(ctx.provider()["id"])
+    _set(monkeypatch, rate_limit_enabled=True, llm_ep_usage_per_minute=2)
+    url = f"{API}/llm-endpoints/{e['id']}/usage"
+    codes = [ctx.c.get(url, headers=ctx.w.h("admin")).status_code for _ in range(4)]
+    assert codes[:2] == [200, 200] and 429 in codes[2:]
+
+
+def _spy_prepare(monkeypatch) -> list[Any]:
+    from pycaret_server.llm_endpoints import core
+
+    seen: list[Any] = []
+    real = core.prepare
+
+    def spy(*a, **k):
+        plan = real(*a, **k)
+        seen.append(plan)
+        return plan
+
+    monkeypatch.setattr(core, "prepare", spy)
+    return seen
+
+
+def test_s2_free_workspace_gets_tighter_caps_and_a_shorter_stream(ctx: Ctx, monkeypatch) -> None:
+    from pycaret_server.llm_endpoints import core
+
+    ctx.endpoint(ctx.provider()["id"])
+    seen = _spy_prepare(monkeypatch)
+    monkeypatch.setattr(core, "effective_plan", lambda ws: "free")
+    _set(monkeypatch, trust_forwarded_for=True, forwarded_for_hops=1)
+    h = {**ctx.key(), "X-Forwarded-For": "203.0.113.9"}
+    assert ctx.chat(h).status_code == 200
+    caps = dict(seen[-1].concurrency_keys)
+    s = _settings()
+    assert caps["total"] == s.llm_ep_max_concurrent_total == 16
+    assert caps[f"ws:{ctx.w.ws}"] == s.llm_ep_max_concurrent_workspace_free == 2
+    assert caps["ip:203.0.113.9"] == s.llm_ep_max_concurrent_ip
+    assert s.llm_ep_max_concurrent_user == 2 and s.llm_ep_max_concurrent_workspace == 4
+    assert seen[-1].max_stream_seconds == s.llm_ep_free_max_stream_seconds == 180
+
+
+def test_s2_paid_workspace_and_untrusted_proxy(ctx: Ctx, monkeypatch) -> None:
+    from pycaret_server.llm_endpoints import core
+
+    ctx.endpoint(ctx.provider()["id"])
+    seen = _spy_prepare(monkeypatch)
+    monkeypatch.setattr(core, "effective_plan", lambda ws: "team")
+    assert ctx.chat(ctx.key()).status_code == 200
+    keys = dict(seen[-1].concurrency_keys)
+    assert keys[f"ws:{ctx.w.ws}"] == 4 and seen[-1].max_stream_seconds == 0
+    # Without a trusted forwarded-for header every caller shares the proxy's address, so
+    # no per-IP slot is taken.
+    assert not [k for k in keys if k.startswith("ip:")]
+
+
+def test_s3_cancel_while_a_slot_is_being_taken_gives_it_back(ctx: Ctx, monkeypatch) -> None:
+    from pycaret_server.llm_endpoints import core, gateway
+
+    e = _budgeted(ctx)
+    plan = _manual_plan(ctx, e["id"])
+    real_acquire, real_reserve = core.acquire, core.reserve
+
+    def slow_acquire(keys):
+        time.sleep(0.3)
+        return real_acquire(keys)
+
+    def slow_reserve(p):
+        time.sleep(0.3)
+        return real_reserve(p)
+
+    async def run(name: str, fn: Any) -> None:
+        monkeypatch.setattr(core, name, fn)
+        task = asyncio.ensure_future(gateway._admit(None, plan))  # type: ignore[arg-type]
+        await asyncio.sleep(0.1)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    for name, fn in (("acquire", slow_acquire), ("reserve", slow_reserve)):
+        asyncio.run(run(name, fn))
+        assert _inflight() == {} and _endpoint_row(e["id"]).reserved_micro == 0, name
+        monkeypatch.setattr(core, "acquire", real_acquire)
+        monkeypatch.setattr(core, "reserve", real_reserve)
+
+
+def test_s4_abandoned_dns_lookups_cannot_exceed_the_thread_cap(monkeypatch) -> None:
+    from pycaret_server.llm_endpoints import upstream
+
+    gate = threading.Event()
+    started: list[str] = []
+
+    def blocked(host, port):
+        started.append(host)
+        gate.wait(5)
+        return ["1.1.1.1"]
+
+    _set(monkeypatch, llm_ep_dns_timeout_seconds=0.2, llm_ep_dns_threads=2)
+    monkeypatch.setattr(upstream, "check_host", blocked)
+    upstream._DNS_SLOTS.clear()
+
+    async def run() -> list[str]:
+        out = []
+        for i in range(5):
+            try:
+                await upstream.resolve_checked(f"h{i}.example.test", 443)
+            except upstream.DnsBusy:
+                out.append("busy")
+            except OSError:
+                out.append("timeout")
+        return out
+
+    try:
+        out = asyncio.run(run())
+        # Two lookups keep their thread past the timeout; the rest are refused at once.
+        assert out == ["timeout", "timeout", "busy", "busy", "busy"] and len(started) == 2
+    finally:
+        gate.set()
+    time.sleep(0.3)  # the threads end: the slots come back
+    monkeypatch.setattr(upstream, "check_host", lambda host, port: ["1.1.1.1"])
+    assert asyncio.run(upstream.resolve_checked("ok.example.test", 443)) == ["1.1.1.1"]
+
+
+def test_s4_a_busy_resolver_is_a_coded_503(ctx: Ctx) -> None:
+    from pycaret_server.llm_endpoints import upstream
+
+    ctx.endpoint(ctx.provider()["id"])
+    ctx.fake.script = [upstream.DnsBusy("full")]
+    r = ctx.c.post(
+        f"{LLM}/chat/completions",
+        json={"model": "support", "messages": [{"role": "user", "content": "hi"}]},
+        headers=ctx.key(),
+    )
+    assert r.status_code == 503 and r.json()["code"] == "llm_busy"
+    assert r.headers["retry-after"] == "2" and _inflight() == {}
+
+
+def test_s5_usage_indexes_are_in_the_model_and_the_migration() -> None:
+    import pathlib
+
+    from pycaret_server.llm_endpoints.models import LlmUsage
+
+    names = {i.name for i in LlmUsage.__table__.indexes}
+    wanted = ("ix_llm_usage_created", "ix_llm_usage_user", "ix_llm_usage_key")
+    assert set(wanted) <= names
+    mig = next(
+        pathlib.Path(__file__).parents[1].glob(
+            "pycaret_server/migrations/versions/*a7c3e5b9d214*.py"
+        )
+    ).read_text(encoding="utf8")
+    for n in wanted:
+        assert f'"{n}"' in mig
+
+
+def test_s6_a_cancelled_plain_call_is_charged_its_estimated_input(ctx: Ctx) -> None:
+    from pycaret_server.llm_endpoints import core, gateway
+
+    e = _budgeted(ctx)
+    plan = _manual_plan(ctx, e["id"])
+    plan.stream = False
+    assert core.reserve(plan)
+    release = core.acquire(plan.concurrency_keys)
+
+    async def hang(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(30)
+        return ok()
+
+    ctx.fake.script = [hang]
+    req = {"messages": [{"role": "user", "content": "x" * 4000}]}
+
+    async def run() -> None:
+        task = asyncio.ensure_future(gateway._run_plain(plan, req, release))
+        await asyncio.sleep(0.3)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(run())
+    row = _usage_rows()[-1]
+    assert row.status == "cancelled" and row.input_tokens > 0 and row.cost_micro > 0
+    assert _endpoint_row(e["id"]).reserved_micro == 0 and _inflight() == {}
+
+
+def test_s7_test_provider_touches_the_database_off_the_event_loop(ctx: Ctx, monkeypatch) -> None:
+    from pycaret_server.llm_endpoints import manage
+
+    p = ctx.provider()
+    on_loop: list[bool] = []
+    real = manage._require_admin
+
+    def spy(*a, **k):
+        try:
+            asyncio.get_running_loop()
+            on_loop.append(True)
+        except RuntimeError:
+            on_loop.append(False)
+        return real(*a, **k)
+
+    monkeypatch.setattr(manage, "_require_admin", spy)
+    ctx.fake.script = [httpx.Response(200, json={"data": [{"id": "m"}]})]
+    r = ctx.c.post(
+        f"{API}/workspaces/{ctx.w.ws}/llm-providers/test",
+        json={"provider_id": p["id"]},
+        headers=ctx.w.h("admin"),
+    )
+    assert r.status_code == 200 and r.json()["ok"] is True
+    assert on_loop == [False]
+    assert ctx.fake.requests[0].headers["authorization"] == "Bearer sk-secret"
+
+
+def test_s8_the_stored_key_never_goes_to_a_new_address(ctx: Ctx) -> None:
+    p = ctx.provider()
+    new = "https://other.example.test/v1"
+    r = ctx.c.post(
+        f"{API}/workspaces/{ctx.w.ws}/llm-providers/test",
+        json={"provider_id": p["id"], "base_url": new},
+        headers=ctx.w.h("admin"),
+    )
+    assert r.status_code == 422 and r.json()["code"] == "llm_provider_key_required"
+    assert ctx.fake.requests == []
+    r = ctx.c.patch(
+        f"{API}/llm-providers/{p['id']}", json={"base_url": new}, headers=ctx.w.h("admin")
+    )
+    assert r.status_code == 422 and r.json()["code"] == "llm_provider_key_required"
+    # With the key typed again, or the key cleared, the change goes through.
+    ok_r = ctx.c.patch(
+        f"{API}/llm-providers/{p['id']}",
+        json={"base_url": new, "api_key": "sk-new"},
+        headers=ctx.w.h("admin"),
+    )
+    assert ok_r.status_code == 200 and ok_r.json()["base_url"] == new
+    p2 = ctx.provider("second")
+    r = ctx.c.patch(
+        f"{API}/llm-providers/{p2['id']}",
+        json={"base_url": new, "clear_api_key": True},
+        headers=ctx.w.h("admin"),
+    )
+    assert r.status_code == 200 and r.json()["has_api_key"] is False
+    # Same address: no re-entry needed.
+    r = ctx.c.patch(
+        f"{API}/llm-providers/{p['id']}", json={"base_url": new}, headers=ctx.w.h("admin")
+    )
+    assert r.status_code == 200

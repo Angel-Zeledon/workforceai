@@ -22,9 +22,9 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from pycaret_server.billing.plans import effective_plan
 from pycaret_server.config import get_settings
 from pycaret_server.crypto import decrypt
-from pycaret_server.billing.plans import effective_plan
 from pycaret_server.db import ApiKey, User, Workspace
 from pycaret_server.errors import ApiError
 from pycaret_server.llm_endpoints.models import LlmEndpoint, LlmPrice, LlmProvider, LlmUsage
@@ -245,7 +245,9 @@ def prepare(
         ),
         (f"user:{user.id}", s.llm_ep_max_concurrent_user),
     ]
-    if ip:
+    # Only with a trusted forwarded-for header: otherwise every caller shares the proxy's address
+    # and this cap would throttle the whole server.
+    if ip and s.trust_forwarded_for:
         plan.concurrency_keys.append((f"ip:{ip}", s.llm_ep_max_concurrent_ip))
     if api_key_id:
         plan.concurrency_keys.append((f"key:{api_key_id}", s.llm_ep_max_concurrent_key))

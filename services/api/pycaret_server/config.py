@@ -507,6 +507,8 @@ class Settings(BaseSettings):
     llm_ep_max_concurrent_user: int = Field(2, ge=1)
     llm_ep_max_concurrent_ip: int = Field(4, ge=1)
     llm_ep_max_concurrent_total: int = Field(16, ge=1)
+    # Reads of the usage chart per user per minute (it scans a window of rows).
+    llm_ep_usage_per_minute: int = Field(30, ge=1)
     # Stream time limit of workspaces on the hosted free plan (seconds).
     llm_ep_free_max_stream_seconds: int = Field(180, ge=10, le=3600)
     # Provider answers are untrusted: caps on a non-streaming body, on a whole
