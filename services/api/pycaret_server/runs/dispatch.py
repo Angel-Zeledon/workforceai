@@ -65,6 +65,8 @@ _COMPARE_ONLY_KEYS = frozenset(
         "n_select",
         "queue",
         "model_params",
+        # One entry per trial when recipes are in play (see ``model_selection``).
+        "trial_entries",
         # Per-algorithm tuning rides on the Job payload as ``tuning``.
         "model_tuning",
         "sort",
@@ -201,6 +203,9 @@ def dispatch_run(
     }
     if pipeline_spec is not None:
         snapshot["pipeline_spec_steps"] = list(pipeline_spec.steps_json or [])
+        variants = (pipeline_spec.model_selection_json or {}).get("recipe_variants")
+        if variants:
+            snapshot["recipe_variants"] = list(variants)
 
     # Plan quota (Task 28): refuse before any Run / Trial row exists.
     project = db.get(Project, experiment.project_id)
@@ -269,14 +274,17 @@ def dispatch_run(
         model_ids = model_ids_for_compare(experiment.task, include=include, exclude=exclude)
         off = disabled_models(db, ws_id, experiment.task)
         model_ids = [m for m in model_ids if m not in off]
-        if not model_ids:
+        entries = _trial_entries(plan_params, off)
+        if not model_ids or (entries is not None and not entries):
             raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
                 "bad_request",
                 f"no compare model_ids resolved for task={experiment.task!r}"
                 + (" (the rest are disabled in the Model library)" if off else ""),
             )
-        _spawn_trials(db, r, experiment, model_ids, snapshot, user_id=user_id, kind="compare")
+        _spawn_trials(
+            db, r, experiment, model_ids, snapshot, user_id=user_id, kind="compare", entries=entries
+        )
     elif payload.plan == "create":
         _spawn_trials(
             db, r, experiment, [str(payload.model_id)], snapshot, user_id=user_id, kind="manual"
@@ -340,7 +348,9 @@ def _trial_demand(
             for m in model_ids_for_compare(experiment.task, include=include, exclude=exclude)
             if m not in disabled
         ]
-        requested = len(ids) + (1 if ids and experiment.task in _BASELINE_PARAMS else 0)
+        entries = _trial_entries(plan_params, disabled)
+        n_trials = len(entries) if entries is not None else len(ids)
+        requested = n_trials + (1 if n_trials and experiment.task in _BASELINE_PARAMS else 0)
     elif payload.plan == "create":
         requested = 1
     elif payload.plan == "search":
@@ -360,6 +370,45 @@ def _trial_demand(
     return requested, use_gpu
 
 
+def _trial_entries(
+    plan_params: dict[str, Any], disabled: frozenset[str] | set[str]
+) -> list[dict[str, Any]] | None:
+    """The per-trial entries of a recipe-aware compare (``None``: classic compare)."""
+    entries = plan_params.get("trial_entries")
+    if not entries:
+        return None
+    return [e for e in entries if e.get("id") not in disabled]
+
+
+def _recipe_for_trial(
+    task: str,
+    model_id: str,
+    snapshot: dict[str, Any],
+    recipe: dict[str, Any] | None,
+) -> tuple[list[dict[str, Any]] | None, dict[str, Any] | None]:
+    """``(steps the trial trains with, recipe summary)``; ``(None, None)`` outside Studio."""
+    from pycaret.steps.recipes import resolve_recipe
+
+    steps = snapshot.get("pipeline_spec_steps")
+    if steps is None:
+        return None, None
+    resolved = resolve_recipe(
+        TaskType(task), model_id, list(steps), recipe, snapshot.get("recipe_variants")
+    )
+    return resolved.steps, recipe_summary(resolved)
+
+
+def recipe_summary(resolved: Any) -> dict[str, Any]:
+    """The JSON a trial stores and the API returns for its recipe."""
+    return {
+        "mode": resolved.mode,
+        "variant_id": resolved.variant_id,
+        "name": resolved.name,
+        "steps": resolved.steps,
+        "notes": resolved.notes,
+    }
+
+
 def _spawn_trials(
     db: Session,
     run: Run,
@@ -369,6 +418,7 @@ def _spawn_trials(
     *,
     user_id: str,
     kind: str,
+    entries: list[dict[str, Any]] | None = None,
 ) -> None:
     """Persist one Trial + one ``kind="trial"`` Job per model id."""
     project = db.get(Project, experiment.project_id)
@@ -398,13 +448,17 @@ def _spawn_trials(
     )
     requested_resources = {"gpu": 1} if queue_name == "gpu" else None
 
+    if entries is None:
+        entries = [{"key": m, "id": m, "recipe": None} for m in model_ids]
+    own_by_key = {e["key"]: e for e in entries}
     trials: list[Trial] = []
-    for model_id in model_ids:
+    for entry in entries:
+        model_id = entry["id"]
         t = Trial(
             run_id=run.id,
             experiment_id=experiment.id,
             workspace_id=workspace_id,
-            name=model_id,
+            name=entry["key"],
             model_id=model_id,
             kind=kind,
             status="queued",
@@ -470,8 +524,11 @@ def _spawn_trials(
     # specific model_id this Trial is responsible for.
     jobs: list[Job] = []
     for t in trials:
+        entry = None if t.is_baseline else own_by_key.get(t.name or "")
         if t.is_baseline:
             own_params = _BASELINE_PARAMS.get(experiment.task) or {}
+        elif entry is not None and "params" in entry:
+            own_params = entry["params"] or {}
         else:
             own_params = model_params.get(t.model_id) or {}
         job_payload = {
@@ -484,7 +541,18 @@ def _spawn_trials(
             "trial_kind": kind,
             "is_baseline": bool(t.is_baseline),
         }
-        own_tuning = model_tuning.get(t.model_id)
+        # Each trial trains on its own recipe (the baseline always on the base steps).
+        recipe_ref = None if t.is_baseline or entry is None else entry.get("recipe")
+        steps, summary = _recipe_for_trial(
+            experiment.task, t.model_id, trial_snapshot, recipe_ref if not t.is_baseline else None
+        )
+        if summary is not None:
+            job_payload["pipeline_spec_steps"] = steps
+            job_payload["recipe"] = summary
+        if entry is not None and "tuning" in entry:
+            own_tuning = entry["tuning"]
+        else:
+            own_tuning = model_tuning.get(t.model_id)
         if own_tuning and not getattr(t, "is_baseline", False):
             job_payload["tuning"] = dict(own_tuning)
             job_payload["fixed_params"] = sorted(own_params)

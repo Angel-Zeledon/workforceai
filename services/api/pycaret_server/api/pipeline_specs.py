@@ -9,6 +9,7 @@ Not yet mounted in ``app.py`` (Task 15 wires it into the router list).
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -87,6 +88,7 @@ def _serialize(spec: PipelineSpec, data_source_id: str | None) -> PipelineSpecRe
         version=spec.version,
         steps=list(spec.steps_json or []),
         model_selection=dict(spec.model_selection_json or {}),
+        recipe_variants=list((spec.model_selection_json or {}).get("recipe_variants") or []),
         created_at=spec.created_at,
         created_by=spec.created_by,
     )
@@ -164,6 +166,106 @@ def check_spec_steps(steps: list[dict[str, Any]]) -> None:
         check_step_specs(steps)
     except StepValidationError as e:
         raise _step_error(e) from e
+
+
+MAX_RECIPE_VARIANTS = 12
+_VARIANT_ID = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+VARIANT_NAME_MAX = 64
+
+
+def check_recipe_variants(variants: Any) -> list[dict[str, Any]]:
+    """Validate ``recipe_variants`` (422, coded) and return them canonical.
+
+    Each variant is ``{id, name, steps}``; its steps are checked exactly like
+    a spec's ``steps`` (structure and parameters), with ``variant_id`` added to
+    any step error so the editor can point at the right variant.
+    """
+    from pycaret.steps.base import canonicalize_steps
+
+    if variants is None:
+        return []
+    if not isinstance(variants, list):
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "recipe_variants_must_be_list",
+            "recipe_variants must be a list",
+        )
+    if len(variants) > MAX_RECIPE_VARIANTS:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "recipe_variants_too_many",
+            f"a pipeline can have at most {MAX_RECIPE_VARIANTS} recipe variants",
+            max=MAX_RECIPE_VARIANTS,
+        )
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for i, v in enumerate(variants):
+        vid = v.get("id") if isinstance(v, dict) else None
+        if not isinstance(vid, str) or not _VARIANT_ID.match(vid):
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "recipe_variant_id_invalid",
+                f"recipe_variants[{i}].id must be 1-40 letters, digits, '-' or '_'",
+                i=i,
+            )
+        if vid in seen:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "recipe_variant_id_duplicate",
+                f"recipe variant {vid!r} is listed more than once",
+                variant_id=vid,
+            )
+        seen.add(vid)
+        name = v.get("name")
+        if not isinstance(name, str) or not name.strip() or len(name.strip()) > VARIANT_NAME_MAX:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "recipe_variant_name_invalid",
+                f"recipe variant {vid!r} needs a name of up to {VARIANT_NAME_MAX} characters",
+                variant_id=vid,
+                max=VARIANT_NAME_MAX,
+            )
+        steps = canonicalize_steps(v.get("steps") if isinstance(v.get("steps"), list) else [])
+        if not isinstance(v.get("steps", []), list):
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "recipe_variant_steps_invalid",
+                f"recipe variant {vid!r}: steps must be a list",
+                variant_id=vid,
+            )
+        try:
+            check_step_specs(steps)
+        except StepValidationError as e:
+            err = _step_error(e)
+            err.params = {**err.params, "variant_id": vid}  # type: ignore[attr-defined]
+            raise err from e
+        out.append({"id": vid, "name": name.strip(), "steps": steps})
+    return out
+
+
+def with_variants(
+    selection: dict[str, Any], variants: list[dict[str, Any]] | None
+) -> dict[str, Any]:
+    """``selection`` carrying ``variants`` (``None`` leaves it as it is; ``[]`` removes them)."""
+    out = dict(selection or {})
+    if variants is not None:
+        if variants:
+            out["recipe_variants"] = variants
+        else:
+            out.pop("recipe_variants", None)
+    return out
+
+
+def checked_selection(
+    selection: dict[str, Any], recipe_variants: list[dict[str, Any]] | None
+) -> dict[str, Any]:
+    """``selection`` with its (validated) recipe variants; explicit ones win."""
+    incoming = (
+        recipe_variants if recipe_variants is not None else (selection or {}).get("recipe_variants")
+    )
+    if incoming is None:
+        return dict(selection or {})
+    return with_variants(selection, check_recipe_variants(incoming))
 
 
 def check_steps_on_kinds(
@@ -420,6 +522,7 @@ def create_spec_family(
             task=task,
             value=[t.value for t in TaskType],
         ) from e
+    model_selection = checked_selection(model_selection, None)
     validate_model_selection(task, model_selection)
     check_validation_columns(
         task,
@@ -512,10 +615,11 @@ def create_pipeline_spec(
             value=[t.value for t in TaskType],
         ) from e
     check_spec_steps(list(payload.steps))
-    validate_model_selection(payload.task, payload.model_selection)
+    selection = checked_selection(payload.model_selection, payload.recipe_variants)
+    validate_model_selection(payload.task, selection)
     check_validation_columns(
         payload.task,
-        payload.model_selection,
+        selection,
         target=payload.target_column,
         steps=list(payload.steps),
         columns=_dataset_column_names(db, payload.dataset_id, project.workspace_id),
@@ -536,7 +640,7 @@ def create_pipeline_spec(
             payload.target_column,
             date_column=_save_date_column(
                 db,
-                payload.model_selection,
+                selection,
                 payload.dataset_id,
                 project.workspace_id,
                 payload.target_column,
@@ -584,7 +688,7 @@ def create_pipeline_spec(
         family_id=str(uuid.uuid4()),
         version=1,
         steps_json=list(payload.steps),
-        model_selection_json=dict(payload.model_selection),
+        model_selection_json=dict(selection),
         created_by=user.id,
     )
     db.add(spec)
@@ -681,13 +785,20 @@ def update_pipeline_spec(
 
     if payload.steps is not None:
         check_spec_steps(list(payload.steps))
-    if payload.model_selection is not None:
-        validate_model_selection(exp.task, payload.model_selection)
+    selection_in = payload.model_selection
+    if payload.recipe_variants is not None or selection_in is not None:
+        # An explicit list replaces the variants; a new selection without any
+        # keeps the saved ones.
+        base = dict(
+            selection_in if selection_in is not None else current.model_selection_json or {}
+        )
+        if payload.recipe_variants is None and "recipe_variants" not in base:
+            base = with_variants(base, (current.model_selection_json or {}).get("recipe_variants"))
+        selection_in = checked_selection(base, payload.recipe_variants)
+        validate_model_selection(exp.task, selection_in)
     check_validation_columns(
         exp.task,
-        payload.model_selection
-        if payload.model_selection is not None
-        else current.model_selection_json,
+        selection_in if selection_in is not None else current.model_selection_json,
         target=exp.target,
         steps=list(payload.steps if payload.steps is not None else current.steps_json or []),
         columns=_dataset_column_names(db, current.dataset_id, proj.workspace_id),
@@ -702,16 +813,14 @@ def update_pipeline_spec(
             target=exp.target,
         )
     if exp.task == TaskType.TIME_SERIES.value and (
-        payload.steps is not None or payload.model_selection is not None
+        payload.steps is not None or selection_in is not None
     ):
         check_time_series_steps(
             list(payload.steps if payload.steps is not None else current.steps_json or []),
             exp.target,
             date_column=_save_date_column(
                 db,
-                payload.model_selection
-                if payload.model_selection is not None
-                else current.model_selection_json,
+                selection_in if selection_in is not None else current.model_selection_json,
                 current.dataset_id,
                 proj.workspace_id,
                 exp.target,
@@ -747,8 +856,8 @@ def update_pipeline_spec(
         version=(latest_version or current.version) + 1,
         steps_json=payload.steps if payload.steps is not None else list(current.steps_json or []),
         model_selection_json=(
-            payload.model_selection
-            if payload.model_selection is not None
+            dict(selection_in)
+            if selection_in is not None
             else dict(current.model_selection_json or {})
         ),
         created_by=user.id,
@@ -820,7 +929,45 @@ def validate_pipeline_spec(
                 )
             ],
         )
+    variant_errors = _variant_validation_errors(
+        payload.recipe_variants
+        if payload.recipe_variants is not None
+        else (spec.model_selection_json or {}).get("recipe_variants"),
+        columns,
+        dtypes,
+        exp.task,
+    )
+    if variant_errors:
+        return PipelineSpecValidateResponse(
+            valid=False, errors=variant_errors, remaining_columns=remaining
+        )
     return PipelineSpecValidateResponse(valid=True, remaining_columns=remaining)
+
+
+def _variant_validation_errors(
+    variants: Any, columns: list[str], dtypes: dict[str, str], task: str
+) -> list[PipelineSpecValidationError]:
+    """Each recipe variant's steps checked against the data like the spec's own.
+
+    A malformed variant list is a 422 (``check_recipe_variants``); a step that
+    does not fit the columns is reported with the variant's id.
+    """
+    errors: list[PipelineSpecValidationError] = []
+    for variant in check_recipe_variants(variants):
+        try:
+            simulate_schema(variant["steps"], list(columns), column_dtypes=dtypes)
+        except StepValidationError as e:
+            coded = _step_error(e)
+            errors.append(
+                PipelineSpecValidationError(
+                    step_id=e.step_id,
+                    message=e.message,
+                    code=coded.code,
+                    params=coded.params,
+                    variant_id=variant["id"],
+                )
+            )
+    return errors
 
 
 # Rows the preview fits on: enough for imputers / encoders to see realistic
@@ -889,6 +1036,41 @@ def preview_pipeline_step(
 
     spec, exp, proj = require_spec_role(db, user, spec_id, "viewer", include_deleted=True)
     steps = [s for s in payload.steps if isinstance(s, dict)]
+    recipe_notes: list[dict[str, Any]] = []
+    if payload.recipe is not None:
+        # Preview what one model would train with: the candidate is looked up
+        # in the steps of its recipe (a variant's own list, or the base steps
+        # adapted for the algorithm).
+        from pycaret.steps.recipes import RecipeError, is_auto_step, resolve_recipe
+
+        variants = check_recipe_variants(
+            payload.recipe_variants
+            if payload.recipe_variants is not None
+            else (spec.model_selection_json or {}).get("recipe_variants")
+        )
+        try:
+            resolved = resolve_recipe(
+                TaskType(exp.task), payload.model_id or "", steps, payload.recipe, variants
+            )
+        except RecipeError as e:
+            model = payload.model_id or ""
+            if e.code == "recipe_variant_not_found":
+                raise ApiError(
+                    status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    "recipe_variant_not_found",
+                    e.message,
+                    model_id=model,
+                    variant_id=e.params.get("variant_id", ""),
+                ) from e
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "recipe_mode_invalid",
+                e.message,
+                model_id=model,
+                modes=["base", "auto", "custom"],
+            ) from e
+        steps = [s for s in resolved.steps if not is_auto_step(s)]
+        recipe_notes = list(resolved.notes)
     index = next((i for i, s in enumerate(steps) if str(s.get("id")) == payload.step_id), None)
     if index is None:
         raise ApiError(
@@ -985,6 +1167,7 @@ def preview_pipeline_step(
         before=_preview_sample(before, step_cols, payload.rows),
         after=_preview_sample(after, [c for c in step_cols if c in out_cols] + added, payload.rows),
         sample_rows=len(frame),
+        recipe_notes=recipe_notes,
     )
 
 
@@ -1036,7 +1219,7 @@ def execute_pipeline_spec(
             ),
         )
         _check_time_series_data(db, spec, experiment, payload, setup_overrides)
-    plan, model_id, plan_params = run_plan_from_selection(model_selection)
+    plan, model_id, plan_params = run_plan_from_selection(model_selection, experiment.task)
     run_payload = RunCreate(
         plan=plan,
         model_id=model_id,

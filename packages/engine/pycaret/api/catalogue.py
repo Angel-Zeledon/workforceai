@@ -52,13 +52,13 @@ from typing import TYPE_CHECKING, Any
 
 from pycaret.api.cards import MetricCard, ModelCard, ParameterCard, ParameterKind
 from pycaret.api.param_knowledge import effect_for, is_specific_effect
-from pycaret.api.traits import algorithm_traits
 from pycaret.api.param_ranges import (
     docstring_valid_range,
     option_sort_key,
     sklearn_options,
     sklearn_valid_range,
 )
+from pycaret.api.traits import algorithm_traits
 from pycaret.core.tasks import TaskType
 
 if TYPE_CHECKING:

@@ -474,7 +474,7 @@ def _dispatch(
         raise ValueError("the pipeline's experiment no longer exists")
     selection = dict(spec.model_selection_json or {})
     validate_model_selection(experiment.task, selection)
-    plan, model_id, plan_params = run_plan_from_selection(selection)
+    plan, model_id, plan_params = run_plan_from_selection(selection, experiment.task)
     body = RunCreate(
         plan=plan,
         model_id=model_id,

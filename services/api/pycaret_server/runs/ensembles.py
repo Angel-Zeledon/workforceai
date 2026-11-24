@@ -589,6 +589,40 @@ def _check_soft_voting(pipelines: list[Any], names: list[str]) -> None:
         )
 
 
+def ensemble_recipe(members: list[Trial]) -> dict[str, Any]:
+    """An ensemble's recipe: every member keeps its own (raw rows go to each).
+
+    Members that share one recipe report it; otherwise ``mode`` is ``"members"``.
+    ``members`` always lists each member's trial id, name and recipe.
+    """
+    listed = [
+        {
+            "trial_id": m.id,
+            "name": m.name or m.model_id,
+            "recipe": (m.params or {}).get("_recipe"),
+        }
+        for m in members
+    ]
+    recipes = [m["recipe"] for m in listed]
+    first = recipes[0] if recipes else None
+    if isinstance(first, dict) and all(
+        isinstance(r, dict)
+        and (r.get("mode"), r.get("variant_id"), r.get("steps"))
+        == (first.get("mode"), first.get("variant_id"), first.get("steps"))
+        for r in recipes
+    ):
+        shared = {k: v for k, v in first.items() if k != "applied"}
+        return {**shared, "members": listed}
+    return {
+        "mode": "members",
+        "variant_id": None,
+        "name": "Each member keeps its own recipe",
+        "steps": [],
+        "notes": [],
+        "members": listed,
+    }
+
+
 def execute_ensemble_job(job_id: str) -> None:
     """Fit one ensemble trial. Shared by the in-process executor and the worker.
 
@@ -686,7 +720,11 @@ def execute_ensemble_job(job_id: str) -> None:
                     "stored_path": uri,
                     "sha256": hashlib.sha256(blob).hexdigest(),
                     "size_bytes": len(blob),
-                    "params": {**dict(trial.params or {}), **_extract_params(pipeline)},
+                    "params": {
+                        **dict(trial.params or {}),
+                        **_extract_params(pipeline),
+                        "_recipe": ensemble_recipe(members),  # type: ignore[arg-type]
+                    },
                     "status": "succeeded",
                     "error": None,
                     "finished_at": finished,

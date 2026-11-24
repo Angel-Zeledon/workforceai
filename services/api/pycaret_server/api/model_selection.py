@@ -360,6 +360,68 @@ def min_rows_for_forecast(setup: dict[str, Any]) -> int:
     return (int(setup["fold"]) + 1) * int(setup["fh"]) + 1
 
 
+RECIPE_MODES = ("base", "auto", "custom")
+
+
+def recipe_tag(task: str, recipe: Any) -> str:
+    """Short identity of an entry's recipe: ``""`` (base), ``"auto"`` or the variant id.
+
+    Forecasting always trains on the base steps, so it has no tag.
+    """
+    if task == TaskType.TIME_SERIES.value or not isinstance(recipe, dict):
+        return ""
+    mode = recipe.get("mode", "base")
+    if mode == "auto":
+        return "auto"
+    if mode == "custom":
+        return str(recipe.get("variant_id") or "")
+    return ""
+
+
+def trial_key(task: str, model_id: str, recipe: Any) -> str:
+    """Name of the trial an entry becomes: the model id, plus ``@<recipe tag>``."""
+    tag = recipe_tag(task, recipe)
+    return f"{model_id}@{tag}" if tag else model_id
+
+
+def _recipe_ref(task: str, recipe: Any) -> dict[str, Any]:
+    """The ``{mode, variant_id?}`` an entry carries (forecasting: always base)."""
+    tag = recipe_tag(task, recipe)
+    if not tag:
+        return {"mode": "base"}
+    if tag == "auto":
+        return {"mode": "auto"}
+    return {"mode": "custom", "variant_id": tag}
+
+
+def _check_recipe(task: str, model_id: str, recipe: Any, variant_ids: set[Any]) -> str:
+    """Raise 422 for a malformed ``recipe`` of one entry; returns its tag."""
+    if recipe is None:
+        return ""
+    if not isinstance(recipe, dict):
+        raise _unprocessable(
+            "recipe_must_be_object",
+            f"model {model_id!r}: recipe must be an object",
+            model_id=model_id,
+        )
+    mode = recipe.get("mode", "base")
+    if mode not in RECIPE_MODES:
+        raise _unprocessable(
+            "recipe_mode_invalid",
+            f"model {model_id!r}: recipe mode must be one of {list(RECIPE_MODES)}",
+            model_id=model_id,
+            modes=list(RECIPE_MODES),
+        )
+    if mode == "custom" and recipe.get("variant_id") not in variant_ids:
+        raise _unprocessable(
+            "recipe_variant_not_found",
+            f"model {model_id!r}: recipe variant {recipe.get('variant_id')!r} does not exist",
+            model_id=model_id,
+            variant_id=str(recipe.get("variant_id")),
+        )
+    return recipe_tag(task, recipe)
+
+
 def validate_model_selection(task: str, selection: dict[str, Any] | None) -> None:
     """Validate a model selection's ``models`` list and its ``forecast`` /
     ``validation`` blocks (422 on error)."""
@@ -379,6 +441,9 @@ def validate_model_selection(task: str, selection: dict[str, Any] | None) -> Non
     except ValueError:
         return  # the caller reports invalid tasks itself
     seen: set[str] = set()
+    variant_ids = {
+        v.get("id") for v in (selection or {}).get("recipe_variants") or [] if isinstance(v, dict)
+    }
     for i, entry in enumerate(models):
         if not isinstance(entry, dict):
             raise _unprocessable(
@@ -393,13 +458,15 @@ def validate_model_selection(task: str, selection: dict[str, Any] | None) -> Non
                 f"model_selection.models[{i}].id must be a non-empty string",
                 i=i,
             )
-        if model_id in seen:
+        recipe_tag = _check_recipe(task, model_id, entry.get("recipe"), variant_ids)
+        identity = f"{model_id}@{recipe_tag}" if recipe_tag else model_id
+        if identity in seen:
             raise _unprocessable(
                 "model_model_id_is_listed_more_than",
                 f"model {model_id!r} is listed more than once",
                 model_id=model_id,
             )
-        seen.add(model_id)
+        seen.add(identity)
         mode = entry.get("mode", "auto")
         if mode not in _MODES:
             raise _unprocessable(
@@ -444,6 +511,7 @@ def validate_model_selection(task: str, selection: dict[str, Any] | None) -> Non
 
 def run_plan_from_selection(
     selection: dict[str, Any],
+    task: str | None = None,
 ) -> tuple[str, str | None, dict[str, Any]]:
     """Map a model selection to ``(plan, model_id, plan_params)`` for ``RunCreate``.
 
@@ -451,16 +519,47 @@ def run_plan_from_selection(
     those ids, in order, with ``model_params`` carrying only manual entries.
     The ``forecast`` and ``validation`` blocks never reach plan params (see
     ``forecast_setup_params`` / ``validation_setup_params``).
+
+    When any entry names a recipe other than ``base``, ``trial_entries`` lists
+    one item per trial (``key``, ``id``, ``recipe``, ``params``, ``tuning``): the
+    same algorithm may then appear twice. ``include`` still lists each
+    algorithm once; manual params and tuning ride on the entries instead of
+    ``model_params`` / ``model_tuning``.
     """
     models = selection.get("models")
     if models:
         # Legacy include/exclude keys must not override the authoritative ids
         # (dispatch prefers ``include_models``).
-        drop = ("mode", "model_id", "models", "include", "include_models", "forecast", "validation")
+        drop = (
+            "mode",
+            "model_id",
+            "models",
+            "include",
+            "include_models",
+            "forecast",
+            "validation",
+            "recipe_variants",
+        )
         plan_params = {k: v for k, v in selection.items() if k not in drop}
         plan_params.pop("exclude", None)
         plan_params.pop("exclude_models", None)
-        plan_params["include"] = [m["id"] for m in models]
+        plan_params["include"] = list(dict.fromkeys(m["id"] for m in models))
+        if any(recipe_tag(task or "", m.get("recipe")) for m in models):
+            plan_params["trial_entries"] = [
+                {
+                    "key": trial_key(task or "", m["id"], m.get("recipe")),
+                    "id": m["id"],
+                    "recipe": _recipe_ref(task or "", m.get("recipe")),
+                    "params": dict(m.get("params") or {}) if m.get("mode") == "manual" else {},
+                    "tuning": (
+                        normalise_tuning(m["tuning"])
+                        if (m.get("tuning") or {}).get("method", "none") != "none"
+                        else None
+                    ),
+                }
+                for m in models
+            ]
+            return "compare", None, plan_params
         model_params = {
             m["id"]: dict(m.get("params") or {}) for m in models if m.get("mode") == "manual"
         }
@@ -478,6 +577,6 @@ def run_plan_from_selection(
     plan_params = {
         k: v
         for k, v in selection.items()
-        if k not in ("mode", "model_id", "forecast", "validation")
+        if k not in ("mode", "model_id", "forecast", "validation", "recipe_variants")
     }
     return ("compare" if mode == "compare" else "create"), selection.get("model_id"), plan_params

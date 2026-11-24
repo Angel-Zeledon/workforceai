@@ -309,7 +309,9 @@ def resolve_recipe(
 # ----------------------------------------------------------- what was applied
 
 
-def describe_fitted(pipeline: Any, steps: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+def describe_fitted(
+    pipeline: Any, steps: list[dict[str, Any]] | None = None
+) -> list[dict[str, Any]]:
     """Every transformation of a fitted compiled recipe, in order."""
     from pycaret.steps.auto_impute import INPUT_STEP_NAME
     from pycaret.steps.compiler import AUTO_PREP_STEP
@@ -331,9 +333,7 @@ def describe_fitted(pipeline: Any, steps: list[dict[str, Any]] | None = None) ->
             for tname, _t, tcols in getattr(stage, "transformers_", []):
                 if tname == name and isinstance(tcols, list):
                     cols = [str(c) for c in tcols]
-            out.append(
-                {"kind": "step", "step_id": name, "type": str(types[name]), "columns": cols}
-            )
+            out.append({"kind": "step", "step_id": name, "type": str(types[name]), "columns": cols})
     return out
 
 
@@ -363,8 +363,9 @@ def _output_sources(
 
 def feature_sources(pipeline: Any, input_columns: list[str]) -> dict[str, list[str]]:
     """For each column the model sees, the original columns it came from."""
-    from pycaret.steps.autoprep import AutoFeaturePrep
     from sklearn.compose import ColumnTransformer
+
+    from pycaret.steps.autoprep import AutoFeaturePrep
 
     sources: dict[str, list[str]] = {str(c): [str(c)] for c in input_columns}
     for _name, stage in pipeline.steps:
