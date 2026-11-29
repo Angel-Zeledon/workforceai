@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Select } from '@/components/ui/Select';
 import { chartKindsFor } from './chartKinds';
-import { TrialChart, useKindTitle } from './TrialChart';
+import { TrialChart } from './TrialChart';
+import { useKindTitle } from './useKindTitle';
 
 export function TrialQuickCharts({
   runId,

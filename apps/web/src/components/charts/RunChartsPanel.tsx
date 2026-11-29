@@ -16,7 +16,8 @@ import { metricSlug } from '@/pages/runResults.helpers';
 import type { RunResultsData } from '@/pages/useRunResults';
 import { chartKindsFor, resolveChartKind } from './chartKinds';
 import { ModelChartCard } from './ModelChartCard';
-import { TrialChart, useKindTitle } from './TrialChart';
+import { TrialChart } from './TrialChart';
+import { useKindTitle } from './useKindTitle';
 
 export function RunChartsPanel({ data }: { data: RunResultsData }) {
   const { t } = useTranslation('runs');

@@ -10,21 +10,9 @@ import { errorMessage } from '@/api/client';
 import { runsApi } from '@/api/endpoints';
 import type { PlotEnvelope } from '@/api/types';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
-import { plotTitleKey } from '@/pages/plotTitles';
 import { queueChartRequest } from './chartQueue';
-
-export function trialChartKey(runId: string, trialId: string, kind: string) {
-  // Same key as the model page's own chart, so a chart is fetched once.
-  return ['runs', runId, 'trials', trialId, 'plots', kind] as const;
-}
-
-export function useKindTitle() {
-  const { t } = useTranslation('runs');
-  return (kind: string) => {
-    const key = plotTitleKey(kind);
-    return key ? t(key) : kind;
-  };
-}
+import { trialChartKey } from './chartKeys';
+import { useKindTitle } from './useKindTitle';
 
 export function TrialChart({
   runId,

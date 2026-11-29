@@ -7,6 +7,7 @@ vi.mock('@/api/endpoints', () => ({ runsApi: { trialPlot: vi.fn() } }));
 vi.mock('react-plotly.js', () => ({ default: () => null }));
 
 import { runsApi } from '@/api/endpoints';
+
 import { RunChartsPanel } from './RunChartsPanel';
 
 const t = (id: string, over: Record<string, unknown> = {}) => ({
@@ -42,6 +43,14 @@ function panel(task: string, trials: unknown[]) {
 
 describe('RunChartsPanel', () => {
   beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
     vi.mocked(runsApi.trialPlot).mockReset();
   });
 
