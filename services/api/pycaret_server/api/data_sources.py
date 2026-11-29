@@ -423,32 +423,70 @@ async def _register_normalized(
     with _staging_dir() as staging:
         received = staging / f"{file_id}.upload"
         _sha, total = await _stream_upload_to_disk(file, received)
-        check_dataset_upload(db, workspace_id, total)
-        target = staging / f"{file_id}.csv"
-        cap = get_settings().upload_max_decompressed_bytes
-        try:
-            extra = await run_in_threadpool(convert, received, target, cap)
-            columns, rows = await run_in_threadpool(_csv_summary, target)
-            check_upload_rows(rows)
-        except NormalizeError as exc:
-            raise _normalize_error(exc) from exc
-        except ApiError:
-            raise
-        except DecompressedTooLarge as exc:
-            raise _table_too_large(exc) from exc
-        except Exception as exc:  # noqa: BLE001
-            raise ApiError(
-                status.HTTP_422_UNPROCESSABLE_ENTITY,
-                "file_unreadable",
-                f"could not read the {source_format} file: {exc}",
-                exc=exc,
-            ) from exc
-        csv_sha = hashlib.sha256(target.read_bytes()).hexdigest()
-        csv_size = target.stat().st_size
-        # What is stored and trained on is the CSV, not the compressed upload.
-        check_dataset_upload(db, workspace_id, csv_size)
-        check_dataset_shape(db, workspace_id, rows=rows, columns=len(columns))
-        uri = _store_upload(upload_key(workspace_id, file_id, ".csv"), target)
+        return await register_received(
+            workspace_id=workspace_id,
+            user=user,
+            db=db,
+            staging=staging,
+            received=received,
+            total=total,
+            file_id=file_id,
+            name=name,
+            description=description,
+            source_format=source_format,
+            source_filename=file.filename,
+            convert=convert,
+        )
+
+
+async def register_received(
+    *,
+    workspace_id: str,
+    user: Any,
+    db: Session,
+    staging: Path,
+    received: Path,
+    total: int,
+    file_id: str,
+    name: str,
+    description: str | None,
+    source_format: str,
+    source_filename: str | None,
+    convert: Any,
+    extra_config: dict[str, Any] | None = None,
+) -> dict:
+    """Convert a staged file to CSV, run every limit and register the data source.
+
+    Shared by the upload routes and the data-import routes (URL, gallery,
+    synthetic). ``name`` is already validated; the caller has checked the
+    writer role and the dataset count.
+    """
+    check_dataset_upload(db, workspace_id, total)
+    target = staging / f"{file_id}.csv"
+    cap = get_settings().upload_max_decompressed_bytes
+    try:
+        extra = await run_in_threadpool(convert, received, target, cap)
+        columns, rows = await run_in_threadpool(_csv_summary, target)
+        check_upload_rows(rows)
+    except NormalizeError as exc:
+        raise _normalize_error(exc) from exc
+    except ApiError:
+        raise
+    except DecompressedTooLarge as exc:
+        raise _table_too_large(exc) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "file_unreadable",
+            f"could not read the {source_format} file: {exc}",
+            exc=exc,
+        ) from exc
+    csv_sha = hashlib.sha256(target.read_bytes()).hexdigest()
+    csv_size = target.stat().st_size
+    # What is stored and trained on is the CSV, not the compressed upload.
+    check_dataset_upload(db, workspace_id, csv_size)
+    check_dataset_shape(db, workspace_id, rows=rows, columns=len(columns))
+    uri = _store_upload(upload_key(workspace_id, file_id, ".csv"), target)
 
     ds = DataSource(
         workspace_id=workspace_id,
@@ -462,10 +500,11 @@ async def _register_normalized(
             "rows": rows,
             "columns": columns,
             "source_format": source_format,
-            "source_filename": file.filename,
+            "source_filename": source_filename,
             "source_size_bytes": total,
             "uploaded_at": datetime.now(UTC).isoformat(),
             **extra,
+            **(extra_config or {}),
         },
         created_by=user.id,
     )
@@ -473,6 +512,48 @@ async def _register_normalized(
     db.commit()
     db.refresh(ds)
     return _serialise(ds)
+
+
+def excel_converter(sheet_name: str | None) -> Any:
+    """``convert`` callable for :func:`register_received` (Excel workbook)."""
+
+    def convert(received: Path, target: Path, cap: int) -> dict[str, Any]:
+        check_excel_container(received)
+        check_decompressed(zip_uncompressed_size(received), cap)
+        sheets, sheet, _rows = excel_to_csv(received, target, sheet_name)
+        return {"sheet_name": sheet, "sheet_names": [s.name for s in sheets]}
+
+    return convert
+
+
+def parquet_convert(received: Path, target: Path, cap: int) -> dict[str, Any]:
+    """``convert`` callable for :func:`register_received` (Parquet)."""
+    try:
+        info = parquet_info(received)
+    except Exception as exc:  # noqa: BLE001
+        raise NormalizeError(
+            "parquet_unreadable", "the file is not a readable Parquet file"
+        ) from exc
+    check_decompressed(info.uncompressed_bytes, cap)
+    check_upload_rows(info.rows)
+    check_table_shape(info.rows, len(info.columns))
+    parquet_to_csv(received, target)
+    return {}
+
+
+def json_convert(received: Path, target: Path, cap: int) -> dict[str, Any]:  # noqa: ARG001
+    """``convert`` callable for :func:`register_received` (JSON / JSON Lines)."""
+    json_to_csv(received, target)
+    return {}
+
+
+def csv_convert(received: Path, target: Path, cap: int) -> dict[str, Any]:  # noqa: ARG001
+    """``convert`` callable for :func:`register_received` (CSV / TSV text)."""
+    import shutil
+
+    shutil.copyfile(received, target)
+    canonicalise_file(target)
+    return {}
 
 
 @router.post("/workspaces/{workspace_id}/data-sources/inspect-excel")
@@ -533,11 +614,7 @@ async def upload_excel(
     password-protected, corrupt and empty workbooks are a coded 422.
     """
 
-    def convert(received: Path, target: Path, cap: int) -> dict[str, Any]:
-        check_excel_container(received)
-        check_decompressed(zip_uncompressed_size(received), cap)
-        sheets, sheet, _rows = excel_to_csv(received, target, sheet_name)
-        return {"sheet_name": sheet, "sheet_names": [s.name for s in sheets]}
+    convert = excel_converter(sheet_name)
 
     return await _register_normalized(
         workspace_id=workspace_id,
@@ -565,18 +642,7 @@ async def upload_parquet(
 ) -> dict:
     """Upload a ``.parquet`` file; it is converted to a ``csv_upload``."""
 
-    def convert(received: Path, target: Path, cap: int) -> dict[str, Any]:
-        try:
-            info = parquet_info(received)
-        except Exception as exc:  # noqa: BLE001
-            raise NormalizeError(
-                "parquet_unreadable", "the file is not a readable Parquet file"
-            ) from exc
-        check_decompressed(info.uncompressed_bytes, cap)
-        check_upload_rows(info.rows)
-        check_table_shape(info.rows, len(info.columns))
-        parquet_to_csv(received, target)
-        return {}
+    convert = parquet_convert
 
     return await _register_normalized(
         workspace_id=workspace_id,
@@ -604,9 +670,7 @@ async def upload_json(
 ) -> dict:
     """Upload ``.json`` (array of records) or ``.jsonl``; converted to a ``csv_upload``."""
 
-    def convert(received: Path, target: Path, cap: int) -> dict[str, Any]:  # noqa: ARG001
-        json_to_csv(received, target)
-        return {}
+    convert = json_convert
 
     return await _register_normalized(
         workspace_id=workspace_id,

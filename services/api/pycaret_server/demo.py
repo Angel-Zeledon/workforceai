@@ -153,6 +153,7 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/workspaces/{workspace_id}/connections/{connection_id}/test"): _CONNECT,
     ("POST", "/workspaces/{workspace_id}/data-sources"): _CONNECT,
     ("POST", "/workspaces/{workspace_id}/data-sources/from-connection"): _CONNECT,
+    ("POST", "/workspaces/{workspace_id}/data-sources/from-url"): _CONNECT,
     ("POST", "/workspaces/{workspace_id}/secrets"): _CONNECT,
     ("POST", "/workspaces/{workspace_id}/git-repositories"): _CONNECT,
     ("PATCH", "/workspaces/{workspace_id}/git-repositories/{repo_id}"): _CONNECT,

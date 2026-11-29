@@ -1,0 +1,401 @@
+{
+  "note": "Source and licence of every sample dataset. Only public-domain, CC0-1.0 and BSD-3-Clause entries are allowed (tests enforce it).",
+  "datasets": [
+    {
+      "id": "churn_sim",
+      "task": "classification",
+      "target": "churned",
+      "title": {
+        "en": "Customer churn (simulated)",
+        "es": "Abandono de clientes (simulado)"
+      },
+      "description": {
+        "en": "Which customers will leave? Tenure, plan, charges, support tickets and contract type.",
+        "es": "Quién se va a ir. Antigüedad, plan, cargos, tickets de soporte y tipo de contrato."
+      },
+      "rows": 1500,
+      "columns": 6,
+      "origin": "generated",
+      "source": "Generated in this product (numpy / scikit-learn generators, fixed seed)",
+      "licence": "CC0-1.0"
+    },
+    {
+      "id": "loan_default_sim",
+      "task": "classification",
+      "target": "defaulted",
+      "title": {
+        "en": "Loan default (simulated)",
+        "es": "Impago de préstamos (simulado)"
+      },
+      "description": {
+        "en": "Will a loan be repaid? Income, amount, credit score and purpose.",
+        "es": "Se pagará el préstamo. Ingresos, monto, puntaje de crédito y propósito."
+      },
+      "rows": 2000,
+      "columns": 6,
+      "origin": "generated",
+      "source": "Generated in this product (numpy / scikit-learn generators, fixed seed)",
+      "licence": "CC0-1.0"
+    },
+    {
+      "id": "two_moons",
+      "task": "classification",
+      "target": "label",
+      "title": {
+        "en": "Two moons",
+        "es": "Dos lunas"
+      },
+      "description": {
+        "en": "Two interleaved half circles: a classic toy problem where straight lines fail.",
+        "es": "Dos medias lunas entrelazadas: un problema clásico donde las rectas no sirven."
+      },
+      "rows": 1000,
+      "columns": 3,
+      "origin": "scikit-learn",
+      "source": "scikit-learn make_moons generator (BSD-3-Clause), fixed seed",
+      "licence": "BSD-3-Clause"
+    },
+    {
+      "id": "anes96",
+      "task": "classification",
+      "target": "vote",
+      "title": {
+        "en": "US election survey 1996",
+        "es": "Encuesta electoral EE. UU. 1996"
+      },
+      "description": {
+        "en": "Whom did people vote for? Age, education, income and political leaning (survey).",
+        "es": "A quién votó la gente. Edad, educación, ingresos e inclinación política (encuesta)."
+      },
+      "rows": 944,
+      "columns": 10,
+      "origin": "statsmodels",
+      "source": "statsmodels built-in dataset: American National Election Studies 1996",
+      "licence": "public-domain"
+    },
+    {
+      "id": "house_prices_sim",
+      "task": "regression",
+      "target": "price",
+      "title": {
+        "en": "House prices (simulated)",
+        "es": "Precios de casas (simulado)"
+      },
+      "description": {
+        "en": "Predict a sale price from area, rooms, age and district.",
+        "es": "Predice el precio de venta según superficie, ambientes, antigüedad y barrio."
+      },
+      "rows": 1500,
+      "columns": 5,
+      "origin": "generated",
+      "source": "Generated in this product (numpy / scikit-learn generators, fixed seed)",
+      "licence": "CC0-1.0"
+    },
+    {
+      "id": "friedman1",
+      "task": "regression",
+      "target": "y",
+      "title": {
+        "en": "Friedman #1 benchmark",
+        "es": "Benchmark Friedman #1"
+      },
+      "description": {
+        "en": "A standard non-linear regression benchmark with 8 inputs, 5 of which matter.",
+        "es": "Un benchmark no lineal estándar con 8 entradas, de las cuales 5 importan."
+      },
+      "rows": 800,
+      "columns": 9,
+      "origin": "scikit-learn",
+      "source": "scikit-learn make_friedman1 generator (BSD-3-Clause), fixed seed",
+      "licence": "BSD-3-Clause"
+    },
+    {
+      "id": "longley",
+      "task": "regression",
+      "target": "employment",
+      "title": {
+        "en": "Longley economic data",
+        "es": "Datos económicos de Longley"
+      },
+      "description": {
+        "en": "US employment against GNP, population and other yearly indicators (1947-1962). Very small and highly correlated.",
+        "es": "Empleo en EE. UU. frente a PIB, población y otros indicadores anuales (1947-1962). Muy pequeño y muy correlacionado."
+      },
+      "rows": 16,
+      "columns": 7,
+      "origin": "statsmodels",
+      "source": "statsmodels built-in dataset: Longley 1967, US Bureau of Labor Statistics",
+      "licence": "public-domain"
+    },
+    {
+      "id": "engel",
+      "task": "regression",
+      "target": "foodexp",
+      "title": {
+        "en": "Engel food expenditure",
+        "es": "Gasto en comida de Engel"
+      },
+      "description": {
+        "en": "Household food spending against income (Belgian working-class households, 1857).",
+        "es": "Gasto en comida de los hogares según ingresos (hogares obreros belgas, 1857)."
+      },
+      "rows": 235,
+      "columns": 2,
+      "origin": "statsmodels",
+      "source": "statsmodels built-in dataset: Engel 1857 via Koenker and Bassett",
+      "licence": "public-domain"
+    },
+    {
+      "id": "stackloss",
+      "task": "regression",
+      "target": "stack_loss",
+      "title": {
+        "en": "Stack loss (plant)",
+        "es": "Pérdida en chimenea (planta)"
+      },
+      "description": {
+        "en": "Ammonia lost in a nitric-acid plant against air flow, water temperature and acid concentration.",
+        "es": "Amoníaco perdido en una planta de ácido nítrico según flujo de aire, temperatura del agua y concentración."
+      },
+      "rows": 21,
+      "columns": 4,
+      "origin": "statsmodels",
+      "source": "statsmodels built-in dataset: Brownlee 1965",
+      "licence": "public-domain"
+    },
+    {
+      "id": "statecrime",
+      "task": "regression",
+      "target": "murder",
+      "title": {
+        "en": "US state crime rates",
+        "es": "Criminalidad por estado (EE. UU.)"
+      },
+      "description": {
+        "en": "Murder rate by US state with poverty, education, urbanisation and single-parent share.",
+        "es": "Tasa de homicidios por estado con pobreza, educación, urbanización y hogares monoparentales."
+      },
+      "rows": 51,
+      "columns": 8,
+      "origin": "statsmodels",
+      "source": "statsmodels built-in dataset: FBI Uniform Crime Reports and US Census Bureau (US government data)",
+      "licence": "public-domain"
+    },
+    {
+      "id": "grunfeld",
+      "task": "regression",
+      "target": "invest",
+      "title": {
+        "en": "Firm investment (Grunfeld)",
+        "es": "Inversión de empresas (Grunfeld)"
+      },
+      "description": {
+        "en": "Yearly investment of 11 US firms with market value and capital stock (1935-1954).",
+        "es": "Inversión anual de 11 empresas de EE. UU. con valor de mercado y capital (1935-1954)."
+      },
+      "rows": 220,
+      "columns": 5,
+      "origin": "statsmodels",
+      "source": "statsmodels built-in dataset: Grunfeld 1958",
+      "licence": "public-domain"
+    },
+    {
+      "id": "daily_sales_sim",
+      "task": "time_series",
+      "target": "sales",
+      "title": {
+        "en": "Daily sales (simulated)",
+        "es": "Ventas diarias (simulado)"
+      },
+      "description": {
+        "en": "Two years of daily sales with a trend, weekly peaks on weekends and a yearly cycle.",
+        "es": "Dos años de ventas diarias con tendencia, picos de fin de semana y ciclo anual."
+      },
+      "rows": 730,
+      "columns": 2,
+      "origin": "generated",
+      "source": "Generated in this product (numpy / scikit-learn generators, fixed seed)",
+      "licence": "CC0-1.0"
+    },
+    {
+      "id": "sunspots",
+      "task": "time_series",
+      "target": "sunspots",
+      "title": {
+        "en": "Sunspots per year",
+        "es": "Manchas solares por año"
+      },
+      "description": {
+        "en": "Yearly sunspot counts since 1700: a clear cycle of about 11 years.",
+        "es": "Manchas solares por año desde 1700: un ciclo claro de unos 11 años."
+      },
+      "rows": 309,
+      "columns": 2,
+      "origin": "statsmodels",
+      "source": "statsmodels built-in dataset: NOAA National Geophysical Data Center, sunspot numbers",
+      "licence": "public-domain"
+    },
+    {
+      "id": "co2",
+      "task": "time_series",
+      "target": "co2_ppm",
+      "title": {
+        "en": "Mauna Loa CO2",
+        "es": "CO2 de Mauna Loa"
+      },
+      "description": {
+        "en": "Weekly atmospheric CO2 (ppm) since 1958: steady growth with a yearly wave.",
+        "es": "CO2 atmosférico semanal (ppm) desde 1958: crecimiento sostenido con una onda anual."
+      },
+      "rows": 2284,
+      "columns": 2,
+      "origin": "statsmodels",
+      "source": "statsmodels built-in dataset: Keeling et al., Mauna Loa Observatory, Scripps",
+      "licence": "public-domain"
+    },
+    {
+      "id": "nile",
+      "task": "time_series",
+      "target": "river_volume",
+      "title": {
+        "en": "Nile river flow",
+        "es": "Caudal del río Nilo"
+      },
+      "description": {
+        "en": "Annual flow of the Nile at Aswan, 1871-1970 (with a visible level shift around 1898).",
+        "es": "Caudal anual del Nilo en Asuán, 1871-1970 (con un cambio de nivel visible hacia 1898)."
+      },
+      "rows": 100,
+      "columns": 2,
+      "origin": "statsmodels",
+      "source": "statsmodels built-in dataset: Cobb 1978",
+      "licence": "public-domain"
+    },
+    {
+      "id": "macrodata",
+      "task": "time_series",
+      "target": "realgdp",
+      "title": {
+        "en": "US macroeconomy (quarterly)",
+        "es": "Macroeconomía de EE. UU. (trimestral)"
+      },
+      "description": {
+        "en": "Quarterly US real GDP, consumption, investment, inflation and unemployment, 1959-2009.",
+        "es": "PIB real, consumo, inversión, inflación y desempleo trimestrales de EE. UU., 1959-2009."
+      },
+      "rows": 203,
+      "columns": 13,
+      "origin": "statsmodels",
+      "source": "statsmodels built-in dataset: US Department of Commerce, Bureau of Economic Analysis, and Federal Reserve",
+      "licence": "public-domain"
+    },
+    {
+      "id": "card_transactions_sim",
+      "task": "anomaly",
+      "target": null,
+      "title": {
+        "en": "Card transactions (simulated)",
+        "es": "Transacciones con tarjeta (simulado)"
+      },
+      "description": {
+        "en": "Mostly normal purchases with a few huge, far-away, middle-of-the-night ones hidden inside.",
+        "es": "Compras normales con unas pocas enormes, lejanas y de madrugada escondidas."
+      },
+      "rows": 2000,
+      "columns": 4,
+      "origin": "generated",
+      "source": "Generated in this product (numpy / scikit-learn generators, fixed seed)",
+      "licence": "CC0-1.0"
+    },
+    {
+      "id": "sensor_readings_sim",
+      "task": "anomaly",
+      "target": null,
+      "title": {
+        "en": "Machine sensor readings (simulated)",
+        "es": "Lecturas de sensores de máquina (simulado)"
+      },
+      "description": {
+        "en": "Temperature, vibration and pressure with occasional spikes that signal a fault.",
+        "es": "Temperatura, vibración y presión con picos ocasionales que indican una falla."
+      },
+      "rows": 1500,
+      "columns": 3,
+      "origin": "generated",
+      "source": "Generated in this product (numpy / scikit-learn generators, fixed seed)",
+      "licence": "CC0-1.0"
+    },
+    {
+      "id": "customer_segments_sim",
+      "task": "clustering",
+      "target": null,
+      "title": {
+        "en": "Customer segments (simulated)",
+        "es": "Segmentos de clientes (simulado)"
+      },
+      "description": {
+        "en": "Age, spend, visits and discount use: four hidden customer groups to discover.",
+        "es": "Edad, gasto, visitas y uso de descuentos: cuatro grupos ocultos de clientes por descubrir."
+      },
+      "rows": 1200,
+      "columns": 4,
+      "origin": "generated",
+      "source": "Generated in this product (numpy / scikit-learn generators, fixed seed)",
+      "licence": "CC0-1.0"
+    },
+    {
+      "id": "blobs_5",
+      "task": "clustering",
+      "target": null,
+      "title": {
+        "en": "Five blobs",
+        "es": "Cinco grupos"
+      },
+      "description": {
+        "en": "Five well separated clusters in 3 dimensions: the easy clustering warm-up.",
+        "es": "Cinco grupos bien separados en 3 dimensiones: el calentamiento fácil de clustering."
+      },
+      "rows": 900,
+      "columns": 3,
+      "origin": "scikit-learn",
+      "source": "scikit-learn make_blobs generator (BSD-3-Clause), fixed seed",
+      "licence": "BSD-3-Clause"
+    },
+    {
+      "id": "support_tickets_sim",
+      "task": "text",
+      "target": "category",
+      "title": {
+        "en": "Support tickets (simulated)",
+        "es": "Tickets de soporte (simulado)"
+      },
+      "description": {
+        "en": "Short support messages to sort into billing, bug, feature request or account.",
+        "es": "Mensajes cortos de soporte para clasificar en facturación, error, nueva función o cuenta."
+      },
+      "rows": 1200,
+      "columns": 2,
+      "origin": "generated",
+      "source": "Generated in this product (numpy / scikit-learn generators, fixed seed)",
+      "licence": "CC0-1.0"
+    },
+    {
+      "id": "product_reviews_sim",
+      "task": "text",
+      "target": "sentiment",
+      "title": {
+        "en": "Product reviews (simulated)",
+        "es": "Reseñas de productos (simulado)"
+      },
+      "description": {
+        "en": "Short product reviews labelled positive, negative or neutral.",
+        "es": "Reseñas cortas de productos etiquetadas como positivas, negativas o neutras."
+      },
+      "rows": 1200,
+      "columns": 2,
+      "origin": "generated",
+      "source": "Generated in this product (numpy / scikit-learn generators, fixed seed)",
+      "licence": "CC0-1.0"
+    }
+  ]
+}
