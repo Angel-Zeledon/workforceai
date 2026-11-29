@@ -25,6 +25,7 @@ import { useChatGoal } from "@/lib/chatGoal";
 import { GoalPicker } from "../goals/GoalPicker";
 import { AttachMenu, AttachmentTray, DrivePicker, DropOverlay, MAX_FILES, useAttachments } from "./attachments";
 import { useSession } from "@/lib/session";
+import { reasonText } from "@/lib/errors";
 
 const EMPTY: ChatMessage[] = [];
 
@@ -163,7 +164,7 @@ export function Bubble({ m, grouped, showRoute }: { m: ChatMessage; grouped: boo
   if (m.card) return <CommandCard m={m} />;
   if (m.helper_group_id) return <div className="pl-8 pt-1"><HelperResult groupId={m.helper_group_id} /></div>;
   if (m.kind === "system" || m.from === "system") {
-    return <div className="py-0.5 text-center text-[10.5px] text-mute">{m.text}</div>;
+    return <div className="py-0.5 text-center text-[10.5px] text-mute">{reasonText({ code: m.code, ref: m.ref, key_source: m.key_source, text: m.text })}</div>;
   }
   if (other) {
     // a colleague's message in the shared office (or one of the earlier shared history): left, with their name

@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { useT } from "@/lib/i18n";
+import { useT, trOrKey } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { Btn, Loading } from "../ui";
 import { Icon } from "../icons";
@@ -73,7 +73,7 @@ export function RoomView({ id, initialTab, settings, rooms, onBack, onChanged }:
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
         <div className="mx-auto max-w-5xl space-y-4">
           <ErrorBar msg={err} />
-          {m.external.sync_error && <div data-testid="sync-error" className="rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">{t("meetings.sync.failed", { reason: t(`meetings.sync.code.${m.external.sync_error}`) })}</div>}
+          {m.external.sync_error && <div data-testid="sync-error" className="rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">{t("meetings.sync.failed", { reason: trOrKey(`meetings.sync.code.${m.external.sync_error}`, "err.c.internal") })}</div>}
 
           <div className="flex flex-wrap items-center gap-2 wf-tabs" role="tablist">
             {(["overview", "minutes"] as Tab[]).map((k) => (

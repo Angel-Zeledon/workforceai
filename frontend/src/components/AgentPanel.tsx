@@ -37,6 +37,7 @@ import { SaveAsSkillButton } from "./skills/SaveAsSkillButton";
 import { useViewAll } from "@/lib/viewMode";
 import { SIMPLE_AGENT_TABS, splitTabs } from "@/lib/viewModeLogic";
 import { AGENT_TABS, resolvePanelTarget, type AgentTab, type Folded } from "./agent/panelTabs";
+import { activityText } from "@/lib/errors";
 
 // Tanda 2 (spec 5.3): 5 tabs always visible in one row (it slides sideways on a phone). The 11 sections of the old wheel
 // live inside them (agent/panelTabs.ts says where); old links and focus requests open the new tab, scroll to the part
@@ -181,7 +182,7 @@ export function AgentPanel({ id }: { id: string }) {
           </div>
           <button onClick={() => select(null)} className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-md p-1.5 text-mute hover:bg-mute/10 hover:text-ink md:min-h-0 md:min-w-0" aria-label={t("common.close")}><Icon name="x" size={16} /></button>
         </div>
-        <div className="mt-3 flex items-center gap-2"><StateBadge state={agent.state} /><span className="truncate text-xs text-ink2">{agent.activity}</span></div>
+        <div className="mt-3 flex items-center gap-2"><StateBadge state={agent.state} /><span className="truncate text-xs text-ink2">{activityText(agent.activity)}</span></div>
         {agent.progress > 0 && <div className="mt-2"><Progress value={agent.progress} color={sm.color} /></div>}
         <div ref={tabRow} role="tablist" aria-label={t("panel.nav.label")} data-testid="panel-nav" onKeyDown={onTabKey}
           className="-mx-3 mt-2.5 flex flex-nowrap gap-0.5 overflow-x-auto px-2 wf-tabs [scrollbar-width:none] sm:-mx-4 sm:px-3">

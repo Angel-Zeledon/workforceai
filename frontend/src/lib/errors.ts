@@ -1,5 +1,5 @@
 import { tr, getLocale, type Locale } from "./i18n-core";
-import { classifyError, errorFacts, type ErrContext } from "./errorsCore";
+import { classifyError, errorFacts, reasonParts, type ErrContext, type ReasonIn } from "./errorsCore";
 import { useToasts } from "./toast";
 
 export type { ErrContext } from "./errorsCore";
@@ -58,4 +58,21 @@ export const isSessionError = (err: unknown): boolean => errorFacts(err).status 
 /** Shows a failed call as a toast with a plain sentence (replaces `toast(e.message, "err")`). */
 export function toastError(err: unknown, context: ErrContext = {}): void {
   useToasts.getState().push(errorText(err, context), "err", 7000);
+}
+
+/** An agent's "what it is doing" line: when it reports a failure ("Error: ..."), the reason goes through reasonText. */
+export function activityText(s: string | null | undefined, locale: Locale = getLocale()): string {
+  const v = s ?? "";
+  return /^\s*error\b/i.test(v) ? reasonText(v, locale) : v;
+}
+
+/** The reason stored in a data field (an event's message, a task's last_error, an away item's detail) as one sentence in the
+ * active language: the catalog phrase of its code, the text itself when it reads like prose, or the generic phrase plus the
+ * reference when it looks like an exception. Never a code, a status line or a service address. */
+export function reasonText(r: ReasonIn | string | null | undefined, locale: Locale = getLocale()): string {
+  const input: ReasonIn = typeof r === "string" ? { text: r } : r ?? {};
+  const p = reasonParts(input);
+  if (p.kind === "text") return p.text;
+  const base = tr(p.key, {}, locale);
+  return p.ref ? tr("err.reason.withRef", { reason: base, ref: p.ref }, locale) : base;
 }

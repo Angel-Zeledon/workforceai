@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { useT } from "@/lib/i18n";
+import { useT, trOrKey } from "@/lib/i18n";
 import { orgChartApi, type Chart, type Decision, type Rule } from "@/lib/orgChartApi";
 import { SELECTOR_NEEDS_ID, ruleIssue, type Ref, type SelectorLite, type SelectorType } from "@/lib/orgChartLogic";
 import { RefSelect, allDepts, allMembers, btnGhost, btnPrimary, inputCls, memberOptions, refOf } from "./shared";
@@ -131,7 +131,7 @@ export function DelegationPanel({ chart }: { chart: Chart }) {
           {decision && (
             <span data-testid="org-check-result" role="status" className="text-[13px] font-semibold">
               {!decision.allowed ? t("org.check.denied") : decision.needs_approval ? t("org.check.needsApproval", { name: decision.approver.kind ? nameOfRef(decision.approver) : t("org.owner") }) : t("org.check.allowed")}
-              <span className="ml-2 text-[11px] font-normal text-mute">({t(`org.check.reason.${decision.reason}`)})</span>
+              <span className="ml-2 text-[11px] font-normal text-mute">({trOrKey(`org.check.reason.${decision.reason}`, "err.c.internal")})</span>
             </span>
           )}
         </div>

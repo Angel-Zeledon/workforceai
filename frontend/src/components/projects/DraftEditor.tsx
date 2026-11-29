@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
-import { useT } from "@/lib/i18n";
+import { useT, trOrKey } from "@/lib/i18n";
 import { estimatePlan, fmtDuration, isGroup, leaves, validatePlan } from "@/lib/projects/calc";
 import { MOCK } from "@/lib/config";
 import { limitCode, projectsApi } from "@/lib/projects/api";
@@ -187,7 +187,7 @@ function PlannerNotice({ detail }: { detail: ProjectDetailT }) {
   const { t } = useT();
   const pl = detail.planner;
   if (!pl || (pl.status !== "failed" && pl.status !== "degraded")) return null;
-  const reason = pl.code ? t(`pv.planner.code.${pl.code}`) : "";
+  const reason = pl.code ? trOrKey(`pv.planner.code.${pl.code}`, "err.c.internal") : "";
   const failedPhases = pl.failed_phases?.length ? pl.failed_phases.join(", ") : "";
   return (
     <div data-testid="planner-notice" data-status={pl.status} data-code={pl.code ?? ""} className="mb-3 rounded-xl bg-amber-500/10 p-2 text-[11px] text-amber-800">

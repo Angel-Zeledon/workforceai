@@ -13,6 +13,7 @@ import { LINK_KIND } from "./kinds";
 import { readable, useAgentColor, useAgentName } from "../ui";
 import { useT } from "@/lib/i18n";
 import { useRehearsal } from "@/lib/rehearsal";
+import { activityText } from "@/lib/errors";
 
 const BUBBLE_TTL = 7000;
 const KIND = LINK_KIND;
@@ -75,7 +76,7 @@ function AgentTag({ id }: { id: string }) {
               </div>
             </div>
             <div className="mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide" style={{ background: `${sm.color}1f`, color: sm.color }}>{sm.label}</div>
-            <div className="mt-1 line-clamp-2 min-h-[14px] text-[11px] font-normal leading-[14px] text-ink2">{agent.activity || "Sin actividad"}</div>
+            <div className="mt-1 line-clamp-2 min-h-[14px] text-[11px] font-normal leading-[14px] text-ink2">{activityText(agent.activity) || "Sin actividad"}</div>
             {prog && (
               <div data-testid={`office-eta-${id}`} className="mt-1 flex items-center gap-1.5 text-[10px] font-medium text-ink2">
                 <span>{t("office.progress", { pct: Math.round(prog.eta.pct) })}</span>

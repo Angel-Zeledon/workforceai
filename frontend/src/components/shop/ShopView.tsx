@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { useT, fmtNumber, fmtDateTime } from "@/lib/i18n";
+import { useT, fmtNumber, fmtDateTime, trOrKey } from "@/lib/i18n";
 import {
   CHARACTER_CATEGORIES, OFFICE_CATEGORIES, itemDesc, itemName, useRewards, type LedgerEntry, type ShopItem,
 } from "@/lib/rewards";
@@ -128,7 +128,7 @@ function ItemCard({ item, mode, onOpenInventory }: { item: ShopItem; mode: "shop
 function reasonText(t: (k: string, v?: Record<string, string | number>) => string, e: LedgerEntry, itemLabel: (id: string) => string) {
   if (e.reason === "purchase") return t("shop.reason.purchase", { item: itemLabel(e.ref_id) });
   const key = `shop.reason.${e.reason}`;
-  return t(key, { title: e.title || e.ref_id });
+  return trOrKey(key, "err.c.internal", { title: e.title || e.ref_id });
 }
 
 function History() {

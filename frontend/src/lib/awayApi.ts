@@ -13,6 +13,8 @@ export interface AwayItem {
   title: string; detail?: string;
   /** Machine code for the i18n text (alert kind, decision, reason). */
   code?: string;
+  /** Who owned the model key when the failure was about it ("platform" | "own"). */
+  key_source?: string;
   agent_id?: string; severity: AwaySeverity; at: string;
   /** A pending approval created during the absence. */
   new?: boolean;

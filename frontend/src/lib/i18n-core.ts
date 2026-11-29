@@ -38,6 +38,11 @@ export const hasKey = (key: string, locale: Locale = current) => key in CATALOGS
 /** Traduce por clave si existe (códigos de estado/riesgo del backend); si no, devuelve el valor tal cual. */
 export const trOr = (key: string, fallback: string) => (hasKey(key) ? tr(key) : fallback);
 
+/** Translates `key` when it exists, else `fallbackKey` (itself falling back to the generic error phrase): never returns a key.
+ * For maps from a backend code/status to a phrase, where a code nobody has translated yet must not reach the screen as `a.b.c`. */
+export const trOrKey = (key: string, fallbackKey: string, vars?: Vars): string =>
+  hasKey(key) ? tr(key, vars) : hasKey(fallbackKey) ? tr(fallbackKey, vars) : tr("err.unknown.title");
+
 const intlTag = () => INTL_TAG[current];
 /** BCP-47 tag for Intl of the current UI locale (es-MX, en-US, pt-BR). */
 export const intlLocale = () => INTL_TAG[current];

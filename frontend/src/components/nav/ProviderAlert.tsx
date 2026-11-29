@@ -10,6 +10,8 @@ export function ProviderAlert() {
   const on = useProviderAlert((s) => s.noBalance);
   const noVision = useProviderAlert((s) => s.noVision);
   const dismiss = useProviderAlert((s) => s.dismiss);
+  const authFailed = useProviderAlert((s) => s.authFailed);
+  const dismissAuth = useProviderAlert((s) => s.dismissAuth);
   const dismissVision = useProviderAlert((s) => s.dismissVision);
   return (
     <>
@@ -19,6 +21,14 @@ export function ProviderAlert() {
           <span>{t("provider.noBalance.body")}</span>
           <Link href="/settings" className="font-semibold underline underline-offset-2">{t("provider.noBalance.cta")}</Link>
           <button type="button" onClick={dismiss} className="ml-auto rounded px-3 py-2 sm:px-2 sm:py-0.5 text-red-700 hover:bg-red-100" aria-label={t("hint.dismiss")}>✕</button>
+        </div>
+      )}
+      {authFailed && (
+        <div role="alert" data-testid={`provider-auth-${authFailed}`} className="ac-pop flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-red-200 bg-red-50 px-3 py-2 text-[12.5px] sm:px-4 text-red-800">
+          <b className="font-semibold">{t(authFailed === "own" ? "provider.authOwn.title" : "provider.authPlatform.title")}</b>
+          <span>{t(authFailed === "own" ? "provider.authOwn.body" : "provider.authPlatform.body")}</span>
+          {authFailed === "own" && <Link href="/settings" className="font-semibold underline underline-offset-2">{t("provider.authOwn.cta")}</Link>}
+          <button type="button" onClick={dismissAuth} className="ml-auto rounded px-3 py-2 sm:px-2 sm:py-0.5 text-red-700 hover:bg-red-100" aria-label={t("hint.dismiss")}>✕</button>
         </div>
       )}
       {noVision && (

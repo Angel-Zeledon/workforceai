@@ -58,6 +58,10 @@ export const CODE_PHRASE: Record<string, string> = {
   // budget, kill switch, controls
   budget_exceeded: "budget", call_budget_exceeded: "budget", budget_above_ceiling: "budget_ceiling", kill_switch_active: "kill_switch", agent_paused: "agent_paused",
   outside_operating_hours: "off_hours", controls_unavailable: "controls_unavailable", rehearsal_mode: "rehearsal", provider_no_balance: "no_balance",
+  // the model call (contract of 2026-11-29)
+  provider_auth: "provider_auth", provider_model_not_found: "provider_model_not_found", no_allowed_provider: "no_allowed_provider", provider_rate_limited: "provider_rate_limited",
+  provider_unavailable: "provider_unavailable", all_providers_failed: "provider_unavailable", provider_content_blocked: "provider_content_blocked", model_timeout: "model_timeout", model_bad_output: "model_bad_output",
+ 
   insufficient_coins: "no_coins", already_owned: "owned", not_owned: "not_owned", layout_conflict: "layout_conflict",
   // goals, watchdog, projects
   cascade_changed: "cascade_changed", cascade_hidden: "cascade_changed", skip_blocks_result: "skip_blocked", skip_needs_confirm: "skip_confirm",
@@ -146,10 +150,10 @@ export function classifyError(err: unknown, ctx: ErrContext = {}): ErrParts {
 
   // a known code says exactly what happened (except the sign-in expiry, which is the same sentence for everything)
   const phrase = CODE_PHRASE[f.code];
-  if (phrase && status !== 401) {
+  if (phrase && (status !== 401 || phrase.startsWith("provider_"))) {
     if (phrase === "plan_limit") return withRef(part("limit", "err.c.plan_limit", { actionKey: "err.c.plan_limit.action" }));
     if (phrase === "forbidden_admin") return withRef(part("forbidden", "err.forbidden.title", { actionKey: ctx.who ? "err.forbidden.ask" : "err.forbidden.action", vars: ctx.who ? { who: ctx.who } : {} }));
-    const retry = status === 409 || status >= 500 || phrase === "pdf_busy" || phrase === "sql_timeout" || phrase === "drive_unavailable" || phrase === "provider_error";
+    const retry = status === 409 || status >= 500 || phrase === "pdf_busy" || phrase === "sql_timeout" || phrase === "drive_unavailable" || phrase === "provider_error" || phrase === "provider_rate_limited" || phrase === "provider_unavailable" || phrase === "model_timeout" || phrase === "model_bad_output";
     return withRef(part("code", `err.c.${phrase}`, { retry }));
   }
   if (phrase === "bad_credentials") return withRef(part("code", "err.c.bad_credentials"));
@@ -179,3 +183,66 @@ export function classifyError(err: unknown, ctx: ErrContext = {}): ErrParts {
 
 /** Every phrase id the catalog must define (the test checks them against es/en/pt). */
 export const PHRASE_IDS = Array.from(new Set(Object.values(CODE_PHRASE)));
+
+// ---- reasons stored in data ----
+
+export interface ReasonIn {
+  code?: string | null;
+  ref?: string | null;
+  key_source?: string | null;
+  text?: string | null;
+}
+
+export type ReasonOut =
+  | { kind: "key"; key: string; vars: Record<string, string>; ref?: string }
+  | { kind: "text"; text: string };
+
+/** Phrase ids that exist only for the reason translator (no HTTP code maps to them). */
+export const REASON_PHRASE_IDS = ["provider_auth", "provider_auth_own", "provider_auth_platform", "internal"];
+
+/** Codes whose fault is ours when the key in use is the platform's. */
+const PLATFORM_FAULT = new Set(["provider_auth", "provider_no_balance", "provider_model_not_found"]);
+
+/** Contract code -> phrase id, for the codes the runtime and backend send about the model call. */
+const CONTRACT: Record<string, string> = {
+  provider_auth: "provider_auth", provider_no_balance: "no_balance", provider_model_not_found: "provider_model_not_found",
+  no_allowed_provider: "no_allowed_provider", provider_rate_limited: "provider_rate_limited", provider_unavailable: "provider_unavailable",
+  all_providers_failed: "provider_unavailable", provider_content_blocked: "provider_content_blocked", model_timeout: "model_timeout",
+  model_bad_output: "model_bad_output", internal: "internal",
+};
+
+/** Text that is an exception, a status line, a service address or a payload: never for a person. */
+const TECHNICAL = [
+  /runtime \/v1/i, /status\s*[45]\d\d/i, /\{\s*"detail"/, /\{\s*"(?:error|code|message)"/, /Traceback/i, /SQLSTATE/i, /agent-runtime/i,
+  /dial tcp/i, /\bEOF\b/, /https?:\/\//i, /\b[A-Za-z]+(?:Error|Exception)\b/, /\bpanic:/i, /context deadline/i,
+  /connection (?:refused|reset)/i, /\bengine error\b/i, /\bpq:/, /\bno such host\b/i, /\bnil pointer\b/i, /\bgoroutine\b/i,
+  /^\s*Error:\s*.*(?:[{}[\]\/]|\w+_\w+|\w+\.\w+\(|\bstatus\b|\d{3}|:\s)/,
+];
+
+export const looksTechnical = (text: string): boolean => TECHNICAL.some((re) => re.test(text));
+
+const cleanKeySource = (s?: string | null) => (s === "platform" || s === "own" ? s : "");
+
+/** The phrase id for a code (`err.c.<id>`), or "" when the code is unknown. */
+export function phraseFor(code: string, keySource?: string | null): string {
+  const c = (code || "").trim();
+  if (!c) return "";
+  const ks = cleanKeySource(keySource);
+  if (PLATFORM_FAULT.has(c)) {
+    if (ks === "platform") return "provider_auth_platform";
+    if (c === "provider_auth") return ks === "own" ? "provider_auth_own" : "provider_auth";
+  }
+  return CONTRACT[c] ?? CODE_PHRASE[c] ?? "";
+}
+
+export function reasonParts(r: ReasonIn): ReasonOut {
+  const text = (r.text ?? "").trim();
+  const ref = (r.ref ?? "").trim();
+  const withRef = (key: string): ReasonOut => ({ kind: "key", key, vars: ref ? { ref } : {}, ...(ref ? { ref } : {}) });
+  // a bare code that arrived as the text ("provider_auth") is a code, not a sentence
+  const bare = /^[a-z][a-z0-9_]*$/.test(text);
+  const phrase = phraseFor(r.code || (bare ? text : ""), r.key_source);
+  if (phrase && phrase !== "internal") return { kind: "key", key: `err.c.${phrase}`, vars: {}, ...(ref ? { ref } : {}) };
+  if (phrase !== "internal" && text && !bare && !looksTechnical(text)) return { kind: "text", text };
+  return withRef("err.c.internal");
+}

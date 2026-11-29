@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useT } from "@/lib/i18n";
+import { useT, trOrKey } from "@/lib/i18n";
 import { drive, DriveError, DEFAULT_UPLOAD_BYTES, useUploadLimit, type DriveFile, type Listing } from "@/lib/drive";
 import type { FileRef } from "@/lib/types";
 import { Btn } from "../ui";
@@ -192,13 +192,13 @@ export function AttachmentTray({ items, onRemove, onRetry }: { items: Att[]; onR
   return (
     <ul data-testid="chat-attachments" className="flex flex-wrap gap-2">
       {items.map((a) => (
-        <li key={a.id} data-status={a.status} title={a.error ? t(`att.err.${a.error}`) : a.name}
+        <li key={a.id} data-status={a.status} title={a.error ? trOrKey(`att.err.${a.error}`, "err.c.internal") : a.name}
           className={`group relative flex max-w-[230px] items-center gap-2 rounded-xl border bg-panel py-1 pl-1 pr-1.5 text-[11px] shadow-soft ${a.status === "error" ? "border-err/50" : "border-line"}`}>
           <Thumb a={a} />
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium text-ink">{a.name}</span>
             <span className={`block truncate text-[10.5px] ${a.status === "error" ? "text-err" : "text-mute"}`}>
-              {a.status === "uploading" ? `${t("att.uploading")}${a.progress ? ` ${Math.floor(a.progress * 100)} %` : ""}` : a.status === "error" ? t(`att.err.${a.error ?? "upload"}`) : a.from === "drive" ? `${t("att.fromDrive")} · ${fmtSize(a.size)}` : fmtSize(a.size)}
+              {a.status === "uploading" ? `${t("att.uploading")}${a.progress ? ` ${Math.floor(a.progress * 100)} %` : ""}` : a.status === "error" ? trOrKey(`att.err.${a.error ?? "upload"}`, "err.c.internal") : a.from === "drive" ? `${t("att.fromDrive")} · ${fmtSize(a.size)}` : fmtSize(a.size)}
             </span>
           </span>
           {a.status === "uploading" && <span aria-hidden className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-accent/30 border-t-accent" />}

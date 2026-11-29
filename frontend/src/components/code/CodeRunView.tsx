@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useT } from "@/lib/i18n";
+import { useT, trOrKey } from "@/lib/i18n";
 import { useDriveNav, parentOf } from "@/lib/drive";
 import { codeApi, fmtBytes, isFinished, type CodeRun } from "@/lib/codeApi";
+import { reasonText } from "@/lib/errors";
 
 /** Full code with line numbers. Plain text only (React escapes it): never HTML, never evaluated. */
 export function CodeListing({ code, maxHeight = "max-h-72" }: { code: string; maxHeight?: string }) {
@@ -63,7 +64,7 @@ export function AutoRunBadge() {
 /** Why a desk-mode request still needed an approval (stable code from the backend, translated). */
 function ApprovalReason({ code }: { code: string }) {
   const { t } = useT();
-  return <p data-testid="code-run-reason" className="text-[12px]"><span className="font-semibold">{t("code.auto.reasonIntro")}: </span>{t(`code.auto.reason.${code}`)}</p>;
+  return <p data-testid="code-run-reason" className="text-[12px]"><span className="font-semibold">{t("code.auto.reasonIntro")}: </span>{trOrKey(`code.auto.reason.${code}`, "err.c.internal")}</p>;
 }
 
 /** The outcome of a run: status, exit code, stdout/stderr (as text) and the files it produced. */
@@ -78,7 +79,7 @@ export function CodeRunResult({ run }: { run: CodeRun }) {
         <span className={`font-semibold ${cls}`} data-testid="code-run-status">{t(`code.status.${run.status}`)}</span>
         {run.exit_code !== undefined && isFinished(run.status) && <span className="text-mute">{t("code.exit", { code: run.exit_code })}</span>}
         {run.duration_ms > 0 && <span className="text-mute">{t("code.duration", { seconds: (run.duration_ms / 1000).toFixed(1) })}</span>}
-        {run.deny_reason && <span className="font-mono text-[11px] text-mute">{run.deny_reason}</span>}
+        {run.deny_reason && <span className="font-mono text-[11px] text-mute">{reasonText(run.deny_reason)}</span>}
       </div>
       <Text label="stdout" text={run.stdout} truncated={run.stdout_truncated} testid="code-run-stdout" />
       <Text label="stderr" text={run.stderr} truncated={run.stderr_truncated} testid="code-run-stderr" />

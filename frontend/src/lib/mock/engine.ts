@@ -390,6 +390,9 @@ export class MockBackend {
     this.requests.unshift(req);
     if (rehearsal) this.rehearsal.markRequest(req.id); // B9: nothing this request would send is sent
     this.emit("request.received", { request_id: req.id, text, ...(office ? { office_id: office } : {}), ...(rehearsal ? { rehearsal: true } : {}) });
+    // demo of the model-key failure notice: "[[clave propia]]" / "[[clave plataforma]]" in a request raises provider.auth_failed
+    const authDemo = /\[\[clave (propia|plataforma)\]\]/i.exec(raw);
+    if (authDemo) this.emit("provider.auth_failed", { key_source: authDemo[1].toLowerCase() === "propia" ? "own" : "platform" });
     this.art.onRequest(text);
     this.log("assistant", "request.received", `Nuevo pedido: ${text}`);
     const conv: Conversation = { id: uid("conv"), title: text.slice(0, 80), participants: ["assistant"], request_id: req.id, last_message_at: nowIso() };

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { fmtDateTime, useT } from "@/lib/i18n";
+import { fmtDateTime, useT, trOrKey } from "@/lib/i18n";
 import { useConnections } from "@/lib/connections/store";
 import { useStore } from "@/lib/store";
 import { Btn, Empty } from "../ui";
@@ -61,7 +61,7 @@ export function UsageTable({ connectionId }: { connectionId?: string }) {
                   <td className="px-2 py-1.5 font-mono">{u.tool}</td>
                   <td className="px-2 py-1.5">
                     <span className="rounded px-1.5 py-[1px] text-[10px] font-semibold uppercase" style={{ background: `${DECISION_COLOR[u.decision]}22`, color: DECISION_COLOR[u.decision] }}>{t(`conn.decision.${u.decision}`)}</span>
-                    {u.deny_reason && <span className="ml-1 text-mute">{t(`conn.deny.${u.deny_reason}`)}</span>}
+                    {u.deny_reason && <span className="ml-1 text-mute">{trOrKey(`conn.deny.${u.deny_reason}`, "err.c.internal")}</span>}
                   </td>
                   <td className="px-2 py-1.5 text-mute">{u.resource_ref ?? "—"}{u.items_count != null ? ` · n=${u.items_count}` : ""}</td>
                   <td className="px-2 py-1.5">{u.tainted ? t("conn.usage.externalYes") : "—"}</td>

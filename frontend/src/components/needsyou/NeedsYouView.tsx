@@ -13,6 +13,7 @@ import { PageHeader } from "../nav/ui2";
 import { useCurrentOffice } from "@/lib/currentOffice";
 import { filterByOffice } from "@/lib/currentOfficeLogic";
 import { Btn, Empty, Loading, timeAgo } from "../ui";
+import { reasonText } from "@/lib/errors";
 
 /**
  * "Te necesitan" (docs/architecture/needs-you.md): everything that waits for this person in one list, the most urgent
@@ -125,7 +126,7 @@ function Row({ it, busy, onAct, onOpen }: { it: NeedsYouItem; busy: boolean; onA
         <span className="ml-auto text-mute">{timeAgo(it.created_at)}</span>
       </div>
       <div className="break-words text-[13.5px] font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{title}</div>
-      {it.detail && <p className="mt-0.5 line-clamp-2 break-words text-[12.5px] leading-snug text-ink2 [overflow-wrap:anywhere]">{it.detail}</p>}
+      {it.detail && <p className="mt-0.5 line-clamp-2 break-words text-[12.5px] leading-snug text-ink2 [overflow-wrap:anywhere]">{it.kind === "suggestion" ? reasonText(it.detail) : it.detail}</p>}
       {meta && <p className="mt-0.5 truncate text-[12px] text-mute">{meta}</p>}
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         {actions.map((a, i) => (

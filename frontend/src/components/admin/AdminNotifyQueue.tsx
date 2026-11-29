@@ -4,6 +4,7 @@ import { useT } from "@/lib/i18n";
 import { notifyApi } from "@/lib/notifyApi";
 import { Btn } from "../ui";
 import { Notice, Panel, tdCls, thCls, useErrText, useLoad, when } from "./AdminParts";
+import { reasonText } from "@/lib/errors";
 
 /** Notifications that ran out of attempts (dead letters of the outbox): see why they failed and send them again. */
 export function AdminNotifyQueue() {
@@ -37,7 +38,7 @@ export function AdminNotifyQueue() {
                 <td className={`${tdCls} whitespace-nowrap`}>{when(d.created_at, locale)}</td>
                 <td className={tdCls}>{d.channel}</td>
                 <td className={tdCls}>{d.recipient ?? ""}</td>
-                <td className={tdCls}>{d.last_error} <span className="text-mute">({t("adm.dead.attempts", { n: d.attempts })})</span></td>
+                <td className={tdCls}>{reasonText(d.last_error)} <span className="text-mute">({t("adm.dead.attempts", { n: d.attempts })})</span></td>
                 <td className={tdCls}><Btn disabled={busy !== null} onClick={() => retry(d.id)}>{t("adm.dead.retry")}</Btn></td>
               </tr>
             ))}</tbody>
