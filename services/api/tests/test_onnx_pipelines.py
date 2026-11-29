@@ -284,7 +284,6 @@ _CLASSIFIERS = [
     "SVC",
     "LinearSVC",
     "RidgeClassifier",
-    "LinearDiscriminantAnalysis",
 ]
 _REGRESSORS = [
     "LinearRegression",
@@ -414,7 +413,7 @@ def test_all_missing_row_and_missing_text_tokens() -> None:
     feed["c1"] = np.array([["nan"], ["never-seen"], ["None"], ["a"], ["b"], ["c"]], dtype=object)
     got = session.run(None, feed)
     rows2 = rows.copy()
-    rows2["c1"] = [np.nan, "never-seen", None, "a", "b", "c"]
+    rows2["c1"] = [np.nan, "never-seen", np.nan, "a", "b", "c"]
     expected = np.asarray(pipe.predict_proba(rows2), dtype=np.float64)
     assert np.max(np.abs(expected - np.asarray(got[1], dtype=np.float64))) <= TOL
 

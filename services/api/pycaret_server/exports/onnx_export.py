@@ -345,7 +345,7 @@ def _variants(frame: Any) -> list[tuple[str, Any]]:
         if pd.api.types.is_numeric_dtype(base[col]) and not pd.api.types.is_bool_dtype(base[col]):
             gaps[col] = gaps[col].astype(float).mask(hit)
         elif not pd.api.types.is_bool_dtype(base[col]):
-            gaps[col] = gaps[col].astype(object).mask(hit, None)
+            gaps[col] = gaps[col].astype(object).mask(hit, np.nan)
             if base[col].dtype == object and not _looks_like_date(base[col]):
                 unseen[col] = unseen[col].astype(object).mask(hit, "zz_unseen_zz")
     return [("rows", base), ("gaps", gaps), ("unseen", unseen)]
