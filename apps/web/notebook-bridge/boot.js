@@ -27,6 +27,12 @@ if (window.parent !== window && appOrigin) {
       appOrigin,
       contents: app.serviceManager.contents,
       runCommand: (id, args) => app.commands.execute(id, args),
+      readNotebook: (path) => {
+        for (const w of app.shell.widgets('main')) {
+          if (w.context && w.context.path === path && w.context.model) return w.context.model.toJSON();
+        }
+        return null;
+      },
     }).start();
   }, 250);
 }

@@ -53,6 +53,33 @@ describe('notebook host bridge', () => {
     expect(t.runCommand).toHaveBeenCalledWith('docmanager:open', { path: 'notebook-2.ipynb' });
   });
 
+  it('exports the open document model without saving it', async () => {
+    const t = setup();
+    let handler = null as Handler | null;
+    const parent = { postMessage: vi.fn() };
+    createHostBridge({
+      win: {
+        addEventListener: (_t: string, f: unknown) => {
+          handler = f as Handler;
+        },
+        removeEventListener: () => undefined,
+      },
+      parent,
+      appOrigin: APP,
+      contents: t.contents,
+      runCommand: t.runCommand,
+      readNotebook: () => ({ cells: [1], nbformat: 4 }),
+    }).start();
+    parent.postMessage.mockClear();
+    handler?.({ source: parent, origin: APP, data: t.msg('export', { path: 'a.ipynb' }) });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(parent.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ ok: true, content: '{"cells":[1],"nbformat":4}' }),
+      APP,
+    );
+    expect(t.runCommand).not.toHaveBeenCalledWith('docmanager:save');
+  });
+
   it('sizes a notebook in UTF-8 bytes', async () => {
     const t = setup();
     t.parent.postMessage.mockClear();

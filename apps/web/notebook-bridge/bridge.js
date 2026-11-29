@@ -45,6 +45,9 @@ export function bytesToBase64(bytes) {
  * @param {{ get: Function, save: Function, delete: Function }} opts.contents
  *   JupyterLab contents manager.
  * @param {(command: string, args?: object) => Promise<unknown>} opts.runCommand
+ * @param {(path: string) => unknown} [opts.readNotebook]
+ *   Returns the notebook JSON of the open document (its in-memory model), or
+ *   null when it is not open. Preferred by `export`: no save, no dialog.
  * @param {number} [opts.maxNotebookBytes]
  * @param {number} [opts.maxFileBytes]
  * @returns {{ start: () => void, stop: () => void }}
@@ -110,14 +113,27 @@ export function createHostBridge(opts) {
       if (typeof req.path !== 'string' || !NOTEBOOK_PATH_RE.test(req.path)) {
         return { error: 'bad_path' };
       }
-      // Flush what is on screen into the drive first.
-      try {
-        await runCommand('docmanager:save');
-      } catch {
-        /* no notebook focused: the drive copy is still the latest saved one */
+      let text = null;
+      if (opts.readNotebook) {
+        // The open document's own model: what is on screen, with no save (a save
+        // of a document JupyterLab holds read-only opens a "Cannot Save" dialog).
+        try {
+          const nb = await opts.readNotebook(req.path);
+          if (nb !== null && typeof nb === 'object') text = JSON.stringify(nb);
+        } catch {
+          /* fall back to the drive copy below */
+        }
       }
-      const model = await contents.get(req.path, { content: true, type: 'notebook' });
-      const text = JSON.stringify(model.content);
+      if (text === null) {
+        // Not open (yet): flush the focused document, then read the drive copy.
+        try {
+          await runCommand('docmanager:save');
+        } catch {
+          /* no notebook focused: the drive copy is still the latest saved one */
+        }
+        const model = await contents.get(req.path, { content: true, type: 'notebook' });
+        text = JSON.stringify(model.content);
+      }
       if (utf8Length(text) > maxNotebook) return { error: 'too_large' };
       return { content: text };
     },

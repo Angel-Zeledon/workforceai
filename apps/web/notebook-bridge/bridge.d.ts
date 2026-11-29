@@ -9,6 +9,7 @@ export interface HostBridgeOptions {
     delete: (path: string) => Promise<unknown>;
   };
   runCommand: (command: string, args?: object) => Promise<unknown>;
+  readNotebook?: (path: string) => unknown;
   maxNotebookBytes?: number;
   maxFileBytes?: number;
 }
