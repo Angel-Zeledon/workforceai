@@ -155,11 +155,23 @@ A successful response looks like this. The values are an example.
     {"index": 0, "prediction": "yes", "probabilities": {"no": 0.31, "yes": 0.69}}
   ],
   "latency_ms": 12.4,
-  "request_id": "7c1d..."
+  "request_id": "7c1d...",
+  "model": {
+    "name": "churn-lr-auto",
+    "version": 2,
+    "algorithm": {"id": "lr", "name": "Logistic Regression"},
+    "recipe": {"mode": "auto", "variant_id": null, "name": "Auto"},
+    "trial_id": "5d2e...",
+    "run_id": "a91c..."
+  }
 }
 ```
 
 `probabilities` appears only for models that can score classes.
+
+`model` says which model answered: the algorithm (`id` and display `name`), the `recipe` that prepared the data (`base`, `auto` or `custom` with its name), the `trial_id` and `run_id` it came from, and its registry `version`. It holds ids and names only. Two deployments of the same algorithm with different recipes each return their own block. `GET /deployments/{deployment_id}/endpoint` and the deployment itself carry the same `model` object. Older clients can ignore it: it is an addition.
+
+When you deploy, the suggested endpoint name already says what it serves, for example `churn-lr`, `churn-lr-auto` or `churn-lr-robust` (project, algorithm, and the recipe when it is not the base one). You can edit it; if it is taken, the next free one (`-2`, `-3`) is proposed.
 
 Common errors:
 
