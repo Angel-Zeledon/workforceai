@@ -25,7 +25,7 @@ const EXPIRY_DAYS: Record<Expiry, ShareCreateBody['expires_in_days']> = {
   never: null,
 };
 
-export function shareUrl(path: string): string {
+function shareUrl(path: string): string {
   return `${window.location.origin}${path}`;
 }
 
