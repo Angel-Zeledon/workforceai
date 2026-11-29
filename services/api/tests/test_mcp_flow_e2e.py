@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import io
 import json
+import sys
+from pathlib import Path
 from collections.abc import Generator
 from urllib.parse import urlparse
 
@@ -18,6 +20,13 @@ from _timeouts import scaled
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+
+# Test the source tree of the MCP package, not an older installed copy (as its own conftest does).
+_SRC = Path(__file__).resolve().parents[3] / "packages" / "mcp-server"
+if (_SRC / "mlflow_es_mcp" / "devpath.py").exists() and str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+    for _name in [m for m in sys.modules if m.split(".")[0] == "mlflow_es_mcp"]:
+        del sys.modules[_name]
 
 pytest.importorskip("mlflow_es_mcp")
 
