@@ -10,7 +10,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from pycaret_server.model_report.pdfdoc import Document
+from pycaret_server.model_report import text_extra as X
+from pycaret_server.model_report.names import algorithm_name, looks_internal, step_name
+from pycaret_server.model_report.pdfdoc import INK4, Document
 
 FEW_ROWS = 500
 SIMPLE_RULE_MARGIN = 0.03
@@ -46,7 +48,6 @@ S: dict[str, dict[str, str]] = {
         "task_clustering": "agrupar casos parecidos",
         "what_cls": "Predice a qué categoría pertenece cada caso: «{target}» (puede ser {classes}).",
         "what_reg": "Estima el valor numérico de «{target}» para cada caso.",
-        "what_other": "Tarea: {task}. Columna objetivo: {target}.",
         "what_cluster": "Agrupa los casos que se parecen entre sí; no hay una respuesta correcta que adivinar.",
         "what_rows": "Aprendió de {rows} filas con {features} columnas de información.",
         "what_rows_only": "Aprendió de {rows} filas.",
@@ -62,7 +63,7 @@ S: dict[str, dict[str, str]] = {
         "good_reg_same": " No mejora el error de esa referencia.",
         "good_r2": "Explica aproximadamente el {pct} % de las variaciones de «{target}».",
         "good_sil": "Calidad de la agrupación (silueta): {value}. Va de -1 a 1; cuanto más cerca de 1, más separados y compactos están los grupos.",
-        "good_other": "Otras medidas guardadas: {list}.",
+        "good_other": "Otras medidas guardadas, explicadas:",
         "good_none": "No hay medidas de calidad guardadas para este modelo.",
         "conf_head": "Qué acierta y qué se le escapa (sobre datos que no usó para aprender):",
         "conf_line": "De cada 100 casos reales «{label}», lo encuentra en {rec}{extra}",
@@ -130,10 +131,6 @@ S: dict[str, dict[str, str]] = {
         "sec_prep": "preparación de los datos",
         "truncated": "El informe se acortó por tamaño.",
         "baseline_model": "Este es el modelo de referencia (ignora los datos); no sirve para decidir.",
-        "step_standard_scaler": "estandarizar números",
-        "step_minmax_scaler": "escalar números a un rango",
-        "step_simple_imputer": "rellenar valores vacíos",
-        "step_one_hot_encoder": "convertir categorías en columnas",
     },
     "en": {
         "title": "Model report: {name}",
@@ -157,7 +154,6 @@ S: dict[str, dict[str, str]] = {
         "task_clustering": "group similar cases",
         "what_cls": 'It predicts which category each case belongs to: "{target}" (it can be {classes}).',
         "what_reg": 'It estimates the numeric value of "{target}" for each case.',
-        "what_other": "Task: {task}. Target column: {target}.",
         "what_cluster": "It groups cases that look alike; there is no right answer to guess.",
         "what_rows": "It learned from {rows} rows with {features} columns of information.",
         "what_rows_only": "It learned from {rows} rows.",
@@ -173,7 +169,7 @@ S: dict[str, dict[str, str]] = {
         "good_reg_same": " It does not improve on that reference.",
         "good_r2": 'It explains roughly {pct}% of the variation in "{target}".',
         "good_sil": "Quality of the grouping (silhouette): {value}. It runs from -1 to 1; the closer to 1, the more separated and compact the groups.",
-        "good_other": "Other stored measures: {list}.",
+        "good_other": "Other stored measures, explained:",
         "good_none": "No quality measures are stored for this model.",
         "conf_head": "What it gets right and what it misses (on data it did not learn from):",
         "conf_line": 'Out of every 100 real "{label}" cases, it finds {rec}{extra}',
@@ -241,10 +237,6 @@ S: dict[str, dict[str, str]] = {
         "sec_prep": "data preparation",
         "truncated": "The report was shortened because of its size.",
         "baseline_model": "This is the baseline model (it ignores the data); it is not meant to decide anything.",
-        "step_standard_scaler": "standardise numbers",
-        "step_minmax_scaler": "scale numbers to a range",
-        "step_simple_imputer": "fill empty values",
-        "step_one_hot_encoder": "turn categories into columns",
     },
 }
 
@@ -262,12 +254,20 @@ class _Tr:
     def __call__(self, key: str, **kw: Any) -> str:
         return self.s[key].format(**kw)
 
+    def s2(self, key: str, **kw: Any) -> str:
+        return X.S2[self.lang][key].format(**kw)
+
+    def clip(self, text: Any, n: int = MAX_TEXT) -> str:
+        return _clip(text, n)
+
     def num(self, x: float, digits: int | None = None) -> str:
         if digits is None:
             a = abs(x)
             digits = 0 if a >= 100 else 1 if a >= 10 else 2
-        out = f"{x:.{digits}f}"
-        return out.replace(".", ",") if self.lang == "es" else out
+        out = f"{x:,.{digits}f}"
+        if self.lang == "es":
+            return out.translate(str.maketrans(",.", ".,"))
+        return out
 
     def pts(self, x: float) -> str:
         return str(round(x * 100))
@@ -304,11 +304,12 @@ def _good(t: _Tr, f: dict[str, Any]) -> list[str] | None:
             paras.append(t("good_r2", pct=round(max(0.0, m["R2"]) * 100), target=_clip(target)))
     elif "Silhouette" in m:
         paras.append(t("good_sil", value=t.num(m["Silhouette"])))
-    shown = {"Accuracy", "MAE", "R2", "Silhouette"} if paras else set()
-    rest = [f"{t.metric(k)} {t.num(v)}" for k, v in m.items() if k not in shown]
-    if rest:
-        paras.append(t("good_other", list=", ".join(rest)))
     return paras or None
+
+
+def _measures(t: _Tr, f: dict[str, Any]) -> list[str]:
+    m = f["metrics"]
+    return X.explained_measures(t, m, set())
 
 
 def _confusion(t: _Tr, f: dict[str, Any]) -> list[str]:
@@ -366,7 +367,12 @@ def _risks(t: _Tr, f: dict[str, Any]) -> tuple[list[str], dict[str, Any]]:
     out: list[str] = []
     flags: dict[str, Any] = {}
     rows = f.get("n_rows")
-    if rows is not None and rows < FEW_ROWS:
+    if f["task"] == "time_series":
+        cyc = X.forecast_few_cycles(t, f)
+        if cyc:
+            out.append(cyc)
+            flags["few_rows"] = True
+    elif rows is not None and rows < FEW_ROWS:
         out.append(t("risk_rows", rows=rows, few=FEW_ROWS))
         flags["few_rows"] = True
     for w in f.get("warnings", []):
@@ -397,16 +403,29 @@ def _next(t: _Tr, f: dict[str, Any], flags: dict[str, Any]) -> str:
     if f["task"] == "classification" and "Accuracy" in m and "Accuracy" in base:
         if m["Accuracy"] - base["Accuracy"] < SIMPLE_RULE_MARGIN:
             return t("next_nogain")
+    if f["task"] == "time_series" and X.forecast_worse_than_rule(f):
+        return t.s2("next_fc_worse")
     if flags.get("overfit"):
         return t("next_overfit")
     if flags.get("few_rows"):
         return t("next_rows")
+    if f["task"] == "time_series":
+        if X.forecast_worse_than_rule(f):
+            return t.s2("next_fc_worse")
+        units = ((f.get("forecast") or {}).get("unit")) or ""
+        return t.s2("next_fc", units=t.s2(f"u_{units}") if units else ("periodos" if t.lang == "es" else "periods"))
+    if f["task"] == "anomaly":
+        return t.s2("next_an")
+    if f["task"] == "clustering":
+        return t.s2("next_cl")
     return t("next_monitor") if f.get("promoted") else t("next_pilot")
 
 
-def _date(t: _Tr, iso: str | None) -> str | None:
+def _date(t: _Tr, iso: str | None, short: bool = False) -> str | None:
     if not iso:
         return None
+    if short:
+        return iso[:10]
     try:
         y, mo, d = (int(x) for x in iso[:10].split("-"))
         month = _MONTHS[t.lang].split()[mo - 1]
@@ -415,31 +434,30 @@ def _date(t: _Tr, iso: str | None) -> str | None:
     return f"{d} de {month} de {y}" if t.lang == "es" else f"{month} {d}, {y}"
 
 
-def build(facts: dict[str, Any], lang: str, app_name: str) -> Document:
-    """Lay out the report for ``facts`` in ``lang`` (``es`` or ``en``)."""
-    t = _Tr(lang)
-    brand = app_name[:1].upper() + app_name[1:]
-    name = _clip(facts["model_name"], 50)
-    doc = Document(
-        title=t("title", name=name),
-        brand=brand,
-        footer_note=t("footer", app=brand),
-        page_label=t("page"),
-    )
-    doc.title_block(t("title", name=name), t("subtitle"))
-    missing: list[str] = []
-    task, target = facts["task"], facts.get("target")
-    risks, flags = _risks(t, facts)
-    good = _good(t, facts)
 
-    # Summary: the first sentence of "what" and of "good", when they exist.
-    if facts.get("is_baseline"):
-        doc.heading(t("h_summary"))
-        doc.paragraph(t("baseline_model"))
 
-    # What it predicts
+def X_what(t: _Tr, task: str, target: str | None) -> str:  # noqa: N802
+    label = t.s2(f"task_{task}") if f"task_{task}" in X.S2[t.lang] else t.s2("task_other")
+    if target:
+        return t.s2("what_task_target", task=label, target=_clip(target))
+    return t.s2("what_task", task=label)
+
+
+def _display_name(t: _Tr, f: dict[str, Any]) -> str:
+    """A name a boss can read: the user's own label, else the catalogue name."""
+    label = f.get("model_name")
+    if label and label != f.get("model_id") and not looks_internal(label):
+        return _clip(label, 50)
+    algo = algorithm_name(f.get("task") or "", str(f.get("model_id")), t.lang)
+    if algo:
+        return _clip(algo, 50)
+    return "Modelo" if t.lang == "es" else "Model"
+
+
+def _what(t: _Tr, f: dict[str, Any]) -> list[str]:
+    task, target = f["task"], f.get("target")
     what: list[str] = []
-    classes = facts.get("classes") or []
+    classes = f.get("classes") or []
     if task == "classification" and target:
         names = ", ".join(f'"{_clip(c["value"], 24)}"' for c in classes[:6])
         if len(classes) > 6:
@@ -447,84 +465,52 @@ def build(facts: dict[str, Any], lang: str, app_name: str) -> Document:
         what.append(
             t("what_cls", target=_clip(target), classes=names)
             if names
-            else t("what_other", task=t("task_classification"), target=_clip(target))
+            else X_what(t, "classification", target)
         )
     elif task == "regression" and target:
         what.append(t("what_reg", target=_clip(target)))
     elif task == "clustering":
-        what.append(t("what_cluster"))
+        what.append(t.s2("cl_what"))
+    elif task == "anomaly":
+        what.append(t.s2("an_what"))
+    elif task == "time_series":
+        what.extend(X.forecast_what(t, f, lambda iso, short=False: _date(t, iso, short)))
     elif task:
-        what.append(t("what_other", task=_clip(task), target=_clip(target or "-")))
-    if facts.get("n_rows"):
-        if facts.get("n_features"):
-            what.append(t("what_rows", rows=facts["n_rows"], features=facts["n_features"]))
+        what.append(X_what(t, task, target))
+    rows, feats = f.get("n_rows"), f.get("n_features")
+    if rows and task != "time_series":
+        if task in ("anomaly", "clustering") and feats:
+            key = "an_rows" if task == "anomaly" else "cl_rows"
+            what.append(t.s2(key, rows=rows, features=feats))
+        elif feats:
+            what.append(t("what_rows", rows=rows, features=feats))
         else:
-            what.append(t("what_rows_only", rows=facts["n_rows"]))
-    dr = facts.get("date_range")
-    if dr:
+            what.append(t("what_rows_only", rows=rows))
+    dr = f.get("date_range")
+    if dr and task in ("classification", "regression"):
         what.append(t("what_dates", a=dr["min"], b=dr["max"], col=_clip(dr["column"])))
-    if what:
-        doc.heading(t("h_what"))
-        for p in what:
-            doc.paragraph(p)
-    else:
-        missing.append(t("sec_what"))
+    return what
 
-    # How good
-    if good:
-        doc.heading(t("h_good"))
-        for p in good:
-            doc.paragraph(p)
-        conf = _confusion(t, facts)
-        if conf:
-            doc.paragraph(t("conf_head"), bold=True)
-            doc.bullets(conf)
-    else:
-        doc.heading(t("h_good"))
-        doc.paragraph(t("good_none"))
-        missing.append(t("sec_good"))
 
-    # Weights
-    imp = _importance(facts)
-    if imp:
-        doc.heading(t("h_weights"))
-        doc.paragraph(t("weights_intro"))
-        top = imp[0][1]
-        doc.bars([(_clip(c, 28), v / top, f"{round(v * 100)} %") for c, v in imp])
-        dirs = (facts.get("diag") or {}).get("directions") or {}
-        pos = (facts.get("diag") or {}).get("positive")
-        to = t("dir_to", pos=_clip(pos)) if pos else ""
-        lines = [
-            t("dir_up" if dirs[c] == "up" else "dir_down", col=_clip(c), to=to)
-            for c, _ in imp
-            if c in dirs
-        ]
-        if lines:
-            doc.bullets(lines)
-            doc.note(t("dir_note"))
-    else:
-        missing.append(t("sec_weights"))
-
-    # Worse
-    seg = _segment(t, facts)
-    if seg:
-        doc.heading(t("h_worse"))
-        doc.paragraph(seg)
-    else:
-        missing.append(t("sec_worse"))
-
-    # Validation
+def _validation(t: _Tr, f: dict[str, Any]) -> list[str]:
+    task = f["task"]
+    if task in ("anomaly", "clustering"):
+        return [t.s2("v_none")]
     valid: list[str] = []
-    ts = facts.get("train_size")
+    ts = f.get("train_size")
+    if task == "time_series":
+        if f.get("folds"):
+            valid.append(t.s2("fc_check", k=f["folds"]))
+        return valid
     if ts and 0 < ts < 1:
         valid.append(t("valid_split", tr=round(ts * 100), te=round((1 - ts) * 100)))
-    elif facts.get("metrics") or facts.get("explain"):
+    elif f.get("metrics") or f.get("explain"):
         valid.append(t("valid_split_unknown"))
-    if facts.get("folds"):
-        valid.append(t("valid_folds", k=facts["folds"]))
-    elif facts.get("metrics"):
+    if f.get("folds"):
+        valid.append(t("valid_folds", k=f["folds"]))
+    elif f.get("metrics"):
         valid.append(t("valid_cv"))
-    ov = (facts.get("explain") or {}).get("overfit") or {}
+    ov = (f.get("explain") or {}).get("overfit") or {}
     if ov.get("train") is not None and ov.get("holdout") is not None:
         valid.append(
             t(
@@ -534,20 +520,115 @@ def build(facts: dict[str, Any], lang: str, app_name: str) -> Document:
                 metric=t.metric(str(ov.get("metric", ""))),
             )
         )
+    return valid
+
+
+def _compose(facts: dict[str, Any], lang: str, app_name: str, compact: bool) -> Document:
+    t = _Tr(lang)
+    brand = app_name[:1].upper() + app_name[1:]
+    name = _display_name(t, facts)
+    doc = Document(
+        title=t("title", name=name),
+        brand=brand,
+        footer_note=t("footer", app=brand),
+        page_label=t("page"),
+        compact=compact,
+    )
+    doc.title_block(t("title", name=name), t("subtitle"))
+    missing: list[str] = []
+    task = facts["task"]
+    supervised = task in ("classification", "regression")
+    risks, flags = _risks(t, facts)
+
+    def date(iso: str | None, short: bool = False) -> str | None:
+        return _date(t, iso, short)
+
+    if facts.get("is_baseline"):
+        doc.heading(t("h_summary"))
+        doc.paragraph(t("baseline_model"))
+
+    what = _what(t, facts)
+    if what:
+        doc.heading(
+            t.s2("h_fc_what")
+            if task == "time_series"
+            else t.s2("h_what_task")
+            if task in ("anomaly", "clustering")
+            else t("h_what")
+        )
+        for p in what:
+            doc.paragraph(p)
+
+    if supervised:
+        good = _good(t, facts)
+        doc.heading(t("h_good"))
+        if good:
+            for p in good:
+                doc.paragraph(p)
+            conf = _confusion(t, facts)
+            if conf:
+                doc.paragraph(t("conf_head"), bold=True)
+                doc.bullets(conf)
+            measures = _measures(t, facts)
+            if measures:
+                doc.paragraph(t("good_other"))
+                doc.bullets(measures)
+        else:
+            doc.paragraph(t("good_none"))
+            missing.append(t("sec_good"))
+
+        imp = _importance(facts)
+        if imp:
+            doc.heading(t("h_weights"))
+            doc.paragraph(t("weights_intro"))
+            top = imp[0][1]
+            doc.bars([(_clip(c, 28), v / top, f"{round(v * 100)} %") for c, v in imp])
+            dirs = (facts.get("diag") or {}).get("directions") or {}
+            pos = (facts.get("diag") or {}).get("positive")
+            to = t("dir_to", pos=_clip(pos)) if pos else ""
+            lines = [
+                t("dir_up" if dirs[c] == "up" else "dir_down", col=_clip(c), to=to)
+                for c, _ in imp
+                if c in dirs
+            ]
+            if lines:
+                doc.bullets(lines)
+                doc.note(t("dir_note"))
+        else:
+            missing.append(t("sec_weights"))
+        seg = _segment(t, facts)
+        if seg:
+            doc.heading(t("h_worse"))
+            doc.paragraph(seg)
+        else:
+            missing.append(t("sec_worse"))
+    elif task == "time_series":
+        good = X.forecast_good(t, facts)
+        if good:
+            doc.heading(t.s2("h_fc_good"))
+            for p in good:
+                doc.paragraph(p)
+        else:
+            missing.append(t("sec_good"))
+        X.forecast_chart(t, doc, facts, date)
+    elif task == "anomaly":
+        X.anomaly_sections(t, doc, facts)
+    elif task == "clustering":
+        X.cluster_sections(t, doc, facts)
+
+    valid = _validation(t, facts)
     if valid:
         doc.heading(t("h_valid"))
         for p in valid:
             doc.paragraph(p)
-    else:
+    elif supervised:
         missing.append(t("sec_valid"))
 
-    # Prep
-    steps = [t.s.get(f"step_{s}", s.replace("_", " ")) for s in facts.get("steps", [])]
+    steps = [n for n in (step_name(s, lang) for s in facts.get("steps", [])) if n]
+    steps = list(dict.fromkeys(steps))
     if steps:
         doc.heading(t("h_prep"))
         doc.paragraph(t("prep_intro", steps="; ".join(steps)))
-    else:
-        missing.append(t("sec_prep"))
 
     doc.heading(t("h_risks"))
     doc.bullets(risks)
@@ -555,21 +636,37 @@ def build(facts: dict[str, Any], lang: str, app_name: str) -> Document:
     doc.heading(t("h_next"))
     doc.paragraph(_next(t, facts, flags))
 
-    doc.heading(t("h_id"))
-    rows = [
-        (t("id_model"), name),
-        (t("id_algo"), _clip(facts["model_id"])),
-        (t("id_kind"), t.s.get(f"kind_{facts.get('kind')}", str(facts.get("kind")))),
-    ]
-    when = _date(t, facts.get("date"))
+    rows = [(t("id_model"), name)]
+    algo = algorithm_name(task, str(facts.get("model_id")), lang)
+    if algo and _clip(algo, 50) != name:
+        rows.append((t.s2("id_algo"), _clip(algo, 50)))
+    kind = f"kind_{facts.get('kind') or 'compare'}"
+    if kind in X.S2[lang]:
+        rows.append((t.s2("id_how"), t.s2(kind)))
+    when = date(facts.get("date"))
     if when:
         rows.append((t("id_date"), when))
-    rows += [(t("id_trial"), facts["trial_id"]), (t("id_run"), facts["run_id"])]
+    doc.ensure_room(60 + 20 * len(rows))
+    doc.heading(t("h_id"))
     doc.key_values(rows)
-
+    tech = t.s2("tech", trial=facts["trial_id"], run=facts["run_id"])
+    doc.paragraph(tech, size=7.5, color=INK4)
     if missing:
-        doc.heading(t("h_missing"))
-        doc.paragraph(t("missing_intro", names=", ".join(missing)))
+        doc.note(t.s2("missing_line", names=", ".join(missing)), size=8)
     if doc.truncated:
         doc.note(t("truncated"))
+    return doc
+
+
+def build(facts: dict[str, Any], lang: str, app_name: str) -> Document:
+    """Lay out the report for ``facts`` in ``lang`` (``es`` or ``en``).
+
+    A second page that is nearly empty is avoided by laying the report out
+    again a little tighter.
+    """
+    doc = _compose(facts, lang, app_name, compact=False)
+    if len(doc.pages) > 1 and doc.fill_of_last_page() < 0.3:
+        tight = _compose(facts, lang, app_name, compact=True)
+        if len(tight.pages) < len(doc.pages):
+            return tight
     return doc

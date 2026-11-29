@@ -134,7 +134,10 @@ def _compile(ctx: ExportContext) -> tuple[Any, Any, Any, Any]:
     matrix = builder.stack(cols)
     from onnx import TensorProto as TP
 
-    features = builder.cast(matrix, TP.FLOAT)
+    from onnx import helper as oh
+
+    features = "pc_features"
+    builder.nodes.append(oh.make_node("Cast", [matrix], [features], name="pc_features_cast", to=TP.FLOAT))
     return builder, features, len(cols), est
 
 

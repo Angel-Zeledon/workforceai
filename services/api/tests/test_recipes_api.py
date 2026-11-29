@@ -473,6 +473,48 @@ def test_trial_entries_are_refused_on_the_public_run_endpoint(client) -> None:
     assert r.json()["params"]["name"] == "trial_entries"
 
 
+def test_trial_entries_saved_in_a_selection_never_reach_a_run(client) -> None:
+    from pycaret_server.api.model_selection import run_plan_from_selection
+
+    evil = [{"key": "x", "id": "knn", "params": {"evil": 1}, "recipe": {"mode": "base"}}]
+    for selection in (
+        {"models": [_entry("knn")], "trial_entries": evil},
+        {"mode": "compare", "include": ["knn"], "trial_entries": evil},
+    ):
+        _plan, _id, params = run_plan_from_selection(selection, "classification")
+        assert "trial_entries" not in params
+
+
+def test_trial_entries_with_a_spec_are_checked_like_saved_models(client) -> None:
+    from pycaret_server.api.schemas import RunCreate
+    from pycaret_server.db import Experiment, PipelineSpec, Run, get_session
+    from pycaret_server.errors import ApiError
+    from pycaret_server.runs.dispatch import dispatch_run
+
+    headers, pid = _project(client)
+    made = _spec(client, headers, pid, {"models": [_entry("knn")]})
+    s = get_session()
+    try:
+        exp = s.get(Experiment, made["experiment_id"])
+        row = s.get(PipelineSpec, made["id"])
+        ok = {"key": "knn", "id": "knn", "recipe": {"mode": "base"}}
+        for bad in (
+            {**ok, "params": {"evil": 1}},
+            {**ok, "id": "nope"},
+            {**ok, "recipe": {"mode": "custom", "variant_id": "gone"}},
+            {**ok, "tuning": {"method": "random", "n_iter": 10**9}},
+        ):
+            body = RunCreate(
+                plan="compare", sklearn_dataset="iris", plan_params={"trial_entries": [bad]}
+            )
+            with pytest.raises(ApiError) as caught:
+                dispatch_run(s, exp, body, user_id=exp.created_by, pipeline_spec=row)
+            assert caught.value.status_code == 422, bad
+        assert s.query(Run).count() == 0
+    finally:
+        s.close()
+
+
 def test_a_replay_without_its_spec_is_refused_not_trained_on_base(client) -> None:
     from pycaret_server.api.schemas import RunCreate
     from pycaret_server.db import Experiment, get_session
