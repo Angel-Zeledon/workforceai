@@ -1,7 +1,7 @@
 """Notebooks: remember who saved the stored bytes last.
 
 Revision ID: a7d3c9e1b5f2
-Revises: f2a6d8c4b1e9
+Revises: a7c3e5b9d214
 Create Date: 2026-11-24 09:00:00.000000+00:00
 
 The browser editor asks for a confirmation before "Add data" when the notebook
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 
 
 revision = "a7d3c9e1b5f2"
-down_revision = "f2a6d8c4b1e9"
+down_revision = "a7c3e5b9d214"
 branch_labels = None
 depends_on = None
 
