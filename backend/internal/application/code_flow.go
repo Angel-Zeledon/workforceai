@@ -209,7 +209,8 @@ func (o *Orchestrator) codeFollowUp(ctx context.Context, rs *run, t *domain.Task
 	})
 	if err != nil {
 		res.Release()
-		noteTask(t, "code.run: no pude entregar el resultado al agente (%v)", err)
+		_, phrase := o.describe(ctx, "code.run", err)
+		noteTask(t, "code.run: no pude entregar el resultado al agente (%s)", phrase)
 		return
 	}
 	o.recordUsage(ctx, rs, t.ID, agent.ID, domain.UsageRunTask, next.Usage, next.ToolRequests, res)

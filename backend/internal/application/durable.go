@@ -704,6 +704,6 @@ func (o *Orchestrator) abandon(ctx context.Context, rs *run, what string, cause 
 		}
 	}
 	o.rec.Audit(ctx, domain.AuditLog{Actor: "system", Action: "request.interrupted", Entity: "request", EntityID: rs.req.ID,
-		Details: map[string]any{"status": rs.req.Status, "reason": cause.Error()}})
+		Details: map[string]any{"status": rs.req.Status, "reason": Classify(cause).Code, "ref": Classify(cause).Ref}})
 	o.failRequest(ctx, rs, assistantID, what, cause)
 }

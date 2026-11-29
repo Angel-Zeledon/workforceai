@@ -283,7 +283,7 @@ func (s *Service) syncChanges(ctx context.Context, id string) (applied bool) {
 
 // rejectChange marks an approved change as not applicable.
 func (s *Service) failChange(ctx context.Context, ch PlanChange, why error) PlanChange {
-	ch.Status, ch.Error, ch.UpdatedAt = ChangeRejected, clip(why.Error(), 300), s.now()
+	ch.Status, ch.Error, ch.UpdatedAt = ChangeRejected, s.reasonText("plan_change", why, "es", 300), s.now()
 	_ = s.cfg.Changes.PutChange(ctx, ch)
 	s.audit(ctx, "project.plan_change_failed", ch.ProjectID, map[string]any{"change_id": ch.ID, "error": ch.Error})
 	s.emitChange(ctx, ch.ProjectID, ch)
@@ -693,7 +693,7 @@ func (s *Service) proposeSuggestions(ctx context.Context, rec Record, t domain.T
 		reason: tr(rec.Locale, "pv.suggest.reason", map[string]string{"node": src.Title}), ops: []PlanChangeOp{{Op: OpAddTask, Tasks: tasks}}, approvalAgent: actor})
 	if err != nil {
 		s.cfg.Log.Info("suggested tasks not proposed", "project", rec.ID, "node", nodeID, "err", err)
-		s.audit(application.WithActor(ctx, "system"), "project.plan_change_suppressed", rec.ID, map[string]any{"source_node_id": nodeID, "reason": clip(err.Error(), 200)})
+		s.audit(application.WithActor(ctx, "system"), "project.plan_change_suppressed", rec.ID, map[string]any{"source_node_id": nodeID, "reason": application.Classify(err).Code + " (ref " + application.Classify(err).Ref + ")"})
 	}
 }
 

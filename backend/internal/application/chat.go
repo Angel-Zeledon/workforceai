@@ -672,7 +672,7 @@ func (o *Orchestrator) decideRoute(ctx context.Context, t *chatTurn) RouteRespon
 		if ctx.Err() == nil {
 			o.log.Warn("route failed, using local rules", "err", err)
 			o.rec.Audit(ctx, domain.AuditLog{Actor: "system", Action: "chat.route_fallback", Entity: "conversation", EntityID: t.conv,
-				Details: map[string]any{"turn_id": t.id, "error": truncate(err.Error(), 200)}})
+				Details: map[string]any{"turn_id": t.id, "code": Classify(err).Code, "ref": Classify(err).Ref}})
 		}
 	}
 	clean, _ := sanitizeRoute(localRoute(in), t)
@@ -828,7 +828,7 @@ func (o *Orchestrator) chatSpeak(ctx context.Context, t *chatTurn, agent domain.
 		o.NoteProviderNoBalance(ctx, agent.ID, err) // "out of balance" banner instead of a silent canned reply
 		o.log.Warn("chat reply failed, using canned reply", "agent", agent.ID, "err", err)
 		o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "chat.reply_fallback", Entity: "conversation", EntityID: t.conv,
-			Details: map[string]any{"turn_id": t.id, "error": truncate(err.Error(), 200)}})
+			Details: map[string]any{"turn_id": t.id, "code": Classify(err).Code, "ref": Classify(err).Ref}})
 		text := fallbackReply(t.loc, req, agent)
 		if text == "" {
 			return ChatReplyResponse{}, speakSkipped
@@ -1171,14 +1171,18 @@ func chatSafeCause(loc string, err error) string {
 	if err == nil {
 		return ""
 	}
-	msg := err.Error()
-	low := strings.ToLower(msg)
-	for _, leak := range []string{"://", "agent-runtime", "dial tcp", "connection refused", "context deadline", "i/o timeout", "eof", "post \""} {
-		if strings.Contains(low, leak) {
-			return chatText(loc, "cause_unavailable")
+	f := Classify(err)
+	switch f.Code {
+	case FailRuntimeDown:
+		return chatText(loc, "cause_unavailable")
+	case FailInternal:
+		msg := err.Error()
+		if LooksTechnical(msg) {
+			return Phrase(f, loc)
 		}
+		return truncate(strings.Join(strings.Fields(msg), " "), 200) // a plain message written for people
 	}
-	return truncate(strings.Join(strings.Fields(msg), " "), 200)
+	return Phrase(f, loc)
 }
 
 func (o *Orchestrator) chatEchoReport(ctx context.Context, rs *run, title string) {

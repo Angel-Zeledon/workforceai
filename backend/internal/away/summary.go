@@ -363,7 +363,8 @@ func itemOf(e domain.Event, requests map[string]domain.Request) (section string,
 			it.AgentID = str(t, "agent_id")
 		}
 		if e.Type == domain.EvTaskFailed {
-			it.Kind, it.Severity, it.Detail = KindTaskFailed, SevMedium, clip(str(p, "error"), 200)
+			it.Kind, it.Severity, it.Detail = KindTaskFailed, SevMedium, failureDetail(p)
+			it.Code = clip(str(p, "code"), 60)
 		} else {
 			it.Kind, it.Severity, it.Code = KindTaskBlocked, SevLow, clip(str(p, "reason"), 60)
 		}
@@ -442,6 +443,20 @@ func itemOf(e domain.Event, requests map[string]domain.Request) (section string,
 		return SectionAlerts, it, true
 	}
 	return "", it, false
+}
+
+// failureDetail is what a failed task's item says: the catalog phrase of its code. Events from before the
+// catalog carry only text, which is kept when it reads like a sentence and replaced by the generic phrase when
+// it looks like a raw transport or engine error.
+func failureDetail(p map[string]any) string {
+	if code := str(p, "code"); code != "" {
+		return clip(application.Phrase(application.Failure{Code: code, KeySource: str(p, "key_source"), Ref: str(p, "ref")}, "es"), 200)
+	}
+	txt := str(p, "error")
+	if application.LooksTechnical(txt) {
+		return clip(application.Phrase(application.Failure{Code: application.FailInternal, Ref: str(p, "ref")}, "es"), 200)
+	}
+	return clip(txt, 200)
 }
 
 // foldKey says which items are the same thing repeated (kept once, newest, with Repeats).

@@ -148,3 +148,18 @@ func TestParseRuntimeErrorUsesTheMachineCode(t *testing.T) {
 		t.Fatal("429 is retryable")
 	}
 }
+
+func TestParseRuntimeErrorCarriesKeySourceRefAndRetryAfter(t *testing.T) {
+	e := parseRuntimeError("/v1/run-task", 424, []byte(`{"detail":{"code":"provider_auth","key_source":"platform","ref":"r1","retry_after_s":2.5,"message":"x"}}`))
+	var re *application.RuntimeError
+	if !errors.As(e, &re) || re.Code != "provider_auth" || re.KeySource != "platform" || re.Ref != "r1" || re.RetryAfterS != 2.5 {
+		t.Fatalf("%+v", re)
+	}
+	if !errors.Is(e, application.ErrNonRetryable) {
+		t.Fatal("a rejected key is never retried")
+	}
+	// a string detail (old runtime) must not break the parser
+	if e := parseRuntimeError("/x", 500, []byte(`{"detail":"engine error: boom"}`)); e == nil {
+		t.Fatal("still an error")
+	}
+}
