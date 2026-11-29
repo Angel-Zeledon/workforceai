@@ -172,6 +172,7 @@ def test_token_is_long_random_and_only_its_hash_is_stored(world: World) -> None:
         share = db.query(RunShare).one()
         assert share.token_hash == hashlib.sha256(token.encode()).hexdigest()
         assert token not in json.dumps(share.payload) + share.token_hash + share.id
+    _finish()  # the worker draws the charts; the next link may then be made
     assert len({_make(world)["token"] for _ in range(3)}) == 3
 
 
