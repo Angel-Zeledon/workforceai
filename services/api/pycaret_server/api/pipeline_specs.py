@@ -44,7 +44,9 @@ from pycaret_server.api.schemas import (
     PipelineSpecCloneRequest,
     PipelineSpecCreate,
     PipelineSpecExecuteRequest,
+    PipelineSpecForkOrigin,
     PipelineSpecResponse,
+    PipelineSpecRestoreRequest,
     PipelineSpecUpdate,
     PipelineSpecValidateRequest,
     PipelineSpecValidateResponse,
@@ -81,7 +83,32 @@ def _data_source_ids(db: Session, specs: Sequence[PipelineSpec]) -> dict[str, st
     return {dataset_id: data_source_id for dataset_id, data_source_id in rows}
 
 
-def _serialize(spec: PipelineSpec, data_source_id: str | None) -> PipelineSpecResponse:
+def _fork_origins(db: Session, specs: Sequence[PipelineSpec]) -> dict[str, PipelineSpecForkOrigin]:
+    """Map ``PipelineSpec.id`` -> where it was forked from, for the specs that have a live source."""
+    source_ids = {s.forked_from_spec_id for s in specs if s.forked_from_spec_id}
+    if not source_ids:
+        return {}
+    sources = {
+        row.id: row for row in db.scalars(select(PipelineSpec).where(PipelineSpec.id.in_(source_ids)))
+    }
+    out: dict[str, PipelineSpecForkOrigin] = {}
+    for s in specs:
+        src = sources.get(s.forked_from_spec_id or "")
+        if src is not None:
+            out[s.id] = PipelineSpecForkOrigin(
+                spec_id=src.id,
+                version=s.forked_from_version or src.version,
+                name=src.name,
+                deleted=src.deleted_at is not None,
+            )
+    return out
+
+
+def _serialize(
+    spec: PipelineSpec,
+    data_source_id: str | None,
+    fork: PipelineSpecForkOrigin | None = None,
+) -> PipelineSpecResponse:
     return PipelineSpecResponse(
         id=spec.id,
         experiment_id=spec.experiment_id,
@@ -95,16 +122,24 @@ def _serialize(spec: PipelineSpec, data_source_id: str | None) -> PipelineSpecRe
         recipe_variants=list((spec.model_selection_json or {}).get("recipe_variants") or []),
         created_at=spec.created_at,
         created_by=spec.created_by,
+        label=spec.label,
+        restored_from_version=spec.restored_from_version,
+        forked_from=fork,
     )
 
 
 def _serialize_one(db: Session, spec: PipelineSpec) -> PipelineSpecResponse:
-    return _serialize(spec, _data_source_ids(db, [spec]).get(spec.dataset_id or ""))
+    return _serialize(
+        spec,
+        _data_source_ids(db, [spec]).get(spec.dataset_id or ""),
+        _fork_origins(db, [spec]).get(spec.id),
+    )
 
 
 def _serialize_many(db: Session, specs: Sequence[PipelineSpec]) -> list[PipelineSpecResponse]:
     by_dataset = _data_source_ids(db, specs)
-    return [_serialize(s, by_dataset.get(s.dataset_id or "")) for s in specs]
+    forks = _fork_origins(db, specs)
+    return [_serialize(s, by_dataset.get(s.dataset_id or ""), forks.get(s.id)) for s in specs]
 
 
 def _project_for(db: Session, project_id: str, user: CurrentUser, min_role: ProjectRole) -> Project:
@@ -526,6 +561,7 @@ def create_spec_family(
     model_selection: dict[str, Any],
     validate_columns: bool = True,
     validate_target: bool = True,
+    forked_from: PipelineSpec | None = None,
 ) -> PipelineSpec:
     """Create a new family (v1) with its own backing experiment.
 
@@ -595,6 +631,8 @@ def create_spec_family(
         steps_json=list(steps),
         model_selection_json=dict(model_selection),
         created_by=user.id,
+        forked_from_spec_id=forked_from.id if forked_from is not None else None,
+        forked_from_version=forked_from.version if forked_from is not None else None,
     )
     db.add(spec)
     db.commit()
@@ -884,6 +922,64 @@ def update_pipeline_spec(
             else dict(current.model_selection_json or {})
         ),
         created_by=user.id,
+        label=clean_label(payload.label),
+        forked_from_spec_id=current.forked_from_spec_id,
+        forked_from_version=current.forked_from_version,
+    )
+    db.add(new_spec)
+    db.commit()
+    db.refresh(new_spec)
+    return _serialize_one(db, new_spec)
+
+
+def clean_label(raw: str | None) -> str | None:
+    """A version message trimmed to one line; empty means none."""
+    text = " ".join((raw or "").split())
+    return text[:140] or None
+
+
+@router.post(
+    "/pipeline-specs/{spec_id}/restore",
+    response_model=PipelineSpecResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def restore_pipeline_spec(
+    spec_id: str,
+    payload: PipelineSpecRestoreRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> PipelineSpecResponse:
+    """Save an earlier version again as the newest version of the same pipeline.
+
+    History is never rewritten: the copy is a new row on top of the family.
+    """
+    current, _exp, _proj = _live_spec(db, spec_id, user, "editor")
+    latest = db.execute(
+        select(PipelineSpec.version, PipelineSpec.id)
+        .where(PipelineSpec.family_id == current.family_id, PipelineSpec.deleted_at.is_(None))
+        .order_by(PipelineSpec.version.desc())
+        .limit(1)
+    ).first()
+    if latest is not None and latest[1] == current.id:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "pipeline_version_is_latest",
+            "this is already the newest version",
+            version=current.version,
+        )
+    new_spec = PipelineSpec(
+        experiment_id=current.experiment_id,
+        dataset_id=current.dataset_id,
+        name=current.name,
+        family_id=current.family_id,
+        version=(latest[0] if latest else current.version) + 1,
+        steps_json=list(current.steps_json or []),
+        model_selection_json=dict(current.model_selection_json or {}),
+        created_by=user.id,
+        label=clean_label(payload.label),
+        restored_from_version=current.version,
+        forked_from_spec_id=current.forked_from_spec_id,
+        forked_from_version=current.forked_from_version,
     )
     db.add(new_spec)
     db.commit()
@@ -1527,6 +1623,7 @@ def clone_pipeline_spec(
         # an explicit target override is always checked.
         validate_columns=retargeted,
         validate_target=retargeted or payload.target_column is not None,
+        forked_from=spec,
     )
     return _serialize_one(db, new)
 

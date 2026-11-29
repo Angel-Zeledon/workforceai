@@ -329,8 +329,26 @@ class PipelineSpecUpdate(BaseModel):
     model_selection: dict[str, Any] | None = None
     #: ``None`` keeps the current variants; a list replaces them.
     recipe_variants: list[dict[str, Any]] | None = None
+    #: Optional short message for the new version ("what I changed").
+    label: str | None = Field(default=None, max_length=140)
 
     canonical_step_types = field_validator("steps")(_canonical_steps)
+
+
+class PipelineSpecForkOrigin(BaseModel):
+    """Where a duplicated pipeline came from (``None`` when the source is gone)."""
+
+    spec_id: str
+    version: int
+    name: str
+    #: The source pipeline was deleted (its versions stay readable by id).
+    deleted: bool = False
+
+
+class PipelineSpecRestoreRequest(BaseModel):
+    """Body for ``POST /pipeline-specs/{id}/restore``."""
+
+    label: str | None = Field(default=None, max_length=140)
 
 
 class PipelineSpecResponse(BaseModel):
@@ -352,8 +370,42 @@ class PipelineSpecResponse(BaseModel):
     recipe_variants: list[dict[str, Any]] = Field(default_factory=list)
     created_at: datetime
     created_by: str
+    #: Optional commit-style message of this version.
+    label: str | None = None
+    #: Version of the same family this one was restored from, if any.
+    restored_from_version: int | None = None
+    #: The pipeline version this one was duplicated from, if any.
+    forked_from: PipelineSpecForkOrigin | None = None
 
     canonical_step_types = field_validator("steps")(_canonical_steps)
+
+
+class PipelineSpecDiffSide(BaseModel):
+    """One end of a version comparison."""
+
+    id: str
+    version: int
+    name: str
+    label: str | None = None
+    restored_from_version: int | None = None
+    created_at: datetime
+    created_by: str
+    deleted: bool = False
+
+
+class PipelineSpecDiffResponse(BaseModel):
+    """``GET /pipeline-specs/{a}/diff/{b}``: ``diff`` is the structured change set
+    (``steps``, ``recipes``, ``models``, ``validation``, ``forecast``, ``dataset``,
+    ``target``, ``name``, ``summary``, ``identical``, ``truncated``); ``results`` the
+    best stored metric of each side's finished runs (``metric``, ``a``, ``b``,
+    ``delta``, ``improved``, ``runs_a``, ``runs_b``; ``a`` / ``b`` are ``null`` when that
+    version has no scored run)."""
+
+    a: PipelineSpecDiffSide
+    b: PipelineSpecDiffSide
+    task: str | None = None
+    diff: dict[str, Any]
+    results: dict[str, Any]
 
 
 class PipelineSpecCloneRequest(BaseModel):
