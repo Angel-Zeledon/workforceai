@@ -120,3 +120,11 @@ def test_anonymous_callers_of_a_public_route_do_not_see_trial_or_run_ids(client)
 
     member = client.post(url, json=rows, headers=headers).json()["model"]
     assert member["trial_id"] == trial["id"] and member["run_id"] == run_id
+
+
+def test_slugify_drops_accents_instead_of_cutting_words() -> None:
+    from pycaret_server.model_identity import slugify
+
+    assert slugify("Estimación de precios") == "estimacion-de-precios"
+    assert slugify("Ñandú · año 2026") == "nandu-ano-2026"
+    assert slugify("Ünïcödé") == "unicode"
