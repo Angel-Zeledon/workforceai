@@ -39,8 +39,8 @@ from pycaret_server.llm_vs.prompt import (
 
 MAX_CANDIDATES = 5
 DEFAULT_SHOTS = 4
-#: A confirmed amount may be this much (micro-USD) under the new estimate: display rounding.
-CONFIRM_SLACK_MICRO = 10_000
+#: A confirmed amount may be this much (micro-USD) under the estimate: float rounding only.
+CONFIRM_SLACK_MICRO = 1
 
 
 def _invalid(field_: str, message: str) -> ApiError:
