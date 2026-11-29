@@ -769,8 +769,7 @@ def notebook_data_sample(
         try:
             raw = read_upload_bytes(ds.config or {}, workspace_id=ds.workspace_id, db=db)
             if len(raw) <= limit:
-                rows = max(0, raw.count(b"
-") - 1)
+                rows = max(0, raw.count(b"\n") - 1)
                 return Response(
                     raw,
                     media_type="text/csv; charset=utf-8",
@@ -778,8 +777,7 @@ def notebook_data_sample(
                 )
             # Over the cap: parse only the leading rows that can fit (a little
             # slack for rows of uneven width), not the whole file.
-            lines = max(1, raw.count(b"
-"))
+            lines = max(1, raw.count(b"\n"))
             nrows = max(1, int(lines * (limit / len(raw)) * 1.1))
             df = pd.read_csv(io.BytesIO(raw), nrows=nrows)
             cut_at_source = True
