@@ -191,10 +191,10 @@ def test_github_blob_and_google_sheet_links_fetch_the_file_link(env, monkeypatch
 @pytest.mark.parametrize(
     "url,code,http",
     [
-        ("http://127.0.0.1/a.csv", "url_blocked", 422),
-        ("http://169.254.169.254/latest/meta-data/", "url_blocked", 422),
-        ("http://10.0.0.8:80/a.csv", "url_blocked", 422),
-        ("http://localhost/a.csv", "url_blocked", 422),
+        ("http://127.0.0.1/a.csv", "url_unreachable", 422),
+        ("http://169.254.169.254/latest/meta-data/", "url_unreachable", 422),
+        ("http://10.0.0.8:80/a.csv", "url_unreachable", 422),
+        ("http://localhost/a.csv", "url_unreachable", 422),
         ("http://user:pw@data.example.com/a.csv", "url_has_credentials", 422),
         ("https://data.example.com:8443/a.csv", "url_port_not_allowed", 422),
         ("ftp://data.example.com/a.csv", "url_invalid", 422),
@@ -216,7 +216,7 @@ def test_redirect_to_the_metadata_service_is_blocked(env, monkeypatch):
         lambda req: httpx.Response(302, headers={"location": "http://169.254.169.254/latest/"}),
     )
     r = from_url(env)
-    assert r.status_code == 422 and r.json()["code"] == "url_blocked"
+    assert r.status_code == 422 and r.json()["code"] == "url_unreachable"
     assert n_sources(env) == 0
 
 
@@ -254,7 +254,7 @@ def test_timeout_and_unreachable_status_codes(env, monkeypatch):
 
     serve(monkeypatch, down)
     r = from_url(env)
-    assert r.status_code == 502 and r.json()["code"] == "url_unreachable"
+    assert r.status_code == 422 and r.json()["code"] == "url_unreachable"
 
 
 def test_the_upload_limits_apply_to_urls_too(env, monkeypatch):
@@ -559,3 +559,121 @@ def test_no_data_source_rows_are_left_behind_by_failures(env, monkeypatch):
     from_url(env)
     with sess_mod.session_factory() as db:
         assert db.scalar(select(func.count()).select_from(DataSource)) == 0
+
+
+# ------------------------------------------------------------ review round
+
+
+def test_the_plan_size_cap_stops_the_download(env, monkeypatch):
+    from pycaret_server.api import data_import
+
+    monkeypatch.setattr(data_import, "download_byte_cap", lambda db, ws: 2048)
+    seen = {}
+
+    def handler(req):
+        seen["asked"] = True
+        return R(200, content=b"a,b\n" + b"1,2\n" * 5000)
+
+    serve(monkeypatch, handler)
+    r = from_url(env)
+    assert r.status_code == 413 and r.json()["code"] == "url_too_large"
+    assert n_sources(env) == 0
+
+
+def test_download_byte_cap_is_the_smaller_of_dataset_and_storage_limits(monkeypatch):
+    from pycaret_server.billing import plans
+
+    class Limits:
+        max_dataset_bytes = 5_000_000
+        max_storage_bytes = 8_000_000
+
+    monkeypatch.setattr(plans, "_workspace_limits", lambda db, ws: ("free", Limits()))
+    monkeypatch.setattr(plans, "_stored_bytes", lambda db, ws: 6_000_000)
+    assert plans.download_byte_cap(None, "w") == 2_000_000
+    monkeypatch.setattr(plans, "_stored_bytes", lambda db, ws: 0)
+    assert plans.download_byte_cap(None, "w") == 5_000_000
+    monkeypatch.setattr(plans, "_workspace_limits", lambda db, ws: ("self_hosted", None))
+    assert plans.download_byte_cap(None, "w") is None
+
+
+def test_per_ip_limit_on_url_imports(env, monkeypatch):
+    monkeypatch.setenv("PYCARET_RATE_LIMIT_URL_IMPORT_IP", "2")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    serve(monkeypatch, ok(CSV))
+    assert [from_url(env, name=f"ip{i}").status_code for i in range(3)] == [201, 201, 429]
+
+
+def test_json_links_have_a_lower_size_cap(env, monkeypatch):
+    monkeypatch.setenv("PYCARET_URL_IMPORT_MAX_JSON_BYTES", "1024")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    body = b"[" + b",".join(b'{"a": %d, "b": "xxxxxxxx"}' % i for i in range(200)) + b"]"
+    assert len(body) > 1024
+    serve(monkeypatch, ok(body, "application/json"))
+    r = from_url(env)
+    assert r.status_code == 413 and r.json()["code"] == "url_too_large"
+
+
+def test_workbooks_and_parquet_use_the_lower_decoded_cap(env, monkeypatch):
+    pytest.importorskip("openpyxl")
+    monkeypatch.setenv("PYCARET_URL_IMPORT_MAX_DECOMPRESSED_BYTES", "2048")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    buf = io.BytesIO()
+    pd.DataFrame({"a": range(2000), "b": ["row %d" % i for i in range(2000)]}).to_excel(buf, index=False)
+    serve(monkeypatch, ok(buf.getvalue(), "application/octet-stream"))
+    r = from_url(env)
+    assert r.status_code == 413, r.text
+    assert n_sources(env) == 0
+
+
+def test_unreadable_file_message_is_generic_and_logs_the_detail(env, monkeypatch, caplog):
+    from pycaret_server.api import data_sources
+
+    def boom(path):
+        raise RuntimeError("secret detail /tmp/pycaret-upload-xyz/leak.csv line 3: 'ssn=123'")
+
+    monkeypatch.setattr(data_sources, "_csv_summary", boom)
+    serve(monkeypatch, ok(CSV))
+    with caplog.at_level("WARNING"):
+        r = from_url(env)
+    assert r.status_code == 422 and r.json()["code"] == "file_unreadable"
+    assert "secret" not in r.text and "/tmp" not in r.text and "ssn" not in r.text
+    assert "secret detail" in caplog.text
+
+
+def test_synthetic_column_and_cell_caps(env, monkeypatch):
+    client, headers, _ = env
+    src = _gallery(env)  # 6 columns, 1500 rows
+    monkeypatch.setenv("PYCARET_SYNTHETIC_MAX_COLUMNS", "3")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    r = client.post(f"/api/v1/data-sources/{src['id']}/synthetic", json={}, headers=headers)
+    assert r.status_code == 422 and r.json()["code"] == "synthetic_too_many_columns"
+    assert r.json()["params"] == {"columns": 6, "cap": 3}
+    monkeypatch.setenv("PYCARET_SYNTHETIC_MAX_COLUMNS", "500")
+    monkeypatch.setenv("PYCARET_SYNTHETIC_MAX_CELLS", "1000")
+    get_settings.cache_clear()
+    r = client.post(
+        f"/api/v1/data-sources/{src['id']}/synthetic", json={"rows": 400}, headers=headers
+    )
+    assert r.status_code == 422 and r.json()["code"] == "synthetic_too_many_cells"
+    assert r.json()["params"] == {"cells": 2400, "cap": 1000}
+
+
+def test_synthetic_time_budget(env, monkeypatch):
+    client, headers, _ = env
+    src = _gallery(env)
+    monkeypatch.setenv("PYCARET_SYNTHETIC_TIME_BUDGET_SECONDS", "0.000001")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    r = client.post(
+        f"/api/v1/data-sources/{src['id']}/synthetic", json={"rows": 100}, headers=headers
+    )
+    assert r.status_code == 422 and r.json()["code"] == "synthetic_time_exceeded"

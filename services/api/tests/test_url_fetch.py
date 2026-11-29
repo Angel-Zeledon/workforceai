@@ -5,6 +5,7 @@ from __future__ import annotations
 import gzip
 import io
 import socket
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -169,21 +170,21 @@ def test_github_and_google_sheets_links_are_rewritten():
 )
 def test_private_loopback_and_metadata_addresses_are_blocked(url, tmp_path, dns, monkeypatch):
     seen = serve(monkeypatch, lambda r: R(200, content=CSV))
-    assert code_of(url, tmp_path) == "url_blocked"
+    assert code_of(url, tmp_path) == "url_unreachable"
     assert seen == [], "nothing was requested"
 
 
 def test_a_name_that_resolves_to_a_private_address_is_blocked(tmp_path, dns, monkeypatch):
     dns.table["intranet.example.com"] = ["10.1.2.3"]
     seen = serve(monkeypatch, lambda r: R(200, content=CSV))
-    assert code_of("https://intranet.example.com/a.csv", tmp_path) == "url_blocked"
+    assert code_of("https://intranet.example.com/a.csv", tmp_path) == "url_unreachable"
     assert seen == []
 
 
 def test_one_private_record_among_public_ones_blocks_the_name(tmp_path, dns, monkeypatch):
     dns.table["mixed.example.com"] = [PUBLIC, "192.168.0.9"]
     serve(monkeypatch, lambda r: R(200, content=CSV))
-    assert code_of("https://mixed.example.com/a.csv", tmp_path) == "url_blocked"
+    assert code_of("https://mixed.example.com/a.csv", tmp_path) == "url_unreachable"
 
 
 def test_dns_rebinding_between_the_check_and_the_connect_is_blocked(tmp_path, monkeypatch):
@@ -196,7 +197,7 @@ def test_dns_rebinding_between_the_check_and_the_connect_is_blocked(tmp_path, mo
 
     monkeypatch.setattr(egress, "_getaddrinfo", fake)
     # The real guarded transport: nothing is dialled because the second check refuses.
-    assert code_of("http://rebind.example.com/a.csv", tmp_path) == "url_blocked"
+    assert code_of("http://rebind.example.com/a.csv", tmp_path) == "url_unreachable"
 
 
 def test_unresolvable_host_is_unreachable(tmp_path, monkeypatch):
@@ -211,7 +212,7 @@ def test_operator_switch_does_not_open_metadata(tmp_path, dns, monkeypatch):
     monkeypatch.setenv("PYCARET_ALLOW_PRIVATE_EGRESS", "true")
     get_settings.cache_clear()
     serve(monkeypatch, lambda r: R(200, content=CSV))
-    assert code_of("http://169.254.169.254/latest/", tmp_path) == "url_blocked"
+    assert code_of("http://169.254.169.254/latest/", tmp_path) == "url_unreachable"
 
 
 # ------------------------------------------------------------------ redirects
@@ -224,7 +225,7 @@ def test_redirect_to_a_private_address_is_blocked(tmp_path, dns, monkeypatch):
         return R(200, content=CSV)
 
     seen = serve(monkeypatch, handler)
-    assert code_of("https://public.example.com/a.csv", tmp_path) == "url_blocked"
+    assert code_of("https://public.example.com/a.csv", tmp_path) == "url_unreachable"
     assert [r.url.host for r in seen] == ["public.example.com"], "the private hop is never sent"
 
 
@@ -237,7 +238,7 @@ def test_redirect_to_a_name_that_resolves_private_is_blocked(tmp_path, dns, monk
         return R(200, content=CSV)
 
     seen = serve(monkeypatch, handler)
-    assert code_of("https://public.example.com/a.csv", tmp_path) == "url_blocked"
+    assert code_of("https://public.example.com/a.csv", tmp_path) == "url_unreachable"
     assert len(seen) == 1
 
 
@@ -527,3 +528,186 @@ def test_download_slots_are_limited(monkeypatch):
         assert ei.value.code == "url_import_busy" and ei.value.status == 429
     with url_fetch.download_slot():
         pass
+
+
+# ----------------------------------------------- review round: policy, one code, deadline
+
+
+def test_private_and_unresolvable_names_get_the_same_answer(tmp_path, dns, monkeypatch):
+    """One code and one message, so internal names cannot be probed."""
+    dns.table["intranet.example.com"] = ["10.1.2.3"]
+    serve(monkeypatch, lambda r: R(200, content=CSV))
+    with pytest.raises(UrlImportError) as private:
+        fetch("https://intranet.example.com/a.csv", tmp_path)
+
+    def boom(*a, **k):
+        raise socket.gaierror("nope")
+
+    monkeypatch.setattr(egress, "_getaddrinfo", boom)
+    with pytest.raises(UrlImportError) as missing:
+        fetch("https://does-not-exist.example/a.csv", tmp_path)
+    with pytest.raises(UrlImportError) as literal:
+        fetch("http://127.0.0.1/a.csv", tmp_path)
+    assert private.value.code == missing.value.code == literal.value.code == "url_unreachable"
+    assert private.value.message == missing.value.message == literal.value.message
+    assert private.value.status == missing.value.status == 422
+
+
+def test_operator_private_egress_switches_never_apply_to_url_import(tmp_path, dns, monkeypatch):
+    monkeypatch.setenv("PYCARET_ALLOW_PRIVATE_EGRESS", "true")
+    monkeypatch.setenv("PYCARET_EGRESS_ALLOWED_HOSTS", "ollama.internal,10.0.0.0/8,127.0.0.1")
+    get_settings.cache_clear()
+    dns.table["ollama.internal"] = ["10.0.0.9"]
+    seen = serve(monkeypatch, lambda r: R(200, content=CSV))
+    for url in (
+        "http://127.0.0.1/a.csv",
+        "http://10.0.0.9/a.csv",
+        "http://ollama.internal/a.csv",
+        "http://localhost/a.csv",
+    ):
+        assert code_of(url, tmp_path) == "url_unreachable", url
+    assert seen == []
+
+
+def test_the_real_client_is_built_with_the_public_only_policy(monkeypatch):
+    monkeypatch.setenv("PYCARET_ALLOW_PRIVATE_EGRESS", "true")
+    get_settings.cache_clear()
+    pol = url_fetch._policy()
+    assert pol.allow_private is False and not pol.allowed_hosts and not pol.allowed_networks
+
+
+def test_the_plan_cap_lowers_the_byte_cap(tmp_path, dns, monkeypatch):
+    serve(monkeypatch, lambda r: R(200, content=b"a,b\n" + b"1,2\n" * 2000))  # about 8 KB
+    with pytest.raises(UrlImportError) as ei:
+        fetch_to_file("https://data.example.com/a.csv", tmp_path / "dl.bin", cap=2048)
+    assert ei.value.code == "url_too_large"
+    assert not (tmp_path / "dl.bin").exists()
+    got = fetch_to_file("https://data.example.com/a.csv", tmp_path / "dl.bin", cap=1_000_000)
+    assert got.size_bytes > 2048
+
+
+def test_one_download_per_person(monkeypatch):
+    with url_fetch.download_slot("user-1"):
+        with pytest.raises(UrlImportError) as ei, url_fetch.download_slot("user-1"):
+            pass
+        assert ei.value.code == "url_import_busy"
+        with url_fetch.download_slot("user-2"):  # somebody else is fine
+            pass
+    with url_fetch.download_slot("user-1"):  # released
+        pass
+
+
+def _trickle_server(chunks: bytes, pause: float):
+    """A server that accepts and sends the response head one byte at a time."""
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(8)
+    srv.settimeout(0.2)
+    stop = threading.Event()
+
+    def handle(conn):
+        try:
+            conn.recv(4096)
+            for b in chunks:
+                if stop.is_set():
+                    break
+                conn.send(bytes([b]))
+                time.sleep(pause)
+        except OSError:
+            pass
+        finally:
+            conn.close()
+
+    def run():
+        while not stop.is_set():
+            try:
+                c, _ = srv.accept()
+            except OSError:
+                continue
+            threading.Thread(target=handle, args=(c,), daemon=True).start()
+
+    threading.Thread(target=run, daemon=True).start()
+    return srv.getsockname()[1], stop, srv
+
+
+def test_a_server_that_trickles_the_headers_is_cut_at_the_total_deadline(tmp_path, monkeypatch):
+    """No single socket read times out (a byte every 0.2 s), yet the whole fetch stops on time."""
+    monkeypatch.setenv("PYCARET_URL_IMPORT_TOTAL_TIMEOUT_SECONDS", "1")
+    monkeypatch.setenv("PYCARET_URL_IMPORT_READ_TIMEOUT_SECONDS", "10")
+    get_settings.cache_clear()
+    port, stop, srv = _trickle_server(b"HTTP/1.1 200 OK\r\nX-Slow: " + b"a" * 5000, 0.2)
+    monkeypatch.setattr(url_fetch, "ALLOWED_PORTS", (port,))
+    monkeypatch.setattr(url_fetch, "_policy", lambda: egress.EgressPolicy(allow_private=True))
+    try:
+        t0 = time.monotonic()
+        with pytest.raises(UrlImportError) as ei:
+            fetch(f"http://127.0.0.1:{port}/a.csv", tmp_path)
+        elapsed = time.monotonic() - t0
+        assert ei.value.code == "url_timeout"
+        assert elapsed < 4, f"took {elapsed:.1f}s"
+        assert not (tmp_path / "dl.bin").exists()
+        # The slot and the person's place are free again once the worker unwinds.
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            try:
+                with url_fetch.download_slot("someone"):
+                    break
+            except UrlImportError:
+                time.sleep(0.1)
+        else:
+            raise AssertionError("slot was never released")
+    finally:
+        stop.set()
+        srv.close()
+
+
+def test_a_stuck_name_lookup_is_cut_at_the_deadline(tmp_path, monkeypatch):
+    monkeypatch.setenv("PYCARET_URL_IMPORT_TOTAL_TIMEOUT_SECONDS", "1")
+    get_settings.cache_clear()
+    release = threading.Event()
+
+    def hang(*a, **k):
+        release.wait(20)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (PUBLIC, 0))]
+
+    monkeypatch.setattr(egress, "_getaddrinfo", hang)
+    t0 = time.monotonic()
+    try:
+        with pytest.raises(UrlImportError) as ei:
+            fetch("https://slow-dns.example.com/a.csv", tmp_path)
+        assert ei.value.code == "url_timeout" and time.monotonic() - t0 < 4
+    finally:
+        release.set()
+
+
+def test_a_blocked_body_read_is_cut_at_the_deadline(tmp_path, dns, monkeypatch):
+    """The body stalls inside one read; closing the client at the deadline frees it."""
+    monkeypatch.setenv("PYCARET_URL_IMPORT_TOTAL_TIMEOUT_SECONDS", "1")
+    get_settings.cache_clear()
+    closed = threading.Event()
+
+    class Stalled(httpx.SyncByteStream):
+        def __iter__(self):
+            yield b"a,b\n"
+            closed.wait(20)
+            raise httpx.ReadError("closed")
+
+        def close(self):
+            closed.set()
+
+    class Transport(httpx.BaseTransport):
+        def handle_request(self, request):
+            return httpx.Response(200, headers={"content-type": "text/csv"}, stream=Stalled())
+
+        def close(self):
+            closed.set()
+
+    monkeypatch.setattr(
+        url_fetch,
+        "_make_client",
+        lambda timeout: httpx.Client(transport=Transport(), timeout=timeout),
+    )
+    t0 = time.monotonic()
+    with pytest.raises(UrlImportError) as ei:
+        fetch("https://slow.example.com/a.csv", tmp_path)
+    assert ei.value.code == "url_timeout" and time.monotonic() - t0 < 4

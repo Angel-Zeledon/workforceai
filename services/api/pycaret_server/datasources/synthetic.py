@@ -23,7 +23,14 @@ Built with numpy, pandas and scipy only. Per column, by what it holds:
     (many different short values) keeps how often values repeat, with
     invented labels.
 ``constant``
-    Stays constant.
+    Stays constant when it is a number, a boolean or a date; a constant text column
+    becomes the neutral token ``constant_value`` (its one value could be an e-mail or a name).
+
+Leak guards: an integer column whose values are almost all different and spread evenly
+(national ids, phone and account numbers, whatever the column is called) is an identifier
+and is replaced by a fresh sequence; tails of numeric columns are clipped to the inner
+quantiles so the real minimum and maximum never reappear; a text column that is nearly
+constant gets neutral labels. Work is bounded: columns, cells and a time budget.
 
 This hides rows; it is **not** a formal privacy guarantee (no differential
 privacy). The web app says so.
@@ -32,6 +39,7 @@ privacy). The web app says so.
 from __future__ import annotations
 
 import re
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -44,6 +52,10 @@ MAX_COPULA_COLUMNS = 200
 CORR_SAMPLE_ROWS = 50_000
 #: Most categories kept per categorical column (rest becomes ``other``).
 MAX_CATEGORIES = 50
+#: Numeric columns a categorical column is compared with to choose its order.
+MAX_ORDER_COLUMNS = 50
+#: Share of one value above which a text column is "nearly constant".
+NEAR_CONSTANT = 0.95
 
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _ISO_DATE = re.compile(r"^\d{4}-\d{1,2}-\d{1,2}")
@@ -87,6 +99,16 @@ def _looks_like_dates(strs: pd.Series) -> bool:
     return bool(parsed.notna().mean() >= 0.95)
 
 
+def _evenly_spread(values: np.ndarray) -> bool:
+    """True when the values look uniformly spread over their range (ids, phone numbers)."""
+    from scipy.stats import kstest
+
+    lo, hi = float(values.min()), float(values.max())
+    if hi <= lo:
+        return False
+    return bool(kstest(values, "uniform", args=(lo, hi - lo)).statistic < 0.15)
+
+
 def classify_column(series: pd.Series, name: str) -> str:
     """How a column is generated (see the module docstring)."""
     nn = series.dropna()
@@ -102,8 +124,12 @@ def classify_column(series: pd.Series, name: str) -> str:
         return "datetime"
     if pd.api.types.is_numeric_dtype(series):
         integer_valued = bool((nn.astype(float) % 1 == 0).all())
-        if integer_valued and ratio >= 0.95 and len(nn) >= 20 and _ID_NAME.search(str(name)):
-            return "id_num"
+        if integer_valued and len(nn) >= 20:
+            if ratio >= 0.95 and _ID_NAME.search(str(name)):
+                return "id_num"
+            # Whatever its name: nearly all different and evenly spread is an identifier.
+            if ratio >= 0.9 and _evenly_spread(nn.to_numpy(dtype=float)):
+                return "id_num"
         return "numeric"
     strs = nn.astype(str)
     if _looks_like_dates(strs):
@@ -178,6 +204,7 @@ class _Numeric:
     discrete: bool
     decimals: int
     dtype: Any
+    clip: tuple[float, float] = (0.0, 1.0)
 
 
 @dataclass
@@ -231,14 +258,66 @@ def _tokens(kind: str, name: str, n: int, rng: np.random.Generator) -> np.ndarra
 # -------------------------------------------------------------------- main
 
 
+def check_limits(
+    columns: int,
+    rows: int,
+    *,
+    max_columns: int | None = None,
+    max_cells: int | None = None,
+) -> None:
+    """Raise a coded :class:`SyntheticError` when the copy would be too wide or too big."""
+    if max_columns is None or max_cells is None:
+        from pycaret_server.config import get_settings
+
+        s = get_settings()
+        max_columns = s.synthetic_max_columns if max_columns is None else max_columns
+        max_cells = s.synthetic_max_cells if max_cells is None else max_cells
+    if columns > max_columns:
+        raise SyntheticError(
+            "synthetic_too_many_columns",
+            f"the data has {columns} columns; a synthetic copy supports at most {max_columns}",
+            columns=columns,
+            cap=max_columns,
+        )
+    cells = columns * rows
+    if cells > max_cells:
+        raise SyntheticError(
+            "synthetic_too_many_cells",
+            f"the copy would have {cells} cells, more than the {max_cells} allowed",
+            cells=cells,
+            cap=max_cells,
+        )
+
+
 def synthesize(
     df: pd.DataFrame,
     rows: int,
     *,
     seed: int | None = None,
     min_source_rows: int = 10,
+    max_columns: int | None = None,
+    max_cells: int | None = None,
+    time_budget: float | None = None,
 ) -> Synthesis:
-    """A synthetic table with ``rows`` rows shaped like ``df`` (see the module docstring)."""
+    """A synthetic table with ``rows`` rows shaped like ``df`` (see the module docstring).
+
+    ``max_columns`` / ``max_cells`` / ``time_budget`` (seconds) default to the server
+    settings; going over raises a coded :class:`SyntheticError`.
+    """
+    check_limits(df.shape[1], rows, max_columns=max_columns, max_cells=max_cells)
+    if time_budget is None:
+        from pycaret_server.config import get_settings
+
+        time_budget = get_settings().synthetic_time_budget_seconds
+    deadline = time.monotonic() + time_budget
+
+    def tick() -> None:
+        if time.monotonic() > deadline:
+            raise SyntheticError(
+                "synthetic_time_exceeded",
+                "generating the copy took too long; try fewer rows or columns",
+            )
+
     if rows < 1:
         raise SyntheticError("synthetic_rows_invalid", "ask for at least one row")
     n = len(df)
@@ -266,16 +345,23 @@ def synthesize(
         vals = pd.to_numeric(s, errors="coerce").to_numpy(dtype=float)
         ok = ~np.isnan(vals)
         integer = bool((vals[ok] % 1 == 0).all()) if ok.any() else False
+        distinct = int(len(np.unique(vals[ok]))) if ok.any() else 0
+        q = 0.01 if int(ok.sum()) >= 200 else 0.05
         numerics[name] = _Numeric(
             sorted_vals=np.sort(vals[ok]),
             null_rate=float(1 - ok.mean()),
             integer=integer,
-            discrete=integer or int(len(np.unique(vals[ok]))) <= 20,
+            # Few distinct values (age, a count): sample the real levels. Many: interpolate.
+            discrete=distinct <= 20 or (integer and distinct <= 0.5 * max(1, int(ok.sum()))),
             decimals=0 if integer else _decimals(vals),
             dtype=s.dtype,
+            # Never reproduce the real extremes (the one outlier is the most identifying row).
+            clip=(q, 1 - q) if distinct > 20 else (0.0, 1.0),
         )
+        tick()
         z_cols[name] = _normal_scores(vals)
 
+    order_candidates = [n for n in z_cols if n in numerics][:MAX_ORDER_COLUMNS]
     for c in df.columns:
         name = str(c)
         if kinds[name] not in ("category", "high_card"):
@@ -294,15 +380,23 @@ def synthesize(
         else:
             work = _fold_rare(s.astype(object).where(s.notna(), np.nan), minc)
             dtype = s.dtype
+            counts0 = work.value_counts()
+            if (
+                not pd.api.types.is_bool_dtype(s)
+                and len(counts0) > 1
+                and counts0.iloc[0] / counts0.sum() >= NEAR_CONSTANT
+            ):
+                # One value in nearly every row: neutral labels, the value itself may be personal.
+                work = work.map({lab: f"category_{i + 1}" for i, lab in enumerate(counts0.index)})
         counts = work.value_counts()
         labels = list(counts.index)
         probs = counts.to_numpy(dtype=float)
         # order by the numeric column this variable relates to most
         best: np.ndarray | None = None
         best_eta = 0.0
-        for zname, z in z_cols.items():
-            if zname in cats:
-                continue
+        tick()
+        for zname in order_candidates:
+            z = z_cols[zname]
             sel = work.notna().to_numpy() & ~np.isnan(z)
             if sel.sum() < 10:
                 continue
@@ -348,10 +442,12 @@ def synthesize(
         return rng.random(rows)
 
     for name in [*latent, *independent]:
+        tick()
         u = latent_u(name)
         if name in numerics:
             spec = numerics[name]
-            x = _quantile(spec.sorted_vals, u, spec.discrete)
+            lo_q, hi_q = spec.clip
+            x = _quantile(spec.sorted_vals, lo_q + u * (hi_q - lo_q), spec.discrete)
             if spec.integer:
                 x = np.rint(x)
             else:
@@ -382,7 +478,13 @@ def synthesize(
         null_rate = float(s.isna().mean())
         if kind == "constant":
             vals = s.dropna()
-            out[name] = pd.Series([vals.iloc[0] if len(vals) else np.nan] * rows)
+            keep = (
+                pd.api.types.is_numeric_dtype(s)
+                or pd.api.types.is_bool_dtype(s)
+                or pd.api.types.is_datetime64_any_dtype(s)
+            )
+            value = (vals.iloc[0] if keep else "constant_value") if len(vals) else np.nan
+            out[name] = pd.Series([value] * rows)
             continue
         if kind == "id_num":
             col = pd.Series(np.arange(1, rows + 1))

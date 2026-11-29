@@ -38,19 +38,14 @@ from pycaret_server.api.data_sources import (
 from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
-from pycaret_server.billing.plans import check_dataset_count
+from pycaret_server.billing.plans import check_dataset_count, check_storage_left, download_byte_cap
 from pycaret_server.config import get_settings
 from pycaret_server.datasources import samples, synthetic
 from pycaret_server.datasources.uploads import read_upload_bytes
-from pycaret_server.datasources.url_fetch import (
-    UrlImportError,
-    display_url,
-    download_slot,
-    fetch_to_file,
-)
+from pycaret_server.datasources.url_fetch import UrlImportError, display_url, fetch_to_file
 from pycaret_server.db import DataSource, Workspace, get_db
 from pycaret_server.errors import ApiError
-from pycaret_server.ratelimit import enforce_limit
+from pycaret_server.ratelimit import enforce_limit, limit_by_ip
 
 router = APIRouter(tags=["data-import"])
 
@@ -100,6 +95,13 @@ class FromUrlRequest(BaseModel):
 @router.post(
     "/workspaces/{workspace_id}/data-sources/from-url",
     status_code=status.HTTP_201_CREATED,
+    dependencies=[
+        Depends(
+            limit_by_ip(
+                "url-import:ip", "rate_limit_url_import_ip", "rate_limit_url_import_window_seconds"
+            )
+        )
+    ],
 )
 async def import_from_url(
     workspace_id: str,
@@ -116,7 +118,8 @@ async def import_from_url(
     a hard size cap and time limits. GitHub ``blob`` links and Google Sheets
     "publish to web" links are turned into their file links. Errors are coded
     (``url_*``). Editor role or above, verified email; demo accounts cannot use
-    it. Rate limited per person and per workspace.
+    it. Rate limited per IP, per person and per workspace; one download per person at a
+    time. The size cap is the smaller of the server's and the plan's.
     """
     s = get_settings()
     _writable_workspace(user, db, workspace_id)
@@ -140,13 +143,23 @@ async def import_from_url(
     except UrlImportError as exc:
         raise _url_error(exc) from exc
     check_dataset_count(db, workspace_id)
+    check_storage_left(db, workspace_id)
+    plan_cap = download_byte_cap(db, workspace_id)
 
     file_id = str(uuid.uuid4())
     with _staging_dir() as staging:
         received = staging / f"{file_id}.download"
         try:
-            with download_slot():
-                fetched = await run_in_threadpool(fetch_to_file, link, received)
+            fetched = await run_in_threadpool(
+                lambda: fetch_to_file(link, received, cap=plan_cap, owner=str(user.id))
+            )
+            if fetched.format == "json" and fetched.size_bytes > s.url_import_max_json_bytes:
+                # JSON is held as Python objects while it is flattened.
+                raise UrlImportError(
+                    "url_too_large",
+                    "The JSON file is too large to import from a link. Use a smaller file, or upload it instead.",
+                    cap_mb=max(1, s.url_import_max_json_bytes // (1024 * 1024)),
+                )
         except UrlImportError as exc:
             raise _url_error(exc) from exc
         base = (payload.name or "").strip() or fetched.filename
@@ -175,6 +188,7 @@ async def import_from_url(
             source_filename=fetched.filename,
             convert=convert,
             extra_config={"source": "url", "source_url": display_url(fetched.final_url)},
+            decompressed_cap=s.url_import_max_decompressed_bytes,
         )
 
 
@@ -330,6 +344,7 @@ async def create_synthetic_copy(
         )
     cap = s.synthetic_max_rows
     cfg = ds.config or {}
+    n_cols = len(cfg.get("columns") or [])
     source_rows = int(cfg.get("rows") or 0)
     rows = payload.rows or max(1, min(source_rows or 1000, cap))
     if rows > cap:
@@ -339,6 +354,13 @@ async def create_synthetic_copy(
             f"A synthetic copy can have at most {cap:,} rows. Choose a smaller number.",
             cap=cap,
         )
+    try:
+        synthetic.check_limits(n_cols, rows)
+    except synthetic.SyntheticError as exc:
+        code = exc.code
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, code, exc.message, **exc.params
+        ) from exc
     enforce_limit(
         request,
         "data-create",
@@ -361,7 +383,9 @@ async def create_synthetic_copy(
         received = staging / f"{file_id}.source.csv"
 
         def build() -> dict[str, str]:
-            df = pd.read_csv(io.BytesIO(blob), nrows=s.synthetic_source_max_rows)
+            # Rows read are bounded by the cell budget too (a wide file has few rows).
+            nrows = max(100, min(s.synthetic_source_max_rows, s.synthetic_max_cells // max(1, n_cols)))
+            df = pd.read_csv(io.BytesIO(blob), nrows=nrows)
             try:
                 result = synthetic.synthesize(df, rows, seed=seed)
             except synthetic.SyntheticError as exc:

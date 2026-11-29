@@ -68,8 +68,7 @@ STATUS = {
     "url_invalid": 422,
     "url_has_credentials": 422,
     "url_port_not_allowed": 422,
-    "url_blocked": 422,
-    "url_unreachable": 502,
+    "url_unreachable": 422,
     "url_timeout": 504,
     "url_too_many_redirects": 422,
     "url_http_status": 422,
@@ -167,29 +166,52 @@ def validate_url(raw: str) -> str:
     return url
 
 
-def _check_hop(url: str) -> None:
-    """Validate and resolve one hop; the connect-time guard re-checks the address."""
-    from pycaret_server.security.egress import EgressBlockedError, check_url
+def _policy() -> Any:
+    """Public addresses only. The operator's private-egress switch and host allowlist
+    are meant for connectors and LLM endpoints; they never apply to what a user can
+    make the server download."""
+    from pycaret_server.security.egress import EgressPolicy
 
-    validate_url(url)
-    try:
-        check_url(url)
-    except EgressBlockedError as exc:
-        raise _blocked() from exc
-    except OSError as exc:
-        raise _unreachable() from exc
-
-
-def _blocked() -> UrlImportError:
-    return UrlImportError("url_blocked",
-        "The server cannot fetch that address. Use a public link to a file on the internet.",
-    )
+    return EgressPolicy()
 
 
 def _unreachable() -> UrlImportError:
-    return UrlImportError("url_unreachable",
-        "Could not reach that address. Check the link opens in a private browser window and try again.",
+    # One answer for "private address", "does not resolve" and "refused": a
+    # different one would let a user probe which internal names exist.
+    return UrlImportError(
+        "url_unreachable",
+        "Could not fetch that address. It must be a public web link that opens in a "
+        "private browser window.",
     )
+
+
+
+def _check_hop(url: str, deadline: float) -> None:
+    """Validate and resolve one hop (name lookup bounded by the deadline).
+
+    The connect-time guard re-checks the address the socket really dials.
+    """
+    from pycaret_server.security.egress import EgressBlockedError, check_url
+
+    validate_url(url)
+    box: dict[str, Any] = {"err": None}
+
+    def look() -> None:
+        try:
+            check_url(url, policy=_policy())
+        except BaseException as exc:  # noqa: BLE001 - re-raised below
+            box["err"] = exc
+
+    t = threading.Thread(target=look, daemon=True, name="url-import-dns")
+    t.start()
+    t.join(max(0.1, min(5.0, deadline - time.monotonic())))
+    if t.is_alive():
+        raise _timeout()
+    err = box["err"]
+    if isinstance(err, (EgressBlockedError, OSError)):
+        raise _unreachable() from err
+    if err is not None:
+        raise err
 
 
 def _timeout() -> UrlImportError:
@@ -255,6 +277,7 @@ def _make_client(timeout: Any) -> Any:
     from pycaret_server.security.egress import guarded_http_client
 
     return guarded_http_client(
+        _policy(),
         timeout=timeout,
         follow_redirects=False,
         trust_env=False,
@@ -269,11 +292,12 @@ def _make_client(timeout: Any) -> Any:
 _slots_lock = threading.Lock()
 _slots: threading.BoundedSemaphore | None = None
 _slots_n = 0
+_owners: set[str] = set()
 
 
 @contextlib.contextmanager
-def download_slot() -> Iterator[None]:
-    """At most ``url_import_max_concurrent`` downloads at once, server-wide."""
+def download_slot(owner: str | None = None) -> Iterator[None]:
+    """At most ``url_import_max_concurrent`` downloads at once, server-wide, and one per ``owner``."""
     global _slots, _slots_n
     from pycaret_server.config import get_settings
 
@@ -282,14 +306,28 @@ def download_slot() -> Iterator[None]:
         if _slots is None or _slots_n != n:
             _slots, _slots_n = threading.BoundedSemaphore(n), n
         sem = _slots
+        if owner is not None:
+            if owner in _owners:
+                raise UrlImportError(
+                    "url_import_busy",
+                    "You already have a download running. Wait for it to finish.",
+                )
+            _owners.add(owner)
     if not sem.acquire(blocking=False):
-        raise UrlImportError("url_import_busy",
+        if owner is not None:
+            with _slots_lock:
+                _owners.discard(owner)
+        raise UrlImportError(
+            "url_import_busy",
             "The server is busy fetching other files. Try again in a minute.",
         )
     try:
         yield
     finally:
         sem.release()
+        if owner is not None:
+            with _slots_lock:
+                _owners.discard(owner)
 
 
 # ---------------------------------------------------------------- download
@@ -335,19 +373,70 @@ def _filename(url: str) -> str:
     return re.sub(r"[^\w.\- ]", "_", name)[:200] or "download"
 
 
-def fetch_to_file(url: str, dest: Path) -> Fetched:
+class _State:
+    """What the watchdog needs to abort a download from another thread."""
+
+    def __init__(self) -> None:
+        self.client: Any = None
+        self.cancelled = False
+
+    def cancel(self) -> None:
+        self.cancelled = True
+        client = self.client
+        if client is not None:
+            with contextlib.suppress(Exception):
+                client.close()  # closes the sockets, so blocked reads fail at once
+
+
+def fetch_to_file(
+    url: str, dest: Path, *, cap: int | None = None, owner: str | None = None
+) -> Fetched:
     """Download ``url`` to ``dest`` (a path in a private staging directory).
 
-    Blocking: run it in a worker thread. Raises :class:`UrlImportError`.
+    The whole job (name lookup, connect, TLS, headers, body) runs in a worker
+    thread under a hard wall-clock limit: when ``url_import_total_timeout_seconds``
+    is over, its sockets are closed and :class:`UrlImportError` ``url_timeout`` is
+    raised. ``cap`` lowers the byte cap (a plan's dataset limit). ``owner`` allows one
+    running download per person. Blocking: call it from a thread pool.
     """
+    from pycaret_server.config import get_settings
+
+    s = get_settings()
+    total = s.url_import_total_timeout_seconds
+    deadline = time.monotonic() + total
+    limit = min(s.url_import_max_bytes, 64 * 1024 * 1024)
+    if cap is not None:
+        limit = max(1, min(limit, cap))
+    state = _State()
+    box: dict[str, Any] = {}
+
+    def work() -> None:
+        try:
+            with download_slot(owner):
+                box["ok"] = _fetch(url, dest, limit, deadline, state)
+        except BaseException as exc:  # noqa: BLE001 - handed to the caller
+            box["err"] = exc
+
+    worker = threading.Thread(target=work, daemon=True, name="url-import")
+    worker.start()
+    worker.join(total)
+    if worker.is_alive():
+        state.cancel()
+        worker.join(2.0)
+        dest.unlink(missing_ok=True)
+        raise _timeout()
+    if "err" in box:
+        raise box["err"]
+    return box["ok"]
+
+
+def _fetch(url: str, dest: Path, cap: int, deadline: float, state: _State) -> Fetched:
     import httpx
 
     from pycaret_server.config import get_settings
     from pycaret_server.security.egress import EgressBlockedError
 
     s = get_settings()
-    cap = min(s.url_import_max_bytes, 64 * 1024 * 1024)
-    deadline = time.monotonic() + s.url_import_total_timeout_seconds
     timeout = httpx.Timeout(
         s.url_import_read_timeout_seconds,
         connect=s.url_import_connect_timeout_seconds,
@@ -356,22 +445,25 @@ def fetch_to_file(url: str, dest: Path) -> Fetched:
     )
     current = normalise_url(validate_url(url))
     client = _make_client(timeout)
+    state.client = client
     try:
         for hop in range(MAX_REDIRECTS + 1):
-            _check_hop(current)
-            if time.monotonic() > deadline:
+            _check_hop(current, deadline)
+            if time.monotonic() > deadline or state.cancelled:
                 raise _timeout()
             try:
                 with client.stream("GET", current) as resp:
                     if resp.status_code in _REDIRECTS:
                         location = resp.headers.get("location")
                         if not location:
-                            raise UrlImportError("url_http_status",
+                            raise UrlImportError(
+                                "url_http_status",
                                 "The server answered with an empty redirect. Check the link.",
                                 http_status=resp.status_code,
                             )
                         if hop == MAX_REDIRECTS:
-                            raise UrlImportError("url_too_many_redirects",
+                            raise UrlImportError(
+                                "url_too_many_redirects",
                                 "The link redirects too many times. Open it in a browser and paste the final address.",
                             )
                         current = urljoin(str(resp.url), location)
@@ -379,14 +471,18 @@ def fetch_to_file(url: str, dest: Path) -> Fetched:
                     return _read_body(resp, dest, cap, deadline, current)
             except UrlImportError:
                 raise
-            except EgressBlockedError as exc:
-                raise _blocked() from exc
-            except httpx.TimeoutException as exc:
-                raise _timeout() from exc
-            except (httpx.TransportError, OSError) as exc:
-                if isinstance(exc.__cause__, EgressBlockedError):
-                    raise _blocked() from exc
-                raise _unreachable() from exc
+            except Exception as exc:
+                if state.cancelled:
+                    raise _timeout() from exc
+                if isinstance(exc, EgressBlockedError) or isinstance(
+                    exc.__cause__, EgressBlockedError
+                ):
+                    raise _unreachable() from exc
+                if isinstance(exc, httpx.TimeoutException):
+                    raise _timeout() from exc
+                if isinstance(exc, (httpx.TransportError, OSError)):
+                    raise _unreachable() from exc
+                raise
         raise UrlImportError(  # pragma: no cover - the loop returns or raises
             "url_too_many_redirects", "The link redirects too many times."
         )
@@ -394,7 +490,8 @@ def fetch_to_file(url: str, dest: Path) -> Fetched:
         dest.unlink(missing_ok=True)
         raise
     finally:
-        client.close()
+        with contextlib.suppress(Exception):
+            client.close()
 
 
 def _read_body(resp: Any, dest: Path, cap: int, deadline: float, url: str) -> Fetched:

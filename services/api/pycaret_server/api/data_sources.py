@@ -454,6 +454,7 @@ async def register_received(
     source_filename: str | None,
     convert: Any,
     extra_config: dict[str, Any] | None = None,
+    decompressed_cap: int | None = None,
 ) -> dict:
     """Convert a staged file to CSV, run every limit and register the data source.
 
@@ -463,7 +464,7 @@ async def register_received(
     """
     check_dataset_upload(db, workspace_id, total)
     target = staging / f"{file_id}.csv"
-    cap = get_settings().upload_max_decompressed_bytes
+    cap = decompressed_cap or get_settings().upload_max_decompressed_bytes
     try:
         extra = await run_in_threadpool(convert, received, target, cap)
         columns, rows = await run_in_threadpool(_csv_summary, target)
@@ -475,11 +476,12 @@ async def register_received(
     except DecompressedTooLarge as exc:
         raise _table_too_large(exc) from exc
     except Exception as exc:  # noqa: BLE001
+        # Parser messages can quote file content or server paths: log, never echo.
+        _log.warning("could not read a %s file for workspace %s: %s", source_format, workspace_id, exc)
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             "file_unreadable",
-            f"could not read the {source_format} file: {exc}",
-            exc=exc,
+            f"could not read the {source_format} file; check it is a valid file",
         ) from exc
     csv_sha = hashlib.sha256(target.read_bytes()).hexdigest()
     csv_size = target.stat().st_size

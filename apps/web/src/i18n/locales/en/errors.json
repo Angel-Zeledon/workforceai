@@ -510,7 +510,7 @@
     "parquet_unreadable": "We could not read this Parquet file. It may be damaged.",
     "json_unreadable": "We could not read this JSON file. Use a list of records or JSON Lines (one record per line).",
     "file_empty": "This file has no data.",
-    "file_unreadable": "We could not read this file: {{exc}}",
+    "file_unreadable": "We could not read this file. Check that it is a valid file of that type and try again.",
     "data_class_too_small": "These classes have too few rows: {{classes}}. Every class needs at least {{minimum}} rows. Add data or drop those classes.",
     "data_target_all_missing": "The target column '{{target}}' has no values, so there is nothing to train on.",
     "data_target_single_value": "The target column '{{target}}' has a single value ('{{value}}'), so there is nothing to learn. Pick a column with at least two different values.",
@@ -690,8 +690,7 @@
     "url_invalid": "That is not a valid web address. Paste the full link, starting with http:// or https://.",
     "url_has_credentials": "The link contains a user name or password. Use a public link that needs neither.",
     "url_port_not_allowed": "Only the standard web ports (80 and 443) are allowed. Use a link without a custom port.",
-    "url_blocked": "The server cannot fetch that address. Use a public link to a file on the internet.",
-    "url_unreachable": "Could not reach that address. Check the link opens in a private browser window and try again.",
+    "url_unreachable": "Could not fetch that address. It must be a public web link that opens in a private browser window.",
     "url_timeout": "The download took too long. Try a smaller file or a faster host.",
     "url_too_many_redirects": "The link redirects too many times. Open it in a browser and paste the final address.",
     "url_http_status": "The server did not give the file (status {{http_status}}). Check the link is public and opens in a private browser window.",
@@ -705,7 +704,10 @@
     "synthetic_rows_over_cap": "A synthetic copy can have at most {{cap}} rows. Choose a smaller number.",
     "synthetic_source_unsupported": "Only uploaded or imported files can be copied. Import this data as a file first.",
     "synthetic_rows_invalid": "Ask for at least one row.",
-    "synthetic_source_too_small": "The data source needs at least {{min_rows}} rows to learn from."
+    "synthetic_source_too_small": "The data source needs at least {{min_rows}} rows to learn from.",
+    "synthetic_too_many_columns": "That dataset has {{columns}} columns; a synthetic copy supports at most {{cap}}. Remove columns first.",
+    "synthetic_too_many_cells": "The copy would have {{cells}} cells (rows x columns), more than the {{cap}} allowed. Ask for fewer rows.",
+    "synthetic_time_exceeded": "Generating the copy took too long. Try fewer rows or fewer columns."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

@@ -510,7 +510,7 @@
     "parquet_unreadable": "No pudimos leer este archivo Parquet. Puede estar dañado.",
     "json_unreadable": "No pudimos leer este archivo JSON. Usa una lista de registros o JSON Lines (un registro por línea).",
     "file_empty": "Este archivo no tiene datos.",
-    "file_unreadable": "No pudimos leer este archivo: {{exc}}",
+    "file_unreadable": "No pudimos leer este archivo. Comprueba que sea un archivo válido de ese tipo e inténtalo de nuevo.",
     "data_class_too_small": "Estas clases tienen muy pocas filas: {{classes}}. Cada clase necesita al menos {{minimum}} filas. Agrega datos o descarta esas clases.",
     "data_target_all_missing": "La columna objetivo '{{target}}' no tiene valores, así que no hay nada con qué entrenar.",
     "data_target_single_value": "La columna objetivo '{{target}}' tiene un solo valor ('{{value}}'), así que no hay nada que aprender. Elige una columna con al menos dos valores distintos.",
@@ -690,8 +690,7 @@
     "url_invalid": "Esa no es una dirección web válida. Pega el enlace completo, que empiece por http:// o https://.",
     "url_has_credentials": "El enlace lleva usuario o contraseña. Usa un enlace público que no los necesite.",
     "url_port_not_allowed": "Solo se permiten los puertos web estándar (80 y 443). Usa un enlace sin puerto personalizado.",
-    "url_blocked": "El servidor no puede abrir esa dirección. Usa un enlace público a un archivo en internet.",
-    "url_unreachable": "No se pudo llegar a esa dirección. Comprueba que el enlace abre en una ventana privada del navegador e inténtalo de nuevo.",
+    "url_unreachable": "No se pudo traer esa dirección. Debe ser un enlace web público que abra en una ventana privada del navegador.",
     "url_timeout": "La descarga tardó demasiado. Prueba con un archivo más pequeño o un servidor más rápido.",
     "url_too_many_redirects": "El enlace redirige demasiadas veces. Ábrelo en el navegador y pega la dirección final.",
     "url_http_status": "El servidor no entregó el archivo (estado {{http_status}}). Comprueba que el enlace es público y abre en una ventana privada del navegador.",
@@ -705,7 +704,10 @@
     "synthetic_rows_over_cap": "Una copia sintética puede tener como máximo {{cap}} filas. Elige un número menor.",
     "synthetic_source_unsupported": "Solo se pueden copiar archivos subidos o importados. Importa primero estos datos como archivo.",
     "synthetic_rows_invalid": "Pide al menos una fila.",
-    "synthetic_source_too_small": "La fuente de datos necesita al menos {{min_rows}} filas para aprender de ellas."
+    "synthetic_source_too_small": "La fuente de datos necesita al menos {{min_rows}} filas para aprender de ellas.",
+    "synthetic_too_many_columns": "Ese conjunto tiene {{columns}} columnas; una copia sintética admite como máximo {{cap}}. Quita columnas primero.",
+    "synthetic_too_many_cells": "La copia tendría {{cells}} celdas (filas x columnas), más de las {{cap}} permitidas. Pide menos filas.",
+    "synthetic_time_exceeded": "Generar la copia tardó demasiado. Prueba con menos filas o menos columnas."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",
