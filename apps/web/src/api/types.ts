@@ -1619,6 +1619,8 @@ export interface PipelineSpecUpdate {
   model_selection?: ModelSelection | null;
   /** Replaces the saved variants (`[]` removes them); omitted keeps them. */
   recipe_variants?: RecipeVariant[] | null;
+  /** Short message for the new version ("what I changed"). */
+  label?: string | null;
 }
 
 /** `GET/POST /pipeline-specs/...` response shape. Note: task/target live
@@ -1640,6 +1642,19 @@ export interface PipelineSpecRead {
   model_selection: ModelSelection;
   created_at: string;
   created_by: string;
+  /** Optional message of this version, like a commit message. */
+  label?: string | null;
+  /** Version of the same pipeline this one was restored from. */
+  restored_from_version?: number | null;
+  /** The pipeline version this one was duplicated from. */
+  forked_from?: PipelineSpecForkOrigin | null;
+}
+
+export interface PipelineSpecForkOrigin {
+  spec_id: string;
+  version: number;
+  name: string;
+  deleted: boolean;
 }
 
 /** Payload for `POST /pipeline-specs/:id/clone`. */
@@ -2005,4 +2020,135 @@ export interface ProjectRunList {
   total: number;
   limit: number;
   offset: number;
+}
+
+// ── Version comparison (`GET /pipeline-specs/:a/diff/:b`) ──────────────────
+
+export interface DiffValueChange {
+  key: string;
+  kind: 'added' | 'removed' | 'changed';
+  from: unknown;
+  to: unknown;
+}
+
+export interface DiffStep {
+  id: string;
+  type: string;
+  columns: string[];
+  params: Record<string, unknown>;
+  enabled: boolean;
+  index: number;
+}
+
+export interface DiffStepChange {
+  id: string;
+  type: string;
+  index: number;
+  enabled?: { from: boolean; to: boolean };
+  columns?: { added: string[]; removed: string[] };
+  params?: DiffValueChange[];
+}
+
+export interface DiffSteps {
+  added: DiffStep[];
+  removed: DiffStep[];
+  changed: DiffStepChange[];
+  reordered: boolean;
+  counts: { added: number; removed: number; changed: number };
+}
+
+export interface DiffRecipeChoice {
+  mode: 'base' | 'auto' | 'custom';
+  variant_id: string | null;
+  name: string | null;
+}
+
+export interface DiffModelEntry {
+  id: string;
+  mode: 'auto' | 'manual';
+  params: Record<string, unknown>;
+  tuning: Record<string, unknown> | null;
+  recipe?: DiffRecipeChoice;
+}
+
+export interface DiffModelChange {
+  id: string;
+  mode?: { from: string; to: string };
+  params?: DiffValueChange[];
+  tuning?: {
+    from: Record<string, unknown> | null;
+    to: Record<string, unknown> | null;
+    changes: DiffValueChange[];
+  };
+  recipe?: { from: DiffRecipeChoice; to: DiffRecipeChoice };
+}
+
+export interface DiffRecipes {
+  added: { id: string; name: string; steps: number }[];
+  removed: { id: string; name: string; steps: number }[];
+  changed: { id: string; name: string; renamed_from?: string; steps: DiffSteps }[];
+  counts: { added: number; removed: number; changed: number };
+}
+
+export interface DiffDataset {
+  id: string;
+  data_source_id: string | null;
+  name: string | null;
+}
+
+export interface PipelineDiff {
+  identical: boolean;
+  steps: DiffSteps;
+  recipes: DiffRecipes;
+  models: {
+    added: DiffModelEntry[];
+    removed: DiffModelEntry[];
+    changed: DiffModelChange[];
+    counts: { added: number; removed: number; changed: number };
+    options: DiffValueChange[];
+  };
+  validation: DiffValueChange[];
+  forecast: DiffValueChange[];
+  dataset: { from: DiffDataset | null; to: DiffDataset | null } | null;
+  target: { from: string | null; to: string | null } | null;
+  name: { from: string; to: string } | null;
+  truncated: boolean;
+}
+
+export interface DiffScoredRun {
+  run_id: string;
+  metric: string;
+  value: number;
+  model: string | null;
+  finished_at: string | null;
+}
+
+export interface PipelineDiffResults {
+  metric: string | null;
+  greater_is_better: boolean | null;
+  a: DiffScoredRun | null;
+  b: DiffScoredRun | null;
+  delta: number | null;
+  improved: boolean | null;
+  runs_a: number;
+  runs_b: number;
+}
+
+export interface PipelineDiffSide {
+  id: string;
+  version: number;
+  name: string;
+  label: string | null;
+  restored_from_version: number | null;
+  created_at: string;
+  created_by: string;
+  deleted: boolean;
+}
+
+export interface PipelineSpecDiff {
+  a: PipelineDiffSide;
+  b: PipelineDiffSide;
+  task: string | null;
+  diff: PipelineDiff;
+  results: PipelineDiffResults;
 }

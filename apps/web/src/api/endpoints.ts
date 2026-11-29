@@ -55,6 +55,7 @@ import type {
   PipelineFromTemplateRequest,
   PipelineSpecCloneRequest,
   PipelineSpecCreate,
+  PipelineSpecDiff,
   PipelineSpecRead,
   PipelineSpecUpdate,
   PipelineSpecValidateResponse,
@@ -1191,6 +1192,12 @@ export const pipelineSpecsApi = {
     api
       .get<PipelineSpecRead[]>(`/pipeline-specs/family/${family_id}/versions`)
       .then((r) => r.data),
+  /** What changed from version `a` to version `b` of one pipeline, with the stored results. */
+  diff: (a: string, b: string) =>
+    api.get<PipelineSpecDiff>(`/pipeline-specs/${a}/diff/${b}`).then((r) => r.data),
+  /** Save this version again as the newest one (history is never rewritten). */
+  restore: (spec_id: string, body: { label?: string | null } = {}) =>
+    api.post<PipelineSpecRead>(`/pipeline-specs/${spec_id}/restore`, body).then((r) => r.data),
   /** Editing never mutates — the response is the *next* version's row. */
   update: (spec_id: string, body: PipelineSpecUpdate) =>
     api.patch<PipelineSpecRead>(`/pipeline-specs/${spec_id}`, body).then((r) => r.data),
