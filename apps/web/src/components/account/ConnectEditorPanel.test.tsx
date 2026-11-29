@@ -64,7 +64,8 @@ describe('<ConnectEditorPanel>', () => {
     createMock.mockResolvedValue({ id: 'k2', token: 'pck_ws' });
     const user = userEvent.setup();
     render(wrap(<ConnectEditorPanel />));
-    await user.selectOptions(await screen.findByLabelText(/^workspace/i), 'w1');
+    await screen.findByRole('option', { name: 'Sales' });
+    await user.selectOptions(screen.getByLabelText(/^workspace/i), 'w1');
     await user.click(screen.getByRole('button', { name: /^create key$/i }));
     await waitFor(() =>
       expect(createMock).toHaveBeenLastCalledWith(expect.objectContaining({ workspace_id: 'w1' })),
