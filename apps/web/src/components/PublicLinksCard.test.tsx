@@ -21,7 +21,10 @@ const item = {
   expires_at: '2027-01-01T00:00:00Z',
   show_column_names: true,
   show_dataset_name: false,
+  show_class_labels: false,
   include_all_models: false,
+  status: 'ready' as const,
+  charts: 4,
   pipeline_name: 'Churn',
   run_id: 'run-9',
 };

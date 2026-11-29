@@ -2015,7 +2015,11 @@ export interface ShareLink {
   expires_at: string | null;
   show_column_names: boolean;
   show_dataset_name: boolean;
+  show_class_labels: boolean;
   include_all_models: boolean;
+  /** `rendering` until the worker has drawn the charts, then `ready` (or `failed`). */
+  status: 'rendering' | 'ready' | 'failed';
+  charts: number;
   pipeline_name: string | null;
   /** Only on the workspace list. */
   run_id?: string;
@@ -2028,22 +2032,38 @@ export interface ShareList {
   items: ShareLink[];
 }
 
-export interface ShareCreateBody {
+export interface ShareOptions {
   show_column_names: boolean;
   show_dataset_name: boolean;
+  show_class_labels: boolean;
   include_all_models: boolean;
+}
+
+export interface ShareCreateBody extends ShareOptions {
   /** `null`: never expires. */
   expires_in_days: 7 | 30 | 90 | null;
 }
 
 /** The new link; `token` / `path` are shown once. */
-export interface ShareCreated {
+export interface ShareCreated extends ShareOptions {
   id: string;
   token: string;
   path: string;
+  url: string;
+  status: 'rendering';
   expires_at: string | null;
-  show_column_names: boolean;
-  show_dataset_name: boolean;
-  include_all_models: boolean;
-  charts: number;
+}
+
+/** Exactly what a link made with the chosen options would publish. */
+export interface SharePreview {
+  pipeline_name: string;
+  task: string;
+  steps: string[];
+  models: string[];
+  recipes: string[];
+  metrics: string[];
+  charts: { kind: string; model: string | null }[];
+  dataset: { rows: boolean; columns: boolean; target: boolean; name: string | null };
+  column_names: boolean;
+  class_labels: boolean;
 }

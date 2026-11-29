@@ -176,7 +176,7 @@
   },
   "publicLink": {
     "title": "Enlace público",
-    "body": "Una dirección web que cualquiera puede abrir sin iniciar sesión. Muestra una copia congelada y de solo lectura de estos resultados (ranking, puntuaciones, gráficos principales), nunca las filas de tus datos. Puedes desactivarlo cuando quieras y puede caducar solo.",
+    "body": "Una dirección web que cualquiera puede abrir sin iniciar sesión. Muestra una copia congelada y de solo lectura de estos resultados: el ranking, las puntuaciones y gráficos resumen, nunca filas individuales de tus datos. Los nombres que escribiste (pipeline, modelos, recetas) también son públicos. Puedes desactivarlo cuando quieras y puede caducar solo.",
     "example": "Útil para enseñar un resultado a tu equipo o publicarlo en internet."
   }
 }

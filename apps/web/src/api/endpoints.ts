@@ -10,6 +10,8 @@ import type {
   ShareCreateBody,
   ShareCreated,
   ShareList,
+  ShareOptions,
+  SharePreview,
   ApiKeyCreateRequest,
   ApiKeyCreateResponse,
   ApiKeyRead,
@@ -2291,6 +2293,8 @@ export const billingApi = {
 
 /** Public read-only links to a run's results (and the workspace switch). */
 export const sharesApi = {
+  preview: (run_id: string, body: ShareOptions) =>
+    api.post<SharePreview>(`/runs/${run_id}/shares/preview`, body).then((r) => r.data),
   create: (run_id: string, body: ShareCreateBody) =>
     api.post<ShareCreated>(`/runs/${run_id}/shares`, body).then((r) => r.data),
   listForRun: (run_id: string) => api.get<ShareList>(`/runs/${run_id}/shares`).then((r) => r.data),
