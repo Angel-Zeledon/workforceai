@@ -4,6 +4,7 @@ import {
   formatBytes,
   formatDuration,
   formatMetric,
+  formatMetricCompact,
   isLowerBetter,
   pickBest,
   resolveRanking,
@@ -70,6 +71,14 @@ describe('formatting', () => {
     expect(formatMetric(5837.6312)).toBe('5,837.63');
     expect(formatMetric(99.98765)).toBe('99.9877');
     expect(formatMetric(-1234.5678)).toBe('-1,234.57');
+  });
+  it('card metrics: table rule, huge values compact with the exact one as title', () => {
+    expect(formatMetricCompact(23521.2306)).toEqual({ text: '23,521.23' });
+    expect(formatMetricCompact(undefined)).toEqual({ text: '—' });
+    expect(formatMetricCompact(1_271_676_945.123)).toEqual({
+      text: '1.27B',
+      title: '1,271,676,945.12',
+    });
   });
 });
 

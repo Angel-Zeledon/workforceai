@@ -242,6 +242,21 @@ describe('<RunLeaderboard>', () => {
     expect(within(rowB).getByText('—')).toBeInTheDocument();
   });
 
+  it('narrow screens: extra columns wait behind a toggle so none hide under Download', async () => {
+    setTrials([trial('a', { metrics: { R2: 0.9, MAE: 1, MSE: 2, RMSE: 3, MAPE: 5 } })]);
+    renderPage();
+    await screen.findByText('Best model');
+    const table = screen.getByRole('table');
+    // Columns: pick, model, then the metrics; the 4th metric (index 5) is an extra.
+    const header = (i: number) => within(table).getAllByRole('columnheader')[i];
+    expect(header(4)).not.toHaveClass('hidden');
+    expect(header(5)).toHaveClass('hidden', '2xl:table-cell');
+    const toggle = screen.getByRole('button', { name: 'Show all columns' });
+    await userEvent.click(toggle);
+    expect(header(5)).not.toHaveClass('hidden');
+    expect(screen.getByRole('button', { name: 'Show fewer columns' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('shows +N more when the best model has more metrics than displayed', async () => {
     setTrials([
       trial('a', {

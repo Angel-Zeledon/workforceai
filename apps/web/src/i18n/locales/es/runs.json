@@ -620,6 +620,8 @@
   "runResults": {
     "maxMembers": "Un ensamble puede combinar como máximo {{max}} modelos.",
     "tableAria": "Tabla de modelos (se desplaza de lado)",
+    "moreColumns": "Mostrar todas las columnas",
+    "fewerColumns": "Mostrar menos columnas",
     "minMembers": "Elige al menos {{min}} modelos para combinarlos.",
     "notCombinable": "Algunos de los modelos elegidos no se pueden combinar.",
     "loading": "Cargando resultados…",

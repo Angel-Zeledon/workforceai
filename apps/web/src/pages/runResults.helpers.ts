@@ -120,6 +120,24 @@ export function formatMetric(v: number | undefined): string {
   return formatFixed(v, Math.abs(v) >= 100 ? 2 : 4);
 }
 
+/** From here up a card shows the compact form ("1,27 M"); the exact value goes in a tooltip. */
+const COMPACT_FROM = 1_000_000;
+
+/**
+ * A metric for a card or other tight spot: the table rule of `formatMetric`, but
+ * very large values (squared errors in the millions) are compacted so they fit.
+ * `title` is the exact value, set only when the text was shortened.
+ */
+export function formatMetricCompact(v: number | undefined): { text: string; title?: string } {
+  if (v == null || !Number.isFinite(v)) return { text: EMPTY_VALUE };
+  if (Math.abs(v) >= COMPACT_FROM)
+    return {
+      text: formatNumber(v, { notation: 'compact', maximumFractionDigits: 2 }),
+      title: formatNumber(v, { maximumFractionDigits: 2 }),
+    };
+  return { text: formatMetric(v) };
+}
+
 export interface RankingChoice {
   /** Metric the trials are ranked by; null when ranking by server `rank`. */
   metric: string | null;

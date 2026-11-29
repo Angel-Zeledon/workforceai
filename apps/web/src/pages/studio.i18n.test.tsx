@@ -485,6 +485,29 @@ describe('no raw literals: studio components', () => {
     });
   });
 
+  it('fitted pipeline diagram: drop and remainder slots use plain names', () => {
+    const leaf = (name: string, cls: string, type: 'leaf' | 'passthrough') =>
+      ({ type, name, class: cls, module: '', params: {} }) as PipelineNode;
+    const tree = {
+      type: 'column_transformer',
+      name: 'ct',
+      class: 'ColumnTransformer',
+      module: 'sklearn.compose',
+      params: {},
+      is_root: true,
+      branches: [
+        { name: 'gone', columns: ['id_cliente'], transformer: leaf('gone', 'drop', 'passthrough') },
+        { name: 'remainder', remainder: true, columns: ['plan'], transformer: leaf('remainder', 'FunctionTransformer', 'leaf') },
+      ],
+    } as unknown as PipelineNode;
+    renderPseudo(<PipelineDiagram tree={tree} />);
+    expect(screen.getByText(pseudo('Drop columns'))).toBeInTheDocument();
+    expect(screen.getByText(pseudo('Other columns, unchanged'))).toBeInTheDocument();
+    expect(screen.getByText('plan')).toBeInTheDocument();
+    expect(screen.queryByText('Function Transformer')).not.toBeInTheDocument();
+    expect(screen.queryByText('drop')).not.toBeInTheDocument();
+  });
+
   it('fitted pipeline diagram unavailable', () => {
     renderPseudo(<PipelineDiagram tree={null} />);
     expect(screen.getByText(pseudo('Pipeline diagram unavailable — the trial pickle could not be inspected.'))).toBeInTheDocument();

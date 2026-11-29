@@ -70,6 +70,8 @@
     "branches_other": "{{count}} branches",
     "moreColumns_one": "+{{count}} more",
     "moreColumns_other": "+{{count}} more",
+    "dropColumns": "Drop columns",
+    "keepColumns": "Other columns, unchanged",
     "collapse": "collapse",
     "params_one": "{{count}} param",
     "params_other": "{{count}} params",

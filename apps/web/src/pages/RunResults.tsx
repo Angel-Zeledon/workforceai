@@ -166,6 +166,8 @@ export function RunLeaderboard({
   const sortParam = params.get('sort');
   const sort = useMemo(() => parseSort(sortParam), [sortParam]);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  // Below 2xl only the first metrics show; the rest wait behind a toggle so nothing hides under the sticky Download column.
+  const [allColumns, setAllColumns] = useState(false);
 
   const sortedRows = useMemo(() => {
     if (!sort) return ranked;
@@ -320,6 +322,7 @@ export function RunLeaderboard({
   const ariaSort = (k: SortKey) =>
     sort?.key === k ? (sort.desc ? ('descending' as const) : ('ascending' as const)) : undefined;
 
+  const extraCol = allColumns ? '' : 'hidden 2xl:table-cell';
   const th = 'px-3.5 py-2 text-left text-[12px] font-medium whitespace-nowrap text-ink-500 dark:text-ink-400 select-none';
 
   return (
@@ -503,7 +506,7 @@ export function RunLeaderboard({
           }
           className="overflow-hidden"
         >
-          {(usesRecipes || leakFree) && (
+          {(usesRecipes || leakFree || metricKeys.length > 3) && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-0.5 pb-3">
               {usesRecipes && (
                 <div className="flex items-center gap-2 text-[12.5px] text-ink-700 dark:text-ink-200">
@@ -518,6 +521,16 @@ export function RunLeaderboard({
                     onChange={(v) => patch({ rcp: v, page: pageParam(0) })}
                   />
                 </div>
+              )}
+              {metricKeys.length > 3 && (
+                <button
+                  type="button"
+                  aria-pressed={allColumns}
+                  onClick={() => setAllColumns((v) => !v)}
+                  className="btn-ghost text-[12.5px] 2xl:hidden"
+                >
+                  {allColumns ? t('runResults.fewerColumns') : t('runResults.moreColumns')}
+                </button>
               )}
               {leakFree && (
                 <p
@@ -542,8 +555,8 @@ export function RunLeaderboard({
                 <tr>
                   <th className={th} />
                   <th className={th}>{t('runResults.model')}</th>
-                  {metricKeys.map((k) => (
-                    <th key={k} className={`${th} text-right`} aria-sort={ariaSort(k)}>
+                  {metricKeys.map((k, i) => (
+                    <th key={k} className={`${th} text-right ${i > 2 ? extraCol : ''}`} aria-sort={ariaSort(k)}>
                       <span className="inline-flex items-center gap-1">
                         <button type="button" onClick={() => toggleSort(k)} className={sortBtn}>
                           {metricName(k)} {sortIcon(k)}
@@ -552,7 +565,7 @@ export function RunLeaderboard({
                       </span>
                     </th>
                   ))}
-                  <th className={`${th} text-right`} aria-sort={ariaSort('__time')}>
+                  <th className={`${th} text-right ${extraCol}`} aria-sort={ariaSort('__time')}>
                     <span className="inline-flex items-center gap-1">
                       <button type="button" onClick={() => toggleSort('__time')} className={sortBtn}>
                         {t('runResults.trainingTime')} {sortIcon('__time')}
@@ -560,7 +573,7 @@ export function RunLeaderboard({
                       <HelpTip id="runs.trainingTime" />
                     </span>
                   </th>
-                  <th className={`${th} text-right`} aria-sort={ariaSort('__size')}>
+                  <th className={`${th} text-right ${extraCol}`} aria-sort={ariaSort('__size')}>
                     <span className="inline-flex items-center gap-1">
                       <button type="button" onClick={() => toggleSort('__size')} className={sortBtn}>
                         {t('runResults.size')} {sortIcon('__size')}
@@ -568,7 +581,7 @@ export function RunLeaderboard({
                       <HelpTip id="runs.modelSize" />
                     </span>
                   </th>
-                  <th className={th}>
+                  <th className={`${th} ${extraCol}`}>
                     <WithHelp id="runs.trialStatus">{t('fields.status', { ns: 'common' })}</WithHelp>
                   </th>
                   <th
@@ -650,18 +663,21 @@ export function RunLeaderboard({
                           )}
                           <TrialWarnings notes={trial.notes} model={nameOf(trial)} />
                         </td>
-                        {metricKeys.map((k) => (
-                          <td key={k} className="px-3.5 py-2 text-right font-mono tabular-nums">
+                        {metricKeys.map((k, i) => (
+                          <td
+                            key={k}
+                            className={`px-3.5 py-2 text-right font-mono tabular-nums ${i > 2 ? extraCol : ''}`}
+                          >
                             {formatMetric(trial.metrics[k])}
                           </td>
                         ))}
-                        <td className="whitespace-nowrap px-3.5 py-2 text-right font-mono tabular-nums">
+                        <td className={`whitespace-nowrap px-3.5 py-2 text-right font-mono tabular-nums ${extraCol}`}>
                           {formatDuration(trial.duration_ms)}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-2 text-right font-mono tabular-nums">
+                        <td className={`whitespace-nowrap px-3.5 py-2 text-right font-mono tabular-nums ${extraCol}`}>
                           {formatBytes(trial.size_bytes)}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-2">
+                        <td className={`whitespace-nowrap px-3.5 py-2 ${extraCol}`}>
                           <StatusCell status={trial.status} />
                         </td>
                         {/* Borders as inset shadows: a collapsed-table border does not travel with a sticky cell. */}

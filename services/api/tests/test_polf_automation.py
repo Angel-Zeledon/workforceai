@@ -11,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 
 from pycaret_server.git.service import classify_push_error, redact_credentials
 from pycaret_server.scheduler import classify_last_error
+from pycaret_server.use_case_text import case_text
 
 ADMIN = {
     "email": "admin@example.com",
@@ -164,3 +165,26 @@ def test_use_template_accepts_localised_names(client: TestClient) -> None:
     assert r.status_code == 201, r.text
     projects = client.get(f"/api/v1/workspaces/{ws}/projects", headers=headers).json()
     assert "Predicción de abandono" in [p["name"] for p in projects]
+
+
+def test_use_template_default_names_follow_request_language(client: TestClient) -> None:
+    headers, ws = _bootstrap(client)
+    url = f"/api/v1/workspaces/{ws}/use-case-templates/churn-prediction/use"
+    es_q = client.post(f"{url}?lang=es", headers=headers)
+    assert es_q.status_code == 201, es_q.text
+    es_h = client.post(url, headers={**headers, "Accept-Language": "es-ES,es;q=0.9"})
+    en = client.post(url, headers=headers)
+    assert es_h.status_code == 201 and en.status_code == 201
+    projects = {
+        p["id"]: p
+        for p in client.get(f"/api/v1/workspaces/{ws}/projects", headers=headers).json()
+    }
+    spanish = case_text("churn-prediction", "es")
+    english = case_text("churn-prediction", "en")
+    for r in (es_q, es_h):
+        proj = projects[r.json()["project_id"]]
+        assert proj["name"].startswith(spanish["title"])
+        assert proj["description"].startswith("Creado a partir de la plantilla")
+    proj = projects[en.json()["project_id"]]
+    assert proj["name"].startswith(english["title"])
+    assert proj["description"].startswith("Created from the")

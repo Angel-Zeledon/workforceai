@@ -753,6 +753,8 @@ def _serialise_estimator(name: str, est, *, is_root: bool = False) -> dict:
     transformers = getattr(est, "transformers_", None) or getattr(est, "transformers", None)
     if transformers and isinstance(transformers, list):
         branches: list[dict] = []
+        names_in = getattr(est, "feature_names_in_", None)
+        names_in = [str(n) for n in names_in] if names_in is not None else None
         for entry in transformers:
             try:
                 sub_name, sub_est, columns = entry
@@ -769,9 +771,19 @@ def _serialise_estimator(name: str, est, *, is_root: bool = False) -> dict:
                     col_list = [str(columns)]
             # Filter to JSON-safe primitives.
             col_list = [c if isinstance(c, (str, int, float, bool)) else str(c) for c in col_list]
+            # Fitted transformers address the "remainder" by position: show the
+            # names the transformer was fitted on when it recorded them.
+            if names_in:
+                col_list = [
+                    names_in[c]
+                    if isinstance(c, int) and not isinstance(c, bool) and 0 <= c < len(names_in)
+                    else c
+                    for c in col_list
+                ]
             branches.append(
                 {
                     "name": sub_name,
+                    "remainder": sub_name == "remainder",
                     "columns": col_list,
                     "transformer": _serialise_estimator(sub_name, sub_est),
                 }

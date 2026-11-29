@@ -89,7 +89,14 @@ import {
   formatNumber,
 } from '@/i18n/format';
 import { plotTitleKey } from './plotTitles';
-import { ensembleMetricKey, isLowerBetter, metricSlug, type ResultTrial } from './runResults.helpers';
+import {
+  ensembleMetricKey,
+  formatMetric as formatMetricValue,
+  formatMetricCompact,
+  isLowerBetter,
+  metricSlug,
+  type ResultTrial,
+} from './runResults.helpers';
 
 const ASCENDING_METRICS = new Set(['MAE', 'MSE', 'RMSE', 'RMSLE', 'MAPE', 'TT (Sec)']);
 
@@ -166,9 +173,24 @@ type SnapshotLabel = (typeof SNAPSHOT_FIELDS)[number]['label'];
 // ─────────────────────────────────────────────── helpers
 
 function formatMetric(v: unknown): string {
-  if (typeof v === 'number') return formatFixed(v, 4);
+  if (typeof v === 'number') return formatMetricValue(v);
   if (v == null) return EMPTY_VALUE;
   return String(v);
+}
+
+/** Big number of a KPI card: compact when huge, shrinks and wraps instead of overflowing. */
+function KpiValue({ value }: { value: unknown }) {
+  const { text, title } =
+    typeof value === 'number' ? formatMetricCompact(value) : { text: formatMetric(value), title: undefined };
+  return (
+    <div
+      title={title}
+      data-testid="kpi-value"
+      className="mt-1 break-words text-[clamp(1.125rem,2.2vw,1.5rem)] font-semibold leading-tight text-ink-900 dark:text-ink-50 tabular-nums"
+    >
+      {text}
+    </div>
+  );
 }
 
 function formatParam(v: unknown): string {
@@ -572,9 +594,7 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
                     </span>
                   )}
                 </div>
-                <div className="mt-1 text-2xl font-semibold text-ink-900 dark:text-ink-50 tabular-nums">
-                  {formatMetric(v)}
-                </div>
+                <KpiValue value={v} />
                 <div className="mt-0.5 text-[10px] text-ink-500 dark:text-ink-400">
                   {ASCENDING_METRICS.has(k)
                     ? t('trialDetail.lowerBetter')

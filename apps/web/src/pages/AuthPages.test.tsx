@@ -284,6 +284,15 @@ describe('legal pages and cookie notice', () => {
     },
   );
 
+  it('is a bottom bar with a spacer at every width, so it never covers page buttons', async () => {
+    renderAt('/login');
+    const region = await screen.findByRole('region', { name: /storage notice/i });
+    expect(region).toHaveClass('inset-x-0', 'bottom-0');
+    expect(region.className).not.toMatch(/md:right-4|md:bottom-4/);
+    const spacer = screen.getByTestId('cookie-notice-spacer');
+    expect(spacer).not.toHaveClass('md:hidden');
+  });
+
   it('dismiss persists', async () => {
     const user = userEvent.setup();
     const { unmount } = renderAt('/login');
