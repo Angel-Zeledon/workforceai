@@ -227,7 +227,11 @@ def preview(
     out["endpoints"] = endpoints_overview(db, workspace_id)
     column = text_column or (llm or {}).get("text_column") or cols[0]
     out["text_column"] = column
-    h = build_holdout(prepared_df, target, column, setup, max_rows)
+    try:
+        h = build_holdout(prepared_df, target, column, setup, max_rows)
+    except ValueError:  # a class too small to split, like the engine would fail
+        out.update(available=False, reason="no_data")
+        return out
     out["labels"] = h.labels
     out["holdout_rows"] = h.holdout_rows
     out["sample_rows"] = len(h.sample)
@@ -322,7 +326,14 @@ def prepare_execute(
                 "this data has no text column for an LLM to read",
             )
         column = cols[0]
-    h = build_holdout(prepared_df, target, column, setup, llm["max_rows"])
+    try:
+        h = build_holdout(prepared_df, target, column, setup, llm["max_rows"])
+    except ValueError as exc:  # a class too small to split, like the engine would fail
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "llmvs_data_unavailable",
+            "the data could not be read to prepare the LLM candidates",
+        ) from exc
     prep = Prepared(h, column, llm["max_rows"])
     remaining: dict[str, int | None] = {}
     for c in llm["candidates"]:
