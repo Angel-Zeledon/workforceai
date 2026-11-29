@@ -23,6 +23,10 @@ var errBudget = errors.New("presupuesto de la organización agotado")
 // EvProviderNoBalance tells the UI the model provider has no balance left (a banner with what to do).
 const EvProviderNoBalance = "provider.no_balance"
 
+// EvProviderAuthFailed tells the UI the model provider's key, model or policy stops the work (a banner with
+// what to do); the payload carries code and key_source (whose key: the platform's or the organization's own).
+const EvProviderAuthFailed = "provider.auth_failed"
+
 // Orchestrator turns a user request into a plan, executes it with the
 // scheduler, handles consults and approvals, and produces a report.
 type Orchestrator struct {
@@ -285,7 +289,7 @@ func (o *Orchestrator) process(ctx context.Context, rs *run) {
 		if len(plan.ClarifyingQuestions) > 0 {
 			o.sendMessage(ctx, rs, assistantID, "user", "chat", "Necesito aclarar antes de continuar:\n- "+strings.Join(plan.ClarifyingQuestions, "\n- "), nil)
 		}
-		o.failRequest(ctx, rs, assistantID, "Pedido sin tareas ejecutables", errors.New("el plan no contiene tareas"))
+		o.failRequest(ctx, rs, assistantID, "Pedido sin tareas ejecutables", Phrased(Failure{Code: FailInternal}, "El plan no contiene tareas ejecutables: reformula el pedido con más detalle."))
 		return
 	}
 	tasks, err := o.createTasks(ctx, rs, plan)
@@ -366,7 +370,7 @@ func (o *Orchestrator) finish(ctx context.Context, rs *run, tasks []domain.Task,
 		}
 	}
 	if len(outs) == 0 {
-		o.failRequest(ctx, rs, assistantID, "Ninguna tarea se completó", errors.New("sin resultados para consolidar"))
+		o.failRequest(ctx, rs, assistantID, "Ninguna tarea se completó", Phrased(Failure{Code: FailInternal}, "No hubo resultados que consolidar."))
 		return
 	}
 	o.setState(ctx, assistantID, domain.StateWorking, "Consolidando resultados", nil, 85)
@@ -877,7 +881,8 @@ func (o *Orchestrator) handleConsults(ctx context.Context, rs *run, t *domain.Ta
 			t.Output.Evidence = append(t.Output.Evidence, fmt.Sprintf("Consulta a %s: %s", to.Name, ans.Answer))
 		} else if ctx.Err() == nil {
 			cres.Release()
-			o.reportError(ctx, to.ID, fmt.Sprintf("la consulta de %s a %s falló: %v", from.Name, to.Name, err))
+			cf, phrase := o.describe(ctx, "consult", err)
+			o.reportFailure(ctx, to.ID, cf, fmt.Sprintf("la consulta de %s a %s falló: %s", from.Name, to.Name, phrase))
 		}
 		o.setState(ctx, from.ID, domain.StateWorking, "Revisando resultados: "+t.Title, &tid, 70)
 		restore := prev.State
@@ -1167,14 +1172,9 @@ func (o *Orchestrator) failTask(ctx context.Context, rs *run, t domain.Task, cau
 		o.stopForBudget(ctx, rs, t)
 		return
 	}
-	if errors.Is(cause, ErrCallBudgetExceeded) { // the runtime guard refused it (typed 402): nothing was sent
-		o.stopTask(ctx, rs, t, "call_budget",
-			"la llamada costaría más de lo que permite el tope de presupuesto (se estimó antes de enviarla y no se envió): sube el tope o simplifica la tarea")
-		return
-	}
-	if errors.Is(cause, ErrProviderNoBalance) {
-		o.stopTask(ctx, rs, t, "provider_no_balance",
-			providerNoBalanceMsg)
+	f, phrase := o.describe(ctx, "failTask", cause)
+	if f.Stops { // permanent (key, balance, model, policy, call cap): blocked with one notice per request
+		o.stopTask(ctx, rs, t, f, phrase)
 		return
 	}
 	fin := time.Now().UTC()
@@ -1183,13 +1183,13 @@ func (o *Orchestrator) failTask(ctx context.Context, rs *run, t domain.Task, cau
 		o.log.Warn("update task", "err", err)
 	}
 	tid := t.ID
-	o.setState(ctx, t.AgentID, domain.StateError, "Error: "+truncate(cause.Error(), 120), &tid, 0)
-	o.reportError(ctx, t.AgentID, fmt.Sprintf("la tarea %q falló: %v", t.Title, cause))
+	o.setState(ctx, t.AgentID, domain.StateError, "Error: "+truncate(phrase, 120), &tid, 0)
+	o.reportFailure(ctx, t.AgentID, f, fmt.Sprintf("la tarea %q falló: %s", t.Title, phrase))
 	o.rec.Emit(ctx, Action{Type: domain.EvTaskFailed, AgentID: t.AgentID, Entity: "task", EntityID: t.ID,
-		Payload: map[string]any{"task": t, "error": truncate(cause.Error(), 300)}, Text: fmt.Sprintf("Tarea fallida: %s", t.Title)})
+		Payload: map[string]any{"task": t, "error": truncate(phrase, 300), "code": f.Code, "ref": f.Ref, "key_source": f.KeySource}, Text: fmt.Sprintf("Tarea fallida: %s", t.Title)})
 	o.emitMetrics(ctx)
 	if o.initiative != nil { // proactive suggestion only; a person decides (initiative.go)
-		o.initiative.TaskFailed(ctx, t, cause)
+		o.initiative.TaskFailed(ctx, t, Phrased(f, phrase)) // the phrase, never the raw error
 	}
 }
 
@@ -1201,12 +1201,14 @@ func (o *Orchestrator) SetInitiative(r InitiativeRaiser) { o.initiative = r }
 // first one of the run tells the user. Live, a large project otherwise showed
 // 98 "failed" tasks and 98 error messages for one cause.
 func (o *Orchestrator) stopForBudget(ctx context.Context, rs *run, t domain.Task) {
-	o.stopTask(ctx, rs, t, "org_budget", fmt.Sprintf("trabajo detenido: %v; las tareas pendientes quedan bloqueadas hasta que se amplíe el presupuesto", errBudget))
+	f := Classify(errBudget)
+	o.stopTask(ctx, rs, t, f, Phrase(f, o.loadStyle(ctx).Locale))
 }
 
 // stopTask blocks a task that could not run for a reason a person must fix
 // (budget, provider without balance): one message per run, not one per task.
-func (o *Orchestrator) stopTask(ctx context.Context, rs *run, t domain.Task, reason, message string) {
+func (o *Orchestrator) stopTask(ctx context.Context, rs *run, t domain.Task, f Failure, message string) {
+	reason := f.Code
 	fin := time.Now().UTC()
 	t.Status, t.FinishedAt = domain.TaskBlocked, &fin
 	if err := o.store.UpdateTask(context.WithoutCancel(ctx), o.org(ctx), t); err != nil {
@@ -1214,14 +1216,10 @@ func (o *Orchestrator) stopTask(ctx context.Context, rs *run, t domain.Task, rea
 	}
 	o.setState(ctx, t.AgentID, domain.StateIdle, "", nil, 0)
 	if rs == nil || !rs.budgetOut.Swap(true) {
-		o.reportError(ctx, t.AgentID, message)
-		if reason == "provider_no_balance" {
-			o.rec.Emit(ctx, Action{Type: EvProviderNoBalance, AgentID: t.AgentID, Entity: "org", EntityID: o.org(ctx),
-				Payload: map[string]any{"reason": reason}, Text: message})
-		}
+		o.noticeStop(ctx, t.AgentID, f, message)
 	}
 	o.rec.Emit(ctx, Action{Type: domain.EvTaskBlocked, AgentID: t.AgentID, Entity: "task", EntityID: t.ID,
-		Payload: map[string]any{"task": t, "reason": reason}, Text: fmt.Sprintf("Tarea en espera (%s): %s", reason, t.Title)})
+		Payload: map[string]any{"task": t, "reason": reason, "code": f.Code, "ref": f.Ref}, Text: fmt.Sprintf("Tarea en espera (%s): %s", reason, t.Title)})
 	o.emitMetrics(ctx)
 }
 
@@ -1257,10 +1255,17 @@ func (o *Orchestrator) failRequest(ctx context.Context, rs *run, agentID, what s
 	if ctx.Err() != nil {
 		return
 	}
+	f, phrase := o.describe(ctx, "failRequest", cause)
 	o.setRequestStatus(ctx, rs, domain.RequestFailed)
 	o.setState(ctx, agentID, domain.StateError, what, nil, 0)
-	o.reportError(ctx, agentID, fmt.Sprintf("%s: %v", what, cause))
-	o.sendMessage(ctx, rs, "system", "user", "chat", fmt.Sprintf("%s: %v", what, cause), nil)
+	if f.Stops { // key, balance, model or budget: the same single notice as a blocked task (once per request)
+		if !rs.budgetOut.Swap(true) {
+			o.noticeStop(ctx, agentID, f, phrase)
+		}
+	} else if !rs.budgetOut.Load() { // a stop notice already told the person why: the follow-up failure adds none
+		o.reportFailure(ctx, agentID, f, fmt.Sprintf("%s: %s", what, phrase))
+	}
+	o.sendMessage(ctx, rs, "system", "user", "chat", fmt.Sprintf("%s: %s", what, phrase), nil)
 	o.chatEchoFailure(ctx, rs, what, cause)
 	// E0: the person who asked is told (push), nobody else
 	o.rec.Emit(ctx, Action{Type: domain.EvRequestFailed, Entity: "request", EntityID: rs.req.ID, SkipAudit: true,
@@ -1269,9 +1274,36 @@ func (o *Orchestrator) failRequest(ctx context.Context, rs *run, agentID, what s
 }
 
 func (o *Orchestrator) reportError(ctx context.Context, agentID, msg string) {
-	o.log.Warn("orchestrator error", "agent", agentID, "msg", msg)
+	o.reportFailure(ctx, agentID, Failure{}, msg)
+}
+
+// reportFailure is reportError with the failure's code and reference in the event; msg must already be the
+// person-safe phrase (never an error's text).
+func (o *Orchestrator) reportFailure(ctx context.Context, agentID string, f Failure, msg string) {
+	o.log.Warn("orchestrator error", "agent", agentID, "msg", msg, "code", f.Code, "ref", f.Ref)
+	p := map[string]any{"agent_id": agentID, "message": msg}
+	if f.Code != "" {
+		p["code"], p["ref"] = f.Code, f.Ref
+	}
 	o.rec.Emit(ctx, Action{Type: domain.EvError, AgentID: agentID, Entity: "agent", EntityID: agentID,
-		Payload: map[string]any{"agent_id": agentID, "message": msg}, Text: "Error: " + truncate(msg, 140)})
+		Payload: p, Text: "Error: " + truncate(msg, 140)})
+}
+
+// describe classifies cause in the organization's language and logs the raw text once with its reference.
+func (o *Orchestrator) describe(ctx context.Context, where string, cause error) (Failure, string) {
+	return Describe(o.log, where, cause, o.loadStyle(ctx).Locale)
+}
+
+// noticeStop tells the person why work stopped: the error message, the balance banner or the key banner.
+func (o *Orchestrator) noticeStop(ctx context.Context, agentID string, f Failure, message string) {
+	o.reportFailure(ctx, agentID, f, message)
+	payload := map[string]any{"reason": f.Code, "code": f.Code, "key_source": f.KeySource, "ref": f.Ref}
+	switch f.Code {
+	case FailNoBalance:
+		o.rec.Emit(ctx, Action{Type: EvProviderNoBalance, AgentID: agentID, Entity: "org", EntityID: o.org(ctx), Payload: payload, Text: message})
+	case FailAuth, FailModelNotFound, FailNoAllowed:
+		o.rec.Emit(ctx, Action{Type: EvProviderAuthFailed, AgentID: agentID, Entity: "org", EntityID: o.org(ctx), Payload: payload, Text: message})
+	}
 }
 
 func (o *Orchestrator) setRequestStatus(ctx context.Context, rs *run, st domain.RequestStatus) {
@@ -1391,6 +1423,7 @@ func (o *Orchestrator) sendMessage(ctx context.Context, rs *run, from, to, kind,
 func (o *Orchestrator) call(ctx context.Context, name string, fn func(ctx context.Context) error) error {
 	attempts := max(1, o.cfg.MaxRetries)
 	var err error
+	var retryAfter time.Duration
 	for i := 0; i < attempts; i++ {
 		if used, e := o.budget.OrgSpent(ctx, o.org(ctx)); e == nil && o.cfg.BudgetUSD > 0 && used >= o.cfg.BudgetUSD {
 			o.rec.Audit(ctx, domain.AuditLog{Actor: "system", Action: "budget.exceeded", Entity: "org", EntityID: o.org(ctx),
@@ -1398,8 +1431,12 @@ func (o *Orchestrator) call(ctx context.Context, name string, fn func(ctx contex
 			return errBudget
 		}
 		if i > 0 {
+			wait := o.cfg.RetryBase << (i - 1)
+			if retryAfter > wait { // the provider asked for a longer pause (rate limit)
+				wait = min(retryAfter, maxRateLimitWait)
+			}
 			select {
-			case <-time.After(o.cfg.RetryBase << (i - 1)):
+			case <-time.After(wait):
 			case <-ctx.Done():
 				return ctx.Err()
 			}
@@ -1415,9 +1452,11 @@ func (o *Orchestrator) call(ctx context.Context, name string, fn func(ctx contex
 		if err == nil || ctx.Err() != nil {
 			return err
 		}
-		o.log.Warn("runtime call failed", "call", name, "attempt", i+1, "of", attempts, "err", err)
+		cf := Classify(err)
+		retryAfter = cf.RetryAfter
+		o.log.Warn("runtime call failed", "call", name, "attempt", i+1, "of", attempts, "ref", cf.Ref, "code", cf.Code, "err", err)
 		o.rec.Audit(ctx, domain.AuditLog{Actor: "system", Action: "runtime.call_failed", Entity: "runtime", EntityID: name,
-			Details: map[string]any{"attempt": i + 1, "error": err.Error()}})
+			Details: map[string]any{"attempt": i + 1, "code": cf.Code, "ref": cf.Ref}}) // the raw text stays in the log
 		if errors.Is(err, ErrNonRetryable) {
 			break // the runtime refused the request itself: the same call cannot succeed
 		}

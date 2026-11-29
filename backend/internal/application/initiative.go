@@ -318,7 +318,7 @@ func (s *InitiativeService) TaskFailed(ctx context.Context, t domain.Task, cause
 	}
 	reason := ""
 	if cause != nil {
-		reason = truncate(cause.Error(), 200)
+		reason = truncate(FailureReason(cause, "es"), 200) // the catalog phrase; the raw error never reaches a suggestion
 	}
 	_, _ = s.Raise(context.WithoutCancel(ctx), RaiseInput{
 		AgentID: t.AgentID, Signal: SignalTaskFailed, SignalKey: t.AgentID + ":" + t.Title,

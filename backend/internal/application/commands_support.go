@@ -197,7 +197,7 @@ func (o *Orchestrator) Summarize(ctx context.Context, agentID string, in Summari
 		}
 		o.log.Warn("summarize failed, using the local summary", "err", err)
 		o.rec.Audit(ctx, domain.AuditLog{Actor: agentID, Action: "command.summarize_fallback", Entity: "conversation", EntityID: "summary",
-			Details: map[string]any{"mode": in.Mode, "error": truncate(err.Error(), 200)}})
+			Details: map[string]any{"mode": in.Mode, "code": Classify(err).Code, "ref": Classify(err).Ref}})
 		return SummaryResult{Text: LocalSummary(in), Source: "local"}, nil
 	}
 	o.chatRecordUsage(ctx, agentID, resp.Usage, res)

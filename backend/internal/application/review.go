@@ -210,7 +210,7 @@ func (o *Orchestrator) reviewOnce(ctx context.Context, rs *run, rv Reviewer, t d
 		if ctx.Err() == nil {
 			o.log.Warn("review: no budget", "task", t.ID, "err", err)
 			o.rec.Audit(ctx, domain.AuditLog{Actor: "system", Action: "task.review_skipped", Entity: "task", EntityID: t.ID,
-				Details: map[string]any{"reason": "budget", "error": truncate(err.Error(), 200)}})
+				Details: map[string]any{"reason": "budget", "code": Classify(err).Code, "ref": Classify(err).Ref}})
 		}
 		return ReviewResponse{}, false
 	}
@@ -227,7 +227,7 @@ func (o *Orchestrator) reviewOnce(ctx context.Context, rs *run, rv Reviewer, t d
 		res.Release()
 		if ctx.Err() == nil {
 			o.rec.Audit(ctx, domain.AuditLog{Actor: "system", Action: "task.review_skipped", Entity: "task", EntityID: t.ID,
-				Details: map[string]any{"reason": "reviewer_error", "error": truncate(err.Error(), 200)}})
+				Details: map[string]any{"reason": "reviewer_error", "code": Classify(err).Code, "ref": Classify(err).Ref}})
 		}
 		return ReviewResponse{}, false
 	}
@@ -273,7 +273,7 @@ func (o *Orchestrator) rework(ctx context.Context, rs *run, t *domain.Task, agen
 			return RunTaskResponse{}, false, OutcomeFailed
 		}
 		o.rec.Audit(ctx, domain.AuditLog{Actor: "system", Action: "task.rework_failed", Entity: "task", EntityID: t.ID,
-			Details: map[string]any{"attempt": attempt, "error": truncate(err.Error(), 200)}})
+			Details: map[string]any{"attempt": attempt, "code": Classify(err).Code, "ref": Classify(err).Ref}})
 		return RunTaskResponse{}, false, OutcomeDone
 	}
 	o.recordUsage(ctx, rs, t.ID, t.AgentID, domain.UsageRunTask, resp.Usage, resp.ToolRequests, res)

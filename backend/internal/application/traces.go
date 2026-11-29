@@ -106,7 +106,8 @@ func (t *Tracer) Record(ctx context.Context, org string, c RunCall) {
 		Status: "ok", ToolRequests: []TraceTool{}, Events: []TraceEvent{}, SteerNotesApplied: len(c.In.HumanGuidance), LatencyMS: int(c.Latency.Milliseconds())}
 	if c.Err != nil {
 		tr.Status = "error"
-		tr.Error, _ = cutRunes(t.redact(c.Err.Error()), maxTraceError)
+		cf := Classify(c.Err)
+		tr.Error, _ = cutRunes(cf.Code+" (ref "+cf.Ref+")", maxTraceError) // the raw text stays in the server log
 	}
 	if r := c.Resp; r != nil {
 		tr.Provider, tr.Model = r.Usage.Provider, r.Usage.Model

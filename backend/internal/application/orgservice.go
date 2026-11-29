@@ -536,7 +536,7 @@ func (s *OrgConfig) RunDue(ctx context.Context, orgs []string) int {
 			if err != nil {
 				s.Log.Warn("scheduler: run", "schedule", sc.ID, "err", err)
 				s.Rec.Audit(octx, domain.AuditLog{Actor: "scheduler", Action: "schedule.failed", Entity: "schedule", EntityID: sc.ID,
-					Details: map[string]any{"error": err.Error()}})
+					Details: map[string]any{"code": Classify(err).Code, "ref": Classify(err).Ref}})
 				continue
 			}
 			s.Rec.Audit(octx, domain.AuditLog{Actor: "scheduler", Action: "schedule.ran", Entity: "schedule", EntityID: sc.ID,

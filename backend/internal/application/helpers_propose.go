@@ -182,7 +182,7 @@ func (o *Orchestrator) maybeProposeHelpers(ctx context.Context, rs *run, tasks [
 		if ctx.Err() == nil {
 			o.log.Warn("helpers: split failed, normal plan", "request", rs.req.ID, "err", err)
 			o.rec.Audit(ctx, domain.AuditLog{Actor: owner, Action: "helpers.split_failed", Entity: "request", EntityID: rs.req.ID, RequestID: rs.req.ID,
-				Details: map[string]any{"error": truncate(err.Error(), 200)}})
+				Details: map[string]any{"code": Classify(err).Code, "ref": Classify(err).Ref}})
 		}
 		why = "runtime"
 		return domain.HelperGroup{}, false

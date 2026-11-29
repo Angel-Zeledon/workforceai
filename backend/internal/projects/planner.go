@@ -125,7 +125,7 @@ func (s *Service) runPlanner(ctx context.Context, j *planJob, goal, locale strin
 			return tpl, info
 		}
 		s.cfg.Log.Warn("hierarchical planner failed; trying the flat planner", "err", err)
-		failed = &PlannerInfo{Code: plannerCode(err), Message: clip(err.Error(), 200)}
+		failed = &PlannerInfo{Code: plannerCode(err), Message: s.reasonText("planner.hierarchical", err, locale, 200)}
 		if failed.Code == "budget_exceeded" { // no budget: the flat call would be refused too
 			return genericTemplate(), PlannerInfo{Mode: PlannerGeneric, Status: PlannerFailed, FellBackFrom: PlannerHierarchical, Code: failed.Code, Message: failed.Message}
 		}
@@ -138,7 +138,7 @@ func (s *Service) runPlanner(ctx context.Context, j *planJob, goal, locale strin
 		}
 		return tpl, info
 	}
-	info := PlannerInfo{Mode: PlannerGeneric, Status: PlannerFailed, Code: plannerCode(err), Message: clip(err.Error(), 200)}
+	info := PlannerInfo{Mode: PlannerGeneric, Status: PlannerFailed, Code: plannerCode(err), Message: s.reasonText("planner.flat", err, locale, 200)}
 	if failed != nil {
 		info.FellBackFrom = PlannerHierarchical
 	}
@@ -153,6 +153,20 @@ func countTasks(t Template) int {
 		}
 	}
 	return n
+}
+
+// reasonText is what a person may read about err (a planner message, a plan change reason): the catalog phrase
+// for a classified failure or a raw transport/engine text, the plain sentence itself for a validation reason
+// written for people. The raw text is logged once with its reference.
+func (s *Service) reasonText(where string, err error, locale string, n int) string {
+	if err == nil {
+		return ""
+	}
+	if application.Classify(err).Code != application.FailInternal || application.LooksTechnical(err.Error()) {
+		_, phrase := application.Describe(s.cfg.Log, where, err, locale)
+		return clip(phrase, n)
+	}
+	return clip(err.Error(), n)
 }
 
 func clip(s string, n int) string { return truncRunes(strings.TrimSpace(s), n) }
@@ -338,7 +352,7 @@ func (s *Service) planHierarchical(ctx context.Context, j *planJob, hp applicati
 		return Template{}, PlannerInfo{}, firstErr // nothing expanded: let the flat planner try
 	}
 	if len(info.FailedPhases) > 0 {
-		info.Status, info.Code, info.Message = PlannerDegraded, "phases_failed", clip(firstErr.Error(), 200)
+		info.Status, info.Code, info.Message = PlannerDegraded, "phases_failed", s.reasonText("planner.phases", firstErr, locale, 200)
 	}
 	tpl := buildPhaseTemplate(goal, phases, tasks, lim.MaxChildrenPerGroup)
 	info.Tasks = countTasks(tpl)
