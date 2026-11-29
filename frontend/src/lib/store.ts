@@ -190,6 +190,10 @@ export const useStore = create<State>((set, get) => ({
     if (isConnectionsFrame(f.type)) { useConnections.getState().applyFrame(f); return; }
     if (isRewardsFrame(f.type)) { useRewards.getState().applyFrame(f); return; }
     if (f.type === "provider.no_balance") useProviderAlert.setState({ noBalance: true });
+    if (f.type === "provider.auth_failed") {
+      const ks = (f.payload as { key_source?: string } | undefined)?.key_source;
+      useProviderAlert.setState({ authFailed: ks === "own" ? "own" : "platform" });
+    }
     if (f.type === "provider.no_vision") useProviderAlert.setState({ noVision: true });
     if (isNeedsYouFrame(f.type) || f.type === "hello") refreshNeedsYou(); // "Te necesitan": reload the badge (and the list when open)
     if (isHelpersFrame(f.type) || f.type === "hello") useHelpers.getState().applyFrame(f); // temporary helpers: groups + the helpers_enabled flag
@@ -433,8 +437,10 @@ export function typingIn(typing: Record<string, Record<string, number>>, conv: s
 
 /** The model provider ran out of balance (event provider.no_balance), or no allowed provider can see images
  * (event provider.no_vision, code vision_unavailable): AppShell shows what happened and what to do. */
-export const useProviderAlert = create<{ noBalance: boolean; noVision: boolean; dismiss: () => void; dismissVision: () => void }>((set) => ({
+export const useProviderAlert = create<{ noBalance: boolean; noVision: boolean; authFailed: "" | "own" | "platform"; dismiss: () => void; dismissVision: () => void; dismissAuth: () => void }>((set) => ({
   noBalance: false,
+  authFailed: "",
+  dismissAuth: () => set({ authFailed: "" }),
   noVision: false,
   dismiss: () => set({ noBalance: false }),
   dismissVision: () => set({ noVision: false }),
