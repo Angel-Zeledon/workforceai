@@ -52,7 +52,7 @@ def test_auto_stages_convert_and_match_sklearn(stage: str) -> None:
 
     session = ort.InferenceSession(blob, providers=["CPUExecutionProvider"])
     feed = {
-        inp.name: X[col].to_numpy().astype(np.float32).reshape(-1, 1)
+        inp.name: X[col].to_numpy().astype(np.float64).reshape(-1, 1)
         for inp, col in zip(session.get_inputs(), X.columns, strict=True)
     }
     outputs = session.run(None, feed)

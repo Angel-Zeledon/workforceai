@@ -221,7 +221,7 @@ about your data.
 The ONNX graph is the whole pipeline: it takes **one input tensor per original
 feature column**, each of shape `[None, 1]`, and does the preprocessing
 (missing-value filling, encoding, scaling, date parts ...) itself. Input names
-are the column names; numbers are `float32`, text is `string`. Bind by name, or
+are the column names; numbers are `double` (float64), text is `string`. Bind by name, or
 by the order in `input_schema.json`:
 
 ```python
@@ -233,7 +233,7 @@ for inp, col in zip(session.get_inputs(), frame.columns):
     if "string" in inp.type:
         feed[inp.name] = frame[col].fillna("").astype(str).to_numpy(dtype=object).reshape(-1, 1)
     else:
-        feed[inp.name] = frame[col].to_numpy(dtype=np.float32).reshape(-1, 1)
+        feed[inp.name] = frame[col].to_numpy(dtype=np.float64).reshape(-1, 1)
 labels, probabilities = session.run(None, feed)  # regression: one output, the value
 ```
 
@@ -245,9 +245,10 @@ original labels of your data.
 
 Before the file was handed over, the graph was run on rows of your own data
 (plus the same rows with gaps and with unseen categories) and compared with
-`pipeline.joblib`: same labels, probabilities within 1e-4. ONNX inputs are
-float32 while scikit-learn computes in float64, so expect agreement to about
-1e-6, not bit-identity. A model that did not match is not exported.
+`pipeline.joblib`: same labels, probabilities within 1e-4. Tree models split on
+float32 values (as scikit-learn does) and the other models compute in float64,
+so expect agreement to about 1e-6, not bit-identity. A model that did not match
+is not exported.
 
 ## Reproducibility
 

@@ -142,7 +142,9 @@ STEP_CASES: dict[str, list[dict]] = {
     "impute_mean": [_step("s", "imputation", ["n1", "n3"], strategy="mean")],
     "impute_median": [_step("s", "imputation", ["n1", "n3"], strategy="median")],
     "impute_mode_text": [_step("s", "imputation", ["c1"], strategy="most_frequent")],
-    "impute_constant_text": [_step("s", "imputation", ["c1"], strategy="constant", fill_value="zz")],
+    "impute_constant_text": [
+        _step("s", "imputation", ["c1"], strategy="constant", fill_value="zz")
+    ],
     "impute_constant_num": [_step("s", "imputation", ["n1"], strategy="constant", fill_value="-1")],
     "one_hot": [_step("s", "one_hot_encoding", ["c1", "c2"])],
     "one_hot_after_mode": [
@@ -165,9 +167,16 @@ STEP_CASES: dict[str, list[dict]] = {
     "winsorization": [_step("s", "winsorization", NUM, limits=0.1)],
     "outlier_clip": [_step("s", "outlier_treatment", NUM)],
     "date_extraction": [
-        _step("s", "date_extraction", ["d"], parts=["year", "month", "day", "dayofweek", "hour", "quarter"])
+        _step(
+            "s",
+            "date_extraction",
+            ["d"],
+            parts=["year", "month", "day", "dayofweek", "hour", "quarter"],
+        )
     ],
-    "date_extraction_dateonly": [_step("s", "date_extraction", ["d2"], parts=["month", "dayofweek"])],
+    "date_extraction_dateonly": [
+        _step("s", "date_extraction", ["d2"], parts=["month", "dayofweek"])
+    ],
     "cyclical": [_step("s", "cyclical_encoding", ["n3"], period=50.0)],
     "pca": [_step("s", "pca", NUM, n_components=2)],
     "low_variance": [_step("s", "low_variance_removal", NUM, threshold=3.0)],
@@ -317,9 +326,16 @@ def _make_model(name: str):
     else:
         raise AssertionError(name)
     kwargs: dict = {}
-    if name in ("RandomForestClassifier", "RandomForestRegressor", "ExtraTreesClassifier",
-                "ExtraTreesRegressor", "GradientBoostingClassifier", "GradientBoostingRegressor",
-                "AdaBoostClassifier", "AdaBoostRegressor"):
+    if name in (
+        "RandomForestClassifier",
+        "RandomForestRegressor",
+        "ExtraTreesClassifier",
+        "ExtraTreesRegressor",
+        "GradientBoostingClassifier",
+        "GradientBoostingRegressor",
+        "AdaBoostClassifier",
+        "AdaBoostRegressor",
+    ):
         kwargs = {"n_estimators": 25, "random_state": 0}
     if name.startswith("MLP"):
         kwargs = {"max_iter": 300, "random_state": 0, "hidden_layer_sizes": (16,)}
@@ -389,7 +405,7 @@ def test_inputs_keep_the_column_names_and_types() -> None:
     inputs = session.get_inputs()
     assert [i.name for i in inputs] == list(X.columns)
     kinds = {i.name: i.type for i in inputs}
-    assert kinds["n1"] == "tensor(float)" and kinds["flag"] == "tensor(float)"
+    assert kinds["n1"] == "tensor(double)" and kinds["flag"] == "tensor(double)"
     assert kinds["c1"] == "tensor(string)" and kinds["d"] == "tensor(string)"
 
 
@@ -431,7 +447,9 @@ def test_steps_and_models_that_cannot_convert_are_refused_with_a_code() -> None:
     assert raised.value.code == "onnx_step_unsupported"
     assert raised.value.params["step"] == "Quantile Transformer"
 
-    X2 = X.assign(txt=["good product " + str(i % 7) for i in range(len(X))])  # noqa: N806
+    X2 = X.assign(
+        txt=[f"great product number {i % 7} from the store {i % 5}" for i in range(len(X))]
+    )  # noqa: N806
     pipe = _fit([_step("t", "tfidf", ["txt"])], X2, y, _classifier())
     with pytest.raises(OnnxNotSupportedError) as raised:
         render(_ctx(pipe, X2, "classification"))
@@ -475,7 +493,11 @@ def test_a_graph_that_does_not_reproduce_the_pipeline_is_not_exported(monkeypatc
 
         model = onnx.load_model_from_string(real(c))
         for init in model.graph.initializer:
-            if init.data_type == onnx.TensorProto.DOUBLE and init.float_data == [] and init.raw_data:
+            if (
+                init.data_type == onnx.TensorProto.DOUBLE
+                and init.float_data == []
+                and init.raw_data
+            ):
                 init.raw_data = bytes(len(init.raw_data))
                 break
         return model.SerializeToString()
@@ -536,12 +558,19 @@ def _auth(client: TestClient) -> tuple[dict, str]:
     return headers, ws_id
 
 
-SUPERVISED = ["churn-prediction", "credit-default", "lead-scoring", "price-regression", "product-demand"]
+SUPERVISED = [
+    "churn-prediction",
+    "credit-default",
+    "lead-scoring",
+    "price-regression",
+    "product-demand",
+]
 
 
 @pytest.mark.parametrize("case_id", SUPERVISED)
 def test_the_ready_made_cases_export_to_onnx_and_match(client: TestClient, case_id: str) -> None:
     import joblib
+
     from pycaret_server import use_case_data
     from pycaret_server.db import Trial
     from pycaret_server.db import session as sess_mod
@@ -555,16 +584,15 @@ def test_the_ready_made_cases_export_to_onnx_and_match(client: TestClient, case_
     )
     assert used.status_code == 201, used.text
     frame, _ = use_case_data.generate(template.sample_dataset)
-    sample = frame.sample(260, random_state=0).sort_index()
-    records = sample.astype(object).where(sample.notna(), None).to_dict(orient="records")
+    # The case's own CSV (read the way an uploaded file is): gaps are NaN, as in real uploads.
     r = client.post(
         f"/api/v1/pipeline-specs/{used.json()['pipeline_spec_id']}/execute",
-        json={"data_inline": records},
+        json={"data_source_id": used.json()["data_source_id"]},
         headers=headers,
     )
     assert r.status_code == 201, r.text
     run_id = r.json()["id"]
-    get_orchestrator().wait_for(run_id, timeout=scaled(300))
+    get_orchestrator().wait_for(run_id, timeout=scaled(600))
     assert client.get(f"/api/v1/runs/{run_id}", headers=headers).json()["status"] == "succeeded"
     with sess_mod.session_factory() as db:
         trials = [
@@ -577,10 +605,15 @@ def test_the_ready_made_cases_export_to_onnx_and_match(client: TestClient, case_
     for t in trials:
         base = f"/api/v1/runs/{run_id}/trials/{t.id}"
         support = client.get(f"{base}/export/onnx/support", headers=headers)
-        assert support.status_code == 200 and support.json()["supported"] is True, (t.model_id, support.text)
+        assert support.status_code == 200 and support.json()["supported"] is True, (
+            t.model_id,
+            support.text,
+        )
         onnx_resp = client.get(f"{base}/export/onnx", headers=headers)
         assert onnx_resp.status_code == 200, (t.model_id, onnx_resp.text)
-        pipeline = joblib.load(io.BytesIO(client.get(f"{base}/export/joblib", headers=headers).content))
+        pipeline = joblib.load(
+            io.BytesIO(client.get(f"{base}/export/joblib", headers=headers).content)
+        )
         _assert_same(pipeline, onnx_resp.content, features, f"{case_id}/{t.model_id}")
 
 

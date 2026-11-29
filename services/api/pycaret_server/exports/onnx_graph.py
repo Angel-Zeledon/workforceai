@@ -5,9 +5,10 @@ the engine's name-based ``ColumnTransformer`` stages, its pandas-only custom
 steps and its automatic guards defeat. This module walks the fitted pipeline
 itself and keeps an explicit table ``column name -> tensor``:
 
-* every raw feature column is one graph input (``float`` or ``string``, shape
-  ``[N, 1]``); numeric work is done in ``double`` so the arithmetic matches the
-  pandas / numpy pipeline, and only the final feature matrix is cast to float;
+* every raw feature column is one graph input (``double`` or ``string``, shape
+  ``[N, 1]``); the arithmetic is done in ``double`` like the pandas / numpy
+  pipeline (a float32 input would already move a value across a tree split),
+  and only the feature matrix of a tree model is cast to float32, as scikit-learn does;
 * a missing number is ``NaN`` and a missing string is the empty string (the
   tokens ``nan`` / ``NaN`` / ``None`` / ``<NA>`` / ``NaT`` read as missing too,
   unless the pipeline itself knows them as a category);
@@ -176,7 +177,8 @@ def _names(cols: list[Col]) -> list[str]:
 
 
 def _is_nan(v: Any) -> bool:
-    return isinstance(v, float | np.floating) and math.isnan(float(v))
+    """A missing marker: NaN or ``None`` (both read as missing text here)."""
+    return v is None or (isinstance(v, float | np.floating) and math.isnan(float(v)))
 
 
 # ----------------------------------------------------------------- compiler
@@ -234,12 +236,14 @@ class Compiler:
         out: list[Col] = []
         for name, tensor, kind in inputs:
             if kind == "num":
-                out.append(Col(name, b.cast(tensor, TP.DOUBLE), "num"))
+                out.append(Col(name, tensor, "num"))
             else:
                 tokens = [t for t in self.tokens if t != ""]
                 x = tensor
                 if tokens:
-                    x = b.where(b.flag(tensor, tokens), b.const(np.array([""], dtype=object)), tensor)
+                    x = b.where(
+                        b.flag(tensor, tokens), b.const(np.array([""], dtype=object)), tensor
+                    )
                 out.append(Col(name, x, "str"))
         return out
 
@@ -315,7 +319,9 @@ class Compiler:
                     raise refuse_step("Automatic preparation", f"column {c!r} must be text")
                 keys = list(info.keys())
                 if "" in keys:
-                    raise refuse_step("Automatic preparation", f"column {c!r} has an empty category")
+                    raise refuse_step(
+                        "Automatic preparation", f"column {c!r} has an empty category"
+                    )
                 self.known.update(keys)
                 idx = b.lookup(col.t, keys, len(keys))
                 table_values = [float(info[k]) for k in keys] + [-1.0]
@@ -355,7 +361,7 @@ class Compiler:
             if tname == "remainder":
                 continue
             if isinstance(selection, slice) or (
-                hasattr(selection, "dtype") and getattr(selection, "dtype", None) == bool
+                getattr(selection, "dtype", None) is np.dtype(bool)
             ):
                 raise refuse_step(tname, "column selection by position or mask")
             sel = list(selection) if not isinstance(selection, str) else [selection]
@@ -395,6 +401,7 @@ class Compiler:
         return handler(trans, cols)
 
     def _handler(self, trans: Any):  # noqa: C901 - one dispatch table
+        from pycaret.steps import datetime_features as dtf
         from pycaret.steps import (
             dimensionality,
             encoding,
@@ -402,7 +409,6 @@ class Compiler:
             scaling,
             structural,
         )
-        from pycaret.steps import datetime_features as dtf
         from sklearn import decomposition, feature_selection, impute, preprocessing
 
         t = type(trans)
@@ -569,7 +575,7 @@ class Compiler:
         missing = math.nan if missing is None else float(missing)
         out: list[Col] = []
         for c, cats in zip(cols, trans.categories_, strict=True):
-            nan_pos = next((j for j, v in enumerate(cats) if _is_nan(v)), None)
+            nan_pos = next((j for j, v in enumerate(cats) if v is None), None)
             if c.kind == "str":
                 keys = self._cat_keys(cats, who)
                 if "" in keys:
@@ -578,15 +584,18 @@ class Compiler:
                 idx = b.lookup(c.t, keys, len(keys))
                 t = b.take(idx, [*pos, unknown])
                 blank = b.flag(c.t, [""])
-                t = b.where(blank, b.f(missing), t)
+                t = b.where(blank, b.f(missing if nan_pos is None else float(nan_pos)), t)
             else:
                 vals = [float(v) for v in cats if not _is_nan(v)]
                 pos = [float(j) for j, v in enumerate(cats) if not _is_nan(v)]
                 match = self._numeric_match(c.t, vals)
-                code = b.op("MatMul", [match, b.const(np.array(pos, dtype=np.float64).reshape(-1, 1))])
+                code = b.op(
+                    "MatMul", [match, b.const(np.array(pos, dtype=np.float64).reshape(-1, 1))]
+                )
                 hit = b.op("MatMul", [match, b.const(np.ones((len(vals), 1), dtype=np.float64))])
                 t = b.where(b.op("Greater", [hit, b.f(0.5)]), code, b.f(unknown))
                 t = b.where(b.isnan(c.t), b.f(missing), t)
+                del nan_pos
             out.append(Col(c.name, t, "num"))
         return out
 
@@ -638,7 +647,9 @@ class Compiler:
                 shifted = b.op("Div", [c.t, b.f(float(2**bit))])
                 v = b.op("Mod", [b.op("Floor", [shifted]), b.f(2.0)], fmod=1)
                 v = b.where(b.op("Less", [c.t, b.f(0.0)]), b.f(1.0), v)  # unknown -> all bits set
-                v = b.where(b.isnan(c.t), b.f(0.0), v)  # a missing value casts to int min: no bit set
+                v = b.where(
+                    b.isnan(c.t), b.f(0.0), v
+                )  # a missing value casts to int min: no bit set
                 out.append(Col(f"{c.name}_bit{bit}", v, "num"))
         return out
 
@@ -711,9 +722,7 @@ class Compiler:
                 if abs(lam) < _EPS:
                     y = b.op("Log", [x])
                 else:
-                    y = b.op(
-                        "Div", [b.op("Sub", [b.op("Pow", [x, b.f(lam)]), b.f(1.0)]), b.f(lam)]
-                    )
+                    y = b.op("Div", [b.op("Sub", [b.op("Pow", [x, b.f(lam)]), b.f(1.0)]), b.f(lam)])
             out.append(Col(c.name, y, "num"))
         if trans.standardize:
             sc = trans._scaler  # noqa: SLF001
@@ -760,9 +769,7 @@ class Compiler:
                     raise refuse_step(who, "text to number conversion")
             return out
         if trans.dtype in ("int", "int64", "int32") and all(c.kind == "num" for c in cols):
-            return [
-                Col(c.name, b.cast(b.cast(c.t, TP.INT64), TP.DOUBLE), "num") for c in cols
-            ]
+            return [Col(c.name, b.cast(b.cast(c.t, TP.INT64), TP.DOUBLE), "num") for c in cols]
         raise refuse_step(who, f"conversion to {trans.dtype}")
 
     def log1p(self, trans: Any, cols: list[Col]) -> list[Col]:

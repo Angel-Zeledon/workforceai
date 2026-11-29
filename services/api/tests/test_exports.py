@@ -187,7 +187,8 @@ def _onnx_feed(session, frame) -> dict:
         if "string" in inp.type:
             feed[inp.name] = col.astype(str).to_numpy().reshape(-1, 1)
         else:
-            feed[inp.name] = col.to_numpy().astype(np.float32).reshape(-1, 1)
+            dtype = np.float64 if "double" in inp.type else np.float32
+            feed[inp.name] = col.to_numpy().astype(dtype).reshape(-1, 1)
     return feed
 
 

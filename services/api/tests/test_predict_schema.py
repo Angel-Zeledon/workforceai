@@ -159,7 +159,7 @@ def test_onnx_export_skips_the_auto_stages():
     )
     session = ort.InferenceSession(onnx_export.render(ctx), providers=["CPUExecutionProvider"])
     feed = {
-        inp.name: X[col].to_numpy(dtype=np.float32).reshape(-1, 1)
+        inp.name: X[col].to_numpy(dtype=np.float64).reshape(-1, 1)
         for inp, col in zip(session.get_inputs(), X.columns, strict=True)
     }
     onnx_pred = np.asarray(session.run(None, feed)[0]).ravel()

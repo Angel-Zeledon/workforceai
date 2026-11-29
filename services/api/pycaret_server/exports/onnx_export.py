@@ -70,7 +70,8 @@ def _check_estimator(est: Any) -> None:
     root = type(est).__module__.split(".")[0]
     if root in _NEEDS_CONVERTER:
         raise refuse_model(
-            _model_name(est), f"{_NEEDS_CONVERTER[root]} needs a converter package not installed here"
+            _model_name(est),
+            f"{_NEEDS_CONVERTER[root]} needs a converter package not installed here",
         )
     if root in ("pyod", "sktime"):
         raise refuse_model(_model_name(est), "no ONNX converter exists for this family")
@@ -137,7 +138,6 @@ def _compile(ctx: ExportContext, double: bool = False) -> tuple[Any, list[Any], 
         raise refuse_model(_model_name(est), "the compiled features do not match the model")
     matrix = builder.stack(cols)
     from onnx import TensorProto as TP
-
     from onnx import helper as oh
 
     builder.nodes.append(
@@ -189,7 +189,10 @@ def _convert_estimator(est: Any, n_features: int, double: bool = False) -> Any:
         return convert_sklearn(
             est,
             initial_types=[
-                ("pc_features", (DoubleTensorType if double else FloatTensorType)([None, n_features]))
+                (
+                    "pc_features",
+                    (DoubleTensorType if double else FloatTensorType)([None, n_features]),
+                )
             ],
             options=options,
             target_opset=target,
@@ -258,7 +261,7 @@ def _build_model(ctx: ExportContext) -> bytes:
             final = f"{final}_in"
         used.add(final)
         rename_in[f"__in_{i}__"] = final
-        elem = TP.FLOAT if kind == "num" else TP.STRING
+        elem = TP.DOUBLE if kind == "num" else TP.STRING
         infos.append(oh.make_tensor_value_info(final, elem, [None, 1]))
     for node in builder.nodes:
         for j, v in enumerate(node.input):
@@ -279,11 +282,15 @@ def _build_model(ctx: ExportContext) -> bytes:
             import numpy as np
 
             classes = np.asarray(getattr(est, "classes_", []))
-            if len(classes) != len(arr) or not np.array_equal(classes.astype(np.int64), np.arange(len(arr))):
+            if len(classes) != len(arr) or not np.array_equal(
+                classes.astype(np.int64), np.arange(len(arr))
+            ):
                 raise refuse_model(_model_name(est), "the class codes do not match the labels")
             table = onh.from_array(arr, "pc_labels")
             inits.append(table)
-            nodes.append(oh.make_node("Gather", ["pc_labels", "pc_est_label"], [label_name], axis=0))
+            nodes.append(
+                oh.make_node("Gather", ["pc_labels", "pc_est_label"], [label_name], axis=0)
+            )
             elem = table.data_type
             outputs[0] = oh.make_tensor_value_info(label_name, elem, [None])
         else:
@@ -327,7 +334,7 @@ def _build_model(ctx: ExportContext) -> bytes:
 def onnx_feed(session: Any, frame: Any) -> dict[str, Any]:
     """The ``InferenceSession.run`` feed for ``frame``: one ``[N, 1]`` tensor per column.
 
-    Columns match the graph inputs by position. Numbers go in as ``float32``
+    Columns match the graph inputs by position. Numbers go in as ``float64``
     (a missing one is NaN); text goes in as strings (a missing one is the
     empty string); dates go in as ISO-8601 text.
     """
@@ -336,7 +343,9 @@ def onnx_feed(session: Any, frame: Any) -> dict[str, Any]:
 
     inputs = session.get_inputs()
     if len(inputs) != frame.shape[1]:
-        raise ValueError(f"graph takes {len(inputs)} inputs, the frame has {frame.shape[1]} columns")
+        raise ValueError(
+            f"graph takes {len(inputs)} inputs, the frame has {frame.shape[1]} columns"
+        )
     feed: dict[str, Any] = {}
     for inp, name in zip(inputs, frame.columns, strict=True):
         col = frame[name]
@@ -350,7 +359,9 @@ def onnx_feed(session: Any, frame: Any) -> dict[str, Any]:
             )
             feed[inp.name] = values.reshape(-1, 1)
         else:
-            feed[inp.name] = pd.to_numeric(col, errors="coerce").to_numpy(dtype=np.float32).reshape(-1, 1)
+            feed[inp.name] = (
+                pd.to_numeric(col, errors="coerce").to_numpy(dtype=np.float64).reshape(-1, 1)
+            )
     return feed
 
 
@@ -368,7 +379,9 @@ def _variants(frame: Any) -> list[tuple[str, Any]]:
         if pd.api.types.is_numeric_dtype(base[col]) and not pd.api.types.is_bool_dtype(base[col]):
             gaps[col] = gaps[col].astype(float).mask(hit)
         elif not pd.api.types.is_bool_dtype(base[col]):
-            gaps[col] = gaps[col].astype(object).mask(hit, np.nan)
+            # A gap looks like the gaps the data had: scikit-learn encoders tell None from NaN.
+            marker = None if any(v is None for v in frame[col]) else np.nan
+            gaps[col] = gaps[col].astype(object).mask(hit, marker)
             if base[col].dtype == object and not _looks_like_date(base[col]):
                 unseen[col] = unseen[col].astype(object).mask(hit, "zz_unseen_zz")
     return [("rows", base), ("gaps", gaps), ("unseen", unseen)]
@@ -380,7 +393,9 @@ def _looks_like_date(s: Any) -> bool:
     sample = s.dropna().astype(str).head(20)
     if sample.empty:
         return False
-    return bool(sample.str.match(r"^\d{4}-\d{2}-\d{2}").all()) or pd.api.types.is_datetime64_any_dtype(s)
+    return bool(
+        sample.str.match(r"^\d{4}-\d{2}-\d{2}").all()
+    ) or pd.api.types.is_datetime64_any_dtype(s)
 
 
 def verify(ctx: ExportContext, onnx_bytes: bytes) -> None:
@@ -408,7 +423,11 @@ def verify(ctx: ExportContext, onnx_bytes: bytes) -> None:
     for label, rows in _variants(frame):
         try:
             expected = np.asarray(ctx.pipeline.predict(rows))
-            proba = np.asarray(ctx.pipeline.predict_proba(rows), dtype=np.float64) if classifier and hasattr(ctx.pipeline, "predict_proba") else None
+            proba = (
+                np.asarray(ctx.pipeline.predict_proba(rows), dtype=np.float64)
+                if classifier and hasattr(ctx.pipeline, "predict_proba")
+                else None
+            )
         except Exception:  # noqa: BLE001 - the pipeline itself refuses these rows: nothing to compare
             if label == "rows":
                 return

@@ -70,7 +70,9 @@ def date_parts(c: Compiler, col: Col, parts: list[str]) -> dict[str, str]:
             b.op(
                 "Or",
                 [
-                    b.op("Not", [b.op("Equal", [b.op("Mod", [year, b.f(100.0)], fmod=1), b.f(0.0)])]),
+                    b.op(
+                        "Not", [b.op("Equal", [b.op("Mod", [year, b.f(100.0)], fmod=1), b.f(0.0)])]
+                    ),
                     b.op("Equal", [b.op("Mod", [year, b.f(400.0)], fmod=1), b.f(0.0)]),
                 ],
             ),
@@ -92,7 +94,10 @@ def date_parts(c: Compiler, col: Col, parts: list[str]) -> dict[str, str]:
     if "day" in parts:
         out["day"] = b.where(valid, day, nan)
     if "quarter" in parts:
-        q = b.op("Add", [b.op("Floor", [b.op("Div", [b.op("Sub", [month, b.f(1.0)]), b.f(3.0)])]), b.f(1.0)])
+        q = b.op(
+            "Add",
+            [b.op("Floor", [b.op("Div", [b.op("Sub", [month, b.f(1.0)]), b.f(3.0)])]), b.f(1.0)],
+        )
         out["quarter"] = b.where(valid, q, nan)
     if "dayofweek" in parts:
         late = b.op("Less", [month, b.f(2.5)])  # January / February count to the previous year
@@ -100,14 +105,21 @@ def date_parts(c: Compiler, col: Col, parts: list[str]) -> dict[str, str]:
         era = b.op("Floor", [b.op("Div", [y, b.f(400.0)])])
         yoe = b.op("Sub", [y, b.op("Mul", [era, b.f(400.0)])])
         shifted = b.where(
-            b.op("Greater", [month, b.f(2.5)]), b.op("Sub", [month, b.f(3.0)]), b.op("Add", [month, b.f(9.0)])
+            b.op("Greater", [month, b.f(2.5)]),
+            b.op("Sub", [month, b.f(3.0)]),
+            b.op("Add", [month, b.f(9.0)]),
         )
         doy = b.op(
             "Add",
             [
                 b.op(
                     "Floor",
-                    [b.op("Div", [b.op("Add", [b.op("Mul", [shifted, b.f(153.0)]), b.f(2.0)]), b.f(5.0)])],
+                    [
+                        b.op(
+                            "Div",
+                            [b.op("Add", [b.op("Mul", [shifted, b.f(153.0)]), b.f(2.0)]), b.f(5.0)],
+                        )
+                    ],
                 ),
                 b.op("Sub", [day, b.f(1.0)]),
             ],
@@ -138,7 +150,10 @@ def date_parts(c: Compiler, col: Col, parts: list[str]) -> dict[str, str]:
         shifted_days = b.op("Add", [days, b.f(3.0)])  # 1970-01-01 was a Thursday (3, Monday = 0)
         dow = b.op(
             "Sub",
-            [shifted_days, b.op("Mul", [b.op("Floor", [b.op("Div", [shifted_days, b.f(7.0)])]), b.f(7.0)])],
+            [
+                shifted_days,
+                b.op("Mul", [b.op("Floor", [b.op("Div", [shifted_days, b.f(7.0)])]), b.f(7.0)]),
+            ],
         )
         out["dayofweek"] = b.where(valid, dow, nan)
     if "hour" in parts:
