@@ -386,6 +386,12 @@ def test_gallery_clustering_has_no_target_and_time_series_has_dates(env):
     assert r2.status_code == 201 and r2.json()["config"]["columns"] == ["date", "sunspots"]
 
 
+def test_text_samples_suggest_a_classification_pipeline(env):
+    r = _gallery(env, "support_tickets_sim")
+    assert r["suggested_task"] == "classification" and r["suggested_target"] == "category"
+    assert r["config"]["columns"] == ["text", "category"]
+
+
 def test_gallery_errors_are_coded(env):
     client, headers, ws = env
     r = client.post(

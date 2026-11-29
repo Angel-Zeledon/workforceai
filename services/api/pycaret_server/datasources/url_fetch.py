@@ -55,7 +55,8 @@ _BAD_MAGIC: tuple[tuple[bytes, str], ...] = (
     (b"\x1f\x8b", "a compressed file (.gz)"),
     (b"Rar!", "an archive"),
     (b"7z\xbc\xaf", "an archive"),
-    (b"BZh", "a compressed file"),
+    (b"BZh9", "a compressed file"),
+    (b"BZh1", "a compressed file"),
     (b"\xfd7zXZ", "a compressed file"),
     (b"\x28\xb5\x2f\xfd", "a compressed file"),
 )
