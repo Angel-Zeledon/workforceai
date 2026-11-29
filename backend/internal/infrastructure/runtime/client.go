@@ -253,12 +253,16 @@ func parseRuntimeError(path string, status int, data []byte) error {
 	var b struct {
 		Detail struct {
 			Code         string  `json:"code"`
+			KeySource    string  `json:"key_source"`
+			Ref          string  `json:"ref"`
+			RetryAfterS  float64 `json:"retry_after_s"`
 			EstimatedUSD float64 `json:"estimated_usd"`
 			AllowanceUSD float64 `json:"allowance_usd"`
 		} `json:"detail"`
 	}
 	if json.Unmarshal(data, &b) == nil {
 		e.Code, e.EstimatedUSD, e.AllowanceUSD = b.Detail.Code, b.Detail.EstimatedUSD, b.Detail.AllowanceUSD
+		e.KeySource, e.Ref, e.RetryAfterS = b.Detail.KeySource, b.Detail.Ref, b.Detail.RetryAfterS
 	}
 	return e
 }

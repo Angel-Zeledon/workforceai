@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -49,6 +50,11 @@ type RuntimeError struct {
 	Path   string
 	Status int
 	Code   string // detail.code of the body ("" when the body has none)
+	// KeySource ("platform", "own" or ""), Ref (the runtime's log reference) and RetryAfterS (rate limits) come
+	// from the same body.
+	KeySource   string
+	Ref         string
+	RetryAfterS float64
 	Body   string // truncated body, for logs
 	// Call-budget numbers (only for RuntimeCodeCallBudget, zero otherwise).
 	EstimatedUSD, AllowanceUSD float64
@@ -63,6 +69,13 @@ func (e *RuntimeError) Unwrap() []error {
 	var out []error
 	if sc := e.Status; sc >= 400 && sc < 500 && sc != 408 && sc != 429 {
 		out = append(out, ErrNonRetryable) // retrying the same request cannot help
+	}
+	switch e.Code {
+	case FailAuth, FailModelNotFound, FailNoAllowed, FailContentBlocked:
+		// permanent whatever the HTTP status says: the same request cannot succeed
+		if !slices.Contains(out, ErrNonRetryable) {
+			out = append(out, ErrNonRetryable)
+		}
 	}
 	switch e.Code {
 	case RuntimeCodeNoBalance:
@@ -112,13 +125,14 @@ func (o *Orchestrator) awaitApproval(ctx context.Context, rs *run, ch <-chan dom
 func (o *Orchestrator) beginRetry(ctx context.Context, rs *run, t domain.Task, attempt int, cause error) (res *Reservation, out Outcome, ok bool) {
 	maxAtt := max(1, o.cfg.TaskMaxAttempts)
 	backoff := o.cfg.TaskRetryBackoff << min(attempt-1, 6)
+	rf, reason := o.describe(ctx, "task.retry", cause)
 	o.rec.Audit(ctx, domain.AuditLog{Actor: "system", Action: "task.retry", Entity: "task", EntityID: t.ID,
-		Details: map[string]any{"attempt": attempt, "next_attempt": attempt + 1, "max_attempts": maxAtt, "error": truncate(cause.Error(), 300),
+		Details: map[string]any{"attempt": attempt, "next_attempt": attempt + 1, "max_attempts": maxAtt, "code": rf.Code, "ref": rf.Ref,
 			"backoff_ms": backoff.Milliseconds(), "agent_id": t.AgentID}})
 	o.rec.Emit(ctx, Action{Type: domain.EvTaskRetrying, AgentID: t.AgentID, Entity: "task", EntityID: t.ID, SkipAudit: true,
-		Payload: map[string]any{"task": t, "attempt": attempt + 1, "max_attempts": maxAtt, "error": truncate(cause.Error(), 300), "manual": false},
+		Payload: map[string]any{"task": t, "attempt": attempt + 1, "max_attempts": maxAtt, "error": truncate(reason, 300), "code": rf.Code, "manual": false},
 		Text:    fmt.Sprintf("Reintentando tarea (intento %d/%d): %s", attempt+1, maxAtt, t.Title)})
-	o.traceEvent(ctx, t.ID, "retry", map[string]any{"attempt": attempt, "next_attempt": attempt + 1, "error": truncate(cause.Error(), 200)})
+	o.traceEvent(ctx, t.ID, "retry", map[string]any{"attempt": attempt, "next_attempt": attempt + 1, "error": truncate(reason, 200), "code": rf.Code, "ref": rf.Ref})
 	tid := t.ID
 	o.setState(ctx, t.AgentID, domain.StateWorking, fmt.Sprintf("Reintentando (%d/%d): %s", attempt+1, maxAtt, t.Title), &tid, 10)
 	select {
