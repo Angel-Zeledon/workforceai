@@ -137,6 +137,9 @@ func (s *server) tenant(next http.Handler) http.Handler {
 			s.fail(w, err)
 			return
 		}
+		if s.Skills != nil {
+			s.Skills.Warm(ctx, org) // the starter skills of a new organization are made in the background, once
+		}
 		if s.AuthEnabled {
 			if p, ok := auth.PrincipalFrom(ctx); ok {
 				s.ensureMember(ctx, org, p.UserID) // E1: the agents and team of this person (teams.go), once

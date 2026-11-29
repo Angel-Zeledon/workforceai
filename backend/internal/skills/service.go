@@ -58,7 +58,7 @@ type Config struct {
 // Service is the skill library use-case layer.
 type Service struct {
 	cfg     Config
-	seeded  sync.Map // org -> struct{}
+	seeded  sync.Map // org -> *seedRun (the starters, starters.go)
 	offices officeSource
 }
 

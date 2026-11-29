@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"strings"
+	"sync"
 	"testing"
 
 	"aiworkforce/backend/internal/application"
@@ -21,6 +22,7 @@ type env struct {
 	svc    *Service
 	drv    *drive.Service
 	ctx    context.Context
+	mu     sync.Mutex // the starters are created in parallel
 	audits []string
 }
 
@@ -31,6 +33,8 @@ func newEnv(t *testing.T, seed bool) *env {
 	agents := map[string]string{"accounting": "accounting", "sales": "sales", "hr": "hr"}
 	e.svc = New(Config{Store: NewMemStore(), Drive: e.drv, OrgID: org, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Audit: func(_ context.Context, _, actor, action, _ string, _ map[string]any) {
+			e.mu.Lock()
+			defer e.mu.Unlock()
 			e.audits = append(e.audits, actor+":"+action)
 		},
 		AgentRole: func(_ context.Context, _, id string) (string, error) {
@@ -46,7 +50,7 @@ func newEnv(t *testing.T, seed bool) *env {
 			return nil
 		}})
 	if !seed {
-		e.svc.seeded.Store(org, struct{}{})
+		e.svc.markSeeded(org)
 	}
 	return e
 }
@@ -584,5 +588,39 @@ func TestNewStartersReachSeededOrganizationsButDeletedOnesStayDeleted(t *testing
 		if sk.Name == "client-email" {
 			t.Fatal("client-email was re-created")
 		}
+	}
+}
+
+// Readers that arrive while the starters are being created wait for them: none sees a half made library, and the
+// starters are created once.
+func TestStartersAreCreatedOnceAndReadersWait(t *testing.T) {
+	e := newEnv(t, true)
+	want, err := Starters("es")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Warm(e.ctx, org)
+	var wg sync.WaitGroup
+	got := make([]int, 8)
+	for i := range got {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			l, err := e.svc.List(e.ctx, admin)
+			if err != nil {
+				t.Error(err)
+			}
+			got[i] = len(l)
+		}()
+	}
+	wg.Wait()
+	for i, n := range got {
+		if n != len(want) {
+			t.Fatalf("reader %d saw %d skills, want %d", i, n, len(want))
+		}
+	}
+	all, _ := e.svc.cfg.Store.ListSkills(e.ctx, org)
+	if len(all) != len(want) {
+		t.Fatalf("%d skills stored, want %d (created once)", len(all), len(want))
 	}
 }
