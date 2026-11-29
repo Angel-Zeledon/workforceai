@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_CHART_REQUESTS, chartRequestsRunning, queueChartRequest } from './chartQueue';
+import {
+  MAX_BUSY_RETRIES,
+  MAX_CHART_REQUESTS,
+  backoffDelayMs,
+  chartRequestsRunning,
+  fetchChart,
+  queueChartRequest,
+} from './chartQueue';
 import { chartKindsFor, resolveChartKind } from './chartKinds';
 
 describe('queueChartRequest', () => {
@@ -41,5 +48,57 @@ describe('chart kinds', () => {
     expect(resolveChartKind('regression', 'roc_curve')).toBe('prediction_error');
     expect(resolveChartKind('classification', 'pr_curve')).toBe('pr_curve');
     expect(resolveChartKind('nope', 'x')).toBeNull();
+  });
+});
+
+describe('fetchChart', () => {
+  const busy = () => Object.assign(new Error('busy'), { response: { status: 503 } });
+
+  it('retries a busy renderer after a back-off and then succeeds', async () => {
+    const waits: number[] = [];
+    let calls = 0;
+    const out = await fetchChart(
+      async () => {
+        calls += 1;
+        if (calls < 3) throw busy();
+        return 'ok';
+      },
+      async (ms) => {
+        waits.push(ms);
+      },
+    );
+    expect(out).toBe('ok');
+    expect(waits).toHaveLength(2);
+    expect(waits[1]!).toBeGreaterThan(0);
+    expect(chartRequestsRunning()).toBe(0);
+  });
+
+  it('does not retry other errors, and gives up after the retry budget', async () => {
+    let calls = 0;
+    await expect(
+      fetchChart(async () => {
+        calls += 1;
+        throw Object.assign(new Error('x'), { response: { status: 400 } });
+      }),
+    ).rejects.toThrow('x');
+    expect(calls).toBe(1);
+    calls = 0;
+    await expect(
+      fetchChart(
+        async () => {
+          calls += 1;
+          throw busy();
+        },
+        async () => {},
+      ),
+    ).rejects.toThrow('busy');
+    expect(calls).toBe(MAX_BUSY_RETRIES + 1);
+  });
+
+  it('jitters and grows the delay', () => {
+    expect(backoffDelayMs(0, () => 0)).toBe(500);
+    expect(backoffDelayMs(0, () => 1)).toBe(1500);
+    expect(backoffDelayMs(2, () => 0.5)).toBe(4000);
+    expect(backoffDelayMs(9, () => 0.5)).toBe(8000);
   });
 });

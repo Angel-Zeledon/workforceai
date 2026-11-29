@@ -226,7 +226,8 @@ class Settings(BaseSettings):
     rate_limit_trial_plots: int = Field(300, ge=0)
     rate_limit_trial_plots_window_seconds: int = Field(600, ge=1)
     plot_render_concurrency: int = Field(3, ge=1)
-    plot_render_wait_seconds: float = Field(45.0, gt=0)
+    plot_render_wait_seconds: float = Field(2.0, gt=0)
+    plot_render_per_user: int = Field(2, ge=1)
     # Upper bound on the uncompressed size of an admin restore archive
     # (``POST /admin/restore``), checked before anything is wiped.
     restore_max_bytes: int = Field(default=50 * 1024**3, ge=1)

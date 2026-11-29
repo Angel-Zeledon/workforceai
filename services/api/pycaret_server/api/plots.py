@@ -44,7 +44,7 @@ from sqlalchemy.orm import Session
 
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
-from pycaret_server.db import DataSource, Pipeline, Run, get_db
+from pycaret_server.db import DataSource, Pipeline, Run, get_db, get_session
 from pycaret_server.errors import ApiError, from_exception
 from pycaret_server.ratelimit import enforce_limit
 
@@ -320,6 +320,14 @@ def render_trial_plot(
     # are also bounded by a row cap (part of the key).
     cap = get_settings().anomaly_plot_max_rows if task == "anomaly" else None
     cache = _trial_plot_cache_path(trial, kind, cap or 0)
+    # Everything the render needs from the database is read by now: give the
+    # connection back before any wait, so a burst of requests queued for a
+    # render slot cannot exhaust the pool.
+    from types import SimpleNamespace
+
+    run = SimpleNamespace(id=run.id, snapshot=dict(run.snapshot or {}))
+    trial = SimpleNamespace(id=trial.id, stored_path=trial.stored_path, sha256=trial.sha256)
+    db.close()
     if cache.is_file():
         try:
             return json.loads(cache.read_text(encoding="utf-8"))
@@ -335,8 +343,8 @@ def render_trial_plot(
         settings.rate_limit_trial_plots,
         settings.rate_limit_trial_plots_window_seconds,
     )
-    with _render_slot(settings):
-        envelope = _render_trial_envelope(run, trial, task, kind, cap, db)
+    with _render_slot(settings, str(getattr(user, "id", "anon"))):
+        envelope = _render_trial_envelope(run, trial, task, kind, cap)
     envelope = jsonable_encoder(envelope)
     _write_plot_cache(cache, envelope)
     return envelope
@@ -344,43 +352,63 @@ def render_trial_plot(
 
 _render_gate_lock = threading.Lock()
 _render_gate: tuple[int, threading.BoundedSemaphore] | None = None
+_render_inflight: dict[str, int] = {}
+
+
+def _renderer_busy() -> ApiError:
+    return ApiError(
+        503,
+        "chart_renderer_busy_try_again",
+        "The chart renderer is busy, try again in a moment.",
+        headers={"Retry-After": "2"},
+    )
 
 
 @contextlib.contextmanager
-def _render_slot(settings: Any) -> Any:
+def _render_slot(settings: Any, user_key: str = "anon") -> Any:
     """At most ``plot_render_concurrency`` figures are computed at once.
 
     Each render loads a model and its holdout frame; a grid asking for 30 of
-    them must queue, not exhaust memory. A request that waits longer than
-    ``plot_render_wait_seconds`` is told to retry.
+    them must not exhaust memory. One user may have ``plot_render_per_user``
+    renders in flight, and a request waits at most ``plot_render_wait_seconds``
+    (short) for a slot before being told to retry: the browser backs off.
+    Callers hold no database connection here.
     """
     global _render_gate
     size = max(1, int(settings.plot_render_concurrency))
+    per_user = max(1, int(settings.plot_render_per_user))
     with _render_gate_lock:
         if _render_gate is None or _render_gate[0] != size:
             _render_gate = (size, threading.BoundedSemaphore(size))
         gate = _render_gate[1]
-    if not gate.acquire(timeout=float(settings.plot_render_wait_seconds)):
-        raise ApiError(
-            503,
-            "chart_renderer_busy_try_again",
-            "The chart renderer is busy, try again in a moment.",
-            headers={"Retry-After": "5"},
-        )
+        if _render_inflight.get(user_key, 0) >= per_user:
+            raise _renderer_busy()
+        _render_inflight[user_key] = _render_inflight.get(user_key, 0) + 1
     try:
-        yield
+        if not gate.acquire(timeout=float(settings.plot_render_wait_seconds)):
+            raise _renderer_busy()
+        try:
+            yield
+        finally:
+            gate.release()
     finally:
-        gate.release()
+        with _render_gate_lock:
+            left = _render_inflight.get(user_key, 1) - 1
+            if left > 0:
+                _render_inflight[user_key] = left
+            else:
+                _render_inflight.pop(user_key, None)
 
 
 def _render_trial_envelope(
-    run: Any, trial: Any, task: str, kind: str, cap: int | None, db: Session
+    run: Any, trial: Any, task: str, kind: str, cap: int | None
 ) -> dict[str, Any]:
-    pipeline = _load_pipeline_artifact(trial.stored_path)
-
+    """Compute one figure. Takes plain values; opens its own short session for the frame."""
     snap = run.snapshot or {}
     target = snap.get("target")
-    df = load_run_frame(run, db)
+    with get_session() as db:  # closed before the (long) render
+        df = load_run_frame(run, db)
+    pipeline = _load_pipeline_artifact(trial.stored_path)
     if df is None:
         if snap.get("data_inline_rows"):
             detail = _INLINE_ROWS_MISSING

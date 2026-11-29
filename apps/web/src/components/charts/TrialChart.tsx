@@ -10,7 +10,7 @@ import { errorMessage } from '@/api/client';
 import { runsApi } from '@/api/endpoints';
 import type { PlotEnvelope } from '@/api/types';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
-import { queueChartRequest } from './chartQueue';
+import { fetchChart } from './chartQueue';
 import { trialChartKey } from './chartKeys';
 import { useKindTitle } from './useKindTitle';
 
@@ -40,7 +40,7 @@ export function TrialChart({
   const kindTitle = useKindTitle()(kind);
   const q = useQuery<PlotEnvelope, Error>({
     queryKey: trialChartKey(runId, trialId, kind),
-    queryFn: () => queueChartRequest(() => runsApi.trialPlot(runId, trialId, kind)),
+    queryFn: () => fetchChart(() => runsApi.trialPlot(runId, trialId, kind)),
     enabled,
     staleTime: 5 * 60_000,
     retry: false,

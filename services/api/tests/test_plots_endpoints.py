@@ -263,7 +263,7 @@ def _fake_trial_plot(monkeypatch, task="classification", compute=None):
     monkeypatch.setattr(plots, "_resolve_run_task", lambda r: task)
     calls: list[str] = []
 
-    def _render(run, trial, task, kind, cap, db):
+    def _render(run, trial, task, kind, cap):
         calls.append(kind)
         if compute is not None:
             compute(kind)
@@ -308,7 +308,7 @@ def test_trial_plot_failure_is_a_coded_400_and_not_cached(client, monkeypatch):
     headers, _ = _bootstrap_and_workspace(client)
     _fake_trial_plot(monkeypatch)
 
-    def _boom(run, trial, task, kind, cap, db):
+    def _boom(run, trial, task, kind, cap):
         raise ApiError(400, "plot_kind_needs_two_classes", "two classes only", kind=kind)
 
     monkeypatch.setattr(plots, "_render_trial_envelope", _boom)
@@ -328,13 +328,16 @@ def test_unexpected_engine_error_becomes_a_coded_400(monkeypatch):
 
     from types import SimpleNamespace
 
+    import contextlib
+
+    monkeypatch.setattr(plots, "get_session", lambda: contextlib.nullcontext())
     monkeypatch.setattr(plots, "_load_pipeline_artifact", lambda p: object())
     monkeypatch.setattr(plots, "load_run_frame", lambda run, db: [1])
     monkeypatch.setattr(plots, "_compute_run_plot", _explode)
     run = SimpleNamespace(id="r", snapshot={"target": "y"})
     trial = SimpleNamespace(stored_path="x")
     with pytest.raises(ApiError) as e:
-        plots._render_trial_envelope(run, trial, "classification", "roc_curve", None, None)
+        plots._render_trial_envelope(run, trial, "classification", "roc_curve", None)
     assert e.value.status_code == 400
     assert e.value.code == "could_not_compute_the_kind_plot_exc"
     assert e.value.params["kind"] == "roc_curve"
@@ -347,7 +350,9 @@ def test_render_slots_are_capped_and_a_long_wait_says_busy(monkeypatch):
 
     from types import SimpleNamespace
 
-    s = SimpleNamespace(plot_render_concurrency=1, plot_render_wait_seconds=0.05)
+    s = SimpleNamespace(
+        plot_render_concurrency=1, plot_render_wait_seconds=0.05, plot_render_per_user=2
+    )
     monkeypatch.setattr(plots, "_render_gate", None)
     with plots._render_slot(s):
         with pytest.raises(ApiError) as e, plots._render_slot(s):
@@ -356,6 +361,90 @@ def test_render_slots_are_capped_and_a_long_wait_says_busy(monkeypatch):
         assert e.value.code == "chart_renderer_busy_try_again"
     with plots._render_slot(s):  # released: the slot is free again
         pass
+    assert plots._render_inflight == {}  # nothing leaks from the per-user count
+
+
+def test_one_user_cannot_hold_more_renders_than_the_per_user_cap():
+    from types import SimpleNamespace
+
+    import pytest
+
+    from pycaret_server.api import plots
+
+    s = SimpleNamespace(
+        plot_render_concurrency=5, plot_render_wait_seconds=0.05, plot_render_per_user=2
+    )
+    with plots._render_slot(s, "u1"), plots._render_slot(s, "u1"):
+        with pytest.raises(ApiError) as e, plots._render_slot(s, "u1"):
+            pass
+        assert e.value.status_code == 503
+        with plots._render_slot(s, "u2"):  # another user is not affected
+            pass
+    assert plots._render_inflight == {}
+
+
+def test_burst_of_uncached_requests_gets_503_fast_and_holds_no_db_connection(client, monkeypatch):
+    """Renders above the cap are refused quickly, and nobody waits holding a DB session."""
+    import threading
+    import time
+
+    from pycaret_server.api import plots
+    from pycaret_server.db import session as sess_mod
+
+    headers, _ = _bootstrap_and_workspace(client)
+    _fake_trial_plot(monkeypatch)
+    settings = plots.get_settings()
+    monkeypatch.setattr(settings, "plot_render_concurrency", 1)
+    monkeypatch.setattr(settings, "plot_render_wait_seconds", 0.2)
+    monkeypatch.setattr(settings, "plot_render_per_user", 2)
+    monkeypatch.setattr(plots, "_render_gate", None)
+
+    started, release = threading.Event(), threading.Event()
+    seen_checked_out: list[int] = []
+    real_slot = plots._render_slot
+
+    import contextlib
+
+    @contextlib.contextmanager
+    def spy_slot(st, user_key="anon"):
+        # Entering the wait: the request's own session must already be given back.
+        seen_checked_out.append(sess_mod.engine.pool.checkedout())
+        with real_slot(st, user_key):
+            yield
+
+    monkeypatch.setattr(plots, "_render_slot", spy_slot)
+
+    def slow(run, trial, task, kind, cap):
+        started.set()
+        release.wait(10)
+        return {"kind": kind, "task": task, "figure": {"data": [], "layout": {}}}
+
+    monkeypatch.setattr(plots, "_render_trial_envelope", slow)
+    base = "/api/v1/runs/r1/trials/t1/plots/"
+    results: dict[str, tuple[int, float]] = {}
+
+    def fire(kind):
+        t0 = time.monotonic()
+        r = client.get(base + kind, headers=headers)
+        results[kind] = (r.status_code, time.monotonic() - t0)
+
+    first = threading.Thread(target=fire, args=("confusion_matrix",))
+    first.start()
+    assert started.wait(10)
+    others = [
+        threading.Thread(target=fire, args=(k,))
+        for k in ("roc_curve", "pr_curve", "feature_importance", "calibration_curve")
+    ]
+    for th in others:
+        th.start()
+    for th in others:
+        th.join(10)
+    assert all(code == 503 and took < 3 for code, took in (results[k] for k in results if k != "confusion_matrix")), results
+    assert len(results) == 4  # the four refused; the first is still rendering
+    release.set()
+    first.join(10)
+    assert results["confusion_matrix"][0] == 200
+    assert seen_checked_out and max(seen_checked_out) == 0
 
 
 def test_multiclass_target_gets_a_clear_reason_for_binary_only_charts():
