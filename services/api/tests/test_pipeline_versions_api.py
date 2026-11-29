@@ -324,3 +324,14 @@ def test_plain_pipelines_have_no_origin(world: World) -> None:
     got = world.client.get(f"/api/v1/pipeline-specs/{world.spec}", headers=world.h("viewer")).json()
     assert got["forked_from"] is None and got["label"] is None
     assert got["restored_from_version"] is None
+
+
+
+def test_diff_is_rate_limited_per_user(world: World, monkeypatch) -> None:
+    """The version diff reads runs: a scripted caller gets 429, not unbounded work."""
+    from pycaret_server.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "rate_limit_pipeline_diff", 2)
+    codes = [_diff(world, world.spec, world.spec).status_code for _ in range(4)]
+    assert codes[:2] == [200, 200], codes
+    assert 429 in codes[2:], codes

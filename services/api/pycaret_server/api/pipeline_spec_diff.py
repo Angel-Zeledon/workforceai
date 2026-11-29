@@ -11,16 +11,18 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.project_access import require_spec_role
 from pycaret_server.api.schemas import PipelineSpecDiffResponse, PipelineSpecDiffSide
 from pycaret_server.auth import CurrentUser
+from pycaret_server.config import get_settings
 from pycaret_server.db import Dataset, DataSource, PipelineSpec, Run, get_db
 from pycaret_server.errors import ApiError
 from pycaret_server.pipeline_diff import diff_specs
+from pycaret_server.ratelimit import enforce_limit
 from pycaret_server.runs.leaderboard import best_leaderboard_row
 from pycaret_server.runs.ranking import choose_metric, finite, metric_direction
 
@@ -154,9 +156,19 @@ def _dataset_info(db: Session, dataset_id: str | None) -> dict[str, Any] | None:
 def diff_pipeline_specs(
     a_id: str,
     b_id: str,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> PipelineSpecDiffResponse:
+    # Reads two specs and up to 100 runs: cheap, but not free.
+    settings = get_settings()
+    enforce_limit(
+        request,
+        "pipeline-diff",
+        str(user.id),
+        settings.rate_limit_pipeline_diff,
+        settings.rate_limit_pipeline_diff_window_seconds,
+    )
     a, exp_a, _p = require_spec_role(db, user, a_id, "viewer", include_deleted=True)
     b, exp_b, _p2 = require_spec_role(db, user, b_id, "viewer", include_deleted=True)
     if a.family_id != b.family_id:

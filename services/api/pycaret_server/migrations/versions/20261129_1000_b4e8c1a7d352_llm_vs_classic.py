@@ -1,7 +1,7 @@
 """LLM vs classic: candidates of a run and classic scores on the same holdout sample.
 
 Revision ID: b4e8c1a7d352
-Revises: a7d3c9e1b5f2
+Revises: b4e8a2c6d9f1
 Create Date: 2026-11-29 10:00:00.000000+00:00
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 revision = "b4e8c1a7d352"
-down_revision = "a7d3c9e1b5f2"
+down_revision = "b4e8a2c6d9f1"
 branch_labels = None
 depends_on = None
 
