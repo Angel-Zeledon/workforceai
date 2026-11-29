@@ -1252,6 +1252,7 @@
     "ready": "Charts ready",
     "failed": "The charts could not be prepared; the link shows the ranking only.",
     "statusRendering": "Preparing charts",
-    "withClasses": "class labels"
+    "withClasses": "class labels",
+    "pRecipes": "Recipe names (names you gave them)"
   }
 }

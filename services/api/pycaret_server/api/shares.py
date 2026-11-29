@@ -269,6 +269,8 @@ def create_share(
     enforce_limit(
         request, "share:create:ws", ws.id, settings.rate_limit_share_create_workspace_day, 86400
     )
+    jobs.lock_admission(db)  # held until the new share is committed
+    jobs.revoke_orphans(db, ws.id)  # links of people who left do not use up the cap
     if jobs.count_active(db, ws.id) >= settings.share_max_active_per_workspace:
         raise ApiError(
             status.HTTP_409_CONFLICT,

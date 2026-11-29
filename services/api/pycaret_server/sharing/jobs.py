@@ -13,11 +13,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, exists, func, or_, select, text, update
 from sqlalchemy.orm import Session
 
 from pycaret_server.config import get_settings
-from pycaret_server.db import Job, RunShare, RunShareImage, get_session
+from pycaret_server.db import Job, RunShare, RunShareImage, User, WorkspaceMember, get_session
 from pycaret_server.errors import ApiError
 
 _log = logging.getLogger("pycaret.share")
@@ -59,9 +59,49 @@ def count_active(db: Session, workspace_id: str) -> int:
     )
 
 
+#: Key of the Postgres advisory lock that serialises creating shares.
+ADMISSION_LOCK_KEY = 7_361_001
+
+
+def lock_admission(db: Session) -> None:
+    """Make "count the renders, then add one" atomic across API processes.
+
+    On Postgres a transaction-level advisory lock is held until the caller
+    commits (the share row is added in the same transaction). SQLite has a
+    single writer already.
+    """
+    bind = db.get_bind()
+    if bind.dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": ADMISSION_LOCK_KEY})
+
+
+def creator_gone_filter() -> Any:
+    """SQL: the share's creator no longer exists, is inactive or left the workspace."""
+    member = exists().where(
+        WorkspaceMember.workspace_id == RunShare.workspace_id,
+        WorkspaceMember.user_id == User.id,
+    )
+    alive = exists().where(
+        User.id == RunShare.created_by,
+        User.is_active.is_(True),
+        or_(User.is_superuser.is_(True), member),
+    )
+    return or_(RunShare.created_by.is_(None), ~alive)
+
+
+def revoke_orphans(db: Session, workspace_id: str | None = None) -> int:
+    """Revoke the working links whose creator is gone (deletes their images, frees their cap)."""
+    where: list[Any] = [*active_filter(), creator_gone_filter()]
+    if workspace_id:
+        where.append(RunShare.workspace_id == workspace_id)
+    return revoke_shares(db, where)
+
+
 def admit_render(db: Session, workspace_id: str) -> None:
     """Refuse a new share while the workspace (or the server) is already rendering."""
     s = get_settings()
+    lock_admission(db)
+    revoke_orphans(db, workspace_id)
     rendering = [RunShare.status == "rendering", RunShare.created_at > _stale_before()]
     mine = db.scalar(
         select(func.count())
@@ -93,7 +133,13 @@ def admit_render(db: Session, workspace_id: str) -> None:
 
 
 def new_job(db: Session, share_id: str) -> Job:
-    job = Job(kind=JOB_KIND, status="queued", payload={"share_id": share_id}, max_attempts=1)
+    job = Job(
+        kind=JOB_KIND,
+        status="queued",
+        payload={"share_id": share_id},
+        max_attempts=1,
+        queue=get_settings().share_render_queue,
+    )
     db.add(job)
     db.flush()
     return job
@@ -116,6 +162,7 @@ def handle_job(job: Job, session: Session) -> None:
     share = session.get(RunShare, share_id) if share_id else None
     if share is None:
         raise ValueError("share render job names no share")
+    session.commit()  # no transaction stays open while the child draws
     ok, reason = execute(share.id)
     if not ok:
         raise RuntimeError(f"share render failed: {reason}")
@@ -152,7 +199,7 @@ def submit(share_id: str, job_id: str | None) -> None:
         try:
             from pycaret_server.runs.queue_redis import enqueue_job
 
-            enqueue_job(job_id, queue="default", redis_url=settings.redis_url)
+            enqueue_job(job_id, queue=settings.share_render_queue, redis_url=settings.redis_url)
             return
         except Exception:  # noqa: BLE001
             _log.warning("redis backend selected but enqueue failed; rendering in-process")
@@ -185,7 +232,8 @@ def purge(db: Session | None = None) -> dict[str, int]:
     try:
         s = get_settings()
         now = datetime.now(UTC)
-        out = {"images": 0, "rows": 0, "stuck": 0}
+        out = {"images": 0, "rows": 0, "stuck": 0, "orphans": 0}
+        out["orphans"] = revoke_orphans(session)
         expired = list(
             session.scalars(
                 select(RunShare.id).where(

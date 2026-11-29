@@ -1252,6 +1252,7 @@
     "ready": "Gráficos listos",
     "failed": "No se pudieron preparar los gráficos; el enlace muestra solo el ranking.",
     "statusRendering": "Preparando gráficos",
-    "withClasses": "nombres de clases"
+    "withClasses": "nombres de clases",
+    "pRecipes": "Nombres de recetas (los que les diste)"
   }
 }

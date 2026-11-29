@@ -267,6 +267,13 @@ class Settings(BaseSettings):
     rate_limit_share_img_ip: int = Field(600, ge=0)
     # Charts are drawn by a separate process that is killed at this deadline.
     share_render_timeout_seconds: float = Field(120.0, gt=0)
+    # Address-space limit of the render child, in MB (0 = no limit). The image
+    # renderer's browser needs a few GB of address space: raise it if charts fail.
+    share_render_memory_mb: int = Field(3072, ge=0)
+    # Rows of the dataset the charts are drawn from (the page still shows the full count).
+    share_render_max_rows: int = Field(200_000, ge=1000)
+    # Queue of the render jobs: its own, so trainings never wait behind a render.
+    share_render_queue: str = "share"
     # Renders running at once on the whole server (one per workspace).
     share_render_global_cap: int = Field(3, ge=1)
     # Chart bytes one workspace may keep in active links.

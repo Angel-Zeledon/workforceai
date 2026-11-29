@@ -793,3 +793,249 @@ def test_uvicorn_access_records_are_redacted(client) -> None:  # noqa: F811
     # the app installs it on the access logger
     assert any(isinstance(f, TokenRedactFilter) for f in logging.getLogger("uvicorn.access").filters)
     assert any(isinstance(f, TokenRedactFilter) for f in logging.getLogger("pycaret_server.errors").filters)
+
+
+# ====================================================== fix round 2 (re-review)
+
+HIDE = ["HR", "NY", "A", "7"]
+
+
+def _fig_with(labels: list[str]) -> dict:
+    return {
+        "data": [
+            {"type": "heatmap", "x": list(labels), "y": list(labels), "z": [[1] * len(labels)]},
+            *[
+                {"type": "scatter", "name": f"{lab} (AUC = 0.93)", "x": [0.1], "y": [0.9]}
+                for lab in labels
+            ],
+            {"type": "scatter", "name": f"{labels[0]} (AP = 0.5)"},
+        ],
+        "layout": {
+            "title": {"text": "Precision and recall"},
+            "xaxis": {"ticktext": list(labels), "tickvals": [0, 1]},
+            "annotations": [{"text": labels[0]}],
+        },
+    }
+
+
+def test_short_and_numeric_labels_are_hidden_in_legends_and_ticks() -> None:
+    fig = _fig_with(HIDE)
+    assert charts.leaks_labels(fig, HIDE)
+    out = charts.anonymize_labels(fig, HIDE)
+    assert not charts.leaks_labels(out, HIDE)
+    text = json.dumps(out)
+    for lab in ("HR", "NY"):
+        assert lab not in text
+    assert '"A' not in text and '"7' not in text
+    assert "Class 1 (AUC = 0.93)" in text and "Class 4 (AUC = 0.93)" in text
+    assert out["layout"]["title"]["text"] == "Precision and recall"  # other texts survive
+
+
+def test_integer_ticks_of_a_confusion_matrix_are_rewritten() -> None:
+    fig = {"data": [{"type": "heatmap", "x": [0, 1, 2], "y": [0, 1, 2], "z": [[1]]}], "layout": {}}
+    out = charts.anonymize_labels(fig, ["0", "1", "2"])
+    assert out["data"][0]["x"] == ["Class 1", "Class 2", "Class 3"]
+    assert out["data"][0]["y"] == ["Class 1", "Class 2", "Class 3"]
+
+
+def test_two_hundred_and_fifty_classes_are_all_hidden_or_the_charts_refused() -> None:
+    labels = [f"cls{i:03d}" for i in range(250)]
+    out = charts.anonymize_labels(_fig_with(labels), labels)
+    assert not charts.leaks_labels(out, labels)  # no cap on how many labels are replaced
+    frame = pd.DataFrame({"y": labels * 2})
+    assert len(charts.target_labels(frame, "y") or []) == 250
+    plan = [(0, "confusion_matrix"), (0, "roc_curve"), (0, "feature_importance"), (-1, "ranking_bars")]
+    kept = charts.label_safe_plan(plan, 250, show_class_labels=False)
+    assert [k for _i, k in kept] == ["feature_importance", "ranking_bars"]
+    assert charts.label_safe_plan(plan, 50, show_class_labels=False) == plan
+    assert charts.label_safe_plan(plan, 250, show_class_labels=True) == plan
+    assert [k for _i, k in charts.label_safe_plan(plan, None, show_class_labels=False)] == [
+        "feature_importance", "ranking_bars",
+    ]  # fmt: skip
+
+
+def test_a_chart_that_still_shows_a_label_is_not_published(world: World, monkeypatch) -> None:
+    _prepare(world)
+    monkeypatch.setattr(charts, "anonymize_labels", lambda fig, _labels: fig)  # a broken hider
+    _make(world)
+    from pycaret_server.db import RunShare
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        share = db.query(RunShare).one()
+        kinds = [c["kind"] for c in share.payload["charts"]]
+    assert kinds == ["ranking_bars"]  # the three charts built from the figures were refused
+
+
+def test_too_many_classes_leave_only_the_charts_without_class_names(world: World) -> None:
+    from pycaret_server.db import Run
+    from pycaret_server.db import session as sess_mod
+
+    _prepare(world)
+    rows = [{"age_in_years": float(i), "other": 1.0, "y": f"k{i % 60}"} for i in range(120)]
+    with sess_mod.session_factory() as db:
+        run = db.get(Run, world.run)
+        run.snapshot = {**run.snapshot, "data_inline": rows, "data_inline_rows": len(rows)}
+        db.commit()
+    token = _make(world)["token"]
+    snap = _get(world, f"/api/v1/public/shares/{token}").json()["snapshot"]
+    assert [c["kind"] for c in snap["charts"]] == ["feature_importance", "ranking_bars"]
+    assert snap["dataset"]["rows"] == 120
+
+
+def test_no_database_session_is_open_while_the_charts_are_drawn(world: World, monkeypatch) -> None:
+    import pycaret_server.db as dbpkg
+
+    _prepare(world)
+    opened: list[object] = []
+    real = dbpkg.get_session
+
+    def tracked():
+        s = real()
+        original_close = s.close
+        s._closed_by_test = False  # type: ignore[attr-defined]
+
+        def close():
+            s._closed_by_test = True  # type: ignore[attr-defined]
+            original_close()
+
+        s.close = close  # type: ignore[method-assign]
+        opened.append(s)
+        return s
+
+    open_while_drawing: list[bool] = []
+    original_fig = charts.compute_figure
+
+    def spy(*a, **k):
+        open_while_drawing.append(any(not s._closed_by_test for s in opened))
+        return original_fig(*a, **k)
+
+    monkeypatch.setattr(dbpkg, "get_session", tracked)
+    monkeypatch.setattr(charts, "compute_figure", spy)
+    _make(world)
+    assert open_while_drawing and not any(open_while_drawing)
+
+
+# ---------------------------------------------------- review step, nginx
+
+
+def test_nginx_does_not_log_tokens_anywhere() -> None:
+    import re
+    from pathlib import Path
+
+    conf = (Path(__file__).resolve().parents[3] / "infra" / "docker" / "nginx.ui.conf").read_text(
+        encoding="utf8"
+    )
+    blocks = {
+        m.group(1).strip(): m.group(2)
+        for m in re.finditer(r"location\s+([^{]+)\{(.*?)\n  \}", conf, re.S)
+    }
+    for loc in ("/s/", "~ ^/api/v1/public/shares/"):
+        body = blocks[loc]
+        assert "access_log off;" in body, loc
+        assert "error_log /dev/null emerg;" in body, loc
+        assert 'proxy_set_header Cookie "";' in body
+
+
+# ------------------------------------------------- the render child process
+
+LINUX = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="process groups and rlimits")
+
+
+def _alive(pid: int) -> bool:
+    try:
+        with open(f"/proc/{pid}/stat", encoding="utf8") as fh:
+            return fh.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except OSError:
+        return False
+
+
+@LINUX
+def test_the_whole_process_group_is_killed_even_when_the_child_exits_by_itself(tmp_path) -> None:
+    pidfile, tmpfile = tmp_path / "pid", tmp_path / "tmp"
+    code = (
+        "import subprocess, tempfile; "
+        "p = subprocess.Popen(['sleep', '120']); "
+        f"open({str(pidfile)!r}, 'w').write(str(p.pid)); "
+        f"open({str(tmpfile)!r}, 'w').write(tempfile.gettempdir())"
+    )
+    ok, _why = charts.run_isolated("x", 30.0, argv=[sys.executable, "-c", code])
+    assert ok  # the child finished, leaving a grandchild behind
+    pid = int(pidfile.read_text())
+    deadline = time.monotonic() + 5
+    while _alive(pid) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert not _alive(pid)
+    from pathlib import Path
+
+    assert not Path(tmpfile.read_text()).exists()  # its private temp directory is gone
+
+
+@LINUX
+def test_the_render_child_has_a_memory_limit() -> None:
+    hog = "x = bytearray(700 * 1024 * 1024); print(len(x))"
+    assert charts.run_isolated("x", 60.0, argv=[sys.executable, "-c", hog], memory_mb=0)[0] is True
+    ok, why = charts.run_isolated("x", 60.0, argv=[sys.executable, "-c", hog], memory_mb=300)
+    assert not ok and why.startswith("exit")
+
+
+# ------------------------------------------------ queue, admission, orphans
+
+
+def test_render_jobs_have_their_own_queue(world: World) -> None:
+    from pycaret_server.db import Job
+    from pycaret_server.db import session as sess_mod
+
+    _prepare(world)
+    _create(world)
+    with sess_mod.session_factory() as db:
+        job = db.query(Job).filter_by(kind="share_render").one()
+        assert job.queue == "share" and job.queue != "default"
+
+
+def test_admission_takes_a_database_lock_on_postgres() -> None:
+    class Dialect:
+        name = "postgresql"
+
+    class Bind:
+        dialect = Dialect()
+
+    class FakeDb:
+        def __init__(self, name: str) -> None:
+            self.name, self.sql = name, []
+
+        def get_bind(self):
+            Dialect.name = self.name
+            return Bind()
+
+        def execute(self, stmt, params=None):
+            self.sql.append((str(stmt), params))
+
+    pg = FakeDb("postgresql")
+    jobs.lock_admission(pg)
+    assert pg.sql and "pg_advisory_xact_lock" in pg.sql[0][0]
+    lite = FakeDb("sqlite")
+    jobs.lock_admission(lite)
+    assert not lite.sql
+
+
+def test_links_of_a_creator_who_left_lose_their_images_and_stop_counting(
+    world: World, monkeypatch
+) -> None:
+    from pycaret_server.config import get_settings
+    from pycaret_server.db import RunShare, RunShareImage, WorkspaceMember
+    from pycaret_server.db import session as sess_mod
+
+    _prepare(world)
+    monkeypatch.setenv("PYCARET_SHARE_MAX_ACTIVE_PER_WORKSPACE", "1")
+    get_settings.cache_clear()
+    gone = _make(world, "editor")
+    assert _create(world, "owner").status_code == 409  # the cap is full
+    with sess_mod.session_factory() as db:
+        db.query(WorkspaceMember).filter(WorkspaceMember.user_id == world.ids["editor"]).delete()
+        db.commit()
+    assert _create(world, "owner").status_code == 201  # the dead link freed its place
+    with sess_mod.session_factory() as db:
+        assert db.get(RunShare, gone["id"]).revoked_at is not None
+        assert db.query(RunShareImage).filter_by(share_id=gone["id"]).count() == 0
+    assert jobs.purge()["orphans"] == 0

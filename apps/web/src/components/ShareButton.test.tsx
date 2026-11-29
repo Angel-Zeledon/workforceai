@@ -36,7 +36,7 @@ const preview = {
   task: 'classification',
   steps: ['Fill missing values'],
   models: ['Logistic regression', 'Random forest'],
-  recipes: ['Base'],
+  recipes: ['Base', 'Acme layoffs plan'],
   metrics: ['Accuracy', 'AUC'],
   charts: [
     { kind: 'confusion_matrix', model: 'Logistic regression' },
@@ -101,6 +101,10 @@ describe('ShareButton', () => {
     expect(within(dialog).getByText('Fill missing values')).toBeInTheDocument();
     expect(within(dialog).getByText('Logistic regression, Random forest')).toBeInTheDocument();
     expect(within(dialog).getByText('Confusion matrix (Logistic regression)')).toBeInTheDocument();
+    // every free-text name the page will show is listed, recipe names included
+    expect(within(dialog).getByText('Recipe names (names you gave them)')).toBeInTheDocument();
+    expect(within(dialog).getByText('Base, Acme layoffs plan')).toBeInTheDocument();
+    expect(within(dialog).getByText('Churn')).toBeInTheDocument();
     expect(within(dialog).getByText('Models compared')).toBeInTheDocument();
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create link' }));

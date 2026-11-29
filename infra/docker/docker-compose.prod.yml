@@ -235,6 +235,26 @@ services:
     restart: unless-stopped
     logging: *default-logging
 
+  # Draws the charts of public share links (queue "share"): its own small worker, so a burst
+  # of links never delays trainings, and a runaway render cannot starve them of memory.
+  worker-share:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.api
+    image: pycaret-api:${PYCARET_VERSION:-local}
+    command: ["pycaret-server", "worker", "--queues", "share"]
+    mem_limit: ${PYCARET_SHARE_WORKER_MEMORY:-2g}
+    cpus: ${PYCARET_SHARE_WORKER_CPUS:-1}
+    pids_limit: 256
+    depends_on:
+      api:
+        condition: service_healthy
+    environment: *backend-env
+    volumes:
+      - artifacts:/data/artifacts
+    restart: unless-stopped
+    logging: *default-logging
+
   web:
     build:
       context: ../..

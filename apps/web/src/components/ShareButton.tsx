@@ -153,6 +153,7 @@ function Review({ p }: { p: SharePreview }) {
         <ReviewRow label={t('share.pClasses')}>{p.class_labels ? yes : no}</ReviewRow>
         <ReviewRow label={t('share.pSteps')}>{p.steps.length ? p.steps.join(', ') : t('share.none2')}</ReviewRow>
         <ReviewRow label={t('share.pModels')}>{p.models.join(', ')}</ReviewRow>
+        <ReviewRow label={t('share.pRecipes')}>{p.recipes.length ? p.recipes.join(', ') : t('share.none2')}</ReviewRow>
         <ReviewRow label={t('share.pMetrics')}>{p.metrics.length ? p.metrics.join(', ') : t('share.none2')}</ReviewRow>
         <ReviewRow label={t('share.pCharts')}>
           {p.charts.length ? (
