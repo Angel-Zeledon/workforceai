@@ -103,6 +103,9 @@ def _register_recipe_converters() -> None:
     from skl2onnx.common.data_types import FloatTensorType
 
     def shape_calculator(operator: Any) -> None:
+        # As the first stage it gets one input per column, not a single matrix.
+        if not all(isinstance(v.type, FloatTensorType) for v in operator.inputs):
+            raise RuntimeError("the automatic recipe stage needs numeric columns only")
         n = operator.inputs[0].get_first_dimension()
         width = len(operator.raw_operator.feature_names_in_)
         operator.outputs[0].type = FloatTensorType([n, width])
@@ -126,6 +129,15 @@ def _register_recipe_converters() -> None:
         op = operator.raw_operator
         mul, add = _vectors(op)
         x = operator.inputs[0].full_name
+        if len(operator.inputs) > 1:
+            x = scope.get_unique_variable_name("recipe_input")
+            container.add_node(
+                "Concat",
+                [v.full_name for v in operator.inputs],
+                x,
+                name=scope.get_unique_operator_name("Concat"),
+                axis=1,
+            )
         out = operator.outputs[0].full_name
         mul_name = scope.get_unique_variable_name("recipe_mul")
         add_name = scope.get_unique_variable_name("recipe_add")

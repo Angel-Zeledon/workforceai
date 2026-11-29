@@ -246,8 +246,9 @@ def gather(
         "steps": [
             str(s.get("type"))
             for s in (snap.get("pipeline_spec_steps") or [])
-            if isinstance(s, dict) and s.get("type")
+            if isinstance(s, dict) and s.get("type") and s.get("enabled", True)
         ],
+        "trial_params": trial.params if isinstance(trial.params, dict) else None,
         "explain": explain,
         "n_rows": int(snap.get("data_inline_rows") or 0) or None,
         "notes": [],
@@ -259,19 +260,64 @@ def gather(
         _log.warning("report: dataset load failed", exc_info=True)
     if df is not None:
         facts.update(_dataset_facts(df, target, setup))
-    if with_model and df is not None and target and target in df.columns and trial.stored_path:
-        importance = (explain or {}).get("importance") or []
-        top = [str(r["column"]) for r in importance[:TOP_FEATURES] if "column" in r]
-        if task in ("classification", "regression"):
-            from concurrent.futures import ThreadPoolExecutor
-
-            pool = ThreadPoolExecutor(max_workers=1)
-            try:
-                pipeline = _load_pipeline_artifact(trial.stored_path)
-                future = pool.submit(diagnostics, pipeline, df, target, task, snap, top)
-                facts["diag"] = future.result(timeout=timeout)
-            except Exception:  # noqa: BLE001 - timeouts and odd pickles just drop the section
-                _log.warning("report: holdout diagnostics failed", exc_info=True)
-            finally:
-                pool.shutdown(wait=False, cancel_futures=True)
+    if with_model and df is not None and trial.stored_path:
+        _model_parts(facts, trial, run, db, df, target, task, snap, timeout)
     return facts
+
+
+def _model_parts(
+    facts: dict[str, Any],
+    trial: Any,
+    run: Any,
+    db: Any,
+    df: Any,
+    target: str | None,
+    task: str,
+    snap: dict[str, Any],
+    timeout: float,
+) -> None:
+    """Parts that need the fitted model; a failure or timeout just drops the part."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from sqlalchemy import select
+
+    from pycaret_server.api.plots import _load_pipeline_artifact
+    from pycaret_server.db import Trial
+    from pycaret_server.model_report import facts_other
+
+    job = None
+    key = ""
+    if task in ("classification", "regression") and target and target in df.columns:
+        importance = (facts.get("explain") or {}).get("importance") or []
+        top = [str(r["column"]) for r in importance[:TOP_FEATURES] if "column" in r]
+        key, job = "diag", (diagnostics, df, target, task, snap, top)
+    elif task == "anomaly":
+        key, job = "anomaly", (facts_other.anomaly_facts, df, snap, trial)
+    elif task == "clustering":
+        key, job = "clusters", (facts_other.clustering_facts, df, snap)
+    elif task == "time_series" and target and target in df.columns:
+        refs: dict[str, Any] = {}
+        rows = db.scalars(
+            select(Trial).where(
+                Trial.run_id == run.id,
+                Trial.model_id.in_(("naive", "snaive")),
+                Trial.status == "succeeded",
+            )
+        ).all()
+        for r in rows:
+            mae = _clean_metrics(r.metrics).get("MAE")
+            if mae is not None and r.kind in (None, "compare"):
+                refs[r.model_id] = mae
+        key, job = "forecast", (facts_other.forecast_facts, df, target, snap, refs)
+    if job is None:
+        return
+    pool = ThreadPoolExecutor(max_workers=1)
+    try:
+        pipeline = _load_pipeline_artifact(trial.stored_path)
+        fn, *args = job
+        future = pool.submit(fn, pipeline, *args)
+        facts[key] = future.result(timeout=timeout)
+    except Exception:  # noqa: BLE001 - timeouts and odd pickles just drop the section
+        _log.warning("report: model-based section failed", exc_info=True)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
