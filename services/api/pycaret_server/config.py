@@ -488,6 +488,52 @@ class Settings(BaseSettings):
     # /llm routes (audit LL-3). 0 disables.
     rate_limit_llm_user: int = Field(30, ge=0)
     rate_limit_llm_window_seconds: int = Field(300, ge=1)
+    # --- LLM endpoints (gateway at /llm/v1, package ``llm_endpoints``) ---
+    # Kill switch: off unless the operator turns it on (PYCARET_LLM_ENDPOINTS_ENABLED).
+    llm_endpoints_enabled: bool = False
+    # Largest accepted request body (bytes) and the time caps of one call (s):
+    # whole non-streaming call, wait for the first byte, whole stream.
+    llm_ep_max_request_bytes: int = Field(1_000_000, ge=1024)
+    llm_ep_timeout_seconds: int = Field(120, ge=5, le=900)
+    llm_ep_first_byte_seconds: int = Field(60, ge=2, le=900)
+    llm_ep_max_stream_seconds: int = Field(600, ge=10, le=3600)
+    # Calls in flight at once: per workspace, API key and user, and in total.
+    # Shared across API processes when the Redis backend is on, per process
+    # otherwise (a crashed process's slots expire on their own in Redis).
+    # Defaults suit a small shared server with open sign-up (env: PYCARET_LLM_EP_MAX_CONCURRENT_*).
+    llm_ep_max_concurrent_workspace: int = Field(4, ge=1)
+    llm_ep_max_concurrent_workspace_free: int = Field(2, ge=1)
+    llm_ep_max_concurrent_key: int = Field(4, ge=1)
+    llm_ep_max_concurrent_user: int = Field(2, ge=1)
+    llm_ep_max_concurrent_ip: int = Field(4, ge=1)
+    llm_ep_max_concurrent_total: int = Field(16, ge=1)
+    # Reads of the usage chart per user per minute (it scans a window of rows).
+    llm_ep_usage_per_minute: int = Field(30, ge=1)
+    # Stream time limit of workspaces on the hosted free plan (seconds).
+    llm_ep_free_max_stream_seconds: int = Field(180, ge=10, le=3600)
+    # Provider answers are untrusted: caps on a non-streaming body, on a whole
+    # stream and on one SSE line (bytes). A longer one aborts the call.
+    llm_ep_max_response_bytes: int = Field(2_000_000, ge=1024)
+    llm_ep_max_stream_bytes: int = Field(8_000_000, ge=1024)
+    llm_ep_max_line_bytes: int = Field(1_000_000, ge=1024)
+    # Name lookups of provider hosts: threads reserved for them and the time one may take.
+    llm_ep_dns_threads: int = Field(8, ge=1)
+    llm_ep_dns_timeout_seconds: float = Field(5.0, gt=0, le=60)
+    # TCP ports a provider URL may use on a hosted server (self-hosted private
+    # egress and allow-listed hosts are exempt). Comma separated.
+    llm_ep_allowed_ports: str = "443,80"
+    # Usage rows older than this many days are deleted by the maintenance job.
+    llm_ep_usage_retention_days: int = Field(90, ge=1, le=3650)
+    # Per-IP and per-workspace limits of the "test connection" probe (per 5 minutes).
+    llm_ep_test_per_ip: int = Field(30, ge=1)
+    llm_ep_test_per_workspace: int = Field(30, ge=1)
+    # Hard ceilings an endpoint may be configured with.
+    llm_ep_max_output_tokens: int = Field(32_000, ge=1)
+    # Hosted free plan caps: endpoints, monthly budget (USD), output tokens, calls/min.
+    llm_ep_free_max_endpoints: int = Field(2, ge=0)
+    llm_ep_free_max_budget_usd: float = Field(5.0, ge=0)
+    llm_ep_free_max_output_tokens: int = Field(1024, ge=1)
+    llm_ep_free_max_rate_per_min: int = Field(20, ge=1)
     # Public API: requests per API key per window (every route; sessions are
     # not counted). Responses carry X-RateLimit-* headers. 0 disables.
     rate_limit_api_key: int = Field(600, ge=0)

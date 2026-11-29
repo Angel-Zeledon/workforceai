@@ -133,6 +133,7 @@
     "label": "Models sections",
     "registry": "Registry",
     "approvals": "Approvals",
-    "lineage": "Lineage"
+    "lineage": "Lineage",
+    "llms": "LLMs"
   }
 }

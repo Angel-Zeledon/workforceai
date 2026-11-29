@@ -97,6 +97,7 @@ from pycaret_server.safe_json import SafeJSONResponse
 from pycaret_server.scheduler import (
     register_jobs_from_db,
     schedule_demo_purge,
+    schedule_llm_maintenance,
     schedule_onvo_sync,
     shutdown_scheduler,
 )
@@ -164,6 +165,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("demo purge scheduling failed")
+    try:
+        schedule_llm_maintenance()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("llm maintenance scheduling failed")
     try:
         schedule_onvo_sync()
     except Exception:  # noqa: BLE001
@@ -397,6 +404,14 @@ def create_app() -> FastAPI:
         academy.router,
     ):
         app.include_router(router, prefix="/api/v1")
+
+    # LLM endpoints: management API under /api/v1, the OpenAI-format gateway at
+    # /llm/v1 (404 llm_endpoints_disabled unless PYCARET_LLM_ENDPOINTS_ENABLED).
+    from pycaret_server.llm_endpoints import gateway as llm_gateway
+    from pycaret_server.llm_endpoints import manage as llm_manage
+
+    app.include_router(llm_manage.router, prefix="/api/v1")
+    app.include_router(llm_gateway.router)
 
     # Optional remote MCP endpoint (PYCARET_MCP_ENABLED); off by default. A
     # plain route rather than Mount, so the exact URL /mcp answers instead of

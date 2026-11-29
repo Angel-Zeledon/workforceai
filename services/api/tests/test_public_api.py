@@ -128,6 +128,7 @@ KEY_SCOPES: dict[str, list[str]] = {
     "predict": ["predict"],
     "write": ["read", "write"],
     "admin": ["admin"],
+    "llm": ["llm"],
     "all": ["read", "write", "predict", "admin"],
 }
 

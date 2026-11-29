@@ -494,6 +494,33 @@ def schedule_demo_purge() -> None:
     )
 
 
+#: APScheduler id of the LLM endpoints maintenance (stale reservations, old usage rows).
+LLM_MAINTENANCE_JOB_ID = "system:llm-endpoints-maintenance"
+
+
+def run_llm_maintenance() -> None:
+    """Sweep stale budget reservations and prune old usage rows (idempotent)."""
+    from pycaret_server.llm_endpoints.core import run_maintenance
+
+    run_maintenance()
+
+
+def schedule_llm_maintenance() -> None:
+    """Run :func:`run_llm_maintenance` every 5 minutes while LLM endpoints are enabled."""
+    from pycaret_server.config import get_settings
+
+    if not get_settings().llm_endpoints_enabled:
+        return
+    get_scheduler().add_job(
+        run_llm_maintenance,
+        IntervalTrigger(minutes=5),
+        id=LLM_MAINTENANCE_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
 #: APScheduler id of the built-in ONVO subscription sync.
 ONVO_SYNC_JOB_ID = "system:onvo-sync"
 

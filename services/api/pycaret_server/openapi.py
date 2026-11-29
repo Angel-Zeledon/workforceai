@@ -150,6 +150,14 @@ TAGS: list[dict[str, str]] = [
     {"name": "webhooks", "description": "Outgoing event webhooks."},
     {"name": "notebooks", "description": "Hosted notebooks and their sessions."},
     {"name": "llm", "description": "Advisory AI consultations (never act on their own)."},
+    {
+        "name": "llm-endpoints",
+        "description": "Provider connections, endpoint aliases, prices and usage of LLM endpoints.",
+    },
+    {
+        "name": "llm-gateway",
+        "description": "OpenAI-compatible gateway in front of a workspace's LLM endpoints.",
+    },
     {"name": "comments", "description": "Comments on experiments, runs and pipelines."},
     {"name": "governance", "description": "Approval workflows."},
     {"name": "git", "description": "Git repository integration."},

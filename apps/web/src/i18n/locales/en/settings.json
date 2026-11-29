@@ -216,6 +216,7 @@
       "read": "read (view projects, runs and models)",
       "write": "write (create and change things; includes read and predict)",
       "predict": "predict (call deployed models)",
+      "llm": "llm (call LLM endpoints; spends your budget)",
       "admin": "admin (platform administration, superusers only)"
     },
     "scopesRequired": "Choose at least one permission.",
@@ -224,6 +225,7 @@
       "read": "read",
       "write": "write",
       "predict": "predict",
+      "llm": "llm",
       "admin": "admin"
     },
     "revokeTitle": "Revoke API key",

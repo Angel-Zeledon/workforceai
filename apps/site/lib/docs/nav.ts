@@ -111,6 +111,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'api/errors-and-rate-limits',
       'api/pagination-and-idempotency',
       'api/webhooks',
+      'api/llm-endpoints',
     ],
   },
   {

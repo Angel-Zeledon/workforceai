@@ -59,8 +59,9 @@
     "body": "How the action ended. 2xx worked, 4xx was refused (for example, no permission), 5xx means a server problem."
   },
   "llmProvider": {
-    "title": "AI provider",
-    "body": "The company whose model powers the assistant. What you ask it is sent to that provider, using your own key."
+    "title": "Provider",
+    "body": "A server that runs language models and answers in the OpenAI or Anthropic format. Your key is stored encrypted and is never shown again.",
+    "example": "OpenAI, Anthropic, Gemini, or your own Ollama, vLLM or LiteLLM."
   },
   "llmModel": {
     "title": "Model",
@@ -125,5 +126,23 @@
   "flowSteps": {
     "title": "Project steps",
     "body": "The usual order of work in a project: data, experiment, results, deployment. You can open any step at any time. A tick means that step already has work in it."
+  },
+  "llmEndpoint": {
+    "title": "LLM endpoint",
+    "body": "A name your apps send as the model. It decides which provider and model answer, what the fallback is and how much it may spend.",
+    "example": "support-bot -> gpt-4o-mini, fallback to a local llama3.2."
+  },
+  "llmFallback": {
+    "title": "Fallback",
+    "body": "A second provider and model tried when the main one fails before it starts answering. Once an answer has begun streaming it is never switched."
+  },
+  "llmBudget": {
+    "title": "Monthly budget",
+    "body": "The most this endpoint may cost per calendar month. The worst-case cost of a call is reserved before it starts, and calls stop at 100%.",
+    "example": "5 USD per month."
+  },
+  "llmPrice": {
+    "title": "Price per million tokens",
+    "body": "What a model costs. It drives the cost you see and the budget. Built-in values are indicative; set your provider's real price here."
   }
 }

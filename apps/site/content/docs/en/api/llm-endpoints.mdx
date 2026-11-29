@@ -1,0 +1,130 @@
+---
+title: "LLM endpoints"
+description: "One OpenAI-compatible address in front of your own provider keys or local servers, with a fallback and a monthly budget."
+status: complete
+updated: "2026-11-23"
+lessons: []
+---
+
+An LLM endpoint is a name your applications use as the `model`. mlflow forwards the call to the provider and model you chose, tries a fallback if the first one fails, and stops at the monthly budget you set. You bring your own keys or servers: mlflow does not sell tokens and does not run models on its own machines.
+
+The feature is off until the administrator of the server sets `PYCARET_LLM_ENDPOINTS_ENABLED=true`. When it is on, open your workspace, then **Models**, then the **LLMs** tab.
+
+## Providers
+
+A provider is a server that runs models. Workspace administrators add them; every member can see them.
+
+| Provider | Base URL | Needs a key |
+| --- | --- | --- |
+| OpenAI | `https://api.openai.com/v1` | yes |
+| Anthropic | `https://api.anthropic.com` | yes |
+| Google Gemini (OpenAI-compatible) | `https://generativelanguage.googleapis.com/v1beta/openai` | yes |
+| DeepSeek | `https://api.deepseek.com/v1` | yes |
+| Ollama, LM Studio, vLLM, llama.cpp, LiteLLM | your server, ending in `/v1` | depends |
+| RunPod (vLLM), any OpenAI-compatible server | the address they give you | usually |
+
+The key is encrypted when it is saved and is never shown again. Use **Test connection** before you save: it asks the server for its list of models and tells you what to fix when it cannot connect.
+
+### Local servers
+
+The hosted app at app.mlflow.es cannot reach a server on your own computer or office network, and for safety it never connects to private addresses. You have two options:
+
+- **Expose it with https.** Put your server behind a tunnel such as Cloudflare Tunnel or ngrok, or on a public host with a certificate, and use that `https://` address. Protect it with a key: Ollama has no login of its own.
+- **Use a self-hosted install.** The operator can allow private addresses with `PYCARET_ALLOW_PRIVATE_EGRESS=true` (or list single hosts in `PYCARET_EGRESS_ALLOWED_HOSTS`). Plain `http://` is then accepted for those hosts. Cloud metadata addresses stay blocked.
+
+Commands to start the common servers:
+
+```bash
+# Ollama
+ollama serve
+ollama pull llama3.2
+
+# vLLM (needs a GPU)
+vllm serve meta-llama/Llama-3.2-3B-Instruct --api-key my-secret
+
+# llama.cpp
+llama-server -m model.gguf --port 8080 --api-key my-secret
+
+# LiteLLM proxy
+litellm --config config.yaml --port 4000
+```
+
+LM Studio: load a model, then **Developer > Start Server** (port 1234).
+
+## Endpoints
+
+An endpoint has:
+
+- a **name**, which your apps send as `model` (lowercase letters, digits, dots, dashes);
+- a **main** provider and model;
+- an optional **fallback** provider and model, used only when the main one fails before it starts answering. Once an answer has begun to stream it is never switched;
+- a **monthly budget** in US dollars. The worst-case cost of a call is reserved before it starts, so two calls at the same time cannot overspend, and calls stop at 100%. A new month starts from zero;
+- **max output tokens** and **calls per minute**.
+
+Prices come from a small table (US dollars per million tokens) at the bottom of the page. The built-in values are indicative; set the real price of your provider there. A model without a price cannot have a budget; local models are free.
+
+On the free hosted plan an endpoint must have a budget and a rate limit, and the values are capped (2 endpoints, 5 dollars a month, 1,024 output tokens, 20 calls a minute). Temporary demo accounts cannot use this feature.
+
+Anyone in the workspace who can write (not viewers) can call every endpoint of the workspace, and so spends the provider keys an admin saved. The endpoint budget and rate limit are the brakes; set them. A price cannot be removed while a budgeted endpoint depends on it. Calls are also capped per user, per workspace and per server, a non-streaming answer is limited to 2 MB, a stream to 8 MB and the stream time limit, and usage rows are kept for 90 days.
+
+## Call it
+
+Create an API key with the **llm** scope (Account, API keys). A key bound to one workspace uses that workspace; any other key must send the workspace in the `X-Workspace-Id` header.
+
+```bash
+curl https://app.mlflow.es/llm/v1/chat/completions \
+  -H "Authorization: Bearer $MLFLOW_ES_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "support", "messages": [{"role": "user", "content": "Hello"}]}'
+```
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://app.mlflow.es/llm/v1/chat/completions",
+    headers={"Authorization": f"Bearer {os.environ['MLFLOW_ES_KEY']}"},
+    json={"model": "support", "messages": [{"role": "user", "content": "Hello"}]},
+    timeout=120,
+)
+print(r.json()["choices"][0]["message"]["content"])
+```
+
+```js
+const res = await fetch("https://app.mlflow.es/llm/v1/chat/completions", {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${process.env.MLFLOW_ES_KEY}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({ model: "support", messages: [{ role: "user", content: "Hello" }] }),
+});
+console.log((await res.json()).choices[0].message.content);
+```
+
+The API is OpenAI-compatible, so any OpenAI client works when you set its base URL to `https://app.mlflow.es/llm/v1` and its key to your mlflow key.
+
+| Route | What it does |
+| --- | --- |
+| `POST /llm/v1/chat/completions` | Chat. Supports `stream: true` (server-sent events), `tools`, `tool_choice` and JSON mode (`response_format`). |
+| `POST /llm/v1/embeddings` | Embeddings, only through OpenAI-compatible providers. |
+| `GET /llm/v1/models` | The endpoint names of the workspace. |
+
+Every response has `x-request-id`; non-streaming responses also have `x-mlflow-cost-usd`. When streaming, ask for `stream_options: {"include_usage": true}` and the last chunk carries the usage and a `cost_usd` field.
+
+### Errors
+
+| Status | `code` | Meaning |
+| --- | --- | --- |
+| 402 | `llm_budget_exceeded` | The monthly budget is used up. |
+| 429 | `llm_rate_limited`, `llm_too_many_concurrent` | Wait for the `Retry-After` seconds. |
+| 502 | `llm_all_failed` | Every provider of the endpoint failed. |
+| 504 | `llm_upstream_timeout` | The provider did not answer in time. |
+| 400 | `llm_upstream_rejected` | The provider refused the request itself (no fallback is tried). |
+| 413 | `llm_request_too_large` | The request is above the size limit. |
+
+Errors have `error.message` (OpenAI style) and the usual `detail`, `code` and `params`.
+
+## Privacy
+
+Only metadata is kept for each call: time, endpoint, model, token counts, cost, latency and status. Prompts and answers are not stored or logged. If the provider does not report token counts, they are estimated and marked as such.

@@ -27,6 +27,7 @@ export default defineConfig({
       // emitting events fine to the DB.
       '/api': { target: 'http://127.0.0.1:8021', changeOrigin: true, ws: true },
       '/ws': { target: 'ws://127.0.0.1:8021', ws: true, changeOrigin: true },
+      '/llm': { target: 'http://127.0.0.1:8021', changeOrigin: true },
       '/healthz': { target: 'http://127.0.0.1:8021', changeOrigin: true },
     },
   },
