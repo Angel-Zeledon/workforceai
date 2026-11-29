@@ -579,7 +579,9 @@ class Compiler:
             # with neither a missing value is unknown to the encoder.
             none_pos = next((j for j, v in enumerate(cats) if v is None), None)
             has_nan = any(isinstance(v, float | np.floating) and math.isnan(float(v)) for v in cats)
-            blank_value = float(none_pos) if none_pos is not None else (missing if has_nan else unknown)
+            blank_value = (
+                float(none_pos) if none_pos is not None else (missing if has_nan else unknown)
+            )
             if c.kind == "str":
                 keys = self._cat_keys(cats, who)
                 if "" in keys:

@@ -45,6 +45,8 @@ _NEEDS_CONVERTER: dict[str, str] = {
     "lightgbm": "LightGBM",
     "catboost": "CatBoost",
 }
+# Estimators skl2onnx lists but cannot convert with the installed onnx (checked on the image).
+_CONVERTER_BROKEN = ("HistGradientBoostingClassifier", "HistGradientBoostingRegressor")
 _OTHER_TASKS = ("clustering", "anomaly", "time_series", "forecasting")
 
 
@@ -73,6 +75,8 @@ def _check_estimator(est: Any) -> None:
             _model_name(est),
             f"{_NEEDS_CONVERTER[root]} needs a converter package not installed here",
         )
+    if type(est).__name__ in _CONVERTER_BROKEN:
+        raise refuse_model(_model_name(est), "its converter fails with the installed onnx")
     if root in ("pyod", "sktime"):
         raise refuse_model(_model_name(est), "no ONNX converter exists for this family")
     from sklearn.base import is_classifier, is_regressor
@@ -182,8 +186,9 @@ def _label_array(labels: Any) -> Any:
 def _convert_estimator(est: Any, n_features: int, double: bool = False) -> Any:
     from skl2onnx import convert_sklearn, get_latest_tested_opset_version
     from skl2onnx.common.data_types import DoubleTensorType, FloatTensorType
+    from sklearn.base import is_classifier
 
-    options = {id(est): {"zipmap": False}} if hasattr(est, "predict_proba") else None
+    options = {id(est): {"zipmap": False}} if is_classifier(est) else None
     target = max(int(get_latest_tested_opset_version()), 20)
     try:
         return convert_sklearn(
@@ -231,25 +236,15 @@ def _rename(graph: Any, old: str, new: str) -> None:
                 n.output[i] = new
 
 
-def _build_model(ctx: ExportContext) -> bytes:
+def _build_model(ctx: ExportContext, double: bool = False) -> bytes:
     import onnx
     from onnx import TensorProto as TP
     from onnx import helper as oh
     from onnx import numpy_helper as onh
 
     pipeline, labels = _plain(ctx.pipeline)
-    tree = _is_tree_based(_final_estimator(pipeline))
-    est_model = None
-    # Non-tree models run in float64 like scikit-learn when their converter allows it.
-    for double in (False,) if tree else (True, False):
-        builder, cols, est = _compile(ctx, double)
-        try:
-            est_model = _convert_estimator(est, len(cols), double)
-            break
-        except OnnxNotSupportedError:
-            if not double:
-                raise
-    assert est_model is not None
+    builder, cols, est = _compile(ctx, double)
+    est_model = _convert_estimator(est, len(cols), double)
     g = est_model.graph
     taken = _all_names(g)
 
@@ -458,6 +453,33 @@ def render(ctx: ExportContext) -> bytes:
         import skl2onnx  # noqa: F401
     except ImportError as exc:  # pragma: no cover - depends on the optional extra
         raise refuse_dependency() from exc
-    data = _build_model(ctx)
-    verify(ctx, data)
-    return data
+    est = _final_estimator(_plain(ctx.pipeline)[0])
+    # Tree models split on float32 values like scikit-learn; the others run in float64
+    # when their converter produces a graph onnxruntime accepts.
+    modes = [False] if _is_tree_based(est) else [True, False]
+    failure: OnnxNotSupportedError | None = None
+    for double in modes:
+        try:
+            data = _build_model(ctx, double)
+            _check_loads(data, est)
+        except OnnxNotSupportedError as exc:
+            failure = exc
+            continue
+        verify(ctx, data)
+        return data
+    assert failure is not None
+    raise failure
+
+
+def _check_loads(data: bytes, est: Any) -> None:
+    """The graph must load in onnxruntime (some converters emit types it rejects)."""
+    try:
+        import onnxruntime as ort
+    except ImportError:  # pragma: no cover - optional
+        return
+    try:
+        ort.InferenceSession(data, providers=["CPUExecutionProvider"])
+    except Exception as exc:  # noqa: BLE001
+        raise refuse_model(
+            _model_name(est), f"onnxruntime rejects the graph: {type(exc).__name__}: {exc}"[:300]
+        ) from exc

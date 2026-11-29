@@ -287,7 +287,6 @@ _CLASSIFIERS = [
     "DecisionTreeClassifier",
     "ExtraTreesClassifier",
     "AdaBoostClassifier",
-    "HistGradientBoostingClassifier",
     "GaussianNB",
     "SGDClassifier",
     "SVC",
@@ -305,7 +304,6 @@ _REGRESSORS = [
     "DecisionTreeRegressor",
     "ExtraTreesRegressor",
     "AdaBoostRegressor",
-    "HistGradientBoostingRegressor",
 ]
 
 
@@ -488,10 +486,10 @@ def test_a_graph_that_does_not_reproduce_the_pipeline_is_not_exported(monkeypatc
 
     real = onnx_export._build_model  # noqa: SLF001
 
-    def broken(c):
+    def broken(c, double=False):
         import onnx
 
-        model = onnx.load_model_from_string(real(c))
+        model = onnx.load_model_from_string(real(c, double))
         for init in model.graph.initializer:
             if (
                 init.data_type == onnx.TensorProto.DOUBLE
@@ -630,3 +628,17 @@ def test_an_unsupported_model_is_refused_and_flagged(client: TestClient) -> None
     assert r.status_code == 422
     assert r.json()["code"] == "onnx_model_unsupported"
     assert "Python file" in r.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    "name", ["HistGradientBoostingClassifier", "HistGradientBoostingRegressor"]
+)
+def test_models_whose_converter_is_broken_are_flagged_up_front(name: str) -> None:
+    from pycaret_server.exports.onnx_export import OnnxNotSupportedError, support
+
+    X, y_cls, y_reg = _synthetic()  # noqa: N806
+    classifier = name.endswith("Classifier")
+    pipe = _fit(_USE_CASE_LIKE, X, y_cls if classifier else y_reg, _make_model(name))
+    with pytest.raises(OnnxNotSupportedError) as raised:
+        support(_ctx(pipe, X, "classification" if classifier else "regression"))
+    assert raised.value.code == "onnx_model_unsupported"
