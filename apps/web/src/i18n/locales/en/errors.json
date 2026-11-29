@@ -686,7 +686,12 @@
     "llm_price_in_use": "The price of {{model}} is used by a budgeted endpoint ({{endpoint}}). Remove its budget first.",
     "llm_plan_cap": "This value is above what your plan allows ({{field}}, maximum {{max}}).",
     "llm_endpoint_name_invalid": "Use lowercase letters, digits, dots, underscores or dashes (up to 63 characters).",
-    "llm_endpoint_name_taken": "An endpoint with that name already exists."
+    "llm_endpoint_name_taken": "An endpoint with that name already exists.",
+    "public_sharing_disabled": "Public sharing is turned off for this workspace. A workspace admin can turn it on in Settings.",
+    "share_limit_reached": "This workspace already has {{max}} active public links. Turn one off to create another.",
+    "share_run_has_no_results": "This run has no finished models to share yet.",
+    "share_not_found": "Link not found.",
+    "share_revoke_not_allowed": "Only the person who made this link or a workspace admin can turn it off."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

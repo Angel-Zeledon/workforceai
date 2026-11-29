@@ -353,5 +353,20 @@
     "subtitle": "Members, plan, connections, integrations and automation for this workspace.",
     "sectionsLabel": "Settings sections",
     "sectionPicker": "Section"
+  },
+  "sharing": {
+    "title": "Public links",
+    "subtitle": "Read-only snapshots of results that people can open without signing in.",
+    "switch": "Allow public links in this workspace",
+    "switchNote": "When off, nobody can create links and the existing ones stop opening. They open again if you turn it back on.",
+    "listTitle": "Active links",
+    "count": "{{count}} of {{max}} in use",
+    "none": "No active public links.",
+    "run": "Open the run",
+    "revoke": "Turn off",
+    "revokeAria": "Turn off the link to {{name}}",
+    "adminOnly": "Only workspace admins can change this.",
+    "loadFailed": "Could not load the public links.",
+    "unnamed": "Untitled pipeline"
   }
 }

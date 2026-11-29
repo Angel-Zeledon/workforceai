@@ -32,6 +32,7 @@ import { ImpactLine } from '@/components/impact/ImpactLine';
 import { AnomalyScoreCard } from '@/components/AnomalyScoreCard';
 import { ModelDownloadButton } from '@/components/ModelDownload';
 import { ModelReportButton } from '@/components/ModelReportButton';
+import { ShareButton } from '@/components/ShareButton';
 import { useNoFileReason, type DownloadableModel } from '@/hooks/useModelDownload';
 import { displayExperimentName } from '@/nav/routes';
 import { useDownloadRunning, useDownloads } from '@/state/downloads';
@@ -414,6 +415,7 @@ export function RunLeaderboard({
               </Button>
               <ModelDownloadButton model={asDownload(best)} />
               <ModelReportButton model={asDownload(best)} />
+              {canEdit && <ShareButton runId={runId} />}
             </div>
           </div>
         </Card>

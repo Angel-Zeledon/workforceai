@@ -2006,3 +2006,44 @@ export interface ProjectRunList {
   limit: number;
   offset: number;
 }
+
+/** A working public link (the secret part is never returned again). */
+export interface ShareLink {
+  id: string;
+  created_at: string | null;
+  created_by: string | null;
+  expires_at: string | null;
+  show_column_names: boolean;
+  show_dataset_name: boolean;
+  include_all_models: boolean;
+  pipeline_name: string | null;
+  /** Only on the workspace list. */
+  run_id?: string;
+}
+
+export interface ShareList {
+  sharing_enabled: boolean;
+  /** Only on the workspace list. */
+  max_active?: number;
+  items: ShareLink[];
+}
+
+export interface ShareCreateBody {
+  show_column_names: boolean;
+  show_dataset_name: boolean;
+  include_all_models: boolean;
+  /** `null`: never expires. */
+  expires_in_days: 7 | 30 | 90 | null;
+}
+
+/** The new link; `token` / `path` are shown once. */
+export interface ShareCreated {
+  id: string;
+  token: string;
+  path: string;
+  expires_at: string | null;
+  show_column_names: boolean;
+  show_dataset_name: boolean;
+  include_all_models: boolean;
+  charts: number;
+}

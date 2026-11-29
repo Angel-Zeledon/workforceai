@@ -686,7 +686,12 @@
     "llm_price_in_use": "El precio de {{model}} lo usa un endpoint con presupuesto ({{endpoint}}). Quita antes su presupuesto.",
     "llm_plan_cap": "Este valor supera lo que permite tu plan ({{field}}, máximo {{max}}).",
     "llm_endpoint_name_invalid": "Usa minúsculas, dígitos, puntos, guiones bajos o guiones (hasta 63 caracteres).",
-    "llm_endpoint_name_taken": "Ya existe un endpoint con ese nombre."
+    "llm_endpoint_name_taken": "Ya existe un endpoint con ese nombre.",
+    "public_sharing_disabled": "Compartir públicamente está desactivado en este espacio de trabajo. Un administrador puede activarlo en Ajustes.",
+    "share_limit_reached": "Este espacio de trabajo ya tiene {{max}} enlaces públicos activos. Desactiva uno para crear otro.",
+    "share_run_has_no_results": "Esta ejecución todavía no tiene modelos terminados para compartir.",
+    "share_not_found": "No se encontró el enlace.",
+    "share_revoke_not_allowed": "Solo quien creó este enlace o un administrador del espacio de trabajo puede desactivarlo."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

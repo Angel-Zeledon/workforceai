@@ -173,5 +173,10 @@
     "title": "Range",
     "body": "The test rows are only a sample, so the real result can differ. The range covers the likely values (about 95% confidence). A small test set gives a wide range.",
     "example": "Example: 4,000 to 9,000 means the truth is probably in between."
+  },
+  "publicLink": {
+    "title": "Public link",
+    "body": "A web address anyone can open without signing in. It shows a frozen, read-only copy of these results (ranking, scores, main charts), never your data rows. You can turn it off at any time, and it can expire on its own.",
+    "example": "Handy to show a result to your team or post it online."
   }
 }
