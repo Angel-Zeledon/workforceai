@@ -691,7 +691,10 @@
     "share_limit_reached": "This workspace already has {{max}} active public links. Turn one off to create another.",
     "share_run_has_no_results": "This run has no finished models to share yet.",
     "share_not_found": "Link not found.",
-    "share_revoke_not_allowed": "Only the person who made this link or a workspace admin can turn it off."
+    "share_revoke_not_allowed": "Only the person who made this link or a workspace admin can turn it off.",
+    "public_sharing_unavailable": "Public links are not available on this server: it has no public address configured.",
+    "share_render_busy": "Another public link is still being prepared. Try again in a minute.",
+    "share_storage_full": "This workspace's public links use all their space. Turn one off to create another."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

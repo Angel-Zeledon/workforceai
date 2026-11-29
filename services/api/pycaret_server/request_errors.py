@@ -26,6 +26,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from pycaret_server.errors import ApiError, api_error_handler
 from pycaret_server.safe_json import SafeJSONResponse
+from pycaret_server.sharing.redact import redact_path
 
 log = logging.getLogger("pycaret_server.errors")
 
@@ -126,7 +127,7 @@ async def _on_http(request: Request, exc: StarletteHTTPException) -> JSONRespons
 
 
 async def _on_data_error(request: Request, exc: DataError) -> JSONResponse:
-    log.warning("%s %s: value refused by the database", request.method, request.url.path)
+    log.warning("%s %s: value refused by the database", request.method, redact_path(request.url.path))
     return await api_error_handler(
         request,
         ApiError(
@@ -138,7 +139,7 @@ async def _on_data_error(request: Request, exc: DataError) -> JSONResponse:
 
 
 async def _on_integrity(request: Request, exc: IntegrityError) -> JSONResponse:
-    log.warning("%s %s: integrity conflict", request.method, request.url.path, exc_info=exc)
+    log.warning("%s %s: integrity conflict", request.method, redact_path(request.url.path), exc_info=exc)
     return await api_error_handler(
         request,
         ApiError(
@@ -154,7 +155,7 @@ async def _on_unexpected(request: Request, exc: Exception) -> JSONResponse:
     # Starlette re-raises after this response is sent, so the server log also
     # gets the full traceback next to this line.
     reference = uuid.uuid4().hex[:12]
-    log.error("unhandled error %s on %s %s", reference, request.method, request.url.path)
+    log.error("unhandled error %s on %s %s", reference, request.method, redact_path(request.url.path))
     return await api_error_handler(
         request,
         ApiError(

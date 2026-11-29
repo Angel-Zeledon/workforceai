@@ -86,6 +86,9 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("GET", "/api/v1/auth/me/export"): frozenset({SESSION_ONLY}),
     ("POST", "/api/v1/workspaces/{workspace_id}/billing/checkout"): frozenset({SESSION_ONLY}),
     ("POST", "/api/v1/workspaces/{workspace_id}/billing/portal"): frozenset({SESSION_ONLY}),
+    # A public link outlives the key that made it: browser session only.
+    ("POST", "/api/v1/runs/{run_id}/shares"): frozenset({SESSION_ONLY}),
+    ("POST", "/api/v1/runs/{run_id}/shares/preview"): frozenset({SESSION_ONLY}),
 }
 
 _admin_route_cache: dict[int, bool] = {}

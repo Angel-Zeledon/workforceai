@@ -2260,6 +2260,17 @@ class RunShare(UUIDMixin, TimestampMixin, Base):
     show_column_names: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     show_dataset_name: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     include_all_models: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    show_class_labels: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    # ``rendering`` until the worker has drawn the charts, then ``ready`` (or ``failed``:
+    # the link still shows the ranking). ``image_count`` is kept here so a view never
+    # loads the image blobs.
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="rendering", server_default="rendering")
+    image_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    image_bytes: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

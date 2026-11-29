@@ -100,6 +100,7 @@ from pycaret_server.scheduler import (
     schedule_demo_purge,
     schedule_llm_maintenance,
     schedule_onvo_sync,
+    schedule_share_purge,
     shutdown_scheduler,
 )
 from pycaret_server.serving import reset_registry
@@ -178,6 +179,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("onvo sync scheduling failed")
+    try:
+        schedule_share_purge()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("share purge scheduling failed")
 
     if settings.smtp_host and not settings.public_base_url:
         import logging
@@ -283,6 +290,10 @@ def _lifespan_with(holder: list[Any]) -> Any:
 def create_app() -> FastAPI:
     """Build and return a configured FastAPI application."""
     settings = get_settings()
+    # Share tokens are in URLs: never let them reach the access or error logs.
+    from pycaret_server.sharing.redact import install as install_log_redaction
+
+    install_log_redaction()
     mcp_holder: list[Any] = []
 
     app = FastAPI(

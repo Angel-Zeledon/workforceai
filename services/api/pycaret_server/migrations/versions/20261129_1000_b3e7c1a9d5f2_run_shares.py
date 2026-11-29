@@ -39,6 +39,10 @@ def upgrade() -> None:
         sa.Column("show_column_names", sa.Boolean(), nullable=False),
         sa.Column("show_dataset_name", sa.Boolean(), nullable=False),
         sa.Column("include_all_models", sa.Boolean(), nullable=False),
+        sa.Column("show_class_labels", sa.Boolean(), nullable=False, server_default=sa.false()),
+        sa.Column("status", sa.String(length=12), nullable=False, server_default="rendering"),
+        sa.Column("image_count", sa.Integer(), nullable=False, server_default="0"),
+        sa.Column("image_bytes", sa.BigInteger(), nullable=False, server_default="0"),
         sa.Column("expires_at", sa.DateTime(timezone=True)),
         sa.Column("revoked_at", sa.DateTime(timezone=True)),
         sa.Column(

@@ -259,12 +259,21 @@ class Settings(BaseSettings):
     rate_limit_share_view_window_seconds: int = Field(60, ge=1)
     rate_limit_share_miss_ip: int = Field(20, ge=0)
     rate_limit_share_miss_window_seconds: int = Field(600, ge=1)
-    # Creating a link renders charts: per user.
-    rate_limit_share_create: int = Field(10, ge=0)
+    # Creating a link queues a render: per user per hour, per workspace per day.
+    rate_limit_share_create: int = Field(5, ge=0)
     rate_limit_share_create_window_seconds: int = Field(3600, ge=1)
-    # Wall-clock budget for rendering the charts of one share; charts not
-    # finished by then are left out.
-    share_render_budget_seconds: float = Field(90.0, gt=0)
+    rate_limit_share_create_workspace_day: int = Field(20, ge=0)
+    # Chart images are fetched once per chart: their own, higher limit.
+    rate_limit_share_img_ip: int = Field(600, ge=0)
+    # Charts are drawn by a separate process that is killed at this deadline.
+    share_render_timeout_seconds: float = Field(120.0, gt=0)
+    # Renders running at once on the whole server (one per workspace).
+    share_render_global_cap: int = Field(3, ge=1)
+    # Chart bytes one workspace may keep in active links.
+    share_max_bytes_per_workspace: int = Field(200_000_000, ge=1)
+    # Days a revoked or expired link row is kept before it is deleted.
+    share_purge_after_days: int = Field(7, ge=0)
+    share_purge_interval_minutes: int = Field(60, ge=1)
     # Seconds a public page may be cached by browsers and shared caches (this
     # is also how long a revoked link can keep answering from a cache).
     share_cache_seconds: int = Field(60, ge=0)

@@ -494,6 +494,33 @@ def schedule_demo_purge() -> None:
     )
 
 
+#: APScheduler id of the public-share clean-up (expired images, old revoked rows, stuck renders).
+SHARE_PURGE_JOB_ID = "system:share-purge"
+
+
+def run_share_purge() -> None:
+    from pycaret_server.sharing.jobs import purge
+
+    try:
+        purge()
+    except Exception:  # noqa: BLE001 - the next tick retries
+        _log.exception("share purge failed")
+
+
+def schedule_share_purge() -> None:
+    """Run :func:`run_share_purge` every ``PYCARET_SHARE_PURGE_INTERVAL_MINUTES``."""
+    from pycaret_server.config import get_settings
+
+    get_scheduler().add_job(
+        run_share_purge,
+        IntervalTrigger(minutes=get_settings().share_purge_interval_minutes),
+        id=SHARE_PURGE_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
 #: APScheduler id of the LLM endpoints maintenance (stale reservations, old usage rows).
 LLM_MAINTENANCE_JOB_ID = "system:llm-endpoints-maintenance"
 

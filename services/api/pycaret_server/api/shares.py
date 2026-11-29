@@ -1,18 +1,20 @@
 """Public read-only share links for run results.
 
-Authenticated side (under ``/api/v1``): an editor creates a link from a run's
-results, anyone who can see the run lists its links, the creator or a
-workspace admin revokes one, a workspace admin turns public sharing off.
+Authenticated side (under ``/api/v1``): an editor previews and creates a link
+from a run's results, anyone who can see the run lists its links, the creator
+or a workspace admin revokes one, a workspace admin turns public sharing off.
 
 Public side (no authentication, no cookies): ``GET /s/{token}`` is the HTML
 page, ``GET /s/{token}/chart/{n}.png`` its images and
 ``GET /api/v1/public/shares/{token}`` the same data as JSON. They read only the
 frozen snapshot stored at share time; they never open the dataset, a model or
 the user's account. An unknown, revoked or expired token (or a workspace that
-turned sharing off) answers the same 404.
+turned sharing off, or a creator who left it) answers the same 404.
 
-The token is 32 random bytes, url-safe; only its SHA-256 is stored, so it is
-shown once, when the link is made.
+Creating a link is quick: the ranking is stored at once (status
+``rendering``) and a worker job draws the charts in a child process with a
+hard deadline. The token is 32 random bytes, url-safe; only its SHA-256 is
+stored, so it is shown once, when the link is made.
 """
 
 from __future__ import annotations
@@ -38,13 +40,15 @@ from pycaret_server.db import (
     Project,
     RunShare,
     RunShareImage,
-    Trial,
+    User,
     Workspace,
+    WorkspaceMember,
     get_db,
 )
 from pycaret_server.errors import ApiError
-from pycaret_server.ratelimit import check_limit, client_ip, enforce_limit, record_hit
-from pycaret_server.sharing import page, snapshot
+from pycaret_server.ratelimit import client_ip, enforce_limit
+from pycaret_server.sharing import jobs, page, snapshot
+from pycaret_server.sharing.charts import ranked_trials
 
 log = logging.getLogger(__name__)
 
@@ -54,7 +58,6 @@ pages_router = APIRouter(tags=["Public"], include_in_schema=False)
 
 TOKEN_BYTES = 32
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{32,128}$")
-EXPIRY_DAYS = (7, 30, 90)
 SETTING_KEY = "public_sharing_enabled"
 
 
@@ -88,12 +91,10 @@ def is_live(share: RunShare, now: datetime | None = None) -> bool:
     return share.revoked_at is None and (exp is None or exp > now)
 
 
-def _count_active(db: Session, workspace_id: str) -> int:
-    rows = db.scalars(
-        select(RunShare).where(RunShare.workspace_id == workspace_id, RunShare.revoked_at.is_(None))
-    ).all()
-    now = datetime.now(UTC)
-    return sum(1 for s in rows if is_live(s, now))
+def public_base_url() -> str | None:
+    """The configured public origin (links and previews never use the request's Host)."""
+    base = get_settings().public_base_url
+    return base.rstrip("/") if base else None
 
 
 def _row(share: RunShare, *, with_run: bool = False) -> dict[str, Any]:
@@ -104,7 +105,10 @@ def _row(share: RunShare, *, with_run: bool = False) -> dict[str, Any]:
         "expires_at": _utc(share.expires_at).isoformat() if share.expires_at else None,
         "show_column_names": share.show_column_names,
         "show_dataset_name": share.show_dataset_name,
+        "show_class_labels": share.show_class_labels,
         "include_all_models": share.include_all_models,
+        "status": share.status,
+        "charts": share.image_count,
         "pipeline_name": (share.payload or {}).get("pipeline_name"),
     }
     if with_run:
@@ -115,12 +119,17 @@ def _row(share: RunShare, *, with_run: bool = False) -> dict[str, Any]:
 # --------------------------------------------------------------- schemas
 
 
-class ShareCreate(BaseModel):
+class ShareOptions(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     show_column_names: bool = True
     show_dataset_name: bool = False
+    #: Class labels (the target's values) in the confusion matrix and curves.
+    show_class_labels: bool = False
     include_all_models: bool = False
+
+
+class ShareCreate(ShareOptions):
     #: 7, 30 or 90 days, or ``null`` for a link that never expires.
     expires_in_days: Literal[7, 30, 90] | None = 30
 
@@ -129,11 +138,13 @@ class ShareCreated(BaseModel):
     id: str
     token: str
     path: str
+    url: str
+    status: str
     expires_at: str | None
     show_column_names: bool
     show_dataset_name: bool
+    show_class_labels: bool
     include_all_models: bool
-    charts: int
 
 
 class SharingSettings(BaseModel):
@@ -152,6 +163,73 @@ def _workspace_of(db: Session, project: Project) -> Workspace:
     return ws
 
 
+def _require_ready(ws: Workspace) -> None:
+    if not sharing_enabled(ws):
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "public_sharing_disabled",
+            "public sharing is turned off for this workspace",
+        )
+    if public_base_url() is None:
+        raise ApiError(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "public_sharing_unavailable",
+            "public links are not available: the server has no public address configured",
+        )
+
+
+def _plan_for(
+    db: Session, run: Any, experiment: Any, ws: Workspace, opts: ShareOptions
+) -> tuple[list[Any], dict[str, Any], list[tuple[int, str]]]:
+    trials = ranked_trials(db, run.id)
+    if not trials:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "share_run_has_no_results",
+            "this run has no finished models to share yet",
+        )
+    payload = snapshot.build_payload(
+        db,
+        run,
+        experiment,
+        trials,
+        workspace_id=ws.id,
+        show_column_names=opts.show_column_names,
+        show_dataset_name=opts.show_dataset_name,
+    )
+    plan = snapshot.chart_plan(
+        payload["task"],
+        payload["ranking"],
+        show_column_names=opts.show_column_names,
+        include_all_models=opts.include_all_models,
+    )
+    return trials, payload, plan
+
+
+@router.post(
+    "/runs/{run_id}/shares/preview",
+    summary="What a public link made with these options would show",
+)
+def preview_share(
+    run_id: str,
+    body: ShareOptions,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Nothing is created. Lists the sections, charts, names and options that would be public."""
+    run, experiment, project = require_run_role(db, user, run_id, "editor")
+    ws = _workspace_of(db, project)
+    _require_ready(ws)
+    _trials, payload, plan = _plan_for(db, run, experiment, ws, body)
+    return snapshot.preview(
+        payload,
+        plan,
+        show_column_names=body.show_column_names,
+        show_dataset_name=body.show_dataset_name,
+        show_class_labels=body.show_class_labels,
+    )
+
+
 @router.post(
     "/runs/{run_id}/shares",
     response_model=ShareCreated,
@@ -160,7 +238,7 @@ def _workspace_of(db: Session, project: Project) -> Workspace:
     responses={
         403: {"description": "Not an editor of the project, or public sharing is turned off."},
         409: {"description": "Run not finished, or too many active links."},
-        429: {"description": "Too many links created recently."},
+        429: {"description": "Too many links created recently, or one is still being prepared."},
     },
 )
 def create_share(
@@ -170,21 +248,17 @@ def create_share(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> ShareCreated:
-    """Freeze the run's results (ranking, steps, main charts) behind a secret link.
+    """Freeze the run's ranking behind a secret link; the charts follow within a minute.
 
-    Needs the editor role on the project. The response holds the link's token
-    once; it is not stored and cannot be shown again. The link works without
-    signing in until it expires or is revoked.
+    Needs the editor role on the project and a browser session (API keys are
+    refused). The response holds the link's token once; it is not stored and
+    cannot be shown again. The link works without signing in until it expires
+    or is revoked, as long as its creator stays in the workspace.
     """
     settings = get_settings()
     run, experiment, project = require_run_role(db, user, run_id, "editor")
     ws = _workspace_of(db, project)
-    if not sharing_enabled(ws):
-        raise ApiError(
-            status.HTTP_403_FORBIDDEN,
-            "public_sharing_disabled",
-            "public sharing is turned off for this workspace",
-        )
+    _require_ready(ws)
     enforce_limit(
         request,
         "share:create",
@@ -192,57 +266,19 @@ def create_share(
         settings.rate_limit_share_create,
         settings.rate_limit_share_create_window_seconds,
     )
-    if _count_active(db, ws.id) >= settings.share_max_active_per_workspace:
+    enforce_limit(
+        request, "share:create:ws", ws.id, settings.rate_limit_share_create_workspace_day, 86400
+    )
+    if jobs.count_active(db, ws.id) >= settings.share_max_active_per_workspace:
         raise ApiError(
             status.HTTP_409_CONFLICT,
             "share_limit_reached",
-            f"this workspace has {settings.share_max_active_per_workspace} active public links; revoke one to create another",
+            f"this workspace has {settings.share_max_active_per_workspace} active public links; "
+            "revoke one to create another",
             max=settings.share_max_active_per_workspace,
         )
-    trials = _ranked_trials(db, run.id)
-    if not trials:
-        raise ApiError(
-            status.HTTP_409_CONFLICT,
-            "share_run_has_no_results",
-            "this run has no finished models to share yet",
-        )
-
-    from pycaret_server.api.plots import load_run_frame
-    from pycaret_server.sharing import charts
-
-    frame = None
-    try:
-        frame = load_run_frame(run, db)
-    except Exception:  # noqa: BLE001 - the snapshot is still useful without the shape
-        log.warning("share: dataset load failed", exc_info=True)
-    payload = snapshot.build_payload(
-        db,
-        run,
-        experiment,
-        trials,
-        frame,
-        workspace_id=ws.id,
-        show_column_names=body.show_column_names,
-        show_dataset_name=body.show_dataset_name,
-    )
-    plan = snapshot.chart_plan(
-        payload["task"],
-        payload["ranking"],
-        show_column_names=body.show_column_names,
-        include_all_models=body.include_all_models,
-    )
-    rendered = charts.render_all(
-        plan,
-        trials,
-        task=payload["task"],
-        frame=frame,
-        target=snapshot.target_of(run.snapshot or {}),
-        snap=run.snapshot or {},
-        budget_seconds=settings.share_render_budget_seconds,
-    )
-    payload["charts"] = [
-        {"position": pos, "kind": kind, "model": idx} for pos, (idx, kind, _png) in enumerate(rendered)
-    ]
+    jobs.admit_render(db, ws.id)
+    _trials, payload, _plan = _plan_for(db, run, experiment, ws, body)
     snapshot.validate_payload(payload)
 
     token = new_token()
@@ -254,42 +290,35 @@ def create_share(
         token_hash=hash_token(token),
         show_column_names=body.show_column_names,
         show_dataset_name=body.show_dataset_name,
+        show_class_labels=body.show_class_labels,
         include_all_models=body.include_all_models,
+        status="rendering",
         expires_at=now + timedelta(days=body.expires_in_days) if body.expires_in_days else None,
         payload=payload,
     )
     db.add(share)
     db.flush()
-    for pos, (_idx, _kind, png) in enumerate(rendered):
-        db.add(RunShareImage(share_id=share.id, position=pos, png=png))
+    job = jobs.new_job(db, share.id)
     db.commit()
+    share_id, job_id = share.id, job.id
+    expires = _utc(share.expires_at)
+    db.close()  # nothing below waits on the database
+    jobs.submit(share_id, job_id)
     return ShareCreated(
-        id=share.id,
+        id=share_id,
         token=token,
         path=f"/s/{token}",
-        expires_at=_utc(share.expires_at).isoformat() if share.expires_at else None,
-        show_column_names=share.show_column_names,
-        show_dataset_name=share.show_dataset_name,
-        include_all_models=share.include_all_models,
-        charts=len(rendered),
+        url=f"{public_base_url()}/s/{token}",
+        status="rendering",
+        expires_at=expires.isoformat() if expires else None,
+        show_column_names=body.show_column_names,
+        show_dataset_name=body.show_dataset_name,
+        show_class_labels=body.show_class_labels,
+        include_all_models=body.include_all_models,
     )
 
 
-def _ranked_trials(db: Session, run_id: str) -> list[Trial]:
-    """Succeeded trials of the run, best first (baseline included, last of the ranked)."""
-    rows = db.scalars(
-        select(Trial)
-        .where(Trial.run_id == run_id, Trial.status == "succeeded")
-        .order_by(Trial.rank.asc().nulls_last(), Trial.created_at.asc())
-    ).all()
-    rows.sort(key=lambda t: (t.is_baseline, t.rank is None))
-    return list(rows)
-
-
-@router.get(
-    "/runs/{run_id}/shares",
-    summary="Active public links of a run",
-)
+@router.get("/runs/{run_id}/shares", summary="Active public links of a run")
 def list_run_shares(
     run_id: str, user: CurrentUser, db: Annotated[Session, Depends(get_db)]
 ) -> dict[str, Any]:
@@ -298,14 +327,10 @@ def list_run_shares(
     ws = _workspace_of(db, project)
     rows = db.scalars(
         select(RunShare)
-        .where(RunShare.run_id == run.id, RunShare.revoked_at.is_(None))
+        .where(RunShare.run_id == run.id, *jobs.active_filter())
         .order_by(RunShare.created_at.desc())
     ).all()
-    now = datetime.now(UTC)
-    return {
-        "sharing_enabled": sharing_enabled(ws),
-        "items": [_row(s) for s in rows if is_live(s, now)],
-    }
+    return {"sharing_enabled": sharing_enabled(ws), "items": [_row(s) for s in rows]}
 
 
 @router.delete(
@@ -319,7 +344,7 @@ def revoke_share(
     """The link stops working at once (cached copies may live a minute longer).
 
     Allowed for a workspace admin, or for the person who made it while they
-    still edit the project.
+    still edit the project. Its images are deleted.
     """
     share = db.get(RunShare, share_id)
     if share is None:
@@ -334,10 +359,8 @@ def revoke_share(
                 "only the person who made this link or a workspace admin can turn it off",
             )
         require_run_role(db, user, share.run_id, "editor")
-    if share.revoked_at is None:
-        share.revoked_at = datetime.now(UTC)
-        share.revoked_by = user.id
-        db.commit()
+    jobs.revoke_shares(db, [RunShare.id == share.id], user.id)
+    db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -350,14 +373,13 @@ def list_workspace_shares(
     ws = db.get(Workspace, workspace_id)
     rows = db.scalars(
         select(RunShare)
-        .where(RunShare.workspace_id == workspace_id, RunShare.revoked_at.is_(None))
+        .where(RunShare.workspace_id == workspace_id, *jobs.active_filter())
         .order_by(RunShare.created_at.desc())
     ).all()
-    now = datetime.now(UTC)
     return {
         "sharing_enabled": sharing_enabled(ws),
         "max_active": get_settings().share_max_active_per_workspace,
-        "items": [_row(s, with_run=True) for s in rows if is_live(s, now)],
+        "items": [_row(s, with_run=True) for s in rows],
     }
 
 
@@ -384,7 +406,7 @@ def put_sharing_settings(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> SharingSettings:
-    """Off: no new links, and existing links stop answering (they come back if it is turned on)."""
+    """Off: no new links, and every existing link is revoked for good (turning it back on does not revive them)."""
     _require_admin(user, db, workspace_id)
     ws = db.get(Workspace, workspace_id)
     if ws is None:
@@ -392,6 +414,8 @@ def put_sharing_settings(
     cfg = dict(ws.config or {})
     cfg[SETTING_KEY] = body.public_sharing_enabled
     ws.config = cfg
+    if not body.public_sharing_enabled:
+        jobs.revoke_shares(db, [RunShare.workspace_id == workspace_id], user.id)
     db.commit()
     return body
 
@@ -399,34 +423,69 @@ def put_sharing_settings(
 # ------------------------------------------------------------------ public
 
 
+def _creator_still_in(db: Session, share: RunShare) -> bool:
+    """A link lives only while the person who made it is active in the workspace."""
+    if not share.created_by:
+        return False
+    creator = db.get(User, share.created_by)
+    if creator is None or not creator.is_active:
+        return False
+    if creator.is_superuser:
+        return True
+    member = db.scalar(
+        select(WorkspaceMember.user_id).where(
+            WorkspaceMember.workspace_id == share.workspace_id,
+            WorkspaceMember.user_id == creator.id,
+        )
+    )
+    return member is not None
+
+
 def find_live_share(db: Session, token: str) -> RunShare | None:
-    """The share for ``token`` when it works (not revoked, not expired, sharing on)."""
-    if not TOKEN_RE.match(token):
+    """The share for ``token`` when it works.
+
+    Not revoked, not expired, sharing on in its workspace, its creator still
+    in that workspace, and the server knows its public address.
+    """
+    if public_base_url() is None or not TOKEN_RE.match(token):
         return None
     share = db.scalar(select(RunShare).where(RunShare.token_hash == hash_token(token)))
     if share is None or not is_live(share):
         return None
     if not sharing_enabled(db.get(Workspace, share.workspace_id)):
         return None
+    if not _creator_still_in(db, share):
+        return None
     return share
 
 
-def _guard(request: Request) -> str:
-    """Per-address limits for the public routes; returns the address key."""
+def _view_guard(request: Request, *, image: bool = False) -> str:
+    """Per-address limit of the public routes (a page counts once, an image on its own scale)."""
     s = get_settings()
     ip = client_ip(request, s)
-    enforce_limit(
-        request, "share:view", ip, s.rate_limit_share_view_ip, s.rate_limit_share_view_window_seconds
-    )
-    check_limit(
-        request, "share:miss", ip, s.rate_limit_share_miss_ip, s.rate_limit_share_miss_window_seconds
-    )
+    if image:
+        enforce_limit(
+            request, "share:img", ip, s.rate_limit_share_img_ip, s.rate_limit_share_view_window_seconds
+        )
+    else:
+        enforce_limit(
+            request,
+            "share:view",
+            ip,
+            s.rate_limit_share_view_ip,
+            s.rate_limit_share_view_window_seconds,
+        )
     return ip
 
 
 def _miss(request: Request, ip: str) -> None:
+    """Count a request for an unknown link; raises 429 once an address misses too often.
+
+    Only addresses that keep missing are blocked: valid viewers behind the same
+    address are not.
+    """
     s = get_settings()
-    record_hit(
+    enforce_limit(
         request, "share:miss", ip, s.rate_limit_share_miss_ip, s.rate_limit_share_miss_window_seconds
     )
 
@@ -440,6 +499,7 @@ def public_headers(*, cache: bool) -> dict[str, str]:
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "DENY",
         "Cross-Origin-Resource-Policy": "same-origin",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=(), interest-cohort=()",
         "Cache-Control": f"public, max-age={seconds}" if cache and seconds else "no-store",
     }
 
@@ -447,11 +507,7 @@ def public_headers(*, cache: bool) -> dict[str, str]:
 def _not_found_json() -> JSONResponse:
     return JSONResponse(
         status_code=404,
-        content={
-            "detail": "link not found",
-            "code": "share_not_found",
-            "params": {},
-        },
+        content={"detail": "link not found", "code": "share_not_found", "params": {}},
         headers=public_headers(cache=False),
     )
 
@@ -465,23 +521,25 @@ def public_share_json(
     token: str, request: Request, db: Annotated[Session, Depends(get_db)]
 ) -> Response:
     """The frozen snapshot of a shared run as JSON. Same data as the page."""
-    ip = _guard(request)
+    ip = _view_guard(request)
     share = find_live_share(db, token)
     if share is None:
         _miss(request, ip)
         return _not_found_json()
     body = {
         "snapshot": share.payload,
+        "status": share.status,
         "shared_at": _utc(share.created_at).date().isoformat() if share.created_at else None,
         "expires_at": _utc(share.expires_at).isoformat() if share.expires_at else None,
-        "images": len(share.images),
+        "images": share.image_count,
     }
-    return JSONResponse(body, headers={**public_headers(cache=True), "Vary": "Accept-Language"})
-
-
-def _base_url(request: Request) -> str:
-    s = get_settings()
-    return (s.public_base_url or str(request.base_url)).rstrip("/")
+    return JSONResponse(
+        body,
+        headers={
+            **public_headers(cache=share.status != "rendering"),
+            "Vary": "Accept-Language",
+        },
+    )
 
 
 @pages_router.get("/s/{token}", response_class=HTMLResponse)
@@ -491,7 +549,7 @@ def public_share_page(
     db: Annotated[Session, Depends(get_db)],
     lang: str | None = None,
 ) -> Response:
-    ip = _guard(request)
+    ip = _view_guard(request)
     chosen = page.pick_lang(lang, request.headers.get("accept-language"))
     share = find_live_share(db, token)
     if share is None:
@@ -499,7 +557,7 @@ def public_share_page(
         return HTMLResponse(
             page.render_gone(chosen), status_code=404, headers=public_headers(cache=False)
         )
-    base = _base_url(request)
+    base = public_base_url() or ""
     exp = _utc(share.expires_at)
     html = page.render_page(
         share.payload,
@@ -509,10 +567,12 @@ def public_share_page(
         expires_on=exp.date().isoformat() if exp else None,
         signup_url=f"{base}/signup",
         base_url=base,
-        n_images=len(share.images),
+        n_images=share.image_count,
+        status=share.status,
     )
     return HTMLResponse(
-        html, headers={**public_headers(cache=True), "Vary": "Accept-Language"}
+        html,
+        headers={**public_headers(cache=share.status != "rendering"), "Vary": "Accept-Language"},
     )
 
 
@@ -520,7 +580,7 @@ def public_share_page(
 def public_share_chart(
     token: str, position: int, request: Request, db: Annotated[Session, Depends(get_db)]
 ) -> Response:
-    ip = _guard(request)
+    ip = _view_guard(request, image=True)
     share = find_live_share(db, token)
     img = None
     if share is not None:

@@ -10,10 +10,18 @@ from __future__ import annotations
 
 import base64
 import hashlib
-from html import escape
+from html import escape as _escape
 from typing import Any
 
+from pycaret_server.sharing.snapshot import clean_text
+
 LANGS = ("en", "es")
+
+
+def escape(value: Any) -> str:
+    """HTML-escape ``value`` after removing bidi, zero-width and control characters."""
+    text = clean_text(value, 400) if isinstance(value, str) else clean_text(str(value), 400)
+    return _escape(text or "")
 
 CSS = """
 :root{color-scheme:light dark;--bg:#f7f7f8;--card:#fff;--line:#ececef;--ink:#18181b;--mute:#52525b;--acc:#2563eb;--accsoft:#eff6ff;--best:#ecfdf5}
@@ -82,6 +90,8 @@ T: dict[str, dict[str, str]] = {
         "charts": "Charts",
         "chart_of": "{chart} - {model}",
         "nocharts": "No charts in this snapshot.",
+        "preparing": "The charts are being prepared. Reload this page in a minute.",
+        "failed": "The charts could not be prepared; the ranking above is complete.",
         "made": "Made with mlflow",
         "madesub": "Build, compare and ship machine-learning models without being a data scientist.",
         "signup": "Create your free account",
@@ -92,7 +102,7 @@ T: dict[str, dict[str, str]] = {
         "desc_short": "{task} pipeline. Best model: {best}.",
         "tasks": "classification:Classification|regression:Regression|clustering:Clustering|anomaly:Anomaly detection|time_series:Forecasting",
         "kinds": "compare:Compared|tuned:Tuned|ensembled:Ensemble|blended:Blend|stacked:Stack|manual:Manual",
-        "plots": "confusion_matrix:Confusion matrix|roc_curve:ROC curve|feature_importance:What matters most|prediction_error:Predicted vs real|residuals:Residuals|cluster_distribution:Group sizes|embedding_2d:Groups in 2D|score_distribution:Anomaly scores|forecast:Forecast",
+        "plots": "confusion_matrix:Confusion matrix|roc_curve:ROC curve|feature_importance:What matters most|prediction_error:Predicted vs real|residuals:Residuals|cluster_distribution:Group sizes|embedding_2d:Groups in 2D|pr_curve:Precision and recall|calibration_curve:Calibration|learning_curve:Learning curve|ranking_bars:Models compared",
     },
     "es": {
         "title": "{name} - compartido en mlflow",
@@ -114,6 +124,8 @@ T: dict[str, dict[str, str]] = {
         "charts": "Gráficos",
         "chart_of": "{chart} - {model}",
         "nocharts": "Esta copia no incluye gráficos.",
+        "preparing": "Se están preparando los gráficos. Recarga esta página en un minuto.",
+        "failed": "No se pudieron preparar los gráficos; el ranking de arriba está completo.",
         "made": "Hecho con mlflow",
         "madesub": "Crea, compara y publica modelos de aprendizaje automático sin ser científico de datos.",
         "signup": "Crea tu cuenta gratis",
@@ -124,7 +136,7 @@ T: dict[str, dict[str, str]] = {
         "desc_short": "Pipeline de {task}. Mejor modelo: {best}.",
         "tasks": "classification:Clasificación|regression:Regresión|clustering:Agrupación|anomaly:Detección de anomalías|time_series:Pronóstico",
         "kinds": "compare:Comparado|tuned:Ajustado|ensembled:Conjunto|blended:Mezcla|stacked:Apilado|manual:Manual",
-        "plots": "confusion_matrix:Matriz de confusión|roc_curve:Curva ROC|feature_importance:Qué pesa más|prediction_error:Predicho vs real|residuals:Residuos|cluster_distribution:Tamaño de los grupos|embedding_2d:Grupos en 2D|score_distribution:Puntuaciones de anomalía|forecast:Pronóstico",
+        "plots": "confusion_matrix:Matriz de confusión|roc_curve:Curva ROC|feature_importance:Qué pesa más|prediction_error:Predicho vs real|residuals:Residuos|cluster_distribution:Tamaño de los grupos|embedding_2d:Grupos en 2D|pr_curve:Precisión y exhaustividad|calibration_curve:Calibración|learning_curve:Curva de aprendizaje|ranking_bars:Modelos comparados",
     },
 }
 
@@ -188,6 +200,7 @@ def render_page(
     signup_url: str,
     base_url: str,
     n_images: int,
+    status: str = "ready",
 ) -> str:
     """The full document for a share (``token`` is only used to build image URLs)."""
     t = T[lang]
@@ -272,12 +285,17 @@ def render_page(
     figs = []
     for c in charts:
         model = ranking[c["model"]]["model"] if 0 <= int(c["model"]) < len(ranking) else ""
-        label = t["chart_of"].format(chart=plots.get(c["kind"], c["kind"]), model=model)
+        chart_name = plots.get(c["kind"], c["kind"])
+        label = t["chart_of"].format(chart=chart_name, model=model) if model else chart_name
         figs.append(
             f'<figure><img src="{path}/chart/{int(c["position"])}.png" alt="{escape(label)}" '
             f'loading="lazy"><figcaption>{escape(label)}</figcaption></figure>'
         )
-    charts_html = f'<div class="grid">{"".join(figs)}</div>' if figs else f'<p class="empty">{escape(t["nocharts"])}</p>'
+    if figs:
+        charts_html = f'<div class="grid">{"".join(figs)}</div>'
+    else:
+        key = {"rendering": "preparing", "failed": "failed"}.get(status, "nocharts")
+        charts_html = f'<p class="empty">{escape(t[key])}</p>'
 
     current = ' aria-current="true"'
     lang_links = " ".join(

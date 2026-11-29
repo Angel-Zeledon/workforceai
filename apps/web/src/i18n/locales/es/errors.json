@@ -691,7 +691,10 @@
     "share_limit_reached": "Este espacio de trabajo ya tiene {{max}} enlaces públicos activos. Desactiva uno para crear otro.",
     "share_run_has_no_results": "Esta ejecución todavía no tiene modelos terminados para compartir.",
     "share_not_found": "No se encontró el enlace.",
-    "share_revoke_not_allowed": "Solo quien creó este enlace o un administrador del espacio de trabajo puede desactivarlo."
+    "share_revoke_not_allowed": "Solo quien creó este enlace o un administrador del espacio de trabajo puede desactivarlo.",
+    "public_sharing_unavailable": "Los enlaces públicos no están disponibles en este servidor: no tiene una dirección pública configurada.",
+    "share_render_busy": "Todavía se está preparando otro enlace público. Inténtalo de nuevo en un minuto.",
+    "share_storage_full": "Los enlaces públicos de este espacio de trabajo usan todo su espacio. Desactiva uno para crear otro."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",
