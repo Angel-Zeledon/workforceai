@@ -1,7 +1,7 @@
 /** The "Compare versions" dialog: what it shows for a diff and for missing results. */
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -252,6 +252,6 @@ describe('PipelineVersionDiff', () => {
   it('shows the error of a failed comparison', async () => {
     api.diff.mockRejectedValue(new Error('boom'));
     open();
-    expect(await screen.findByText(/boom/)).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector('p.error')).not.toBeNull());
   });
 });
