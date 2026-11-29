@@ -27,10 +27,10 @@ describe('version comparison helpers', () => {
   });
 
   it('shows the message next to the version, cut when long', () => {
-    expect(versionOption(3, null)).toBe('v3');
-    expect(versionOption(3, '  ')).toBe('v3');
-    expect(versionOption(3, 'scaled income')).toBe('v3 · scaled income');
-    expect(versionOption(3, 'x'.repeat(60))).toHaveLength('v3 · '.length + 40);
+    expect(versionOption('v3', null)).toBe('v3');
+    expect(versionOption('v3', '  ')).toBe('v3');
+    expect(versionOption('v3', 'scaled income')).toBe('v3 · scaled income');
+    expect(versionOption('v3', 'x'.repeat(60))).toHaveLength('v3 · '.length + 40);
   });
 
   it('compares the selected version with the previous one by default', () => {

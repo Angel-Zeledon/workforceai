@@ -29,11 +29,11 @@ export function showDelta(delta: number): string {
   return `${delta > 0 ? '+' : '-'}${text}`;
 }
 
-/** The version label in the selector: "v3 · scaled income". */
-export function versionOption(version: number, label: string | null | undefined, max = 40): string {
+/** The version label in the selector: "v3 · scaled income" (`version` is already translated, e.g. "v3"). */
+export function versionOption(version: string, label: string | null | undefined, max = 40): string {
   const text = (label ?? '').trim();
-  if (!text) return `v${version}`;
-  return `v${version} · ${text.length > max ? `${text.slice(0, max - 1)}…` : text}`;
+  if (!text) return version;
+  return `${version} · ${text.length > max ? `${text.slice(0, max - 1)}…` : text}`;
 }
 
 /** The two versions to compare by default: the selected one and the one before it. */

@@ -1117,7 +1117,7 @@ export function PipelineStudio() {
                 >
                   {versions.data.map((v) => (
                     <option key={v.id} value={v.id}>
-                      {versionOption(v.version, v.label)}
+                      {versionOption(t('list.version', { version: v.version }), v.label)}
                     </option>
                   ))}
                 </select>

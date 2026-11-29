@@ -154,7 +154,7 @@ export function PipelineVersionDiff({
       <select id={id} className="input" value={value} onChange={(e) => set(e.target.value)}>
         {sorted.map((v) => (
           <option key={v.id} value={v.id}>
-            {versionOption(v.version, v.label)}
+            {versionOption(t('list.version', { version: v.version }), v.label)}
           </option>
         ))}
       </select>
