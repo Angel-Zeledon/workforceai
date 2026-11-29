@@ -28,6 +28,9 @@ Every tool call is an ordinary REST call made with **your API key**, so everythi
 | `register_model` | Registers a trial (the best one by default) as a model version | `write` (the preview needs `read`) |
 | `deploy_model` | Creates an online endpoint for a registered pipeline | `write` (the preview needs `read`; the `public` access mode also needs the workspace administrator role) |
 | `predict` | Scores up to 1000 rows against an endpoint | `predict` or `write` |
+| `quick_train` | Trains and compares models on a CSV, URL or dataset in one call and waits for the result ([guide](/docs/mcp/quickstart/)) | `write` |
+| `deploy_best` | Deploys the best model of a run and returns the endpoint URL, an example request and snippets | `write` |
+| `explain_run` | Explains a run in plain language from stored results | `read` |
 | `get_drift_report` | Shows the latest drift report and the score history of a deployment | `read` |
 
 There are no tools that delete anything.

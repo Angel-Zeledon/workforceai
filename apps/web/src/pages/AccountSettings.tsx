@@ -23,6 +23,7 @@ import { PasswordInput } from '@/components/PasswordInput';
 import { MIN_PASSWORD, MAX_PASSWORD_BYTES, passwordBytes } from '@/components/passwordRules';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { ApiKeysPanel } from '@/pages/ApiKeysScreen';
+import { ConnectEditorPanel } from '@/components/account/ConnectEditorPanel';
 
 const inputClass =
   'w-full rounded-[9px] border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900 ' +
@@ -314,20 +315,27 @@ function ProfilePanel() {
   );
 }
 
-/** Tab ids (`?tab=`): `profile` (default) and `api-keys`. */
+/** Tab ids (`?tab=`): `profile` (default), `api-keys` and `editor`. */
 export function AccountSettings() {
   const { t } = useTranslation('account');
   const tab = useUrlTab({
     tabs: [
       { value: 'profile', label: t('tabs.profile') },
       { value: 'api-keys', label: t('tabs.apiKeys') },
+      { value: 'editor', label: t('tabs.connect') },
     ],
     'aria-label': t('tabs.label'),
   });
   return (
     <div className="space-y-5">
       <PageHeader title={t('title')} meta={t('subtitle')} tabs={<Tabs {...tab.tabsProps} />} />
-      <div {...tab.panelProps}>{tab.value === 'api-keys' ? <ApiKeysPanel /> : <ProfilePanel />}</div>
+      <div {...tab.panelProps}>{tab.value === 'api-keys' ? (
+          <ApiKeysPanel />
+        ) : tab.value === 'editor' ? (
+          <ConnectEditorPanel />
+        ) : (
+          <ProfilePanel />
+        )}</div>
     </div>
   );
 }

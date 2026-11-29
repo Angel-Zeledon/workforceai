@@ -29,6 +29,10 @@
     "title": "API key",
     "body": "A password for programs, such as scripts or other apps, so they can use PyCaret for you without signing in. It is shown only once, so copy it when you create it."
   },
+  "mcpServer": {
+    "title": "MCP server",
+    "body": "A way for coding agents such as Claude Code, Cursor or VS Code to use PyCaret for you. They can upload data, train, deploy and ask for predictions, only with what the key allows."
+  },
   "apiKeyScopes": {
     "title": "Scopes",
     "body": "What the key is allowed to do. Read only looks, write also creates and changes, predict only asks deployed models for predictions. Give a key the least it needs."

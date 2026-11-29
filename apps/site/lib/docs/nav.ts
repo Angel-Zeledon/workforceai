@@ -118,6 +118,7 @@ export const DOCS_NAV: DocsNavSection[] = [
     id: 'mcp',
     title: { en: 'MCP', es: 'MCP' },
     items: [
+      'mcp/quickstart',
       'mcp/server',
     ],
   },

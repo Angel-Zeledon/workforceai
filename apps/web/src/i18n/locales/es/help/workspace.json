@@ -29,6 +29,10 @@
     "title": "Clave de API",
     "body": "Una contraseña para programas, como scripts u otras aplicaciones, para que usen PyCaret por ti sin iniciar sesión. Solo se muestra una vez: cópiala al crearla."
   },
+  "mcpServer": {
+    "title": "Servidor MCP",
+    "body": "Una forma de que agentes de programación como Claude Code, Cursor o VS Code usen PyCaret por ti. Pueden subir datos, entrenar, desplegar y pedir predicciones, solo con lo que permita la clave."
+  },
   "apiKeyScopes": {
     "title": "Permisos",
     "body": "Lo que la clave puede hacer. Leer solo consulta, escribir además crea y modifica, predecir solo pide predicciones a modelos desplegados. Dale a cada clave lo mínimo que necesite."

@@ -47,7 +47,30 @@
     "typeToConfirm": "Type {{email}} to confirm",
     "yourEmail": "your email"
   },
+  "connect": {
+    "subtitle": "Let your coding agent train and deploy models for you. Create a key, paste the setup into your editor, then ask for what you want in plain words.",
+    "keyTitle": "1. Create a key for your editor",
+    "keyBody": "The key lets your agent look things up, train, deploy and call models. It never makes an endpoint public.",
+    "workspaceLabel": "Workspace",
+    "workspaceAll": "All my workspaces",
+    "scopes": "Permissions: read, write and predict.",
+    "create": "Create key",
+    "createAnother": "Create another key",
+    "creating": "Creating...",
+    "created": "Key created. It is already inside the setup on the right and will not be shown again, so copy the setup now.",
+    "existingKey": "Already have a key with read, write and predict permissions? Use it in place of YOUR_API_KEY.",
+    "configTitle": "2. Paste this setup",
+    "clientLabel": "Editor",
+    "client": { "claude": "Claude Code", "cursor": "Cursor", "vscode": "VS Code" },
+    "intoFile": "Save this in {{file}} (project root):",
+    "intoTerminal": "Run this in your terminal:",
+    "placeholderHint": "Replace YOUR_API_KEY with your key, or create one on the left to fill it in.",
+    "tryTitle": "3. Ask for a model",
+    "tryBody": "Open your agent and try:",
+    "tryPrompt": "Train a model on this CSV to predict churn, tell me which one won and give me an endpoint."
+  },
   "tabs": {
+    "connect": "Connect your editor",
     "profile": "Profile",
     "apiKeys": "API keys",
     "label": "Account sections"
