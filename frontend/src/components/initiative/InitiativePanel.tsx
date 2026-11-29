@@ -72,7 +72,7 @@ export function InitiativePanel() {
                     </>
                   ) : canAct ? (
                     <div className="mt-2.5 flex items-center gap-2">
-                      <Btn kind="primary" disabled={busy === it.id} data-testid={`initiative-accept-${it.id}`} onClick={() => act(it, "accept")}>{t("initiative.accept")}</Btn>
+                      <Btn kind="primary" disabled={busy === it.id} data-testid={`initiative-accept-${it.id}`} onClick={() => act(it, "accept")}>{t(it.signal === "task_failed" ? "needsYou.act.retry" : "initiative.accept")}</Btn>
                       <Btn disabled={busy === it.id} data-testid={`initiative-dismiss-${it.id}`} onClick={() => act(it, "dismiss")}>{t("initiative.dismiss")}</Btn>
                     </div>
                   ) : <div className="mt-2 text-[11px] text-mute">{t("initiative.noPermission")}</div>}

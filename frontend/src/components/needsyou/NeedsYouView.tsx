@@ -115,7 +115,7 @@ function Row({ it, busy, onAct, onOpen }: { it: NeedsYouItem; busy: boolean; onA
   const meta = [it.agent_name, it.office_name, it.project_name].filter(Boolean).join(" · ");
   const actions = actionsOf(it);
   const label: Record<NeedsYouAction, string> = {
-    approve: t("needsYou.act.approve"), reject: t("needsYou.act.reject"), accept: t("needsYou.act.accept"), dismiss: t("needsYou.act.dismiss"),
+    approve: t("needsYou.act.approve"), reject: t("needsYou.act.reject"), accept: t(it.signal === "task_failed" ? "needsYou.act.retry" : "needsYou.act.accept"), dismiss: t("needsYou.act.dismiss"), // a failed task is run again
   };
   return (
     <li data-testid={`needs-you-item-${it.kind}-${it.id}`} data-kind={it.kind} data-urgency={it.urgency}

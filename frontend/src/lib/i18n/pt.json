@@ -6460,6 +6460,7 @@
   "needsYou.act.approve": "Aprovar",
   "needsYou.act.reject": "Rejeitar",
   "needsYou.act.accept": "Aceitar",
+  "needsYou.act.retry": "Tentar de novo",
   "needsYou.act.dismiss": "Descartar",
   "needsYou.open.approval": "Ver detalhes",
   "needsYou.open.question": "Responder",

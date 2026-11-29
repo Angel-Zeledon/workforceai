@@ -6459,6 +6459,7 @@
   "needsYou.act.approve": "Aprobar",
   "needsYou.act.reject": "Rechazar",
   "needsYou.act.accept": "Aceptar",
+  "needsYou.act.retry": "Reintentar",
   "needsYou.act.dismiss": "Descartar",
   "needsYou.open.approval": "Ver detalle",
   "needsYou.open.question": "Responder",

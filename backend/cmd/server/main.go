@@ -353,10 +353,12 @@ func run(log *slog.Logger) error {
 		}
 	}
 
-	// Proactive suggestions (B2): failed tasks become suggestions a person accepts or dismisses; accepting submits a normal request.
+	// Proactive suggestions (B2): failed tasks become suggestions a person accepts or dismisses; accepting one runs the
+	// failed task again (the other signals submit a normal request).
 	var initiativeSvc *application.InitiativeService
 	if is, ok := store.(application.InitiativeStore); ok {
 		initiativeSvc = &application.InitiativeService{Store: is, Submit: orch, Rec: rec, Cfg: cfg.App, RequestOffice: orch.OfficeOfRequest}
+		initiativeSvc.SetAction(application.SignalTaskFailed, orch.RetryFailedTask)
 		orch.SetInitiative(initiativeSvc)
 	}
 	// Rituals (B4): daily stand-up and weekly retro, deterministic from tasks and approvals; schedule off until a person turns it on.
