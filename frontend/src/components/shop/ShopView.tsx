@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { useT, fmtNumber, fmtDateTime, trOrKey, trOrKey } from "@/lib/i18n";
+import { useT, fmtNumber, fmtDateTime, trOrKey } from "@/lib/i18n";
 import {
   CHARACTER_CATEGORIES, OFFICE_CATEGORIES, itemDesc, itemName, useRewards, type LedgerEntry, type ShopItem,
 } from "@/lib/rewards";
