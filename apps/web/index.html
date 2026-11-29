@@ -16,16 +16,8 @@
     <meta name="theme-color" content="#0f1e45" />
     <meta name="robots" content="noindex" />
     <title>Mlflow</title>
-    <script>
-      // Apply the saved theme before first paint so dark mode does not flash light.
-      try {
-        var t = JSON.parse(localStorage.getItem('pycaret-ui-prefs') || '{}').state;
-        t = t && t.theme;
-        if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)) {
-          document.documentElement.classList.add('dark');
-        }
-      } catch (e) {}
-    </script>
+    <!-- Theme before first paint; a file, not inline, so the CSP needs no hash. -->
+    <script src="/theme-init.js"></script>
   </head>
   <body class="antialiased">
     <noscript>
