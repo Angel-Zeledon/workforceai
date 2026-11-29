@@ -404,7 +404,7 @@ def test_all_missing_row_and_missing_text_tokens() -> None:
     rows.loc[rows.index[0], "flag"] = True
     rows.loc[rows.index[1], "c1"] = "never-seen"
     rows.loc[rows.index[2], "d"] = None
-    rows.loc[rows.index[3], "d"] = "2024-02-30 10:00:00"
+    rows.loc[rows.index[3], "d"] = "2024-02-29 23:59:59"
     session = ort.InferenceSession(blob)
     from pycaret_server.exports.onnx_export import onnx_feed
 

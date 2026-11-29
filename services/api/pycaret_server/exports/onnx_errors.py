@@ -34,7 +34,7 @@ class OnnxNotSupportedError(Exception):
 def refuse_step(step: str, detail: str) -> OnnxNotSupportedError:
     """The pipeline has a step ONNX cannot reproduce exactly."""
     return OnnxNotSupportedError(
-        f"ONNX cannot represent the step {step!r} ({detail}). "
+        f"ONNX cannot represent the step {step!r}. "
         "Download the model as a Python file or use the API instead.",
         code="onnx_step_unsupported",
         step=step,
@@ -45,7 +45,7 @@ def refuse_step(step: str, detail: str) -> OnnxNotSupportedError:
 def refuse_model(model: str, detail: str) -> OnnxNotSupportedError:
     """The final estimator has no ONNX converter."""
     return OnnxNotSupportedError(
-        f"ONNX cannot represent the model {model!r} ({detail}). "
+        f"ONNX cannot represent the model {model!r}. "
         "Download the model as a Python file or use the API instead.",
         code="onnx_model_unsupported",
         model=model,

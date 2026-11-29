@@ -84,12 +84,6 @@ def _check_estimator(est: Any) -> None:
         return
     if type(est) not in sklearn_operator_name_map:
         raise refuse_model(_model_name(est), "no ONNX converter for this estimator")
-    members = getattr(est, "estimators_", None) or getattr(est, "estimators", None)
-    if members and root == "sklearn" and "Voting" in type(est).__name__ + "Stacking":
-        for m in members if isinstance(members, list) else []:
-            member = m[1] if isinstance(m, tuple) else m
-            if hasattr(member, "steps"):
-                raise refuse_model(_model_name(est), "members with their own preprocessing")
 
 
 def _resolve_inputs(ctx: ExportContext) -> list[tuple[str, str]]:
@@ -100,8 +94,18 @@ def _resolve_inputs(ctx: ExportContext) -> list[tuple[str, str]]:
     return sanitize_inputs(ctx.columns)
 
 
-def _compile(ctx: ExportContext) -> tuple[Any, Any, Any, Any]:
-    """Compile the preprocessing; returns ``(builder, features tensor, n features, estimator)``."""
+def _is_tree_based(est: Any) -> bool:
+    """Tree models compare float32 features (as scikit-learn does); others keep float64."""
+    module = type(est).__module__
+    return module.startswith(("sklearn.tree", "sklearn.ensemble"))
+
+
+def _compile(ctx: ExportContext, double: bool = False) -> tuple[Any, list[Any], Any]:
+    """Compile the preprocessing; returns ``(builder, feature columns, estimator)``.
+
+    The builder ends with a node producing ``pc_features`` (``[N, F]``, double
+    or float).
+    """
     from pycaret_server.exports.onnx_graph import Builder, Compiler
 
     task = (ctx.task or "").lower()
@@ -136,9 +140,16 @@ def _compile(ctx: ExportContext) -> tuple[Any, Any, Any, Any]:
 
     from onnx import helper as oh
 
-    features = "pc_features"
-    builder.nodes.append(oh.make_node("Cast", [matrix], [features], name="pc_features_cast", to=TP.FLOAT))
-    return builder, features, len(cols), est
+    builder.nodes.append(
+        oh.make_node(
+            "Cast",
+            [matrix],
+            ["pc_features"],
+            name="pc_features_cast",
+            to=TP.DOUBLE if double else TP.FLOAT,
+        )
+    )
+    return builder, cols, est
 
 
 def support(ctx: ExportContext) -> None:
@@ -168,16 +179,18 @@ def _label_array(labels: Any) -> Any:
     return np.asarray([str(v) for v in arr], dtype=object)
 
 
-def _convert_estimator(est: Any, n_features: int) -> Any:
+def _convert_estimator(est: Any, n_features: int, double: bool = False) -> Any:
     from skl2onnx import convert_sklearn, get_latest_tested_opset_version
-    from skl2onnx.common.data_types import FloatTensorType
+    from skl2onnx.common.data_types import DoubleTensorType, FloatTensorType
 
     options = {id(est): {"zipmap": False}} if hasattr(est, "predict_proba") else None
     target = max(int(get_latest_tested_opset_version()), 20)
     try:
         return convert_sklearn(
             est,
-            initial_types=[("pc_features", FloatTensorType([None, n_features]))],
+            initial_types=[
+                ("pc_features", (DoubleTensorType if double else FloatTensorType)([None, n_features]))
+            ],
             options=options,
             target_opset=target,
         )
@@ -220,8 +233,18 @@ def _build_model(ctx: ExportContext) -> bytes:
     from onnx import numpy_helper as onh
 
     pipeline, labels = _plain(ctx.pipeline)
-    builder, features, n_features, est = _compile(ctx)
-    est_model = _convert_estimator(est, n_features)
+    tree = _is_tree_based(_final_estimator(pipeline))
+    est_model = None
+    # Non-tree models run in float64 like scikit-learn when their converter allows it.
+    for double in (False,) if tree else (True, False):
+        builder, cols, est = _compile(ctx, double)
+        try:
+            est_model = _convert_estimator(est, len(cols), double)
+            break
+        except OnnxNotSupportedError:
+            if not double:
+                raise
+    assert est_model is not None
     g = est_model.graph
     taken = _all_names(g)
 

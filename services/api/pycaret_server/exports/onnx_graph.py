@@ -578,8 +578,7 @@ class Compiler:
                 idx = b.lookup(c.t, keys, len(keys))
                 t = b.take(idx, [*pos, unknown])
                 blank = b.flag(c.t, [""])
-                miss_value = missing if nan_pos is None else float(nan_pos)
-                t = b.where(blank, b.f(miss_value), t)
+                t = b.where(blank, b.f(missing), t)
             else:
                 vals = [float(v) for v in cats if not _is_nan(v)]
                 pos = [float(j) for j, v in enumerate(cats) if not _is_nan(v)]
@@ -587,8 +586,7 @@ class Compiler:
                 code = b.op("MatMul", [match, b.const(np.array(pos, dtype=np.float64).reshape(-1, 1))])
                 hit = b.op("MatMul", [match, b.const(np.ones((len(vals), 1), dtype=np.float64))])
                 t = b.where(b.op("Greater", [hit, b.f(0.5)]), code, b.f(unknown))
-                nan_value = missing if nan_pos is None else float(nan_pos)
-                t = b.where(b.isnan(c.t), b.f(nan_value), t)
+                t = b.where(b.isnan(c.t), b.f(missing), t)
             out.append(Col(c.name, t, "num"))
         return out
 
@@ -640,6 +638,7 @@ class Compiler:
                 shifted = b.op("Div", [c.t, b.f(float(2**bit))])
                 v = b.op("Mod", [b.op("Floor", [shifted]), b.f(2.0)], fmod=1)
                 v = b.where(b.op("Less", [c.t, b.f(0.0)]), b.f(1.0), v)  # unknown -> all bits set
+                v = b.where(b.isnan(c.t), b.f(0.0), v)  # a missing value casts to int min: no bit set
                 out.append(Col(f"{c.name}_bit{bit}", v, "num"))
         return out
 
@@ -789,7 +788,10 @@ class Compiler:
         for c in cols:
             rad = b.op("Div", [b.op("Mul", [c.t, b.f(2 * math.pi)]), b.f(float(trans.period))])
             out.append(Col(f"{c.name}_sin", b.op("Sin", [rad]), "num"))
-            out.append(Col(f"{c.name}_cos", b.op("Cos", [rad]), "num"))
+            # Cos has no float64 kernel in onnxruntime: cos(x) = sin(x + pi/2).
+            out.append(
+                Col(f"{c.name}_cos", b.op("Sin", [b.op("Add", [rad, b.f(math.pi / 2)])]), "num")
+            )
         return out
 
     # --- dates --------------------------------------------------------------------------
