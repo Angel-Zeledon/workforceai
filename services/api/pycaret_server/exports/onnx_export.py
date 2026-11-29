@@ -198,7 +198,9 @@ def _convert_estimator(est: Any, n_features: int, double: bool = False) -> Any:
             target_opset=target,
         )
     except Exception as exc:  # noqa: BLE001 - best effort; report, never crash
-        raise refuse_model(_model_name(est), "the converter rejected it") from exc
+        raise refuse_model(
+            _model_name(est), f"the converter rejected it: {type(exc).__name__}: {exc}"[:300]
+        ) from exc
 
 
 def _all_names(graph: Any) -> set[str]:

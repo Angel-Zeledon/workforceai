@@ -575,7 +575,11 @@ class Compiler:
         missing = math.nan if missing is None else float(missing)
         out: list[Col] = []
         for c, cats in zip(cols, trans.categories_, strict=True):
-            nan_pos = next((j for j, v in enumerate(cats) if v is None), None)
+            # NaN as a category gets ``encoded_missing_value``; None is an ordinary category;
+            # with neither a missing value is unknown to the encoder.
+            none_pos = next((j for j, v in enumerate(cats) if v is None), None)
+            has_nan = any(isinstance(v, float | np.floating) and math.isnan(float(v)) for v in cats)
+            blank_value = float(none_pos) if none_pos is not None else (missing if has_nan else unknown)
             if c.kind == "str":
                 keys = self._cat_keys(cats, who)
                 if "" in keys:
@@ -584,7 +588,7 @@ class Compiler:
                 idx = b.lookup(c.t, keys, len(keys))
                 t = b.take(idx, [*pos, unknown])
                 blank = b.flag(c.t, [""])
-                t = b.where(blank, b.f(missing if nan_pos is None else float(nan_pos)), t)
+                t = b.where(blank, b.f(blank_value), t)
             else:
                 vals = [float(v) for v in cats if not _is_nan(v)]
                 pos = [float(j) for j, v in enumerate(cats) if not _is_nan(v)]
@@ -594,8 +598,7 @@ class Compiler:
                 )
                 hit = b.op("MatMul", [match, b.const(np.ones((len(vals), 1), dtype=np.float64))])
                 t = b.where(b.op("Greater", [hit, b.f(0.5)]), code, b.f(unknown))
-                t = b.where(b.isnan(c.t), b.f(missing), t)
-                del nan_pos
+                t = b.where(b.isnan(c.t), b.f(blank_value), t)
             out.append(Col(c.name, t, "num"))
         return out
 
