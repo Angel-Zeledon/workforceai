@@ -9,13 +9,14 @@
 
 import { HelpTip } from '@/components/ui/HelpTip';
 import { useEffect, useId, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { deploymentsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { parseApiError } from '@/api/errors';
 import { SLUG_RE, nextFreeSlug, normalizeSlugInput, slugProblem } from '@/components/deploy/slug.helpers';
+import { modelSummary } from '@/components/deploy/modelIdentity';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { useRunLinks } from '@/nav/runLinks';
 import { Dialog } from './Dialog';
@@ -50,25 +51,42 @@ export function DeployFromPipelineDialog({
     'workspace',
   );
 
-  // Seed a sensible default slug from the pipeline name on open.
+  // The server proposes a free slug that names the model (name, algorithm,
+  // recipe), so two recipes of one algorithm never start with the same one.
+  const suggestion = useQuery({
+    queryKey: ['pipelines', pipelineId, 'deploy-suggestion'],
+    queryFn: () => deploymentsApi.suggestion(pipelineId),
+    enabled: open,
+    staleTime: 0,
+    retry: false,
+  });
+  const suggested = suggestion.data?.endpoint_slug;
+  const [touched, setTouched] = useState(false);
+
+  // Until the suggestion arrives, the pipeline name is a usable default.
   useEffect(() => {
-    if (open && pipelineName && !slug) {
+    if (!open) {
+      setSlug('');
+      setTouched(false);
+      setAuthMode('workspace');
+      return;
+    }
+    if (pipelineName && !slug) {
       const seeded = pipelineName
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '')
         .slice(0, 60);
-      if (SLUG_RE.test(seeded)) {
-        setSlug(seeded);
-      }
-    }
-    if (!open) {
-      setSlug('');
-      setAuthMode('workspace');
+      if (SLUG_RE.test(seeded)) setSlug(seeded);
     }
     // intentionally only on open transition
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // The suggestion replaces that default, never something the user typed.
+  useEffect(() => {
+    if (open && !touched && suggested && SLUG_RE.test(suggested)) setSlug(suggested);
+  }, [open, touched, suggested]);
 
   const slugValid = SLUG_RE.test(slug);
   const problem = slugProblem(slug);
@@ -103,6 +121,11 @@ export function DeployFromPipelineDialog({
           if (slugValid) deploy.mutate();
         }}
       >
+        {suggestion.data?.model && (
+          <p className="text-[12px] text-ink-600 dark:text-ink-300" data-testid="deploy-model">
+            {t('model.suggested', { summary: modelSummary(t, suggestion.data.model) })}
+          </p>
+        )}
         <div>
           <div className="mb-1 flex items-center gap-1">
 <label htmlFor={slugId} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">{t('fromPipeline.slugLabel')}</label>
@@ -113,9 +136,10 @@ export function DeployFromPipelineDialog({
             aria-describedby={slugHintId}
             className="input"
             value={slug}
-            onChange={(e) =>
-              setSlug(normalizeSlugInput(e.target.value))
-            }
+            onChange={(e) => {
+              setTouched(true);
+              setSlug(normalizeSlugInput(e.target.value));
+            }}
             placeholder={t('fromPipeline.slugPlaceholder')}
             required
           />

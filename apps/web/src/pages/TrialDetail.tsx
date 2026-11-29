@@ -292,6 +292,18 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
   const [promoteName, setPromoteName] = useState('');
   const promoteId = useId();
   const [promoteDesc, setPromoteDesc] = useState('');
+  // The server proposes a name with the algorithm and recipe in it, free of clashes.
+  const promoteSuggestion = useQuery({
+    queryKey: ['runs', runId, 'trials', trialId, 'promote-suggestion'],
+    queryFn: () => runsApi.promoteSuggestion(runId, trialId),
+    enabled: promoteOpen,
+    staleTime: 0,
+    retry: false,
+  });
+  const suggestedName = promoteSuggestion.data?.name;
+  useEffect(() => {
+    if (promoteOpen && suggestedName) setPromoteName((cur) => cur || suggestedName);
+  }, [promoteOpen, suggestedName]);
   const promote = useMutation({
     mutationFn: () =>
       runsApi.trialPromote(runId, trialId, {

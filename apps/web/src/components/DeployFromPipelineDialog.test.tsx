@@ -7,9 +7,13 @@ import { AxiosError, type AxiosResponse } from 'axios';
 import { DeployFromPipelineDialog } from './DeployFromPipelineDialog';
 
 const createMock = vi.fn();
+const suggestionMock = vi.fn();
 
 vi.mock('@/api/endpoints', () => ({
-  deploymentsApi: { create: (id: string, body: unknown) => createMock(id, body) },
+  deploymentsApi: {
+    create: (id: string, body: unknown) => createMock(id, body),
+    suggestion: (id: string) => suggestionMock(id),
+  },
 }));
 vi.mock('@/hooks/useWorkspaceAccess', () => ({
   useWorkspaceAccess: () => ({ isAdmin: false, canWrite: true }),
@@ -34,7 +38,10 @@ function open() {
   );
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  suggestionMock.mockRejectedValue(new Error('none'));
+});
 
 describe('<DeployFromPipelineDialog>', () => {
   it('says why a typed name cannot be used, and keeps Deploy disabled', async () => {
@@ -62,5 +69,25 @@ describe('<DeployFromPipelineDialog>', () => {
     await userEvent.click(screen.getByRole('button', { name: /use "iris-2" instead/i }));
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('iris-2');
     await waitFor(() => expect(screen.queryByText(/already used/i)).not.toBeInTheDocument());
+  });
+
+  it('proposes a slug that names the algorithm and recipe, and shows what it serves', async () => {
+    suggestionMock.mockResolvedValue({
+      endpoint_slug: 'iris-lr-auto',
+      model: {
+        name: 'iris-lr-auto',
+        version: 1,
+        algorithm: { id: 'lr', name: 'Logistic Regression' },
+        recipe: { mode: 'auto', variant_id: null, name: 'Auto' },
+        trial_id: 't1',
+        run_id: 'r1',
+      },
+    });
+    open();
+    await waitFor(() =>
+      expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('iris-lr-auto'),
+    );
+    expect(screen.getByTestId('deploy-model')).toHaveTextContent('Logistic Regression');
+    expect(screen.getByTestId('deploy-model')).toHaveTextContent('Auto');
   });
 });

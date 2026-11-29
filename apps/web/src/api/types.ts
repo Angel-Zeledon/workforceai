@@ -919,7 +919,25 @@ export interface Pipeline {
   registered_model_version_id: string | null;
 }
 
+/** Which model answers behind a route (ids and display names only). */
+export interface ModelIdentity {
+  name: string | null;
+  version: number | null;
+  algorithm: { id: string; name: string } | null;
+  recipe: { mode: 'base' | 'auto' | 'custom' | string; variant_id: string | null; name: string };
+  trial_id: string | null;
+  run_id: string | null;
+}
+
+/** Name and slug a promote or deploy dialog proposes (already free of clashes). */
+export interface DeploySuggestion {
+  endpoint_slug?: string;
+  name?: string;
+  model: ModelIdentity | null;
+}
+
 export interface Deployment {
+  model?: ModelIdentity | null;
   id: string;
   workspace_id: string;
   // pipeline_id is the legacy artifact pointer (still used by the predict
@@ -944,6 +962,7 @@ export interface Deployment {
 
 /** `GET /deployments/{id}/endpoint`: everything to call a deployment from outside the app. */
 export interface DeploymentEndpoint {
+  model?: ModelIdentity | null;
   deployment_id: string;
   endpoint_slug: string;
   status: string;

@@ -769,8 +769,7 @@ def notebook_data_sample(
         try:
             raw = read_upload_bytes(ds.config or {}, workspace_id=ds.workspace_id, db=db)
             if len(raw) <= limit:
-                rows = max(0, raw.count(b"
-") - 1)
+                rows = max(0, raw.count(b"\n") - 1)
                 return Response(
                     raw,
                     media_type="text/csv; charset=utf-8",
