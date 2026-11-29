@@ -165,6 +165,10 @@ TAGS: list[dict[str, str]] = [
     {"name": "audit-logs", "description": "Audit trail of changes."},
     {"name": "Public", "description": "Unauthenticated endpoints used by the marketing site."},
     {
+        "name": "Sharing",
+        "description": "Public read-only links to a run's results: create, list, turn off.",
+    },
+    {
         "name": "Academy",
         "description": "Learner accounts, course progress, exams and certificates for learning.mlflow.es (separate from app users).",
     },
