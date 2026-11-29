@@ -825,11 +825,14 @@ func (o *Orchestrator) chatSpeak(ctx context.Context, t *chatTurn, agent domain.
 		if ctx.Err() != nil {
 			return ChatReplyResponse{}, speakStop
 		}
-		o.NoteProviderNoBalance(ctx, agent.ID, err) // "out of balance" banner instead of a silent canned reply
-		o.log.Warn("chat reply failed, using canned reply", "agent", agent.ID, "err", err)
+		stopped := o.NoteProviderNoBalance(ctx, agent.ID, err) // the balance or key banner instead of a silent canned reply
+		f, phrase := o.describe(ctx, "chat.reply", err)
 		o.rec.Audit(ctx, domain.AuditLog{Actor: agent.ID, Action: "chat.reply_fallback", Entity: "conversation", EntityID: t.conv,
-			Details: map[string]any{"turn_id": t.id, "code": Classify(err).Code, "ref": Classify(err).Ref}})
+			Details: map[string]any{"turn_id": t.id, "code": f.Code, "ref": f.Ref}})
 		text := fallbackReply(t.loc, req, agent)
+		if stopped {
+			text = phrase // a key, balance or model that stopped working is said, not hidden behind a canned answer
+		}
 		if text == "" {
 			return ChatReplyResponse{}, speakSkipped
 		}

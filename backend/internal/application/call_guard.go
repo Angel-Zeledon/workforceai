@@ -156,11 +156,25 @@ const providerNoBalanceMsg = "tu proveedor de IA se quedó sin saldo: recarga la
 // NoteProviderNoBalance tells the UI (event provider.no_balance: the "out of balance" banner) when err is the
 // runtime typed provider_no_balance answer, for calls that belong to no task (chat, project planner), where
 // the failure would otherwise look like a generic error. It reports whether err was that error.
+//
+// It also covers the other failures a retry cannot fix (a key that stopped working, a model that does not exist, a policy
+// that allows no provider): the key banner, so a chat turn, a debate or a plan never fails in silence.
 func (o *Orchestrator) NoteProviderNoBalance(ctx context.Context, agentID string, err error) bool {
-	if !errors.Is(err, ErrProviderNoBalance) {
+	if err == nil {
 		return false
 	}
-	o.rec.Emit(ctx, Action{Type: EvProviderNoBalance, AgentID: agentID, Entity: "org", EntityID: o.org(ctx),
-		Payload: map[string]any{"reason": "provider_no_balance"}, Text: providerNoBalanceMsg})
+	f := Classify(err)
+	payload := map[string]any{"reason": f.Code, "code": f.Code, "key_source": f.KeySource, "ref": f.Ref}
+	switch {
+	case errors.Is(err, ErrProviderNoBalance) || f.Code == FailNoBalance:
+		payload["reason"] = "provider_no_balance"
+		o.rec.Emit(ctx, Action{Type: EvProviderNoBalance, AgentID: agentID, Entity: "org", EntityID: o.org(ctx), Payload: payload,
+			Text: FailureReason(err, o.loadStyle(ctx).Locale)})
+	case f.Code == FailAuth || f.Code == FailModelNotFound || f.Code == FailNoAllowed:
+		o.rec.Emit(ctx, Action{Type: EvProviderAuthFailed, AgentID: agentID, Entity: "org", EntityID: o.org(ctx), Payload: payload,
+			Text: FailureReason(err, o.loadStyle(ctx).Locale)})
+	default:
+		return false
+	}
 	return true
 }
