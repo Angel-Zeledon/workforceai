@@ -35,6 +35,16 @@ def manifest() -> list[dict[str, Any]]:
     return json.loads(MANIFEST_PATH.read_text(encoding="utf8"))["datasets"]
 
 
+#: Gallery task -> task of a pipeline built from it (text classification is a
+#: classification whose feature is a text column).
+_PIPELINE_TASK = {"text": "classification"}
+
+
+def pipeline_task(entry: dict[str, Any]) -> str:
+    """The pipeline task to suggest for a gallery entry."""
+    return _PIPELINE_TASK.get(entry["task"], entry["task"])
+
+
 def get_entry(sample_id: str) -> dict[str, Any] | None:
     return next((e for e in manifest() if e["id"] == sample_id), None)
 

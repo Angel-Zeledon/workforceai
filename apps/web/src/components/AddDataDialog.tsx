@@ -7,7 +7,6 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, FileSpreadsheet, Plug, UploadCloud, XCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
 import { connectionsApi, dataSourcesApi, secretsApi } from '@/api/endpoints';
 import type { ConnectionPreview } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -26,11 +25,13 @@ import {
 } from './connectionForm.helpers';
 import {
   ACCEPTED_EXTENSIONS,
-  MAX_NAME_LENGTH,
   formatForFile,
+  nameProblemFor,
   sizeError,
   uploadErrorMessage,
 } from './addData.helpers';
+import { SamplesPanel, SyntheticPanel, UrlPanel } from './AddDataImport';
+import type { DataSource } from '@/api/types';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { planLimitFromError } from '@/api/planLimit';
 import { formatInteger, formatPercent } from '@/i18n/format';
@@ -46,7 +47,8 @@ const ROUTES = {
 
 // -------------------------------------------------------------------- dialog
 
-type Tab = 'file' | 'database';
+export type AddDataTab = 'file' | 'url' | 'samples' | 'synthetic' | 'database';
+type Tab = AddDataTab;
 
 export interface AddDataDialogProps {
   workspaceId: string;
@@ -54,7 +56,10 @@ export interface AddDataDialogProps {
   onClose: () => void;
   initialTab?: Tab;
   /** Called with the new data source's name once it is registered. */
-  onAdded?: (name: string) => void;
+  onAdded?: (name: string, created?: DataSource) => void;
+  /** With a project, a sample can also create a pipeline (task and target filled in). */
+  projectId?: string;
+  onPipelineCreated?: (specId: string) => void;
 }
 
 export function AddDataDialog({
@@ -63,6 +68,8 @@ export function AddDataDialog({
   onClose,
   initialTab = 'file',
   onAdded,
+  projectId,
+  onPipelineCreated,
 }: AddDataDialogProps) {
   const { t } = useTranslation('data');
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -70,6 +77,11 @@ export function AddDataDialog({
   useEffect(() => {
     if (open) setTab(initialTab);
   }, [open, initialTab]);
+
+  const done = (name: string, created?: DataSource) => {
+    onAdded?.(name, created);
+    onClose();
+  };
 
   return (
     <Dialog
@@ -82,31 +94,39 @@ export function AddDataDialog({
       <div className="space-y-5">
         <SegmentedControl<Tab>
           aria-label={t('addData.originAria')}
+          className="max-w-full overflow-x-auto"
+          buttonClassName="shrink-0"
           value={tab}
           onChange={setTab}
           options={[
             { value: 'file', label: t('addData.tabFile') },
+            { value: 'url', label: t('addData.tabUrl') },
+            { value: 'samples', label: t('addData.tabSamples') },
+            { value: 'synthetic', label: t('addData.tabSynthetic') },
             { value: 'database', label: t('addData.tabDatabase') },
           ]}
         />
-        {tab === 'file' ? (
-          <UploadPanel
+        {tab === 'file' && (
+          <UploadPanel workspaceId={workspaceId} onDone={(n) => done(n)} onCancel={onClose} />
+        )}
+        {tab === 'url' && <UrlPanel workspaceId={workspaceId} onDone={done} onCancel={onClose} />}
+        {tab === 'samples' && (
+          <SamplesPanel
             workspaceId={workspaceId}
-            onDone={(n) => {
-              onAdded?.(n);
+            projectId={projectId}
+            onDone={done}
+            onPipelineCreated={(id) => {
+              onPipelineCreated?.(id);
               onClose();
             }}
             onCancel={onClose}
           />
-        ) : (
-          <DatabasePanel
-            workspaceId={workspaceId}
-            onDone={(n) => {
-              onAdded?.(n);
-              onClose();
-            }}
-            onCancel={onClose}
-          />
+        )}
+        {tab === 'synthetic' && (
+          <SyntheticPanel workspaceId={workspaceId} onDone={done} onCancel={onClose} />
+        )}
+        {tab === 'database' && (
+          <DatabasePanel workspaceId={workspaceId} onDone={(n) => done(n)} onCancel={onClose} />
         )}
       </div>
     </Dialog>
@@ -758,19 +778,6 @@ function DatabasePanel({
       </div>
     </div>
   );
-}
-
-/** Why `name` cannot be used for a new data source, or null when it can. */
-function nameProblemFor(
-  name: string,
-  existing: ReadonlyArray<{ name: string }> | undefined,
-  t: TFunction<'data'>,
-): string | null {
-  if (name.length > MAX_NAME_LENGTH) {
-    return t('addData.nameTooLong', { max: formatInteger(MAX_NAME_LENGTH) });
-  }
-  if (existing?.some((d) => d.name === name)) return t('addData.nameTaken', { name });
-  return null;
 }
 
 function PreviewTable({ preview }: { preview: ConnectionPreview }) {

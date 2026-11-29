@@ -51,3 +51,16 @@ export function uploadErrorMessage(
   }
   return message;
 }
+
+/** Why `name` cannot be used for a new data source, or null when it can. */
+export function nameProblemFor(
+  name: string,
+  existing: ReadonlyArray<{ name: string }> | undefined,
+  t: TFunction<'data'>,
+): string | null {
+  if (name.length > MAX_NAME_LENGTH) {
+    return t('addData.nameTooLong', { max: formatInteger(MAX_NAME_LENGTH) });
+  }
+  if (existing?.some((d) => d.name === name)) return t('addData.nameTaken', { name });
+  return null;
+}

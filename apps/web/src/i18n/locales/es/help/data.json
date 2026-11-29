@@ -90,5 +90,14 @@
   "lineage": {
     "title": "Linaje",
     "body": "Un mapa de dónde viene cada cosa: qué fuente de datos alimentó qué experimento y qué modelo salió de él. Úsalo para ver qué se vería afectado antes de cambiar o borrar algo."
+  },
+  "urlImport": {
+    "title": "Importar desde un enlace",
+    "body": "El servidor descarga el archivo desde una dirección web pública. Solo sirven enlaces http y https a archivos públicos: se rechazan las direcciones de redes privadas, la descarga tiene límite de tamaño y de tiempo, y no se envía nada de tu sesión.",
+    "example": "Ejemplo: un archivo sin formato de GitHub o una hoja de Google publicada en la web"
+  },
+  "syntheticCopy": {
+    "title": "Copia sintética",
+    "body": "Filas inventadas con las mismas columnas, tipos, rangos y relaciones que tus datos, para compartir o probar sin exponer las filas reales. Los ids, correos, nombres y textos libres pasan a ser valores falsos. No es una garantía formal de privacidad."
   }
 }

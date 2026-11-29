@@ -90,5 +90,14 @@
   "lineage": {
     "title": "Lineage",
     "body": "A map of where things came from: which data source fed which experiment, and which model came out of it. Use it to see what would be affected before you change or delete something."
+  },
+  "urlImport": {
+    "title": "Import from a link",
+    "body": "The server downloads the file from a public web address. Only http and https links to public files work: addresses inside private networks are refused, the download is limited in size and time, and nothing you are signed in with is sent along.",
+    "example": "Example: a raw GitHub file or a Google Sheet published to the web"
+  },
+  "syntheticCopy": {
+    "title": "Synthetic copy",
+    "body": "Made-up rows with the same columns, types, ranges and relationships as your data, so you can share or test without exposing the real rows. Ids, emails, names and free text become fake values. It is not a formal privacy guarantee."
   }
 }

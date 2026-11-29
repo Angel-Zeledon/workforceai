@@ -1979,6 +1979,66 @@ export const sampleDatasetsApi = {
       .then((r) => r.data),
 };
 
+// ─────────────────────────── data without a file: URL, gallery, synthetic copy
+
+export type GalleryTask =
+  | 'classification'
+  | 'regression'
+  | 'time_series'
+  | 'anomaly'
+  | 'clustering'
+  | 'text';
+
+export interface GalleryDataset {
+  id: string;
+  task: GalleryTask;
+  target: string | null;
+  title: { en: string; es: string };
+  description: { en: string; es: string };
+  rows: number;
+  columns: number;
+  origin: string;
+  source: string;
+  licence: string;
+}
+
+/** A data source created from the gallery, with what a pipeline over it should use. */
+export interface GalleryCreated extends DataSource {
+  suggested_task: TaskType;
+  suggested_target: string | null;
+}
+
+export const dataImportApi = {
+  /** Download a public CSV / TSV / JSON / Excel / Parquet link into a new data source. */
+  fromUrl: (
+    workspace_id: string,
+    body: { url: string; name?: string; description?: string; sheet_name?: string },
+    signal?: AbortSignal,
+  ) =>
+    api
+      // The server fetches the file; allow for its own 60 s download limit.
+      .post<DataSource>(`/workspaces/${workspace_id}/data-sources/from-url`, body, {
+        signal,
+        timeout: 90_000,
+      })
+      .then((r) => r.data),
+  gallery: () =>
+    api.get<{ datasets: GalleryDataset[] }>('/dataset-gallery').then((r) => r.data.datasets),
+  fromGallery: (workspace_id: string, sample_id: string, name?: string) =>
+    api
+      .post<GalleryCreated>(`/workspaces/${workspace_id}/data-sources/from-gallery`, {
+        sample_id,
+        name: name || undefined,
+      })
+      .then((r) => r.data),
+  /** A synthetic (made-up) copy of an uploaded data source. */
+  synthetic: (
+    data_source_id: string,
+    body: { rows?: number; name?: string; seed?: number },
+  ) =>
+    api.post<DataSource>(`/data-sources/${data_source_id}/synthetic`, body).then((r) => r.data),
+};
+
 export interface OnboardingProgress {
   datasets: number;
   pipelines: number;

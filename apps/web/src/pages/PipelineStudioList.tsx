@@ -32,7 +32,9 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Select } from '@/components/ui/Select';
 import { Copy, LayoutTemplate, Plus, Trash2, Workflow } from 'lucide-react';
 import { Dialog } from '@/components/Dialog';
+import { AddDataDialog } from '@/components/AddDataDialog';
 import type { PipelineSpecRead, TaskType } from '@/api/types';
+import type { GalleryCreated } from '@/api/endpoints';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -243,6 +245,7 @@ function CreatePipelineDialog({
   const [task, setTask] = useState<TaskType>('classification');
   const [dataSourceId, setDataSourceId] = useState('');
   const [target, setTarget] = useState('');
+  const [addDataOpen, setAddDataOpen] = useState(false);
 
   const dataSources = useQuery({
     queryKey: ['data-sources', wsId],
@@ -311,6 +314,7 @@ function CreatePipelineDialog({
     !create.isPending;
 
   return (
+    <>
     <Dialog
       open={open}
       onClose={onClose}
@@ -368,9 +372,13 @@ function CreatePipelineDialog({
           {csvs.length === 0 ? (
             <p className="text-xs text-ink-500 dark:text-ink-400">
               {t('list.noCsvSources')}{' '}
-              <Link className="font-medium text-accent-600 hover:underline dark:text-accent-400" to={`/workspaces/${wsId}`}>
+              <button
+                type="button"
+                className="font-medium text-accent-600 hover:underline dark:text-accent-400"
+                onClick={() => setAddDataOpen(true)}
+              >
                 {t('list.uploadCsv')}
-              </Link>
+              </button>
             </p>
           ) : (
             <Select
@@ -431,5 +439,21 @@ function CreatePipelineDialog({
         )}
       </div>
     </Dialog>
+    <AddDataDialog
+      workspaceId={wsId}
+      open={addDataOpen}
+      initialTab="samples"
+      onClose={() => setAddDataOpen(false)}
+      onAdded={(_name, created) => {
+        if (!created) return;
+        setDataSourceId(created.id);
+        const suggestion = created as Partial<GalleryCreated>;
+        if (suggestion.suggested_task) {
+          setTask(suggestion.suggested_task);
+          setTarget(suggestion.suggested_target ?? '');
+        }
+      }}
+    />
+    </>
   );
 }

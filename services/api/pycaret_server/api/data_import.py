@@ -263,13 +263,13 @@ async def create_from_gallery(
                 "source": "gallery",
                 "gallery_id": entry["id"],
                 "licence": entry["licence"],
-                "suggested_task": entry["task"],
+                "suggested_task": samples.pipeline_task(entry),
                 "suggested_target": entry["target"],
             },
         )
     return {
         **created,
-        "suggested_task": entry["task"],
+        "suggested_task": samples.pipeline_task(entry),
         "suggested_target": entry["target"],
     }
 

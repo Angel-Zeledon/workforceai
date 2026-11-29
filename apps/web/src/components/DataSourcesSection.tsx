@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { BarChart3, Database, History, Plus, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { dataSourcesApi } from '@/api/endpoints';
@@ -18,10 +18,11 @@ import { WithHelp } from '@/components/ui/HelpTip';
 import { Card } from './ui/Card';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { AddDataDialog } from './AddDataDialog';
+import type { AddDataTab } from './AddDataDialog';
+import { SourceOriginBadge } from './AddDataImport';
 import { useKindLabel } from './connectionForm.helpers';
 import { AnalyzeDatasetModal } from './AnalyzeDatasetModal';
 import { DatasetExploreModal } from './DatasetExploreModal';
-import { SampleDatasetsBrowserModal } from './SampleDatasetsBrowserModal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
@@ -38,6 +39,8 @@ const ROW_ACTION =
 export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
   // Inside a project: its datasets keep the project (and its flow bar).
   const projectQuery = useProjectQuery();
+  const projectId = new URLSearchParams(useLocation().search).get('project') ?? undefined;
+  const nav = useNavigate();
   const qc = useQueryClient();
   const { t } = useTranslation('data');
   const kindLabel = useKindLabel();
@@ -57,6 +60,11 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
   });
 
   const [addOpen, setAddOpen] = useState(false);
+  const [addTab, setAddTab] = useState<AddDataTab>('file');
+  const openAdd = (tab: AddDataTab = 'file') => {
+    setAddTab(tab);
+    setAddOpen(true);
+  };
   const [addedName, setAddedName] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
   const usage = useQuery({
@@ -69,7 +77,6 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
     remove.reset();
     setDeleting(null);
   };
-  const [sampleBrowserOpen, setSampleBrowserOpen] = useState(false);
   const [analyzing, setAnalyzing] = useState<{ id: string; name: string } | null>(
     null,
   );
@@ -96,14 +103,14 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
           {canWrite && (
             <Button
               icon={Sparkles}
-              onClick={() => setSampleBrowserOpen(true)}
+              onClick={() => openAdd('samples')}
               title={t('sources.browseSamplesHint')}
             >
               {t('sources.browseSamples')}
             </Button>
           )}
           {canWrite && csvs.length > 0 && (
-            <Button variant="primary" icon={Plus} onClick={() => setAddOpen(true)}>
+            <Button variant="primary" icon={Plus} onClick={() => openAdd()}>
               {t('sources.addData')}
             </Button>
           )}
@@ -134,10 +141,26 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
         <EmptyState
           icon={Database}
           title={t('sources.emptyTitle')}
-          description={t('sources.emptyBody')}
+          description={
+            <>
+              {t('sources.emptyBody')}
+              {canWrite && (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    className="font-medium text-accent-600 hover:underline dark:text-accent-400"
+                    onClick={() => openAdd('samples')}
+                  >
+                    {t('sources.emptyTrySample')}
+                  </button>
+                </>
+              )}
+            </>
+          }
           nextStep={{ label: t('sources.emptyNextStep'), to: `/workspaces/${workspaceId}` }}
           action={
-            canWrite ? { label: t('sources.addData'), onClick: () => setAddOpen(true) } : undefined
+            canWrite ? { label: t('sources.addData'), onClick: () => openAdd() } : undefined
           }
         />
       )}
@@ -168,6 +191,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-ink-900 dark:text-ink-50 truncate">
                       {d.name}
+                      <SourceOriginBadge config={d.config} />
                     </p>
                     <p className="text-xs text-ink-500 mt-0.5">
                       {cfg.rows != null && (
@@ -238,6 +262,11 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
         open={addOpen}
         onClose={() => setAddOpen(false)}
         onAdded={setAddedName}
+        initialTab={addTab}
+        projectId={projectId}
+        onPipelineCreated={(specId) =>
+          nav(`/workspaces/${workspaceId}/projects/${projectId}/pipeline-studio/${specId}`)
+        }
       />
 
       <Dialog
@@ -315,11 +344,6 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
         />
       )}
 
-      <SampleDatasetsBrowserModal
-        workspaceId={workspaceId}
-        open={sampleBrowserOpen}
-        onClose={() => setSampleBrowserOpen(false)}
-      />
     </section>
   );
 }
