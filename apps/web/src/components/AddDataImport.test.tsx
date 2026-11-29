@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { AddDataDialog } from './AddDataDialog';
 import type { AddDataTab } from './AddDataDialog';
-import { SourceOriginBadge, freeName, syntheticName } from './AddDataImport';
+import { SourceOriginBadge } from './AddDataImport';
+import { freeName, syntheticName } from './addData.helpers';
 
 const m = vi.hoisted(() => ({
   fromUrl: vi.fn(),
@@ -307,6 +308,7 @@ describe('Synthetic copy', () => {
     const { onAdded } = renderDialog('synthetic');
     const user = userEvent.setup();
     const select = await screen.findByLabelText(/Dataset to copy/);
+    await screen.findByRole('option', { name: 'orders' });
     // Only uploaded files can be copied: the database source is not offered.
     expect(within(select).queryByText('warehouse')).not.toBeInTheDocument();
     await user.selectOptions(select, 'a');
@@ -322,7 +324,9 @@ describe('Synthetic copy', () => {
     m.dsList.mockResolvedValue(sources);
     renderDialog('synthetic');
     const user = userEvent.setup();
-    await user.selectOptions(await screen.findByLabelText(/Dataset to copy/), 'a');
+    const pick = await screen.findByLabelText(/Dataset to copy/);
+    await screen.findByRole('option', { name: 'orders' });
+    await user.selectOptions(pick, 'a');
     expect(screen.getByPlaceholderText('orders (synthetic)')).toBeInTheDocument();
     expect(screen.getByRole('note')).toHaveTextContent(/not a formal privacy guarantee/);
   });
@@ -332,6 +336,7 @@ describe('Synthetic copy', () => {
     renderDialog('synthetic');
     const user = userEvent.setup();
     const select = await screen.findByLabelText(/Dataset to copy/);
+    await screen.findByRole('option', { name: 'orders' });
     await user.selectOptions(select, 'a');
     await user.clear(screen.getByLabelText('Rows to generate'));
     await user.type(screen.getByLabelText('Rows to generate'), '5');
@@ -348,7 +353,9 @@ describe('Synthetic copy', () => {
     );
     renderDialog('synthetic');
     const user = userEvent.setup();
-    await user.selectOptions(await screen.findByLabelText(/Dataset to copy/), 'a');
+    const pick = await screen.findByLabelText(/Dataset to copy/);
+    await screen.findByRole('option', { name: 'orders' });
+    await user.selectOptions(pick, 'a');
     await user.click(screen.getByRole('button', { name: 'Create synthetic copy' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });

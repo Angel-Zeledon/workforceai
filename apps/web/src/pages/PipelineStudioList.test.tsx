@@ -424,8 +424,8 @@ describe('<PipelineStudioList>', () => {
     await user.click(await screen.findByRole('button', { name: /^new$/i }));
     await user.click(screen.getByRole('menuitem', { name: /^new pipeline$/i }));
     const dialog = await screen.findByRole('dialog');
-    // No data source in the workspace: the way out is a link, not a dead end.
-    expect(within(dialog).getByRole('link', { name: /upload a csv/i })).toHaveAttribute('href', '/workspaces/ws-1');
+    // No data source in the workspace: the way out opens "Add data", not a dead end.
+    expect(within(dialog).getByRole('button', { name: /^add data$/i })).toBeInTheDocument();
     expect(within(dialog).getByTestId('create-missing')).toHaveTextContent(/give it a name/i);
     expect(within(dialog).getByLabelText(/^name$/i)).toHaveAttribute('maxlength', '100');
     await user.hover(within(dialog).getByRole('button', { name: /about task/i }));

@@ -22,11 +22,15 @@ import { Button } from './ui/Button';
 import { Checkbox } from './ui/Checkbox';
 import { Select } from './ui/Select';
 import { SegmentedControl } from './ui/SegmentedControl';
-import { MAX_NAME_LENGTH, nameProblemFor } from './addData.helpers';
+import {
+  MAX_NAME_LENGTH,
+  SYNTHETIC_MAX_ROWS,
+  freeName,
+  nameProblemFor,
+  syntheticName,
+} from './addData.helpers';
 import { formatInteger } from '@/i18n/format';
 
-/** Mirrors the server's default `PYCARET_SYNTHETIC_MAX_ROWS`. */
-export const SYNTHETIC_MAX_ROWS = 100_000;
 const SYNTHETIC_MIN_ROWS = 10;
 
 function useExistingNames(workspaceId: string) {
@@ -34,26 +38,6 @@ function useExistingNames(workspaceId: string) {
     queryKey: ['data-sources', workspaceId],
     queryFn: () => dataSourcesApi.list(workspaceId),
   });
-}
-
-/** `base`, or `base 2`, `base 3` ... the first name not taken yet. */
-export function freeName(base: string, taken: ReadonlySet<string>): string {
-  const clean = base.slice(0, MAX_NAME_LENGTH);
-  if (!taken.has(clean)) return clean;
-  for (let n = 2; ; n += 1) {
-    const suffix = ` ${n}`;
-    const candidate = clean.slice(0, MAX_NAME_LENGTH - suffix.length) + suffix;
-    if (!taken.has(candidate)) return candidate;
-  }
-}
-
-/** The server adds "(synthetic)" to a name that does not say it; mirror that for the preview. */
-export function syntheticName(requested: string, sourceName: string): string {
-  const base = requested.trim() || sourceName;
-  const labelled = /synthetic|sint/i.test(base) ? base : `${base} (synthetic)`;
-  return labelled.length > MAX_NAME_LENGTH
-    ? `${labelled.slice(0, MAX_NAME_LENGTH - 12).trimEnd()} (synthetic)`
-    : labelled;
 }
 
 function Footer({

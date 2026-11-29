@@ -76,7 +76,9 @@ describe('Add data tabs are fully translated', () => {
     renderPseudo(<AddDataDialog workspaceId="ws-1" open onClose={() => {}} initialTab="synthetic" />, {
       wrapper: wrap,
     });
-    await user.selectOptions(await screen.findByRole('combobox'), 'a');
+    const pick = await screen.findByRole('combobox');
+    await screen.findByRole('option', { name: 'orders' });
+    await user.selectOptions(pick, 'a');
     expectNoRawLiterals(document.body, { allow: ALLOW });
   });
 
