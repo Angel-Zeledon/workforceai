@@ -28,6 +28,7 @@ import functools
 import logging
 import os
 import threading
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -52,6 +53,7 @@ from mlflow_es.client import (
 from pydantic import Field
 
 from mlflow_es_mcp._version import __version__
+from mlflow_es_mcp import devpath, quick
 from mlflow_es_mcp.results import MAX_ERROR, clean_text, finish, page
 from mlflow_es_mcp.safe_fetch import UnsafeURLError, safe_fetch
 
@@ -89,6 +91,9 @@ TOOL_SCOPES = {
     "deploy_model": "write",
     "predict": "predict",
     "get_drift_report": "read",
+    "quick_train": "write",
+    "deploy_best": "write",
+    "explain_run": "read",
 }
 
 # Parameter types with JSON-schema descriptions, shared across tools. Ids end up
@@ -114,6 +119,11 @@ Confirm = Annotated[
 
 INSTRUCTIONS = """\
 Tools for the mlflow.es machine-learning platform.
+
+Fast path (no ML knowledge needed): quick_train (CSV text, URL or dataset id,
+plus the column to predict) -> deploy_best (endpoint URL, example request,
+curl / JavaScript / Python snippets) -> explain_run (plain-language summary).
+Use the step-by-step tools below only when you need control.
 
 To use a model that already exists: list_deployments -> describe_deployment
 (columns, types, example) -> predict. Never guess columns.
@@ -252,7 +262,9 @@ def _fail(exc: MlflowEsError) -> ToolError:
         return ToolError(
             f"the platform returned HTTP {exc.status_code} (server error){rid}; try again later"
         )
-    return ToolError(clean_text(str(exc), MAX_ERROR))
+    # The API's own code and a one-line fix go with the message, so an agent
+    # knows what to change instead of retrying blindly.
+    return ToolError(clean_text(quick.describe_error(exc, str(exc)), MAX_ERROR))
 
 
 def _column_names(columns: Any) -> list[Any]:
@@ -334,6 +346,37 @@ def build_server(
         website_url=cfg.website_url or "https://app.mlflow.es",
     )
     download_slots = threading.BoundedSemaphore(MAX_CONCURRENT_DOWNLOADS)
+
+    def ingest_url(
+        c: Client, workspace_id: str, url: str, name: str, description: str | None = None
+    ) -> Any:
+        """Download a public URL (never a private address) and register it as a dataset."""
+        if not download_slots.acquire(blocking=False):
+            raise ToolError("too many downloads in progress; try again in a minute")
+        try:
+            if mode == "http":
+                # Fail before downloading anything for a caller who
+                # could not store it (bad key, scope or workspace).
+                c.workspaces.get(workspace_id)
+            return c.datasets.upload_from_url(
+                workspace_id,
+                url,
+                name=name,
+                description=description,
+                max_bytes=cfg.max_upload_bytes,
+                fetch=fetcher,
+            )
+        except UnsafeURLError as exc:
+            # Never say which: that would map the server's network.
+            raise ToolError(
+                "could not fetch the URL: only public http(s) addresses are "
+                "allowed (this one is non-public or cannot be resolved)"
+            ) from exc
+        except (ValueError, TimeoutError, httpx.HTTPError) as exc:
+            # The body is never echoed: only why the download failed.
+            raise ToolError(f"could not fetch the URL: {clean_text(str(exc))}") from exc
+        finally:
+            download_slots.release()
 
     def _suggestion(c: Client, path: str) -> dict[str, Any]:
         """The server's proposed name / slug; empty when it cannot be had (older server)."""
@@ -593,32 +636,7 @@ def build_server(
             raise ToolError("path uploads are only available on a local (stdio) server; use url")
         with sdk(ctx) as c:
             if url:
-                if not download_slots.acquire(blocking=False):
-                    raise ToolError("too many downloads in progress; try again in a minute")
-                try:
-                    if mode == "http":
-                        # Fail before downloading anything for a caller who
-                        # could not store it (bad key, scope or workspace).
-                        c.workspaces.get(workspace_id)
-                    ds = c.datasets.upload_from_url(
-                        workspace_id,
-                        url,
-                        name=name,
-                        description=description,
-                        max_bytes=cfg.max_upload_bytes,
-                        fetch=fetcher,
-                    )
-                except UnsafeURLError as exc:
-                    # Never say which: that would map the server's network.
-                    raise ToolError(
-                        "could not fetch the URL: only public http(s) addresses are "
-                        "allowed (this one is non-public or cannot be resolved)"
-                    ) from exc
-                except (ValueError, TimeoutError, httpx.HTTPError) as exc:
-                    # The body is never echoed: only why the download failed.
-                    raise ToolError(f"could not fetch the URL: {clean_text(str(exc))}") from exc
-                finally:
-                    download_slots.release()
+                ds = ingest_url(c, workspace_id, url, name, description)
             elif path:
                 ds = c.datasets.upload(
                     workspace_id, os.path.expanduser(path), name=name, description=description
@@ -1005,5 +1023,23 @@ def build_server(
                     for r in reports
                 ],
             }
+
+    devpath.register(
+        devpath.Helpers(
+            server=server,
+            tool=tool,
+            sdk=sdk,
+            ingest_url=ingest_url,
+            suggestion=_suggestion,
+            column_names=_column_names,
+            max_columns=MAX_COLUMNS,
+            max_inline_csv_chars=MAX_INLINE_CSV_CHARS,
+            # Behind the embedded API the client base URL is internal: answer with the public one.
+            public_base=(cfg.website_url or "https://app.mlflow.es")
+            if cfg.transport_factory is not None
+            else cfg.base_url,
+            api_prefix=cfg.api_prefix,
+        )
+    )
 
     return server
