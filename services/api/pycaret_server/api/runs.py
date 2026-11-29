@@ -68,6 +68,7 @@ from pycaret_server.db import (
     get_db,
 )
 from pycaret_server.errors import ApiError
+from pycaret_server.model_identity import model_block, suggest_trial_name
 from pycaret_server.model_names import clean_model_name
 from pycaret_server.retraining import pick_primary_metric
 from pycaret_server.runs.broker import event_broker
@@ -1135,6 +1136,19 @@ def export_trial(
         media_type=_EXPORT_MEDIA_TYPES[export_format],
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.get("/runs/{run_id}/trials/{trial_id}/promote-suggestion")
+def promote_suggestion(
+    run_id: str,
+    trial_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """The name to promote this trial under: project + algorithm (+ recipe), free of clashes."""
+    r, t = _trial_access(run_id, trial_id, user, db, "viewer")
+    block = model_block(db, pipeline=None, trial=t, run_id=run_id)
+    return {"name": suggest_trial_name(db, r, t), "model": block}
 
 
 @router.post(
