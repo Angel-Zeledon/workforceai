@@ -136,7 +136,15 @@ The response lists one prediction per row, with class probabilities when the mod
   "endpoint_slug": "churn-quickstart",
   "predictions": [{ "index": 0, "prediction": 1, "probabilities": { "0": 0.08, "1": 0.92 } }],
   "latency_ms": 12.4,
-  "request_id": "..."
+  "request_id": "...",
+  "model": {
+    "name": "churn-quickstart",
+    "version": 2,
+    "algorithm": {"id": "lr", "name": "Logistic Regression"},
+    "recipe": {"mode": "auto", "variant_id": null, "name": "Auto"},
+    "trial_id": "5d2e...",
+    "run_id": "a91c..."
+  }
 }
 ```
 

@@ -12,7 +12,7 @@
  * else requests a promotion.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -30,6 +30,7 @@ import { Button } from '@/components/ui/Button';
 import { ModelDownloadButton } from '@/components/ModelDownload';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { OverflowMenu, type MenuEntry } from '@/components/ui/OverflowMenu';
+import { modelSummary } from '@/components/deploy/modelIdentity';
 import { statusLabel } from '@/components/deploy/deploymentStatus';
 import { formatDateTime, formatDecimal } from '@/i18n/format';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
@@ -633,7 +634,19 @@ function DeployDialog({
   isAdmin?: boolean;
 }) {
   const { t } = useTranslation('models');
+  const { t: tDeploy } = useTranslation('deploy');
   const [slug, setSlug] = useState('');
+  const [touched, setTouched] = useState(false);
+  // A free slug that names the model (name, algorithm, recipe).
+  const suggestion = useQuery({
+    queryKey: ['registered-models', modelId, 'versions', version.id, 'deploy-suggestion'],
+    queryFn: () => registryApi.deploySuggestion(modelId, version.id),
+    retry: false,
+  });
+  const suggested = suggestion.data?.endpoint_slug;
+  useEffect(() => {
+    if (!touched && suggested) setSlug(suggested);
+  }, [touched, suggested]);
   const [authMode, setAuthMode] = useState<'workspace' | 'api-key' | 'public'>(
     'workspace',
   );
@@ -666,11 +679,19 @@ function DeployDialog({
             id="dep-slug"
             className="input"
             value={slug}
-            onChange={(e) => setSlug(e.target.value.toLowerCase())}
+            onChange={(e) => {
+              setTouched(true);
+              setSlug(e.target.value.toLowerCase());
+            }}
             placeholder={t('deployDialog.slugPlaceholder')}
             required
             autoFocus
           />
+          {suggestion.data?.model && (
+            <p className="hint mt-1" data-testid="deploy-model">
+              {tDeploy('model.suggested', { summary: modelSummary(tDeploy, suggestion.data.model) })}
+            </p>
+          )}
           <p className="hint mt-1">
             {t('deployDialog.slugHint')}
           </p>

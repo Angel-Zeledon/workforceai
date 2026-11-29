@@ -18,6 +18,8 @@ import type {
   BootstrapRequest,
   DataSource,
   Deployment,
+  DeploySuggestion,
+  ModelIdentity,
   DeploymentEndpoint,
   ExternalDeployment,
   ExternalDeploymentWithKey,
@@ -480,6 +482,10 @@ export const runsApi = {
         `/runs/${encodeURIComponent(run_id)}/trials/${encodeURIComponent(trial_id)}/plots/${encodeURIComponent(kind)}`,
       )
       .then((r) => r.data),
+  promoteSuggestion: (run_id: string, trial_id: string) =>
+    api
+      .get<DeploySuggestion>(`/runs/${run_id}/trials/${trial_id}/promote-suggestion`)
+      .then((r) => r.data),
   trialPromote: (
     run_id: string,
     trial_id: string,
@@ -876,6 +882,10 @@ export const registryApi = {
       .then(() => undefined),
   /** Create a Deployment directly off a RegisteredModelVersion (Phase 7
    *  flow — no legacy pipeline detour). */
+  deploySuggestion: (model_id: string, version_id: string) =>
+    api
+      .get<DeploySuggestion>(`/registered-models/${model_id}/versions/${version_id}/deploy-suggestion`)
+      .then((r) => r.data),
   deploy: (
     model_id: string,
     version_id: string,
@@ -1258,6 +1268,8 @@ export interface PredictResponse {
   }>;
   latency_ms: number;
   request_id: string;
+  /** The model that answered (additive; absent on old servers). */
+  model?: ModelIdentity | null;
 }
 
 export const externalDeploymentsApi = {
@@ -1288,6 +1300,8 @@ export const deploymentsApi = {
       .then((r) => r.data),
   get: (deployment_id: string) =>
     api.get<Deployment>(`/deployments/${deployment_id}`).then((r) => r.data),
+  suggestion: (pipeline_id: string) =>
+    api.get<DeploySuggestion>(`/pipelines/${pipeline_id}/deploy-suggestion`).then((r) => r.data),
   endpoint: (deployment_id: string) =>
     api.get<DeploymentEndpoint>(`/deployments/${deployment_id}/endpoint`).then((r) => r.data),
   create: (

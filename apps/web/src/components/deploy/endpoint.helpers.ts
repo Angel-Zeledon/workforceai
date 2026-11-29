@@ -1,4 +1,5 @@
 import type { DeploymentEndpoint } from '@/api/types';
+import { modelComment } from '@/components/deploy/modelIdentity';
 
 export type SnippetLang = 'curl' | 'python' | 'javascript';
 
@@ -41,7 +42,9 @@ export function buildSnippets(
   const body = info.example_request;
   const rows = body.rows;
 
+  const who = modelComment(info.model);
   const curl = [
+    ...(who ? [`# Model: ${who}`] : []),
     `curl -X POST '${info.url}' \\`,
     ...(withKey ? [`  -H 'X-API-Key: ${key}' \\`] : []),
     `  -H 'Content-Type: application/json' \\`,
@@ -49,6 +52,7 @@ export function buildSnippets(
   ].join('\n');
 
   const python = [
+    ...(who ? [`# Model: ${who}`] : []),
     'import requests',
     '',
     `url = ${JSON.stringify(info.url)}`,
@@ -57,10 +61,13 @@ export function buildSnippets(
     '',
     `resp = requests.post(url, ${withKey ? 'headers=headers, ' : ''}json=payload, timeout=30)`,
     'resp.raise_for_status()',
-    'print(resp.json()["predictions"])',
+    'out = resp.json()',
+    'print(out["predictions"])',
+    'print(out.get("model"))  # which model answered',
   ].join('\n');
 
   const javascript = [
+    ...(who ? [`// Model: ${who}`] : []),
     `const resp = await fetch(${JSON.stringify(info.url)}, {`,
     `  method: 'POST',`,
     `  headers: {`,
@@ -70,8 +77,8 @@ export function buildSnippets(
     `  body: JSON.stringify(${JSON.stringify(body, null, 2).split('\n').join('\n  ')}),`,
     `});`,
     `if (!resp.ok) throw new Error(await resp.text());`,
-    `const { predictions } = await resp.json();`,
-    `console.log(predictions);`,
+    `const { predictions, model } = await resp.json();`,
+    `console.log(predictions, model);`,
   ].join('\n');
 
   return { curl, python, javascript };

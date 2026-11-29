@@ -14,6 +14,7 @@ import { useState } from 'react';
 import type { ComponentType } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
+import { modelSummary } from '@/components/deploy/modelIdentity';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Activity, ArrowLeft, CircleAlert, Clock, Gauge, Info, Timer, Trash2 } from 'lucide-react';
 import { deploymentsApi, pipelinesApi, runsApi, schedulesApi } from '@/api/endpoints';
@@ -152,6 +153,22 @@ export function DeploymentDetail() {
                       ),
                     }}
                   />
+                </span>
+              )}
+              {d.model && (
+                <span data-testid="deployment-model">
+                  {modelSummary(t, d.model)}
+                  {d.model.run_id && d.model.trial_id && (
+                    <>
+                      {' · '}
+                      <Link
+                        to={`/runs/${d.model.run_id}/trials/${d.model.trial_id}`}
+                        className="text-accent-600 hover:underline dark:text-accent-400"
+                      >
+                        {t('model.trialLink')}
+                      </Link>
+                    </>
+                  )}
                 </span>
               )}
               {inPipeline && (
