@@ -698,7 +698,20 @@
     "llm_price_in_use": "El precio de {{model}} lo usa un endpoint con presupuesto ({{endpoint}}). Quita antes su presupuesto.",
     "llm_plan_cap": "Este valor supera lo que permite tu plan ({{field}}, máximo {{max}}).",
     "llm_endpoint_name_invalid": "Usa minúsculas, dígitos, puntos, guiones bajos o guiones (hasta 63 caracteres).",
-    "llm_endpoint_name_taken": "Ya existe un endpoint con ese nombre."
+    "llm_endpoint_name_taken": "Ya existe un endpoint con ese nombre.",
+    "llmvs_group_split_unsupported": "Los candidatos LLM necesitan la reserva aleatoria normal. Quita la columna de grupos en los ajustes de validación.",
+    "llmvs_text_column_unknown": "La columna de texto {{column}} no está en los datos.",
+    "llmvs_too_many_labels": "Un candidato LLM necesita como máximo {{max}} etiquetas cortas.",
+    "llmvs_endpoint_not_found": "No hay ningún endpoint LLM activo llamado {{name}} en este espacio de trabajo.",
+    "llmvs_invalid_candidate": "Candidato LLM: {{field}} no es válido.",
+    "llmvs_classification_only": "Los candidatos LLM solo están disponibles para clasificación.",
+    "llmvs_too_many_candidates": "Como máximo {{max}} candidatos LLM por ejecución.",
+    "llmvs_data_unavailable": "No se pudieron leer los datos para preparar los candidatos LLM.",
+    "llmvs_no_text_column": "Estos datos no tienen una columna de texto que un LLM pueda leer.",
+    "llmvs_price_unknown": "Añade un precio para el modelo del endpoint {{name}} en la tabla de precios de LLMs antes de usarlo aquí.",
+    "llmvs_budget_insufficient": "El presupuesto mensual que queda en el endpoint {{name}} ({{remaining_usd}} USD) es menor que esta ejecución ({{estimate_usd}} USD).",
+    "llmvs_confirm_required": "Confirma el coste estimado de {{estimate_usd}} USD para ejecutar los candidatos LLM.",
+    "llmvs_demo_blocked": "Las cuentas demo no pueden ejecutar candidatos LLM. Crea una cuenta para usarlos."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

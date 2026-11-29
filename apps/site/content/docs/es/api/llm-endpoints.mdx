@@ -129,3 +129,16 @@ Los errores traen `error.message` (estilo OpenAI) y los habituales `detail`, `co
 ## Privacidad
 
 De cada llamada solo se guardan metadatos: hora, endpoint, modelo, conteo de tokens, costo, latencia y estado. Los prompts y las respuestas no se almacenan ni se registran en logs. Si el proveedor no informa los tokens, se estiman y se marcan como tales.
+
+## LLM frente a modelos clásicos
+
+En clasificación con una columna de texto libre (tickets, reseñas, correos), el paso Modelos puede añadir candidatos LLM junto a los algoritmos clásicos. Un candidato es uno de tus alias de endpoint más un modo: zero-shot (los nombres de las etiquetas) o few-shot (k ejemplos solo de las filas de entrenamiento).
+
+- Cada candidato se evalúa en las mismas filas de reserva que los modelos clásicos, nunca en filas de entrenamiento. Por defecto 200 filas, máximo 1000.
+- El prompt es fijo y se muestra en la app. La respuesta debe ser una etiqueta de tus datos; cualquier otra cosa cuenta como error y se informa como "respuestas inválidas". Las llamadas fallidas y los tiempos agotados también se cuentan.
+- Las llamadas pasan por esta pasarela, así que se aplican tus presupuestos, límites y registro de uso. Si se agota el presupuesto, el candidato se detiene e indica cuántas filas no se ejecutaron.
+- Antes de ejecutar ves el costo estimado, según los precios del endpoint, y lo confirmas. Se rechaza un modelo sin precio o un endpoint cuyo presupuesto es menor que la ejecución.
+- El ranking muestra exactitud y F1, el tiempo medido por predicción y el costo por 1.000 predicciones (los modelos clásicos corren en tu servidor, sin costo por llamada).
+- Un LLM no se puede desplegar como archivo de modelo: llama a su alias de endpoint.
+
+La sección se oculta si el espacio de trabajo no tiene endpoints LLM, si los endpoints LLM están desactivados, en cuentas demo y en datos sin columna de texto.

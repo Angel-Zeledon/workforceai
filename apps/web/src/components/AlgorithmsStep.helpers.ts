@@ -78,6 +78,7 @@ export function selectionFromEntries(
   if (base.recipe_variants && base.recipe_variants.length > 0) next.recipe_variants = base.recipe_variants;
   if (forecast) next.forecast = { ...forecast };
   if (validation) next.validation = { ...validation };
+  if (base.llm && base.llm.candidates.length > 0) next.llm = base.llm;
   return next;
 }
 

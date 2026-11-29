@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 import pandas as pd
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pycaret.core.tasks import TaskType
 from pycaret.steps.compiler import StepDtypeError, StepValidationError, simulate_schema
 from pycaret.steps.dtypes import infer_kind, kind_from_schema_column
@@ -1308,6 +1308,7 @@ def execute_pipeline_spec(
     payload: PipelineSpecExecuteRequest,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
+    request: Request,
 ) -> RunResponse:
     """Dispatch a Run from a ``PipelineSpec``'s steps + model selection.
 
@@ -1362,6 +1363,24 @@ def execute_pipeline_spec(
             setup_params={**(experiment.setup_params or {}), **setup_overrides},
             steps=list(spec.steps_json or []),
         )
+    # LLM candidates are priced and confirmed before any run exists.
+    from pycaret_server.llm_vs import service as llm_vs
+
+    llm_block = llm_vs.normalize(experiment.task, model_selection)
+    llm_prep = None
+    if llm_block is not None:
+        llm_prep = llm_vs.prepare_execute(
+            db,
+            user,
+            workspace_id=_proj.workspace_id,
+            task=experiment.task,
+            df=df,
+            target=experiment.target,
+            setup_params={**(experiment.setup_params or {}), **setup_overrides},
+            steps=list(spec.steps_json or []),
+            llm=llm_block,
+            confirm_usd=payload.llm_confirm_usd,
+        )
     plan, model_id, plan_params = run_plan_from_selection(model_selection, experiment.task)
     run_payload = RunCreate(
         plan=plan,
@@ -1379,6 +1398,8 @@ def execute_pipeline_spec(
         pipeline_spec=spec,
         setup_overrides=setup_overrides or None,
     )
+    if llm_prep is not None:
+        llm_vs.start(db, run.id, _proj.workspace_id, user.id, llm_prep, request.app)
     return _serialise_run(run, db)
 
 

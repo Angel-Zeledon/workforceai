@@ -888,5 +888,87 @@
     "locked": "Finish or cancel the open transformation before changing recipe.",
     "forecastNote": "Recipes are not used for forecasting: every model trains with the same transformations.",
     "deleted": "Variant \"{{name}}\" deleted"
+  },
+  "llm": {
+    "title": "LLM candidates",
+    "lead": "Let a language model from your workspace compete with the classic algorithms. It reads the text column and answers with one of your labels.",
+    "reason": {
+      "no_text_column": "LLM candidates need a free-text column (tickets, reviews, emails). This data has none.",
+      "group_split": "LLM candidates need the ordinary random holdout. Remove the group column in the validation settings."
+    },
+    "add": "Add LLM candidate",
+    "remove": "Remove LLM candidate {{n}}",
+    "endpoint": "Endpoint",
+    "mode": "Mode",
+    "modes": {
+      "zero_shot": "Zero-shot (label names only)",
+      "few_shot": "Few-shot (with examples)"
+    },
+    "shots": "Examples",
+    "textColumn": "Text column",
+    "rows": "Rows to score",
+    "rowsHint": "{{sample}} of {{holdout}} holdout rows, the same rows for every model.",
+    "estimate": "About {{cost}} USD for {{rows}} rows",
+    "estimateLocal": "Runs on your own server: no cost per token ({{rows}} rows)",
+    "priceUnknown": "This model has no price. Add one in the LLMs price table first.",
+    "overBudget": "More than the budget left on this endpoint ({{left}} USD).",
+    "total": "Estimated cost of all LLM candidates: {{cost}} USD",
+    "totalFree": "The LLM candidates run on your own servers: no cost per token.",
+    "confirm": "I confirm this run will spend about {{cost}} USD",
+    "needConfirm": "Confirm the estimated cost of the LLM candidates (Models step) before training.",
+    "template": {
+      "title": "Prompt template (fixed)",
+      "lead": "Every candidate gets exactly these words, so scores are comparable. The text goes between the text tags and the answer must be one of your labels.",
+      "system": "System message",
+      "user": "User message (few-shot shown)"
+    }
+  },
+  "llmvs": {
+    "tab": "LLM vs classic",
+    "title": "LLM vs classic models",
+    "lead": "Every model scored on the same {{rows}} holdout rows (text column: {{column}}). Training rows are never used.",
+    "caption": "Classic and LLM models ranked on the same holdout rows",
+    "waitClassic": "Classic models are scored here when the run finishes.",
+    "scoringClassic": "Scoring the classic models on the same rows...",
+    "cancel": "Cancel LLM scoring",
+    "col": {
+      "model": "Model",
+      "accuracy": "Accuracy",
+      "f1": "F1 (macro)",
+      "latency": "Time per prediction",
+      "cost": "Cost per 1,000",
+      "invalid": "Invalid answers"
+    },
+    "kind": {
+      "llm": "LLM",
+      "classic": "Classic"
+    },
+    "mode": {
+      "zero_shot": "Zero-shot",
+      "few_shot": "Few-shot, {{k}} examples"
+    },
+    "progress": "{{done}} of {{total}} rows",
+    "baseline": "(reference)",
+    "cost": {
+      "self": "Runs on your server",
+      "usage": "{{cost}} USD"
+    },
+    "invalidAnswers": "{{n}} invalid answers (not one of the labels, counted as wrong)",
+    "failedCalls": "{{n}} calls failed (counted as wrong)",
+    "timeouts": "{{n}} calls timed out (counted as wrong)",
+    "stoppedBudget": "Stopped early: the endpoint budget ran out, {{n}} rows were not run",
+    "error": {
+      "unknown": "The LLM candidate could not be scored",
+      "llm_budget_exceeded": "The endpoint budget is used up",
+      "llm_all_failed": "The endpoint failed on every call",
+      "llm_upstream_timeout": "The endpoint did not answer in time",
+      "llmvs_no_answers": "The endpoint gave no answer",
+      "llmvs_interrupted": "The server restarted while scoring; run it again"
+    },
+    "deploy": {
+      "body": "An LLM cannot be deployed as a model file. Call its endpoint alias instead, with the same prompt:",
+      "show": "How to call it",
+      "hide": "Hide"
+    }
   }
 }

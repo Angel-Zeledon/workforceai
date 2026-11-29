@@ -496,6 +496,9 @@ class PipelineSpecExecuteRequest(BaseModel):
     sklearn_dataset: str | None = None
     data_inline: list[dict[str, Any]] | None = None
     data_source_id: str | None = None
+    #: Cost (USD) the user confirmed for the pipeline's LLM candidates; required when it has
+    #: any, and at least the server's own estimate (``POST .../llm-vs/preview`` shows it).
+    llm_confirm_usd: float | None = Field(default=None, ge=0, le=1_000_000)
 
 
 class PipelinePreflightRequest(PipelineSpecExecuteRequest):

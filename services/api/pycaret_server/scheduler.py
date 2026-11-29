@@ -501,8 +501,13 @@ LLM_MAINTENANCE_JOB_ID = "system:llm-endpoints-maintenance"
 def run_llm_maintenance() -> None:
     """Sweep stale budget reservations and prune old usage rows (idempotent)."""
     from pycaret_server.llm_endpoints.core import run_maintenance
+    from pycaret_server.llm_vs.service import reap_stale
 
     run_maintenance()
+    try:
+        reap_stale()
+    except Exception:  # noqa: BLE001 - the next tick retries
+        logging.getLogger(__name__).exception("llm-vs maintenance failed")
 
 
 def schedule_llm_maintenance() -> None:

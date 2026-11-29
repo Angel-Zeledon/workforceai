@@ -128,3 +128,16 @@ Errors have `error.message` (OpenAI style) and the usual `detail`, `code` and `p
 ## Privacy
 
 Only metadata is kept for each call: time, endpoint, model, token counts, cost, latency and status. Prompts and answers are not stored or logged. If the provider does not report token counts, they are estimated and marked as such.
+
+## LLM vs classic models
+
+For classification on data with a free-text column (tickets, reviews, emails), the Models step can add LLM candidates next to the classic algorithms. A candidate is one of your endpoint aliases plus a mode: zero-shot (the label names) or few-shot (k examples from the training rows only).
+
+- Every candidate is scored on the same holdout rows as the classic models, never on training rows. The default is 200 rows, the maximum 1000.
+- The prompt is fixed and shown in the app. The answer must be one label of your data; anything else counts as a wrong answer and is reported as "invalid answers". Failed calls and timeouts are counted too.
+- The calls go through this gateway, so your budgets, caps and usage log apply. If the budget runs out the candidate stops and says how many rows were not run.
+- Before the run you see the estimated cost, from the endpoint prices, and confirm it. A model without a price, or an endpoint whose budget is smaller than the run, is refused.
+- The ranking shows accuracy and F1, the measured time per prediction and the cost per 1,000 predictions (classic models run on your server, so they cost nothing per call).
+- An LLM cannot be deployed as a model file: call its endpoint alias instead.
+
+The section is hidden when the workspace has no LLM endpoint, when LLM endpoints are off, in demo accounts, and for data without a text column.

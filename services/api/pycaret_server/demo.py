@@ -160,6 +160,9 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("PUT", "/workspaces/{workspace_id}/llm/settings"): _LLM,
     ("POST", "/workspaces/{workspace_id}/llm/test-connection"): _LLM,
     # LLM endpoints: provider URLs and the /models probe are an SSRF scanner.
+    # LLM vs classic: demo accounts never run LLM candidates (the preview says why, the UI hides it).
+    ("POST", "/pipeline-specs/{spec_id}/llm-vs/preview"): _LLM,
+    ("POST", "/runs/{run_id}/llm-vs/cancel"): _LLM,
     ("POST", "/workspaces/{workspace_id}/llm-providers"): _CONNECT,
     ("POST", "/workspaces/{workspace_id}/llm-providers/test"): _CONNECT,
     ("PATCH", "/llm-providers/{provider_id}"): _CONNECT,

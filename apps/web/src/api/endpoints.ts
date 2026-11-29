@@ -1254,6 +1254,8 @@ export const pipelineSpecsApi = {
       sklearn_dataset?: string | null;
       data_inline?: Record<string, unknown>[] | null;
       data_source_id?: string | null;
+      /** Cost the user confirmed for the pipeline's LLM candidates (USD). */
+      llm_confirm_usd?: number | null;
     },
   ) => api.post<Run>(`/pipeline-specs/${spec_id}/execute`, body).then((r) => r.data),
 };

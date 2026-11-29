@@ -9,6 +9,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { Run } from '@/api/types';
 import { PipelineRunPicker } from '@/components/PipelineRunPicker';
+import { useLlmVs } from '@/components/llmvs/helpers';
+import { LlmVsPanel } from '@/components/llmvs/LlmVsPanel';
 import { StageBlocked } from '@/components/StageBlocked';
 import { StageHeading } from '@/components/StageHeading';
 import type { StageKey } from '@/components/stageBar.helpers';
@@ -24,7 +26,7 @@ import { useRunResults } from '@/pages/useRunResults';
 
 const TrialView = lazy(() => import('@/pages/TrialDetail').then((m) => ({ default: m.TrialView })));
 
-type ResultsTab = 'leaderboard' | 'compare' | 'forecast';
+type ResultsTab = 'leaderboard' | 'compare' | 'forecast' | 'llm';
 
 export interface PipelineResultsStageProps {
   /** Runs of this pipeline (every version), newest first. */
@@ -71,10 +73,12 @@ function RunResultsBody({
   const nav = useNavigate();
   const [params] = useSearchParams();
   const data = useRunResults(runId);
+  const llmVs = useLlmVs(runId);
   const { items, best, task, run, unranked } = data;
   const tabs: TabItem<ResultsTab>[] = [
     { value: 'leaderboard', label: tr('runPage.tabs.leaderboard'), badge: items.length || undefined },
     { value: 'compare', label: tr('runPage.tabs.compare') },
+    ...(llmVs.data?.has_candidates ? [{ value: 'llm' as const, label: t('llmvs.tab') }] : []),
     ...(task === 'time_series' ? [{ value: 'forecast' as const, label: tr('runPage.tabs.forecast') }] : []),
   ];
   const tab = useUrlTab<ResultsTab>({ tabs, 'aria-label': t('resultsStage.tabsAria') });
@@ -147,6 +151,7 @@ function RunResultsBody({
           />
         )}
         {tab.value === 'compare' && <TrialComparePanel data={data} />}
+        {tab.value === 'llm' && <LlmVsPanel runId={runId} />}
         {tab.value === 'forecast' && <ForecastPanel runId={runId} succeeded={run.data?.status === 'succeeded'} />}
       </div>
     </>

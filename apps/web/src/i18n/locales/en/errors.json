@@ -698,7 +698,20 @@
     "llm_price_in_use": "The price of {{model}} is used by a budgeted endpoint ({{endpoint}}). Remove its budget first.",
     "llm_plan_cap": "This value is above what your plan allows ({{field}}, maximum {{max}}).",
     "llm_endpoint_name_invalid": "Use lowercase letters, digits, dots, underscores or dashes (up to 63 characters).",
-    "llm_endpoint_name_taken": "An endpoint with that name already exists."
+    "llm_endpoint_name_taken": "An endpoint with that name already exists.",
+    "llmvs_group_split_unsupported": "LLM candidates need the ordinary random holdout. Turn off the group column in the validation settings.",
+    "llmvs_text_column_unknown": "The text column {{column}} is not in the data.",
+    "llmvs_too_many_labels": "An LLM candidate needs at most {{max}} short labels.",
+    "llmvs_endpoint_not_found": "There is no enabled LLM endpoint named {{name}} in this workspace.",
+    "llmvs_invalid_candidate": "LLM candidate: {{field}} is not valid.",
+    "llmvs_classification_only": "LLM candidates are only available for classification.",
+    "llmvs_too_many_candidates": "At most {{max}} LLM candidates per run.",
+    "llmvs_data_unavailable": "The data could not be read to prepare the LLM candidates.",
+    "llmvs_no_text_column": "This data has no text column for an LLM to read.",
+    "llmvs_price_unknown": "Add a price for the model of endpoint {{name}} in the LLMs price table before using it here.",
+    "llmvs_budget_insufficient": "The monthly budget left on endpoint {{name}} ({{remaining_usd}} USD) is smaller than this run ({{estimate_usd}} USD).",
+    "llmvs_confirm_required": "Confirm the estimated cost of {{estimate_usd}} USD to run the LLM candidates.",
+    "llmvs_demo_blocked": "Demo accounts cannot run LLM candidates. Create an account to use them."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

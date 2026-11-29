@@ -472,6 +472,9 @@ def _check_recipe(task: str, model_id: str, recipe: Any, variant_ids: set[Any]) 
 def validate_model_selection(task: str, selection: dict[str, Any] | None) -> None:
     """Validate a model selection's ``models`` list and its ``forecast`` /
     ``validation`` blocks (422 on error)."""
+    from pycaret_server.llm_vs.service import normalize as _check_llm_candidates
+
+    _check_llm_candidates(task, selection)
     if (selection or {}).get("forecast") is not None:
         _validate_forecast(task, selection["forecast"])
     if (selection or {}).get("validation") is not None:
@@ -598,6 +601,7 @@ def run_plan_from_selection(
             "include_models",
             "forecast",
             "validation",
+            "llm",
             "recipe_variants",
             # Built below from the validated models, never taken from the client.
             "trial_entries",
@@ -640,6 +644,14 @@ def run_plan_from_selection(
         k: v
         for k, v in selection.items()
         if k
-        not in ("mode", "model_id", "forecast", "validation", "recipe_variants", "trial_entries")
+        not in (
+            "mode",
+            "model_id",
+            "forecast",
+            "validation",
+            "llm",
+            "recipe_variants",
+            "trial_entries",
+        )
     }
     return ("compare" if mode == "compare" else "create"), selection.get("model_id"), plan_params
