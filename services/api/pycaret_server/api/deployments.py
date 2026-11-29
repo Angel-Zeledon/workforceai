@@ -992,6 +992,13 @@ def _authorise_prediction(request: Request, db: Session, user: User | None, d: D
     return True
 
 
+def _without_internal_ids(block: dict | None) -> dict | None:
+    """The ``model`` block minus ``trial_id`` / ``run_id`` (for non-members)."""
+    if block is None:
+        return None
+    return {k: v for k, v in block.items() if k not in ("trial_id", "run_id")}
+
+
 def _ignored_columns(slug: str, path: str, rows: list[dict]) -> list[str]:
     """Row keys the model was not trained on (dropped before scoring).
 
@@ -1126,7 +1133,8 @@ def _execute_prediction(
             "latency_ms": latency,
             "request_id": request_id,
             "ignored_columns": ignored,
-            "model": deployment_model_block(db, d),
+            # Strangers on a public route learn what answered, not internal ids.
+            "model": _without_internal_ids(deployment_model_block(db, d)),
         }
 
     d.inference_count += len(rows)

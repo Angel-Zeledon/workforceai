@@ -93,3 +93,30 @@ def test_lr_and_lr_auto_get_their_own_names_artifacts_and_answers(client) -> Non
         f"/api/v1/runs/{run_id}/trials/{t['lr']['id']}/promote-suggestion", headers=headers
     ).json()
     assert clash["name"] == "p-lr"  # same algorithm and recipe: a new version of itself
+
+
+def test_anonymous_callers_of_a_public_route_do_not_see_trial_or_run_ids(client) -> None:
+    from fastapi.testclient import TestClient
+
+    headers, pid = _project(client)
+    t = _train(client, headers, pid, [_entry("lr", {"mode": "auto"})])
+    run_id, trial = t["run_id"], t["lr@auto"]
+    base = f"/api/v1/runs/{run_id}/trials/{trial['id']}"
+    pipe = client.post(f"{base}/promote", json={"name": "pub-lr-auto"}, headers=headers).json()
+    dep = client.post(
+        f"/api/v1/pipelines/{pipe['id']}/deployments",
+        json={"endpoint_slug": "pub-lr-auto", "auth_mode": "public"},
+        headers=headers,
+    )
+    assert dep.status_code == 201, dep.text
+    url = "/api/v1/deployments/pub-lr-auto/predict"
+    rows = {"rows": _iris_rows(2)}
+
+    anon = TestClient(client.app).post(url, json=rows)
+    assert anon.status_code == 200, anon.text
+    m = anon.json()["model"]
+    assert m["algorithm"]["id"] == "lr" and m["recipe"]["mode"] == "auto" and m["version"] == 1
+    assert m["trial_id"] is None and m["run_id"] is None
+
+    member = client.post(url, json=rows, headers=headers).json()["model"]
+    assert member["trial_id"] == trial["id"] and member["run_id"] == run_id
