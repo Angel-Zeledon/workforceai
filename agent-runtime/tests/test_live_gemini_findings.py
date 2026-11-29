@@ -230,7 +230,7 @@ def test_interactive_call_does_not_wait_longer_than_the_chat_timeout(monkeypatch
     e = ei.value
     assert e.code == ERR_RATE_LIMITED and e.status_code == 429 and e.retry_after_s == 25.0
     assert calls == [1] and slept == []  # 25 s > the 8 s an interactive call may wait: one request, no sleep
-    assert "25s" in e.message
+    assert e.detail()["retry_after_s"] == 25.0 and "25" not in e.message
 
 
 def test_a_known_cooldown_answers_at_once_without_sending(monkeypatch):
@@ -281,7 +281,7 @@ def test_route_fallback_reports_the_tokens_the_failed_llm_calls_burned():
                    duration_ms=5)
 
     async def boom(**kw):
-        err = ProviderError("all_providers_failed", "bad json", tried=["gemini"])
+        err = ProviderError("model_bad_output", tried=["gemini"])
         err.usage = burned
         raise err
 
@@ -365,7 +365,7 @@ def test_503_that_does_not_pass_fails_cleanly_after_the_retries(monkeypatch):
     once, calls = _flaky([InternalServerError(GEMINI_503) for _ in range(5)])
     with pytest.raises(ProviderError) as ei:
         eng._kickoff(order=[GEMINI], once=once, kind="chat", **ONCE)
-    assert len(calls) == 3 and ei.value.code == "all_providers_failed" and "high demand" in ei.value.message
+    assert len(calls) == 3 and ei.value.code == "provider_unavailable" and "high demand" not in ei.value.message
     assert all(s <= cc.max_retry_wait_s("chat") for s in slept)  # a chat never waits past its own bound
 
 

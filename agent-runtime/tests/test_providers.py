@@ -116,16 +116,16 @@ def test_non_transient_error_is_not_retried(monkeypatch):
     assert eng.calls == ["deepseek", "anthropic"]
 
 
-def test_all_providers_failed_is_stable_error_without_secrets(monkeypatch):
-    err = RuntimeError("auth failed api_key=sk-ant-abcdefghijklmnopqrstuvwxyz123456")
+def test_failed_providers_give_a_stable_code_without_secrets(monkeypatch):
+    err = RuntimeError("401 Unauthorized: bad api_key=sk-ant-abcdefghijklmnopqrstuvwxyz123456")
     eng = make_engine(monkeypatch, {"deepseek": err, "anthropic": err, "custom": err})
     with pytest.raises(ProviderError) as e:
         run(eng)
-    assert e.value.code == "all_providers_failed" and e.value.tried == ["deepseek", "anthropic", "custom"]
+    assert e.value.code == "provider_auth" and e.value.tried == ["deepseek", "anthropic", "custom"]
     assert "abcdefghijklmnopqrstuvwxyz" not in e.value.message
     with TestClient(create_app(eng), raise_server_exceptions=False) as c:
         r = c.post("/v1/run-task", json=run_req("legal"))
-    assert r.status_code == 502 and r.json()["detail"]["code"] == "all_providers_failed"
+    assert r.status_code == 424 and r.json()["detail"]["code"] == "provider_auth"
 
 
 # ---------------------------------------------------------------- data policy
@@ -136,10 +136,10 @@ def test_excluded_provider_is_never_called(monkeypatch):
 
 
 def test_excluded_provider_not_used_as_fallback_either(monkeypatch):
-    eng = make_engine(monkeypatch, {"anthropic": RuntimeError("down"), "deepseek": (1, 1)})
+    eng = make_engine(monkeypatch, {"anthropic": ValueError("the model sent nothing usable"), "deepseek": (1, 1)})
     with pytest.raises(ProviderError) as e:
         run(eng, allowed_providers=["anthropic"])
-    assert eng.calls == ["anthropic"] and e.value.code == "all_providers_failed"
+    assert eng.calls == ["anthropic"] and e.value.code == "model_bad_output"
 
 
 def test_no_allowed_provider_fails_before_sending(monkeypatch):
@@ -149,7 +149,7 @@ def test_no_allowed_provider_fails_before_sending(monkeypatch):
         assert r.status_code == 422
         d = r.json()["detail"]
         assert d["code"] == "no_allowed_provider" and d["configured_providers"] == ["deepseek"]
-        assert d["allowed_providers"] == ["anthropic"] and "key" not in str(d).lower().replace("provider", "")
+        assert d["allowed_providers"] == ["anthropic"] and "sk-" not in str(d)
         r2 = c.post("/v1/run-task", json={**run_req("legal"), "allowed_providers": []})
         assert r2.status_code == 422 and r2.json()["detail"]["code"] == "no_allowed_provider"
     assert eng.calls == []

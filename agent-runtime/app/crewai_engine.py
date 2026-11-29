@@ -67,14 +67,19 @@ from .models import (
 from .providers import (
     _api_key,
     DEFAULT_MODELS,
-    ERR_ALL_PROVIDERS_FAILED,
+    ERR_BAD_OUTPUT,
+    ERR_INTERNAL,
     ERR_NO_BALANCE,
     ERR_RATE_LIMITED,
+    ERR_TIMEOUT,
+    KEY_OWN,
+    KEY_PLATFORM,
     ProviderConfig,
     ProviderError,
     ProviderPolicy,
     candidates,
     classify_error,
+    failure_code,
     fixed_temperature_model,
     is_no_balance,
     is_overloaded,
@@ -85,6 +90,7 @@ from .providers import (
     scrub,
     temperature_for,
     vision_candidates,
+    worst_code,
 )
 from .vision import (
     NOTICE_VISION_UNAVAILABLE,
@@ -169,6 +175,14 @@ class _UsageTap:
 
 def _truncated(output_tokens: int, cap: int | None) -> bool:
     return bool(cap) and output_tokens >= TRUNCATION_SHARE * int(cap)
+
+
+
+def bad_output(why: str) -> ProviderError:
+    """The model answered but with nothing usable (no plan, empty text) even after the retry."""
+    err = ProviderError(ERR_BAD_OUTPUT)
+    log.warning("model output unusable ref=%s: %s", err.ref, why)
+    return err
 
 
 def parse_json_output(raw: str, schema: type[BaseModel]) -> Any:
@@ -537,8 +551,7 @@ class CrewAIEngine(AgentEngine):
 
         over: CallBudgetError | None = None  # the pre-call guard refused every provider tried so far
         failed: list[str] = []
-        broke: list[str] = []  # providers whose account has no balance left
-        limited: list[str] = []  # providers still rate limiting after the retries (or further away than wait_cap)
+        codes: dict[str, str] = {}  # provider id -> stable failure code (providers that failed for good)
         retry_hint: float | None = None  # the shortest wait a rate-limiting provider asked for
         last: BaseException | None = None
         spent = 0.0  # USD already burned by failed attempts of THIS call (exc.usage.cost_usd when the error carries it)
@@ -546,7 +559,7 @@ class CrewAIEngine(AgentEngine):
 
         def note_limit(cfg: ProviderConfig, wait: float | None) -> None:
             nonlocal retry_hint
-            limited.append(cfg.id)
+            codes[cfg.id] = ERR_RATE_LIMITED
             if wait is not None and (retry_hint is None or wait < retry_hint):
                 retry_hint = wait
 
@@ -576,11 +589,13 @@ class CrewAIEngine(AgentEngine):
                     over = over or exc
                     if attempt or limit_attempt:
                         failed.append(cfg.id)
+                        codes[cfg.id] = failure_code(last) if last is not None else ERR_INTERNAL
                     break
                 if time_left() < MIN_CALL_S:  # an interactive call out of time: nothing more is sent
                     log.warning("provider %s: %s call out of time (%.0fs deadline); not sending", cfg.id, kind,
                                 budget_s or 0)
                     failed.append(cfg.id)
+                    codes[cfg.id] = ERR_TIMEOUT
                     last = last or TimeoutError(f"{kind} deadline of {budget_s:.0f}s reached")
                     break
                 still = rate_limit.acquire(cfg.id, max(0.0, min(wait_cap, time_left() - MIN_CALL_S)))
@@ -610,7 +625,7 @@ class CrewAIEngine(AgentEngine):
                     if is_no_balance(exc):
                         log.warning("provider %s has no balance left", cfg.id)
                         failed.append(cfg.id)
-                        broke.append(cfg.id)
+                        codes[cfg.id] = ERR_NO_BALANCE
                         break
                     if is_rate_limited(exc):
                         wait = retry_after_from_exc(exc)
@@ -649,27 +664,21 @@ class CrewAIEngine(AgentEngine):
                     log.warning("provider %s failed: %s: %s", cfg.id, type(exc).__name__,
                                 scrub(str(exc), order)[:200])
                     failed.append(cfg.id)
+                    codes[cfg.id] = failure_code(exc)
                     break
         if over is not None and (not failed or spent > 0):
             raise over
-        common = dict(tried=failed, allowed=[c.id for c in order], configured=[c.id for c in self.providers])
-        if failed and len(broke) == len(failed):
-            err = ProviderError(
-                ERR_NO_BALANCE,
-                f"The model provider account has no balance left ({', '.join(broke)}): top it up or choose another model.",
-                **common)
-        elif failed and len(limited) == len(failed):
-            when = f" Try again in about {retry_hint:.0f}s." if retry_hint is not None else " Try again shortly."
-            err = ProviderError(
-                ERR_RATE_LIMITED,
-                f"The model provider is rate limiting requests ({', '.join(limited)}).{when}",
-                retry_after_s=retry_hint, **common)
-        else:
-            err = ProviderError(
-                ERR_ALL_PROVIDERS_FAILED,
-                f"All allowed model providers failed ({', '.join(failed)}). Last error: "
-                f"{type(last).__name__}: {scrub(str(last), order)[:200]}",
-                **common)
+        # One code for the whole call: when providers failed for different reasons, the one that matters most to
+        # the person (a dead key before a busy server). The raw text goes to the log only, under a short `ref`.
+        code = worst_code(codes.values())
+        who = [c for c in order if codes.get(c.id) == code]
+        sources = {KEY_OWN if c.byo else KEY_PLATFORM for c in who}
+        err = ProviderError(code, tried=failed, allowed=[c.id for c in order],
+                            configured=[c.id for c in self.providers],
+                            key_source=sources.pop() if len(sources) == 1 else "",
+                            retry_after_s=retry_hint if code == ERR_RATE_LIMITED else None)
+        log.warning("model call failed ref=%s code=%s kind=%s tried=%s last=%s: %s", err.ref, code, kind, failed,
+                    type(last).__name__, scrub(str(last), order)[:300])
         if burned:  # what the failed attempts cost: the caller can still charge it
             err.usage = Usage(model=burned[-1].model, provider=burned[-1].provider,
                               input_tokens=sum(b.input_tokens for b in burned),
@@ -714,7 +723,7 @@ class CrewAIEngine(AgentEngine):
         for t in plan.tasks:
             t.depends_on = [d for d in t.depends_on if d in keys and d != t.key]
         if not plan.tasks:
-            raise ValueError("el plan generado no contiene tareas validas")
+            raise bad_output("el plan generado no contiene tareas validas")
         plan.provider, plan.model = usage.provider, usage.model
         plan.usage = usage
         return plan
@@ -739,7 +748,7 @@ class CrewAIEngine(AgentEngine):
             policy=policy_from_request(req, "plan"), kind="plan_phases", max_cost_usd=req.max_cost_usd)
         res.phases = normalize_phases(res.phases, req.max_phases)
         if not res.phases:
-            raise ValueError("el plan generado no contiene fases validas")
+            raise bad_output("el plan generado no contiene fases validas")
         res.usage, res.provider, res.model = usage, usage.provider, usage.model
         return res
 
@@ -766,7 +775,7 @@ class CrewAIEngine(AgentEngine):
             policy=policy_from_request(req, "plan"), kind="plan_phase", max_cost_usd=req.max_cost_usd)
         res.tasks = normalize_phase_tasks(res.tasks, req.agents, req.max_tasks)
         if not res.tasks:
-            raise ValueError("la fase generada no contiene tareas validas")
+            raise bad_output("la fase generada no contiene tareas validas")
         res.usage, res.provider, res.model = usage, usage.provider, usage.model
         return res
 
@@ -879,7 +888,7 @@ class CrewAIEngine(AgentEngine):
             policy=policy_from_request(req, "counterargument"), kind="counterargument", max_cost_usd=req.max_cost_usd)
         data = normalize_counterargument(res.model_dump())
         if not data["counterargument"]:
-            raise ValueError("empty counterargument")
+            raise bad_output("empty counterargument")
         return CounterargumentResponse(**data, usage=usage, provider=usage.provider, model=usage.model)
 
     async def debate(self, req):
@@ -893,7 +902,7 @@ class CrewAIEngine(AgentEngine):
             policy=policy_from_request(req, "debate"), kind="debate", max_cost_usd=req.max_cost_usd)
         data = normalize_debate(res.model_dump(), req)
         if not data["turns"]:
-            raise ValueError("empty debate")
+            raise bad_output("empty debate")
         return DebateResponse(**data, usage=usage, provider=usage.provider, model=usage.model)
 
     async def consult(self, req: ConsultRequest) -> ConsultResponse:
@@ -930,7 +939,7 @@ class CrewAIEngine(AgentEngine):
             max_cost_usd=req.max_cost_usd)
         text = (res.text or "").strip()
         if not text:
-            raise ValueError("empty summary")
+            raise bad_output("empty summary")
         return SummarizeResponse(text=text, usage=usage, provider=usage.provider, model=usage.model)
 
     # ------------------------------------------------------------ chat layer
@@ -975,7 +984,7 @@ class CrewAIEngine(AgentEngine):
             schema=_ChatLLM, policy=policy_from_request(req, req.agent.role), kind="chat", max_cost_usd=req.max_cost_usd)
         text = (res.text or "").strip()
         if not text:
-            raise ValueError("empty chat reply")
+            raise bad_output("empty chat reply")
         consult = None
         valid = {a.id for a in req.agents}
         if (res.consult_to_agent_id and res.consult_question and res.consult_to_agent_id in valid

@@ -15,7 +15,7 @@ from .engine import AgentEngine, _truthy, select_engine
 from .estimate import EstimateRequest, EstimateResponse
 from .models import SplitRequest, SplitResponse
 from .split import finalize_split
-from .providers import ProviderError, config_from_credential, configured_providers, default_provider, scrub
+from .providers import (ERR_BAD_OUTPUT, ERR_INTERNAL, ProviderError, config_from_credential, configured_providers, default_provider, scrub)
 from .replan import ReplanRequest, ReplanResponse
 from .devils_advocate import CounterargumentRequest, CounterargumentResponse
 from .debate import DebateRequest, DebateResponse
@@ -96,7 +96,9 @@ def create_app(engine: AgentEngine | None = None) -> FastAPI:
         if token and request.url.path != "/healthz":
             got = request.headers.get("authorization", "")
             if not hmac.compare_digest(got.encode(), f"Bearer {token}".encode()):
-                return JSONResponse(status_code=401, content={"detail": "missing or invalid runtime token"})
+                err = ProviderError(ERR_INTERNAL)  # our own configuration problem: same shape as every error
+                log.error("runtime token missing or invalid ref=%s", err.ref)
+                return JSONResponse(status_code=401, content={"detail": err.detail()})
         return await call_next(request)
 
     # Never echo a request body in a validation error: it may carry an organization's API key.
@@ -104,7 +106,9 @@ def create_app(engine: AgentEngine | None = None) -> FastAPI:
     async def validation_error(_request: Request, exc: RequestValidationError):
         errs = [{"loc": list(e.get("loc", ())), "msg": str(e.get("msg", "")), "type": e.get("type", "")}
                 for e in exc.errors()]
-        return JSONResponse(status_code=422, content={"detail": errs})
+        err = ProviderError(ERR_INTERNAL)  # the backend sent a malformed request: ours to fix, never the customer's
+        log.warning("invalid request ref=%s: %s", err.ref, errs)
+        return JSONResponse(status_code=422, content={"detail": {**err.detail(), "errors": errs}})
 
     def eng() -> AgentEngine:
         if app.state.engine is None:  # TestClient sin lifespan
@@ -139,16 +143,22 @@ def create_app(engine: AgentEngine | None = None) -> FastAPI:
             raise
         except CallBudgetError as exc:  # the pre-call guard: nothing was sent to the provider
             log.warning("call budget guard: %s", exc)
-            raise HTTPException(status_code=exc.status_code, detail=exc.detail()) from exc
+            base = ProviderError(ERR_INTERNAL).detail()  # the common keys; the guard's own fields win
+            raise HTTPException(status_code=exc.status_code, detail={**base, **exc.detail()}) from exc
         except ProviderError as exc:  # stable, explicit: never a silent fallback
-            log.warning("provider error code=%s tried=%s", exc.code, exc.tried)
+            log.warning("provider error code=%s ref=%s tried=%s", exc.code, exc.ref, exc.tried)
             headers = None
             if exc.retry_after_s is not None:  # provider_rate_limited: standard header too (rounded up, >= 1)
                 headers = {"Retry-After": str(max(1, int(-(-exc.retry_after_s // 1))))}
             raise HTTPException(status_code=exc.status_code, detail=exc.detail(), headers=headers) from exc
-        except Exception as exc:  # fallo del motor/LLM
-            log.exception("engine error")
-            raise HTTPException(status_code=502, detail=f"engine error: {exc}") from exc
+        except ValueError as exc:  # JSON that does not parse / validate after the retry: the model's output, not a crash
+            err = ProviderError(ERR_BAD_OUTPUT)
+            log.warning("unusable model output ref=%s: %s: %s", err.ref, type(exc).__name__, scrub(str(exc), [])[:300])
+            raise HTTPException(status_code=err.status_code, detail=err.detail()) from exc
+        except Exception as exc:  # anything not classified: a generic code and a ref, the text only in the log
+            err = ProviderError(ERR_INTERNAL)
+            log.exception("engine error ref=%s", err.ref)
+            raise HTTPException(status_code=err.status_code, detail=err.detail()) from exc
 
     @app.get("/healthz", response_model=HealthResponse, response_model_exclude_none=True)
     async def healthz():

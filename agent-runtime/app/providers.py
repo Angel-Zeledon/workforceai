@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import os
 import re
+import uuid
 from dataclasses import dataclass, field
 from typing import Iterable
 
@@ -62,9 +63,9 @@ def litellm_model(provider: str, name: str) -> str:
 def _api_key(provider: str) -> str:
     return os.getenv(_KEY_ENV[provider], "").strip()
 
-# Stable machine-readable error codes (the backend can switch on these).
+# Stable machine-readable error codes (the backend and the screens switch on these; see
+# docs/superpowers/specs/2026-11-29-errores-entendibles-design.md). Never rename one.
 ERR_NO_ALLOWED_PROVIDER = "no_allowed_provider"
-ERR_ALL_PROVIDERS_FAILED = "all_providers_failed"
 # Every provider that was tried has no money left (DeepSeek "Insufficient Balance", OpenAI
 # "insufficient_quota", Anthropic "credit balance is too low"): retrying cannot help, a person
 # must top up or switch models.
@@ -73,16 +74,54 @@ ERR_NO_BALANCE = "provider_no_balance"
 # that honour the provider's own retry delay). Transient: the same request works later. HTTP 429 so the backend
 # treats it as retryable (its RuntimeError marks every other 4xx as final); detail.retry_after_s says when.
 ERR_RATE_LIMITED = "provider_rate_limited"
+ERR_AUTH = "provider_auth"  # the key is invalid, expired or revoked (401/403)
+ERR_MODEL_MISSING = "provider_model_not_found"  # the configured model does not exist or is not allowed for the key
+ERR_CONTENT_BLOCKED = "provider_content_blocked"  # the provider refused the content (safety / policy filter)
+ERR_UNAVAILABLE = "provider_unavailable"  # provider down, overloaded, network or 5xx
+ERR_TIMEOUT = "model_timeout"  # the call ran out of time
+ERR_BAD_OUTPUT = "model_bad_output"  # empty or invalid answer, also after the retry
+ERR_INTERNAL = "internal"  # anything not classified
+
+# HTTP status per code. 424 (Failed Dependency) for a bad key: 401 would be read by the backend as "the runtime
+# token was refused" (its own session/auth failure), 403 likewise.
+STATUS_BY_CODE = {
+    ERR_AUTH: 424, ERR_NO_BALANCE: 402, ERR_MODEL_MISSING: 422, ERR_NO_ALLOWED_PROVIDER: 422,
+    ERR_CONTENT_BLOCKED: 422, ERR_RATE_LIMITED: 429, ERR_UNAVAILABLE: 502, ERR_TIMEOUT: 504, ERR_BAD_OUTPUT: 502,
+    ERR_INTERNAL: 500,
+}
+# Fixed sentences: never the provider's text, never an exception name (that goes to the log, with `ref`).
+MESSAGES = {
+    ERR_AUTH: "The model provider rejected the API key.",
+    ERR_NO_BALANCE: "The model provider account has no balance left.",
+    ERR_MODEL_MISSING: "The configured model is not available for this key.",
+    ERR_NO_ALLOWED_PROVIDER: "No allowed model provider is configured for this request; nothing was sent.",
+    ERR_CONTENT_BLOCKED: "The model provider refused to process this content.",
+    ERR_RATE_LIMITED: "The model provider is rate limiting requests.",
+    ERR_UNAVAILABLE: "The model provider is unavailable right now.",
+    ERR_TIMEOUT: "The model did not answer in time.",
+    ERR_BAD_OUTPUT: "The model returned an empty or invalid answer.",
+    ERR_INTERNAL: "The request could not be completed.",
+}
+# Which cause the person must hear about when several providers failed for different reasons (worst first).
+SEVERITY = (ERR_AUTH, ERR_NO_BALANCE, ERR_MODEL_MISSING, ERR_CONTENT_BLOCKED, ERR_RATE_LIMITED, ERR_UNAVAILABLE,
+            ERR_TIMEOUT, ERR_BAD_OUTPUT, ERR_INTERNAL)
+KEY_OWN, KEY_PLATFORM = "own", "platform"
+
+
+def new_ref() -> str:
+    """Short reference that ties the customer's message to the server log line holding the raw error."""
+    return uuid.uuid4().hex[:8]
 
 
 class ProviderError(Exception):
-    """Stable, non-silent provider failure. ``code`` is part of the API."""
+    """Stable, non-silent provider failure. ``code`` is part of the API; ``message`` is a fixed sentence."""
 
     status_code = 502
 
-    def __init__(self, code: str, message: str, *, tried: list[str] | None = None,
+    def __init__(self, code: str, message: str | None = None, *, tried: list[str] | None = None,
                  allowed: list[str] | None = None, configured: list[str] | None = None,
-                 retry_after_s: float | None = None):
+                 retry_after_s: float | None = None, key_source: str = "", ref: str = ""):
+        message = message or MESSAGES.get(code, MESSAGES[ERR_INTERNAL])
         super().__init__(message)
         self.code = code
         self.message = message
@@ -90,17 +129,15 @@ class ProviderError(Exception):
         self.allowed = allowed
         self.configured = configured or []
         self.retry_after_s = retry_after_s
+        self.key_source = key_source
+        self.ref = ref or new_ref()
         self.usage = None  # tokens the failed attempts already burned (models.Usage), when any
-        if code == ERR_NO_ALLOWED_PROVIDER:
-            self.status_code = 422
-        elif code == ERR_NO_BALANCE:
-            self.status_code = 402
-        elif code == ERR_RATE_LIMITED:
-            self.status_code = 429
+        self.status_code = STATUS_BY_CODE.get(code, 502)
 
     def detail(self) -> dict:
-        out = {"code": self.code, "message": self.message, "providers_tried": self.tried,
-               "allowed_providers": self.allowed, "configured_providers": self.configured}
+        out = {"code": self.code, "message": self.message, "key_source": self.key_source, "ref": self.ref,
+               "providers_tried": self.tried, "allowed_providers": self.allowed,
+               "configured_providers": self.configured}
         if self.retry_after_s is not None:
             out["retry_after_s"] = round(float(self.retry_after_s), 1)
         if self.usage is not None:  # what the failed attempts cost, so the caller can charge it (never hidden)
@@ -130,6 +167,7 @@ class ProviderPolicy:
     role_model: str = ""  # "provider/model" from the organization policy (request field role_models)
     credentials: tuple[ProviderConfig, ...] = ()  # the organization's own keys (provider_credentials)
     byo_only: bool = False  # only `credentials` may answer
+    own_unusable: bool = False  # the organization's own key was required/sent but none is usable: fail closed
 
 
 def _norm_list(values: Iterable[str] | None) -> tuple[str, ...] | None:
@@ -163,8 +201,14 @@ def policy_from_request(req: object, role: str = "") -> ProviderPolicy:
         model = ""  # malformed: ignored (the backend validates; this is a second barrier)
     creds = tuple(c for c in (config_from_credential(x) for x in (getattr(req, "provider_credentials", None) or []))
                   if c is not None)
+    sent = getattr(req, "provider_credentials", None) or []
+    byo_only = bool(getattr(req, "byo_only", False))
+    # Fail closed: the backend sends a credential with an empty key when it cannot open the organization's own key,
+    # and byo_only means the platform key may never answer. Without a usable own key the call is refused
+    # (provider_auth, key_source=own), never answered by the environment's key.
     return ProviderPolicy(allowed=_norm_list(getattr(req, "allowed_providers", None)),
-                          credentials=creds, byo_only=bool(getattr(req, "byo_only", False)) and bool(creds),
+                          credentials=creds, byo_only=byo_only and bool(creds),
+                          own_unusable=not creds and (byo_only or bool(sent)),
                           preferred=_norm_list(getattr(req, "preferred_providers", None)) or (),
                           role=role,
                           role_order=_norm_list(by_role.get(key)) or () if key else (),
@@ -316,6 +360,8 @@ def effective_allowed(policy: ProviderPolicy) -> tuple[str, ...] | None:
 def candidates(configs: list[ProviderConfig], policy: ProviderPolicy) -> list[ProviderConfig]:
     """Ordered failover list after the data policy. Raises ProviderError if empty."""
     configs = list(configs)
+    if policy.own_unusable:
+        raise ProviderError(ERR_AUTH, key_source=KEY_OWN, allowed=None, configured=[])
     if policy.credentials:  # the organization's own keys win over the environment's, for the same provider
         mine = {c.id: c for c in policy.credentials}
         if policy.byo_only:
@@ -345,7 +391,7 @@ def candidates(configs: list[ProviderConfig], policy: ProviderPolicy) -> list[Pr
     if not order:
         raise ProviderError(
             ERR_NO_ALLOWED_PROVIDER,
-            "No allowed model provider is configured for this request; nothing was sent.",
+            key_source=KEY_OWN if policy.byo_only else "",
             allowed=list(allowed) if allowed is not None else None,
             configured=[c.id for c in configs])
     return [by_id[p] for p in order]
@@ -391,6 +437,59 @@ def is_no_balance(exc: BaseException) -> bool:
         if wait is None or wait <= MAX_TRANSIENT_WAIT_S:
             return False  # a short rate limit that tells us when to come back: transient
     return bool(_NO_BALANCE.search(text))
+
+
+# ---- What went wrong, as a stable code (real calls). classify_error above serves the connection test only.
+_AUTH_TEXT = re.compile(
+    r"invalid.?api.?key|api_key_invalid|incorrect api key|invalid x-api-key|authentication|unauthori[sz]ed|\b401\b|"
+    r"\b403\b|api key.{0,40}(invalid|not valid|revoked|expired)|expired.?(secret|key|token|api)|permission.?denied|"
+    r"invalid_request_error.{0,40}key|key.{0,20}(has been )?(disabled|deactivated|revoked)", re.I)
+_MODEL_TEXT = re.compile(
+    r"model.?not.?found|unknown model|invalid model|no such model|model\W.{0,60}does not exist|"
+    r"does not exist.{0,40}model|not_found_error|resource_not_found|\b404\b|not supported model|"
+    r"permission.{0,40}model|(no|not have) access to (the )?model|model.{0,40}(not available|decommissioned|deprecated)",
+    re.I)
+_CONTENT_TEXT = re.compile(
+    r"content.?(policy|filter)|content.{0,25}(blocked|filtered|rejected|violat)|(prompt|request|response).{0,15}blocked|"
+    r"blocked (by|due to)|safety|prohibited.?content|responsible.?ai|usage polic(y|ies)", re.I)
+_TIMEOUT_TEXT = re.compile(r"timeout|timed out|deadline", re.I)
+_UNAVAILABLE_TEXT = re.compile(
+    r"connection|connect|dns|name or service|resolve|unreachable|ssl|certificate|network|temporar|unavailable|"
+    r"bad gateway|internal.?server.?error|overloaded|high demand|\b50[0-9]\b", re.I)
+
+
+def failure_code(exc: BaseException) -> str:
+    """The stable code of ONE failed provider call (provider_auth, provider_no_balance, ...). Classifies from the
+    HTTP status, the exception type and its text; the text never leaves this function."""
+    if isinstance(exc, ProviderError):
+        return exc.code
+    status = _status_of(exc)
+    text = f"{type(exc).__name__} {exc}"
+    model_hint = bool(_MODEL_TEXT.search(text))
+    if status in (401, 403) or _AUTH_TEXT.search(text):
+        if not (model_hint and status != 401 and not re.search(r"api.?key|authentication|unauthori", text, re.I)):
+            return ERR_AUTH
+    if status == 402 or is_no_balance(exc):
+        return ERR_NO_BALANCE
+    if status == 404 or model_hint:
+        return ERR_MODEL_MISSING
+    if _CONTENT_TEXT.search(text):
+        return ERR_CONTENT_BLOCKED
+    if is_rate_limited(exc):
+        return ERR_RATE_LIMITED
+    if isinstance(exc, TimeoutError) or status in (408, 504) or "Timeout" in type(exc).__name__             or _TIMEOUT_TEXT.search(text):
+        return ERR_TIMEOUT
+    if is_overloaded(exc) or (status or 0) >= 500 or _UNAVAILABLE_TEXT.search(text):
+        return ERR_UNAVAILABLE
+    if isinstance(exc, ValueError):  # JSONDecodeError / pydantic ValidationError / "empty ..." from the parsers
+        return ERR_BAD_OUTPUT
+    return ERR_INTERNAL
+
+
+def worst_code(codes: Iterable[str]) -> str:
+    """The cause the person must hear about when providers failed for different reasons (auth first)."""
+    found = set(codes)
+    return next((c for c in SEVERITY if c in found), ERR_INTERNAL)
 
 
 def is_transient(exc: BaseException) -> bool:
