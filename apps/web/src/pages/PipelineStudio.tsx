@@ -22,8 +22,9 @@
 
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { MessageSquare } from 'lucide-react';
+import { Copy, GitCompare, MessageSquare, RotateCcw } from 'lucide-react';
 import {
+  Link,
   useLocation,
   useNavigate,
   useNavigationType,
@@ -126,6 +127,9 @@ import { displayExperimentName } from '@/nav/routes';
 import { RunLinksContext, pipelineRunLinks } from '@/nav/runLinks';
 import { useAuthStore } from '@/state/auth';
 import { HelpTip } from '@/components/ui/HelpTip';
+import { DuplicateDialog } from '@/components/PipelineManagement';
+import { PipelineVersionDiff } from '@/components/PipelineVersionDiff';
+import { versionOption } from '@/components/PipelineVersionDiff.helpers';
 
 // Their own chunks: the editor opens without waiting for charts and model pages.
 const PipelineResultsStage = lazy(() =>
@@ -309,6 +313,11 @@ export function PipelineStudio() {
   const [newColumns, setNewColumns] = useState<Record<string, string[]>>({});
   const [validation, setValidation] = useState<PipelineSpecValidateResponse | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  // Version history: the comparison, "duplicate" and "restore" dialogs and the message of the next save.
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [duplicateOf, setDuplicateOf] = useState<PipelineSpecRead | null>(null);
+  const [restoreOf, setRestoreOf] = useState<PipelineSpecRead | null>(null);
+  const [saveLabel, setSaveLabel] = useState('');
   const [loadedForSpecId, setLoadedForSpecId] = useState<string | null>(null);
   /** The Run this session dispatched. Watched live on the review part. */
   const [executedRunId, setExecutedRunId] = useState<string | null>(null);
@@ -792,8 +801,10 @@ export function PipelineStudio() {
         // Always explicit: without it the server keeps the saved variants, so
         // removing the last one would never stick.
         recipe_variants: savedSelection.recipe_variants ?? [],
+        label: saveLabel.trim() || null,
       }),
     onSuccess: (updated) => {
+      setSaveLabel('');
       keepDrafts.current = true;
       draftStore.clear(specId);
       if (updated.id !== specId) supersededBy.set(specId, updated.id);
@@ -805,6 +816,17 @@ export function PipelineStudio() {
       guard.bypass(() =>
         nav(`${editorPath(updated.id)}${searchRef.current}`, { replace: true }),
       );
+    },
+  });
+
+  const restore = useMutation({
+    mutationFn: (target: PipelineSpecRead) => pipelineSpecsApi.restore(target.id),
+    onSuccess: (restored) => {
+      setRestoreOf(null);
+      setCompareOpen(false);
+      qc.setQueryData(['pipeline-specs', restored.id], restored);
+      qc.invalidateQueries({ queryKey: ['pipeline-specs'] });
+      nav(`${editorPath(restored.id)}${searchRef.current}`);
     },
   });
 
@@ -1095,11 +1117,14 @@ export function PipelineStudio() {
                 >
                   {versions.data.map((v) => (
                     <option key={v.id} value={v.id}>
-                      {t('list.version', { version: v.version })}
+                      {versionOption(v.version, v.label)}
                     </option>
                   ))}
                 </select>
                 <HelpTip id="studio.pipelineVersion" />
+                <Button icon={GitCompare} onClick={() => setCompareOpen(true)}>
+                  {t('versions.compare')}
+                </Button>
                 </>
               ) : (
                 <span className="pill-neutral">
@@ -1112,9 +1137,42 @@ export function PipelineStudio() {
                     {t('editor.unsaved')}
                   </span>
                   <HelpTip id="studio.savedVersion" />
+                  {!readOnly && (
+                    <input
+                      aria-label={t('versions.labelField')}
+                      className="input !w-56 !py-1 text-xs"
+                      value={saveLabel}
+                      maxLength={140}
+                      placeholder={t('versions.labelPlaceholder')}
+                      onChange={(e) => setSaveLabel(e.target.value)}
+                    />
+                  )}
                 </>
               ) : (
                 <span className="text-[12.5px]">{t('editor.allSaved')}</span>
+              )}
+              {spec.data.label && (
+                <span className="text-[12.5px] text-ink-600 dark:text-ink-300" data-testid="version-label">
+                  “{spec.data.label}”
+                </span>
+              )}
+              {spec.data.restored_from_version ? (
+                <span className="text-[12.5px] text-ink-600 dark:text-ink-300">
+                  {t('versions.restoredFrom', { version: spec.data.restored_from_version })}
+                </span>
+              ) : null}
+              {spec.data.forked_from && (
+                <span className="text-[12.5px] text-ink-600 dark:text-ink-300">
+                  <Link
+                    to={editorPath(spec.data.forked_from.spec_id)}
+                    className="text-accent-700 underline-offset-2 hover:underline dark:text-accent-300"
+                  >
+                    {t(spec.data.forked_from.deleted ? 'versions.forkedFromDeleted' : 'versions.forkedFrom', {
+                      name: spec.data.forked_from.name,
+                      version: spec.data.forked_from.version,
+                    })}
+                  </Link>
+                </span>
               )}
             </span>
           }
@@ -1126,6 +1184,21 @@ export function PipelineStudio() {
               icon: MessageSquare,
               onSelect: () => setCommentsOpen(true),
             },
+            {
+              label: t('versions.duplicate'),
+              icon: Copy,
+              onSelect: () => setDuplicateOf(spec.data),
+              disabled: readOnly,
+            },
+            ...(!readOnly && versions.data && versions.data.length > 1 && spec.data.id !== versions.data[versions.data.length - 1].id
+              ? [
+                  {
+                    label: t('versions.restoreMenu'),
+                    icon: RotateCcw,
+                    onSelect: () => setRestoreOf(spec.data),
+                  },
+                ]
+              : []),
           ]}
         />
         {chipRunId && (
@@ -1548,6 +1621,36 @@ export function PipelineStudio() {
         confirmLabel={t('leave.confirm')}
         onConfirm={guard.leave}
         onClose={guard.stay}
+      />
+
+      <PipelineVersionDiff
+        open={compareOpen}
+        onClose={() => setCompareOpen(false)}
+        versions={versions.data ?? []}
+        currentId={spec.data.id}
+        task={experiment.data?.task}
+        canEdit={!readOnly}
+        onRestore={setRestoreOf}
+        onDuplicate={setDuplicateOf}
+      />
+      <DuplicateDialog
+        spec={duplicateOf}
+        wsId={wsId}
+        projectId={projectId}
+        onClose={() => setDuplicateOf(null)}
+        unsaved={dirty}
+        onCreated={(created) => nav(editorPath(created.id))}
+      />
+      <ConfirmDialog
+        open={restoreOf !== null}
+        danger={false}
+        title={t('versions.restoreTitle', { version: restoreOf?.version ?? 0 })}
+        body={t('versions.restoreBody', { version: restoreOf?.version ?? 0 })}
+        confirmLabel={t('versions.restoreSubmit')}
+        pending={restore.isPending}
+        error={restore.error ? errorMessage(restore.error) : undefined}
+        onConfirm={() => restoreOf && restore.mutate(restoreOf)}
+        onClose={() => setRestoreOf(null)}
       />
 
       <Dialog
