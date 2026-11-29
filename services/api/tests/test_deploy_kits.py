@@ -257,7 +257,7 @@ def test_kit_denied_to_non_members(env) -> None:
     # Same project-access check as every run route: a caller with no access
     # gets the 404 of a missing run, so run ids cannot be probed.
     assert r.status_code == 404, r.text
-    assert r.json() == {"detail": "run not found"}
+    assert r.json()["detail"] == "run not found"  # coded errors also carry code/params
     assert r.headers["content-type"].startswith("application/json")
 
 
