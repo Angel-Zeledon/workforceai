@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useT, fmtDateTime } from "@/lib/i18n";
+import { useT, fmtDateTime, trOrKey } from "@/lib/i18n";
 import { useConnections } from "@/lib/connections/store";
 import { DATABASE } from "@/lib/connections/dbSource";
 import { CONN_PAGE_TABS, accessViewOf, resolveConnTab, type ConnPageTab, type ConnSection, type ConnTarget } from "@/lib/connections/tabs";
@@ -52,7 +52,7 @@ function ConnectionCard({ c, onOpen }: { c: Connection; onOpen: () => void }) {
         {c.last_used_at && <span>{t("conn.lastUsed")} {fmtDateTime(c.last_used_at)}</span>}
       </div>
       {c.grants_count === 0 && c.status === "active" && <p className="mt-2 text-[11px] font-semibold text-amber-700">{t("conn.not_granted_note")}</p>}
-      {c.status_reason && c.status !== "active" && <p className="mt-1 text-[11px] text-mute">{t(`conn.reason.${c.status_reason}`)}</p>}
+      {c.status_reason && c.status !== "active" && <p className="mt-1 text-[11px] text-mute">{trOrKey(`conn.reason.${c.status_reason}`, "err.c.internal")}</p>}
       {ageDays > AGE_WARNING_DAYS && <p data-testid="conn-age-warning" className="mt-1 text-[11px] font-semibold text-amber-700">{t("conn.ageWarning", { days: Math.floor(ageDays) })}</p>}
     </button>
   );

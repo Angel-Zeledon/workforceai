@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useT } from "@/lib/i18n";
+import { useT, trOrKey } from "@/lib/i18n";
 import { useDriveNav, parentOf } from "@/lib/drive";
 import { codeApi, fmtBytes, isFinished, type CodeRun } from "@/lib/codeApi";
 import { reasonText } from "@/lib/errors";
@@ -64,7 +64,7 @@ export function AutoRunBadge() {
 /** Why a desk-mode request still needed an approval (stable code from the backend, translated). */
 function ApprovalReason({ code }: { code: string }) {
   const { t } = useT();
-  return <p data-testid="code-run-reason" className="text-[12px]"><span className="font-semibold">{t("code.auto.reasonIntro")}: </span>{t(`code.auto.reason.${code}`)}</p>;
+  return <p data-testid="code-run-reason" className="text-[12px]"><span className="font-semibold">{t("code.auto.reasonIntro")}: </span>{trOrKey(`code.auto.reason.${code}`, "err.c.internal")}</p>;
 }
 
 /** The outcome of a run: status, exit code, stdout/stderr (as text) and the files it produced. */

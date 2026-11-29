@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useT } from "@/lib/i18n";
+import { useT, trOrKey } from "@/lib/i18n";
 import { ctlApi } from "@/lib/connections/api";
 import { useConnections } from "@/lib/connections/store";
 import type { EmailDraft } from "@/lib/connections/types";
@@ -80,7 +80,7 @@ export function EmailDraftCard({ draft }: { draft: EmailDraft }) {
         </label>
       </div>
 
-      {draft.block_reason && <p className="mt-2 text-[11px] font-semibold text-amber-700">{t(`conn.deny.${draft.block_reason}`)}</p>}
+      {draft.block_reason && <p className="mt-2 text-[11px] font-semibold text-amber-700">{trOrKey(`conn.deny.${draft.block_reason}`, "err.c.internal")}</p>}
 
       {draft.status === "held" && (
         <div data-testid="ctl-hold-countdown" data-seconds={seconds} className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3">

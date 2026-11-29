@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useT, fmtNumber } from "@/lib/i18n";
+import { useT, fmtNumber, trOrKey } from "@/lib/i18n";
 import { customersApi, type Customer, type ImportResult } from "@/lib/customersApi";
 import { batchApi, useBatchUi, type BatchPreview } from "@/lib/projects/batchApi";
 import { useProjects } from "@/lib/projects/store";
@@ -146,7 +146,7 @@ export function BatchWizard({ templateId, onClose }: { templateId: string; onClo
                             <td className="text-ink">{r.name || "—"}{r.email ? <span className="text-mute"> · {r.email}</span> : null}</td>
                             <td className={r.action === "error" ? "text-err" : r.action === "existing" ? "text-ink2" : "text-ok"}>
                               {r.action === "existing" ? t("batch.import.existing", { name: r.customer_name ?? "", by: t(`batch.import.by.${r.matched_by ?? "name"}`) })
-                                : r.action === "new" ? t("batch.import.new") : t(`batch.import.reason.${r.reason ?? "invalid"}`)}
+                                : r.action === "new" ? t("batch.import.new") : trOrKey(`batch.import.reason.${r.reason ?? "invalid"}`, "err.c.internal")}
                             </td>
                             <td>
                               {r.action !== "error" && (

@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { useT } from "@/lib/i18n";
+import { useT, trOrKey } from "@/lib/i18n";
 import { LLMError, llmApi, type LLMProvider, type LLMTestResult, type LLMView } from "@/lib/llmApi";
 import { errorText } from "@/lib/errors";
 
@@ -120,7 +120,7 @@ function ProviderCard({ p, active, encryption, onChange, onError }: {
           </div>
           {res && (
             <div role="status" data-testid={`llm-test-result-${p.id}`} data-code={res.code} className={`text-[12px] font-semibold ${res.ok ? "text-emerald-700" : "text-red-600"}`}>
-              {t(`llm.test.${res.code}`)}
+              {trOrKey(`llm.test.${res.code}`, "err.c.internal")}
             </div>
           )}
         </div>
