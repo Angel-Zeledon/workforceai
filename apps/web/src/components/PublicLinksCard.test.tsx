@@ -41,6 +41,7 @@ function setup() {
 
 describe('PublicLinksCard', () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     access.value = { isAdmin: true, isLoading: false, canWrite: true };
     vi.mocked(sharesApi.listForWorkspace).mockResolvedValue({
       sharing_enabled: true,
