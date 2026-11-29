@@ -698,7 +698,8 @@
     "llmvs_no_text_column": "Estos datos no tienen una columna de texto que un LLM pueda leer.",
     "llmvs_price_unknown": "Añade un precio para el modelo del endpoint {{name}} en la tabla de precios de LLMs antes de usarlo aquí.",
     "llmvs_budget_insufficient": "El presupuesto mensual que queda en el endpoint {{name}} ({{remaining_usd}} USD) es menor que esta ejecución ({{estimate_usd}} USD).",
-    "llmvs_confirm_required": "Confirma el coste estimado de {{estimate_usd}} USD para ejecutar los candidatos LLM."
+    "llmvs_confirm_required": "Confirma el coste estimado de {{estimate_usd}} USD para ejecutar los candidatos LLM.",
+    "llmvs_demo_blocked": "Las cuentas demo no pueden ejecutar candidatos LLM. Crea una cuenta para usarlos."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

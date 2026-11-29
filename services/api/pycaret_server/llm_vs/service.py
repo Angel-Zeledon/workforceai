@@ -299,7 +299,7 @@ def prepare_execute(
     if demo.is_demo(user):
         raise ApiError(
             status.HTTP_403_FORBIDDEN,
-            "demo_restricted",
+            "llmvs_demo_blocked",
             "demo accounts cannot call LLM endpoints",
         )
     member = _require_access(user, db, workspace_id)

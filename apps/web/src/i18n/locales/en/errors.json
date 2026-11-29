@@ -698,7 +698,8 @@
     "llmvs_no_text_column": "This data has no text column for an LLM to read.",
     "llmvs_price_unknown": "Add a price for the model of endpoint {{name}} in the LLMs price table before using it here.",
     "llmvs_budget_insufficient": "The monthly budget left on endpoint {{name}} ({{remaining_usd}} USD) is smaller than this run ({{estimate_usd}} USD).",
-    "llmvs_confirm_required": "Confirm the estimated cost of {{estimate_usd}} USD to run the LLM candidates."
+    "llmvs_confirm_required": "Confirm the estimated cost of {{estimate_usd}} USD to run the LLM candidates.",
+    "llmvs_demo_blocked": "Demo accounts cannot run LLM candidates. Create an account to use them."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

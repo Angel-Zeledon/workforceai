@@ -88,8 +88,21 @@ def score_run(run_id: str) -> int:
     trials = [(tid, path) for tid, path in trials if path]
     if not trials:
         return 0
-    df, target, setup = run_frame(snapshot, run_id)
-    h = build_holdout(df, target, text_col, setup, max_rows)
+    try:
+        df, target, setup = run_frame(snapshot, run_id)
+        h = build_holdout(df, target, text_col, setup, max_rows)
+    except Exception:  # noqa: BLE001 - say so on every row instead of scoring "forever"
+        _log.warning("llm-vs: could not rebuild the holdout of run %s", run_id, exc_info=True)
+        with _session() as db:
+            for tid, _path in trials:
+                db.add(
+                    LlmVsClassic(
+                        run_id=run_id, trial_id=tid, status="failed",
+                        error_code="llmvs_classic_failed",
+                    )
+                )
+            db.commit()
+        return len(trials)
     import joblib
 
     count = 0
