@@ -76,9 +76,8 @@ def retry_wait(status: int, resp: dict, attempt: int) -> float | None:
     d = _detail(resp)
     if status == 429 and d.get("code") == "provider_rate_limited":
         return float(d.get("retry_after_s") or 10) + 1
-    text = json.dumps(d, ensure_ascii=False).lower()
-    if status in (502, 503) and ("high demand" in text or "overloaded" in text or "503" in text):
-        return 5.0 * 2 ** attempt
+    if status in (502, 503, 504) and d.get("code") in ("provider_unavailable", "model_timeout"):
+        return 5.0 * 2 ** attempt  # a busy or slow provider; a bad answer or a key problem is final
     return None
 
 

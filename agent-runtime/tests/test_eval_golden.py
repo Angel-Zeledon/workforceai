@@ -85,9 +85,11 @@ def test_chat_text_checks():
 def test_harness_waits_out_a_rate_limit_but_not_a_real_failure():
     mod = _script()
     assert mod.retry_wait(429, {"detail": {"code": "provider_rate_limited", "retry_after_s": 9}}, 0) == 10
-    busy = {"detail": {"code": "all_providers_failed", "message": "503 high demand"}}
+    busy = {"detail": {"code": "provider_unavailable", "message": "The model provider is not available."}}
     assert mod.retry_wait(502, busy, 0) == 5 and mod.retry_wait(502, busy, 1) == 10
-    assert mod.retry_wait(502, {"detail": {"code": "all_providers_failed", "message": "invalid json"}}, 0) is None
+    assert mod.retry_wait(504, {"detail": {"code": "model_timeout"}}, 0) == 5
+    assert mod.retry_wait(502, {"detail": {"code": "model_bad_output", "message": "invalid json"}}, 0) is None
+    assert mod.retry_wait(424, {"detail": {"code": "provider_auth"}}, 0) is None
     assert mod.retry_wait(402, {"detail": {"code": "provider_no_balance"}}, 0) is None
 
 

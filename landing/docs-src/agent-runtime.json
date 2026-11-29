@@ -164,9 +164,9 @@
               "Ningún proveedor configurado está permitido; no se envió nada"
             ],
             [
-              "`all_providers_failed`",
-              "502",
-              "Fallaron todos los proveedores permitidos; `providers_tried` los lista"
+              "`provider_auth` · `provider_unavailable` · `model_timeout`",
+              "424 · 502 · 504",
+              "Fallaron todos los proveedores permitidos: el código dice la causa (clave, caído, tiempo); `providers_tried` los lista"
             ],
             [
               "`provider_no_balance`",
@@ -420,9 +420,9 @@
               "No configured provider is allowed; nothing was sent"
             ],
             [
-              "`all_providers_failed`",
-              "502",
-              "Every allowed provider failed; `providers_tried` lists them"
+              "`provider_auth` · `provider_unavailable` · `model_timeout`",
+              "424 · 502 · 504",
+              "Every allowed provider failed: the code names the cause (key, down, time); `providers_tried` lists them"
             ],
             [
               "`provider_no_balance`",
