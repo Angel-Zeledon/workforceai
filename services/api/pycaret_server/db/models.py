@@ -602,6 +602,17 @@ class PipelineSpec(UUIDMixin, TimestampMixin, Base):
     # Soft delete: set on every row of a family when the pipeline is
     # deleted. Runs keep their own snapshots, so history is unaffected.
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Version history, git style. ``label`` is the optional short "what I
+    # changed" message of a saved version; ``restored_from_version`` marks a
+    # version made by "Restore this version" (the copied version number of the
+    # same family); ``forked_from_*`` point at the version a pipeline was
+    # duplicated from (carried over to every later version of the new family).
+    label: Mapped[str | None] = mapped_column(String(140), nullable=True)
+    restored_from_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    forked_from_spec_id: Mapped[str | None] = mapped_column(
+        ForeignKey("pipeline_specs.id", ondelete="SET NULL"), nullable=True
+    )
+    forked_from_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     experiment: Mapped[Experiment] = relationship()
 

@@ -579,6 +579,8 @@
     "pipeline_name_empty": "Ponle un nombre al pipeline.",
     "pipeline_name_too_long": "El nombre del pipeline es demasiado largo. Usa como máximo {{max}} caracteres (tiene {{length}}).",
     "pipeline_changed_elsewhere": "Este pipeline se guardó en otro lugar (ahora va por la versión {{latest_version}}). Abre la última versión para seguir; guardar aquí taparía ese cambio.",
+    "pipeline_version_is_latest": "Esta ya es la versión más reciente ({{version}}), no hay nada que restaurar.",
+    "pipeline_versions_different_family": "Las dos versiones pertenecen a pipelines distintos.",
     "request_body_not_valid_json": "El servidor no pudo leer los datos enviados. Recarga la página e inténtalo de nuevo.",
     "field_required": "Falta un dato obligatorio: '{{field}}'.",
     "field_too_long": "'{{field}}' es demasiado largo: usa como máximo {{max_length}} caracteres.",
