@@ -11,6 +11,10 @@
     "title": "Versión del pipeline",
     "body": "Cada vez que guardas se conserva una versión nueva y las anteriores quedan como estaban. Cambia de versión para comparar o volver atrás; cada ejecución recuerda la que usó."
   },
+  "versionCompare": {
+    "title": "Comparar versiones",
+    "body": "Elige dos versiones guardadas para ver qué cambió: pasos (por columna y ajuste), algoritmos, validación y datos. Los resultados muestran la mejor puntuación guardada de las ejecuciones de cada versión; una versión sin ejecución no tiene ninguna."
+  },
   "savedVersion": {
     "title": "Cambios sin guardar",
     "body": "Lo que ves aquí aún no está guardado. Guarda una versión para conservarlo y usarlo en una ejecución; si sales sin guardar, te lo preguntamos."

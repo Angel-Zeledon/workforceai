@@ -11,6 +11,10 @@
     "title": "Pipeline version",
     "body": "Every time you save, a new version is kept and the old ones stay as they were. Switch versions to compare or go back; runs remember the version they used."
   },
+  "versionCompare": {
+    "title": "Comparing versions",
+    "body": "Pick any two saved versions to see what changed: steps (per column and setting), algorithms, validation and data. Results show the best stored score of each version's runs; a version without a run has none."
+  },
   "savedVersion": {
     "title": "Unsaved changes",
     "body": "What you see here is not saved yet. Save a version to keep it and to use it in a run; leaving without saving asks you first."
