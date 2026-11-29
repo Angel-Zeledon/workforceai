@@ -188,24 +188,27 @@ def _convert_estimator(est: Any, n_features: int, double: bool = False) -> Any:
     from skl2onnx.common.data_types import DoubleTensorType, FloatTensorType
     from sklearn.base import is_classifier
 
-    options = {id(est): {"zipmap": False}} if is_classifier(est) else None
     target = max(int(get_latest_tested_opset_version()), 20)
-    try:
-        return convert_sklearn(
-            est,
-            initial_types=[
-                (
-                    "pc_features",
-                    (DoubleTensorType if double else FloatTensorType)([None, n_features]),
-                )
-            ],
-            options=options,
-            target_opset=target,
+    initial = [
+        (
+            "pc_features",
+            (DoubleTensorType if double else FloatTensorType)([None, n_features]),
         )
-    except Exception as exc:  # noqa: BLE001 - best effort; report, never crash
-        raise refuse_model(
-            _model_name(est), f"the converter rejected it: {type(exc).__name__}: {exc}"[:300]
-        ) from exc
+    ]
+    # Plain arrays for the probabilities (no ZipMap); a few converters know no such option.
+    attempts: list[dict[int, dict[str, bool]] | None] = (
+        [{id(est): {"zipmap": False}}, None] if is_classifier(est) else [None]
+    )
+    failure: Exception | None = None
+    for options in attempts:
+        try:
+            return convert_sklearn(est, initial_types=initial, options=options, target_opset=target)
+        except Exception as exc:  # noqa: BLE001 - best effort; report, never crash
+            failure = exc
+    assert failure is not None
+    raise refuse_model(
+        _model_name(est), f"the converter rejected it: {type(failure).__name__}: {failure}"[:300]
+    ) from failure
 
 
 def _all_names(graph: Any) -> set[str]:
