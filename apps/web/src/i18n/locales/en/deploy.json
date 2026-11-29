@@ -281,6 +281,7 @@
       "bundleLabel": "Full bundle (zip)"
     },
     "aria": "Download {{label}}",
+    "onnxUnavailable": "ONNX is not available for this model. Download it as a Python file or use the API.",
     "preparing": "Preparing...",
     "failed": "Download failed: {{error}}",
     "trustWarning": "Model files run code when loaded - only load files you trust."

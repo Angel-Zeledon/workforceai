@@ -187,7 +187,8 @@ def _onnx_feed(session, frame) -> dict:
         if "string" in inp.type:
             feed[inp.name] = col.astype(str).to_numpy().reshape(-1, 1)
         else:
-            feed[inp.name] = col.to_numpy().astype(np.float32).reshape(-1, 1)
+            dtype = np.float64 if "double" in inp.type else np.float32
+            feed[inp.name] = col.to_numpy().astype(dtype).reshape(-1, 1)
     return feed
 
 
@@ -889,18 +890,17 @@ def test_export_bundle_without_onnx_still_ships(client: TestClient, monkeypatch)
 def test_onnx_known_incompatible_family_reports_422() -> None:
     """Unit test of the family-detection guard, independent of conversion.
 
-    A fake object whose module path looks like an XGBoost estimator should
-    be rejected before skl2onnx is even invoked.
+    A fake object whose module path looks like an XGBoost estimator is rejected
+    before skl2onnx is invoked, with the coded error the route turns into a 422.
     """
-    from pycaret_server.exports.onnx_export import (
-        OnnxNotSupportedError,
-        _check_known_incompatible,
-    )
+    from pycaret_server.exports.onnx_export import OnnxNotSupportedError, _check_estimator
 
     class _FakeXGBClassifier:
         pass
 
     _FakeXGBClassifier.__module__ = "xgboost.sklearn"
 
-    with pytest.raises(OnnxNotSupportedError, match="onnxmltools"):
-        _check_known_incompatible(_FakeXGBClassifier())
+    with pytest.raises(OnnxNotSupportedError) as raised:
+        _check_estimator(_FakeXGBClassifier())
+    assert raised.value.code == "onnx_model_unsupported"
+    assert raised.value.params["model"] == "_FakeXGBClassifier"

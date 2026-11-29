@@ -281,6 +281,7 @@
       "bundleLabel": "Paquete completo (zip)"
     },
     "aria": "Descargar {{label}}",
+    "onnxUnavailable": "ONNX no está disponible para este modelo. Descárgalo como archivo de Python o usa la API.",
     "preparing": "Preparando...",
     "failed": "La descarga falló: {{error}}",
     "trustWarning": "Los archivos de modelo ejecutan código al cargarse: carga solo archivos de confianza."
