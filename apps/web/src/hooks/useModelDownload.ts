@@ -14,6 +14,8 @@ import {
 import { KIT_TARGETS } from '@/components/deploy/deployExport.helpers';
 import type { MenuEntry } from '@/components/ui/OverflowMenu';
 import { currentLanguage } from '@/i18n';
+import { onnxRefusal } from '@/hooks/useOnnxSupport';
+import type { OnnxSupport } from '@/api/endpoints';
 import { useDownloads } from '@/state/downloads';
 
 export interface DownloadableModel {
@@ -75,8 +77,13 @@ export function useModelDownload(): (m: DownloadableModel, format?: ModelFormat)
     });
 }
 
-/** Every format as menu entries (row menu, run / model page headers). */
-export function useModelFormats(): (m: DownloadableModel) => MenuEntry[] {
+/**
+ * Every format as menu entries (row menu, run / model page headers).
+ *
+ * `onnx` is what the server said about ONNX for this model (see
+ * `useOnnxSupport`): when it cannot be made, the entry is disabled with the reason.
+ */
+export function useModelFormats(): (m: DownloadableModel, onnx?: OnnxSupport | null) => MenuEntry[] {
   const { t } = useTranslation('runs');
   const { t: td } = useTranslation('deploy');
   const download = useModelDownload();
@@ -84,12 +91,16 @@ export function useModelFormats(): (m: DownloadableModel) => MenuEntry[] {
   const start = useDownloads((s) => s.start);
   const items = useDownloads((s) => s.items);
   const noFile = useNoFileReason();
-  return (m) => {
+  return (m, onnx) => {
     const reason = noFile(m);
     const entry = (format: ModelFormat, label: string, ext: string): MenuEntry => {
       const tried = items.find((i) => i.key === downloadKey(m, format));
       // The server said it cannot make this format for this model.
-      const refused = tried?.errorStatus === 422 ? errorMessage(tried.error) : null;
+      const refused =
+        (tried?.errorStatus === 422 ? errorMessage(tried.error) : null) ??
+        (format === 'onnx' && onnx && !onnx.supported
+          ? (onnxRefusal(onnx) ?? t('downloads.notPossible'))
+          : null);
       return {
         label,
         hint: refused ? t('downloads.notPossible') : ext,

@@ -28,6 +28,7 @@ import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog'
 import { Dialog } from '@/components/Dialog';
 import { EventLogDrawer } from '@/components/EventLogDrawer';
 import { useModelFormats } from '@/hooks/useModelDownload';
+import { useOnnxSupport } from '@/hooks/useOnnxSupport';
 import { RunExplainerCard } from '@/components/RunExplainerCard';
 import { RunTrainingPanel } from '@/components/RunTrainingPanel';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
@@ -130,6 +131,8 @@ export function RunDetail() {
 
   const startDownload = useDownloads((s) => s.start);
   const modelFormats = useModelFormats();
+  // One cheap check for the best model, whose formats the header menu lists.
+  const bestOnnx = useOnnxSupport(runId, best?.id ?? '', !!best?.has_artifact);
   const [deployOpen, setDeployOpen] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
 
@@ -261,7 +264,7 @@ export function RunDetail() {
                     status: best.status,
                     hasArtifact: best.has_artifact,
                     sizeBytes: best.size_bytes,
-                  }),
+                  }, bestOnnx),
                 ]
               : []),
           ],

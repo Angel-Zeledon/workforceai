@@ -4,6 +4,7 @@
  * there is no file the button is disabled and says why.
  */
 import { ChevronDown, Download, Loader2 } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { OverflowMenu } from '@/components/ui/OverflowMenu';
@@ -14,6 +15,7 @@ import {
   useNoFileReason,
   type DownloadableModel,
 } from '@/hooks/useModelDownload';
+import { useOnnxSupport } from '@/hooks/useOnnxSupport';
 import { useDownloadRunning } from '@/state/downloads';
 
 /** Button + format menu. `compact` (table rows) hides the text on narrow screens, `iconOnly` always. */
@@ -31,6 +33,9 @@ export function ModelDownloadButton({
   const formats = useModelFormats();
   const reason = useNoFileReason()(model);
   const running = useDownloadRunning(downloadKey(model, 'model'));
+  // ONNX support is asked once, when the menu is first opened.
+  const [opened, setOpened] = useState(false);
+  const onnx = useOnnxSupport(model.runId, model.trialId, opened && !reason);
   const Icon = running ? Loader2 : Download;
   const label = t('downloads.downloadModel', { model: model.name });
   return (
@@ -65,7 +70,8 @@ export function ModelDownloadButton({
           small
           icon={ChevronDown}
           aria-label={t('downloads.formatsAria', { model: model.name })}
-          items={formats(model)}
+          items={formats(model, onnx)}
+          onOpenChange={(open) => open && setOpened(true)}
         />
       )}
     </span>

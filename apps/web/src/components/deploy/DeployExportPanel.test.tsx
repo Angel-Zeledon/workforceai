@@ -6,10 +6,12 @@ import { CopyField } from './CopyField';
 import { DeployExportPanel } from './DeployExportPanel';
 import { buildMonitorSnippet, pickDefaultTrial, selectCandidates } from './deployExport.helpers';
 import { trialKitPath } from '@/api/endpoints';
+import { resetOnnxSupportCache } from '@/hooks/useOnnxSupport';
 
 const m = vi.hoisted(() => ({
   trialExport: vi.fn(),
   trialKit: vi.fn(),
+  onnxSupport: vi.fn(),
   trialPromote: vi.fn(),
   trialGet: vi.fn(),
   extList: vi.fn(),
@@ -26,6 +28,7 @@ vi.mock('@/api/endpoints', async (orig) => {
       ...actual.runsApi,
       trialExport: m.trialExport,
       trialKit: m.trialKit,
+      trialOnnxSupport: m.onnxSupport,
       trialPromote: m.trialPromote,
     },
     trialsApi: { ...actual.trialsApi, get: m.trialGet },
@@ -78,6 +81,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.trialExport.mockResolvedValue(undefined);
   m.trialKit.mockResolvedValue(undefined);
+  resetOnnxSupportCache();
+  m.onnxSupport.mockResolvedValue({ supported: true, code: null, params: {} });
   m.trialGet.mockResolvedValue({ id: 't1', fitted_pipeline_id: null });
   m.extList.mockResolvedValue([]);
 });
@@ -119,6 +124,25 @@ describe('Download tab', () => {
     expect(
       (screen.getByRole('button', { name: 'Download ONNX' }) as HTMLButtonElement).disabled,
     ).toBe(false);
+  });
+
+  it('disables ONNX up front, with the reason, when the server says it cannot be made', async () => {
+    m.onnxSupport.mockResolvedValue({
+      supported: false,
+      code: 'onnx_model_unsupported',
+      params: { model: 'XGBClassifier', detail: 'needs a converter' },
+    });
+    renderPanel();
+    await waitFor(() =>
+      expect(screen.getByText(/ONNX cannot represent the model 'XGBClassifier'/)).toBeTruthy(),
+    );
+    expect(
+      (screen.getByRole('button', { name: 'Download ONNX' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(
+      (screen.getByRole('button', { name: 'Download joblib' }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+    expect(m.trialExport).not.toHaveBeenCalled();
   });
 
   it('disables ONNX with the server reason after a 422', async () => {

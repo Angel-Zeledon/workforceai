@@ -140,7 +140,7 @@ def _readme(ctx: ExportContext, onnx_note: str, requirements: str) -> str:
     Written for someone who has this zip and no access to the control
     plane — so it states what each file is, the exact commands, and the
     two things that will otherwise bite them: the schema the pipeline
-    expects, and ONNX's renamed input tensors.
+    expects, and the ONNX input tensors.
     """
     columns = "\n".join(f"| `{c['name']}` | `{c['dtype']}` |" for c in ctx.columns) or (
         "| _(schema unavailable at export time)_ | |"
@@ -218,33 +218,37 @@ about your data.
 
 ## Notes on `model.onnx`
 
-The ONNX graph takes **one input tensor per feature column**, each of shape
-`[None, 1]`, not a single feature matrix. Column names are sanitised during
-conversion (ONNX rejects spaces and parentheses in identifiers), so
-`"sepal length (cm)"` becomes `sepal_length__cm_`. Bind by the order in
-`input_schema.json`, or read the names off the session:
+The ONNX graph is the whole pipeline: it takes **one input tensor per original
+feature column**, each of shape `[None, 1]`, and does the preprocessing
+(missing-value filling, encoding, scaling, date parts ...) itself. Input names
+are the column names; numbers are `double` (float64), text is `string`. Bind by name, or
+by the order in `input_schema.json`:
 
 ```python
 import numpy as np, onnxruntime as ort
 
 session = ort.InferenceSession("model.onnx")
-feed = {{
-    inp.name: frame[col].to_numpy().astype(np.float32).reshape(-1, 1)
-    for inp, col in zip(session.get_inputs(), frame.columns)
-}}
-labels = session.run(None, feed)[0]
+feed = {{}}
+for inp, col in zip(session.get_inputs(), frame.columns):
+    if "string" in inp.type:
+        feed[inp.name] = frame[col].fillna("").astype(str).to_numpy(dtype=object).reshape(-1, 1)
+    else:
+        feed[inp.name] = frame[col].to_numpy(dtype=np.float64).reshape(-1, 1)
+labels, probabilities = session.run(None, feed)  # regression: one output, the value
 ```
 
-**Inputs must be complete and already imputed.** The ONNX graph has no imputer:
-the pipeline's automatic missing-value filling (training medians for numeric
-columns) is not part of it, and onnxruntime does not raise on NaN, it returns
-NaN or meaningless values silently. Fill every gap before calling it.
+Missing values: send `NaN` for a number and the empty string for text; the
+graph fills and encodes them exactly as the pipeline does, and a category it
+never saw is handled like the pipeline handles it. Dates are sent as ISO-8601
+text (`2024-03-05` or `2024-03-05 14:30:00`). A classifier answers with the
+original labels of your data.
 
-The ONNX conversion is verified against the joblib pipeline in
-mlflow's own test suite (label-for-label on the training dataset,
-probabilities within float32 rounding), but ONNX inputs are float32 while
-scikit-learn computes in float64 — expect agreement to ~1e-6 on
-probabilities, not bit-identity.
+Before the file was handed over, the graph was run on rows of your own data
+(plus the same rows with gaps and with unseen categories) and compared with
+`pipeline.joblib`: same labels, probabilities within 1e-4. Tree models split on
+float32 values (as scikit-learn does) and the other models compute in float64,
+so expect agreement to about 1e-6, not bit-identity. A model that did not match
+is not exported.
 
 ## Reproducibility
 

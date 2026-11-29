@@ -91,6 +91,8 @@ export interface OverflowMenuProps {
   /** Smaller icon-only trigger (table rows). */
   small?: boolean;
   className?: string;
+  /** Called when the menu opens or closes (to load what its entries depend on). */
+  onOpenChange?: (open: boolean) => void;
 }
 
 /** Room a floating menu wants below its trigger before it opens upwards. */
@@ -127,6 +129,7 @@ export function OverflowMenu({
   floating = false,
   small = false,
   className = '',
+  onOpenChange,
 }: OverflowMenuProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -137,6 +140,12 @@ export function OverflowMenu({
   const menuRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Array<HTMLElement | null>>([]);
   const initialFocus = useRef<'first' | 'last'>('first');
+
+  useEffect(() => {
+    onOpenChange?.(open);
+    // Only the open state matters, not the identity of the callback.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const sections = useMemo(() => menuSections(items), [items]);
   const actions = useMemo(() => sections.flatMap((s) => s.items), [sections]);
