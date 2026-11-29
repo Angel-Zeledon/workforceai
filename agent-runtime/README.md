@@ -40,12 +40,25 @@ Proveedores: `deepseek`, `anthropic` y `custom` (un endpoint compatible con Open
 - Respuestas (solo modo live; se omiten en simulacion): `provider` y `model` (tambien `usage.provider`, `usage.model`) y `usage.failed_providers` (proveedores que fallaron antes del que respondio). `usage.cost_usd` usa la tarifa del proveedor que respondio. `/healthz` informa el proveedor primario (`deepseek|anthropic|custom|simulation`).
 
 ### Errores estables (nunca silenciosos)
-El detalle es un objeto `{code, message, providers_tried, allowed_providers, configured_providers}` (sin secretos; los mensajes del proveedor pasan por `redact_secrets`):
-- HTTP 422 `no_allowed_provider`: ningun proveedor configurado esta permitido; no se envio nada.
-- HTTP 502 `all_providers_failed`: todos los permitidos fallaron (`providers_tried` los lista).
-- HTTP 429 `provider_rate_limited` (+ cabecera `Retry-After` y `retry_after_s`): todos los intentados siguen limitando la tasa tras los reintentos. Transitorio: el backend lo reintenta.
+Todo error de `/v1/*` es `detail` = objeto `{code, message, key_source, ref, providers_tried, allowed_providers, configured_providers, retry_after_s?}`, nunca un texto. `message` es una frase fija en ingles, sin el texto del proveedor ni nombres de excepcion; el texto crudo (ya pasado por `scrub`) va solo al log del runtime con el mismo `ref`. `key_source`: `own` (clave propia de la empresa, `byo`), `platform` (clave del entorno) o `""` (no se sabe o se mezclan). Contrato completo: `docs/superpowers/specs/2026-11-29-errores-entendibles-design.md`.
+
+| code | HTTP | cuando |
+|---|---|---|
+| `provider_auth` | 424 | clave invalida, caducada o revocada (401/403). 424 y no 401 para no confundirlo con el token del runtime |
+| `provider_no_balance` | 402 | sin saldo o cuota |
+| `provider_model_not_found` | 422 | el modelo no existe o la clave no tiene acceso |
+| `no_allowed_provider` | 422 | la politica no permite ningun proveedor configurado; no se envio nada |
+| `provider_content_blocked` | 422 | el proveedor rechazo el contenido (filtro de seguridad) |
+| `provider_rate_limited` | 429 | limite por minuto tras los reintentos (+ `Retry-After` y `retry_after_s`) |
+| `provider_unavailable` | 502 | proveedor caido, sobrecargado, red o 5xx |
+| `model_timeout` | 504 | se acabo el tiempo de la llamada |
+| `model_bad_output` | 502 | JSON invalido, plan o respuesta vacia tras reintentar |
+| `call_budget_exceeded` | 402 | tope de gasto de la llamada (trae ademas sus campos propios) |
+| `internal` | 500 | cualquier otro fallo (tambien token del runtime 401 y validacion 422, con `errors`) |
+
+- Cada proveedor probado se clasifica por su ultimo error. Si fallan por causas distintas se informa la mas grave para la persona: auth > no_balance > model_not_found > content_blocked > rate_limited > unavailable > timeout > bad_output > internal. `key_source` se calcula sobre los proveedores que fallaron con ese codigo.
+- Fail closed de la clave propia: con `byo_only`, o con `provider_credentials` enviadas, si ninguna credencial es utilizable (p. ej. el backend no pudo abrirla y la manda con clave vacia) la llamada falla con `provider_auth` y `key_source="own"`; nunca cae a la clave de la plataforma.
 - Cuando intentos fallidos ya consumieron tokens, el detalle trae `spent_usd`; `/v1/route` que cae a las reglas devuelve igualmente su `usage` (source `rules`) para que el backend lo cobre.
-- Otros fallos del motor siguen siendo HTTP 502 con `detail` de texto (`engine error: ...`).
 
 ## Seguridad
 La redaccion de secretos (`app/redact.py`) sigue aplicandose a todo lo que entra al prompt y a lo que sale; la politica de proveedores se suma a ella.
