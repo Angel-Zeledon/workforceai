@@ -47,7 +47,30 @@
     "typeToConfirm": "Escribe {{email}} para confirmar",
     "yourEmail": "tu correo electrónico"
   },
+  "connect": {
+    "subtitle": "Deja que tu agente de programación entrene y despliegue modelos por ti. Crea una clave, pega la configuración en tu editor y pide lo que quieras con palabras normales.",
+    "keyTitle": "1. Crea una clave para tu editor",
+    "keyBody": "La clave permite a tu agente consultar, entrenar, desplegar y llamar modelos. Nunca hace público un endpoint.",
+    "workspaceLabel": "Espacio de trabajo",
+    "workspaceAll": "Todos mis espacios",
+    "scopes": "Permisos: leer, escribir y predecir.",
+    "create": "Crear clave",
+    "createAnother": "Crear otra clave",
+    "creating": "Creando...",
+    "created": "Clave creada. Ya está dentro de la configuración de la derecha y no se volverá a mostrar: copia la configuración ahora.",
+    "existingKey": "¿Ya tienes una clave con permisos de leer, escribir y predecir? Úsala en lugar de YOUR_API_KEY.",
+    "configTitle": "2. Pega esta configuración",
+    "clientLabel": "Editor",
+    "client": { "claude": "Claude Code", "cursor": "Cursor", "vscode": "VS Code" },
+    "intoFile": "Guárdala en {{file}} (raíz del proyecto):",
+    "intoTerminal": "Ejecuta esto en tu terminal:",
+    "placeholderHint": "Cambia YOUR_API_KEY por tu clave, o crea una a la izquierda para rellenarla.",
+    "tryTitle": "3. Pide un modelo",
+    "tryBody": "Abre tu agente y prueba:",
+    "tryPrompt": "Entrena un modelo con este CSV para predecir la baja de clientes, dime cuál ganó y dame un endpoint."
+  },
   "tabs": {
+    "connect": "Conecta tu editor",
     "profile": "Perfil",
     "apiKeys": "Claves de API",
     "label": "Secciones de la cuenta"

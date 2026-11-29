@@ -30,9 +30,12 @@ READ_ONLY = {
     "get_run_status",
     "get_leaderboard",
     "get_drift_report",
+    "explain_run",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {"start_training_run", "register_model", "deploy_model"}
+#: The one-call developer path (act directly; preview=true describes without changing).
+DEV_PATH = {"quick_train", "deploy_best"}
 
 
 def call(server, name: str, args: dict[str, Any] | None = None):
@@ -55,7 +58,7 @@ def test_tool_catalogue_and_annotations():
 
     tools = {t.name: t for t in asyncio.run(go())}
     lookups = READ_ONLY | PREDICT_LOOKUPS
-    assert set(tools) == lookups | REQUIRES_CONFIRM | {"upload_dataset", "predict"}
+    assert set(tools) == lookups | REQUIRES_CONFIRM | DEV_PATH | {"upload_dataset", "predict"}
     for name, tool in tools.items():
         assert tool.description and tool.input_schema["type"] == "object"
         assert "ctx" not in tool.input_schema["properties"]
@@ -71,7 +74,9 @@ def test_tool_catalogue_and_annotations():
     assert not [n for n in tools if n.startswith(("delete", "remove", "revoke"))]
     modes = tools["deploy_model"].input_schema["properties"]["auth_mode"]["enum"]
     assert modes == ["workspace", "api-key"]
-    assert {n for n, sc in scopes.items() if sc == "write"} == REQUIRES_CONFIRM | {"upload_dataset"}
+    assert {n for n, sc in scopes.items() if sc == "write"} == (
+        REQUIRES_CONFIRM | DEV_PATH | {"upload_dataset"}
+    )
 
 
 @respx.mock

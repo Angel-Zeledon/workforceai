@@ -1,5 +1,5 @@
 ---
-sourceHash: "3b9cf8a15fa0"
+sourceHash: "e0d12882dc31"
 title: "Servidor MCP para asistentes de IA"
 description: "Deja que Claude y otros clientes MCP listen datos, entrenen, desplieguen y predigan con el servidor MCP alojado de mlflow."
 status: complete
@@ -29,6 +29,9 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `register_model` | Registra un trial (por defecto el mejor) como versión de modelo | `write` (la vista previa necesita `read`) |
 | `deploy_model` | Crea un endpoint en línea para un pipeline registrado | `write` (la vista previa necesita `read`; el modo de acceso `public` también requiere el rol de administrador del espacio de trabajo) |
 | `predict` | Puntúa hasta 1000 filas con un endpoint | `predict` o `write` |
+| `quick_train` | Entrena y compara modelos con un CSV, una URL o un conjunto de datos en una llamada y espera el resultado ([guía](/docs/mcp/quickstart/)) | `write` |
+| `deploy_best` | Despliega el mejor modelo de una ejecución y devuelve la URL del endpoint, una petición de ejemplo y fragmentos de código | `write` |
+| `explain_run` | Explica una ejecución en lenguaje sencillo con los resultados guardados | `read` |
 | `get_drift_report` | Muestra el reporte de deriva más reciente y el historial de puntuaciones de un despliegue | `read` |
 
 No hay herramientas que eliminen nada.
