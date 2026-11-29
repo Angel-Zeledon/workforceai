@@ -133,7 +133,7 @@
       "FeatureUnion": "Combined features",
       "Pipeline": "Steps"
     },
-    "technicalName": "Technical name",
+    "technicalName": "Technical name:",
     "stepParams": "Settings"
   },
   "tasks": {

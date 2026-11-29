@@ -662,7 +662,7 @@ function LeafCard({
       {open && paramEntries.length > 0 && (
         <div className="border-t border-ink-200 dark:border-ink-800 px-3 py-2.5 bg-ink-50/50 dark:bg-ink-950/30">
           <p className="mb-2 text-xs text-ink-500 dark:text-ink-400">
-            {t('diagram.technicalName')}: <span className="font-mono">{node.class}</span>
+            <span>{t('diagram.technicalName')}</span> <span className="font-mono">{node.class}</span>
           </p>
           <table className="w-full text-xs">
             <tbody>

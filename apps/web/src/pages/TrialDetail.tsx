@@ -1093,7 +1093,7 @@ function PipelineTab({ steps }: { steps: Step[] }) {
                   ) : (
                     <div className="overflow-x-auto">
                       <p className="mb-2 text-xs text-ink-500 dark:text-ink-400">
-                        {st('diagram.technicalName')}: <span className="font-mono">{step.class}</span>
+                        <span>{st('diagram.technicalName')}</span> <span className="font-mono">{step.class}</span>
                       </p>
                       <table className="w-full text-xs">
                         <tbody>

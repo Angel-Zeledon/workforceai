@@ -133,7 +133,7 @@
       "FeatureUnion": "Características combinadas",
       "Pipeline": "Pasos"
     },
-    "technicalName": "Nombre técnico",
+    "technicalName": "Nombre técnico:",
     "stepParams": "Ajustes"
   },
   "tasks": {
