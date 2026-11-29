@@ -132,6 +132,8 @@ export interface ChatMessage {
   card?: import("./commands/registry").CmdResult & { command?: string; error?: boolean };
   id: string; conversation: ChatConversationId; turn_id: string | null; from: string; to: string;
   kind: MessageKind; text: string; reply_to: string | null; ts: string;
+  /** A system line that announces a failure carries the failure code, its support reference and who owned the model key. */
+  code?: string; ref?: string; key_source?: string;
   /** Office this message belongs to; messages without it are General's. */
   office_id?: string;
   /** optional: the agent redirects the topic to this colleague (offers a quick action) */
