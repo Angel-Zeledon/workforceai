@@ -23,12 +23,15 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
   PipelineNode,
+  PipelineColumnTransformerBranch,
   PipelineColumnTransformerNode,
   PipelineCompositeNode,
   PipelineFeatureUnionNode,
   PipelineLeafNode,
 } from '@/api/types';
 import { plainStepName } from './pipelineNames';
+
+type TFn = (key: string) => string;
 
 // ─── Category inference ──────────────────────────────────────────────
 
@@ -285,7 +288,16 @@ export function PipelineDiagram({ tree }: { tree: PipelineNode | null }) {
   );
 }
 
-function NodeRenderer({ node, depth }: { node: PipelineNode; depth: number }) {
+function NodeRenderer({
+  node,
+  depth,
+  plain,
+}: {
+  node: PipelineNode;
+  depth: number;
+  /** Plain-words title for a leaf (the passthrough / drop slots of a column split). */
+  plain?: string;
+}) {
   switch (node.type) {
     case 'pipeline':
       return <PipelineFlow node={node} depth={depth} />;
@@ -295,7 +307,7 @@ function NodeRenderer({ node, depth }: { node: PipelineNode; depth: number }) {
       return <FeatureUnionSplit node={node} depth={depth} />;
     case 'leaf':
     case 'passthrough':
-      return <LeafCard node={node} depth={depth} />;
+      return <LeafCard node={node} depth={depth} plain={plain} />;
   }
 }
 
@@ -520,13 +532,22 @@ function ColumnTransformerSplit({
         {node.branches.map((b, idx) => (
           <div key={`${idx}-${b.name}`} className="space-y-2">
             <BranchHeader columns={b.columns} />
-            <NodeRenderer node={b.transformer} depth={depth + 1} />
+            <NodeRenderer node={b.transformer} depth={depth + 1} plain={slotName(b, t as unknown as TFn)} />
           </div>
         ))}
       </div>
       <JoinBus count={count} />
     </CompositeFrame>
   );
+}
+
+/** Plain name of the "drop" / "everything else" slots of a column split. */
+function slotName(b: PipelineColumnTransformerBranch, t: TFn): string | undefined {
+  const tr = b.transformer;
+  if (tr.type === 'passthrough' && tr.class === 'drop') return t('diagram.dropColumns');
+  if (tr.type === 'passthrough') return t('diagram.keepColumns');
+  if (b.remainder && tr.class === 'FunctionTransformer') return t('diagram.keepColumns');
+  return undefined;
 }
 
 function BranchHeader({
@@ -611,18 +632,21 @@ function FeatureUnionSplit({
 function LeafCard({
   node,
   depth: _depth,
+  plain,
 }: {
   node: PipelineLeafNode;
   depth: number;
+  plain?: string;
 }) {
   const { t } = useTranslation('studio');
-  const cat = inferCategory(node);
+  const cat = plain ? 'passthrough' : inferCategory(node);
   const style = CATEGORY_STYLE[cat];
   const [open, setOpen] = useState(false);
   const paramEntries = Object.entries(node.params || {}).sort(([a], [b]) =>
     a.localeCompare(b),
   );
   const isPassthrough = node.type === 'passthrough';
+  const technical = isPassthrough ? node.class : undefined;
 
   return (
     <div
@@ -634,6 +658,7 @@ function LeafCard({
         disabled={isPassthrough || paramEntries.length === 0}
         className="w-full flex items-center gap-3 px-3 py-2.5 text-left disabled:cursor-default"
         aria-expanded={open}
+        title={technical}
       >
         <div
           className={`flex-shrink-0 h-8 w-8 rounded-md flex items-center justify-center ${style.iconBg} ${style.iconFg}`}
@@ -643,11 +668,13 @@ function LeafCard({
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline gap-2 flex-wrap">
             <span className="text-sm font-semibold text-ink-900 dark:text-ink-50 truncate">
-              {plainStepName(node, t as unknown as (k: string) => string)}
+              {plain ?? plainStepName(node, t as unknown as (k: string) => string)}
             </span>
-            <span className={`text-[10px] uppercase tracking-wide font-medium px-1.5 py-0.5 rounded ${style.chip}`}>
-              {t(style.label)}
-            </span>
+            {!plain && (
+              <span className={`text-[10px] uppercase tracking-wide font-medium px-1.5 py-0.5 rounded ${style.chip}`}>
+                {t(style.label)}
+              </span>
+            )}
           </div>
         </div>
         {!isPassthrough && paramEntries.length > 0 && (

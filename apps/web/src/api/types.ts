@@ -1819,6 +1819,8 @@ export interface PipelineCompositeNode extends PipelineNodeBase {
 
 export interface PipelineColumnTransformerBranch {
   name: string;
+  /** True for the ColumnTransformer's "everything else" slot. */
+  remainder?: boolean;
   columns: (string | number | boolean)[];
   transformer: PipelineNode;
 }

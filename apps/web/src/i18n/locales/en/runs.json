@@ -620,6 +620,8 @@
   "runResults": {
     "maxMembers": "An ensemble can combine at most {{max}} models.",
     "tableAria": "Models table (scrolls sideways)",
+    "moreColumns": "Show all columns",
+    "fewerColumns": "Show fewer columns",
     "minMembers": "Pick at least {{min}} models to combine them.",
     "notCombinable": "Some of the picked models cannot be combined.",
     "loading": "Loading results…",

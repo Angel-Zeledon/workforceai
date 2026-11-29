@@ -70,6 +70,8 @@
     "branches_other": "{{count}} ramas",
     "moreColumns_one": "+{{count}} más",
     "moreColumns_other": "+{{count}} más",
+    "dropColumns": "Quitar columnas",
+    "keepColumns": "Las demás columnas, sin cambios",
     "collapse": "contraer",
     "params_one": "{{count}} parámetro",
     "params_other": "{{count}} parámetros",

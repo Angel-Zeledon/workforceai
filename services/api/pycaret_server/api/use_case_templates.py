@@ -19,7 +19,7 @@ import csv
 import io
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -43,6 +43,7 @@ from pycaret_server.db import (
     get_db,
 )
 from pycaret_server.errors import ApiError
+from pycaret_server.llm.language import request_language
 from pycaret_server.use_case_templates import TEMPLATES, UseCaseTemplate, get_template
 from pycaret_server.use_case_text import LANGS, case_text
 
@@ -94,6 +95,12 @@ class UseCaseTemplateResponse(BaseModel):
     columns: list[UseCaseColumn]
     steps: list[UseCaseStep]
     forecast: dict[str, Any] | None
+
+
+_CREATED_FROM = {
+    "en": "Created from the {title} template: {description}",
+    "es": "Creado a partir de la plantilla {title}: {description}",
+}
 
 
 def _lang(lang: str) -> str:
@@ -283,7 +290,9 @@ def use_use_case_template(
     template_id: str,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
+    request: Request,
     body: UseTemplateBody | None = None,
+    lang: Annotated[str | None, Query(max_length=8)] = None,
 ) -> UseTemplateResponse:
     """Create project, data source, dataset and pipeline from a template.
 
@@ -291,6 +300,8 @@ def use_use_case_template(
     existing data source registered from the same sample is reused. Requires a
     workspace role that can write. Not idempotent: every call creates a new
     project (a repeat gets a numbered name such as "Churn prediction (2)").
+    Default names and description use ``lang`` (``en`` / ``es``), else the
+    request's ``Accept-Language``, else English; names in the body win.
     """
     template = get_template(template_id)
     if template is None:
@@ -315,6 +326,10 @@ def use_use_case_template(
             sample_dataset=template.sample_dataset,
         )
 
+    lang_code = _lang(lang) if lang else request_language(request)
+    text = case_text(template.id, lang_code)
+    created = _CREATED_FROM[lang_code].format(title=text["title"], description=text["description"])
+
     for attempt in range(2):
         try:
             res = _stage_quickstart(
@@ -327,11 +342,10 @@ def use_use_case_template(
                 steps=template.steps_list(),
                 model_selection=template.model_selection(),
                 project_name=(body and body.project_name and body.project_name.strip())
-                or template.title,
+                or text["title"],
                 pipeline_name=(body and body.pipeline_name and body.pipeline_name.strip())
-                or template.title,
-                description=(body and body.description and body.description.strip())
-                or f"Created from the {template.title} template: {template.description}",
+                or text["title"],
+                description=(body and body.description and body.description.strip()) or created,
             )
             return UseTemplateResponse(
                 **res.model_dump(), template_id=template.id, template_version=template.version
