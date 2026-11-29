@@ -1,4 +1,4 @@
-import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 export interface TabItem<T extends string> {
   value: T;
@@ -40,6 +40,29 @@ export function Tabs<T extends string>({
   const uid = idBase ?? generated;
   const hasPanel = children !== undefined || idBase !== undefined;
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  // Tabs that do not fit scroll; a fade at the cut edge says there is more.
+  const [more, setMore] = useState({ left: false, right: false });
+  const measure = useCallback(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const left = el.scrollLeft > 1;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+    setMore((m) => (m.left === left && m.right === right ? m : { left, right }));
+  }, []);
+  useEffect(() => {
+    measure();
+    const el = listRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [measure, tabs.length]);
+  useEffect(() => {
+    // Keep the selected tab in view (not smooth: no motion to prefer-reduce).
+    const i = tabs.findIndex((t) => t.value === value);
+    refs.current[i]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [value, tabs]);
   const enabled = tabs.map((t, i) => (t.disabled ? -1 : i)).filter((i) => i >= 0);
 
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
@@ -57,7 +80,10 @@ export function Tabs<T extends string>({
 
   return (
     <div className={className}>
+      <div className="relative">
       <div
+        ref={listRef}
+        onScroll={measure}
         role="tablist"
         aria-label={ariaLabel}
         className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-[#ececef] dark:border-ink-800"
@@ -94,6 +120,21 @@ export function Tabs<T extends string>({
             </button>
           );
         })}
+      </div>
+      {more.left ? (
+        <span
+          aria-hidden
+          data-testid="tabs-fade-left"
+          className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-[#f7f7f8] to-transparent dark:from-ink-950"
+        />
+      ) : null}
+      {more.right ? (
+        <span
+          aria-hidden
+          data-testid="tabs-fade-right"
+          className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[#f7f7f8] to-transparent dark:from-ink-950"
+        />
+      ) : null}
       </div>
       {children !== undefined ? (
         <div

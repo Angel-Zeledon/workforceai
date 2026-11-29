@@ -463,6 +463,7 @@
       "forecast": "Forecast"
     },
     "deployBest": "Deploy best model",
+    "deployOne": "Deploy a model",
     "deployDescription": "Download the model, get a deployment kit, deploy it on this server or register an external deployment.",
     "openInPipeline": "Open in pipeline",
     "trainAgain": "Train again",
@@ -632,8 +633,6 @@
     "trialsError": "Could not load the trained models.",
     "bestModel": "Best model",
     "more": "More",
-    "moreCount_one": "+{{count}} more",
-    "moreCount_other": "+{{count}} more",
     "trainingTime": "Training time",
     "modelSize": "Model size",
     "viewDetails": "View details",
@@ -649,6 +648,7 @@
     "trainedFailed_other": "{{count}} trained, {{failed}} failed",
     "rankedBy": "ranked by {{metric}}",
     "rankedByEngine": "ranked by engine",
+    "unrankedNote": "These models have no score to rank them, so none is better than the others.",
     "model": "Model",
     "size": "Size",
     "noModels": "No models were trained in this run.",
@@ -1043,11 +1043,13 @@
       "step_nocols": "{{type}}",
       "auto_prepare": "Automatic preparation of dates, categories and text columns",
       "auto_scale": "Automatic: standardised {{columns}}",
+      "auto_scale_none": "Automatic: nothing to standardise, the base steps already scale the numeric columns",
       "auto_non_negative": "Automatic: shifted {{columns}} to zero or more",
       "other": "{{kind}}",
       "notesTitle": "Why Automatic did this",
       "notes": {
         "recipe_scaling_added": "Standardising was added because this algorithm is sensitive to scale.",
+        "recipe_scaling_already": "Nothing was added: the base steps already scale every numeric column.",
         "recipe_scaling_dropped": "Scaling steps were left out because this algorithm does not need them.",
         "recipe_non_negative_added": "Columns were shifted up because this algorithm only accepts values of zero or more.",
         "recipe_base_used": "The base steps were used as they are."
@@ -1058,7 +1060,7 @@
     "button": "Report for my boss",
     "buttonShort": "Report",
     "generating": "Preparing the report...",
-    "aria": "Download the plain-language report of {{model}}",
+    "aria": "Report for my boss: {{model}}",
     "language": "Report language",
     "langEs": "Español",
     "langEn": "English",
@@ -1172,5 +1174,10 @@
       "label": "Monthly impact:",
       "range": "(likely {{low}} to {{high}}; estimate from your numbers and {{rows}} test rows)"
     }
+  },
+  "plotText": {
+    "anomalyScore": "Anomaly score",
+    "count": "Count",
+    "threshold": "threshold = {{value}}"
   }
 }

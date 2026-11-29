@@ -112,8 +112,9 @@ describe('<RunLeaderboard> recipes', () => {
     ]);
     renderPage();
     await screen.findByText('Best model');
-    // The name carries the recipe; the best card names it too.
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toMatch(/(K Neighbors|knn) \(Automatic\)/);
+    // The recipe is the chip, not repeated in brackets after the name.
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toMatch(/(K Neighbors|knn)/);
+    expect(screen.getByRole('heading', { level: 2 }).textContent).not.toMatch(/\(Automatic\)/);
     const table = screen.getByRole('table');
     const chips = within(table).getAllByTestId('recipe-chip').map((c) => c.textContent);
     expect(chips.sort()).toEqual(['Automatic', 'Base', 'Robust scaling']);

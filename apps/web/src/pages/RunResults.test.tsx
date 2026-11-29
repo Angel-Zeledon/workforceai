@@ -250,7 +250,8 @@ describe('<RunLeaderboard>', () => {
     ]);
     renderPage();
     await screen.findByText('Best model');
-    expect(screen.getByText('+2 more')).toBeInTheDocument();
+    expect(screen.getByText('More')).toBeInTheDocument();
+    expect(screen.getByText('+2')).toBeInTheDocument();
   });
 
   it('shows a loading state while the trials load', async () => {

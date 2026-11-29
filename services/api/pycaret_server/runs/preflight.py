@@ -34,6 +34,8 @@ _SUPERVISED = ("classification", "regression")
 _UNSUPERVISED = ("clustering", "anomaly")
 #: Reserved setup-param key: leave out the rows of classes with a single row.
 DROP_RARE_KEY = "_drop_rare_classes"
+#: Reserved setup-param key: leave out the rows whose target is not a number.
+DROP_TEXT_KEY = "_drop_text_targets"
 #: More distinct values than this is not a category to predict...
 MAX_CLASSES = 20
 #: ...when each of them has fewer rows than this on average.
@@ -103,11 +105,16 @@ def _inf_as_missing(df: pd.DataFrame, target: str | None) -> tuple[pd.DataFrame,
     return out, ([_note("preflight_inf_as_missing", count=count)] if count else [])
 
 
+def _examples(values: pd.Series) -> str:
+    """Up to three different values, short, for a sentence."""
+    return ", ".join(str(v)[:30] for v in values.dropna().unique()[:3])
+
+
 def _check_target_kind(y: pd.Series, target: str, task: str) -> tuple[pd.Series, list]:
     """``y`` ready to train on, or the reason it cannot be predicted as ``task``."""
     from pycaret.steps.dtypes import infer_kind
 
-    from pycaret_server.runs.number_text import parse_number_text
+    from pycaret_server.runs.number_text import parse_number_text, text_among_numbers
 
     notes: list[dict[str, Any]] = []
     few_values = int(y.nunique(dropna=True)) <= MAX_CLASSES
@@ -124,6 +131,17 @@ def _check_target_kind(y: pd.Series, target: str, task: str) -> tuple[pd.Series,
         elif not pd.api.types.is_numeric_dtype(y):
             parsed = parse_number_text(y)
             if parsed is None:
+                mixed = text_among_numbers(y)
+                if mixed is not None:
+                    raise ApiError(
+                        _UNPROCESSABLE,
+                        "data_target_mostly_numbers",
+                        f"the target column {target!r} is mostly numbers but {int(mixed.sum())} "
+                        f"row(s) are not ({_examples(y[mixed])})",
+                        target=target,
+                        rows=int(mixed.sum()),
+                        examples=_examples(y[mixed]),
+                    )
                 examples = [str(v)[:30] for v in y.dropna().unique()[:3]]
                 raise ApiError(
                     _UNPROCESSABLE,
@@ -207,6 +225,7 @@ def preflight_supervised(
     """Repair or refuse ``df`` for a classification / regression trial."""
     params = dict(setup_params)
     drop_rare = bool(params.pop(DROP_RARE_KEY, False))
+    drop_text = bool(params.pop(DROP_TEXT_KEY, False))
     if task in _UNSUPERVISED:
         pre = preflight_unsupervised(df, task)
         return Preflight(pre.df, params, pre.notes)
@@ -240,8 +259,20 @@ def preflight_supervised(
     df, inf_notes = _inf_as_missing(df, target)
     notes += inf_notes
 
-    # Rows without a usable target.
+    # Rows whose target is text in a column of numbers: the user's choice to skip them.
     y = df[target]
+    if drop_text and task == "regression":
+        from pycaret_server.runs.number_text import text_among_numbers
+
+        text_rows = text_among_numbers(y)
+        if text_rows is not None:
+            notes.append(
+                _note("preflight_target_text_dropped", dropped=int(text_rows.sum()), target=target)
+            )
+            df = df.loc[~text_rows]
+            y = df[target]
+
+    # Rows without a usable target.
     if pd.api.types.is_numeric_dtype(y):
         y = y.replace([np.inf, -np.inf], np.nan)
         df[target] = y

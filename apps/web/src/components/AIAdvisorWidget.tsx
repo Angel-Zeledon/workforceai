@@ -56,7 +56,7 @@ export function AIAdvisorWidget() {
       <button
         ref={toggleRef}
         aria-expanded={open}
-        className={`fixed bottom-[84px] right-4 md:bottom-5 md:right-5 z-40 inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium shadow-soft-2 transition-colors
+        className={`group fixed bottom-[84px] right-4 md:bottom-5 md:right-5 z-40 inline-flex items-center gap-2 md:gap-0 md:hover:gap-2 md:focus-visible:gap-2 rounded-full border px-3.5 py-2 md:px-2.5 md:hover:px-3.5 md:focus-visible:px-3.5 text-sm font-medium shadow-soft-2 transition-colors
           ${
             open
               ? 'bg-ink-900 text-white border-ink-900 dark:bg-white dark:text-ink-900 dark:border-white'
@@ -66,7 +66,10 @@ export function AIAdvisorWidget() {
         aria-label={t('aiAdvisor.toggleAria')}
       >
         <SparkIcon />
-        <span>{t('aiAdvisor.button')}</span>
+        {/* Desktop: icon only; the word shows on hover or focus. The accessible name stays. */}
+        <span className="md:max-w-0 md:overflow-hidden md:whitespace-nowrap md:opacity-0 md:transition-all md:group-hover:max-w-[4rem] md:group-hover:opacity-100 md:group-focus-visible:max-w-[4rem] md:group-focus-visible:opacity-100 motion-reduce:transition-none">
+          {t('aiAdvisor.button')}
+        </span>
       </button>
       {open && (
         <AdvisorPanel

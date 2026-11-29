@@ -215,10 +215,7 @@ function IssueList({
         </p>
         <span className="flex flex-wrap gap-1.5">
           {fixes.map((f, k) => {
-            const label = t(
-              `preflight.fixes.${f.action}` as 'preflight.fixes.set_folds',
-              fixParams(f, t as unknown as (key: string) => string),
-            );
+            const label = fixLabel(f, t as unknown as FixT);
             return (
               <Button
                 key={k}
@@ -250,6 +247,23 @@ function IssueList({
       )}
     </>
   );
+}
+
+type FixT = (key: string, options?: Record<string, unknown>) => string;
+
+/** The button text of a fix, in plain words. */
+function fixLabel(fix: PreflightFix, t: FixT): string {
+  if (fix.action === 'set_param') {
+    const param = String(fix.params.param ?? '');
+    const specific = `preflight.setParam.${param}`;
+    // `t` returns the key itself when it has no text.
+    const known = t(specific, { value: fix.params.value });
+    if (known !== specific) return known;
+    // Without a plain phrase: the parameter in words, never the raw key.
+    const name = t(`preflight.paramNames.${param}`, { defaultValue: param.replace(/_/g, ' ') });
+    return t('preflight.fixes.set_param', { param: name, value: fix.params.value });
+  }
+  return t(`preflight.fixes.${fix.action}`, fixParams(fix, t as unknown as (key: string) => string));
 }
 
 /** Interpolation values of a fix label: lists joined, choices in words. */

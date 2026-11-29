@@ -12,6 +12,7 @@ import { errorMessage } from '@/api/client';
 import { runsApi } from '@/api/endpoints';
 import type { PlotEnvelope } from '@/api/types';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
+import { localizeLayout } from '@/components/plotText';
 import { Card } from '@/components/ui/Card';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { Select } from '@/components/ui/Select';
@@ -48,8 +49,8 @@ export function AnomalyScoreCard({ runId, trials, nameOf }: AnomalyScoreCardProp
     if (!fig) return fig;
     const layout = { ...(fig.layout ?? {}) } as Record<string, unknown>;
     delete layout.title;
-    return { ...fig, layout };
-  }, [plot.data]);
+    return { ...fig, layout: localizeLayout(layout, t as unknown as (k: string) => string) };
+  }, [plot.data, t]);
 
   // Show the API's own explanation (e.g. inline-data runs cannot be re-scored).
   const error = useMemo(

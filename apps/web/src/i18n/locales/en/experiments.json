@@ -107,6 +107,7 @@
       "legacyHint": "This pipeline was saved before recipes, so it keeps the base steps. Try Automatic to adapt them to each algorithm.",
       "autoDetail": {
         "scale": "base + Standardise",
+        "scaleCovered": "same as the base: it already scales",
         "noScale": "base without scaling",
         "nonNegative": "base + shifted to non-negative",
         "same": "same as base"

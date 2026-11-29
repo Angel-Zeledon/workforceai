@@ -38,6 +38,13 @@ describe('<AIAdvisorWidget>', () => {
     } as never);
   });
 
+  it('is icon-only on desktop (the word appears on hover) and keeps its accessible name', () => {
+    renderWidget();
+    const button = screen.getByRole('button', { name: 'Toggle AI Advisor' });
+    expect(button).toHaveClass('group');
+    expect(button.querySelector('span')).toHaveClass('md:max-w-0', 'md:group-hover:max-w-[4rem]');
+  });
+
   it('a failed settings query is an error with Retry, not "connect a provider" (X-7)', async () => {
     listMembers.mockResolvedValue([{ user_id: 'me', role: 'admin' }]);
     getSettings.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce(null);

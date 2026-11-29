@@ -520,8 +520,8 @@ def test_auto_detected_date_column_rules_are_checked_on_save(client):
     )
     assert r.status_code == 422 and "uses the date column 'month'" in r.json()["detail"]
 
-    # Two date-like columns: none is auto-detected, so saving is allowed (execute
-    # then asks for an explicit choice).
+    # Two date-like columns: none is auto-detected, so the date-column rule cannot
+    # fire; a step on a date column is still refused by the column-type rule.
     two = _series(30).assign(shipped=lambda d: d["month"])
     _ds2, two_id = _upload(client, headers, ws_id, two, name="two-dates.csv")
     r = _create(
@@ -534,14 +534,16 @@ def test_auto_detected_date_column_rules_are_checked_on_save(client):
         selection=sel_c,
         dataset_id=two_id,
     )
-    assert r.status_code == 201, r.text
-    # Cloning that pipeline onto the single-date dataset re-checks the steps.
+    assert r.status_code == 422, r.text
+    assert "is datetime" in r.json()["detail"]
+    # Cloning a valid pipeline onto the two-date dataset saves it; the clone onto
+    # the single-date dataset keeps working with steps that avoid the date column.
     r = client.post(
-        f"/api/v1/pipeline-specs/{r.json()['id']}/clone",
-        json={"dataset_id": dataset_id},
+        f"/api/v1/pipeline-specs/{ok.json()['id']}/clone",
+        json={"dataset_id": two_id},
         headers=headers,
     )
-    assert r.status_code == 422 and "uses the date column 'month'" in r.json()["detail"]
+    assert r.status_code == 201, r.text
 
 
 def test_date_column_from_schema():
@@ -604,14 +606,22 @@ def test_validate_endpoint_reports_a_step_using_the_date_column(client):
         selection={"forecast": {"date_column": "month"}},
         dataset_id=two_id,
     )
-    assert explicit.status_code == 201, explicit.text
-    # Saved with a step on 'shipped'; then the user picks 'shipped' as date.
-    r = client.patch(
-        f"/api/v1/pipeline-specs/{explicit.json()['id']}",
-        json={"model_selection": {"forecast": {"date_column": "shipped"}}},
-        headers=headers,
+    # A date column is also refused by the column-type rule of the step.
+    assert explicit.status_code == 422, explicit.text
+    assert "is datetime" in explicit.json()["detail"]
+    # With the date column chosen, the clearer coded message comes first.
+    chosen = _create(
+        client,
+        headers,
+        pid,
+        task="time_series",
+        target="sales",
+        steps=[_step("s1", "standard_scaler", ["month"])],
+        selection={"forecast": {"date_column": "month"}},
+        dataset_id=two_id,
     )
-    assert r.status_code == 422 and "uses the date column 'shipped'" in r.json()["detail"]
+    assert chosen.status_code == 422, chosen.text
+    assert "uses the date column 'month'" in chosen.json()["detail"]
 
     ok = _create(
         client,

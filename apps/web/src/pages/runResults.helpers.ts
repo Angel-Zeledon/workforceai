@@ -110,13 +110,14 @@ export const formatDuration = sharedFormatDuration;
 /** Locale-aware binary size (delegates to `@/i18n/format`). */
 export const formatBytes = sharedFormatBytes;
 
-/** A metric value: 4 fixed decimals, integers as-is, tiny values in scientific notation. */
+/** A metric value: 4 fixed decimals (2 from 100 up), integers as-is, tiny values in scientific notation. */
 export function formatMetric(v: number | undefined): string {
   if (v == null || !Number.isFinite(v)) return EMPTY_VALUE;
   if (v !== 0 && Math.abs(v) < 0.0001)
     return formatNumber(v, { notation: 'scientific', maximumFractionDigits: 2 });
   if (Number.isInteger(v)) return formatInteger(v);
-  return formatFixed(v, 4);
+  // Large values (errors in the thousands) need no more than cents.
+  return formatFixed(v, Math.abs(v) >= 100 ? 2 : 4);
 }
 
 export interface RankingChoice {

@@ -7,7 +7,7 @@
  * build) falls back to the server's own English text so nothing is lost.
  */
 import type { TFunction } from 'i18next';
-import { localizeError } from '@/api/errors';
+import { localizeError, taskPhrase } from '@/api/errors';
 
 type Params = Record<string, unknown> | null | undefined;
 // Keys are built from server codes, so they can't be checked against the catalogue types.
@@ -23,7 +23,7 @@ export function ensembleReasonText(
 ): string {
   if (!code) return fallback ?? '';
   const p: Record<string, unknown> = { ...(params ?? {}) };
-  if (typeof p.task === 'string') p.task = p.task.replace(/_/g, ' ');
+  if (typeof p.task === 'string') p.task = taskPhrase(p.task);
   if (code === 'ensemble_member_ineligible') {
     p.reason = ensembleReasonText(t, String(p.member_code ?? ''), {}, '');
   }

@@ -1,7 +1,7 @@
 /** Monthly net value against the decision threshold, with the references and the best point. */
 import { useTranslation } from 'react-i18next';
 import { formatNumber } from '@/i18n/format';
-import type { ClassificationImpact } from './impactMath';
+import { mergeLabels, type ClassificationImpact } from './impactMath';
 
 const W = 640;
 const H = 260;
@@ -21,6 +21,8 @@ export function ImpactChart({ impact, money }: { impact: ClassificationImpact; m
     { key: 'everyone', v: impact.everyone, label: t('impact.chart.everyone'), dash: '6 4' },
     ...(impact.baseline === null ? [] : [{ key: 'baseline', v: impact.baseline, label: t('impact.chart.baseline'), dash: '10 3 2 3' }]),
   ];
+  // Lines that sit on top of each other share one label, so the words never overlap.
+  const labels = mergeLabels(refs.map((r) => ({ y: y(r.v), label: r.label })));
   const b = impact.best;
   const desc = t('impact.chart.summary', {
     best: formatNumber(b.threshold, { maximumFractionDigits: 2 }),
@@ -38,12 +40,12 @@ export function ImpactChart({ impact, money }: { impact: ClassificationImpact; m
       >
         <desc>{desc}</desc>
         {refs.map((r) => (
-          <g key={r.key}>
-            <line x1={PAD.l} x2={W - PAD.r} y1={y(r.v)} y2={y(r.v)} stroke="currentColor" strokeWidth="1.25" strokeDasharray={r.dash} opacity="0.8" />
-            <text x={W - PAD.r} y={y(r.v) - 3} textAnchor="end" fontSize="10.5" fill="currentColor">
-              {r.label}
-            </text>
-          </g>
+          <line key={r.key} x1={PAD.l} x2={W - PAD.r} y1={y(r.v)} y2={y(r.v)} stroke="currentColor" strokeWidth="1.25" strokeDasharray={r.dash} opacity="0.8" />
+        ))}
+        {labels.map((l) => (
+          <text key={l.label} x={W - PAD.r} y={l.y - 3} textAnchor="end" fontSize="10.5" fill="currentColor">
+            {l.label}
+          </text>
         ))}
         <path d={path} fill="none" strokeWidth="2.25" className="stroke-accent-600 dark:stroke-accent-400" />
         <circle cx={x(b.threshold)} cy={y(b.net)} r="5.5" strokeWidth="2" className="fill-white stroke-accent-700 dark:fill-ink-900 dark:stroke-accent-300" />

@@ -152,7 +152,7 @@ export function RunLeaderboard({
   const { t } = useTranslation('runs');
   const navigate = useNavigate();
   const links = useRunLinks();
-  const { runId, run, trials, experiment, snap, task, cards, nameOf, items, metricKeys, primary, engineMetric, byServerRank, best, ranked } =
+  const { runId, run, trials, experiment, snap, task, cards, nameOf, items, metricKeys, primary, engineMetric, byServerRank, unranked, best, ranked } =
     data;
   // Engine metric names ("Prec.", "TT (Sec)") in the interface language; unknown ones show as sent.
   const metricName = (k: string) =>
@@ -344,7 +344,7 @@ export function RunLeaderboard({
         </Card>
       ) : task === 'anomaly' && items.some((t) => t.status === 'succeeded') ? (
         <AnomalyScoreCard runId={runId} trials={items} nameOf={(t) => nameOf(t as ResultTrial)} />
-      ) : best ? (
+      ) : best && !unranked ? (
         <Card className="border-accent-200 bg-gradient-to-br from-accent-50/70 to-white dark:from-accent-950/40 dark:to-ink-900">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0">
@@ -353,7 +353,7 @@ export function RunLeaderboard({
                 <HelpTip id="runs.bestModel" />
               </div>
               <h2 className="mt-1 truncate text-lg font-semibold text-ink-900 dark:text-ink-50">
-                {nameOf(best)}
+                {nameOf(best, usesRecipes)}
                 {usesRecipes && <RecipeChip recipe={best.recipe} />}
               </h2>
               <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
@@ -373,10 +373,8 @@ export function RunLeaderboard({
                 {Object.keys(best.metrics).length > MAX_BEST_METRICS && (
                   <div>
                     <dt className="text-[11px] text-ink-500 dark:text-ink-400">{t('runResults.more')}</dt>
-                    <dd className="text-[13px] text-ink-500 dark:text-ink-400">
-                      {t('runResults.moreCount', {
-                        count: Object.keys(best.metrics).length - MAX_BEST_METRICS,
-                      })}
+                    <dd className="font-mono text-[15px] tabular-nums text-ink-500 dark:text-ink-400">
+                      +{Object.keys(best.metrics).length - MAX_BEST_METRICS}
                     </dd>
                   </div>
                 )}
@@ -461,6 +459,11 @@ export function RunLeaderboard({
             )}
           </p>
         ) : null}
+        {unranked && items.length > 0 ? (
+          <p className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-500 dark:text-ink-400">
+            <Info className="h-3.5 w-3.5 shrink-0" aria-hidden /> {t('runResults.unrankedNote')}
+          </p>
+        ) : null}
         <Card
           header={
             <>
@@ -477,7 +480,9 @@ export function RunLeaderboard({
                   : byServerRank
                     ? engineMetric
                       ? ` · ${t('runResults.rankedBy', { metric: metricName(engineMetric) })}`
-                      : ` · ${t('runResults.rankedByEngine')}`
+                      : unranked
+                        ? ''
+                        : ` · ${t('runResults.rankedByEngine')}`
                     : ''}
               </span>
               {items.length > 0 && (
@@ -567,7 +572,7 @@ export function RunLeaderboard({
                     <WithHelp id="runs.trialStatus">{t('fields.status', { ns: 'common' })}</WithHelp>
                   </th>
                   <th
-                    className={`${th} sticky right-0 border-l border-[#ececef] bg-white text-right dark:border-ink-800 dark:bg-ink-900`}
+                    className={`${th} sticky right-0 z-10 bg-white text-right shadow-[inset_1px_0_0_#ececef] dark:bg-ink-900 dark:shadow-[inset_1px_0_0_#27272a]`}
                   >
                     {t('actions.download', { ns: 'common' })}
                   </th>
@@ -626,17 +631,17 @@ export function RunLeaderboard({
                         </td>
                         <td className="whitespace-nowrap px-3.5 py-2 font-medium text-ink-900 dark:text-ink-50">
                           {failed ? (
-                            nameOf(trial)
+                            nameOf(trial, usesRecipes)
                           ) : (
                             <Link
                               className="hover:text-accent-600"
                               to={links.model(runId, trial.id)}
                             >
-                              {nameOf(trial)}
+                              {nameOf(trial, usesRecipes)}
                             </Link>
                           )}
                           {usesRecipes && !trial.is_baseline && <RecipeChip recipe={trial.recipe} />}
-                          {best?.id === trial.id && (
+                          {best?.id === trial.id && !unranked && (
                             <Trophy
                               role="img"
                               className="ml-1.5 inline h-3.5 w-3.5 text-accent-600"
@@ -659,7 +664,8 @@ export function RunLeaderboard({
                         <td className="whitespace-nowrap px-3.5 py-2">
                           <StatusCell status={trial.status} />
                         </td>
-                        <td className="sticky right-0 whitespace-nowrap border-l border-[#ececef] bg-white px-3.5 py-1.5 text-right shadow-[-8px_0_8px_-8px_rgba(9,9,11,0.12)] dark:border-ink-800 dark:bg-ink-900">
+                        {/* Borders as inset shadows: a collapsed-table border does not travel with a sticky cell. */}
+                        <td className="sticky right-0 z-10 whitespace-nowrap bg-white px-3.5 py-1.5 text-right shadow-[inset_1px_0_0_#ececef,inset_0_1px_0_#f1f1f3,-8px_0_8px_-8px_rgba(9,9,11,0.12)] dark:bg-ink-900 dark:shadow-[inset_1px_0_0_#27272a,inset_0_1px_0_#27272a,-8px_0_8px_-8px_rgba(0,0,0,0.5)]">
                           <ModelDownloadButton compact iconOnly={links.embedded} model={asDownload(trial)} />
                         </td>
                       </tr>

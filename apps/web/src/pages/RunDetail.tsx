@@ -219,7 +219,9 @@ export function RunDetail() {
     onClick: () => setLogOpen(true),
   };
   const primary: HeaderAction | undefined = succeeded
-    ? { label: t('runPage.deployBest'), icon: Rocket, onClick: () => setDeployOpen(true) }
+    ? { label: data.unranked ? t('runPage.deployOne') : t('runPage.deployBest'),
+        icon: Rocket,
+        onClick: () => setDeployOpen(true) }
     : !pending && trainAgain
       ? trainAgain
       : undefined;
@@ -353,7 +355,7 @@ export function RunDetail() {
       <Dialog
         open={deployOpen}
         onClose={() => setDeployOpen(false)}
-        title={t('runPage.deployBest')}
+        title={data.unranked ? t('runPage.deployOne') : t('runPage.deployBest')}
         description={t('runPage.deployDescription')}
         size="lg"
       >

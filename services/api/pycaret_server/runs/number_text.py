@@ -22,7 +22,7 @@ _THOUSANDS_DOT = re.compile(r"^[+-]?\d{1,3}(\.\d{3})+(,\d+)?$")
 _DECIMAL_COMMA = re.compile(r"^[+-]?\d+,\d+$")
 
 
-def parse_number_text(s: pd.Series) -> pd.Series | None:
+def parse_number_text(s: pd.Series, min_share: float = MIN_SHARE) -> pd.Series | None:
     """``s`` as floats (NaN where unreadable), or ``None`` when it is not numbers."""
     if pd.api.types.is_numeric_dtype(s) or pd.api.types.is_datetime64_any_dtype(s):
         return None
@@ -63,7 +63,25 @@ def parse_number_text(s: pd.Series) -> pd.Series | None:
     else:
         out = text
     numbers = pd.to_numeric(out, errors="coerce")
-    if numbers.notna().mean() < MIN_SHARE:
+    if numbers.notna().mean() < min_share:
         return None
     numbers = numbers.where(~negative, -numbers)
     return numbers.reindex(s.index).astype(float)
+
+
+#: Share of numbers from which the few text values are "not numbers", not a text column.
+MOSTLY_SHARE = 0.8
+
+
+def text_among_numbers(s: pd.Series) -> pd.Series | None:
+    """Mask of the values that are not numbers in a column that is mostly numbers.
+
+    ``None`` when the column is not mostly numbers (or every value reads as one).
+    """
+    if pd.api.types.is_numeric_dtype(s) or parse_number_text(s) is not None:
+        return None
+    parsed = parse_number_text(s, MOSTLY_SHARE)
+    if parsed is None:
+        return None
+    bad = s.notna() & parsed.isna()
+    return bad if bool(bad.any()) else None

@@ -1,9 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ModelCard, ModelSelection, ModelTraits, TaskType } from '@/api/types';
+import { i18n } from '@/i18n';
+import type { PipelineSpecStep } from '@/api/types';
 import { AlgorithmsStepHarness } from './AlgorithmsStep.testHarness';
 
 vi.mock('@/api/endpoints', () => ({
@@ -43,7 +45,11 @@ const MODELS = [
 ];
 const VARIANTS = [{ id: 'robust', name: 'Robust scaling', steps: [] }];
 
-function setup(selection: ModelSelection, task: TaskType = 'classification') {
+function setup(
+  selection: ModelSelection,
+  task: TaskType = 'classification',
+  extra: { datasetColumns?: never[]; steps?: PipelineSpecStep[]; target?: string } = {},
+) {
   const onTrain = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -53,6 +59,7 @@ function setup(selection: ModelSelection, task: TaskType = 'classification') {
           models={task === 'classification' ? MODELS : MODELS.map((m) => ({ ...m, task }))}
           modelSelection={selection}
           onTrain={onTrain}
+          {...extra}
         />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -61,6 +68,49 @@ function setup(selection: ModelSelection, task: TaskType = 'classification') {
 }
 
 const auto = (id: string) => ({ id, mode: 'auto' as const, params: {}, recipe: { mode: 'auto' as const } });
+
+const COLS = [
+  { name: 'age', kind: 'numeric', unique: 50 },
+  { name: 'income', kind: 'numeric', unique: 80 },
+  { name: 'y', kind: 'categorical', unique: 2 },
+];
+const scaler = (columns: string[]): PipelineSpecStep => ({ id: 's1', type: 'standard_scaler', columns, params: {}, enabled: true });
+
+describe('AlgorithmsStep recipes: base already scales', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  it('says plainly that Automatic adds nothing when the base scales every numeric column', () => {
+    setup({ mode: 'compare', models: [auto('knn')] }, 'classification', {
+      datasetColumns: COLS as never[],
+      steps: [scaler(['age', 'income'])],
+      target: 'y',
+    });
+    expect(screen.getByTestId('algorithm-recipe')).toHaveTextContent(
+      'Automatic · same as the base: it already scales',
+    );
+  });
+
+  it('keeps saying it adds scaling when a numeric column is not scaled', () => {
+    setup({ mode: 'compare', models: [auto('knn')] }, 'classification', {
+      datasetColumns: COLS as never[],
+      steps: [scaler(['age'])],
+      target: 'y',
+    });
+    expect(screen.getByTestId('algorithm-recipe')).toHaveTextContent('Automatic · base + Standardise');
+  });
+
+  it('says it in Spanish', async () => {
+    await i18n.changeLanguage('es');
+    setup({ mode: 'compare', models: [auto('knn')] }, 'classification', {
+      datasetColumns: COLS as never[],
+      steps: [scaler(['age', 'income'])],
+      target: 'y',
+    });
+    expect(screen.getByTestId('algorithm-recipe')).toHaveTextContent('Automática · igual que la base: ya escala');
+  });
+});
 
 describe('AlgorithmsStep recipes', () => {
   it('says what Automatic does for each algorithm', () => {

@@ -145,8 +145,63 @@ describe('PreflightPanel', () => {
       target_column: 'y',
       dataset_id: 'data',
     });
-    // An action this build cannot do in one click has no button.
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    // Choosing another target is a button too: it opens the Data step.
+    await userEvent.click(screen.getByRole('button', { name: 'Change the target' }));
+    expect(props.onGo).toHaveBeenCalledWith('data');
+  });
+
+  it('names a fix with plain words, never the raw parameter', async () => {
+    vi.spyOn(preflightApi, 'run').mockResolvedValue(
+      response([
+        issue({
+          code: 'model_neighbors_exceed_rows',
+          severity: 'model',
+          model_id: 'knn',
+          params: { neighbors: 500, rows: 80 },
+          fixes: [
+            { action: 'set_param', params: { model_id: 'knn', param: 'n_neighbors', value: 25 } },
+            { action: 'set_param', params: { model_id: 'knn', param: 'max_depth_x', value: 3 } },
+          ],
+        }),
+      ]),
+    );
+    mount();
+    expect(await screen.findByRole('button', { name: 'Use 25 neighbors' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Use max depth x = 3' })).toBeInTheDocument();
+    expect(screen.queryByText(/n_neighbors/)).toBeNull();
+  });
+
+  it('offers to skip the rows that are not numbers, and says it in Spanish', async () => {
+    await i18n.changeLanguage('es');
+    vi.spyOn(preflightApi, 'run').mockResolvedValue(
+      response([
+        issue({
+          code: 'data_target_mostly_numbers',
+          severity: 'block',
+          params: { target: 'y', rows: 9, examples: 'N/D' },
+          fixes: [
+            { action: 'drop_text_targets', params: { rows: 9 } },
+            { action: 'pick_target', params: {} },
+          ],
+        }),
+      ]),
+    );
+    const props = mount();
+    expect(await screen.findByText(/son casi todo números, pero 9 filas no lo son \(N\/D\)/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Tratarlas como vacías y saltar 9 filas' }));
+    expect(props.onSelection).toHaveBeenCalledWith({
+      ...SELECTION,
+      validation: { drop_text_target: true },
+    });
+    expect(screen.getByRole('button', { name: 'Cambiar el objetivo' })).toBeInTheDocument();
+  });
+
+  it('skipping text rows of a forecast target is a forecast setting', () => {
+    const r = applyFix(
+      { action: 'drop_text_targets', params: { rows: 2, scope: 'forecast' } },
+      { steps: [], selection: SELECTION, newStepId: () => 'x' },
+    );
+    expect(r?.selection?.forecast).toEqual({ drop_text_target: true });
   });
 
   it('offers no edits to someone who can only look', async () => {

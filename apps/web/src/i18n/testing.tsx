@@ -139,7 +139,7 @@ export function expectNoRawLiterals(root: Element = document.body, options: NoRa
   const raw = findRawLiterals(root, options);
   if (raw.length > 0) {
     throw new Error(
-      `Untranslated text rendered (wrap it in t() or pass API data via \`allow\`):\n  - ${raw.join('\n  - ')}`,
+      `Untranslated text rendered (wrap it in t() or pass API data via \`allow\`): ${raw.join(' || ')}`,
     );
   }
 }

@@ -116,6 +116,12 @@ describe('Run page Leaderboard for anomaly and time-series runs', () => {
     expect(runsApi.trialPlot).toHaveBeenCalledWith('r1', 'iforest', 'score_distribution');
     // No "best model" for detectors without a ranking metric.
     expect(screen.queryByText('Best model')).not.toBeInTheDocument();
+    // ...no trophy, and one line says why nothing is ranked.
+    expect(screen.queryByRole('img', { name: /best model/i })).not.toBeInTheDocument();
+    expect(
+      screen.getByText('These models have no score to rank them, so none is better than the others.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/ranked by the engine/i)).not.toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Detector' }), 'knn');
     await waitFor(() => expect(screen.getByTestId('plotly')).toHaveTextContent('0.77'));

@@ -64,6 +64,7 @@ import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog'
 import { EventLogDrawer } from '@/components/EventLogDrawer';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
 import { PipelineDiagram } from '@/components/PipelineDiagram';
+import { plainStepName } from '@/components/pipelineNames';
 import type { PipelineNode, PlotEnvelope, TaskType } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -88,7 +89,7 @@ import {
   formatNumber,
 } from '@/i18n/format';
 import { plotTitleKey } from './plotTitles';
-import { ensembleMetricKey, isLowerBetter, type ResultTrial } from './runResults.helpers';
+import { ensembleMetricKey, isLowerBetter, metricSlug, type ResultTrial } from './runResults.helpers';
 
 const ASCENDING_METRICS = new Set(['MAE', 'MSE', 'RMSE', 'RMSLE', 'MAPE', 'TT (Sec)']);
 
@@ -182,15 +183,17 @@ function formatParam(v: unknown): string {
   }
 }
 
-function shortModuleHint(mod: string): string {
-  // sklearn.linear_model._logistic → sklearn.linear_model
-  if (!mod) return '';
-  const parts = mod.split('.');
-  if (parts.length <= 2) return mod;
-  return `${parts[0]}.${parts[1]}`;
-}
-
 // ─────────────────────────────────────────────── page
+
+/** Engine metric names ("Prec.", "ACCURACY") in the interface language; unknown ones as sent. */
+function useMetricName(): (k: string) => string {
+  const { t } = useTranslation('runs');
+  return (k) =>
+    (t as unknown as (key: string, o: { defaultValue: string }) => string)(
+      `metricNames.${metricSlug(k)}`,
+      { defaultValue: k },
+    );
+}
 
 /** `/runs/:runId/trials/:trialId`: a model opened from the history. */
 export function TrialDetail() {
@@ -204,6 +207,7 @@ export function TrialDetail() {
 /** One trained model; also shown inside its pipeline (Results step). */
 export function TrialView({ runId, trialId }: { runId: string; trialId: string }) {
   const { t } = useTranslation('runs');
+  const metricName = useMetricName();
   const links = useRunLinks();
   const qc = useQueryClient();
 
@@ -244,13 +248,13 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
   const tab = useUrlTab<Tab>({
     tabs: [
       { value: 'overview', label: t('trialDetail.tabs.overview') },
+      ...(['clustering', 'anomaly'].includes(String(task)) ? [] : [{ value: 'impact' as const, label: t('trialDetail.tabs.impact') }]),
       { value: 'pipeline', label: t('trialDetail.tabs.pipeline'), badge: tdForTabs?.pipeline_steps?.length || 0 },
       { value: 'params', label: t('trialDetail.tabs.params'), badge: Object.keys(tdForTabs?.params ?? {}).length },
       { value: 'plots', label: t('trialDetail.tabs.plots'), badge: tdForTabs?.available_plots?.length || 0 },
       { value: 'predict', label: t('trialDetail.tabs.predict') },
       { value: 'validation', label: t('trialDetail.tabs.validation') },
       { value: 'modelCard', label: t('trialDetail.tabs.modelCard') },
-      ...(['clustering', 'anomaly'].includes(String(task)) ? [] : [{ value: 'impact' as const, label: t('trialDetail.tabs.impact') }]),
       { value: 'artifact', label: t('trialDetail.tabs.artifact') },
       { value: 'deploy', label: t('runResults.deployTab') },
     ],
@@ -395,7 +399,6 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
             )}
           </span>
         }
-        meta={<span className="font-mono">{td.model_id}</span>}
         actions={
           <span className="inline-flex flex-wrap items-center gap-2">
             <ModelDownloadButton
@@ -546,8 +549,8 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
                 key={k}
                 className="rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 px-4 py-3"
               >
-                <div className="text-xs font-medium text-ink-500 dark:text-ink-400 uppercase tracking-wider">
-                  {k}
+                <div className="text-xs font-medium text-ink-500 dark:text-ink-400">
+                  {metricName(k)}
                   <span className="ml-1 inline-block align-middle normal-case tracking-normal">
                     <MetricHelp metric={k} />
                   </span>
@@ -803,6 +806,7 @@ function OverviewTab({
 }) {
   const links = useRunLinks();
   const { t } = useTranslation('runs');
+  const metricName = useMetricName();
   // Build a per-metric delta vs the winner. Only show when this trial
   // isn't the best and the winner has a comparable numeric value.
   const deltas = useMemo(() => {
@@ -959,14 +963,14 @@ function OverviewTab({
                       key={name}
                       className="border-t border-ink-200 dark:border-ink-800"
                     >
-                      <td className="px-4 py-2 font-mono text-xs text-ink-700 dark:text-ink-300">
-                        {name}
+                      <td className="px-4 py-2 text-xs text-ink-700 dark:text-ink-300">
+                        {metricName(name)}
                       </td>
                       <td className="px-4 py-2 text-right font-mono tabular-nums text-ink-900 dark:text-ink-50">
-                        {formatFixed(mine, 4)}
+                        {formatMetric(mine)}
                       </td>
                       <td className="px-4 py-2 text-right font-mono tabular-nums text-ink-500 dark:text-ink-400">
-                        {formatFixed(best, 4)}
+                        {formatMetric(best)}
                       </td>
                       <td
                         className={`px-4 py-2 text-right font-mono tabular-nums ${
@@ -1002,6 +1006,7 @@ function OverviewTab({
 
 function PipelineTab({ steps }: { steps: Step[] }) {
   const { t } = useTranslation('runs');
+  const { t: st } = useTranslation('studio');
   const [openIdx, setOpenIdx] = useState<number | null>(null);
 
   if (steps.length === 0) {
@@ -1053,18 +1058,12 @@ function PipelineTab({ steps }: { steps: Step[] }) {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-xs text-ink-500 dark:text-ink-400">
-                      {step.name}
-                    </span>
                     <span className="text-sm font-medium text-ink-900 dark:text-ink-50 truncate">
-                      {step.class}
+                      {plainStepName(step, st as unknown as (k: string) => string)}
                     </span>
                     {step.is_estimator && (
                       <span className="pill-accent">{t('trialDetail.estimator')}</span>
                     )}
-                  </div>
-                  <div className="text-xs text-ink-500 dark:text-ink-400 font-mono truncate">
-                    {shortModuleHint(step.module)}
                   </div>
                 </div>
                 <div className="text-xs text-ink-500 dark:text-ink-400 flex-shrink-0 flex items-center gap-2">
@@ -1093,6 +1092,9 @@ function PipelineTab({ steps }: { steps: Step[] }) {
                     </p>
                   ) : (
                     <div className="overflow-x-auto">
+                      <p className="mb-2 text-xs text-ink-500 dark:text-ink-400">
+                        <span>{st('diagram.technicalName')}</span> <span className="font-mono">{step.class}</span>
+                      </p>
                       <table className="w-full text-xs">
                         <tbody>
                           {Object.entries(step.params)

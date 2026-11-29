@@ -41,11 +41,12 @@ _MODES = ("auto", "manual")
 
 # Forecast settings of a time-series selection (``selection["forecast"]``).
 # Mirrored by ``apps/web/src/components/ForecastSettings.helpers.ts``.
-FORECAST_KEYS = ("fh", "fold", "fold_strategy", "date_column", "duplicates", "bad_dates")
+FORECAST_KEYS = ("fh", "fold", "fold_strategy", "date_column", "duplicates", "bad_dates", "drop_text_target")
 #: What to do with rows that share a date / have no readable one (the user's
 #: choice; without it such data is refused). Reserved setup-param keys.
 DUPLICATES_SETUP_KEY = "_duplicates"
 BAD_DATES_SETUP_KEY = "_bad_dates"
+DROP_TEXT_SETUP_KEY = "_drop_text_targets"
 DUPLICATE_CHOICES = ("mean", "sum", "last")
 BAD_DATE_CHOICES = ("drop",)
 #: Reserved setup-param key carrying the explicit date column to the worker
@@ -344,6 +345,11 @@ def _validate_forecast(task: str, forecast: Any) -> None:
             f"bad_dates must be one of {list(BAD_DATE_CHOICES)}",
             choices=list(BAD_DATE_CHOICES),
         )
+    if not isinstance(forecast.get("drop_text_target", False), bool):
+        raise _unprocessable(
+            "forecast_drop_text_target_invalid",
+            "drop_text_target must be true or false",
+        )
     date_column = forecast.get("date_column")
     if date_column is not None and (not isinstance(date_column, str) or not date_column.strip()):
         raise _unprocessable(
@@ -375,6 +381,8 @@ def forecast_setup_params(task: str, selection: dict[str, Any] | None) -> dict[s
         out[DUPLICATES_SETUP_KEY] = forecast["duplicates"]
     if forecast.get("bad_dates"):
         out[BAD_DATES_SETUP_KEY] = forecast["bad_dates"]
+    if forecast.get("drop_text_target"):
+        out[DROP_TEXT_SETUP_KEY] = True
     return out
 
 
@@ -385,6 +393,7 @@ def time_series_choices(setup: dict[str, Any] | None) -> dict[str, Any]:
         "date_column": setup.get(DATE_COLUMN_SETUP_KEY),
         "duplicates": setup.get(DUPLICATES_SETUP_KEY),
         "bad_dates": setup.get(BAD_DATES_SETUP_KEY),
+        "drop_text": bool(setup.get(DROP_TEXT_SETUP_KEY)),
     }
 
 

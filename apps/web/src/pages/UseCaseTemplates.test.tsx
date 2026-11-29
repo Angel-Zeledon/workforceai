@@ -118,7 +118,7 @@ describe('UseCaseTemplates', () => {
     await waitFor(() => expect(useMock).toHaveBeenCalled());
     expect(useMock.mock.calls[0][2]).toEqual({
       project_name: 'Customer churn',
-      pipeline_name: 'Customer churn v2',
+      pipeline_name: 'Customer churn',
       description:
         'Created from the Customer churn use case: Find the customers most likely to cancel.',
     });
@@ -133,6 +133,11 @@ describe('UseCaseTemplates', () => {
     renderPage();
     expect(await screen.findByText('Already started')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Try it/ })).not.toBeInTheDocument();
+    // One row of actions, the way in first.
+    const open = screen.getByRole('button', { name: /Open my project/ });
+    const row = open.parentElement!;
+    expect(within(row).getAllByRole('button')).toHaveLength(3);
+    expect(row.firstElementChild).toBe(open);
     await userEvent.click(screen.getByRole('button', { name: 'Create another project: Customer churn' }));
     await waitFor(() =>
       expect(screen.getByTestId('where')).toHaveTextContent('/projects/p2/pipeline-studio/s2'),

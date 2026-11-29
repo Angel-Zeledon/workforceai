@@ -133,6 +133,29 @@ def test_leaky_and_id_columns_offer_dropping_them():
     assert found["data_id_columns"].fixes[0]["params"]["columns"] == ["row"]
 
 
+def _drop(*cols):
+    return {"id": "d1", "type": "drop_columns", "columns": list(cols), "params": {}, "enabled": True}
+
+
+def test_no_advice_about_columns_the_steps_already_drop():
+    df = _frame(price=[f"${v},000.00" for v in range(1, 81)])
+    df["answer"] = (df["y"] == "yes").astype(int)
+    df["row"] = range(80)
+    found = _issues(df, steps=[_drop("answer", "row", "price")])
+    for code in ("data_column_gives_answer", "data_id_columns", "data_numbers_stored_as_text"):
+        assert code not in found
+    # a disabled step does not count
+    off = {**_drop("answer", "row"), "enabled": False}
+    assert "data_id_columns" in _issues(df, steps=[off])
+
+
+def test_unsupervised_id_advice_skips_dropped_columns():
+    df = pd.DataFrame({"row": range(60), "a": np.random.default_rng(1).normal(size=60)})
+    assert "data_id_columns" in _issues(df, task="clustering", target=None)
+    found = _issues(df, task="clustering", target=None, steps=[_drop("row")])
+    assert "data_id_columns" not in found
+
+
 def test_regression_leak_is_found():
     rng = np.random.default_rng(0)
     y = rng.normal(size=80)

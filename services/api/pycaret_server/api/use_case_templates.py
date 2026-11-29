@@ -329,7 +329,7 @@ def use_use_case_template(
                 project_name=(body and body.project_name and body.project_name.strip())
                 or template.title,
                 pipeline_name=(body and body.pipeline_name and body.pipeline_name.strip())
-                or f"{template.title} v{template.version}",
+                or template.title,
                 description=(body and body.description and body.description.strip())
                 or f"Created from the {template.title} template: {template.description}",
             )
