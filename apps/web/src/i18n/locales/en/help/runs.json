@@ -173,5 +173,9 @@
     "title": "Range",
     "body": "The test rows are only a sample, so the real result can differ. The range covers the likely values (about 95% confidence). A small test set gives a wide range.",
     "example": "Example: 4,000 to 9,000 means the truth is probably in between."
+  },
+  "charts": {
+    "title": "Charts across models",
+    "body": "The same chart drawn for every model that trained, best first, so you can see how they differ and not only which scored highest. A model that cannot draw a chart says why."
   }
 }

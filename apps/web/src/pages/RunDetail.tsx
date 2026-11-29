@@ -45,6 +45,7 @@ import { useDownloads } from '@/state/downloads';
 import { ForecastPanel } from './ForecastWorkbench';
 import { RunLeaderboard } from './RunResults';
 import { TrialComparePanel } from './TrialCompare';
+import { RunChartsPanel } from '@/components/charts/RunChartsPanel';
 import {
   defaultRunTab,
   forecastSummary,
@@ -91,6 +92,7 @@ export function RunDetail() {
   const tabItems: TabItem<RunTabId>[] = [
     { value: 'leaderboard', label: t('runPage.tabs.leaderboard'), badge: items.length || undefined },
     { value: 'compare', label: t('runPage.tabs.compare') },
+    { value: 'charts', label: t('runPage.tabs.charts') },
     { value: 'log', label: t('runPage.tabs.log') },
     { value: 'comments', label: t('runPage.tabs.comments') },
     ...(task === 'time_series'
@@ -333,6 +335,7 @@ export function RunDetail() {
           </>
         )}
         {tab.value === 'compare' && <TrialComparePanel data={data} />}
+        {tab.value === 'charts' && <RunChartsPanel data={data} />}
         {tab.value === 'log' && (
           <RunTrainingPanel
             data={data}

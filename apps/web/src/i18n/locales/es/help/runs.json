@@ -173,5 +173,9 @@
     "title": "Rango",
     "body": "Las filas de prueba son solo una muestra, así que el resultado real puede variar. El rango cubre los valores probables (confianza cercana al 95%). Un conjunto de prueba pequeño da un rango amplio.",
     "example": "Ejemplo: de 4.000 a 9.000 significa que la verdad probablemente está entre ambos."
+  },
+  "charts": {
+    "title": "Gráficos entre modelos",
+    "body": "El mismo gráfico dibujado para cada modelo entrenado, del mejor al peor, para ver en qué se diferencian y no solo cuál puntuó más. Si un modelo no puede dibujarlo, lo explica."
   }
 }

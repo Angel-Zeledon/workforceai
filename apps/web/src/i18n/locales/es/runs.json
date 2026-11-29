@@ -460,7 +460,8 @@
       "compare": "Comparar",
       "log": "Entrenamiento",
       "comments": "Comentarios",
-      "forecast": "Pronóstico"
+      "forecast": "Pronóstico",
+      "charts": "Gráficos"
     },
     "deployBest": "Desplegar el mejor modelo",
     "deployDescription": "Descarga el modelo, obtén un kit de despliegue, despliégalo en este servidor o registra un despliegue externo.",
@@ -1172,5 +1173,21 @@
       "label": "Impacto mensual:",
       "range": "(probable {{low}} a {{high}}; estimación a partir de tus números y {{rows}} filas de prueba)"
     }
+  },
+  "charts": {
+    "kind": "Gráfico",
+    "count_one": "{{count}} modelo",
+    "count_other": "{{count}} modelos",
+    "listAria": "{{chart}} de cada modelo",
+    "noModels": "Ningún modelo ha terminado de entrenar todavía, así que no hay gráficos que mostrar.",
+    "noKinds": "Este tipo de ejecución no tiene gráficos para comparar entre modelos.",
+    "rank": "Puesto n.º {{rank}}",
+    "openModel": "Abrir {{model}}",
+    "enlargeAria": "Ampliar {{chart}} de {{model}}",
+    "figureAria": "{{chart}} de {{model}}",
+    "cannotMake": "No se pudo hacer este gráfico: {{reason}}",
+    "retryAria": "Reintentar: gráfico de {{model}}",
+    "rowToggle": "Gráficos de {{model}}",
+    "quickAria": "Gráfico de {{model}}"
   }
 }
