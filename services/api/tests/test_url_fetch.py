@@ -29,6 +29,16 @@ PUBLIC = "93.184.216.34"
 CSV = b"a,b\n1,x\n2,y\n3,z\n"
 
 
+def R(status: int = 200, content=b"", headers=None) -> httpx.Response:
+    """A response whose body is *streamed* (a bytes body is read at construction, which
+    would make ``iter_raw`` raise ``StreamConsumed``; real network responses stream)."""
+    h = dict(headers or {})
+    if isinstance(content, bytes):
+        h.setdefault("content-length", str(len(content)))
+        content = iter([content]) if content else iter(())
+    return httpx.Response(status, headers=h, content=content)
+
+
 @pytest.fixture(autouse=True)
 def _settings(monkeypatch):
     for k in ("PYCARET_ALLOW_PRIVATE_EGRESS", "PYCARET_EGRESS_ALLOWED_HOSTS"):
@@ -158,21 +168,21 @@ def test_github_and_google_sheets_links_are_rewritten():
     ],
 )
 def test_private_loopback_and_metadata_addresses_are_blocked(url, tmp_path, dns, monkeypatch):
-    seen = serve(monkeypatch, lambda r: httpx.Response(200, content=CSV))
+    seen = serve(monkeypatch, lambda r: R(200, content=CSV))
     assert code_of(url, tmp_path) == "url_blocked"
     assert seen == [], "nothing was requested"
 
 
 def test_a_name_that_resolves_to_a_private_address_is_blocked(tmp_path, dns, monkeypatch):
     dns.table["intranet.example.com"] = ["10.1.2.3"]
-    seen = serve(monkeypatch, lambda r: httpx.Response(200, content=CSV))
+    seen = serve(monkeypatch, lambda r: R(200, content=CSV))
     assert code_of("https://intranet.example.com/a.csv", tmp_path) == "url_blocked"
     assert seen == []
 
 
 def test_one_private_record_among_public_ones_blocks_the_name(tmp_path, dns, monkeypatch):
     dns.table["mixed.example.com"] = [PUBLIC, "192.168.0.9"]
-    serve(monkeypatch, lambda r: httpx.Response(200, content=CSV))
+    serve(monkeypatch, lambda r: R(200, content=CSV))
     assert code_of("https://mixed.example.com/a.csv", tmp_path) == "url_blocked"
 
 
@@ -200,7 +210,7 @@ def test_unresolvable_host_is_unreachable(tmp_path, monkeypatch):
 def test_operator_switch_does_not_open_metadata(tmp_path, dns, monkeypatch):
     monkeypatch.setenv("PYCARET_ALLOW_PRIVATE_EGRESS", "true")
     get_settings.cache_clear()
-    serve(monkeypatch, lambda r: httpx.Response(200, content=CSV))
+    serve(monkeypatch, lambda r: R(200, content=CSV))
     assert code_of("http://169.254.169.254/latest/", tmp_path) == "url_blocked"
 
 
@@ -211,7 +221,7 @@ def test_redirect_to_a_private_address_is_blocked(tmp_path, dns, monkeypatch):
     def handler(req):
         if req.url.host == "public.example.com":
             return httpx.Response(302, headers={"location": "http://169.254.169.254/latest/"})
-        return httpx.Response(200, content=CSV)
+        return R(200, content=CSV)
 
     seen = serve(monkeypatch, handler)
     assert code_of("https://public.example.com/a.csv", tmp_path) == "url_blocked"
@@ -224,7 +234,7 @@ def test_redirect_to_a_name_that_resolves_private_is_blocked(tmp_path, dns, monk
     def handler(req):
         if req.url.host == "public.example.com":
             return httpx.Response(301, headers={"location": "https://internal.example.com/x.csv"})
-        return httpx.Response(200, content=CSV)
+        return R(200, content=CSV)
 
     seen = serve(monkeypatch, handler)
     assert code_of("https://public.example.com/a.csv", tmp_path) == "url_blocked"
@@ -241,7 +251,7 @@ def test_redirect_to_another_port_scheme_or_credentials_is_refused(tmp_path, dns
             monkeypatch,
             lambda req, t=target: httpx.Response(302, headers={"location": t})
             if req.url.path == "/a.csv"
-            else httpx.Response(200, content=CSV),
+            else R(200, content=CSV),
         )
         assert code_of("https://public.example.com/a.csv", tmp_path) == code
 
@@ -250,7 +260,7 @@ def test_relative_redirects_are_followed_and_re_checked(tmp_path, dns, monkeypat
     def handler(req):
         if req.url.path == "/a.csv":
             return httpx.Response(302, headers={"location": "/b.csv"})
-        return httpx.Response(200, content=CSV, headers={"content-type": "text/csv"})
+        return R(200, content=CSV, headers={"content-type": "text/csv"})
 
     seen = serve(monkeypatch, handler)
     got = fetch("https://public.example.com/a.csv", tmp_path)
@@ -271,7 +281,7 @@ def test_three_redirects_are_allowed(tmp_path, dns, monkeypatch):
         n = len(seen)
         if n <= MAX_REDIRECTS:
             return httpx.Response(302, headers={"location": f"https://public.example.com/n{n}"})
-        return httpx.Response(200, content=CSV)
+        return R(200, content=CSV)
 
     seen = serve(monkeypatch, handler)
     assert fetch("https://public.example.com/start", tmp_path).format == "csv"
@@ -289,7 +299,7 @@ def test_too_big_stops_streaming_and_removes_the_file(tmp_path, dns, monkeypatch
             sent["n"] += 1
             yield b"x" * 4096
 
-    serve(monkeypatch, lambda r: httpx.Response(200, content=gen()))
+    serve(monkeypatch, lambda r: R(200, content=gen()))
     assert code_of("https://data.example.com/big.csv", tmp_path) == "url_too_large"
     assert sent["n"] < 20, "the download stopped near the cap, not at the end"
 
@@ -300,7 +310,7 @@ def test_declared_length_over_the_cap_is_refused_without_reading(tmp_path, dns, 
             raise AssertionError("body must not be read")
             yield b""
 
-        return httpx.Response(200, headers={"content-length": str(10**9)}, content=never())
+        return R(200, headers={"content-length": str(10**9)}, content=never())
 
     serve(monkeypatch, handler)
     assert code_of("https://data.example.com/big.csv", tmp_path) == "url_too_large"
@@ -311,7 +321,7 @@ def test_cap_is_never_above_the_upload_cap(tmp_path, dns, monkeypatch):
     get_settings.cache_clear()
     serve(
         monkeypatch,
-        lambda r: httpx.Response(200, headers={"content-length": str(65 * 1024 * 1024)}, content=b"a"),
+        lambda r: R(200, headers={"content-length": str(65 * 1024 * 1024)}, content=b"a"),
     )
     assert code_of("https://data.example.com/big.csv", tmp_path) == "url_too_large"
 
@@ -321,7 +331,7 @@ def test_a_decompression_bomb_is_cut_at_the_cap(tmp_path, dns, monkeypatch):
     assert len(bomb) < 32768, "small on the wire"
     serve(
         monkeypatch,
-        lambda r: httpx.Response(200, content=bomb, headers={"content-encoding": "gzip"}),
+        lambda r: R(200, content=bomb, headers={"content-encoding": "gzip"}),
     )
     assert code_of("https://data.example.com/bomb.csv", tmp_path) == "url_too_large"
 
@@ -330,7 +340,7 @@ def test_gzip_and_deflate_bodies_are_decoded(tmp_path, dns, monkeypatch):
     import zlib
 
     for enc, body in (("gzip", gzip.compress(CSV)), ("deflate", zlib.compress(CSV))):
-        serve(monkeypatch, lambda r, b=body, e=enc: httpx.Response(200, content=b, headers={"content-encoding": e}))
+        serve(monkeypatch, lambda r, b=body, e=enc: R(200, content=b, headers={"content-encoding": e}))
         got = fetch("https://data.example.com/a.csv", tmp_path)
         assert got.path.read_bytes() == CSV and got.wire_bytes != got.size_bytes
         got.path.unlink()
@@ -339,7 +349,7 @@ def test_gzip_and_deflate_bodies_are_decoded(tmp_path, dns, monkeypatch):
 def test_unknown_content_encoding_is_refused(tmp_path, dns, monkeypatch):
     serve(
         monkeypatch,
-        lambda r: httpx.Response(200, content=b"\x00\x01", headers={"content-encoding": "br"}),
+        lambda r: R(200, content=b"\x00\x01", headers={"content-encoding": "br"}),
     )
     assert code_of("https://data.example.com/a.csv", tmp_path) == "url_encoding_unsupported"
 
@@ -356,7 +366,7 @@ def test_a_slow_drip_download_is_cut_by_the_total_timeout(tmp_path, dns, monkeyp
             time.sleep(0.05)
             yield b"a,b\n"
 
-    serve(monkeypatch, lambda r: httpx.Response(200, content=gen()))
+    serve(monkeypatch, lambda r: R(200, content=gen()))
     t0 = time.monotonic()
     assert code_of("https://slow.example.com/a.csv", tmp_path) == "url_timeout"
     assert time.monotonic() - t0 < 3
@@ -384,7 +394,7 @@ def test_client_timeouts_come_from_settings(monkeypatch, tmp_path, dns):
 
     def factory(timeout):
         got["t"] = timeout
-        return httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=CSV)))
+        return httpx.Client(transport=httpx.MockTransport(lambda r: R(200, content=CSV)))
 
     monkeypatch.setattr(url_fetch, "_make_client", factory)
     fetch("https://data.example.com/a.csv", tmp_path)
@@ -416,7 +426,7 @@ def _html():
 )
 def test_wrong_type_is_refused(body, ctype, code, tmp_path, dns, monkeypatch):
     headers = {"content-type": ctype} if ctype else {}
-    serve(monkeypatch, lambda r: httpx.Response(200, content=body, headers=headers))
+    serve(monkeypatch, lambda r: R(200, content=body, headers=headers))
     assert code_of("https://data.example.com/file", tmp_path) == code
 
 
@@ -429,7 +439,7 @@ def test_html_is_detected_from_the_first_bytes_before_the_download_ends(tmp_path
             sent["n"] += 1
             yield b"x" * 1000
 
-    serve(monkeypatch, lambda r: httpx.Response(200, content=gen()))
+    serve(monkeypatch, lambda r: R(200, content=gen()))
     assert code_of("https://data.example.com/page", tmp_path) == "url_not_data"
     assert sent["n"] == 0
 
@@ -476,7 +486,7 @@ def test_supported_formats_are_sniffed_from_the_bytes(make, fmt, tmp_path, dns, 
     # The Content-Type and the extension lie: the bytes decide.
     serve(
         monkeypatch,
-        lambda r: httpx.Response(200, content=body, headers={"content-type": "application/octet-stream"}),
+        lambda r: R(200, content=body, headers={"content-type": "application/octet-stream"}),
     )
     got = fetch("https://data.example.com/whatever.txt", tmp_path)
     assert got.format == fmt and got.size_bytes == len(body)
@@ -491,7 +501,7 @@ def test_sniff_format_directly():
 
 
 def test_no_credentials_or_cookies_are_sent(tmp_path, dns, monkeypatch):
-    seen = serve(monkeypatch, lambda r: httpx.Response(200, content=CSV))
+    seen = serve(monkeypatch, lambda r: R(200, content=CSV))
     fetch("https://data.example.com/a.csv", tmp_path)
     sent = {k.lower() for k in seen[0].headers}
     assert not sent & {"authorization", "cookie", "x-api-key", "x-pycaret-key"}

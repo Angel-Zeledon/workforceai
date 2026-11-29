@@ -238,7 +238,7 @@ async def create_from_gallery(
 
     file_id = str(uuid.uuid4())
     with _staging_dir() as staging:
-        received = staging / f"{file_id}.csv"
+        received = staging / f"{file_id}.source.csv"
 
         def write() -> int:
             df = samples.build(entry["id"])
@@ -358,7 +358,7 @@ async def create_synthetic_copy(
     seed = payload.seed
     file_id = str(uuid.uuid4())
     with _staging_dir() as staging:
-        received = staging / f"{file_id}.csv"
+        received = staging / f"{file_id}.source.csv"
 
         def build() -> dict[str, str]:
             df = pd.read_csv(io.BytesIO(blob), nrows=s.synthetic_source_max_rows)

@@ -20,6 +20,16 @@ PUBLIC = "93.184.216.34"
 CSV = b"a,b,c\n1,x,0.5\n2,y,1.5\n3,z,2.5\n4,x,3.5\n"
 
 
+def R(status: int = 200, content=b"", headers=None) -> httpx.Response:
+    """A response whose body is *streamed* (a bytes body is read at construction, which
+    would make ``iter_raw`` raise ``StreamConsumed``; real network responses stream)."""
+    h = dict(headers or {})
+    if isinstance(content, bytes):
+        h.setdefault("content-length", str(len(content)))
+        content = iter([content]) if content else iter(())
+    return httpx.Response(status, headers=h, content=content)
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch) -> Generator[TestClient]:
     db_file = tmp_path / "test.db"
@@ -67,7 +77,7 @@ def serve(monkeypatch, handler):
 
 
 def ok(body: bytes, ctype: str = "text/csv"):
-    return lambda req: httpx.Response(200, content=body, headers={"content-type": ctype})
+    return lambda req: R(200, content=body, headers={"content-type": ctype})
 
 
 @pytest.fixture
@@ -166,7 +176,7 @@ def test_github_blob_and_google_sheet_links_fetch_the_file_link(env, monkeypatch
 
     def handler(req):
         urls.append(str(req.url))
-        return httpx.Response(200, content=CSV, headers={"content-type": "text/plain"})
+        return R(200, content=CSV, headers={"content-type": "text/plain"})
 
     serve(monkeypatch, handler)
     assert from_url(env, "https://github.com/o/r/blob/main/d/x.csv").status_code == 201
@@ -193,7 +203,7 @@ def test_github_blob_and_google_sheet_links_fetch_the_file_link(env, monkeypatch
 )
 def test_blocked_urls_are_coded_and_create_nothing(env, monkeypatch, url, code, http):
     called = []
-    serve(monkeypatch, lambda req: called.append(req) or httpx.Response(200, content=CSV))
+    serve(monkeypatch, lambda req: called.append(req) or R(200, content=CSV))
     r = from_url(env, url)
     assert r.status_code == http and r.json()["code"] == code, r.text
     assert r.json()["detail"]
