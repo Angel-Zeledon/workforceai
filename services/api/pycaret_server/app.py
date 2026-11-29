@@ -412,6 +412,10 @@ def create_app() -> FastAPI:
 
     app.include_router(llm_manage.router, prefix="/api/v1")
     app.include_router(llm_gateway.router)
+    # LLM vs classic models on the same holdout (needs the endpoints above).
+    from pycaret_server.api import llm_vs as llm_vs_api
+
+    app.include_router(llm_vs_api.router, prefix="/api/v1")
 
     # Optional remote MCP endpoint (PYCARET_MCP_ENABLED); off by default. A
     # plain route rather than Mount, so the exact URL /mcp answers instead of
