@@ -83,5 +83,25 @@
   "recipes": {
     "title": "Recetas",
     "body": "Una receta es la lista de transformaciones con la que se entrena un modelo. La base es tu lista; una variante es una copia que puedes cambiar, y Automática adapta la base a cada algoritmo."
+  },
+  "llmCandidate": {
+    "title": "Candidato LLM",
+    "body": "Un modelo de lenguaje de los endpoints de tu espacio de trabajo que lee el texto y elige una etiqueta. Se evalúa en las mismas filas de reserva que los modelos clásicos y se ordena junto a ellos."
+  },
+  "llmFewShot": {
+    "title": "Zero-shot y few-shot",
+    "body": "Zero-shot le da al modelo solo los nombres de las etiquetas. Few-shot además le muestra algunos ejemplos resueltos, siempre de las filas de entrenamiento, nunca de las filas en que se evalúa."
+  },
+  "llmInvalid": {
+    "title": "Respuestas inválidas",
+    "body": "Respuestas que no son exactamente una de tus etiquetas. Cuentan como error y se listan aparte para ver si el modelo respeta el formato."
+  },
+  "llmCostPer1k": {
+    "title": "Coste por 1.000 predicciones",
+    "body": "Lo que costarían 1.000 predicciones: en un LLM, medido con su uso real de tokens y tu tabla de precios; en un modelo clásico, nada por llamada porque corre en tu servidor."
+  },
+  "llmLatency": {
+    "title": "Tiempo por predicción",
+    "body": "Medido aquí, una predicción cada vez. En un LLM es la llamada completa al endpoint; en un modelo clásico, el modelo guardado prediciendo una fila."
   }
 }

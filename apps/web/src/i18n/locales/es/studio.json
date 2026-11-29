@@ -773,5 +773,87 @@
     "locked": "Termina o cancela la transformación abierta antes de cambiar de receta.",
     "forecastNote": "Las recetas no se usan en pronóstico: todos los modelos se entrenan con las mismas transformaciones.",
     "deleted": "Variante \"{{name}}\" eliminada"
+  },
+  "llm": {
+    "title": "Candidatos LLM",
+    "lead": "Deja que un modelo de lenguaje de tu espacio de trabajo compita con los algoritmos clásicos. Lee la columna de texto y responde con una de tus etiquetas.",
+    "reason": {
+      "no_text_column": "Los candidatos LLM necesitan una columna de texto libre (tickets, reseñas, correos). Estos datos no la tienen.",
+      "group_split": "Los candidatos LLM necesitan la reserva aleatoria normal. Quita la columna de grupos en los ajustes de validación."
+    },
+    "add": "Añadir candidato LLM",
+    "remove": "Quitar candidato LLM {{n}}",
+    "endpoint": "Endpoint",
+    "mode": "Modo",
+    "modes": {
+      "zero_shot": "Zero-shot (solo nombres de etiquetas)",
+      "few_shot": "Few-shot (con ejemplos)"
+    },
+    "shots": "Ejemplos",
+    "textColumn": "Columna de texto",
+    "rows": "Filas a evaluar",
+    "rowsHint": "{{sample}} de {{holdout}} filas de reserva, las mismas para todos los modelos.",
+    "estimate": "Unos {{cost}} USD por {{rows}} filas",
+    "estimateLocal": "Se ejecuta en tu propio servidor: sin coste por token ({{rows}} filas)",
+    "priceUnknown": "Este modelo no tiene precio. Añade uno antes en la tabla de precios de LLMs.",
+    "overBudget": "Más que el presupuesto que queda en este endpoint ({{left}} USD).",
+    "total": "Coste estimado de todos los candidatos LLM: {{cost}} USD",
+    "totalFree": "Los candidatos LLM se ejecutan en tus propios servidores: sin coste por token.",
+    "confirm": "Confirmo que esta ejecución gastará unos {{cost}} USD",
+    "needConfirm": "Confirma el coste estimado de los candidatos LLM (paso Modelos) antes de entrenar.",
+    "template": {
+      "title": "Plantilla del prompt (fija)",
+      "lead": "Cada candidato recibe exactamente estas palabras, así los resultados son comparables. El texto va entre las marcas de texto y la respuesta debe ser una de tus etiquetas.",
+      "system": "Mensaje de sistema",
+      "user": "Mensaje de usuario (se muestra few-shot)"
+    }
+  },
+  "llmvs": {
+    "tab": "LLM vs clásicos",
+    "title": "LLM frente a modelos clásicos",
+    "lead": "Todos los modelos evaluados en las mismas {{rows}} filas de reserva (columna de texto: {{column}}). Nunca se usan filas de entrenamiento.",
+    "caption": "Modelos clásicos y LLM ordenados sobre las mismas filas de reserva",
+    "waitClassic": "Los modelos clásicos se evalúan aquí cuando termine la ejecución.",
+    "scoringClassic": "Evaluando los modelos clásicos en las mismas filas...",
+    "cancel": "Cancelar la evaluación LLM",
+    "col": {
+      "model": "Modelo",
+      "accuracy": "Exactitud",
+      "f1": "F1 (macro)",
+      "latency": "Tiempo por predicción",
+      "cost": "Coste por 1.000",
+      "invalid": "Respuestas inválidas"
+    },
+    "kind": {
+      "llm": "LLM",
+      "classic": "Clásico"
+    },
+    "mode": {
+      "zero_shot": "Zero-shot",
+      "few_shot": "Few-shot, {{k}} ejemplos"
+    },
+    "progress": "{{done}} de {{total}} filas",
+    "baseline": "(referencia)",
+    "cost": {
+      "self": "Corre en tu servidor",
+      "usage": "{{cost}} USD"
+    },
+    "invalidAnswers": "{{n}} respuestas inválidas (no son una etiqueta, cuentan como error)",
+    "failedCalls": "{{n}} llamadas fallaron (cuentan como error)",
+    "timeouts": "{{n}} llamadas superaron el tiempo (cuentan como error)",
+    "stoppedBudget": "Se detuvo antes: se agotó el presupuesto del endpoint, {{n}} filas no se ejecutaron",
+    "error": {
+      "unknown": "No se pudo evaluar el candidato LLM",
+      "llm_budget_exceeded": "Se agotó el presupuesto del endpoint",
+      "llm_all_failed": "El endpoint falló en todas las llamadas",
+      "llm_upstream_timeout": "El endpoint no respondió a tiempo",
+      "llmvs_no_answers": "El endpoint no dio ninguna respuesta",
+      "llmvs_interrupted": "El servidor se reinició durante la evaluación; vuelve a ejecutarla"
+    },
+    "deploy": {
+      "body": "Un LLM no se puede desplegar como archivo de modelo. Llama a su alias de endpoint con el mismo prompt:",
+      "show": "Cómo llamarlo",
+      "hide": "Ocultar"
+    }
   }
 }

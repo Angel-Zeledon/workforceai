@@ -83,5 +83,25 @@
   "recipes": {
     "title": "Recipes",
     "body": "A recipe is the list of transformations a model trains with. The base is your list; a variant is a copy you can change, and Automatic adapts the base to each algorithm."
+  },
+  "llmCandidate": {
+    "title": "LLM candidate",
+    "body": "A language model from your workspace endpoints that reads the text and picks a label. It is scored on the same holdout rows as the classic models and ranked with them."
+  },
+  "llmFewShot": {
+    "title": "Zero-shot and few-shot",
+    "body": "Zero-shot gives the model only the label names. Few-shot also shows it a few solved examples, always taken from the training rows, never from the rows it is scored on."
+  },
+  "llmInvalid": {
+    "title": "Invalid answers",
+    "body": "Answers that are not exactly one of your labels. They count as wrong, and are listed apart so you can see if the model follows the format."
+  },
+  "llmCostPer1k": {
+    "title": "Cost per 1,000 predictions",
+    "body": "What 1,000 predictions would cost: for an LLM, measured from its real token usage and your price table; for a classic model, nothing per call because it runs on your server."
+  },
+  "llmLatency": {
+    "title": "Time per prediction",
+    "body": "Measured here, one prediction at a time. For an LLM it is the whole call to the endpoint; for a classic model it is the saved model predicting one row."
   }
 }

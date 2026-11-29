@@ -1596,7 +1596,24 @@ export interface ModelSelection {
   validation?: ValidationSettings;
   /** Named variants of the steps that models may use instead of the base. */
   recipe_variants?: RecipeVariant[];
+  /** Classification only: LLM candidates scored on the same holdout as the classic models. */
+  llm?: LlmSelection;
   [key: string]: unknown;
+}
+
+/** One LLM candidate: a workspace endpoint alias plus how it is prompted. */
+export interface LlmCandidateSpec {
+  alias: string;
+  mode: 'zero_shot' | 'few_shot';
+  /** Examples in the prompt (few-shot only, 1 to 20). */
+  k?: number;
+}
+
+export interface LlmSelection {
+  text_column?: string | null;
+  /** Holdout rows every model is scored on (default 200, at most 1000). */
+  max_rows?: number;
+  candidates: LlmCandidateSpec[];
 }
 
 /** Payload for `POST /projects/:id/pipeline-specs`. */

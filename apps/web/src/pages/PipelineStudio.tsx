@@ -126,6 +126,7 @@ import { displayExperimentName } from '@/nav/routes';
 import { RunLinksContext, pipelineRunLinks } from '@/nav/runLinks';
 import { useAuthStore } from '@/state/auth';
 import { HelpTip } from '@/components/ui/HelpTip';
+import { LlmCandidatesPanel } from '@/components/llmvs/LlmCandidatesPanel';
 
 // Their own chunks: the editor opens without waiting for charts and model pages.
 const PipelineResultsStage = lazy(() =>
@@ -271,6 +272,8 @@ export function PipelineStudio() {
   //    edits are never clobbered.
   const [baseSteps, setBaseSteps] = useState<PipelineSpecStep[]>([]);
   const [modelSelection, setModelSelection] = useState<ModelSelection>({ mode: 'single' });
+  // Cost of the LLM candidates the user confirmed (Models step); sent when training starts.
+  const [llmConfirmUsd, setLlmConfirmUsd] = useState<number | null>(null);
   // Recipes: while the Columns part shows a variant, `steps` are that variant's
   // (they live in `modelSelection.recipe_variants`); everywhere else the base's.
   const recipeParam = searchParams.get('recipe');
@@ -827,8 +830,13 @@ export function PipelineStudio() {
   const trainAction = useMutation({
     mutationFn: async () => {
       if (!dataSourceId) throw new Error(t('editor.noDataSourceError'));
+      const withLlm = (modelSelection.llm?.candidates.length ?? 0) > 0;
+      if (withLlm && llmConfirmUsd === null) throw new Error(t('llm.needConfirm'));
       const { id } = await ensureSaved();
-      return pipelineSpecsApi.execute(id, { data_source_id: dataSourceId });
+      return pipelineSpecsApi.execute(id, {
+        data_source_id: dataSourceId,
+        ...(withLlm ? { llm_confirm_usd: llmConfirmUsd } : {}),
+      });
     },
     onSuccess: (run) => {
       setExecutedRunId(run.id);
@@ -1408,6 +1416,21 @@ export function PipelineStudio() {
                     target,
                     steps,
                   )}
+                />
+              )}
+              {task === 'classification' && (
+                <LlmCandidatesPanel
+                  specId={specId}
+                  dataSourceId={dataSourceId}
+                  llm={modelSelection.llm}
+                  onChange={(llm) => {
+                    const next: ModelSelection = { ...modelSelection };
+                    delete next.llm;
+                    setModelSelection(llm ? { ...next, llm } : next);
+                  }}
+                  confirmedUsd={llmConfirmUsd}
+                  onConfirm={setLlmConfirmUsd}
+                  disabled={busy}
                 />
               )}
             </section>
