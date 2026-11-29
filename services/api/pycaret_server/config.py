@@ -413,6 +413,19 @@ class Settings(BaseSettings):
     notebook_data_dir: str | None = None
     notebook_network: str | None = None
     notebook_idle_timeout_seconds: int = 1800
+    # ``lite`` — notebooks run in the user's browser (JupyterLite + Pyodide)
+    # served from a SEPARATE origin, ``notebook_origin`` (scheme://host[:port],
+    # e.g. https://notebooks.mlflow.es). Nothing executes on this server.
+    notebook_origin: str | None = None
+    # Largest .ipynb a save may store (outputs included). The web proxy
+    # (nginx ``client_max_body_size 8m``) refuses a larger request body before
+    # the API sees it, so the limit stays at 7 MiB or less: the PUT body (the
+    # notebook plus a few dozen bytes of JSON envelope) then always fits, and
+    # a too-big notebook gets the coded ``notebook_too_large`` answer instead
+    # of a bare proxy 413.
+    notebook_max_bytes: int = Field(default=7 * 1024 * 1024, ge=1024, le=7 * 1024 * 1024)
+    # Largest dataset sample handed to a browser notebook ("Add data").
+    notebook_sample_max_bytes: int = Field(default=20 * 1024 * 1024, ge=1024)
 
     # --- Phase 10: SMTP (email alert destination) ---
     # All optional. When ``smtp_host`` is unset, email-destination
@@ -565,6 +578,9 @@ class Settings(BaseSettings):
     # Per-IP request limit on the demo route (on top of the one-per-IP rule).
     rate_limit_demo_ip: int = Field(5, ge=0)
     rate_limit_demo_window_seconds: int = Field(3600, ge=1)
+    # Browser-notebook "Add data" downloads, per signed-in user.
+    rate_limit_notebook_sample: int = Field(20, ge=0)
+    rate_limit_notebook_sample_window_seconds: int = Field(600, ge=1)
     demo_purge_grace_days: int = Field(3, ge=0)
     demo_purge_interval_minutes: int = Field(60, ge=1)
     # Quotas of a demo workspace.
@@ -700,6 +716,36 @@ class Settings(BaseSettings):
                 "PYCARET_PUBLIC_BASE_URL must be an absolute http(s) URL without query or fragment"
             )
         return v.rstrip("/")
+
+    @field_validator("notebook_origin", mode="before")
+    @classmethod
+    def _validate_notebook_origin(cls, v: object) -> object:
+        """An origin only: ``scheme://host[:port]``, no path, query or wildcard."""
+        if v is None or not isinstance(v, str):
+            return v
+        v = v.strip().rstrip("/")
+        if not v:
+            return None
+        parts = urlsplit(v)
+        if (
+            parts.scheme not in ("http", "https")
+            or not parts.hostname
+            or parts.path
+            or parts.query
+            or parts.fragment
+            or parts.username
+            or "*" in v
+        ):
+            raise ValueError(
+                "PYCARET_NOTEBOOK_ORIGIN must be an origin (scheme://host[:port]) "
+                "with no path, query, credentials or wildcard"
+            )
+        return f"{parts.scheme}://{parts.netloc}".lower()
+
+    @field_validator("notebook_backend", mode="before")
+    @classmethod
+    def _normalise_notebook_backend(cls, v: object) -> object:
+        return v.strip().lower() if isinstance(v, str) and v.strip() else v
 
     @field_validator("require_email_verification", mode="before")
     @classmethod
@@ -842,11 +888,21 @@ class Settings(BaseSettings):
             problems.append(
                 "PYCARET_STRIPE_SECRET_KEY and PYCARET_STRIPE_WEBHOOK_SECRET must be set together"
             )
-        if self.allow_public_signup and self.notebook_backend.strip().lower() != "local":
-            # A notebook is a shell on the host: never for self-registered users.
+        if self.allow_public_signup and self.notebook_backend.strip().lower() not in (
+            "local",
+            "lite",
+        ):
+            # A docker notebook is a shell on the host: never for self-registered
+            # users. ``lite`` runs in the visitor's own browser, so it is fine.
             problems.append(
-                "PYCARET_NOTEBOOK_BACKEND must be 'local' while PYCARET_ALLOW_PUBLIC_SIGNUP is on"
+                "PYCARET_NOTEBOOK_BACKEND must be 'local' or 'lite' while "
+                "PYCARET_ALLOW_PUBLIC_SIGNUP is on"
             )
+        if self.notebook_backend.strip().lower() == "lite":
+            if not self.notebook_origin:
+                problems.append("PYCARET_NOTEBOOK_ORIGIN is required when NOTEBOOK_BACKEND=lite")
+            elif not self.notebook_origin.startswith("https://"):
+                problems.append("PYCARET_NOTEBOOK_ORIGIN must be https in production")
         # Half-configured ONVO would silently leave payments off.
         problems.extend(self.onvo_problems())
         if problems:

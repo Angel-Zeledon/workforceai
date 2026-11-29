@@ -100,6 +100,13 @@ class AuthConfigResponse(BaseModel):
     demo_enabled: bool = False
     # True when "Continue with Google" is configured (client id + secret + base URL).
     google_enabled: bool = False
+    # Notebook runtime: ``local`` (stub), ``docker`` or ``lite`` (in the browser).
+    notebook_backend: str = "local"
+    # Origin that serves JupyterLite (lite backend only; never this app's origin).
+    notebook_origin: str | None = None
+    # Largest .ipynb a save may store / dataset sample "Add data" may send.
+    notebook_max_bytes: int = 0
+    notebook_sample_max_bytes: int = 0
 
 
 class DemoRequest(BaseModel):

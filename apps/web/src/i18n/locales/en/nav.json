@@ -75,6 +75,7 @@
     "data": "Data",
     "dataset": "Dataset",
     "profile": "Profile",
+    "notebook": "Notebook",
     "pipelines": "Pipelines",
     "pipeline": "Pipeline",
     "quickTrain": "Quick train wizard",

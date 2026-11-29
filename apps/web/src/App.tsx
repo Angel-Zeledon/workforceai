@@ -44,6 +44,7 @@ const WorkspaceAuditLogs = lazy(() => import('@/pages/WorkspaceAuditLogs').then(
 const AdminUsers = lazy(() => import('@/pages/AdminUsers').then((m) => ({ default: m.AdminUsers })));
 const UseCaseTemplates = lazy(() => import('@/pages/UseCaseTemplates').then((m) => ({ default: m.UseCaseTemplates })));
 const Notebooks = lazy(() => import('@/pages/Notebooks').then((m) => ({ default: m.Notebooks })));
+const NotebookEditor = lazy(() => import('@/pages/NotebookEditor').then((m) => ({ default: m.NotebookEditor })));
 const Analyses = lazy(() => import('@/pages/Analyses').then((m) => ({ default: m.Analyses })));
 const RegisteredModels = lazy(() => import('@/pages/RegisteredModels').then((m) => ({ default: m.RegisteredModels })));
 const RegisteredModelDetail = lazy(() => import('@/pages/RegisteredModelDetail').then((m) => ({ default: m.RegisteredModelDetail })));
@@ -208,6 +209,10 @@ function AppRoutes() {
         <Route
           path="/workspaces/:wsId/projects/:projectId/notebooks"
           element={<Notebooks />}
+        />
+        <Route
+          path="/workspaces/:wsId/projects/:projectId/notebooks/:notebookId"
+          element={<NotebookEditor />}
         />
         {/* Phase 11 — statistical analyses. */}
         <Route

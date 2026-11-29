@@ -1,0 +1,16 @@
+{
+  "jupyter-lite-schema-version": 0,
+  "jupyter-config-data": {
+    "appName": "mlflow.es notebooks",
+    "exposeAppInBrowser": true,
+    "disabledExtensions": [
+      "@jupyterlab/extensionmanager-extension",
+      "@jupyterlab/help-extension"
+    ],
+    "litePluginSettings": {
+      "@jupyterlite/pyodide-kernel-extension:kernel": {
+        "disablePyPIFallback": true
+      }
+    }
+  }
+}

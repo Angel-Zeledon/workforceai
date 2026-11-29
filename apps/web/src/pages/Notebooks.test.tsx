@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock('@/api/endpoints', () => ({
+  authApi: { config: () => Promise.resolve({ notebook_backend: 'docker' }) },
   notebooksApi: {
     forProject: api.forProject,
     create: api.create,

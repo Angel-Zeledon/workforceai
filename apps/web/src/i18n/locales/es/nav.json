@@ -75,6 +75,7 @@
     "data": "Datos",
     "dataset": "Conjunto de datos",
     "profile": "Perfil",
+    "notebook": "Notebook",
     "pipelines": "Pipelines",
     "pipeline": "Pipeline",
     "quickTrain": "Asistente de entrenamiento rápido",

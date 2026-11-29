@@ -15,7 +15,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Plus, Square, Trash2 } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/client';
@@ -30,6 +30,9 @@ import { Pagination } from '@/components/ui/Pagination';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
+import { currentLanguage } from '@/i18n';
+import { TEMPLATE_IDS, templateNotebook, type TemplateId } from '@/notebooks/templates';
+import { useNotebookRuntime } from '@/notebooks/useNotebookRuntime';
 import { EMPTY_VALUE, formatDateTime } from '@/i18n/format';
 
 /** How often an open session tells the server it is still in use. */
@@ -37,7 +40,11 @@ export const HEARTBEAT_MS = 30_000;
 
 export function Notebooks() {
   const { t } = useTranslation('workspaces');
-  const { projectId = '' } = useParams<{
+  const navigate = useNavigate();
+  const runtime = useNotebookRuntime();
+  const lite = runtime.lite;
+  const [template, setTemplate] = useState<TemplateId>('blank');
+  const { wsId = '', projectId = '' } = useParams<{
     wsId: string;
     projectId: string;
   }>();
@@ -57,16 +64,25 @@ export function Notebooks() {
     enabled: !!projectId,
   });
 
+  const openEditor = (notebookId: string) =>
+    navigate(`/workspaces/${wsId}/projects/${projectId}/notebooks/${notebookId}`);
+
   const create = useMutation({
-    mutationFn: () =>
-      notebooksApi.create(projectId, {
+    mutationFn: async () => {
+      const nb = await notebooksApi.create(projectId, {
         name: newName.trim(),
-        kernel: newKernel,
-      }),
-    onSuccess: () => {
+        kernel: lite ? 'python' : newKernel,
+      });
+      if (lite) {
+        await notebooksApi.saveContent(nb.id, templateNotebook(template, currentLanguage()), null);
+      }
+      return nb;
+    },
+    onSuccess: (nb) => {
       setCreateOpen(false);
       setNewName('');
       void qc.invalidateQueries({ queryKey: ['notebooks', 'for-project', projectId] });
+      if (lite) openEditor(nb.id);
     },
   });
 
@@ -108,14 +124,20 @@ export function Notebooks() {
     <div className="space-y-6">
       <PageHeader
         title={t('notebooks.title')}
-        meta={<WithHelp id="data.notebook">{t('notebooks.subtitle')}</WithHelp>}
+        meta={
+          <WithHelp id="data.notebook">
+            {lite ? t('notebooks.lite.subtitle') : t('notebooks.subtitle')}
+          </WithHelp>
+        }
         primary={
           canEdit ? { label: t('notebooks.newButton'), icon: Plus, onClick: openCreate } : undefined
         }
       />
 
       {!canEdit && (
-        <p className="text-sm text-ink-500 dark:text-ink-400">{t('notebooks.viewerNote')}</p>
+        <p className="text-sm text-ink-500 dark:text-ink-400">
+          {lite ? t('notebooks.lite.viewerNote') : t('notebooks.viewerNote')}
+        </p>
       )}
       {list.isLoading && <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>}
       {list.isError && (
@@ -169,8 +191,9 @@ export function Notebooks() {
                     key={n.id}
                     notebook={n}
                     canEdit={canEdit}
+                    lite={lite}
                     isStarting={startSession.isPending && startSession.variables === n.id}
-                    onLaunch={() => startSession.mutate(n.id)}
+                    onLaunch={() => (lite ? openEditor(n.id) : startSession.mutate(n.id))}
                     onDelete={() => remove.mutate(n.id)}
                   />
                 ))}
@@ -198,6 +221,24 @@ export function Notebooks() {
               autoFocus
             />
           </label>
+          {lite && (
+            <label className="field">
+              <span className="muted small">{t('notebooks.lite.template')}</span>
+              <select
+                className="input w-full"
+                value={template}
+                onChange={(e) => setTemplate(e.target.value as TemplateId)}
+              >
+                {TEMPLATE_IDS.map((id) => (
+                  <option key={id} value={id}>
+                    {t(`notebooks.lite.templates.${id}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {lite && <p className="text-xs text-ink-500">{t('notebooks.lite.privacyNote')}</p>}
+          {!lite && (
           <label className="field">
             <span className="muted small">{t('notebooks.kernel')}</span>
             <select
@@ -210,6 +251,7 @@ export function Notebooks() {
               <option value="julia-1.9">Julia 1.9</option>
             </select>
           </label>
+          )}
           {create.isError && (
             <div role="alert" className="text-sm text-danger-700 dark:text-danger-400">
               {t('notebooks.createFailed')}: {errorMessage(create.error)}
@@ -235,11 +277,13 @@ export function Notebooks() {
         </div>
       </Dialog>
 
+      {!lite && (
       <NotebookSessionDialog
         session={activeSession}
         stopping={stop.isPending}
         onClose={closeSession}
       />
+      )}
     </div>
   );
 }
@@ -247,12 +291,14 @@ export function Notebooks() {
 function NotebookRow({
   notebook,
   canEdit,
+  lite,
   isStarting,
   onLaunch,
   onDelete,
 }: {
   notebook: Notebook;
   canEdit: boolean;
+  lite: boolean;
   isStarting: boolean;
   onLaunch: () => void;
   onDelete: () => void;
@@ -262,13 +308,15 @@ function NotebookRow({
     <tr className="border-t border-ink-200 hover:bg-ink-50 dark:border-ink-800 dark:hover:bg-ink-950/40">
       <td className="px-4 py-2 font-medium">{notebook.name}</td>
       <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
-        <span className="pill-neutral">{notebook.kernel}</span>
+        <span className="pill-neutral">
+          {notebook.kernel === 'python' ? t('notebooks.lite.kernelName') : notebook.kernel}
+        </span>
       </td>
       <td className="px-4 py-2 text-xs text-ink-500">
         {notebook.last_modified_at ? formatDateTime(notebook.last_modified_at) : EMPTY_VALUE}
       </td>
       <td className="px-4 py-2 text-right">
-        {canEdit && (
+        {(canEdit || lite) && (
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
@@ -278,6 +326,7 @@ function NotebookRow({
             >
               {isStarting ? t('notebooks.starting') : t('notebooks.open')}
             </button>
+            {canEdit && (
             <OverflowMenu
               aria-label={t('notebooks.rowMenu')}
               items={[
@@ -294,6 +343,7 @@ function NotebookRow({
                 },
               ]}
             />
+            )}
           </div>
         )}
       </td>

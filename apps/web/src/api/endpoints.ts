@@ -98,6 +98,9 @@ import type {
   Notebook,
   NotebookSessionRow,
   NotebookSessionStart,
+  NotebookContent,
+  NotebookDataSample,
+  NotebookSaved,
   PublishResult,
   QueueRow,
   RegisteredModel,
@@ -1000,6 +1003,29 @@ export const notebooksApi = {
   ) => api.patch<Notebook>(`/notebooks/${notebook_id}`, body).then((r) => r.data),
   delete: (notebook_id: string) =>
     api.delete<void>(`/notebooks/${notebook_id}`).then(() => undefined),
+
+  content: (notebook_id: string) =>
+    api.get<NotebookContent>(`/notebooks/${notebook_id}/content`).then((r) => r.data),
+  /** `base_sha256`: digest of the version this edit started from (null: never saved). */
+  saveContent: (
+    notebook_id: string,
+    content: Record<string, unknown>,
+    base_sha256: string | null,
+  ) =>
+    api
+      .put<NotebookSaved>(`/notebooks/${notebook_id}/content`, { content, base_sha256 })
+      .then((r) => r.data),
+  /** A dataset (or its first rows) as CSV bytes, capped by the server. */
+  dataSample: (data_source_id: string): Promise<NotebookDataSample> =>
+    api
+      .get<ArrayBuffer>(`/data-sources/${data_source_id}/notebook-sample`, {
+        responseType: 'arraybuffer',
+      })
+      .then((r) => ({
+        bytes: r.data,
+        rows: Number(r.headers['x-sample-rows'] ?? 0),
+        truncated: r.headers['x-sample-truncated'] === '1',
+      })),
 
   startSession: (
     notebook_id: string,

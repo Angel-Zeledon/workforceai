@@ -4,6 +4,17 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-11-23 · Browser notebooks: JupyterLite + Pyodide on a separate origin
+
+- **Decision:** notebooks run in the visitor's browser. A static image (`Dockerfile.notebooks`: `jupyterlite-core` + `jupyterlite-pyodide-kernel`, Pyodide self-hosted and pruned to numpy/pandas/scikit-learn/matplotlib) is served on its own origin. The app embeds it in a sandboxed iframe; the only channel is a postMessage bridge that checks `event.source` and `event.origin` both ways. The app, not the notebook, fetches and saves the .ipynb and fetches datasets with the user's session.
+- **Why a separate origin:** a shared notebook is untrusted code; on the app's origin it could read the session. On its own origin with no cookies it can only reach what the bridge hands it. CSP: `frame-ancestors` the app origin only, `connect-src 'self'`.
+- **Alternatives considered:** a server-side Jupyter container per user (rejected: code execution on our hosts, cost, abuse surface); JupyterLite on the app origin (rejected: session theft); Pyodide from a CDN (rejected: widens `connect-src`, availability and supply-chain exposure).
+- **Cost:** two build-time Python dependencies (pinned in the Dockerfile) and a heavy first load (Pyodide download, then browser cache). `%pip install` of packages outside the image does not work by design.
+- **What the isolation gives, and what it does not:** the notebook origin holds no session and `connect-src 'self'` stops the page calling the API, so the account and the API are not reachable from a notebook. It is not an egress block: code in a notebook can still send out anything it can read (a script can navigate the frame, use WebRTC or DNS prefetch; headers cannot close those), and a cell output run in the live session is trusted by JupyterLab. Anything added to a notebook with "Add data" is therefore readable by that notebook's code and can leave the browser. Measures: the sandbox has no `allow-popups` and no `allow-modals`; the privacy note and help text say this plainly (en and es); "Add data" asks for an inline confirmation when the notebook was created or last edited by somebody else in the workspace (the API returns `created_by` and `last_modified_by`; migration `a7d3c9e1b5f2`). Only add data to notebooks you wrote or trust.
+- **Limits:** a save is capped at 7 MiB of UTF-8 (`PYCARET_NOTEBOOK_MAX_BYTES`, refused above that) so the request, with its JSON envelope, always fits the 8m body limit of the web proxy; a larger notebook gets 413 `notebook_too_large` (a proxy 413 without a code is shown as the same message). The notebook site is capped at 220 MB at build time (`NOTEBOOK_MAX_SITE_MB`). Not done: base images and Python build inputs are pinned by version, not by digest or hash.
+
+---
+
 ## 2026-11-21 · MDX docs on mlflow.es and a separate static learning site with build-time KaTeX
 
 - **Decision:** product docs live in `apps/site` under `/docs` (MDX in `content/docs/<locale>/`, compiled at build time with `next-mdx-remote-client`, `remark-gfm`, `rehype-slug`, Shiki); ML theory lessons are a new static Next.js app `apps/learn` for `learning.mlflow.es`, with the same MDX kit plus `katex` (rendered to HTML at build time through `<M tex>` / `<MathBlock tex>`, so no math JavaScript ships). Both are static exports served by nginx.

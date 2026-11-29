@@ -202,6 +202,7 @@ export const ROUTES: readonly RouteDef[] = [
   // â”€â”€ project level
   { id: 'project.overview', path: P, level: 'project', section: 'overview', title: 'app.pageTitles.project', crumb: 'overview' },
   { id: 'project.notebooks', path: `${P}/notebooks`, level: 'project', section: 'overview', title: 'app.pageTitles.notebooks', crumb: 'notebooks' },
+  { id: 'project.notebook', path: `${P}/notebooks/:notebookId`, level: 'project', section: 'overview', title: 'app.pageTitles.notebooks', crumb: 'notebook', parent: 'project.notebooks' },
   { id: 'project.analyses', path: `${P}/analyses`, level: 'project', section: 'overview', title: 'app.pageTitles.analyses', crumb: 'analyses' },
   { id: 'project.pipelines', path: `${P}/pipeline-studio`, level: 'project', section: 'pipelines', title: 'app.pageTitles.pipelines', crumb: 'pipelines' },
   {
