@@ -11,6 +11,7 @@ import { groupAgents, needsYouAgentIds, type RailGroup } from "./workspaceLogic"
 import Link from "next/link";
 import { useCurrentOffice, useOfficeAgentIds } from "@/lib/currentOffice";
 import { ALL_OFFICES } from "@/lib/currentOfficeLogic";
+import { activityText } from "@/lib/errors";
 
 const SEARCH_FROM = 8; // with many agents a search box appears
 
@@ -32,7 +33,7 @@ function AgentRow({ id, active, waiting, onPick, onPanel }: { id: string; active
           {/* one line: what they are doing; free people show their job instead of "Disponible" twice */}
           <span className="flex items-center gap-1.5 text-[12px] leading-snug text-ink2">
             <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${waiting ? "bg-warn" : ""}`} style={waiting ? undefined : { background: m.color }} />
-            <span className="min-w-0 truncate" style={idle || waiting ? undefined : { color: readable(m.color) }}>{idle ? (waiting ? t("work.team.needsReply") : v.title) : (a.activity || m.label)}</span>
+            <span className="min-w-0 truncate" style={idle || waiting ? undefined : { color: readable(m.color) }}>{idle ? (waiting ? t("work.team.needsReply") : v.title) : (activityText(a.activity) || m.label)}</span>
             <span className="sr-only">, {m.label}</span>
           </span>
         </span>

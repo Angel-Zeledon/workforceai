@@ -7,6 +7,7 @@ import { useAgentView } from "@/lib/preferences";
 import { Avatar } from "../../chat/ChatThread";
 import { Empty, Progress, readable } from "../../ui";
 import { useOfficeAgentIds } from "@/lib/currentOffice";
+import { activityText } from "@/lib/errors";
 
 function Row({ id, onTalk }: { id: string; onTalk: (id: string) => void }) {
   const { t } = useT();
@@ -27,7 +28,7 @@ function Row({ id, onTalk }: { id: string; onTalk: (id: string) => void }) {
       </div>
       <div className="min-w-[200px] flex-[2]">
         <div className="flex items-center gap-1.5 text-[12px] font-medium" style={{ color: readable(m.color) }}><span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: m.color }} />{m.label}</div>
-        <div className="truncate text-[13px] text-ink2">{a.activity || t("work.agents.noActivity")}</div>
+        <div className="truncate text-[13px] text-ink2">{activityText(a.activity) || t("work.agents.noActivity")}</div>
         {a.progress > 0 && <div className="mt-1 max-w-[260px]"><Progress value={a.progress} /></div>}
       </div>
       <div className="hidden min-w-[130px] text-[12px] text-mute lg:block">

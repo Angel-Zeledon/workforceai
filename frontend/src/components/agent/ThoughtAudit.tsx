@@ -5,6 +5,7 @@ import { useCan } from "@/lib/session";
 import { agentV2Api, downloadTraceExport, type Trace, type TraceList } from "@/lib/agentV2Api";
 import { errorStatus, fmtLatency, nextBefore, segmentDefaultOpen, traceTotalTokens } from "@/lib/agentV2Logic";
 import { Btn, Card, Empty, timeAgo } from "../ui";
+import { reasonText } from "@/lib/errors";
 
 const PAGE = 50;
 
@@ -37,7 +38,7 @@ export function TraceDetail({ trace }: { trace: Trace }) {
         <div className={h}>{t("thoughts.rationale")}</div>
         <p className="mt-0.5 whitespace-pre-wrap text-ink2">{trace.rationale || t("thoughts.noRationale")}</p>
         {trace.output_summary && <div className="mt-1 text-mute">{trace.output_summary.summary} · {t("common.confidence")} {Math.round((trace.output_summary.confidence || 0) * 100)}% · {t("thoughts.findings", { n: trace.output_summary.findings })} · {t("thoughts.recommendations", { n: trace.output_summary.recommendations })}</div>}
-        {trace.status === "error" && trace.error && <div className="mt-1 text-err">{trace.error}</div>}
+        {trace.status === "error" && trace.error && <div className="mt-1 text-err">{reasonText(trace.error)}</div>}
       </div>
       <div>
         <div className={h}>{t("thoughts.prompt")}</div>
@@ -60,7 +61,7 @@ export function TraceDetail({ trace }: { trace: Trace }) {
             {trace.tool_requests.map((r, i) => (
               <li key={i} className="font-mono text-[10.5px] text-ink2">
                 {r.tool}.{r.action} · {t("thoughts.risk")} {r.risk} · {r.decision ? t(`thoughts.decision.${r.decision}`) : "-"}
-                {r.approval_status && <> · {t(`thoughts.approval.${r.approval_status}`)}</>}{r.reason && <span className="text-mute"> ({r.reason})</span>}
+                {r.approval_status && <> · {t(`thoughts.approval.${r.approval_status}`)}</>}{r.reason && <span className="text-mute"> ({reasonText(r.reason)})</span>}
               </li>
             ))}
           </ul>

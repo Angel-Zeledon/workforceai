@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { useDriveNav, parentOf } from "@/lib/drive";
 import { codeApi, fmtBytes, isFinished, type CodeRun } from "@/lib/codeApi";
+import { reasonText } from "@/lib/errors";
 
 /** Full code with line numbers. Plain text only (React escapes it): never HTML, never evaluated. */
 export function CodeListing({ code, maxHeight = "max-h-72" }: { code: string; maxHeight?: string }) {
@@ -78,7 +79,7 @@ export function CodeRunResult({ run }: { run: CodeRun }) {
         <span className={`font-semibold ${cls}`} data-testid="code-run-status">{t(`code.status.${run.status}`)}</span>
         {run.exit_code !== undefined && isFinished(run.status) && <span className="text-mute">{t("code.exit", { code: run.exit_code })}</span>}
         {run.duration_ms > 0 && <span className="text-mute">{t("code.duration", { seconds: (run.duration_ms / 1000).toFixed(1) })}</span>}
-        {run.deny_reason && <span className="font-mono text-[11px] text-mute">{run.deny_reason}</span>}
+        {run.deny_reason && <span className="font-mono text-[11px] text-mute">{reasonText(run.deny_reason)}</span>}
       </div>
       <Text label="stdout" text={run.stdout} truncated={run.stdout_truncated} testid="code-run-stdout" />
       <Text label="stderr" text={run.stderr} truncated={run.stderr_truncated} testid="code-run-stderr" />

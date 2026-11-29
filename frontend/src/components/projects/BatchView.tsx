@@ -10,6 +10,7 @@ import { ScopeGrants } from "../approvals/ScopeGrants";
 import { Btn, useAgentName } from "../ui";
 import { fmtMoney } from "./shared";
 import { ConceptHelp } from "../concepts/ConceptHelp";
+import { reasonText } from "@/lib/errors";
 
 const TONE: Record<string, string> = {
   running: "bg-[#2b6cb0]/10 text-[#2b6cb0]", err: "bg-err/10 text-err", ok: "bg-ok/10 text-ok", warn: "bg-amber-500/10 text-amber-800", mute: "bg-panel2 text-ink2",
@@ -87,7 +88,7 @@ export function BatchView({ id }: { id: string }) {
                 <td className="px-3">
                   <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${TONE[rowTone(r.status)]}`}>{t(`batch.row.${r.status}`)}</span>
                   {r.status === "needs_help" && r.waiting_seconds ? <span className="ml-1.5 text-[11px] text-mute"><WaitingLabel seconds={r.waiting_seconds} /></span> : null}
-                  {r.error && <div className="mt-0.5 line-clamp-1 text-[10px] text-err" title={r.error}>{r.error}</div>}
+                  {r.error && <div className="mt-0.5 line-clamp-1 text-[10px] text-err" title={reasonText(r.error)}>{reasonText(r.error)}</div>}
                 </td>
                 <td className="px-3 text-right font-mono text-ink2">{fmtMoney(r.cost_usd)}</td>
                 <td className="px-3 text-right">

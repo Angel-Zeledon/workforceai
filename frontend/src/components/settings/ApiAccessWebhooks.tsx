@@ -4,6 +4,7 @@ import { useT } from "@/lib/i18n";
 import { Btn } from "../ui";
 import { gov, type WebhookDelivery, type WebhookEndpoint } from "../admin/governanceApi";
 import { Field, inputCls, Notice, Panel, tdCls, thCls, useErrText, useLoad, when } from "../admin/AdminParts";
+import { reasonText } from "@/lib/errors";
 
 const EVENT_LABEL: Record<string, string> = {
   "request.done": "adm.wh.event.requestDone",
@@ -24,7 +25,7 @@ function Deliveries({ id }: { id: string }) {
         <tbody>{items.map((d) => (
           <tr key={d.id} className="border-t border-line">
             <td className={tdCls}>{d.event}</td>
-            <td className={tdCls}>{d.status}{d.last_status ? ` (HTTP ${d.last_status})` : d.last_error ? ` (${d.last_error})` : ""}</td>
+            <td className={tdCls}>{d.status}{d.last_status ? ` (HTTP ${d.last_status})` : d.last_error ? ` (${reasonText(d.last_error)})` : ""}</td>
             <td className={tdCls}>{d.attempts}</td>
             <td className={`${tdCls} whitespace-nowrap text-mute`}>{when(d.created_at, locale)}</td>
           </tr>

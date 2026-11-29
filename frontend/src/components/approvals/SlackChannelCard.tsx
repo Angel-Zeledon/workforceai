@@ -65,8 +65,8 @@ export function SlackChannelCard() {
   });
   const test = () => run(async () => {
     const r = await slackApi.test();
-    if (!r.ok) setErr(t("slack.test.failed", { code: r.error ?? "?" }));
-    else if (r.error) setErr(t("slack.test.postFailed", { code: r.error }));
+    if (!r.ok) setErr(t("slack.test.failed"));
+    else if (r.error) setErr(t("slack.test.postFailed"));
     else setNote(r.posted ? t("slack.test.posted") : t("slack.test.ok", { team: r.team_name ?? r.team_id ?? "" }));
     apply(await slackApi.settings());
   });

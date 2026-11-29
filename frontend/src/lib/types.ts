@@ -83,7 +83,7 @@ export interface Report {
   /** F1: the company goal the request contributes to (absent when it points to none) */
   goal?: { id: string; title: string; status: string; office_name?: string };
 }
-export interface ActivityItem { id: string; ts: string; agent_id: string | null; kind: string; text: string }
+export interface ActivityItem { id: string; ts: string; agent_id: string | null; kind: string; text: string; code?: string; ref?: string; key_source?: string }
 export type RequestStatus =
   | "planning" | "running" | "awaiting_approval" | "awaiting_confirmation" | "paused" | "done" | "failed";
 export interface Request {
@@ -105,7 +105,7 @@ export interface AgentDetail {
 export interface WsFrame {
   id: string; type: string; ts: string; org_id?: string; agent_id?: string; payload: any;
 }
-export interface ErrorItem { id: string; ts: string; agent_id: string | null; message: string }
+export interface ErrorItem { id: string; ts: string; agent_id: string | null; message: string; code?: string; ref?: string; key_source?: string }
 
 /** Chat routing contract (docs/architecture/chat-routing.md): conversation is "office" or "agent:<id>". */
 export type ChatConversationId = string;

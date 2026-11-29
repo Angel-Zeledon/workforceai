@@ -19,6 +19,7 @@ import { WorkSpace } from "./workspace/WorkSpace";
 import { TasksView } from "./workspace/TasksView";
 import { AgentsView } from "./workspace/AgentsView";
 import { BlockBoundary } from "./workspace/BlockBoundary";
+import { reasonText } from "@/lib/errors";
 
 /**
  * The Office's "Lista": a workspace for working with several agents (docs/architecture/equipos-oficinas.md, section 8).
@@ -203,7 +204,7 @@ function Costs() {
       <Card title={tt("dash.costs.errorsTitle", { count: errors.length + failed.length })}>
         {errors.length + failed.length === 0 ? <Empty>{tt("dash.costs.noErrors")}</Empty> : (
           <ul className="space-y-2 text-[12px]">
-            {errors.map((ev) => (<li key={ev.id} className="rounded-md border border-red-500/30 bg-red-500/5 p-2.5"><div className="flex justify-between text-[10px] text-mute"><span>{ev.agent_id ? name(ev.agent_id) : tt("common.system")}</span><span className="font-mono">{fmtTime(ev.ts)}</span></div><div className="text-red-700">{ev.message}</div></li>))}
+            {errors.map((ev) => (<li key={ev.id} className="rounded-md border border-red-500/30 bg-red-500/5 p-2.5"><div className="flex justify-between text-[10px] text-mute"><span>{ev.agent_id ? name(ev.agent_id) : tt("common.system")}</span><span className="font-mono">{fmtTime(ev.ts)}</span></div><div className="text-red-700">{reasonText({ code: ev.code, ref: ev.ref, key_source: ev.key_source, text: ev.message })}</div></li>))}
             {failed.map((t) => (<li key={t.id} className="rounded-md border border-line bg-panel2 p-2.5"><div className="flex justify-between"><span className="text-ink">{t.title}</span><TaskBadge status={t.status} /></div><div className="text-[10px] text-mute">{name(t.agent_id)}</div></li>))}
           </ul>
         )}

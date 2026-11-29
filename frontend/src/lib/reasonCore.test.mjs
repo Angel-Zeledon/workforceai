@@ -71,3 +71,8 @@ test("nothing at all is the generic phrase", () => {
   assert.equal(reasonParts({}).key, "err.c.internal");
   assert.equal(reasonParts({ code: "mystery" }).key, "err.c.internal");
 });
+
+test("a bare code in the text field is read as a code, never shown", () => {
+  assert.equal(reasonParts({ text: "model_timeout" }).key, "err.c.model_timeout");
+  assert.equal(reasonParts({ text: "some_new_code" }).key, "err.c.internal");
+});

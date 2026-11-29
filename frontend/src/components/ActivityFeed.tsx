@@ -5,6 +5,10 @@ import { fmtTime } from "@/lib/meta";
 import { useT } from "@/lib/i18n";
 import { Dot, Empty, readable, timeAgo, useAgentColor, useAgentName, useTicker } from "./ui";
 import { Icon, type IconName } from "./icons";
+import { reasonText } from "@/lib/errors";
+
+/** A failure line goes through the reason translator; every other line is the event's own sentence. */
+const feedText = (it: ActivityItem): string => (it.kind === "task.failed" || it.kind === "error" ? reasonText({ code: it.code, ref: it.ref, key_source: it.key_source, text: it.text }) : it.text);
 
 const KIND_ICON: Record<string, IconName> = {
   "task.completed": "check", "task.failed": "x", "task.started": "play", "approval.requested": "alert", "approval.resolved": "check",
@@ -39,7 +43,7 @@ export function ActivityFeed({ limit = 8, compact = false, agentId }: { limit?: 
           <span className="min-w-0 flex-1 text-ink2">
             <span className="mr-1 inline-block align-[-2px] text-mute"><Icon name={KIND_ICON[it.kind] || "chevron"} size={12} /></span>
             {it.agent_id && <span className="mr-1 font-semibold" style={{ color: readable(color(it.agent_id)) }}>{name(it.agent_id).split(" ")[0]}</span>}
-            {it.text}
+            {feedText(it)}
           </span>
         </li>
       ))}
@@ -86,7 +90,7 @@ function CompactFeed({ items }: { items: ActivityItem[] }) {
             </span>
             <span className="min-w-0 flex-1">
               {who && <span className="block truncate text-[11px] font-semibold" style={{ color: readable(c) }}>{who.split(" ")[0]}</span>}
-              <span className="line-clamp-2 text-[11.5px] leading-snug text-ink2">{it.text}</span>
+              <span className="line-clamp-2 text-[11.5px] leading-snug text-ink2">{feedText(it)}</span>
             </span>
             <time dateTime={it.ts} className="mt-0.5 shrink-0 text-[10.5px] tabular-nums text-mute">{timeAgo(it.ts)}</time>
           </li>

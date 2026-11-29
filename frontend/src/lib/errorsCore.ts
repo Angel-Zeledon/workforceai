@@ -239,8 +239,10 @@ export function reasonParts(r: ReasonIn): ReasonOut {
   const text = (r.text ?? "").trim();
   const ref = (r.ref ?? "").trim();
   const withRef = (key: string): ReasonOut => ({ kind: "key", key, vars: ref ? { ref } : {}, ...(ref ? { ref } : {}) });
-  const phrase = phraseFor(r.code ?? "", r.key_source);
+  // a bare code that arrived as the text ("provider_auth") is a code, not a sentence
+  const bare = /^[a-z][a-z0-9_]*$/.test(text);
+  const phrase = phraseFor(r.code || (bare ? text : ""), r.key_source);
   if (phrase && phrase !== "internal") return { kind: "key", key: `err.c.${phrase}`, vars: {}, ...(ref ? { ref } : {}) };
-  if (phrase !== "internal" && text && !looksTechnical(text)) return { kind: "text", text };
+  if (phrase !== "internal" && text && !bare && !looksTechnical(text)) return { kind: "text", text };
   return withRef("err.c.internal");
 }

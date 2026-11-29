@@ -5,7 +5,8 @@ import { create } from "zustand";
 import { awayApi, type AwayItem, type AwaySection, type AwaySummary } from "@/lib/awayApi";
 import { alertKey, awayDuration, awayParam, headlineParts, itemAction, MIN_HOURS_CHOICES, parseMinHours } from "@/lib/awayLogic";
 import { useAwayReplay } from "@/lib/awayReplay";
-import { fmtDateTime, fmtUsd, intlLocale, useT } from "@/lib/i18n";
+import { reasonText } from "@/lib/errors";
+import { fmtDateTime, fmtUsd, intlLocale, trOrKey, useT } from "@/lib/i18n";
 import { go } from "@/lib/navBridge";
 import { useSession } from "@/lib/session";
 import { useStore } from "@/lib/store";
@@ -273,13 +274,13 @@ function ActNow({ s, onNavigate }: { s: AwaySummary; onNavigate: () => void }) {
 function itemText(it: AwayItem, t: (k: string, v?: Record<string, string | number>) => string, agent: (id: string) => string): { main: string; sub?: string } {
   switch (it.kind) {
     case "alert":
-      return { main: t(alertKey(it.code), { detail: it.detail || "", agent: it.agent_id ? agent(it.agent_id) : "" }), sub: it.code };
+      return { main: trOrKey(alertKey(it.code), "away.alert.other", { detail: it.detail || "", agent: it.agent_id ? agent(it.agent_id) : "" }), sub: it.code };
     case "request_completed":
       return { main: it.title || t("away.untitled") };
     case "request_failed":
       return { main: it.title || t("away.untitled"), sub: t("away.kind.request_failed") };
     case "task_failed":
-      return { main: it.title || t("away.untitled"), sub: [t("away.kind.task_failed"), it.detail].filter(Boolean).join(": ") };
+      return { main: it.title || t("away.untitled"), sub: [t("away.kind.task_failed"), reasonText({ code: it.code, key_source: it.key_source, text: it.detail })].filter(Boolean).join(": ") };
     case "task_blocked":
       return { main: it.title || t("away.untitled"), sub: t("away.kind.task_blocked") };
     case "initiative":

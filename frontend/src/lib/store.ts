@@ -360,7 +360,7 @@ export const useStore = create<State>((set, get) => ({
       }
       case "error":
         set((s) => ({
-          errors: [{ id: f.id, ts: f.ts, agent_id: p.agent_id ?? f.agent_id ?? null, message: p.message || "Error" }, ...s.errors].slice(0, 100),
+          errors: [{ id: f.id, ts: f.ts, agent_id: p.agent_id ?? f.agent_id ?? null, message: p.message || "", code: p.code, ref: p.ref, key_source: p.key_source }, ...s.errors].slice(0, 100),
         }));
         break;
       case "metrics.updated":

@@ -12,6 +12,7 @@ import { composerHidden, convOf, exampleRoles, inProgress, OFFICE_CONV, type Pan
 import { useCurrentOffice } from "@/lib/currentOffice";
 import { ALL_OFFICES, inOffice } from "@/lib/currentOfficeLogic";
 import { HelperProposal, useProposals, useProposedRequests } from "../../helpers/HelperProposal";
+import { activityText } from "@/lib/errors";
 
 const KNOWN_ROLES = new Set(["sales", "analyst", "accounting", "hr", "legal", "operations", "assistant"]);
 const NO_MSGS: never[] = [];
@@ -26,7 +27,7 @@ function ThreadHeader({ target }: { target: string | null }) {
     <div className="flex min-h-12 items-center gap-2 border-b border-line px-4 py-2 md:px-5">
       <h2 className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">
         {target ? v.name : t("work.thread.all")}
-        <span className="ml-2 text-[12.5px] font-normal text-ink2">{target ? (a?.activity || v.title) : t("work.thread.allSub")}</span>
+        <span className="ml-2 text-[12.5px] font-normal text-ink2">{target ? (activityText(a?.activity) || v.title) : t("work.thread.allSub")}</span>
       </h2>
       {target && (
         <button type="button" data-testid="thread-open-panel" onClick={() => select(target)}

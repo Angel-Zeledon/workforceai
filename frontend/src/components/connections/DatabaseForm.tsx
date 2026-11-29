@@ -10,6 +10,7 @@ import { useConnections } from "@/lib/connections/store";
 import type { Connection, DatabaseConfig, DbResult, DbSchema, DbSslMode } from "@/lib/connections/types";
 import { Btn } from "../ui";
 import { EditSecretField, ErrorLine, errText, Field, inputCls, takeSecret } from "./shared";
+import { reasonText } from "@/lib/errors";
 
 /** Forms of the "database" provider ("Database (read only)"). The password and the connection string are NOT here:
  *  they stay in the uncontrolled secret inputs of the wizard / drawer and are sent once. */
@@ -166,7 +167,7 @@ function ResultTable({ res }: { res: DbResult }) {
     return (
       <div data-testid="conn-db-result-error" data-sqlstate={res.error.sqlstate} className="rounded-md border border-err/30 bg-err/5 px-3 py-2 text-xs text-err">
         <b>{t("conn.db.queryFailed", { code: res.error.sqlstate })}</b>
-        <p className="mt-0.5 break-words font-mono text-[11px]">{res.error.message}</p>
+        <p className="mt-0.5 break-words font-mono text-[11px]">{reasonText(res.error.message)}</p>
       </div>
     );
   }

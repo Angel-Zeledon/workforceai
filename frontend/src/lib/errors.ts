@@ -60,6 +60,12 @@ export function toastError(err: unknown, context: ErrContext = {}): void {
   useToasts.getState().push(errorText(err, context), "err", 7000);
 }
 
+/** An agent's "what it is doing" line: when it reports a failure ("Error: ..."), the reason goes through reasonText. */
+export function activityText(s: string | null | undefined, locale: Locale = getLocale()): string {
+  const v = s ?? "";
+  return /^\s*error\b/i.test(v) ? reasonText(v, locale) : v;
+}
+
 /** The reason stored in a data field (an event's message, a task's last_error, an away item's detail) as one sentence in the
  * active language: the catalog phrase of its code, the text itself when it reads like prose, or the generic phrase plus the
  * reference when it looks like an exception. Never a code, a status line or a service address. */

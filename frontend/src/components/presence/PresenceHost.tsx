@@ -12,6 +12,7 @@ import { STATUS_COLOR } from "./PeopleLayer";
 import { usePresence, type Person } from "./store";
 import { startConversation, type ConversationRequest } from "./tap";
 import { STATUSES, nearby, type NearInfo, type PStatus } from "./logic";
+import { activityText } from "@/lib/errors";
 
 /** Status labels (also used by the 3D name tags' tooltips). */
 function useStatusLabel() {
@@ -114,7 +115,7 @@ function AgentRows() {
               <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-panel2 text-[11px] font-semibold text-ink2">{name(id).slice(0, 1)}</span>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[12.5px] font-semibold text-ink">{name(id)}</div>
-                <div className="flex items-center gap-1.5 truncate text-[11px] text-mute"><span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: sm.color }} />{sm.label}{a.activity ? ` · ${a.activity}` : ""}</div>
+                <div className="flex items-center gap-1.5 truncate text-[11px] text-mute"><span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: sm.color }} />{sm.label}{a.activity ? ` · ${activityText(a.activity)}` : ""}</div>
               </div>
             </li>
           );

@@ -7,6 +7,7 @@ import { CONFIG_SIGNALS, SIGNAL_FIELDS, clampThreshold, signalText, type ConfigS
 import { stallTaskOf } from "@/lib/watchdogLogic";
 import { Btn, Card, Dot, Empty, timeAgo, useAgentColor, useAgentName } from "../ui";
 import { StallActions } from "../watchdog/StallActions";
+import { reasonText } from "@/lib/errors";
 
 const REFRESH_MS = 30_000;
 
@@ -45,7 +46,7 @@ export function InitiativePanel() {
   // Metric signals carry params: render them in the viewer's language; other suggestions show the stored text.
   const text = (it: Initiative) => {
     const ref = signalText(it.signal, it.params);
-    return ref ? { title: t(ref.title.key, ref.title.vars), body: t(ref.body.key, ref.body.vars) } : { title: it.title, body: it.body };
+    return ref ? { title: t(ref.title.key, ref.title.vars), body: t(ref.body.key, ref.body.vars) } : { title: it.title, body: /fail/i.test(it.signal) ? reasonText(it.body) : it.body };
   };
 
   return (
