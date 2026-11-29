@@ -480,7 +480,7 @@ describe('no raw literals: studio components', () => {
     expectNoRawLiterals(document.body, {
       allow: [
         'ColumnTransformer', 'prep', 'num', 'rest', 'a', 'b', 'c', 'd', 'e', 'f', 'imp', 'SimpleImputer',
-        'sklearn.impute', 'pass', 'passthrough', 'model', 'LogisticRegression', 'sklearn.linear_model',
+        'sklearn.impute', 'pass', 'passthrough', 'model', 'LogisticRegression', 'Logistic Regression', 'sklearn.linear_model',
       ],
     });
   });

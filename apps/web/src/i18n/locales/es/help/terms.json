@@ -116,6 +116,11 @@
     "body": "El error del pronóstico comparado con una predicción simple de \"igual que el período anterior\". Menos de 1 significa que el modelo la supera; más de 1, que le va peor.",
     "example": "Más bajo es mejor."
   },
+  "rmsse": {
+    "title": "RMSSE",
+    "body": "Como MASE, pero eleva los errores al cuadrado, así que un fallo grande pesa más. Menos de 1 significa que el modelo supera una predicción simple de \"igual que el período anterior\"; más de 1, que le va peor.",
+    "example": "Más bajo es mejor."
+  },
   "silhouette": {
     "title": "Silhouette (silueta)",
     "body": "Qué tan bien encaja cada punto en su propio grupo frente al grupo más cercano. Va de -1 a 1; cerca de 1 son grupos ordenados y bien separados.",

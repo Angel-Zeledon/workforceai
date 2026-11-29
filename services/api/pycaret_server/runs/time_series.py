@@ -167,6 +167,19 @@ def numeric_target(y: pd.Series, target: str) -> tuple[pd.Series, list[dict[str,
                     f"The series {target!r} has no values.", code="ts_target_empty", target=target
                 )
             examples = ", ".join(str(v)[:30] for v in y.dropna().unique()[:3])
+            from pycaret_server.runs.number_text import text_among_numbers
+
+            mixed = text_among_numbers(y)
+            if mixed is not None:
+                bad_examples = ", ".join(str(v)[:30] for v in y[mixed].unique()[:3])
+                raise TimeSeriesDataError(
+                    f"The series {target!r} is mostly numbers but {int(mixed.sum())} value(s) are "
+                    f"not ({bad_examples}).",
+                    code="ts_target_mostly_numbers",
+                    target=target,
+                    rows=int(mixed.sum()),
+                    examples=bad_examples,
+                )
             raise TimeSeriesDataError(
                 f"The series {target!r} holds text ({examples}); a forecast needs numbers.",
                 code="ts_target_not_numeric",
@@ -258,6 +271,7 @@ def prepare_time_series_frame(
     steps: Iterable[dict[str, Any]] = (),
     duplicates: str | None = None,
     bad_dates: str | None = None,
+    drop_text: bool = False,
 ) -> pd.DataFrame:
     """Return ``df`` sorted and indexed by its date column.
 
@@ -278,7 +292,21 @@ def prepare_time_series_frame(
     notes: list[dict[str, Any]] = []
     column = resolve_date_column(df, target, date_column)
     if target is not None and target in df.columns:
-        y, notes = numeric_target(df[target], target)
+        if drop_text:
+            from pycaret_server.runs.number_text import text_among_numbers
+
+            text_rows = text_among_numbers(df[target])
+            if text_rows is not None:
+                notes.append(
+                    _note(
+                        "preflight_target_text_dropped",
+                        dropped=int(text_rows.sum()),
+                        target=target,
+                    )
+                )
+                df = df.loc[~text_rows]
+        y, kept = numeric_target(df[target], target)
+        notes += kept
         df = df.assign(**{target: y})
     if column is None:
         out = df.reset_index(drop=True)

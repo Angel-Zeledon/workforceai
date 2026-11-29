@@ -95,11 +95,23 @@ export function parseApiError(err: unknown): ParsedApiError {
   };
 }
 
+const TASKS = ['classification', 'regression', 'clustering', 'anomaly', 'time_series'];
+
+/** A task id ("time_series") as a lower-case phrase in the interface language, else as given. */
+export function taskPhrase(task: unknown): unknown {
+  if (typeof task !== 'string' || !TASKS.includes(task)) return task;
+  const key = `errors:preflight.tasks.${task}`;
+  return i18n.exists(key)
+    ? i18n.t(key as 'errors:status.default').toLocaleLowerCase(i18n.language)
+    : task;
+}
+
 /** i18next renders arrays as "a,b" and objects as "[object Object]"; make both readable. */
 function interpolable(params: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(params)) {
-    if (Array.isArray(v)) out[k] = v.map((x) => (isRecord(x) ? JSON.stringify(x) : String(x))).join(', ');
+    if (k === 'task') out[k] = taskPhrase(v);
+    else if (Array.isArray(v)) out[k] = v.map((x) => (isRecord(x) ? JSON.stringify(x) : String(x))).join(', ');
     else if (isRecord(v)) out[k] = JSON.stringify(v);
     else out[k] = v;
   }

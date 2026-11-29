@@ -113,6 +113,16 @@ export function applyFix(fix: PreflightFix, ctx: FixContext): FixResult | null {
       };
     case 'drop_bad_dates':
       return { selection: withForecast(selection, { bad_dates: 'drop' }) };
+    case 'drop_text_targets':
+      return {
+        selection:
+          p.scope === 'forecast'
+            ? withForecast(selection, { drop_text_target: true })
+            : withValidation(selection, { drop_text_target: true }),
+      };
+    case 'pick_target':
+    case 'change_data':
+      return { go: 'data' };
     case 'remove_model':
       return { selection: withModels(selection, (m) => m.filter((e) => e.id !== modelId)) };
     case 'reset_params':
@@ -151,4 +161,10 @@ export function applyFix(fix: PreflightFix, ctx: FixContext): FixResult | null {
 }
 
 /** Fixes that only edit the pipeline are offered to people who can edit it. */
-export const NAVIGATION_FIXES = new Set(['open_step', 'go_models', 'go_steps']);
+export const NAVIGATION_FIXES = new Set([
+  'open_step',
+  'go_models',
+  'go_steps',
+  'pick_target',
+  'change_data',
+]);

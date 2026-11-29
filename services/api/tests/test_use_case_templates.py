@@ -112,6 +112,13 @@ def test_use_template_creates_project_dataset_pipeline(client: TestClient, templ
     assert [s["type"] for s in spec["steps"]] == [s["type"] for s in template.steps]
     assert spec["model_selection"].get("forecast") == template.forecast
     assert [m["id"] for m in spec["model_selection"]["models"]] == list(template.algorithms)
+    # Named after the case (the version is a badge, not part of the name) and
+    # ranked by the metric the case recommends.
+    assert spec["name"] == template.title
+    if template.task in ("anomaly", "clustering"):
+        assert "sort" not in spec["model_selection"]
+    else:
+        assert spec["model_selection"]["sort"] == template.metric
 
 
 def test_unknown_template_404_and_viewer_403(client: TestClient) -> None:

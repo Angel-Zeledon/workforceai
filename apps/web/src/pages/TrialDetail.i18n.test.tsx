@@ -97,7 +97,7 @@ const TRIAL = {
 const DATA = [
   'rf', 'Random Forest', 'Accuracy', 'AUC', 'Acme', 'Flowers', 'Iris exp', 'Looks solid.',
   'classification', 'species', '5', '42', 'max_depth', '4', 'criterion', 'gini', 'scaler',
-  'StandardScaler', 'model', 'RandomForestClassifier', 'sklearn.preprocessing', 'sklearn.ensemble',
+  'StandardScaler', 'model', 'RandomForestClassifier', 'Random Forest Classifier', 'sklearn.preprocessing', 'sklearn.ensemble',
   'with_mean', 'true', 'iris-rf', 'lr', 'knn', 'mystery_plot', 'sepal_length', 'float64',
   'setosa', 'abc123', '/data/rf.pkl', 'petal_width', 'low', 'high', '★', 'Accuracy★',
   // Breadcrumb ids shown until the workspace / project / experiment names load.
@@ -211,7 +211,7 @@ describe('no raw literals: trial detail', () => {
 
   it('pipeline tab', async () => {
     const user = await openTab('Pipeline');
-    await user.click(panel().getByRole('button', { name: /scaler/ }));
+    await user.click(panel().getByRole('button', { name: new RegExp(pseudo('Standardize').replace(/[[\]().]/g, '\\$&')) }));
     await screen.findByText('with_mean');
     expectNoRawLiterals(document.body, { allow: DATA });
   });

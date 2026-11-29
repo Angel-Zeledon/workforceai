@@ -139,7 +139,7 @@ def run_preflight(
         data, found = time_series_issues(df, target, setup, steps, _block, _from_exception, _warn)
         issues += found
     elif task in (TaskType.CLUSTERING.value, TaskType.ANOMALY.value):
-        data, found = _unsupervised_data(df, task, setup)
+        data, found = _unsupervised_data(df, task, setup, steps)
         issues += found
     if task != TaskType.TIME_SERIES.value and not _blocked(issues):
         issues += _dry_run(data, target if task in _SUPERVISED else None, steps)
@@ -215,17 +215,30 @@ def _supervised_data(
     features = [c for c in out.columns if c != target]
     if len(features) > n:
         issues.append(_warn("data_more_columns_than_rows", columns=len(features), rows=n))
-    issues += _column_issues(out, target, task)
+    issues += _column_issues(out, target, task, _dropped_by(steps))
     return out, issues
 
 
-def _column_issues(df: pd.DataFrame, target: str, task: str) -> list[Issue]:
+def _dropped_by(steps: list[dict[str, Any]]) -> set[str]:
+    """Columns an enabled "drop columns" step already removes: no advice about them."""
+    return {
+        str(c)
+        for s in steps
+        if s.get("type") == "drop_columns" and s.get("enabled", True)
+        for c in s.get("columns") or []
+    }
+
+
+def _column_issues(
+    df: pd.DataFrame, target: str, task: str, dropped: set[str] | None = None
+) -> list[Issue]:
     """Columns that give the answer away, or only number the rows."""
     from pycaret_server.runs.result_checks import leak_suspects
 
     issues: list[Issue] = []
     sample = df.head(DRY_RUN_ROWS)
     X = sample.drop(columns=[target])  # noqa: N806
+    X = X.drop(columns=[c for c in X.columns if str(c) in (dropped or set())])  # noqa: N806
     try:
         leaks = leak_suspects(X, sample[target], task)
     except Exception:  # noqa: BLE001 - advice only
@@ -288,6 +301,8 @@ def _data_fixes(e: ApiError, df: pd.DataFrame, target: str, task: str) -> list[F
         return fixes
     if code == "data_target_looks_continuous":
         return [_fix("switch_task", task="regression"), _fix("pick_target")]
+    if code == "data_target_mostly_numbers":
+        return [_fix("drop_text_targets", rows=e.params.get("rows")), _fix("pick_target")]
     if code == "data_target_is_text":
         return [_fix("switch_task", task="classification"), _fix("pick_target")]
     if code in (
@@ -316,7 +331,7 @@ def _note_fixes(note: dict[str, Any], task: str) -> list[Fix]:
 
 
 def _unsupervised_data(
-    df: pd.DataFrame, task: str, setup: dict[str, Any]
+    df: pd.DataFrame, task: str, setup: dict[str, Any], steps: list[dict[str, Any]] | None = None
 ) -> tuple[pd.DataFrame, list[Issue]]:
     try:
         pre = preflight_supervised(df, None, task, setup)
@@ -329,7 +344,8 @@ def _unsupervised_data(
     distinct = len(pre.df.drop_duplicates())
     if distinct < 0.2 * n:
         issues.append(_warn("data_mostly_duplicates", distinct=distinct, rows=n))
-    ids = [c for c in pre.df.columns if _is_row_id(pre.df[c])]
+    gone = _dropped_by(steps or [])
+    ids = [c for c in pre.df.columns if str(c) not in gone and _is_row_id(pre.df[c])]
     if ids:
         issues.append(
             _warn(

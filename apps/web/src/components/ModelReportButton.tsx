@@ -39,7 +39,8 @@ export function ModelReportButton({
     <span className="inline-flex flex-wrap items-center gap-1" title={unfinished ? t('modelReport.noModel') : undefined}>
       <button
         type="button"
-        aria-label={t('modelReport.aria', { model: model.name })}
+        // The name starts with the visible words (WCAG 2.5.3) and adds the model.
+        aria-label={running ? `${t('modelReport.generating')} ${model.name}` : t('modelReport.aria', { model: model.name })}
         disabled={unfinished || running}
         onClick={() => void report(model, lang)}
         className={buttonClass('secondary', compact ? '!px-2 !py-1 !text-[12.5px]' : '')}

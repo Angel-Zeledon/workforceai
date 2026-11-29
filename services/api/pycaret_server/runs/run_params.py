@@ -76,7 +76,14 @@ _OUTSIDE_EXCEPTIONS = frozenset({"fit_path"})
 #: from the saved model selection; the orchestrator consumes them before the
 #: engine sees the data, so they never reach an estimator.
 _SERVER_SETUP_KEYS = frozenset(
-    {"_date_column", "_time_index", "_duplicates", "_bad_dates", "_drop_rare_classes"}
+    {
+        "_date_column",
+        "_time_index",
+        "_duplicates",
+        "_bad_dates",
+        "_drop_rare_classes",
+        "_drop_text_targets",
+    }
 )
 _FORBIDDEN_SETUP_KEYS = frozenset({"logger", "custom_preprocessing", "task"})
 

@@ -247,3 +247,113 @@ def test_forecast_with_repeated_dates_by_choice(client: TestClient):
     run, trials = _run(client, headers, good, df)
     assert run["status"] == "succeeded"
     assert "preflight_duplicate_dates_merged" in [n["code"] for n in trials["naive"]["notes"]]
+
+
+def _upload_csv(client, headers, df: pd.DataFrame) -> str:
+    """Upload ``df``; return the dataset id."""
+    from io import BytesIO
+
+    ws = client.get("/api/v1/workspaces", headers=headers).json()[0]["id"]
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/data-sources/upload",
+        files={"file": ("d.csv", BytesIO(df.to_csv(index=False).encode()), "text/csv")},
+        data={"name": "d.csv"},
+        headers=headers,
+    )
+    assert r.status_code in (200, 201), r.text
+    ds = r.json()["id"]
+    r = client.post(f"/api/v1/data-sources/{ds}/refresh", headers=headers)
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def test_execute_without_data_uses_the_pipelines_dataset(client: TestClient):
+    headers, project = _project(client)
+    bare = _spec(client, headers, project, [{"id": "lr"}]).json()["id"]
+    r = client.post(f"/api/v1/pipeline-specs/{bare}/execute", json={}, headers=headers)
+    assert r.status_code == 400
+    assert r.json()["code"] == "must_supply_sklearn_dataset_data_inline_or"
+    dataset = _upload_csv(client, headers, _frame())
+    spec = client.post(
+        f"/api/v1/projects/{project}/pipeline-specs",
+        json={
+            "name": "with data",
+            "task": "classification",
+            "target_column": "y",
+            "dataset_id": dataset,
+            "steps": [],
+            "model_selection": {"mode": "compare", "models": [{"id": "lr"}]},
+        },
+        headers=headers,
+    )
+    assert spec.status_code == 201, spec.text
+    r = client.post(f"/api/v1/pipeline-specs/{spec.json()['id']}/execute", json={}, headers=headers)
+    assert r.status_code == 201, r.text
+
+
+def _mostly_numbers() -> pd.DataFrame:
+    df = _frame(80)
+    y = np.arange(80.0) * 2 + df["a"].to_numpy()
+    df["y"] = [f"{v:.2f}" for v in y]
+    df.loc[[3, 10, 20, 33, 47, 52, 60, 71, 75], "y"] = "N/D"
+    return df
+
+
+def test_text_among_numbers_is_skipped_by_choice(client: TestClient):
+    headers, project = _project(client)
+    df = _mostly_numbers()
+    spec = _spec(client, headers, project, [{"id": "lr"}], task="regression").json()["id"]
+    url = f"/api/v1/pipeline-specs/{spec}"
+    r = client.post(f"{url}/preflight", json={"data_inline": _rows(df)}, headers=headers)
+    first = r.json()["issues"][0]
+    assert first["code"] == "data_target_mostly_numbers" and first["severity"] == "block"
+    assert first["params"]["rows"] == 9 and "N/D" in first["params"]["examples"]
+    assert [f["action"] for f in first["fixes"]] == ["drop_text_targets", "pick_target"]
+    r = client.post(f"{url}/execute", json={"data_inline": _rows(df)}, headers=headers)
+    assert r.status_code == 422 and r.json()["code"] == "data_target_mostly_numbers"
+    chosen = _spec(
+        client,
+        headers,
+        project,
+        [{"id": "lr"}],
+        task="regression",
+        validation={"drop_text_target": True},
+    )
+    assert chosen.status_code == 201, chosen.text
+    run, _trials = _run(client, headers, chosen.json()["id"], df)
+    assert run["status"] == "succeeded"
+
+
+def test_text_among_numbers_in_a_series_is_skipped_by_choice(client: TestClient):
+    headers, project = _project(client)
+    ds = pd.date_range("2018-01-01", periods=48, freq="MS").strftime("%Y-%m-%d")
+    df = pd.DataFrame({"ds": ds, "y": [f"{10 + i}" for i in range(48)]})
+    df.loc[[5, 12, 20, 27, 33, 40], "y"] = "N/D"
+    block = {"fh": 3, "fold": 2}
+    plain = _spec(client, headers, project, [{"id": "naive"}], "time_series", forecast=block)
+    r = client.post(
+        f"/api/v1/pipeline-specs/{plain.json()['id']}/execute",
+        json={"data_inline": _rows(df)},
+        headers=headers,
+    )
+    assert r.status_code == 422 and r.json()["code"] == "ts_target_mostly_numbers"
+    chosen = _spec(
+        client,
+        headers,
+        project,
+        [{"id": "naive"}],
+        "time_series",
+        forecast={**block, "drop_text_target": True},
+    ).json()["id"]
+    run, trials = _run(client, headers, chosen, df)
+    assert run["status"] == "succeeded"
+
+
+def test_drop_text_target_must_be_a_boolean(client: TestClient):
+    headers, project = _project(client)
+    bad = _spec(
+        client, headers, project, [{"id": "lr"}], task="regression",
+        validation={"drop_text_target": "yes"},
+    )
+    assert bad.status_code == 422
+    assert bad.json()["code"] == "validation_drop_text_target_must_be_boolean"

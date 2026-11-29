@@ -647,17 +647,10 @@ def create_pipeline_spec(
         steps=list(payload.steps),
         columns=_dataset_column_names(db, payload.dataset_id, project.workspace_id),
     )
-    _check_dataset_step_kinds(
-        db,
-        payload.dataset_id,
-        project.workspace_id,
-        list(payload.steps),
-        task=payload.task,
-        target=payload.target_column,
-    )
     if task == TaskType.TIME_SERIES:
         # Forecasting steps act on the target series alone or on exogenous
-        # columns only (see ``pycaret.steps.time_series``).
+        # columns only (see ``pycaret.steps.time_series``). Checked before the
+        # column kinds: its message about the date column is the clearer one.
         check_time_series_steps(
             list(payload.steps),
             payload.target_column,
@@ -669,6 +662,14 @@ def create_pipeline_spec(
                 payload.target_column,
             ),
         )
+    _check_dataset_step_kinds(
+        db,
+        payload.dataset_id,
+        project.workspace_id,
+        list(payload.steps),
+        task=payload.task,
+        target=payload.target_column,
+    )
 
     # A *live* pipeline with this name is a clean 409; a soft-deleted one must
     # not block reuse of its name (its backing experiment name is taken, which
@@ -826,15 +827,6 @@ def update_pipeline_spec(
         steps=list(payload.steps if payload.steps is not None else current.steps_json or []),
         columns=_dataset_column_names(db, current.dataset_id, proj.workspace_id),
     )
-    if payload.steps is not None:
-        _check_dataset_step_kinds(
-            db,
-            current.dataset_id,
-            proj.workspace_id,
-            list(payload.steps),
-            task=exp.task,
-            target=exp.target,
-        )
     if exp.task == TaskType.TIME_SERIES.value and (
         payload.steps is not None or selection_in is not None
     ):
@@ -848,6 +840,15 @@ def update_pipeline_spec(
                 proj.workspace_id,
                 exp.target,
             ),
+        )
+    if payload.steps is not None:
+        _check_dataset_step_kinds(
+            db,
+            current.dataset_id,
+            proj.workspace_id,
+            list(payload.steps),
+            task=exp.task,
+            target=exp.target,
         )
 
     latest = db.execute(
@@ -1223,6 +1224,9 @@ def execute_pipeline_spec(
     sklearn Pipeline at fit time.
     """
     spec, experiment, _proj = _live_spec(db, spec_id, user, "editor")
+    if not (payload.sklearn_dataset or payload.data_inline or payload.data_source_id):
+        # No data in the body: the pipeline's own dataset (400 only without one).
+        payload.data_source_id = _data_source_ids(db, [spec]).get(spec.dataset_id or "")
 
     model_selection = dict(spec.model_selection_json or {})
     validate_model_selection(experiment.task, model_selection)
@@ -1233,7 +1237,6 @@ def execute_pipeline_spec(
         steps=list(spec.steps_json or []),
         columns=_execute_columns(db, spec, experiment, payload, model_selection),
     )
-    _check_execute_step_kinds(db, spec, experiment, _proj, payload)
     # Forecast horizon / folds and the CV settings are experiment settings,
     # not trial params.
     setup_overrides = {
@@ -1241,6 +1244,7 @@ def execute_pipeline_spec(
         **validation_setup_params(experiment.task, model_selection),
     }
     if experiment.task == TaskType.TIME_SERIES.value:
+        # Before the column kinds: its message about the date column is the clearer one.
         check_time_series_steps(
             list(spec.steps_json or []),
             experiment.target,
@@ -1249,6 +1253,7 @@ def execute_pipeline_spec(
             ),
         )
         _check_time_series_data(db, spec, experiment, payload, setup_overrides)
+    _check_execute_step_kinds(db, spec, experiment, _proj, payload)
     df = _execute_frame(db, experiment, payload)
     if df is not None:
         # Anything that would fail (or mean nothing) on this data is said now,

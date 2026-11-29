@@ -116,6 +116,11 @@
     "body": "Forecast error compared with a simple \"same as last period\" guess. Below 1 means the model beats that guess; above 1 means it does worse.",
     "example": "Lower is better."
   },
+  "rmsse": {
+    "title": "RMSSE",
+    "body": "Like MASE but squares the errors, so one big miss counts more. Below 1 means the model beats a simple \"same as last period\" guess; above 1 means it does worse.",
+    "example": "Lower is better."
+  },
   "silhouette": {
     "title": "Silhouette",
     "body": "How well each point fits its own group compared with the nearest other group. Runs from -1 to 1; near 1 means tidy, well separated groups.",

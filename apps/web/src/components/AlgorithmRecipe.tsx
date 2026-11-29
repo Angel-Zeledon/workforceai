@@ -23,6 +23,8 @@ export interface AlgorithmRecipeProps {
   /** Algorithm name, for the accessible names. */
   name: string;
   traits: ModelTraits | undefined;
+  /** The base steps already scale every numeric column (decided on the screen). */
+  baseScales?: boolean;
   variants: RecipeVariant[];
   /** Recipes other entries of this same algorithm already use. */
   taken: string[];
@@ -37,6 +39,7 @@ export function AlgorithmRecipe({
   entry,
   name,
   traits,
+  baseScales,
   variants,
   taken,
   free,
@@ -60,7 +63,7 @@ export function AlgorithmRecipe({
         : t('algorithms.recipe.base');
   const detail =
     recipe.mode === 'auto'
-      ? ` · ${t(`algorithms.recipe.autoDetail.${autoKind(traits)}`)}`
+      ? ` · ${t(`algorithms.recipe.autoDetail.${autoKind(traits, baseScales)}`)}`
       : '';
   const reason = traits && traits.reason ? traits.reason : 'not_assessed';
   const reasonKnown = ['distance_based', 'margin_based', 'gradient_based', 'regularised', 'tree_splits', 'scale_free', 'non_negative_input', 'not_assessed'].includes(reason);

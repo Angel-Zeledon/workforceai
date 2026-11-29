@@ -28,6 +28,7 @@ import type {
   PipelineFeatureUnionNode,
   PipelineLeafNode,
 } from '@/api/types';
+import { plainStepName } from './pipelineNames';
 
 // ─── Category inference ──────────────────────────────────────────────
 
@@ -246,13 +247,6 @@ function ChevronIcon({ open }: { open: boolean }) {
 
 // ─── Helpers ─────────────────────────────────────────────────────────
 
-function shortModule(mod: string): string {
-  if (!mod) return '';
-  const parts = mod.split('.');
-  if (parts.length <= 2) return mod;
-  return `${parts[0]}.${parts[1]}`;
-}
-
 function formatParam(v: unknown): string {
   if (v == null) return 'None';
   if (typeof v === 'string') return v || "''";
@@ -328,7 +322,7 @@ function PipelineFlow({
   );
   if (!showWrapper) return content;
   return (
-    <CompositeFrame label={t('diagram.pipeline')} name={node.name}>
+    <CompositeFrame label={t('diagram.plain.Pipeline')}>
       {content}
     </CompositeFrame>
   );
@@ -513,8 +507,7 @@ function ColumnTransformerSplit({
   const count = node.branches.length;
   return (
     <CompositeFrame
-      label="ColumnTransformer"
-      name={node.name}
+      label={t('diagram.plain.ColumnTransformer')}
       sublabel={t('diagram.branches', { count })}
     >
       <ForkBus count={count} />
@@ -526,7 +519,7 @@ function ColumnTransformerSplit({
       >
         {node.branches.map((b, idx) => (
           <div key={`${idx}-${b.name}`} className="space-y-2">
-            <BranchHeader name={b.name} columns={b.columns} />
+            <BranchHeader columns={b.columns} />
             <NodeRenderer node={b.transformer} depth={depth + 1} />
           </div>
         ))}
@@ -537,10 +530,8 @@ function ColumnTransformerSplit({
 }
 
 function BranchHeader({
-  name,
   columns,
 }: {
-  name: string;
   columns: (string | number | boolean)[];
 }) {
   const { t } = useTranslation('studio');
@@ -549,10 +540,7 @@ function BranchHeader({
   const hidden = columns.length - visible.length;
   return (
     <div className="rounded-md bg-ink-50 dark:bg-ink-950/40 px-3 py-2 border border-ink-200 dark:border-ink-800">
-      <div className="text-[11px] uppercase tracking-wide text-ink-500 dark:text-ink-400 font-medium">
-        {name}
-      </div>
-      <div className="mt-1 flex flex-wrap gap-1">
+      <div className="flex flex-wrap gap-1">
         {visible.map((c, i) => (
           <span
             key={`${i}-${String(c)}`}
@@ -597,8 +585,7 @@ function FeatureUnionSplit({
   const count = node.branches.length;
   return (
     <CompositeFrame
-      label="FeatureUnion"
-      name={node.name}
+      label={t('diagram.plain.FeatureUnion')}
       sublabel={t('diagram.branches', { count })}
     >
       <ForkBus count={count} />
@@ -610,9 +597,6 @@ function FeatureUnionSplit({
       >
         {node.branches.map((b, idx) => (
           <div key={`${idx}-${b.name}`} className="space-y-2">
-            <div className="rounded-md bg-ink-50 dark:bg-ink-950/40 px-3 py-2 border border-ink-200 dark:border-ink-800 text-[11px] uppercase tracking-wide text-ink-500 dark:text-ink-400 font-medium">
-              {b.name}
-            </div>
             <NodeRenderer node={b.transformer} depth={depth + 1} />
           </div>
         ))}
@@ -658,21 +642,13 @@ function LeafCard({
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline gap-2 flex-wrap">
-            <span className="font-mono text-[11px] text-ink-500 dark:text-ink-400 uppercase tracking-wide">
-              {node.name}
-            </span>
             <span className="text-sm font-semibold text-ink-900 dark:text-ink-50 truncate">
-              {node.class}
+              {plainStepName(node, t as unknown as (k: string) => string)}
             </span>
             <span className={`text-[10px] uppercase tracking-wide font-medium px-1.5 py-0.5 rounded ${style.chip}`}>
               {t(style.label)}
             </span>
           </div>
-          {node.module && (
-            <div className="text-[11px] text-ink-500 dark:text-ink-400 font-mono truncate">
-              {shortModule(node.module)}
-            </div>
-          )}
         </div>
         {!isPassthrough && paramEntries.length > 0 && (
           <div className="text-xs text-ink-500 dark:text-ink-400 flex-shrink-0 flex items-center gap-2">
@@ -685,6 +661,9 @@ function LeafCard({
       </button>
       {open && paramEntries.length > 0 && (
         <div className="border-t border-ink-200 dark:border-ink-800 px-3 py-2.5 bg-ink-50/50 dark:bg-ink-950/30">
+          <p className="mb-2 text-xs text-ink-500 dark:text-ink-400">
+            <span>{t('diagram.technicalName')}</span> <span className="font-mono">{node.class}</span>
+          </p>
           <table className="w-full text-xs">
             <tbody>
               {paramEntries.map(([k, v]) => (
@@ -712,12 +691,10 @@ function LeafCard({
 
 function CompositeFrame({
   label,
-  name,
   sublabel,
   children,
 }: {
   label: string;
-  name: string;
   sublabel?: string;
   children: ReactNode;
 }) {
@@ -727,9 +704,6 @@ function CompositeFrame({
         <div className="flex items-baseline gap-2 flex-wrap">
           <span className="text-[10px] uppercase tracking-wider font-semibold text-ink-500 dark:text-ink-400">
             {label}
-          </span>
-          <span className="font-mono text-xs text-ink-700 dark:text-ink-300">
-            {name}
           </span>
         </div>
         {sublabel && (

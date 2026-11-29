@@ -151,8 +151,13 @@ export function PageHeader({
             {shown.map((a) => (
               <ActionButton key={a.label} action={a} variant="secondary" />
             ))}
-            {primary ? <ActionButton action={primary} variant="primary" /> : null}
-            {menu.length ? <OverflowMenu items={menu} /> : null}
+            {/* Together: the "..." menu never wraps to a row of its own. */}
+            {primary || menu.length ? (
+              <span className="inline-flex items-center gap-2">
+                {primary ? <ActionButton action={primary} variant="primary" /> : null}
+                {menu.length ? <OverflowMenu items={menu} /> : null}
+              </span>
+            ) : null}
           </div>
         ) : null}
       </div>

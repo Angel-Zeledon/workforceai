@@ -21,6 +21,7 @@ const METRIC_TERMS: Record<string, HelpId> = {
   mape: 'terms.mape',
   smape: 'terms.smape',
   mase: 'terms.mase',
+  rmsse: 'terms.rmsse',
   silhouette: 'terms.silhouette',
   calinski_harabasz: 'terms.calinski_harabasz',
   davies_bouldin: 'terms.davies_bouldin',

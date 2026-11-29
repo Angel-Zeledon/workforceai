@@ -7,7 +7,7 @@ export const DEFAULT_FOLD_STRATEGY: FoldStrategy = 'expanding';
 export const FH_RANGE = { min: 1, max: 500 } as const;
 export const FORECAST_FOLDS_RANGE = { min: 2, max: 10 } as const;
 
-type OptionalForecast = 'date_column' | 'duplicates' | 'bad_dates';
+type OptionalForecast = 'date_column' | 'duplicates' | 'bad_dates' | 'drop_text_target';
 export type ResolvedForecast = Required<Omit<ForecastSettings, OptionalForecast>> &
   Pick<ForecastSettings, OptionalForecast>;
 
@@ -20,6 +20,7 @@ export function resolveForecast(f: ForecastSettings | undefined): ResolvedForeca
     ...(f?.date_column ? { date_column: f.date_column } : {}),
     ...(f?.duplicates ? { duplicates: f.duplicates } : {}),
     ...(f?.bad_dates ? { bad_dates: f.bad_dates } : {}),
+    ...(f?.drop_text_target ? { drop_text_target: true } : {}),
   };
 }
 

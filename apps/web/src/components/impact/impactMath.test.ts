@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classificationImpact, errorImpact, netValue, wilson, type ThresholdCounts } from './impactMath';
+import { classificationImpact, errorImpact, mergeLabels, netValue, wilson, type ThresholdCounts } from './impactMath';
 
 // 100 holdout rows: 10 positives, 90 negatives.
 const counts: ThresholdCounts = {
@@ -82,5 +82,20 @@ describe('error impact', () => {
   });
   it('is null with no rows', () => {
     expect(errorImpact({ ...model, n: 0 }, base, { cases: 1, overCost: 1, underCost: 1 })).toBeNull();
+  });
+});
+
+describe('mergeLabels', () => {
+  it('joins labels of lines that coincide and keeps distant ones apart', () => {
+    expect(
+      mergeLabels([
+        { y: 200, label: 'Do nothing' },
+        { y: 20, label: 'Act on everyone' },
+        { y: 201, label: 'Baseline model' },
+      ]),
+    ).toEqual([
+      { y: 20, label: 'Act on everyone' },
+      { y: 200, label: 'Do nothing · Baseline model' },
+    ]);
   });
 });

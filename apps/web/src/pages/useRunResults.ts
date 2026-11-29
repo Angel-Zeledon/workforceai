@@ -106,7 +106,8 @@ export function useRunResults(runId: string) {
   const modelList = models.data;
   const { t: tr } = useTranslation('runs');
   const nameOf = useMemo(
-    () => (t: ResultTrial) => {
+    // `plain`: the caller shows the recipe as a chip, so the name leaves it out.
+    () => (t: ResultTrial, plain = false) => {
       if (t.is_baseline) return tr('leaderboard.baselineName');
       // Blend / stack names are composed in the interface language (the stored one is English).
       const composed = ensembleTrialName(
@@ -124,6 +125,7 @@ export function useRunResults(runId: string) {
             : t.recipe.mode === 'auto'
               ? tr('recipes.auto')
               : (t.recipe.name ?? t.name.split('@')[1]);
+        if (plain) return catalogue ?? t.name.split('@')[0]!;
         return `${catalogue ?? t.name.split('@')[0]} (${recipe})`;
       }
       // The API falls back to the raw estimator id when a trial has no name.
@@ -147,6 +149,9 @@ export function useRunResults(runId: string) {
   );
   const primary = ranking.metric;
   const byServerRank = ranking.source === 'server-rank';
+
+  // No metric ranks these models (anomaly detection): none is "the best".
+  const unranked = byServerRank ? !ranking.engineMetric : !primary;
 
   const contenders = useMemo(() => items.filter((t) => !t.is_baseline), [items]);
   const best = byServerRank
@@ -183,6 +188,7 @@ export function useRunResults(runId: string) {
     primary,
     engineMetric: ranking.engineMetric ?? null,
     byServerRank,
+    unranked,
     best,
     ranked,
     trainAgainPath,

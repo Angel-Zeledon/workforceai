@@ -1401,6 +1401,9 @@ export function PipelineStudio() {
                   disabled={busy}
                   trainError={trainErr}
                   datasetRows={profile.data?.shape.rows ?? null}
+                  datasetColumns={profileColumns}
+                  steps={baseSteps}
+                  target={target}
                   dateColumns={profileColumns.map((c) => c.name).filter((n) => n !== target)}
                   dateCandidates={likelyDateColumns(profileColumns, target)}
                   groupColumns={groupColumnCandidates(

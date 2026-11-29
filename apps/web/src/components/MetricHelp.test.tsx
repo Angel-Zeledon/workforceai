@@ -15,7 +15,7 @@ describe('MetricHelp', () => {
 
   it('every mapped definition exists', () => {
     const help = en.help as Record<string, Record<string, unknown>>;
-    for (const name of ['Accuracy', 'AUC', 'Recall', 'Prec.', 'F1', 'Kappa', 'MCC', 'MAE', 'MSE', 'RMSE', 'R2', 'RMSLE', 'MAPE', 'Silhouette', 'Davies-Bouldin']) {
+    for (const name of ['Accuracy', 'AUC', 'Recall', 'Prec.', 'F1', 'Kappa', 'MCC', 'MAE', 'MSE', 'RMSE', 'R2', 'RMSLE', 'MAPE', 'Silhouette', 'Davies-Bouldin', 'MASE', 'RMSSE']) {
       const [area, key] = metricHelpId(name)!.split('.') as [string, string];
       expect(help[area]?.[key], name).toBeTruthy();
     }

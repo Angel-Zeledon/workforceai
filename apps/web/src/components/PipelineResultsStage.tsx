@@ -72,7 +72,7 @@ function RunResultsBody({
   const nav = useNavigate();
   const [params] = useSearchParams();
   const data = useRunResults(runId);
-  const { items, best, task, run } = data;
+  const { items, best, task, run, unranked } = data;
   const tabs: TabItem<ResultsTab>[] = [
     { value: 'leaderboard', label: tr('runPage.tabs.leaderboard'), badge: items.length || undefined },
     { value: 'compare', label: tr('runPage.tabs.compare') },
@@ -123,7 +123,7 @@ function RunResultsBody({
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {best && (
           <Button icon={Rocket} onClick={() => onDeploy(best.id)}>
-            {t('resultsStage.deployBest')}
+            {unranked ? t('resultsStage.deployOne') : t('resultsStage.deployBest')}
           </Button>
         )}
         {run.data?.status === 'succeeded' && (

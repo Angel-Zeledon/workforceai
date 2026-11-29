@@ -464,6 +464,7 @@
       "charts": "Gráficos"
     },
     "deployBest": "Desplegar el mejor modelo",
+    "deployOne": "Desplegar un modelo",
     "deployDescription": "Descarga el modelo, obtén un kit de despliegue, despliégalo en este servidor o registra un despliegue externo.",
     "openInPipeline": "Abrir en el pipeline",
     "trainAgain": "Entrenar de nuevo",
@@ -633,8 +634,6 @@
     "trialsError": "No se pudieron cargar los modelos entrenados.",
     "bestModel": "Mejor modelo",
     "more": "Más",
-    "moreCount_one": "+{{count}} más",
-    "moreCount_other": "+{{count}} más",
     "trainingTime": "Tiempo de entrenamiento",
     "modelSize": "Tamaño del modelo",
     "viewDetails": "Ver detalles",
@@ -650,6 +649,7 @@
     "trainedFailed_other": "{{count}} entrenados, {{failed}} con error",
     "rankedBy": "ordenados por {{metric}}",
     "rankedByEngine": "ordenados por el motor",
+    "unrankedNote": "Estos modelos no tienen una puntuación para ordenarlos, así que ninguno es mejor que otro.",
     "model": "Modelo",
     "size": "Tamaño",
     "noModels": "No se entrenó ningún modelo en esta ejecución.",
@@ -1044,11 +1044,13 @@
       "step_nocols": "{{type}}",
       "auto_prepare": "Preparación automática de fechas, categorías y columnas de texto",
       "auto_scale": "Automática: se estandarizó {{columns}}",
+      "auto_scale_none": "Automática: nada que estandarizar, los pasos base ya escalan las columnas numéricas",
       "auto_non_negative": "Automática: se desplazó {{columns}} a cero o más",
       "other": "{{kind}}",
       "notesTitle": "Por qué lo hizo Automática",
       "notes": {
         "recipe_scaling_added": "Se añadió la estandarización porque este algoritmo es sensible a la escala.",
+        "recipe_scaling_already": "No se añadió nada: los pasos base ya escalan todas las columnas numéricas.",
         "recipe_scaling_dropped": "Se quitaron los pasos de escalado porque este algoritmo no los necesita.",
         "recipe_non_negative_added": "Se desplazaron las columnas hacia arriba porque este algoritmo solo acepta valores de cero o más.",
         "recipe_base_used": "Se usaron los pasos de la base tal cual."
@@ -1059,7 +1061,7 @@
     "button": "Informe para mi jefe",
     "buttonShort": "Informe",
     "generating": "Preparando el informe...",
-    "aria": "Descargar el informe en lenguaje sencillo de {{model}}",
+    "aria": "Informe para mi jefe: {{model}}",
     "language": "Idioma del informe",
     "langEs": "Español",
     "langEn": "English",
@@ -1189,5 +1191,10 @@
     "retryAria": "Reintentar: gráfico de {{model}}",
     "rowToggle": "Gráficos de {{model}}",
     "quickAria": "Gráfico de {{model}}"
+  },
+  "plotText": {
+    "anomalyScore": "Puntaje de anomalía",
+    "count": "Cantidad",
+    "threshold": "umbral = {{value}}"
   }
 }
