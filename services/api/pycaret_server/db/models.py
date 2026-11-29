@@ -38,6 +38,7 @@ from datetime import UTC, datetime
 from sqlalchemy import (
     JSON,
     BigInteger,
+    LargeBinary,
     Boolean,
     DateTime,
     Float,
@@ -2236,3 +2237,48 @@ class AcademyCertificate(UUIDMixin, TimestampMixin, Base):
     issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     attempt_id: Mapped[str | None] = mapped_column(String(36))
+
+
+class RunShare(UUIDMixin, TimestampMixin, Base):
+    """A public read-only link to a frozen snapshot of one run's results.
+
+    Only the SHA-256 of the token is stored (the token is shown once, at
+    creation). ``payload`` is the allowlisted snapshot; the public page reads
+    nothing else, so it never touches the dataset or a model.
+    """
+
+    __tablename__ = "run_shares"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    show_column_names: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    show_dataset_name: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    include_all_models: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False)
+
+    images: Mapped[list[RunShareImage]] = relationship(
+        back_populates="share", cascade="all, delete-orphan", order_by="RunShareImage.position"
+    )
+
+
+class RunShareImage(UUIDMixin, Base):
+    """One rendered chart (PNG) frozen with a share."""
+
+    __tablename__ = "run_share_images"
+
+    share_id: Mapped[str] = mapped_column(
+        ForeignKey("run_shares.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    png: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+    share: Mapped[RunShare] = relationship(back_populates="images")
