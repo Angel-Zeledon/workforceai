@@ -130,11 +130,23 @@ Una respuesta correcta se ve así. Los valores son un ejemplo.
     {"index": 0, "prediction": "yes", "probabilities": {"no": 0.31, "yes": 0.69}}
   ],
   "latency_ms": 12.4,
-  "request_id": "7c1d..."
+  "request_id": "7c1d...",
+  "model": {
+    "name": "churn-lr-auto",
+    "version": 2,
+    "algorithm": {"id": "lr", "name": "Logistic Regression"},
+    "recipe": {"mode": "auto", "variant_id": null, "name": "Auto"},
+    "trial_id": "5d2e...",
+    "run_id": "a91c..."
+  }
 }
 ```
 
 `probabilities` aparece solo en los modelos que pueden puntuar clases.
+
+`model` indica qué modelo ha respondido: el algoritmo (`id` y `name` para mostrar), la `recipe` (receta) que preparó los datos (`base`, `auto` o `custom` con su nombre), el `trial_id` y el `run_id` de origen, y su `version` en el registro. Solo contiene ids y nombres. Dos despliegues del mismo algoritmo con recetas distintas devuelven cada uno su propio bloque. `GET /deployments/{deployment_id}/endpoint` y el propio despliegue incluyen el mismo objeto `model`. Los clientes antiguos pueden ignorarlo: es un añadido.
+
+Al desplegar, el nombre de endpoint sugerido ya indica qué sirve, por ejemplo `churn-lr`, `churn-lr-auto` o `churn-lr-robust` (proyecto, algoritmo y, si no es la base, la receta). Puedes editarlo; si ya está en uso, se propone el siguiente libre (`-2`, `-3`).
 
 Errores comunes:
 

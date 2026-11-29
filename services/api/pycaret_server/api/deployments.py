@@ -67,6 +67,7 @@ from pycaret_server.db import (
     get_db,
 )
 from pycaret_server.errors import ApiError, from_exception
+from pycaret_server.model_identity import deployment_model_block, model_block, suggest_slug
 from pycaret_server.model_names import clean_model_name
 from pycaret_server.monitoring.predict_metrics import record_predict_metrics
 from pycaret_server.ratelimit import client_ip, enforce_limit
@@ -88,6 +89,28 @@ def _log_sample(db: Session, workspace_id: str, rows: list) -> list | None:
 router = APIRouter(tags=["deployments"])
 
 
+class ModelAlgorithm(BaseModel):
+    id: str = Field(description="Algorithm id, e.g. `lr`.")
+    name: str = Field(description="Display name, e.g. `Logistic Regression`.")
+
+
+class ModelRecipe(BaseModel):
+    mode: str = Field(description="`base`, `auto` or `custom`: how the data was prepared.")
+    variant_id: str | None = Field(default=None, description="Id of a custom recipe variant.")
+    name: str = Field(description="Recipe display name, e.g. `Base`, `Auto`, `Robust`.")
+
+
+class ModelInfo(BaseModel):
+    """Which model answered: ids and display names only, nothing about the data."""
+
+    name: str | None = Field(default=None, description="Name of the promoted model.")
+    version: int | None = Field(default=None, description="Version of that model.")
+    algorithm: ModelAlgorithm | None = None
+    recipe: ModelRecipe
+    trial_id: str | None = None
+    run_id: str | None = None
+
+
 class PredictResponse(BaseModel):
     """Body of a successful prediction call."""
 
@@ -105,6 +128,10 @@ class PredictResponse(BaseModel):
         default_factory=list,
         description="Input columns the model was not trained on. They are dropped, not "
         "an error, and listed here so a typo in a column name is visible.",
+    )
+    model: ModelInfo | None = Field(
+        default=None,
+        description="The model behind this route: algorithm, recipe, trial, run and version.",
     )
 
 
@@ -200,8 +227,11 @@ def _serialise_pipeline(p: Pipeline, db: Session | None = None) -> dict:
     }
 
 
-def _serialise_deployment(d: Deployment, latencies: tuple[float | None, float | None]) -> dict:
+def _serialise_deployment(
+    d: Deployment, latencies: tuple[float | None, float | None], db: Session | None = None
+) -> dict:
     return {
+        "model": deployment_model_block(db, d) if db is not None else None,
         "id": d.id,
         "workspace_id": d.workspace_id,
         "pipeline_id": d.pipeline_id,
@@ -547,7 +577,7 @@ def create_deployment(
     db.commit()
     db.refresh(d)
     _emit_deployment_event("deployment.created", d, user)
-    return _serialise_deployment(d, get_registry().latency_percentiles(slug))
+    return _serialise_deployment(d, get_registry().latency_percentiles(slug), db)
 
 
 @router.post(
@@ -640,7 +670,47 @@ def create_deployment_from_version(
     except Exception:  # noqa: BLE001
         pass
     _emit_deployment_event("deployment.created", d, user)
-    return _serialise_deployment(d, get_registry().latency_percentiles(slug))
+    return _serialise_deployment(d, get_registry().latency_percentiles(slug), db)
+
+
+@router.get("/pipelines/{pipeline_id}/deploy-suggestion")
+def pipeline_deploy_suggestion(
+    pipeline_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """A free endpoint slug naming the model (name, algorithm, recipe) and what it serves."""
+    p = db.get(Pipeline, pipeline_id)
+    if p is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "pipeline_not_found", "pipeline not found")
+    _require_access(user, db, p.workspace_id)
+    block = model_block(db, pipeline=p)
+    return {"endpoint_slug": suggest_slug(db, p, block), "model": block}
+
+
+@router.get("/registered-models/{model_id}/versions/{version_id}/deploy-suggestion")
+def version_deploy_suggestion(
+    model_id: str,
+    version_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Same as the pipeline suggestion, for a registry version."""
+    m = db.get(RegisteredModel, model_id)
+    if m is None:
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "registered_model_not_found", "registered model not found"
+        )
+    _require_access(user, db, m.workspace_id)
+    v = db.get(RegisteredModelVersion, version_id)
+    if v is None or v.registered_model_id != model_id:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "version_not_found", "version not found")
+    trial = db.get(Trial, v.trial_id) if v.trial_id else None
+    pipe = db.get(Pipeline, trial.fitted_pipeline_id) if trial and trial.fitted_pipeline_id else None
+    if pipe is None:
+        pipe = Pipeline(name=m.name, model_id=trial.model_id if trial else None, version=v.version)
+    block = model_block(db, pipeline=pipe, trial=trial, run_id=v.run_id, version=v.version)
+    return {"endpoint_slug": suggest_slug(db, pipe, block), "model": block}
 
 
 def _get_internal_deployment(db: Session, deployment_id: str) -> Deployment:
@@ -668,7 +738,7 @@ def list_deployments(
         .order_by(Deployment.created_at.desc())
     ).all()
     reg = get_registry()
-    return [_serialise_deployment(d, reg.latency_percentiles(d.endpoint_slug)) for d in rows]
+    return [_serialise_deployment(d, reg.latency_percentiles(d.endpoint_slug), db) for d in rows]
 
 
 @router.get("/deployments/{deployment_id}")
@@ -679,7 +749,7 @@ def get_deployment(
 ) -> dict:
     d = _get_internal_deployment(db, deployment_id)
     _require_access(user, db, d.workspace_id)
-    return _serialise_deployment(d, get_registry().latency_percentiles(d.endpoint_slug))
+    return _serialise_deployment(d, get_registry().latency_percentiles(d.endpoint_slug), db)
 
 
 _DTYPE_EXAMPLES: tuple[tuple[str, Any], ...] = (
@@ -744,6 +814,7 @@ def deployment_endpoint(
     return {
         "deployment_id": d.id,
         "endpoint_slug": d.endpoint_slug,
+        "model": deployment_model_block(db, d),
         "status": d.status,
         "url": f"{base}/api/v1/deployments/{d.endpoint_slug}/predict",
         "method": "POST",
@@ -921,6 +992,13 @@ def _authorise_prediction(request: Request, db: Session, user: User | None, d: D
     return True
 
 
+def _without_internal_ids(block: dict | None) -> dict | None:
+    """The ``model`` block minus ``trial_id`` / ``run_id`` (for non-members)."""
+    if block is None:
+        return None
+    return {k: v for k, v in block.items() if k not in ("trial_id", "run_id")}
+
+
 def _ignored_columns(slug: str, path: str, rows: list[dict]) -> list[str]:
     """Row keys the model was not trained on (dropped before scoring).
 
@@ -1055,6 +1133,8 @@ def _execute_prediction(
             "latency_ms": latency,
             "request_id": request_id,
             "ignored_columns": ignored,
+            # Strangers on a public route learn what answered, not internal ids.
+            "model": _without_internal_ids(deployment_model_block(db, d)),
         }
 
     d.inference_count += len(rows)
@@ -1095,6 +1175,7 @@ def _execute_prediction(
         "latency_ms": latency,
         "request_id": request_id,
         "ignored_columns": ignored,
+        "model": deployment_model_block(db, d),
     }
 
 

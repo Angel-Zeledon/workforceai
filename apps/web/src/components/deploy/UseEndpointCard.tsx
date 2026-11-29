@@ -8,6 +8,7 @@ import { errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { CopyField } from '@/components/deploy/CopyField';
+import { modelSummary } from '@/components/deploy/modelIdentity';
 import { buildSnippets, needsKey, type SnippetLang } from '@/components/deploy/endpoint.helpers';
 
 const LANGS: SnippetLang[] = ['curl', 'python', 'javascript'];
@@ -70,6 +71,11 @@ export function UseEndpointCard({
   return (
     <Card header={header}>
       <div className="space-y-4">
+        {d.model && (
+          <p className="text-[13px] text-ink-700 dark:text-ink-200" data-testid="endpoint-model">
+            {t('model.serves', { summary: modelSummary(t, d.model) })}
+          </p>
+        )}
         <div className="grid gap-3 sm:grid-cols-[6rem_minmax(0,1fr)]">
           <div>
             <span className="mb-1 block text-[12px] font-medium text-ink-600 dark:text-ink-300">

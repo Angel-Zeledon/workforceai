@@ -405,5 +405,13 @@
     "docs": "API docs",
     "openapi": "OpenAPI schema",
     "sendOriginal": "Send the original columns: we apply the same transformations for you."
+  },
+  "model": {
+    "recipeBase": "Base",
+    "recipeAuto": "Auto",
+    "recipeOf": "{{recipe}} recipe",
+    "serves": "Serves: {{summary}}",
+    "trialLink": "Trial",
+    "suggested": "Suggested from the model: {{summary}}"
   }
 }

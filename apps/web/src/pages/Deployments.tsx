@@ -19,10 +19,12 @@ import { Tabs } from '@/components/ui/Tabs';
 import { DriftBody } from '@/components/monitoring/DriftBody';
 import { MonitoringBody } from '@/components/monitoring/MonitoringBody';
 import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
+import type { ModelIdentity } from '@/api/types';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { ChevronRight, Rocket, Search } from 'lucide-react';
 import { authLabel, formatLatency, statusLabel, statusTone } from '@/components/deploy/deploymentStatus';
 import { StatusChip } from '@/components/deploy/StatusChip';
+import { modelSummary } from '@/components/deploy/modelIdentity';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
@@ -68,8 +70,9 @@ export function Deployments() {
   const modelLabel = useMemo(() => {
     const m = new Map<string, string>();
     for (const p of pipelines.data ?? []) m.set(p.id, `${p.name} v${p.version}`);
-    return (pipelineId: string | null) => (pipelineId ? (m.get(pipelineId) ?? null) : null);
-  }, [pipelines.data]);
+    return (pipelineId: string | null, model?: ModelIdentity | null) =>
+      model ? modelSummary(t, model) : pipelineId ? (m.get(pipelineId) ?? null) : null;
+  }, [pipelines.data, t]);
   const needle = search.trim().toLowerCase();
   const rows = useMemo(
     () =>
@@ -77,7 +80,7 @@ export function Deployments() {
         (d) =>
           !needle ||
           d.endpoint_slug.toLowerCase().includes(needle) ||
-          (modelLabel(d.pipeline_id) ?? '').toLowerCase().includes(needle),
+          (modelLabel(d.pipeline_id, d.model) ?? '').toLowerCase().includes(needle),
       ),
     [deployments.data, needle, modelLabel],
   );
@@ -157,9 +160,9 @@ export function Deployments() {
                       </span>
                       <StatusChip tone={statusTone(d.status)} className="shrink-0">{statusLabel(t, d.status)}</StatusChip>
                     </div>
-                    {modelLabel(d.pipeline_id) && (
+                    {modelLabel(d.pipeline_id, d.model) && (
                       <p className="mt-0.5 truncate text-[12px] text-ink-600 dark:text-ink-300">
-                        {modelLabel(d.pipeline_id)}
+                        {modelLabel(d.pipeline_id, d.model)}
                       </p>
                     )}
                     <p className="mt-0.5 text-[12px] text-ink-500">
@@ -217,7 +220,7 @@ export function Deployments() {
                       </Link>
                     </td>
                     <td className="max-w-[14rem] truncate px-3.5 py-2 text-[12.5px] text-ink-700 dark:text-ink-200">
-                      {modelLabel(d.pipeline_id) ?? '-'}
+                      {modelLabel(d.pipeline_id, d.model) ?? '-'}
                     </td>
                     <td className="px-3.5 py-2">
                       <StatusChip tone={statusTone(d.status)}>{statusLabel(t, d.status)}</StatusChip>

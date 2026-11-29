@@ -405,5 +405,13 @@
     "docs": "Documentación de la API",
     "openapi": "Esquema OpenAPI",
     "sendOriginal": "Envía las columnas originales: nosotros aplicamos las mismas transformaciones por ti."
+  },
+  "model": {
+    "recipeBase": "Base",
+    "recipeAuto": "Auto",
+    "recipeOf": "receta {{recipe}}",
+    "serves": "Sirve: {{summary}}",
+    "trialLink": "Prueba",
+    "suggested": "Sugerido según el modelo: {{summary}}"
   }
 }

@@ -495,3 +495,38 @@ def test_calls_identify_the_server_in_the_user_agent():
     route = respx.get(f"{API}/workspaces").mock(return_value=httpx.Response(200, json=[]))
     payload(call(build_server(CFG), "list_workspaces"))
     assert route.calls.last.request.headers["user-agent"].startswith("mlflow-es-mcp/")
+
+
+MODEL = {
+    "name": "churn-lr-auto",
+    "version": 1,
+    "algorithm": {"id": "lr", "name": "Logistic Regression"},
+    "recipe": {"mode": "auto", "variant_id": None, "name": "Auto"},
+    "trial_id": "t1",
+    "run_id": "r1",
+}
+
+
+@respx.mock
+def test_deploy_preview_proposes_a_slug_that_names_the_model():
+    respx.get(f"{API}/pipelines/pi").mock(
+        return_value=httpx.Response(
+            200, json={"id": "pi", "workspace_id": "w1", "name": "churn-lr-auto", "version": 1}
+        )
+    )
+    respx.get(f"{API}/workspaces/w1/deployments").mock(return_value=httpx.Response(200, json=[]))
+    respx.get(f"{API}/pipelines/pi/deploy-suggestion").mock(
+        return_value=httpx.Response(200, json={"endpoint_slug": "churn-lr-auto", "model": MODEL})
+    )
+    out = payload(call(build_server(CFG), "deploy_model", {"pipeline_id": "pi", "endpoint_slug": "x-v1"}))
+    assert out["would_deploy"]["suggested_slug"] == "churn-lr-auto"
+    assert out["would_deploy"]["serves"]["algorithm"]["id"] == "lr"
+
+
+@respx.mock
+def test_predict_returns_the_model_that_answered():
+    respx.post(f"{API}/deployments/m-v1/predict").mock(
+        return_value=httpx.Response(200, json={"predictions": [0], "latency_ms": 2, "model": MODEL})
+    )
+    out = payload(call(build_server(CFG), "predict", {"endpoint_slug": "m-v1", "rows": [{"a": 1}]}))
+    assert out["model"]["recipe"]["mode"] == "auto" and out["model"]["trial_id"] == "t1"

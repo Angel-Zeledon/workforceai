@@ -335,6 +335,14 @@ def build_server(
     )
     download_slots = threading.BoundedSemaphore(MAX_CONCURRENT_DOWNLOADS)
 
+    def _suggestion(c: Client, path: str) -> dict[str, Any]:
+        """The server's proposed name / slug; empty when it cannot be had (older server)."""
+        try:
+            body = c.request("GET", path)
+        except Exception:  # noqa: BLE001 - a hint, never a reason to fail the preview
+            return {}
+        return dict(body) if isinstance(body, dict) else {}
+
     @contextmanager
     def sdk(ctx: Context) -> Iterator[Client]:
         if mode == "http":
@@ -793,9 +801,12 @@ def build_server(
             if trial is None:
                 raise ToolError("the run has no succeeded trial to register")
             if not confirm:
+                suggested = _suggestion(c, f"/runs/{run_id}/trials/{trial.id}/promote-suggestion")
                 return {
                     "status": "preview",
                     "would_register": {"name": name, **_trial_row(trial)},
+                    # A name that says which algorithm and recipe it is, free of clashes.
+                    **({"suggested_name": suggested["name"]} if suggested.get("name") else {}),
                     "next": "call again with confirm=true to register",
                 }
             model = c.models.register(run_id, trial.id, name, description=description)
@@ -842,6 +853,7 @@ def build_server(
                 # and the slug is not already used in its workspace.
                 pipe = c.models.get_pipeline(pipeline_id)
                 taken = {d.endpoint_slug for d in c.deployments.list(pipe.workspace_id)}
+                suggested = _suggestion(c, f"/pipelines/{pipeline_id}/deploy-suggestion")
                 return {
                     "status": "preview",
                     "would_deploy": {
@@ -849,6 +861,8 @@ def build_server(
                         "model": {"name": pipe.name, "version": pipe.version},
                         "endpoint_slug": endpoint_slug,
                         "slug_available": endpoint_slug not in taken,
+                        "suggested_slug": suggested.get("endpoint_slug"),
+                        "serves": suggested.get("model"),
                         "auth_mode": auth_mode,
                     },
                     "note": "slugs are unique across the platform; one used in another "
@@ -902,6 +916,8 @@ def build_server(
                 "latency_ms": pred.latency_ms,
                 "request_id": pred.request_id,
                 "ignored_columns": pred.raw.get("ignored_columns") or [],
+                # Which model answered: algorithm, recipe, trial, run, version.
+                "model": pred.raw.get("model"),
             }
 
     @tool(title="List deployments", annotations=read_only)
