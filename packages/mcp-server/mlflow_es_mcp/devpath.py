@@ -202,8 +202,8 @@ def register(h: Helpers) -> None:
         if csv_text:
             try:
                 rows_hint = quick.check_csv_text(csv_text, target)
-            except ValueError as exc:
-                raise ToolError(str(exc)) from exc
+            except quick.InputProblem as exc:
+                raise ToolError(exc.text()) from exc
         if preview:
             return {
                 "status": "preview",
@@ -235,8 +235,12 @@ def register(h: Helpers) -> None:
             columns = h.column_names(ds.columns)
             if columns and target not in columns:
                 raise ToolError(
-                    f"target {target!r} is not a column of the dataset (dataset_id {ds.id}); "
-                    f"columns are {columns[:30]}"
+                    quick.InputProblem(
+                        f"target {target!r} is not a column of the dataset (dataset_id {ds.id}); "
+                        f"columns are {columns[:30]}",
+                        "target_column_not_found",
+                        "set target to one of the listed columns",
+                    ).text()
                 )
             rows = ds.rows or rows_hint or 0
             profile = c.datasets.profile(ds.id, target_column=target).raw

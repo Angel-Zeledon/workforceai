@@ -50,30 +50,50 @@ def model_selection(models: list[str]) -> dict[str, Any]:
 # --------------------------------------------------------------- CSV text
 
 
+class InputProblem(ValueError):
+    """A refused input, with a stable ``code`` and a one-line ``fix`` (like the API's errors)."""
+
+    def __init__(self, message: str, code: str, fix: str) -> None:
+        super().__init__(message)
+        self.code, self.fix = code, fix
+
+    def text(self) -> str:
+        return f"{self} [code: {self.code}] Fix: {self.fix}."
+
+
 def check_csv_text(text: str, target: str) -> int:
     """Row count of an inline CSV; raises ``ValueError`` (one-line fix) when it cannot train."""
     stripped = text.lstrip("﻿")
     if not stripped.strip():
-        raise ValueError("csv_text is empty; send the CSV with a header row")
+        raise InputProblem("csv_text is empty", "csv_empty", "send the CSV with a header row")
     try:
         header = next(csv.reader(io.StringIO(stripped)))
     except (csv.Error, StopIteration) as exc:
-        raise ValueError("csv_text is not readable CSV; send a header row then data rows") from exc
+        raise InputProblem(
+            "csv_text is not readable CSV", "csv_unreadable", "send a header row then data rows"
+        ) from exc
     names = [h.strip() for h in header]
     if target not in names:
-        raise ValueError(
+        raise InputProblem(
             f"target {target!r} is not a column of the CSV; columns are {names[:30]}"
-            + (" ..." if len(names) > 30 else "")
+            + (" ..." if len(names) > 30 else ""),
+            "target_column_not_found",
+            "set target to one of the listed columns",
         )
     # Lines after the header (a quoted newline counts once more: close enough for a cap).
     rows = stripped.strip().count("\n")
     if rows > MAX_QUICK_ROWS:
-        raise ValueError(
-            f"the CSV has about {rows} rows; quick_train takes at most {MAX_QUICK_ROWS} "
-            "(send a sample, or upload a larger file from the web app)"
+        raise InputProblem(
+            f"the CSV has about {rows} rows; quick_train takes at most {MAX_QUICK_ROWS}",
+            "csv_too_large",
+            "send a sample, or upload a larger file from the web app",
         )
     if rows < MIN_QUICK_ROWS:
-        raise ValueError(f"the CSV has {rows} data rows; at least {MIN_QUICK_ROWS} are needed")
+        raise InputProblem(
+            f"the CSV has {rows} data rows; at least {MIN_QUICK_ROWS} are needed",
+            "csv_too_small",
+            "send more rows",
+        )
     return rows
 
 
