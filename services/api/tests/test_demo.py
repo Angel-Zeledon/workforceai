@@ -393,6 +393,7 @@ _RESTRICTED_CALLS = [
     ("POST", "/workspaces/{ws}/connections", {"name": "pg", "kind": "postgres"}),
     ("POST", "/workspaces/{ws}/data-sources", {"name": "s3", "kind": "s3", "config": {}}),
     ("POST", "/workspaces/{ws}/data-sources/from-connection", {}),
+    ("POST", "/workspaces/{ws}/data-sources/from-url", {"url": "https://example.com/a.csv"}),
     ("POST", "/workspaces/{ws}/secrets", {"name": "k", "value": "v"}),
     ("POST", "/workspaces/{ws}/git-repositories", {}),
     ("PUT", "/workspaces/{ws}/llm/settings", {"provider": "anthropic"}),
@@ -726,3 +727,22 @@ def test_migration_is_the_single_head(tmp_path, monkeypatch) -> None:
     tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     con.close()
     assert "is_demo" not in cols and "demo_grants" not in tables
+
+
+def test_demo_can_use_the_gallery_and_synthetic_copies(client) -> None:
+    """Fetching a URL is blocked for a demo; built-in samples and copies are not."""
+    body = _start(client)
+    ws = body["demo"]["workspace_id"]
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/data-sources/from-gallery",
+        json={"sample_id": "two_moons"},
+        headers=_auth(body),
+    )
+    assert r.status_code == 201, r.text
+    r2 = client.post(
+        f"/api/v1/data-sources/{r.json()['id']}/synthetic",
+        json={"rows": 200},
+        headers=_auth(body),
+    )
+    assert r2.status_code == 201, r2.text
+    assert r2.json()["name"].endswith("(synthetic)")
