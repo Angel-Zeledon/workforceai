@@ -686,7 +686,9 @@
     "llm_price_in_use": "The price of {{model}} is used by a budgeted endpoint ({{endpoint}}). Remove its budget first.",
     "llm_plan_cap": "This value is above what your plan allows ({{field}}, maximum {{max}}).",
     "llm_endpoint_name_invalid": "Use lowercase letters, digits, dots, underscores or dashes (up to 63 characters).",
-    "llm_endpoint_name_taken": "An endpoint with that name already exists."
+    "llm_endpoint_name_taken": "An endpoint with that name already exists.",
+    "plot_kind_needs_two_classes": "The {{kind}} chart is only available when the target has two classes.",
+    "chart_renderer_busy_try_again": "The chart renderer is busy, try again in a moment."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

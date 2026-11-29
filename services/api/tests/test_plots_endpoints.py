@@ -24,6 +24,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from pycaret_server.errors import ApiError
+
 
 @pytest.fixture
 def client(tmp_path, monkeypatch) -> Generator[TestClient]:
@@ -242,3 +244,127 @@ def test_plot_cache_writes_use_a_unique_temp_file(tmp_path, monkeypatch):
     other = cache.with_name("other.json")
     plots._write_plot_cache(other, {"n": 3})
     assert [p.name for p in cache.parent.iterdir()] == [cache.name]
+
+
+# ---------------------------------------------------------------------------
+# Charts grid: every task's trial plots are cached, limited and queued.
+# ---------------------------------------------------------------------------
+
+
+def _fake_trial_plot(monkeypatch, task="classification", compute=None):
+    """Route ``/runs/r1/trials/t1/plots/<kind>`` to stubs; returns the render-call log."""
+    from types import SimpleNamespace
+
+    from pycaret_server.api import plots, runs
+
+    run = SimpleNamespace(id="r1", snapshot={}, experiment=None)
+    trial = SimpleNamespace(id="t1", stored_path="x.pkl", sha256="abc123")
+    monkeypatch.setattr(runs, "_trial_access", lambda *a, **k: (run, trial))
+    monkeypatch.setattr(plots, "_resolve_run_task", lambda r: task)
+    calls: list[str] = []
+
+    def _render(run, trial, task, kind, cap, db):
+        calls.append(kind)
+        if compute is not None:
+            compute(kind)
+        return {"kind": kind, "task": task, "figure": {"data": [], "layout": {}}}
+
+    monkeypatch.setattr(plots, "_render_trial_envelope", _render)
+    return calls
+
+
+def test_trial_plot_is_rendered_once_then_served_from_cache(client, monkeypatch):
+    headers, _ = _bootstrap_and_workspace(client)
+    calls = _fake_trial_plot(monkeypatch)
+    url = "/api/v1/runs/r1/trials/t1/plots/confusion_matrix"
+    first = client.get(url, headers=headers)
+    second = client.get(url, headers=headers)
+    assert first.status_code == 200 and second.status_code == 200, second.text
+    assert first.json() == second.json()
+    assert calls == ["confusion_matrix"]  # the second answer came from the cache
+    client.get("/api/v1/runs/r1/trials/t1/plots/roc_curve", headers=headers)
+    assert calls == ["confusion_matrix", "roc_curve"]  # keyed by kind
+
+
+def test_trial_plot_cache_hits_do_not_spend_the_rate_limit(client, monkeypatch):
+    from pycaret_server.config import get_settings
+
+    headers, _ = _bootstrap_and_workspace(client)
+    _fake_trial_plot(monkeypatch)
+    monkeypatch.setattr(get_settings(), "rate_limit_trial_plots", 2)
+    ok = "/api/v1/runs/r1/trials/t1/plots/"
+    for _ in range(5):  # one render, four cache hits: never limited
+        assert client.get(ok + "confusion_matrix", headers=headers).status_code == 200
+    assert client.get(ok + "roc_curve", headers=headers).status_code == 200
+    blocked = client.get(ok + "pr_curve", headers=headers)  # third render in the window
+    assert blocked.status_code == 429
+    assert blocked.headers.get("retry-after")
+    assert blocked.json()["code"] == "too_many_requests_try_again_later"
+
+
+def test_trial_plot_failure_is_a_coded_400_and_not_cached(client, monkeypatch):
+    from pycaret_server.api import plots
+
+    headers, _ = _bootstrap_and_workspace(client)
+    _fake_trial_plot(monkeypatch)
+
+    def _boom(run, trial, task, kind, cap, db):
+        raise ApiError(400, "plot_kind_needs_two_classes", "two classes only", kind=kind)
+
+    monkeypatch.setattr(plots, "_render_trial_envelope", _boom)
+    r = client.get("/api/v1/runs/r1/trials/t1/plots/lift_curve", headers=headers)
+    assert r.status_code == 400
+    assert r.json()["code"] == "plot_kind_needs_two_classes"
+    assert not list((plots.Path(plots.get_settings().artifact_dir) / "plot-cache").rglob("*.json"))
+
+
+def test_unexpected_engine_error_becomes_a_coded_400(monkeypatch):
+    import pytest
+
+    from pycaret_server.api import plots
+
+    def _explode(*a, **k):
+        raise ValueError("needs predict_proba")
+
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(plots, "_load_pipeline_artifact", lambda p: object())
+    monkeypatch.setattr(plots, "load_run_frame", lambda run, db: [1])
+    monkeypatch.setattr(plots, "_compute_run_plot", _explode)
+    run = SimpleNamespace(id="r", snapshot={"target": "y"})
+    trial = SimpleNamespace(stored_path="x")
+    with pytest.raises(ApiError) as e:
+        plots._render_trial_envelope(run, trial, "classification", "roc_curve", None, None)
+    assert e.value.status_code == 400
+    assert e.value.code == "could_not_compute_the_kind_plot_exc"
+    assert e.value.params["kind"] == "roc_curve"
+
+
+def test_render_slots_are_capped_and_a_long_wait_says_busy(monkeypatch):
+    import pytest
+
+    from pycaret_server.api import plots
+
+    from types import SimpleNamespace
+
+    s = SimpleNamespace(plot_render_concurrency=1, plot_render_wait_seconds=0.05)
+    monkeypatch.setattr(plots, "_render_gate", None)
+    with plots._render_slot(s):
+        with pytest.raises(ApiError) as e, plots._render_slot(s):
+            pass
+        assert e.value.status_code == 503
+        assert e.value.code == "chart_renderer_busy_try_again"
+    with plots._render_slot(s):  # released: the slot is free again
+        pass
+
+
+def test_multiclass_target_gets_a_clear_reason_for_binary_only_charts():
+    import pandas as pd
+    import pytest
+
+    from pycaret_server.api import plots
+
+    df = pd.DataFrame({"a": range(9), "y": [0, 1, 2] * 3})
+    with pytest.raises(ApiError) as e:
+        plots._compute_run_plot("classification", "lift_curve", object(), df, "y", {})
+    assert e.value.code == "plot_kind_needs_two_classes"

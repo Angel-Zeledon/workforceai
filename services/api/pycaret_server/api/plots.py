@@ -31,12 +31,13 @@ import contextlib
 import io
 import json
 import logging
+import threading
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -45,6 +46,7 @@ from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
 from pycaret_server.db import DataSource, Pipeline, Run, get_db
 from pycaret_server.errors import ApiError, from_exception
+from pycaret_server.ratelimit import enforce_limit
 
 _log = logging.getLogger(__name__)
 
@@ -281,6 +283,7 @@ def render_trial_plot(
     run_id: str,
     trial_id: str,
     kind: str,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, Any]:
@@ -311,15 +314,68 @@ def render_trial_plot(
             "trial_has_no_stored_pipeline_artifact_yet",
             "Trial has no stored pipeline artifact yet.",
         )
-    # Anomaly plots score every row: bounded by a row cap and cached per
-    # trial, since a trial's artifact never changes.
+    # A trial's artifact never changes, so every rendered figure is cached per
+    # (trial, kind): the Charts grid asks for the same chart of many models, and
+    # a second visit costs a file read. Anomaly plots score every row, so they
+    # are also bounded by a row cap (part of the key).
     cap = get_settings().anomaly_plot_max_rows if task == "anomaly" else None
-    cache = _trial_plot_cache_path(trial, kind, cap) if cap is not None else None
-    if cache is not None and cache.is_file():
+    cache = _trial_plot_cache_path(trial, kind, cap or 0)
+    if cache.is_file():
         try:
             return json.loads(cache.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             pass  # unreadable cache entry: recompute and overwrite it
+
+    # Only renders that miss the cache count against the limit and take a slot.
+    settings = get_settings()
+    enforce_limit(
+        request,
+        "trial-plot",
+        str(getattr(user, "id", "anon")),
+        settings.rate_limit_trial_plots,
+        settings.rate_limit_trial_plots_window_seconds,
+    )
+    with _render_slot(settings):
+        envelope = _render_trial_envelope(run, trial, task, kind, cap, db)
+    envelope = jsonable_encoder(envelope)
+    _write_plot_cache(cache, envelope)
+    return envelope
+
+
+_render_gate_lock = threading.Lock()
+_render_gate: tuple[int, threading.BoundedSemaphore] | None = None
+
+
+@contextlib.contextmanager
+def _render_slot(settings: Any) -> Any:
+    """At most ``plot_render_concurrency`` figures are computed at once.
+
+    Each render loads a model and its holdout frame; a grid asking for 30 of
+    them must queue, not exhaust memory. A request that waits longer than
+    ``plot_render_wait_seconds`` is told to retry.
+    """
+    global _render_gate
+    size = max(1, int(settings.plot_render_concurrency))
+    with _render_gate_lock:
+        if _render_gate is None or _render_gate[0] != size:
+            _render_gate = (size, threading.BoundedSemaphore(size))
+        gate = _render_gate[1]
+    if not gate.acquire(timeout=float(settings.plot_render_wait_seconds)):
+        raise ApiError(
+            503,
+            "chart_renderer_busy_try_again",
+            "The chart renderer is busy, try again in a moment.",
+            headers={"Retry-After": "5"},
+        )
+    try:
+        yield
+    finally:
+        gate.release()
+
+
+def _render_trial_envelope(
+    run: Any, trial: Any, task: str, kind: str, cap: int | None, db: Session
+) -> dict[str, Any]:
     pipeline = _load_pipeline_artifact(trial.stored_path)
 
     snap = run.snapshot or {}
@@ -347,8 +403,22 @@ def render_trial_plot(
     if cap is not None and rows_total > cap:
         df = df.sample(n=cap, random_state=_SAMPLE_SEED).sort_index()
 
-    figure = _compute_run_plot(task, kind, pipeline, df, target, snap)
-    envelope: dict[str, Any] = {
+    try:
+        figure = _compute_run_plot(task, kind, pipeline, df, target, snap)
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        # A chart one model cannot give must say so (the Charts grid shows the
+        # reason on that model's card), not answer with a bare 500.
+        _log.info("trial plot %s/%s failed: %s", task, kind, exc, exc_info=True)
+        raise ApiError(
+            400,
+            "could_not_compute_the_kind_plot_exc",
+            f"Could not compute the {kind} plot: {exc}",
+            kind=kind,
+            exc=str(exc)[:200],
+        ) from exc
+    return {
         "kind": kind,
         "task": task,
         "figure": figure.to_dict() if hasattr(figure, "to_dict") else figure,
@@ -356,10 +426,6 @@ def render_trial_plot(
         "rows_scored": len(df),
         "rows_total": rows_total,
     }
-    if cache is not None:
-        envelope = jsonable_encoder(envelope)
-        _write_plot_cache(cache, envelope)
-    return envelope
 
 
 def _write_plot_cache(cache: Path, envelope: dict[str, Any]) -> None:
@@ -502,6 +568,13 @@ def _compute_run_plot(
                 "Run snapshot is missing the target column.",
             )
         y = df[target]
+        if _PLOT_REGISTRY["classification"].get(kind, {}).get("binary_only") and y.nunique() > 2:
+            raise ApiError(
+                400,
+                "plot_kind_needs_two_classes",
+                f"The {kind} chart is only available when the target has two classes.",
+                kind=kind,
+            )
         X = df.drop(columns=[target])
         X_train, X_test, y_train, y_test = train_test_split(
             X, y, train_size=train_size, random_state=seed, stratify=y
