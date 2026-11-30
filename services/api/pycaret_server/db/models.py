@@ -1964,6 +1964,94 @@ class BatchPrediction(UUIDMixin, TimestampMixin, Base):
     )
 
 
+class PredictionSchedule(UUIDMixin, TimestampMixin, Base):
+    """A deployment's scheduled prediction: score a data source on a timetable.
+
+    Every run re-reads the data source, predicts, filters / sorts the result
+    and delivers it (mail to workspace members, a private CSV link, a signed
+    webhook). ``created_by`` is the identity the runs act as: a run stops
+    (and the schedule pauses) when that person leaves the workspace.
+
+    ``timetable`` is ``{"frequency": "daily"|"weekly"|"monthly"|"cron", "hour": 0-23,
+    "minute": 0-59, "weekday": 0-6 (Monday = 0), "day": 1-28, "cron": "..."}``
+    in ``timezone``. ``output`` is ``{"filters": [{"column", "op", "value"}],
+    "sort": {"column", "descending"}, "top_n", "columns": [...]}`` and
+    ``delivery`` is ``{"email": {"enabled", "user_ids"}, "link": {"enabled"},
+    "webhook": {"enabled"}}``. The private link's token is shown once; only
+    its SHA-256 is stored (``link_token_hash``).
+    """
+
+    __tablename__ = "prediction_schedules"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    data_source_id: Mapped[str | None] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="SET NULL"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    timetable: Mapped[dict] = mapped_column(JSON, nullable=False)
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="UTC")
+    output: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    delivery: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    link_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    link_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    link_rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_status: Mapped[str | None] = mapped_column(String(16))
+    #: Set when the failure mail went out; cleared by the next success, so a
+    #: run that keeps failing mails its owner once, not on every run.
+    failure_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    consecutive_failures: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+
+
+class PredictionRun(UUIDMixin, TimestampMixin, Base):
+    """One execution of a :class:`PredictionSchedule`, with its result file."""
+
+    __tablename__ = "prediction_runs"
+
+    schedule_id: Mapped[str] = mapped_column(
+        ForeignKey("prediction_schedules.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    job_id: Mapped[str | None] = mapped_column(
+        ForeignKey("jobs.id", ondelete="SET NULL"), index=True
+    )
+    # queued | running | succeeded | failed
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued", index=True)
+    # schedule | manual
+    trigger: Mapped[str] = mapped_column(String(16), nullable=False, default="schedule")
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    rows_in: Mapped[int | None] = mapped_column(Integer)
+    rows_matched: Mapped[int | None] = mapped_column(Integer)
+    rows_out: Mapped[int | None] = mapped_column(Integer)
+    output_uri: Mapped[str | None] = mapped_column(String(1024))
+    output_bytes: Mapped[int | None] = mapped_column(Integer)
+    #: The file is deleted after ``pred_result_retention_days`` (history stays).
+    output_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error: Mapped[str | None] = mapped_column(Text)
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    error_params: Mapped[dict | None] = mapped_column(JSON)
+    #: ``{"summary": {...}, "email": {"sent", "skipped", "reason"}, "webhook": ...}``.
+    details: Mapped[dict | None] = mapped_column(JSON)
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+
+
 class ExternalDeployment(UUIDMixin, TimestampMixin, Base):
     """A model served on the customer's own platform, monitored from Studio.
 

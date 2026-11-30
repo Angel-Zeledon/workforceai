@@ -47,6 +47,8 @@ VALID_EVENT_TYPES = {
     "drift.alert",
     "retrain.decision",
     "schedule.failed",
+    "prediction.completed",
+    "prediction.failed",
 }
 
 

@@ -4,7 +4,7 @@
  * Layout:
  *  - Header: slug, status pill, who can call it, the model behind it.
  *  - URL tabs (?tab=): Overview (counters, recent predictions, identifiers),
- *    Test (single + batch prediction), Monitor (drift, alerts, retraining),
+ *    Test (single + batch prediction), Schedule (scheduled predictions), Monitor (drift, alerts, retraining),
  *    Versions.
  */
 
@@ -32,6 +32,7 @@ import {
 import { StatusChip } from '@/components/deploy/StatusChip';
 import { DriftAlertsPanel } from '@/components/monitoring/DriftAlertsPanel';
 import { RetrainingPanel } from '@/components/monitoring/RetrainingPanel';
+import { PredScheduleTab } from '@/components/predsched/PredScheduleTab';
 import { PredictionLogsCard } from '@/components/PredictionLogsCard';
 import { PredictTester } from '@/components/PredictTester';
 import { Card } from '@/components/ui/Card';
@@ -43,7 +44,7 @@ import { openInPipelineHref } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
-type DepTab = 'overview' | 'test' | 'monitor' | 'versions';
+type DepTab = 'overview' | 'test' | 'schedule' | 'monitor' | 'versions';
 
 export function DeploymentDetail() {
   const { t } = useTranslation('deploy');
@@ -53,6 +54,7 @@ export function DeploymentDetail() {
     tabs: [
       { value: 'overview', label: t('detail.tabs.overview') },
       { value: 'test', label: t('detail.tabs.test') },
+      { value: 'schedule', label: t('detail.tabs.schedule') },
       { value: 'monitor', label: t('detail.tabs.monitor') },
       { value: 'versions', label: t('detail.tabs.versions') },
     ],
@@ -285,6 +287,14 @@ export function DeploymentDetail() {
                 canWrite={canWrite}
               />
             </div>
+          )}
+          {depTab === 'schedule' && (
+            <PredScheduleTab
+              deploymentId={d.id}
+              workspaceId={d.workspace_id}
+              active={d.status === 'active'}
+              canWrite={canWrite}
+            />
           )}
           {depTab === 'monitor' && (
             <div className="space-y-5">

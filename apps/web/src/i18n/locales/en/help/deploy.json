@@ -151,5 +151,29 @@
   "webhookEvents": {
     "title": "Events",
     "body": "Which things trigger a call to this address. Choose only what the receiver needs so it is not flooded."
+  },
+  "predSchedule": {
+    "title": "Scheduled prediction",
+    "body": "A prediction that runs by itself on a timetable. It reads your data again each time, scores it with this deployment, keeps the rows you care about and delivers the list."
+  },
+  "predTimezone": {
+    "title": "Time zone",
+    "body": "The clock the schedule follows. \"Monday at 8:00\" means 8:00 on the wall clock of this zone, also when the clocks change in summer.",
+    "example": "Example: Europe/Madrid, America/Costa_Rica."
+  },
+  "predCron": {
+    "title": "Cron expression",
+    "body": "A compact way to write a timetable with five fields: minute, hour, day of the month, month, day of the week. Use it only when daily, weekly or monthly is not enough.",
+    "example": "0 8 * * 1 = every Monday at 8:00."
+  },
+  "predFilter": {
+    "title": "Filter and top rows",
+    "body": "Keeps only the rows that match, for example the customers whose chance of leaving is at least 0.7, sorted highest first. For a yes/no model the chance of a class is in the column probability_ followed by the class name.",
+    "example": "probability_churn at least 0.7, top 100."
+  },
+  "predLink": {
+    "title": "Private link",
+    "body": "A secret web address, not guessable, that always returns the latest list as a CSV file. It needs no sign-in, so treat it like a password. You can replace it (the old one stops) or turn it off at any time.",
+    "example": "In Google Sheets: =IMPORTDATA(\"link\")."
   }
 }
