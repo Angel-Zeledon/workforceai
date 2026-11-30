@@ -71,11 +71,15 @@ def test_capacity_caps_how_many_cases_are_acted_on():
 
 
 def test_capacity_smaller_than_any_candidate_means_act_on_nobody():
-    is_pos, score = _scores()
-    c = _counts(is_pos, score)
-    # 1 case of capacity out of 1,000,000 cases: the smallest step still acts on 1% of them.
-    b = dec.recommend(c, dec.Values(cases=1_000_000, value=100, capacity=1))
+    # An over-confident model scores everyone 1.0: every cut-off acts on all cases.
+    is_pos, _ = _scores()
+    c = _counts(is_pos, np.ones(len(is_pos)))
+    b = dec.recommend(c, dec.Values(cases=1000, value=100, capacity=50))
     assert b["threshold"] == dec.NOBODY and b["contacts"] == 0
+    # With scores that spread, a tiny capacity is met by a high cut-off acting on no one.
+    is_pos, score = _scores()
+    b = dec.recommend(_counts(is_pos, score), dec.Values(cases=1_000_000, value=100, capacity=1))
+    assert b["contacts"] == 0
 
 
 def test_rank_counts_are_exact_at_their_threshold():

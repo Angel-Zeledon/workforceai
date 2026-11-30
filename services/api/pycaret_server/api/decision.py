@@ -114,6 +114,7 @@ def _bad(field: str) -> ApiError:
 @router.get(
     "/runs/{run_id}/trials/{trial_id}/decision",
     response_model=DecisionOut,
+    response_model_exclude_none=True,
     summary="Saved decision of a yes/no model",
 )
 def get_decision(
@@ -132,6 +133,7 @@ def get_decision(
 @router.put(
     "/runs/{run_id}/trials/{trial_id}/decision",
     response_model=DecisionOut,
+    response_model_exclude_none=True,
     summary="Save the value of each outcome and the chosen threshold",
 )
 def put_decision(

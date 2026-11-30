@@ -112,7 +112,12 @@ class ModelInfo(BaseModel):
 
 
 class PredictResponse(BaseModel):
-    """Body of a successful prediction call."""
+    """Body of a successful prediction call.
+
+    Only for a deployment that opted in to decisions, each prediction row also has
+    `decision` (`yes`/`no`) and the body has `decision_rule` (`positive_class`,
+    `threshold`); otherwise neither key is present.
+    """
 
     model_config = ConfigDict(extra="allow")
 
@@ -132,11 +137,6 @@ class PredictResponse(BaseModel):
     model: ModelInfo | None = Field(
         default=None,
         description="The model behind this route: algorithm, recipe, trial, run and version.",
-    )
-    decision_rule: dict[str, Any] | None = Field(
-        default=None,
-        description="Only when this deployment opted in to decisions: the `positive_class` and "
-        "`threshold` behind the `decision` (`yes`/`no`) added to each prediction row.",
     )
 
 
