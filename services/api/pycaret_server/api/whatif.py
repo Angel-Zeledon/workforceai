@@ -31,7 +31,7 @@ from pycaret_server.errors import ApiError
 from pycaret_server.ratelimit import enforce_limit
 from pycaret_server.whatif import engine
 
-router = APIRouter(tags=["whatif"])
+router = APIRouter(tags=["runs"])
 
 CACHE_TTL_SECONDS = 600
 CACHE_SIZE = 8
