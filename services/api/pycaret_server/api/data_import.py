@@ -40,6 +40,7 @@ from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.billing.plans import check_dataset_count, check_storage_left, download_byte_cap
 from pycaret_server.config import get_settings
+from pycaret_server.crypto import encrypt
 from pycaret_server.datasources import samples, synthetic
 from pycaret_server.datasources.uploads import read_upload_bytes
 from pycaret_server.datasources.url_fetch import UrlImportError, display_url, fetch_to_file
@@ -187,7 +188,13 @@ async def import_from_url(
             source_format=fetched.format,
             source_filename=fetched.filename,
             convert=convert,
-            extra_config={"source": "url", "source_url": display_url(fetched.final_url)},
+            extra_config={
+                "source": "url",
+                "source_url": display_url(fetched.final_url),
+                # The link itself (it can carry a share token) stays encrypted so the
+                # data can be fetched again; every response masks it ("secret" in the key).
+                "refresh_url_secret": encrypt(link),
+            },
             decompressed_cap=s.url_import_max_decompressed_bytes,
         )
 
