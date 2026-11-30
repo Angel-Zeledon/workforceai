@@ -903,6 +903,9 @@ class Deployment(UUIDMixin, TimestampMixin, Base):
     # retrain promotion). Drift checks pin their reference window to the
     # first prediction logs after this instant; NULL means ``created_at``.
     live_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Opt-in yes/no rule for predictions: ``{"trial_id", "positive_class", "threshold"}``
+    # copied from the model's saved decision. NULL = the response has no ``decision``.
+    decision_rule: Mapped[dict | None] = mapped_column(JSON)
     created_by: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
@@ -2412,3 +2415,30 @@ class RunShareImage(UUIDMixin, Base):
     png: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
     share: Mapped[RunShare] = relationship(back_populates="images")
+
+
+class TrialDecision(UUIDMixin, TimestampMixin, Base):
+    """What each outcome is worth for one yes/no model, and the threshold chosen.
+
+    ``values`` are the person's numbers; ``summary`` is computed from the
+    model's holdout when saved (never from training rows) and is all the PDF
+    report and the prediction ``decision`` read.
+    """
+
+    __tablename__ = "trial_decisions"
+
+    trial_id: Mapped[str] = mapped_column(
+        ForeignKey("trials.id", ondelete="CASCADE"), nullable=False, unique=True, index=True
+    )
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    positive_class: Mapped[str] = mapped_column(String(200), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    threshold: Mapped[float] = mapped_column(Float, nullable=False)
+    values: Mapped[dict] = mapped_column(JSON, nullable=False)
+    summary: Mapped[dict] = mapped_column(JSON, nullable=False)
+    updated_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

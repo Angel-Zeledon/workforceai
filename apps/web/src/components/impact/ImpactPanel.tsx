@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { HelpTip, type HelpId } from '@/components/ui/HelpTip';
 import { formatInteger, formatNumber, formatPercent } from '@/i18n/format';
+import { DecisionPanel, DecisionUnavailable } from './DecisionPanel';
 import { ImpactChart } from './ImpactChart';
 import { useMoney } from './useMoney';
 import { curveCsv, summaryCsv, summaryText, type SummaryRow } from './impactExport';
@@ -182,6 +183,8 @@ export function ImpactPanel({ runId, trialId }: ImpactPanelProps) {
               <Field label={t('impact.f.actCost')} help="runs.impactActCost" value={d.actCost} onChange={(v) => inputs.set({ actCost: v })} suffix={t('impact.each')} />
               <Field label={t('impact.f.missCost')} help="runs.impactMissCost" value={d.missCost} onChange={(v) => inputs.set({ missCost: v })} suffix={t('impact.each')} />
               <Field label={t('impact.f.success')} help="runs.impactSuccess" value={d.successPct} onChange={(v) => inputs.set({ successPct: v })} suffix="%" max={100} />
+              <Field label={t('impact.f.tnValue')} help="runs.impactTn" value={d.tnValue} onChange={(v) => inputs.set({ tnValue: v })} suffix={t('impact.each')} />
+              <Field label={t('impact.f.capacity')} help="runs.impactCapacity" value={d.capacity} onChange={(v) => inputs.set({ capacity: v })} suffix={t('impact.perMonth')} />
             </>
           )}
         </div>
@@ -214,12 +217,24 @@ export function ImpactPanel({ runId, trialId }: ImpactPanelProps) {
           {errorMessage(data.error)}
         </p>
       )}
-      {data.data && <Result data={data.data} saved={d} money={money} />}
+      {data.data && <Result data={data.data} saved={d} money={money} runId={runId} trialId={trialId} />}
     </div>
   );
 }
 
-function Result({ data, saved, money }: { data: TrialImpact; saved: ImpactSaved; money: (v: number) => string }) {
+function Result({
+  data,
+  saved,
+  money,
+  runId,
+  trialId,
+}: {
+  data: TrialImpact;
+  saved: ImpactSaved;
+  money: (v: number) => string;
+  runId: string;
+  trialId: string;
+}) {
   const { t } = useTranslation('runs');
   const configured = isConfigured(data.kind, saved);
   const cls = useMemo(
@@ -239,10 +254,26 @@ function Result({ data, saved, money }: { data: TrialImpact; saved: ImpactSaved;
   }
   if (data.kind === 'classification') {
     if (!cls) return <p role="status" className="text-[13px]">{t('impact.noPositives')}</p>;
-    return <ClassificationResult data={data} impact={cls} money={money} positive={data.classification?.positive_class ?? ''} />;
+    return (
+      <ClassificationResult
+        data={data}
+        impact={cls}
+        money={money}
+        positive={data.classification?.positive_class ?? ''}
+        saved={saved}
+        runId={runId}
+        trialId={trialId}
+        yesNo={(data.classification?.classes.length ?? 0) === 2}
+      />
+    );
   }
   if (!err) return <p role="status" className="text-[13px]">{t('impact.noRows')}</p>;
-  return <ErrorResult data={data} impact={err} money={money} />;
+  return (
+    <div className="space-y-4">
+      <ErrorResult data={data} impact={err} money={money} />
+      <DecisionUnavailable />
+    </div>
+  );
 }
 
 function Warnings({ items }: { items: ReadonlyArray<'small_holdout' | 'few_positives' | 'few_negatives' | 'wide_range'> }) {
@@ -324,11 +355,19 @@ function ClassificationResult({
   impact,
   money,
   positive,
+  saved,
+  runId,
+  trialId,
+  yesNo,
 }: {
   data: TrialImpact;
   impact: ClassificationImpact;
   money: (v: number) => string;
   positive: string;
+  saved: ImpactSaved;
+  runId: string;
+  trialId: string;
+  yesNo: boolean;
 }) {
   const { t } = useTranslation('runs');
   const th = formatNumber(impact.best.threshold, { maximumFractionDigits: 2 });
@@ -405,9 +444,16 @@ function ClassificationResult({
           {t('impact.r.prevalence', { pct: formatPercent(impact.prevalence) })}
         </p>
       </Card>
-      <Card header={t('impact.chart.title')}>
-        <ImpactChart impact={impact} money={money} />
-      </Card>
+      {yesNo ? (
+        <DecisionPanel runId={runId} trialId={trialId} impact={impact} saved={saved} money={money} positive={positive} />
+      ) : (
+        <>
+          <Card header={t('impact.chart.title')}>
+            <ImpactChart impact={impact} money={money} />
+          </Card>
+          <DecisionUnavailable />
+        </>
+      )}
       <p className="flex items-start gap-2 text-[12.5px] text-ink-600 dark:text-ink-300">
         <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {t('impact.recommendOnly', { threshold: th })}
       </p>

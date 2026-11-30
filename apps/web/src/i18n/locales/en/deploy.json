@@ -44,6 +44,14 @@
     "loadError": "Could not load the deployments."
   },
   "detail": {
+    "decision": {
+      "title": "Yes/no decision",
+      "switch": "Add a yes/no decision to predictions",
+      "on": "On: each prediction also says yes or no, from {{threshold}}.",
+      "off": "Off: predictions give only the probability.",
+      "saved": "Cut-off saved for this model: {{threshold}}. Change it in the model's Impact tab.",
+      "none": "No decision saved for this model yet. Set your numbers in the model's Impact tab (yes/no models only) to use it here."
+    },
     "openInPipeline": "Open in pipeline",
     "access": "Access: {{mode}}",
     "model": "Model <link/>",

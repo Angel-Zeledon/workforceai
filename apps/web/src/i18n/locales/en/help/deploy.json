@@ -175,5 +175,9 @@
     "title": "Private link",
     "body": "A secret web address, not guessable, that always returns the latest list as a CSV file. It needs no sign-in, so treat it like a password. You can replace it (the old one stops) or turn it off at any time.",
     "example": "In Google Sheets: =IMPORTDATA(\"link\")."
+  },
+  "decisionRule": {
+    "title": "Yes/no decision",
+    "body": "When on, each prediction also says yes or no, using the cut-off you saved for this model in its Impact tab. The probability is still there. Off by default."
   }
 }

@@ -44,6 +44,14 @@
     "loadError": "No se pudieron cargar los despliegues."
   },
   "detail": {
+    "decision": {
+      "title": "Decisión sí/no",
+      "switch": "Añadir una decisión sí/no a las predicciones",
+      "on": "Activada: cada predicción dice además sí o no, desde {{threshold}}.",
+      "off": "Desactivada: las predicciones dan solo la probabilidad.",
+      "saved": "Corte guardado para este modelo: {{threshold}}. Cámbialo en la pestaña Impacto del modelo.",
+      "none": "Aún no hay una decisión guardada para este modelo. Indica tus números en su pestaña Impacto (solo modelos de sí/no) para usarla aquí."
+    },
     "openInPipeline": "Abrir en el pipeline",
     "access": "Acceso: {{mode}}",
     "model": "Modelo <link/>",

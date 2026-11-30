@@ -46,6 +46,7 @@ from pycaret_server.api import (
     git_repos,
     google_auth,
     governance,
+    decision,
     impact,
     llm,
     members,
@@ -420,6 +421,7 @@ def create_app() -> FastAPI:
         project_state.router,
         # Impact calculator: the holdout aggregated, priced in the browser.
         impact.router,
+        decision.router,
         use_case_templates.router,
         # Studio v2 — Blend / Stack ensembles from the results screen.
         ensembles.router,

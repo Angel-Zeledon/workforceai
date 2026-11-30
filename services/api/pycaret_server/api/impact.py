@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Trial, get_db
 from pycaret_server.errors import ApiError
+from pycaret_server.runs import decision as dec
 from pycaret_server.runs import impact as agg
 
 router = APIRouter(tags=["runs"])
@@ -134,15 +135,13 @@ def _no_probabilities() -> ApiError:
     )
 
 
-def _classification(
-    run_id: str,
-    db: Session,
-    pipe: Any,
-    df: Any,
-    target: str,
-    snap: dict[str, Any],
-    positive: str | None,
+def holdout_scores(
+    pipe: Any, df: Any, target: str, snap: dict[str, Any], positive: str | None
 ) -> dict[str, Any]:
+    """The holdout (never training rows) scored by ``pipe``: labels and P(positive).
+
+    At most ``agg.MAX_ROWS`` holdout rows are scored (sampled, and reported).
+    """
     import numpy as np
 
     _, X_test, _, y_test = _split("classification", df, target, snap)
@@ -175,14 +174,35 @@ def _classification(
         ) from exc
     if proba.ndim != 2 or proba.shape[1] != len(classes):
         raise _no_probabilities()
-    is_pos = (y_s.astype(str) == positive).to_numpy()
-    out = agg.threshold_counts(is_pos, proba[:, classes.index(positive)])
+    return {
+        "X": X_s,
+        "is_pos": (y_s.astype(str) == positive).to_numpy(),
+        "score": proba[:, classes.index(positive)],
+        "classes": classes,
+        "positive": positive,
+        "rows_scored": len(idx),
+        "rows_total": total,
+    }
+
+
+def _classification(
+    run_id: str,
+    db: Session,
+    pipe: Any,
+    df: Any,
+    target: str,
+    snap: dict[str, Any],
+    positive: str | None,
+) -> dict[str, Any]:
+    h = holdout_scores(pipe, df, target, snap, positive)
+    out = agg.threshold_counts(h["is_pos"], h["score"])
     out.update(
-        classes=classes,
-        positive_class=positive,
-        baseline=_baseline_counts(run_id, db, X_s, is_pos, positive),
+        classes=h["classes"],
+        positive_class=h["positive"],
+        baseline=_baseline_counts(run_id, db, h["X"], h["is_pos"], h["positive"]),
+        rank=dec.rank_counts(h["is_pos"], h["score"]),
     )
-    return {"rows_scored": len(idx), "rows_total": total, "classification": out}
+    return {"rows_scored": h["rows_scored"], "rows_total": h["rows_total"], "classification": out}
 
 
 def _regression(pipe: Any, df: Any, target: str, snap: dict[str, Any]) -> dict[str, Any]:

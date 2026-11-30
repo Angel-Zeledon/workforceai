@@ -112,7 +112,12 @@ class ModelInfo(BaseModel):
 
 
 class PredictResponse(BaseModel):
-    """Body of a successful prediction call."""
+    """Body of a successful prediction call.
+
+    Only for a deployment that opted in to decisions, each prediction row also has
+    `decision` (`yes`/`no`) and the body has `decision_rule` (`positive_class`,
+    `threshold`); otherwise neither key is present.
+    """
 
     model_config = ConfigDict(extra="allow")
 
@@ -245,6 +250,7 @@ def _serialise_deployment(
         "error_count": d.error_count,
         "created_at": d.created_at,
         "created_by": d.created_by,
+        "decision_rule": d.decision_rule,
     }
 
 
@@ -898,6 +904,8 @@ def rollback_deployment(
 
     previous_pipeline_id = d.pipeline_id
     d.pipeline_id = target.id
+    # The yes/no threshold was chosen for the previous model.
+    d.decision_rule = None
     # A new model is now serving: drift references restart from here.
     d.live_since = datetime.now(UTC)
     db.commit()
@@ -1020,6 +1028,15 @@ def _ignored_columns(slug: str, path: str, rows: list[dict]) -> list[str]:
     return list(seen)
 
 
+def apply_decision_rule(d: Deployment, preds: list[dict]) -> dict | None:
+    """Add ``decision`` to the rows when the deployment opted in (see ``api.decision``)."""
+    if not d.decision_rule:
+        return None
+    from pycaret_server.api.decision import apply_rule
+
+    return apply_rule(d, preds)
+
+
 def _execute_prediction(
     *,
     d: Deployment,
@@ -1126,6 +1143,8 @@ def _execute_prediction(
         ) from exc
 
     if not log_call:
+        # Strangers get the yes/no, not the rule behind it (the threshold is the owner's).
+        apply_decision_rule(d, preds)
         return {
             "deployment_id": d.id,
             "endpoint_slug": d.endpoint_slug,
@@ -1137,6 +1156,7 @@ def _execute_prediction(
             "model": _without_internal_ids(deployment_model_block(db, d)),
         }
 
+    rule_used = apply_decision_rule(d, preds)
     d.inference_count += len(rows)
     d.last_inference_at = datetime.now(UTC)
     p50, p95 = get_registry().latency_percentiles(d.endpoint_slug)
@@ -1176,6 +1196,7 @@ def _execute_prediction(
         "request_id": request_id,
         "ignored_columns": ignored,
         "model": deployment_model_block(db, d),
+        **({"decision_rule": rule_used} if rule_used else {}),
     }
 
 

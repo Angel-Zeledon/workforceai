@@ -175,5 +175,9 @@
     "title": "Enlace privado",
     "body": "Una dirección web secreta, imposible de adivinar, que siempre devuelve la lista más reciente como archivo CSV. No pide iniciar sesión, así que trátala como una contraseña. Puedes reemplazarla (la anterior deja de funcionar) o desactivarla cuando quieras.",
     "example": "En Google Sheets: =IMPORTDATA(\"enlace\")."
+  },
+  "decisionRule": {
+    "title": "Decisión sí/no",
+    "body": "Si está activa, cada predicción dice además sí o no, con el corte que guardaste para este modelo en su pestaña Impacto. La probabilidad sigue ahí. Desactivada por defecto."
   }
 }
