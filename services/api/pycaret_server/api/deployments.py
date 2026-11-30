@@ -148,6 +148,7 @@ _PREDICT_OPENAPI_EXTRA: dict[str, Any] = {
             "application/json": {
                 "schema": {
                     "type": "object",
+                    "anyOf": [{"required": ["rows"]}, {"required": ["columns", "values"]}],
                     "properties": {
                         "columns": {
                             "type": "array",
