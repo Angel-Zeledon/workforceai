@@ -325,6 +325,42 @@ def test_run_reads_the_source_again_each_time(setup, monkeypatch):
     assert len(calls) == 2
 
 
+def test_run_refreshes_a_refreshable_source_first_and_reports_a_failed_refresh(setup, monkeypatch):
+    w, dep, ds = setup
+    sid = _create(w, dep, ds, output={}).json()["id"]
+    from pycaret_server import data_refresh
+
+    calls = []
+
+    def fake_refresh(db, source, **kw):
+        calls.append(kw.get("trigger"))
+        return data_refresh.RefreshResult(data_source_id=source.id, status="unchanged", dataset=None)
+
+    monkeypatch.setattr(data_refresh, "refreshable", lambda source: (True, None))
+    monkeypatch.setattr(data_refresh, "refresh_data_source", fake_refresh)
+    done = _run(w, sid)
+    assert done["status"] == "succeeded" and calls == ["schedule"]
+
+    def boom(db, source, **kw):
+        raise data_refresh.RefreshFailed("source_unreachable", "The source could not be reached.")
+
+    monkeypatch.setattr(data_refresh, "refresh_data_source", boom)
+    failed = _run(w, sid)
+    assert failed["status"] == "failed" and failed["error_code"] == "pred_data_unreadable"
+
+
+def test_run_leaves_a_plain_upload_alone(setup, monkeypatch):
+    w, dep, ds = setup
+    sid = _create(w, dep, ds, output={}).json()["id"]
+    from pycaret_server import data_refresh
+
+    def never(db, source, **kw):
+        raise AssertionError("a plain upload has nothing to refresh")
+
+    monkeypatch.setattr(data_refresh, "refresh_data_source", never)
+    assert _run(w, sid)["status"] == "succeeded"
+
+
 def test_failures_are_coded_and_the_owner_is_mailed_once(setup, monkeypatch):
     w, dep, ds = setup
     sid = _create(w, dep, ds, output={"filters": [{"column": "nope", "op": ">", "value": 1}]}).json()["id"]

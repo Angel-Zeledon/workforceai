@@ -92,6 +92,36 @@ def read_source(db: Session, ds: DataSource) -> pd.DataFrame:
     return df
 
 
+def read_fresh_source(db: Session, ds: DataSource, user_id: str | None) -> pd.DataFrame:
+    """Pull new data through the data-refresh service when the source supports it, then read it.
+
+    A link-backed upload or a database source is refreshed first (``refresh_data_source``:
+    snapshot history, schema-change hold, failure bookkeeping); a database source is then
+    read from the snapshot just taken, so the scored rows are the ones that were recorded.
+    Plain uploads and sample data have nothing to pull and are read as stored.
+    """
+    from pycaret_server import data_refresh
+    from pycaret_server.datasources.uploads import local_file
+
+    ok, _reason = data_refresh.refreshable(ds)
+    if not ok:
+        return read_source(db, ds)
+    try:
+        result = data_refresh.refresh_data_source(db, ds, user_id=user_id, trigger="schedule")
+    except data_refresh.RefreshFailed as exc:
+        raise RunError(str(exc), code="pred_data_unreadable") from exc
+    if ds.kind in data_refresh._UPLOAD_KINDS:
+        return read_source(db, ds)
+    snap = data_refresh.active_snapshot(db, ds) or result.dataset
+    path = local_file(snap.snapshot_uri) if snap is not None and snap.snapshot_uri else None
+    if path is None:
+        return read_source(db, ds)
+    df = pd.read_csv(path)
+    if len(df) == 0:
+        raise RunError("the data source returned no rows", code="pred_no_rows")
+    return df
+
+
 def _predict(db: Session, d: Deployment, df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
     from pycaret.core.errors import PredictSchemaError
 
@@ -159,7 +189,7 @@ def score_and_shape(
     if ds.workspace_id != deployment.workspace_id:
         raise RunError("the data source is not in this workspace", code="pred_data_source_missing")
     check_actor(db, deployment.workspace_id, user_id, ds)
-    df = read_source(db, ds)
+    df = read_source(db, ds) if preview else read_fresh_source(db, ds, user_id)
     sampled = False
     if preview and len(df) > PREVIEW_SAMPLE_ROWS:
         df, sampled = df.head(PREVIEW_SAMPLE_ROWS), True
