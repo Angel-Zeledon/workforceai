@@ -147,6 +147,10 @@ TAGS: list[dict[str, str]] = [
     {"name": "use-case-templates", "description": "Ready-made use-case templates."},
     {"name": "model-library", "description": "Workspace model allow-list."},
     {"name": "schedules", "description": "Scheduled jobs."},
+    {
+        "name": "data-refresh",
+        "description": "Keep a data source up to date: refresh schedule, version history, column changes.",
+    },
     {"name": "webhooks", "description": "Outgoing event webhooks."},
     {"name": "notebooks", "description": "Hosted notebooks and their sessions."},
     {"name": "llm", "description": "Advisory AI consultations (never act on their own)."},
