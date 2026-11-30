@@ -72,3 +72,20 @@ export function exceptionLabel(mode: string, c?: AskIf | null): { key: string; v
   if (c?.new_recipient) out.push({ key: "perm.if.newShort" });
   return out.length ? out : [{ key: "perm.mode.ask_if" }];
 }
+
+export type RememberChoice = "once" | "session" | "project" | "batch" | "agent";
+export interface RememberOption { choice: RememberChoice; disabled: boolean }
+
+/** The radio list of "Approve and do not ask again", ordered by how little it commits to: this time only (default),
+ *  this session (8 h), this project, this batch, always for the agent. "Session" is a standing approval, so it is
+ *  offered but disabled unless the server marked the approval standing_eligible (only internal, reversible actions)
+ *  and it belongs to a project; the server decides again when it is sent. */
+export function rememberOptions(o: { projectId?: string; hasBatch?: boolean; standingEligible?: boolean }): RememberOption[] {
+  return [
+    { choice: "once", disabled: false },
+    { choice: "session", disabled: !(o.standingEligible && o.projectId) },
+    ...(o.projectId ? [{ choice: "project" as const, disabled: false }] : []),
+    ...(o.hasBatch ? [{ choice: "batch" as const, disabled: false }] : []),
+    { choice: "agent", disabled: false },
+  ];
+}

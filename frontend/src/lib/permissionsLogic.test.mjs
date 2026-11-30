@@ -1,7 +1,7 @@
 // Unit tests of the approval permissions UI helpers (run: npm run test:unit).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { approvalReason, exceptionLabel, exceptionsApply, isFloor, validAskIf } from "./permissionsLogic.ts";
+import { approvalReason, rememberOptions, exceptionLabel, exceptionsApply, isFloor, validAskIf } from "./permissionsLogic.ts";
 
 test("every approval says which rule asked and how to avoid it", () => {
   assert.deepEqual(approvalReason("perm.important:messages"), { why: "perm.why.important", avoid: "perm.avoid.important", category: "messages", rememberable: true });
@@ -46,4 +46,11 @@ test("personal data in an outgoing action explains itself and is never remembere
   const r = approvalReason("", ["personal_data", "tainted_task"]);
   assert.equal(r.why, "perm.why.personalData");
   assert.equal(r.rememberable, false);
+test("remember options: once first, session only where the server allows a standing approval", () => {
+  assert.deepEqual(rememberOptions({}).map((o) => o.choice), ["once", "session", "agent"]);
+  assert.equal(rememberOptions({ standingEligible: true }).find((o) => o.choice === "session").disabled, true); // no project
+  assert.equal(rememberOptions({ projectId: "p1" }).find((o) => o.choice === "session").disabled, true); // not eligible
+  const full = rememberOptions({ projectId: "p1", hasBatch: true, standingEligible: true });
+  assert.deepEqual(full.map((o) => o.choice), ["once", "session", "project", "batch", "agent"]);
+  assert.equal(full.some((o) => o.disabled), false);
 });

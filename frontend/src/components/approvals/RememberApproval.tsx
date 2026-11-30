@@ -2,8 +2,8 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { approvalReason } from "@/lib/permissionsLogic";
-import { permissionsApi, statusOf, undoRemember, type RememberScope } from "@/lib/permissionsApi";
+import { approvalReason, rememberOptions, type RememberChoice } from "@/lib/permissionsLogic";
+import { permissionsApi, statusOf, undoRemember } from "@/lib/permissionsApi";
 import { useRememberNotice } from "@/lib/rememberNotice";
 import { useProjects } from "@/lib/projects/store";
 import { useStore } from "@/lib/store";
@@ -21,13 +21,23 @@ export function RememberApproval({ a, busy, setBusy, onDone }: { a: Approval; bu
   const batchId = useProjects((s) => (a.project_id ? s.projects[a.project_id]?.batch_id : undefined));
   const agentName = useStore((s) => s.agents[a.agent_id]?.name ?? a.agent_id);
   const [open, setOpen] = useState(false);
-  const [scope, setScope] = useState<RememberScope>(a.project_id ? "project" : "agent");
+  const [scope, setScope] = useState<RememberChoice>("once");
   const [err, setErr] = useState("");
   if (!r?.rememberable || !r.category) return null;
   const cat = t(`perm.cat.${r.category}`);
-  const scopes: RememberScope[] = ["agent", ...(a.project_id ? ["project" as const] : []), ...(batchId ? ["batch" as const] : [])];
+  const options = rememberOptions({ projectId: a.project_id, hasBatch: !!batchId, standingEligible: a.standing_eligible });
   const go = async () => {
     setBusy(true); setErr("");
+    if (scope === "once" || scope === "session") {
+      // "This session" is a standing approval of 8 h, created by the decision itself; the server refuses it
+      // (standing_error) when the action is not internal and reversible, and the approval stands.
+      try {
+        const res = await api.decide(a.id, "approve", undefined, scope === "session" ? { anyAgent: false, scope: "session" } : undefined);
+        if (scope === "session") toast(t(res?.standing_error ? "perm.remember.sessionRefused" : "perm.remember.done.session", { agent: agentName, cat }), res?.standing_error ? "warn" : undefined);
+      } catch { setErr(t("approvals.decideError")); setBusy(false); return; }
+      onDone?.();
+      return;
+    }
     try {
       await api.decide(a.id, "approve");
     } catch { setErr(t("approvals.decideError")); setBusy(false); return; }
@@ -48,9 +58,9 @@ export function RememberApproval({ a, busy, setBusy, onDone }: { a: Approval; bu
     <div data-testid={`remember-${a.id}`} className="mt-2 w-full rounded-md border border-line bg-panel p-2 text-[11.5px] text-ink2">
       <div className="font-semibold text-ink">{t("perm.remember.title", { cat })}</div>
       <div role="radiogroup" aria-label={t("perm.remember.title", { cat })} className="mt-1 space-y-1">
-        {scopes.map((sc) => (
-          <label key={sc} className="flex items-center gap-1.5">
-            <input type="radio" name={`remember-${a.id}`} data-testid={`remember-${a.id}-${sc}`} checked={scope === sc} disabled={busy} onChange={() => setScope(sc)} />
+        {options.map(({ choice: sc, disabled }) => (
+          <label key={sc} className={`flex items-center gap-1.5 ${disabled ? "text-mute" : ""}`} title={disabled ? t("perm.remember.sessionOff") : undefined}>
+            <input type="radio" name={`remember-${a.id}`} data-testid={`remember-${a.id}-${sc}`} checked={scope === sc} disabled={busy || disabled} onChange={() => setScope(sc)} />
             {t(`perm.remember.scope.${sc}`, { agent: agentName, cat })}
           </label>
         ))}
