@@ -939,7 +939,7 @@ def record_decision(
         require_project_role(db, user, row.project_id, "editor", not_found="consultation not found")
     else:
         _require_editor(user, db, row.workspace_id)
-    if row.type != "pipeline_recommendation" or row.error:
+    if row.type not in ("pipeline_recommendation", "copilot_proposal") or row.error:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "only_a_successful_pipeline_suggestion_can_be",

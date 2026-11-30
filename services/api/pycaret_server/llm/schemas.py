@@ -19,6 +19,7 @@ CONSULTATION_TYPES = (
     "experiment_design",
     "metric_selection",
     "pipeline_recommendation",
+    "copilot_proposal",
     "run_summary",
     "failure_debugging",
     "deployment_risk_review",
