@@ -4879,7 +4879,7 @@
   "approvalInbox.retry": "Tentar de novo",
   "approvalInbox.empty": "Caixa vazia: não há nada pendente.",
   "approvalInbox.mine.label": "Filtrar aprovações",
-  "approvalInbox.mine.all": "Todas",
+  "approvalInbox.mine.all": "Todas as aprovações",
   "approvalInbox.mine.requested": "As que eu pedi",
   "approvalInbox.mine.decidable": "As que posso decidir",
   "approvalInbox.mine.empty.requested": "Nada que você pediu está pendente.",

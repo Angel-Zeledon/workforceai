@@ -4878,7 +4878,7 @@
   "approvalInbox.retry": "Retry",
   "approvalInbox.empty": "All clear: nothing is pending.",
   "approvalInbox.mine.label": "Filter approvals",
-  "approvalInbox.mine.all": "All",
+  "approvalInbox.mine.all": "All approvals",
   "approvalInbox.mine.requested": "Requested by me",
   "approvalInbox.mine.decidable": "I can decide",
   "approvalInbox.mine.empty.requested": "Nothing you asked for is pending.",

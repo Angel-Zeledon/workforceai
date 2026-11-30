@@ -4878,7 +4878,7 @@
   "approvalInbox.retry": "Reintentar",
   "approvalInbox.empty": "Nada pendiente por ahora.",
   "approvalInbox.mine.label": "Filtrar aprobaciones",
-  "approvalInbox.mine.all": "Todas",
+  "approvalInbox.mine.all": "Todas las aprobaciones",
   "approvalInbox.mine.requested": "Las que pedí yo",
   "approvalInbox.mine.decidable": "Las que puedo decidir",
   "approvalInbox.mine.empty.requested": "No hay nada pendiente que hayas pedido tú.",
