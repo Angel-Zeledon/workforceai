@@ -99,5 +99,15 @@
   "syntheticCopy": {
     "title": "Synthetic copy",
     "body": "Made-up rows with the same columns, types, ranges and relationships as your data, so you can share or test without exposing the real rows. Ids, emails, names and free text become fake values. It is not a formal privacy guarantee."
+  },
+  "askPlan": {
+    "title": "Query plan",
+    "body": "Your question becomes a short list of steps (which rows to keep, what to calculate, how to group). We check the steps against the real columns and run them ourselves, so the numbers come from your data, not from the AI.",
+    "example": "Example: keep December, add up units, group by region."
+  },
+  "askBuilder": {
+    "title": "Group by",
+    "body": "Splits the rows into groups and calculates once per group. Dates can be grouped by year, month or weekday; numbers by equal ranges.",
+    "example": "Example: total units by region."
   }
 }

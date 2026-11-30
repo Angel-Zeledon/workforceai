@@ -440,7 +440,8 @@
       "correlations": "Correlations",
       "missing": "Missing",
       "quality": "Quality",
-      "sample": "Sample"
+      "sample": "Sample",
+      "ask": "Ask"
     },
     "kpi": {
       "quality": "Quality",
@@ -546,5 +547,133 @@
     "createExperiment": "Create experiment with this dataset",
     "createProjectFirst": "Create a project to start an experiment",
     "projectAria": "Project for the new experiment"
+  },
+  "ask": {
+    "loading": "Reading the data...",
+    "title": "Ask your data",
+    "hint": "Ask a question in your own words. We work it out on the {{rows}} rows of this file and show the table, a chart and how it was computed.",
+    "truncated": "The file is large: questions use its first {{rows}} rows.",
+    "questionLabel": "Your question about this data",
+    "placeholder": "For example: which region sells the most in December?",
+    "submit": "Ask",
+    "asking": "Thinking...",
+    "examples": {
+      "one": "Which region sells the most in December?",
+      "two": "Is there a relationship between age and churn?",
+      "three": "How many rows are there per month?"
+    },
+    "noModel": "No AI model is set up for this workspace, so questions in words are off. Build the question below: it works the same way and needs no model.",
+    "clear": "Clear conversation",
+    "clearTitle": "Clear this conversation?",
+    "clearBody": "Your questions and answers about this data are deleted. The data is not touched.",
+    "empty": "No questions yet. Your answers appear here.",
+    "historyAria": "Questions and answers",
+    "builtQuery": "Query you built",
+    "removeTurn": "Delete this answer",
+    "unanswerable": "This cannot be answered with the columns of this data.",
+    "noRows": "No rows match.",
+    "rowsCount_one": "{{count}} row",
+    "rowsCount_other": "{{count}} rows",
+    "showing": "Showing {{shown}} of {{total}} rows",
+    "matched": "{{matched}} of {{total}} rows matched your filters",
+    "correlation": "correlation {{value}}",
+    "chartAria": "Chart of the answer",
+    "how": "How this was computed",
+    "byModel": "Planned by {{model}}; every number was computed by the server from your data.",
+    "byYou": "Built by you; every number was computed by the server from your data.",
+    "edit": "Edit in the builder",
+    "builder": {
+      "title": "Build a question",
+      "hint": "Choose what to calculate, how to group it and which rows to keep. No AI needed.",
+      "calculate": "Calculate",
+      "ofColumn": "Of column",
+      "choose": "Choose a column",
+      "by": "Group by",
+      "noGroup": "Nothing (one total)",
+      "how": "Group how",
+      "asIs": "By its value",
+      "bins": "{{count}} equal ranges",
+      "fn": {
+        "count": "Number of rows",
+        "sum": "Total (sum)",
+        "mean": "Average",
+        "median": "Median",
+        "min": "Lowest",
+        "max": "Highest",
+        "nunique": "Different values"
+      },
+      "filters": "Only rows where",
+      "addFilter": "Add a filter",
+      "removeFilter": "Remove",
+      "filterColumn": "Filter column",
+      "filterOp": "Condition",
+      "filterValue": "Value",
+      "commaHint": "separate with commas",
+      "yes": "Yes",
+      "no": "No",
+      "order": "Order",
+      "highFirst": "Highest first",
+      "lowFirst": "Lowest first",
+      "natural": "As found",
+      "limit": "Show up to",
+      "chart": "Chart",
+      "noChart": "No chart",
+      "run": "Show the answer",
+      "running": "Working..."
+    },
+    "chartType": {
+      "bar": "Bars",
+      "line": "Line",
+      "scatter": "Dots (two numbers)",
+      "histogram": "Histogram",
+      "box": "Box plot"
+    },
+    "part": {
+      "year": "year",
+      "quarter": "quarter",
+      "month": "month",
+      "day": "day of month",
+      "weekday": "weekday (0 = Monday)",
+      "hour": "hour"
+    },
+    "direction": {
+      "asc": "lowest first",
+      "desc": "highest first"
+    },
+    "op": {
+      "eq": "is",
+      "ne": "is not",
+      "gt": "is more than",
+      "gte": "is at least",
+      "lt": "is less than",
+      "lte": "is at most",
+      "in": "is one of",
+      "not_in": "is none of",
+      "between": "is between",
+      "contains": "contains",
+      "starts_with": "starts with",
+      "is_null": "is empty",
+      "not_null": "is not empty"
+    },
+    "step": {
+      "filter": "keep rows where {{column}} {{op}} {{value}}",
+      "part": "the {{part}} of {{column}}",
+      "rows": "rows",
+      "by": "grouped by {{columns}}",
+      "bins": "{{column}} in {{bins}} ranges",
+      "show": "show {{columns}}",
+      "sort": "sort by {{by}}, {{direction}}",
+      "limit_one": "keep the first {{count}} row",
+      "limit_other": "keep the first {{count}} rows",
+      "fn": {
+        "count": "count the {{column}}",
+        "sum": "add up {{column}}",
+        "mean": "average of {{column}}",
+        "median": "median of {{column}}",
+        "min": "lowest {{column}}",
+        "max": "highest {{column}}",
+        "nunique": "count the different values of {{column}}"
+      }
+    }
   }
 }
