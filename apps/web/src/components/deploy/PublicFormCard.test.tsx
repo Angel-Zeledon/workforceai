@@ -74,6 +74,7 @@ describe('PublicFormCard', () => {
   it('creates the form and shows the link once', async () => {
     vi.mocked(publicFormsApi.create).mockResolvedValue({
       ...form,
+      enabled: false,
       token: 'tok',
       path: '/f/tok',
       url: 'https://app.test/f/tok',
@@ -81,10 +82,30 @@ describe('PublicFormCard', () => {
     setup();
     const create = await screen.findByRole('button', { name: 'Create public form' });
     // After creating, the card reloads and now finds the form.
-    vi.mocked(publicFormsApi.get).mockResolvedValue({ form, sharing_enabled: true, available: true });
+    vi.mocked(publicFormsApi.get).mockResolvedValue({
+      form: { ...form, enabled: false },
+      sharing_enabled: true,
+      available: true,
+    });
     await userEvent.click(create);
     expect(await screen.findByDisplayValue('https://app.test/f/tok')).toBeInTheDocument();
     expect(screen.getByText(/shown only once/)).toBeInTheDocument();
+    // A new form is private until it is published.
+    expect(screen.getByText(/Not published yet/)).toBeInTheDocument();
+  });
+
+  it('publishes a form that is not public yet', async () => {
+    vi.mocked(publicFormsApi.patch).mockResolvedValue(form);
+    setup({ form: { ...form, enabled: false } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Publish' }));
+    await waitFor(() => expect(publicFormsApi.patch).toHaveBeenCalledWith('d1', { enabled: true }));
+  });
+
+  it('shows the choices people will see so they can be reviewed', async () => {
+    setup({ form });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit form' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Choices people will see: lima, quito')).toBeInTheDocument();
   });
 
   it('says why a form cannot be made', async () => {
