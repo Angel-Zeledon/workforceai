@@ -11,6 +11,7 @@ import { useAgentOffices } from "@/lib/useAgentOffices";
 import { Avatar } from "../chat/ChatThread";
 import { inputCls } from "../org/shared";
 import { useCurrentOffice } from "@/lib/currentOffice";
+import { ControlPlaneHeader, ControlPlaneRow, useControlPlane } from "./ControlPlane";
 
 /** "Agentes": every agent you can see in rows grouped by base office, with a search and an office filter. Each row says
  *  who the agent is, its office (and the others it also works in, pending ones marked), who may ask it, its state, and
@@ -27,6 +28,7 @@ export function AgentsList() {
   const office = hasSelector && current !== "all" ? current : officeLocal;
   const agents = useStore((s) => s.agents);
   const general = t("offices.general");
+  const plane = useControlPlane();
 
   const load = useCallback(() => {
     setError(false);
@@ -52,6 +54,7 @@ export function AgentsList() {
 
   return (
     <div className="grid gap-4" data-testid="agent-directory">
+      <ControlPlaneHeader />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input type="search" data-testid="agent-directory-search" aria-label={t("ag.search")} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("ag.search")} className={`${inputCls} w-full min-w-0 sm:flex-1`} />
         {showFilter && (
@@ -102,6 +105,7 @@ export function AgentsList() {
                       : <span className="text-[11px] font-normal text-mute">{t("offices.dir.onlySee")}</span>}
                     <Link href={`/agents/${encodeURIComponent(e.id)}`} prefetch={false} data-testid={`agent-dir-sheet-${e.id}`} className="min-h-9 content-center text-ink2 hover:text-accent hover:underline sm:min-h-0">{t("ag.row.sheet")}</Link>
                   </span>
+                  <ControlPlaneRow id={e.id} autonomy={agents[e.id]?.autonomy} last={plane.last[e.id]} spend={plane.spend[e.id]} />
                 </li>
               );
             })}
