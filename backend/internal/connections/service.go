@@ -324,10 +324,23 @@ const SourceProvider = "custom_api"
 // custom_api, refused for every other provider.
 func normSource(provider string, src *Source) (*Source, error) {
 	if src == nil {
+		if provider == MCPProvider {
+			return nil, invalid("source is required for %s connections", MCPProvider)
+		}
 		return nil, nil
 	}
+	if provider == MCPProvider {
+		n, err := src.NormalizeMCP()
+		if err != nil {
+			return nil, err
+		}
+		return &n, nil
+	}
 	if provider != SourceProvider {
-		return nil, invalid("only %s connections take a source", SourceProvider)
+		return nil, invalid("only %s and %s connections take a source", SourceProvider, MCPProvider)
+	}
+	if len(src.Tools) > 0 || src.NoKey {
+		return nil, invalid("tools and no_key belong to %s sources", MCPProvider)
 	}
 	n, err := src.Normalize()
 	if err != nil {
@@ -430,6 +443,17 @@ func (s *Service) Create(ctx context.Context, org string, in CreateInput) (Conne
 		am, ok := m.AuthMethodFor("api_key")
 		if !ok {
 			return Connection{}, invalid("%s does not support API keys", in.Provider)
+		}
+		if in.Provider == MCPProvider && src != nil && src.NoKey {
+			// An MCP server that takes no key: nothing is stored in the vault, nothing is injected.
+			if in.Secret != nil && in.Secret.Len() > 0 {
+				return Connection{}, invalid("a source marked no_key takes no secret")
+			}
+			if err := s.Store.CreateConnection(ctx, c); err != nil { // the update below stores the active state
+				return Connection{}, err
+			}
+			c.Status, c.GrantedCapabilities, c.AccountLabel = StatusActive, in.Capabilities, "no key"
+			break
 		}
 		if in.Secret == nil || in.Secret.Len() == 0 {
 			return Connection{}, invalid("secret is required for api_key connections")
@@ -614,7 +638,7 @@ func (s *Service) Patch(ctx context.Context, org, id string, in PatchInput) (Con
 	}
 	target := credentialTarget(c)
 	hasSecret := in.Secret != nil && in.Secret.Len() > 0
-	stored := c.Kind == "api_key" && c.Mode == ModeLive // a simulated connection keeps no secret
+	stored := c.Kind == "api_key" && c.Mode == ModeLive && !(c.Source != nil && c.Source.NoKey) // a simulated or keyless connection keeps no secret
 	if hasSecret {
 		if err := s.usable(c); err != nil {
 			return Connection{}, err
@@ -1005,10 +1029,11 @@ func (t authTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	r2 := r.Clone(r.Context())
-	switch t.auth.Style {
-	case AuthHeader:
+	switch {
+	case tok == "": // a source without a key (MCP, no_key): there is nothing to inject
+	case t.auth.Style == AuthHeader:
 		r2.Header.Set(t.auth.Name, tok)
-	case AuthQuery:
+	case t.auth.Style == AuthQuery:
 		q := r2.URL.Query()
 		q.Set(t.auth.Name, tok)
 		r2.URL.RawQuery = q.Encode()
@@ -1053,18 +1078,32 @@ func (s *Service) Handle(c Connection) Handle {
 		return h
 	}
 	if c.Mode == ModeLive {
-		base, auth := s.Transport, SourceAuth{}
+		token := func(ctx context.Context) (string, error) { return s.accessToken(ctx, c) }
+		if c.Source != nil && c.Source.NoKey {
+			token = func(context.Context) (string, error) { return "", nil } // keyless MCP server: nothing is injected
+		}
+		auth := SourceAuth{}
 		if c.Source != nil {
 			auth = c.Source.Auth
-			if s.SourceTransport != nil {
-				base = s.SourceTransport
-			}
 		}
-		h.HTTP = &http.Client{Timeout: 20 * time.Second, Transport: authTransport{base: base, auth: auth,
-			token: func(ctx context.Context) (string, error) { return s.accessToken(ctx, c) }},
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		h.HTTP = s.clientFor(c.Source != nil, auth, token)
 	}
 	return h
+}
+
+// sourceClient is the HTTP client of a generic source: the network guard transport, the key injected by the
+// transport (never visible to the caller) and no redirects (a key must never follow a 3xx to another host).
+func (s *Service) sourceClient(auth SourceAuth, token func(ctx context.Context) (string, error)) *http.Client {
+	return s.clientFor(true, auth, token)
+}
+
+func (s *Service) clientFor(isSource bool, auth SourceAuth, token func(ctx context.Context) (string, error)) *http.Client {
+	base := s.Transport
+	if isSource && s.SourceTransport != nil {
+		base = s.SourceTransport
+	}
+	return &http.Client{Timeout: 20 * time.Second, Transport: authTransport{base: base, auth: auth, token: token},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
 // Executor returns the tool executor of a connection.

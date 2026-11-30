@@ -21,6 +21,9 @@ var approvalArgLabels = map[string]string{
 
 // approvalText is the title and the details of an approval card: what the action does, readable, never JSON.
 func approvalText(tr ToolRequest, taskTitle string) (title, details string) {
+	if tr.Tool == "mcp" && tr.Action == "act" {
+		return MCPApprovalText(tr.Args, nil)
+	}
 	verb, ok := approvalVerbs[tr.Tool+":"+tr.Action]
 	if !ok {
 		verb = strings.ReplaceAll(tr.Action, "_", " ")
@@ -59,6 +62,53 @@ func approvalText(tr ToolRequest, taskTitle string) (title, details string) {
 		details = strings.TrimSpace(details + "\n\n" + body)
 	}
 	return title, details
+}
+
+// MCPApprovalText is the approval card of an MCP action (mcp.act): the tool and its arguments exactly as the human
+// is going to authorize them, as "name: value" lines, never JSON. inline cleans one value (the gateway passes its
+// sanitizer); nil only strips control characters. Values and lines are bounded so a card cannot be flooded.
+func MCPApprovalText(args map[string]any, inline func(string) string) (title, details string) {
+	if inline == nil {
+		inline = func(s string) string {
+			return strings.Join(strings.FieldsFunc(s, func(r rune) bool { return r < 0x20 || r == 0x7f }), " ")
+		}
+	}
+	clip := func(s string, n int) string {
+		s = strings.TrimSpace(inline(s))
+		if r := []rune(s); len(r) > n {
+			return string(r[:n]) + "…"
+		}
+		return s
+	}
+	tool := clip(argString(args["tool"]), 64)
+	if tool == "" {
+		tool = "?"
+	}
+	lines := []string{"Herramienta: " + tool}
+	params, _ := args["arguments"].(map[string]any)
+	if params == nil {
+		if s, ok := args["arguments"].(string); ok && strings.TrimSpace(s) != "" {
+			lines = append(lines, "Argumentos: "+clip(s, 300))
+		}
+	}
+	keys := make([]string, 0, len(params))
+	for k := range params {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	const maxLines = 25
+	for i, k := range keys {
+		if i == maxLines {
+			lines = append(lines, fmt.Sprintf("… (%d más)", len(keys)-maxLines))
+			break
+		}
+		v := clip(argString(params[k]), 300)
+		if v == "" {
+			v = "(vacío)"
+		}
+		lines = append(lines, clip(k, 64)+": "+v)
+	}
+	return "Ejecutar una herramienta externa: " + tool, strings.Join(lines, "\n")
 }
 
 func argOrder(k string) int {

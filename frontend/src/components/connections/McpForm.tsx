@@ -1,0 +1,147 @@
+"use client";
+import { useState, type RefObject } from "react";
+import { useT } from "@/lib/i18n";
+import { mcpApi, errCode } from "@/lib/connections/api";
+import {
+  actionCount, discoverErrorKey, draftToMcpSource, mergeDiscovered, readOnlyCount, setReadOnly, validateMcp,
+  type McpDraft, type McpErrCode, type McpErrors,
+} from "@/lib/connections/mcpSource";
+import type { ApiSource, McpToolDef } from "@/lib/connections/types";
+import { Btn } from "../ui";
+import { Field, inputCls } from "./shared";
+
+/** Forms of the mcp provider ("Servidor MCP"). The key lives in the uncontrolled input given by the wizard (keyRef):
+ *  it is read from the DOM when "Discover tools" or "Save" is pressed and is never kept in React state. */
+
+type SetDraft = (fn: (d: McpDraft) => McpDraft) => void;
+
+function FieldErr({ code, testId }: { code?: McpErrCode; testId?: string }) {
+  const { t } = useT();
+  if (!code) return null;
+  return <span data-testid={testId} data-code={code} className="mt-1 block text-[11px] font-medium text-err">{t(`conn.mcp.err.${code}`)}</span>;
+}
+
+/** What the admin reads on each tool: its name, whether it runs by itself, and the inputs it takes. The description is
+ *  the server's own text: shown here as plain text, never given to an agent. */
+function ToolRow({ tool, onToggle }: { tool: McpToolDef; onToggle?: (on: boolean) => void }) {
+  const { t } = useT();
+  return (
+    <li data-testid={`conn-mcp-tool-${tool.name}`} data-read-only={!!tool.read_only} className="rounded-xl border border-line bg-panel2 px-2.5 py-2 text-xs">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {onToggle ? (
+          <label className="flex cursor-pointer items-center gap-2">
+            <input type="checkbox" data-testid={`conn-mcp-readonly-${tool.name}`} checked={!!tool.read_only} onChange={(e) => onToggle(e.target.checked)} />
+            <b className="break-all font-mono text-[12px]">{tool.name}</b>
+          </label>
+        ) : <b className="break-all font-mono text-[12px]">{tool.name}</b>}
+        <span className={`rounded-full px-2 text-[10px] font-semibold ${tool.read_only ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+          {t(tool.read_only ? "conn.mcp.readOnly" : "conn.mcp.needsApproval")}
+        </span>
+      </div>
+      {tool.description && <p className="mt-1 whitespace-pre-wrap text-mute">{tool.description}</p>}
+      {!!tool.params?.length && <p className="mt-0.5 text-[11px] text-mute">{t("conn.mcp.params", { list: tool.params.join(", ") })}</p>}
+    </li>
+  );
+}
+
+export function McpFields({ draft, setDraft, errors, keyRef, office }: {
+  draft: McpDraft; setDraft: SetDraft; errors: McpErrors | null; keyRef: RefObject<HTMLInputElement | null>; office?: string;
+}) {
+  const { t } = useT();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const discover = async () => {
+    const e = validateMcp(draft);
+    if (e.base_url || e.auth_name) { setErr(t("conn.mcp.fix")); return; }
+    const key = draft.no_key ? "" : (keyRef.current?.value ?? "");
+    if (!draft.no_key && !key) { setErr(t("conn.mcp.keyMissing")); return; }
+    setBusy(true); setErr(null);
+    try {
+      const found = await mcpApi.discover(draftToMcpSource({ ...draft, tools: [] }), key, office);
+      setDraft((d) => ({ ...d, tools: mergeDiscovered(found, d.tools) }));
+    } catch (x) { setErr(t(`conn.mcp.discoverErr.${discoverErrorKey(errCode(x))}`)); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <div className="space-y-3">
+      <Field label={t("conn.mcp.url")} hint={t("conn.mcp.urlHint")}>
+        <input data-testid="conn-mcp-url" className={inputCls} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false}
+          placeholder="https://mcp.example.com/mcp" value={draft.base_url} onChange={(e) => setDraft((d) => ({ ...d, base_url: e.target.value, tools: [] }))} />
+        <FieldErr code={errors?.base_url} testId="conn-mcp-err-url" />
+      </Field>
+      <label className="flex items-start gap-2 text-xs">
+        <input type="checkbox" className="mt-0.5" data-testid="conn-mcp-nokey" checked={draft.no_key} onChange={(e) => setDraft((d) => ({ ...d, no_key: e.target.checked }))} />
+        <span>{t("conn.mcp.noKey")}</span>
+      </label>
+      {!draft.no_key && (
+        <>
+          <Field label={t("conn.mcp.key")} hint={t("conn.mcp.keyHint")}>
+            <input ref={keyRef} data-testid="conn-secret-input" data-sensitive type="password" autoComplete="off" data-1p-ignore data-lpignore="true" spellCheck={false} className={inputCls} />
+          </Field>
+          <label className="flex items-start gap-2 text-xs">
+            <input type="checkbox" className="mt-0.5" data-testid="conn-mcp-auth-header" checked={draft.auth_style === "header"}
+              onChange={(e) => setDraft((d) => ({ ...d, auth_style: e.target.checked ? "header" : "bearer" }))} />
+            <span>{t("conn.mcp.authHeader")}</span>
+          </label>
+          {draft.auth_style === "header" && (
+            <Field label={t("conn.mcp.headerName")}>
+              <input data-testid="conn-mcp-auth-name" className={`${inputCls} font-mono`} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={100}
+                placeholder="X-API-Key" value={draft.auth_name} onChange={(e) => setDraft((d) => ({ ...d, auth_name: e.target.value }))} />
+              <FieldErr code={errors?.auth_name} testId="conn-mcp-err-auth-name" />
+            </Field>
+          )}
+        </>
+      )}
+      <Field label={t("conn.mcp.description")}>
+        <input data-testid="conn-mcp-description" className={inputCls} maxLength={500} placeholder={t("conn.mcp.descriptionPlaceholder")}
+          value={draft.description} onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))} />
+        <FieldErr code={errors?.description} />
+      </Field>
+
+      <div>
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-mute">{t("conn.mcp.toolsTitle")}</span>
+          <Btn data-testid="conn-mcp-discover" disabled={busy} onClick={discover}>
+            {busy ? t("conn.mcp.discovering") : t(draft.tools.length ? "conn.mcp.rediscover" : "conn.mcp.discover")}
+          </Btn>
+        </div>
+        <p className="mb-2 text-[11px] text-mute">{t("conn.mcp.toolsHelp")}</p>
+        {err && <p data-testid="conn-mcp-discover-error" className="mb-2 text-[11px] font-medium text-err">{err}</p>}
+        <FieldErr code={errors?.tools} testId="conn-mcp-err-tools" />
+        {draft.tools.length > 0 && (
+          <>
+            <p data-testid="conn-mcp-count" className="mb-1.5 text-[11px] text-mute">{t("conn.mcp.count", { reads: readOnlyCount(draft.tools), acts: actionCount(draft.tools) })}</p>
+            <ul className="max-h-64 space-y-1.5 overflow-y-auto">
+              {draft.tools.map((tool) => (
+                <ToolRow key={tool.name} tool={tool} onToggle={(on) => setDraft((d) => ({ ...d, tools: setReadOnly(d.tools, tool.name, on) }))} />
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Read view of an MCP connection (drawer): where it points and what each tool may do. */
+export function McpSummary({ source, hasKey }: { source?: ApiSource; hasKey: boolean }) {
+  const { t } = useT();
+  if (!source) return <p className="text-mute">{t("conn.src.none")}</p>;
+  const tools = source.tools ?? [];
+  return (
+    <div data-testid="conn-mcp-summary" className="space-y-2">
+      <p className="break-all font-mono text-[12px]">{source.base_url}</p>
+      <p className="text-mute">{t(source.no_key || !hasKey ? "conn.mcp.summaryNoKey" : "conn.mcp.summaryKey")}</p>
+      {source.description && <p className="whitespace-pre-wrap">{source.description}</p>}
+      {tools.length === 0 ? <p className="text-mute">{t("conn.mcp.none")}</p> : (
+        <>
+          <p className="text-[11px] text-mute">{t("conn.mcp.count", { reads: readOnlyCount(tools), acts: actionCount(tools) })}</p>
+          <ul className="max-h-64 space-y-1.5 overflow-y-auto">{tools.map((tool) => <ToolRow key={tool.name} tool={tool} />)}</ul>
+        </>
+      )}
+      <p className="text-[11px] text-mute">{t("conn.mcp.agentsSee")}</p>
+    </div>
+  );
+}

@@ -2,7 +2,7 @@ import { call } from "../api";
 import { API_URL, MOCK } from "../config";
 import { authFetch } from "../session";
 import type {
-  AgentControl, ApiSource, Connection, DatabaseConfig, DbResult, DbSchema, EmailDraft, Grant, OrgControls, PlanReview, ProviderDef, SpendLimitStatus, UsageRow,
+  AgentControl, ApiSource, Connection, DatabaseConfig, DbResult, DbSchema, EmailDraft, Grant, McpToolDef, OrgControls, PlanReview, ProviderDef, SpendLimitStatus, UsageRow,
 } from "./types";
 
 const items = <T>(x: any): T[] => (Array.isArray(x) ? x : Array.isArray(x?.items) ? x.items : []);
@@ -95,6 +95,14 @@ export const dbApi = {
   create: (b: CreateConnectionInput) => callCode<Connection>("POST", "/connections", b),
   schema: (id: string) => callCode<DbSchema>("GET", `/connections/${id}/database/schema`),
   query: (id: string, sql: string) => callCode<DbResult>("POST", `/connections/${id}/database/query`, { sql }),
+};
+
+/** MCP servers: list a server's tools. The key (write-only) travels once in the body and is not kept anywhere. */
+export const mcpApi = {
+  discover: async (source: ApiSource, key: string, officeId?: string) =>
+    (await callCode<{ tools: McpToolDef[] }>("POST", "/connections/mcp/discover", { source, key, office_id: officeId || undefined })).tools ?? [],
+  /** The tools of an existing connection's server (it uses the stored key). */
+  tools: async (id: string) => (await callCode<{ tools: McpToolDef[] }>("POST", `/connections/${id}/mcp/tools`)).tools ?? [],
 };
 
 export interface OperatingHoursInterval { day: number; open: string; close: string }

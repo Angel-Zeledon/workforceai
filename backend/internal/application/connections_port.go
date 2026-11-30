@@ -318,6 +318,17 @@ type SourceRef struct {
 	// schemas the admin allowed (empty = every schema the database user may read).
 	Engine  string   `json:"engine,omitempty"`
 	Schemas []string `json:"schemas,omitempty"`
+	// McpTools lists what an MCP server connection (provider mcp) lets the agent call: tool names and parameter
+	// names only (identifiers an admin approved, never the server's free text) and whether the tool is a read
+	// ("read") or an action every call of which a person approves ("act").
+	McpTools []McpToolRef `json:"mcp_tools,omitempty"`
+}
+
+// McpToolRef is one callable tool of an MCP connection.
+type McpToolRef struct {
+	Name   string   `json:"name"`
+	Params []string `json:"params,omitempty"`
+	Mode   string   `json:"mode"` // read | act
 }
 
 // SourceEndpoint is a named query of a generic source.

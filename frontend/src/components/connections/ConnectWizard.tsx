@@ -5,12 +5,14 @@ import { useT } from "@/lib/i18n";
 import { connApi, dbApi, type CreateConnectionInput, type TestResult } from "@/lib/connections/api";
 import { DATABASE, draftToDatabase, emptyDbDraft, hasDbErrors, looksLikeConnString, validateDb, type DbDraft } from "@/lib/connections/dbSource";
 import { CUSTOM_API, draftToSource, emptySourceDraft, hasErrors, validateSource, type SourceDraft } from "@/lib/connections/apiSource";
+import { draftToMcpSource, emptyMcpDraft, hasMcpErrors, MCP, mcpCapabilities, validateMcp, type McpDraft } from "@/lib/connections/mcpSource";
 import { useConnections } from "@/lib/connections/store";
 import type { CapabilityDef, Connection, ProviderDef } from "@/lib/connections/types";
 import { useStore } from "@/lib/store";
 import { Btn } from "../ui";
 import { AuthStyleFields, SourceFields } from "./ApiSourceForm";
 import { DbFields, DbReadOnlyNote, dbErrText, dbTestText } from "./DatabaseForm";
+import { McpFields } from "./McpForm";
 import { ErrorLine, errText, Field, inputCls, Modal, useViewer } from "./shared";
 import { OfficeField } from "./OfficeField";
 import { useConnOffices } from "./useConnOffices";
@@ -46,6 +48,11 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
   // database ("Database (read only)"): where it is and what agents may see. Never the password nor the connection string.
   const [db, setDb] = useState<DbDraft>(emptyDbDraft);
   const [dbShowErrors, setDbShowErrors] = useState(false);
+  // mcp ("MCP server"): URL, how the key travels and the tools the admin marks. Never holds the key.
+  const [mcp, setMcp] = useState<McpDraft>(emptyMcpDraft);
+  const [mcpShowErrors, setMcpShowErrors] = useState(false);
+  const [mcpRead, setMcpRead] = useState(true);
+  const [mcpAct, setMcpAct] = useState(false);
   const idRef = useRef<HTMLInputElement>(null);
   const secretRef = useRef<HTMLInputElement>(null);
   // D3: the department the connection belongs to ("" = the whole company; a responsible starts on their department)
@@ -58,24 +65,27 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
   const isCustom = prov?.id === CUSTOM_API;
   const isDb = prov?.id === DATABASE;
   /** generic read-only sources skip the resource-filter step: 1 -> 2 -> 4 -> 5 */
-  const isGeneric = isCustom || isDb;
+  const isMcp = prov?.id === MCP;
+  const isGeneric = isCustom || isDb || isMcp;
   const liveAvailable = prov?.live_available !== false;
   // errors appear after the first attempt and then follow the typing (they vanish once fixed)
   const srcErrors = srcShowErrors ? validateSource(src) : null;
   const dbErrors = dbShowErrors ? validateDb(db) : null;
+  const mcpErrors = mcpShowErrors ? validateMcp(mcp, { needTools: true }) : null;
 
   const visibleCaps = (p: ProviderDef): CapabilityDef[] => p.capabilities.filter((c) => !p.split_read_write || c.profile === profile);
   const chooseProvider = (p: ProviderDef) => {
     setProv(p); setErr(null);
     const prof = "read" as const; setProfile(prof);
-    const custom = p.id === CUSTOM_API || p.id === DATABASE;
-    // custom_api is read-only by design: every read capability, nothing to pick
+    const custom = p.id === CUSTOM_API || p.id === DATABASE || p.id === MCP;
+    // custom_api is read-only by design: every read capability, nothing to pick (an MCP server picks its own below)
     setCaps(custom ? p.capabilities.filter((c) => !c.side_effects).map((c) => c.id)
       : p.capabilities.filter((c) => c.default && (!p.split_read_write || c.profile === prof)).map((c) => c.id));
     setFilters(Object.fromEntries(p.resource_filters.filter((f) => f.default !== undefined).map((f) => [f.key, String(f.default)])));
     setLabel(custom ? "" : t(`conn.provider.${p.id}`));
     setSrc(emptySourceDraft()); setSrcShowErrors(false); setSimulated(p.live_available === false);
     setDb(emptyDbDraft()); setDbShowErrors(false);
+    setMcp(emptyMcpDraft()); setMcpShowErrors(false); setMcpRead(true); setMcpAct(false);
     setStep(2);
   };
   // custom_api skips the resource-filter step (it has none): 1 -> 2 -> 4 -> 5
@@ -119,8 +129,39 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
     setStep(5);
   };
 
+  /** MCP server: one connection to read (the tools marked read-only) and/or one for actions (every call approved). */
+  const authorizeMcp = async () => {
+    if (!prov) return;
+    const e = validateMcp(mcp, { needTools: true });
+    if (hasMcpErrors(e)) { setMcpShowErrors(true); setErr(t(e.tools && !e.base_url && !e.auth_name && !e.description ? "conn.mcp.discoverFirst" : "conn.mcp.fix")); return; }
+    const groups = mcpCapabilities(mcpRead, mcpAct);
+    if (groups.length === 0) { setErr(t("conn.mcp.pickMode")); return; }
+    const key = mcp.no_key ? "" : (secretRef.current?.value ?? "");
+    if (!mcp.no_key && !key) { setErr(t("conn.mcp.keyMissing")); return; }
+    setBusy(true); setErr(null);
+    if (secretRef.current) secretRef.current.value = ""; // wiped before the network; kept only in this call's local
+    try {
+      let first: Connection | null = null;
+      for (const caps of groups) {
+        const act = caps[0] === "mcp.act";
+        const base: CreateConnectionInput = {
+          provider: prov.id, kind: "api_key", capabilities: caps, resource_scope: {}, source: draftToMcpSource(mcp), mode: MOCK ? "simulated" : "live",
+          label: (label.trim() || t("conn.provider.mcp")) + (groups.length > 1 && act ? ` (${t("conn.mcp.actSuffix")})` : ""),
+        };
+        if (office) base.office_id = office;
+        const created = await connApi.create(mcp.no_key ? base : { ...base, secret: key });
+        first = first ?? created;
+        if (act) setMcpAct(false); else setMcpRead(false); // already created: a retry must not duplicate it
+      }
+      await useConnections.getState().loadConnections();
+      if (first) await finish(first);
+    } catch (x) { setErr(errText(x)); }
+    finally { setBusy(false); }
+  };
+
   const authorize = async () => {
     if (!prov) return;
+    if (isMcp) return authorizeMcp();
     if (isCustom) {
       // validate before touching the key, so a typo in the source does not wipe what the owner pasted
       if (hasErrors(validateSource(src))) { setSrcShowErrors(true); setErr(t("conn.src.fixErrors")); return; }
@@ -209,6 +250,32 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
             {officeField}
             <SourceFields draft={src} setDraft={(fn) => setSrc(fn)} errors={srcErrors} />
             <p data-testid="conn-src-readonly-note" className="rounded-xl border border-line bg-panel2 px-3 py-2 text-[11px] text-mute">{t("conn.src.readOnlyNote")}</p>
+          </div>
+        )}
+
+        {step === 2 && prov && isMcp && (
+          <div data-testid="conn-mcp-form" className="space-y-3">
+            <p className="text-xs text-mute">{t("conn.mcp.intro")}</p>
+            <Field label={t("conn.wizard.label")}>
+              <input data-testid="conn-label-input" className={inputCls} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder={t("conn.mcp.labelPlaceholder")} />
+            </Field>
+            {officeField}
+            <McpFields draft={mcp} setDraft={(fn) => setMcp(fn)} errors={mcpErrors} keyRef={secretRef} office={office} />
+            <div>
+              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-mute">{t("conn.mcp.modes")}</div>
+              <div className="space-y-1.5">
+                <label className="flex items-start gap-2 rounded-xl border border-line bg-panel2 px-3 py-2 text-xs">
+                  <input type="checkbox" className="mt-0.5" data-testid="conn-mcp-mode-read" checked={mcpRead} onChange={(e) => setMcpRead(e.target.checked)} />
+                  <span>{t("conn.mcp.modeRead")}</span>
+                </label>
+                <label className="flex items-start gap-2 rounded-xl border border-line bg-panel2 px-3 py-2 text-xs">
+                  <input type="checkbox" className="mt-0.5" data-testid="conn-mcp-mode-act" checked={mcpAct} onChange={(e) => setMcpAct(e.target.checked)} />
+                  <span>{t("conn.mcp.modeAct")}</span>
+                </label>
+              </div>
+              <p className="mt-1 text-[11px] text-mute">{t("conn.mcp.modeNote")}</p>
+            </div>
+            <Btn data-testid="conn-secret-submit" kind="primary" disabled={busy} onClick={authorize}>{busy ? t("conn.working") : t("conn.mcp.save")}</Btn>
           </div>
         )}
 
@@ -382,7 +449,7 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
         {step !== 4 && step !== 5 && step !== 1 && <div className="mt-4"><ErrorLine msg={err} /></div>}
         <div className="mt-5 flex items-center justify-between">
           <Btn onClick={step === 1 || step === 5 ? onClose : back} disabled={busy}>{step === 1 || step === 5 ? t("common.close") : t("common.back")}</Btn>
-          {step >= 2 && step <= 3 && <Btn data-testid="conn-wizard-next" kind="primary" disabled={!canNext} onClick={next}>{t("conn.wizard.next")}</Btn>}
+          {step >= 2 && step <= 3 && !(isMcp && step === 2) && <Btn data-testid="conn-wizard-next" kind="primary" disabled={!canNext} onClick={next}>{t("conn.wizard.next")}</Btn>}
           {step === 5 && <Btn data-testid="conn-wizard-done" kind="primary" disabled={busy} onClick={done}>{t("conn.wizard.done")}</Btn>}
         </div>
       </div>

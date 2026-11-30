@@ -11,6 +11,7 @@ import type {
 } from "../connections/types";
 import { CUSTOM_API, sourceErrorCode } from "../connections/apiSource";
 import { DATABASE } from "../connections/dbSource";
+import { MCP, mcpUrlError } from "../connections/mcpSource";
 
 export class MockError extends Error {
   constructor(public status: number, public code: string) { super(code); }
@@ -88,6 +89,16 @@ const PROVIDERS: ProviderDef[] = [
     // Agents call tool `db`, actions `schema` and `query` (one SELECT/WITH/EXPLAIN, read-only transaction, capped).
     id: "database", auth: ["api_key"], available: true, phase: "C1",
     capabilities: [{ id: "db.read", risk: "low", side_effects: false, default: true, profile: "read", tools: ["db.schema", "db.query"] }],
+    resource_filters: [],
+  },
+  {
+    // Mirrors backend/internal/connections/providers/mcp.json: an MCP server. Agents call tool `mcp`: `read` (only the tools the
+    // admin marked read-only), `list_tools`, and `act` (any other tool; EVERY call waits for a person). Read and act are separate.
+    id: "mcp", auth: ["api_key"], available: true, phase: "C1", split_read_write: true,
+    capabilities: [
+      { id: "mcp.read", risk: "low", side_effects: false, default: true, profile: "read", tools: ["mcp.list_tools", "mcp.read"] },
+      { id: "mcp.act", risk: "high", side_effects: true, reversibility: "none", default: false, always_approval: true, hold_seconds_default: HOLD_SECONDS, profile: "write", tools: ["mcp.act"] },
+    ],
     resource_filters: [],
   },
   { id: "gitlab", auth: ["api_key"], available: false, phase: "C4", capabilities: [{ id: "repo.read", risk: "low", side_effects: false, default: true }], resource_filters: [] },
@@ -509,6 +520,18 @@ export class MockConnections {
         if (method === "GET") return { items: this.connections.map((c) => this.pub(c)) };
         if (method === "POST") return this.create(body);
       }
+      if (r1 === "mcp" && r2 === "discover" && method === "POST") {
+        // sample tools: the mock never talks to a server. A key that says "invalid" is rejected like a real 401.
+        this.requireRole(["owner", "admin"]);
+        if (mcpUrlError(String(body?.source?.base_url ?? ""))) fail(400, "invalid");
+        if (String(body?.key ?? "").toLowerCase().includes("invalid")) fail(422, "reauth_required");
+        return { tools: [
+          { name: "search_contacts", description: "Busca contactos por nombre o correo.", params: ["query", "limit"] },
+          { name: "get_deal", description: "Lee un negocio.", params: ["id"] },
+          { name: "create_deal", description: "Crea un negocio nuevo.", params: ["name", "amount"] },
+          { name: "delete_contact", description: "Borra un contacto.", params: ["id"] },
+        ] };
+      }
       if (r1 === "oauth" && r2 === "callback") {
         // simulated provider redirect: the UI passes the connection id; in real mode the browser is redirected by the backend.
         const c = this.conn(String(q.get("connection_id")));
@@ -625,6 +648,9 @@ export class MockConnections {
     const writes = caps.some((x) => isWriteCap(prov.id, x));
     // custom_api: the read-only HTTP source is required and validated (it never carries the secret)
     if (prov.id === CUSTOM_API && sourceErrorCode(body?.source)) fail(400, "invalid_source");
+    // mcp: the server's source (https URL, tools marked by the admin) is required; a keyless server stores no secret
+    if (prov.id === MCP && (mcpUrlError(String(body?.source?.base_url ?? "")) || !Array.isArray(body?.source?.tools))) fail(400, "invalid");
+    const keyless = prov.id === MCP && body?.source?.no_key === true;
     const simulated = body?.mode === "simulated";
     const c: Connection = {
       // the mock never talks to a real provider: only an explicit "live" is reported as live
@@ -633,7 +659,7 @@ export class MockConnections {
       requested_capabilities: caps, granted_capabilities: [], resource_scope: body?.resource_scope ?? {}, credential: null,
       limits: { per_day: 2000, write_per_day: writes ? 20 : 0, max_items_per_call: 50 }, read_only: false, grants_count: 0,
       last_tested_at: null, last_used_at: null, created_at: nowIso(), revoked_at: null,
-      ...(prov.id === CUSTOM_API ? { source: JSON.parse(JSON.stringify(body.source)) } : {}),
+      ...(prov.id === CUSTOM_API || prov.id === MCP ? { source: JSON.parse(JSON.stringify(body.source)) } : {}),
       ...(prov.id === DATABASE ? { database: mockDatabase(body) } : {}),
       ...(typeof body?.office_id === "string" && body.office_id !== "general" ? { office_id: body.office_id } : {}), // D3
     };
@@ -641,7 +667,7 @@ export class MockConnections {
       // the connection string is split and dropped like on the server: only the password would be kept (here: discarded)
       if (body?.connection_string) body = { ...body, secret: mockPassword(String(body.connection_string)), connection_string: undefined };
     }
-    if (simulated && kind === "api_key") {
+    if ((simulated || keyless) && kind === "api_key") {
       // simulated connections store no secret and answer with sample data
       c.status = "active"; c.granted_capabilities = [...caps]; c.account_label = "simulated@example.test";
     } else if (kind === "oauth2") {

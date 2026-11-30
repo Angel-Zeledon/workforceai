@@ -4,10 +4,29 @@ import (
 	"context"
 	"slices"
 	"sort"
+	"strings"
 
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/connections"
 )
+
+// mcpPrecheck refuses, before any approval is asked or request sent, an MCP call to a tool that is not in the admin's
+// discovered list, or that is on the wrong side of the read-only line: mcp.read only runs read-only tools, mcp.act
+// only the others (the adapter checks again at execution time).
+func mcpPrecheck(c application.GatewayCall, t target, cd candidate) string {
+	if t.provider.ID != connections.MCPProvider || strings.ToLower(c.Action) == "list_tools" {
+		return ""
+	}
+	name, _ := c.Args["tool"].(string)
+	if cd.conn.Source == nil || !connections.ValidMCPToolName(strings.TrimSpace(name)) {
+		return connections.CodeInvalidArgs
+	}
+	mt, ok := cd.conn.Source.Tool(strings.TrimSpace(name))
+	if !ok || (strings.ToLower(c.Action) == "read") != mt.ReadOnly {
+		return connections.CodeOutOfScope
+	}
+	return ""
+}
 
 // MaxSources bounds the sources listed in one run (the prompt stays small).
 const MaxSources = 20
@@ -33,16 +52,33 @@ func (g *Gateway) SourcesFor(ctx context.Context, org, agentID string) []applica
 			continue // D3: another office's connection is not the agent's source
 		}
 		m, ok := g.Conns.Manifest(cn.Provider)
-		if !ok || (cn.Provider == connections.SourceProvider && cn.Source == nil) || (cn.Provider == connections.DatabaseProvider && cn.Database == nil) {
+		if !ok || ((cn.Provider == connections.SourceProvider || cn.Provider == connections.MCPProvider) && cn.Source == nil) || (cn.Provider == connections.DatabaseProvider && cn.Database == nil) {
 			continue // a generic source without its configuration has nothing to query yet
 		}
 		var tools []string
+		var mcpTools []application.McpToolRef
 		for _, cp := range gr.Capabilities {
 			spec, ok := m.Capability(cp)
-			if !ok || spec.SideEffects || !slices.Contains(cn.GrantedCapabilities, cp) {
+			if !ok || !slices.Contains(cn.GrantedCapabilities, cp) {
+				continue
+			}
+			if spec.SideEffects && cn.Provider != connections.MCPProvider {
 				continue
 			}
 			tools = append(tools, spec.Tools...)
+			if cn.Provider == connections.MCPProvider && cn.Source != nil {
+				// An MCP connection lists its tools: reads for the read capability, actions (each one approved by a
+				// person) for the action capability.
+				for _, mt := range cn.Source.Tools {
+					if mt.ReadOnly == !spec.SideEffects {
+						mode := "read"
+						if spec.SideEffects {
+							mode = "act"
+						}
+						mcpTools = append(mcpTools, application.McpToolRef{Name: mt.Name, Params: mt.Params, Mode: mode})
+					}
+				}
+			}
 		}
 		if len(tools) == 0 {
 			continue
@@ -50,6 +86,7 @@ func (g *Gateway) SourcesFor(ctx context.Context, org, agentID string) []applica
 		sort.Strings(tools)
 		ref := application.SourceRef{Alias: gr.Alias, Label: cn.Label, Provider: cn.Provider, Tools: slices.Compact(tools),
 			Simulated: cn.Mode == connections.ModeSimulated}
+		ref.McpTools = mcpTools
 		if src := cn.Source; src != nil {
 			ref.Description = src.Description
 			for _, e := range src.Endpoints {
