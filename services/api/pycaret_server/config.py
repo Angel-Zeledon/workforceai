@@ -313,6 +313,11 @@ class Settings(BaseSettings):
     rate_limit_dataprep_build_user: int = Field(20, ge=0)
     rate_limit_dataprep_build_window_seconds: int = Field(3600, ge=1)
     dataprep_queue: str = "default"
+    # Each build runs in a child process killed at the time budget plus this grace
+    # (seconds), with an address-space limit in MB (0 = none). Tests switch it off.
+    dataprep_isolate: bool = True
+    dataprep_kill_grace_seconds: float = Field(10.0, ge=0)
+    dataprep_process_memory_mb: int = Field(3072, ge=0)
 
     # --- external-deployment monitoring ingestion ---
     # Per-key token bucket (records per minute; also the burst size) and the

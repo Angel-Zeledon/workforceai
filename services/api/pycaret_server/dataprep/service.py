@@ -9,6 +9,12 @@ from __future__ import annotations
 import hashlib
 import io
 import logging
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
@@ -225,7 +231,7 @@ def _plan_checks(session: Session, ds: DataSource, rows: int, columns: int, size
         )
 
 
-def compute_derived(session: Session, ds_id: str, *, _depth: int = 0) -> bool:
+def compute_derived(session: Session, ds_id: str, *, _depth: int = 0, queue_deps: bool = True) -> bool:
     """Run the stored recipe of a derived data source and replace its file.
 
     Returns True when the table was built. A recipe or limit problem is stored
@@ -351,7 +357,7 @@ def compute_derived(session: Session, ds_id: str, *, _depth: int = 0) -> bool:
     ):
         delete_upload({"path": old_uri}, workspace_id=ds.workspace_id, db=session)
     invalidate_profile_cache(ds.id)
-    if _depth < MAX_CHAIN_DEPTH:
+    if queue_deps and _depth < MAX_CHAIN_DEPTH:
         queue_dependents(session, ds.id, only_auto=True, _depth=_depth + 1)
     return True
 
@@ -509,12 +515,119 @@ def enqueue_build(db: Session, ds: DataSource) -> Job:
     return job
 
 
+def _memory_limit(megabytes: int) -> Any:
+    """``preexec_fn`` capping the child's address space (POSIX)."""
+
+    def apply() -> None:
+        import resource
+
+        limit = megabytes * 1024 * 1024
+        resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+
+    return apply
+
+
+def _kill_group(proc: subprocess.Popen[bytes]) -> None:
+    try:
+        if os.name == "posix":
+            os.killpg(proc.pid, signal.SIGKILL)
+        elif proc.poll() is None:
+            proc.kill()
+    except (ProcessLookupError, PermissionError):
+        pass
+    except OSError:
+        if proc.poll() is None:
+            proc.kill()
+    proc.wait()
+
+
+def run_isolated(
+    ds_id: str, timeout: float, argv: list[str] | None = None, memory_mb: int | None = None
+) -> tuple[bool, str]:
+    """Build in a child process killed at ``timeout`` seconds (hard wall-clock limit).
+
+    Returns ``(ok, reason)``: ``ok`` is the child's clean exit, ``reason`` is
+    ``ok``, ``timeout`` or ``exit <code>``. The child gets its own temp
+    directory and an address-space limit (``memory_mb``, from the settings when
+    ``None``; 0 turns it off). ``argv`` is for tests.
+    """
+    if memory_mb is None:
+        memory_mb = get_settings().dataprep_process_memory_mb
+    cmd = argv or [sys.executable, "-m", "pycaret_server.dataprep.build_main", ds_id]
+    posix = os.name == "posix"
+    tmp = tempfile.mkdtemp(prefix="dataprep-")
+    env = {**os.environ, "TMPDIR": tmp, "TEMP": tmp, "TMP": tmp}
+    proc = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+        cmd,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env=env,
+        start_new_session=posix,
+        preexec_fn=_memory_limit(memory_mb) if posix and memory_mb > 0 else None,  # noqa: PLW1509
+    )
+    try:
+        try:
+            code = proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return False, "timeout"
+        return (code == 0), ("ok" if code == 0 else f"exit {code}")
+    finally:
+        _kill_group(proc)
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def execute(ds_id: str) -> bool:
+    """Build ``ds_id``: in a killable child process (default) or in this process.
+
+    The child's deadline is the cooperative time budget plus a short grace, so a
+    recipe that is merely slow ends with the clear ``dataprep_timeout`` message and
+    only a call that cannot be interrupted is killed. A killed or crashed child
+    leaves the data source ``failed`` with a code. Dependents are queued here.
+    """
+    s = get_settings()
+    session = get_session()
+    try:
+        if not s.dataprep_isolate:
+            return compute_derived(session, ds_id)
+        ok, reason = run_isolated(ds_id, s.dataprep_timeout_seconds + s.dataprep_kill_grace_seconds)
+        session.expire_all()
+        ds = session.get(DataSource, ds_id)
+        if ds is None:
+            return False
+        status = (ds.config or {}).get("status")
+        if not ok and status == "building":
+            _log.warning("derived dataset %s build ended abnormally (%s)", ds_id, reason)
+            code = "dataprep_timeout" if reason == "timeout" else "dataprep_step_failed"
+            _fail(
+                session,
+                ds,
+                {
+                    "code": code,
+                    "message": "This recipe took too long to run. Filter or sample the data first, or split it in two."
+                    if code == "dataprep_timeout"
+                    else "This step could not run on this data. Check the column types.",
+                    "params": {"seconds": int(s.dataprep_timeout_seconds)}
+                    if code == "dataprep_timeout"
+                    else {"reason": reason},
+                },
+            )
+            return False
+        if status == "ready":
+            queue_dependents(session, ds_id, only_auto=True, _depth=1)
+            return True
+        return False
+    finally:
+        session.close()
+
+
 def handle_job(job: Job, session: Session) -> None:
     """Worker handler for ``kind="dataprep_run"``."""
     ds_id = (job.payload or {}).get("data_source_id")
     if not ds_id:
         raise ValueError("dataprep job names no data source")
-    compute_derived(session, ds_id)
+    session.commit()  # no transaction stays open while the child builds
+    execute(ds_id)
 
 
 def _run_inprocess(ds_id: str, job_id: str | None) -> None:
@@ -528,7 +641,7 @@ def _run_inprocess(ds_id: str, job_id: str | None) -> None:
             session.commit()
         ok = True
         try:
-            compute_derived(session, ds_id)
+            execute(ds_id)
         except Exception as exc:  # noqa: BLE001
             _log.exception("dataprep job for %s crashed", ds_id)
             ok = False

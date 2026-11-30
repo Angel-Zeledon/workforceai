@@ -21,6 +21,8 @@ def client(tmp_path, monkeypatch) -> Generator[TestClient]:
     monkeypatch.setenv("PYCARET_DATABASE_URL", f"sqlite:///{db_file}")
     monkeypatch.setenv("PYCARET_JWT_SECRET", "test-secret-only")
     monkeypatch.setenv("PYCARET_ARTIFACT_DIR", str(tmp_path / "artifacts"))
+    # Builds run in-process here (the tests patch the server); the isolated path has its own tests.
+    monkeypatch.setenv("PYCARET_DATAPREP_ISOLATE", "false")
     from pycaret_server.config import get_settings
 
     get_settings.cache_clear()
@@ -546,3 +548,51 @@ def test_deleting_a_derived_dataset_removes_its_file_but_not_its_inputs(env):
     assert client.get(f"/api/v1/data-sources/{orders['id']}", headers=headers).status_code == 200
     # the inputs can go too; nothing else points at them
     assert client.delete(f"/api/v1/data-sources/{orders['id']}", headers=headers).status_code == 204
+
+
+# ------------------------------------------------- the build is killable
+
+
+def test_a_build_in_a_child_process_produces_the_same_dataset(env, monkeypatch):
+    monkeypatch.setenv("PYCARET_DATAPREP_ISOLATE", "true")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    done = wait_built(env, create(env, "isolated", recipe_for(orders, custs))["id"], timeout=90)
+    assert done["config"]["status"] == "ready" and done["config"]["rows"] == 3
+    assert read_csv(env, done)["order_id"].tolist() == [1, 2, 4]
+
+
+def test_run_isolated_kills_the_child_at_the_deadline():
+    import sys
+
+    from pycaret_server.dataprep import service
+
+    t0 = time.time()
+    ok, reason = service.run_isolated("x", 0.5, argv=[sys.executable, "-c", "import time; time.sleep(60)"], memory_mb=0)
+    assert (ok, reason) == (False, "timeout") and time.time() - t0 < 10
+    assert service.run_isolated("x", 20, argv=[sys.executable, "-c", "pass"], memory_mb=0) == (True, "ok")
+    assert service.run_isolated("x", 20, argv=[sys.executable, "-c", "raise SystemExit(3)"], memory_mb=0) == (False, "exit 3")
+
+
+def test_a_killed_build_is_a_failed_dataset_with_a_timeout_code(env, monkeypatch):
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    from pycaret_server.dataprep import service
+
+    monkeypatch.setattr(service, "submit", lambda ds_id, job_id: None)
+    ds = create(env, "slow", recipe_for(orders, custs))
+    monkeypatch.setenv("PYCARET_DATAPREP_ISOLATE", "true")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    monkeypatch.setattr(service, "run_isolated", lambda *a, **k: (False, "timeout"))
+    assert service.execute(ds["id"]) is False
+    d = client.get(f"/api/v1/data-sources/{ds['id']}", headers=headers).json()
+    assert d["config"]["status"] == "failed" and d["config"]["error"]["code"] == "dataprep_timeout"
+    monkeypatch.setattr(service, "run_isolated", lambda *a, **k: (False, "exit -9"))
+    client.post(f"/api/v1/data-sources/{ds['id']}/recompute", headers=headers)
+    assert service.execute(ds["id"]) is False
+    d = client.get(f"/api/v1/data-sources/{ds['id']}", headers=headers).json()
+    assert d["config"]["error"]["code"] == "dataprep_step_failed"
