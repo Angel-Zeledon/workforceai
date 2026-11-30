@@ -365,3 +365,81 @@ def test_metric_words_cover_both_directions():
     assert "right" in quick.say_metric("Accuracy", 0.9)
     assert "0 = no better" in quick.say_metric("R2", 0.5)
     assert quick.better("MAE", 1.0, 2.0) and quick.better("R2", 0.9, 0.5)
+
+
+IMG_SRC = {
+    "id": "i1",
+    "n_images": 36,
+    "classes": [{"label": "red", "count": 18}, {"label": "blue", "count": 18}],
+    "warnings": [{"code": "too_few_per_class"}],
+    "features": None,
+}
+
+
+def mock_images(feat_states: list[dict], run_status: str = "succeeded") -> dict[str, respx.Route]:
+    states = [{**IMG_SRC, "features": s} for s in feat_states]
+    get = respx.get(f"{API}/image-sources/i1").mock(
+        side_effect=[httpx.Response(200, json=x) for x in states] + [httpx.Response(200, json=states[-1])] * 20
+    )
+    start = respx.post(f"{API}/image-sources/i1/features").mock(
+        return_value=httpx.Response(202, json={"job_id": "j1"})
+    )
+    train = respx.post(f"{API}/image-sources/i1/train").mock(
+        return_value=httpx.Response(201, json={"run_id": "r1", "project_id": "p1"})
+    )
+    respx.get(f"{API}/runs/r1").mock(
+        return_value=httpx.Response(
+            200, json={"id": "r1", "status": run_status, "ranked_by": "Accuracy"}
+        )
+    )
+    respx.get(f"{API}/runs/r1/trials").mock(return_value=httpx.Response(200, json=TRIALS))
+    return {"get": get, "start": start, "train": train}
+
+
+@respx.mock
+def test_quick_train_image_source_prepares_trains_and_ranks():
+    routes = mock_images([{"status": "ready"}])
+    out = payload(call(build_server(CFG), "quick_train", {"image_source_id": "i1"}))
+    assert out["status"] == "succeeded" and out["run_id"] == "r1"
+    assert out["images"] == 36 and out["classes"] == {"red": 18, "blue": 18}
+    assert out["data_warnings"] == ["too_few_per_class"]
+    assert [r["trial_id"] for r in out["leaderboard"]] == ["t1", "t2"]
+    assert not routes["start"].called and routes["train"].called  # features were already ready
+
+
+@respx.mock
+def test_quick_train_image_source_starts_the_features_and_reports_progress():
+    routes = mock_images([{"status": "running", "done": 10, "total": 36}])
+    out = payload(
+        call(build_server(CFG), "quick_train", {"image_source_id": "i1", "time_budget_seconds": 0})
+    )
+    assert out["status"] == "preparing_images" and out["progress"]["done"] == 10
+    assert "again" in out["next"] and not routes["train"].called
+    assert not routes["start"].called  # already running: not started twice
+
+
+@respx.mock
+def test_quick_train_image_source_starts_features_when_missing():
+    routes = mock_images([{"status": "ready"}])
+    respx.get(f"{API}/image-sources/i1").mock(
+        side_effect=[
+            httpx.Response(200, json=IMG_SRC),  # first look: no features
+            httpx.Response(200, json={**IMG_SRC, "features": {"status": "ready"}}),
+        ]
+        * 5
+    )
+    out = payload(call(build_server(CFG), "quick_train", {"image_source_id": "i1"}))
+    assert routes["start"].called and out["status"] == "succeeded"
+
+
+@respx.mock
+def test_quick_train_image_source_preview_and_exclusive_inputs():
+    respx.get(f"{API}/image-sources/i1").mock(return_value=httpx.Response(200, json=IMG_SRC))
+    out = payload(call(build_server(CFG), "quick_train", {"image_source_id": "i1", "preview": True}))
+    assert out["status"] == "preview" and out["would_do"]["images"] == 36
+    both = call(
+        build_server(CFG), "quick_train", {"image_source_id": "i1", "csv_text": CSV, "target": "y"}
+    )
+    assert both.is_error and "exactly one" in both.content[0].text
+    no_target = call(build_server(CFG), "quick_train", {"csv_text": CSV})
+    assert no_target.is_error and "target is required" in no_target.content[0].text

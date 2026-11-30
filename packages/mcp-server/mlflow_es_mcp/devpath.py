@@ -128,6 +128,86 @@ def register(h: Helpers) -> None:
                     out["beats_baseline"] = quick.better(metric, top, guess)
         return out
 
+    def quick_train_images(
+        ctx: Context, image_source_id: str, *, time_budget_seconds: int, preview: bool
+    ) -> dict[str, Any]:
+        """Prepare the photos of an image source if needed, train, and wait."""
+        with sdk(ctx) as c:
+            src = c.request("GET", f"/image-sources/{image_source_id}")
+            classes = {k["label"]: k["count"] for k in src.get("classes", [])}
+            if preview:
+                return {
+                    "status": "preview",
+                    "would_do": {
+                        "source": "image_source_id",
+                        "images": src.get("n_images"),
+                        "classes": classes,
+                        "steps": ["prepare the photos (pretrained image model)", "rank classifiers"],
+                        "wait_up_to_seconds": time_budget_seconds,
+                    },
+                    "next": "call again with preview=false to start",
+                }
+            deadline = time.monotonic() + time_budget_seconds
+            feats = src.get("features") or {}
+            if feats.get("status") not in ("ready", "queued", "running"):
+                c.request("POST", f"/image-sources/{image_source_id}/features")
+            while True:
+                feats = c.request("GET", f"/image-sources/{image_source_id}").get("features") or {}
+                if feats.get("status") in ("ready", "failed") or time.monotonic() >= deadline:
+                    break
+                time.sleep(min(quick.POLL_SECONDS, max(0.0, deadline - time.monotonic())))
+            if feats.get("status") == "failed":
+                raise ToolError(
+                    f"preparing the photos failed: {(feats.get('error') or {}).get('code', 'unknown')}"
+                    "; call quick_train again to retry (it resumes where it stopped)"
+                )
+            if feats.get("status") != "ready":
+                return {
+                    "status": "preparing_images",
+                    "image_source_id": image_source_id,
+                    "progress": {k: feats.get(k) for k in ("done", "total", "images_per_s")},
+                    "next": "still preparing the photos: call quick_train(image_source_id="
+                    f"'{image_source_id}') again to continue",
+                }
+            trained = c.request("POST", f"/image-sources/{image_source_id}/train")
+            run_id = trained["run_id"]
+            run = c.runs.get(run_id)
+            while not run.is_terminal and time.monotonic() < deadline:
+                time.sleep(min(quick.POLL_SECONDS, max(0.0, deadline - time.monotonic())))
+                run = c.runs.get(run_id)
+            head: dict[str, Any] = {
+                "run_id": run_id,
+                "image_source_id": image_source_id,
+                "project_id": trained["project_id"],
+                "task": "classification",
+                "images": src.get("n_images"),
+                "classes": classes,
+                "algorithms": ["lr", "svm", "knn", "mlp", "lightgbm"],
+                "preparation": "photos turned into numbers by a pretrained image model, "
+                "then cross-validated classifiers",
+                "data_warnings": [w.get("code") for w in src.get("warnings", [])],
+            }
+            if run.status == "succeeded":
+                return {
+                    "status": "succeeded",
+                    **head,
+                    **summary_of(c, run, "classification"),
+                    "next": f"deploy_best(run_id='{run_id}') for an endpoint that takes images",
+                }
+            if run.is_terminal:
+                return {
+                    "status": run.status,
+                    **head,
+                    "error": run.error,
+                    "next": f"explain_run(run_id='{run_id}') for the reason and the fix",
+                }
+            return {
+                "status": run.status,
+                **head,
+                "next": f"still training: call get_run_status(run_id='{run_id}') until it "
+                "succeeds, then deploy_best",
+            }
+
     @tool(
         title="Quick train: data to ranked models (costly)",
         annotations=ToolAnnotations(
@@ -141,8 +221,13 @@ def register(h: Helpers) -> None:
     def quick_train(
         ctx: Context,
         target: Annotated[
-            str, Field(description="Name of the column to predict.", min_length=1, max_length=128)
-        ],
+            str | None,
+            Field(
+                description="Name of the column to predict (not needed for image_source_id).",
+                min_length=1,
+                max_length=128,
+            ),
+        ] = None,
         csv_text: Annotated[
             str | None,
             Field(
@@ -156,6 +241,15 @@ def register(h: Helpers) -> None:
         dataset_id: Annotated[
             str | None,
             Field(description="An existing dataset (list_datasets) instead of csv_text/url.", pattern=_ID),
+        ] = None,
+        image_source_id: Annotated[
+            str | None,
+            Field(
+                description="An image source (a ZIP of photos, one folder per class, uploaded in "
+                "the app or API) instead of csv_text/url/dataset_id. The photos are prepared "
+                "if needed, then image classifiers are ranked.",
+                pattern=_ID,
+            ),
         ] = None,
         task: Annotated[
             Literal["classification", "regression"] | None,
@@ -195,9 +289,15 @@ def register(h: Helpers) -> None:
         Next: deploy_best(run_id). Consumes plan quota.
         Example: quick_train(csv_text="a,b,y\\n1,2,0\\n...", target="y").
         """
-        sources = [x for x in (csv_text, url, dataset_id) if x]
+        sources = [x for x in (csv_text, url, dataset_id, image_source_id) if x]
         if len(sources) != 1:
-            raise ToolError("provide exactly one of csv_text, url or dataset_id")
+            raise ToolError("provide exactly one of csv_text, url, dataset_id or image_source_id")
+        if image_source_id:
+            return quick_train_images(
+                ctx, image_source_id, time_budget_seconds=time_budget_seconds, preview=preview
+            )
+        if not target:
+            raise ToolError("target is required for csv_text, url and dataset_id")
         rows_hint: int | None = None
         if csv_text:
             try:
