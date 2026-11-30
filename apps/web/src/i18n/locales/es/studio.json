@@ -252,6 +252,12 @@
     "emptyBody": "Arma una cadena de pasos de preprocesamiento y una selección de modelos, y luego ejecútala sobre un conjunto de datos.",
     "emptyCta": "Crea tu primer pipeline",
     "emptyNextStep": "Entrénalo",
+    "emptyNextData": "Sube tus datos",
+    "neverTrained": "Aún sin entrenar",
+    "training": "Entrenando…",
+    "lastRun_one": "Última ejecución",
+    "lastRun_other": "Última de {{count}} ejecuciones",
+    "lastFailed": "La última ejecución falló",
     "steps_one": "{{count}} paso",
     "steps_other": "{{count}} pasos",
     "version": "v{{version}}",
@@ -294,6 +300,9 @@
     "saveVersion": "Guardar versión",
     "readOnly": "Puedes ver este pipeline pero no cambiarlo. Pídelo a quien edite el proyecto.",
     "readOnlyTrain": "Solo quien edita el proyecto puede entrenar.",
+    "savedAndTraining": "Guardado como v{{version}}. Entrenando…",
+    "trainingDone": "Entrenamiento listo",
+    "seeResults": "Ver resultados",
     "allSaved": "Todo guardado"
   },
   "stepForm": {
@@ -500,10 +509,11 @@
   },
   "stages": {
     "aria": "Pasos de este pipeline",
+    "stepOf": "Paso {{n}} de {{total}} · {{name}}",
     "names": {
       "data": "Datos",
       "columns": "Columnas",
-      "models": "Modelos",
+      "models": "Algoritmos",
       "train": "Entrenar",
       "results": "Resultados",
       "deploy": "Desplegar"
@@ -763,6 +773,7 @@
     "checking": "Revisando…",
     "train_one": "Entrenar {{count}} modelo",
     "train_other": "Entrenar {{count}} modelos",
+    "running": "Entrenando…",
     "starting": "Iniciando…",
     "valid_one": "Todo bien: {{count}} columna llega a los modelos.",
     "valid_other": "Todo bien: {{count}} columnas llegan a los modelos.",
@@ -770,12 +781,39 @@
     "invalid_other": "{{count}} pasos necesitan un arreglo:",
     "openStep": "Abrir el paso {{index}}",
     "saves": "Tus cambios sin guardar se guardan antes como una nueva versión.",
-    "goModels": "Ir a Modelos",
+    "goModels": "Ir a Algoritmos",
     "latest": "Ver los últimos resultados",
     "dataset": "Datos",
     "predicts": "predice {{target}}"
   },
+  "coach": {
+    "ok": "Entendido",
+    "new": {
+      "title": "Paso 2 de 6: tus columnas.",
+      "body": "Elige qué hacer con cada columna, o pulsa «Aplicar la sugerencia». Después sigue con los algoritmos y entrena."
+    },
+    "case": {
+      "title": "Todo está preparado.",
+      "body": "Este caso ya trae sus columnas ({{steps}} transformaciones) y {{models}} algoritmos. Pulsa Entrenar, o cámbialos antes con las pestañas de la izquierda."
+    }
+  },
+  "context": {
+    "older": "Estás viendo la v{{version}}, una versión anterior. La más reciente es la v{{newest}}.",
+    "openVersion": "Abrir la v{{version}}",
+    "runOther": "Esta ejecución se entrenó con la v{{runVersion}}; tienes abierta la v{{version}}."
+  },
+  "runsCompare": {
+    "tab": "Comparar ejecuciones",
+    "lead": "Compara el mejor modelo de esta ejecución con el de otra: sirve para ver si un cambio mejoró el resultado.",
+    "with": "Comparar con",
+    "needTwo": "Necesitas al menos dos ejecuciones terminadas para compararlas. Cambia algo y entrena otra vez.",
+    "metric": "Métrica",
+    "change": "Cambio",
+    "bestModel": "Mejor modelo",
+    "models": "Modelos entrenados"
+  },
   "runPicker": {
+    "run": "Ejecución {{n}}",
     "label_one": "Ejecución",
     "label_other": "Ejecución ({{count}} en total)",
     "unknown": "Ejecución actual",
@@ -845,7 +883,8 @@
     "viewerOnly": "Solo los editores del proyecto pueden desplegar un modelo."
   },
   "draft": {
-    "restored": "Recuperamos tus cambios sin guardar",
+    "restored": "Seguimos donde lo dejaste: recuperamos tus cambios sin guardar",
+    "details": "Detalles",
     "from": "del {{date}}",
     "newerSaved": "Se hicieron sobre la versión {{version}} y después se guardó la versión {{newest}}. No se reemplaza nada: al guardar se pregunta antes y la versión {{newest}} se conserva.",
     "discard": "Descartar",
@@ -915,7 +954,7 @@
     "total": "Coste estimado de todos los candidatos LLM: {{cost}} USD",
     "totalFree": "Los candidatos LLM se ejecutan en tus propios servidores: sin coste por token.",
     "confirm": "Confirmo que esta ejecución gastará unos {{cost}} USD",
-    "needConfirm": "Confirma el coste estimado de los candidatos LLM (paso Modelos) antes de entrenar.",
+    "needConfirm": "Confirma el coste estimado de los candidatos LLM (paso Algoritmos) antes de entrenar.",
     "template": {
       "title": "Plantilla del prompt (fija)",
       "lead": "Cada candidato recibe exactamente estas palabras, así los resultados son comparables. El texto va entre las marcas de texto y la respuesta debe ser una de tus etiquetas.",

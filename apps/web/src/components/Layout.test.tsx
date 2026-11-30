@@ -77,7 +77,7 @@ const sidebar = () => within(screen.getByRole('complementary', { name: 'Sidebar'
 const tabBar = () => within(screen.getByRole('navigation', { name: 'Main sections' }));
 // Every sidebar item (links, or buttons that open the project picker).
 const navLinkNames = () => sidebarNav().getAllByRole('listitem').map((li) => li.textContent);
-const STABLE = ['Projects', 'Overview', 'Data', 'Pipelines', 'Runs', 'Models', 'Deployments'];
+const STABLE = ['Projects', 'Overview', 'Data', 'Pipelines', 'Runs', 'Saved models', 'Deployments'];
 
 describe('<Layout> sidebar', () => {
   beforeEach(() => localStorage.clear());
@@ -130,7 +130,7 @@ describe('<Layout> sidebar', () => {
     setup('/workspaces/w1', { keepStorage: true });
     expect(navLinkNames()).toEqual(STABLE);
     expect(sidebarNav().getByRole('link', { name: 'Runs' })).toHaveAttribute('href', '/workspaces/w1/projects/p1/runs');
-    expect(sidebarNav().getByRole('link', { name: 'Models' })).toHaveAttribute('href', '/workspaces/w1/models?project=p1');
+    expect(sidebarNav().getByRole('link', { name: 'Saved models' })).toHaveAttribute('href', '/workspaces/w1/models?project=p1');
   });
 
   it('settings pages highlight the footer Settings item', () => {
@@ -299,7 +299,7 @@ describe('<Layout> mobile tab bar', () => {
     expect(tabBar().getByRole('link', { name: 'Runs' })).toHaveAttribute('aria-current', 'page');
     fireEvent.click(tabBar().getByRole('button', { name: 'More' }));
     const sheet = within(screen.getByRole('dialog', { name: 'More' }));
-    for (const name of ['Projects', 'Pipelines', 'Models', 'Settings', 'Account', 'API keys', 'Help']) {
+    for (const name of ['Projects', 'Pipelines', 'Saved models', 'Settings', 'Account', 'API keys', 'Help']) {
       expect(sheet.getByRole('link', { name })).toBeInTheDocument();
     }
     expect(sheet.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
@@ -325,7 +325,7 @@ describe('<Layout> mobile tab bar', () => {
     document.body.style.overflow = 'auto';
     fireEvent.click(tabBar().getByRole('button', { name: 'More' }));
     expect(document.body.style.overflow).toBe('hidden');
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('link', { name: 'Models' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('link', { name: 'Saved models' }));
     expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
     expect(document.body.style.overflow).toBe('auto');
     fireEvent.click(tabBar().getByRole('button', { name: 'More' }));

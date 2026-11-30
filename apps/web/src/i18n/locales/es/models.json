@@ -1,6 +1,6 @@
 {
   "registeredModels": {
-    "title": "Modelos",
+    "title": "Modelos guardados",
     "subtitle": "Referencias con nombre y versión a las que apunta un despliegue.",
     "newModel": "Nuevo modelo",
     "emptyTitle": "Todavía no hay modelos registrados",

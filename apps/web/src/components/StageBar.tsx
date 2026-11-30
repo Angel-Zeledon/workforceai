@@ -141,6 +141,13 @@ export function StageTabs({ current, stages, onGo }: StageBarProps) {
       data-testid="stage-tabs"
       className="sticky top-[var(--shell-top,0px)] z-[8] -mx-4 border-b border-[#ececef] bg-canvas dark:border-ink-800 dark:bg-ink-950 sm:-mx-6"
     >
+      <p data-testid="stage-of" className="px-4 pt-1.5 text-[11.5px] font-medium text-ink-500 dark:text-ink-400 sm:px-6">
+        {t('stages.stepOf', {
+          n: STAGES.indexOf(current) + 1,
+          total: STAGES.length,
+          name: t(`stages.names.${current}`),
+        })}
+      </p>
       <ul
         ref={rowRef}
         className="relative flex h-11 items-stretch gap-1 overflow-x-auto px-4 [scrollbar-width:none] sm:gap-3 sm:px-6 [&::-webkit-scrollbar]:hidden"
@@ -181,9 +188,12 @@ export function StageTabs({ current, stages, onGo }: StageBarProps) {
 export function StageNav({
   current,
   onGo,
+  nextMuted = false,
 }: {
   current: StageKey;
   onGo: (stage: StageKey) => void;
+  /** The next step has nothing to show yet: it stays a plain button, so the page's own action leads. */
+  nextMuted?: boolean;
 }) {
   const { t } = useTranslation('studio');
   const i = STAGES.indexOf(current);
@@ -202,7 +212,7 @@ export function StageNav({
         <span />
       )}
       {next && (
-        <Button variant="primary" onClick={() => onGo(next)}>
+        <Button variant={nextMuted ? 'secondary' : 'primary'} data-muted={nextMuted || undefined} onClick={() => onGo(next)}>
           {t('stages.next', { stage: t(`stages.names.${next}`) })}
           <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
         </Button>

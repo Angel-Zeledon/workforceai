@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import type { ProjectRunItem } from '@/api/types';
 import { RunStatusPill } from '@/components/ui/StatusPill';
-import { useModelNames } from '@/hooks/useModelNames';
+import { useRunLabels } from '@/components/runLabels';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { DEFAULT_PAGE_SIZE } from '@/components/ui/paginate';
@@ -171,8 +171,8 @@ export function ProjectRuns() {
 
 function RunRow({ run, pipelineHref }: { run: ProjectRunItem; pipelineHref: string | null }) {
   const { t } = useTranslation('runs');
-  const { resolve } = useModelNames();
-  const bestName = resolve(run.best_model_id, run.best_model_name);
+  const { bestName: bestLabel, metricName } = useRunLabels();
+  const bestName = bestLabel(run.best_model_id, run.best_model_name);
   return (
     <tr className="border-b border-ink-100 last:border-0 dark:border-ink-800">
       <td className="px-4 py-2">
@@ -185,6 +185,9 @@ function RunRow({ run, pipelineHref }: { run: ProjectRunItem; pipelineHref: stri
         </Link>
         <div className="flex flex-wrap gap-x-3 text-xs text-ink-500 dark:text-ink-400">
           <span>{formatDateTime(run.started_at ?? run.created_at)}</span>
+          {run.pipeline_spec_version != null && (
+            <span data-testid="run-version">{t('projectRuns.version', { version: run.pipeline_spec_version })}</span>
+          )}
           {pipelineHref && (
             <Link to={pipelineHref} className="text-accent-600 hover:underline dark:text-accent-400">
               {t('runPage.openInPipeline')}
@@ -199,9 +202,6 @@ function RunRow({ run, pipelineHref }: { run: ProjectRunItem; pipelineHref: stri
         {bestName ? (
           <>
             {bestName}
-            {run.best_model_id && run.best_model_id !== bestName && (
-              <span className="ml-1.5 font-mono text-xs text-ink-500">{run.best_model_id}</span>
-            )}
           </>
         ) : (
           EMPTY_VALUE
@@ -209,7 +209,7 @@ function RunRow({ run, pipelineHref }: { run: ProjectRunItem; pipelineHref: stri
       </td>
       <td className="px-4 py-2 tabular-nums">
         {run.primary_metric && run.primary_metric_value != null
-          ? `${run.primary_metric} ${formatDecimal(run.primary_metric_value, 4)}`
+          ? `${metricName(run.primary_metric)} ${formatDecimal(run.primary_metric_value, 4)}`
           : EMPTY_VALUE}
       </td>
     </tr>

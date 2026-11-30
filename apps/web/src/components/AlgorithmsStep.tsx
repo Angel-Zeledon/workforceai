@@ -25,8 +25,10 @@ import { AlgorithmList } from './AlgorithmList';
 import {
   entriesFromSelection,
   parseTrainError,
+  recommendedIds,
   selectionFromEntries,
 } from './AlgorithmsStep.helpers';
+import { Button } from '@/components/ui/Button';
 import { ForecastSettings } from './ForecastSettings';
 import { resolveForecast } from './ForecastSettings.helpers';
 import {
@@ -133,8 +135,43 @@ export function AlgorithmsStep({
       return { ...d, entries: [...d.entries, fresh] };
     });
 
+  const recommended = recommendedIds(task, models);
+  const missingRecommended = recommended.filter((id) => !entries.some((e) => e.id === id));
+  const addRecommended = () =>
+    update((d) => ({
+      ...d,
+      entries: [
+        ...d.entries,
+        ...recommended
+          .filter((id) => !d.entries.some((e) => e.id === id))
+          .map((id): ModelSelectionEntry =>
+            hasRecipes
+              ? { id, recipe: { mode: 'auto' }, mode: 'auto', params: {} }
+              : { id, mode: 'auto', params: {} },
+          ),
+      ],
+    }));
+
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+      {recommended.length > 0 && (
+        <div
+          data-testid="recommended-algorithms"
+          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[12px] border border-accent-200 bg-accent-50/60 px-3.5 py-2.5 text-[13px] dark:border-accent-900 dark:bg-accent-950/30 lg:col-span-2"
+        >
+          <span className="min-w-0 text-ink-800 dark:text-ink-100">
+            <span className="font-semibold">{t('algorithms.recommended.title')}</span>{' '}
+            <span className="text-ink-600 dark:text-ink-300">
+              {recommended.map(nameOf).join(', ')}. {t('algorithms.recommended.why')}
+            </span>
+          </span>
+          <Button variant="primary" disabled={disabled || missingRecommended.length === 0} onClick={addRecommended}>
+            {missingRecommended.length === 0
+              ? t('algorithms.recommended.done')
+              : t('algorithms.recommended.use')}
+          </Button>
+        </div>
+      )}
       <AlgorithmList
         task={task}
         models={models}

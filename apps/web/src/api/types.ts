@@ -2047,6 +2047,7 @@ export interface ProjectRunItem {
   status: RunStatus;
   pipeline_spec_id: string | null;
   pipeline_name: string | null;
+  pipeline_spec_version?: number | null;
   best_model_id: string | null;
   best_model_name: string | null;
   primary_metric: string | null;

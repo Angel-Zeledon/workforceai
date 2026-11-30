@@ -32,6 +32,12 @@
     }
   },
   "algorithms": {
+    "recommended": {
+      "title": "To start with:",
+      "why": "They are quick, reliable and easy to read; good for almost any data.",
+      "use": "Choose the recommended ones",
+      "done": "Already chosen"
+    },
     "tasks": {
       "classification": "Classification",
       "regression": "Regression",

@@ -108,7 +108,10 @@ import { StepEditor } from '@/components/StepEditor';
 import { StepList } from '@/components/StepList';
 import type { PreviewFn } from '@/components/StepPreview';
 import { normalizeParams, type WizardContext } from '@/components/stepWizard.helpers';
+import { NoticeToast } from '@/components/NoticeToast';
 import { TrainingChip } from '@/components/TrainingChip';
+import { StageCoach, type CoachKind } from '@/components/StageCoach';
+import { VersionContext } from '@/components/VersionContext';
 import { TrainingOverlay } from '@/components/TrainingOverlay';
 import { UndoToast } from '@/components/UndoToast';
 import { useOpText } from '@/components/useOpText';
@@ -181,6 +184,9 @@ function draftIsSaved(draft: PipelineDraft, saved: PipelineSpecRead): boolean {
     same(normalizeModelSelection(draft.modelSelection), normalizeModelSelection(saved.model_selection))
   );
 }
+
+/** When this page was loaded: drafts kept since then were made by the person in front of it. */
+const PAGE_SESSION_START = Date.now();
 
 export function PipelineStudio() {
   const {
@@ -326,6 +332,10 @@ export function PipelineStudio() {
   const [executedRunId, setExecutedRunId] = useState<string | null>(null);
   const [trainingRunId, setTrainingRunId] = useState<string | null>(null);
   const [backgroundRunId, setBackgroundRunId] = useState<string | null>(null);
+  /** A notice of something done on its own (saved a version, training finished). */
+  const [notice, setNotice] = useState<{ id: string; message: string; actionLabel?: string; onAction?: () => void } | null>(null);
+  /** Version the last Train saved first (for the notice). */
+  const savedAs = useRef<number | null>(null);
   /** Pipeline family the run state above belongs to. Saving or training
    *  moves to a new version of the same family (keep the run state); opening
    *  a different pipeline in the same mounted page must drop it. */
@@ -354,7 +364,8 @@ export function PipelineStudio() {
     setDrafts(draft.open);
     setValidation(null);
     setUndo(null);
-    setRestored({ at: draft.at });
+    // Edits made in this very page session are not news: only older ones are announced.
+    setRestored(draft.at >= PAGE_SESSION_START ? null : { at: draft.at });
     setDraftKept(true);
     setFormKey((k) => k + 1);
     lastKept.current = null;
@@ -835,10 +846,10 @@ export function PipelineStudio() {
 
   /** Every check / run must act on a *persisted* version — save first if
    *  there are local edits, otherwise reuse the current id. */
-  async function ensureSaved(): Promise<{ id: string }> {
-    if (!dirty) return { id: specId };
+  async function ensureSaved(): Promise<{ id: string; savedVersion: number | null }> {
+    if (!dirty) return { id: specId, savedVersion: null };
     const updated = await save.mutateAsync();
-    return { id: updated.id };
+    return { id: updated.id, savedVersion: updated.version };
   }
 
   const checkAction = useMutation({
@@ -854,13 +865,21 @@ export function PipelineStudio() {
       if (!dataSourceId) throw new Error(t('editor.noDataSourceError'));
       const withLlm = (modelSelection.llm?.candidates.length ?? 0) > 0;
       if (withLlm && llmConfirmUsd === null) throw new Error(t('llm.needConfirm'));
-      const { id } = await ensureSaved();
+      const { id, savedVersion } = await ensureSaved();
+      savedAs.current = savedVersion;
       return pipelineSpecsApi.execute(id, {
         data_source_id: dataSourceId,
         ...(withLlm ? { llm_confirm_usd: llmConfirmUsd } : {}),
       });
     },
     onSuccess: (run) => {
+      if (savedAs.current !== null) {
+        setNotice({
+          id: run.id,
+          message: t('editor.savedAndTraining', { version: savedAs.current }),
+        });
+        savedAs.current = null;
+      }
       setExecutedRunId(run.id);
       setTrainingRunId(run.id);
       setBackgroundRunId(null);
@@ -908,6 +927,24 @@ export function PipelineStudio() {
   /** Another run: its own tab, sort, picks and model. */
   const chooseRun = (id: string) =>
     setPlace({ run: id, model: null, mtab: null, sort: null, pick: null, page: null, a: null, b: null, dmodel: null });
+
+  // A run in flight is shown the same way however the page was reached (just
+  // started, reloaded, another step): the full panel on Train, a strip elsewhere.
+  const inFlightRunId = sortedRuns.find((r) => r.status === 'queued' || r.status === 'running')?.id ?? null;
+  const liveRunId = backgroundRunId ? null : (trainingRunId ?? inFlightRunId);
+  const wantedChipRunId = backgroundRunId ?? (stage !== 'train' ? (trainingRunId ?? inFlightRunId) : null);
+  // Kept until the run's end has been told, even after the list stops listing it as in flight.
+  const [stickyChipRunId, setStickyChipRunId] = useState<string | null>(null);
+  useEffect(() => {
+    if (wantedChipRunId && wantedChipRunId !== stickyChipRunId) setStickyChipRunId(wantedChipRunId);
+  }, [wantedChipRunId, stickyChipRunId]);
+  // Said once, on the step a new pipeline opens at; moving to another step is the answer.
+  const welcome = searchParams.get('welcome');
+  const coachKind: CoachKind | null =
+    (welcome === 'new' && stage === 'columns') || (welcome === 'case' && stage === 'train')
+      ? welcome
+      : null;
+  const chipRunId = wantedChipRunId ?? (stage !== 'train' ? stickyChipRunId : null);
 
   // ── What is wrong, in words ──────────────────────────────────────
 
@@ -1044,7 +1081,21 @@ export function PipelineStudio() {
         })
     : undefined;
   const busy = save.isPending || readOnly;
-  const chipRunId = backgroundRunId ?? (stage !== 'train' ? trainingRunId : null);
+  const finishedNoticeValue = (runId: string) => ({
+    id: `done-${runId}`,
+    message: t('editor.trainingDone'),
+    actionLabel: t('editor.seeResults'),
+    onAction: () => {
+      setNotice(null);
+      nav(runLinks.results(runId));
+    },
+  });
+  const finishedNotice = (runId: string) => () => {
+    setNotice(finishedNoticeValue(runId));
+    setBackgroundRunId(null);
+    setTrainingRunId(null);
+    setStickyChipRunId(null);
+  };
   const latestElsewhere = (() => {
     const p = save.error ? parseApiError(save.error) : null;
     const id = p?.code === 'pipeline_changed_elsewhere' ? p.params.latest_id : null;
@@ -1211,11 +1262,29 @@ export function PipelineStudio() {
         />
         {chipRunId && (
           <TrainingChip
+            key={chipRunId}
             runId={chipRunId}
+            onFinished={finishedNotice(chipRunId)}
             onDismiss={() => {
               setBackgroundRunId(null);
               setTrainingRunId(null);
+              setStickyChipRunId(null);
             }}
+          />
+        )}
+        <VersionContext
+          current={{ id: spec.data.id, version: spec.data.version }}
+          versions={(versions.data ?? []).map((v) => ({ id: v.id, version: v.version }))}
+          runVersion={sortedRuns.find((r) => r.id === shownRunId)?.pipeline_spec_version ?? null}
+          showRun={stage === 'train' || stage === 'results' || stage === 'deploy'}
+          onOpen={(id) => nav(`${editorPath(id)}${search}`)}
+        />
+        {coachKind && (
+          <StageCoach
+            kind={coachKind}
+            steps={steps.length}
+            models={modelNames.length}
+            onDismiss={() => setSearchParams((prev) => { const n = new URLSearchParams(prev); n.delete('welcome'); return n; }, { replace: true })}
           />
         )}
         {restored && (
@@ -1514,20 +1583,23 @@ export function PipelineStudio() {
 
           {stage === 'models' && <PreflightPanel {...preflightProps} silent />}
           {stage === 'train' &&
-            (trainingRunId ? (
+            (liveRunId ? (
               <TrainingOverlay
-                runId={trainingRunId}
+                key={liveRunId}
+                runId={liveRunId}
                 onBackground={() => {
-                  setBackgroundRunId(trainingRunId);
+                  setBackgroundRunId(liveRunId);
                   setTrainingRunId(null);
                 }}
                 onSucceeded={() => {
                   setTrainingRunId(null);
+                  setNotice(finishedNoticeValue(liveRunId));
                   void qc.invalidateQueries({ queryKey: ['runs', 'for-experiment'] });
                 }}
                 onBackToAlgorithms={() => {
                   setTrainingRunId(null);
                   setExecutedRunId(null);
+                  void qc.invalidateQueries({ queryKey: ['runs', 'for-experiment'] });
                   go('models');
                 }}
               />
@@ -1551,6 +1623,7 @@ export function PipelineStudio() {
                 }
                 onCheck={() => checkAction.mutate()}
                 training={trainAction.isPending}
+                runInFlight={!!inFlightRunId}
                 trainError={trainErr ? (parseTrainError(trainErr)?.message ?? errorMessage(trainErr)) : null}
                 blocker={readOnly ? t('editor.readOnlyTrain') : blockerKey ? tExperiments(blockerKey) : null}
                 onTrain={() => trainAction.mutate()}
@@ -1615,12 +1688,28 @@ export function PipelineStudio() {
           )}
           </Suspense>
 
-          {!editingStep && !(stage === 'train' && trainingRunId) && !(stage === 'results' && searchParams.get('model')) && (
-            <StageNav current={stage} onGo={go} />
+          {!editingStep && !(stage === 'train' && liveRunId) && !(stage === 'results' && searchParams.get('model')) && (
+            <StageNav
+              current={stage}
+              onGo={go}
+              nextMuted={
+                (stage === 'models' && blockerKey !== null) ||
+                ((stage === 'train' || stage === 'results') && trainedRuns === 0)
+              }
+            />
           )}
         </div>
       </div>
 
+      {notice && !undo && (
+        <NoticeToast
+          key={notice.id}
+          message={notice.message}
+          actionLabel={notice.actionLabel}
+          onAction={notice.onAction}
+          onDismiss={() => setNotice(null)}
+        />
+      )}
       {undo && (
         <UndoToast
           key={undo.id}

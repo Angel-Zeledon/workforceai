@@ -30,9 +30,10 @@ export function RestoredDraftBanner({
             {t('draft.from', { date: formatDateTime(new Date(at).toISOString()) })}
           </span>
           {newest > version && (
-            <span className="block text-[12.5px] text-ink-600 dark:text-ink-300">
-              {t('draft.newerSaved', { version, newest })}
-            </span>
+            <details className="mt-1 text-[12.5px] text-ink-600 dark:text-ink-300">
+              <summary className="cursor-pointer select-none">{t('draft.details')}</summary>
+              <span className="mt-1 block">{t('draft.newerSaved', { version, newest })}</span>
+            </details>
           )}
         </span>
       </span>

@@ -34,6 +34,7 @@ export function PipelineRunPicker({
           ...runs.map((r, i) => ({
             value: r.id,
             label: [
+              t('runPicker.run', { n: runs.length - i }),
               i === 0 ? t('runPicker.newest') : null,
               formatDateTime(r.started_at ?? r.created_at),
               r.pipeline_spec_version != null ? t('list.version', { version: r.pipeline_spec_version }) : null,

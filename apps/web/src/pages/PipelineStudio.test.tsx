@@ -372,12 +372,12 @@ describe('<PipelineStudio>', () => {
     await go(user, 'train');
     expect(screen.getByTestId('where')).toHaveTextContent('?step=train');
     expect(screen.getByRole('heading', { name: 'Train' })).toHaveFocus();
-    await user.click(screen.getByRole('button', { name: 'Back: Models' }));
+    await user.click(screen.getByRole('button', { name: 'Back: Algorithms' }));
     expect(screen.getByTestId('where')).toHaveTextContent('?step=models');
     expect(screen.getByRole('heading', { name: 'Which models to try' })).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Back: Columns' }));
     expect(screen.getByRole('heading', { name: 'What to do with each column' })).toHaveFocus();
-    expect(screen.getByRole('button', { name: 'Next: Models' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next: Algorithms' })).toBeInTheDocument();
   });
 
   it('a link to a part opens it', async () => {
@@ -794,7 +794,7 @@ describe('<PipelineStudio>', () => {
     await screen.findByText('iris.csv');
     expect(train).toBeDisabled();
     expect(train).toHaveAccessibleDescription(/Select at least one algorithm to train/);
-    await user.click(screen.getByRole('button', { name: 'Go to Models' }));
+    await user.click(screen.getByRole('button', { name: 'Go to Algorithms' }));
     expect(screen.getByRole('heading', { name: 'Which models to try' })).toBeInTheDocument();
   });
 
