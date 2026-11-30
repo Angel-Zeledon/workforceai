@@ -17,6 +17,7 @@ export type BridgeErrorCode =
   | 'bad_name'
   | 'bad_notebook'
   | 'too_large'
+  | 'kernel_unavailable'
   | 'failed';
 
 export class NotebookBridgeError extends Error {
@@ -61,6 +62,7 @@ const KNOWN_ERRORS: readonly BridgeErrorCode[] = [
   'bad_name',
   'bad_notebook',
   'too_large',
+  'kernel_unavailable',
   'failed',
 ];
 
@@ -125,10 +127,10 @@ export function createBridgeClient(opts: BridgeClientOptions): BridgeClient {
       await request('hello');
     },
     load: async (path, content) => {
-      await request('load', { path, content });
+      await request('load', { file: path, content });
     },
     exportNotebook: async (path) => {
-      const res = await request('export', { path });
+      const res = await request('export', { file: path });
       const text = res.content;
       if (typeof text !== 'string') throw new NotebookBridgeError('bad_notebook');
       const size = utf8Length(text);
