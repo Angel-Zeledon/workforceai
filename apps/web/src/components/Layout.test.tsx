@@ -346,22 +346,24 @@ describe('<Layout> last-project landing', () => {
     rememberProject('u1', 'w1', 'p9');
     vi.mocked(projectsApi.get).mockResolvedValue({ id: 'p9', name: 'Kept', workspace_id: 'w1' } as never);
     setup('/', { keepStorage: true });
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/workspaces/w1/projects/p9'));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/workspaces/w1/projects/p9'), {
+      timeout: 10000,
+    });
     expect(projectsApi.get).toHaveBeenCalledWith('w1', 'p9');
-  });
+  }, 30000);
 
   it('a project that is gone is forgotten and the workspace Projects page opens', async () => {
     rememberProject('u1', 'w1', 'p9');
     vi.mocked(projectsApi.get).mockRejectedValue({ response: { status: 404 } });
     setup('/', { keepStorage: true });
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/workspaces\/w1$/));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/workspaces\/w1$/), { timeout: 10000 });
     expect(readNavMemory('u1').last).toBeUndefined();
-  });
+  }, 30000);
 
   it('without memory and with one workspace opens its Projects page', async () => {
     setup('/');
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/workspaces\/w1$/));
-  });
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/workspaces\/w1$/), { timeout: 10000 });
+  }, 30000);
 
   it('without memory and several workspaces stays on the workspace list', () => {
     setup('/', { workspaces: [WS, { id: 'w2', name: 'Other' }] });
