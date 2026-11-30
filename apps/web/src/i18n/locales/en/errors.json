@@ -742,7 +742,20 @@
     "synthetic_source_too_small": "The data source needs at least {{min_rows}} rows to learn from.",
     "synthetic_too_many_columns": "That dataset has {{columns}} columns; a synthetic copy supports at most {{cap}}. Remove columns first.",
     "synthetic_too_many_cells": "The copy would have {{cells}} cells (rows x columns), more than the {{cap}} allowed. Ask for fewer rows.",
-    "synthetic_time_exceeded": "Generating the copy took too long. Try fewer rows or fewer columns."
+    "synthetic_time_exceeded": "Generating the copy took too long. Try fewer rows or fewer columns.",
+    "challenger_limit_reached": "Your plan allows {{max}} challenger(s) per deployment. Remove one or upgrade on the Usage & plan page.",
+    "challenger_split_limit": "Challengers may answer at most {{max}}% of the traffic on your plan (this would be {{requested}}%). Lower the shares or upgrade on the Usage & plan page.",
+    "challenger_model_unreadable": "The file of this challenger model could not be read.",
+    "challenger_schema_mismatch": "This model does not take the same input columns as the deployment's model. Columns it lacks: {{missing}}. Columns it adds: {{extra}}.",
+    "challenger_not_found": "That challenger does not exist on this deployment.",
+    "split_percent_must_be_a_whole_number_0_100": "The share must be a whole number from 1 to 100.",
+    "challenger_mode_must_be_shadow_split_or_paused": "Choose a mode: shadow, split or paused.",
+    "challenger_model_required": "Choose the model to add as a challenger.",
+    "challenger_is_the_champion": "This model already answers on this deployment.",
+    "challenger_already_added": "This model is already a challenger of this deployment.",
+    "challenger_promotion_already_requested": "A promotion request for this challenger is already waiting for approval. Open the approvals inbox instead of sending another.",
+    "actuals_records_required": "Send a non-empty list of records, each with a request_id and the actual value.",
+    "too_many_actuals": "At most {{max}} records per call."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

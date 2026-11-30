@@ -96,6 +96,10 @@ class PlanLimits(BaseModel):
     max_log_bytes_per_day: int | None = Field(default=None, ge=0)
     # Shortest allowed time between two ticks of a schedule.
     min_schedule_seconds: int | None = Field(default=None, ge=1)
+    # Challenger models a deployment may hold, and the largest share of its
+    # traffic (percent) challengers may serve in total. ``None`` = unlimited.
+    max_challengers: int | None = Field(default=None, ge=0)
+    max_split_percent: int | None = Field(default=None, ge=0, le=100)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -119,6 +123,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_run_seconds": 60 * 60,
         "min_schedule_seconds": 60 * 60,
         "max_log_bytes_per_day": 50 * _MB,
+        "max_challengers": 1,
+        "max_split_percent": 20,
     },
     "pro": {
         "max_dataset_bytes": 250 * _MB,
@@ -135,6 +141,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_run_seconds": 8 * 60 * 60,
         "min_schedule_seconds": 5 * 60,
         "max_log_bytes_per_day": 1 * _GB,
+        "max_challengers": 3,
+        "max_split_percent": 50,
     },
     "team": {
         "max_dataset_bytes": 1 * _GB,
@@ -151,6 +159,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_run_seconds": 24 * 60 * 60,
         "min_schedule_seconds": 60,
         "max_log_bytes_per_day": 10 * _GB,
+        "max_challengers": 10,
+        "max_split_percent": 100,
     },
 }
 
@@ -308,6 +318,11 @@ class Settings(BaseSettings):
     # Calls to a ``public`` deployment from outside its workspace, per client
     # IP and deployment (security fix AZ-2). 0 disables the limit.
     rate_limit_public_predict_ip: int = Field(60, ge=0)
+    # Shadow challengers: queued copies of requests scored off the request path.
+    challenger_shadow_queue_size: int = Field(200, ge=1)
+    challenger_shadow_workers: int = Field(2, ge=1, le=16)
+    # A request with more rows than this is not copied to shadow challengers.
+    challenger_shadow_max_rows: int = Field(200, ge=1)
     rate_limit_public_predict_window_seconds: int = Field(60, ge=1)
     # Version diffs per user (GET /pipeline-specs/{a}/diff/{b}).
     rate_limit_pipeline_diff: int = Field(120, ge=0)
