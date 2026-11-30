@@ -227,7 +227,7 @@ describe('first run', () => {
 
   it.each(['/', '/runs/r1', '/login', '/signup', '/no/such/page'])('%s goes to /setup', async (path) => {
     renderApp(path);
-    expect(await screen.findByRole('heading', { name: /welcome to mlflow/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /welcome to mymlflow/i })).toBeInTheDocument();
   });
 
   it('legal pages stay readable', async () => {
