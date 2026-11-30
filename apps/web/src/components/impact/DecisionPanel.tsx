@@ -74,7 +74,8 @@ export function DecisionPanel({
   const vsNothing = point.net - impact.nothing;
   const sv = stored.data?.saved ? stored.data : null;
   const upToDate = !!sv && sv.threshold === point.threshold && sv.currency === saved.currency;
-  const dirtyNumbers = !!sv && JSON.stringify(valuesBody(saved)) !== JSON.stringify({ ...valuesBody(saved), ...sv.values, capacity: sv.values?.capacity ?? null });
+  const body = valuesBody(saved) as unknown as Record<string, unknown>;
+  const dirtyNumbers = !!sv && Object.entries(sv.values ?? {}).some(([k, v]) => (body[k] ?? null) !== (v ?? null));
 
   return (
     <Card
