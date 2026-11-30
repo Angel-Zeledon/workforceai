@@ -22,13 +22,18 @@ import {
   Download,
   FolderOpen,
   House,
+  CalendarDays,
   Lightbulb,
   Package,
+  PackageCheck,
+  Receipt,
   ScanSearch,
   ShieldAlert,
+  Star,
   Target,
   TrendingUp,
   UserMinus,
+  UserX,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -52,6 +57,11 @@ const ICONS: Record<string, LucideIcon> = {
   'chart-scatter': ChartScatter,
   'scan-search': ScanSearch,
   package: Package,
+  'calendar-days': CalendarDays,
+  receipt: Receipt,
+  'user-x': UserX,
+  'package-check': PackageCheck,
+  star: Star,
 };
 
 const TASK_KEY = {
@@ -581,6 +591,10 @@ function UseCaseDetail({
           </Section>
         </div>
       </div>
+
+      <Section id="uc-result" title={t('useCases.detail.result')}>
+        <p>{tpl.result_use}</p>
+      </Section>
 
       <Section id="uc-own" title={t('useCases.detail.own')}>
         <p>{tpl.own_data}</p>

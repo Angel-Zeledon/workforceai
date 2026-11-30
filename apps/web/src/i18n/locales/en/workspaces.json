@@ -134,6 +134,7 @@
       "how1": "Try it creates a project, the sample data and a ready pipeline.",
       "how2": "You land on the Train step. Press Train to run it; it takes under a minute.",
       "how3": "Read the results and compare them with the expected range below.",
+      "result": "What to do with the result",
       "data": "The data",
       "dataIntro": "Synthetic sample made for this case ({{name}}): no real people or companies.",
       "columnName": "Column",

@@ -134,6 +134,7 @@
       "how1": "Probar crea un proyecto, los datos de ejemplo y un pipeline listo.",
       "how2": "Llegas al paso Entrenar. Pulsa Entrenar para ejecutarlo; tarda menos de un minuto.",
       "how3": "Lee los resultados y compáralos con el rango esperado de abajo.",
+      "result": "Qué hacer con el resultado",
       "data": "Los datos",
       "dataIntro": "Muestra sintética hecha para este caso ({{name}}): sin personas ni empresas reales.",
       "columnName": "Columna",
