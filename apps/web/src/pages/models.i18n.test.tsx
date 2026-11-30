@@ -234,7 +234,7 @@ describe('Spanish', () => {
   it('the model registry renders in Spanish', async () => {
     await act(() => setLanguage('es'));
     render(<RegisteredModels />, { wrapper: at('/workspaces/ws-1/models', '/workspaces/:wsId/models') });
-    expect(await screen.findByRole('heading', { name: 'Modelos' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Modelos guardados' })).toBeInTheDocument();
     expect(await screen.findByText('Versión actual')).toBeInTheDocument();
   });
 });

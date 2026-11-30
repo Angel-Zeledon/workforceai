@@ -155,7 +155,7 @@ describe('no raw literals: live training', () => {
       { wrapper },
     );
     await screen.findByText(pseudo('About 1 min left'));
-    await screen.findByText(pseudo('Training · 2 of 2'));
+    await screen.findByText(pseudo('Training… 2 of 2'));
     expectNoRawLiterals(document.body, { allow: ['· rf'] });
   });
 

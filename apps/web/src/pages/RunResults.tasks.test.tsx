@@ -32,7 +32,7 @@ vi.mock('@/components/RunExplainerCard', () => ({ RunExplainerCard: () => null }
 vi.mock('@/components/EventLogDrawer', () => ({ EventLogDrawer: () => null }));
 
 import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/endpoints';
-import { RunDetail } from './RunDetail';
+import { RunPage } from './RunDetail';
 
 const trial = (id: string, over: Record<string, unknown> = {}) => ({
   id,
@@ -83,7 +83,7 @@ function setup(task: string, snapshot: Record<string, unknown>, items: unknown[]
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={['/runs/r1']}>
         <Routes>
-          <Route path="/runs/:runId" element={<RunDetail />} />
+          <Route path="/runs/:runId" element={<RunPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,

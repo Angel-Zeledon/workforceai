@@ -35,7 +35,7 @@ const WorkspaceRuns = lazy(() => import('@/pages/WorkspaceRuns').then((m) => ({ 
 const WorkspacePipelines = lazy(() => import('@/pages/WorkspacePipelines').then((m) => ({ default: m.WorkspacePipelines })));
 const ProjectRuns = lazy(() => import('@/pages/ProjectRuns').then((m) => ({ default: m.ProjectRuns })));
 const RunDetail = lazy(() => import('@/pages/RunDetail').then((m) => ({ default: m.RunDetail })));
-const TrialDetail = lazy(() => import('@/pages/TrialDetail').then((m) => ({ default: m.TrialDetail })));
+const TrialRoute = lazy(() => import('@/pages/TrialDetail').then((m) => ({ default: m.TrialRoute })));
 const ModelCard = lazy(() => import('@/pages/ModelCard').then((m) => ({ default: m.ModelCard })));
 const DataProfile = lazy(() => import('@/pages/DataProfile').then((m) => ({ default: m.DataProfile })));
 const WorkspaceSettings = lazy(() => import('@/pages/WorkspaceSettings').then((m) => ({ default: m.WorkspaceSettings })));
@@ -185,7 +185,7 @@ function AppRoutes() {
         <Route path="/runs/:runId" element={<RunDetail />} />
         <Route
           path="/runs/:runId/trials/:trialId"
-          element={<TrialDetail />}
+          element={<TrialRoute />}
         />
         <Route path="/runs/:runId/compare" element={<Redirect to="/runs/:runId" search={{ tab: 'compare' }} />} />
         <Route path="/runs/:runId/model-card" element={<ModelCard />} />

@@ -5,8 +5,9 @@
   "trainingChip": {
     "finished": "Entrenamiento terminado",
     "failed": "El entrenamiento falló",
-    "progress": "Entrenando · {{index}} de {{total}}",
-    "training": "Entrenando",
+    "progress": "Entrenando… {{index}} de {{total}}",
+    "viewResults": "Ver resultados",
+    "training": "Entrenando…",
     "dismiss": "Descartar"
   },
   "anomalyScore": {
@@ -451,6 +452,7 @@
     "cancelled": "cancelada"
   },
   "runPage": {
+    "moreActions": "Más acciones",
     "title": "Ejecución #{{id}}",
     "titleNamed": "{{name}} · {{date}}",
     "loading": "Cargando ejecución…",
@@ -955,6 +957,7 @@
     "gridFallbackNoGrid": "Este algoritmo no tiene una rejilla discreta, así que se ejecutó una búsqueda aleatoria de {{n_iter}} intentos."
   },
   "projectRuns": {
+    "version": "v{{version}}",
     "title": "Ejecuciones",
     "subtitle": "Todas las ejecuciones de entrenamiento de las pipelines de este proyecto.",
     "runId": "Ejecución {{id}}",

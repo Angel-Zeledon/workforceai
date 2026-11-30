@@ -125,7 +125,7 @@ export function UseCaseTemplates() {
   });
 
   const open = (u: UseCaseUsage) =>
-    navigate(`/workspaces/${wsId}/projects/${u.project_id}/pipeline-studio/${u.pipeline_spec_id}?step=train`);
+    navigate(`/workspaces/${wsId}/projects/${u.project_id}/pipeline-studio/${u.pipeline_spec_id}?step=train&welcome=case`);
 
   const use = useMutation({
     mutationFn: (tpl: UseCaseTemplate) => {
@@ -145,7 +145,7 @@ export function UseCaseTemplates() {
         predicate: (q) => JSON.stringify(q.queryKey).includes(wsId),
       });
       navigate(
-        `/workspaces/${wsId}/projects/${res.project_id}/pipeline-studio/${res.pipeline_spec_id}?step=train`,
+        `/workspaces/${wsId}/projects/${res.project_id}/pipeline-studio/${res.pipeline_spec_id}?step=train&welcome=case`,
       );
     },
   });

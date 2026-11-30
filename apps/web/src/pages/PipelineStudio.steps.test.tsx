@@ -188,7 +188,7 @@ describe('the pipeline page', () => {
   it('has its six steps in order; every one opens in place and says where you are', async () => {
     const user = open();
     const list = await screen.findByTestId('stage-list');
-    ['1. Data', '2. Columns', '3. Models', '4. Train', '5. Results', '6. Deploy'].forEach((label, i) =>
+    ['1. Data', '2. Columns', '3. Algorithms', '4. Train', '5. Results', '6. Deploy'].forEach((label, i) =>
       expect(within(list).getAllByRole('button')[i]).toHaveTextContent(label),
     );
     for (const [key, heading] of [

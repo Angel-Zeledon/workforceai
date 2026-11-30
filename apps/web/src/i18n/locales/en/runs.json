@@ -5,8 +5,9 @@
   "trainingChip": {
     "finished": "Training finished",
     "failed": "Training failed",
-    "progress": "Training · {{index}} of {{total}}",
-    "training": "Training",
+    "progress": "Training… {{index}} of {{total}}",
+    "viewResults": "View results",
+    "training": "Training…",
     "dismiss": "Dismiss"
   },
   "anomalyScore": {
@@ -451,6 +452,7 @@
     "cancelled": "cancelled"
   },
   "runPage": {
+    "moreActions": "More actions",
     "title": "Run #{{id}}",
     "titleNamed": "{{name}} · {{date}}",
     "loading": "Loading run…",
@@ -955,6 +957,7 @@
     "gridFallbackNoGrid": "This algorithm has no discrete grid, so a random search of {{n_iter}} trials ran instead."
   },
   "projectRuns": {
+    "version": "v{{version}}",
     "title": "Runs",
     "subtitle": "Every training run across this project's pipelines.",
     "runId": "Run {{id}}",

@@ -459,6 +459,7 @@ def _runs_page(
                 status=r.status,
                 pipeline_spec_id=r.pipeline_spec_id,
                 pipeline_name=spec_names.get(r.pipeline_spec_id) if r.pipeline_spec_id else None,
+                pipeline_spec_version=r.pipeline_spec_version,
                 best_model_id=t.model_id if t else None,
                 best_model_name=(t.name or t.model_id) if t else None,
                 primary_metric=metric,

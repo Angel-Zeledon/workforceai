@@ -32,6 +32,12 @@
     }
   },
   "algorithms": {
+    "recommended": {
+      "title": "Para empezar:",
+      "why": "Son rápidos, fiables y se entienden bien; sirven para casi cualquier dato.",
+      "use": "Elegir los recomendados",
+      "done": "Ya elegidos"
+    },
     "tasks": {
       "classification": "Clasificación",
       "regression": "Regresión",

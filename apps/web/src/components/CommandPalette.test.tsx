@@ -117,7 +117,7 @@ describe('buildCommands (from the route registry)', () => {
       'Data',
       'Pipelines',
       'Runs',
-      'Models',
+      'Saved models',
       'Deployments',
       'Settings',
     ]);
