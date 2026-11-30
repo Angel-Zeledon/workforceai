@@ -107,5 +107,10 @@
   "llmLatency": {
     "title": "Tiempo por predicción",
     "body": "Medido aquí, una predicción cada vez. En un LLM es la llamada completa al endpoint; en un modelo clásico, el modelo guardado prediciendo una fila."
+  },
+  "copilot": {
+    "title": "Copilot",
+    "body": "Escribe con tus palabras lo que quieres saber, por ejemplo qué clientes se van a ir. Mira tus columnas y propone la respuesta a predecir, el tipo de problema y las columnas que dejar fuera. Solo sugiere: no se crea nada hasta que pulses Crear pipeline.",
+    "example": "¿Qué clientes se van a ir el mes que viene?"
   }
 }

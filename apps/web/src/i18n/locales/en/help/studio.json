@@ -107,5 +107,10 @@
   "llmLatency": {
     "title": "Time per prediction",
     "body": "Measured here, one prediction at a time. For an LLM it is the whole call to the endpoint; for a classic model it is the saved model predicting one row."
+  },
+  "copilot": {
+    "title": "Copilot",
+    "body": "Write in your own words what you want to know, for example which customers will leave. It looks at your columns and proposes the answer to predict, the type of problem and the columns to leave out. It only suggests: nothing is created until you press Create pipeline.",
+    "example": "Which customers will leave next month?"
   }
 }

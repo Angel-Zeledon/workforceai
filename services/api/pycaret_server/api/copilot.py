@@ -104,6 +104,7 @@ class CopilotProposalResponse(BaseModel):
         description="Why rules answered instead of the model."
     )
     field_sources: dict[str, Source | None]
+    columns: list[str] = Field(description="Every column of the data, for the target picker.")
     proposal: CopilotProposal
     suggested_action: str
     reasoning_summary: str
@@ -435,6 +436,7 @@ def copilot_propose(
         source="llm" if llm_advice is not None else "rules",
         note=note,
         field_sources=sources,
+        columns=col_names[:500],
         proposal=proposal,
         suggested_action=action,
         reasoning_summary=summary,

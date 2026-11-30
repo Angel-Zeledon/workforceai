@@ -1042,5 +1042,43 @@
       "show": "How to call it",
       "hide": "Hide"
     }
+  },
+  "copilot": {
+    "title": "Describe what you want to predict",
+    "placeholder": "For example: which customers will leave next month?",
+    "needData": "Pick or upload your data first.",
+    "sample": "Share 3 example rows with the assistant",
+    "suggest": "Suggest a setup",
+    "working": "Thinking…",
+    "fromLlm": "Suggested by your assistant. Check it before using it.",
+    "fromRules": "Suggested by basic rules. Check it before using it.",
+    "noteNoLlm": "This workspace has no assistant set up, so basic rules were used. Add one in settings for better suggestions.",
+    "noteFailed": "The assistant did not answer, so basic rules were used.",
+    "template": "Matches the case: {{title}}",
+    "pickTask": "— pick a task —",
+    "dropHeading": "Columns to leave out",
+    "dropNone": "No column needs to be left out.",
+    "dropAria": "Leave out {{column}}",
+    "models": "Models to compare: {{list}}",
+    "use": "Use this proposal",
+    "discard": "Discard",
+    "applied": "Applied. Review the fields below, then create the pipeline.",
+    "reasons": {
+      "id_like": "Looks like an identifier: it cannot help predict.",
+      "constant": "Every row has the same value, so it says nothing.",
+      "leakage": "Almost perfectly tied to the answer; you would probably not know it in advance."
+    },
+    "flags": {
+      "no_target_found": "No column to predict was found. Pick it yourself.",
+      "no_task_found": "The type of problem could not be worked out. Pick it yourself.",
+      "target_looks_continuous": "The column to predict has many different numbers: regression may fit better than classification.",
+      "target_not_numeric_for_regression": "Regression needs a numeric column to predict.",
+      "target_has_many_missing_values": "The column to predict is empty in many rows.",
+      "target_chosen_by_rules": "The column to predict was chosen by basic rules, not by the assistant.",
+      "small_sample": "There are few rows, so results may be unstable.",
+      "target_leakage_suspected": "A column may reveal the answer. Check the columns left out.",
+      "class_imbalance": "One answer is much rarer than the others.",
+      "other": "Note: {{flag}}"
+    }
   }
 }

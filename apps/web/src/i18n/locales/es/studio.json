@@ -1042,5 +1042,43 @@
       "show": "Cómo llamarlo",
       "hide": "Ocultar"
     }
+  },
+  "copilot": {
+    "title": "Describe lo que quieres predecir",
+    "placeholder": "Por ejemplo: ¿qué clientes se van a ir el mes que viene?",
+    "needData": "Primero elige o sube tus datos.",
+    "sample": "Compartir 3 filas de ejemplo con el asistente",
+    "suggest": "Proponer una configuración",
+    "working": "Pensando…",
+    "fromLlm": "Propuesto por tu asistente. Revísalo antes de usarlo.",
+    "fromRules": "Propuesto por reglas básicas. Revísalo antes de usarlo.",
+    "noteNoLlm": "Este espacio no tiene asistente configurado, por eso se usaron reglas básicas. Configura uno en ajustes para mejores propuestas.",
+    "noteFailed": "El asistente no respondió, por eso se usaron reglas básicas.",
+    "template": "Coincide con el caso: {{title}}",
+    "pickTask": "— elige una tarea —",
+    "dropHeading": "Columnas que se dejan fuera",
+    "dropNone": "Ninguna columna necesita quedarse fuera.",
+    "dropAria": "Dejar fuera {{column}}",
+    "models": "Modelos a comparar: {{list}}",
+    "use": "Usar esta propuesta",
+    "discard": "Descartar",
+    "applied": "Aplicada. Revisa los campos de abajo y crea el pipeline.",
+    "reasons": {
+      "id_like": "Parece un identificador: no ayuda a predecir.",
+      "constant": "Todas las filas tienen el mismo valor, no dice nada.",
+      "leakage": "Casi perfectamente ligada a la respuesta; probablemente no la sabrías de antemano."
+    },
+    "flags": {
+      "no_target_found": "No se encontró la columna a predecir. Elígela tú.",
+      "no_task_found": "No se pudo deducir el tipo de problema. Elígelo tú.",
+      "target_looks_continuous": "La columna a predecir tiene muchos números distintos: regresión puede encajar mejor que clasificación.",
+      "target_not_numeric_for_regression": "Regresión necesita una columna numérica a predecir.",
+      "target_has_many_missing_values": "La columna a predecir está vacía en muchas filas.",
+      "target_chosen_by_rules": "La columna a predecir la eligieron reglas básicas, no el asistente.",
+      "small_sample": "Hay pocas filas, los resultados pueden ser inestables.",
+      "target_leakage_suspected": "Una columna puede revelar la respuesta. Revisa las columnas que se dejan fuera.",
+      "class_imbalance": "Una respuesta es mucho más rara que las demás.",
+      "other": "Nota: {{flag}}"
+    }
   }
 }

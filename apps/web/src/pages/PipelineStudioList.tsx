@@ -34,6 +34,8 @@ import { Select } from '@/components/ui/Select';
 import { Copy, LayoutTemplate, Plus, Trash2, Workflow } from 'lucide-react';
 import { Dialog } from '@/components/Dialog';
 import { AddDataDialog } from '@/components/AddDataDialog';
+import { CopilotBox, type AppliedProposal } from '@/components/CopilotBox';
+import { copilotApi } from '@/api/copilot';
 import type { PipelineSpecRead, ProjectRunItem, TaskType } from '@/api/types';
 import type { GalleryCreated } from '@/api/endpoints';
 import { Pagination } from '@/components/ui/Pagination';
@@ -296,6 +298,9 @@ function CreatePipelineDialog({
   const [dataSourceId, setDataSourceId] = useState('');
   const [target, setTarget] = useState('');
   const [addDataOpen, setAddDataOpen] = useState(false);
+  // Steps, models and audit id of an applied copilot proposal; cleared when the
+  // task or the data change, since they were proposed for those.
+  const [applied, setApplied] = useState<AppliedProposal | null>(null);
 
   const dataSources = useQuery({
     queryKey: ['data-sources', wsId],
@@ -330,11 +335,13 @@ function CreatePipelineDialog({
         task,
         target_column: taskCfg.needsTarget ? target.trim() || null : null,
         dataset_id: dataset.id,
-        steps: [],
-        model_selection: { mode: 'single' },
+        steps: applied?.steps ?? [],
+        model_selection: applied?.modelSelection ?? { mode: 'single' },
       });
     },
     onSuccess: (spec) => {
+      if (applied) void copilotApi.decide(applied.consultationId, 'accepted').catch(() => undefined);
+      setApplied(null);
       setName('');
       setDataSourceId('');
       setTarget('');
@@ -397,23 +404,6 @@ function CreatePipelineDialog({
         </div>
 
         <div>
-          <WithHelp id="studio.task">
-            <label className="field" htmlFor="pipeline-task">
-              {t('list.taskLabel')}
-            </label>
-          </WithHelp>
-          <Select
-            id="pipeline-task"
-            value={task}
-            onChange={(v) => {
-              setTask(v as TaskType);
-              setTarget('');
-            }}
-            options={TASK_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))}
-          />
-        </div>
-
-        <div>
           <WithHelp id="studio.pipelineData">
             <label className="field" htmlFor="pipeline-dataset">
               {t('management.datasetLabel')}
@@ -434,13 +424,46 @@ function CreatePipelineDialog({
             <Select
               id="pipeline-dataset"
               value={dataSourceId}
-              onChange={setDataSourceId}
+              onChange={(v) => {
+                setDataSourceId(v);
+                setApplied(null);
+              }}
               options={[
                 { value: '', label: t('list.pickDataSource') },
                 ...csvs.map((d) => ({ value: d.id, label: d.name })),
               ]}
             />
           )}
+        </div>
+
+        <CopilotBox
+          wsId={wsId}
+          dataSourceId={dataSourceId}
+          onDiscard={() => setApplied(null)}
+          onApply={(p) => {
+            setApplied(p);
+            setTask(p.task);
+            setTarget(p.target);
+            if (!name.trim() && p.name) setName(p.name.slice(0, PIPELINE_NAME_MAX));
+          }}
+        />
+
+        <div>
+          <WithHelp id="studio.task">
+            <label className="field" htmlFor="pipeline-task">
+              {t('list.taskLabel')}
+            </label>
+          </WithHelp>
+          <Select
+            id="pipeline-task"
+            value={task}
+            onChange={(v) => {
+              setTask(v as TaskType);
+              setTarget('');
+              setApplied(null);
+            }}
+            options={TASK_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))}
+          />
         </div>
 
         {taskCfg.needsTarget && dataSourceId && (
