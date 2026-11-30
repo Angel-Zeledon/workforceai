@@ -279,12 +279,12 @@ def test_group_total_matches_pandas(prepared):
     df = _frame()
     df["date"] = pd.to_datetime(df["date"])
     want = (
-        df[df["date"].dt.month == 12].groupby("region")["units"].sum().sort_values(ascending=False)
+        df[df["date"].dt.month == 3].groupby("region")["units"].sum().sort_values(ascending=False)
     )
     _, res = _run(
         prepared,
         {
-            "filters": [{"column": "date", "part": "month", "op": "eq", "value": 12}],
+            "filters": [{"column": "date", "part": "month", "op": "eq", "value": 3}],
             "group_by": [{"column": "region"}],
             "aggregations": [{"fn": "sum", "column": "units", "as": "total"}],
             "sort": [{"by": "total", "direction": "desc"}],
@@ -293,7 +293,7 @@ def test_group_total_matches_pandas(prepared):
     assert res.columns == ["region", "total"]
     assert [r[0] for r in res.rows] == list(want.index)
     assert [r[1] for r in res.rows] == [int(v) for v in want.values]
-    assert res.matched_rows == 31 or res.matched_rows > 0
+    assert res.matched_rows == 31
 
 
 @pytest.mark.parametrize("fn", ["count", "sum", "mean", "median", "min", "max", "nunique"])

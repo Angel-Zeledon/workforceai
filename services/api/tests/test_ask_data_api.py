@@ -242,7 +242,7 @@ def test_a_question_is_planned_run_and_worded(client, scripted):
     t = r.json()
     assert t["source"] == "llm" and t["question"] == "¿qué región vende más?"
     assert t["plan"]["aggregations"][0]["as"] == "total"
-    assert t["model"] == "scripted-1"
+    assert t["model"] == "m"
     assert "https://" not in t["summary"] and "http://" not in t["summary"]
     assert t["summary"].startswith("The north sells most")
     assert t["figure"]["data"]

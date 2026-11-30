@@ -663,7 +663,7 @@
       "bins": "{{column}} en {{bins}} rangos",
       "show": "mostrar {{columns}}",
       "sort": "ordenar por {{by}}, {{direction}}",
-      "limit_one": "conservar la primera fila",
+      "limit_one": "conservar {{count}} fila",
       "limit_other": "conservar las primeras {{count}} filas",
       "fn": {
         "count": "contar las {{column}}",

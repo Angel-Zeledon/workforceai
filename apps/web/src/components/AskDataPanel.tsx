@@ -333,12 +333,13 @@ function QueryBuilder({ schema, state, onChange, busy, error, onRun }: QueryBuil
           </div>
         )}
         <div>
-          <label className="field" htmlFor="ask-by">
-            <span className="inline-flex items-center gap-1">
+          <div className="flex items-center gap-1">
+            <label className="field !mb-0" htmlFor="ask-by">
               {t('ask.builder.by')}
-              <HelpTip id="data.askBuilder" />
-            </span>
-          </label>
+            </label>
+            <HelpTip id="data.askBuilder" />
+          </div>
+          <div className="mb-1.5" />
           <Select
             id="ask-by"
             value={state.by}

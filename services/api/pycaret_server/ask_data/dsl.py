@@ -96,25 +96,25 @@ class Column:
     kind: str  # numeric | categorical | boolean | datetime
 
 
-def _bad(path: str, why: str) -> PlanError:
+def _malformed(path: str, why: str) -> PlanError:
     return PlanError("malformed", f"{path}: {why}", path=path)
 
 
 def _obj(value: Any, path: str, allowed: set[str], required: set[str] | frozenset = frozenset()) -> dict:
     if not isinstance(value, dict):
-        raise _bad(path, "must be an object")
+        raise _malformed(path, "must be an object")
     extra = sorted(str(k) for k in value if k not in allowed)
     if extra:
-        raise _bad(path, f"unknown key {extra[0][:40]!r}")
+        raise _malformed(path, f"unknown key {extra[0][:40]!r}")
     for key in required:
         if key not in value:
-            raise _bad(path, f"missing {key!r}")
+            raise _malformed(path, f"missing {key!r}")
     return value
 
 
 def _list(value: Any, path: str, maximum: int) -> list:
     if not isinstance(value, list):
-        raise _bad(path, "must be a list")
+        raise _malformed(path, "must be a list")
     if len(value) > maximum:
         raise PlanError("too_large", f"{path}: at most {maximum} items", path=path, max=maximum)
     return value
@@ -122,7 +122,7 @@ def _list(value: Any, path: str, maximum: int) -> list:
 
 def _col(value: Any, path: str, cols: dict[str, Column]) -> Column:
     if not isinstance(value, str):
-        raise _bad(path, "must be a column name")
+        raise _malformed(path, "must be a column name")
     col = cols.get(value)
     if col is None:
         raise PlanError(
@@ -194,7 +194,7 @@ def _part(raw: Any, col: Column, path: str) -> str | None:
     if raw is None:
         return None
     if not isinstance(raw, str) or raw not in DATE_PARTS:
-        raise _bad(path, f"part must be one of {', '.join(DATE_PARTS)}")
+        raise _malformed(path, f"part must be one of {', '.join(DATE_PARTS)}")
     if col.kind != "datetime":
         raise PlanError(
             "type_mismatch", f"{path}: only a date column has parts", path=path, expected="date"
@@ -208,7 +208,7 @@ def _filter(raw: Any, path: str, cols: dict[str, Column]) -> dict:
     part = _part(f.get("part"), col, f"{path}.part")
     op = f["op"]
     if not isinstance(op, str) or op not in OPERATORS:
-        raise _bad(f"{path}.op", f"unknown operator {str(op)[:30]!r}")
+        raise _malformed(f"{path}.op", f"unknown operator {str(op)[:30]!r}")
     kind = "numeric" if part else col.kind
     if op not in OPS_BY_KIND[kind]:
         raise PlanError(
@@ -222,21 +222,21 @@ def _filter(raw: Any, path: str, cols: dict[str, Column]) -> dict:
         out["part"] = part
     if op in _NO_VALUE:
         if f.get("value") is not None:
-            raise _bad(f"{path}.value", f"{op} takes no value")
+            raise _malformed(f"{path}.value", f"{op} takes no value")
         return out
     if f.get("value") is None:
-        raise _bad(f"{path}.value", "a value is required")
+        raise _malformed(f"{path}.value", "a value is required")
     value = f["value"]
     vpath = f"{path}.value"
     if op in ("in", "not_in"):
         items = _list(value, vpath, MAX_IN_VALUES)
         if not items:
-            raise _bad(vpath, "at least one value")
+            raise _malformed(vpath, "at least one value")
         out["value"] = [_scalar(kind, v, f"{vpath}[{i}]", part) for i, v in enumerate(items)]
     elif op == "between":
         items = _list(value, vpath, 2)
         if len(items) != 2:
-            raise _bad(vpath, "between takes [low, high]")
+            raise _malformed(vpath, "between takes [low, high]")
         lo, hi = (_scalar(kind, v, f"{vpath}[{i}]", part) for i, v in enumerate(items))
         if lo > hi:
             lo, hi = hi, lo
@@ -244,7 +244,7 @@ def _filter(raw: Any, path: str, cols: dict[str, Column]) -> dict:
     elif op in ("contains", "starts_with"):
         text = _text(value, vpath)
         if not text:
-            raise _bad(vpath, "empty text")
+            raise _malformed(vpath, "empty text")
         out["value"] = text
     else:
         out["value"] = _scalar(kind, value, vpath, part)
@@ -268,7 +268,7 @@ def _group(raw: Any, path: str, cols: dict[str, Column]) -> dict:
             )
         bins = g["bins"]
         if isinstance(bins, bool) or not isinstance(bins, int):
-            raise _bad(f"{path}.bins", "must be a whole number")
+            raise _malformed(f"{path}.bins", "must be a whole number")
         if not MIN_BINS <= bins <= MAX_BINS:
             raise PlanError(
                 "too_large", f"{path}.bins: {MIN_BINS}..{MAX_BINS}", path=path, max=MAX_BINS
@@ -290,12 +290,12 @@ def _aggregation(raw: Any, path: str, cols: dict[str, Column]) -> dict:
     a = _obj(raw, path, {"fn", "column", "as"}, {"fn"})
     fn = a["fn"]
     if not isinstance(fn, str) or fn not in FUNCTIONS:
-        raise _bad(f"{path}.fn", f"unknown function {str(fn)[:30]!r}")
+        raise _malformed(f"{path}.fn", f"unknown function {str(fn)[:30]!r}")
     out: dict[str, Any] = {"fn": fn}
     column = a.get("column")
     if column is None:
         if fn != "count":
-            raise _bad(f"{path}.column", f"{fn} needs a column")
+            raise _malformed(f"{path}.column", f"{fn} needs a column")
     else:
         col = _col(column, f"{path}.column", cols)
         if fn in ("sum", "mean", "median") and col.kind != "numeric":
@@ -320,7 +320,7 @@ def _aggregation(raw: Any, path: str, cols: dict[str, Column]) -> dict:
         alias = fn if "column" not in out else f"{fn} of {out['column']}"
         alias = alias[:MAX_ALIAS].rstrip()
     elif not isinstance(alias, str) or not _ALIAS.fullmatch(alias):
-        raise _bad(f"{path}.as", f"a short name of letters, digits, spaces and _ (max {MAX_ALIAS})")
+        raise _malformed(f"{path}.as", f"a short name of letters, digits, spaces and _ (max {MAX_ALIAS})")
     out["as"] = alias.strip()
     return out
 
@@ -345,22 +345,22 @@ def validate_plan(raw: Any, columns: list[Column]) -> dict:
     select_raw = _list(top.get("select") or [], "select", MAX_SELECT)
     select = [_col(s, f"select[{i}]", cols).name for i, s in enumerate(select_raw)]
     if len(set(select)) != len(select):
-        raise _bad("select", "a column twice")
+        raise _malformed("select", "a column twice")
 
     if groups and not aggs:
-        raise _bad("aggregations", "group_by needs at least one aggregation")
+        raise _malformed("aggregations", "group_by needs at least one aggregation")
     if aggs and select:
-        raise _bad("select", "use select or aggregations, not both")
+        raise _malformed("select", "use select or aggregations, not both")
     if not aggs and not select:
-        raise _bad("select", "choose columns to show or something to calculate")
+        raise _malformed("select", "choose columns to show or something to calculate")
 
     outputs = [group_label(g) for g in groups] + [a["as"] for a in aggs] if aggs else list(select)
     if len(set(outputs)) != len(outputs):
-        raise _bad("aggregations", "two output columns share a name")
+        raise _malformed("aggregations", "two output columns share a name")
     if aggs:
         clash = [a["as"] for a in aggs if a["as"] in cols]
         if clash:
-            raise _bad("aggregations", f"name {clash[0]!r} is a column of the data")
+            raise _malformed("aggregations", f"name {clash[0]!r} is a column of the data")
 
     sort = []
     for i, s in enumerate(_list(top.get("sort") or [], "sort", MAX_SORT)):
@@ -374,14 +374,14 @@ def validate_plan(raw: Any, columns: list[Column]) -> dict:
             )
         direction = s.get("direction", "desc")
         if direction not in ("asc", "desc"):
-            raise _bad(f"sort[{i}].direction", "asc or desc")
+            raise _malformed(f"sort[{i}].direction", "asc or desc")
         sort.append({"by": s["by"], "direction": direction})
 
     limit = top.get("limit", DEFAULT_LIMIT)
     if limit is None:
         limit = DEFAULT_LIMIT
     if isinstance(limit, bool) or not isinstance(limit, int):
-        raise _bad("limit", "must be a whole number")
+        raise _malformed("limit", "must be a whole number")
     if not 1 <= limit <= MAX_LIMIT:
         raise PlanError("too_large", f"limit: 1..{MAX_LIMIT}", path="limit", max=MAX_LIMIT)
 
@@ -421,7 +421,7 @@ def _chart(raw: Any, outputs: list[str], plan: dict, cols: dict[str, Column]) ->
     c = _obj(raw, "chart", {"type", "x", "y"}, {"type"})
     ctype = c["type"]
     if not isinstance(ctype, str) or ctype not in CHART_TYPES:
-        raise _bad("chart.type", f"one of {', '.join(CHART_TYPES)}")
+        raise _malformed("chart.type", f"one of {', '.join(CHART_TYPES)}")
     kinds = output_kinds(plan, cols)
     out: dict[str, Any] = {"type": ctype}
     for axis in ("x", "y"):
