@@ -29,3 +29,15 @@ func TestApprovalTextIsReadable(t *testing.T) {
 		t.Fatalf("unknown action title = %q", tt)
 	}
 }
+
+func TestHumanTaskTitleDropsInternalWording(t *testing.T) {
+	for in, want := range map[string]string{
+		"tool_request: fs.write -> Crear carpeta del proyecto": "Crear carpeta del proyecto",
+		"Tool_Request: email.send":                             "email.send",
+		"Preparar propuesta":                                   "Preparar propuesta",
+	} {
+		if got := humanTaskTitle(in); got != want {
+			t.Errorf("%q -> %q, want %q", in, got, want)
+		}
+	}
+}

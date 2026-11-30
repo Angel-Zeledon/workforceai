@@ -4962,6 +4962,7 @@
   "evidence.kind.file": "Arquivo",
   "evidence.kind.cell": "Célula de planilha",
   "evidence.kind.conn": "Item de uma conexão",
+  "evidence.kind.request": "Seu pedido",
   "evidence.task.loading": "Carregando a tarefa…",
   "evidence.task.missing": "A tarefa não está mais disponível.",
   "evidence.cell.address": "{title} · {sheet}!{cell} = {value}",

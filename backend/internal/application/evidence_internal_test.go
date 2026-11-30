@@ -118,3 +118,17 @@ func TestFileAndRecallCitationsUseWhatTheReadsReturned(t *testing.T) {
 		t.Fatalf("conn source: %+v", got)
 	}
 }
+
+// A figure the person wrote in the request is a verifiable source ("request:pedido"); one that is not there is not.
+func TestRequestCitationChecksTheRequestText(t *testing.T) {
+	in := RunTaskRequest{Context: RunContext{RequestText: "Ventas: S1 1200, S6 1990, S8 1325"}}
+	v := citationCheck{o: &Orchestrator{}, ctx: context.Background(), t: domain.Task{ID: "t1"}, in: in}
+	c, ok := v.check(domain.Citation{Value: "1,990", Label: "S6", Ref: "request:pedido"})
+	if !ok || c.Status != domain.CitationVerified || !c.ValueChecked || c.Kind != CiteRequest {
+		t.Fatalf("a figure of the request = %+v", c)
+	}
+	c, _ = v.check(domain.Citation{Value: "7777", Label: "x", Ref: "request:pedido"})
+	if c.Status == domain.CitationVerified && c.ValueChecked {
+		t.Fatalf("a figure not in the request must not be checked: %+v", c)
+	}
+}

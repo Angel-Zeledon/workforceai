@@ -523,7 +523,7 @@ func (o *Orchestrator) createTasks(ctx context.Context, rs *run, plan PlanRespon
 		if reason == "" {
 			reason = defaultAssignReason(rs.style.Locale, rs.agents[agent])
 		}
-		t := domain.Task{ID: ids[pt.Key], RequestID: rs.req.ID, Title: pt.Title, Description: pt.Description, AgentID: agent,
+		t := domain.Task{ID: ids[pt.Key], RequestID: rs.req.ID, Title: humanTaskTitle(pt.Title), Description: pt.Description, AgentID: agent,
 			Status: domain.TaskPending, DependsOn: deps, CreatedAt: now, Depth: depth[pt.Key], AssignedReason: reason, OfficeID: rs.req.OfficeID}
 		if err := o.store.CreateTask(ctx, o.org(ctx), t); err != nil {
 			return nil, err

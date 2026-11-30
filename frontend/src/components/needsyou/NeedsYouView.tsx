@@ -14,6 +14,7 @@ import { useCurrentOffice } from "@/lib/currentOffice";
 import { filterByOffice } from "@/lib/currentOfficeLogic";
 import { Btn, Empty, Loading, timeAgo } from "../ui";
 import { reasonText } from "@/lib/errors";
+import { usePreferences, resolveAgent } from "@/lib/preferences";
 
 /**
  * "Te necesitan" (docs/architecture/needs-you.md): everything that waits for this person in one list, the most urgent
@@ -112,7 +113,10 @@ function Row({ it, busy, onAct, onOpen }: { it: NeedsYouItem; busy: boolean; onA
     if ("text" in r) return r.text;
     return t(r.key, { ...r.vars, level: r.vars.level ? t(r.vars.level) : "" });
   })();
-  const meta = [it.agent_name, it.office_name, it.project_name].filter(Boolean).join(" · ");
+  // the same name the office shows: a local rename or nickname wins over the stored one
+  const ap = usePreferences((s) => (it.agent_id ? s.prefs.agents[it.agent_id] : undefined));
+  const agentName = it.agent_id && ap?.name?.trim() ? resolveAgent({ id: it.agent_id, name: it.agent_name || "", title: "", role: "" }, ap).name : it.agent_name;
+  const meta = [agentName, it.office_name, it.project_name].filter(Boolean).join(" · ");
   const actions = actionsOf(it);
   const label: Record<NeedsYouAction, string> = {
     approve: t("needsYou.act.approve"), reject: t("needsYou.act.reject"), accept: t(it.signal === "task_failed" ? "needsYou.act.retry" : "needsYou.act.accept"), dismiss: t("needsYou.act.dismiss"), // a failed task is run again

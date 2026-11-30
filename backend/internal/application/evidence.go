@@ -39,6 +39,8 @@ const (
 	CiteFile   = "file"
 	CiteCell   = "cell"
 	CiteConn   = "conn"
+	// CiteRequest is the person's own request: a figure they wrote is a source (QA 2026-11-29).
+	CiteRequest = "request"
 )
 
 // Reasons of an unverified citation.
@@ -206,6 +208,12 @@ func (v citationCheck) check(c domain.Citation) (domain.Citation, bool) {
 		nc.ValueChecked = reason == ""
 	case CiteConn:
 		src, reason = v.conn(rest)
+	case CiteRequest:
+		src = &domain.CitationSource{Title: "Tu pedido"}
+		nc.ValueChecked = containsFigure(v.in.Context.RequestText, nc.Value)
+		if !nc.ValueChecked {
+			reason = ReasonNotSeen
+		}
 	default:
 		nc.Kind = ""
 		return unverified(ReasonUnknownKind)

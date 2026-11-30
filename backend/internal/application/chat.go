@@ -1144,7 +1144,11 @@ func (o *Orchestrator) announceAssignments(ctx context.Context, rs *run, tasks [
 	if l.reassignFrom != "" {
 		intro = "plan_intro_reassigned" // the speaker declined this work: no "I put together a plan"
 	}
-	fmt.Fprintf(&b, chatText(l.loc, intro), len(tasks))
+	if len(tasks) == 1 {
+		b.WriteString(chatText(l.loc, intro+"_one")) // "un plan de 1 tareas" read wrong (QA 2026-11-29)
+	} else {
+		fmt.Fprintf(&b, chatText(l.loc, intro), len(tasks))
+	}
 	for _, t := range tasks {
 		a := rs.agents[t.AgentID]
 		fmt.Fprintf(&b, "\n• %s (%s): %s. %s %s.", a.Name, a.Title, strings.TrimRight(t.Title, ". "), chatText(l.loc, "why"),

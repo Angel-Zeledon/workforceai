@@ -102,3 +102,23 @@ func argString(v any) string {
 		return fmt.Sprint(x)
 	}
 }
+
+// humanTaskTitle drops the internal wording a planner sometimes writes into a title ("tool_request: fs.write ->
+// Crear carpeta" -> "Crear carpeta"): the title shows on the office floor and in the chat.
+func humanTaskTitle(title string) string {
+	t := strings.TrimSpace(title)
+	low := strings.ToLower(t)
+	for _, p := range []string{"tool_request:", "tool request:", "tool_requests:"} {
+		if strings.HasPrefix(low, p) {
+			t = strings.TrimSpace(t[len(p):])
+			if _, after, ok := strings.Cut(t, "->"); ok && strings.TrimSpace(after) != "" {
+				t = strings.TrimSpace(after)
+			}
+			break
+		}
+	}
+	if t == "" {
+		return strings.TrimSpace(title)
+	}
+	return t
+}
