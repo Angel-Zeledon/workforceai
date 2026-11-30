@@ -207,7 +207,7 @@ def test_access_modes(world: World) -> None:
     r = post_files(anon(world), "pub-mode", img)
     assert r.status_code == 200, r.text
     # strangers learn what answered, not internal ids, and leave no log
-    assert "run_id" not in (r.json()["model"] or {})
+    assert (r.json()["model"] or {}).get("run_id") is None
     # a broken credential on a public route is not silently anonymous
     assert post_files(anon(world), "pub-mode", img, {"X-API-Key": "pck_bogus"}).status_code == 401
 
