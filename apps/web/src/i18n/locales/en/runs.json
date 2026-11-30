@@ -1313,8 +1313,7 @@
       "age_bands": "age bands",
       "quartiles": "quartiles",
       "custom_bins": "custom bands",
-      "top_groups": "largest groups",
-      "categories": ""
+      "top_groups": "largest groups"
     },
     "tooSmall": "too few rows",
     "groupsCaption": "Results by group",

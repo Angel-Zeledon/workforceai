@@ -1313,8 +1313,7 @@
       "age_bands": "tramos de edad",
       "quartiles": "cuartiles",
       "custom_bins": "tramos propios",
-      "top_groups": "grupos más grandes",
-      "categories": ""
+      "top_groups": "grupos más grandes"
     },
     "tooSmall": "muy pocas filas",
     "groupsCaption": "Resultados por grupo",
