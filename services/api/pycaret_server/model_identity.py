@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 import re
+import unicodedata
 from collections.abc import Callable
 from typing import Any
 
@@ -41,7 +42,9 @@ _NAMES: dict[tuple[str, str], str] = {}
 
 def slugify(text: str | None, limit: int = 48) -> str:
     """Lowercase letters, digits and single dashes (may be empty)."""
-    s = re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
+    # Accents are dropped, not cut: "Estimación" -> "estimacion".
+    plain = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode("ascii")
+    s = re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")
     return s[:limit].strip("-")
 
 
