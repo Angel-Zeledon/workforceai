@@ -128,7 +128,7 @@ describe('ChallengersPanel', () => {
     mount();
     expect((await screen.findAllByText('New features')).length).toBeGreaterThan(0);
     expect(screen.getByText('Split 20%')).toBeInTheDocument();
-    expect(await screen.findByText('90%')).toBeInTheDocument(); // agreement and accuracy
+    expect((await screen.findAllByText('90.0%')).length).toBe(2); // agreement and accuracy
     expect(screen.getByText('Better than the champion on the same requests')).toBeInTheDocument();
     expect(screen.getByText('1 of 3 challengers; 20% of 50% split used')).toBeInTheDocument();
   });
