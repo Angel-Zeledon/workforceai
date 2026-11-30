@@ -301,6 +301,20 @@ class Settings(BaseSettings):
     form_max_per_workspace: int = Field(25, ge=1)
     form_max_fields: int = Field(80, ge=1)
     form_logo_max_bytes: int = Field(200_000, ge=1000)
+    # A logo is decoded and re-drawn as PNG; larger pictures are refused.
+    form_logo_max_pixels: int = Field(1_048_576, ge=1000)
+    # Categories seen fewer times than this are not offered as choices (they may identify a person).
+    form_min_category_count: int = Field(5, ge=1)
+    # A column whose distinct values exceed this share of its rows is free text, not a list.
+    form_max_category_ratio: float = Field(0.5, gt=0, le=1)
+    # Body cap of the public JSON predict route (read after the guard and the token lookup).
+    form_json_body_max_bytes: int = Field(32_000, ge=1000)
+    # Per client address across every form, per day, and per form per day.
+    rate_limit_form_predict_ip_global: int = Field(30, ge=0)
+    rate_limit_form_predict_ip_day: int = Field(150, ge=0)
+    form_daily_cap: int = Field(200, ge=0)
+    # Operator kill switch: comma-separated form ids that never answer.
+    form_disabled_ids: str = ""
     # Predictions per client address per form, and per form for everybody.
     rate_limit_form_predict_ip: int = Field(10, ge=0)
     rate_limit_form_predict_window_seconds: int = Field(60, ge=1)

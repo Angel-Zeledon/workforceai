@@ -426,7 +426,6 @@
     "stateOn": "Activo",
     "stateOff": "Desactivado",
     "turnOff": "Desactivar",
-    "turnOn": "Activar",
     "edit": "Editar formulario",
     "newLink": "Enlace nuevo",
     "newLinkTitle": "¿Crear un enlace nuevo?",
@@ -486,6 +485,10 @@
     "saving": "Guardando...",
     "saved": "Guardado.",
     "close": "Cerrar",
-    "needOneVisible": "Al menos una pregunta debe seguir visible."
+    "needOneVisible": "Al menos una pregunta debe seguir visible.",
+    "unpublished": "Aún sin publicar. El enlace no funciona hasta que publiques. Revisa antes las preguntas y las opciones que verá la gente.",
+    "publish": "Publicar",
+    "choicesShown": "Opciones que verá la gente: {{list}}",
+    "defaultNamesNote": "Los nombres de las preguntas parten de los nombres de tus columnas. Cambia los que no quieras mostrar."
   }
 }

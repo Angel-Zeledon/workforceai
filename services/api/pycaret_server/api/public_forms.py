@@ -17,21 +17,26 @@ is shown once (at creation and at rotation).
 
 from __future__ import annotations
 
+import hashlib
+import io
+import json
 import logging
 from datetime import UTC, datetime
 from typing import Annotated, Any
 from urllib.parse import parse_qs
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.shares import (
     TOKEN_RE,
+    _creator_still_in,
     hash_token,
     new_token,
     public_base_url,
@@ -61,12 +66,11 @@ router = APIRouter(tags=["Public forms"])
 #: Mounted without a prefix: the HTML page lives under ``/f``.
 pages_router = APIRouter(tags=["Public"], include_in_schema=False)
 
-LOGO_TYPES = {
-    "image/png": b"\x89PNG\r\n\x1a\n",
-    "image/jpeg": b"\xff\xd8\xff",
-    "image/webp": b"RIFF",
-}
+LOGO_FORMATS = {"image/png": "PNG", "image/jpeg": "JPEG", "image/webp": "WEBP"}
+LOGO_BOX = 400  # the stored logo fits in this square
 PAGE_BODY_MAX = 32_000
+DEFAULT_TITLE = "Prediction form"
+REPORT_ADDRESS = "contacto@mymlflow.com"
 
 
 # ----------------------------------------------------------------- helpers
@@ -97,25 +101,63 @@ def month_cap(db: Session, workspace_id: str) -> int | None:
     return None if limits is None else limits.max_form_predictions_per_month
 
 
-def _bump_usage(db: Session, workspace_id: str) -> None:
+def _reserve_usage(db: Session, workspace_id: str, cap: int | None) -> bool:
+    """Take one prediction from the month's budget, atomically (one conditional UPDATE).
+
+    ``False`` when the cap is reached. The slot is committed at once, so a
+    concurrent request sees it; :func:`_release_usage` gives it back on failure.
+    """
     month = _month()
-    stmt = (
-        update(PublicFormUsage)
-        .where(PublicFormUsage.workspace_id == workspace_id, PublicFormUsage.month == month)
-        .values(count=PublicFormUsage.count + 1)
+    where = [PublicFormUsage.workspace_id == workspace_id, PublicFormUsage.month == month]
+    if cap is not None:
+        where.append(PublicFormUsage.count < cap)
+    stmt = update(PublicFormUsage).where(*where).values(count=PublicFormUsage.count + 1)
+    if db.execute(stmt).rowcount:
+        db.commit()
+        return True
+    row = db.scalar(
+        select(PublicFormUsage.count).where(
+            PublicFormUsage.workspace_id == workspace_id, PublicFormUsage.month == month
+        )
     )
-    if db.execute(stmt).rowcount == 0:
-        try:
-            with db.begin_nested():
-                db.add(PublicFormUsage(workspace_id=workspace_id, month=month, count=1))
-        except IntegrityError:  # a concurrent request made the row
-            db.execute(stmt)
+    if row is not None or (cap is not None and cap < 1):
+        db.rollback()
+        return False
+    try:  # the first prediction of the month makes the row
+        with db.begin_nested():
+            db.add(PublicFormUsage(workspace_id=workspace_id, month=month, count=1))
+        db.commit()
+        return True
+    except IntegrityError:  # a concurrent request made it first
+        db.rollback()
+        ok = bool(db.execute(stmt).rowcount)
+        db.commit()
+        return ok
 
 
-def _deployment(db: Session, deployment_id: str) -> Deployment:
+def _release_usage(db: Session, workspace_id: str) -> None:
+    db.execute(
+        update(PublicFormUsage)
+        .where(
+            PublicFormUsage.workspace_id == workspace_id,
+            PublicFormUsage.month == _month(),
+            PublicFormUsage.count > 0,
+        )
+        .values(count=PublicFormUsage.count - 1)
+    )
+    db.commit()
+
+
+def _deployment(db: Session, user: Any, deployment_id: str) -> Deployment:
+    """The deployment, or the same 404 whether it does not exist or is another workspace's."""
+    gone = ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
     d = db.get(Deployment, deployment_id)
     if d is None or d.status == "external":
-        raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
+        raise gone
+    try:
+        _require_access(user, db, d.workspace_id)
+    except HTTPException:
+        raise gone from None
     return d
 
 
@@ -130,7 +172,7 @@ def _admin_view(db: Session, form: PublicForm) -> dict[str, Any]:
         "enabled": form.enabled,
         "title": form.title,
         "description": form.description,
-        "has_logo": form.logo is not None,
+        "has_logo": form.logo_etag is not None,
         "fields": schema.admin_view(form.fields),
         "decision": form.decision,
         "task": (form.meta or {}).get("task"),
@@ -223,7 +265,10 @@ def _build_schema(db: Session, d: Deployment) -> tuple[list[dict[str, Any]], dic
             f"this model has more than {get_settings().form_max_fields} inputs",
             max=get_settings().form_max_fields,
         )
-    fields = schema.build_fields(df, columns)
+    s = get_settings()
+    fields = schema.build_fields(
+        df, columns, min_count=s.form_min_category_count, max_ratio=s.form_max_category_ratio
+    )
     classes = [c for c in getattr(pipe, "classes_", [])] if hasattr(pipe, "predict_proba") else []
     meta: dict[str, Any] = {
         "task": "classification" if classes else "regression",
@@ -291,8 +336,7 @@ def get_form(
     deployment_id: str, user: CurrentUser, db: Annotated[Session, Depends(get_db)]
 ) -> dict[str, Any]:
     """The form's settings and usage, or ``form: null``. The link itself is never returned again."""
-    d = _deployment(db, deployment_id)
-    _require_access(user, db, d.workspace_id)
+    d = _deployment(db, user, deployment_id)
     form = _form_of(db, d)
     ws = db.get(Workspace, d.workspace_id)
     return {
@@ -322,7 +366,7 @@ def create_form(
 
     Needs the editor role and a browser session (API keys are refused).
     """
-    d = _deployment(db, deployment_id)
+    d = _deployment(db, user, deployment_id)
     require_workspace_writer(user, db, d.workspace_id)
     ws = db.get(Workspace, d.workspace_id)
     if ws is None:
@@ -349,16 +393,16 @@ def create_form(
             max=cap,
         )
     fields, meta = _build_schema(db, d)
-    pipe_row = db.get(Pipeline, d.pipeline_id) if d.pipeline_id else None
-    title = schema.clean_text(body.title or (pipe_row.name if pipe_row else ""), 120)
+    title = schema.clean_text(body.title or "", 120)
     token = new_token()
     form = PublicForm(
         workspace_id=ws.id,
         deployment_id=d.id,
         created_by=user.id,
         token_hash=hash_token(token),
-        enabled=True,
-        title=title or "Prediction form",
+        # Not public until the editor has looked at the questions and publishes.
+        enabled=False,
+        title=title or DEFAULT_TITLE,
         description=schema.clean_text(body.description or "", 500),
         fields=fields,
         meta=meta,
@@ -374,12 +418,9 @@ def create_form(
     return {**_admin_view(db, form), **_link(token)}
 
 
-def _own_form(db: Session, user: Any, deployment_id: str, *, write: bool = True) -> PublicForm:
-    d = _deployment(db, deployment_id)
-    if write:
-        require_workspace_writer(user, db, d.workspace_id)
-    else:
-        _require_access(user, db, d.workspace_id)
+def _own_form(db: Session, user: Any, deployment_id: str) -> PublicForm:
+    d = _deployment(db, user, deployment_id)
+    require_workspace_writer(user, db, d.workspace_id)
     form = _form_of(db, d)
     if form is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "form_not_found", "this deployment has no form")
@@ -400,12 +441,23 @@ def _field_error(key: str, code: str) -> ApiError:
 def patch_form(
     deployment_id: str,
     body: FormPatch,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, Any]:
-    """Rename or hide fields, change the texts, the decision, or turn the form on or off."""
+    """Rename or hide fields, change the texts, the decision, or publish / turn the form off.
+
+    Browser session only. Publishing (``enabled: true``) makes the person who does it
+    the form's owner: like a share link, a form stops answering when its owner leaves.
+    """
     form = _own_form(db, user, deployment_id)
     sent = body.model_fields_set
+    if body.enabled:  # publishing is the sensitive step: it is rate limited like creating
+        _manage_limit(request, user)
+        ws = db.get(Workspace, form.workspace_id)
+        if ws is not None:
+            _require_ready(ws)
+        form.created_by = user.id
     if body.title is not None:
         form.title = schema.clean_text(body.title, 120) or form.title
     if body.description is not None:
@@ -477,6 +529,7 @@ def rotate_form(
         _require_ready(ws)
     _manage_limit(request, user)
     token = new_token()
+    form.created_by = user.id  # whoever replaces the link owns the form
     form.token_hash = hash_token(token)
     form.token_rotated_at = datetime.now(UTC)
     db.commit()
@@ -512,7 +565,76 @@ async def _read_capped(request: Request, cap: int) -> bytes | None:
     return b"".join(chunks)
 
 
-async def _logo_body(request: Request) -> bytes:
+def _clean_logo(data: bytes, ctype: str) -> bytes:
+    """The logo decoded, size-checked and drawn again as a small PNG (no metadata, no surprises)."""
+    from PIL import Image
+
+    bad_type = ApiError(
+        status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+        "form_logo_type",
+        "the logo must be a PNG, JPEG or WebP image",
+    )
+    expected = LOGO_FORMATS.get(ctype)
+    if expected is None or len(data) < 16:
+        raise bad_type
+    max_px = get_settings().form_logo_max_pixels
+    try:
+        img = Image.open(io.BytesIO(data))
+        if img.format != expected:
+            raise bad_type
+        width, height = img.size
+        if width < 1 or height < 1 or width * height > max_px:
+            raise ApiError(
+                status.HTTP_413_CONTENT_TOO_LARGE,
+                "form_logo_dimensions",
+                f"the logo may have at most {max_px // 1000} thousand pixels",
+                max_px=max_px,
+            )
+        img.load()
+        flat = Image.new("RGBA", img.size)
+        flat.paste(img.convert("RGBA"))  # a new image: nothing but pixels is kept
+    except ApiError:
+        raise
+    except Image.DecompressionBombError:
+        raise ApiError(
+            status.HTTP_413_CONTENT_TOO_LARGE,
+            "form_logo_dimensions",
+            f"the logo may have at most {max_px // 1000} thousand pixels",
+            max_px=max_px,
+        ) from None
+    except Exception:  # noqa: BLE001 - a broken or hostile file is just "not an image"
+        raise bad_type from None
+    flat.thumbnail((LOGO_BOX, LOGO_BOX))
+    out = io.BytesIO()
+    flat.save(out, "PNG", optimize=True)
+    return out.getvalue()
+
+
+def _store_logo(db: Session, form: PublicForm, data: bytes, ctype: str) -> dict[str, Any]:
+    png = _clean_logo(data, ctype)
+    form.logo = png
+    form.logo_type = "image/png"
+    form.logo_etag = hashlib.sha256(png).hexdigest()[:16]
+    db.commit()
+    return _admin_view(db, form)
+
+
+@router.put(
+    "/deployments/{deployment_id}/form/logo",
+    summary="Set the form's logo (raw image body: PNG, JPEG or WebP)",
+)
+async def put_logo(
+    deployment_id: str,
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """The body is the image; ``Content-Type`` names its type. SVG is refused.
+
+    Browser session only. The picture is decoded, limited in pixels and stored
+    again as a small PNG without metadata.
+    """
+    form = await run_in_threadpool(_own_form, db, user, deployment_id)  # who you are, first
     cap = get_settings().form_logo_max_bytes
     data = await _read_capped(request, cap)
     if data is None:
@@ -522,37 +644,8 @@ async def _logo_body(request: Request) -> bytes:
             f"the logo must be at most {cap // 1000} KB",
             max_kb=cap // 1000,
         )
-    return data
-
-
-@router.put(
-    "/deployments/{deployment_id}/form/logo",
-    summary="Set the form's logo (raw image body: PNG, JPEG or WebP)",
-)
-def put_logo(
-    deployment_id: str,
-    request: Request,
-    data: Annotated[bytes, Depends(_logo_body)],
-    user: CurrentUser,
-    db: Annotated[Session, Depends(get_db)],
-) -> dict[str, Any]:
-    """The body is the image; ``Content-Type`` names its type. SVG is refused."""
-    form = _own_form(db, user, deployment_id)
     ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
-    magic = LOGO_TYPES.get(ctype)
-    ok = magic is not None and data.startswith(magic)
-    if ctype == "image/webp":
-        ok = ok and data[8:12] == b"WEBP"
-    if not ok or len(data) < 16:
-        raise ApiError(
-            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-            "form_logo_type",
-            "the logo must be a PNG, JPEG or WebP image",
-        )
-    form.logo = data
-    form.logo_type = ctype
-    db.commit()
-    return _admin_view(db, form)
+    return await run_in_threadpool(_store_logo, db, form, data, ctype)
 
 
 @router.delete(
@@ -566,6 +659,7 @@ def delete_logo(
     form = _own_form(db, user, deployment_id)
     form.logo = None
     form.logo_type = None
+    form.logo_etag = None
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -586,14 +680,26 @@ def public_headers() -> dict[str, str]:
     }
 
 
+def _killed(form_id: str) -> bool:
+    """The operator switch: ``PYCARET_FORM_DISABLED_IDS`` lists form ids that never answer."""
+    raw = get_settings().form_disabled_ids
+    return bool(raw) and form_id in {x.strip() for x in raw.split(",") if x.strip()}
+
+
 def find_live_form(db: Session, token: str) -> PublicForm | None:
-    """The form for ``token`` when it works: enabled, sharing on, public address set."""
+    """The form for ``token`` when it works.
+
+    Published, not killed by the operator, sharing on in its workspace, its owner
+    still in that workspace (like a share link), and a public address configured.
+    """
     if public_base_url() is None or not TOKEN_RE.match(token):
         return None
     form = db.scalar(select(PublicForm).where(PublicForm.token_hash == hash_token(token)))
-    if form is None or not form.enabled:
+    if form is None or not form.enabled or _killed(form.id):
         return None
     if not sharing_enabled(db.get(Workspace, form.workspace_id)):
+        return None
+    if not _creator_still_in(db, form):  # type: ignore[arg-type] - same two columns as a share
         return None
     return form
 
@@ -614,6 +720,15 @@ def _miss(request: Request, ip: str) -> None:
     )
 
 
+def _lookup(request: Request, db: Session, token: str) -> PublicForm | None:
+    """Guard first, then the token: the form, or ``None`` (counted as a miss)."""
+    ip = _view_guard(request)
+    form = find_live_form(db, token)
+    if form is None:
+        _miss(request, ip)
+    return form
+
+
 def _not_found_json() -> JSONResponse:
     return JSONResponse(
         status_code=404,
@@ -632,9 +747,11 @@ class InputErrors(Exception):
 
 def _public_form(form: PublicForm) -> dict[str, Any]:
     return {
+        "id": form.id,
         "title": form.title,
         "description": form.description,
-        "has_logo": form.logo is not None,
+        "has_logo": form.logo_etag is not None,
+        "logo_version": form.logo_etag,
         "fields": schema.public_view(form.fields),
         "meta": {"task": (form.meta or {}).get("task")},
     }
@@ -646,20 +763,13 @@ def predict_for_form(
     """Validate, check the limits, predict and explain. Raises :class:`InputErrors` or ``ApiError``."""
     s = get_settings()
     ip = client_ip(request, s)
-    enforce_limit(
-        request,
-        f"form:predict:{form.id}",
-        ip,
-        s.rate_limit_form_predict_ip,
-        s.rate_limit_form_predict_window_seconds,
-    )
-    enforce_limit(
-        request,
-        "form:predict:all",
-        form.id,
-        s.rate_limit_form_predict_form,
-        s.rate_limit_form_predict_window_seconds,
-    )
+    win = s.rate_limit_form_predict_window_seconds
+    # Every address is limited across all forms, per minute and per day, and on this form.
+    enforce_limit(request, "form:predict:ip", ip, s.rate_limit_form_predict_ip_global, win)
+    enforce_limit(request, "form:predict:ip:day", ip, s.rate_limit_form_predict_ip_day, 86400)
+    enforce_limit(request, f"form:predict:{form.id}", ip, s.rate_limit_form_predict_ip, win)
+    enforce_limit(request, "form:predict:all", form.id, s.rate_limit_form_predict_form, win)
+    enforce_limit(request, "form:predict:day", form.id, s.form_daily_cap, 86400)
     d = db.get(Deployment, form.deployment_id)
     pipe_row = db.get(Pipeline, d.pipeline_id) if d is not None and d.pipeline_id else None
     if d is None or d.status != "active" or pipe_row is None:
@@ -668,28 +778,28 @@ def predict_for_form(
             "form_unavailable",
             "this form is temporarily unavailable",
         )
+    row, errors = schema.validate_input(form.fields, values)
+    if errors:
+        raise InputErrors(errors)
     cap = month_cap(db, form.workspace_id)
-    if cap is not None and month_usage(db, form.workspace_id) >= cap:
+    if not _reserve_usage(db, form.workspace_id, cap):
         raise ApiError(
             status.HTTP_429_TOO_MANY_REQUESTS,
             "form_monthly_cap_reached",
             "this form has reached its monthly limit of predictions",
             max=cap,
         )
-    row, errors = schema.validate_input(form.fields, values)
-    if errors:
-        raise InputErrors(errors)
     try:
         pipe = get_registry().get(d.endpoint_slug, pipe_row.stored_path)
         result = explain.predict_with_reasons(pipe, form.fields, row, form.decision)
     except Exception:  # noqa: BLE001 - strangers see no internals
         log.warning("form prediction failed (deployment %s)", d.id, exc_info=True)
+        _release_usage(db, form.workspace_id)
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "form_prediction_failed",
             "the prediction could not be made with these answers",
         ) from None
-    _bump_usage(db, form.workspace_id)
     db.execute(
         update(PublicForm)
         .where(PublicForm.id == form.id)
@@ -709,36 +819,86 @@ def predict_for_form(
 def public_form_json(
     token: str, request: Request, db: Annotated[Session, Depends(get_db)]
 ) -> Response:
-    ip = _view_guard(request)
-    form = find_live_form(db, token)
+    form = _lookup(request, db, token)
     if form is None:
-        _miss(request, ip)
         return _not_found_json()
-    return JSONResponse(_public_form(form), headers=public_headers())
+    public = _public_form(form)
+    public.pop("id")
+    return JSONResponse(public, headers=public_headers())
+
+
+def _json_values(raw: bytes) -> dict[str, Any]:
+    """``{"values": {...}}`` from the body; anything else is a coded 400."""
+
+    def refuse() -> ApiError:
+        return ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "form_body_invalid",
+            'the body must be {"values": {<field key>: <answer>}}',
+        )
+
+    def no_constants(_name: str) -> Any:
+        raise ValueError("not json")
+
+    try:
+        body = json.loads(raw.decode("utf-8"), parse_constant=no_constants)
+    except (ValueError, RecursionError):
+        raise refuse() from None
+    if not isinstance(body, dict) or set(body) - {"values"}:
+        raise refuse()
+    values = body.get("values", {})
+    if not isinstance(values, dict) or len(values) > 200:
+        raise refuse()
+    return values
 
 
 @router.post(
     "/public/forms/{token}/predict",
     summary="Predict with a public form (public, no authentication)",
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "type": "object",
+                        "properties": {
+                            "values": {
+                                "type": "object",
+                                "description": "Answers keyed by the field keys of GET /public/forms/{token}.",
+                            }
+                        },
+                    }
+                }
+            },
+        }
+    },
     responses={
+        400: {"description": "Not the expected JSON, or the prediction failed."},
+        413: {"description": "Body larger than the cap (32 KB)."},
         422: {"description": "An answer does not fit its field."},
         429: {"description": "Too many tries, or the workspace's monthly limit is reached."},
     },
 )
-def public_form_predict(
-    token: str,
-    body: Answers,
-    request: Request,
-    db: Annotated[Session, Depends(get_db)],
+async def public_form_predict(
+    token: str, request: Request, db: Annotated[Session, Depends(get_db)]
 ) -> Response:
-    """Answers keyed by the field keys of ``GET /public/forms/{token}``; no CORS headers are added."""
-    ip = _view_guard(request)
-    form = find_live_form(db, token)
+    """Answers keyed by the field keys of ``GET /public/forms/{token}``; no CORS headers are added.
+
+    The limits and the token are checked before the body is read, and the body is capped.
+    """
+    form = await run_in_threadpool(_lookup, request, db, token)
     if form is None:
-        _miss(request, ip)
         return _not_found_json()
+    cap = get_settings().form_json_body_max_bytes
+    raw = await _read_capped(request, cap)
+    if raw is None:
+        raise ApiError(
+            status.HTTP_413_CONTENT_TOO_LARGE, "form_body_too_large", "the request is too large"
+        )
+    values = _json_values(raw)
     try:
-        result = predict_for_form(db, request, form, body.values)
+        result = await run_in_threadpool(predict_for_form, db, request, form, values)
     except InputErrors as exc:
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -749,12 +909,7 @@ def public_form_predict(
     return JSONResponse(result, headers=public_headers())
 
 
-async def _page_body(request: Request) -> dict[str, str]:
-    data = await _read_capped(request, PAGE_BODY_MAX)
-    if data is None:
-        raise ApiError(
-            status.HTTP_413_CONTENT_TOO_LARGE, "form_body_too_large", "the request is too large"
-        )
+def _page_values(data: bytes) -> dict[str, str]:
     parsed = parse_qs(data.decode("utf-8", "replace"), keep_blank_values=True, max_num_fields=200)
     return {k[:40]: v[0][:600] for k, v in parsed.items() if v}
 
@@ -779,31 +934,32 @@ def public_form_page(
     db: Annotated[Session, Depends(get_db)],
     lang: str | None = None,
 ) -> Response:
-    ip = _view_guard(request)
     chosen = page.pick_lang(lang, request.headers.get("accept-language"))
-    form = find_live_form(db, token)
+    form = _lookup(request, db, token)
     if form is None:
-        _miss(request, ip)
         return _gone(chosen)
     return _html(form, chosen, token)
 
 
 @pages_router.post("/f/{token}", response_class=HTMLResponse)
-def public_form_submit(
+async def public_form_submit(
     token: str,
     request: Request,
     db: Annotated[Session, Depends(get_db)],
-    values: Annotated[dict[str, str], Depends(_page_body)],
     lang: str | None = None,
 ) -> Response:
-    ip = _view_guard(request)
     chosen = page.pick_lang(lang, request.headers.get("accept-language"))
-    form = find_live_form(db, token)
+    form = await run_in_threadpool(_lookup, request, db, token)
     if form is None:
-        _miss(request, ip)
         return _gone(chosen)
+    data = await _read_capped(request, PAGE_BODY_MAX)
+    if data is None:
+        raise ApiError(
+            status.HTTP_413_CONTENT_TOO_LARGE, "form_body_too_large", "the request is too large"
+        )
+    values = _page_values(data)
     try:
-        result = predict_for_form(db, request, form, values)
+        result = await run_in_threadpool(predict_for_form, db, request, form, values)
     except InputErrors as exc:
         return _html(
             form, chosen, token, values=values, errors=exc.errors, notice="n_invalid", status_code=422
@@ -828,11 +984,23 @@ def public_form_submit(
 
 @pages_router.get("/f/{token}/logo")
 def public_form_logo(
-    token: str, request: Request, db: Annotated[Session, Depends(get_db)]
+    token: str,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    v: str | None = None,
 ) -> Response:
-    ip = _view_guard(request)
-    form = find_live_form(db, token)
-    if form is None or form.logo is None or form.logo_type is None:
-        _miss(request, ip)
+    """The logo, cached by version: the page asks for ``?v=<etag>``, which never changes its bytes."""
+    form = _lookup(request, db, token)
+    if form is None or form.logo_etag is None:
         return Response(status_code=404, headers=public_headers())
-    return Response(form.logo, media_type=form.logo_type, headers=public_headers())
+    etag = f'"{form.logo_etag}"'
+    headers = {**public_headers(), "ETag": etag}
+    headers["Cache-Control"] = (
+        "private, max-age=31536000, immutable" if v == form.logo_etag else "private, no-cache"
+    )
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    blob = db.scalar(select(PublicForm.logo).where(PublicForm.id == form.id))
+    if blob is None:
+        return Response(status_code=404, headers=public_headers())
+    return Response(blob, media_type=form.logo_type or "image/png", headers=headers)

@@ -426,7 +426,6 @@
     "stateOn": "On",
     "stateOff": "Off",
     "turnOff": "Turn off",
-    "turnOn": "Turn on",
     "edit": "Edit form",
     "newLink": "New link",
     "newLinkTitle": "Make a new link?",
@@ -486,6 +485,10 @@
     "saving": "Saving...",
     "saved": "Saved.",
     "close": "Close",
-    "needOneVisible": "At least one question must stay visible."
+    "needOneVisible": "At least one question must stay visible.",
+    "unpublished": "Not published yet. The link does not work until you publish. Review the questions and the choices people will see first.",
+    "publish": "Publish",
+    "choicesShown": "Choices people will see: {{list}}",
+    "defaultNamesNote": "Question names start from your column names. Rename any that you do not want to show."
   }
 }

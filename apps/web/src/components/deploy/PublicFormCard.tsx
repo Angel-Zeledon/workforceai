@@ -257,7 +257,9 @@ function FormEditor({
 
         <div>
           <h3 className="text-[14px] font-semibold text-ink-900 dark:text-ink-50">{t('publicForm.questions')}</h3>
-          <p className="mb-2 text-[12.5px] text-ink-500 dark:text-ink-400">{t('publicForm.questionsNote')}</p>
+          <p className="mb-2 text-[12.5px] text-ink-500 dark:text-ink-400">
+            {t('publicForm.questionsNote')} {t('publicForm.defaultNamesNote')}
+          </p>
           <ul className="space-y-2">
             {form.fields.map((f) => {
               const d = drafts[f.key]!;
@@ -297,6 +299,11 @@ function FormEditor({
                       onChange={(e) => set(f.key, { help: e.target.value })}
                     />
                   </div>
+                  {f.kind === 'choice' && (
+                    <p className="mt-1.5 text-[12px] text-ink-500 dark:text-ink-400">
+                      {t('publicForm.choicesShown', { list: (f.options ?? []).slice(0, 12).join(', ') })}
+                    </p>
+                  )}
                   {d.hidden && (
                     <div className="mt-2">
                       <p className="mb-1 text-[12px] text-ink-500 dark:text-ink-400">
@@ -573,6 +580,11 @@ export function PublicFormCard({
             <dd className="break-words text-[13px]">{form.title}</dd>
           </div>
         </dl>
+        {!form.enabled && (
+          <p role="status" className="text-[12.5px] text-amber-700 dark:text-amber-300">
+            {t('publicForm.unpublished')}
+          </p>
+        )}
         <p className="text-[12px] text-ink-500">
           {form.last_used_at
             ? t('publicForm.lastUsed', { date: formatDateTime(form.last_used_at) })
@@ -586,8 +598,12 @@ export function PublicFormCard({
             <Button variant="secondary" icon={Pencil} onClick={() => setEditing(true)}>
               {t('publicForm.edit')}
             </Button>
-            <Button variant="secondary" disabled={toggle.isPending} onClick={() => toggle.mutate(!form.enabled)}>
-              {form.enabled ? t('publicForm.turnOff') : t('publicForm.turnOn')}
+            <Button
+              variant={form.enabled ? 'secondary' : 'primary'}
+              disabled={toggle.isPending}
+              onClick={() => toggle.mutate(!form.enabled)}
+            >
+              {form.enabled ? t('publicForm.turnOff') : t('publicForm.publish')}
             </Button>
             <ConfirmButton
               label={t('publicForm.newLink')}

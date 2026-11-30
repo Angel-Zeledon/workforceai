@@ -44,6 +44,7 @@ def upgrade() -> None:
         sa.Column("description", sa.String(length=500), nullable=False, server_default=""),
         sa.Column("logo", sa.LargeBinary()),
         sa.Column("logo_type", sa.String(length=16)),
+        sa.Column("logo_etag", sa.String(length=32)),
         sa.Column("fields", sa.JSON(), nullable=False),
         sa.Column("decision", sa.JSON()),
         sa.Column("meta", sa.JSON(), nullable=False),

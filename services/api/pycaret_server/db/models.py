@@ -2331,8 +2331,11 @@ class PublicForm(UUIDMixin, TimestampMixin, Base):
     )
     title: Mapped[str] = mapped_column(String(120), nullable=False)
     description: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
-    logo: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # Loaded only by the logo route (deferred): page views never read the blob.
+    logo: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
     logo_type: Mapped[str | None] = mapped_column(String(16))
+    # Version of the logo (hash prefix): its ETag and the cache key of its URL; NULL = no logo.
+    logo_etag: Mapped[str | None] = mapped_column(String(32))
     fields: Mapped[list] = mapped_column(JSON, nullable=False)
     decision: Mapped[dict | None] = mapped_column(JSON)
     meta: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)

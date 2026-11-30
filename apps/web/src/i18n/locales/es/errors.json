@@ -736,6 +736,8 @@
     "form_monthly_cap_reached": "Este formulario ha llegado a su límite mensual de {{max}} predicciones.",
     "form_unavailable": "Este formulario no está disponible de momento.",
     "form_body_too_large": "La petición es demasiado grande.",
+    "form_logo_dimensions": "El logo tiene demasiados píxeles (como máximo {{max_px}}). Usa una imagen más pequeña.",
+    "form_body_invalid": "La petición no tiene el formato esperado.",
     "plot_kind_needs_two_classes": "El gráfico «{{kind}}» solo está disponible cuando el objetivo tiene dos clases.",
     "chart_renderer_busy_try_again": "El generador de gráficos está ocupado. Inténtalo de nuevo en un momento.",
     "url_invalid": "Esa no es una dirección web válida. Pega el enlace completo, que empiece por http:// o https://.",

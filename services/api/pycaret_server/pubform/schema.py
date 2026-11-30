@@ -97,10 +97,10 @@ def _kind_of(s: Any) -> str:
             return "date"
         except (ValueError, TypeError):
             pass
-    return "choice" if nn.nunique() <= MAX_OPTIONS else "text"
+    return "choice"
 
 
-def _field(index: int, column: str, s: Any) -> dict[str, Any]:
+def _field(index: int, column: str, s: Any, min_count: int, max_ratio: float) -> dict[str, Any]:
     import pandas as pd
 
     kind = _kind_of(s)
@@ -123,8 +123,9 @@ def _field(index: int, column: str, s: Any) -> dict[str, Any]:
         med = float(vals.median())
         f.update(
             integer=integer,
-            lo=max(mn - 10 * span, -_HUGE),
-            hi=min(mx + 10 * span, _HUGE),
+            # Wide on purpose: a tight range would let a visitor probe the training min and max.
+            lo=max(mn - 1000 * span, -_HUGE),
+            hi=min(mx + 1000 * span, _HUGE),
             baseline=int(round(med)) if integer else med,
         )
     elif kind == "yesno":
@@ -138,19 +139,28 @@ def _field(index: int, column: str, s: Any) -> dict[str, Any]:
         f["baseline"] = base
     elif kind == "choice":
         counts = nn.value_counts()
-        f["options"] = [_jsonable(v) for v in counts.index][:MAX_OPTIONS]
-        f["baseline"] = f["options"][0]
-    else:  # text: nothing from the data, a missing value is the typical one
+        # Rare categories may identify one person, and a column of mostly distinct
+        # values (names, ids) is not a list at all: both become free text.
+        kept = counts[counts >= min_count]
+        if len(counts) > MAX_OPTIONS or len(counts) / max(len(nn), 1) > max_ratio or kept.empty:
+            kind = f["kind"] = "text"
+        else:
+            # Alphabetical, so the order does not reveal which category is most common.
+            f["options"] = sorted((_jsonable(v) for v in kept.index), key=str)
+            f["baseline"] = _jsonable(kept.index[0])
+    if kind == "text":  # nothing from the data; a missing value is the typical one
         f["baseline"] = None
     f["default"] = f["baseline"]
     return f
 
 
-def build_fields(df: Any, columns: list[str]) -> list[dict[str, Any]]:
+def build_fields(
+    df: Any, columns: list[str], *, min_count: int = 5, max_ratio: float = 0.5
+) -> list[dict[str, Any]]:
     """One field per model input column, typed from the training frame."""
     if len(df) > SAMPLE_ROWS:
         df = df.sample(SAMPLE_ROWS, random_state=0)
-    return [_field(i, c, df[c]) for i, c in enumerate(columns)]
+    return [_field(i, c, df[c], min_count, max_ratio) for i, c in enumerate(columns)]
 
 
 def admin_view(fields: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -194,8 +204,25 @@ def _blank(raw: Any) -> bool:
 
 
 def coerce(field: dict[str, Any], raw: Any) -> Any:
-    """The python value the model gets for ``raw`` (a string from a page or a JSON value)."""
+    """The python value the model gets for ``raw`` (a string from a page or a JSON value).
+
+    Whatever the input (huge integers, odd types), the answer is a value or a
+    ``FieldError``, never another exception.
+    """
+    try:
+        return _coerce(field, raw)
+    except FieldError:
+        raise
+    except OverflowError:
+        raise FieldError("range") from None
+    except (ValueError, TypeError, RecursionError, MemoryError):
+        raise FieldError("number" if field["kind"] == "number" else "choice") from None
+
+
+def _coerce(field: dict[str, Any], raw: Any) -> Any:
     kind = field["kind"]
+    if isinstance(raw, int) and not isinstance(raw, bool) and abs(raw) > 10**15:
+        raise FieldError("range")
     if kind == "number":
         if isinstance(raw, bool) or not isinstance(raw, (int, float, str)):
             raise FieldError("number")

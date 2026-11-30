@@ -39,7 +39,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pycaret.core.errors import PredictSchemaError
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from pycaret_server import body_fields
@@ -59,6 +59,7 @@ from pycaret_server.db import (
     Deployment,
     Pipeline,
     PredictionLog,
+    PublicForm,
     RegisteredModel,
     RegisteredModelVersion,
     Run,
@@ -840,6 +841,8 @@ def delete_deployment(
     require_workspace_writer(user, db, d.workspace_id)
     get_registry().evict(d.endpoint_slug)
     event_payload = _deployment_event_payload(d, user)
+    # The public form goes with its deployment even where the database does not enforce the cascade.
+    db.execute(delete(PublicForm).where(PublicForm.deployment_id == d.id))
     db.delete(d)
     db.commit()
     _fire_webhook("deployment.deleted", event_payload)

@@ -15,6 +15,7 @@ from typing import Any
 from pycaret_server.pubform.schema import TEXT_MAX, clean_text
 
 LANGS = ("en", "es")
+REPORT_ADDRESS = "contacto@mymlflow.com"
 
 CSS = """
 :root{color-scheme:light dark;--bg:#f7f7f8;--card:#fff;--line:#e4e4e7;--ink:#18181b;--mute:#52525b;--acc:#2563eb;--accsoft:#eff6ff;--up:#047857;--down:#b45309;--err:#b91c1c}
@@ -67,6 +68,7 @@ T: dict[str, dict[str, str]] = {
         "yes": "Yes",
         "no": "No",
         "made": "Made with mlflow",
+        "report": "Report this form",
         "result": "Result",
         "predicts": "The model predicts",
         "estimate": "The estimated value is",
@@ -83,7 +85,7 @@ T: dict[str, dict[str, str]] = {
         "e_required": "This answer is needed.",
         "e_number": "Enter a number.",
         "e_integer": "Enter a whole number.",
-        "e_range": "This number is outside the usual range.",
+        "e_range": "This value is outside the allowed range.",
         "e_choice": "Choose one of the options.",
         "e_date": "Enter a valid date.",
         "e_too_long": "This answer is too long.",
@@ -102,6 +104,7 @@ T: dict[str, dict[str, str]] = {
         "yes": "Sí",
         "no": "No",
         "made": "Hecho con mlflow",
+        "report": "Denunciar este formulario",
         "result": "Resultado",
         "predicts": "El modelo predice",
         "estimate": "El valor estimado es",
@@ -118,7 +121,7 @@ T: dict[str, dict[str, str]] = {
         "e_required": "Falta esta respuesta.",
         "e_number": "Escribe un número.",
         "e_integer": "Escribe un número entero.",
-        "e_range": "Este número queda fuera del rango habitual.",
+        "e_range": "Este valor queda fuera del rango permitido.",
         "e_choice": "Elige una de las opciones.",
         "e_date": "Escribe una fecha válida.",
         "e_too_long": "Esta respuesta es demasiado larga.",
@@ -177,8 +180,8 @@ def show_value(v: Any, kind: str, lang: str) -> str:
 
 def _input(f: dict[str, Any], raw: str, lang: str, bad: bool) -> str:
     t = T[lang]
-    fid = f"in-{f['key']}"
     name = esc(f["key"])
+    fid = f"in-{name}"
     kind = f["kind"]
     req = " required" if kind != "text" else ""
     ids = (["h-" + name] if f.get("help") else []) + (["e-" + name] if bad else [])
@@ -280,7 +283,8 @@ def render_page(
         f'<nav class="lang" aria-label="Language">{langs}</nav>',
     ]
     if form.get("has_logo"):
-        parts.append(f'<img class="logo" src="/f/{esc(token, 200)}/logo" alt="">')
+        version = esc(form.get("logo_version") or "", 40)
+        parts.append(f'<img class="logo" src="/f/{esc(token, 200)}/logo?v={version}" alt="">')
     parts.append(f"<h1>{title}</h1>")
     if form.get("description"):
         parts.append(f'<p class="desc">{esc(form["description"], 500)}</p>')
@@ -301,8 +305,11 @@ def render_page(
             parts.append(f'<div class="err" id="e-{esc(key)}">{esc(t["e_" + errors[key]])}</div>')
         parts.append("</div>")
     parts.append(f'<button type="submit">{esc(t["predict"])}</button></form>')
+    # The report link names the form by its id, never by its secret link.
+    report = esc(f"mailto:{REPORT_ADDRESS}?subject=Report form {form.get('id', '')}", 200).replace(" ", "%20")
     parts.append(
-        f'<footer><a href="{esc(base_url, 200)}" rel="noopener noreferrer">{esc(t["made"])}</a></footer>'
+        f'<footer><a href="{esc(base_url, 200)}" rel="noopener noreferrer">{esc(t["made"])}</a>'
+        f' &middot; <a href="{report}">{esc(t["report"])}</a></footer>'
     )
     parts.append("</main></body></html>")
     return "".join(parts)

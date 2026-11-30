@@ -736,6 +736,8 @@
     "form_monthly_cap_reached": "This form has reached its monthly limit of {{max}} predictions.",
     "form_unavailable": "This form is temporarily unavailable.",
     "form_body_too_large": "The request is too large.",
+    "form_logo_dimensions": "The logo has too many pixels (at most {{max_px}}). Use a smaller picture.",
+    "form_body_invalid": "The request is not in the expected format.",
     "plot_kind_needs_two_classes": "The {{kind}} chart is only available when the target has two classes.",
     "chart_renderer_busy_try_again": "The chart renderer is busy, try again in a moment.",
     "url_invalid": "That is not a valid web address. Paste the full link, starting with http:// or https://.",
