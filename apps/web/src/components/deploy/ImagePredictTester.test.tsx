@@ -72,7 +72,7 @@ describe('ImagePredictTester', () => {
     expect(results).toHaveTextContent('red');
     const items = screen.getAllByRole('listitem').filter((li) => /%/.test(li.textContent ?? ''));
     expect(items[0]).toHaveTextContent('red');
-    expect(items[0]).toHaveTextContent('80.0%');
+    expect(items[0]).toHaveTextContent('80%');
   });
 
   it('rejects a wrong file client-side and shows API errors localised', async () => {

@@ -59,7 +59,7 @@ function source(over: Partial<Src> = {}): Src {
     n_images: 24,
     classes: [
       { label: 'red', count: 20, preview: ['a1', 'a2'] },
-      { label: 'blue', count: 4, preview: ['b1'] },
+      { label: 'blue', count: 1, preview: ['b1'] },
     ],
     warnings: [
       { code: 'too_few_per_class', count: 1, examples: ['blue'], min: 10 },

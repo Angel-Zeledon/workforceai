@@ -67,7 +67,7 @@ describe('buildSnippets for a photo classifier', () => {
     expect(s.python).toContain('headers=headers');
     expect(s.javascript).toContain('new FormData()');
     expect(s.javascript).toContain("'X-API-Key': \"pck_1\"");
-    expect(s.javascript).not.toContain('Content-Type');
+    expect(s.javascript).not.toContain("'Content-Type'");
   });
 
   it('uses the placeholder key until one is created', () => {

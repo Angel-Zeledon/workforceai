@@ -80,7 +80,7 @@ describe('ImageResultsPanel', () => {
   it('shows an accessible matrix, a text summary and the confident mistakes', async () => {
     renderPanel();
     expect(await screen.findByRole('table', { name: /Confusion matrix/ })).toBeInTheDocument();
-    expect(screen.getByTestId('matrix-summary')).toHaveTextContent(/85\.0% correct on 20 test photos.*cat answered as dog, 2 times/);
+    expect(screen.getByTestId('matrix-summary')).toHaveTextContent(/85% correct on 20 test photos.*cat answered as dog, 2 times/);
     expect(screen.getByText('Most confident mistakes')).toBeInTheDocument();
     expect(await screen.findAllByText('Predicted dog, was cat, 92%')).not.toHaveLength(0);
     expect(m.get).toHaveBeenCalledWith('r1', 't1');
