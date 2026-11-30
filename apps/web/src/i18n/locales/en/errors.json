@@ -742,7 +742,21 @@
     "synthetic_source_too_small": "The data source needs at least {{min_rows}} rows to learn from.",
     "synthetic_too_many_columns": "That dataset has {{columns}} columns; a synthetic copy supports at most {{cap}}. Remove columns first.",
     "synthetic_too_many_cells": "The copy would have {{cells}} cells (rows x columns), more than the {{cap}} allowed. Ask for fewer rows.",
-    "synthetic_time_exceeded": "Generating the copy took too long. Try fewer rows or fewer columns."
+    "synthetic_time_exceeded": "Generating the copy took too long. Try fewer rows or fewer columns.",
+    "ask_source_unsupported": "Questions work on uploaded files, not on {{kind}} sources. Upload the data as a file to ask about it.",
+    "ask_data_unreadable": "The data could not be read. Upload the file again.",
+    "ask_data_too_large": "The data is too large to query here (limit {{max_mb}} MB in memory).",
+    "ask_plan_unknown_column": "The column {{column}} is not in the data.",
+    "ask_plan_type_mismatch": "The value at {{path}} does not fit the column type ({{expected}}).",
+    "ask_plan_too_large": "{{path}} is over the limit of {{max}}.",
+    "ask_plan_bad_chart": "The chart does not fit the result: check its {{axis}} axis.",
+    "ask_plan_malformed": "The question could not be turned into a valid query ({{path}}).",
+    "ask_time_exceeded": "The question took longer than {{seconds}} seconds. Narrow it with a filter.",
+    "ask_turn_not_found": "That question was not found.",
+    "ask_question_empty": "Type a question first.",
+    "ask_llm_unavailable": "No AI model is set up for this workspace. Use the query builder instead.",
+    "ask_llm_unusable": "The AI model did not return a query we can run. Rephrase the question or use the query builder.",
+    "ask_llm_failed": "The AI model call failed. Try again or use the query builder."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

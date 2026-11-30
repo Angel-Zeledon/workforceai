@@ -546,6 +546,18 @@ class Settings(BaseSettings):
     # /llm routes (audit LL-3). 0 disables.
     rate_limit_llm_user: int = Field(30, ge=0)
     rate_limit_llm_window_seconds: int = Field(300, ge=1)
+    # Ask your data (package ``ask_data``): questions per user and window (builder and
+    # LLM alike; demo accounts get ``rate_limit_ask_demo``), the rows read from a
+    # stored upload, the memory the frame may take, the time one query may use, and
+    # how many turns are kept per user and data source.
+    rate_limit_ask_user: int = Field(60, ge=0)
+    rate_limit_ask_demo: int = Field(15, ge=0)
+    rate_limit_ask_window_seconds: int = Field(300, ge=1)
+    ask_max_rows: int = Field(500_000, ge=1000)
+    ask_demo_max_rows: int = Field(20_000, ge=100)
+    ask_max_memory_mb: int = Field(400, ge=16)
+    ask_time_limit_seconds: float = Field(8.0, gt=0)
+    ask_history_max: int = Field(40, ge=1, le=500)
     # --- LLM endpoints (gateway at /llm/v1, package ``llm_endpoints``) ---
     # Kill switch: off unless the operator turns it on (PYCARET_LLM_ENDPOINTS_ENABLED).
     llm_endpoints_enabled: bool = False

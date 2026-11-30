@@ -2292,6 +2292,36 @@ class RunShare(UUIDMixin, TimestampMixin, Base):
     )
 
 
+class DataChatTurn(UUIDMixin, TimestampMixin, Base):
+    """One question (or builder query) and its answer on a data source, per user.
+
+    ``plan`` is the validated query plan, ``result`` the capped table it
+    produced. The chart is rebuilt from both on read. Bounded per user and
+    source (``ask_history_max``) and deletable by its owner.
+    """
+
+    __tablename__ = "data_chat_turns"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    data_source_id: Mapped[str] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # llm | builder
+    source: Mapped[str] = mapped_column(String(12), nullable=False)
+    question: Mapped[str | None] = mapped_column(Text)
+    plan: Mapped[dict | None] = mapped_column(JSON)
+    result: Mapped[dict | None] = mapped_column(JSON)
+    summary: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(String(128))
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    error_params: Mapped[dict | None] = mapped_column(JSON)
+
+
 class RunShareImage(UUIDMixin, Base):
     """One rendered chart (PNG) frozen with a share."""
 
