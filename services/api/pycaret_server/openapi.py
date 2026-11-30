@@ -177,6 +177,10 @@ TAGS: list[dict[str, str]] = [
         "description": "Public read-only links to a run's results: create, list, turn off.",
     },
     {
+        "name": "Public forms",
+        "description": "A public prediction form for a deployment: create, rename or hide fields, rotate or delete the link, and the unauthenticated answer routes.",
+    },
+    {
         "name": "Academy",
         "description": "Learner accounts, course progress, exams and certificates for learning.mlflow.es (separate from app users).",
     },

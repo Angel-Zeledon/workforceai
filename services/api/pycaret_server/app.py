@@ -70,6 +70,7 @@ from pycaret_server.api import (
     sample_data,
     schedules,
     setup,
+    public_forms,
     shares,
     templates,
     trials,
@@ -418,6 +419,8 @@ def create_app() -> FastAPI:
         public_contact.router,
         # Public read-only share links of a run's results (JSON + authed side).
         shares.router,
+        # Public prediction forms of a deployment (authed side + public JSON).
+        public_forms.router,
         # learning.mlflow.es: learner accounts, progress, exams, certificates.
         academy.router,
     ):
@@ -436,6 +439,8 @@ def create_app() -> FastAPI:
     app.include_router(llm_vs_api.router, prefix="/api/v1")
     # Public share pages and images at /s/<token> (no auth, no prefix).
     app.include_router(shares.pages_router)
+    # Public prediction form pages at /f/<token> (no auth, no prefix).
+    app.include_router(public_forms.pages_router)
 
     # Optional remote MCP endpoint (PYCARET_MCP_ENABLED); off by default. A
     # plain route rather than Mount, so the exact URL /mcp answers instead of

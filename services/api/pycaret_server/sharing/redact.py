@@ -13,7 +13,7 @@ import re
 from typing import Any
 
 REDACTED = "<redacted>"
-_PATTERN = re.compile(r"(/s/|/api/v1/public/shares/)[^/?#\s\"']+")
+_PATTERN = re.compile(r"(/s/|/f/|/api/v1/public/shares/|/api/v1/public/forms/)[^/?#\s\"']+")
 
 
 def redact_path(text: str) -> str:
