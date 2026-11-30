@@ -188,6 +188,7 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/prediction-schedules/{schedule_id}/run-now"): _SCHEDULE,
     ("POST", "/prediction-schedules/{schedule_id}/link"): _SHARE,
     ("POST", "/workspaces/{workspace_id}/schedules"): _SCHEDULE,
+    ("PUT", "/data-sources/{data_source_id}/auto-refresh"): _SCHEDULE,
     ("PATCH", "/schedules/{job_id}"): _SCHEDULE,
     ("POST", "/schedules/{job_id}/run-now"): _SCHEDULE,
     ("PUT", "/deployments/{deployment_id}/retrain-settings"): _SCHEDULE,

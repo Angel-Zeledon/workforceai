@@ -30,6 +30,7 @@ from pycaret_server.datasources import sql_guard
 from pycaret_server.datasources._sql_common import (
     build_sql_url,
     checked_odbc_driver,
+    checked_ssl_mode,
     columns_from_dataframe,
     make_engine,
     sample_rows_from_dataframe,
@@ -58,6 +59,11 @@ def _build_url(config: dict[str, Any], secret_value: str | None) -> Any:
     driver = checked_odbc_driver(config.get("driver") or _DEFAULT_ODBC_DRIVER)
     encrypt = "yes" if config.get("encrypt", True) else "no"
     trust = "yes" if config.get("trust_server_certificate", False) else "no"
+    mode = checked_ssl_mode(config)
+    if mode == "require":
+        encrypt, trust = "yes", "yes"
+    elif mode == "verify":
+        encrypt, trust = "yes", "no"
     return build_sql_url(
         "mssql+pyodbc",
         user=config.get("user", "sa"),

@@ -49,6 +49,8 @@ VALID_EVENT_TYPES = {
     "schedule.failed",
     "prediction.completed",
     "prediction.failed",
+    "data_source.changed",
+    "data_source.refresh_failed",
 }
 
 

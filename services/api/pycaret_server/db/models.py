@@ -402,6 +402,14 @@ class DataSource(UUIDMixin, TimestampMixin, Base):
     created_by: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
+    # Refresh bookkeeping (see ``pycaret_server.data_refresh``): when the source was
+    # last copied (``last_refresh_at``) or only checked and found unchanged
+    # (``last_checked_at``), how the last attempt ended, and how many in a row failed.
+    last_refresh_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_refresh_status: Mapped[str | None] = mapped_column(String(16))  # ok | error
+    last_refresh_error: Mapped[str | None] = mapped_column(String(64))  # stable error code
+    refresh_failures: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
 
     workspace: Mapped[Workspace] = relationship(back_populates="data_sources")
 
@@ -1705,6 +1713,18 @@ class Dataset(UUIDMixin, TimestampMixin, Base):
     # wasn't materialised (e.g. cheap small CSVs we re-read each run).
     snapshot_uri: Mapped[str | None] = mapped_column(String(1024))
     sample_uri: Mapped[str | None] = mapped_column(String(1024))
+    # SHA-256 of the snapshot content (order-insensitive row hash for databases).
+    content_hash: Mapped[str | None] = mapped_column(String(64))
+    # Column changes against the previous active version:
+    # ``[{"kind": added|removed|renamed|type_changed, "column", ...}]``.
+    schema_changes: Mapped[list | None] = mapped_column(JSON)
+    # What made this version: manual | schedule | first_use | create.
+    trigger: Mapped[str | None] = mapped_column(String(16))
+    # ``active`` versions are what runs read; a ``held`` one (a scheduled refresh whose
+    # columns changed in a breaking way) waits for a person to accept it.
+    status: Mapped[str] = mapped_column(
+        String(12), default="active", nullable=False, server_default="active"
+    )
     created_by: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )

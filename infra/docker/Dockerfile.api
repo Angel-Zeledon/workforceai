@@ -66,7 +66,7 @@ RUN uv sync \
 # own `notebook` extra: it adds jupyter-client, a kernel launcher the hosted
 # API must not carry. Same lock file, nothing re-resolved.
 RUN uv sync --inexact --package pycaret --extra boosting --extra anomaly --extra timeseries --extra interpret --extra tuning --extra notebook --no-dev --no-default-groups --frozen --no-install-workspace
-RUN uv sync --inexact --package pycaret-server --extra prod --extra export --extra parquet --extra excel --no-dev --no-default-groups --frozen --no-install-workspace
+RUN uv sync --inexact --package pycaret-server --extra prod --extra export --extra parquet --extra excel --extra mysql --extra oracle --extra sqlserver --no-dev --no-default-groups --frozen --no-install-workspace
 
 ############################################################
 # Stage 2 — runtime
@@ -81,6 +81,22 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN apt-get update && \
     apt-get install -y --no-install-recommends libgomp1 && \
     rm -rf /var/lib/apt/lists/*
+
+# SQL Server connector: unixODBC (needed by pyodbc) and Microsoft's ODBC Driver 18,
+# installed from Microsoft's own apt repository (ACCEPT_EULA accepts its licence).
+# Build with `--build-arg WITH_MSSQL=0` to leave it out; the Add data dialog then
+# shows SQL Server as "not installed on this server" instead of failing at connect time.
+ARG WITH_MSSQL=1
+RUN if [ "$WITH_MSSQL" = "1" ]; then \
+      apt-get update && \
+      apt-get install -y --no-install-recommends curl gnupg ca-certificates unixodbc && \
+      curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg && \
+      curl -fsSL https://packages.microsoft.com/config/debian/12/prod.list -o /etc/apt/sources.list.d/mssql-release.list && \
+      apt-get update && \
+      ACCEPT_EULA=Y apt-get install -y --no-install-recommends msodbcsql18 && \
+      apt-get purge -y --auto-remove curl gnupg && \
+      rm -rf /var/lib/apt/lists/*; \
+    fi
 
 # Non-root runtime user
 RUN useradd --create-home --uid 10001 pycaret
@@ -117,6 +133,13 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.11.7,source=/uv,target=/usr/local/bin/uv
 
 # Fail the build when a task the product offers would be missing its models.
 RUN /app/.venv/bin/python /app/services/api/scripts/check_image_models.py
+
+# Fail the build when a database connector the Add data dialog offers cannot load.
+RUN if [ "$WITH_MSSQL" = "1" ]; then \
+      /app/.venv/bin/python /app/services/api/scripts/check_image_drivers.py; \
+    else \
+      /app/.venv/bin/python /app/services/api/scripts/check_image_drivers.py --no-mssql; \
+    fi
 
 ENV PYCARET_DATABASE_URL=sqlite:////data/pycaret.db \
     PYCARET_ARTIFACT_DIR=/data/artifacts
