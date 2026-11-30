@@ -1,7 +1,8 @@
 """CORS for the deployment predict routes only.
 
 Browsers on any origin may call ``POST /api/v1/deployments/{slug}/predict``
-and ``POST /api/v1/inference/{workspace}/{model}/predict`` when the
+and ``POST /api/v1/inference/{workspace}/{model}/predict`` (and the
+``predict-image`` twins of both) when the
 deployment's access mode is ``public`` or ``api-key`` (the caller brings its
 own credential in ``X-API-Key``). ``workspace`` deployments get no CORS
 headers from this middleware: the app's own origins keep working through the
@@ -20,8 +21,8 @@ from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import PlainTextResponse
 
-_SLUG = re.compile(r"^/api/v1/deployments/([^/]+)/predict/?$")
-_ALIAS = re.compile(r"^/api/v1/inference/([^/]+)/([^/]+)/predict/?$")
+_SLUG = re.compile(r"^/api/v1/deployments/([^/]+)/predict(?:-image)?/?$")
+_ALIAS = re.compile(r"^/api/v1/inference/([^/]+)/([^/]+)/predict(?:-image)?/?$")
 CORS_MODES = frozenset({"public", "api-key"})
 
 
@@ -98,7 +99,12 @@ class PredictCorsMiddleware:
                 drop = (b"access-control-allow-origin", b"access-control-allow-credentials")
                 hdrs = [(k, v) for k, v in message.get("headers", []) if k.lower() not in drop]
                 hdrs.append((b"access-control-allow-origin", b"*"))
-                hdrs.append((b"access-control-expose-headers", b"x-ratelimit-limit, x-ratelimit-remaining, x-ratelimit-reset, retry-after"))
+                hdrs.append(
+                    (
+                        b"access-control-expose-headers",
+                        b"x-ratelimit-limit, x-ratelimit-remaining, x-ratelimit-reset, retry-after",
+                    )
+                )
                 message = {**message, "headers": hdrs}
             await send(message)
 
