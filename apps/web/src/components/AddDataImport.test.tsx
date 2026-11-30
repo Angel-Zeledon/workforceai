@@ -162,13 +162,13 @@ describe('From a URL', () => {
 
   it('shows the server error in plain words and stays open', async () => {
     m.fromUrl.mockRejectedValue(
-      apiError(422, 'url_blocked', 'The server cannot fetch that address.'),
+      apiError(422, 'url_unreachable', 'Could not fetch that address.'),
     );
     const { onClose } = renderDialog('url');
     const user = userEvent.setup();
     await user.type(screen.getByLabelText('Link to the file'), 'http://127.0.0.1/a.csv');
     await user.click(screen.getByRole('button', { name: 'Fetch data' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/public link to a file/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/public web link/i);
     expect(onClose).not.toHaveBeenCalled();
   });
 
