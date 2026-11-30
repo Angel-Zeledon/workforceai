@@ -31,6 +31,9 @@ TIMEOUT = "timeout"
 DATABASE_NOT_FOUND = "database_not_found"
 PERMISSION_DENIED = "permission_denied"
 INVALID_CONFIG = "invalid_config"
+SSL_FAILED = "ssl_failed"
+HOST_BLOCKED = "host_blocked"
+DRIVER_UNAVAILABLE = "driver_unavailable"
 UNKNOWN = "unknown"
 
 MESSAGES: dict[str, str] = {
@@ -45,6 +48,18 @@ MESSAGES: dict[str, str] = {
     ),
     DATABASE_NOT_FOUND: "The database was not found. Check the database name.",
     PERMISSION_DENIED: "Signed in, but this user is not allowed to use the database.",
+    SSL_FAILED: (
+        "The secure (SSL/TLS) connection failed. Check that the database accepts encrypted "
+        "connections, or change the SSL setting."
+    ),
+    HOST_BLOCKED: (
+        "This address is not allowed. This service connects only to public addresses; "
+        "the operator can allow private ones (PYCARET_ALLOW_PRIVATE_EGRESS)."
+    ),
+    DRIVER_UNAVAILABLE: (
+        "This database type is not installed on this server. Use another type, "
+        "or ask the operator to install it."
+    ),
     UNKNOWN: "Could not connect. See the server log for details.",
 }
 
@@ -84,6 +99,7 @@ _SQLSTATE: dict[str, str] = {
     "08S01": HOST_UNREACHABLE,  # communication link failure
     "HYT00": TIMEOUT,  # timeout expired
     "HYT01": TIMEOUT,  # connection timeout expired
+    "IM002": DRIVER_UNAVAILABLE,  # ODBC driver / data source name not found
 }
 
 # MySQL client / server error numbers (pymysql ``args[0]``).
@@ -94,6 +110,8 @@ _MYSQL: dict[int, str] = {
     1698: AUTH_FAILED,  # access denied (auth plugin)
     2003: HOST_UNREACHABLE,  # can't connect to server
     2005: HOST_UNREACHABLE,  # unknown server host
+    2026: SSL_FAILED,  # SSL connection error
+    3159: SSL_FAILED,  # connections using insecure transport are prohibited
 }
 
 # Oracle (oracledb / cx_Oracle ``ORA-`` and thin-mode ``DPY-`` codes).
@@ -219,6 +237,14 @@ _TEXT: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (
         re.compile(
+            r"ssl|tls|certificate verify failed|server does not support ssl|"
+            r"self[- ]signed certificate|sslv3 alert|handshake failure|no encryption",
+            re.I,
+        ),
+        SSL_FAILED,
+    ),
+    (
+        re.compile(
             r"database \S* ?does not exist|unknown database|cannot open database|"
             r"database \S* ?not found",
             re.I,
@@ -295,8 +321,14 @@ def classify_connect_error(exc: BaseException, user_values: Iterable[Any] = ()) 
     from pycaret_server.security.egress import EgressBlockedError
 
     for e in _chain(exc):
-        if isinstance(e, EgressBlockedError | BigQueryCredentialError):
+        if isinstance(e, EgressBlockedError):
+            return failure(HOST_BLOCKED)
+        if isinstance(e, BigQueryCredentialError):
             return ConnectFailure(INVALID_CONFIG, str(e))
+        if isinstance(e, ModuleNotFoundError | ImportError) and not isinstance(
+            e, QueryRejectedError
+        ):
+            return failure(DRIVER_UNAVAILABLE)
     for e in _chain(exc):
         code = _structured(e)
         if code is not None:
