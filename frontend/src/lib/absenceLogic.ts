@@ -33,3 +33,25 @@ export function substituteChoices(members: AbsenceMember[], me: string): Absence
 }
 
 export const memberLabel = (m: AbsenceMember | undefined, fallback: string): string => (m ? m.name || m.email : fallback);
+
+/** Delegations still running or ahead, earliest first: the ones that already ended are not listed. */
+export function openAbsences(all: Absence[], now: Date = new Date()): Absence[] {
+  return all
+    .filter((a) => new Date(a.until).getTime() > now.getTime())
+    .sort((a, b) => new Date(a.from).getTime() - new Date(b.from).getTime() || a.user_id.localeCompare(b.user_id));
+}
+
+/** "Active now" once the window has started (the server also stops it at `until`); otherwise it is scheduled. */
+export function absenceStatus(a: Absence, now: Date = new Date()): "active" | "upcoming" {
+  return new Date(a.from).getTime() <= now.getTime() ? "active" : "upcoming";
+}
+
+/** First and last day included, as the form shows them: the server stores the end as the next midnight. */
+export function absenceDays(a: Absence): { from: string; until: string } {
+  return { from: dayInput(new Date(a.from)), until: dayInput(new Date(new Date(a.until).getTime() - 1)) };
+}
+
+/** Replace (or add) the delegation of one person. */
+export function upsertAbsence(all: Absence[], next: Absence): Absence[] {
+  return [next, ...all.filter((a) => a.user_id !== next.user_id)];
+}
