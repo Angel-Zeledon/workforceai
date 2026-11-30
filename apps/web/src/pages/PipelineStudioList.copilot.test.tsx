@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PipelineStudioList } from './PipelineStudioList';
-import { buildSteps } from '@/components/CopilotBox';
+import { buildSteps } from '@/components/CopilotBox.helpers';
 
 const createSpecMock = vi.fn();
 const proposeMock = vi.fn();

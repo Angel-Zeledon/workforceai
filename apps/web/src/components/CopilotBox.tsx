@@ -18,37 +18,11 @@ import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Select } from '@/components/ui/Select';
 import { WithHelp } from '@/components/ui/HelpTip';
-import { newStepId } from '@/components/PipelineStudio.helpers';
-import type { PipelineSpecStep, TaskType } from '@/api/types';
+import { GOAL_MAX, type AppliedProposal, buildSteps } from '@/components/CopilotBox.helpers';
+import type { ModelSelection, TaskType } from '@/api/types';
 
-export const GOAL_MAX = 1000;
 const TASKS: TaskType[] = ['classification', 'regression', 'clustering', 'anomaly', 'time_series'];
 const UNSUPERVISED: TaskType[] = ['clustering', 'anomaly'];
-
-/** What the dialog keeps from an applied proposal. */
-export interface AppliedProposal {
-  consultationId: string;
-  name: string;
-  task: TaskType;
-  target: string;
-  steps: PipelineSpecStep[];
-  modelSelection: Record<string, unknown>;
-}
-
-/** The step list to create: one drop step for the kept-out columns, then the proposed steps. */
-export function buildSteps(
-  proposal: CopilotResponse['proposal'],
-  dropped: string[],
-): PipelineSpecStep[] {
-  const gone = new Set(dropped);
-  const rest = proposal.steps
-    .map((s) => ({ ...s, columns: s.columns.filter((c) => !gone.has(c)) }))
-    .filter((s) => s.columns.length > 0);
-  const drop = dropped.length
-    ? [{ id: newStepId(), type: 'drop_columns', columns: dropped, params: {}, enabled: true }]
-    : [];
-  return [...drop, ...rest] as PipelineSpecStep[];
-}
 
 const KNOWN_FLAGS = new Set([
   'no_target_found',
@@ -122,7 +96,7 @@ export function CopilotBox({
       task,
       target: needsTarget ? target : '',
       steps: buildSteps(result.proposal, dropped),
-      modelSelection: result.proposal.model_selection,
+      modelSelection: result.proposal.model_selection as unknown as ModelSelection,
     });
     setApplied(true);
   }
