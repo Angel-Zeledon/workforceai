@@ -169,7 +169,16 @@ export function ProjectRuns() {
   );
 }
 
-function RunRow({ run, pipelineHref }: { run: ProjectRunItem; pipelineHref: string | null }) {
+export function RunRow({
+  run,
+  pipelineHref,
+  projectHref,
+}: {
+  run: ProjectRunItem;
+  pipelineHref: string | null;
+  /** Workspace-wide list: link of the project column (the column is hidden when unset). */
+  projectHref?: string;
+}) {
   const { t } = useTranslation('runs');
   const { resolve } = useModelNames();
   const bestName = resolve(run.best_model_id, run.best_model_name);
@@ -192,6 +201,13 @@ function RunRow({ run, pipelineHref }: { run: ProjectRunItem; pipelineHref: stri
           )}
         </div>
       </td>
+      {projectHref && (
+        <td className="px-4 py-2">
+          <Link to={projectHref} className="text-accent-600 hover:underline dark:text-accent-400">
+            {run.project_name ?? run.project_id}
+          </Link>
+        </td>
+      )}
       <td className="px-4 py-2">
         <RunStatusPill status={run.status} />
       </td>

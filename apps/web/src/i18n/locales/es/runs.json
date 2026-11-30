@@ -978,6 +978,15 @@
     "error": "No se pudieron cargar las ejecuciones.",
     "loading": "Cargando ejecuciones"
   },
+  "workspaceRuns": {
+    "title": "Ejecuciones",
+    "subtitle": "Todas las ejecuciones de entrenamiento de todos los proyectos de este espacio de trabajo.",
+    "project": "Proyecto",
+    "allProjects": "Todos los proyectos",
+    "emptyTitle": "Aún no hay ejecuciones",
+    "emptyBody": "Las ejecuciones aparecen aquí cuando entrenas una pipeline en alguno de tus proyectos.",
+    "emptyCta": "Ir a Proyectos"
+  },
   "failure": {
     "failure_cancelled": {
       "title": "La ejecución se canceló.",

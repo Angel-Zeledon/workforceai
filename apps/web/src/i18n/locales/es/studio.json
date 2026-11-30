@@ -242,6 +242,16 @@
     "templateMeta_one": "{{task}} · {{count}} paso",
     "templateMeta_other": "{{task}} · {{count}} pasos"
   },
+  "workspaceList": {
+    "title": "Pipelines",
+    "subtitle": "Todas las pipelines de todos los proyectos de este espacio de trabajo. Abre un proyecto para crear o entrenar una.",
+    "project": "Proyecto",
+    "allProjects": "Todos los proyectos",
+    "emptyTitle": "Aún no hay pipelines",
+    "emptyBody": "Abre un proyecto y crea ahí tu primera pipeline.",
+    "emptyCta": "Ir a Proyectos",
+    "loadError": "No se pudieron cargar las pipelines de {{name}}."
+  },
   "list": {
     "title": "Pipelines",
     "subtitle": "Recetas visuales de preprocesamiento y modelos. Cada vez que guardas se crea una nueva versión; nada se sobrescribe.",
