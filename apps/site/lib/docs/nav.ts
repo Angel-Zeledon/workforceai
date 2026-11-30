@@ -50,6 +50,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'guides/models/registry',
       'guides/deployments/deploy-and-test',
       'guides/deployments/batch-predictions',
+      'guides/deployments/sheets-and-excel',
       'guides/notebooks-and-analyses',
       'guides/ai-advisor',
       'guides/settings/workspace-settings',

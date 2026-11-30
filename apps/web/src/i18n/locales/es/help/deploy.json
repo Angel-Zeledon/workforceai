@@ -151,5 +151,10 @@
   "webhookEvents": {
     "title": "Eventos",
     "body": "Qué sucesos provocan una llamada a esta dirección. Elige solo los que necesita el receptor para no saturarlo."
+  },
+  "sheets": {
+    "title": "Fórmulas en hojas de cálculo",
+    "body": "Una fórmula que escribes en una celda y que pide a este modelo una predicción para cada fila de tu hoja. La hoja solo necesita la dirección del modelo y una clave de API que pueda predecir.",
+    "example": "=PREDECIR(\"mi-modelo\", A1:D100) rellena la columna junto a tus datos."
   }
 }

@@ -166,6 +166,10 @@ TAGS: list[dict[str, str]] = [
         "name": "data-import",
         "description": "Datasets from a public link, the sample gallery or a synthetic copy.",
     },
+    {
+        "name": "integrations",
+        "description": "Use a deployed model from Google Sheets and Excel: the script, the add-in and a sample sheet.",
+    },
     {"name": "comments", "description": "Comments on experiments, runs and pipelines."},
     {"name": "governance", "description": "Approval workflows."},
     {"name": "git", "description": "Git repository integration."},

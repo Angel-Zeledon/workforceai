@@ -981,6 +981,23 @@ export interface DeploymentEndpoint {
   example_request: { rows: Record<string, unknown>[] };
 }
 
+/** Everything to call a deployment from Google Sheets or Excel. */
+export interface SheetsKit {
+  deployment_id: string;
+  endpoint_slug: string;
+  endpoint_url: string;
+  base_url: string;
+  auth_mode: 'workspace' | 'api-key' | 'public';
+  needs_key: boolean;
+  /** The model's input columns, in training order. */
+  columns: string[];
+  /** Apps Script (Code.gs) prefilled with the slug, address and columns. */
+  apps_script: string;
+  excel_manifest_url: string;
+  formulas: { sheets: string; sheets_prob: string; excel: string; excel_prob: string };
+  limits: { rows_per_call: number; rows_per_request: number; seconds: number };
+}
+
 // ──────────────────────────────────────────────────────────── batch predictions
 
 export type BatchJobStatus = 'queued' | 'running' | 'succeeded' | 'failed';

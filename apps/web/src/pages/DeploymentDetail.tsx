@@ -21,6 +21,7 @@ import { deploymentsApi, pipelinesApi, runsApi, schedulesApi } from '@/api/endpo
 import { errorMessage } from '@/api/client';
 import { DeploymentVersionsCard } from '@/components/DeploymentVersionsCard';
 import { DriftReportsCard } from '@/components/DriftReportsCard';
+import { SheetsTab } from '@/components/deploy/SheetsTab';
 import { UseEndpointCard } from '@/components/deploy/UseEndpointCard';
 import { BatchPredictPanel } from '@/components/deploy/BatchPredictPanel';
 import {
@@ -43,7 +44,7 @@ import { openInPipelineHref } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
-type DepTab = 'overview' | 'test' | 'monitor' | 'versions';
+type DepTab = 'overview' | 'test' | 'sheets' | 'monitor' | 'versions';
 
 export function DeploymentDetail() {
   const { t } = useTranslation('deploy');
@@ -53,6 +54,7 @@ export function DeploymentDetail() {
     tabs: [
       { value: 'overview', label: t('detail.tabs.overview') },
       { value: 'test', label: t('detail.tabs.test') },
+      { value: 'sheets', label: t('detail.tabs.sheets') },
       { value: 'monitor', label: t('detail.tabs.monitor') },
       { value: 'versions', label: t('detail.tabs.versions') },
     ],
@@ -286,6 +288,7 @@ export function DeploymentDetail() {
               />
             </div>
           )}
+          {depTab === 'sheets' && <SheetsTab deploymentId={d.id} slug={d.endpoint_slug} />}
           {depTab === 'monitor' && (
             <div className="space-y-5">
               <DriftAlertsPanel deploymentId={d.id} canWrite={canWrite} canAdmin={isAdmin} />

@@ -1,0 +1,339 @@
+/**
+ * mlflow for Excel: =MLFLOW.PREDECIR() and =MLFLOW.PREDECIR_PROB().
+ *
+ * An Office custom-functions add-in (shared runtime). The API key and the
+ * server address live in OfficeRuntime.storage (per user and per device),
+ * never in the workbook.
+ */
+
+/* global CustomFunctions, OfficeRuntime */
+
+var MLFLOW_DEFAULTS = {"baseUrl": "https://mlflow.es", "endpoint": "", "columns": []};
+
+var MLFLOW_LIMITS = {
+  CHUNK_ROWS: 500,
+  MAX_ROWS: 5000,
+  CACHE_MAX: 3000
+};
+
+var MLFLOW_TEXT = {
+  en: {
+    noEndpoint: 'No endpoint: write the model URL or slug as the first argument.',
+    badEndpoint: 'The endpoint must be a https:// URL ending in /predict, or a model slug.',
+    noRange: 'Select a range with a header row and at least one row of data.',
+    badHeaders: 'The header row is empty.',
+    tooMany: 'Too many rows (max %max%). Use a smaller range.',
+    needKey: 'Missing API key: open the mlflow task pane and paste it.',
+    badKey: 'The API key was rejected: check it in the mlflow task pane (it needs the predict scope).',
+    scope: 'This API key cannot predict: create one with the predict scope.',
+    notFound: 'Endpoint not found: check the URL or slug.',
+    rate: 'Too many requests. Try again in %s s.',
+    server: 'The server failed (%s). Try again in a moment.',
+    network: 'Could not reach the server: %s',
+    noProba: 'This model does not return probabilities.',
+    noClass: 'Class "%s" not found. Options: %s',
+    unreadable: 'Unreadable answer from the server.',
+    cancelled: 'Cancelled.'
+  },
+  es: {
+    noEndpoint: 'Falta el endpoint: escribe la URL o el slug del modelo como primer argumento.',
+    badEndpoint: 'El endpoint debe ser una URL https:// que acabe en /predict, o el slug del modelo.',
+    noRange: 'Selecciona un rango con fila de cabeceras y al menos una fila de datos.',
+    badHeaders: 'La fila de cabeceras está vacía.',
+    tooMany: 'Demasiadas filas (máximo %max%). Usa un rango más pequeño.',
+    needKey: 'Falta la clave de API: abre el panel de mlflow y pégala.',
+    badKey: 'La clave de API fue rechazada: revísala en el panel de mlflow (necesita el permiso predict).',
+    scope: 'Esta clave de API no puede predecir: crea una con el permiso predict.',
+    notFound: 'Endpoint no encontrado: revisa la URL o el slug.',
+    rate: 'Demasiadas peticiones. Reintenta en %s s.',
+    server: 'El servidor falló (%s). Reintenta en un momento.',
+    network: 'No se pudo conectar con el servidor: %s',
+    noProba: 'Este modelo no devuelve probabilidades.',
+    noClass: 'No existe la clase "%s". Opciones: %s',
+    unreadable: 'Respuesta ilegible del servidor.',
+    cancelled: 'Cancelado.'
+  }
+};
+
+var MLFLOW_STORE_KEY = 'mlflow.apiKey';
+var MLFLOW_STORE_BASE = 'mlflow.baseUrl';
+var MLFLOW_STORE_CACHE = 'mlflow.cache.v1';
+
+// Row cache: lives as long as the add-in runtime and is saved (newest rows
+// only) to storage so a reopened workbook does not call the model again.
+var mlflowCache = null;
+
+function mlflowLang() {
+  var loc = '';
+  try { loc = String((typeof Office !== 'undefined' && Office.context && Office.context.displayLanguage) || ''); } catch (e) { loc = ''; }
+  return loc.toLowerCase().indexOf('es') === 0 ? 'es' : 'en';
+}
+
+function mlflowMsg(id, a, b) {
+  var s = MLFLOW_TEXT[mlflowLang()][id] || id;
+  s = s.replace('%max%', MLFLOW_LIMITS.MAX_ROWS);
+  if (a !== undefined) s = s.replace('%s', a);
+  if (b !== undefined) s = s.replace('%s', b);
+  return s;
+}
+
+function MlflowError(id, a, b) {
+  this.message = mlflowMsg(id, a, b);
+  this.id = id;
+}
+
+async function mlflowStoreGet(name) {
+  try {
+    var v = await OfficeRuntime.storage.getItem(name);
+    return v === null || v === undefined ? '' : String(v);
+  } catch (e) {
+    return '';
+  }
+}
+
+async function mlflowLoadCache() {
+  if (mlflowCache) return mlflowCache;
+  mlflowCache = new Map();
+  var raw = await mlflowStoreGet(MLFLOW_STORE_CACHE);
+  if (raw) {
+    try {
+      var list = JSON.parse(raw);
+      list.forEach(function (pair) { mlflowCache.set(pair[0], pair[1]); });
+    } catch (e) { /* a corrupt cache is just empty */ }
+  }
+  return mlflowCache;
+}
+
+async function mlflowSaveCache() {
+  if (!mlflowCache) return;
+  var list = Array.from(mlflowCache.entries());
+  if (list.length > MLFLOW_LIMITS.CACHE_MAX) {
+    list = list.slice(list.length - MLFLOW_LIMITS.CACHE_MAX);
+    mlflowCache = new Map(list);
+  }
+  try { await OfficeRuntime.storage.setItem(MLFLOW_STORE_CACHE, JSON.stringify(list)); } catch (e) { /* best effort */ }
+}
+
+function mlflowEndpointUrl(endpoint, base) {
+  var e = String(endpoint === undefined || endpoint === null ? '' : endpoint).trim();
+  if (!e) e = String(MLFLOW_DEFAULTS.endpoint || '').trim();
+  if (!e) throw new MlflowError('noEndpoint');
+  if (/^https?:\/\//i.test(e)) {
+    if (!/^https:\/\//i.test(e) || !/\/predict\/?$/.test(e)) throw new MlflowError('badEndpoint');
+    return e.replace(/\/$/, '');
+  }
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(e)) throw new MlflowError('badEndpoint');
+  return String(base).replace(/\/+$/, '') + '/api/v1/deployments/' + e + '/predict';
+}
+
+function mlflowFlat(v) {
+  if (!Array.isArray(v)) return [v];
+  var out = [];
+  v.forEach(function (r) {
+    if (Array.isArray(r)) r.forEach(function (c) { out.push(c); }); else out.push(r);
+  });
+  return out;
+}
+
+// -> {headers, rows: [{cells, blank}], withLabel}
+function mlflowTable(data, values) {
+  var headers, rows, withLabel;
+  if (values !== undefined && values !== null) {
+    if (!Array.isArray(values)) values = [[values]];
+    headers = mlflowFlat(data);
+    rows = values;
+    withLabel = false;
+  } else {
+    if (!Array.isArray(data) || data.length < 2 || !Array.isArray(data[0])) throw new MlflowError('noRange');
+    headers = data[0];
+    rows = data.slice(1);
+    withLabel = true;
+  }
+  if (!headers.some(function (h) { return String(h).trim() !== ''; })) throw new MlflowError('badHeaders');
+  if (rows.length > MLFLOW_LIMITS.MAX_ROWS) throw new MlflowError('tooMany');
+  var clean = rows.map(function (raw) {
+    var row = Array.isArray(raw) ? raw : [raw];
+    var cells = headers.map(function (_h, i) { return row[i] === undefined ? null : row[i]; });
+    var blank = cells.every(function (c) { return c === null || c === ''; });
+    return {cells: cells, blank: blank};
+  });
+  return {headers: headers.map(function (h) { return String(h); }), rows: clean, withLabel: withLabel};
+}
+
+async function mlflowRowKey(url, headers, cells) {
+  var raw = url + '|' + JSON.stringify(headers) + '|' + JSON.stringify(cells);
+  var bytes = new TextEncoder().encode(raw);
+  var digest = await crypto.subtle.digest('SHA-256', bytes);
+  return 'mlf:' + Array.from(new Uint8Array(digest)).map(function (b) {
+    return (b < 16 ? '0' : '') + b.toString(16);
+  }).join('');
+}
+
+async function mlflowHttpError(res, hadKey) {
+  var detail = '';
+  try { var j = await res.json(); detail = j && j.detail ? String(j.detail) : ''; } catch (e) { detail = ''; }
+  if (res.status === 401) return new MlflowError(hadKey ? 'badKey' : 'needKey');
+  if (res.status === 403) return new MlflowError('scope');
+  if (res.status === 404) return new MlflowError('notFound');
+  if (res.status === 429) return new MlflowError('rate', res.headers.get('Retry-After') || '60');
+  var err = new MlflowError('server', res.status);
+  if (res.status < 500 && detail) err.message = detail;
+  return err;
+}
+
+async function mlflowFetchRows(url, headers, pending, apiKey, cache, signal) {
+  var out = {};
+  var failure = null;
+  function fail(chunk, err) { chunk.forEach(function (p) { out[p.key] = {e: err.message}; }); }
+  for (var i = 0; i < pending.length; i += MLFLOW_LIMITS.CHUNK_ROWS) {
+    var chunk = pending.slice(i, i + MLFLOW_LIMITS.CHUNK_ROWS);
+    if (failure) { fail(chunk, failure); continue; }
+    if (signal && signal.cancelled) { fail(chunk, new MlflowError('cancelled')); continue; }
+    var h = {'Content-Type': 'application/json'};
+    if (apiKey) h['X-API-Key'] = apiKey;
+    var res;
+    try {
+      // No cookies: the key travels in a header and the server allows any origin without credentials.
+      res = await fetch(url, {
+        method: 'POST',
+        headers: h,
+        credentials: 'omit',
+        body: JSON.stringify({columns: headers, values: chunk.map(function (p) { return p.cells; })})
+      });
+    } catch (e) {
+      failure = new MlflowError('network', String(e && e.message ? e.message : e));
+      fail(chunk, failure);
+      continue;
+    }
+    if (!res.ok) { failure = await mlflowHttpError(res, !!apiKey); fail(chunk, failure); continue; }
+    var body = null;
+    try { body = await res.json(); } catch (e2) { body = null; }
+    var preds = body && body.predictions;
+    if (!Array.isArray(preds) || preds.length !== chunk.length) {
+      failure = new MlflowError('unreadable');
+      fail(chunk, failure);
+      continue;
+    }
+    chunk.forEach(function (p, idx) {
+      var item = {p: preds[idx].prediction, pr: preds[idx].probabilities || null};
+      out[p.key] = item;
+      cache.set(p.key, item);
+    });
+  }
+  return out;
+}
+
+async function mlflowPredictRows(endpoint, table, signal) {
+  var base = (await mlflowStoreGet(MLFLOW_STORE_BASE)) || MLFLOW_DEFAULTS.baseUrl || 'https://mlflow.es';
+  var apiKey = await mlflowStoreGet(MLFLOW_STORE_KEY);
+  var url = mlflowEndpointUrl(endpoint, base);
+  var cache = await mlflowLoadCache();
+  var keyed = [];
+  for (var i = 0; i < table.rows.length; i++) {
+    var r = table.rows[i];
+    keyed.push({cells: r.cells, blank: r.blank, key: r.blank ? null : await mlflowRowKey(url, table.headers, r.cells)});
+  }
+  var results = {};
+  var pending = [];
+  var seen = {};
+  keyed.forEach(function (r) {
+    if (!r.key || seen[r.key]) return;
+    seen[r.key] = true;
+    if (cache.has(r.key)) results[r.key] = cache.get(r.key);
+    else pending.push({key: r.key, cells: r.cells});
+  });
+  if (pending.length) {
+    var got = await mlflowFetchRows(url, table.headers, pending, apiKey, cache, signal);
+    Object.keys(got).forEach(function (k) { results[k] = got[k]; });
+    await mlflowSaveCache();
+  }
+  return keyed.map(function (r) { return r.blank ? {blank: true} : results[r.key]; });
+}
+
+function mlflowShape(table, label, results, pick) {
+  var out = [];
+  if (table.withLabel) out.push([label]);
+  results.forEach(function (r) {
+    if (r.blank) out.push(['']);
+    else if (r.e) out.push(['ERROR: ' + r.e]);
+    else out.push([pick(r)]);
+  });
+  return out;
+}
+
+async function mlflowGuard(fn) {
+  try {
+    return await fn();
+  } catch (e) {
+    return [['ERROR: ' + (e && e.message ? e.message : String(e))]];
+  }
+}
+
+/**
+ * Predicts with a deployed mlflow model.
+ * @customfunction PREDECIR
+ * @param {string} endpoint Model URL (.../predict) or slug.
+ * @param {any[][]} data Range with a header row, or just the header cells.
+ * @param {any[][]} [values] The rows, when data holds only the headers.
+ * @param {CustomFunctions.CancelableInvocation} invocation
+ * @returns {any[][]} The predicted values.
+ */
+async function PREDECIR(endpoint, data, values, invocation) {
+  var signal = {cancelled: false};
+  if (invocation) invocation.onCanceled = function () { signal.cancelled = true; };
+  return mlflowGuard(async function () {
+    var table = mlflowTable(data, values);
+    var results = await mlflowPredictRows(endpoint, table, signal);
+    return mlflowShape(table, 'prediccion', results, function (r) { return r.p; });
+  });
+}
+
+/**
+ * Probability of a class from a deployed mlflow classifier (without a class,
+ * the confidence in the predicted class).
+ * @customfunction PREDECIR_PROB
+ * @param {string} endpoint Model URL (.../predict) or slug.
+ * @param {any[][]} data Range with a header row, or just the header cells.
+ * @param {any[][]} [values] The rows, when data holds only the headers; with a full range, the class name.
+ * @param {string} [className] The class whose probability you want.
+ * @param {CustomFunctions.CancelableInvocation} invocation
+ * @returns {any[][]} The probabilities, between 0 and 1.
+ */
+async function PREDECIR_PROB(endpoint, data, values, className, invocation) {
+  var signal = {cancelled: false};
+  if (invocation) invocation.onCanceled = function () { signal.cancelled = true; };
+  return mlflowGuard(async function () {
+    var cls;
+    var vals;
+    // Excel hands a single cell to a range parameter as a 1x1 matrix, so a
+    // full range (header row + data) followed by one cell means "the class".
+    if (Array.isArray(data) && data.length >= 2) {
+      vals = undefined;
+      cls = Array.isArray(values) ? (values[0] || [])[0] : values;
+      if (cls === undefined || cls === null || cls === '') cls = className;
+    } else {
+      vals = values;
+      cls = className;
+    }
+    var table = mlflowTable(data, vals);
+    var results = await mlflowPredictRows(endpoint, table, signal);
+    var wanted = (cls === undefined || cls === null || cls === '' || typeof cls === 'object') ? null : String(cls);
+    return mlflowShape(table, 'prob', results, function (r) {
+      if (!r.pr) return 'ERROR: ' + mlflowMsg('noProba');
+      var names = Object.keys(r.pr);
+      if (wanted === null) {
+        var best = 0;
+        names.forEach(function (n) { if (r.pr[n] > best) best = r.pr[n]; });
+        return best;
+      }
+      var hit = names.filter(function (n) { return n.toLowerCase() === wanted.toLowerCase(); })[0];
+      if (hit === undefined) return 'ERROR: ' + mlflowMsg('noClass', wanted, names.join(', '));
+      return r.pr[hit];
+    });
+  });
+}
+
+if (typeof CustomFunctions !== 'undefined') {
+  CustomFunctions.associate('PREDECIR', PREDECIR);
+  CustomFunctions.associate('PREDECIR_PROB', PREDECIR_PROB);
+}
