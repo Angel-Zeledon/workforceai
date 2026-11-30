@@ -958,6 +958,8 @@ export interface Deployment {
   error_count: number;
   created_at: string;
   created_by: string;
+  /** Set when predictions add a yes/no `decision` at this threshold (opt-in). */
+  decision_rule?: { trial_id: string; positive_class: string; threshold: number } | null;
 }
 
 /** `GET /deployments/{id}/endpoint`: everything to call a deployment from outside the app. */

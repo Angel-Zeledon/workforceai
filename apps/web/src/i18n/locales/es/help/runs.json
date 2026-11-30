@@ -182,5 +182,28 @@
   "charts": {
     "title": "Gráficos entre modelos",
     "body": "El mismo gráfico dibujado para cada modelo entrenado, del mejor al peor, para ver en qué se diferencian y no solo cuál puntuó más. Si un modelo no puede dibujarlo, lo explica."
+  },
+  "impactTn": {
+    "title": "Valor de dejar en paz a quien no hace falta",
+    "body": "Lo que ganas cada vez que no actúas sobre alguien que no lo necesitaba (una llamada que ahorras, un descuento que no das). Deja 0 si no vale nada.",
+    "example": "Ejemplo: un cliente que no iba a irse y no recibió descuento vale 2."
+  },
+  "impactCapacity": {
+    "title": "Máximo de casos que puedes atender",
+    "body": "Lo máximo que puedes atender en el mismo periodo que tus casos, por ejemplo las llamadas que puedes hacer. El corte recomendado nunca lo supera. Déjalo vacío si no hay límite.",
+    "example": "Ejemplo: podemos llamar como mucho a 200 clientes a la semana (usa casos semanales arriba)."
+  },
+  "decisionOptimizer": {
+    "title": "Decisión",
+    "body": "Elige el punto de corte del modelo (la probabilidad desde la que actúas) que más gana con tus números y tu límite, usando solo las filas de prueba que el modelo nunca vio."
+  },
+  "decisionWhatIf": {
+    "title": "Corte hipotético",
+    "body": "Muévelo para ver qué ganaría otro corte y a quién llegarías. Al guardar se almacena el que elegiste.",
+    "example": "Ejemplo: 0,30 actúa sobre más gente que 0,60."
+  },
+  "decisionTopN": {
+    "title": "% superior atendido",
+    "body": "La misma curva de beneficio, pero según el porcentaje de casos que atiendes, empezando por los mejores. Útil si solo puedes atender un número fijo."
   }
 }

@@ -17,6 +17,9 @@ vi.mock('@/api/endpoints', () => ({
     trialImpact: (r: string, t: string, p?: string) => getImpact(r, t, p),
   },
 }));
+vi.mock('@/api/decision', () => ({
+  decisionApi: { get: () => Promise.resolve({ saved: false }), save: () => Promise.resolve({ saved: true }) },
+}));
 vi.mock('@/api/projectState', () => ({
   projectStateApi: {
     get: (p: string, k: string) => stateGet(p, k),

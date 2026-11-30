@@ -8,6 +8,7 @@
  *    Versions.
  */
 
+import { DeploymentDecisionCard } from '@/components/impact/DeploymentDecisionCard';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import type { HelpId } from '@/components/ui/HelpTip';
 import { useState } from 'react';
@@ -266,6 +267,9 @@ export function DeploymentDetail() {
                     <MetaRow k={t('fields.created', { ns: 'common' })} v={formatDateTime(d.created_at)} />
                   </dl>
                 </Card>
+                <div className="mt-5">
+                  <DeploymentDecisionCard deployment={d} canWrite={canWrite} />
+                </div>
               </aside>
             </div>
           )}

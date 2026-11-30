@@ -151,5 +151,9 @@
   "webhookEvents": {
     "title": "Events",
     "body": "Which things trigger a call to this address. Choose only what the receiver needs so it is not flooded."
+  },
+  "decisionRule": {
+    "title": "Yes/no decision",
+    "body": "When on, each prediction also says yes or no, using the cut-off you saved for this model in its Impact tab. The probability is still there. Off by default."
   }
 }

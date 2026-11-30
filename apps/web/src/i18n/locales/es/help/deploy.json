@@ -151,5 +151,9 @@
   "webhookEvents": {
     "title": "Eventos",
     "body": "Qué sucesos provocan una llamada a esta dirección. Elige solo los que necesita el receptor para no saturarlo."
+  },
+  "decisionRule": {
+    "title": "Decisión sí/no",
+    "body": "Si está activa, cada predicción dice además sí o no, con el corte que guardaste para este modelo en su pestaña Impacto. La probabilidad sigue ahí. Desactivada por defecto."
   }
 }

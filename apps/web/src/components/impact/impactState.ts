@@ -18,6 +18,10 @@ export interface ImpactSaved {
   value: string;
   actCost: string;
   missCost: string;
+  /** Value of correctly not acting on a negative. */
+  tnValue: string;
+  /** Most cases that can be acted on per period; blank means no limit. */
+  capacity: string;
   /** Percent, 0..100. */
   successPct: string;
   overCost: string;
@@ -31,6 +35,8 @@ export const EMPTY_IMPACT: ImpactSaved = {
   value: '',
   actCost: '',
   missCost: '',
+  tnValue: '',
+  capacity: '',
   successPct: '100',
   overCost: '',
   underCost: '',
@@ -49,6 +55,8 @@ export function classificationInputs(s: ImpactSaved): ClassificationInputs {
     value: parseAmount(s.value),
     actCost: parseAmount(s.actCost),
     missCost: parseAmount(s.missCost),
+    tnValue: parseAmount(s.tnValue),
+    capacity: parseAmount(s.capacity),
     success: Math.min(100, pct) / 100,
   };
 }
