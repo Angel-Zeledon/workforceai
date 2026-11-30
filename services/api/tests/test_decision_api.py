@@ -118,7 +118,7 @@ def test_delete_and_deployment_opt_in(world: World, monkeypatch) -> None:
     b = w.client.post(pred, json=rows, headers=w.h("editor")).json()
     assert "decision_rule" not in b and all("decision" not in p for p in b["predictions"])
 
-    assert w.client.put(url, json={"enabled": True}, headers=w.h("viewer")).status_code == 403
+    assert w.client.put(url, json={"enabled": True}, headers=w.h("wsviewer")).status_code == 403
     r = w.client.put(url, json={"enabled": True}, headers=w.h("editor"))
     assert r.status_code == 200 and r.json()["decision_rule"]["threshold"] == 0.5
     b = w.client.post(pred, json=rows, headers=w.h("editor")).json()

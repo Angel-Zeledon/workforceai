@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Info, Save } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { decisionApi, type DecisionValuesBody } from '@/api/decision';
+import { decisionApi } from '@/api/decision';
 import { errorMessage } from '@/api/errors';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -17,21 +17,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { formatInteger, formatNumber } from '@/i18n/format';
 import { ImpactChart } from './ImpactChart';
 import { NOBODY, peopleAt, plainRates, type ClassificationImpact, type ThresholdPoint } from './impactMath';
-import { parseAmount, type ImpactSaved } from './impactState';
-
-export function valuesBody(s: ImpactSaved): DecisionValuesBody {
-  const pct = s.successPct.trim() === '' ? 100 : parseAmount(s.successPct);
-  const cap = parseAmount(s.capacity);
-  return {
-    cases: parseAmount(s.cases),
-    value: parseAmount(s.value),
-    act_cost: parseAmount(s.actCost),
-    miss_cost: parseAmount(s.missCost),
-    tn_value: parseAmount(s.tnValue),
-    success_pct: Math.min(100, pct),
-    capacity: cap > 0 ? cap : null,
-  };
-}
+import { parseAmount, valuesBody, type ImpactSaved } from './impactState';
 
 export function DecisionPanel({
   runId,

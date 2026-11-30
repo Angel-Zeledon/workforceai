@@ -78,6 +78,7 @@ describe('<DecisionPanel>', () => {
 
   it('saves the picked cut-off with the numbers, in the chosen currency', async () => {
     const user = userEvent.setup();
+    saveDecision.mockResolvedValue({ saved: true, threshold: 0.7, currency: 'EUR', values: {} });
     mount({ ...SAVED, tnValue: '1', capacity: '500' });
     fireEvent.change(screen.getByRole('slider', { name: /what if the cut-off/i }), { target: { value: '2' } });
     await user.click(screen.getByRole('button', { name: /use this cut-off for this model/i }));
@@ -89,7 +90,7 @@ describe('<DecisionPanel>', () => {
       threshold: 0.7,
       values: { cases: 1000, value: 100, act_cost: 5, miss_cost: 20, tn_value: 1, success_pct: 100, capacity: 500 },
     });
-    expect(await screen.findByText(/saved: this model answers yes from 0\.5/i)).toBeInTheDocument();
+    expect(await screen.findByText(/saved: this model answers yes from 0\.7/i)).toBeInTheDocument();
   });
 
   it('explains when the capacity sets the cut-off', () => {

@@ -146,8 +146,6 @@
     "filter": {
       "all": "All",
       "success": "Success",
-      "tnValue": "Value of correctly leaving someone alone",
-      "capacity": "Most cases you can act on",
       "failed": "Failed"
     },
     "connecting": "Connecting to the engine…",
@@ -1091,6 +1089,8 @@
       "actCost": "Cost of acting on someone",
       "missCost": "Cost of missing a real case",
       "success": "Success rate of the action",
+      "tnValue": "Value of correctly leaving someone alone",
+      "capacity": "Most cases you can act on",
       "positiveClass": "Case to catch",
       "over": "Cost of predicting too high",
       "under": "Cost of predicting too low",

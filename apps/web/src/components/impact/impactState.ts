@@ -6,6 +6,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { projectStateApi } from '@/api/projectState';
+import type { DecisionValuesBody } from '@/api/decision';
 import type { ClassificationInputs, ErrorInputs } from './impactMath';
 
 export const CURRENCIES = ['USD', 'EUR', 'GBP', 'MXN', 'COP', 'ARS', 'CLP', 'PEN', 'BRL'] as const;
@@ -145,4 +146,19 @@ export function useImpactInputs(projectId: string | null | undefined, key: strin
   );
 
   return { draft, set, status, loading: saved.isLoading };
+}
+
+/** Body of `PUT .../decision`: the typed numbers as the server wants them. */
+export function valuesBody(s: ImpactSaved): DecisionValuesBody {
+  const pct = s.successPct.trim() === '' ? 100 : parseAmount(s.successPct);
+  const cap = parseAmount(s.capacity);
+  return {
+    cases: parseAmount(s.cases),
+    value: parseAmount(s.value),
+    act_cost: parseAmount(s.actCost),
+    miss_cost: parseAmount(s.missCost),
+    tn_value: parseAmount(s.tnValue),
+    success_pct: Math.min(100, pct),
+    capacity: cap > 0 ? cap : null,
+  };
 }

@@ -146,8 +146,6 @@
     "filter": {
       "all": "Todos",
       "success": "Exitosos",
-      "tnValue": "Valor de dejar en paz a quien no hace falta",
-      "capacity": "Máximo de casos que puedes atender",
       "failed": "Fallidos"
     },
     "connecting": "Conectando con el motor…",
@@ -1091,6 +1089,8 @@
       "actCost": "Costo de actuar sobre alguien",
       "missCost": "Costo de perder un caso real",
       "success": "Tasa de éxito de la acción",
+      "tnValue": "Valor de dejar en paz a quien no hace falta",
+      "capacity": "Máximo de casos que puedes atender",
       "positiveClass": "Caso a detectar",
       "over": "Costo de predecir de más",
       "under": "Costo de predecir de menos",

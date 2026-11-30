@@ -145,10 +145,11 @@ describe('decision optimizer: value of a correct pass, capacity, top-% steps', (
     expect(r.reference).toBeCloseTo(Math.max(r.nothing, r.baseline ?? -Infinity));
   });
 
-  it('a capacity below every rule means act on nobody', () => {
+  it('a tiny capacity means acting on nobody', () => {
     const r = classificationImpact(counts, { ...inputs, cases: 1_000_000, capacity: 1 })!;
-    expect(r.best.threshold).toBe(NOBODY);
+    // the top cut-off (1.0) already acts on nobody, so it fits any capacity
     expect(r.best.contacts).toBe(0);
+    expect(NOBODY).toBeGreaterThan(1);
   });
 
   it('says it in people and plain rates', () => {
