@@ -787,7 +787,8 @@
       "validation": "Validation",
       "artifact": "Artifact",
       "modelCard": "Model card",
-      "impact": "Impact"
+      "impact": "Impact",
+      "fairness": "Fairness"
     },
     "rankBest": "{{rank}} · Best",
     "builtFrom_one": "Built from {{count}} source trial",
@@ -1280,5 +1281,95 @@
     "statusRendering": "Preparing charts",
     "withClasses": "class labels",
     "pRecipes": "Recipe names (names you gave them)"
+  },
+  "fairness": {
+    "loading": "Loading...",
+    "lead": "Does the model treat groups of people differently? Pick the attributes to compare (sex, age, region...). Everything is measured on test rows the model never saw. These measures can point at a problem; they cannot prove the model is fair.",
+    "pick": "Attributes to compare",
+    "pickHint": "Up to {{count}}. The column does not have to be a model input.",
+    "suggested": "looks sensitive",
+    "agesBanded": "banded by age",
+    "positive": "Favourable outcome",
+    "run": "Check fairness",
+    "rerun": "Check again",
+    "running": "Checking...",
+    "none": "Nothing checked yet for this model. Pick one or more attributes and run the check.",
+    "computed": "Checked on {{date}} with {{rows}} test rows.",
+    "isInput": "The model uses this attribute as an input.",
+    "notInput": "The model does not use this attribute as an input (other columns can still copy it).",
+    "overall": {
+      "ok": "No important differences between groups on the measures below.",
+      "review": "There are differences worth reviewing.",
+      "risk": "There are large differences between groups.",
+      "unknown": "Not enough rows per group to draw conclusions."
+    },
+    "verdict": {
+      "ok": "OK",
+      "review": "Review",
+      "risk": "Risk",
+      "unknown": "No data"
+    },
+    "grouping": {
+      "age_bands": "age bands",
+      "quartiles": "quartiles",
+      "custom_bins": "custom bands",
+      "top_groups": "largest groups",
+      "categories": ""
+    },
+    "tooSmall": "too few rows",
+    "groupsCaption": "Results by group",
+    "metricsCaption": "Differences between groups",
+    "measure": "Measure",
+    "value": "Value",
+    "verdictCol": "Verdict",
+    "limits": "Limits",
+    "limitMax": "OK up to {{ok}}, review up to {{review}}",
+    "limitMin": "OK from {{ok}}, review from {{review}}",
+    "between": "{{hi}} vs {{lo}}",
+    "fourFifthsFail": "Fails the four-fifths rule.",
+    "metric": {
+      "demographic_parity_difference": "Selection rate difference",
+      "demographic_parity_ratio": "Selection rate ratio (four-fifths rule)",
+      "equal_opportunity_difference": "Equal opportunity difference",
+      "equalized_odds_difference": "Equalized odds difference",
+      "error_rate_gap": "Error rate gap",
+      "mean_error_gap": "Bias gap (in typical errors)",
+      "error_ratio": "Error ratio (worst vs best group)"
+    },
+    "col": {
+      "group": "Group",
+      "rows": "Rows",
+      "positiveRate": "Real positives",
+      "selection": "Selected",
+      "accuracy": "Accuracy",
+      "precision": "Precision",
+      "meanError": "Mean error",
+      "mae": "Mean abs. error"
+    },
+    "warn": {
+      "small_groups": "Groups with fewer than {{min}} rows ({{groups}}) are shown but never compared: no conclusions from them.",
+      "limited_groups": "Groups with fewer than {{rows}} rows ({{groups}}): the figures are not very reliable.",
+      "no_comparison": "Fewer than two groups have enough rows (at least {{min}}): nothing can be compared.",
+      "protected_is_input": "The model uses this attribute directly as an input.",
+      "proxies": "Columns closely tied to this attribute may act as a stand-in: {{columns}}."
+    },
+    "proxiesTitle": "Possible stand-ins (proxies)",
+    "proxyLevel": {
+      "strong": "strong link",
+      "moderate": "moderate link"
+    },
+    "whatIfTitle": "What per-group thresholds would change (simulation only)",
+    "whatIf": "If each group had its own decision threshold, the selection difference would go from {{a}} to {{b}} and overall accuracy from {{c}} to {{d}}. Nothing was applied. Deciding differently by group may be illegal for decisions about people.",
+    "mitTitle": "What can be done",
+    "mit": {
+      "remove_proxies": "Remove or review the stand-in columns ({{columns}}) and measure again. Removing only the protected attribute is not enough while stand-ins exist.",
+      "remove_protected_input": "Try the model without this attribute as an input and measure again.",
+      "per_group_thresholds": "A different threshold per group could shrink the gap, but it can be illegal for decisions about people (credit, hiring, insurance). Get legal advice first; this tool never applies it.",
+      "collect_more_data": "Collect more data for the groups with few rows.",
+      "check_labels": "Check whether the past outcomes the model learned from already reflect unequal treatment.",
+      "human_review": "Keep a person reviewing decisions that affect people."
+    },
+    "euTitle": "EU AI Act.",
+    "eu": "In the European Union, using a model like this for decisions about people in credit, hiring, insurance, education or essential services is classed as high risk. That requires risk management, representative data, human oversight and documentation. This check helps, but it is not a legal assessment."
   }
 }

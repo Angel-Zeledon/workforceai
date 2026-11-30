@@ -78,6 +78,7 @@ import { useUrlTab } from '@/nav/useUrlTab';
 import { ModelCardPanel } from './ModelCard';
 import { RecipeApplied } from '@/components/RecipeApplied';
 import { PLOT_COLORS, usePlotlyTheme } from '@/hooks/usePlotlyTheme';
+import { FairnessPanel } from '@/components/fairness/FairnessPanel';
 import { ImpactPanel } from '@/components/impact/ImpactPanel';
 import { ChartTextAlternative } from '@/components/ChartTextAlternative';
 import {
@@ -109,6 +110,7 @@ type Tab =
   | 'validation'
   | 'modelCard'
   | 'impact'
+  | 'fairness'
   | 'artifact'
   | 'deploy';
 type PlotCategory = 'diagnostics' | 'explainability' | 'curves' | 'raw';
@@ -277,6 +279,7 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
       { value: 'predict', label: t('trialDetail.tabs.predict') },
       { value: 'validation', label: t('trialDetail.tabs.validation') },
       { value: 'modelCard', label: t('trialDetail.tabs.modelCard') },
+      ...(['classification', 'regression'].includes(String(task)) ? [{ value: 'fairness' as const, label: t('trialDetail.tabs.fairness') }] : []),
       { value: 'artifact', label: t('trialDetail.tabs.artifact') },
       { value: 'deploy', label: t('runResults.deployTab') },
     ],
@@ -661,6 +664,7 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
         )}
         {tab.value === 'modelCard' && <ModelCardPanel runId={runId} />}
         {tab.value === 'impact' && <ImpactPanel runId={runId} trialId={trialId} />}
+        {tab.value === 'fairness' && <FairnessPanel runId={runId} trialId={trialId} />}
         {tab.value === 'artifact' && <ArtifactTab trial={td} />}
         {tab.value === 'deploy' && (
           <DeployExportPanel
