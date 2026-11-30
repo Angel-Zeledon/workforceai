@@ -833,9 +833,10 @@ def test_migration_is_the_single_head_and_reversible() -> None:
     revs, downs = {}, set()
     for p in versions.glob("*.py"):
         s = p.read_text(encoding="utf8")
-        r = re.search(r'^revision(?:: str)?\s*=\s*["'](\w+)["']', s, re.M).group(1)
+        r = re.search(r"^revision(?:: str)?\s*=\s*[\"'](\w+)[\"']", s, re.M).group(1)
         revs[r] = s
-        downs |= set(re.findall(r'["'](\w+)["']', re.search(r"^down_revision[^=]*=\s*(.*)$", s, re.M).group(1)))
+        down = re.search(r"^down_revision[^=]*=\s*(.*)$", s, re.M).group(1)
+        downs |= set(re.findall(r"[\"'](\w+)[\"']", down))
     heads = [r for r in revs if r not in downs]
     assert heads == ["c5f1a8d3e7b9"]
     assert "def downgrade" in revs["c5f1a8d3e7b9"] and "drop_table(\"public_forms\")" in revs["c5f1a8d3e7b9"]
