@@ -95,6 +95,7 @@ import { PreflightPanel } from '@/components/preflight/PreflightPanel';
 import { PipelineDataStage } from '@/components/PipelineDataStage';
 import { PipelineTrainRun } from '@/components/PipelineTrainStage';
 import { RecommendationsPanel } from '@/components/RecommendationsPanel';
+import { ComputeTargetPicker } from '@/components/ComputeTargetPicker';
 import { ReviewStage } from '@/components/ReviewStage';
 import { StageList, StageNav, StageTabs } from '@/components/StageBar';
 import {
@@ -849,6 +850,8 @@ export function PipelineStudio() {
     onSuccess: setValidation,
   });
 
+  // Where the next training runs: '' = the mlflow server, else a compute agent id.
+  const [computeAgentId, setComputeAgentId] = useState('');
   const trainAction = useMutation({
     mutationFn: async () => {
       if (!dataSourceId) throw new Error(t('editor.noDataSourceError'));
@@ -857,6 +860,7 @@ export function PipelineStudio() {
       const { id } = await ensureSaved();
       return pipelineSpecsApi.execute(id, {
         data_source_id: dataSourceId,
+        ...(computeAgentId ? { compute_agent_id: computeAgentId } : {}),
         ...(withLlm ? { llm_confirm_usd: llmConfirmUsd } : {}),
       });
     },
@@ -1558,6 +1562,14 @@ export function PipelineStudio() {
                 onGo={go}
                 onOpenStep={openStep}
                 preflight={<PreflightPanel {...preflightProps} />}
+                compute={
+                  <ComputeTargetPicker
+                    wsId={wsId}
+                    value={computeAgentId}
+                    onChange={setComputeAgentId}
+                    disabled={readOnly || trainAction.isPending}
+                  />
+                }
                 onResults={shownRunId ? () => go('results') : null}
               >
                 {shownRunId && (

@@ -30,6 +30,7 @@ const Webhooks = lazy(() => import('@/pages/Webhooks').then((m) => ({ default: m
 const GitRepositories = lazy(() => import('@/pages/GitRepositories').then((m) => ({ default: m.GitRepositories })));
 const PublicLinksCard = lazy(() => import('@/components/PublicLinksCard').then((m) => ({ default: m.PublicLinksCard })));
 const Schedules = lazy(() => import('@/pages/Schedules').then((m) => ({ default: m.Schedules })));
+const ComputeAgents = lazy(() => import('@/pages/ComputeAgents').then((m) => ({ default: m.ComputeAgents })));
 const ExperimentTemplates = lazy(() => import('@/pages/ExperimentTemplates').then((m) => ({ default: m.ExperimentTemplates })));
 
 /** A sub-area of a section, addressable by `#id`. */
@@ -87,6 +88,8 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
       );
     case 'automation':
       return <Schedules />;
+    case 'compute':
+      return <ComputeAgents />;
     case 'templates':
       return <ExperimentTemplates />;
   }

@@ -40,6 +40,8 @@ export interface ReviewStageProps {
   onOpenStep: (stepId: string) => void;
   /** The check on the real data (`PreflightPanel`). */
   preflight?: ReactNode;
+  /** Where to train (`ComputeTargetPicker`). */
+  compute?: ReactNode;
   /** Opens the Results step; left out when nothing was trained. */
   onResults: (() => void) | null;
   children?: ReactNode;
@@ -65,6 +67,7 @@ export function ReviewStage({
   onGo,
   onOpenStep,
   preflight,
+  compute,
   onResults,
   children,
 }: ReviewStageProps) {
@@ -183,6 +186,7 @@ export function ReviewStage({
         </p>
       )}
 
+      {compute}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button
           variant="primary"

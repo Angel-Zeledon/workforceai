@@ -2258,3 +2258,41 @@ export interface SharePreview {
   column_names: boolean;
   class_labels: boolean;
 }
+
+// ───────────────────────────── compute agents (bring your own compute)
+
+export type ComputeAgentStatus = 'online' | 'offline' | 'revoked';
+
+export interface ComputeAgentGpu {
+  name: string;
+  memory_gb: number | null;
+}
+
+/** A machine of the workspace that trains for it (`GET /workspaces/{id}/compute-agents`). */
+export interface ComputeAgent {
+  id: string;
+  workspace_id: string;
+  name: string;
+  status: ComputeAgentStatus;
+  token_prefix: string;
+  last_seen_at: string | null;
+  created_at: string;
+  token_rotated_at: string | null;
+  revoked_at: string | null;
+  version: string | null;
+  os: string | null;
+  hostname: string | null;
+  cpu_count: number | null;
+  ram_gb: number | null;
+  gpus: ComputeAgentGpu[];
+  frameworks: Record<string, boolean>;
+  has_gpu: boolean;
+  active_jobs: number;
+}
+
+/** Returned once on create and on rotate: the token is never shown again. */
+export interface ComputeAgentCreated extends ComputeAgent {
+  token: string;
+  /** One Docker line to run on the machine (contains the token). */
+  command: string;
+}

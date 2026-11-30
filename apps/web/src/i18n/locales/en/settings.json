@@ -368,5 +368,40 @@
     "adminOnly": "Only workspace admins can change this.",
     "loadFailed": "Could not load the public links.",
     "unnamed": "Untitled pipeline"
+  },
+  "compute": {
+    "title": "Compute",
+    "subtitle": "Connect your own machine (a laptop, a server or a cloud GPU) so it trains your models. It connects out to mlflow, so you do not open any port.",
+    "nameLabel": "Name of the machine",
+    "namePlaceholder": "For example: GPU box",
+    "add": "Add machine",
+    "adding": "Adding…",
+    "createdTitle": "{{name}} is ready",
+    "createdBody": "Run this line on the machine (it needs Docker). It contains the machine's secret token and is shown only once.",
+    "gpuHint": "For a GPU machine, add --gpus all after docker run.",
+    "copyCommand": "Copy command",
+    "savedIt": "I have run it",
+    "empty": "No machines yet. Add one to train on your own hardware.",
+    "listLabel": "Your machines",
+    "status": {
+      "online": "Online",
+      "offline": "Offline",
+      "revoked": "Removed"
+    },
+    "cpu": "{{count}} CPU",
+    "ram": "{{value}} GB RAM",
+    "gpu": "GPU",
+    "noGpu": "No GPU",
+    "busy_one": "{{count}} job",
+    "busy_other": "{{count}} jobs",
+    "revokedOn": "Removed on {{date}}",
+    "lastSeen": "Last seen {{date}}",
+    "neverSeen": "Has not connected yet",
+    "rotate": "New token",
+    "rotateTitle": "Replace the token?",
+    "rotateConfirm": "{{name}} stops working until you restart it with the new token. The old token is cancelled right away.",
+    "revoke": "Remove",
+    "revokeTitle": "Remove this machine?",
+    "revokeConfirm": "{{name}} can no longer connect and its running or waiting trainings fail. This cannot be undone."
   }
 }

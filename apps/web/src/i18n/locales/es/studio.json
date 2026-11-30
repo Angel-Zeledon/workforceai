@@ -980,5 +980,14 @@
       "show": "Cómo llamarlo",
       "hide": "Ocultar"
     }
+  },
+  "compute": {
+    "legend": "Dónde entrenar",
+    "server": "Servidor de mlflow",
+    "serverHint": "Sin configuración. Solo CPU.",
+    "none": "¿Quieres entrenar en tu propio equipo o con una GPU?",
+    "add": "Añadir una máquina",
+    "gpuOnline": "Hay una máquina con GPU en línea: puede entrenar modelos con GPU.",
+    "agentNote": "El entrenamiento corre en tu máquina. El modelo se queda allí: aquí ves resultados, ranking y gráficos, pero para predecir usa el archivo ONNX o tu máquina."
   }
 }
