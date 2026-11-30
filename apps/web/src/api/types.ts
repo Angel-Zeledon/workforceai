@@ -389,7 +389,99 @@ export interface Dataset {
   byte_count: number | null;
   snapshot_uri: string | null;
   sample_uri: string | null;
+  /** `active` versions are what pipelines read; `held` waits for a person to accept it. */
+  status?: 'active' | 'held';
+  /** What made the version: manual, schedule, first_use or create. */
+  trigger?: string | null;
+  schema_changes?: SchemaChange[];
   created_at: string | null;
+}
+
+/** A column change between two versions of a data source. */
+export interface SchemaChange {
+  kind: 'added' | 'removed' | 'renamed' | 'type_changed';
+  column: string;
+  to_column?: string;
+  from?: string;
+  to?: string;
+}
+
+/** What one refresh did (`POST /data-sources/{id}/refresh`). */
+export interface RefreshSummary {
+  status: 'unchanged' | 'updated' | 'held';
+  changed: boolean;
+  first: boolean;
+  held: boolean;
+  breaking: boolean;
+  schema_changes: SchemaChange[];
+  rows: number | null;
+  previous_rows: number | null;
+}
+
+export type RefreshFrequency = 'off' | 'hourly' | 'daily' | 'weekly' | 'custom';
+
+export interface RefreshHistoryRow {
+  id: string;
+  version: number;
+  created_at: string | null;
+  row_count: number | null;
+  byte_count: number | null;
+  columns: number;
+  status: 'active' | 'held';
+  trigger: string | null;
+  schema_changes: SchemaChange[];
+  has_file: boolean;
+}
+
+export interface RefreshSettings {
+  keep: number;
+  schema_policy: 'pause' | 'accept';
+  notify: boolean;
+  on_change: {
+    retrain_deployment_ids: string[];
+    rerun_pipeline_ids: string[];
+    drift_check: boolean;
+  };
+}
+
+/** `GET /data-sources/{id}/auto-refresh`. */
+export interface AutoRefreshState {
+  data_source_id: string;
+  refreshable: boolean;
+  reason: string | null;
+  last_refreshed_at: string | null;
+  last_checked_at: string | null;
+  last_status: 'ok' | 'error' | null;
+  last_error_code: string | null;
+  failures_in_a_row: number;
+  schedule: {
+    id: string;
+    enabled: boolean;
+    frequency: RefreshFrequency;
+    hour: number | null;
+    weekday: number | null;
+    schedule: { cron?: string; interval_seconds?: number };
+    next_run_at: string | null;
+    last_run_at: string | null;
+    last_status: string | null;
+  } | null;
+  settings: RefreshSettings;
+  held: RefreshHistoryRow | null;
+  history: RefreshHistoryRow[];
+  linked: {
+    pipelines: { id: string; name: string; version: number; project_id: string | null }[];
+    deployments: { id: string; slug: string; status: string; has_retrain_schedule: boolean }[];
+  };
+}
+
+export interface AutoRefreshBody {
+  frequency: 'off' | 'hourly' | 'daily' | 'weekly';
+  hour?: number;
+  weekday?: number;
+  keep?: number;
+  schema_policy?: 'pause' | 'accept';
+  notify?: boolean;
+  on_change?: Partial<RefreshSettings['on_change']>;
 }
 
 export interface LineageEdge {

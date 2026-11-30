@@ -98,12 +98,15 @@ import type {
   AnalysisRunRecord,
   AnalysisRunResponse,
   ApprovalWorkflow,
+  AutoRefreshBody,
+  AutoRefreshState,
   Connection,
   Dataset,
   GitRepository,
   LineageEdge,
   MetricPoint,
   Notebook,
+  RefreshSummary,
   NotebookSessionRow,
   NotebookSessionStart,
   NotebookContent,
@@ -695,7 +698,13 @@ export const connectionsApi = {
     api
       .get<{
         kinds: string[];
-        catalogue: { kind: string; maturity: 'stable' | 'experimental' }[];
+        catalogue: {
+          kind: string;
+          maturity: 'stable' | 'experimental';
+          /** False when the driver library is not installed on this server. */
+          available?: boolean;
+          missing_package?: string | null;
+        }[];
       }>('/datasource-kinds')
       .then((r) => r.data),
   /** List the tables / objects exposed by a Connection's backend. The
@@ -715,6 +724,8 @@ export const connectionsApi = {
       query?: string;
       name?: string;
       description?: string;
+      /** Copy the data now so it can be trained on at once; nothing is saved when it fails. */
+      snapshot?: boolean;
     },
   ) =>
     api
@@ -747,7 +758,26 @@ export const datasetsApi = {
       .then((r) => r.data),
   refresh: (data_source_id: string) =>
     api
-      .post<Dataset>(`/data-sources/${data_source_id}/refresh`)
+      .post<Dataset & { refresh?: RefreshSummary }>(`/data-sources/${data_source_id}/refresh`)
+      .then((r) => r.data),
+};
+
+/** Keep a data source up to date: schedule, history, schema changes, linked pipelines. */
+export const autoRefreshApi = {
+  get: (data_source_id: string) =>
+    api
+      .get<AutoRefreshState>(`/data-sources/${encodeURIComponent(data_source_id)}/auto-refresh`)
+      .then((r) => r.data),
+  put: (data_source_id: string, body: AutoRefreshBody) =>
+    api
+      .put<AutoRefreshState>(`/data-sources/${encodeURIComponent(data_source_id)}/auto-refresh`, body)
+      .then((r) => r.data),
+  /** Use a version a scheduled refresh held back because its columns changed. */
+  accept: (data_source_id: string, dataset_id: string) =>
+    api
+      .post<AutoRefreshState>(
+        `/data-sources/${encodeURIComponent(data_source_id)}/datasets/${encodeURIComponent(dataset_id)}/accept`,
+      )
       .then((r) => r.data),
 };
 
