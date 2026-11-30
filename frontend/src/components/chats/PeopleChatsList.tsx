@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { usePresence } from "../presence/store";
-import { STATUS_COLOR } from "../presence/PeopleLayer";
+import { STATUS_COLOR } from "../presence/logic";
 import { usePeopleChat, type PChannel } from "./peopleChatStore";
 import { badge } from "./peopleLogic";
 

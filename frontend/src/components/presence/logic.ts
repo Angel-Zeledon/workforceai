@@ -5,6 +5,8 @@
  */
 export type PStatus = "available" | "focus" | "meeting" | "away";
 export const STATUSES: PStatus[] = ["available", "focus", "meeting", "away"];
+/** Colour of each status (dots, rings, tags). Lives here, not in the 3D layer, so list screens need not load three.js. */
+export const STATUS_COLOR: Record<PStatus, string> = { available: "#2f9e6b", focus: "#c0392b", meeting: "#b7791f", away: "#8b95a5" };
 export const isStatus = (s: unknown): s is PStatus => typeof s === "string" && (STATUSES as string[]).includes(s);
 
 /** Who may be offered a conversation: only people who are available (focus = do not disturb). */

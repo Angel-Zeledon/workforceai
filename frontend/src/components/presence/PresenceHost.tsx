@@ -8,7 +8,7 @@ import { useStore } from "@/lib/store";
 import { stateMeta } from "@/lib/meta";
 import { useAgentName } from "../ui";
 import { usePeopleChat } from "../chats/peopleChatStore";
-import { STATUS_COLOR } from "./PeopleLayer";
+import { STATUS_COLOR } from "./logic";
 import { usePresence, type Person } from "./store";
 import { startConversation, type ConversationRequest } from "./tap";
 import { STATUSES, nearby, type NearInfo, type PStatus } from "./logic";

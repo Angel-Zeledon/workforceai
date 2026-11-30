@@ -9,7 +9,6 @@ import { Dashboard } from "../dashboard/Dashboard";
 import { FilesScreen } from "../files/FilesScreen";
 import { SkillsView } from "../skills/SkillsView";
 import { ProjectsView } from "../projects/ProjectsView";
-import { ShopView } from "../shop/ShopView";
 import { ChatsView } from "../chats/ChatsView";
 import { SettingsView } from "../settings/SettingsView";
 import { FirstRunHint, PageSkeleton } from "./ui2";
@@ -31,6 +30,9 @@ import { ShopOff } from "../shop/ShopOff";
 
 /** The 3D office (and everything it pulls in: scene, editor) loads only when that view opens; the list never loads it. */
 const OfficeView = dynamic(() => import("../office/OfficeView").then((m) => m.OfficeView), { ssr: false, loading: () => <PageSkeleton /> });
+
+/** The shop only exists next to the 3D office: its code (and the 3D thumbnails it draws) loads when it opens. */
+const ShopView = dynamic(() => import("../shop/ShopView").then((m) => m.ShopView), { ssr: false, loading: () => <PageSkeleton /> });
 
 /** Page body with a first-run hint strip on top (dismissed once, remembered in localStorage). */
 function Hinted({ id, children }: { id: string; children: ReactNode }) {
