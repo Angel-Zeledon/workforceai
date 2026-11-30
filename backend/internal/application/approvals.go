@@ -224,6 +224,9 @@ func (a *Approvals) Wait(ctx context.Context, ch <-chan domain.Approval, id stri
 	return a.WaitUntil(ctx, ch, id, time.Now().Add(a.cfg.ApprovalTimeout))
 }
 
+// ApprovalExpiredNote is the note of an approval nobody answered before its deadline (rejected by the system).
+const ApprovalExpiredNote = "sin respuesta: tiempo de espera agotado"
+
 // WaitUntil is Wait with an absolute deadline (already past: auto-reject now).
 func (a *Approvals) WaitUntil(ctx context.Context, ch <-chan domain.Approval, id string, deadline time.Time) (domain.Approval, error) {
 	select {
@@ -237,7 +240,7 @@ func (a *Approvals) WaitUntil(ctx context.Context, ch <-chan domain.Approval, id
 	case ap := <-ch:
 		return ap, nil
 	case <-timer.C:
-		ap, err := a.resolve(ctx, id, domain.ApprovalRejected, "sin respuesta: tiempo de espera agotado", "system")
+		ap, err := a.resolve(ctx, id, domain.ApprovalRejected, ApprovalExpiredNote, "system")
 		if err != nil {
 			// Someone resolved it concurrently; use that decision.
 			select {
@@ -301,7 +304,7 @@ func (a *Approvals) WaitReminding(ctx context.Context, ch <-chan domain.Approval
 			a.remind(ctx, ap, n, time.Since(created))
 			next()
 		case <-expire:
-			res, err := a.resolve(ctx, ap.ID, domain.ApprovalRejected, "sin respuesta: tiempo de espera agotado", "system")
+			res, err := a.resolve(ctx, ap.ID, domain.ApprovalRejected, ApprovalExpiredNote, "system")
 			if err != nil {
 				select {
 				case res2 := <-ch:

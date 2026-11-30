@@ -3,6 +3,7 @@ package application_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/domain"
@@ -45,5 +46,45 @@ func TestAcceptingAFailedTaskSuggestionRetriesTheTask(t *testing.T) {
 		if after := len(all1); after != before {
 			t.Fatalf("legacy=%v accepting submitted a new request (%d -> %d)", legacy, before, after)
 		}
+	}
+}
+
+// An approval nobody answered in time blocks the task like a rejection, but nobody decided against it: the task
+// gets a suggestion whose Reintentar asks for the approval again. A person's rejection raises nothing.
+func TestAnExpiredApprovalLeavesARetryableSuggestion(t *testing.T) {
+	for _, expire := range []bool{true, false} {
+		h := newHarness(t, sendProposalRuntime(proposalPlan()), func(c *application.Config) {
+			if expire {
+				c.ApprovalTimeout = 400 * time.Millisecond
+			}
+		})
+		svc := &application.InitiativeService{Store: h.store, Submit: h.orch, Cfg: application.DefaultConfig()}
+		svc.SetAction(application.SignalTaskFailed, h.orch.RetryFailedTask)
+		h.orch.SetInitiative(svc)
+		reqID, _ := h.orch.Submit(context.Background(), "enviar propuesta")
+		ap := h.awaitApproval()
+		if !expire {
+			if _, err := h.appr.Decide(context.Background(), ap.ID, "reject", "no"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		h.orch.Wait()
+		if st := h.tasks(reqID)["Preparar propuesta"].Status; st != domain.TaskBlocked {
+			t.Fatalf("expire=%v task = %s, want blocked", expire, st)
+		}
+		list, _ := svc.List(context.Background(), application.InitiativePending, 0)
+		if !expire {
+			if len(list) != 0 {
+				t.Fatalf("a person's rejection must not raise a suggestion: %+v", list)
+			}
+			continue
+		}
+		if len(list) != 1 || list[0].Signal != application.SignalTaskFailed {
+			t.Fatalf("suggestions = %+v", list)
+		}
+		if _, err := svc.Accept(application.WithActor(context.Background(), "alice"), list[0].ID); err != nil {
+			t.Fatalf("accept: %v", err)
+		}
+		h.awaitApproval() // asked again
 	}
 }

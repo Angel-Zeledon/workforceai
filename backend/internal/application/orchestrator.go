@@ -1133,6 +1133,7 @@ func (o *Orchestrator) waitToolApproval(ctx context.Context, rs *run, t *domain.
 			o.rec.Emit(ctx, Action{Type: domain.EvTaskBlocked, AgentID: agent.ID, Entity: "task", EntityID: t.ID,
 				Payload: map[string]any{"task": *t}, Text: fmt.Sprintf("Tarea bloqueada (aprobación rechazada): %s", t.Title)})
 			o.emitMetrics(ctx)
+			o.approvalExpired(ctx, *t, res)
 			return OutcomeBlocked
 		}
 		t.Status = domain.TaskRunning
@@ -1545,4 +1546,14 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return string(r[:n]) + "…"
+}
+
+// approvalExpired: a task blocked because nobody answered its approval in time (nobody decided against it) gets a
+// suggestion whose Reintentar asks for the approval again (initiative_retry.go). A person's rejection raises nothing.
+func (o *Orchestrator) approvalExpired(ctx context.Context, t domain.Task, ap domain.Approval) {
+	if ap.Note != ApprovalExpiredNote || o.initiative == nil {
+		return
+	}
+	o.initiative.TaskFailed(ctx, t, Phrased(Failure{Code: "approval_expired"},
+		"Nadie respondió a la aprobación a tiempo. Al reintentar se vuelve a pedir."))
 }

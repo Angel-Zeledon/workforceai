@@ -525,6 +525,7 @@ func (o *Orchestrator) gatewayAwait(ctx context.Context, rs *run, t *domain.Task
 		o.rec.Emit(ctx, Action{Type: domain.EvTaskBlocked, AgentID: agent.ID, Entity: "task", EntityID: t.ID,
 			Payload: map[string]any{"task": *t}, Text: fmt.Sprintf("Tarea bloqueada (aprobación rechazada): %s", t.Title)})
 		o.emitMetrics(ctx)
+		o.approvalExpired(ctx, *t, decision)
 		return OutcomeBlocked
 	}
 	t.Status = domain.TaskRunning
