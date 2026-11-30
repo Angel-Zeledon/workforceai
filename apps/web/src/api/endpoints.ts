@@ -122,6 +122,12 @@ import type {
   WorkerRow,
   Workspace,
   ProjectRunList,
+  PredLink,
+  PredPreview,
+  PredRecipient,
+  PredRun,
+  PredSchedule,
+  PredScheduleInput,
 } from './types';
 
 // ───────────────────────────── setup
@@ -2411,4 +2417,57 @@ export const sharesApi = {
         public_sharing_enabled,
       })
       .then((r) => r.data),
+};
+
+
+export const predSchedulesApi = {
+  listForDeployment: (deployment_id: string) =>
+    api
+      .get<{ items: PredSchedule[] }>(
+        `/deployments/${encodeURIComponent(deployment_id)}/prediction-schedules`,
+      )
+      .then((r) => r.data.items),
+  listForWorkspace: (workspace_id: string) =>
+    api
+      .get<{ items: PredSchedule[] }>(`/workspaces/${workspace_id}/prediction-schedules`)
+      .then((r) => r.data.items),
+  recipients: (workspace_id: string) =>
+    api
+      .get<{ items: PredRecipient[]; max: number }>(`/workspaces/${workspace_id}/prediction-recipients`)
+      .then((r) => r.data),
+  create: (deployment_id: string, body: PredScheduleInput) =>
+    api
+      .post<PredSchedule>(`/deployments/${encodeURIComponent(deployment_id)}/prediction-schedules`, body)
+      .then((r) => r.data),
+  patch: (id: string, body: Partial<PredScheduleInput>) =>
+    api.patch<PredSchedule>(`/prediction-schedules/${id}`, body).then((r) => r.data),
+  remove: (id: string) => api.delete<void>(`/prediction-schedules/${id}`).then((r) => r.data),
+  preview: (
+    deployment_id: string,
+    body: { data_source_id: string; output: PredScheduleInput['output'] },
+  ) =>
+    api
+      .post<PredPreview>(
+        `/deployments/${encodeURIComponent(deployment_id)}/prediction-schedules/preview`,
+        body,
+        { timeout: 120_000 },
+      )
+      .then((r) => r.data),
+  runNow: (id: string) =>
+    api.post<PredRun>(`/prediction-schedules/${id}/run-now`).then((r) => r.data),
+  runs: (id: string, limit = 30) =>
+    api
+      .get<{ items: PredRun[] }>(`/prediction-schedules/${id}/runs`, { params: { limit } })
+      .then((r) => r.data.items),
+  createLink: (id: string) =>
+    api.post<PredLink>(`/prediction-schedules/${id}/link`).then((r) => r.data),
+  revokeLink: (id: string) => api.delete<void>(`/prediction-schedules/${id}/link`).then((r) => r.data),
+  /** Save one run's CSV (fetched with the bearer token, then handed to the browser). */
+  download: async (run_id: string, filename: string): Promise<void> => {
+    try {
+      await downloadBlob(`/prediction-runs/${encodeURIComponent(run_id)}/download`, filename);
+    } catch (err) {
+      throw await withJsonErrorBody(err);
+    }
+  },
 };

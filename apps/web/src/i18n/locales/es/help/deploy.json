@@ -151,5 +151,29 @@
   "webhookEvents": {
     "title": "Eventos",
     "body": "Qué sucesos provocan una llamada a esta dirección. Elige solo los que necesita el receptor para no saturarlo."
+  },
+  "predSchedule": {
+    "title": "Predicción programada",
+    "body": "Una predicción que se ejecuta sola según un calendario. Lee tus datos de nuevo cada vez, calcula las predicciones con este despliegue, se queda con las filas que te importan y entrega la lista."
+  },
+  "predTimezone": {
+    "title": "Zona horaria",
+    "body": "El reloj que sigue la programación. \"Lunes a las 8:00\" significa las 8:00 en el reloj de esa zona, también cuando cambia la hora en verano.",
+    "example": "Ejemplo: Europe/Madrid, America/Costa_Rica."
+  },
+  "predCron": {
+    "title": "Expresión cron",
+    "body": "Una forma compacta de escribir un calendario con cinco campos: minuto, hora, día del mes, mes y día de la semana. Úsala solo cuando diario, semanal o mensual no basten.",
+    "example": "0 8 * * 1 = cada lunes a las 8:00."
+  },
+  "predFilter": {
+    "title": "Filtro y primeras filas",
+    "body": "Conserva solo las filas que cumplen, por ejemplo los clientes con una probabilidad de irse de al menos 0,7, de mayor a menor. En un modelo de sí o no, la probabilidad de una clase está en la columna probability_ seguida del nombre de la clase.",
+    "example": "probability_churn al menos 0.7, las primeras 100."
+  },
+  "predLink": {
+    "title": "Enlace privado",
+    "body": "Una dirección web secreta, imposible de adivinar, que siempre devuelve la lista más reciente como archivo CSV. No pide iniciar sesión, así que trátala como una contraseña. Puedes reemplazarla (la anterior deja de funcionar) o desactivarla cuando quieras.",
+    "example": "En Google Sheets: =IMPORTDATA(\"enlace\")."
   }
 }

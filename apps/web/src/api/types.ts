@@ -2255,3 +2255,133 @@ export interface SharePreview {
   column_names: boolean;
   class_labels: boolean;
 }
+
+// ---------------------------------------------------------------- scheduled predictions
+
+export type PredFrequency = 'daily' | 'weekly' | 'monthly' | 'cron';
+
+export interface PredTimetable {
+  frequency: PredFrequency;
+  hour?: number;
+  minute?: number;
+  /** 0 = Monday. */
+  weekday?: number;
+  /** 1 to 28. */
+  day?: number;
+  cron?: string;
+}
+
+export type PredFilterOp = '>' | '>=' | '<' | '<=' | '==' | '!=' | 'contains' | 'is_empty' | 'not_empty';
+
+export interface PredFilter {
+  column: string;
+  op: PredFilterOp;
+  value?: number | string;
+}
+
+export interface PredOutput {
+  filters?: PredFilter[];
+  sort?: { column: string; descending: boolean };
+  top_n?: number;
+  columns?: string[];
+  id_columns?: string[];
+}
+
+export interface PredDelivery {
+  email?: { enabled: boolean; user_ids: string[] };
+  webhook?: { enabled: boolean };
+}
+
+export interface PredRunSummary {
+  rows_in: number;
+  rows_matched: number;
+  rows_out: number;
+  filtered: boolean;
+  previous_matched: number | null;
+  change: number | null;
+  new_in_list: number | null;
+}
+
+export interface PredRun {
+  id: string;
+  schedule_id: string;
+  status: 'queued' | 'running' | 'succeeded' | 'failed';
+  trigger: 'schedule' | 'manual';
+  created_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  duration_ms: number | null;
+  rows_in: number | null;
+  rows_matched: number | null;
+  rows_out: number | null;
+  output_bytes: number | null;
+  summary: PredRunSummary | null;
+  delivery: {
+    email?: { status: string; sent: number; attached?: boolean };
+    webhook?: { fired: number };
+    failure_email?: boolean;
+  } | null;
+  warnings: string[];
+  error: string | null;
+  error_code: string | null;
+  error_params: Record<string, unknown>;
+  downloadable: boolean;
+  download_url: string | null;
+  expires_at: string | null;
+}
+
+export interface PredSchedule {
+  id: string;
+  workspace_id: string;
+  deployment_id: string;
+  deployment_slug: string | null;
+  data_source_id: string | null;
+  data_source_name: string | null;
+  name: string;
+  enabled: boolean;
+  timetable: PredTimetable;
+  timezone: string;
+  output: PredOutput;
+  delivery: PredDelivery;
+  link: { enabled: boolean; created_at: string | null; rotated_at: string | null };
+  next_run_at: string | null;
+  last_run_at: string | null;
+  last_status: string | null;
+  consecutive_failures: number;
+  last_run: PredRun | null;
+  created_at: string | null;
+  created_by: string | null;
+}
+
+export interface PredScheduleInput {
+  name: string;
+  data_source_id: string;
+  timetable: PredTimetable;
+  timezone: string;
+  output: PredOutput;
+  delivery: PredDelivery;
+  enabled?: boolean;
+}
+
+export interface PredPreview {
+  columns: string[];
+  out_columns: string[];
+  rows: Record<string, string | number | boolean | null>[];
+  rows_in: number;
+  rows_matched: number;
+  rows_out: number;
+  sampled: boolean;
+  warnings: string[];
+}
+
+export interface PredRecipient {
+  id: string;
+  name: string | null;
+  email: string;
+}
+
+export interface PredLink {
+  url: string;
+  importdata: string;
+  rotated: boolean;
+}
