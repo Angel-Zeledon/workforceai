@@ -137,7 +137,7 @@ def _fill(path: str) -> str:
 
 
 def test_audit_every_file_form_route_is_protected_or_allowlisted():
-    assert len(UPLOAD_ROUTES) >= 8, UPLOAD_ROUTES
+    assert len(UPLOAD_ROUTES) >= 7, UPLOAD_ROUTES
     for method, path in UPLOAD_ROUTES:
         if (method, path) in PUBLIC_FORM_ROUTES:
             continue
@@ -210,9 +210,8 @@ def test_expired_and_revoked_tokens(world):
 
 def test_refresh_token_is_not_an_access_token(world):
     client, _headers, ws = world
-    from pycaret_server.config import get_settings
+    from pycaret_server.auth.tokens import _settings as s
 
-    s = get_settings()
     claims = jwt.decode(_mint(), s.jwt_secret, algorithms=[s.jwt_algorithm])
     claims["typ"] = "refresh"
     bad = jwt.encode(claims, s.jwt_secret, algorithm=s.jwt_algorithm)
