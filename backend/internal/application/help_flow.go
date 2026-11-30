@@ -1,6 +1,7 @@
 package application
 
 import (
+	"unicode"
 	"context"
 	"fmt"
 	"strings"
@@ -99,6 +100,16 @@ func (o *Orchestrator) askForHelp(ctx context.Context, rs *run, t domain.Task, a
 		if q.Status != QuestionCancelled {
 			n++
 		}
+	}
+	// The same question again (the model ignored the answer): the person is not asked twice. The earlier answer comes
+	// back reinforced and the task runs again; insisting after that fails the task (QA 2026-11-30).
+	if prevQ, repeated := repeatedQuestion(prev, hr.Need); repeated {
+		if autoAnswered(prev) {
+			o.failTask(ctx, rs, t, Phrased(Failure{Code: FailBadOutput},
+				"El agente volvió a pedir un dato que ya le respondieron. Reintenta, omite o reasigna la tarea."))
+			return OutcomeFailed, false
+		}
+		return o.reanswer(ctx, rs, t, hr, prevQ)
 	}
 	if n >= MaxQuestionsPerTask {
 		o.failTask(ctx, rs, t, fmt.Errorf("el agente pidió ayuda %d veces y sigue sin poder avanzar (%s); reintenta, omite o reasigna la tarea", n, truncate(hr.Need, 160)))
@@ -277,4 +288,77 @@ func (o *Orchestrator) CancelQuestions(ctx context.Context, requestID, note stri
 		return 0
 	}
 	return o.help.questions.CancelRequest(ctx, requestID, note)
+}
+
+// repeatAnswerBy marks the answers the platform gives back by itself to a repeated question.
+const repeatAnswerBy = "sistema:respuesta_repetida"
+
+// repeatedQuestion finds an answered question of the task that asks the same thing as need (most of the same words).
+func repeatedQuestion(prev []Question, need string) (Question, bool) {
+	for i := len(prev) - 1; i >= 0; i-- {
+		q := prev[i]
+		if q.Status == QuestionAnswered && q.ResolvedBy != repeatAnswerBy && sameAsk(q.Need, need) {
+			return q, true
+		}
+	}
+	return Question{}, false
+}
+
+func autoAnswered(prev []Question) bool {
+	for _, q := range prev {
+		if q.ResolvedBy == repeatAnswerBy {
+			return true
+		}
+	}
+	return false
+}
+
+// sameAsk: the two questions share most of their meaningful words (Jaccard >= 0.5 over words of 4+ letters).
+func sameAsk(a, b string) bool {
+	words := func(s string) map[string]bool {
+		m := map[string]bool{}
+		for _, w := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+			if len([]rune(w)) >= 4 {
+				m[w] = true
+			}
+		}
+		return m
+	}
+	wa, wb := words(a), words(b)
+	if len(wa) == 0 || len(wb) == 0 {
+		return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b))
+	}
+	inter := 0
+	for w := range wa {
+		if wb[w] {
+			inter++
+		}
+	}
+	return float64(inter)/float64(len(wa)+len(wb)-inter) >= 0.5
+}
+
+// reanswer stores the repeated question already answered with the earlier answer, reinforced, and lets the task run
+// again (the loop of runTask finds no open question and calls the runtime with it in HelpAnswers).
+func (o *Orchestrator) reanswer(ctx context.Context, rs *run, t domain.Task, hr HelpRequest, prev Question) (Outcome, bool) {
+	qs := o.help.questions
+	org := o.org(ctx)
+	q := Question{TaskID: t.ID, RequestID: t.RequestID, AgentID: t.AgentID, Kind: hr.Kind, WhatHappened: hr.WhatHappened, Need: hr.Need,
+		AskedFor: rs.requestedBy}
+	q.ProjectID, q.GroupKey = o.helpGroup(ctx, t.RequestID)
+	q.ID, q.Status, q.CreatedAt = newID(), QuestionOpen, time.Now().UTC()
+	if err := qs.Store.CreateQuestion(ctx, org, q); err != nil {
+		o.failTask(ctx, rs, t, err)
+		return OutcomeFailed, false
+	}
+	now := time.Now().UTC()
+	q.Status, q.ResolvedAt, q.ResolvedBy, q.AnswerKind = QuestionAnswered, &now, repeatAnswerBy, AnswerText
+	q.Answer = "Ya te respondieron a esto: «" + truncate(prev.Answer, 600) + "». No hay más datos ni más respuestas: " +
+		"termina la tarea ahora con supuestos razonables y decláralos en hypotheses."
+	if err := qs.Store.ResolveQuestion(ctx, org, q); err != nil {
+		o.failTask(ctx, rs, t, err)
+		return OutcomeFailed, false
+	}
+	o.rec.Audit(ctx, domain.AuditLog{Actor: "system", Action: "question.repeat_answered", Entity: "question", EntityID: q.ID,
+		Details: map[string]any{"task_id": t.ID, "agent_id": t.AgentID, "previous_question": prev.ID}})
+	return OutcomeDone, true
 }

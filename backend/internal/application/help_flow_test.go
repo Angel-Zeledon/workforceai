@@ -146,20 +146,35 @@ func TestReassignAnswerRunsWithOtherAgent(t *testing.T) {
 	}
 }
 
-func TestFourthQuestionFailsTask(t *testing.T) {
+// An agent that asks again what a person already answered (QA 2026-11-30: Tomás asked the same data twice, 22 s
+// after the answer) does not bother the person again: the earlier answer comes back reinforced ("no more data: finish
+// with stated assumptions") and the task runs; if it still insists, the task fails with a clear reason.
+func TestRepeatedQuestionIsNotAskedTwice(t *testing.T) {
 	var log helpLog
 	h := newHarness(t, helpRuntime(helpPlan()[:1], "Llamar", true, &log), nil)
 	withQuestions(h)
 	reqID, _ := h.orch.Submit(context.Background(), "contactar")
-	for i := 0; i < application.MaxQuestionsPerTask; i++ {
-		q := h.openQuestion()
-		if _, err := h.orch.AnswerQuestion(context.Background(), q.ID, application.Resolution{Kind: application.AnswerText, Text: "sigue"}, false); err != nil {
-			t.Fatal(err)
-		}
+	q := h.openQuestion()
+	if _, err := h.orch.AnswerQuestion(context.Background(), q.ID, application.Resolution{Kind: application.AnswerText, Text: "No tenemos ese dato"}, false); err != nil {
+		t.Fatal(err)
 	}
 	h.orch.Wait()
 	if st := h.tasks(reqID)["Llamar"].Status; st != domain.TaskFailed {
-		t.Fatalf("task = %s, want failed after %d questions", st, application.MaxQuestionsPerTask)
+		t.Fatalf("task = %s, want failed after insisting", st)
+	}
+	open, _ := h.store.ListQuestions(context.Background(), domain.DemoOrgID, application.QuestionOpen)
+	if len(open) != 0 {
+		t.Fatalf("the person must be asked only once, open questions: %+v", open)
+	}
+	if log.n("Llamar") != 3 {
+		t.Fatalf("calls = %d, want 3 (asked, re-run with the reinforced answer, insisted)", log.n("Llamar"))
+	}
+	in := log.last("Llamar")
+	if len(in.HelpAnswers) != 2 || !strings.Contains(in.HelpAnswers[1].Answer, "No tenemos ese dato") || !strings.Contains(in.HelpAnswers[1].Answer, "supuestos") {
+		t.Fatalf("the re-run must carry the reinforced answer: %+v", in.HelpAnswers)
+	}
+	if !h.hasAudit("question.repeat_answered") {
+		t.Fatal("the automatic answer must be audited")
 	}
 }
 
