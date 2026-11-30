@@ -151,5 +151,34 @@
   "webhookEvents": {
     "title": "Eventos",
     "body": "Qué sucesos provocan una llamada a esta dirección. Elige solo los que necesita el receptor para no saturarlo."
+  },
+  "challenger": {
+    "title": "Retador",
+    "body": "Un segundo modelo que corre junto al que responde hoy (el campeón), para ver cómo le iría con peticiones reales antes de cambiar."
+  },
+  "shadowMode": {
+    "title": "Sombra",
+    "body": "El retador puntúa una copia de cada petición en segundo plano. Sus respuestas se guardan para comparar y nunca llegan a quien llama, así que no puede causar daño ni frenar nada."
+  },
+  "splitMode": {
+    "title": "Reparto (prueba A/B)",
+    "body": "Una parte de las peticiones la responde el retador en lugar del campeón. Úsalo cuando los resultados en sombra se vean bien, para probar el modelo nuevo con usuarios reales.",
+    "example": "20% significa que más o menos 1 de cada 5 peticiones recibe la respuesta del retador."
+  },
+  "routingKey": {
+    "title": "Clave de ruta",
+    "body": "Un identificador que envías con la petición (por ejemplo el id del cliente). La misma clave siempre encuentra el mismo modelo, así un cliente no salta entre respuestas distintas."
+  },
+  "agreement": {
+    "title": "Coincidencia",
+    "body": "Cuántas veces el retador da la misma respuesta que el campeón con las mismas filas. Si coinciden mucho, cambiaría poco; si coinciden poco, uno es mejor y los resultados reales dicen cuál."
+  },
+  "actuals": {
+    "title": "Resultados reales",
+    "body": "Lo que de verdad pasó con una predicción (¿el cliente se fue?). Los envías más tarde. Con ellos, mlflow puede decir qué modelo acertó de verdad."
+  },
+  "formerChampion": {
+    "title": "Modelo anterior",
+    "body": "El modelo que respondía antes de promover a un retador. Se conserva para que promoverlo otra vez deshaga el cambio."
   }
 }

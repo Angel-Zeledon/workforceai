@@ -40,6 +40,11 @@ import type {
   EnsembleOptions,
   RetrainDecisionList,
   RetrainSettings,
+  Challenger,
+  ChallengerComparison,
+  ChallengerList,
+  ChallengerMode,
+  ChallengerPromoteResult,
   RetrainSettingsUpdate,
   Experiment,
   ExperimentCreate,
@@ -1826,6 +1831,39 @@ export const driftAlertsApi = {
       .then((r) => r.data),
   acknowledge: (alert_id: string) =>
     api.post<DriftAlert>(`/drift-alerts/${alert_id}/acknowledge`).then((r) => r.data),
+};
+
+/** Champion / challenger: shadow copies, A/B split, comparison, promotion. */
+export const challengersApi = {
+  list: (deployment_id: string) =>
+    api.get<ChallengerList>(`/deployments/${deployment_id}/challengers`).then((r) => r.data),
+  add: (
+    deployment_id: string,
+    body: { pipeline_id: string; mode: ChallengerMode; split_percent?: number; label?: string },
+  ) =>
+    api.post<Challenger>(`/deployments/${deployment_id}/challengers`, body).then((r) => r.data),
+  update: (
+    deployment_id: string,
+    id: string,
+    body: { mode?: ChallengerMode; split_percent?: number; label?: string },
+  ) =>
+    api
+      .patch<Challenger>(`/deployments/${deployment_id}/challengers/${id}`, body)
+      .then((r) => r.data),
+  remove: (deployment_id: string, id: string) =>
+    api.delete<void>(`/deployments/${deployment_id}/challengers/${id}`).then((r) => r.data),
+  comparison: (deployment_id: string, days = 30) =>
+    api
+      .get<ChallengerComparison>(`/deployments/${deployment_id}/challengers/comparison`, {
+        params: { days },
+      })
+      .then((r) => r.data),
+  promote: (deployment_id: string, id: string, comment?: string) =>
+    api
+      .post<ChallengerPromoteResult>(`/deployments/${deployment_id}/challengers/${id}/promote`, {
+        comment,
+      })
+      .then((r) => r.data),
 };
 
 /** Guarded scheduled retraining: schedule settings + decision log. */

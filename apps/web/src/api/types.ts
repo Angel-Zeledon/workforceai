@@ -927,6 +927,9 @@ export interface ModelIdentity {
   recipe: { mode: 'base' | 'auto' | 'custom' | string; variant_id: string | null; name: string };
   trial_id: string | null;
   run_id: string | null;
+  /** On a prediction answer: which kind of model answered. */
+  role?: 'champion' | 'challenger' | null;
+  challenger_id?: string | null;
 }
 
 /** Name and slug a promote or deploy dialog proposes (already free of clashes). */
@@ -2254,4 +2257,76 @@ export interface SharePreview {
   dataset: { rows: boolean; columns: boolean; target: boolean; name: string | null };
   column_names: boolean;
   class_labels: boolean;
+}
+
+export type ChallengerMode = 'shadow' | 'split' | 'paused';
+
+export interface Challenger {
+  id: string;
+  deployment_id: string;
+  pipeline_id: string;
+  registered_model_version_id: string | null;
+  label: string | null;
+  mode: ChallengerMode;
+  split_percent: number;
+  former_champion: boolean;
+  dropped_count: number;
+  created_at: string;
+  model: ModelIdentity | null;
+}
+
+export interface ChallengerLimits {
+  max_challengers: number | null;
+  max_split_percent: number;
+  challengers: number;
+  split_used: number;
+}
+
+export interface ChallengerList {
+  champion: ModelIdentity | null;
+  items: Challenger[];
+  limits: ChallengerLimits;
+}
+
+export interface ActualsMetric {
+  n: number;
+  value: number | null;
+}
+
+export interface ChallengerStats extends Challenger {
+  requests: number;
+  served_requests: number;
+  error_rate: number | null;
+  p50_latency_ms: number | null;
+  p95_latency_ms: number | null;
+  agreement_rate: number | null;
+  agreement_rows: number;
+  with_actuals: ActualsMetric;
+  champion_same_requests: ActualsMetric;
+  delta: number | null;
+  enough_actuals: boolean;
+}
+
+export interface ChallengerComparison {
+  days: number;
+  metric: 'accuracy' | 'mae';
+  higher_is_better: boolean;
+  min_actuals: number;
+  champion: {
+    requests: number;
+    rows: number;
+    error_rate: number | null;
+    p50_latency_ms: number | null;
+    p95_latency_ms: number | null;
+    with_actuals: ActualsMetric;
+    model: ModelIdentity | null;
+  };
+  challengers: ChallengerStats[];
+  shadow_queue_dropped: number;
+}
+
+/** `POST .../promote`: promoted now, or an approval request was opened. */
+export interface ChallengerPromoteResult {
+  promoted: boolean;
+  approval?: { id: string; status: string; required_approvals: number };
 }
