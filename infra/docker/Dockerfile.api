@@ -129,8 +129,8 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.11.7,source=/uv,target=/usr/local/bin/uv
     mkdir -p /data/artifacts && chown -R pycaret:pycaret /data
 
 # The pinned image-embedding model and its manifest (vision, phase 1).
-COPY --from=models --chown=pycaret:pycaret /dinov2-small.onnx /opt/models/dinov2-small.onnx
-COPY --from=models --chown=pycaret:pycaret /manifest.json /opt/models/manifest.json
+COPY --from=models /dinov2-small.onnx /opt/models/dinov2-small.onnx
+COPY --from=models /manifest.json /opt/models/manifest.json
 RUN /app/.venv/bin/python -c "import hashlib, json; m = json.load(open('/opt/models/manifest.json')); \
     h = hashlib.sha256(open('/opt/models/dinov2-small.onnx', 'rb').read()).hexdigest(); \
     assert h == m['sha256'], h"
