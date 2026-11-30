@@ -328,6 +328,16 @@ type ApprovalDecision struct {
 	Role string    `json:"role,omitempty"`
 	Note string    `json:"note,omitempty"`
 	TS   time.Time `json:"ts"`
+	// ByName and OnBehalfOf are set when a substitute decided while the responsible was away ("decided by B on behalf
+	// of A"): By stays the person who really decided.
+	ByName     string     `json:"by_name,omitempty"`
+	OnBehalfOf []OnBehalf `json:"on_behalf_of,omitempty"`
+}
+
+// OnBehalf is an absent person someone decides for (substitute approver).
+type OnBehalf struct {
+	ID   string `json:"id"`
+	Name string `json:"name,omitempty"`
 }
 
 type Section struct {

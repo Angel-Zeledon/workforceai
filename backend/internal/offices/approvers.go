@@ -2,6 +2,8 @@ package offices
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"sync"
 
 	"aiworkforce/backend/internal/domain"
@@ -22,6 +24,11 @@ type ApprovalPolicy struct {
 	// belongs to that office when it has one (a General agent working for a private office asks that office), else to
 	// the base office of its agent. An error means unknown: the caller fails closed.
 	TaskOffice func(ctx context.Context, org, taskID string) (string, error)
+	// Substitutes (optional) returns who stands in for whom right now (absent person -> substitute, only the active
+	// windows of internal/absences). While a responsible is away their substitute is also an approver of what the
+	// responsible would approve: they must see the approval's work, reach its minimum role and not be its requester
+	// when the requester cannot approve (NoSelfApproval). Errors fail closed: no substitutes.
+	Substitutes func(ctx context.Context, org string) (map[string]string, error)
 }
 
 // officeOf is the office an approval belongs to: the one its task's request was asked from, else its agent's base.
@@ -51,6 +58,7 @@ type onceReads struct {
 	mu     sync.Mutex
 	models map[string]onceRead[*Model]
 	roles  map[string]onceRead[map[string]string]
+	subs   map[string]onceRead[map[string]string]
 }
 
 type onceRead[T any] struct {
@@ -65,7 +73,7 @@ func Once(ctx context.Context) context.Context {
 	if _, ok := ctx.Value(onceKey{}).(*onceReads); ok {
 		return ctx
 	}
-	return context.WithValue(ctx, onceKey{}, &onceReads{models: map[string]onceRead[*Model]{}, roles: map[string]onceRead[map[string]string]{}})
+	return context.WithValue(ctx, onceKey{}, &onceReads{models: map[string]onceRead[*Model]{}, roles: map[string]onceRead[map[string]string]{}, subs: map[string]onceRead[map[string]string]{}})
 }
 
 // remembered returns what read gives for key, read once per Once context (every time without one).
@@ -144,33 +152,150 @@ func (p ApprovalPolicy) Approvers(ctx context.Context, org string, a domain.Appr
 }
 
 func (p ApprovalPolicy) approvers(ctx context.Context, org string, m *Model, a domain.Approval) ([]string, error) {
-	office, err := p.officeOf(ctx, org, m, a)
+	base, covered, err := p.resolve(ctx, org, m, a)
 	if err != nil {
 		return nil, err
 	}
+	out := base
+	for _, sub := range sortedKeys(covered) {
+		out = append(out, sub)
+	}
+	return out, nil
+}
+
+// resolve splits the approvers of an approval: base are the responsibles of its office who see the work and reach its
+// minimum role; covered maps each substitute who also decides it (not already one of base) to the absent
+// responsibles they stand in for.
+func (p ApprovalPolicy) resolve(ctx context.Context, org string, m *Model, a domain.Approval) (base []string, covered map[string][]string, err error) {
+	office, err := p.officeOf(ctx, org, m, a)
+	if err != nil {
+		return nil, nil, err
+	}
 	o, ok := m.Office(office)
 	if !ok || o.General {
-		return nil, nil
+		return nil, nil, nil
 	}
 	var roles map[string]string
-	if a.RequiredRole != "" && p.Roles != nil {
+	if p.Roles != nil && (a.RequiredRole != "" || p.Substitutes != nil) {
 		r, err := p.roles(ctx, org)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		roles = r
 	}
-	var out []string
-	for _, u := range o.Leads {
-		if !p.sees(ctx, org, m, Viewer{UserID: u}, a) {
-			continue
-		}
-		if roles != nil && policy.RoleRank(roles[u]) < policy.RoleRank(a.RequiredRole) {
-			continue
-		}
-		out = append(out, u)
+	reaches := func(u string) bool {
+		return a.RequiredRole == "" || roles == nil || policy.RoleRank(roles[u]) >= policy.RoleRank(a.RequiredRole)
 	}
-	return out, nil
+	for _, u := range o.Leads {
+		if p.sees(ctx, org, m, Viewer{UserID: u}, a) && reaches(u) {
+			base = append(base, u)
+		}
+	}
+	if p.Substitutes == nil || len(base) == 0 {
+		return base, nil, nil
+	}
+	subs, serr := p.substitutes(ctx, org)
+	if serr != nil || len(subs) == 0 {
+		return base, nil, nil // fails closed: no substitutes
+	}
+	for _, u := range base {
+		sub := subs[u]
+		if sub == "" || slices.Contains(base, sub) {
+			continue // not away, or the substitute already decides it on their own
+		}
+		// the substitute stands in only where they could decide it themselves
+		if !p.sees(ctx, org, m, Viewer{UserID: sub}, a) || !reaches(sub) || roles != nil && policy.RoleRank(roles[sub]) < policy.RoleRank("member") {
+			continue
+		}
+		if a.NoSelfApproval && a.RequestedBy != "" && a.RequestedBy == sub {
+			continue
+		}
+		if covered == nil {
+			covered = map[string][]string{}
+		}
+		covered[sub] = append(covered[sub], u)
+	}
+	return base, covered, nil
+}
+
+func sortedKeys(m map[string][]string) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}
+
+func (p ApprovalPolicy) substitutes(ctx context.Context, org string) (map[string]string, error) {
+	return remembered(ctx, func(o *onceReads) map[string]onceRead[map[string]string] { return o.subs }, org, func() (map[string]string, error) {
+		return p.Substitutes(ctx, org)
+	})
+}
+
+// OnBehalfOf returns the absent responsibles the person decides this approval for: empty when they are one of its
+// responsibles themselves (they decide for themselves) or no active absence covers them. application.Approvals.Decide
+// records them with the decision.
+func (p ApprovalPolicy) OnBehalfOf(ctx context.Context, org, userID string, a domain.Approval) (by string, of []domain.OnBehalf) {
+	m, err := p.model(ctx, org)
+	if err != nil || m == nil || userID == "" {
+		return "", nil
+	}
+	base, covered, err := p.resolve(ctx, org, m, a)
+	if err != nil || slices.Contains(base, userID) {
+		return "", nil
+	}
+	for _, u := range covered[userID] {
+		of = append(of, domain.OnBehalf{ID: u, Name: p.personName(m, u)})
+	}
+	if len(of) == 0 {
+		return "", nil
+	}
+	return p.personName(m, userID), of
+}
+
+func (p ApprovalPolicy) personName(m *Model, id string) string {
+	if pe, ok := m.Person(id); ok && pe.Name != "" {
+		return pe.Name
+	}
+	return id
+}
+
+// CanSubstitute says whether substitute may stand in for absent while they are away (a nil error), or why not: they must
+// be a member who may decide approvals (member role or higher) and see the work of every office absent is responsible
+// for. Each approval is checked again when it is read (its minimum role, its requester).
+func (p ApprovalPolicy) CanSubstitute(ctx context.Context, org, absent, substitute string) error {
+	if p.Svc == nil {
+		return nil
+	}
+	m, err := p.Svc.Model(ctx, org)
+	if err != nil {
+		return err
+	}
+	if _, ok := m.Person(substitute); !ok {
+		return fmt.Errorf("%w: the substitute must be a member of the organization", domain.ErrInvalid)
+	}
+	if p.Roles != nil {
+		roles, err := p.Roles(ctx, org)
+		if err != nil {
+			return err
+		}
+		if policy.RoleRank(roles[substitute]) < policy.RoleRank("member") {
+			return fmt.Errorf("%w: the substitute's role cannot decide approvals", domain.ErrInvalid)
+		}
+	}
+	if !m.Restricted() {
+		return nil
+	}
+	for _, o := range m.Offices() {
+		if o.General || !slices.Contains(o.Leads, absent) {
+			continue
+		}
+		if !m.CanSeeOfficeWork(Viewer{UserID: substitute}, o.ID) {
+			return fmt.Errorf("%w: the substitute does not see the work of %s", domain.ErrInvalid, o.Name)
+		}
+	}
+	return nil
 }
 
 // CanDecide reports whether the office rule lets the person decide the approval: they see it, and when its office

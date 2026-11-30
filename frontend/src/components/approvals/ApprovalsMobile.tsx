@@ -7,7 +7,7 @@ import { useT } from "@/lib/i18n";
 import type { Approval } from "@/lib/types";
 import { currentSubscription, disablePush, enablePush, getPushConfig, pushSupported, sendLabels, type PushConfig } from "@/lib/push";
 import { useCan, useSession } from "@/lib/session";
-import { decidersLine, itemDecidable } from "@/lib/inboxLogic";
+import { behalfLine, decidersLine, itemDecidable } from "@/lib/inboxLogic";
 import { OrgIndicator } from "../auth/OrgIndicator";
 import { Progress } from "../ui";
 import { ApprovalReason } from "./ApprovalReason";
@@ -118,6 +118,7 @@ function ApprovalItem({ a, focused, onDone }: { a: Approval; focused: boolean; o
           </div>
         )}
         {!can && <p data-testid={`approval-deciders-${a.id}`} className="rounded-md border border-line bg-panel2 px-3 py-2 text-[12.5px] text-ink2">{deciders ? t("approvalInbox.decidedBy", { names: deciders }) : t("approvals.noPermission")}</p>}
+        {can && behalfLine(a) && <p data-testid={`approval-on-behalf-${a.id}`} className="mb-3 rounded-md border border-line bg-panel2 px-3 py-2 text-[12.5px] text-ink2">{t("approvalInbox.onBehalf", { names: behalfLine(a) })}</p>}
         {can && <div className="grid grid-cols-2 gap-3">
           <button type="button" data-testid={`approval-approve-${a.id}`} disabled={busy} onClick={() => decide("approve")}
             className="min-h-[48px] rounded-md border border-accent bg-accent text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-40">{canRemember ? t("approvals.approveOnce") : t("approvals.approve")}</button>

@@ -45,13 +45,15 @@ export interface Approval {
   created_at: string; resolved_at: string | null;
   /** Governance (optional: older backends omit them). */
   required_approvals?: number; required_role?: string; requested_by?: string;
-  decisions?: { by: string; role?: string; note?: string; ts: string }[];
+  decisions?: { by: string; role?: string; note?: string; ts: string; by_name?: string; on_behalf_of?: { id: string; name?: string }[] }[];
   /** Standing approvals: set by the server only for internal, reversible actions of a project. */
   tool?: string; project_id?: string; standing_eligible?: boolean;
   /** The rule that asked for it (policy engine rule id) and, for connection-backed actions, the gateway context (flags). */
   policy_rule?: string; context?: { flags?: unknown; [k: string]: unknown };
   /** D3 (signed-in servers): whether the reader may decide it now, and the responsibles of its office who decide it. */
   can_decide?: boolean; approvers?: string[];
+  /** Substitute approver: the absent responsibles the reader decides it for ("Aprobando en nombre de Ana"). */
+  on_behalf_of?: { id: string; name?: string }[];
 }
 
 /** Devil's advocate (B8): the advisory review of a high-risk approval. Never a decision. */

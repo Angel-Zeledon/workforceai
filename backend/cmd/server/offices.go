@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"slices"
 
+	"aiworkforce/backend/internal/absences"
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/connections"
@@ -100,7 +101,10 @@ type departmentWiring struct {
 	Orch      *application.Orchestrator
 	Notify    *notify.Service
 	Slack     *slackapp.Service
-	Conns     *connections.Service
+	// Absences (optional) is the substitute approver: its active windows add substitutes to ApprovalPolicy and its
+	// Eligible check is the policy's CanSubstitute.
+	Absences *absences.Service
+	Conns    *connections.Service
 	Drive     *drive.Service
 	Skills    *skills.Service
 	Log       *slog.Logger
@@ -112,7 +116,7 @@ type departmentWiring struct {
 // a request resumed by durable execution emits events, asks for approvals and writes memory right away.
 func wireDepartments(w departmentWiring) *offices.Service {
 	svc := wireOffices(w.PG, w.Store, w.AuthStore, w.Chart, w.Rec, noteCleaner(w.Memory), w.MultiOffice)
-	wireApprovers(w.Orch, w.Notify, w.Slack, svc, w.AuthStore, w.AuthOn, func(c context.Context, org, id string) (string, error) {
+	wireApprovers(w.Orch, w.Notify, w.Slack, svc, w.AuthStore, w.AuthOn, w.Absences, func(c context.Context, org, id string) (string, error) {
 		t, err := w.Store.GetTask(c, org, id)
 		if errors.Is(err, domain.ErrNotFound) {
 			return "", nil
@@ -205,7 +209,7 @@ func officeRecall(m *memory.Service, svc *offices.Service) {
 // its approvals. The e-mail notice also goes to those responsibles. Without authentication there are no people, so
 // nothing changes.
 func wireApprovers(orch *application.Orchestrator, notifySvc *notify.Service, slackSvc *slackapp.Service, svc *offices.Service, authStore auth.Store, authOn bool,
-	taskOffice func(ctx context.Context, org, taskID string) (string, error)) {
+	absSvc *absences.Service, taskOffice func(ctx context.Context, org, taskID string) (string, error)) {
 	if !authOn || svc == nil || authStore == nil {
 		return
 	}
@@ -217,6 +221,10 @@ func wireApprovers(orch *application.Orchestrator, notifySvc *notify.Service, sl
 		}
 		return out, err
 	}}
+	if absSvc != nil { // the substitute approver: while a responsible is away their substitute also decides and is notified
+		pol.Substitutes = absSvc.Substitutes
+		absSvc.Eligible = pol.CanSubstitute
+	}
 	orch.SetApproverPolicy(pol)
 	if slackSvc != nil {
 		// The two-way Slack app: a private office's approvals never reach the company channel (an office that cannot

@@ -113,3 +113,7 @@ export function emailDrafts<T extends { status: string }>(drafts: T[], recentDon
     done: drafts.filter((d) => (OUTBOX_DONE as readonly string[]).includes(d.status)).slice(0, recentDone),
   };
 }
+
+/** Substitute approver: the absent responsibles the reader decides this item for ("Ana, Luis"); "" when they decide for themselves. */
+export const behalfLine = (it: { on_behalf_of?: { id: string; name?: string }[] }): string =>
+  (it.on_behalf_of ?? []).map((o) => o.name || o.id).filter(Boolean).join(", ");
