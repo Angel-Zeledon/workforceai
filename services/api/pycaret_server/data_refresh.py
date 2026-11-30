@@ -522,6 +522,11 @@ def _refresh(
     # A plain upload (no link) has nothing to fetch: its stored file is version 1.
     if ds.kind in _UPLOAD_KINDS and not (ds.config or {}).get("refresh_url_secret"):
         return _register_stored_upload(db, ds, prior, version, user_id, trigger)
+    # A link source's file from when it was added is version 1, so the first fetch is
+    # compared with it (same data: nothing new) and that file is pruned like any other.
+    if ds.kind in _UPLOAD_KINDS and prior is None and upload_uri(ds.config):
+        first = _register_stored_upload(db, ds, None, version, user_id, "create")
+        prior, version = first.dataset, version + 1
 
     with tempfile.TemporaryDirectory(prefix="refresh-") as tmp:
         staging = Path(tmp)
