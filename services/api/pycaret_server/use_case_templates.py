@@ -485,7 +485,7 @@ TEMPLATES: tuple[UseCaseTemplate, ...] = (
         icon="calendar-days",
         minutes=3,
         metric="MASE",
-        expected=(0.5, 1.5),
+        expected=(1.0, 1.6),
         columns=_cols(
             ("fecha", "date", "date"),
             ("ventas", "target", "numeric"),
@@ -531,7 +531,7 @@ TEMPLATES: tuple[UseCaseTemplate, ...] = (
         icon="receipt",
         minutes=3,
         metric="AUC",
-        expected=(0.7, 0.85),
+        expected=(0.55, 0.72),
         columns=_cols(
             ("id_factura", "id", "text"),
             ("fecha_emision", "date", "date"),
@@ -678,7 +678,7 @@ TEMPLATES: tuple[UseCaseTemplate, ...] = (
         icon="star",
         minutes=2,
         metric="AUC",
-        expected=(0.8, 0.92),
+        expected=(0.6, 0.8),
         columns=_cols(
             ("id_encuesta", "id", "text"),
             ("fecha_respuesta", "date", "date"),

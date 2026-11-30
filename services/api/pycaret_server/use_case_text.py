@@ -958,6 +958,46 @@ TEXT: dict[str, dict[str, dict[str, Any]]] = {
 
 }
 
+# "What to do with the result" for the first eight cases, merged below.
+_RESULT_USE: dict[str, dict[str, str]] = {
+    "churn-prediction": {
+        "en": "Call the customers at the top of the list first, with a retention offer. Check the columns behind the highest scores to see what drives cancellations.",
+        "es": "Llama primero a los clientes de lo alto de la lista, con una oferta de retención. Revisa las columnas detrás de las puntuaciones más altas para ver qué impulsa las bajas.",
+    },
+    "sales-forecast": {
+        "en": "Use the forecast to set stock and staff for the coming months. Compare its error with the naive baseline before you rely on it.",
+        "es": "Usa la previsión para fijar stock y personal de los próximos meses. Compara su error con la referencia naive antes de fiarte de ella.",
+    },
+    "credit-default": {
+        "en": "Use the score to decide which applications need a closer review or a smaller loan, not as an automatic yes or no.",
+        "es": "Usa la puntuación para decidir qué solicitudes necesitan una revisión más detallada o un préstamo menor, no como un sí o no automático.",
+    },
+    "price-regression": {
+        "en": "Compare the estimate with similar listings. Large gaps point to an unusual property or a price that deserves a second look.",
+        "es": "Compara la estimación con anuncios similares. Las diferencias grandes indican un inmueble inusual o un precio que merece una segunda revisión.",
+    },
+    "lead-scoring": {
+        "en": "Call the top-scored leads first. Score the rest again when new information arrives, such as a web visit or a reply to an email.",
+        "es": "Llama primero a los leads con mejor puntuación. Vuelve a puntuar el resto cuando llegue nueva información, como una visita web o una respuesta a un correo.",
+    },
+    "customer-segmentation": {
+        "en": "Name each segment by its typical customer, check its size and value, and choose one message or offer for each segment.",
+        "es": "Pon a cada segmento el nombre de su cliente típico, mira su tamaño y su valor, y elige un mensaje u oferta para cada uno.",
+    },
+    "transaction-anomaly": {
+        "en": "Review the flagged transactions with the customer first: confirm or unblock them. Adjust how many to flag, based on how many you can review.",
+        "es": "Revisa primero con el cliente las transacciones marcadas: confírmalas o desbloquéalas. Ajusta cuántas marcar según cuántas puedas revisar.",
+    },
+    "product-demand": {
+        "en": "Use the weekly units forecast to plan purchases for each product, with extra stock around promotions and holidays.",
+        "es": "Usa la previsión semanal de unidades para planificar las compras de cada producto, con stock extra alrededor de promociones y festivos.",
+    },
+}
+for _case, _langs in _RESULT_USE.items():
+    for _lang, _text in _langs.items():
+        TEXT[_case][_lang]["result_use"] = _text
+
+
 
 def case_text(template_id: str, lang: str) -> dict[str, Any]:
     """Text of ``template_id`` in ``lang`` (English when the language is unknown)."""
