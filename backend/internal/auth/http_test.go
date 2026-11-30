@@ -481,7 +481,9 @@ func TestRefreshRotatesCookieAndDetectsReuse(t *testing.T) {
 	if next == "" || next == s.RefreshToken || strings.Contains(rec.Body.String(), "refresh_token") {
 		t.Fatalf("refresh must rotate the cookie and keep it out of the body (%q)", next)
 	}
-	// Replaying the rotated token revokes the family: the newest one dies too, and the cookie is cleared.
+	// Replaying the rotated token (after the grace window) revokes the family: the newest one dies too, and the
+	// cookie is cleared.
+	h.clock.Advance(time.Minute)
 	rec = h.doCookie("/auth/refresh", s.RefreshToken, csrf)
 	if rec.Code != 401 || !strings.Contains(rec.Header().Get("Set-Cookie"), "Max-Age=0") {
 		t.Fatalf("reuse: %d %v", rec.Code, rec.Header())

@@ -97,7 +97,9 @@ type Store interface {
 	// token (the caller only fills ID, TokenHash, ExpiresAt, CreatedAt,
 	// UserAgent and IP). Returns the consumed token. Errors: ErrInvalidToken (unknown), ErrTokenExpired, and
 	// ErrTokenReuse (token was already rotated/revoked; its family is revoked).
-	RotateRefreshToken(ctx context.Context, oldHash string, next RefreshToken, now time.Time) (RefreshToken, error)
+	// grace > 0: a token ROTATED (not logged out) at most grace ago is a benign race (two tabs, a reload in the middle of
+	// a refresh): next is stored as a sibling in the same family and nothing is revoked.
+	RotateRefreshToken(ctx context.Context, oldHash string, next RefreshToken, now time.Time, grace time.Duration) (RefreshToken, error)
 	// RevokeFamilyOf revokes every token in the family of the given token
 	// hash. Unknown tokens are ignored (idempotent logout).
 	RevokeFamilyOf(ctx context.Context, tokenHash string, now time.Time) error

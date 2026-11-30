@@ -21,6 +21,9 @@ type Config struct {
 
 	AccessTTL  time.Duration // default 15m
 	RefreshTTL time.Duration // default 30d
+	// RefreshReuseGrace: a refresh token presented again at most this long after it was rotated is a benign race
+	// (two tabs, a reload in the middle of a refresh), not a theft. Default 20s; negative disables it.
+	RefreshReuseGrace time.Duration
 
 	MaxFailedAttempts int           // default 5
 	LockDuration      time.Duration // default 15m
@@ -105,6 +108,9 @@ func NewService(cfg Config) (*Service, error) {
 	}
 	if cfg.RefreshTTL <= 0 {
 		cfg.RefreshTTL = 30 * 24 * time.Hour
+	}
+	if cfg.RefreshReuseGrace == 0 {
+		cfg.RefreshReuseGrace = 20 * time.Second
 	}
 	if cfg.MaxFailedAttempts <= 0 {
 		cfg.MaxFailedAttempts = 5
@@ -383,7 +389,7 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string, meta ClientM
 	old, err := s.store.RotateRefreshToken(ctx, hashToken(refreshToken), RefreshToken{
 		ID: uuid.NewString(), TokenHash: hash, ExpiresAt: now.Add(s.cfg.RefreshTTL), CreatedAt: now,
 		UserAgent: meta.UserAgent, IP: meta.IP,
-	}, now)
+	}, now, max(s.cfg.RefreshReuseGrace, 0))
 	if err != nil {
 		return nil, err
 	}

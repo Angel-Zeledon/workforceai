@@ -296,7 +296,7 @@ func (s *PGStore) SaveRefreshToken(ctx context.Context, t RefreshToken) error {
 	return err
 }
 
-func (s *PGStore) RotateRefreshToken(ctx context.Context, oldHash string, next RefreshToken, now time.Time) (RefreshToken, error) {
+func (s *PGStore) RotateRefreshToken(ctx context.Context, oldHash string, next RefreshToken, now time.Time, grace time.Duration) (RefreshToken, error) {
 	var old RefreshToken
 	var retErr error
 	err := s.inTx(ctx, func(tx pgx.Tx) error {
@@ -309,6 +309,14 @@ func (s *PGStore) RotateRefreshToken(ctx context.Context, oldHash string, next R
 			return ErrInvalidToken
 		}
 		if err != nil {
+			return err
+		}
+		if revoked != nil && grace > 0 && replaced != nil && now.Sub(*revoked) <= grace && old.ExpiresAt.After(now) {
+			// A benign race (two tabs, a reload mid-refresh): a sibling in the same family, nothing revoked.
+			_, err = tx.Exec(ctx, `INSERT INTO refresh_tokens
+				(id, user_id, org_id, family_id, token_hash, expires_at, created_at, user_agent, ip)
+				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+				next.ID, old.UserID, old.OrgID, old.FamilyID, next.TokenHash, next.ExpiresAt, next.CreatedAt, next.UserAgent, next.IP)
 			return err
 		}
 		if revoked != nil {

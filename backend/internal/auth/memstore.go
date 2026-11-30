@@ -265,7 +265,7 @@ func (s *MemoryStore) revokeFamily(family string, now time.Time) {
 	}
 }
 
-func (s *MemoryStore) RotateRefreshToken(_ context.Context, oldHash string, next RefreshToken, now time.Time) (RefreshToken, error) {
+func (s *MemoryStore) RotateRefreshToken(_ context.Context, oldHash string, next RefreshToken, now time.Time, grace time.Duration) (RefreshToken, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	old, ok := s.tokens[oldHash]
@@ -273,6 +273,12 @@ func (s *MemoryStore) RotateRefreshToken(_ context.Context, oldHash string, next
 		return RefreshToken{}, ErrInvalidToken
 	}
 	if !old.RevokedAt.IsZero() {
+		if grace > 0 && old.ReplacedBy != "" && now.Sub(old.RevokedAt) <= grace && old.ExpiresAt.After(now) {
+			c := next
+			c.UserID, c.OrgID, c.FamilyID = old.UserID, old.OrgID, old.FamilyID
+			s.tokens[next.TokenHash] = &c
+			return *old, nil
+		}
 		s.revokeFamily(old.FamilyID, now)
 		return RefreshToken{}, ErrTokenReuse
 	}

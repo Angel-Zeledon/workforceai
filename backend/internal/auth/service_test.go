@@ -201,7 +201,8 @@ func TestRefreshReuseRevokesFamily(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Attacker replays the already-rotated token.
+	// Attacker replays the already-rotated token (after the grace window for benign races).
+	e.clock.Advance(time.Minute)
 	if _, err := e.svc.Refresh(bg, s.RefreshToken, ClientMeta{}); !errors.Is(err, ErrTokenReuse) {
 		t.Fatalf("replay must be detected, got %v", err)
 	}
@@ -232,26 +233,31 @@ func TestRefreshExpiredAndUnknown(t *testing.T) {
 	}
 }
 
-func TestRefreshConcurrentOnlyOneWins(t *testing.T) {
+// Concurrent refreshes of one token (several tabs, a reload mid-refresh) fall inside the reuse grace: each gets its
+// own new token and none of them ends the session (they used to revoke the whole family and log the person out).
+func TestRefreshConcurrentRaceKeepsTheSession(t *testing.T) {
 	e := newEnv(t)
 	s := e.register(t, "a@example.com", "A")
 	var wg sync.WaitGroup
 	var mu sync.Mutex
-	ok := 0
+	seen := map[string]bool{}
 	for i := 0; i < 10; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := e.svc.Refresh(bg, s.RefreshToken, ClientMeta{}); err == nil {
-				mu.Lock()
-				ok++
-				mu.Unlock()
+			n, err := e.svc.Refresh(bg, s.RefreshToken, ClientMeta{})
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				t.Errorf("a concurrent refresh failed: %v", err)
+				return
 			}
+			seen[n.RefreshToken] = true
 		}()
 	}
 	wg.Wait()
-	if ok != 1 {
-		t.Fatalf("%d concurrent refreshes succeeded, want exactly 1", ok)
+	if len(seen) != 10 {
+		t.Fatalf("%d distinct new tokens, want 10", len(seen))
 	}
 }
 
@@ -559,5 +565,40 @@ func TestListMembersRequiresAuth(t *testing.T) {
 	e := newEnv(t)
 	if _, err := e.svc.ListMembers(bg, Principal{}); !errors.Is(err, ErrUnauthenticated) {
 		t.Fatalf("got %v", err)
+	}
+}
+
+
+// Two tabs (or a reload in the middle of a refresh) present the same refresh token seconds apart: that is not a theft.
+// Both get a session and the family stays alive; a replay after the grace window still kills it. A logged-out token
+// never gets the grace.
+func TestRefreshRaceWithinGraceKeepsTheSession(t *testing.T) {
+	e := newEnv(t)
+	s := e.register(t, "a@example.com", "A")
+	n1, err := e.svc.Refresh(bg, s.RefreshToken, ClientMeta{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.clock.Advance(4 * time.Second)
+	n2, err := e.svc.Refresh(bg, s.RefreshToken, ClientMeta{})
+	if err != nil {
+		t.Fatalf("a second refresh 4s later must be a benign race, got %v", err)
+	}
+	for _, tok := range []string{n1.RefreshToken, n2.RefreshToken} {
+		if _, err := e.svc.Refresh(bg, tok, ClientMeta{}); err != nil {
+			t.Fatalf("the family must stay alive after a benign race: %v", err)
+		}
+	}
+	e.clock.Advance(time.Minute)
+	if _, err := e.svc.Refresh(bg, s.RefreshToken, ClientMeta{}); !errors.Is(err, ErrTokenReuse) {
+		t.Fatalf("a replay after the grace window is a theft, got %v", err)
+	}
+	// Logout: the token is revoked without a successor, so even an instant replay fails.
+	s2, _ := e.svc.Login(bg, LoginInput{Email: "a@example.com", Password: goodPW}, ClientMeta{})
+	if err := e.svc.Logout(bg, s2.RefreshToken); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Refresh(bg, s2.RefreshToken, ClientMeta{}); err == nil {
+		t.Fatal("a logged-out token must never refresh")
 	}
 }

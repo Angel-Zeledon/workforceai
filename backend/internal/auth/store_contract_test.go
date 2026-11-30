@@ -145,29 +145,52 @@ func storeContract(t *testing.T, st Store) {
 	if err := st.SaveRefreshToken(bg, t0); err != nil {
 		t.Fatal(err)
 	}
+	// Grace: a rotated token presented again within the window gets a sibling; nothing is revoked.
+	famG := uuid.NewString()
+	g0 := tok(ua.ID, oa.ID, famG, time.Hour)
+	if err := st.SaveRefreshToken(bg, g0); err != nil {
+		t.Fatal(err)
+	}
+	ga := RefreshToken{ID: uuid.NewString(), TokenHash: randomHex(16), ExpiresAt: now.Add(time.Hour), CreatedAt: now}
+	if _, err := st.RotateRefreshToken(bg, g0.TokenHash, ga, now, 20*time.Second); err != nil {
+		t.Fatalf("grace rotate: %v", err)
+	}
+	gb := RefreshToken{ID: uuid.NewString(), TokenHash: randomHex(16), ExpiresAt: now.Add(time.Hour), CreatedAt: now}
+	if got, err := st.RotateRefreshToken(bg, g0.TokenHash, gb, now.Add(5*time.Second), 20*time.Second); err != nil || got.FamilyID != famG {
+		t.Fatalf("a replay within grace must get a sibling: %+v %v", got, err)
+	}
+	for _, x := range []RefreshToken{ga, gb} { // both siblings alive
+		if _, err := st.RotateRefreshToken(bg, x.TokenHash, RefreshToken{ID: uuid.NewString(), TokenHash: randomHex(16), ExpiresAt: now.Add(time.Hour), CreatedAt: now}, now.Add(6*time.Second), 20*time.Second); err != nil {
+			t.Fatalf("sibling must stay alive: %v", err)
+		}
+	}
+	if _, err := st.RotateRefreshToken(bg, g0.TokenHash, RefreshToken{ID: uuid.NewString(), TokenHash: randomHex(16), ExpiresAt: now.Add(time.Hour)}, now.Add(time.Minute), 20*time.Second); !errors.Is(err, ErrTokenReuse) {
+		t.Fatalf("a replay after grace is reuse: %v", err)
+	}
+
 	next1 := RefreshToken{ID: uuid.NewString(), TokenHash: randomHex(16), ExpiresAt: now.Add(time.Hour), CreatedAt: now}
-	old, err := st.RotateRefreshToken(bg, t0.TokenHash, next1, now)
+	old, err := st.RotateRefreshToken(bg, t0.TokenHash, next1, now, 0)
 	if err != nil || old.UserID != ua.ID || old.OrgID != oa.ID || old.FamilyID != fam {
 		t.Fatalf("rotate: %+v %v", old, err)
 	}
 	next2 := RefreshToken{ID: uuid.NewString(), TokenHash: randomHex(16), ExpiresAt: now.Add(time.Hour), CreatedAt: now}
-	got1, err := st.RotateRefreshToken(bg, next1.TokenHash, next2, now) // proves next1 inherited identity
+	got1, err := st.RotateRefreshToken(bg, next1.TokenHash, next2, now, 0) // proves next1 inherited identity
 	if err != nil || got1.FamilyID != fam || got1.UserID != ua.ID || got1.OrgID != oa.ID {
 		t.Fatalf("rotate #2: %+v %v", got1, err)
 	}
 	// Replay of t0 -> reuse; whole family (including next2) dies.
-	if _, err := st.RotateRefreshToken(bg, t0.TokenHash, RefreshToken{ID: uuid.NewString(), TokenHash: randomHex(16), ExpiresAt: now.Add(time.Hour)}, now); !errors.Is(err, ErrTokenReuse) {
+	if _, err := st.RotateRefreshToken(bg, t0.TokenHash, RefreshToken{ID: uuid.NewString(), TokenHash: randomHex(16), ExpiresAt: now.Add(time.Hour)}, now, 0); !errors.Is(err, ErrTokenReuse) {
 		t.Fatalf("replay: %v", err)
 	}
-	if _, err := st.RotateRefreshToken(bg, next2.TokenHash, RefreshToken{ID: uuid.NewString(), TokenHash: randomHex(16), ExpiresAt: now.Add(time.Hour)}, now); !errors.Is(err, ErrTokenReuse) {
+	if _, err := st.RotateRefreshToken(bg, next2.TokenHash, RefreshToken{ID: uuid.NewString(), TokenHash: randomHex(16), ExpiresAt: now.Add(time.Hour)}, now, 0); !errors.Is(err, ErrTokenReuse) {
 		t.Fatalf("family should be revoked: %v", err)
 	}
-	if _, err := st.RotateRefreshToken(bg, "unknown", RefreshToken{ID: uuid.NewString(), TokenHash: randomHex(16)}, now); !errors.Is(err, ErrInvalidToken) {
+	if _, err := st.RotateRefreshToken(bg, "unknown", RefreshToken{ID: uuid.NewString(), TokenHash: randomHex(16)}, now, 0); !errors.Is(err, ErrInvalidToken) {
 		t.Fatalf("unknown: %v", err)
 	}
 	exp := tok(ua.ID, oa.ID, uuid.NewString(), time.Minute)
 	st.SaveRefreshToken(bg, exp)
-	if _, err := st.RotateRefreshToken(bg, exp.TokenHash, RefreshToken{ID: uuid.NewString(), TokenHash: randomHex(16), ExpiresAt: now.Add(time.Hour)}, now.Add(time.Hour)); !errors.Is(err, ErrTokenExpired) {
+	if _, err := st.RotateRefreshToken(bg, exp.TokenHash, RefreshToken{ID: uuid.NewString(), TokenHash: randomHex(16), ExpiresAt: now.Add(time.Hour)}, now.Add(time.Hour), 0); !errors.Is(err, ErrTokenExpired) {
 		t.Fatalf("expired: %v", err)
 	}
 
@@ -177,7 +200,7 @@ func storeContract(t *testing.T, st Store) {
 		st.SaveRefreshToken(bg, x)
 	}
 	revoked := func(x RefreshToken) bool {
-		_, err := st.RotateRefreshToken(bg, x.TokenHash, RefreshToken{ID: uuid.NewString(), TokenHash: randomHex(16), ExpiresAt: now.Add(time.Hour)}, now)
+		_, err := st.RotateRefreshToken(bg, x.TokenHash, RefreshToken{ID: uuid.NewString(), TokenHash: randomHex(16), ExpiresAt: now.Add(time.Hour)}, now, 0)
 		return errors.Is(err, ErrTokenReuse)
 	}
 	if err := st.RevokeOrgUserTokens(bg, o1.ID, ua.ID, now); err != nil {
