@@ -7,6 +7,7 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/config"
 	"aiworkforce/backend/internal/controls"
+	"aiworkforce/backend/internal/employeetest"
 	"aiworkforce/backend/internal/infrastructure/postgres"
 	"aiworkforce/backend/internal/quality"
 	"aiworkforce/backend/internal/trust"
@@ -17,7 +18,7 @@ import (
 // the application store and its audit trail and the state is kept in memory. The store must be able to write
 // agents.autonomy (application.ConfigStore); otherwise the ladder is off.
 func wireTrust(cfg config.Config, log *slog.Logger, pg *postgres.Store, store application.Store, rec *application.Recorder,
-	ctl *controls.Service, qualitySvc *quality.Service) *trust.Service {
+	ctl *controls.Service, qualitySvc *quality.Service, tests *employeetest.Service) *trust.Service {
 	cs, ok := store.(application.ConfigStore)
 	if !ok {
 		return nil
@@ -38,6 +39,9 @@ func wireTrust(cfg config.Config, log *slog.Logger, pg *postgres.Store, store ap
 			}
 			return &trust.Quality{Score: *rep.Agents[0].Score, Trend: rep.Agents[0].Trend}, nil
 		}
+	}
+	if tests != nil {
+		tcfg.Test = tests.Latest // the owner's latest finished employee test: evidence, never a switch
 	}
 	if ctl != nil {
 		// Raising autonomy waits while the kill switch is on, the organization or the agent is read-only, or the
