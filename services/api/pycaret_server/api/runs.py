@@ -125,7 +125,17 @@ def _serialise_run(r: Run, db: Session | None = None) -> RunResponse:
         pipeline_spec_id=r.pipeline_spec_id,
         pipeline_spec_version=r.pipeline_spec_version,
         ranked_by=run_ranked_by(r),
+        source=r.source,
+        tracking_name=_tracking_name(db, r),
     )
+
+
+def _tracking_name(db: Session | None, r: Run) -> str | None:
+    if db is None or r.source != "code":
+        return None
+    from pycaret_server.db import TrackingRun
+
+    return db.scalar(select(TrackingRun.name).where(TrackingRun.run_id == r.id))
 
 
 def _serialise_event(e: Event) -> EventResponse:
@@ -369,9 +379,20 @@ def list_project_runs(
         if cur is None or _rank_key(t) < _rank_key(cur):
             best[t.run_id] = t
 
+    code_ids = [r.id for r in rows if r.source == "code"]
+    code_info: dict[str, Any] = {}
+    if code_ids:
+        from pycaret_server.db import TrackingRun
+
+        code_info = {
+            tr.run_id: tr
+            for tr in db.scalars(select(TrackingRun).where(TrackingRun.run_id.in_(code_ids)))
+        }
+
     items: list[ProjectRunItem] = []
     for r in rows:
         t = best.get(r.id)
+        tracked = code_info.get(r.id)
         metric: str | None = None
         value: float | None = None
         if t is not None:
@@ -391,8 +412,10 @@ def list_project_runs(
                 pipeline_name=spec_names.get(r.pipeline_spec_id) if r.pipeline_spec_id else None,
                 best_model_id=t.model_id if t else None,
                 best_model_name=(t.name or t.model_id) if t else None,
-                primary_metric=metric,
-                primary_metric_value=value,
+                primary_metric=tracked.last_metric_key if tracked else metric,
+                primary_metric_value=tracked.last_metric_value if tracked else value,
+                source=r.source,
+                tracking_name=tracked.name if tracked else None,
                 started_at=r.started_at,
                 finished_at=r.finished_at,
                 duration_ms=r.duration_ms,

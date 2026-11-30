@@ -36,6 +36,8 @@ from pycaret_server.db import (
     RegisteredModel,
     RegisteredModelVersion,
     Run,
+    TrackingFile,
+    TrackingRun,
     Trial,
 )
 from pycaret_server.storage.plot_cache import (
@@ -111,6 +113,14 @@ def collect_workspace_objects(db: Session, workspace_ids: Iterable[str]) -> list
             .join(Experiment, Experiment.id == Run.experiment_id)
             .join(Project, Project.id == Experiment.project_id)
             .where(Project.workspace_id.in_(ids))
+        ).all()
+    )
+    # Files logged from the user's own code (tracking API).
+    uris.update(
+        db.scalars(
+            select(TrackingFile.uri)
+            .join(TrackingRun, TrackingRun.run_id == TrackingFile.run_id)
+            .where(TrackingRun.workspace_id.in_(ids))
         ).all()
     )
     # Derived plot caches (row-level anomaly scores) go with their trials.

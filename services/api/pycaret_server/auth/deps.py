@@ -222,6 +222,34 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 CurrentUserAllowUnverified = Annotated[User, Depends(get_current_user_allow_unverified)]
 
 
+def get_current_user_bearer_key(
+    request: Request,
+    creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    db: Annotated[Session, Depends(get_db)],
+    api_key: Annotated[str | None, Security(_api_key_header)] = None,
+    x_pycaret_key: Annotated[str | None, Security(_legacy_api_key_header)] = None,
+) -> User:
+    """Like :func:`get_current_user`, but also takes an API key as ``Authorization: Bearer pck_...``.
+
+    Only for the routes of the MLflow-protocol layer: those clients can only
+    send their token as a bearer token. A bearer that is not a ``pck_`` key is
+    handled exactly as everywhere else (a session JWT).
+    """
+    if creds is not None and creds.credentials.startswith("pck_"):
+        user, key = _resolve_api_key(db, creds.credentials)
+        demo.enforce_request_policy(request, user)
+        _require_verified(user)
+        apply_api_key_policy(request, user, key)
+        request.state.audit_user = user
+        return user
+    user = get_current_user_allow_unverified(request, creds, db, api_key, x_pycaret_key)
+    _require_verified(user)
+    return user
+
+
+BearerKeyUser = Annotated[User, Depends(get_current_user_bearer_key)]
+
+
 def get_optional_user(
     request: Request,
     creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],

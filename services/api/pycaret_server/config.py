@@ -596,6 +596,27 @@ class Settings(BaseSettings):
     # not counted). Responses carry X-RateLimit-* headers. 0 disables.
     rate_limit_api_key: int = Field(600, ge=0)
     rate_limit_api_key_window_seconds: int = Field(60, ge=1)
+    # --- Tracking: runs logged from the user's own code (api/tracking.py) ---
+    tracking_max_params_per_run: int = Field(500, ge=1)
+    tracking_max_tags_per_run: int = Field(100, ge=1)
+    tracking_max_key_length: int = Field(250, ge=8, le=250)
+    tracking_max_param_value_length: int = Field(6000, ge=1)
+    tracking_max_tag_value_length: int = Field(5000, ge=1)
+    tracking_max_metric_keys_per_run: int = Field(500, ge=1)
+    tracking_max_metric_points_per_run: int = Field(100_000, ge=1)
+    # One log-batch request: metrics / params / tags.
+    tracking_max_batch_metrics: int = Field(1000, ge=1)
+    tracking_max_batch_params: int = Field(100, ge=1)
+    tracking_max_batch_tags: int = Field(100, ge=1)
+    tracking_max_file_bytes: int = Field(100 * _MB, ge=1024)
+    tracking_max_files_per_run: int = Field(500, ge=1)
+    tracking_max_file_bytes_per_run: int = Field(500 * _MB, ge=1024)
+    tracking_max_model_bytes: int = Field(100 * _MB, ge=1024)
+    # Tracking writes per user per window, and new runs per user per hour. 0 disables.
+    rate_limit_tracking_writes: int = Field(1200, ge=0)
+    rate_limit_tracking_writes_window_seconds: int = Field(60, ge=1)
+    rate_limit_tracking_runs: int = Field(600, ge=0)
+    rate_limit_tracking_runs_window_seconds: int = Field(3600, ge=1)
     # How long a completed ``Idempotency-Key`` is remembered (seconds), and how
     # long the in-flight marker lives: a crashed request blocks retries for at
     # most that long (long steps refresh it).

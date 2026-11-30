@@ -39,7 +39,7 @@ from pycaret_server.db import User
 from pycaret_server.errors import ApiError
 
 #: The scope vocabulary accepted when minting a key.
-API_KEY_SCOPES = frozenset({"read", "write", "predict", "admin", "llm"})
+API_KEY_SCOPES = frozenset({"read", "write", "predict", "admin", "llm", "track"})
 
 #: Pseudo-scope of routes that refuse API keys altogether.
 SESSION_ONLY = "session"
@@ -47,13 +47,17 @@ SESSION_ONLY = "session"
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 _EXPANDS = {
     "read": {"read"},
-    "write": {"read", "write", "predict"},
+    "write": {"read", "write", "predict", "track"},
     "predict": {"predict"},
     "admin": {"admin"},
+    # Logging runs from the user's own code (tracking API); nothing else.
+    "track": {"track"},
     # Paid LLM calls through /llm/v1 only; ``write`` does not imply it.
     "llm": {"llm"},
 }
 _ADMIN_PREFIX = "/api/v1/admin/"
+#: Route families a ``track`` key may use: native tracking and the MLflow-protocol layer.
+_TRACKING_PREFIXES = ("/api/v1/tracking/", "/api/2.0/mlflow/")
 
 #: ``(method, route path) -> accepted scopes`` exceptions to the method rule.
 #: A route listing several scopes accepts a key holding any one of them.
@@ -151,6 +155,11 @@ def required_scopes(method: str, path: str, route: Any = None) -> frozenset[str]
         return override
     if path.startswith(_ADMIN_PREFIX) or (route is not None and _depends_on_require_admin(route)):
         return frozenset({"admin"})
+    if path.startswith(_TRACKING_PREFIXES):
+        # Writes: ``track`` (``write`` implies it). Reads: ``read`` or ``track``.
+        return (
+            frozenset({"read", "track"}) if method in _SAFE_METHODS else frozenset({"track"})
+        )
     return frozenset({"read"}) if method in _SAFE_METHODS else frozenset({"write"})
 
 
