@@ -31,6 +31,7 @@ const WorkspaceDetail = lazy(() => import('@/pages/WorkspaceDetail').then((m) =>
 const ProjectDetail = lazy(() => import('@/pages/ProjectDetail').then((m) => ({ default: m.ProjectDetail })));
 const NewExperiment = lazy(() => import('@/pages/NewExperiment').then((m) => ({ default: m.NewExperiment })));
 const ExperimentDetail = lazy(() => import('@/pages/ExperimentDetail').then((m) => ({ default: m.ExperimentDetail })));
+const TrackingCompare = lazy(() => import('@/pages/TrackingCompare').then((m) => ({ default: m.TrackingCompare })));
 const ProjectRuns = lazy(() => import('@/pages/ProjectRuns').then((m) => ({ default: m.ProjectRuns })));
 const RunDetail = lazy(() => import('@/pages/RunDetail').then((m) => ({ default: m.RunDetail })));
 const TrialDetail = lazy(() => import('@/pages/TrialDetail').then((m) => ({ default: m.TrialDetail })));
@@ -133,6 +134,10 @@ function AppRoutes() {
         <Route
           path="/workspaces/:wsId/projects/:projectId/runs"
           element={<ProjectRuns />}
+        />
+        <Route
+          path="/workspaces/:wsId/projects/:projectId/tracking/compare"
+          element={<TrackingCompare />}
         />
         {/* Settings hub; sub-pages by slug (see SettingsHub). */}
         <Route path="/workspaces/:wsId/settings" element={<SettingsRoute />} />

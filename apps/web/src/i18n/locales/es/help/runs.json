@@ -182,5 +182,33 @@
   "charts": {
     "title": "Gráficos entre modelos",
     "body": "El mismo gráfico dibujado para cada modelo entrenado, del mejor al peor, para ver en qué se diferencian y no solo cuál puntuó más. Si un modelo no puede dibujarlo, lo explica."
+  },
+  "trackingMetric": {
+    "title": "Métrica",
+    "body": "Un número que tu código registra mientras entrena, como la pérdida o la exactitud. Regístralo muchas veces con un paso para ver cómo cambia."
+  },
+  "trackingStep": {
+    "title": "Paso",
+    "body": "La posición de un valor en el eje x de un gráfico: la época o iteración que informa tu código. Los pasos no tienen que ser consecutivos."
+  },
+  "trackingParams": {
+    "title": "Parámetros",
+    "body": "Los ajustes de una ejecución, como la tasa de aprendizaje o el número de árboles. Se registran una vez y no pueden cambiar después, para comparar ejecuciones con justicia."
+  },
+  "trackingParamsDiff": {
+    "title": "Parámetros que difieren",
+    "body": "Comparar muestra primero lo que cambió entre ejecuciones, que suele explicar un resultado distinto."
+  },
+  "trackingFinalMetrics": {
+    "title": "Métricas finales",
+    "body": "El último valor registrado de cada métrica (el del paso más alto)."
+  },
+  "trackingColumns": {
+    "title": "Columnas de entrada",
+    "body": "Los nombres de las variables que espera un modelo, en el orden con que se entrenó. Se necesitan cuando el archivo ONNX recibe una sola entrada con forma de tabla."
+  },
+  "trackingKey": {
+    "title": "Clave con el permiso track",
+    "body": "Una clave que solo puede registrar ejecuciones. Créala en Cuenta > Claves de API y mantenla en secreto; funciona como tu contraseña para registrar."
   }
 }

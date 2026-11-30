@@ -217,7 +217,8 @@
       "write": "write (crear y modificar; incluye read y predict)",
       "predict": "predict (llamar a modelos desplegados)",
       "llm": "llm (llamar endpoints LLM; gasta tu presupuesto)",
-      "admin": "admin (administración de la plataforma, solo superusuarios)"
+      "admin": "admin (administración de la plataforma, solo superusuarios)",
+      "track": "track (registrar ejecuciones desde tu código; nada más)"
     },
     "scopesRequired": "Elige al menos un permiso.",
     "neverExpires": "Nunca",
@@ -226,7 +227,8 @@
       "write": "escritura",
       "predict": "predicción",
       "llm": "llm",
-      "admin": "administración"
+      "admin": "administración",
+      "track": "track"
     },
     "revokeTitle": "Revocar clave de API",
     "revoking": "Revocando…"
