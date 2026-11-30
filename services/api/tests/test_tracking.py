@@ -698,3 +698,23 @@ def test_deleting_a_project_removes_tracking_data(w: World) -> None:
     assert r.status_code == 204, r.text
     with sess_mod.session_factory() as db:
         assert db.scalar(select(func.count()).select_from(TrackingRun)) == 0
+
+
+def test_nginx_routes_tracking_and_the_protocol_prefix_to_the_api() -> None:
+    import re
+    from pathlib import Path
+
+    conf = (Path(__file__).resolve().parents[3] / "infra" / "docker" / "nginx.ui.conf").read_text(
+        encoding="utf8"
+    )
+    blocks = {
+        m.group(1).strip(): m.group(2)
+        for m in re.finditer(r"location\s+([^{]+)\{(.*?)\n  \}", conf, re.S)
+    }
+    # /api/2.0/mlflow/... is served by the generic /api/ proxy (no SPA fallback in the way).
+    assert "proxy_pass http://pycaret_api;" in blocks["/api/"]
+    assert "/api/2.0/".startswith("/api/")
+    # File uploads may exceed the 8 MB default body size.
+    files = blocks["~ ^/api/v1/tracking/runs/[^/]+/files/"]
+    assert "client_max_body_size 110m;" in files and "proxy_pass http://pycaret_api;" in files
+    assert re.search(r"^\s*client_max_body_size 8m;", conf, re.M)
