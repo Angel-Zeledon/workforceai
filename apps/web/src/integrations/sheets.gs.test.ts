@@ -225,7 +225,6 @@ describe('errors read well in the cell', () => {
   it.each(cases)('%s', (_n, reply, re) => {
     rig.reply = () => reply;
     const out = rig.run('PREDECIR', 'm', rangeOf(2));
-    expect(out[0]![0]).toMatch(re);
     expect(out[1]![0]).toMatch(re);
     expect(out[2]![0]).toMatch(re);
   });

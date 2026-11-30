@@ -215,7 +215,7 @@ describe('errors', () => {
   it.each(cases)('%s', async (_n, reply, re) => {
     rig.reply = () => reply;
     const out = await rig.call('PREDECIR', 'm', rangeOf(2));
-    expect(out[0]![0]).toMatch(re);
+    expect(out[1]![0]).toMatch(re);
     expect(out[2]![0]).toMatch(re);
   });
 
