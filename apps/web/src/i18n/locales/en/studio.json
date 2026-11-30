@@ -242,6 +242,16 @@
     "templateMeta_one": "{{task}} · {{count}} step",
     "templateMeta_other": "{{task}} · {{count}} steps"
   },
+  "workspaceList": {
+    "title": "Pipelines",
+    "subtitle": "Every pipeline across all projects of this workspace. Open a project to create or train one.",
+    "project": "Project",
+    "allProjects": "All projects",
+    "emptyTitle": "No pipelines yet",
+    "emptyBody": "Open a project and create your first pipeline there.",
+    "emptyCta": "Go to Projects",
+    "loadError": "Could not load the pipelines of {{name}}."
+  },
   "list": {
     "title": "Pipelines",
     "subtitle": "Visual preprocessing and model recipes. Every save creates a new version; nothing is overwritten.",

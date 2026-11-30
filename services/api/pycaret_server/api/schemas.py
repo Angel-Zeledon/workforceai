@@ -755,6 +755,8 @@ class ProjectRunItem(BaseModel):
 
     id: str
     experiment_id: str
+    project_id: str | None = None
+    project_name: str | None = None
     experiment_name: str | None = None
     status: str
     pipeline_spec_id: str | None = None

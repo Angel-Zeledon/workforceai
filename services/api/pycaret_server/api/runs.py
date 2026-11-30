@@ -38,10 +38,12 @@ from sqlalchemy.orm import Session
 from pycaret_server import body_fields, idempotency
 from pycaret_server.api.project_access import (
     ProjectRole,
+    effective_roles,
     require_experiment_role,
     require_project_role,
     require_run_role,
 )
+from pycaret_server.api.workspaces import _require_access
 from pycaret_server.api.schemas import (
     EventResponse,
     ProjectRunItem,
@@ -65,6 +67,7 @@ from pycaret_server.db import (
     Run,
     Trial,
     User,
+    Workspace,
     get_db,
 )
 from pycaret_server.errors import ApiError, from_exception
@@ -304,7 +307,60 @@ def list_project_runs(
     so ``total`` and the pages reflect the filter.
     """
     require_project_role(db, user, project_id, "viewer")
-    cond = [Experiment.project_id == project_id]
+    return _runs_page(
+        db,
+        [project_id],
+        limit=limit,
+        offset=offset,
+        run_status=run_status,
+        experiment_id=experiment_id,
+        q=q,
+    )
+
+
+@router.get("/workspaces/{workspace_id}/runs", response_model=ProjectRunListResponse)
+def list_workspace_runs(
+    workspace_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    run_status: Annotated[str | None, Query(alias="status")] = None,
+    project_id: str | None = None,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+) -> ProjectRunListResponse:
+    """Runs across every project of a workspace the caller can read, newest first.
+
+    Same filters as the project list plus ``project_id``; projects the caller
+    cannot read never appear (a ``project_id`` they cannot read gives an empty
+    page, like an unknown one).
+    """
+    if db.get(Workspace, workspace_id) is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
+    _require_access(user, db, workspace_id)
+    projects = db.scalars(select(Project).where(Project.workspace_id == workspace_id)).all()
+    roles = effective_roles(db, user, workspace_id, projects)
+    readable = [p.id for p in projects if roles[p.id] is not None]
+    if project_id is not None:
+        readable = [pid for pid in readable if pid == project_id]
+    return _runs_page(
+        db, readable, limit=limit, offset=offset, run_status=run_status, experiment_id=None, q=q
+    )
+
+
+def _runs_page(
+    db: Session,
+    project_ids: list[str],
+    *,
+    limit: int,
+    offset: int,
+    run_status: str | None,
+    experiment_id: str | None,
+    q: str | None,
+) -> ProjectRunListResponse:
+    if not project_ids:
+        return ProjectRunListResponse(items=[], total=0, limit=limit, offset=offset)
+    cond = [Experiment.project_id.in_(project_ids)]
     if run_status:
         cond.append(Run.status == run_status)
     if experiment_id:
@@ -340,6 +396,18 @@ def list_project_runs(
             select(Experiment.id, Experiment.name).where(
                 Experiment.id.in_({r.experiment_id for r in rows})
             )
+        ).all()
+    )
+    exp_projects = dict(
+        db.execute(
+            select(Experiment.id, Experiment.project_id).where(
+                Experiment.id.in_({r.experiment_id for r in rows})
+            )
+        ).all()
+    )
+    proj_names = dict(
+        db.execute(
+            select(Project.id, Project.name).where(Project.id.in_(set(exp_projects.values())))
         ).all()
     )
     exp_tasks = dict(
@@ -385,6 +453,8 @@ def list_project_runs(
             ProjectRunItem(
                 id=r.id,
                 experiment_id=r.experiment_id,
+                project_id=exp_projects.get(r.experiment_id),
+                project_name=proj_names.get(exp_projects.get(r.experiment_id, "")),
                 experiment_name=exp_names.get(r.experiment_id),
                 status=r.status,
                 pipeline_spec_id=r.pipeline_spec_id,

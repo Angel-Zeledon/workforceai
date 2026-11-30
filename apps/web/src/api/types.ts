@@ -2043,6 +2043,9 @@ export interface PlanLimitDetail {
 export interface ProjectRunItem {
   id: string;
   experiment_id: string;
+  /** Set by the workspace-wide list so rows can show their project. */
+  project_id?: string | null;
+  project_name?: string | null;
   experiment_name: string | null;
   status: RunStatus;
   pipeline_spec_id: string | null;
