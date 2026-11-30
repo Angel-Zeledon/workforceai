@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { KEY_CHART_COUNT, ModelKeyCharts, keyChartKinds } from './ModelKeyCharts';
+import { KEY_CHART_COUNT, keyChartKinds } from './chartKinds';
+import { ModelKeyCharts } from './ModelKeyCharts';
 
 vi.mock('./TrialChart', () => ({
   TrialChart: ({ kind }: { kind: string }) => <div data-testid="chart">{kind}</div>,

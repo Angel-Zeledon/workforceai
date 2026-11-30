@@ -3,20 +3,9 @@
  * right away (no picker, no tab to find), with a way to every other chart.
  */
 import { useTranslation } from 'react-i18next';
-import { chartKindsFor } from './chartKinds';
+import { keyChartKinds } from './chartKinds';
 import { TrialChart } from './TrialChart';
 import { useKindTitle } from './useKindTitle';
-
-/** How many charts the model page draws before "see all". */
-export const KEY_CHART_COUNT = 4;
-
-/** The kinds drawn up front: the task's grid kinds this model can make, in grid order. */
-export function keyChartKinds(task: string | null | undefined, available: readonly string[]): string[] {
-  const offered = chartKindsFor(task);
-  const can = new Set(available);
-  const kinds = available.length ? offered.filter((k) => can.has(k)) : offered;
-  return kinds.slice(0, KEY_CHART_COUNT);
-}
 
 export function ModelKeyCharts({
   runId,
