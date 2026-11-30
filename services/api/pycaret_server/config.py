@@ -126,7 +126,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_log_bytes_per_day": 50 * _MB,
         "max_images": 5_000,
         "max_image_zip_bytes": 200 * _MB,
-        "max_embed_seconds": 10 * 60,
+        "max_embed_seconds": 15 * 60,
     },
     "pro": {
         "max_dataset_bytes": 250 * _MB,

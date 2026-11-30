@@ -75,7 +75,7 @@ matplotlib; no lockfile change. Both imports are lazy.
 
 Settings (env, `PYCARET_IMAGES_*`), with plan overrides on `PlanLimits`
 (`max_images`, `max_image_zip_bytes`, `max_embed_seconds`; free 5,000 images / 200 MB /
-10 min, pro 20,000 / 500 MB / 40 min, team 50,000 / 1 GB / 2 h; self-hosted uses the
+15 min, pro 20,000 / 500 MB / 40 min, team 50,000 / 1 GB / 2 h; self-hosted uses the
 env defaults 20,000 / 200 MB / 1 h):
 
 | Cap | Default |
