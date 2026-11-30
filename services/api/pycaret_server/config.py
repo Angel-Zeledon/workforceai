@@ -225,6 +225,17 @@ class Settings(BaseSettings):
     # asks for one per model); at most N renders run at once, the rest queue.
     rate_limit_trial_plots: int = Field(300, ge=0)
     rate_limit_trial_plots_window_seconds: int = Field(600, ge=1)
+    # What-if explorer (per user): live predictions / sensitivity lines, and the
+    # heavier "what would have to change" search; demo accounts get less. The
+    # search stops at ``whatif_search_seconds`` or ``whatif_search_max_evals``
+    # scored rows and says so in its answer.
+    rate_limit_whatif: int = Field(240, ge=0)
+    rate_limit_whatif_demo: int = Field(60, ge=0)
+    rate_limit_whatif_search: int = Field(20, ge=0)
+    rate_limit_whatif_search_demo: int = Field(6, ge=0)
+    rate_limit_whatif_window_seconds: int = Field(60, ge=1)
+    whatif_search_seconds: float = Field(6.0, gt=0)
+    whatif_search_max_evals: int = Field(20_000, ge=100)
     plot_render_concurrency: int = Field(3, ge=1)
     plot_render_wait_seconds: float = Field(2.0, gt=0)
     plot_render_per_user: int = Field(2, ge=1)

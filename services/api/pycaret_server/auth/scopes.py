@@ -74,6 +74,15 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("POST", "/llm/v1/chat/completions"): frozenset({"llm"}),
     ("POST", "/llm/v1/embeddings"): frozenset({"llm"}),
     ("GET", "/llm/v1/models"): frozenset({"llm"}),
+    # What-if explorer: computations on a model, nothing stored.
+    ("POST", "/api/v1/runs/{run_id}/trials/{trial_id}/whatif/predict"): frozenset({"read", "predict"}),
+    ("POST", "/api/v1/runs/{run_id}/trials/{trial_id}/whatif/sensitivity"): frozenset({"read", "predict"}),
+    ("POST", "/api/v1/runs/{run_id}/trials/{trial_id}/whatif/changes"): frozenset({"read", "predict"}),
+    ("GET", "/api/v1/runs/{run_id}/trials/{trial_id}/whatif"): frozenset({"read", "predict"}),
+    ("POST", "/api/v1/deployments/{deployment_id}/whatif/predict"): frozenset({"read", "predict"}),
+    ("POST", "/api/v1/deployments/{deployment_id}/whatif/sensitivity"): frozenset({"read", "predict"}),
+    ("POST", "/api/v1/deployments/{deployment_id}/whatif/changes"): frozenset({"read", "predict"}),
+    ("GET", "/api/v1/deployments/{deployment_id}/whatif"): frozenset({"read", "predict"}),
     # POST routes that change nothing.
     ("POST", "/api/v1/runs/{run_id}/wait"): frozenset({"read"}),
     ("POST", "/api/v1/pipeline-specs/{spec_id}/validate"): frozenset({"read"}),
