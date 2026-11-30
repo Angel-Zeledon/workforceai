@@ -92,7 +92,8 @@
     "needTestFirst": "Test the connection first.",
     "needTarget": "Pick a table or write a query first.",
     "nameTaken": "A data source called \"{{name}}\" already exists. Type a different name.",
-    "nameTooLong": "This name is too long. Use at most {{max}} characters."
+    "nameTooLong": "This name is too long. Use at most {{max}} characters.",
+    "tabImages": "Images"
   },
   "sources": {
     "title": "Data sources",

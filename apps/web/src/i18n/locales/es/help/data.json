@@ -90,5 +90,31 @@
   "lineage": {
     "title": "Linaje",
     "body": "Un mapa de dónde viene cada cosa: qué fuente de datos alimentó qué experimento y qué modelo salió de él. Úsalo para ver qué se vería afectado antes de cambiar o borrar algo."
+  },
+  "imageClasses": {
+    "title": "Clase",
+    "body": "El grupo al que pertenece una foto, como \"zapatos rojos\" o \"zapatos azules\". El clasificador aprende a distinguir clases, así que cada clase necesita varias fotos.",
+    "example": "Ejemplo: una carpeta por clase dentro del ZIP."
+  },
+  "imageCsv": {
+    "title": "Clases en un CSV",
+    "body": "Una lista que dice a qué clase pertenece cada foto. Úsala cuando tus fotos no estén separadas en una carpeta por clase. Dos columnas: el nombre del archivo y la clase."
+  },
+  "imageEmbedding": {
+    "title": "Preparar imágenes",
+    "body": "Un modelo ya entrenado mira cada foto y anota lo que ve como una lista de números. El clasificador se entrena con esos números, no con los píxeles, por eso es rápido y funciona en un servidor normal.",
+    "example": "Se hace una vez por foto; las fotos ya preparadas antes no se repiten."
+  },
+  "imageImbalance": {
+    "title": "Clases desbalanceadas",
+    "body": "Una clase tiene muchas más fotos que otra. El clasificador puede aprender a responder siempre la clase grande y aun así parecer acertado. Añade fotos a las clases pequeñas o quita algunas de la grande."
+  },
+  "imageDuplicates": {
+    "title": "Fotos duplicadas",
+    "body": "La misma foto aparece más de una vez. Las copias pueden quedar en las fotos de entrenamiento y en las de prueba, y los resultados parecen mejores de lo que son. Solo se conserva una copia."
+  },
+  "imageAlgorithms": {
+    "title": "Por qué solo algunos algoritmos",
+    "body": "Las fotos se convierten primero en números y solo se prueban los métodos que funcionan bien con ese tipo de números: son rápidos y no necesitan hardware especial. El catálogo completo es para tablas de datos."
   }
 }

@@ -274,6 +274,7 @@ export function DeploymentDetail() {
             <div hidden={depTab !== 'test'} className="space-y-5">
               <UseEndpointCard deploymentId={d.id} slug={d.endpoint_slug} urlOnly />
               <PredictTester
+                deploymentId={d.id}
                 endpointSlug={d.endpoint_slug}
                 pipelineId={d.pipeline_id}
                 active={d.status === 'active'}

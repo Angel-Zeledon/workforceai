@@ -19,7 +19,7 @@ import {
 } from './runResults.helpers';
 
 /** `?tab=` values of the run page (old sibling URLs redirect here). */
-export type RunTabId = 'leaderboard' | 'compare' | 'charts' | 'log' | 'comments' | 'forecast';
+export type RunTabId = 'leaderboard' | 'compare' | 'charts' | 'log' | 'comments' | 'forecast' | 'images';
 
 /** Queued or running: the run row and its trials keep polling. */
 export function isRunPending(status: string | undefined): boolean {

@@ -90,5 +90,31 @@
   "lineage": {
     "title": "Lineage",
     "body": "A map of where things came from: which data source fed which experiment, and which model came out of it. Use it to see what would be affected before you change or delete something."
+  },
+  "imageClasses": {
+    "title": "Class",
+    "body": "The group a photo belongs to, like \"red shoes\" or \"blue shoes\". The classifier learns to tell classes apart, so each class needs several photos.",
+    "example": "Example: one folder per class inside the ZIP."
+  },
+  "imageCsv": {
+    "title": "Classes in a CSV",
+    "body": "A list that says which class each photo belongs to. Use it when your photos are not sorted into one folder per class. Two columns: the file name and the class."
+  },
+  "imageEmbedding": {
+    "title": "Preparing images",
+    "body": "A ready-made model looks at each photo and writes down what it sees as a list of numbers. The classifier is trained on those numbers, not on the pixels, which is why it is quick and works on a normal server.",
+    "example": "It is done once per photo; photos already prepared before are not repeated."
+  },
+  "imageImbalance": {
+    "title": "Unbalanced classes",
+    "body": "One class has many more photos than another. The classifier can learn to answer the big class every time and still look accurate. Add photos to the small classes, or remove some from the big one."
+  },
+  "imageDuplicates": {
+    "title": "Duplicate photos",
+    "body": "The same photo appears more than once. Copies can end up in both the training and the test photos, which makes the results look better than they are. Only one copy is kept."
+  },
+  "imageAlgorithms": {
+    "title": "Why only some algorithms",
+    "body": "Photos are turned into numbers first, and only methods that work well on that kind of numbers are tried: they are fast and need no special hardware. The full catalogue is for tables of data."
   }
 }

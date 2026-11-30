@@ -978,7 +978,12 @@ export interface DeploymentEndpoint {
   docs_url: string;
   columns: { name: string; dtype: string }[];
   target: string | null;
-  example_request: { rows: Record<string, unknown>[] };
+  example_request: { rows: Record<string, unknown>[] } | { images: { name: string; base64: string }[] };
+  /** `image`: a photo classifier (send files to `url`); absent or `rows` for tables. */
+  input_kind?: 'rows' | 'image';
+  /** Photo classifiers: the labels it can answer with. */
+  classes?: string[];
+  image_limits?: { max_images: number; max_image_mb: number; formats?: string[] };
 }
 
 // ──────────────────────────────────────────────────────────── batch predictions
