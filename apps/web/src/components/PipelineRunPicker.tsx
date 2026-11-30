@@ -26,7 +26,7 @@ export function PipelineRunPicker({
       </label>
       <Select
         id={id}
-        className="w-full sm:w-[350px]"
+        className="w-full sm:w-[440px]"
         value={runId}
         onChange={onRun}
         options={[

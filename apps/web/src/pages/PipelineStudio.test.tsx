@@ -510,15 +510,16 @@ describe('<PipelineStudio>', () => {
     await standardiseAge(user);
     await waitFor(() => expect(unsavedState()).toBeInTheDocument());
 
-    const saveBtn = screen.getByRole('button', { name: 'Save version' });
-    expect(saveBtn).not.toBeDisabled();
-    await user.click(saveBtn);
+    // Nothing is sent by typing: the edits are only kept as a draft until a version is made on purpose.
+    expect(updateSpecMock).not.toHaveBeenCalled();
+    await saveVersion(user, 'scaled age');
 
     await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
     const [id, body] = updateSpecMock.mock.calls[0];
     expect(id).toBe('spec-1');
     expect(body.steps).toHaveLength(1);
     expect(body.steps[0].type).toBe('standard_scaler');
+    expect(body.label).toBe('scaled age');
 
     await waitFor(() =>
       expect(navigateMock).toHaveBeenCalledWith(

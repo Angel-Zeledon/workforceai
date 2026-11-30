@@ -40,6 +40,7 @@ describe('usePipelineDraft save state', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     localStorage.clear();
     put.mockReset();
+    put.mockResolvedValue({});
   });
   afterEach(() => vi.useRealTimers());
 

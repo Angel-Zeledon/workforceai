@@ -761,6 +761,7 @@
     "hide": "Hide"
   },
   "modelsStage": {
+    "loading": "Loading the algorithms…",
     "title": "Which models to try",
     "lead": "Choose one or several. They are compared when you run the pipeline."
   },

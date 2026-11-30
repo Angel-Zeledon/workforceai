@@ -761,6 +761,7 @@
     "hide": "Ocultar"
   },
   "modelsStage": {
+    "loading": "Cargando los algoritmos…",
     "title": "Qué modelos probar",
     "lead": "Elige uno o varios. Se comparan al ejecutar el pipeline."
   },

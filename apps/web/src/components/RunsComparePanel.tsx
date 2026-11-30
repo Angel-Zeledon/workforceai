@@ -56,12 +56,15 @@ export function RunsComparePanel({
           options={others.map((r) => ({ value: r.id, label: label(r) }))}
         />
       </div>
-      <Sides
-        a={otherShown.id}
-        b={runId}
-        nameA={label(otherShown)}
-        nameB={label(runs.find((r) => r.id === runId))}
-      />
+      {(() => {
+        // Older on the left, newer on the right: the change reads as "what the new one did".
+        const mine = runs.find((r) => r.id === runId);
+        const olderFirst = (runNumber(runs, otherShown.id) ?? 0) < (runNumber(runs, runId) ?? 0);
+        const [first, second] = olderFirst ? [otherShown, mine] : [mine, otherShown];
+        return (
+          <Sides a={first!.id} b={second!.id} nameA={label(first)} nameB={label(second)} />
+        );
+      })()}
     </div>
   );
 }

@@ -1087,7 +1087,7 @@ export function PipelineStudio() {
                 label: versionOption(t('list.version', { version: v.version }), v.label),
                 hint: v.id === spec.data.id ? t('versions.openNow') : undefined,
                 onSelect: () => {
-                  if (v.id !== spec.data.id) nav(`${editorPath(v.id)}${search}`);
+                  if (v.id !== spec.data.id) nav(editorPath(v.id));
                 },
               })),
             { type: 'separator' as const },
@@ -1270,9 +1270,15 @@ export function PipelineStudio() {
           versions={(versions.data ?? []).map((v) => ({ id: v.id, version: v.version }))}
           runVersion={sortedRuns.find((r) => r.id === shownRunId)?.pipeline_spec_version ?? null}
           showRun={stage === 'train' || stage === 'results' || stage === 'deploy'}
-          onOpen={(id) => nav(`${editorPath(id)}${search}`)}
+          onOpen={(id) => {
+            // Same part of the pipeline, but not an open transformation the other version may not have.
+            const p = new URLSearchParams(search);
+            p.delete('op');
+            const q = p.toString();
+            nav(`${editorPath(id)}${q ? `?${q}` : ''}`);
+          }}
         />
-        {coachKind && (
+        {coachKind && !restored && (
           <StageCoach
             kind={coachKind}
             steps={steps.length}
@@ -1547,12 +1553,17 @@ export function PipelineStudio() {
               <p className="mb-3 mt-0.5 text-[13px] text-ink-600 dark:text-ink-300">
                 {t('modelsStage.lead')}
               </p>
-              {task && (
+              {task && !models.data && (
+                <p role="status" data-testid="models-loading" className="text-[13px] text-ink-500 dark:text-ink-400">
+                  {t('modelsStage.loading')}
+                </p>
+              )}
+              {task && models.data && (
                 <AlgorithmsStep
                   // A new version re-reads the stored selection.
                   key={`${loadedForSpecId ?? ''}:${formKey}`}
                   task={task}
-                  models={models.data ?? []}
+                  models={models.data}
                   modelSelection={modelSelection}
                   onChange={setModelSelection}
                   disabled={busy}
@@ -1748,11 +1759,12 @@ export function PipelineStudio() {
       <SaveVersionDialog
         open={saveAsOpen}
         pending={save.isPending}
-        error={save.error ? errorMessage(save.error) : null}
+        error={null}
         nextVersion={Math.max(spec.data.version, ...(versions.data ?? []).map((v) => v.version)) + 1}
         onClose={() => setSaveAsOpen(false)}
         onSave={(label) =>
-          save.mutate({ label }, { onSuccess: () => setSaveAsOpen(false) })
+          // The result (or the conflict with its way out) is shown once, in the header.
+          save.mutate({ label }, { onSettled: () => setSaveAsOpen(false) })
         }
       />
       <PipelineVersionDiff

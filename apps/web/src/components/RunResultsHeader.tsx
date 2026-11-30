@@ -22,14 +22,6 @@ import { useDownloads } from '@/state/downloads';
 import { RegisterBestDialog } from '@/components/RunExtras';
 import { forecastSummary, isRunPending, type RunResultsData } from '@/pages/useRunResults';
 
-const STATUS_PILL: Record<string, string> = {
-  queued: 'pill-neutral',
-  running: 'pill-accent',
-  succeeded: 'pill-success',
-  failed: 'pill-danger',
-  cancelled: 'pill-warn',
-};
-
 export function RunResultsHeader({
   data,
   logOpen,
@@ -138,20 +130,19 @@ export function RunResultsHeader({
   ];
   return (
     <div data-testid="run-results-header" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-      <span className={`${STATUS_PILL[r.status] ?? 'pill-neutral'}`}>{t(`runStatus.${r.status}`)}</span>
-      <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-[13px] text-ink-600 dark:text-ink-300">
+      <p className="min-w-0 basis-full text-[13px] text-ink-600 dark:text-ink-300 sm:flex-1 sm:basis-0">
         {parts.map((p, i) => (
-          <span key={i} className="inline-flex items-center gap-x-2">
+          <span key={i}>
             {i > 0 && (
-              <span aria-hidden className="text-ink-300 dark:text-ink-600">
+              <span aria-hidden className="px-1.5 text-ink-300 dark:text-ink-600">
                 ·
               </span>
             )}
-            <span>{p}</span>
+            {p}
           </span>
         ))}
       </p>
-      <span className="flex items-center gap-2">
+      <span className="ml-auto flex items-center gap-2">
         {download.length > 0 && (
           <OverflowMenu items={download} label={t('actions.download', { ns: 'common' })} icon={Download} />
         )}
