@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { api, toChatMessage } from "./api";
 import type { QuestionItem } from "./questionsLogic";
 import { registerRoleTemplates } from "./meta";
+import { singleFlight } from "./singleFlight";
 import { getLocale } from "./i18n-core";
 import { useArtifacts } from "./artifacts";
 import { isCostFrame, useCost } from "./cost";
@@ -122,6 +123,33 @@ function mergeChat(a: ChatMessage[], b: ChatMessage[]): ChatMessage[] {
 
 let convTimer: ReturnType<typeof setTimeout> | null = null;
 
+async function runLoadAll(set: (f: (s: State) => Partial<State>) => void, get: () => State): Promise<void> {
+  async function safe<T>(p: Promise<T>, d: T): Promise<T> {
+    try { return await p; } catch { return d; }
+  }
+  // The look of template-based roles (best effort) must be known before their agents render: it loads alongside the
+  // lists (not before them) and the state is only set once all of it is in.
+  const [agents, tasks, requests, conversations, approvals, reports, activity, metrics] = await Promise.all([
+    safe(api.agents(), [] as Agent[]), safe(api.tasks(), [] as Task[]), safe(api.requests(), [] as Request[]),
+    safe(api.conversations(), [] as Conversation[]), safe(api.approvals(), [] as Approval[]),
+    safe(api.reports(), [] as Report[]), safe(api.activity(), [] as ActivityItem[]), safe(api.metrics(), null as Metrics | null),
+    safe(api.roleTemplates(getLocale()).then(registerRoleTemplates), undefined),
+  ]).then((r) => r.slice(0, 8) as [Agent[], Task[], Request[], Conversation[], Approval[], Report[], ActivityItem[], Metrics | null]);
+  set((s) => ({
+    loaded: true,
+    agents: agents.length ? byId(agents) : s.agents,
+    agentOrder: agents.length ? agents.map((a) => a.id) : s.agentOrder,
+    tasks: { ...s.tasks, ...byId(tasks) },
+    requests: { ...s.requests, ...byId(requests) },
+    conversations: { ...s.conversations, ...byId(conversations) },
+    approvals: { ...s.approvals, ...byId(approvals) },
+    reports: { ...s.reports, ...byId(reports) },
+    activity: activity.length ? [...activity].sort((a, b) => +new Date(b.ts) - +new Date(a.ts)) : s.activity,
+    metrics: metrics ?? s.metrics,
+  }));
+  void get().loadQuestions();
+}
+
 export const useStore = create<State>((set, get) => ({
   connected: false, loaded: false, mode: "office", selectedAgentId: null,
   agents: {}, agentOrder: [], tasks: {}, requests: {}, plans: {}, conversations: {}, messages: {}, chat: {}, routes: {}, lastTurnId: null, typing: {}, drafts: {},
@@ -136,31 +164,8 @@ export const useStore = create<State>((set, get) => ({
   select: (selectedAgentId) => set({ selectedAgentId }),
   setConnected: (connected) => set({ connected }),
 
-  loadAll: async () => {
-    async function safe<T>(p: Promise<T>, d: T): Promise<T> {
-      try { return await p; } catch { return d; }
-    }
-    // Look of template-based roles (best effort) must be known before their agents render.
-    await safe(api.roleTemplates(getLocale()).then(registerRoleTemplates), undefined);
-    const [agents, tasks, requests, conversations, approvals, reports, activity, metrics] = await Promise.all([
-      safe(api.agents(), [] as Agent[]), safe(api.tasks(), [] as Task[]), safe(api.requests(), [] as Request[]),
-      safe(api.conversations(), [] as Conversation[]), safe(api.approvals(), [] as Approval[]),
-      safe(api.reports(), [] as Report[]), safe(api.activity(), [] as ActivityItem[]), safe(api.metrics(), null as Metrics | null),
-    ]);
-    set((s) => ({
-      loaded: true,
-      agents: agents.length ? byId(agents) : s.agents,
-      agentOrder: agents.length ? agents.map((a) => a.id) : s.agentOrder,
-      tasks: { ...s.tasks, ...byId(tasks) },
-      requests: { ...s.requests, ...byId(requests) },
-      conversations: { ...s.conversations, ...byId(conversations) },
-      approvals: { ...s.approvals, ...byId(approvals) },
-      reports: { ...s.reports, ...byId(reports) },
-      activity: activity.length ? [...activity].sort((a, b) => +new Date(b.ts) - +new Date(a.ts)) : s.activity,
-      metrics: metrics ?? s.metrics,
-    }));
-    void get().loadQuestions();
-  },
+  // Single-flight: the boot asks twice (right away, and when the socket opens); a load already on the way answers both.
+  loadAll: singleFlight(() => runLoadAll(set, get)),
   loadQuestions: async () => {
     try { const qs = await api.questions("open"); set((s) => ({ questions: { ...Object.fromEntries(Object.entries(s.questions).filter(([, q]) => q.status !== "open")), ...byId(qs) } })); } catch { /* the backend may not offer questions */ }
   },

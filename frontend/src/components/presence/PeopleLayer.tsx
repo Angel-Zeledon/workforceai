@@ -11,11 +11,11 @@ import { usePresence } from "./store";
 import { sendPresence } from "./tap";
 import { PersonTag } from "./PersonTag";
 import {
-  SPAWN, clampToFloor, colorFor, createMoveThrottle, keyDirection, shouldPing, smoothToward, stepToward, type PStatus, type Pt,
+  SPAWN, STATUS_COLOR, clampToFloor, colorFor, createMoveThrottle, keyDirection, shouldPing, smoothToward, stepToward, type PStatus, type Pt,
 } from "./logic";
 
 const SPEED = 3.2; // meters per second
-export const STATUS_COLOR: Record<PStatus, string> = { available: "#2f9e6b", focus: "#c0392b", meeting: "#b7791f", away: "#8b95a5" };
+export { STATUS_COLOR };
 
 export { zoneAt };
 

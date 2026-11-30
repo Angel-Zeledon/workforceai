@@ -116,20 +116,29 @@ export function bootstrapAuth(): Promise<SessionStatus> {
   return booting;
 }
 
+/** Remembers on this device that the backend asks for a login, so the next start can restore the session without waiting for /auth/config. */
+const LOGIN_HINT = "wf.auth.login";
+export function loginHint(): boolean { try { return localStorage.getItem(LOGIN_HINT) === "1"; } catch { return false; } }
+function setLoginHint(on: boolean) { try { if (on) localStorage.setItem(LOGIN_HINT, "1"); else localStorage.removeItem(LOGIN_HINT); } catch { /* private mode */ } }
+
 async function decideMode(): Promise<SessionStatus> {
   if (MOCK) { useSession.setState({ status: "disabled" }); return "disabled"; }
   let enabled = false;
+  // A device that signed in before asks for the session in parallel with the mode (one round trip less before the app
+  // shows); its answer is used below instead of asking again.
+  const early = loginHint() ? refresh() : null;
   try {
     const res = await fetch(`${API_URL}/auth/config`, { cache: "no-store" });
     // An older backend without the endpoint is an open demo.
     const cfg = res.ok ? await res.json() : null;
     enabled = cfg?.enabled === true;
+    if (cfg) setLoginHint(enabled);
     if (cfg?.helpers_enabled === true) void import("./helpers").then((m) => m.useHelpers.getState().setEnabled(true));
     if (enabled) useSession.setState({ flags: { verification: cfg?.verification === true, trial: cfg?.trial === true, passwordReset: cfg?.password_reset === true } });
   } catch { enabled = false; }
   if (!enabled) { useSession.setState({ status: "disabled" }); return "disabled"; }
   dropLegacyStore();
-  if (await refresh()) {
+  if (await (early ?? refresh())) {
     try { await loadMe(); return "authenticated"; } catch { /* fall through */ }
   }
   clear();
