@@ -624,7 +624,7 @@ def test_dispatch_to_an_agent_creates_jobs_only_that_agent_can_claim(world: Worl
     _hello(world, a["token"])
     ds, _ = _upload_csv(world, world.ws)
     r = world.client.post(f"{API}/experiments/{world.experiment}/runs", json=_run_body(ds, a["id"]), headers=world.h("admin"))
-    assert r.status_code == 201, r.text
+    assert r.status_code == 202, r.text
     run = r.json()
     assert run["snapshot"]["compute"] == {"type": "agent", "agent_id": a["id"], "agent_name": "box"}
     from pycaret_server.db import Job, Trial
@@ -841,5 +841,5 @@ def test_agent_dispatch_does_not_spend_the_hosted_gpu_plan(world: World, monkeyp
         json=_run_body(ds, a["id"], plan_params={"use_gpu": True}),
         headers=world.h("admin"),
     )
-    assert r.status_code == 201, r.text
+    assert r.status_code == 202, r.text
     assert seen["use_gpu"] is False

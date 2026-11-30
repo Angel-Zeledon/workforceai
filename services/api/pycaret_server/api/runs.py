@@ -558,6 +558,8 @@ def _trial_response_dict(trial: Trial, rank_override: int | None = None) -> dict
         **_trial_failure_fields(trial),
         "fitted_pipeline_id": trial.fitted_pipeline_id,
         "has_artifact": bool(trial.stored_path),
+        # ``server`` or ``agent``: where it was trained. An agent's model is never loaded here.
+        "origin": getattr(trial, "origin", None) or "server",
         "size_bytes": trial.size_bytes,
         "kind": trial.kind or "compare",
         "parent_trial_ids": trial.parent_trial_ids or [],

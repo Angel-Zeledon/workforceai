@@ -18,24 +18,14 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { CodeBox } from '@/components/ui/CodeBox';
 import { WithHelp } from '@/components/ui/HelpTip';
-import { formatDate, formatInteger } from '@/i18n/format';
+import { formatDate } from '@/i18n/format';
+import { hardwareLine, type T } from '@/components/computeAgents.helpers';
 
 const DOT: Record<string, string> = {
   online: 'bg-success-500',
   offline: 'bg-ink-400',
   revoked: 'bg-danger-500',
 };
-
-type T = (key: string, options?: Record<string, unknown>) => string;
-
-/** "8 CPU · 32 GB RAM · RTX 4090" from what the agent reported. */
-export function hardwareLine(a: ComputeAgent, t: T): string {
-  const parts: string[] = [];
-  if (a.cpu_count) parts.push(t('compute.cpu', { count: a.cpu_count }));
-  if (a.ram_gb) parts.push(t('compute.ram', { value: formatInteger(Math.round(a.ram_gb)) }));
-  parts.push(a.has_gpu ? a.gpus.map((g) => g.name || t('compute.gpu')).join(', ') : t('compute.noGpu'));
-  return parts.join(' · ');
-}
 
 export function AgentStatus({ status }: { status: ComputeAgent['status'] }) {
   const { t } = useTranslation('settings');

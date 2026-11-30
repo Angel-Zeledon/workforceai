@@ -47,7 +47,7 @@ def _run(w: World, agent: dict, ds: str, **body) -> dict:
         json={"data_source_id": ds, "target": "y", "compute_agent_id": agent["id"], **body},
         headers=w.h("admin"),
     )
-    assert r.status_code == 201, r.text
+    assert r.status_code == 202, r.text
     return r.json()
 
 

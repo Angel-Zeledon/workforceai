@@ -12,9 +12,8 @@ import { computeAgentsApi } from '@/api/endpoints';
 import type { ComputeAgent } from '@/api/types';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { settingsPath } from '@/nav/settingsSections';
-import { AgentStatus, hardwareLine } from '@/pages/ComputeAgents';
-
-export const SERVER_TARGET = '';
+import { AgentStatus } from '@/pages/ComputeAgents';
+import { SERVER_TARGET, hardwareLine, usableAgents } from './computeAgents.helpers';
 
 export interface ComputeTargetPickerProps {
   wsId: string;
@@ -22,11 +21,6 @@ export interface ComputeTargetPickerProps {
   value: string;
   onChange: (agentId: string) => void;
   disabled?: boolean;
-}
-
-/** Agents that can take work now. */
-export function usableAgents(agents: readonly ComputeAgent[]): ComputeAgent[] {
-  return agents.filter((a) => a.status === 'online');
 }
 
 export function ComputeTargetPicker({ wsId, value, onChange, disabled }: ComputeTargetPickerProps) {
