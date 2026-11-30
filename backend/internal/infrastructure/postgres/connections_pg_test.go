@@ -367,3 +367,38 @@ func TestConnectionsStoreOffice(t *testing.T) {
 		t.Fatalf("update: %q", again.OfficeID)
 	}
 }
+
+// Recipient history on Postgres: only approved holds that were held or sent, in the window, newest first, capped,
+// never another tenant's.
+func TestRecentApprovedHoldsOnPostgres(t *testing.T) {
+	env := testStore(t)
+	ctx := context.Background()
+	seedOrg(t, env.Store, "org-a")
+	seedOrg(t, env.Store, "org-b")
+	cs := &ConnStore{S: env.Store, ExtraOrgs: []string{"org-a", "org-b"}}
+	now := time.Now().UTC()
+	mk := func(org, id, approval, status string, at time.Time) connections.Hold {
+		return connections.Hold{ID: id, OrgID: org, ConnectionID: "cn", AgentID: "sales", Tool: "email", Action: "send", Capability: "mail.send",
+			ApprovalID: approval, Payload: map[string]any{"to": "x@y.com"}, Recipients: []string{"X@y.com"}, Status: status,
+			HoldUntil: at, CreatedAt: at}
+	}
+	for _, h := range []connections.Hold{
+		mk("org-a", "a1", "ap1", "sent", now.Add(-time.Hour)),
+		mk("org-a", "a2", "ap2", "held", now.Add(-2*time.Hour)),
+		mk("org-a", "a3", "ap3", "cancelled", now.Add(-3*time.Hour)),
+		mk("org-a", "a4", "", "sent", now.Add(-4*time.Hour)),
+		mk("org-a", "a5", "ap5", "sent", now.Add(-200*24*time.Hour)),
+		mk("org-b", "b1", "bp1", "sent", now.Add(-time.Hour)),
+	} {
+		if err := cs.PutHold(ctx, h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := cs.ListRecentApprovedHolds(ctx, "org-a", now.Add(-180*24*time.Hour), 500)
+	if err != nil || len(got) != 2 || got[0].ID != "a1" || got[1].ID != "a2" {
+		t.Fatalf("recent approved holds: %v %+v", err, got)
+	}
+	if got, _ := cs.ListRecentApprovedHolds(ctx, "org-a", now.Add(-180*24*time.Hour), 1); len(got) != 1 {
+		t.Fatalf("limit not applied: %d", len(got))
+	}
+}
