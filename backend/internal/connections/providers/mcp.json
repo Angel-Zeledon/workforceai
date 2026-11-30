@@ -1,0 +1,35 @@
+{
+  "id": "mcp",
+  "version": 1,
+  "label_key": "provider.mcp.name",
+  "phase": "available",
+  "auth": [{ "method": "api_key", "secret_regex": "^[A-Za-z0-9._~+/=:-]{8,512}$" }],
+  "capabilities": {
+    "mcp.read": {
+      "class": "read",
+      "scopes": [],
+      "tools": ["mcp.list_tools", "mcp.read"],
+      "risk": "low",
+      "side_effects": false,
+      "default": true,
+      "label_key": "conn.cap.mcp.read",
+      "scope_overreach": "only the tools the admin marked as read-only can be called; every result is untrusted data; give the server a read-only key where it offers one"
+    },
+    "mcp.act": {
+      "class": "write",
+      "scopes": [],
+      "tools": ["mcp.act"],
+      "risk": "high",
+      "side_effects": true,
+      "reversibility": "none",
+      "default": false,
+      "always_approval": true,
+      "label_key": "conn.cap.mcp.act",
+      "scope_overreach": "any discovered tool that is not marked read-only; EVERY call is held for a person who sees the exact tool and arguments"
+    }
+  },
+  "never_offered": [],
+  "resource_filters": [],
+  "default_limits": { "per_minute": 20, "per_hour": 300, "per_day": 1500, "write_per_day": 50, "max_items_per_call": 10, "max_bytes_per_day": 10000000 },
+  "untrusted_sources": ["tool.result", "tool.description", "tool.schema"]
+}

@@ -60,6 +60,18 @@ export interface ApiSource {
   description?: string;
   /** <= 30; empty = agents may GET any path under base_url. */
   endpoints?: ApiEndpoint[];
+  /** mcp only: the tools discovered on the server, each marked read-only (or not) by the admin. */
+  tools?: McpToolDef[];
+  /** mcp only: the server takes no key (nothing is stored). */
+  no_key?: boolean;
+}
+/** A tool of an MCP server. `description` is the server's own text: shown to the admin only. */
+export interface McpToolDef {
+  name: string;
+  description?: string;
+  params?: string[];
+  /** The admin's decision: only read-only tools run without approval (mcp.read); every other call (mcp.act) waits for a person. */
+  read_only?: boolean;
 }
 
 export interface CredentialMeta {

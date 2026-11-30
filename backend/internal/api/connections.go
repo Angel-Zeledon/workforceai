@@ -100,6 +100,9 @@ func (s *server) mountConnections(r chi.Router) {
 	r.With(read).Get("/connection-providers", s.listProviders)
 	r.With(read).Get("/connections", s.listConnections)
 	r.With(read).Post("/connections", s.createConnection) // connections:manage, or the responsible of the office given
+	// MCP servers: the connect wizard lists a server's tools before the connection exists (same rights as creating one)
+	r.With(read).Post("/connections/mcp/discover", s.mcpDiscover)
+	r.With(read, manage).Post("/connections/{id}/mcp/tools", s.mcpTools)
 	r.With(read, one(auth.PermConnectionsRead)).Get("/connections/{id}", s.getConnection)
 	r.With(read, manage).Patch("/connections/{id}", s.patchConnection)
 	r.With(read, manage).Post("/connections/{id}/oauth/start", s.oauthStart)
@@ -801,4 +804,55 @@ func (s *server) databaseQuery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, res)
+}
+
+// mcpDiscover lists the tools of an MCP server the admin is about to connect. The key travels in the body, is used
+// for this one call by the transport and is never stored, logged or echoed.
+func (s *server) mcpDiscover(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Source   connections.Source `json:"source"`
+		Key      string             `json:"key"`
+		OfficeID string             `json:"office_id"`
+	}
+	if err := s.decode(w, r, &body); err != nil {
+		s.connErr(w, err)
+		return
+	}
+	sc, err := s.connScope(r)
+	if err != nil {
+		s.connErr(w, err)
+		return
+	}
+	if !s.officeOK(w, r, sc, connections.NormOffice(body.OfficeID)) {
+		return
+	}
+	var key *vault.Secret
+	if body.Key != "" {
+		sec := vault.SecretFromString(body.Key)
+		defer sec.Zero()
+		key = &sec
+	}
+	body.Key = ""
+	tools, err := s.Conns.MCPDiscover(r.Context(), s.org(r), s.actor(r), body.Source, key)
+	if err != nil {
+		s.dbErr(w, err)
+		return
+	}
+	if tools == nil {
+		tools = []connections.MCPTool{}
+	}
+	writeJSON(w, 200, map[string]any{"tools": tools})
+}
+
+// mcpTools lists the tools of an existing MCP connection's server (with its stored key).
+func (s *server) mcpTools(w http.ResponseWriter, r *http.Request) {
+	tools, err := s.Conns.MCPDiscoverConnection(r.Context(), s.org(r), chi.URLParam(r, "id"), s.actor(r))
+	if err != nil {
+		s.dbErr(w, err)
+		return
+	}
+	if tools == nil {
+		tools = []connections.MCPTool{}
+	}
+	writeJSON(w, 200, map[string]any{"tools": tools})
 }

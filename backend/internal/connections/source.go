@@ -16,6 +16,22 @@ type Source struct {
 	Description string     `json:"description,omitempty"`
 	// Endpoints narrow what agents may call; empty = any GET under BaseURL.
 	Endpoints []Endpoint `json:"endpoints,omitempty"`
+	// Tools is the list of tools discovered on an MCP server (provider mcp only), each marked read-only or not by
+	// an admin. It is the only thing agents may call: a tool that is not here is refused.
+	Tools []MCPTool `json:"tools,omitempty"`
+	// NoKey: the MCP server takes no key (provider mcp only); nothing is stored in the vault.
+	NoKey bool `json:"no_key,omitempty"`
+}
+
+// MCPTool is one tool of an MCP server. Name, Params and ReadOnly are what the system relies on; Description is
+// third-party text kept only for the admin's screen (it never goes into an agent prompt).
+type MCPTool struct {
+	Name        string   `json:"name"`
+	Description string   `json:"description,omitempty"`
+	Params      []string `json:"params,omitempty"`
+	// ReadOnly is the admin's decision: only these tools run through mcp.read, without approval. Every other tool
+	// can only run through mcp.act, approved by a human each time.
+	ReadOnly bool `json:"read_only,omitempty"`
 }
 
 // SourceAuth says how the API key travels: "bearer" (Authorization: Bearer),

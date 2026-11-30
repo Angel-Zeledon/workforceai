@@ -258,7 +258,7 @@ func (g *Gateway) resolve(ctx context.Context, c application.GatewayCall, t targ
 	if len(cands) == 0 {
 		return candidate{}, connections.CodeScopeNotGranted
 	}
-	if alias == "" && len(cands) > 1 && (t.provider.ID == connections.SourceProvider || t.provider.ID == connections.DatabaseProvider) {
+	if alias == "" && len(cands) > 1 && (t.provider.ID == connections.SourceProvider || t.provider.ID == connections.DatabaseProvider || t.provider.ID == connections.MCPProvider) {
 		// Generic sources are different systems: never answer from an arbitrary one.
 		return candidate{}, CodeSourceAliasRequired
 	}
@@ -435,6 +435,10 @@ func (g *Gateway) Execute(ctx context.Context, c application.GatewayCall) applic
 		return g.deny(ctx, c, t, cd, code)
 	}
 
+	if code := mcpPrecheck(c, t, cd); code != "" {
+		return g.deny(ctx, c, t, cd, code) // no approval card for a tool nobody may call
+	}
+
 	side := t.spec.SideEffects
 	var rcpt []string
 	if side {
@@ -542,6 +546,12 @@ func (g *Gateway) buildPending(c application.GatewayCall, t target, cd candidate
 	p.Details = fmt.Sprintf("account=%s recipients=%s subject=%q reversibility=%s hold_seconds=%d flags=%s",
 		cd.conn.AccountLabel, strings.Join(rcpt, ","), sanitize.SanitizeInline(subj, 120, sanitize.Options{Suspects: g.Suspects}),
 		p.Reversibility, p.HoldSeconds, strings.Join(p.Flags, ","))
+	if t.provider.ID == connections.MCPProvider {
+		// What the person approves: the exact tool and arguments, as lines of text (never JSON, never internals).
+		p.Title, p.Details = application.MCPApprovalText(c.Args, func(s string) string {
+			return sanitize.SanitizeInline(s, 300, sanitize.Options{Suspects: g.Suspects})
+		})
+	}
 	return p
 }
 

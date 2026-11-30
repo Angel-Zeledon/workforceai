@@ -562,6 +562,17 @@ class SourceRef(_Base):
     # Read-only database sources (provider "database"): the SQL dialect and the schemas the admin allowed.
     engine: str = ""
     schemas: list[str] = Field(default_factory=list)
+    # MCP servers (provider "mcp"): the tools this connection lets the agent call (names and parameter names only).
+    mcp_tools: list["McpToolRef"] = Field(default_factory=list)
+
+
+class McpToolRef(_Base):
+    """One callable tool of an MCP connection. mode "read" runs at once; mode "act" is held for a person's approval
+    on every call."""
+
+    name: str
+    params: list[str] = Field(default_factory=list)
+    mode: str = "read"
 
 
 HelpKind = Literal["data", "file", "decision", "contradiction", "other"]
