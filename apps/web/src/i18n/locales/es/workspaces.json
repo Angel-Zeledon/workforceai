@@ -279,6 +279,7 @@
       "noDatasets": "Este espacio de trabajo aún no tiene datasets.",
       "added": "Se añadió {{file}} ({{rows}} filas). Léelo con:",
       "addedTruncated": "Se añadió {{file}} con las primeras {{rows}} filas (el dataset supera el límite). Léelo con:",
+      "addDataNoKernel": "No se pudo colocar el archivo donde lo lee el código del notebook. Espera a que el notebook indique que está listo (kernel inactivo) y vuelve a añadir los datos.",
       "addDataFailed": "El notebook no aceptó el archivo.",
       "readFailed": "No se pudo leer el notebook del editor.",
       "loadFailed": "No se pudo cargar el notebook",

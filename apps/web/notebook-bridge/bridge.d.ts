@@ -11,6 +11,8 @@ export interface HostBridgeOptions {
   runCommand: (command: string, args?: object) => Promise<unknown>;
   readNotebook?: (path: string) => unknown;
   discardDocuments?: () => unknown;
+  needsKernelWrite?: () => boolean;
+  writeKernelFile?: (name: string, base64: string) => Promise<unknown>;
   maxNotebookBytes?: number;
   maxFileBytes?: number;
 }

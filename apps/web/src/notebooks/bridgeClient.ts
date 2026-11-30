@@ -17,6 +17,7 @@ export type BridgeErrorCode =
   | 'bad_name'
   | 'bad_notebook'
   | 'too_large'
+  | 'kernel_unavailable'
   | 'failed';
 
 export class NotebookBridgeError extends Error {
@@ -61,6 +62,7 @@ const KNOWN_ERRORS: readonly BridgeErrorCode[] = [
   'bad_name',
   'bad_notebook',
   'too_large',
+  'kernel_unavailable',
   'failed',
 ];
 

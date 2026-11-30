@@ -27,6 +27,23 @@ if (window.parent !== window && appOrigin) {
       appOrigin,
       contents: app.serviceManager.contents,
       runCommand: (id, args) => app.commands.execute(id, args),
+      // Without a service worker the kernel's filesystem is not the drive.
+      needsKernelWrite: () => !('serviceWorker' in navigator),
+      writeKernelFile: async (name, base64) => {
+        const all = Array.from(app.shell.widgets('main'));
+        const w = all.find((x) => x.sessionContext && x.sessionContext.session && x.sessionContext.session.kernel);
+        if (!w) throw new Error('no kernel');
+        const code = [
+          'import base64',
+          `open(${JSON.stringify(name)}, "wb").write(base64.b64decode(${JSON.stringify(base64)}))`,
+        ].join(String.fromCharCode(10));
+        const reply = await w.sessionContext.session.kernel.requestExecute({
+          code,
+          silent: true,
+          store_history: false,
+        }).done;
+        if (!reply || reply.content.status !== 'ok') throw new Error('kernel refused the file');
+      },
       discardDocuments: async () => {
         for (const w of Array.from(app.shell.widgets('main'))) {
           // Not dirty: closing then never asks "Save your work?".

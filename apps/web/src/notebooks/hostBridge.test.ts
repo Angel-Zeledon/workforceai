@@ -53,6 +53,61 @@ describe('notebook host bridge', () => {
     expect(t.runCommand).toHaveBeenCalledWith('docmanager:open', { path: 'notebook-2.ipynb' });
   });
 
+  function bridgeWith(extra: object) {
+    const t = setup();
+    let handler = null as Handler | null;
+    const parent = { postMessage: vi.fn() };
+    createHostBridge({
+      win: {
+        addEventListener: (_t: string, f: unknown) => {
+          handler = f as Handler;
+        },
+        removeEventListener: () => undefined,
+      },
+      parent,
+      appOrigin: APP,
+      contents: t.contents,
+      runCommand: t.runCommand,
+      ...extra,
+    }).start();
+    parent.postMessage.mockClear();
+    const send = async (type: string, fields: object) => {
+      handler?.({ source: parent, origin: APP, data: t.msg(type, fields) });
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    return { t, parent, send };
+  }
+
+  it('also writes an added file into the kernel when there is no service worker', async () => {
+    const writeKernelFile = vi.fn(async () => undefined);
+    const { t, parent, send } = bridgeWith({ needsKernelWrite: () => true, writeKernelFile });
+    await send('add-file', { name: 'd.csv', bytes: new Uint8Array([97, 44, 98]).buffer });
+    expect(t.contents.save).toHaveBeenCalledWith('d.csv', expect.objectContaining({ format: 'base64' }));
+    expect(writeKernelFile).toHaveBeenCalledWith('d.csv', 'YSxi');
+    expect(parent.postMessage).toHaveBeenCalledWith(expect.objectContaining({ ok: true, name: 'd.csv' }), APP);
+  });
+
+  it('answers kernel_unavailable when the kernel cannot take the file', async () => {
+    const { parent, send } = bridgeWith({
+      needsKernelWrite: () => true,
+      writeKernelFile: vi.fn(async () => {
+        throw new Error('no kernel');
+      }),
+    });
+    await send('add-file', { name: 'd.csv', bytes: new ArrayBuffer(3) });
+    expect(parent.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ ok: false, error: 'kernel_unavailable' }),
+      APP,
+    );
+  });
+
+  it('leaves the kernel alone when the service worker syncs the drive', async () => {
+    const writeKernelFile = vi.fn(async () => undefined);
+    const { send } = bridgeWith({ needsKernelWrite: () => false, writeKernelFile });
+    await send('add-file', { name: 'd.csv', bytes: new ArrayBuffer(3) });
+    expect(writeKernelFile).not.toHaveBeenCalled();
+  });
+
   it('discards the open documents before it loads the next notebook', async () => {
     const order: string[] = [];
     let handler = null as Handler | null;

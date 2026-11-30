@@ -49,6 +49,11 @@ export function bytesToBase64(bytes) {
  * @param {{ get: Function, save: Function, delete: Function }} opts.contents
  *   JupyterLab contents manager.
  * @param {(command: string, args?: object) => Promise<unknown>} opts.runCommand
+ * @param {() => boolean} [opts.needsKernelWrite]
+ *   True when the kernel's filesystem is NOT synced with the drive (no service
+ *   worker in this browser): "add-file" then also writes the file into the
+ *   kernel through `writeKernelFile`, or fails with `kernel_unavailable`.
+ * @param {(name: string, base64: string) => Promise<unknown>} [opts.writeKernelFile]
  * @param {() => unknown} [opts.discardDocuments]
  *   Closes every open document WITHOUT asking to save. Called before a load, so
  *   the tab of the previous notebook neither stays around (and gets exported by
@@ -160,11 +165,17 @@ export function createHostBridge(opts) {
       if (Object.prototype.toString.call(req.bytes) !== '[object ArrayBuffer]' || req.bytes.byteLength > maxFile) {
         return { error: 'too_large' };
       }
-      await contents.save(req.name, {
-        type: 'file',
-        format: 'base64',
-        content: bytesToBase64(new Uint8Array(req.bytes)),
-      });
+      const content = bytesToBase64(new Uint8Array(req.bytes));
+      await contents.save(req.name, { type: 'file', format: 'base64', content });
+      if (opts.needsKernelWrite?.()) {
+        // No service worker: the drive is not what the kernel reads. Write the
+        // file where the notebook code will look for it, or say so.
+        try {
+          await opts.writeKernelFile(req.name, content);
+        } catch {
+          return { error: 'kernel_unavailable' };
+        }
+      }
       return { name: req.name, size: req.bytes.byteLength };
     },
   };

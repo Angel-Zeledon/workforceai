@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { NotebookBridgeError } from '@/notebooks/bridgeClient';
 import { useAuthStore } from '@/state/auth';
 import { AUTOSAVE_MS, NotebookEditor } from './NotebookEditor';
 
@@ -295,6 +296,16 @@ describe('NotebookEditor', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(h.client.addFile).toHaveBeenCalledWith('Sales_2024.csv', expect.any(ArrayBuffer)));
     expect(await screen.findByText('pd.read_csv("Sales_2024.csv")')).toBeInTheDocument();
+  });
+
+  it('says what to do when the file could not be placed in the kernel', async () => {
+    await ready();
+    h.dataSample.mockResolvedValue({ bytes: new ArrayBuffer(3), rows: 2, truncated: false });
+    h.client.addFile.mockRejectedValue(new NotebookBridgeError('kernel_unavailable'));
+    await userEvent.click(screen.getByRole('button', { name: 'Add data' }));
+    await userEvent.selectOptions(await screen.findByLabelText('Dataset'), 'd1');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(await screen.findByText(/could not be placed where the notebook code reads it/i)).toBeInTheDocument();
   });
 
   it('downloads the notebook as .ipynb', async () => {

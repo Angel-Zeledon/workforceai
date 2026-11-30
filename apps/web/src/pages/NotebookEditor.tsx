@@ -560,7 +560,13 @@ function AddDataDialog({
       await client.current.addFile(file, sample.bytes);
       setDone({ file, rows: sample.rows, truncated: sample.truncated });
     } catch (err) {
-      setError(err instanceof NotebookBridgeError ? t('notebooks.lite.addDataFailed') : errorMessage(err));
+      setError(
+        err instanceof NotebookBridgeError
+          ? err.code === 'kernel_unavailable'
+            ? t('notebooks.lite.addDataNoKernel')
+            : t('notebooks.lite.addDataFailed')
+          : errorMessage(err),
+      );
     } finally {
       setBusy(false);
     }
