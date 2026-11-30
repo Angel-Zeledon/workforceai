@@ -191,6 +191,7 @@ const SOURCE = {
 // Data shown verbatim: names, ids, column names, server messages, dtypes.
 const DATA = [
   'Acme',
+  'churn-api',
   'sales.parquet',
   'churn.csv',
   'parquet_upload',

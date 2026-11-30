@@ -12,7 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { errorMessage, refreshReasonText } from '@/api/errors';
+import { errorMessage } from '@/api/errors';
 import { autoRefreshApi } from '@/api/endpoints';
 import type { AutoRefreshBody, AutoRefreshState, SchemaChange } from '@/api/types';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
@@ -69,7 +69,9 @@ export function DataRefreshCard({
   wsId: string;
   dataSourceId: string;
 }) {
-  const { t } = useTranslation('data');
+  const { t, i18n } = useTranslation('data');
+  const { t: tSettings } = useTranslation('settings');
+  const { t: tErrors } = useTranslation('errors');
   const qc = useQueryClient();
   const { isAdmin, canWrite } = useWorkspaceAccess(wsId);
   const state = useQuery({
@@ -158,7 +160,16 @@ export function DataRefreshCard({
 
   const failing = data.last_status === 'error';
   const never = t('refresh.never');
-  const errorText = refreshReasonText(data.last_error_code) ?? data.last_error_code;
+  const code = data.last_error_code;
+  const errorText = !code
+    ? null
+    : i18n.exists(`settings:connections.testError.${code}`)
+      ? tSettings(`connections.testError.${code}` as 'connections.testError.unknown')
+      : i18n.exists(`data:refresh.reasons.${code}`)
+        ? t(`refresh.reasons.${code}` as 'refresh.reasons.source_empty')
+        : i18n.exists(`errors:codes.${code}`)
+          ? tErrors(`codes.${code}` as 'status.default')
+          : code;
   const linkedAny = data.linked.pipelines.length > 0 || data.linked.deployments.length > 0;
   const edit = isAdmin && data.refreshable;
 

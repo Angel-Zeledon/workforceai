@@ -101,7 +101,14 @@ describe('DataRefreshCard', () => {
         },
       }),
     );
-    m.put.mockResolvedValue(state());
+    const linked = {
+      pipelines: [{ id: 'p-1', name: 'churn', version: 2, project_id: 'pr-1' }],
+      deployments: [
+        { id: 'd-1', slug: 'churn-api', status: 'active', has_retrain_schedule: true },
+        { id: 'd-2', slug: 'other-api', status: 'active', has_retrain_schedule: false },
+      ],
+    };
+    m.put.mockResolvedValue(state({ linked }));
     const user = userEvent.setup();
     renderCard();
     const ok = await screen.findByRole('checkbox', { name: /Retrain these deployments.*churn-api/ });
@@ -175,9 +182,8 @@ describe('DataRefreshCard', () => {
   it('is read-only for people who are not workspace admins', async () => {
     m.access.isAdmin = false;
     renderCard();
-    await screen.findByText('Keep this data up to date');
+    expect(await screen.findByLabelText('How often')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-    expect(screen.getByLabelText('How often')).toBeDisabled();
   });
 
   it('shows the next run and the history', async () => {

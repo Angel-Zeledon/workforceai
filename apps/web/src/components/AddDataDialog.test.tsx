@@ -319,7 +319,7 @@ describe('Connect a database', () => {
     });
     openDatabaseTab();
     expect(await screen.findByText(/only to public addresses/i)).toBeInTheDocument();
-    const mysql = screen.getByRole('button', { name: /MySQL/ });
+    const mysql = await screen.findByRole('button', { name: /MySQL/ });
     expect(mysql).toBeDisabled();
     expect(mysql).toHaveTextContent('Not installed on this server');
     expect(screen.getByRole('button', { name: /PostgreSQL/ })).toBeEnabled();
