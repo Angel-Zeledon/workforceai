@@ -38,9 +38,7 @@ def list_kinds() -> list[str]:
 # Honest maturity labels. "stable" means exercised against a real backend (or a
 # real file) in CI; everything else is "experimental" — implemented against the
 # vendor's documented API or a SQLite stand-in, never against the real service.
-_STABLE_KINDS = frozenset(
-    {"csv_upload", "excel_upload", "parquet_upload", "postgres", "mysql", "images"}
-)
+_STABLE_KINDS = frozenset({"csv_upload", "excel_upload", "parquet_upload", "postgres", "mysql"})
 
 
 def maturity(kind: str) -> str:
