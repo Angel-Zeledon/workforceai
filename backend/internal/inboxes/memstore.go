@@ -12,6 +12,7 @@ import (
 // MemStore is the in-memory Store (tests and the open demo without Postgres).
 type MemStore struct {
 	mu      sync.Mutex
+	trig    []memTrigger
 	inboxes map[string]map[string]Inbox // org -> id -> inbox
 	pushes  map[string][]Push           // org|inbox -> pushes (oldest first)
 }
@@ -21,6 +22,11 @@ var _ Store = (*MemStore)(nil)
 // NewMemStore builds an empty store.
 func NewMemStore() *MemStore {
 	return &MemStore{inboxes: map[string]map[string]Inbox{}, pushes: map[string][]Push{}}
+}
+
+type memTrigger struct {
+	org, inbox, push, hash, request string
+	at                              time.Time
 }
 
 func cloneInbox(i Inbox) Inbox {
@@ -208,4 +214,36 @@ func (m *MemStore) Pushes(_ context.Context, org, inboxID string, limit int) ([]
 		}
 	}
 	return out, nil
+}
+
+func (m *MemStore) SetTrigger(_ context.Context, org, id string, t Trigger, at time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	i, ok := m.inboxes[org][id]
+	if !ok {
+		return domain.ErrNotFound
+	}
+	i.Trigger, i.UpdatedAt = t, at
+	m.inboxes[org][id] = i
+	return nil
+}
+
+func (m *MemStore) TriggerActivity(_ context.Context, org, inboxID string, since time.Time, hash string) (int, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n, dup := 0, false
+	for _, t := range m.trig {
+		if t.org == org && t.inbox == inboxID && !t.at.Before(since) {
+			n++
+			dup = dup || (hash != "" && t.hash == hash)
+		}
+	}
+	return n, dup, nil
+}
+
+func (m *MemStore) MarkTriggered(_ context.Context, org, inboxID, pushID, hash, requestID string, at time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.trig = append(m.trig, memTrigger{org: org, inbox: inboxID, push: pushID, hash: hash, request: requestID, at: at})
+	return nil
 }

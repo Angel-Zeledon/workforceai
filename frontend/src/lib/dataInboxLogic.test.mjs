@@ -39,3 +39,12 @@ test("sizes and drive links", () => {
   assert.equal(fmtBytes(5 << 20), "5.0 MB");
   assert.equal(driveHref("/Shared/Imports/a b.json"), "/files?path=%2FShared%2FImports%2Fa%20b.json");
 });
+
+test("trigger validation only applies when the trigger is on", () => {
+  const ok = { name: "ERP", folder: "", allowed: ["json"], maxMb: 5 };
+  assert.deepEqual(validateInbox({ ...ok, trigger: { enabled: false, instruction: "", maxPerHour: 20 } }), []);
+  assert.deepEqual(validateInbox({ ...ok, trigger: { enabled: true, instruction: "  ", maxPerHour: 20 } }), ["instruction_required"]);
+  assert.deepEqual(validateInbox({ ...ok, trigger: { enabled: true, instruction: "x".repeat(2001), maxPerHour: 20 } }), ["instruction_too_long"]);
+  assert.deepEqual(validateInbox({ ...ok, trigger: { enabled: true, instruction: "Clasifica este lead", maxPerHour: 21 } }), ["trigger_rate"]);
+  assert.deepEqual(validateInbox({ ...ok, trigger: { enabled: true, instruction: "Clasifica este lead", maxPerHour: 5 } }), []);
+});

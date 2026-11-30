@@ -19,13 +19,15 @@ type InboxStore struct{ S *Store }
 var _ inboxes.Store = (*InboxStore)(nil)
 
 const inboxCols = `id, name, slug, folder, customer_id, allowed, max_bytes, rate_per_min, token_hash, token_hint, created_by, created_at,
-	updated_at, rotated_at, revoked_at, revoked_by, last_push_at, push_count`
+	updated_at, rotated_at, revoked_at, revoked_by, last_push_at, push_count,
+	trigger_enabled, trigger_instruction, trigger_office, trigger_agent, trigger_max_per_hour, trigger_by`
 
 func scanInbox(r scanner) (inboxes.Inbox, error) {
 	var i inboxes.Inbox
 	var allowed []byte
 	if err := r.Scan(&i.ID, &i.Name, &i.Slug, &i.Folder, &i.CustomerID, &allowed, &i.MaxBytes, &i.RatePerMin, &i.TokenHash, &i.TokenHint,
-		&i.CreatedBy, &i.CreatedAt, &i.UpdatedAt, &i.RotatedAt, &i.RevokedAt, &i.RevokedBy, &i.LastPushAt, &i.PushCount); err != nil {
+		&i.CreatedBy, &i.CreatedAt, &i.UpdatedAt, &i.RotatedAt, &i.RevokedAt, &i.RevokedBy, &i.LastPushAt, &i.PushCount,
+		&i.Trigger.Enabled, &i.Trigger.Instruction, &i.Trigger.OfficeID, &i.Trigger.AgentID, &i.Trigger.MaxPerHour, &i.Trigger.RequestedBy); err != nil {
 		return i, err
 	}
 	unmarshal(allowed, &i.Allowed)
@@ -40,9 +42,10 @@ func isUniqueViolation(err error) bool {
 
 func (p *InboxStore) CreateInbox(ctx context.Context, org string, i inboxes.Inbox) error {
 	err := p.S.exec(ctx, org, `INSERT INTO data_inboxes (org_id, `+inboxCols+`)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)`,
 		org, i.ID, i.Name, i.Slug, i.Folder, i.CustomerID, jb(strs(i.Allowed)), i.MaxBytes, i.RatePerMin, i.TokenHash, i.TokenHint, i.CreatedBy,
-		i.CreatedAt, i.UpdatedAt, i.RotatedAt, i.RevokedAt, i.RevokedBy, i.LastPushAt, i.PushCount)
+		i.CreatedAt, i.UpdatedAt, i.RotatedAt, i.RevokedAt, i.RevokedBy, i.LastPushAt, i.PushCount,
+		i.Trigger.Enabled, i.Trigger.Instruction, i.Trigger.OfficeID, i.Trigger.AgentID, perHourOrDefault(i.Trigger.MaxPerHour), i.Trigger.RequestedBy)
 	if isUniqueViolation(err) {
 		return domain.ErrConflict
 	}
@@ -176,4 +179,44 @@ func (p *InboxStore) Pushes(ctx context.Context, org, inboxID string, limit int)
 	}
 	return many(ctx, p.S, org, scanPush, `SELECT `+pushCols+` FROM data_inbox_pushes WHERE org_id=$1 AND inbox_id=$2 AND status='done'
 		ORDER BY received_at DESC, id DESC LIMIT $3`, org, inboxID, limit)
+}
+
+// SetTrigger writes the trigger configuration (migration 836).
+func (p *InboxStore) SetTrigger(ctx context.Context, org, id string, t inboxes.Trigger, at time.Time) error {
+	tag, err := p.S.execTag(ctx, org, `UPDATE data_inboxes SET trigger_enabled=$3, trigger_instruction=$4, trigger_office=$5, trigger_agent=$6,
+		trigger_max_per_hour=$7, trigger_by=$8, updated_at=$9 WHERE org_id=$1 AND id=$2`,
+		org, id, t.Enabled, t.Instruction, t.OfficeID, t.AgentID, perHourOrDefault(t.MaxPerHour), t.RequestedBy, at)
+	if err == nil && tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return err
+}
+
+// TriggerActivity counts the requests the inbox started since `since` and tells whether one carried the hash.
+func (p *InboxStore) TriggerActivity(ctx context.Context, org, inboxID string, since time.Time, hash string) (int, bool, error) {
+	var n int
+	var dup bool
+	err := p.S.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*), COALESCE(bool_or($4 <> '' AND payload_hash = $4), false) FROM data_inbox_pushes
+			WHERE org_id=$1 AND inbox_id=$2 AND triggered_at IS NOT NULL AND triggered_at >= $3`, org, inboxID, since, hash).Scan(&n, &dup)
+	})
+	return n, dup, err
+}
+
+// MarkTriggered records that a push started a request.
+func (p *InboxStore) MarkTriggered(ctx context.Context, org, inboxID, pushID, hash, requestID string, at time.Time) error {
+	tag, err := p.S.execTag(ctx, org, `UPDATE data_inbox_pushes SET payload_hash=$4, request_id=$5, triggered_at=$6
+		WHERE org_id=$1 AND inbox_id=$2 AND id=$3`, org, inboxID, pushID, hash, requestID, at)
+	if err == nil && tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return err
+}
+
+// perHourOrDefault stores the default for a trigger that was never configured (MaxPerHour 0).
+func perHourOrDefault(n int) int {
+	if n <= 0 {
+		return inboxes.DefaultTriggerHour
+	}
+	return n
 }

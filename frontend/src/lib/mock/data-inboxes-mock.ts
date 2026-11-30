@@ -33,6 +33,7 @@ function seed() {
     id: DEMO_ID, name: "Pedidos ERP (diario)", slug: "pedidos-erp", folder, customer_id: "", allowed: ["json", "csv"], max_bytes: 5 << 20, rate_per_min: 30,
     token_hint: "x9Qa", created_by: "user", created_at: ago(60 * 24 * 3), updated_at: ago(60 * 24 * 3), rotated_at: null, revoked_at: null,
     last_push_at: ago(42), push_count: 2, status: "active", folder_path: folder, push_path: `/api/v1/inbox/${DEMO_ID}`, push_url: "",
+    trigger: { enabled: false, instruction: "", office_id: "", agent_id: "", max_per_hour: 20 },
   });
   pushes.set(DEMO_ID, [
     { id: "psh_demo2", inbox_id: DEMO_ID, status: "done", size: 186, received_at: ago(42),
@@ -56,6 +57,13 @@ function check(b: DataInboxInput) {
   if (b.max_bytes < MIN_MAX_BYTES || b.max_bytes > 25 << 20) throw new InboxApiError("invalid", 400, "max_bytes");
 }
 
+function triggerOf(b: DataInboxInput, cur?: DataInbox["trigger"]) {
+  if (!b.trigger) return cur ?? { enabled: false, instruction: "", office_id: "", agent_id: "", max_per_hour: 20 };
+  if (b.trigger.enabled && !b.trigger.instruction.trim()) throw new InboxApiError("invalid", 400, "trigger.instruction");
+  if (b.trigger.max_per_hour < 1 || b.trigger.max_per_hour > 20) throw new InboxApiError("invalid", 400, "trigger.max_per_hour");
+  return { ...b.trigger, requested_by: b.trigger.enabled ? "user" : "" };
+}
+
 export const dataInboxesMock = {
   list: async (): Promise<DataInbox[]> => { seed(); return [...inboxes.values()].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).map((i) => ({ ...i })); },
   create: async (b: DataInboxInput): Promise<CreatedDataInbox> => {
@@ -72,6 +80,7 @@ export const dataInboxesMock = {
       id, name: b.name.trim(), slug, folder, customer_id: b.customer_id ?? "", allowed: b.allowed, max_bytes: b.max_bytes, rate_per_min: b.rate_per_min || 30,
       token_hint: token.slice(-4), created_by: "user", created_at: now(), updated_at: now(), rotated_at: null, revoked_at: null,
       last_push_at: null, push_count: 0, status: "active", folder_path: custFolder ? `${custFolder}/${folder}` : folder, push_path: `/api/v1/inbox/${id}`, push_url: "",
+      trigger: triggerOf(b),
     };
     inboxes.set(id, i);
     pushes.set(id, []);
@@ -81,7 +90,7 @@ export const dataInboxesMock = {
     const i = get(id);
     if (i.status === "revoked") throw new InboxApiError("conflict", 409);
     check(b);
-    Object.assign(i, { name: b.name.trim(), allowed: b.allowed, max_bytes: b.max_bytes, rate_per_min: b.rate_per_min || i.rate_per_min, updated_at: now() });
+    Object.assign(i, { name: b.name.trim(), allowed: b.allowed, max_bytes: b.max_bytes, rate_per_min: b.rate_per_min || i.rate_per_min, trigger: triggerOf(b, i.trigger), updated_at: now() });
     return { ...i };
   },
   rotate: async (id: string): Promise<CreatedDataInbox> => {

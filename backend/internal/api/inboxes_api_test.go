@@ -23,7 +23,23 @@ type inboxOpts struct {
 	mu    sync.Mutex
 	gate  error
 	drive *drive.Service // set by attachInboxes
+	reqs  apiTriggered
 }
+
+// apiTriggered records the requests an inbox trigger starts.
+type apiTriggered struct {
+	mu  sync.Mutex
+	got []inboxes.TriggeredRequest
+}
+
+func (a *apiTriggered) SubmitTriggered(_ context.Context, _ string, r inboxes.TriggeredRequest) (string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.got = append(a.got, r)
+	return "req_trig", nil
+}
+
+func (a *apiTriggered) count() int { a.mu.Lock(); defer a.mu.Unlock(); return len(a.got) }
 
 func (o *inboxOpts) setGate(err error) { o.mu.Lock(); o.gate = err; o.mu.Unlock() }
 
@@ -37,6 +53,7 @@ func attachInboxes(d *api.Deps, rec *application.Recorder, o *inboxOpts) {
 		Emit: func(ctx context.Context, org, typ string, p map[string]any) {
 			rec.Emit(application.WithOrg(ctx, org), application.Action{Type: typ, Entity: "data_inbox", Payload: p, SkipAudit: true})
 		}})
+	d.Inboxes.SetRequests(&o.reqs, nil)
 	d.InboxLimiter = auth.NewMemoryLimiter()
 	d.InboxBaseURL = "https://app.example.com/api/v1"
 }
@@ -238,4 +255,50 @@ func io2Reader(b []byte) io.Reader { return struct{ io.Reader }{bytes.NewReader(
 func ioReadAll(resp *http.Response) ([]byte, error) {
 	defer resp.Body.Close()
 	return io.ReadAll(resp.Body)
+}
+
+func TestDataInboxTriggerOverHTTP(t *testing.T) {
+	ib := &inboxOpts{}
+	e := newEnv(t, opts{auth: true, inboxes: ib})
+	owner := e.register("owner-trigger@example.com", "TriggerCo")
+	member := e.member(owner, "member-trigger@example.com", auth.RoleMember)
+	base := api1 + "/data-inboxes"
+
+	if s := e.status("POST", base, member, map[string]any{"name": "x", "trigger": map[string]any{"enabled": true, "instruction": "y"}}); s != 403 {
+		t.Fatalf("member sets a trigger = %d", s)
+	}
+	// Off by default.
+	c := e.json("POST", base, owner.AccessToken, map[string]any{"name": "Leads"}, 201)
+	id, token := str(c, "id"), str(c, "token")
+	if tr, _ := c["trigger"].(map[string]any); tr == nil || tr["enabled"] != false || tr["max_per_hour"] != float64(inboxes.DefaultTriggerHour) {
+		t.Fatalf("default trigger: %v", c["trigger"])
+	}
+	if s, _, _ := e.push(id, token, "application/json", []byte(`{"n":1}`), nil); s != 201 || ib.reqs.count() != 0 {
+		t.Fatalf("push without trigger: %d requests=%d", s, ib.reqs.count())
+	}
+	// Invalid: on without instruction.
+	if s := e.status("PUT", base+"/"+id, owner.AccessToken, map[string]any{"name": "Leads", "trigger": map[string]any{"enabled": true, "instruction": " "}}); s != 400 {
+		t.Fatalf("trigger without instruction = %d", s)
+	}
+	if s := e.status("PUT", base+"/"+id, owner.AccessToken, map[string]any{"name": "Leads", "trigger": map[string]any{"enabled": true, "instruction": "ok", "max_per_hour": 99}}); s != 400 {
+		t.Fatalf("trigger above the ceiling = %d", s)
+	}
+	v := e.json("PUT", base+"/"+id, owner.AccessToken, map[string]any{"name": "Leads", "trigger": map[string]any{"enabled": true, "instruction": "Clasifica este lead", "max_per_hour": 5}}, 200)
+	if tr, _ := v["trigger"].(map[string]any); tr == nil || tr["enabled"] != true || tr["instruction"] != "Clasifica este lead" || str(tr, "requested_by") == "" {
+		t.Fatalf("trigger after update: %v", v["trigger"])
+	}
+	s, out, _ := e.push(id, token, "application/json", []byte(`{"n":2}`), nil)
+	if s != 201 || ib.reqs.count() != 1 {
+		t.Fatalf("triggered push: %d requests=%d", s, ib.reqs.count())
+	}
+	if _, leaked := out["request_id"]; leaked {
+		t.Fatalf("the public answer must not reveal the request: %v", out)
+	}
+	if !strings.Contains(ib.reqs.got[0].Text, "Clasifica este lead") {
+		t.Fatalf("request text: %q", ib.reqs.got[0].Text)
+	}
+	// Same payload again: deduped, push still accepted.
+	if s, _, _ := e.push(id, token, "application/json", []byte(`{"n":2}`), nil); s != 201 || ib.reqs.count() != 1 {
+		t.Fatalf("duplicate: %d requests=%d", s, ib.reqs.count())
+	}
 }

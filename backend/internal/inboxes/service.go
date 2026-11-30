@@ -11,6 +11,7 @@ import (
 	"io"
 	"path"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -51,10 +52,17 @@ type Config struct {
 	// Emit publishes a realtime event to the organization (nil = none).
 	Emit func(ctx context.Context, org, eventType string, payload map[string]any)
 	Now  func() time.Time
+	// Requests starts the work of an inbox trigger (nil = triggers are not available).
+	Requests Requests
+	// Team validates the agent of a trigger (nil = not checked).
+	Team Team
 }
 
 // Service is the data inbox use-case layer.
-type Service struct{ cfg Config }
+type Service struct {
+	cfg    Config
+	trigMu sync.Mutex // serializes the rate/dedupe check of triggers
+}
 
 // New builds the service.
 func New(cfg Config) *Service { return &Service{cfg: cfg} }
@@ -282,6 +290,9 @@ func (s *Service) view(ctx context.Context, org string, i Inbox) View {
 	if i.Allowed == nil {
 		i.Allowed = []string{}
 	}
+	if i.Trigger.MaxPerHour == 0 {
+		i.Trigger.MaxPerHour = DefaultTriggerHour
+	}
 	v := View{Inbox: i, Status: i.Status(), PushPath: PushPath(i.ID), FolderPath: i.Folder}
 	if i.CustomerID != "" {
 		v.FolderPath = ""
@@ -315,6 +326,10 @@ func (s *Service) Get(ctx context.Context, id string) (View, error) {
 	}
 	return s.view(ctx, org, i), nil
 }
+
+// SetRequests installs what starts the work of a trigger and the check of its agent (cmd/server wires them once
+// the orchestrator exists). Without it triggers cannot be switched on.
+func (s *Service) SetRequests(r Requests, t Team) { s.cfg.Requests, s.cfg.Team = r, t }
 
 // Create makes an inbox and returns its token once.
 func (s *Service) Create(ctx context.Context, actor string, in Input) (Created, error) {
@@ -365,11 +380,15 @@ func (s *Service) Create(ctx context.Context, actor string, in Input) (Created, 
 	now := s.now()
 	i := Inbox{ID: id, Name: name, Slug: slug, Folder: stored, CustomerID: customerID, Allowed: kinds, MaxBytes: maxBytes, RatePerMin: rate,
 		TokenHash: hash, TokenHint: hint, CreatedBy: actor, CreatedAt: now, UpdatedAt: now}
+	i.Trigger.MaxPerHour = DefaultTriggerHour
+	if err := s.applyTrigger(ctx, org, actor, &i, in.Trigger); err != nil {
+		return Created{}, err
+	}
 	if err := s.cfg.Store.CreateInbox(ctx, org, i); err != nil {
 		return Created{}, err
 	}
 	s.audit(ctx, org, actor, "inbox.created", id, map[string]any{"name": name, "folder": abs, "customer_id": customerID, "allowed": kinds,
-		"max_bytes": maxBytes, "rate_per_min": rate})
+		"max_bytes": maxBytes, "rate_per_min": rate, "trigger": triggerAudit(i.Trigger)})
 	v := s.view(ctx, org, i)
 	return Created{View: v, Token: plain}, nil
 }
@@ -397,10 +416,21 @@ func (s *Service) Update(ctx context.Context, actor, id string, in Input) (View,
 		return View{}, err
 	}
 	i.Name, i.Allowed, i.MaxBytes, i.RatePerMin, i.UpdatedAt = name, kinds, maxBytes, rate, s.now()
+	changedTrigger := in.Trigger != nil
+	if err := s.applyTrigger(ctx, org, actor, &i, in.Trigger); err != nil {
+		return View{}, err
+	}
 	if err := s.cfg.Store.UpdateInbox(ctx, org, i); err != nil {
 		return View{}, err
 	}
-	s.audit(ctx, org, actor, "inbox.updated", id, map[string]any{"name": name, "allowed": kinds, "max_bytes": maxBytes, "rate_per_min": rate})
+	d := map[string]any{"name": name, "allowed": kinds, "max_bytes": maxBytes, "rate_per_min": rate}
+	if changedTrigger {
+		if err := s.cfg.Store.SetTrigger(ctx, org, id, i.Trigger, i.UpdatedAt); err != nil {
+			return View{}, err
+		}
+		d["trigger"] = triggerAudit(i.Trigger)
+	}
+	s.audit(ctx, org, actor, "inbox.updated", id, d)
 	return s.view(ctx, org, i), nil
 }
 
@@ -612,7 +642,8 @@ func (s *Service) Push(ctx context.Context, org string, ibx Inbox, in PushInput)
 		s.cfg.Emit(ctx, org, EventDataReceived, map[string]any{"inbox_id": ibx.ID, "inbox_name": ibx.Name, "push_id": push.ID, "customer_id": ibx.CustomerID,
 			"size": parsed.Size, "files": ev, "received_at": now})
 	}
-	return Result{PushID: push.ID, InboxID: ibx.ID, ReceivedAt: now, Size: parsed.Size, Files: files, IgnoredFields: parsed.IgnoredFields}, nil
+	reqID := s.trigger(ctx, org, ibx, push, parsed.Parts, files)
+	return Result{PushID: push.ID, InboxID: ibx.ID, ReceivedAt: now, Size: parsed.Size, Files: files, IgnoredFields: parsed.IgnoredFields, RequestID: reqID}, nil
 }
 
 // refused audits a push an authenticated caller could not make for a reason the admin should see.

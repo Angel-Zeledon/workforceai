@@ -395,6 +395,21 @@ func RehearsalFrom(ctx context.Context) bool {
 	return on
 }
 
+type taintedRequestKey struct{}
+
+// WithTaintedRequest marks the request submitted under ctx as started by third-party content (a data inbox
+// trigger): every one of its tasks starts tainted, so each side-effect action needs a human approval whatever the
+// agent's autonomy (gateway approvalReasons "tainted_task"). The mark is persisted in the run meta.
+func WithTaintedRequest(ctx context.Context, on bool) context.Context {
+	return context.WithValue(ctx, taintedRequestKey{}, on)
+}
+
+// TaintedRequestFrom reports whether ctx asks for a tainted request.
+func TaintedRequestFrom(ctx context.Context) bool {
+	on, _ := ctx.Value(taintedRequestKey{}).(bool)
+	return on
+}
+
 func (r *run) rehearsalRequest() bool {
 	r.ext.mu.Lock()
 	defer r.ext.mu.Unlock()

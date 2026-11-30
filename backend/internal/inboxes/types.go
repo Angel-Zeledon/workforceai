@@ -91,6 +91,8 @@ type Inbox struct {
 	RevokedBy  string     `json:"revoked_by,omitempty"`
 	LastPushAt *time.Time `json:"last_push_at"`
 	PushCount  int64      `json:"push_count"`
+	// Trigger is what the team does with each arrival (off by default). See trigger.go.
+	Trigger Trigger `json:"trigger"`
 }
 
 // Status derives the state of the inbox.
@@ -136,6 +138,8 @@ type Input struct {
 	Allowed    []string `json:"allowed"`
 	MaxBytes   int64    `json:"max_bytes"`
 	RatePerMin int      `json:"rate_per_min"`
+	// Trigger is optional: nil keeps the current trigger on an update and means "off" on a create.
+	Trigger *TriggerInput `json:"trigger,omitempty"`
 }
 
 // PushedFile is one file a push wrote.
@@ -183,6 +187,8 @@ type Result struct {
 	Replayed bool `json:"replayed"`
 	// IgnoredFields counts multipart form fields without a file (they are not stored).
 	IgnoredFields int `json:"ignored_fields,omitempty"`
+	// RequestID is the request the trigger started for this push ("" = none; the public answer never carries it).
+	RequestID string `json:"-"`
 }
 
 // Store persists inboxes and pushes. Every method but InboxByHash is scoped to org (Row-Level Security in
@@ -211,4 +217,12 @@ type Store interface {
 	PushByKey(ctx context.Context, org, inboxID, idemKey string) (Push, error)
 	// Pushes lists the completed pushes of an inbox, newest first.
 	Pushes(ctx context.Context, org, inboxID string, limit int) ([]Push, error)
+
+	// SetTrigger writes the trigger configuration of an inbox.
+	SetTrigger(ctx context.Context, org, id string, t Trigger, at time.Time) error
+	// TriggerActivity reports, for an inbox, how many requests its trigger started since `since` and whether one of
+	// them carried the payload hash (the dedupe window).
+	TriggerActivity(ctx context.Context, org, inboxID string, since time.Time, payloadHash string) (started int, duplicate bool, err error)
+	// MarkTriggered records that a push started a request (feeds TriggerActivity).
+	MarkTriggered(ctx context.Context, org, inboxID, pushID, payloadHash, requestID string, at time.Time) error
 }

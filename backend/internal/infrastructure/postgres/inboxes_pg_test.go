@@ -100,3 +100,66 @@ func TestInboxesPostgres(t *testing.T) {
 		t.Fatalf("revoked: %+v", got)
 	}
 }
+
+// Migration 836: trigger configuration, the per-hour count and the payload-hash dedupe, all under RLS.
+func TestInboxTriggersPostgres(t *testing.T) {
+	env := testStore(t)
+	ctx := context.Background()
+	seedOrg(t, env.Store, "org-a")
+	seedOrg(t, env.Store, "org-b")
+	st := &InboxStore{S: env.Store}
+	now := time.Now().UTC().Truncate(time.Microsecond)
+
+	i := inboxes.Inbox{ID: "ibx_t", Name: "Leads", Slug: "leads", Folder: "/Shared/Imports/leads", Allowed: []string{"json"}, MaxBytes: 1 << 20, RatePerMin: 30,
+		TokenHash: inboxes.HashToken("aiwi_trigger"), CreatedBy: "u1", CreatedAt: now, UpdatedAt: now}
+	if err := st.CreateInbox(ctx, "org-a", i); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.GetInbox(ctx, "org-a", "ibx_t")
+	if err != nil || got.Trigger.Enabled || got.Trigger.MaxPerHour != inboxes.DefaultTriggerHour {
+		t.Fatalf("a new inbox has no trigger: %+v %v", got.Trigger, err)
+	}
+
+	tr := inboxes.Trigger{Enabled: true, Instruction: "Clasifica este lead", OfficeID: "off1", AgentID: "sales", MaxPerHour: 3, RequestedBy: "u1"}
+	if err := st.SetTrigger(ctx, "org-a", "ibx_t", tr, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetTrigger(ctx, "org-b", "ibx_t", tr, now); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("RLS: org-b cannot set the trigger of org-a: %v", err)
+	}
+	got, _ = st.GetInbox(ctx, "org-a", "ibx_t")
+	if got.Trigger != tr {
+		t.Fatalf("trigger: %+v", got.Trigger)
+	}
+	_, byHash, err := st.InboxByHash(ctx, i.TokenHash)
+	if err != nil || byHash.Trigger != tr {
+		t.Fatalf("the token lookup carries the trigger: %+v %v", byHash.Trigger, err)
+	}
+
+	for n, id := range []string{"psh_a", "psh_b"} {
+		p := inboxes.Push{ID: id, InboxID: "ibx_t", Size: 1, ReceivedAt: now}
+		if err := st.ReservePush(ctx, "org-a", p); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.MarkTriggered(ctx, "org-a", "ibx_t", id, "hash-"+id, "req_"+id, now.Add(time.Duration(-n)*time.Hour*2+time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n, dup, err := st.TriggerActivity(ctx, "org-a", "ibx_t", now.Add(-time.Hour), "hash-psh_a")
+	if err != nil || n != 1 || !dup {
+		t.Fatalf("last hour: n=%d dup=%v err=%v (psh_b is two hours old)", n, dup, err)
+	}
+	n, dup, _ = st.TriggerActivity(ctx, "org-a", "ibx_t", now.Add(-3*time.Hour), "hash-psh_b")
+	if n != 2 || !dup {
+		t.Fatalf("last 3 hours: n=%d dup=%v", n, dup)
+	}
+	if _, dup, _ = st.TriggerActivity(ctx, "org-a", "ibx_t", now.Add(-time.Hour), "other"); dup {
+		t.Fatal("a different payload is not a duplicate")
+	}
+	if _, dup, _ = st.TriggerActivity(ctx, "org-a", "ibx_t", now.Add(-time.Hour), ""); dup {
+		t.Fatal("an empty hash never matches")
+	}
+	if n, _, _ = st.TriggerActivity(ctx, "org-b", "ibx_t", now.Add(-24*time.Hour), ""); n != 0 {
+		t.Fatalf("RLS: org-b sees %d triggers of org-a", n)
+	}
+}

@@ -220,6 +220,10 @@ func (o *Orchestrator) submit(ctx context.Context, text string, preset *PlanResp
 		o.rehearsal.MarkRequest(o.org(ctx), req.ID)
 		received["rehearsal"] = true
 	}
+	if TaintedRequestFrom(ctx) { // started by third-party content: tasks start tainted (persisted in the run meta)
+		rs.ext.tainted = true
+		received["tainted"] = true
+	}
 	rs.customer = CustomerFrom(ctx)
 	// D3: until its plan exists, the request is the work of the agents it was addressed to (its chat, a preset plan),
 	// so its live events reach whoever may see their work (Recorder.SetAudienceFor); and whoever asked for it always
