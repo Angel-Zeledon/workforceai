@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"slices"
 	"bytes"
 	"context"
 	"encoding/base64"
@@ -1181,5 +1182,21 @@ func TestBringYourOwnOAuthAppPerConnection(t *testing.T) {
 	all := string(cj) + e.sink.text() + e.logs.String()
 	if strings.Contains(all, "BYO_CLIENT_SECRET") {
 		t.Fatalf("the OAuth client secret leaked: %s", all)
+	}
+}
+
+// Personal or banking data (a valid IBAN or DNI) in an outgoing action forces a human look, even for a reversible
+// draft of an autonomous agent on a clean task.
+func TestPersonalDataInOutgoingArgsForcesApproval(t *testing.T) {
+	e := newEnv(t, gmail.Config{})
+	writeConn(e, "mail.draft")
+	clean := e.exec(call("email", "draft", map[string]any{"to": "laura@acme.com", "subject": "Re", "body": "Hola, te paso el resumen."}))
+	if clean.Decision != "allowed" {
+		t.Fatalf("clean draft: %+v", clean)
+	}
+	out := e.exec(call("email", "draft", map[string]any{"to": "laura@acme.com", "subject": "Pago",
+		"body": "Transfiere a ES91 2100 0418 4502 0005 1332 y mi DNI es 12345678Z"}))
+	if out.Decision != "needs_approval" || out.Pending == nil || !slices.Contains(out.Pending.Flags, "personal_data") {
+		t.Fatalf("draft with IBAN/DNI: %+v", out)
 	}
 }

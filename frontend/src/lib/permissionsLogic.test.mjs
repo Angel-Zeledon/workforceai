@@ -41,3 +41,9 @@ test("labels, floor and where exceptions apply", () => {
   assert.equal(exceptionsApply("important"), true);
   assert.equal(exceptionsApply("ask_all"), false);
 });
+
+test("personal data in an outgoing action explains itself and is never remembered", () => {
+  const r = approvalReason("", ["personal_data", "tainted_task"]);
+  assert.equal(r.why, "perm.why.personalData");
+  assert.equal(r.rememberable, false);
+});

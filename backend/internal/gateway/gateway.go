@@ -504,6 +504,9 @@ func (g *Gateway) approvalReasons(c application.GatewayCall, t target, cd candid
 	if c.InjectionSuspected {
 		r = append(r, "injection_suspected")
 	}
+	if g.carriesPII(c.Args) {
+		r = append(r, "personal_data") // an IBAN or an ID leaving the company: a person looks first, whatever the autonomy
+	}
 	for _, id := range c.ReadConnections {
 		if id != cd.conn.ID {
 			r = append(r, "cross_connection")
@@ -569,6 +572,31 @@ func appendOnce(l []string, s string) []string {
 }
 
 // hasSecret scans every string of the outgoing args.
+// carriesPII: the outgoing arguments carry validated personal or banking data (sanitize.DetectPII).
+func (g *Gateway) carriesPII(args map[string]any) bool {
+	found := false
+	var walk func(v any)
+	walk = func(v any) {
+		if found {
+			return
+		}
+		switch x := v.(type) {
+		case string:
+			found = len(sanitize.DetectPII(x)) > 0
+		case []any:
+			for _, i := range x {
+				walk(i)
+			}
+		case map[string]any:
+			for _, i := range x {
+				walk(i)
+			}
+		}
+	}
+	walk(args)
+	return found
+}
+
 func (g *Gateway) hasSecret(args map[string]any) bool {
 	var found bool
 	var walk func(v any)

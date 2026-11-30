@@ -6063,6 +6063,7 @@
   "perm.why.unavailable": "Não foi possível ler as regras, então pergunta por segurança.",
   "perm.why.gatewayAlways": "Enviar por esta conexão sempre precisa de aprovação.",
   "perm.why.tainted": "A tarefa leu conteúdo de fora e esta ação é revisada por segurança.",
+  "perm.why.personalData": "Leva dados pessoais ou bancários (um IBAN ou um documento) que sairiam da empresa: confira antes de aprovar.",
   "perm.why.rule": "Uma regra de aprovação pediu.",
   "perm.avoid.important": "Defina «Nunca perguntar» para «{cat}» nas Permissões do agente.",
   "perm.avoid.floor": "Só o dono da conta pode remover o piso para este agente.",

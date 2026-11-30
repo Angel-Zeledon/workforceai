@@ -6062,6 +6062,7 @@
   "perm.why.unavailable": "The rules could not be read, so it asks to be safe.",
   "perm.why.gatewayAlways": "Sending through this connection always needs approval.",
   "perm.why.tainted": "The task read outside content, so this action is reviewed to be safe.",
+  "perm.why.personalData": "It carries personal or banking data (an IBAN or an ID number) that would leave the company: check it before approving.",
   "perm.why.rule": "An approval rule asked for it.",
   "perm.avoid.important": "Set “Never ask” for “{cat}” in the agent's Permissions.",
   "perm.avoid.floor": "Only the account owner can lift the floor for this agent.",
