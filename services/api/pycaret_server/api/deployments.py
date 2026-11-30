@@ -67,6 +67,7 @@ from pycaret_server.db import (
     get_db,
 )
 from pycaret_server.errors import ApiError, from_exception
+from pycaret_server.images.deployment import image_features_of
 from pycaret_server.model_identity import deployment_model_block, model_block, suggest_slug
 from pycaret_server.model_names import clean_model_name
 from pycaret_server.monitoring.predict_metrics import record_predict_metrics
@@ -811,12 +812,27 @@ def deployment_endpoint(
                 schema = _input_schema_for_run(run, db)
             except Exception:  # noqa: BLE001 - the dataset may be gone; the URL still works
                 schema = None
+    image_info = image_features_of(db, d)
+    predict_path = "predict-image" if image_info is not None else "predict"
+    image_extra: dict[str, Any] = {}
+    if image_info is not None:
+        s = get_settings()
+        image_extra = {
+            "input_kind": "image",
+            "classes": image_info.get("classes", []),
+            "image_limits": {
+                "max_images": s.images_predict_max_images,
+                "max_image_mb": s.images_max_image_bytes // (1024 * 1024),
+                "formats": ["jpg", "png", "webp"],
+            },
+        }
+        schema = None
     return {
         "deployment_id": d.id,
         "endpoint_slug": d.endpoint_slug,
         "model": deployment_model_block(db, d),
         "status": d.status,
-        "url": f"{base}/api/v1/deployments/{d.endpoint_slug}/predict",
+        "url": f"{base}/api/v1/deployments/{d.endpoint_slug}/{predict_path}",
         "method": "POST",
         "auth_mode": d.auth_mode,
         "auth_header": "X-API-Key" if d.auth_mode != "public" else None,
@@ -826,7 +842,13 @@ def deployment_endpoint(
         "docs_url": f"{base}/api/docs",
         "columns": (schema or {}).get("columns", []),
         "target": (schema or {}).get("target"),
-        "example_request": {"rows": [_example_row(schema)]},
+        "example_request": (
+            {"images": [{"name": "photo.jpg", "base64": "<base64 of a jpg, png or webp>"}]}
+            if image_info is not None
+            else {"rows": [_example_row(schema)]}
+        ),
+        "input_kind": "rows",
+        **image_extra,
     }
 
 
@@ -1027,6 +1049,7 @@ def _execute_prediction(
     user: User | None,
     db: Session,
     request: Request,
+    authorised: bool | None = None,
 ) -> dict:
     """Run inference against a specific Deployment row.
 
@@ -1040,7 +1063,9 @@ def _execute_prediction(
     regardless of which URL the client hit.
     """
     # Authorise first, so outsiders cannot tell a paused slug from a missing one.
-    log_call = _authorise_prediction(request, db, user, d)
+    # ``authorised`` is the answer of a caller (the image routes) that already
+    # ran the check, so a public route's rate limit is not charged twice.
+    log_call = _authorise_prediction(request, db, user, d) if authorised is None else authorised
     if d.status != "active":
         raise ApiError(
             status.HTTP_409_CONFLICT,
@@ -1055,6 +1080,13 @@ def _execute_prediction(
             status.HTTP_400_BAD_REQUEST,
             "payload_must_include_a_non_empty_rows",
             "payload must include a non-empty 'rows' list",
+        )
+
+    if authorised is None and image_features_of(db, d) is not None:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "image_deployment_use_predict_image",
+            "this deployment classifies images; send them to the predict-image route",
         )
 
     if not d.pipeline_id:
@@ -1229,50 +1261,10 @@ def predict(
 # ─── ALIAS-BASED INFERENCE (MLflow-style "Champion" routing) ────────────
 
 
-@router.post(
-    "/inference/{workspace_id}/{model_name}/predict",
-    response_model=PredictResponse,
-    summary="Predict with the production version of a model",
-    openapi_extra=_PREDICT_OPENAPI_EXTRA,
-)
-def predict_via_alias(
-    workspace_id: str,
-    model_name: str,
-    payload: dict,
-    request: Request,
-    user: OptionalUser,
-    db: Annotated[Session, Depends(get_db)],
-) -> dict:
-    """Run inference against the current **production** version of a model.
-
-    URL shape mirrors how MLflow / SageMaker model aliases work::
-
-        POST https://<host>/api/v1/inference/<workspace_id>/<model_name>/predict
-        body: {"rows": [...]}
-
-    Resolution chain:
-
-    1. ``RegisteredModel`` keyed by ``(workspace_id, model_name)``.
-    2. ``current_version_id`` → the production-status version (we keep this
-       in lock-step with the status workflow: ``setStatus(...,
-       set_current=True)`` when transitioning to production).
-    3. The Deployment whose ``registered_model_version_id`` matches. If
-       multiple deployments serve the same version (canary / multi-region),
-       the most-recently-created active one wins.
-
-    Why this matters: clients code once against a stable URL. When you
-    promote v2 → v3 in the registry, no client config has to change — the
-    next request hits v3 automatically. This is the foundation for the
-    A/B testing, canary, blue/green features that unlock on top of it
-    (each one becomes a routing policy on the alias).
-
-    Errors:
-      - 404 "model not found" — no RegisteredModel with that name.
-      - 404 "no production version" — model has no version in production.
-      - 404 "no deployment for production version" — version is in
-        production but no Deployment endpoint serves it yet (the user
-        needs to click Deploy on the Model Registry page).
-    """
+def _alias_deployment(
+    db: Session, user: User | None, workspace_id: str, model_name: str
+) -> Deployment:
+    """The active deployment of the production version of ``model_name`` (or a coded error)."""
     # Callers outside the workspace may only reach a ``public`` deployment,
     # and every miss looks the same to them so model names and version
     # state of other tenants cannot be probed.
@@ -1325,6 +1317,54 @@ def predict_via_alias(
             model_name=model_name,
             current_version_id=m.current_version_id,
         )
+    return d
+
+
+@router.post(
+    "/inference/{workspace_id}/{model_name}/predict",
+    response_model=PredictResponse,
+    summary="Predict with the production version of a model",
+    openapi_extra=_PREDICT_OPENAPI_EXTRA,
+)
+def predict_via_alias(
+    workspace_id: str,
+    model_name: str,
+    payload: dict,
+    request: Request,
+    user: OptionalUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Run inference against the current **production** version of a model.
+
+    URL shape mirrors how MLflow / SageMaker model aliases work::
+
+        POST https://<host>/api/v1/inference/<workspace_id>/<model_name>/predict
+        body: {"rows": [...]}
+
+    Resolution chain:
+
+    1. ``RegisteredModel`` keyed by ``(workspace_id, model_name)``.
+    2. ``current_version_id`` → the production-status version (we keep this
+       in lock-step with the status workflow: ``setStatus(...,
+       set_current=True)`` when transitioning to production).
+    3. The Deployment whose ``registered_model_version_id`` matches. If
+       multiple deployments serve the same version (canary / multi-region),
+       the most-recently-created active one wins.
+
+    Why this matters: clients code once against a stable URL. When you
+    promote v2 → v3 in the registry, no client config has to change — the
+    next request hits v3 automatically. This is the foundation for the
+    A/B testing, canary, blue/green features that unlock on top of it
+    (each one becomes a routing policy on the alias).
+
+    Errors:
+      - 404 "model not found" — no RegisteredModel with that name.
+      - 404 "no production version" — model has no version in production.
+      - 404 "no deployment for production version" — version is in
+        production but no Deployment endpoint serves it yet (the user
+        needs to click Deploy on the Model Registry page).
+    """
+    d = _alias_deployment(db, user, workspace_id, model_name)
     return _execute_prediction(d=d, payload=payload, user=user, db=db, request=request)
 
 

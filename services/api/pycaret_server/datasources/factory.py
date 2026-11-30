@@ -38,7 +38,9 @@ def list_kinds() -> list[str]:
 # Honest maturity labels. "stable" means exercised against a real backend (or a
 # real file) in CI; everything else is "experimental" — implemented against the
 # vendor's documented API or a SQLite stand-in, never against the real service.
-_STABLE_KINDS = frozenset({"csv_upload", "excel_upload", "parquet_upload", "postgres", "mysql"})
+_STABLE_KINDS = frozenset(
+    {"csv_upload", "excel_upload", "parquet_upload", "postgres", "mysql", "images"}
+)
 
 
 def maturity(kind: str) -> str:
@@ -57,6 +59,7 @@ def _bootstrap() -> None:
     from pycaret_server.datasources.csv_driver import CsvUploadDriver
     from pycaret_server.datasources.excel_driver import ExcelUploadDriver
     from pycaret_server.datasources.http_driver import HttpApiDriver
+    from pycaret_server.datasources.images_driver import ImagesDriver
     from pycaret_server.datasources.mssql_driver import SqlServerDriver
     from pycaret_server.datasources.mysql_driver import MySQLDriver
     from pycaret_server.datasources.oracle_driver import OracleDriver
@@ -76,6 +79,7 @@ def _bootstrap() -> None:
     register("bigquery", BigQueryDriver())
     register("snowflake", SnowflakeDriver())
     register("http", HttpApiDriver())
+    register("images", ImagesDriver())
 
 
 _bootstrap()

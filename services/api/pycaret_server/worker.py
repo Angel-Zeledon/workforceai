@@ -385,6 +385,16 @@ def _handle_batch_predict_file(job: Job, session) -> None:
 register_handler("batch_predict_file", _handle_batch_predict_file)
 
 
+def _handle_image_embed(job: Job, session) -> None:
+    """Vision: turn an image source into its feature table (ONNX embeddings)."""
+    from pycaret_server.images.jobs import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("image_embed", _handle_image_embed)
+
+
 def _handle_share_render(job: Job, session) -> None:
     """Draw the charts of a public share link in a child process (killed at a deadline)."""
     from pycaret_server.sharing.jobs import handle_job

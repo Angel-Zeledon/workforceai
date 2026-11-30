@@ -1,0 +1,356 @@
+"""Hostile-ZIP-safe ingest of a labelled image set.
+
+Nothing here calls ``ZipFile.extract``. Entries are read through counting
+readers and only ever written under a name we mint (``<sha256>.jpg``); the
+name inside the archive is data (a label and a display name), never a path.
+Anything that smells like an attack (traversal, absolute path, symlink,
+encryption, a lying size, a compression ratio no photo has) refuses the whole
+archive; plain problems with single files are warnings.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import stat
+import unicodedata
+import zipfile
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+from pycaret_server.images.errors import ImageError
+from pycaret_server.images.sniff import ALLOWED_EXTENSIONS, BadImage, normalize_image
+
+MIN_PER_CLASS_WARN = 10
+IMBALANCE_RATIO = 5.0
+MAX_NAME_LEN = 255
+MAX_LABEL_LEN = 64
+MAX_CSV_BYTES = 5 * 1024 * 1024
+_JUNK_NAMES = frozenset({"thumbs.db", "desktop.ini", ".ds_store"})
+_EXAMPLES = 5
+
+
+@dataclass(frozen=True)
+class IngestLimits:
+    max_images: int
+    max_image_bytes: int
+    max_pixels: int
+    max_uncompressed: int
+    max_entries: int
+    max_ratio: int
+    max_classes: int
+
+
+@dataclass
+class IngestedImage:
+    sha256: str
+    label: str
+    name: str  # path inside the archive, display only
+    width: int
+    height: int
+    bytes: int
+    orig_format: str
+
+
+@dataclass
+class IngestResult:
+    images: list[IngestedImage] = field(default_factory=list)
+    warnings: list[dict[str, Any]] = field(default_factory=list)
+    classes: dict[str, int] = field(default_factory=dict)
+    ignored: int = 0
+
+
+def _unsafe(name: str) -> bool:
+    n = name.replace("\\", "/")
+    if not n or len(n) > 1024 or "\x00" in n or any(ord(c) < 32 for c in n):
+        return True
+    if n.startswith("/") or (len(n) > 1 and n[1] == ":"):
+        return True
+    return any(part == ".." for part in n.split("/"))
+
+
+def _is_symlink(info: zipfile.ZipInfo) -> bool:
+    mode = info.external_attr >> 16
+    return bool(mode) and stat.S_ISLNK(mode)
+
+
+def _is_junk(parts: tuple[str, ...]) -> bool:
+    return (
+        parts[0] == "__MACOSX"
+        or any(p.startswith(".") for p in parts)
+        or parts[-1].lower() in _JUNK_NAMES
+    )
+
+
+def _clean_label(raw: str) -> str | None:
+    label = unicodedata.normalize("NFC", raw).strip()
+    label = "".join(c for c in label if c.isprintable())[:MAX_LABEL_LEN].strip()
+    return label or None
+
+
+class _Warn:
+    def __init__(self) -> None:
+        self._by: dict[str, dict[str, Any]] = {}
+
+    def add(self, code: str, example: str | None = None, **extra: Any) -> None:
+        w = self._by.setdefault(code, {"code": code, "count": 0, "examples": []})
+        w["count"] += 1
+        if example is not None and len(w["examples"]) < _EXAMPLES:
+            w["examples"].append(example[:120])
+        w.update(extra)
+
+    def out(self) -> list[dict[str, Any]]:
+        return list(self._by.values())
+
+
+def parse_labels_csv(blob: bytes) -> dict[str, str]:
+    """``file -> label`` from a two-column CSV (header names are recognised)."""
+    if len(blob) > MAX_CSV_BYTES:
+        raise ImageError("images_csv_invalid", "the labels CSV is larger than 5 MB", status=413)
+    try:
+        text = blob.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ImageError("images_csv_invalid", "the labels CSV is not UTF-8 text") from exc
+    rows = [r for r in csv.reader(io.StringIO(text)) if any(c.strip() for c in r)]
+    if len(rows) < 2 or len(rows[0]) < 2:
+        raise ImageError(
+            "images_csv_invalid", "the labels CSV needs a header, a file column and a label column"
+        )
+    head = [c.strip().lower() for c in rows[0]]
+    file_i = next(
+        (i for i, h in enumerate(head) if h in ("file", "filename", "image", "path")), None
+    )
+    label_i = next(
+        (i for i, h in enumerate(head) if h in ("label", "class", "target", "category")), None
+    )
+    if file_i is None or label_i is None:
+        file_i, label_i = 0, 1
+    out: dict[str, str] = {}
+    for r in rows[1:]:
+        if len(r) <= max(file_i, label_i):
+            continue
+        key = r[file_i].strip().replace("\\", "/")
+        while key.startswith("./"):
+            key = key[2:]
+        label = _clean_label(r[label_i])
+        if key and label:
+            out[key] = label
+    return out
+
+
+def _layout(entries: list[tuple[zipfile.ZipInfo, tuple[str, ...]]]) -> int:
+    """How many leading path parts are a wrapper folder (0 or 1)."""
+    first = entries[0][1][0]
+    return 1 if all(len(p) >= 3 and p[0] == first for _, p in entries) else 0
+
+
+def _read_capped(zf: zipfile.ZipFile, info: zipfile.ZipInfo, cap: int) -> bytes | None:
+    """Read an entry, never more than ``cap`` bytes whatever its header says."""
+    try:
+        with zf.open(info) as fh:
+            data = fh.read(cap + 1)
+    except (zipfile.BadZipFile, OSError, RuntimeError, NotImplementedError, EOFError):
+        return b""  # becomes "unreadable" in the sniffer
+    return None if len(data) > cap else data
+
+
+def _declared_entries(path: Path) -> int | None:
+    """Entry count from the end-of-central-directory record, read before zipfile
+    builds one object per entry (a small archive can declare millions)."""
+    try:
+        size = path.stat().st_size
+        with path.open("rb") as fh:
+            fh.seek(max(0, size - 65_557))
+            tail = fh.read()
+    except OSError:
+        return None
+    at = tail.rfind(b"PK")
+    if at < 0 or len(tail) < at + 12:
+        return None
+    return int.from_bytes(tail[at + 10 : at + 12], "little")
+
+
+def ingest_zip(
+    zip_path: Path,
+    staging_dir: Path,
+    limits: IngestLimits,
+    labels_csv: bytes | None = None,
+) -> IngestResult:
+    """Validate and sanitise the archive; write ``<sha256>.jpg`` files to ``staging_dir``."""
+    labels_by_file = parse_labels_csv(labels_csv) if labels_csv is not None else None
+    declared_entries = _declared_entries(zip_path)
+    if declared_entries is not None and declared_entries > limits.max_entries:
+        raise ImageError(
+            "images_zip_too_many_entries",
+            f"the ZIP lists {declared_entries:,} entries, more than the "
+            f"{limits.max_entries:,} allowed",
+            status=413,
+            entries=declared_entries,
+            cap=limits.max_entries,
+        )
+    try:
+        zf = zipfile.ZipFile(zip_path)
+    except (zipfile.BadZipFile, OSError, ValueError, NotImplementedError) as exc:
+        raise ImageError("images_zip_invalid", "the file is not a valid ZIP archive") from exc
+    res = IngestResult()
+    warn = _Warn()
+    with zf:
+        infos = zf.infolist()
+        if len(infos) > limits.max_entries:
+            raise ImageError(
+                "images_zip_too_many_entries",
+                f"the ZIP lists {len(infos):,} entries, more than the "
+                f"{limits.max_entries:,} allowed",
+                status=413,
+                entries=len(infos),
+                cap=limits.max_entries,
+            )
+        declared = 0
+        candidates: list[tuple[zipfile.ZipInfo, tuple[str, ...]]] = []
+        for info in infos:
+            name = info.filename
+            if _unsafe(name) or _is_symlink(info):
+                raise ImageError(
+                    "images_zip_unsafe_entry",
+                    "the ZIP has an entry that tries to leave its folder or is a link; "
+                    "it was refused",
+                )
+            if info.flag_bits & 0x1:
+                raise ImageError("images_zip_encrypted", "encrypted ZIP files are not accepted")
+            if info.is_dir():
+                continue
+            declared += info.file_size
+            if declared > limits.max_uncompressed:
+                raise ImageError(
+                    "images_zip_too_large_uncompressed",
+                    "the ZIP would expand past the allowed size",
+                    status=413,
+                    cap_mb=limits.max_uncompressed // (1024 * 1024),
+                )
+            if info.file_size > 1024 * 1024 and info.file_size > limits.max_ratio * max(
+                info.compress_size, 1
+            ):
+                raise ImageError(
+                    "images_zip_bomb",
+                    "the ZIP compresses far more than photos do and was refused",
+                )
+            parts = tuple(
+                p for p in PurePosixPath(name.replace("\\", "/")).parts if p not in ("", ".")
+            )
+            if not parts or _is_junk(parts):
+                res.ignored += 1
+                continue
+            if PurePosixPath(parts[-1]).suffix.lower() not in ALLOWED_EXTENSIONS:
+                warn.add("unsupported_format", name)
+                continue
+            candidates.append((info, parts))
+        if len(candidates) > limits.max_images:
+            raise ImageError(
+                "images_too_many",
+                f"the ZIP has {len(candidates):,} images, more than the "
+                f"{limits.max_images:,} this plan allows",
+                status=413,
+                images=len(candidates),
+                cap=limits.max_images,
+            )
+        if not candidates:
+            raise ImageError("images_zip_empty", "the ZIP has no jpg, png or webp images")
+
+        strip = _layout(candidates) if labels_by_file is None else 0
+        by_base: dict[str, list[str]] = defaultdict(list)
+        if labels_by_file is not None:
+            for key in labels_by_file:
+                by_base[PurePosixPath(key).name].append(key)
+
+        staging_dir.mkdir(parents=True, exist_ok=True)
+        total_read = 0
+        seen: dict[str, str] = {}  # sha256 -> label
+        matched: set[str] = set()
+        for info, parts in candidates:
+            rel = "/".join(parts[strip:])
+            if labels_by_file is not None:
+                full = "/".join(parts)
+                key = full if full in labels_by_file else None
+                if key is None and parts[-1] in by_base and len(by_base[parts[-1]]) == 1:
+                    key = by_base[parts[-1]][0]
+                label = labels_by_file.get(key) if key else None
+                if key:
+                    matched.add(key)
+            else:
+                p = parts[strip:]
+                label = _clean_label(p[0]) if len(p) >= 2 else None
+            if label is None:
+                warn.add("unlabelled", rel)
+                continue
+            data = _read_capped(zf, info, limits.max_image_bytes)
+            if data is None:
+                warn.add("too_large", rel)
+                continue
+            total_read += len(data)
+            if total_read > limits.max_uncompressed:
+                raise ImageError(
+                    "images_zip_too_large_uncompressed",
+                    "the ZIP would expand past the allowed size",
+                    status=413,
+                    cap_mb=limits.max_uncompressed // (1024 * 1024),
+                )
+            try:
+                norm = normalize_image(
+                    data, max_pixels=limits.max_pixels, max_bytes=limits.max_image_bytes
+                )
+            except BadImage as bad:
+                warn.add(bad.reason, rel)
+                continue
+            prev = seen.get(norm.sha256)
+            if prev is not None:
+                warn.add("duplicate_in_class" if prev == label else "duplicate_across_classes", rel)
+                continue
+            seen[norm.sha256] = label
+            (staging_dir / f"{norm.sha256}.jpg").write_bytes(norm.data)
+            res.images.append(
+                IngestedImage(
+                    sha256=norm.sha256,
+                    label=label,
+                    name=rel[-MAX_NAME_LEN:],
+                    width=norm.width,
+                    height=norm.height,
+                    bytes=len(norm.data),
+                    orig_format=norm.orig_format,
+                )
+            )
+    if labels_by_file is not None:
+        for key in labels_by_file:
+            if key not in matched:
+                warn.add("csv_unmatched", key)
+    counts = Counter(i.label for i in res.images)
+    if len(counts) < 2:
+        raise ImageError(
+            "images_need_two_classes",
+            "found fewer than two classes; put the photos in one folder per class "
+            "or add a CSV that names each file's class",
+            classes=len(counts),
+        )
+    if len(counts) > limits.max_classes:
+        raise ImageError(
+            "images_too_many_classes",
+            f"found {len(counts)} classes, more than the {limits.max_classes} allowed",
+            classes=len(counts),
+            cap=limits.max_classes,
+        )
+    few = sorted(k for k, v in counts.items() if v < MIN_PER_CLASS_WARN)
+    if few:
+        warn.add(
+            "too_few_per_class",
+            ", ".join(few[:_EXAMPLES]),
+            classes=len(few),
+            min=MIN_PER_CLASS_WARN,
+        )
+    if max(counts.values()) >= IMBALANCE_RATIO * min(counts.values()):
+        warn.add(
+            "class_imbalance", None, ratio=round(max(counts.values()) / min(counts.values()), 1)
+        )
+    res.classes = dict(sorted(counts.items()))
+    res.warnings = warn.out()
+    return res

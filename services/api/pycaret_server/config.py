@@ -96,6 +96,11 @@ class PlanLimits(BaseModel):
     max_log_bytes_per_day: int | None = Field(default=None, ge=0)
     # Shortest allowed time between two ticks of a schedule.
     min_schedule_seconds: int | None = Field(default=None, ge=1)
+    # Images (vision): per source, ZIP upload size and the time one embedding
+    # job may take. ``None`` falls back to the ``PYCARET_IMAGES_*`` settings.
+    max_images: int | None = Field(default=None, ge=1)
+    max_image_zip_bytes: int | None = Field(default=None, ge=1)
+    max_embed_seconds: int | None = Field(default=None, ge=1)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -119,6 +124,9 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_run_seconds": 60 * 60,
         "min_schedule_seconds": 60 * 60,
         "max_log_bytes_per_day": 50 * _MB,
+        "max_images": 5_000,
+        "max_image_zip_bytes": 200 * _MB,
+        "max_embed_seconds": 10 * 60,
     },
     "pro": {
         "max_dataset_bytes": 250 * _MB,
@@ -135,6 +143,9 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_run_seconds": 8 * 60 * 60,
         "min_schedule_seconds": 5 * 60,
         "max_log_bytes_per_day": 1 * _GB,
+        "max_images": 20_000,
+        "max_image_zip_bytes": 500 * _MB,
+        "max_embed_seconds": 40 * 60,
     },
     "team": {
         "max_dataset_bytes": 1 * _GB,
@@ -151,6 +162,9 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_run_seconds": 24 * 60 * 60,
         "min_schedule_seconds": 60,
         "max_log_bytes_per_day": 10 * _GB,
+        "max_images": 50_000,
+        "max_image_zip_bytes": 1 * _GB,
+        "max_embed_seconds": 2 * 60 * 60,
     },
 }
 
@@ -446,6 +460,34 @@ class Settings(BaseSettings):
     # Hosted plans: cells of ``data_inline`` in one run request (each trial
     # stores a copy of the rows).
     inline_data_max_cells: int = Field(default=200_000, ge=1)
+
+    # --- Vision (image classification on CPU), see docs/superpowers/specs/2026-11-29-vision-design.md ---
+    # Plan limits (``PlanLimits.max_images`` ...) override the three "plan-aware"
+    # values below when billing is on; self-hosted uses them as they are.
+    images_enabled: bool = True
+    images_max_count: int = Field(default=20_000, ge=1)  # plan-aware
+    images_max_zip_bytes: int = Field(default=200 * 1024**2, ge=1)  # plan-aware
+    images_max_embed_seconds: int = Field(default=3600, ge=1)  # plan-aware
+    images_max_image_bytes: int = Field(default=8 * 1024**2, ge=1)
+    images_max_pixels: int = Field(default=40_000_000, ge=1)
+    images_max_uncompressed_bytes: int = Field(default=2 * 1024**3, ge=1)
+    images_max_zip_entries: int = Field(default=50_000, ge=1)
+    images_max_ratio: int = Field(default=200, ge=2)
+    images_max_classes: int = Field(default=200, ge=2)
+    images_ingest_per_workspace: int = Field(default=2, ge=1)
+    images_ingest_global: int = Field(default=3, ge=1)
+    # Directory of the pinned ONNX embedding model (model.onnx + manifest.json).
+    images_model_path: str = "/opt/models/dinov2-small.onnx"
+    images_model_manifest_path: str | None = None
+    images_threads: int = Field(default=2, ge=1, le=16)
+    images_batch_size: int = Field(default=16, ge=1, le=128)
+    # Predict time: images per request, bytes per image, request body, pool.
+    images_predict_max_images: int = Field(default=8, ge=1)
+    images_predict_max_body_bytes: int = Field(default=32 * 1024**2, ge=1)
+    images_predict_threads: int = Field(default=2, ge=1, le=16)
+    images_predict_queue: int = Field(default=16, ge=1)
+    rate_limit_image_ingest_user: int = Field(20, ge=0)
+    rate_limit_image_ingest_window_seconds: int = Field(3600, ge=1)
 
     # --- Phase 8: notebook runtime ---
     # ``local`` (default) — no container spawn; sessions show up as

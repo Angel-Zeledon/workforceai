@@ -934,6 +934,10 @@ def resolve_datasource_read(db: Session, ds: DataSource) -> tuple[dict[str, Any]
     error, which is the right user-visible state.
     """
     config = dict(ds.config or {})
+    if ds.kind == "images":
+        config[UPLOAD_WORKSPACE_KEY] = ds.workspace_id
+        config["_image_source_id"] = ds.id
+        return config, None
     if ds.kind in UPLOAD_KINDS:
         # The upload drivers read for this row's workspace only (sdc2); the
         # stamp always comes from the row, never from the stored config.

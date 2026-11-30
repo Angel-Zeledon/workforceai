@@ -70,6 +70,11 @@ def collect_workspace_objects(db: Session, workspace_ids: Iterable[str]) -> list
         # ``data-sources/[<ws>/]<uuid>.<ext>`` object of the row's own
         # workspace: a forged config could otherwise make a workspace delete
         # take another tenant's upload or any bucket key (DC-5, sdc2).
+        if ds.kind == "images":
+            from pycaret_server.api.image_sources import source_objects
+
+            uris.update(source_objects(ds))
+            continue
         if ds.kind not in UPLOAD_KINDS:
             continue
         u = upload_uri(ds.config)

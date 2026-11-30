@@ -27,6 +27,7 @@ HELPERS = {
     "_auth_error",
     "AnalysisProcedureError",
     "NormalizeError",
+    "ImageError",
 }
 #: Codes raised through constants / subclasses the scan cannot see literally.
 NON_LITERAL = {"UNVERIFIED_CODE": "email_unverified"}
