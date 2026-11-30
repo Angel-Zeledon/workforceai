@@ -407,6 +407,10 @@ func (o *Orchestrator) finish(ctx context.Context, rs *run, tasks []domain.Task,
 		o.failRequest(ctx, rs, assistantID, "No pude leer el pedido", err)
 		return
 	}
+	syn.Title, syn.Summary = humanizeInternals(syn.Title), humanizeInternals(syn.Summary) // never the machinery's names (QA 2026-11-30)
+	for i := range syn.Sections {
+		syn.Sections[i].Heading, syn.Sections[i].Body = humanizeInternals(syn.Sections[i].Heading), humanizeInternals(syn.Sections[i].Body)
+	}
 	report := domain.Report{ID: newID(), RequestID: rs.req.ID, Title: syn.Title, Summary: syn.Summary, Sections: syn.Sections,
 		Contributors: contributors, CostUSD: cur.CostUSD, CreatedAt: time.Now().UTC()}
 	if err := o.store.CreateReport(ctx, o.org(ctx), report); err != nil {

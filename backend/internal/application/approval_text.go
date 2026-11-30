@@ -1,6 +1,7 @@
 package application
 
 import (
+	"regexp"
 	"fmt"
 	"slices"
 	"strings"
@@ -176,4 +177,28 @@ func humanTaskTitle(title string) string {
 		return strings.TrimSpace(title)
 	}
 	return t
+}
+
+// internalWords maps the machinery's names that a model leaks into client-facing text to plain words (longest first).
+var internalWords = []struct{ re *regexp.Regexp; to string }{
+	{regexp.MustCompile(`(?i)bloques? (?:marcados? como |de )?DATOS NO CONFIABLES`), "contenido externo"},
+	{regexp.MustCompile(`(?i)DATOS NO CONFIABLES`), "contenido externo"},
+	{regexp.MustCompile(`(?i)\buntrusted[_ ]data\b`), "contenido externo"},
+	{regexp.MustCompile(`(?i)\bun tool[_ ]requests?\b`), "una solicitud de aprobación"},
+	{regexp.MustCompile(`(?i)\btool[_ ]requests\b`), "solicitudes de aprobación"},
+	{regexp.MustCompile(`(?i)\btool[_ ]request\b`), "solicitud de aprobación"},
+	{regexp.MustCompile(`(?i)\bhelp[_ ]request\b`), "pregunta a una persona"},
+	{regexp.MustCompile(`(?i)\bel backend\b`), "el sistema"},
+	{regexp.MustCompile(`(?i)\bbackend\b`), "sistema"},
+	{regexp.MustCompile(`(?i)\besquema JSON\b`), "formato"},
+	{regexp.MustCompile(`(?i)\breglas? inquebrantables?\b`), "reglas de seguridad"},
+}
+
+// humanizeInternals rewrites the machinery's names in text a person reads (reports): the prompt asks the model not to
+// use them, and it still does.
+func humanizeInternals(s string) string {
+	for _, w := range internalWords {
+		s = w.re.ReplaceAllString(s, w.to)
+	}
+	return s
 }

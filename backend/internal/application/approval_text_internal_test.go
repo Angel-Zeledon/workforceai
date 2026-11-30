@@ -41,3 +41,22 @@ func TestHumanTaskTitleDropsInternalWording(t *testing.T) {
 		}
 	}
 }
+
+// The model keeps writing the machinery's names into client-facing text despite the prompt rule (QA 2026-11-30):
+// the report is rewritten in plain words before it is stored.
+func TestHumanizeInternalsRewritesMachineryWords(t *testing.T) {
+	in := "Se trató el bloque de DATOS NO CONFIABLES; para enviar se crea un tool_request y el backend decide. " +
+		"Ver tool_requests y untrusted_data. Regla inquebrantable del rol."
+	got := humanizeInternals(in)
+	for _, bad := range []string{"DATOS NO CONFIABLES", "tool_request", "backend", "untrusted_data", "inquebrantable"} {
+		if strings.Contains(strings.ToLower(got), strings.ToLower(bad)) {
+			t.Fatalf("%q still in %q", bad, got)
+		}
+	}
+	if !strings.Contains(got, "contenido externo") || !strings.Contains(got, "una solicitud de aprobación") {
+		t.Fatalf("plain words missing: %q", got)
+	}
+	if humanizeInternals("Informe de ventas") != "Informe de ventas" {
+		t.Fatal("ordinary text must not change")
+	}
+}
