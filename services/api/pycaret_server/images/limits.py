@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import os
+import re
 import threading
-from collections import defaultdict
+import time
+import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 from pycaret_server.config import get_settings
@@ -45,35 +49,56 @@ def ingest_limits(db: Any, workspace_id: str) -> IngestLimits:
         max_entries=min(s.images_max_zip_entries, caps["max_images"] + 2_000),
         max_ratio=s.images_max_ratio,
         max_classes=s.images_max_classes,
+        max_total_pixels=s.images_max_total_pixels,
+        max_seconds=float(s.images_ingest_seconds),
     )
 
 
+# Ingest slots are small files in the artifact directory, so every process of
+# this host (several API workers, a worker running ingest) counts the same
+# ones. A slot left by a crashed process goes stale after the ingest deadline.
 _lock = threading.Lock()
-_active: dict[str, int] = defaultdict(int)
-_total = 0
+
+
+def _slot_dir() -> Path:
+    d = Path(get_settings().artifact_dir) / ".image-slots"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _busy() -> ImageError:
+    return ImageError(
+        "image_ingest_busy",
+        "other image uploads are being processed; try again in a minute",
+        status=429,
+    )
 
 
 @contextmanager
 def ingest_slot(workspace_id: str) -> Iterator[None]:
-    """Admit one ingest per free slot (per workspace and global) or answer 429."""
-    global _total
+    """Admit one ingest per free slot (per workspace and in all) or answer 429."""
     s = get_settings()
+    d = _slot_dir()
+    safe = re.sub(r"[^A-Za-z0-9-]", "", str(workspace_id))[:64] or "ws"
+    stale_after = s.images_ingest_seconds + 300
     with _lock:
-        if _active[workspace_id] >= s.images_ingest_per_workspace or (
-            _total >= s.images_ingest_global
-        ):
-            raise ImageError(
-                "image_ingest_busy",
-                "other image uploads are being processed; try again in a minute",
-                status=429,
-            )
-        _active[workspace_id] += 1
-        _total += 1
+        now = time.time()
+        slots = []
+        for f in d.glob("*.slot"):
+            try:
+                if now - f.stat().st_mtime > stale_after:
+                    f.unlink(missing_ok=True)
+                else:
+                    slots.append(f.name)
+            except OSError:
+                continue
+        mine = sum(1 for n in slots if n.startswith(f"{safe}__"))
+        if mine >= s.images_ingest_per_workspace or len(slots) >= s.images_ingest_global:
+            raise _busy()
+        slot = d / f"{safe}__{uuid.uuid4().hex}.slot"
+        fd = os.open(slot, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        os.close(fd)
     try:
         yield
     finally:
-        with _lock:
-            _active[workspace_id] -= 1
-            _total -= 1
-            if _active[workspace_id] <= 0:
-                _active.pop(workspace_id, None)
+        slot.unlink(missing_ok=True)

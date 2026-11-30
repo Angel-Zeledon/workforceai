@@ -175,7 +175,7 @@ The second one is the stable address of the version in production, as described 
 | Cap | Value |
 |---|---|
 | Photos | 8 |
-| One photo | 8 MB and 40 megapixels |
+| One photo | 8 MB and 12 megapixels |
 | Whole body | 32 MB |
 | Formats | jpg, png and webp, checked by content |
 
@@ -347,7 +347,7 @@ Predicting:
 
 | Code | Status | Meaning |
 |---|---|---|
-| `image_invalid` | 422 | A photo cannot be used: wrong format, unreadable, or over 40 megapixels. The message names the photo. |
+| `image_invalid` | 422 | A photo cannot be used: wrong format, unreadable, or over 12 megapixels. The message names the photo. |
 | `image_payload_invalid` | 422 | The body is not valid JSON, or a `base64` value is not valid base64. |
 | `image_predict_no_images` | 422 | The request has no photo. |
 | `image_predict_over_limit` | 413 | More than 8 photos in one request. |

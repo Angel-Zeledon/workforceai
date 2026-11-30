@@ -83,22 +83,29 @@ class Embedder:
                 status=503,
             ) from exc
         s = get_settings()
-        digest = hashlib.sha256()
-        with path.open("rb") as fh:
-            for chunk in iter(lambda: fh.read(1 << 20), b""):
-                digest.update(chunk)
-        sha = digest.hexdigest()
+        # Fail closed: a manifest that names the hash is required, and the bytes
+        # that were hashed are the bytes the session loads (no gap to swap the file).
         want = (manifest or {}).get("sha256")
-        if want and want != sha:
+        if not isinstance(want, str) or len(want) != 64:
+            raise _unavailable("its manifest is missing or has no checksum")
+        blob = path.read_bytes()
+        sha = hashlib.sha256(blob).hexdigest()
+        if sha != want:
             raise _unavailable("its checksum does not match the manifest")
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = s.images_threads
         opts.inter_op_num_threads = 1
         opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
         opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        # Idle threads must not spin on a shared host; keep the long-lived API
+        # process small.
+        opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
+        opts.enable_cpu_mem_arena = False
+        opts.enable_mem_pattern = False
         self._sess = ort.InferenceSession(
-            str(path), sess_options=opts, providers=["CPUExecutionProvider"]
+            blob, sess_options=opts, providers=["CPUExecutionProvider"]
         )
+        del blob
         self._in = self._sess.get_inputs()[0].name
         self._out = self._sess.get_outputs()[0].name
         probe = self.embed_arrays(np.zeros((1, 3, CROP, CROP), dtype=np.float32))
@@ -143,7 +150,10 @@ def _manifest(path: Path) -> dict[str, Any] | None:
 
 def model_available() -> bool:
     s = get_settings()
-    return bool(s.images_enabled) and model_path().is_file()
+    if not (s.images_enabled and model_path().is_file()):
+        return False
+    m = _manifest(model_path())
+    return isinstance(m, dict) and isinstance(m.get("sha256"), str)
 
 
 def get_embedder() -> Embedder:

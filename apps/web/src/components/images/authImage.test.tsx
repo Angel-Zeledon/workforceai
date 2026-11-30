@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
+import { useAuthStore } from '@/state/auth';
 import { loadImageBlob, resetImageCache, useAuthImage } from './authImage';
 
 const m = vi.hoisted(() => ({ blob: vi.fn() }));
@@ -38,5 +39,14 @@ describe('authenticated images', () => {
     m.blob.mockRejectedValueOnce(new Error('nope'));
     const bad = renderHook(() => useAuthImage('/bad'));
     await waitFor(() => expect(bad.result.current.status).toBe('error'));
+  });
+
+  it('forgets every photo when the session ends', async () => {
+    useAuthStore.setState({ refreshToken: 'r1' });
+    await loadImageBlob('/a');
+    expect(m.blob).toHaveBeenCalledTimes(1);
+    useAuthStore.setState({ refreshToken: null });
+    await loadImageBlob('/a');
+    expect(m.blob).toHaveBeenCalledTimes(2);
   });
 });

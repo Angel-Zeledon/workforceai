@@ -54,7 +54,7 @@ class ImagesDriver(DatasourceDriver):
             _frame(config)
             return True, None
         except Exception as exc:  # noqa: BLE001
-            return False, f"{type(exc).__name__}: {exc}"
+            return False, type(exc).__name__
 
     def list_tables(
         self,

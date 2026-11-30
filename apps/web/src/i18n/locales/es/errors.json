@@ -756,7 +756,12 @@
     "images_zip_too_many_entries": "El ZIP lista {{entries}} archivos; el máximo es {{cap}}.",
     "images_zip_unsafe_entry": "Se rechazó el ZIP: tiene una entrada que intenta salir de su carpeta, o un enlace.",
     "run_is_not_an_image_run": "Esta ejecución no se entrenó con imágenes.",
-    "onnx_images_not_supported": "La descarga ONNX aún no está disponible para clasificadores de imágenes: el modelo recibe embeddings de las fotos, no las fotos. Usa el endpoint de predicción, que recibe imágenes."
+    "onnx_images_not_supported": "La descarga ONNX aún no está disponible para clasificadores de imágenes: el modelo recibe embeddings de las fotos, no las fotos. Usa el endpoint de predicción, que recibe imágenes.",
+    "image_ingest_time_budget": "Revisar las fotos tardó más de lo permitido. Sube menos fotos o más pequeñas.",
+    "image_ingest_too_heavy": "Las fotos son demasiado grandes en conjunto para revisarlas (el límite es de unos {{megapixels}} megapíxeles en total). Sube fotos más pequeñas o menos.",
+    "image_ingest_failed": "No se pudieron revisar las fotos. Inténtalo de nuevo con un ZIP más pequeño.",
+    "images_upload_invalid": "No se pudo leer la subida. Envía un formulario con el ZIP en una parte llamada file y un nombre, con la cabecera Content-Length.",
+    "image_embed_busy": "Se están preparando otros conjuntos de imágenes. Inténtalo de nuevo cuando termine alguno."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

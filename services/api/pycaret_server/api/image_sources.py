@@ -10,22 +10,20 @@ from __future__ import annotations
 
 import io
 import logging
-import tempfile
 import uuid
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile, status
+from fastapi import APIRouter, Depends, Form, Query, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.data_sources import (
     _check_name_available,
     _staging_dir,
-    _stream_upload_to_disk,
     invalidate_profile_cache,
 )
 from pycaret_server.api.project_access import require_workspace_writer
@@ -48,8 +46,9 @@ from pycaret_server.errors import ApiError
 from pycaret_server.images import store
 from pycaret_server.images.embedder import model_available
 from pycaret_server.images.errors import ImageError
-from pycaret_server.images.ingest import ingest_zip
+from pycaret_server.images.ingest_child import run_ingest
 from pycaret_server.images.limits import ingest_limits, ingest_slot, workspace_caps
+from pycaret_server.images.upload import check_declared_size, read_upload
 from pycaret_server.ratelimit import enforce_limit
 
 _log = logging.getLogger(__name__)
@@ -169,44 +168,67 @@ def _check_storage(db: Session, workspace_id: str, size: int) -> None:
     check_storage_left(db, workspace_id, size)
 
 
-def _build_source(
-    *,
-    workspace_id: str,
-    source_id: str,
-    zip_path: Path,
-    labels: bytes | None,
-    limits: Any,
-    filename: str | None,
-) -> tuple[dict[str, Any], str]:
-    """Blocking: ingest the ZIP and write it to the object store.
+def _manifest_of(res: Any) -> tuple[dict[str, Any], dict[str, list[Any]]]:
+    by_class: dict[str, list[Any]] = defaultdict(list)
+    for img in res.images:
+        by_class[img.label].append(img)
+    ordered = sorted(res.images, key=lambda i: (i.label, i.name))
+    manifest = {
+        "version": store.MANIFEST_VERSION,
+        "created_at": datetime.now(UTC).isoformat(),
+        "classes": res.classes,
+        "images": [
+            {
+                "sha256": i.sha256,
+                "label": i.label,
+                "name": i.name,
+                "w": i.width,
+                "h": i.height,
+                "bytes": i.bytes,
+                "fmt": i.orig_format,
+            }
+            for i in ordered
+        ],
+    }
+    return manifest, by_class
 
-    Returns ``(config, manifest_uri)``.
-    """
-    with tempfile.TemporaryDirectory(prefix="pycaret-img-") as tmp:
-        staging = Path(tmp) / "files"
-        res = ingest_zip(zip_path, staging, limits, labels)
-        by_class: dict[str, list[Any]] = defaultdict(list)
-        for img in res.images:
-            by_class[img.label].append(img)
-        ordered = sorted(res.images, key=lambda i: (i.label, i.name))
-        manifest = {
-            "version": store.MANIFEST_VERSION,
-            "created_at": datetime.now(UTC).isoformat(),
-            "classes": res.classes,
-            "images": [
-                {
-                    "sha256": i.sha256,
-                    "label": i.label,
-                    "name": i.name,
-                    "w": i.width,
-                    "h": i.height,
-                    "bytes": i.bytes,
-                    "fmt": i.orig_format,
-                }
-                for i in ordered
-            ],
-        }
-        uri = store.write_source(workspace_id, source_id, staging, manifest)
+
+async def _ingest_and_register(
+    *,
+    db: Session,
+    user: Any,
+    workspace_id: str,
+    staging: Path,
+    zip_path: Path,
+    total: int,
+    labels: bytes | None,
+    name: str | None,
+    description: str | None,
+    filename: str | None,
+) -> DataSource:
+    """Check the ZIP in a killable child process, store it, register the source."""
+    s = get_settings()
+    name = _check_name_available(db, workspace_id, name or "")
+    limits = ingest_limits(db, workspace_id)
+    source_id = str(uuid.uuid4())
+    try:
+        res = await run_in_threadpool(
+            run_ingest,
+            zip_path,
+            staging / "files",
+            limits,
+            labels,
+            hard_seconds=s.images_ingest_seconds + 30,
+            memory_bytes=s.images_ingest_memory_mb * 1024 * 1024,
+        )
+        # The quota counts what is stored (re-encoded photos), not the ZIP.
+        check_storage_left(db, workspace_id, sum(i.bytes for i in res.images))
+        manifest, by_class = _manifest_of(res)
+        uri = await run_in_threadpool(
+            store.write_source, workspace_id, source_id, staging / "files", manifest
+        )
+    except ImageError as exc:
+        raise api_error(exc) from exc
     config = {
         "manifest_uri": uri,
         "n_images": len(res.images),
@@ -215,73 +237,10 @@ def _build_source(
         "warnings": res.warnings,
         "ignored": res.ignored,
         "size_bytes": sum(i.bytes for i in res.images),
+        "zip_bytes": total,
         "source_filename": (filename or "")[:200] or None,
         "uploaded_at": datetime.now(UTC).isoformat(),
     }
-    return config, uri
-
-
-async def register_source(
-    *,
-    db: Session,
-    user: Any,
-    request: Request | None,
-    workspace_id: str,
-    zip_file: UploadFile | None,
-    zip_path_override: Path | None,
-    labels: UploadFile | None,
-    name: str,
-    description: str | None,
-) -> DataSource:
-    ws = db.get(Workspace, workspace_id)
-    if ws is None:
-        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
-    require_workspace_writer(user, db, ws.id)
-    if request is not None:
-        s = get_settings()
-        enforce_limit(
-            request,
-            "image-ingest",
-            user.id,
-            s.rate_limit_image_ingest_user,
-            s.rate_limit_image_ingest_window_seconds,
-        )
-    if not get_settings().images_enabled:
-        raise ApiError(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            "image_model_unavailable",
-            "images are turned off on this server",
-        )
-    name = _check_name_available(db, workspace_id, name)
-    caps = workspace_caps(db, workspace_id)
-    limits = ingest_limits(db, workspace_id)
-    source_id = str(uuid.uuid4())
-    try:
-        with ingest_slot(workspace_id), _staging_dir() as staging:
-            if zip_path_override is not None:
-                zip_path, total = zip_path_override, zip_path_override.stat().st_size
-            else:
-                assert zip_file is not None
-                zip_path = staging / f"{source_id}.zip"
-                _sha, total = await _stream_upload_to_disk(
-                    zip_file, zip_path, max_bytes=caps["max_zip_bytes"]
-                )
-            _check_storage(db, workspace_id, total)
-            labels_blob: bytes | None = None
-            if labels is not None:
-                labels_blob = await labels.read(5 * 1024 * 1024 + 1)
-            config, _uri = await run_in_threadpool(
-                _build_source,
-                workspace_id=workspace_id,
-                source_id=source_id,
-                zip_path=zip_path,
-                labels=labels_blob,
-                limits=limits,
-                filename=zip_file.filename if zip_file is not None else None,
-            )
-    except ImageError as exc:
-        raise api_error(exc) from exc
-    config["zip_bytes"] = total
     ds = DataSource(
         id=source_id,
         workspace_id=workspace_id,
@@ -302,10 +261,33 @@ async def register_source(
     return ds
 
 
+def _admit(db: Session, user: Any, request: Request | None, workspace_id: str) -> dict[str, int]:
+    """Who may upload, how often, how much: everything checked before a byte is read."""
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
+    require_workspace_writer(user, db, ws.id)
+    s = get_settings()
+    if request is not None:
+        enforce_limit(
+            request,
+            "image-ingest",
+            user.id,
+            s.rate_limit_image_ingest_user,
+            s.rate_limit_image_ingest_window_seconds,
+        )
+    if not s.images_enabled:
+        raise ApiError(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "image_model_unavailable",
+            "images are turned off on this server",
+        )
+    return workspace_caps(db, workspace_id)
+
+
 def _drop_objects(config: dict[str, Any], workspace_id: str, source_id: str) -> None:
     try:
         base = store.base_uri(config, workspace_id, source_id)
-        shas = [sha for v in (config.get("previews") or {}).values() for sha in v]
         manifest = store.read_manifest(config, workspace_id, source_id)
         shas = [i["sha256"] for i in manifest["images"]]
         store.delete_source(base, shas)
@@ -313,44 +295,81 @@ def _drop_objects(config: dict[str, Any], workspace_id: str, source_id: str) -> 
         _log.warning("could not clean the objects of image source %s", source_id, exc_info=True)
 
 
+_UPLOAD_OPENAPI: dict[str, Any] = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            "multipart/form-data": {
+                "schema": {
+                    "type": "object",
+                    "required": ["file", "name"],
+                    "properties": {
+                        "file": {
+                            "type": "string",
+                            "format": "binary",
+                            "description": "A ZIP with one folder per class.",
+                        },
+                        "name": {"type": "string"},
+                        "description": {"type": "string"},
+                        "labels": {
+                            "type": "string",
+                            "format": "binary",
+                            "description": "Optional CSV (file, label) naming each image class.",
+                        },
+                    },
+                }
+            }
+        },
+    }
+}
+
+
 @router.post(
     "/workspaces/{workspace_id}/image-sources",
     status_code=status.HTTP_201_CREATED,
     summary="Upload a ZIP of labelled images",
+    openapi_extra=_UPLOAD_OPENAPI,
 )
 async def upload_image_source(
     workspace_id: str,
     request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
-    file: Annotated[UploadFile, File(description="A ZIP with one folder per class.")],
-    name: Annotated[str, Form()],
-    description: Annotated[str | None, Form()] = None,
-    labels: Annotated[
-        UploadFile | None,
-        File(description="Optional CSV (file, label) naming each image's class."),
-    ] = None,
 ) -> dict[str, Any]:
     """Upload a ZIP of photos, one folder per class, and register it as an image source.
 
-    Optionally add a CSV that maps each file name to its class (then the folders
-    do not matter). jpg, png and webp only, checked by content, not by name.
+    Multipart fields: `file` (the ZIP), `name`, optional `description` and
+    `labels` (a CSV that maps each file name to its class; then the folders do
+    not matter). jpg, png and webp only, checked by content, not by name.
     Photos are cleaned (metadata removed, large ones scaled down to 1024 px).
     The response carries class counts and warnings (too few per class,
-    imbalance, duplicates, unreadable files).
+    imbalance, duplicates, unreadable files). The caller is authenticated and
+    the size and plan limits are checked before the body is read; the ZIP is
+    streamed to disk with its cap enforced while it arrives.
     """
-    ds = await register_source(
-        db=db,
-        user=user,
-        request=request,
-        workspace_id=workspace_id,
-        zip_file=file,
-        zip_path_override=None,
-        labels=labels,
-        name=name,
-        description=description,
-    )
-    return serialise_source(ds)
+    caps = _admit(db, user, request, workspace_id)
+    declared = check_declared_size(request, caps["max_zip_bytes"])
+    _check_storage(db, workspace_id, declared)
+    try:
+        with ingest_slot(workspace_id), _staging_dir() as staging:
+            zip_path = staging / "upload.zip"
+            form = await read_upload(request, zip_path, max_file_bytes=caps["max_zip_bytes"])
+            return serialise_source(
+                await _ingest_and_register(
+                    db=db,
+                    user=user,
+                    workspace_id=workspace_id,
+                    staging=staging,
+                    zip_path=zip_path,
+                    total=form.file_size,
+                    labels=form.labels,
+                    name=form.fields.get("name"),
+                    description=form.fields.get("description") or None,
+                    filename=form.filename,
+                )
+            )
+    except ImageError as exc:
+        raise api_error(exc) from exc
 
 
 @router.get("/workspaces/{workspace_id}/image-sources")
@@ -410,7 +429,7 @@ def _sync_job_state(db: Session, ds: DataSource) -> None:
             **f,
             "status": "failed",
             "error": f.get("error")
-            or {"code": "image_embed_failed", "message": (job.error or "stopped")[:300]},
+            or {"code": "image_embed_failed", "message": "the photos could not be prepared"},
         }
         ds.config = cfg
         db.commit()
@@ -531,6 +550,37 @@ def image_file(
 # ----------------------------------------------------------- features
 
 
+def _check_embed_capacity(db: Session, ds: DataSource) -> None:
+    """Per-workspace and global caps on image sets being prepared (queued or running)."""
+    s = get_settings()
+    busy = ("queued", "running")
+    mine = 0
+    for other in db.scalars(
+        select(DataSource).where(
+            DataSource.workspace_id == ds.workspace_id,
+            DataSource.kind == "images",
+            DataSource.id != ds.id,
+        )
+    ):
+        f = _features(other.config or {}) or {}
+        if f.get("status") in busy and not _stalled(f):
+            mine += 1
+    # A job whose process died stays "running" in the table: only recent ones count.
+    cutoff = datetime.now(UTC) - timedelta(seconds=s.images_max_embed_seconds * 2 + 600)
+    total = db.scalar(
+        select(func.count())
+        .select_from(Job)
+        .where(Job.kind == JOB_KIND, Job.status.in_(busy), Job.created_at > cutoff)
+    )
+    if mine >= s.images_embed_per_workspace or int(total or 0) >= s.images_embed_global:
+        raise ApiError(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "image_embed_busy",
+            "other image sets are being prepared; try again when one has finished",
+            headers={"Retry-After": "60"},
+        )
+
+
 @router.post(
     "/image-sources/{source_id}/features",
     status_code=status.HTTP_202_ACCEPTED,
@@ -558,6 +608,7 @@ def start_features(
         s.rate_limit_image_ingest_user,
         s.rate_limit_image_ingest_window_seconds,
     )
+    _check_embed_capacity(db, ds)
     cfg = dict(ds.config or {})
     cur = _features(cfg) or {}
     if cur.get("status") in ("queued", "running"):
@@ -724,32 +775,35 @@ async def create_sample_image_source(
     """A small generated image set (three fabric patterns) to try the flow in a minute."""
     from pycaret_server.images.sample import sample_zip_bytes
 
-    with _staging_dir() as staging:
-        path = staging / "sample.zip"
-        path.write_bytes(sample_zip_bytes())
-        base_name = (name or "Fabric patterns (sample)").strip()
-        taken = set(
-            db.scalars(select(DataSource.name).where(DataSource.workspace_id == workspace_id))
-        )
-        final = base_name
-        n = 2
-        while final in taken:
-            final = f"{base_name} ({n})"
-            n += 1
-        ds = await register_source(
-            db=db,
-            user=user,
-            request=request,
-            workspace_id=workspace_id,
-            zip_file=None,
-            zip_path_override=path,
-            labels=None,
-            name=final,
-            description="Synthetic patterns generated on the server, for trying the flow.",
-        )
-    out = serialise_source(ds)
+    _admit(db, user, request, workspace_id)
+    base_name = (name or "Fabric patterns (sample)").strip()
+    taken = set(db.scalars(select(DataSource.name).where(DataSource.workspace_id == workspace_id)))
+    final, n = base_name, 2
+    while final in taken:
+        final = f"{base_name} ({n})"
+        n += 1
+    blob = sample_zip_bytes()
+    _check_storage(db, workspace_id, len(blob))
+    try:
+        with ingest_slot(workspace_id), _staging_dir() as staging:
+            zip_path = staging / "sample.zip"
+            zip_path.write_bytes(blob)
+            ds = await _ingest_and_register(
+                db=db,
+                user=user,
+                workspace_id=workspace_id,
+                staging=staging,
+                zip_path=zip_path,
+                total=len(blob),
+                labels=None,
+                name=final,
+                description="Synthetic patterns generated on the server, for trying the flow.",
+                filename=None,
+            )
+    except ImageError as exc:
+        raise api_error(exc) from exc
     invalidate_profile_cache(ds.id)
-    return out
+    return serialise_source(ds)
 
 
 def source_objects(ds: DataSource) -> list[str]:

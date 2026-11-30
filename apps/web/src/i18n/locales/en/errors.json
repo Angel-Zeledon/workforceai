@@ -756,7 +756,12 @@
     "images_zip_too_many_entries": "The ZIP lists {{entries}} files; the most allowed is {{cap}}.",
     "images_zip_unsafe_entry": "The ZIP was refused: it has an entry that tries to leave its folder, or a link.",
     "run_is_not_an_image_run": "This run was not trained on images.",
-    "onnx_images_not_supported": "ONNX download is not available for image classifiers yet: the model takes photo embeddings, not photos. Use the prediction endpoint, which takes images."
+    "onnx_images_not_supported": "ONNX download is not available for image classifiers yet: the model takes photo embeddings, not photos. Use the prediction endpoint, which takes images.",
+    "image_ingest_time_budget": "Checking the photos took longer than allowed. Upload fewer or smaller photos.",
+    "image_ingest_too_heavy": "The photos are too large in total to check (limit about {{megapixels}} megapixels together). Upload smaller photos or fewer of them.",
+    "image_ingest_failed": "The photos could not be checked. Try again with a smaller ZIP.",
+    "images_upload_invalid": "The upload could not be read. Send a form with the ZIP in a part named file and a name, with a Content-Length header.",
+    "image_embed_busy": "Other image sets are being prepared. Try again when one has finished."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

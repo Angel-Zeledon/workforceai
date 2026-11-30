@@ -10,7 +10,10 @@ from __future__ import annotations
 import base64
 import binascii
 import threading
+import time
+from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
@@ -51,26 +54,40 @@ def reset_pool() -> None:
         _pool, _slots = None, None
 
 
-def run_bounded(fn: Any, *args: Any, timeout: float = 60.0) -> Any:
-    pool, slots = _get_pool()
+def _busy(status: int = 429) -> ImageError:
+    return ImageError(
+        "image_predict_busy",
+        "the server is busy classifying other images; try again in a moment",
+        status=status,
+    )
+
+
+@contextmanager
+def admission() -> Iterator[None]:
+    """One place in the bounded line (workers + queue), taken before the body is read."""
+    _pool, slots = _get_pool()
     if not slots.acquire(blocking=False):
-        raise ImageError(
-            "image_predict_busy",
-            "the server is busy classifying other images; try again in a moment",
-            status=429,
-        )
+        raise _busy()
     try:
-        fut: Future = pool.submit(fn, *args)
-    except BaseException:
+        yield
+    finally:
         slots.release()
-        raise
-    fut.add_done_callback(lambda _f: slots.release())
+
+
+def run_bounded(fn: Any, *args: Any, timeout: float = 60.0) -> Any:
+    """Run ``fn(*args, deadline)`` on the pool; a late answer cancels the work.
+
+    ``fn`` checks ``deadline`` (a ``time.monotonic()`` value) between images, so
+    a request that nobody waits for any more stops instead of holding a thread.
+    """
+    pool, _slots = _get_pool()
+    deadline = time.monotonic() + timeout
+    fut: Future = pool.submit(fn, *args, deadline)
     try:
         return fut.result(timeout=timeout)
     except TimeoutError as exc:
-        raise ImageError(
-            "image_predict_busy", "classifying took too long; try again", status=503
-        ) from exc
+        fut.cancel()
+        raise _busy(503) from exc
 
 
 def decode_b64(value: str, max_bytes: int) -> bytes:
@@ -123,17 +140,23 @@ def images_from_json(body: Any, max_bytes: int, max_images: int) -> list[Predict
     return out
 
 
-def sanitise(items: list[PredictImage]) -> list[tuple[PredictImage, Any]]:
+def sanitise(
+    items: list[PredictImage], deadline: float | None = None
+) -> list[tuple[PredictImage, Any]]:
     """Validate each image like ingest does; raise a coded 422 naming the file."""
     s = get_settings()
     out = []
     for it in items:
+        if deadline is not None and time.monotonic() > deadline:
+            raise _busy(503)
         try:
             out.append(
                 (
                     it,
                     normalize_image(
-                        it.data, max_pixels=s.images_max_pixels, max_bytes=s.images_max_image_bytes
+                        it.data,
+                        max_pixels=s.images_predict_max_pixels,
+                        max_bytes=s.images_max_image_bytes,
                     ),
                 )
             )
@@ -148,7 +171,9 @@ def sanitise(items: list[PredictImage]) -> list[tuple[PredictImage, Any]]:
     return out
 
 
-def embed_rows(items: list[PredictImage], info: dict[str, Any]) -> list[dict[str, Any]]:
+def embed_rows(
+    items: list[PredictImage], info: dict[str, Any], deadline: float | None = None
+) -> list[dict[str, Any]]:
     """Feature rows (``image_sha256`` + ``emb_*``) for the images, in order."""
     from pycaret_server.images.embedder import decode_jpeg, get_embedder
     from pycaret_server.images.features import SHA_COLUMN, feature_columns
@@ -160,7 +185,7 @@ def embed_rows(items: list[PredictImage], info: dict[str, Any]) -> list[dict[str
             "this classifier was trained with a different image model than the one installed",
             status=409,
         )
-    clean = sanitise(items)
+    clean = sanitise(items, deadline)
     import numpy as np
 
     batch = np.stack([decode_jpeg(n.data) for _it, n in clean])

@@ -144,7 +144,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "min_schedule_seconds": 5 * 60,
         "max_log_bytes_per_day": 1 * _GB,
         "max_images": 20_000,
-        "max_image_zip_bytes": 500 * _MB,
+        "max_image_zip_bytes": 400 * _MB,
         "max_embed_seconds": 40 * 60,
     },
     "team": {
@@ -163,7 +163,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "min_schedule_seconds": 60,
         "max_log_bytes_per_day": 10 * _GB,
         "max_images": 50_000,
-        "max_image_zip_bytes": 1 * _GB,
+        "max_image_zip_bytes": 500 * _MB,
         "max_embed_seconds": 2 * 60 * 60,
     },
 }
@@ -469,7 +469,17 @@ class Settings(BaseSettings):
     images_max_zip_bytes: int = Field(default=200 * 1024**2, ge=1)  # plan-aware
     images_max_embed_seconds: int = Field(default=3600, ge=1)  # plan-aware
     images_max_image_bytes: int = Field(default=8 * 1024**2, ge=1)
-    images_max_pixels: int = Field(default=40_000_000, ge=1)
+    images_max_pixels: int = Field(default=12_000_000, ge=1)  # per photo
+    images_predict_max_pixels: int = Field(default=12_000_000, ge=1)
+    # Whole ingest: sum of width x height decoded, wall clock, memory of the child.
+    images_max_total_pixels: int = Field(default=1_500_000_000, ge=1)
+    images_ingest_seconds: int = Field(default=600, ge=1)
+    images_ingest_memory_mb: int = Field(default=3072, ge=0)
+    # Preparing the photos (embedding jobs) running or queued: per workspace and in all.
+    images_embed_per_workspace: int = Field(default=2, ge=1)
+    images_embed_global: int = Field(default=4, ge=1)
+    rate_limit_image_predict_user: int = Field(120, ge=0)
+    rate_limit_image_predict_window_seconds: int = Field(60, ge=1)
     images_max_uncompressed_bytes: int = Field(default=2 * 1024**3, ge=1)
     images_max_zip_entries: int = Field(default=50_000, ge=1)
     images_max_ratio: int = Field(default=200, ge=2)

@@ -135,6 +135,8 @@ def redact_config(
     out: dict[str, Any] = {}
     for key, value in dict(config or {}).items():
         k = str(key)
+        if k == "manifest_uri":  # where an image source lives on this server: never sent out
+            continue
         if k in _ALWAYS_MASKED_MAPPINGS and isinstance(value, Mapping):
             out[key] = (
                 dict(value) if reveal_headers else {hk: _mask(hv) for hk, hv in value.items()}

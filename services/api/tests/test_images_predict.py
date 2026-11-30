@@ -21,6 +21,7 @@ def images_env(tmp_path, monkeypatch):
     monkeypatch.setenv("PYCARET_IMAGES_MODEL_PATH", str(tmp_path / "model" / "m.onnx"))
     monkeypatch.setenv("PYCARET_RATE_LIMIT_ENABLED", "false")
     monkeypatch.setenv("PYCARET_IMAGES_MAX_PIXELS", "1000000")
+    monkeypatch.setenv("PYCARET_IMAGES_PREDICT_MAX_PIXELS", "1000000")
     monkeypatch.setenv("PYCARET_IMAGES_PREDICT_MAX_BODY_BYTES", "400000")
     fake_model(tmp_path / "model" / "m.onnx")
     from pycaret_server.images.deployment import reset_cache
@@ -70,7 +71,10 @@ def make_image_deployment(w: World, slug: str, auth_mode: str = "workspace") -> 
     )
     assert r.status_code == 201, r.text
     src = r.json()["id"]
-    assert w.client.post(f"{API}/image-sources/{src}/features", headers=w.h("editor")).status_code == 202
+    assert (
+        w.client.post(f"{API}/image-sources/{src}/features", headers=w.h("editor")).status_code
+        == 202
+    )
     feats = wait_features(w, src)
     assert feats["status"] == "ready", feats
     with get_session() as db:
@@ -136,7 +140,12 @@ def anon(w: World) -> TestClient:
 def test_multipart_and_base64_return_label_probabilities_and_model_block(world: World) -> None:
     dep = make_image_deployment(world, "colours")
     h = world.h("editor")
-    r = post_files(world.client, "colours", [("r.jpg", image_bytes(RED, seed=900)), ("b.png", image_bytes(BLUE, fmt="PNG", seed=901))], h)
+    r = post_files(
+        world.client,
+        "colours",
+        [("r.jpg", image_bytes(RED, seed=900)), ("b.png", image_bytes(BLUE, fmt="PNG", seed=901))],
+        h,
+    )
     assert r.status_code == 200, r.text
     body = r.json()
     assert [p["prediction"] for p in body["predictions"]] == ["red", "blue"]
@@ -149,7 +158,12 @@ def test_multipart_and_base64_return_label_probabilities_and_model_block(world: 
     b64 = base64.b64encode(image_bytes(GREEN, fmt="WEBP", seed=902)).decode()
     r = world.client.post(
         f"{API}/deployments/colours/predict-image",
-        json={"images": [{"name": "g.webp", "base64": b64}, "data:image/jpeg;base64," + base64.b64encode(image_bytes(RED, seed=903)).decode()]},
+        json={
+            "images": [
+                {"name": "g.webp", "base64": b64},
+                "data:image/jpeg;base64," + base64.b64encode(image_bytes(RED, seed=903)).decode(),
+            ]
+        },
         headers=h,
     )
     assert r.status_code == 200, r.text
@@ -161,7 +175,9 @@ def test_multipart_and_base64_return_label_probabilities_and_model_block(world: 
 
 def test_endpoint_info_describes_the_image_route(world: World) -> None:
     dep = make_image_deployment(world, "info-dep")
-    info = world.client.get(f"{API}/deployments/{dep['id']}/endpoint", headers=world.h("editor")).json()
+    info = world.client.get(
+        f"{API}/deployments/{dep['id']}/endpoint", headers=world.h("editor")
+    ).json()
     assert info["input_kind"] == "image"
     assert info["url"].endswith("/deployments/info-dep/predict-image")
     assert info["classes"] == ["blue", "green", "red"]
@@ -179,7 +195,9 @@ def test_alias_route_serves_images_too(world: World) -> None:
         rm = RegisteredModel(workspace_id=world.ws, name="photos", created_by=world.ids["admin"])
         db.add(rm)
         db.flush()
-        v = RegisteredModelVersion(registered_model_id=rm.id, version=1, stored_path="file:///x", status="production")
+        v = RegisteredModelVersion(
+            registered_model_id=rm.id, version=1, stored_path="file:///x", status="production"
+        )
         db.add(v)
         db.flush()
         rm.current_version_id = v.id
@@ -224,7 +242,11 @@ def test_public_image_route_has_cors_and_workspace_mode_does_not(world: World) -
 
 def test_tabular_and_image_routes_are_not_interchangeable(world: World) -> None:
     make_image_deployment(world, "img-only")
-    r = world.client.post(f"{API}/deployments/img-only/predict", json={"rows": [{"emb_0": 1}]}, headers=world.h("editor"))
+    r = world.client.post(
+        f"{API}/deployments/img-only/predict",
+        json={"rows": [{"emb_0": 1}]},
+        headers=world.h("editor"),
+    )
     assert (r.status_code, r.json()["code"]) == (422, "image_deployment_use_predict_image")
     # a deployment that is not an image model refuses images
     from test_security_deploy_authz import _deployment
@@ -270,12 +292,20 @@ def test_caps_on_count_size_and_body(world: World) -> None:
     nine = [(f"{i}.jpg", image_bytes(RED, seed=i, size=(16, 16))) for i in range(9)]
     r = post_files(world.client, "caps", nine, h)
     assert (r.status_code, r.json()["code"]) == (413, "image_predict_over_limit")
-    r = world.client.post(f"{API}/deployments/caps/predict-image", json={"images": [base64.b64encode(image_bytes(size=(16, 16))).decode()] * 9}, headers=h)
+    r = world.client.post(
+        f"{API}/deployments/caps/predict-image",
+        json={"images": [base64.b64encode(image_bytes(size=(16, 16))).decode()] * 9},
+        headers=h,
+    )
     assert (r.status_code, r.json()["code"]) == (413, "image_predict_over_limit")
     # over the 400 kB test body cap
     r = post_files(world.client, "caps", [("big.jpg", b"\xff\xd8\xff" + b"0" * 500_000)], h)
     assert (r.status_code, r.json()["code"]) == (413, "image_predict_body_too_large")
-    r = world.client.post(f"{API}/deployments/caps/predict-image", content=b"{" + b" " * 500_000 + b"}", headers={**h, "Content-Type": "application/json"})
+    r = world.client.post(
+        f"{API}/deployments/caps/predict-image",
+        content=b"{" + b" " * 500_000 + b"}",
+        headers={**h, "Content-Type": "application/json"},
+    )
     assert (r.status_code, r.json()["code"]) == (413, "image_predict_body_too_large")
     assert post_files(world.client, "caps", [], h).status_code in (411, 422)
 
@@ -283,10 +313,20 @@ def test_caps_on_count_size_and_body(world: World) -> None:
 def test_bad_json_and_bad_base64(world: World) -> None:
     make_image_deployment(world, "badjson")
     h = world.h("editor")
-    for body in ({"images": ["!!!not base64!!!"]}, {"images": []}, {"nothing": 1}, {"images": [{"name": "a"}]}, [1, 2]):
+    for body in (
+        {"images": ["!!!not base64!!!"]},
+        {"images": []},
+        {"nothing": 1},
+        {"images": [{"name": "a"}]},
+        [1, 2],
+    ):
         r = world.client.post(f"{API}/deployments/badjson/predict-image", json=body, headers=h)
         assert r.status_code == 422, (body, r.text)
-    r = world.client.post(f"{API}/deployments/badjson/predict-image", content=b"{not json", headers={**h, "Content-Type": "application/json"})
+    r = world.client.post(
+        f"{API}/deployments/badjson/predict-image",
+        content=b"{not json",
+        headers={**h, "Content-Type": "application/json"},
+    )
     assert (r.status_code, r.json()["code"]) == (422, "image_payload_invalid")
 
 
@@ -307,7 +347,10 @@ def test_a_busy_pool_answers_429(world: World, monkeypatch) -> None:
     finally:
         slots.release()
         slots.release()
-    assert post_files(world.client, "busy", [("a.jpg", image_bytes())], world.h("editor")).status_code == 200
+    assert (
+        post_files(world.client, "busy", [("a.jpg", image_bytes())], world.h("editor")).status_code
+        == 200
+    )
 
 
 def test_a_model_swapped_after_training_is_a_409(world: World, images_env) -> None:
@@ -322,7 +365,12 @@ def test_a_model_swapped_after_training_is_a_409(world: World, images_env) -> No
     m = onnx.load_from_string(raw)
     m.doc_string = "another build"
     path.write_bytes(m.SerializeToString())
-    (path.parent / "manifest.json").unlink()
+    import hashlib
+    import json
+
+    (path.parent / "manifest.json").write_text(
+        json.dumps({"id": "fake-colour", "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+    )
     reset_embedder()
     r = post_files(world.client, "swapped", [("a.jpg", image_bytes())], world.h("editor"))
     assert (r.status_code, r.json()["code"]) == (409, "image_model_mismatch")
@@ -367,7 +415,9 @@ def test_train_through_the_normal_flow_then_results_and_predict(world: World) ->
     best = good[0]
 
     # results: confusion matrix and mistakes, with photo references of this source
-    res = world.client.get(f"{API}/runs/{ids['run_id']}/trials/{best['id']}/image-results", headers=h)
+    res = world.client.get(
+        f"{API}/runs/{ids['run_id']}/trials/{best['id']}/image-results", headers=h
+    )
     assert res.status_code == 200, res.text
     body = res.json()
     assert body["classes"] == ["blue", "green", "red"] and body["source_id"] == src
@@ -375,23 +425,58 @@ def test_train_through_the_normal_flow_then_results_and_predict(world: World) ->
     for cell in body["cells"]:
         assert cell["actual"] != cell["predicted"] and cell["count"] >= len(cell["examples"])
     # ONNX download says plainly that it is not available for image classifiers
-    sup = world.client.get(f"{API}/runs/{ids['run_id']}/trials/{best['id']}/export/onnx/support", headers=h).json()
+    sup = world.client.get(
+        f"{API}/runs/{ids['run_id']}/trials/{best['id']}/export/onnx/support", headers=h
+    ).json()
     assert sup["supported"] is False and sup["code"] == "onnx_images_not_supported"
     # a stranger gets nothing
-    out = world.client.get(f"{API}/runs/{ids['run_id']}/trials/{best['id']}/image-results", headers=world.h("outsider"))
+    out = world.client.get(
+        f"{API}/runs/{ids['run_id']}/trials/{best['id']}/image-results", headers=world.h("outsider")
+    )
     assert out.status_code in (403, 404)
 
     # deploy through the normal promote + deploy calls and classify
-    pipe = world.client.post(f"{API}/runs/{ids['run_id']}/promote", json={"name": "colours", "trial_id": best["id"]}, headers=h)
+    pipe = world.client.post(
+        f"{API}/runs/{ids['run_id']}/promote",
+        json={"name": "colours", "trial_id": best["id"]},
+        headers=h,
+    )
     assert pipe.status_code in (200, 201), pipe.text
-    dep = world.client.post(f"{API}/pipelines/{pipe.json()['id']}/deployments", json={"endpoint_slug": "e2e-colours", "auth_mode": "workspace"}, headers=h)
+    dep = world.client.post(
+        f"{API}/pipelines/{pipe.json()['id']}/deployments",
+        json={"endpoint_slug": "e2e-colours", "auth_mode": "workspace"},
+        headers=h,
+    )
     assert dep.status_code in (200, 201), dep.text
-    r = post_files(world.client, "e2e-colours", [("r.jpg", image_bytes(RED, seed=1234)), ("g.jpg", image_bytes(GREEN, seed=1235))], h)
+    r = post_files(
+        world.client,
+        "e2e-colours",
+        [("r.jpg", image_bytes(RED, seed=1234)), ("g.jpg", image_bytes(GREEN, seed=1235))],
+        h,
+    )
     assert r.status_code == 200, r.text
     assert [p["prediction"] for p in r.json()["predictions"]] == ["red", "green"]
     assert r.json()["model"]["algorithm"]["id"] == best["model_id"]
 
 
 def test_results_of_a_tabular_run_are_a_404(world: World) -> None:
-    r = world.client.get(f"{API}/runs/{world.run}/trials/{world.trial}/image-results", headers=world.h("admin"))
+    r = world.client.get(
+        f"{API}/runs/{world.run}/trials/{world.trial}/image-results", headers=world.h("admin")
+    )
     assert (r.status_code, r.json()["code"]) == (404, "run_is_not_an_image_run")
+
+
+def test_members_and_keys_are_rate_limited_on_the_image_route(world: World, monkeypatch) -> None:
+    make_image_deployment(world, "rl-dep")
+    monkeypatch.setenv("PYCARET_RATE_LIMIT_ENABLED", "true")
+    monkeypatch.setenv("PYCARET_RATE_LIMIT_IMAGE_PREDICT_USER", "2")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    img = [("a.jpg", image_bytes(RED, seed=3))]
+    codes = [
+        post_files(world.client, "rl-dep", img, world.h("editor")).status_code for _ in range(3)
+    ]
+    assert codes == [200, 200, 429]
+    # another person is not affected by that person's limit
+    assert post_files(world.client, "rl-dep", img, world.h("wsviewer")).status_code == 200

@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import { imageSourcesApi } from '@/api/imageEndpoints';
+import { useAuthStore } from '@/state/auth';
 
 const MAX_CACHED = 300;
 const cache = new Map<string, Blob>();
@@ -16,6 +17,11 @@ export function resetImageCache(): void {
   cache.clear();
   inflight.clear();
 }
+
+// Photos of one account must not outlive its session in this tab.
+useAuthStore.subscribe((state, prev) => {
+  if (prev.refreshToken && !state.refreshToken) resetImageCache();
+});
 
 export function loadImageBlob(path: string): Promise<Blob> {
   const hit = cache.get(path);

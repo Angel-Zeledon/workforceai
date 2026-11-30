@@ -75,7 +75,7 @@ matplotlib; no lockfile change. Both imports are lazy.
 
 Settings (env, `PYCARET_IMAGES_*`), with plan overrides on `PlanLimits`
 (`max_images`, `max_image_zip_bytes`, `max_embed_seconds`; free 5,000 images / 200 MB /
-15 min, pro 20,000 / 500 MB / 40 min, team 50,000 / 1 GB / 2 h; self-hosted uses the
+15 min, pro 20,000 / 400 MB / 40 min, team 50,000 / 500 MB / 2 h; self-hosted uses the
 env defaults 20,000 / 200 MB / 1 h):
 
 | Cap | Default |
@@ -83,7 +83,7 @@ env defaults 20,000 / 200 MB / 1 h):
 | zip upload bytes | 200 MB |
 | images | 20,000 (plan) |
 | per image bytes | 8 MB |
-| max pixels | 40 MP (`Image.MAX_IMAGE_PIXELS` set, `DecompressionBombError` caught) |
+| max pixels | 12 MP (`Image.MAX_IMAGE_PIXELS` set, `DecompressionBombError` caught) |
 | total uncompressed bytes | 2 GB |
 | zip entries (files + dirs) | images + 2,000, hard 50,000 |
 | compression ratio per entry | 200x with min 1 MB slack |
@@ -165,7 +165,7 @@ New routes beside the tabular ones (same auth, rate limit, logging, `model` bloc
 `POST /inference/{workspace_id}/{model}/predict-image`.
 Inputs: `multipart/form-data` with one or more `file` parts, or JSON
 `{"images": [{"name": "a.jpg", "base64": "..."}]}` (data URLs accepted). Caps per
-request: 8 images, 8 MB each, 40 MP, body 32 MB (`PYCARET_IMAGES_PREDICT_*`); same magic
+request: 8 images, 8 MB each, 12 MP, body 32 MB (`PYCARET_IMAGES_PREDICT_*`); same magic
 byte sniffing and decode caps as ingest. Embedding runs in the API process in a bounded
 `ThreadPoolExecutor(max_workers=PYCARET_IMAGES_PREDICT_THREADS=2)` with a queue limit
 (429 `image_predict_busy`); one ONNX session shared. Response:

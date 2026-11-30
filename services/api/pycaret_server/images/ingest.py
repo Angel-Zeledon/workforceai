@@ -13,6 +13,8 @@ from __future__ import annotations
 import csv
 import io
 import stat
+import struct
+import time
 import unicodedata
 import zipfile
 from collections import Counter, defaultdict
@@ -41,6 +43,10 @@ class IngestLimits:
     max_entries: int
     max_ratio: int
     max_classes: int
+    #: Sum of width x height of every decoded image (a budget on decode work).
+    max_total_pixels: int = 2_000_000_000
+    #: Wall clock of the whole ingest; checked between images.
+    max_seconds: float = 600.0
 
 
 @dataclass
@@ -113,7 +119,12 @@ def parse_labels_csv(blob: bytes) -> dict[str, str]:
         text = blob.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise ImageError("images_csv_invalid", "the labels CSV is not UTF-8 text") from exc
-    rows = [r for r in csv.reader(io.StringIO(text)) if any(c.strip() for c in r)]
+    try:
+        rows = [r for r in csv.reader(io.StringIO(text)) if any(c.strip() for c in r)]
+    except csv.Error as exc:
+        raise ImageError(
+            "images_csv_invalid", "the labels CSV could not be read as a table"
+        ) from exc
     if len(rows) < 2 or len(rows[0]) < 2:
         raise ImageError(
             "images_csv_invalid", "the labels CSV needs a header, a file column and a label column"
@@ -156,20 +167,64 @@ def _read_capped(zf: zipfile.ZipFile, info: zipfile.ZipInfo, cap: int) -> bytes 
     return None if len(data) > cap else data
 
 
-def _declared_entries(path: Path) -> int | None:
-    """Entry count from the end-of-central-directory record, read before zipfile
-    builds one object per entry (a small archive can declare millions)."""
+#: Bytes one central-directory record may use on average (46 fixed + name + extras).
+RECORD_BUDGET = 600
+_EOCD = b"PK"
+_CD_SIG = b"PK"
+
+
+def guard_central_directory(path: Path, max_entries: int) -> None:
+    """Refuse an archive whose central directory is bigger than a real one can be.
+
+    ``zipfile`` builds one ``ZipInfo`` per record until ``size_cd`` bytes are
+    consumed and ignores the entry count in the end record, so that count is
+    never trusted: this reads the end record, caps ``size_cd``, then walks the
+    records itself and stops at ``max_entries``. It runs before ``ZipFile()``,
+    so nothing big is allocated for a hostile directory. ZIP64 is not accepted
+    (a photo set never needs more than 65,535 entries).
+    """
+    too_many = ImageError(
+        "images_zip_too_many_entries",
+        f"the ZIP lists more than the {max_entries:,} entries allowed",
+        status=413,
+        entries=max_entries + 1,
+        cap=max_entries,
+    )
+    invalid = ImageError("images_zip_invalid", "the file is not a valid ZIP archive")
     try:
         size = path.stat().st_size
         with path.open("rb") as fh:
             fh.seek(max(0, size - 65_557))
             tail = fh.read()
-    except OSError:
-        return None
-    at = tail.rfind(b"PK")
-    if at < 0 or len(tail) < at + 12:
-        return None
-    return int.from_bytes(tail[at + 10 : at + 12], "little")
+            at = tail.rfind(_EOCD)
+            if at < 0 or len(tail) < at + 22:
+                raise invalid
+            count = int.from_bytes(tail[at + 10 : at + 12], "little")
+            cd_size = int.from_bytes(tail[at + 12 : at + 16], "little")
+            cd_off = int.from_bytes(tail[at + 16 : at + 20], "little")
+            if count == 0xFFFF or cd_size == 0xFFFFFFFF or cd_off == 0xFFFFFFFF:
+                raise ImageError(
+                    "images_zip_invalid", "ZIP64 archives are not accepted; use a plain ZIP"
+                )
+            if cd_size > max_entries * RECORD_BUDGET:
+                raise too_many
+            eocd_pos = size - len(tail) + at
+            start = eocd_pos - cd_size
+            if start < 0:
+                raise invalid
+            fh.seek(start)
+            cd = fh.read(cd_size)
+    except OSError as exc:
+        raise invalid from exc
+    pos = n = 0
+    while pos < len(cd):
+        if cd[pos : pos + 4] != _CD_SIG or pos + 46 > len(cd):
+            raise invalid
+        nlen, elen, clen = struct.unpack_from("<HHH", cd, pos + 28)
+        pos += 46 + nlen + elen + clen
+        n += 1
+        if n > max_entries:
+            raise too_many
 
 
 def ingest_zip(
@@ -180,16 +235,7 @@ def ingest_zip(
 ) -> IngestResult:
     """Validate and sanitise the archive; write ``<sha256>.jpg`` files to ``staging_dir``."""
     labels_by_file = parse_labels_csv(labels_csv) if labels_csv is not None else None
-    declared_entries = _declared_entries(zip_path)
-    if declared_entries is not None and declared_entries > limits.max_entries:
-        raise ImageError(
-            "images_zip_too_many_entries",
-            f"the ZIP lists {declared_entries:,} entries, more than the "
-            f"{limits.max_entries:,} allowed",
-            status=413,
-            entries=declared_entries,
-            cap=limits.max_entries,
-        )
+    guard_central_directory(zip_path, limits.max_entries)
     try:
         zf = zipfile.ZipFile(zip_path)
     except (zipfile.BadZipFile, OSError, ValueError, NotImplementedError) as exc:
@@ -266,6 +312,8 @@ def ingest_zip(
 
         staging_dir.mkdir(parents=True, exist_ok=True)
         total_read = 0
+        total_pixels = 0
+        t_end = time.monotonic() + limits.max_seconds
         seen: dict[str, str] = {}  # sha256 -> label
         matched: set[str] = set()
         for info, parts in candidates:
@@ -284,6 +332,12 @@ def ingest_zip(
             if label is None:
                 warn.add("unlabelled", rel)
                 continue
+            if time.monotonic() > t_end:
+                raise ImageError(
+                    "image_ingest_time_budget",
+                    "checking the photos took longer than allowed; upload fewer or smaller photos",
+                    status=408,
+                )
             data = _read_capped(zf, info, limits.max_image_bytes)
             if data is None:
                 warn.add("too_large", rel)
@@ -303,6 +357,14 @@ def ingest_zip(
             except BadImage as bad:
                 warn.add(bad.reason, rel)
                 continue
+            total_pixels += norm.orig_width * norm.orig_height
+            if total_pixels > limits.max_total_pixels:
+                raise ImageError(
+                    "image_ingest_too_heavy",
+                    "the photos are too large in total to check; upload smaller photos",
+                    status=413,
+                    megapixels=limits.max_total_pixels // 1_000_000,
+                )
             prev = seen.get(norm.sha256)
             if prev is not None:
                 warn.add("duplicate_in_class" if prev == label else "duplicate_across_classes", rel)

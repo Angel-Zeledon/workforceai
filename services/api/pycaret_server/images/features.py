@@ -36,6 +36,15 @@ LABEL_COLUMN = "label"
 SHA_COLUMN = "image_sha256"
 
 
+def csv_safe(value: str) -> str:
+    """A label as it is written to the features CSV: formula starters are quoted.
+
+    A class named ``=HYPERLINK(...)`` would run when someone opens a download of
+    the table in a spreadsheet; a leading apostrophe makes it plain text.
+    """
+    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
 def feature_columns(dim: int) -> list[str]:
     return [f"emb_{i}" for i in range(dim)]
 
@@ -165,7 +174,7 @@ def write_feature_csv(
             v = vectors.get(img["sha256"])
             if v is None:
                 continue
-            w.writerow([img["label"], img["sha256"], *(f"{x:.5g}" for x in v.tolist())])
+            w.writerow([csv_safe(img["label"]), img["sha256"], *(f"{x:.5g}" for x in v.tolist())])
             rows += 1
     return rows, cols
 
@@ -228,7 +237,7 @@ def run_embedding_job(session: Any, source_id: str, job_id: str) -> None:
             "model_id": emb.info.model_id,
             "model_sha256": emb.info.sha256,
             "dim": emb.info.dim,
-            "classes": sorted(manifest.get("classes", {})),
+            "classes": sorted(csv_safe(c) for c in manifest.get("classes", {})),
             "target": LABEL_COLUMN,
         }
         feat_cfg = {
@@ -275,11 +284,14 @@ def run_embedding_job(session: Any, source_id: str, job_id: str) -> None:
         session.rollback()
         set_state(status="failed", error={"code": exc.code, "message": exc.message, **exc.params})
         raise
-    except Exception as exc:  # noqa: BLE001
+    except Exception:
+        # Members see a code and a fixed sentence; the detail (paths, bucket and
+        # endpoint names, library messages) stays in the server log.
+        _log.exception("preparing image source %s failed", source_id)
         session.rollback()
         set_state(
             status="failed",
-            error={"code": "image_embed_failed", "message": f"{type(exc).__name__}: {exc}"[:300]},
+            error={"code": "image_embed_failed", "message": "the photos could not be prepared"},
         )
         raise
 

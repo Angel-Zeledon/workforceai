@@ -40,7 +40,7 @@ def _run_inprocess(job_id: str) -> None:
             session.rollback()
             job = session.get(Job, job_id)
             job.status = "failed"  # type: ignore[union-attr]
-            job.error = f"{type(exc).__name__}: {exc}"[:2000]  # type: ignore[union-attr]
+            job.error = type(exc).__name__  # type: ignore[union-attr]  (details are in the log)
         job.finished_at = datetime.now(UTC)  # type: ignore[union-attr]
         session.commit()
     finally:

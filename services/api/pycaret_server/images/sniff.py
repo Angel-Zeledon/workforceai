@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import threading
 from dataclasses import dataclass
 from typing import Any
 
@@ -62,6 +63,9 @@ def _pil() -> Any:
     return Image
 
 
+_PIL_LOCK = threading.Lock()
+
+
 def normalize_image(data: bytes, *, max_pixels: int, max_bytes: int) -> NormalizedImage:
     """Validate ``data`` and return the sanitised JPEG. Raises :class:`BadImage`."""
     if len(data) > max_bytes:
@@ -70,8 +74,20 @@ def normalize_image(data: bytes, *, max_pixels: int, max_bytes: int) -> Normaliz
     if fmt is None:
         raise BadImage("unsupported_format")
     Image = _pil()
-    # A bomb past twice this raises DecompressionBombError by itself.
-    Image.MAX_IMAGE_PIXELS = max_pixels
+    # Pillow keeps its pixel limit in a module global; set it for this decode
+    # only and put the previous value back, so other Pillow users in the
+    # process (plots, exports) keep theirs. A bomb past twice this raises
+    # DecompressionBombError by itself.
+    with _PIL_LOCK:
+        previous = Image.MAX_IMAGE_PIXELS
+        Image.MAX_IMAGE_PIXELS = max_pixels
+        try:
+            return _decode(Image, data, fmt, max_pixels)
+        finally:
+            Image.MAX_IMAGE_PIXELS = previous
+
+
+def _decode(Image: Any, data: bytes, fmt: str, max_pixels: int) -> NormalizedImage:
     try:
         with Image.open(io.BytesIO(data), formats=["JPEG", "PNG", "WEBP"]) as im:
             if (im.format or "").lower() != fmt:

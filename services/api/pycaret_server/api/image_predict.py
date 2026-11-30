@@ -34,10 +34,12 @@ from pycaret_server.images.deployment import image_features_of
 from pycaret_server.images.errors import ImageError
 from pycaret_server.images.predict import (
     PredictImage,
+    admission,
     embed_rows,
     images_from_json,
     run_bounded,
 )
+from pycaret_server.ratelimit import enforce_limit
 
 _log = logging.getLogger(__name__)
 router = APIRouter(tags=["images"])
@@ -212,10 +214,29 @@ async def _serve(d: Deployment, request: Request, user: Any, db: Session) -> dic
             f"deployment status is {d.status!r}; cannot serve",
             status_=d.status,
         )
-    items = await _read_images(request)
-    return await run_in_threadpool(
-        _predict_sync, d=d, items=items, user=user, db=db, request=request, authorised=authorised
-    )
+    s = get_settings()
+    if user is not None:  # members and API keys are limited too, per person
+        enforce_limit(
+            request,
+            "image-predict",
+            str(user.id),
+            s.rate_limit_image_predict_user,
+            s.rate_limit_image_predict_window_seconds,
+        )
+    try:
+        with admission():  # taken before the body is read, so a flood buffers nothing
+            items = await _read_images(request)
+            return await run_in_threadpool(
+                _predict_sync,
+                d=d,
+                items=items,
+                user=user,
+                db=db,
+                request=request,
+                authorised=authorised,
+            )
+    except ImageError as exc:
+        raise _err(exc) from exc
 
 
 @router.post(

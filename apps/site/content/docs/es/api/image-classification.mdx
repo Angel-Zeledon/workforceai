@@ -1,5 +1,5 @@
 ---
-sourceHash: "7b33c6c8be67"
+sourceHash: "970f74d812c9"
 title: "Clasificar imágenes por HTTP"
 description: "Sube un ZIP de fotos etiquetadas, prepáralo, entrena un clasificador y envía fotos al endpoint, todo con llamadas HTTP simples."
 status: complete
@@ -176,7 +176,7 @@ Los **modos de acceso** son los mismos que en `/predict`. Un endpoint **público
 | Límite | Valor |
 |---|---|
 | Fotos | 8 |
-| Una foto | 8 MB y 40 megapíxeles |
+| Una foto | 8 MB y 12 megapíxeles |
 | Cuerpo completo | 32 MB |
 | Formatos | jpg, png y webp, comprobados por contenido |
 
@@ -348,7 +348,7 @@ Predicción:
 
 | Código | Estado | Significado |
 |---|---|---|
-| `image_invalid` | 422 | Una foto no se puede usar: formato incorrecto, ilegible o de más de 40 megapíxeles. El mensaje nombra la foto. |
+| `image_invalid` | 422 | Una foto no se puede usar: formato incorrecto, ilegible o de más de 12 megapíxeles. El mensaje nombra la foto. |
 | `image_payload_invalid` | 422 | El cuerpo no es JSON válido, o un valor `base64` no es base64 válido. |
 | `image_predict_no_images` | 422 | La solicitud no trae ninguna foto. |
 | `image_predict_over_limit` | 413 | Más de 8 fotos en una solicitud. |
