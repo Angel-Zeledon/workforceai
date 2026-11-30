@@ -5352,7 +5352,6 @@
   "dataInbox.trigger.perHourHint": "Até {max}. Os envios a mais ficam guardados, mas não colocam a equipe para trabalhar.",
   "dataInbox.trigger.safety": "Tudo o que a equipe fizer para fora (enviar um e-mail, publicar etc.) pedirá a sua aprovação antes, e o mesmo arquivo repetido em 10 minutos não é trabalhado de novo.",
   "dataInbox.trigger.badge": "Coloca a equipe para trabalhar",
-  "dataInbox.trigger.note": "O que chega é tratado como informação de terceiros: qualquer envio precisará da sua aprovação.",
   "dataInbox.trigger.status": "Ativo: põe {target} para trabalhar · máximo de {max} por hora",
   "dataInbox.trigger.status.office": "o escritório {name}",
   "dataInbox.trigger.status.team": "a sua equipe",

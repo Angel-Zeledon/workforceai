@@ -5351,7 +5351,6 @@
   "dataInbox.trigger.perHourHint": "Up to {max}. Extra pushes are stored but do not put the team to work.",
   "dataInbox.trigger.safety": "Anything the team does outward (sending an email, publishing, etc.) will ask for your approval first, and the same file repeated within 10 minutes is not worked on again.",
   "dataInbox.trigger.badge": "Puts the team to work",
-  "dataInbox.trigger.note": "What arrives is treated as third-party information: any send will need your approval.",
   "dataInbox.trigger.status": "Active: puts {target} to work · up to {max} per hour",
   "dataInbox.trigger.status.office": "the office {name}",
   "dataInbox.trigger.status.team": "your team",

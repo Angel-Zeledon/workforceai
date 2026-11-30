@@ -189,7 +189,6 @@ function InboxForm({ edit, onClose, onSaved, onCreated }: {
             <input type="checkbox" role="switch" data-testid="inbox-trigger-on" className="mt-1" checked={f.trigOn} onChange={(e) => setF({ ...f, trigOn: e.target.checked })} />
             <span>{t("dataInbox.trigger.on")}<span className="block text-[11px] font-normal text-mute">{t("dataInbox.trigger.onHint")}</span></span>
           </label>
-          <p data-testid="inbox-trigger-note" className="mt-2 text-[11px] text-mute">{t("dataInbox.trigger.note")}</p>
           {f.trigOn && (
             <div className="mt-3 space-y-3">
               <Field label={t("dataInbox.trigger.instruction")} hint={t("dataInbox.trigger.instructionHint")}>
