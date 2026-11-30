@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import vm from 'node:vm';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -9,10 +9,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
  * The Apps Script file of the Google Sheets integration, run in a Node vm
  * with mocks of UrlFetchApp / CacheService / PropertiesService / Utilities.
  */
-const SOURCE = readFileSync(
-  resolve(__dirname, '../../../../services/api/pycaret_server/integrations/assets/sheets/Code.gs'),
-  'utf8',
-);
+const SOURCE = readFileSync(resolve(__dirname, 'fixtures/Code.gs'), 'utf8');
 
 interface FetchCall {
   url: string;
@@ -318,5 +315,19 @@ describe('sidebar and key storage', () => {
   });
   it('the defaults line is a single replaceable line', () => {
     expect(SOURCE.match(/^var MLFLOW_DEFAULTS = .*;$/gm)).toHaveLength(1);
+  });
+});
+
+// The CI container only has apps/web, so the tests run on a snapshot in
+// ./fixtures. In a full checkout this fails when the snapshot and the shipped
+// files under services/api drift apart (copy them again to fix).
+const SHIPPED = resolve(__dirname, '../../../../services/api/pycaret_server/integrations/assets');
+describe('fixtures match the shipped files', () => {
+  it.skipIf(!existsSync(SHIPPED))('is identical', () => {
+    for (const [fixture, shipped] of [['Code.gs', 'sheets/Code.gs']]) {
+      expect(readFileSync(resolve(__dirname, 'fixtures', fixture), 'utf8'), fixture).toBe(
+        readFileSync(resolve(SHIPPED, shipped), 'utf8'),
+      );
+    }
   });
 });

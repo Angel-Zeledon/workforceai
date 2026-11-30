@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { webcrypto } from 'node:crypto';
 import vm from 'node:vm';
@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
  * The Excel custom-functions add-in (functions.js), run in a Node vm with
  * mocks of fetch, OfficeRuntime.storage and CustomFunctions.
  */
-const DIR = resolve(__dirname, '../../../../services/api/pycaret_server/integrations/assets/excel');
+const DIR = resolve(__dirname, 'fixtures');
 const SOURCE = readFileSync(resolve(DIR, 'functions.js'), 'utf8');
 const METADATA = JSON.parse(readFileSync(resolve(DIR, 'functions.json'), 'utf8')) as {
   functions: { id: string; name: string; parameters: { name: string; optional?: boolean }[] }[];
@@ -270,5 +270,19 @@ describe('key handling', () => {
     expect(pane).toContain('OfficeRuntime.storage.setItem(KEY');
     expect(pane).not.toMatch(/Excel\.run|localStorage|console\./);
     expect(pane).not.toMatch(/\.value = key|textContent = key/);
+  });
+});
+
+// The CI container only has apps/web, so the tests run on a snapshot in
+// ./fixtures. In a full checkout this fails when the snapshot and the shipped
+// files under services/api drift apart (copy them again to fix).
+const SHIPPED = resolve(__dirname, '../../../../services/api/pycaret_server/integrations/assets');
+describe('fixtures match the shipped files', () => {
+  it.skipIf(!existsSync(SHIPPED))('is identical', () => {
+    for (const [fixture, shipped] of [['functions.js', 'excel/functions.js'], ['functions.json', 'excel/functions.json'], ['manifest.xml', 'excel/manifest.xml'], ['taskpane.js', 'excel/taskpane.js']]) {
+      expect(readFileSync(resolve(__dirname, 'fixtures', fixture), 'utf8'), fixture).toBe(
+        readFileSync(resolve(SHIPPED, shipped), 'utf8'),
+      );
+    }
   });
 });
