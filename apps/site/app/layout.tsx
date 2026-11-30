@@ -55,11 +55,11 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: '/brand/mlflow-icon-32.png', sizes: '32x32', type: 'image/png' },
-      { url: '/brand/mlflow-icon-48.png', sizes: '48x48', type: 'image/png' },
-      { url: '/brand/mlflow-icon-180.png', sizes: '180x180', type: 'image/png' },
+      { url: '/brand/mymlflow-icon-32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/brand/mymlflow-icon-48.png', sizes: '48x48', type: 'image/png' },
+      { url: '/brand/mymlflow-icon-180.png', sizes: '180x180', type: 'image/png' },
     ],
-    apple: { url: '/brand/mlflow-icon-180.png', sizes: '180x180' },
+    apple: { url: '/brand/mymlflow-icon-180.png', sizes: '180x180' },
   },
   manifest: '/site.webmanifest',
   robots: {
