@@ -70,7 +70,8 @@
       "versions": "Versions",
       "predictions": "Predictions",
       "drift": "Drift",
-      "retraining": "Retraining"
+      "retraining": "Retraining",
+      "whatif": "What if"
     },
     "details": "Details",
     "deploymentId": "Deployment ID",

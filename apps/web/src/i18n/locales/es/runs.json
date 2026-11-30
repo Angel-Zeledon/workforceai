@@ -789,7 +789,8 @@
       "validation": "Validación",
       "artifact": "Artefacto",
       "modelCard": "Ficha del modelo",
-      "impact": "Impacto"
+      "impact": "Impacto",
+      "whatif": "Y si"
     },
     "rankBest": "{{rank}} · Mejor",
     "builtFrom_one": "Creado a partir de {{count}} prueba de origen",
@@ -1292,5 +1293,63 @@
     "statusRendering": "Preparando gráficos",
     "withClasses": "nombres de clases",
     "pRecipes": "Nombres de recetas (los que les diste)"
+  },
+  "whatif": {
+    "title": "Y si",
+    "lead": "Elige una fila real de prueba o escribe tus propios valores y mueve los controles: la respuesta se actualiza al momento. No se guarda nada ni se envía a ningún sitio.",
+    "loading": "Cargando...",
+    "values": "Valores",
+    "reset": "Restablecer",
+    "startFrom": "Partir de",
+    "typicalRow": "Una fila típica",
+    "sampleRow": "Fila de prueba {{n}} (respuesta real: {{actual}})",
+    "result": "El modelo dice",
+    "updating": "Actualizando...",
+    "predicts": "{{target}} previsto",
+    "usualRange": "Rango habitual en tus datos: de {{low}} a {{high}}",
+    "probabilities": "Cuán seguro está el modelo",
+    "reasons": "Qué empuja esta respuesta",
+    "reasonToward": "hacia {{cls}}",
+    "reasonAway": "lejos de {{cls}}",
+    "reasonRaises": "la sube",
+    "reasonLowers": "la baja",
+    "empty": "(vacío)",
+    "yes": "Sí",
+    "no": "No",
+    "blocked": {
+      "protected": "Protegido",
+      "id": "Identificador",
+      "other": "No se puede cambiar"
+    },
+    "sensitivity": "Un valor cada vez",
+    "vary": "Variar",
+    "showClass": "Probabilidad de",
+    "chart": {
+      "title": "Predicción según {{feature}}",
+      "summary": "Al mover {{feature}} por todo su rango, la respuesta pasa de {{from}} a {{to}}.",
+      "axisProbability": "Probabilidad de {{class}}, con los demás valores fijos",
+      "axisValue": "Valor previsto, con los demás valores fijos"
+    },
+    "changes": {
+      "title": "Qué tendría que cambiar",
+      "lead": "Marca hasta {{max}} valores que podrían cambiar de verdad y di qué resultado quieres. La búsqueda prueba valores vistos en tus datos y muestra los cambios más pequeños que lo consiguen. Es una pista sobre el modelo, no un consejo sobre una persona.",
+      "mayChange": "Valores que pueden cambiar (hasta {{max}})",
+      "wantedClass": "Resultado que quiero",
+      "wantedValue": "Predicción que quiero",
+      "atLeast": "Al menos",
+      "atMost": "Como mucho",
+      "about": "Alrededor de",
+      "number": "Valor objetivo",
+      "find": "Buscar cambios",
+      "searching": "Buscando...",
+      "markOne": "Marca al menos un valor.",
+      "already": "El modelo ya da este resultado para esta fila.",
+      "none": "Ningún cambio en esos valores, dentro de lo que han visto tus datos, llega a este resultado. Prueba a marcar más valores.",
+      "noneTruncated": "No se encontró nada antes de que la búsqueda llegara a su límite de tiempo. Prueba con menos valores.",
+      "found_one": "Cambio más pequeño encontrado",
+      "found_other": "Cambios más pequeños encontrados",
+      "truncated": "La búsqueda se detuvo en su límite de tiempo, así que puede haber un cambio más pequeño.",
+      "caveat": "Nunca se sugieren atributos protegidos (como la edad o el sexo) ni identificadores."
+    }
   }
 }

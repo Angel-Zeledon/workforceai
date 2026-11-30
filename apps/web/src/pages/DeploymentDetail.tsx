@@ -33,6 +33,7 @@ import { StatusChip } from '@/components/deploy/StatusChip';
 import { DriftAlertsPanel } from '@/components/monitoring/DriftAlertsPanel';
 import { RetrainingPanel } from '@/components/monitoring/RetrainingPanel';
 import { PredictionLogsCard } from '@/components/PredictionLogsCard';
+import { WhatIfPanel } from '@/components/whatif/WhatIfPanel';
 import { PredictTester } from '@/components/PredictTester';
 import { Card } from '@/components/ui/Card';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
@@ -43,7 +44,7 @@ import { openInPipelineHref } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
-type DepTab = 'overview' | 'test' | 'monitor' | 'versions';
+type DepTab = 'overview' | 'test' | 'whatif' | 'monitor' | 'versions';
 
 export function DeploymentDetail() {
   const { t } = useTranslation('deploy');
@@ -53,6 +54,7 @@ export function DeploymentDetail() {
     tabs: [
       { value: 'overview', label: t('detail.tabs.overview') },
       { value: 'test', label: t('detail.tabs.test') },
+      { value: 'whatif', label: t('detail.tabs.whatif') },
       { value: 'monitor', label: t('detail.tabs.monitor') },
       { value: 'versions', label: t('detail.tabs.versions') },
     ],
@@ -286,6 +288,7 @@ export function DeploymentDetail() {
               />
             </div>
           )}
+          {depTab === 'whatif' && d.status === 'active' && <WhatIfPanel target={{ kind: 'deployment', deploymentId: d.id }} />}
           {depTab === 'monitor' && (
             <div className="space-y-5">
               <DriftAlertsPanel deploymentId={d.id} canWrite={canWrite} canAdmin={isAdmin} />

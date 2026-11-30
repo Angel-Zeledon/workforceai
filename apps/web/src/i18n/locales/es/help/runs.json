@@ -182,5 +182,29 @@
   "charts": {
     "title": "Gráficos entre modelos",
     "body": "El mismo gráfico dibujado para cada modelo entrenado, del mejor al peor, para ver en qué se diferencian y no solo cuál puntuó más. Si un modelo no puede dibujarlo, lo explica."
+  },
+  "whatIf": {
+    "title": "Y si",
+    "body": "Cambia los valores de una fila y mira cómo cambia la respuesta del modelo. Muestra lo que diría el modelo, no lo que pasaría de verdad."
+  },
+  "whatIfTypical": {
+    "title": "Fila típica",
+    "body": "Una fila en la que cada valor es el más común en tus datos (el del medio en los números, el más frecuente en las categorías). Es un punto de partida neutro."
+  },
+  "whatIfReasons": {
+    "title": "Qué empuja esta respuesta",
+    "body": "Para cada valor de esta fila, cuánto se mueve la respuesta si pusiéramos un valor típico en su lugar. Es una guía rápida de esta respuesta, no una prueba de causa."
+  },
+  "whatIfSensitivity": {
+    "title": "Un valor cada vez",
+    "body": "La respuesta del modelo mientras un valor recorre su rango y los demás se quedan como arriba. Una línea plana significa que ese valor casi no influye aquí."
+  },
+  "whatIfChangeable": {
+    "title": "Valores que pueden cambiar",
+    "body": "Los valores que podrías cambiar de forma realista. Los atributos protegidos (edad, sexo y similares) y los identificadores nunca se ofrecen, así que las sugerencias no dependen de ellos."
+  },
+  "whatIfProtected": {
+    "title": "Atributo protegido",
+    "body": "Un rasgo personal del que no deberían depender las decisiones, como la edad, el sexo, la raza o la religión. Puede ser una entrada del modelo, pero nunca se sugiere como cambio."
   }
 }
