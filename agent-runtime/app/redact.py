@@ -20,11 +20,12 @@ _PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("api_key", re.compile(r"\b(?:sk|pk|rk)[-_](?:live|test|proj|ant)?[-_]?[A-Za-z0-9]{20,}\b")),
     ("bearer", re.compile(r"\bbearer\s+[A-Za-z0-9._~+/=-]{16,}", re.I)),
     ("secret_assignment", re.compile(
-        r"\b(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|contraseña|clave)"
+        r"\b(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|contraseña)"
         r"\s*[:=]\s*[\"']?[^\s\"'<>]{6,}", re.I)),
     ("token_url", re.compile(
         r"https?://[^\s<>\"')]*[?&](?:token|access_token|auth|key|sig|signature|reset|magic|code)=[^\s<>\"')&]+[^\s<>\"')]*", re.I)),
 ]
+_CLAVE = re.compile(r"\bclave\s*[:=]\s*[\"']?([^\s\"'<>]{6,})", re.I)
 _CARD = re.compile(r"\b(?:\d[ -]?){13,19}\b")
 
 
@@ -45,6 +46,8 @@ def redact_secrets(text: str) -> str:
     """Reemplaza credenciales y tarjetas por [REDACTED:tipo]."""
     for kind, pat in _PATTERNS:
         text = pat.sub(f"[REDACTED:{kind}]", text)
+    # "clave" tambien es palabra comun ("datos clave: listado de roles"): solo un valor con un digito es una clave.
+    text = _CLAVE.sub(lambda m: "[REDACTED:secret_assignment]" if re.search(r"\d", m.group(1)) else m.group(0), text)
 
     def card(m: re.Match[str]) -> str:
         digits = re.sub(r"\D", "", m.group(0))

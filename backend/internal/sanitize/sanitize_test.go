@@ -133,3 +133,14 @@ func TestQuotedThreadDropped(t *testing.T) {
 		t.Fatal(out.Text)
 	}
 }
+
+// "clave" is an everyday Spanish word: "datos clave: listado" stays, a value with a digit is masked.
+func TestClaveIsOnlyASecretWithADigit(t *testing.T) {
+	keep := "Faltan datos clave: listado de roles y salarios"
+	if got := RedactSecrets(keep, nil); got != keep {
+		t.Fatalf("plain sentence changed: %q", got)
+	}
+	if got := RedactSecrets("la clave: Abc12345 del wifi", nil); strings.Contains(got, "Abc12345") {
+		t.Fatalf("key not masked: %q", got)
+	}
+}
