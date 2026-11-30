@@ -34,12 +34,11 @@ import { useAuthStore } from '@/state/auth';
 /** The notebook's name inside the in-browser drive (one notebook per page). */
 export const DRIVE_PATH = 'notebook.ipynb';
 /**
- * Every later push of saved content ("Use saved version") goes to a fresh name:
+ * Every push of saved content (first load and "Use saved version") goes to a fresh name:
  * opening a path that is already open only focuses the old tab, and the next
  * export would then save the stale on-screen model over what was just loaded.
  */
-const drivePathFor = (push: number) =>
-  push <= 1 ? DRIVE_PATH : `notebook-${push}.ipynb`;
+const drivePathFor = (push: number) => `notebook-${push}.ipynb`;
 
 type Foreign = 'created' | 'edited' | null;
 /** Seconds between automatic saves. */
