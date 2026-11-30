@@ -1,0 +1,103 @@
+# Agentes de cómputo: entrena en tu propia máquina
+
+English: [README.md](README.md)
+
+El servicio alojado no tiene GPU. Un espacio de trabajo puede conectar su propia máquina
+(un portátil, un servidor propio, una VM con GPU en la nube) como **agente de cómputo**. El
+agente entrena con el mismo motor que el servidor, así que la ejecución aparece como
+cualquier otra: ranking, tabla de resultados y gráficos.
+
+## Cómo configurarlo
+
+1. Abre **Ajustes del espacio > Cómputo**, escribe un nombre y pulsa **Añadir máquina**.
+2. Copia la línea que aparece (solo se muestra una vez) y ejecútala en la máquina. Solo
+   necesita Docker:
+
+   ```bash
+   docker run -d --name mlflow-agent --restart unless-stopped --no-healthcheck \
+     -e MLFLOW_AGENT_URL=https://tu-mlflow -e MLFLOW_AGENT_TOKEN=mlfa_... \
+     <la imagen de mlflow> agent
+   ```
+
+   Para una máquina con GPU añade `--gpus all`. El contenedor solo se conecta **hacia
+   afuera** por HTTPS: no abras puertos ni cambies el cortafuegos.
+3. En el paso **Entrenar** elige **Dónde entrenar**: el servidor de mlflow o la máquina
+   (se muestran su estado, CPU, GPU y RAM; una máquina desconectada no se puede elegir).
+
+Variables del contenedor: `MLFLOW_AGENT_URL`, `MLFLOW_AGENT_TOKEN`, y opcionales
+`MLFLOW_AGENT_UPLOAD_MODEL=0` (el modelo entrenado se queda solo en la máquina) y
+`MLFLOW_AGENT_MODEL_DIR` (guarda una copia de cada modelo en esa carpeta; monta un volumen).
+El mismo programa corre sin Docker como `pycaret-server agent`.
+
+En la misma pantalla: **Nuevo token** reemplaza el token (el anterior deja de funcionar al
+instante; reinicia el contenedor con el nuevo) y **Eliminar** la revoca (sus entrenamientos
+en curso o en espera fallan).
+
+## Qué recibes y qué se queda en tu máquina
+
+Métricas, ranking, tabla de resultados, gráficos construidos con ellos, explicaciones y el
+registro del entrenamiento aparecen en mlflow. **El modelo entrenado se queda en tu
+máquina** (y, salvo que pongas `MLFLOW_AGENT_UPLOAD_MODEL=0`, una copia queda en una zona de
+cuarentena de mlflow que el servidor nunca abre). Predecir, los gráficos que necesitan el
+modelo, informes, ajuste, mezcla y despliegue desde mlflow no están disponibles para estos
+modelos: responden `agent_model_not_loadable` (409). Si el modelo se puede convertir, el
+agente envía también un archivo ONNX; mlflow lo revisa en un proceso aislado y, si es
+válido, puedes descargarlo desde el entrenamiento.
+
+## Seguridad
+
+* **Tokens**: uno por máquina, 256 bits aleatorios, solo se guarda su SHA-256, se muestra
+  una vez, limitado a un espacio de trabajo, revocable y rotable. Un token incorrecto se ve
+  igual que uno desconocido o revocado y tiene límite de intentos por IP; cada agente tiene
+  también su límite. Un token de agente no abre nada salvo las rutas del agente, y una
+  sesión de usuario o una clave de API no abre ninguna de ellas. Crear o cambiar la clave de
+  una máquina exige una sesión de navegador (una clave de API no puede).
+* **Autorización**: cada llamada de trabajo comprueba que el trabajo está asignado a esa
+  máquina. Un trabajo de otra máquina, de otro espacio o inexistente responde 404.
+* **Datos y subidas** usan URL firmadas ligadas a máquina, trabajo y recurso, válidas 15
+  minutos, además del token. El servidor elige el conjunto de datos a partir del propio
+  trabajo, solo del espacio de esa ejecución, y nunca revela su ruta de almacenamiento. Las
+  subidas se reciben en flujo con tope de tamaño (512 MB modelo, 256 MB ONNX); resultados y
+  eventos también tienen tope.
+* **Vida**: latidos cada ~15 s. Tras 90 s de silencio un trabajo vuelve a la cola (hasta 3
+  intentos) y después falla con `agent_lost`. Un trabajo en espera de una máquina
+  desconectada una hora falla con `agent_offline`; uno que corre más de 24 h falla. Un
+  resultado tardío de un trabajo reencolado o cancelado se rechaza (409).
+* **Auditoría**: crear, rotar y eliminar una máquina pasan por el registro de auditoría con
+  la persona que lo hizo; asignaciones, subidas, resultados, reencolados y pérdidas se
+  registran como entradas `AGENT`.
+* **Límites de plan**: `max_compute_agents` por espacio (gratis 1, pro 5, team 25;
+  autoalojado `PYCARET_AGENT_MAX_PER_WORKSPACE`, 25 por defecto). Entrenar en tu máquina no
+  usa el interruptor de GPU del plan alojado.
+
+### Política de seguridad de artefactos
+
+Una máquina maliciosa podría subir un pickle malicioso donde debería ir un modelo, y el
+servidor deserializa modelos en muchos sitios. Por eso la regla es: **el servidor nunca
+carga un solo byte que venga de un agente.** El pickle se guarda bajo `agent-quarantine/`,
+anotado en `agent_artifacts`, y el `stored_path` del entrenamiento queda vacío para que
+ningún cargador existente lo alcance. Las rutas que cargan modelos rechazan los
+entrenamientos hechos en un agente y las propias funciones de carga rechazan una ubicación
+de cuarentena. Del agente el servidor solo acepta datos (métricas, parámetros,
+explicaciones, eventos) con topes de tamaño, y grafos ONNX, analizados en un proceso hijo
+efímero `python -I` con entorno limpio, límites de CPU, memoria y archivos y un tiempo
+máximo, que rechaza dominios de operadores no estándar y datos de tensores externos.
+
+## Ajustes (operadores)
+
+Son los mismos que en la versión en inglés: `PYCARET_AGENT_MAX_PER_WORKSPACE` (25),
+`PYCARET_AGENT_OFFLINE_AFTER_SECONDS` (60), `PYCARET_AGENT_HEARTBEAT_TIMEOUT_SECONDS` (90),
+`PYCARET_AGENT_QUEUE_TIMEOUT_SECONDS` (3600), `PYCARET_AGENT_JOB_MAX_SECONDS` (86400),
+`PYCARET_AGENT_SIGNED_URL_TTL_SECONDS` (900), `PYCARET_AGENT_MAX_ARTIFACT_BYTES` (512 MB),
+`PYCARET_AGENT_MAX_ONNX_BYTES` (256 MB), `PYCARET_AGENT_RATE_LIMIT_PER_MINUTE` (600),
+`PYCARET_AGENT_AUTH_FAIL_LIMIT` (20) y `PYCARET_AGENT_DOCKER_IMAGE` (imagen que nombra el
+comando de "añadir máquina").
+
+## Protocolo (referencia)
+
+`Authorization: Bearer mlfa_...` en toda llamada bajo `/api/v1/agent`: `POST /hello`,
+`POST /claim?wait=25` (espera larga, 204 si no hay nada), `POST /jobs/{id}/heartbeat`
+(responde `cancel`), `POST /jobs/{id}/events`, `GET /jobs/{id}/data` (firmada),
+`PUT /jobs/{id}/artifacts/{model|onnx}` (firmada), `POST /jobs/{id}/finish`.
+Rutas de gestión: `GET|POST /workspaces/{id}/compute-agents`, `POST .../{agent}/rotate-token`,
+`DELETE .../{agent}`.
