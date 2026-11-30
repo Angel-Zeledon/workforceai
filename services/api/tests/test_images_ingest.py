@@ -262,7 +262,7 @@ def test_too_many_images_for_the_plan(tmp_path):
     blob = make_zip(colour_entries(10))
     with pytest.raises(ImageError) as exc:
         run(tmp_path, blob, limits=replace(LIMITS, max_images=20))
-    assert exc.value.code == "images_too_many"
+    assert exc.value.code == "images_over_plan_limit"
     assert exc.value.status == 413
 
 

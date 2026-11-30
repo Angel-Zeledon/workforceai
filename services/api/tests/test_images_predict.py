@@ -269,9 +269,9 @@ def test_caps_on_count_size_and_body(world: World) -> None:
     h = world.h("editor")
     nine = [(f"{i}.jpg", image_bytes(RED, seed=i, size=(16, 16))) for i in range(9)]
     r = post_files(world.client, "caps", nine, h)
-    assert (r.status_code, r.json()["code"]) == (413, "image_predict_too_many")
+    assert (r.status_code, r.json()["code"]) == (413, "image_predict_over_limit")
     r = world.client.post(f"{API}/deployments/caps/predict-image", json={"images": [base64.b64encode(image_bytes(size=(16, 16))).decode()] * 9}, headers=h)
-    assert (r.status_code, r.json()["code"]) == (413, "image_predict_too_many")
+    assert (r.status_code, r.json()["code"]) == (413, "image_predict_over_limit")
     # over the 400 kB test body cap
     r = post_files(world.client, "caps", [("big.jpg", b"\xff\xd8\xff" + b"0" * 500_000)], h)
     assert (r.status_code, r.json()["code"]) == (413, "image_predict_body_too_large")

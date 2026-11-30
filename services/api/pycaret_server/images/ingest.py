@@ -248,7 +248,7 @@ def ingest_zip(
             candidates.append((info, parts))
         if len(candidates) > limits.max_images:
             raise ImageError(
-                "images_too_many",
+                "images_over_plan_limit",
                 f"the ZIP has {len(candidates):,} images, more than the "
                 f"{limits.max_images:,} this plan allows",
                 status=413,

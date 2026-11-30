@@ -137,7 +137,7 @@ async def _read_images(request: Request) -> list[PredictImage]:
         if len(out) > s.images_predict_max_images:
             raise _err(
                 ImageError(
-                    "image_predict_too_many",
+                    "image_predict_over_limit",
                     f"at most {s.images_predict_max_images} images per request",
                     status=413,
                     cap=s.images_predict_max_images,

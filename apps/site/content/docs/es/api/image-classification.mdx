@@ -1,5 +1,5 @@
 ---
-sourceHash: "84880a1aa785"
+sourceHash: "7b33c6c8be67"
 title: "Clasificar imágenes por HTTP"
 description: "Sube un ZIP de fotos etiquetadas, prepáralo, entrena un clasificador y envía fotos al endpoint, todo con llamadas HTTP simples."
 status: complete
@@ -335,7 +335,7 @@ El cuerpo de un error tiene `detail` con un `code` y un `message`, como se descr
 | `images_zip_empty` | 422 | El ZIP no contiene ninguna foto jpg, png o webp. |
 | `images_zip_too_many_entries` | 413 | El ZIP lista más archivos de los permitidos. |
 | `images_zip_too_large_uncompressed` | 413 | El ZIP es demasiado grande una vez descomprimido. |
-| `images_too_many` | 413 | Más fotos de las que permite el plan. |
+| `images_over_plan_limit` | 413 | Más fotos de las que permite el plan. |
 | `images_too_many_classes` | 422 | Más de 200 clases. |
 | `images_need_two_classes` | 422 | Se encontraron menos de dos clases. |
 | `images_csv_invalid` | 422 | El CSV no es UTF-8, no tiene un encabezado con columna de archivo y de etiqueta, o pesa más de 5 MB (en ese caso el estado es 413). |
@@ -351,7 +351,7 @@ Predicción:
 | `image_invalid` | 422 | Una foto no se puede usar: formato incorrecto, ilegible o de más de 40 megapíxeles. El mensaje nombra la foto. |
 | `image_payload_invalid` | 422 | El cuerpo no es JSON válido, o un valor `base64` no es base64 válido. |
 | `image_predict_no_images` | 422 | La solicitud no trae ninguna foto. |
-| `image_predict_too_many` | 413 | Más de 8 fotos en una solicitud. |
+| `image_predict_over_limit` | 413 | Más de 8 fotos en una solicitud. |
 | `image_predict_body_too_large` | 413 | Una foto pesa más de 8 MB o el cuerpo pesa más de 32 MB. |
 | `image_predict_busy` | 429 | El servidor está ocupado clasificando otras fotos. Reintenta en un momento. |
 | `image_deployment_use_predict_image` | 422 | Enviaste filas a `/predict` de un clasificador de imágenes. Usa `predict-image`. |

@@ -103,7 +103,7 @@ def images_from_json(body: Any, max_bytes: int, max_images: int) -> list[Predict
         raise ImageError("image_predict_no_images", "send at least one image", status=422)
     if len(raw) > max_images:
         raise ImageError(
-            "image_predict_too_many",
+            "image_predict_over_limit",
             f"at most {max_images} images per request",
             status=413,
             cap=max_images,
