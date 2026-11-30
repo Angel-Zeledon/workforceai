@@ -595,6 +595,9 @@
       "copyFailed": "Selecciona el texto y cópialo a mano.",
       "needsEditor": "Solo los editores pueden gestionar el enlace.",
       "formulaWarning": "Las celdas de texto que empiezan por = + - o @ llevan una comilla delante para que una hoja de cálculo nunca las ejecute como fórmula."
+    },
+    "workspaceList": {
+      "title": "Predicciones programadas"
     }
   }
 }

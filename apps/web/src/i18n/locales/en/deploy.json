@@ -595,6 +595,9 @@
       "copyFailed": "Select the text and copy it by hand.",
       "needsEditor": "Only editors can manage the link.",
       "formulaWarning": "Text cells that start with = + - or @ get a leading quote so a spreadsheet never runs them as a formula."
+    },
+    "workspaceList": {
+      "title": "Scheduled predictions"
     }
   }
 }

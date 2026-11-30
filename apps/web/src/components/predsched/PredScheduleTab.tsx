@@ -243,7 +243,7 @@ export function ScheduleCard({
   );
 }
 
-export function runErrorText(run: PredRun): string {
+function runErrorText(run: PredRun): string {
   return localizeCode(run.error_code, run.error_params, run.error) ?? '';
 }
 

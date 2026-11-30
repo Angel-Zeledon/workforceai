@@ -742,3 +742,39 @@ def test_sql_sources_need_the_sql_role(setup):
     assert _create(w, dep, pgid, who="wsviewer").status_code == 403
     assert re.match(r"^[0-9a-f-]{36}$", _create(w, dep, pgid, who="editor").json()["id"])
     _ = (logging, add_user, delivery)
+
+
+# ------------------------------------------------------------------ migration
+
+
+def test_migration_is_the_single_head_and_reversible(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    import sqlalchemy as sa
+    from alembic import command
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    import pycaret_server
+    from pycaret_server.db import Base
+
+    cfg = Config()
+    cfg.set_main_option("script_location", str(Path(pycaret_server.__file__).parent / "migrations"))
+    script = ScriptDirectory.from_config(cfg)
+    assert script.get_heads() == ["c5a9e2d7b4f3"]
+    assert script.get_revision("c5a9e2d7b4f3").down_revision == "b3e7c1a9d5f2"
+
+    url = f"sqlite:///{tmp_path / 'mig.db'}"
+    monkeypatch.setenv("ALEMBIC_URL", url)
+    engine = sa.create_engine(url)
+    mine = {"prediction_schedules", "prediction_runs"}
+    Base.metadata.create_all(engine, tables=[t for n, t in Base.metadata.tables.items() if n not in mine])
+    command.stamp(cfg, "b3e7c1a9d5f2")
+    command.upgrade(cfg, "head")
+    assert mine <= set(sa.inspect(engine).get_table_names())
+    cols = {c["name"] for c in sa.inspect(engine).get_columns("prediction_schedules")}
+    assert {"timetable", "link_token_hash", "failure_notified_at"} <= cols
+    command.downgrade(cfg, "b3e7c1a9d5f2")
+    assert not mine & set(sa.inspect(engine).get_table_names())
+    command.upgrade(cfg, "head")
+    assert mine <= set(sa.inspect(engine).get_table_names())
