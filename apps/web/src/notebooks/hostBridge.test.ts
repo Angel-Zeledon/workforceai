@@ -53,6 +53,39 @@ describe('notebook host bridge', () => {
     expect(t.runCommand).toHaveBeenCalledWith('docmanager:open', { path: 'notebook-2.ipynb' });
   });
 
+  it('discards the open documents before it loads the next notebook', async () => {
+    const order: string[] = [];
+    let handler = null as Handler | null;
+    const parent = { postMessage: vi.fn() };
+    const t = setup();
+    createHostBridge({
+      win: {
+        addEventListener: (_t: string, f: unknown) => {
+          handler = f as Handler;
+        },
+        removeEventListener: () => undefined,
+      },
+      parent,
+      appOrigin: APP,
+      contents: {
+        get: async () => ({ content: [] }),
+        save: async () => {
+          order.push('save');
+        },
+        delete: async () => undefined,
+      },
+      runCommand: async (c: string) => {
+        if (c === 'docmanager:open') order.push('open');
+      },
+      discardDocuments: async () => {
+        order.push('discard');
+      },
+    }).start();
+    handler?.({ source: parent, origin: APP, data: t.msg('load', { path: 'notebook-2.ipynb', content: NB }) });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(order).toEqual(['discard', 'save', 'open']);
+  });
+
   it('exports the open document model without saving it', async () => {
     const t = setup();
     let handler = null as Handler | null;

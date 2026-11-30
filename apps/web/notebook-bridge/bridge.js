@@ -45,6 +45,10 @@ export function bytesToBase64(bytes) {
  * @param {{ get: Function, save: Function, delete: Function }} opts.contents
  *   JupyterLab contents manager.
  * @param {(command: string, args?: object) => Promise<unknown>} opts.runCommand
+ * @param {() => unknown} [opts.discardDocuments]
+ *   Closes every open document WITHOUT asking to save. Called before a load, so
+ *   the tab of the previous notebook neither stays around (and gets exported by
+ *   mistake) nor asks "Save your work?" when it is closed.
  * @param {(path: string) => unknown} [opts.readNotebook]
  *   Returns the notebook JSON of the open document (its in-memory model), or
  *   null when it is not open. Preferred by `export`: no save, no dialog.
@@ -92,6 +96,13 @@ export function createHostBridge(opts) {
       }
       if (nb === null || typeof nb !== 'object' || !Array.isArray(nb.cells)) {
         return { error: 'bad_notebook' };
+      }
+      if (opts.discardDocuments) {
+        try {
+          await opts.discardDocuments();
+        } catch {
+          /* best effort: the drive is wiped below either way */
+        }
       }
       await wipe();
       await contents.save(req.path, {

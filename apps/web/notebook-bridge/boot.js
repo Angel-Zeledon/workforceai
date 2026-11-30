@@ -27,6 +27,22 @@ if (window.parent !== window && appOrigin) {
       appOrigin,
       contents: app.serviceManager.contents,
       runCommand: (id, args) => app.commands.execute(id, args),
+      discardDocuments: async () => {
+        for (const w of Array.from(app.shell.widgets('main'))) {
+          // Not dirty: closing then never asks "Save your work?".
+          try {
+            if (w.context && w.context.model) w.context.model.dirty = false;
+          } catch {
+            /* read-only model */
+          }
+          try {
+            w.close();
+          } catch {
+            /* already gone */
+          }
+        }
+        await new Promise((r) => setTimeout(r, 50));
+      },
       readNotebook: (path) => {
         for (const w of app.shell.widgets('main')) {
           if (w.context && w.context.path === path && w.context.model) return w.context.model.toJSON();
