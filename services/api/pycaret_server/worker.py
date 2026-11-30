@@ -395,6 +395,16 @@ def _handle_share_render(job: Job, session) -> None:
 register_handler("share_render", _handle_share_render)
 
 
+def _handle_scheduled_prediction(job: Job, session) -> None:
+    """One run of a scheduled prediction (``pycaret_server.pred_schedules``)."""
+    from pycaret_server.pred_schedules.jobs import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("scheduled_prediction", _handle_scheduled_prediction)
+
+
 def _handle_dataset_refresh(job: Job, session) -> None:
     """Phase 9: dataset refresh Job — re-runs the DataSource driver's
     introspect + writes a new Dataset version row.
