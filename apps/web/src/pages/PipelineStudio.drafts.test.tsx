@@ -157,7 +157,7 @@ describe('pipeline drafts', () => {
 
     await user.click(screen.getByText('back to editor'));
     const banner = await screen.findByTestId('draft-restored');
-    expect(banner).toHaveTextContent('Restored your unsaved changes');
+    expect(banner).toHaveTextContent('we brought back your unsaved changes');
     expect(unsaved()).toBeInTheDocument();
 
     await user.click(within(banner).getByRole('button', { name: 'Discard' }));
