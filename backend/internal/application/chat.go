@@ -578,6 +578,9 @@ func (o *Orchestrator) chatHistory(ctx context.Context, t *chatTurn) []ChatHisto
 // ---- the turn ----
 
 func (o *Orchestrator) runTurn(ctx context.Context, t *chatTurn) {
+	if o.chatRefuseInjection(ctx, t) {
+		return
+	}
 	var route RouteResponse
 	if h := o.takeHandoff(ctx, t); h != nil && isHandoffAccepted(t.text) {
 		t.handoff = h
