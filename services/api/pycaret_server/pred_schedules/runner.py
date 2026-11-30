@@ -313,10 +313,11 @@ def execute_run(run_id: str) -> tuple[str, str | None]:
         if sched is not None:
             sched.last_run_at = run.finished_at
             sched.last_status = run.status
-        session.commit()
-        if sched is not None:
+            # Delivery and the bookkeeping that depends on it (failure mail sent,
+            # schedule paused) commit together with the final status, so nobody
+            # who sees "failed" can start the next run before they are recorded.
             delivery.after_run(session, sched, run, csv_bytes)
-            session.commit()
+        session.commit()
         return run.status, run.error
     finally:
         session.close()
