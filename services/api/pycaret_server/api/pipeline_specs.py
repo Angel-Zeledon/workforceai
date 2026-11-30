@@ -1389,6 +1389,7 @@ def execute_pipeline_spec(
         sklearn_dataset=payload.sklearn_dataset,
         data_inline=payload.data_inline,
         data_source_id=payload.data_source_id,
+        compute_agent_id=payload.compute_agent_id,
     )
     run = dispatch_run(
         db,

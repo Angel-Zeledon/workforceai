@@ -96,6 +96,8 @@ class PlanLimits(BaseModel):
     max_log_bytes_per_day: int | None = Field(default=None, ge=0)
     # Shortest allowed time between two ticks of a schedule.
     min_schedule_seconds: int | None = Field(default=None, ge=1)
+    # Compute agents (bring-your-own compute) a workspace may register.
+    max_compute_agents: int | None = Field(default=None, ge=0)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -119,6 +121,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_run_seconds": 60 * 60,
         "min_schedule_seconds": 60 * 60,
         "max_log_bytes_per_day": 50 * _MB,
+        "max_compute_agents": 1,
     },
     "pro": {
         "max_dataset_bytes": 250 * _MB,
@@ -135,6 +138,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_run_seconds": 8 * 60 * 60,
         "min_schedule_seconds": 5 * 60,
         "max_log_bytes_per_day": 1 * _GB,
+        "max_compute_agents": 5,
     },
     "team": {
         "max_dataset_bytes": 1 * _GB,
@@ -151,6 +155,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_run_seconds": 24 * 60 * 60,
         "min_schedule_seconds": 60,
         "max_log_bytes_per_day": 10 * _GB,
+        "max_compute_agents": 25,
     },
 }
 
@@ -291,6 +296,35 @@ class Settings(BaseSettings):
     # Seconds a public page may be cached by browsers and shared caches (this
     # is also how long a revoked link can keep answering from a cache).
     share_cache_seconds: int = Field(60, ge=0)
+
+    # --- compute agents (bring-your-own compute), see ``pycaret_server/agents`` ---
+    # Agents one workspace may register when no plan limit applies (self-hosted).
+    agent_max_per_workspace: int = Field(25, ge=0)
+    # An agent not heard from for this long shows as offline.
+    agent_offline_after_seconds: int = Field(60, ge=5)
+    # A running job whose agent has been silent this long is requeued / failed.
+    agent_heartbeat_timeout_seconds: int = Field(90, ge=5)
+    # A queued job whose agent has been offline this long is failed.
+    agent_queue_timeout_seconds: int = Field(3600, ge=30)
+    # Seconds a signed data / upload URL stays valid.
+    agent_signed_url_ttl_seconds: int = Field(900, ge=30)
+    agent_max_artifact_bytes: int = Field(512 * 1024 * 1024, ge=1)
+    agent_max_onnx_bytes: int = Field(256 * 1024 * 1024, ge=1)
+    agent_max_json_bytes: int = Field(2_000_000, ge=1_000)
+    agent_max_events_per_post: int = Field(200, ge=1)
+    agent_long_poll_seconds: int = Field(25, ge=0, le=55)
+    # Requests per minute one agent may make, and failed-token attempts per IP.
+    agent_rate_limit_per_minute: int = Field(600, ge=1)
+    agent_auth_fail_limit: int = Field(20, ge=1)
+    agent_auth_fail_window_seconds: int = Field(300, ge=1)
+    # Wall clock of the ONNX check child process, and its address-space cap.
+    agent_onnx_check_timeout_seconds: int = Field(60, ge=1)
+    agent_onnx_check_memory_bytes: int = Field(2 * 1024**3, ge=64 * 1024 * 1024)
+    agent_sweep_interval_seconds: int = Field(30, ge=5)
+    # A job one agent holds longer than this is failed whatever its heartbeats say.
+    agent_job_max_seconds: int = Field(24 * 3600, ge=60)
+    # Docker image the "add agent" command names (the same image as the API).
+    agent_docker_image: str = "mlflow-es/api:latest"
 
     # --- external-deployment monitoring ingestion ---
     # Per-key token bucket (records per minute; also the burst size) and the

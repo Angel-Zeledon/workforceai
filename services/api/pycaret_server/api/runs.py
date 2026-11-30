@@ -607,13 +607,22 @@ def list_trials(
 
 
 def _trial_access(
-    run_id: str, trial_id: str, user, db: Session, min_role: ProjectRole
+    run_id: str, trial_id: str, user, db: Session, min_role: ProjectRole, *, loads: bool = False
 ) -> tuple[Run, Trial]:
-    """Resolve (run, trial). The Trial must belong to the Run via ``run_id``."""
+    """Resolve (run, trial). The Trial must belong to the Run via ``run_id``.
+
+    ``loads=True`` marks a route that would load the trained model on the server:
+    a model trained on a compute agent is refused there (409
+    ``agent_model_not_loadable``; see ``agents/trust.py``).
+    """
     r = _run_access(run_id, user, db, min_role)
     t = db.get(Trial, trial_id)
     if t is None or t.run_id != run_id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "trial_not_found", "trial not found")
+    if loads:
+        from pycaret_server.agents.trust import require_server_loadable
+
+        require_server_loadable(t)
     return r, t
 
 
@@ -980,7 +989,7 @@ def download_trial(
     """
     from pycaret_server.storage import get_object_store
 
-    _, t = _trial_access(run_id, trial_id, user, db, "viewer")
+    _, t = _trial_access(run_id, trial_id, user, db, "viewer", loads=True)
     if not t.stored_path:
         raise ApiError(
             status.HTTP_404_NOT_FOUND,
@@ -1088,7 +1097,7 @@ def onnx_export_support(
     from pycaret_server.errors import coded_params
     from pycaret_server.exports import OnnxNotSupportedError, build_export_context
 
-    r, t = _trial_access(run_id, trial_id, user, db, "viewer")
+    r, t = _trial_access(run_id, trial_id, user, db, "viewer", loads=True)
     if not t.stored_path:
         return {"supported": False, "code": "trial_has_no_stored_pipeline_older_runs", "params": {}}
     try:
@@ -1168,7 +1177,7 @@ def export_trial(
             export_formats=_EXPORT_FORMATS,
         )
 
-    r, t = _trial_access(run_id, trial_id, user, db, "viewer")
+    r, t = _trial_access(run_id, trial_id, user, db, "viewer", loads=True)
     if export_format == "kit":
         from pycaret_server.exports.kit import KIT_TARGETS
 
@@ -1294,7 +1303,7 @@ def promote_trial(
     step so the two tables read the same number for the same artifact —
     the user doesn't need to mentally map them.
     """
-    r, t = _trial_access(run_id, trial_id, user, db, "editor")
+    r, t = _trial_access(run_id, trial_id, user, db, "editor", loads=True)
     name = clean_model_name(payload.get("name"))
     if t.is_baseline:
         raise ApiError(
@@ -1618,6 +1627,9 @@ def _uri_to_local_path(uri: str) -> str:
     backwards-compat with pre-Phase-2 DB rows). For non-local URIs the
     caller is expected to use the ObjectStore directly.
     """
+    from pycaret_server.agents.trust import refuse_quarantine
+
+    refuse_quarantine(uri)  # an agent's upload is never read as a model
     if uri.startswith("file://"):
         from urllib.parse import urlparse
 
@@ -1738,7 +1750,7 @@ def tune_trial(
 
     Returns 202 immediately; the new trial lands when the worker finishes.
     """
-    r, t = _trial_access(run_id, trial_id, user, db, "editor")
+    r, t = _trial_access(run_id, trial_id, user, db, "editor", loads=True)
     if r.status != "succeeded":
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -1787,7 +1799,7 @@ def ensemble_trial(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Bag or Boost a single trial. Body: ``{method, n_estimators}``."""
-    r, t = _trial_access(run_id, trial_id, user, db, "editor")
+    r, t = _trial_access(run_id, trial_id, user, db, "editor", loads=True)
     if r.status != "succeeded":
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -1886,7 +1898,7 @@ def predict_trial(
     when the estimator supports it). Lets users sanity-check a candidate
     without going through the deploy → predict path.
     """
-    _r, t = _trial_access(run_id, trial_id, user, db, "viewer")
+    _r, t = _trial_access(run_id, trial_id, user, db, "viewer", loads=True)
     stored = _trial_stored_path(t)
     if not stored:
         raise ApiError(
@@ -1992,7 +2004,7 @@ def trial_cv(
 
     folds = max(2, min(folds, 10))
 
-    r, t = _trial_access(run_id, trial_id, user, db, "viewer")
+    r, t = _trial_access(run_id, trial_id, user, db, "viewer", loads=True)
     stored = _trial_stored_path(t)
     if not stored:
         raise ApiError(
@@ -2144,7 +2156,7 @@ def trial_cohorts(
     """
     from pycaret_server.api.plots import _resolve_run_task, load_run_frame
 
-    r, t = _trial_access(run_id, trial_id, user, db, "viewer")
+    r, t = _trial_access(run_id, trial_id, user, db, "viewer", loads=True)
     stored = _trial_stored_path(t)
     if not stored:
         raise ApiError(

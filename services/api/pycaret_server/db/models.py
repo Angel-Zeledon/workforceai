@@ -1795,6 +1795,65 @@ class Job(UUIDMixin, TimestampMixin, Base):
     # but a "gpu" worker can filter for ``requested_resources.gpu == 1``
     # before claiming the row. Phase 14.
     requested_resources: Mapped[dict | None] = mapped_column(JSON)
+    # Compute agent this Job is assigned to (bring-your-own compute). Such Jobs
+    # are never put on Redis nor run in-process: only that agent can claim them.
+    agent_id: Mapped[str | None] = mapped_column(
+        ForeignKey("compute_agents.id", ondelete="SET NULL"), index=True
+    )
+    # Last sign of life from the agent running this Job (claim / heartbeat).
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ComputeAgent(UUIDMixin, TimestampMixin, Base):
+    """A machine of a workspace that trains for it (laptop, on-prem, cloud GPU VM).
+
+    The agent authenticates with a per-agent token; only its sha256 is stored.
+    ``info`` is what the agent reported about itself (cpu, ram, gpus, ...).
+    """
+
+    __tablename__ = "compute_agents"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    token_prefix: Mapped[str] = mapped_column(String(16), nullable=False)
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    token_rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    info: Mapped[dict | None] = mapped_column(JSON)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AgentArtifact(UUIDMixin, TimestampMixin, Base):
+    """Something a compute agent uploaded, kept apart from server-made artifacts.
+
+    ``kind`` is ``model`` (a pickle: NEVER loaded by the server) or ``onnx``.
+    ``status``: ``quarantined`` (pickle, always), ``verified`` / ``rejected`` /
+    ``unverified`` (ONNX, see ``agents/onnx_check.py``).
+    """
+
+    __tablename__ = "agent_artifacts"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    agent_id: Mapped[str | None] = mapped_column(
+        ForeignKey("compute_agents.id", ondelete="SET NULL"), index=True
+    )
+    job_id: Mapped[str | None] = mapped_column(
+        ForeignKey("jobs.id", ondelete="SET NULL"), index=True
+    )
+    trial_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="quarantined")
+    stored_path: Mapped[str] = mapped_column(String(1024), nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    detail: Mapped[str | None] = mapped_column(String(300))
 
 
 class ExperimentTemplate(UUIDMixin, TimestampMixin, Base):
@@ -1915,6 +1974,15 @@ class Trial(UUIDMixin, TimestampMixin, Base):
     )
     # Free-form annotation editable from the trial detail page.
     notes: Mapped[str | None] = mapped_column(Text)
+    # Where the model was trained: ``server`` or ``agent`` (a compute agent of
+    # the workspace). An agent trial never has a ``stored_path``: its pickle is
+    # quarantined and the server never loads it (see ``agents/trust.py``).
+    origin: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="server", server_default="server"
+    )
+    agent_id: Mapped[str | None] = mapped_column(
+        ForeignKey("compute_agents.id", ondelete="SET NULL"), index=True
+    )
 
     run: Mapped[Run | None] = relationship(back_populates="trials")
     experiment: Mapped[Experiment | None] = relationship(back_populates="trials")

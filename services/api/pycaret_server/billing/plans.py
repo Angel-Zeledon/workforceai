@@ -51,7 +51,9 @@ PLAN_LABELS = {
     "team": "Team",
 }
 
-LimitKey = Literal["dataset_size", "datasets", "storage", "concurrent_trials", "members", "gpu"]
+LimitKey = Literal[
+    "dataset_size", "datasets", "storage", "concurrent_trials", "members", "gpu", "agents"
+]
 
 LIMIT_LABELS: dict[str, str] = {
     "dataset_size": "Dataset size",
@@ -60,6 +62,7 @@ LIMIT_LABELS: dict[str, str] = {
     "concurrent_trials": "Concurrent trials",
     "members": "Members",
     "gpu": "GPU training",
+    "agents": "Compute agents",
 }
 
 # Trial / Job states that occupy a concurrency slot.
@@ -436,6 +439,32 @@ def check_member_invite(db: Session, workspace_id: str, *, adding: int = 1) -> N
         raise PlanLimitExceeded(
             limit="members", current=current, max_=limits.max_members, plan=plan
         )
+
+
+def check_agent_limit(db: Session, workspace_id: str) -> None:
+    """Refuse registering one more compute agent beyond the plan's count.
+
+    Revoked agents do not count. Without a plan limit (self-hosted) the
+    ``agent_max_per_workspace`` setting caps it.
+    """
+    from pycaret_server.db import ComputeAgent
+
+    plan, limits = _workspace_limits(db, workspace_id)
+    cap = limits.max_compute_agents if limits is not None else None
+    if limits is None or cap is None:
+        cap = get_settings().agent_max_per_workspace
+        if limits is not None:  # a plan that lists no cap: unlimited
+            return
+    current = int(
+        db.scalar(
+            select(func.count())
+            .select_from(ComputeAgent)
+            .where(ComputeAgent.workspace_id == workspace_id, ComputeAgent.revoked_at.is_(None))
+        )
+        or 0
+    )
+    if current + 1 > cap:
+        raise PlanLimitExceeded(limit="agents", current=current, max_=cap, plan=plan)
 
 
 def reserve_action_slot(db: Session, *, run_id: str, requested_by: str | None = None) -> str:

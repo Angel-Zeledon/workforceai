@@ -136,6 +136,7 @@ _SCHEDULE = "Scheduled and automatic jobs are not available in the demo."
 _ACCOUNT = "This account setting is not available in the demo."
 _COMPUTE = "Notebook sessions are not available in the demo."
 _SHARE = "Demo accounts cannot create public links."
+_AGENT = "Demo accounts cannot connect their own compute."
 _BILLING = "Demo workspaces cannot be upgraded. Contact sales to keep your work."
 
 #: ``(method, route path) -> reason``; paths are route templates under ``/api/v1``.
@@ -188,6 +189,8 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("PUT", "/deployments/{deployment_id}/retrain-settings"): _SCHEDULE,
     ("PUT", "/deployments/{deployment_id}/drift-settings"): _SCHEDULE,
     ("POST", "/notebooks/{notebook_id}/sessions"): _COMPUTE,
+    ("POST", "/workspaces/{workspace_id}/compute-agents"): _AGENT,
+    ("POST", "/workspaces/{workspace_id}/compute-agents/{agent_id}/rotate-token"): _AGENT,
     ("POST", "/workspaces/{workspace_id}/billing/checkout"): _BILLING,
     ("POST", "/workspaces/{workspace_id}/billing/portal"): _BILLING,
     ("POST", "/workspaces/{workspace_id}/billing/onvo/checkout"): _BILLING,

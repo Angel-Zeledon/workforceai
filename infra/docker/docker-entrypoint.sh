@@ -17,6 +17,13 @@
 
 set -eu
 
+# `docker run <image> agent`: a compute agent (bring-your-own compute). It
+# only talks outbound to the API and needs none of the server secrets below.
+if [ "${1:-}" = "agent" ]; then
+    shift
+    exec pycaret-server agent "$@"
+fi
+
 SECRETS_DIR="/data/.secrets"
 KEY_FILE="$SECRETS_DIR/fernet.key"
 

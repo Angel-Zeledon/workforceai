@@ -574,8 +574,10 @@ def _load_pipeline(uri: str) -> Any:
         import cloudpickle
     except ImportError:  # cloudpickle is a server core dep; safety net only
         import pickle as cloudpickle  # type: ignore[no-redef]
+    from pycaret_server.agents.trust import refuse_quarantine
     from pycaret_server.storage import get_object_store
 
+    refuse_quarantine(uri)
     if "://" in uri:
         return without_labels(cloudpickle.loads(get_object_store().get_bytes(uri)))
     return without_labels(cloudpickle.loads(Path(uri).read_bytes()))

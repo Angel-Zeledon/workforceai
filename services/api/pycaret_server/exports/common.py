@@ -78,6 +78,9 @@ def load_pipeline(stored_path: str) -> Any:
     """
     import joblib
 
+    from pycaret_server.agents.trust import refuse_quarantine
+
+    refuse_quarantine(stored_path)
     if "://" in stored_path and not stored_path.startswith("file://"):
         # An object-store URI is not a path.
         import io

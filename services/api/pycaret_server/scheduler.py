@@ -494,6 +494,34 @@ def schedule_demo_purge() -> None:
     )
 
 
+#: APScheduler id of the compute-agent sweep (requeue / fail jobs of silent agents).
+AGENT_SWEEP_JOB_ID = "system:agent-sweep"
+
+
+def run_agent_sweep() -> None:
+    from pycaret_server.agents.service import sweep
+    from pycaret_server.db import session as _sess
+
+    try:
+        with _sess.session_factory() as db:
+            sweep(db)
+    except Exception:  # noqa: BLE001 - the next tick retries
+        _log.exception("agent sweep failed")
+
+
+def schedule_agent_sweep() -> None:
+    from pycaret_server.config import get_settings
+
+    get_scheduler().add_job(
+        run_agent_sweep,
+        IntervalTrigger(seconds=get_settings().agent_sweep_interval_seconds),
+        id=AGENT_SWEEP_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
 #: APScheduler id of the public-share clean-up (expired images, old revoked rows, stuck renders).
 SHARE_PURGE_JOB_ID = "system:share-purge"
 
