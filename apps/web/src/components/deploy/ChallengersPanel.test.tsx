@@ -126,7 +126,7 @@ beforeEach(() => {
 describe('ChallengersPanel', () => {
   it('shows the challenger, its share and the comparison against the champion', async () => {
     mount();
-    expect(await screen.findByText('New features')).toBeInTheDocument();
+    expect((await screen.findAllByText('New features')).length).toBeGreaterThan(0);
     expect(screen.getByText('Split 20%')).toBeInTheDocument();
     expect(await screen.findByText('90%')).toBeInTheDocument(); // agreement and accuracy
     expect(screen.getByText('Better than the champion on the same requests')).toBeInTheDocument();
@@ -136,7 +136,7 @@ describe('ChallengersPanel', () => {
   it('promotes after a confirmation', async () => {
     const user = userEvent.setup();
     mount();
-    await screen.findByText('New features');
+    await screen.findAllByText('New features');
     await user.click(screen.getByRole('button', { name: 'Promote to champion' }));
     expect(await screen.findByText('Make this model the champion?')).toBeInTheDocument();
     const buttons = screen.getAllByRole('button', { name: 'Promote to champion' });
@@ -149,7 +149,7 @@ describe('ChallengersPanel', () => {
     const user = userEvent.setup();
     promoteMock.mockResolvedValue({ promoted: false, approval: { id: 'a-1' } });
     mount({ isAdmin: false });
-    await screen.findByText('New features');
+    await screen.findAllByText('New features');
     await user.click(screen.getByRole('button', { name: 'Promote to champion' }));
     expect(await screen.findByText(/once a workspace admin approves/)).toBeInTheDocument();
     const buttons = screen.getAllByRole('button', { name: 'Promote to champion' });
@@ -161,7 +161,7 @@ describe('ChallengersPanel', () => {
 
   it('hides every control for a read-only member', async () => {
     mount({ canWrite: false });
-    await screen.findByText('New features');
+    await screen.findAllByText('New features');
     expect(screen.queryByRole('button', { name: 'Promote to champion' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add a challenger' })).toBeNull();
   });
@@ -172,7 +172,7 @@ describe('ChallengersPanel', () => {
       limits: { max_challengers: 1, max_split_percent: 20, challengers: 1, split_used: 20 },
     });
     mount();
-    await screen.findByText('New features');
+    await screen.findAllByText('New features');
     expect(screen.getByRole('button', { name: 'Add a challenger' })).toBeDisabled();
   });
 

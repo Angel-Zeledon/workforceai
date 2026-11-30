@@ -106,7 +106,6 @@ export function ChallengersPanel({
   const { items, limits, champion } = list.data;
   const cap = limits.max_challengers;
   const full = cap != null && limits.challengers >= cap;
-  const stats = new Map((comparison.data?.challengers ?? []).map((c) => [c.id, c]));
 
   return (
     <div className="space-y-5">
@@ -132,8 +131,7 @@ export function ChallengersPanel({
             </span>
             {canWrite && (
               <Button
-                size="sm"
-                className="ml-auto"
+                                className="ml-auto"
                 disabled={full}
                 onClick={() => setAdding(true)}
               >
@@ -228,8 +226,7 @@ export function ChallengersPanel({
         open={promoting !== null}
         onClose={() => setPromoting(null)}
         title={t('challengers.promoteTitle')}
-        size="sm"
-        footer={
+                footer={
           <>
             <Button onClick={() => setPromoting(null)}>
               {t('actions.cancel', { ns: 'common' })}
@@ -260,14 +257,13 @@ export function ChallengersPanel({
         open={removing !== null}
         onClose={() => setRemoving(null)}
         title={t('challengers.removeTitle')}
-        size="sm"
-        footer={
+                footer={
           <>
             <Button onClick={() => setRemoving(null)}>
               {t('actions.cancel', { ns: 'common' })}
             </Button>
             <Button
-              variant="danger"
+              variant="primary"
               disabled={remove.isPending}
               onClick={() => removing && remove.mutate(removing.id)}
             >
@@ -358,19 +354,18 @@ function ChallengerRow({
                 onChange={(e) => setShare(e.target.value)}
               />
               <Button
-                size="sm"
-                disabled={busy || Number(share) === c.split_percent}
+                                disabled={busy || Number(share) === c.split_percent}
                 onClick={() => onMode('split', Number(share))}
               >
                 {t('challengers.saveShare')}
               </Button>
             </>
           )}
-          <Button size="sm" variant="primary" onClick={onPromote}>
+          <Button variant="primary" onClick={onPromote}>
             <Trophy className="h-3.5 w-3.5" aria-hidden />
             {t('challengers.promote')}
           </Button>
-          <Button size="sm" variant="ghost" onClick={onRemove}>
+          <Button variant="ghost" onClick={onRemove}>
             {t('challengers.remove')}
           </Button>
         </div>
@@ -580,8 +575,7 @@ function AddDialog({
       open
       onClose={onClose}
       title={t('challengers.addTitle')}
-      size="sm"
-      footer={
+            footer={
         <>
           <Button onClick={onClose}>{t('actions.cancel', { ns: 'common' })}</Button>
           <Button

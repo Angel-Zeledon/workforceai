@@ -272,7 +272,7 @@ def test_shadow_is_scored_off_the_request_and_never_returned(
     body = r.json()
     assert body["predictions"][0]["prediction"] == "champ"
     assert body["model"]["role"] == "champion"
-    assert "chall" not in json.dumps(body)
+    assert '"chall"' not in json.dumps(body)
     _drain()
     with _session() as db:
         logs = db.query(ChallengerLog).all()

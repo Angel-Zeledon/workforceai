@@ -138,6 +138,8 @@ def add_challenger(
     require_workspace_writer(user, db, d.workspace_id)
     payload = payload or {}
 
+    mode = _mode(payload.get("mode", "shadow"))
+    percent = _percent(payload.get("split_percent")) if mode == "split" else 0
     pipe: Pipeline | None = None
     version_id = body_fields.text(payload, "registered_model_version_id", max_length=36)
     pipeline_id = body_fields.text(payload, "pipeline_id", max_length=36)
@@ -178,8 +180,6 @@ def add_challenger(
             "this model is already a challenger of this deployment",
         )
 
-    mode = _mode(payload.get("mode", "shadow"))
-    percent = _percent(payload["split_percent"]) if mode == "split" else 0
     champion = db.get(Pipeline, d.pipeline_id) if d.pipeline_id else None
     challengers.check_can_add(db, d)
     if mode == "split":
