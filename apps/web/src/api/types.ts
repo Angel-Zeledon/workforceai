@@ -864,6 +864,7 @@ export type DataSourceKind =
   | 'csv_upload'
   | 'excel_upload'
   | 'parquet_upload'
+  | 'derived'
   | 's3'
   | 'postgres'
   | (string & Record<never, never>);

@@ -160,6 +160,8 @@ export const ROUTES: readonly RouteDef[] = [
     crumb: ({ entities, t }) => entities.dataset?.name ?? t('dataset'),
     parent: 'workspace.data',
   },
+  { id: 'workspace.prepare', path: `${W}/prepare`, level: 'auto', section: 'data', title: 'app.pageTitles.prepareData', crumb: 'prepareData', parent: 'workspace.data' },
+  { id: 'workspace.prepareEdit', path: `${W}/prepare/:dataSourceId`, level: 'auto', section: 'data', title: 'app.pageTitles.prepareData', crumb: 'prepareData', parent: 'workspace.dataset' },
   { id: 'workspace.datasetProfile', path: `${W}/datasets/:dataSourceId/profile`, level: 'auto', section: 'data', title: 'app.pageTitles.dataProfile', crumb: 'profile', parent: 'workspace.dataset' },
 
   { id: 'workspace.models', path: `${W}/models`, level: 'auto', section: 'models', title: 'app.pageTitles.models', crumb: 'models' },

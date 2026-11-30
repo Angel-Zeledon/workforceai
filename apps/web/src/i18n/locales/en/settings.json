@@ -71,7 +71,8 @@
       "csvUpload": "CSV file (URI)",
       "excelUpload": "Excel file",
       "parquetUpload": "Parquet file",
-      "s3": "Amazon S3"
+      "s3": "Amazon S3",
+      "derived": "Prepared dataset"
     },
     "fields": {
       "host": "Host",

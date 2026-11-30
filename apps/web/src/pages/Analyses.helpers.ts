@@ -6,6 +6,7 @@ export const TABULAR_SOURCE_KINDS: readonly string[] = [
   'csv_upload',
   'excel_upload',
   'parquet_upload',
+  'derived',
   'postgres',
   'redshift',
   'mysql',

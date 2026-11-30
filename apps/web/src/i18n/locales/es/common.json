@@ -290,7 +290,8 @@
       "privacy": "Política de privacidad",
       "cookies": "Política de cookies",
       "notFound": "Página no encontrada",
-      "error": "Error"
+      "error": "Error",
+      "prepareData": "Preparar datos"
     }
   },
   "access": {

@@ -90,6 +90,7 @@ const KIND_LABEL_KEYS = {
   csv_upload: 'connectionForm.kinds.csvUpload',
   excel_upload: 'connectionForm.kinds.excelUpload',
   parquet_upload: 'connectionForm.kinds.parquetUpload',
+  derived: 'connectionForm.kinds.derived',
   s3: 'connectionForm.kinds.s3',
 } as const;
 

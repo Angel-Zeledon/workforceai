@@ -750,7 +750,8 @@
     "targetAria": "Acerca de la columna objetivo",
     "targetHint": "Se eligió al crear el pipeline. Para predecir otra columna, duplica el pipeline desde la lista y elige otra.",
     "dateIndex": "Fechas en",
-    "profileLink": "Ver los datos"
+    "profileLink": "Ver los datos",
+    "builtFrom": "Preparado a partir de {{names}}"
   },
   "reviewStage": {
     "title": "Entrenar",

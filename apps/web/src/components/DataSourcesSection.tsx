@@ -7,12 +7,13 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart3, Database, History, Plus, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
+import { BarChart3, Blend, Database, History, Plus, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { dataSourcesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Dialog } from './Dialog';
 import { Button } from './ui/Button';
+import { buttonClass } from './ui/buttonStyles';
 import { WithHelp } from '@/components/ui/HelpTip';
 
 import { Card } from './ui/Card';
@@ -108,6 +109,16 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
             >
               {t('sources.browseSamples')}
             </Button>
+          )}
+          {canWrite && csvs.length > 0 && (
+            <Link
+              to={`/workspaces/${workspaceId}/prepare${projectId ? `?project=${projectId}` : ''}`}
+              title={t('sources.prepareHint')}
+              className={buttonClass('secondary')}
+            >
+              <Blend className="h-4 w-4 shrink-0" aria-hidden />
+              {t('sources.prepare')}
+            </Link>
           )}
           {canWrite && csvs.length > 0 && (
             <Button variant="primary" icon={Plus} onClick={() => openAdd()}>
