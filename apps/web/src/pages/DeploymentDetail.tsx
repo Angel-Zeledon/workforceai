@@ -34,6 +34,7 @@ import { DriftAlertsPanel } from '@/components/monitoring/DriftAlertsPanel';
 import { RetrainingPanel } from '@/components/monitoring/RetrainingPanel';
 import { PredictionLogsCard } from '@/components/PredictionLogsCard';
 import { PredictTester } from '@/components/PredictTester';
+import { PublicFormCard } from '@/components/deploy/PublicFormCard';
 import { Card } from '@/components/ui/Card';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -222,6 +223,9 @@ export function DeploymentDetail() {
       {d && (
         <div {...tab.panelProps} className="min-w-0 space-y-5">
           {depTab === 'overview' && <UseEndpointCard deploymentId={d.id} slug={d.endpoint_slug} />}
+          {depTab === 'overview' && (
+            <PublicFormCard deploymentId={d.id} active={d.status === 'active'} canWrite={canWrite} />
+          )}
           {depTab === 'overview' && (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
               <div className="min-w-0 space-y-5">

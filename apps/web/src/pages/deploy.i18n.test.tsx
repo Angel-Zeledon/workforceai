@@ -180,6 +180,7 @@ vi.mock('@/api/endpoints', () => ({
 vi.mock('@/components/monitoring/DriftAlertsPanel', () => ({ DriftAlertsPanel: () => null }));
 vi.mock('@/components/monitoring/RetrainingPanel', () => ({ RetrainingPanel: () => null }));
 vi.mock('@/components/DriftReportsCard', () => ({ DriftReportsCard: () => null }));
+vi.mock('@/components/deploy/PublicFormCard', () => ({ PublicFormCard: () => null }));
 
 import { Deployments } from './Deployments';
 import { DeploymentDetail } from './DeploymentDetail';

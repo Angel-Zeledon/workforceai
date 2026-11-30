@@ -11,6 +11,10 @@ import type {
   ShareCreated,
   ShareList,
   ShareOptions,
+  PublicForm,
+  PublicFormCreated,
+  PublicFormPatch,
+  PublicFormState,
   SharePreview,
   ApiKeyCreateRequest,
   ApiKeyCreateResponse,
@@ -2411,4 +2415,26 @@ export const sharesApi = {
         public_sharing_enabled,
       })
       .then((r) => r.data),
+};
+
+/** A deployment's public prediction form (editors) and its link lifecycle. */
+export const publicFormsApi = {
+  get: (deployment_id: string) =>
+    api.get<PublicFormState>(`/deployments/${deployment_id}/form`).then((r) => r.data),
+  create: (deployment_id: string, body: { title?: string; description?: string } = {}) =>
+    api.post<PublicFormCreated>(`/deployments/${deployment_id}/form`, body).then((r) => r.data),
+  patch: (deployment_id: string, body: PublicFormPatch) =>
+    api.patch<PublicForm>(`/deployments/${deployment_id}/form`, body).then((r) => r.data),
+  rotate: (deployment_id: string) =>
+    api.post<PublicFormCreated>(`/deployments/${deployment_id}/form/rotate`).then((r) => r.data),
+  remove: (deployment_id: string) =>
+    api.delete(`/deployments/${deployment_id}/form`).then(() => undefined),
+  setLogo: (deployment_id: string, file: File) =>
+    api
+      .put<PublicForm>(`/deployments/${deployment_id}/form/logo`, file, {
+        headers: { 'Content-Type': file.type },
+      })
+      .then((r) => r.data),
+  removeLogo: (deployment_id: string) =>
+    api.delete(`/deployments/${deployment_id}/form/logo`).then(() => undefined),
 };
