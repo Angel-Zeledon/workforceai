@@ -623,6 +623,33 @@ class Settings(BaseSettings):
     # Per-IP request limit on the demo route (on top of the one-per-IP rule).
     rate_limit_demo_ip: int = Field(5, ge=0)
     rate_limit_demo_window_seconds: int = Field(3600, ge=1)
+    # Data import from a public URL ("Add data" > From a URL). The byte cap
+    # counts the bytes on the wire *and* the decoded bytes, and is never above
+    # the upload cap. Timeouts: connect, per read, whole download.
+    url_import_enabled: bool = True
+    url_import_max_bytes: int = Field(default=32 * 1024 * 1024, ge=1024)
+    url_import_connect_timeout_seconds: float = Field(5.0, gt=0, le=60)
+    url_import_read_timeout_seconds: float = Field(10.0, gt=0, le=120)
+    url_import_total_timeout_seconds: float = Field(60.0, gt=0, le=600)
+    url_import_max_concurrent: int = Field(4, ge=1)
+    # Decoded size a URL import may expand to (xlsx / Parquet), well under the upload
+    # limit: anyone with an account can start one. JSON is held as Python objects.
+    url_import_max_decompressed_bytes: int = Field(default=256 * 1024 * 1024, ge=1024)
+    url_import_max_json_bytes: int = Field(default=8 * 1024 * 1024, ge=1024)
+    rate_limit_url_import_ip: int = Field(30, ge=0)
+    rate_limit_url_import_user: int = Field(10, ge=0)
+    rate_limit_url_import_workspace: int = Field(30, ge=0)
+    rate_limit_url_import_window_seconds: int = Field(3600, ge=1)
+    # Sample datasets and synthetic copies, per signed-in user.
+    rate_limit_data_create_user: int = Field(30, ge=0)
+    rate_limit_data_create_window_seconds: int = Field(600, ge=1)
+    # Rows a synthetic copy may have; the source is sampled to this many rows to learn from.
+    synthetic_max_rows: int = Field(100_000, ge=10)
+    synthetic_max_columns: int = Field(500, ge=2)
+    # Cells (rows x columns) of the synthetic table and of the source rows read.
+    synthetic_max_cells: int = Field(20_000_000, ge=1000)
+    synthetic_time_budget_seconds: float = Field(30.0, gt=0, le=600)
+    synthetic_source_max_rows: int = Field(200_000, ge=100)
     # Browser-notebook "Add data" downloads, per signed-in user.
     rate_limit_notebook_sample: int = Field(20, ge=0)
     rate_limit_notebook_sample_window_seconds: int = Field(600, ge=1)

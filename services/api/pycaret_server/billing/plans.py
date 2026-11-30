@@ -314,6 +314,24 @@ def check_storage_left(db: Session, workspace_id: str, adding: int = 0) -> None:
         )
 
 
+def download_byte_cap(db: Session, workspace_id: str) -> int | None:
+    """Most bytes one new dataset may take in this workspace right now (``None``: no plan cap).
+
+    The smaller of the plan's per-dataset limit and the storage still free, so a
+    download from a URL can stop at the limit instead of fetching a file the
+    plan would refuse afterwards.
+    """
+    _plan, limits = _workspace_limits(db, workspace_id)
+    if limits is None:
+        return None
+    caps: list[int] = []
+    if limits.max_dataset_bytes is not None:
+        caps.append(limits.max_dataset_bytes)
+    if limits.max_storage_bytes is not None:
+        caps.append(max(0, limits.max_storage_bytes - _stored_bytes(db, workspace_id)))
+    return min(caps) if caps else None
+
+
 def workspace_usage(db: Session, workspace_id: str) -> Usage:
     """Real counts for the Usage & plan page (no estimates).
 

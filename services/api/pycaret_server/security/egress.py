@@ -323,7 +323,7 @@ def check_llm_base_url(url: str | None, policy: EgressPolicy | None = None) -> N
 # --------------------------------------------------------------- httpx
 
 
-def _guarded_backend() -> Any:
+def _guarded_backend(policy: EgressPolicy | None = None) -> Any:
     import httpcore
 
     class _GuardedBackend(httpcore.SyncBackend):
@@ -338,7 +338,7 @@ def _guarded_backend() -> Any:
             socket_options: Any = None,
         ) -> Any:
             try:
-                ips = check_host(host, port)
+                ips = check_host(host, port, policy)
             except EgressBlockedError:
                 raise
             except OSError as exc:
@@ -364,19 +364,22 @@ def _guarded_backend() -> Any:
     return _GuardedBackend()
 
 
-def guarded_transport(**kwargs: Any) -> Any:
-    """An ``httpx.HTTPTransport`` that runs the egress check on every connect."""
+def guarded_transport(policy: EgressPolicy | None = None, **kwargs: Any) -> Any:
+    """An ``httpx.HTTPTransport`` that runs the egress check on every connect.
+
+    ``policy`` overrides the operator policy (the URL import passes a public-only one).
+    """
     import httpx
 
     transport = httpx.HTTPTransport(**kwargs)
     pool = transport._pool
     if not hasattr(pool, "_network_backend"):  # pragma: no cover - httpcore changed
         raise RuntimeError("httpcore no longer exposes _network_backend; update the egress guard")
-    pool._network_backend = _guarded_backend()
+    pool._network_backend = _guarded_backend(policy)
     return transport
 
 
-def guarded_http_client(**kwargs: Any) -> Any:
+def guarded_http_client(policy: EgressPolicy | None = None, **kwargs: Any) -> Any:
     """An ``httpx.Client`` for user-chosen destinations.
 
     Every connection is checked at connect time and dials the validated IP.
@@ -387,7 +390,7 @@ def guarded_http_client(**kwargs: Any) -> Any:
     """
     import httpx
 
-    return httpx.Client(transport=guarded_transport(), **kwargs)
+    return httpx.Client(transport=guarded_transport(policy), **kwargs)
 
 
 # ------------------------------------------------------------ Snowflake
