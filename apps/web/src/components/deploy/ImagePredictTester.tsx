@@ -23,6 +23,7 @@ export type PickProblem =
   | { key: 'tooMany'; max: number };
 
 /** Splits what the user picked into usable files and the problems found. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function checkPicked(
   incoming: readonly File[],
   existing: readonly File[],
@@ -45,6 +46,7 @@ export function checkPicked(
 }
 
 /** The five most likely labels, most likely first. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function topProbabilities(p: Record<string, number> | undefined, n = 5): [string, number][] {
   return Object.entries(p ?? {})
     .sort((a, b) => b[1] - a[1])

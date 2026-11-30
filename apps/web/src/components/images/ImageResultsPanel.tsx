@@ -13,11 +13,13 @@ import { ImageThumb } from './ImageThumb';
 // ───────────────────────────────────────────────────────────── helpers
 
 /** Share of an actual class that landed in a cell (0 to 1). */
+// eslint-disable-next-line react-refresh/only-export-components
 export function cellShare(count: number, rowTotal: number): number {
   return rowTotal > 0 ? Math.min(1, count / rowTotal) : 0;
 }
 
 /** Shade of a cell: blue on the diagonal (right), red off it (mistakes), darker = bigger share. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function cellStyle(share: number, diagonal: boolean): CSSProperties {
   if (share <= 0) return {};
   const rgb = diagonal ? '37, 99, 235' : '220, 38, 38';
@@ -28,6 +30,7 @@ export function cellStyle(share: number, diagonal: boolean): CSSProperties {
 }
 
 /** The mistake seen most often, for the text alternative. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function biggestMistake(r: Pick<ImageResults, 'classes' | 'matrix'>): { actual: string; predicted: string; count: number } | null {
   let best: { actual: string; predicted: string; count: number } | null = null;
   for (let i = 0; i < r.matrix.length; i++) {

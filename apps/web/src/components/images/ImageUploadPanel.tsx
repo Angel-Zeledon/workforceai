@@ -18,6 +18,7 @@ const MB = 1024 * 1024;
 export const TREE_EXAMPLE = ['photos.zip', '├── red-shoes/', '│   ├── 001.jpg', '│   └── 002.jpg', '└── blue-shoes/', '    └── 001.jpg'].join('\n');
 
 /** Why `file` cannot be uploaded as the photo ZIP, as a translation key + values; null when fine. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function zipProblem(
   file: File,
   caps: Pick<ImageCapabilities, 'max_zip_mb'>,
