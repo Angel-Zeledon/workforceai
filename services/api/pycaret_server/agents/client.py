@@ -152,7 +152,7 @@ def process_job(client: AgentClient, job: dict[str, Any], *, upload_model: bool 
     """Run one claimed job end to end; returns ``succeeded`` | ``failed`` | ``cancelled``."""
     import pandas as pd
 
-    from pycaret_server.agents.runner import BufferLogger, train_job
+    from pycaret_server.agents.runner import BufferLogger, TrainResult, train_job
 
     job_id = job["job_id"]
     logger = BufferLogger()
@@ -165,7 +165,11 @@ def process_job(client: AgentClient, job: dict[str, Any], *, upload_model: bool 
         if job.get("data"):
             r = _check(client.call("GET", job["data"]["url"]), "download the data")
             frame = pd.read_csv(io.BytesIO(r.content))
-        result = train_job(job, frame, logger)
+        try:
+            result = train_job(job, frame, logger)
+        except Exception as exc:  # noqa: BLE001 - report it, never leave the job hanging
+            _log.exception("training crashed")
+            result = TrainResult({"status": "failed", "error": f"{type(exc).__name__}: {exc}"[:2000]})
         beat.flush_events()
         if beat.cancelled.is_set():
             if beat.token_rejected:
