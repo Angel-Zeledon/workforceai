@@ -82,6 +82,9 @@ TOOL_SCOPES = {
     "list_models": "read",
     "list_deployments": "predict",
     "describe_deployment": "predict",
+    "list_prediction_schedules": "read",
+    "create_prediction_schedule": "write",
+    "run_prediction_schedule": "write",
     "describe_dataset": "read",
     "upload_dataset": "write",
     "start_training_run": "write",
@@ -959,6 +962,151 @@ def build_server(
                 or []
             )
             return {"deployments": rows[:limit], **page(rows, limit)}
+
+    @tool(title="List scheduled predictions", annotations=read_only)
+    def list_prediction_schedules(
+        ctx: Context,
+        deployment_id: Annotated[
+            str,
+            Field(description="Deployment id, from list_deployments or deploy_model.", pattern=_ID),
+        ],
+    ) -> dict[str, Any]:
+        """The scheduled predictions of a deployment: name, timetable, data source, last
+        result (rows, how many match the filter, change since the last run), next run."""
+        with sdk(ctx) as c:
+            body = c.request("GET", f"/deployments/{deployment_id}/prediction-schedules")
+            items = [
+                {
+                    "schedule_id": x["id"],
+                    "name": x["name"],
+                    "enabled": x["enabled"],
+                    "timetable": x["timetable"],
+                    "timezone": x["timezone"],
+                    "data_source": x.get("data_source_name"),
+                    "next_run_at": x.get("next_run_at"),
+                    "last_status": x.get("last_status"),
+                    "last_summary": (x.get("last_run") or {}).get("summary"),
+                    "private_link": bool((x.get("link") or {}).get("enabled")),
+                }
+                for x in (body or {}).get("items", [])
+            ]
+            return {"schedules": items}
+
+    @tool(
+        title="Create scheduled prediction",
+        annotations=ToolAnnotations(
+            read_only_hint=False,
+            destructive_hint=False,
+            idempotent_hint=False,
+            open_world_hint=False,
+        ),
+        meta={"mlflow.es/requires_confirm": True},
+    )
+    def create_prediction_schedule(
+        ctx: Context,
+        deployment_id: Annotated[
+            str,
+            Field(description="Deployment id, from list_deployments or deploy_model.", pattern=_ID),
+        ],
+        dataset_id: Annotated[
+            str,
+            Field(
+                description="Data source to score on every run (a dataset id from list_datasets).",
+                pattern=_ID,
+            ),
+        ],
+        name: Annotated[str, Field(description="Short name.", min_length=1, max_length=120)],
+        frequency: Literal["daily", "weekly", "monthly"] = "weekly",
+        hour: Annotated[int, Field(description="Hour of the day, 0-23.", ge=0, le=23)] = 8,
+        weekday: Annotated[
+            int, Field(description="Weekly only: 0 = Monday ... 6 = Sunday.", ge=0, le=6)
+        ] = 0,
+        day: Annotated[int, Field(description="Monthly only: day 1-28.", ge=1, le=28)] = 1,
+        timezone: Annotated[str, Field(description="IANA name, e.g. Europe/Madrid.")] = "UTC",
+        filter_column: Annotated[
+            str | None,
+            Field(
+                description="Sort by this column, highest first, e.g. probability_churn "
+                "(probability_<class> for classifiers, or prediction)."
+            ),
+        ] = None,
+        filter_min: Annotated[
+            float | None, Field(description="With filter_column: keep rows at or above this value.")
+        ] = None,
+        top_n: Annotated[
+            int | None, Field(description="Keep only the first N rows after sorting.", ge=1)
+        ] = None,
+        confirm: Confirm = False,
+    ) -> dict[str, Any]:
+        """Schedule predictions: the deployment scores the data source on a timetable and the
+        list (sorted by filter_column, highest first) is kept in the history.
+
+        Delivery by email, a private CSV link for Google Sheets or a webhook is set up in the
+        web app. Without confirm=true only a preview is returned.
+        """
+        output: dict[str, Any] = {}
+        if filter_column:
+            output["sort"] = {"column": filter_column, "descending": True}
+            if filter_min is not None:
+                output["filters"] = [{"column": filter_column, "op": ">=", "value": filter_min}]
+        if top_n:
+            output["top_n"] = top_n
+        timetable: dict[str, Any] = {"frequency": frequency, "hour": hour}
+        if frequency == "weekly":
+            timetable["weekday"] = weekday
+        if frequency == "monthly":
+            timetable["day"] = day
+        body = {
+            "name": name,
+            "data_source_id": dataset_id,
+            "timetable": timetable,
+            "timezone": timezone,
+            "output": output,
+        }
+        if not confirm:
+            return {
+                "status": "preview",
+                "would_create": body,
+                "next": "call again with confirm=true to create the schedule",
+            }
+        with sdk(ctx) as c:
+            s = c.request("POST", f"/deployments/{deployment_id}/prediction-schedules", json=body)
+            return {
+                "status": "created",
+                "schedule_id": s["id"],
+                "next_run_at": s.get("next_run_at"),
+                "note": "use run_prediction_schedule to try it now",
+            }
+
+    @tool(
+        title="Run scheduled prediction now",
+        annotations=ToolAnnotations(
+            read_only_hint=False,
+            destructive_hint=False,
+            idempotent_hint=False,
+            open_world_hint=False,
+        ),
+        meta={"mlflow.es/requires_confirm": True},
+    )
+    def run_prediction_schedule(
+        ctx: Context,
+        schedule_id: Annotated[
+            str, Field(description="Schedule id, from list_prediction_schedules.", pattern=_ID)
+        ],
+        confirm: Confirm = False,
+    ) -> dict[str, Any]:
+        """Run a scheduled prediction right now (it also delivers by its email / webhook
+        settings). Poll list_prediction_schedules for the result summary. Without
+        confirm=true nothing runs."""
+        if not confirm:
+            return {
+                "status": "preview",
+                "would_run": schedule_id,
+                "next": "call again with confirm=true to run it",
+            }
+        with sdk(ctx) as c:
+            run = c.request("POST", f"/prediction-schedules/{schedule_id}/run-now")
+            return {"status": run.get("status"), "run_id": run.get("id")}
 
     @tool(title="Describe deployment", annotations=read_only)
     def describe_deployment(ctx: Context, endpoint_slug: EndpointSlug) -> dict[str, Any]:

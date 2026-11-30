@@ -447,14 +447,16 @@ def test_email_goes_only_to_verified_members(setup, monkeypatch):
     monkeypatch.setenv("PYCARET_PUBLIC_BASE_URL", BASE)
     get_settings.cache_clear()
     with sess_mod.session_factory() as db:
-        db.query(User).filter(User.id == w.ids["owner"]).update({"email_verified_at": datetime.now(UTC)})
+        db.query(User).filter(User.id.in_([w.ids["owner"], w.ids["admin"]])).update(
+            {"email_verified_at": datetime.now(UTC)}
+        )
         db.commit()
     # an unverified member and a stranger are refused
     for uid in (w.ids["editor"], w.ids["outsider"], "not-a-user"):
         r = _create(w, dep, ds, delivery={"email": {"enabled": True, "user_ids": [uid]}})
         assert r.status_code == 422 and r.json()["code"] == "pred_recipient_not_allowed", uid
-    rec = w.client.get(f"/api/v1/workspaces/{w.ws}/prediction-recipients", headers=w.h("editor")).json()
-    assert [i["id"] for i in rec["items"]] == [w.ids["owner"]]
+    rec = w.client.get(f"/api/v1/workspaces/{w.ws}/prediction-recipients", headers=w.h("admin")).json()
+    assert {i["id"] for i in rec["items"]} == {w.ids["owner"], w.ids["admin"]}
     r = _create(w, dep, ds, output={}, delivery={"email": {"enabled": True, "user_ids": [w.ids["owner"]]}})
     assert r.status_code == 201, r.text
     run = _run(w, r.json()["id"])
