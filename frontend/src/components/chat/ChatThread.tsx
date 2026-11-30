@@ -63,7 +63,7 @@ function RouteNote({ r }: { r: RouteDecision }) {
   return (
     <div data-testid="route-note" data-intent={r.intent} className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] leading-snug text-mute">
       <TurnChip intent={r.intent} />
-      {r.topic && <span>{t("turn.topic", { topic: trOr(`route.topic.${r.topic}`, r.topic) })}</span>}
+      {r.topic && trOr(`route.topic.${r.topic}`, "") && <span>{t("turn.topic", { topic: trOr(`route.topic.${r.topic}`, "") })}</span>}{/* an untranslated topic is an internal word: hidden */}
       {r.responders.map((x) => (
         <span key={x.agent_id}>
           <b className="font-semibold" style={{ color: readable(color(x.agent_id)) }}>{name(x.agent_id).split(" ")[0]}</b>{" "}

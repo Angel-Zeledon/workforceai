@@ -1,0 +1,104 @@
+package application
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// approvalVerbs names the common actions in words a person reads ("send" -> "Enviar correo").
+var approvalVerbs = map[string]string{
+	"email:send": "Enviar correo", "email:send_proposal": "Enviar propuesta", "email:reply": "Responder correo",
+	"fs:write": "Guardar archivo", "fs:delete": "Borrar archivo", "fs:move": "Mover archivo",
+	"calendar:create": "Crear evento", "calendar:invite": "Enviar invitación",
+}
+
+// approvalArgLabels are the names a person sees for the usual arguments.
+var approvalArgLabels = map[string]string{
+	"to": "Para", "cc": "Copia", "bcc": "Copia oculta", "subject": "Asunto", "path": "Archivo", "title": "Título",
+	"when": "Cuándo", "start": "Inicio", "end": "Fin", "amount": "Importe", "recipient": "Destinatario",
+}
+
+// approvalText is the title and the details of an approval card: what the action does, readable, never JSON.
+func approvalText(tr ToolRequest, taskTitle string) (title, details string) {
+	verb, ok := approvalVerbs[tr.Tool+":"+tr.Action]
+	if !ok {
+		verb = strings.ReplaceAll(tr.Action, "_", " ")
+	}
+	title = fmt.Sprintf("%s: %s", verb, taskTitle)
+
+	var lines []string
+	body := ""
+	keys := make([]string, 0, len(tr.Args))
+	for k := range tr.Args {
+		keys = append(keys, k)
+	}
+	slices.SortFunc(keys, func(a, b string) int { return argOrder(a) - argOrder(b) })
+	for _, k := range keys {
+		v := tr.Args[k]
+		switch k {
+		case "body", "text", "content", "message":
+			body = argString(v)
+			continue
+		case "attachments":
+			if xs, ok := v.([]any); ok {
+				lines = append(lines, fmt.Sprintf("Adjuntos: %d", len(xs)))
+			}
+			continue
+		}
+		label := approvalArgLabels[k]
+		if label == "" {
+			label = strings.ToUpper(k[:1]) + strings.ReplaceAll(k[1:], "_", " ")
+		}
+		if s := argString(v); s != "" {
+			lines = append(lines, label+": "+s)
+		}
+	}
+	details = strings.Join(lines, "\n")
+	if body != "" {
+		details = strings.TrimSpace(details + "\n\n" + body)
+	}
+	return title, details
+}
+
+func argOrder(k string) int {
+	for i, x := range []string{"to", "cc", "bcc", "subject", "path", "title"} {
+		if k == x {
+			return i
+		}
+	}
+	return 100
+}
+
+// argString renders a value in words: lists joined by commas, nested objects by their plain values.
+func argString(v any) string {
+	switch x := v.(type) {
+	case nil:
+		return ""
+	case string:
+		return x
+	case []any:
+		parts := make([]string, 0, len(x))
+		for _, e := range x {
+			if s := argString(e); s != "" {
+				parts = append(parts, s)
+			}
+		}
+		return strings.Join(parts, ", ")
+	case map[string]any:
+		keys := make([]string, 0, len(x))
+		for k := range x {
+			keys = append(keys, k)
+		}
+		slices.Sort(keys)
+		parts := make([]string, 0, len(x))
+		for _, k := range keys {
+			if s := argString(x[k]); s != "" {
+				parts = append(parts, k+" "+s)
+			}
+		}
+		return strings.Join(parts, ", ")
+	default:
+		return fmt.Sprint(x)
+	}
+}

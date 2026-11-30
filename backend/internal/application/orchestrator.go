@@ -2,7 +2,6 @@ package application
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -379,6 +378,10 @@ func (o *Orchestrator) finish(ctx context.Context, rs *run, tasks []domain.Task,
 		outs = append(outs, qt.synthOutput(rs.style.Locale))
 		wfKeys = append(wfKeys, "")
 	}
+	if len(unfinished) > 0 { // the synthesis must not claim what did not happen (a rejected send did not go out)
+		outs = append(outs, unfinishedSynthOutput(unfinished))
+		wfKeys = append(wfKeys, "")
+	}
 	syn, ok := o.synthesize(ctx, rs, outs, wfKeys)
 	if !ok {
 		return
@@ -414,11 +417,24 @@ func (o *Orchestrator) finish(ctx context.Context, rs *run, tasks []domain.Task,
 	o.rec.Emit(ctx, Action{Type: domain.EvReportCreated, AgentID: assistantID, Entity: "report", EntityID: report.ID,
 		Payload: map[string]any{"report": report}, Text: "Informe listo: " + report.Title})
 	o.setState(ctx, assistantID, domain.StateCompleted, "Informe entregado", nil, 100)
-	o.sendMessage(ctx, rs, assistantID, "user", "chat", "El informe está listo: "+report.Title, nil)
+	ready := "El informe está listo: " + report.Title
+	if len(unfinished) > 0 {
+		ready += ". Ojo, estas tareas no se completaron: " + strings.Join(unfinished, "; ")
+	}
+	o.sendMessage(ctx, rs, assistantID, "user", "chat", ready, nil)
 	o.chatEchoReport(ctx, rs, report.Title)
 	o.rec.Emit(ctx, Action{Type: domain.EvRequestCompleted, Entity: "request", EntityID: rs.req.ID,
 		Payload: map[string]any{"request_id": rs.req.ID, "report_id": report.ID, "requested_by": PersonID(rs.requestedBy)}, Text: "Pedido completado"})
 	o.emitMetrics(ctx)
+}
+
+// unfinishedSynthOutput tells the synthesis what was not done, as plain facts it must respect.
+func unfinishedSynthOutput(unfinished []string) SynthOutput {
+	out := domain.StructuredOutput{Summary: "Estas tareas no se completaron. No afirmes que ocurrió lo que dependía de ellas: " +
+		"si un envío quedó bloqueado, nada se envió (por ejemplo, porque la persona no aprobó la acción). Dilo con claridad en el informe.",
+		Findings: append([]string{}, unfinished...), Confidence: 1}
+	out.Normalize()
+	return SynthOutput{TaskID: "unfinished", AgentID: assistantID, Title: "Lo que no se completó", Output: out}
 }
 
 func statusLabel(o Outcome) string {
@@ -1049,7 +1065,6 @@ func (o *Orchestrator) handleToolsFrom(ctx context.Context, rs *run, t *domain.T
 			}
 			continue
 		}
-		details, _ := json.Marshal(tr.Args)
 		if !pv.NeedsApproval() {
 			if o.policy != nil {
 				if rv := o.policy.Reserve(ctx, o.policyInput(rs, agent, tr)); rv.Denied() {
@@ -1065,9 +1080,8 @@ func (o *Orchestrator) handleToolsFrom(ctx context.Context, rs *run, t *domain.T
 		if risk != "low" && risk != "medium" && risk != "high" {
 			risk = "medium"
 		}
-		ap := domain.Approval{TaskID: t.ID, AgentID: agent.ID, Action: tr.Action, Risk: risk,
-			Title:   fmt.Sprintf("%s: %s", strings.ReplaceAll(tr.Action, "_", " "), t.Title),
-			Details: fmt.Sprintf("Herramienta %s · acción %s · args %s", tr.Tool, tr.Action, details)}
+		apTitle, apDetails := approvalText(tr, t.Title) // readable: never JSON (QA 2026-11-29)
+		ap := domain.Approval{TaskID: t.ID, AgentID: agent.ID, Action: tr.Action, Risk: risk, Title: apTitle, Details: apDetails}
 		governApproval(&ap, rs, pv)
 		standing, hasStanding := o.markStanding(ctx, rs, &ap, agent, tr.Tool, pv.RuleID)
 		t.Status = domain.TaskAwaitingApproval

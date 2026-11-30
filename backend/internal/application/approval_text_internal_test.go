@@ -1,0 +1,31 @@
+package application
+
+import (
+	"strings"
+	"testing"
+)
+
+// An approval reads like what it does: an email as To/Subject/Text, a file by its path; never JSON, never the raw
+// action name in front of the title.
+func TestApprovalTextIsReadable(t *testing.T) {
+	title, details := approvalText(ToolRequest{Tool: "email", Action: "send", Args: map[string]any{
+		"to": "cliente@example.com", "subject": "Seguimiento", "body": "Hola,\nte escribo…",
+		"attachments": []any{map[string]any{"type": "placeholder", "note": "adjuntar la propuesta"}}}}, "Confirmar versión")
+	if title != "Enviar correo: Confirmar versión" {
+		t.Fatalf("title = %q", title)
+	}
+	for _, want := range []string{"Para: cliente@example.com", "Asunto: Seguimiento", "Hola,\nte escribo…", "Adjuntos: 1"} {
+		if !strings.Contains(details, want) {
+			t.Fatalf("details miss %q:\n%s", want, details)
+		}
+	}
+	_, other := approvalText(ToolRequest{Tool: "crm", Action: "update_deal", Args: map[string]any{"deal": "Acme", "stage": map[string]any{"x": 1}}}, "T")
+	for _, bad := range []string{"{", "}", "args", "\""} {
+		if strings.Contains(details+other, bad) {
+			t.Fatalf("technical text %q in:\n%s\n%s", bad, details, other)
+		}
+	}
+	if tt, _ := approvalText(ToolRequest{Tool: "crm", Action: "update_deal"}, "T"); tt != "update deal: T" {
+		t.Fatalf("unknown action title = %q", tt)
+	}
+}
