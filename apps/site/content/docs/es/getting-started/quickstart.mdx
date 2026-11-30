@@ -27,7 +27,7 @@ El caso de uso usa el conjunto de datos de ejemplo `employee`: 14,999 filas, una
 
 ### Inicia sesión
 
-Abre [app.mlflow.es](https://app.mlflow.es) (o la dirección de tu propio servidor), escribe **Correo electrónico** y **Contraseña**, y selecciona **Iniciar sesión**.
+Abre [app.mymlflow.com](https://app.mymlflow.com) (o la dirección de tu propio servidor), escribe **Correo electrónico** y **Contraseña**, y selecciona **Iniciar sesión**.
 
 Al iniciar sesión, mlflow te lleva al último proyecto en el que trabajaste. La primera vez llegas a la página **Proyectos** de tu espacio de trabajo, o a la lista de espacios de trabajo si perteneces a más de uno.
 
@@ -118,7 +118,7 @@ El cuerpo es un objeto JSON con una lista `rows`; cada fila asocia nombres de co
 
 ```bash
 export MLFLOW_API_KEY=pck_...
-curl -s -X POST "https://app.mlflow.es/api/v1/deployments/churn-quickstart/predict" \
+curl -s -X POST "https://app.mymlflow.com/api/v1/deployments/churn-quickstart/predict" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"rows": [{"satisfaction_level": 0.38, "last_evaluation": 0.53, "number_project": 2,

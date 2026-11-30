@@ -90,7 +90,7 @@ const en = {
   faq: {
     title: 'Frequently asked questions',
     items: [
-      ['How much does it cost?', 'The platform license is $20,000 (USD). Contact our sales team at sales@mlflow.es to purchase it.'],
+      ['How much does it cost?', 'The platform license is $20,000 (USD). Contact our sales team at contacto@mymlflow.com to purchase it.'],
       ['How do I get access?', 'Contact sales. Existing customers can sign in from the header.'],
       ['Where is my data stored?', 'On your own server, database and object storage. Nothing is sent to us.'],
       ['Do I need to know Python?', 'No. The code export is optional.'],
@@ -219,7 +219,7 @@ const es: HomeCopy = {
   faq: {
     title: 'Preguntas frecuentes',
     items: [
-      ['¿Cuánto cuesta?', 'La licencia de la plataforma cuesta $20,000 (USD). Contacta a nuestro equipo de ventas en sales@mlflow.es para comprarla.'],
+      ['¿Cuánto cuesta?', 'La licencia de la plataforma cuesta $20,000 (USD). Contacta a nuestro equipo de ventas en contacto@mymlflow.com para comprarla.'],
       ['¿Cómo obtengo acceso?', 'Contacta a ventas. Los clientes actuales pueden iniciar sesión desde el encabezado.'],
       ['¿Dónde se guardan mis datos?', 'En tu propio servidor, tu base de datos y tu almacenamiento de objetos. No se nos envía nada.'],
       ['¿Necesito saber Python?', 'No. La exportación de código es opcional.'],

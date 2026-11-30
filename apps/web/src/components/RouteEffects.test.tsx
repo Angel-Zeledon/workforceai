@@ -29,7 +29,7 @@ function harness(path = '/a') {
 describe('config', () => {
   it('defaults the brand and the marketing site', () => {
     expect(APP_NAME).toBe('mlflow');
-    expect(SITE_URL).toBe('https://mlflow.es');
+    expect(SITE_URL).toBe('https://mymlflow.com');
     expect(documentTitle('Runs')).toBe('Runs · Mlflow');
     expect(documentTitle()).toBe('Mlflow');
   });

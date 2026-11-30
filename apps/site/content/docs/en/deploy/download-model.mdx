@@ -54,10 +54,10 @@ The same route serves the formats in the table above under the names `joblib`, `
 ```bash
 curl -s -H "X-API-Key: $MLFLOW_API_KEY" \
   -o my-model_export.py \
-  "https://app.mlflow.es/api/v1/runs/<RUN_ID>/trials/<TRIAL_ID>/export/python_script"
+  "https://app.mymlflow.com/api/v1/runs/<RUN_ID>/trials/<TRIAL_ID>/export/python_script"
 ```
 
-On a self-hosted server, replace `https://app.mlflow.es` with your server's address.
+On a self-hosted server, replace `https://app.mymlflow.com` with your server's address.
 
 ## Load the model in Python
 

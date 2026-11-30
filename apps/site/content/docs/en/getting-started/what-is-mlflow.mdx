@@ -25,7 +25,7 @@ Every project follows the same six steps. The project **Overview** tracks them f
 <Card title="6. Monitor" href="/docs/monitoring/drift-and-alerts/">Watch latency and errors, detect drift and retrain when the data changes.</Card>
 </CardGrid>
 
-The steps are not a one-way street. After monitoring shows that the data has changed, you go back to **Data** or **Pipeline**, train again and deploy a better version. The lesson [The machine learning workflow](https://learning.mlflow.es/craft/ml-workflow/) explains why the work loops this way.
+The steps are not a one-way street. After monitoring shows that the data has changed, you go back to **Data** or **Pipeline**, train again and deploy a better version. The lesson [The machine learning workflow](https://learning.mymlflow.com/craft/ml-workflow/) explains why the work loops this way.
 
 ## What you can build
 
@@ -50,7 +50,7 @@ Pipelines are built from a set of building blocks:
 
 | You want to... | Use |
 |---|---|
-| Explore, build and review models on screen | The web app at [app.mlflow.es](https://app.mlflow.es). See the [Tour of the app](/docs/getting-started/tour/). |
+| Explore, build and review models on screen | The web app at [app.mymlflow.com](https://app.mymlflow.com). See the [Tour of the app](/docs/getting-started/tour/). |
 | Call a deployed model from your application | The deployment's REST endpoint. See [Deployments and monitoring](/docs/concepts/deployments-and-monitoring/). |
 | Script anything the app can do | The [REST API](/docs/api/overview/) with an [API key](/docs/api/api-keys/). |
 | Let an AI assistant read your projects and models | The [MCP server](/docs/mcp/server/). |
@@ -61,7 +61,7 @@ There are three ways to use mlflow: the web app, the REST API and the MCP server
 
 mlflow is private by design. Data, models and predictions stay on the server where mlflow runs; there is no shared pool where your data is mixed with anyone else's.
 
-- **The hosted app** at [app.mlflow.es](https://app.mlflow.es) is the quickest way to start.
+- **The hosted app** at [app.mymlflow.com](https://app.mymlflow.com) is the quickest way to start.
 - **Your own server.** You can run the whole platform on a server you control with Docker Compose, or on Kubernetes. See [Install with Docker Compose](/docs/self-hosting/install/). Your data then stays on your servers and in your storage.
 
 A model you deploy can run on mlflow itself, in your own cloud, or on any machine as a file. See [Deploy anywhere](/docs/deploy/overview/).
@@ -69,7 +69,7 @@ A model you deploy can run on mlflow itself, in your own cloud, or on any machin
 ## What mlflow is not
 
 - **Not a data warehouse.** mlflow reads your data from files and databases and keeps versions of the datasets you add. It does not replace the place where your company stores its data.
-- **Not a promise of accuracy.** mlflow makes it easy to train and compare models, and shows you honest cross-validation scores. Whether a model is good enough depends on your data and your problem. The [Learn](https://learning.mlflow.es) site explains how to judge that.
+- **Not a promise of accuracy.** mlflow makes it easy to train and compare models, and shows you honest cross-validation scores. Whether a model is good enough depends on your data and your problem. The [Learn](https://learning.mymlflow.com) site explains how to judge that.
 - **Not a replacement for judgment.** The platform removes repetitive work, but choosing the target, checking for leakage and deciding whether a prediction is fair to use remain your decisions.
 - **Not a place for code you write freely.** Pipelines are assembled from the steps and algorithms in the catalog. For free-form work, use [Notebooks and analyses](/docs/guides/notebooks-and-analyses/).
 

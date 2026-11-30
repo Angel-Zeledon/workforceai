@@ -30,7 +30,7 @@ Un token de sesión se obtiene al iniciar sesión con tu correo electrónico y t
 <Endpoint method="POST" path="/api/v1/auth/login" />
 
 ```bash
-curl -s -X POST https://app.mlflow.es/api/v1/auth/login \
+curl -s -X POST https://app.mymlflow.com/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email": "you@example.com", "password": "..."}'
 ```
@@ -70,7 +70,7 @@ Iniciar sesión tiene límite para proteger las cuentas. Por defecto, una direcc
 Crea una clave en la aplicación, en **Account**, pestaña **API keys**, y envíala en el encabezado `X-API-Key`:
 
 ```bash
-curl -s https://app.mlflow.es/api/v1/auth/me -H "X-API-Key: $MLFLOW_API_KEY"
+curl -s https://app.mymlflow.com/api/v1/auth/me -H "X-API-Key: $MLFLOW_API_KEY"
 ```
 
 Una clave actúa como el usuario que la creó, con los roles de ese usuario, y sus alcances (`read`, `write`, `predict`, `admin`) solo pueden reducir lo que puede hacer. Algunas acciones siempre requieren una sesión y rechazan las claves de API: crear claves de API, cambiar tu contraseña, exportar o eliminar tu cuenta, y el checkout de facturación. La historia completa está en [Claves de API y alcances](/docs/api/api-keys/).

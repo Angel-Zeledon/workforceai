@@ -12,7 +12,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
 URL = "/api/v1/public/contact"
-ORIGIN = "https://mlflow.es"
+ORIGIN = "https://mymlflow.com"
 
 
 def _payload(**over) -> dict:
@@ -93,7 +93,7 @@ def test_success_stores_lead_and_sends_both_emails(client, outbox) -> None:
     assert lead.email == "ada@example.com" and lead.notified_at is not None
     assert len(outbox) == 2
     sales, ack = outbox
-    assert sales["To"] == "sales@mlflow.es"
+    assert sales["To"] == "contacto@mymlflow.com"
     assert sales["Reply-To"] == "ada@example.com"
     assert "30 seats" in sales.get_body(preferencelist=("plain",)).get_content()
     assert ack["To"] == "ada@example.com" and "Reply-To" not in ack
@@ -228,7 +228,7 @@ def test_cors_allows_landing_origin_only_on_this_path(client) -> None:
     )
     assert pre.status_code == 200
     assert pre.headers["access-control-allow-origin"] == ORIGIN
-    for origin in ("https://www.mlflow.es",):
+    for origin in ("https://www.mymlflow.com",):
         ok = client.post(URL, json=_payload(), headers={"Origin": origin})
         assert ok.headers["access-control-allow-origin"] == origin
     bad = client.options(

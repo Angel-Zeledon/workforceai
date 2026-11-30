@@ -104,7 +104,7 @@ Un paso que fallaría dice por qué antes de guardarlo, por ejemplo que necesita
 
 Si sales de un paso sin terminar sus ajustes, se queda en la lista marcado **Sin terminar** y no se guarda hasta que lo completes.
 
-Para las ideas detrás de los pasos más comunes, lee las lecciones de [imputación](https://learning.mlflow.es/features/imputation/), [escalado](https://learning.mlflow.es/features/scaling/) y [codificación](https://learning.mlflow.es/features/encoding/). Las columnas que ningún paso trata no detienen una ejecución: el motor codifica las categorías de forma ordinal, separa las fechas en partes, convierte los booleanos en 0 y 1 y elimina las columnas vacías o de texto libre.
+Para las ideas detrás de los pasos más comunes, lee las lecciones de [imputación](https://learning.mymlflow.com/features/imputation/), [escalado](https://learning.mymlflow.com/features/scaling/) y [codificación](https://learning.mymlflow.com/features/encoding/). Las columnas que ningún paso trata no detienen una ejecución: el motor codifica las categorías de forma ordinal, separa las fechas en partes, convierte los booleanos en 0 y 1 y elimina las columnas vacías o de texto libre.
 
 ### Pipelines de series temporales
 
@@ -134,7 +134,7 @@ Para clasificación y regresión, la tarjeta **Validación cruzada** define cóm
 - **Estrategia de folds**: **K-fold estratificada** (mantiene la proporción de cada clase igual en cada fold; solo clasificación), **K-fold**, **K-fold por grupos** o **K-fold estratificada por grupos**.
 - **Columna de grupo**: elige una cuando varias filas pertenecen al mismo paciente, tienda o cliente, para que todas las filas de un grupo queden juntas. Las estrategias por grupos la necesitan. La columna de grupo no se usa como variable.
 
-Los pipelines de series temporales tienen en cambio configuración de pronóstico, porque sus folds siguen el orden temporal. Para la teoría, lee [validación cruzada](https://learning.mlflow.es/evaluation/cross-validation/).
+Los pipelines de series temporales tienen en cambio configuración de pronóstico, porque sus folds siguen el orden temporal. Para la teoría, lee [validación cruzada](https://learning.mymlflow.com/evaluation/cross-validation/).
 
 ## Revisar y ejecutar
 

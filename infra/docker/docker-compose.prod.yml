@@ -30,8 +30,8 @@
 # setting they end up as. The repo-root .env.example documents the application
 # surface and does NOT work here.
 #
-# Two hosts. PYCARET_SITE_DOMAIN (apex, e.g. mlflow.es) serves the landing;
-# PYCARET_APP_DOMAIN (e.g. app.mlflow.es) serves the app. CORS and
+# Two hosts. PYCARET_SITE_DOMAIN (apex, e.g. mymlflow.com) serves the landing;
+# PYCARET_APP_DOMAIN (e.g. app.mymlflow.com) serves the app. CORS and
 # PYCARET_PUBLIC_BASE_URL point at the app URL. Legacy single-domain setups
 # keep working: with only PYCARET_DOMAIN set, the app is served there.
 #
@@ -286,9 +286,9 @@ services:
       context: ../..
       dockerfile: infra/docker/Dockerfile.site
       args:
-        NEXT_PUBLIC_SITE_URL: https://${PYCARET_SITE_DOMAIN:-mlflow.es}
-        NEXT_PUBLIC_APP_URL: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-app.mlflow.es}}
-        NEXT_PUBLIC_LEARN_URL: https://${PYCARET_LEARN_DOMAIN:-learning.mlflow.es}
+        NEXT_PUBLIC_SITE_URL: https://${PYCARET_SITE_DOMAIN:-mymlflow.com}
+        NEXT_PUBLIC_APP_URL: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-app.mymlflow.com}}
+        NEXT_PUBLIC_LEARN_URL: https://${PYCARET_LEARN_DOMAIN:-learning.mymlflow.com}
     image: pycaret-site:${PYCARET_VERSION:-local}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/healthz"]
@@ -299,16 +299,16 @@ services:
     restart: unless-stopped
     logging: *default-logging
 
-  # Static learning site (apps/learn export), e.g. learning.mlflow.es. Same
+  # Static learning site (apps/learn export), e.g. learning.mymlflow.com. Same
   # nginx image recipe as `site`; NEXT_PUBLIC_* are build args.
   learn:
     build:
       context: ../..
       dockerfile: infra/docker/Dockerfile.learn
       args:
-        NEXT_PUBLIC_LEARN_URL: https://${PYCARET_LEARN_DOMAIN:-learning.mlflow.es}
-        NEXT_PUBLIC_SITE_URL: https://${PYCARET_SITE_DOMAIN:-mlflow.es}
-        NEXT_PUBLIC_APP_URL: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-app.mlflow.es}}
+        NEXT_PUBLIC_LEARN_URL: https://${PYCARET_LEARN_DOMAIN:-learning.mymlflow.com}
+        NEXT_PUBLIC_SITE_URL: https://${PYCARET_SITE_DOMAIN:-mymlflow.com}
+        NEXT_PUBLIC_APP_URL: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-app.mymlflow.com}}
     image: pycaret-learn:${PYCARET_VERSION:-local}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/healthz"]
@@ -319,7 +319,7 @@ services:
     restart: unless-stopped
     logging: *default-logging
 
-  # JupyterLite + Pyodide on its OWN origin (e.g. notebooks.mlflow.es). Never
+  # JupyterLite + Pyodide on its OWN origin (e.g. notebooks.mymlflow.com). Never
   # serve it from the app's origin: a shared notebook is untrusted code. Set
   # PYCARET_NOTEBOOK_DOMAIN (Caddy host) and PYCARET_NOTEBOOK_ORIGIN
   # (https://<that domain>, for the api) together with PYCARET_NOTEBOOK_BACKEND=lite.

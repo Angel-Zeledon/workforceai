@@ -144,7 +144,7 @@ describe('<Layout> sidebar', () => {
 
   it('footer has Settings, Help and the user menu; brand is "mlflow"', () => {
     setup('/workspaces/w1');
-    expect(sidebar().getByRole('link', { name: 'Help' })).toHaveAttribute('href', 'https://mlflow.es/docs');
+    expect(sidebar().getByRole('link', { name: 'Help' })).toHaveAttribute('href', 'https://mymlflow.com/docs');
     expect(sidebar().getByRole('button', { name: 'Account menu' })).toBeInTheDocument();
     expect(sidebar().getByRole('link', { name: 'mlflow home' })).toBeInTheDocument();
   });

@@ -340,7 +340,7 @@ def create_app() -> FastAPI:
     app.add_middleware(public_contact.ContactCorsMiddleware)
     # Any origin may call predict on ``public`` / ``api-key`` deployments.
     app.add_middleware(PredictCorsMiddleware)
-    # learning.mlflow.es calls /api/v1/academy/* (that prefix only).
+    # learning.mymlflow.com calls /api/v1/academy/* (that prefix only).
     app.add_middleware(academy.AcademyCorsMiddleware)
 
     # Mount all /api/v1/* routers.
@@ -418,7 +418,7 @@ def create_app() -> FastAPI:
         public_contact.router,
         # Public read-only share links of a run's results (JSON + authed side).
         shares.router,
-        # learning.mlflow.es: learner accounts, progress, exams, certificates.
+        # learning.mymlflow.com: learner accounts, progress, exams, certificates.
         academy.router,
     ):
         app.include_router(router, prefix="/api/v1")

@@ -105,14 +105,14 @@ The same tab holds **Batch predict**, which scores a whole file. See [Batch pred
 Every deployment has one stable address that works from any machine, with no browser session:
 
 ```text
-https://app.mlflow.es/api/v1/deployments/<slug>/predict
+https://app.mymlflow.com/api/v1/deployments/<slug>/predict
 ```
 
 Open the deployment and look at the **Use this endpoint** card on the **Overview** tab. It shows the full URL, the method, what the deployment's access mode requires, and copy-ready snippets for curl, Python and JavaScript. The example rows use the real column names of your model, with a sample row from its training data. On a self-hosted server the URL starts with your server's public address instead.
 
 In **API key** mode, select **Create API key with predict scope** on that card. The key is shown once, and it is already filled into the snippets. A predict key can only call predictions; it cannot read or change anything else.
 
-Browsers on any origin may call endpoints in **API key** and **public** mode (CORS is open for the predict address only, and cookies are not sent). Workspace endpoints answer only to the app itself. The request and response schema is in the [OpenAPI document](https://app.mlflow.es/api/docs) under `POST /deployments/{endpoint_slug}/predict`.
+Browsers on any origin may call endpoints in **API key** and **public** mode (CORS is open for the predict address only, and cookies are not sent). Workspace endpoints answer only to the app itself. The request and response schema is in the [OpenAPI document](https://app.mymlflow.com/api/docs) under `POST /deployments/{endpoint_slug}/predict`.
 
 ## Call the endpoint
 
@@ -124,7 +124,7 @@ Send a JSON body with a `rows` list. Except for public endpoints, every request 
 <Tab label="curl">
 
 ```bash
-curl -s https://app.mlflow.es/api/v1/deployments/churn-prod/predict \
+curl -s https://app.mymlflow.com/api/v1/deployments/churn-prod/predict \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"rows": [{"tenure": 14, "plan": "basic", "monthly_charges": 53.5}]}'
@@ -134,7 +134,7 @@ curl -s https://app.mlflow.es/api/v1/deployments/churn-prod/predict \
 <Tab label="JavaScript">
 
 ```javascript
-const resp = await fetch("https://app.mlflow.es/api/v1/deployments/churn-prod/predict", {
+const resp = await fetch("https://app.mymlflow.com/api/v1/deployments/churn-prod/predict", {
   method: "POST",
   headers: { "X-API-Key": process.env.MLFLOW_API_KEY, "Content-Type": "application/json" },
   body: JSON.stringify({ rows: [{ tenure: 14, plan: "basic", monthly_charges: 53.5 }] }),

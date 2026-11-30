@@ -554,13 +554,13 @@ def _overview(w: World, who: str, ws_id: str | None = None) -> dict:
 def test_prod_test_mode_public_sees_payments_open_soon(prod: World, fake: FakeOnvo) -> None:
     body = _overview(prod, "wsadmin")
     assert body["payments_open"] is False
-    assert body["sales_email"] == "sales@mlflow.es"
+    assert body["sales_email"] == "contacto@mymlflow.com"
     plans = {p["id"]: p for p in body["plans"]}
     assert set(plans) == {"free", "pro", "team"}  # the plans stay visible
     assert all(p["purchasable"] is False and p["providers"] == [] for p in plans.values())
     r = _checkout(prod, who="wsadmin")
     assert r.status_code == 403 and r.json()["code"] == "payments_open_soon"
-    assert r.json()["params"] == {"sales": "sales@mlflow.es"}
+    assert r.json()["params"] == {"sales": "contacto@mymlflow.com"}
     assert fake.calls == []  # nothing was opened at ONVO
 
 

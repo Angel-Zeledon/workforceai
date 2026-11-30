@@ -79,7 +79,7 @@ export default async function OgImage() {
             color: '#cdd6e6',
           }}
         >
-          <div style={{ display: 'flex' }}>learning.mlflow.es</div>
+          <div style={{ display: 'flex' }}>learning.mymlflow.com</div>
           <div
             style={{
               display: 'flex',

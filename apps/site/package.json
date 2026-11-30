@@ -1,7 +1,7 @@
 {
   "name": "@mlflow/site",
   "version": "0.1.0",
-  "description": "mlflow public site: landing + product docs (/docs, /es/docs). Next.js static export, hosted at mlflow.es.",
+  "description": "mlflow public site: landing + product docs (/docs, /es/docs). Next.js static export, hosted at mymlflow.com.",
   "private": true,
   "scripts": {
     "dev": "next dev --port 3021",

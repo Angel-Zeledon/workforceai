@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * Header and footer for learning.mlflow.es: brand, "Learn" label, the sections
+ * Header and footer for learning.mymlflow.com: brand, "Learn" label, the sections
  * (courses, certification exam, theory, verify a certificate), links back to
- * mlflow.es (docs) and app.mlflow.es, and the EN / ES switch. Labels follow
+ * mymlflow.com (docs) and app.mymlflow.com, and the EN / ES switch. Labels follow
  * the locale of the current path. Under 1024px the sections are a row below
  * the header that scrolls sideways (and away with the page).
  */
@@ -78,7 +78,7 @@ function navItems(locale: Locale, pathname: string): NavItem[] {
     { href: home, label: d.curriculum, active: pathname === home },
     { href: verify, label: d.verifyCertificate, active: pathname.startsWith(verify) },
     { href: `${SITE_URL}${localePrefix(locale)}/docs/`, label: d.docs, active: false, wide: true },
-    { href: SITE_URL, label: 'mlflow.es', active: false, wide: true },
+    { href: SITE_URL, label: 'mymlflow.com', active: false, wide: true },
   ];
 }
 
@@ -148,8 +148,8 @@ export function LearnFooter() {
     { href: certificationHref(locale), label: a.examTitle },
     { href: verifyHref(locale), label: a.verifyTitle },
     { href: `${SITE_URL}${localePrefix(locale)}/docs/`, label: d.docs },
-    { href: SITE_URL, label: 'mlflow.es' },
-    { href: APP_URL, label: 'app.mlflow.es' },
+    { href: SITE_URL, label: 'mymlflow.com' },
+    { href: APP_URL, label: 'app.mymlflow.com' },
   ];
   return (
     <footer className="border-t print:hidden border-ink-100 bg-ink-50/50">

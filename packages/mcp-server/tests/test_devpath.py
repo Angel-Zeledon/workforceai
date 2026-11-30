@@ -343,14 +343,14 @@ def test_getting_started_prompt_and_tool_descriptions():
     assert "predict churn" in text and "quick_train" in text and "deploy_best" in text
     assert all(tools[n].description for n in ("quick_train", "deploy_best", "explain_run"))
     assert "Example:" in tools["quick_train"].description
-    assert tools["quick_train"].meta["mlflow.es/scope"] == "write"
-    assert tools["explain_run"].meta["mlflow.es/scope"] == "read"
+    assert tools["quick_train"].meta["mymlflow.com/scope"] == "write"
+    assert tools["explain_run"].meta["mymlflow.com/scope"] == "read"
     assert "public" not in tools["deploy_best"].input_schema["properties"]["auth_mode"]["enum"]
 
 
 def test_predict_url_has_no_double_slash():
-    assert quick.predict_url("https://app.mlflow.es/", "/api/v1", "m") == (
-        "https://app.mlflow.es/api/v1/deployments/m/predict"
+    assert quick.predict_url("https://app.mymlflow.com/", "/api/v1", "m") == (
+        "https://app.mymlflow.com/api/v1/deployments/m/predict"
     )
 
 

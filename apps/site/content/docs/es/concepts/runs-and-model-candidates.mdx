@@ -65,13 +65,13 @@ La pestaña **Ranking** se abre cuando termina una ejecución. Tiene:
 - Una tarjeta **Mejor modelo** con el algoritmo ganador, sus métricas principales, su **Tiempo de entrenamiento** y su **Tamaño del modelo**.
 - Una tabla **Todos los modelos** con una fila por candidato y una columna por métrica. El pie indica por qué métrica está ordenada la tabla ("ordenado por ..."); selecciona el encabezado de cualquier columna para ordenar por otra métrica. Qué métricas aparecen depende de la tarea.
 
-Los puntajes son promedios de validación cruzada. Con 10 folds, cada modelo se entrena 10 veces y en cada una se evalúa con la parte que no vio, así que el puntaje no es simplemente qué tan bien recuerda sus datos de entrenamiento. La lección [Validación cruzada](https://learning.mlflow.es/evaluation/cross-validation/) explica por qué.
+Los puntajes son promedios de validación cruzada. Con 10 folds, cada modelo se entrena 10 veces y en cada una se evalúa con la parte que no vio, así que el puntaje no es simplemente qué tan bien recuerda sus datos de entrenamiento. La lección [Validación cruzada](https://learning.mymlflow.com/evaluation/cross-validation/) explica por qué.
 
 Una pequeña diferencia en una métrica no demuestra que un modelo sea mejor. Selecciona dos candidatos y elige **Comparar** para verlos lado a lado, o abre uno con **Ver detalles** para ver sus gráficas, hiperparámetros y pipeline.
 
 ## Líneas base
 
-Las ejecuciones de comparación supervisadas también entrenan una **línea base**: un modelo dummy trivial que ignora las variables. Aparece en el ranking como **Línea base** para que veas qué debe superar un modelo. La línea base nunca se elige como mejor modelo, aunque quede primera, y un resultado cercano a la línea base indica que los datos o el pipeline necesitan trabajo. Consulta la lección [Líneas base](https://learning.mlflow.es/craft/baselines/).
+Las ejecuciones de comparación supervisadas también entrenan una **línea base**: un modelo dummy trivial que ignora las variables. Aparece en el ranking como **Línea base** para que veas qué debe superar un modelo. La línea base nunca se elige como mejor modelo, aunque quede primera, y un resultado cercano a la línea base indica que los datos o el pipeline necesitan trabajo. Consulta la lección [Líneas base](https://learning.mymlflow.com/craft/baselines/).
 
 ## Reproducibilidad
 

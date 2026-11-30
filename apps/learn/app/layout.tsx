@@ -1,5 +1,5 @@
 /**
- * Root layout for learning.mlflow.es (light mode only, like mlflow.es).
+ * Root layout for learning.mymlflow.com (light mode only, like mymlflow.com).
  * One layout serves both locales; the inline script sets <html lang="es">
  * on /es/ pages and lesson bodies also carry their own lang attribute.
  */

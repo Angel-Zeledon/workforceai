@@ -7,14 +7,14 @@ function info(over: Partial<DeploymentEndpoint> = {}): DeploymentEndpoint {
     deployment_id: 'd-1',
     endpoint_slug: 'churn-prod',
     status: 'active',
-    url: 'https://app.mlflow.es/api/v1/deployments/churn-prod/predict',
+    url: 'https://app.mymlflow.com/api/v1/deployments/churn-prod/predict',
     method: 'POST',
     auth_mode: 'api-key',
     auth_header: 'X-API-Key',
     required_scope: 'predict',
     cors: true,
-    openapi_url: 'https://app.mlflow.es/api/v1/openapi.json',
-    docs_url: 'https://app.mlflow.es/api/docs',
+    openapi_url: 'https://app.mymlflow.com/api/v1/openapi.json',
+    docs_url: 'https://app.mymlflow.com/api/docs',
     columns: [{ name: 'tenure', dtype: 'int64' }],
     target: 'churned',
     example_request: { rows: [{ tenure: 12, plan: "it's", active: true }] },
@@ -26,7 +26,7 @@ describe('buildSnippets', () => {
   it('uses the placeholder key and the absolute URL in every snippet', () => {
     const s = buildSnippets(info(), null);
     for (const text of Object.values(s)) {
-      expect(text).toContain('https://app.mlflow.es/api/v1/deployments/churn-prod/predict');
+      expect(text).toContain('https://app.mymlflow.com/api/v1/deployments/churn-prod/predict');
       expect(text).toContain(KEY_PLACEHOLDER);
     }
     expect(s.python).toContain('import requests');

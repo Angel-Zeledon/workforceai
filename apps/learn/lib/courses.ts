@@ -51,7 +51,7 @@ export interface StepFrontmatter {
   app?: { section: string; demo: boolean };
   /** Theory lesson slugs (`module/lesson`). */
   theory: string[];
-  /** Product docs slugs on mlflow.es. */
+  /** Product docs slugs on mymlflow.com. */
   docs: string[];
   checkpoint?: string;
   /** Spanish files only: hash of the English source they were translated from. */

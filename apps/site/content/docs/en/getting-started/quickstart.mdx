@@ -26,7 +26,7 @@ The use case uses the bundled `employee` sample: 14,999 rows, one row per employ
 
 ### Sign in
 
-Open [app.mlflow.es](https://app.mlflow.es) (or the address of your own server) and fill in **Email** and **Password**, then select **Sign in**.
+Open [app.mymlflow.com](https://app.mymlflow.com) (or the address of your own server) and fill in **Email** and **Password**, then select **Sign in**.
 
 After signing in, mlflow takes you back to the last project you worked on. The first time, you land on your workspace's **Projects** page, or on the list of workspaces if you belong to more than one.
 
@@ -117,7 +117,7 @@ The body is a JSON object with a `rows` list; each row maps column names to valu
 
 ```bash
 export MLFLOW_API_KEY=pck_...
-curl -s -X POST "https://app.mlflow.es/api/v1/deployments/churn-quickstart/predict" \
+curl -s -X POST "https://app.mymlflow.com/api/v1/deployments/churn-quickstart/predict" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"rows": [{"satisfaction_level": 0.38, "last_evaluation": 0.53, "number_project": 2,

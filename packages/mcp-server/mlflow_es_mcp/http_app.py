@@ -58,7 +58,7 @@ class BearerRequired:
             body = json.dumps(
                 {
                     "error": "unauthorized",
-                    "detail": "send 'Authorization: Bearer <mlflow.es API key>'",
+                    "detail": "send 'Authorization: Bearer <mymlflow.com API key>'",
                 }
             ).encode()
             await send(
@@ -67,7 +67,7 @@ class BearerRequired:
                     "status": 401,
                     "headers": [
                         (b"content-type", b"application/json"),
-                        (b"www-authenticate", b'Bearer realm="mlflow.es"'),
+                        (b"www-authenticate", b'Bearer realm="mymlflow.com"'),
                         (b"content-length", str(len(body)).encode()),
                     ],
                 }

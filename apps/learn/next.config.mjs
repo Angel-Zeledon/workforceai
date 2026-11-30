@@ -1,5 +1,5 @@
 /**
- * Next.js config for learning.mlflow.es: static export served by nginx,
+ * Next.js config for learning.mymlflow.com: static export served by nginx,
  * same setup as apps/site.
  */
 /** @type {import('next').NextConfig} */

@@ -66,8 +66,8 @@ def test_tool_catalogue_and_annotations():
     for name in REQUIRES_CONFIRM:
         assert "confirm" in tools[name].input_schema["properties"]
         assert tools[name].annotations.idempotent_hint is False
-    assert tools["start_training_run"].meta["mlflow.es/costly"] is True
-    scopes = {name: t.meta["mlflow.es/scope"] for name, t in tools.items()}
+    assert tools["start_training_run"].meta["mymlflow.com/costly"] is True
+    scopes = {name: t.meta["mymlflow.com/scope"] for name, t in tools.items()}
     assert {n for n, sc in scopes.items() if sc == "read"} == READ_ONLY
     assert {n for n, sc in scopes.items() if sc == "predict"} == PREDICT_LOOKUPS | {"predict"}
     # Nothing destructive, and no tool can open an endpoint to the world.

@@ -1,7 +1,7 @@
 import type { Config } from 'tailwindcss';
 
 /**
- * Tailwind tokens for learning.mlflow.es (same brand as mlflow.es).
+ * Tailwind tokens for learning.mymlflow.com (same brand as mymlflow.com).
  *
  * Palette mirrors the dashboard (`apps/web/src/index.css`) so docs +
  * landing share a brand. Geist for sans, Geist Mono for code.

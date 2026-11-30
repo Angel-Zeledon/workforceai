@@ -43,7 +43,7 @@ KEY_PREFIX = "pck_"
 #: A key is 47 characters; anything much longer is not worth hashing.
 _MAX_KEY_LEN = 256
 
-_CHALLENGE = (b"www-authenticate", b'Bearer realm="mlflow.es"')
+_CHALLENGE = (b"www-authenticate", b'Bearer realm="mymlflow.com"')
 
 
 @dataclass

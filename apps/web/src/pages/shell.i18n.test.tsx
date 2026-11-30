@@ -65,7 +65,7 @@ describe('no raw literals', () => {
   it('login', async () => {
     renderPseudo(<Login />, { wrapper: at('/login') });
     await screen.findByText(pseudo('Create one'));
-    expect(screen.getByText(pseudo('Back to mlflow.es'))).toBeInTheDocument();
+    expect(screen.getByText(pseudo('Back to mymlflow.com'))).toBeInTheDocument();
     expectNoRawLiterals();
   });
 

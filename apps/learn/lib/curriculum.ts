@@ -40,7 +40,7 @@ export interface LessonFrontmatter {
   objectives: string[];
   /** Lesson slugs (`module/lesson`). */
   prerequisites: string[];
-  /** Product docs slugs on mlflow.es (for example `modeling/cross-validation`). */
+  /** Product docs slugs on mymlflow.com (for example `modeling/cross-validation`). */
   docs: string[];
   tryIt?: { section: string; label: string; steps: string[] };
   quiz: QuizQuestion[];

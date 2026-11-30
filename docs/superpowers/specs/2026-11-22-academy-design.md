@@ -23,13 +23,13 @@
 > at a time with a navigator; a code mail that fails answers 502 `email_failed`;
 > 3 code mails per address per 15 minutes.
 
-# Academy: training courses, exams and certificates on learning.mlflow.es
+# Academy: training courses, exams and certificates on learning.mymlflow.com
 
 Date: 2026-11-22. Branch `feat/studio-v2-academy`.
 
 ## 1. Goal
 
-Anyone can create a free **learner** account on learning.mlflow.es with a
+Anyone can create a free **learner** account on learning.mymlflow.com with a
 name and an email. The email is verified with a magic link (no password).
 Learners take **training courses** that teach the mlflow app first and the
 data-science ideas around it second. Each course ends with an **exam** that
@@ -52,7 +52,7 @@ access to the app for learners.
   `202 {"status": "check_inbox"}` whatever the address, so they reveal
   nothing about which emails have accounts. Sign-up on an existing address
   sends a sign-in link; sign-in on an unknown address sends nothing.
-- The **magic link** is `https://learning.mlflow.es[/es]/courses/signin/#token=...`.
+- The **magic link** is `https://learning.mymlflow.com[/es]/courses/signin/#token=...`.
   The token sits in the URL fragment, so it never reaches a server log or a
   `Referer` header. It is single-use, expires after 30 minutes
   (`PYCARET_ACADEMY_LOGIN_TTL_MINUTES`) and a newer link invalidates older
@@ -61,7 +61,7 @@ access to the app for learners.
   conditional UPDATE, marks the email verified, and returns a **session
   token** (`lrn_...`, 14 days, `PYCARET_ACADEMY_SESSION_TTL_DAYS`).
 - **Why a bearer token in `localStorage`, not a cookie.** The site is a
-  static export on `learning.mlflow.es` and the API is on `app.mlflow.es`. A
+  static export on `learning.mymlflow.com` and the API is on `app.mymlflow.com`. A
   cookie set by the API would be a third-party cookie for the site (blocked
   by Safari and by Chrome's third-party cookie phase-out) and would need
   `SameSite=None` plus CSRF defences. A bearer token sent in the
@@ -157,13 +157,13 @@ through `client_ip`) and answer 429 with `Retry-After`.
 | `GET /certificates/{code}` | none | public verification |
 
 CORS: `AcademyCorsMiddleware` answers only `/api/v1/academy/*`, for
-`PYCARET_ACADEMY_CORS_ORIGINS` (default `https://learning.mlflow.es`),
+`PYCARET_ACADEMY_CORS_ORIGINS` (default `https://learning.mymlflow.com`),
 without credentials, allowing the `authorization` and `content-type` headers
 and exposing `Retry-After` and `Content-Disposition`. The audit middleware
 skips `/api/v1/academy` (answers in bodies, no app user).
 
 Settings: `PYCARET_ACADEMY_ENABLED` (true; off = 404), `PYCARET_ACADEMY_SITE_URL`
-(`https://learning.mlflow.es`, base of magic links and of the verify link
+(`https://learning.mymlflow.com`, base of magic links and of the verify link
 printed on certificates), `PYCARET_ACADEMY_CORS_ORIGINS`,
 `PYCARET_ACADEMY_LOGIN_TTL_MINUTES` (30), `PYCARET_ACADEMY_SESSION_TTL_DAYS`
 (14), and the `PYCARET_RATE_LIMIT_ACADEMY_*` limits of section 3. Sign-up and
@@ -271,7 +271,7 @@ app:                         # app steps: where the "Open in mlflow" button goes
   section: overview          # a /go/<section> id or alias (see lib/urls.ts)
   demo: true                 # also show "Try it in the free demo"
 theory: [craft/ml-workflow]  # theory lesson slugs to read next
-docs: [getting-started/tour] # product docs slugs on mlflow.es
+docs: [getting-started/tour] # product docs slugs on mymlflow.com
 checkpoint: "You should see ..."   # optional: how the learner knows it worked
 ```
 

@@ -1,5 +1,5 @@
 /**
- * Locales for learning.mlflow.es. English is the source at `/`; Spanish
+ * Locales for learning.mymlflow.com. English is the source at `/`; Spanish
  * lives under `/es`. Lessons are one MDX file per locale with identical
  * slugs and frontmatter keys (content/lessons/<locale>/<module>/<lesson>.mdx).
  */

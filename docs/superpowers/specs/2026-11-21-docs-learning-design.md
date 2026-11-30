@@ -1,4 +1,4 @@
-# Docs on mlflow.es and the learning site learning.mlflow.es — design
+# Docs on mymlflow.com and the learning site learning.mymlflow.com — design
 
 *Written 2026-11-21 on `feat/studio-v2-docs` (Phase 1, DOCSFOUND). Phase 1 built
 the machinery, the sitemap, the curriculum, stubs for every page and four
@@ -8,7 +8,7 @@ complete exemplars. Phase 2 fans out to writers (Sonnet) and translators
 ## 1. Goals and owner decisions
 
 Owner request (2026-11-21, translated): the docs should live on the landing and
-be very extensive; a subdomain `learning.mlflow.es` should teach machine
+be very extensive; a subdomain `learning.mymlflow.com` should teach machine
 learning theory so the app also teaches the data-scientist craft.
 
 Binding decisions:
@@ -16,8 +16,8 @@ Binding decisions:
 | Decision | Consequence |
 |---|---|
 | Docs on the landing | `apps/site` serves `/docs/...` (MDX). Header and footer link **Docs** and **Learn**. |
-| Learning on its own subdomain | New static app `apps/learn` for `learning.mlflow.es`, same brand. |
-| English and Spanish from now | `/docs` + `/es/docs`; `learning.mlflow.es/` + `/es/`. English is the source; Spanish is translated by Haiku agents from the English MDX. |
+| Learning on its own subdomain | New static app `apps/learn` for `learning.mymlflow.com`, same brand. |
+| English and Spanish from now | `/docs` + `/es/docs`; `learning.mymlflow.com/` + `/es/`. English is the source; Spanish is translated by Haiku agents from the English MDX. |
 | Both sites are public (SEO) | sitemap.xml, robots.txt, canonical, hreflang alternates and Open Graph per page; unfinished stubs and untranslated fallbacks are `noindex` and stay out of the sitemap. |
 | Light mode only (both sites) | No `dark:` variants, no theme toggle, light-only screenshots. The app keeps its dark mode. |
 | Brand | "mlflow". Never PyCaret, GitHub or open source in user-facing text. |
@@ -62,12 +62,12 @@ components/lesson/ProgressWidgets.tsx         done button, module progress bars,
 components/diagrams/<Name>.tsx                one inline SVG per file; index generated at build
 components/mdx/Math.tsx                       <M tex> and <MathBlock tex> (KaTeX at build time)
 lib/progress.ts                               localStorage progress (try/catch everywhere)
-lib/urls.ts                                   appLink(section) -> https://app.mlflow.es/go/<section>
+lib/urls.ts                                   appLink(section) -> https://app.mymlflow.com/go/<section>
 lib/docs-catalog.json                         docs titles for "Read in the docs" (generated)
 scripts/gen-diagrams.mjs  sync-catalogs.mjs  check-shared.mjs  i18n.mjs
 ```
 
-URLs: `learning.mlflow.es/<module>/<lesson>/` and `/es/<module>/<lesson>/`.
+URLs: `learning.mymlflow.com/<module>/<lesson>/` and `/es/<module>/<lesson>/`.
 Slugs stay English in both locales, so translation never renames files.
 
 #### 2.2.1 Lesson template
@@ -79,8 +79,8 @@ Rendered from frontmatter around the MDX body, in this order:
 3. MDX body with exactly these H2 sections: **Intuition**, **Picture it** (a
    diagram), **The math**, **Worked example**, **Common mistakes** (optional extra
    H2 such as "How mlflow does it" before Common mistakes).
-4. **Try it in mlflow**: label, numbered steps, button to `app.mlflow.es/go/<section>`.
-5. **Read in the docs**: cards to mlflow.es docs pages (frontmatter `docs`).
+4. **Try it in mlflow**: label, numbered steps, button to `app.mymlflow.com/go/<section>`.
+5. **Read in the docs**: cards to mymlflow.com docs pages (frontmatter `docs`).
 6. **Check your understanding**: 3 multiple-choice questions, checked client-side,
    explanation per question, best score saved; a perfect score marks the lesson done.
 7. **Mark lesson as done** toggle, previous/next lesson.
@@ -123,14 +123,14 @@ CSS block (`.docs-prose`, tables, steps rail, callouts) is identical in both
 ### 2.5 Cross-site links
 
 - Docs -> lessons: frontmatter `lessons: [module/lesson]` -> cards to
-  `learning.mlflow.es[/es]/<module>/<lesson>/` with titles from `lib/learn-catalog.json`.
-- Lessons -> docs: frontmatter `docs: [slug]` -> cards to `mlflow.es[/es]/docs/<slug>/`
+  `learning.mymlflow.com[/es]/<module>/<lesson>/` with titles from `lib/learn-catalog.json`.
+- Lessons -> docs: frontmatter `docs: [slug]` -> cards to `mymlflow.com[/es]/docs/<slug>/`
   with titles from `lib/docs-catalog.json`.
 - `apps/learn: npm run catalogs` regenerates both JSON files from the MDX frontmatter
   and exits 1 on an unknown lesson, docs page or prerequisite. Run it after each batch
   merges.
 - Lessons -> app: `tryIt.section` in `overview | data | pipelines | runs | models |
-  deployments | use-cases | settings | account` -> `https://app.mlflow.es/go/<section>`.
+  deployments | use-cases | settings | account` -> `https://app.mymlflow.com/go/<section>`.
   **Needs the W-GO route in apps/web (section 12) before the learning site goes live.**
 
 ### 2.6 Dependencies
@@ -274,7 +274,7 @@ with these sources). URL = `/docs/<slug>/`.
 
 Writers fill `apps/learn/content/lessons/en/<module>/<lesson>.mdx` (stub has the
 frontmatter: objectives, prerequisites, docs, tryIt; and a WRITER BRIEF). URL =
-`learning.mlflow.es/<module>/<lesson>/`. Order inside a module is the order in
+`learning.mymlflow.com/<module>/<lesson>/`. Order inside a module is the order in
 `content/curriculum.json`.
 
 ### 1. `craft` — The data-scientist craft / El oficio del científico de datos
@@ -545,7 +545,7 @@ lessons:                              # learning lessons for "Learn the theory" 
    rendered for you; start the body without `#`). Use `##` and `###` only.
 4. Delete the `WRITER BRIEF` comment and every `{/* TODO */}`, set `status: complete`.
 5. Links: root-relative to other docs (`/docs/api/api-keys/`, with trailing slash),
-   absolute to the app (`https://app.mlflow.es`). Never hard-code `/es/`.
+   absolute to the app (`https://app.mymlflow.com`). Never hard-code `/es/`.
 6. MDX: escape `<`, `>` and `{` in prose (or put them in backticks). Put a blank line
    before and after every component tag that wraps Markdown.
 7. Components:
@@ -582,7 +582,7 @@ level: beginner                 # beginner | intermediate | advanced
 minutes: 12
 objectives: ["...", "...", "..."]      # 3, each starting with a verb
 prerequisites: ["module/lesson"]       # must exist in the curriculum
-docs: ["modeling/cross-validation"]    # mlflow.es docs slugs
+docs: ["modeling/cross-validation"]    # mymlflow.com docs slugs
 tryIt:
   section: pipelines            # overview|data|pipelines|runs|models|deployments|use-cases|settings|account
   label: "What to try"

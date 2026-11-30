@@ -107,7 +107,7 @@ class HTTPTransport:
     Parameters
     ----------
     base_url
-        Server origin, e.g. ``https://app.mlflow.es``.
+        Server origin, e.g. ``https://app.mymlflow.com``.
     api_prefix
         Path prefix of the REST API (``/api/v1`` today). Configurable so a
         future version bump or a reverse-proxy sub-path needs no code change.

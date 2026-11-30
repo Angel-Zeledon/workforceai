@@ -1,4 +1,4 @@
-"""Academy API for learning.mlflow.es: ``/api/v1/academy``.
+"""Academy API for learning.mymlflow.com: ``/api/v1/academy``.
 
 Learners (name + email proved with a 6-digit emailed code, no password),
 optional course progress, a server-graded certification exam and verifiable

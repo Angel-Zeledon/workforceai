@@ -26,7 +26,7 @@ Cada proyecto sigue los mismos seis pasos. El **Resumen** del proyecto los lleva
 <Card title="6. Monitorizar" href="/docs/monitoring/drift-and-alerts/">Vigila la latencia y los errores, detecta la deriva y reentrena cuando cambian los datos.</Card>
 </CardGrid>
 
-Los pasos no son un camino de una sola vía. Cuando la monitorización muestra que los datos cambiaron, vuelves a **Datos** o a **Pipeline**, entrenas de nuevo y despliegas una versión mejor. La lección [El flujo de trabajo de machine learning](https://learning.mlflow.es/craft/ml-workflow/) explica por qué el trabajo se repite en ciclos.
+Los pasos no son un camino de una sola vía. Cuando la monitorización muestra que los datos cambiaron, vuelves a **Datos** o a **Pipeline**, entrenas de nuevo y despliegas una versión mejor. La lección [El flujo de trabajo de machine learning](https://learning.mymlflow.com/craft/ml-workflow/) explica por qué el trabajo se repite en ciclos.
 
 ## Qué puedes construir
 
@@ -51,7 +51,7 @@ Los pipelines se construyen con un conjunto de bloques:
 
 | Quieres... | Usa |
 |---|---|
-| Explorar, construir y revisar modelos en pantalla | La app web en [app.mlflow.es](https://app.mlflow.es). Consulta el [Recorrido por la app](/docs/getting-started/tour/). |
+| Explorar, construir y revisar modelos en pantalla | La app web en [app.mymlflow.com](https://app.mymlflow.com). Consulta el [Recorrido por la app](/docs/getting-started/tour/). |
 | Llamar a un modelo desplegado desde tu aplicación | El endpoint REST del despliegue. Consulta [Despliegues y monitorización](/docs/concepts/deployments-and-monitoring/). |
 | Automatizar cualquier cosa que haga la app | La [API REST](/docs/api/overview/) con una [clave de API](/docs/api/api-keys/). |
 | Dejar que un asistente de IA lea tus proyectos y modelos | El [servidor MCP](/docs/mcp/server/). |
@@ -62,7 +62,7 @@ Hay tres formas de usar mlflow: la aplicación web, la API REST y el servidor MC
 
 mlflow es privada por diseño. Los datos, los modelos y las predicciones se quedan en el servidor donde corre mlflow; no hay un conjunto compartido donde tus datos se mezclen con los de otros.
 
-- **La app alojada** en [app.mlflow.es](https://app.mlflow.es) es la forma más rápida de empezar.
+- **La app alojada** en [app.mymlflow.com](https://app.mymlflow.com) es la forma más rápida de empezar.
 - **Tu propio servidor.** Puedes ejecutar la plataforma completa en un servidor que controles con Docker Compose, o en Kubernetes. Consulta [Instalar con Docker Compose](/docs/self-hosting/install/). Tus datos se quedan entonces en tus servidores y en tu almacenamiento.
 
 Un modelo que despliegas puede correr en la propia mlflow, en tu nube o en cualquier máquina como archivo. Consulta [Despliega en cualquier lugar](/docs/deploy/overview/).
@@ -70,7 +70,7 @@ Un modelo que despliegas puede correr en la propia mlflow, en tu nube o en cualq
 ## Lo que mlflow no es
 
 - **No es un almacén de datos.** mlflow lee tus datos de archivos y bases de datos y conserva versiones de los conjuntos que agregas. No reemplaza el lugar donde tu empresa guarda sus datos.
-- **No es una garantía de precisión.** mlflow facilita entrenar y comparar modelos, y te muestra puntajes de validación cruzada honestos. Si un modelo es lo bastante bueno depende de tus datos y de tu problema. El sitio [Learn](https://learning.mlflow.es) explica cómo juzgarlo.
+- **No es una garantía de precisión.** mlflow facilita entrenar y comparar modelos, y te muestra puntajes de validación cruzada honestos. Si un modelo es lo bastante bueno depende de tus datos y de tu problema. El sitio [Learn](https://learning.mymlflow.com) explica cómo juzgarlo.
 - **No sustituye el criterio.** La plataforma elimina el trabajo repetitivo, pero elegir el objetivo, revisar la fuga de datos y decidir si una predicción es justo usarla siguen siendo decisiones tuyas.
 - **No es un lugar para código libre.** Los pipelines se arman con los pasos y algoritmos del catálogo. Para trabajo de código libre, usa [Notebooks y análisis](/docs/guides/notebooks-and-analyses/).
 

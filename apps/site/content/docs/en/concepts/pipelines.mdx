@@ -30,7 +30,7 @@ For the full list of steps, see the [Preprocessing reference](/docs/modeling/pre
 
 ## Steps are fitted on training data only
 
-Many steps learn something from the data: a scaler learns the mean and spread of a column, an imputer learns the value to fill in, an encoder learns the categories it has seen. mlflow always learns these values from the **training rows only**, never from the rows held back for testing. The held-out rows are then transformed with what was learned from the training rows. This is what keeps the test score honest. Learning from all the rows before splitting is a form of data leakage; see the lesson [Data leakage](https://learning.mlflow.es/data/data-leakage/).
+Many steps learn something from the data: a scaler learns the mean and spread of a column, an imputer learns the value to fill in, an encoder learns the categories it has seen. mlflow always learns these values from the **training rows only**, never from the rows held back for testing. The held-out rows are then transformed with what was learned from the training rows. This is what keeps the test score honest. Learning from all the rows before splitting is a form of data leakage; see the lesson [Data leakage](https://learning.mymlflow.com/data/data-leakage/).
 
 The steps also become part of the model. When you deploy it, every row sent to the endpoint goes through the same steps first, so you send raw column values and not pre-processed ones.
 

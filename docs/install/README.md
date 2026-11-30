@@ -39,7 +39,7 @@ sudo ./install.sh \
 
 > **TODO (vendor):** the registry address, namespace and your credentials are
 > supplied with your license. Until the final registry is published, the
-> installer default (`registry.mlflow.es/mlflow`) is a placeholder. If the
+> installer default (`registry.mymlflow.com/mlflow`) is a placeholder. If the
 > registry needs a login, run `docker login <REGISTRY-HOST>` first.
 
 The installer:

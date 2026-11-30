@@ -1,14 +1,14 @@
 # mlflow-es-mcp: the MCP server behind `/mcp`
 
 > **Internal package. Not published on any package index.** Users never install
-> it: they connect to the hosted server at `https://app.mlflow.es/mcp`
+> it: they connect to the hosted server at `https://app.mymlflow.com/mcp`
 > (self-hosted: `https://<your-domain>/mcp`) with an API key. Do not publish it
 > and do not tell anyone to `pip install` or `uvx` it: the names `mlflow-es` and
 > `mlflow-es-mcp` are not registered, so whoever registers them would be
 > running code on that person's machine.
 
 Lets any [Model Context Protocol](https://modelcontextprotocol.io) client work
-with an mlflow.es workspace: find data and models, train, register, deploy and
+with an mymlflow.com workspace: find data and models, train, register, deploy and
 predict. Every tool call is an ordinary REST call made with the caller's own
 API key, so scopes, workspace roles and plan quotas apply exactly as in the
 app. The server holds no credentials.
@@ -20,7 +20,7 @@ narrowest scopes that do the job. An agent that only uses models needs just
 `predict`. A key can also be limited to one workspace.
 
 ```bash
-claude mcp add --transport http mlflow https://app.mlflow.es/mcp \
+claude mcp add --transport http mlflow https://app.mymlflow.com/mcp \
   --header "Authorization: Bearer pck_..."
 ```
 
@@ -29,7 +29,7 @@ claude mcp add --transport http mlflow https://app.mlflow.es/mcp \
   "mcpServers": {
     "mlflow": {
       "type": "http",
-      "url": "https://app.mlflow.es/mcp",
+      "url": "https://app.mymlflow.com/mcp",
       "headers": { "Authorization": "Bearer ${MLFLOW_API_KEY}" }
     }
   }
@@ -63,7 +63,7 @@ client that can, or the `mcp-remote` bridge.
 | `deploy_model` | Online endpoint for a registered version | costly, `confirm` | `write` (preview: `read`) |
 
 `write` implies `read` and `predict`. Each tool advertises its scope in `_meta`
-as `mlflow.es/scope`; the API enforces it.
+as `mymlflow.com/scope`; the API enforces it.
 
 There are **no delete tools**, and no tool can make an endpoint public (only a
 workspace admin can, in the web app). Tools marked `confirm` change nothing
@@ -121,7 +121,7 @@ The standalone server has no admission control of its own: do not expose it.
 
 | Variable | Used by | Default |
 |---|---|---|
-| `MLFLOW_ES_URL` | both | `https://app.mlflow.es` |
+| `MLFLOW_ES_URL` | both | `https://app.mymlflow.com` |
 | `MLFLOW_ES_API_KEY` | stdio | required |
 | `MLFLOW_ES_API_PREFIX` | both | `/api/v1` |
 | `MLFLOW_ES_API_KEY_HEADER` | both | `X-API-Key` |

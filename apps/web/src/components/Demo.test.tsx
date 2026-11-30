@@ -112,7 +112,7 @@ describe('Try the demo', () => {
     expect(alert).not.toHaveTextContent(/server-side english/i);
     expect(within(alert).getByRole('link', { name: /contact sales/i })).toHaveAttribute(
       'href',
-      'mailto:sales@mlflow.es',
+      'mailto:contacto@mymlflow.com',
     );
     expect(within(alert).getByRole('link', { name: /create account/i })).toHaveAttribute(
       'href',
@@ -163,7 +163,7 @@ describe('demo ended', () => {
     expect(await screen.findByText(/your demo has ended/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /contact sales/i })).toHaveAttribute(
       'href',
-      'mailto:sales@mlflow.es',
+      'mailto:contacto@mymlflow.com',
     );
     expect(await screen.findByRole('link', { name: /create account/i })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /sign in with an existing account/i }));
@@ -196,7 +196,7 @@ describe('DemoBanner', () => {
     expect(banner).toHaveTextContent('Demo account — expires in 23h.');
     expect(within(banner).getByRole('link', { name: /contact sales to keep your work/i })).toHaveAttribute(
       'href',
-      'mailto:sales@mlflow.es',
+      'mailto:contacto@mymlflow.com',
     );
   });
 

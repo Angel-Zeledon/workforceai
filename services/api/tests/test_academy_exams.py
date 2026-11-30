@@ -560,8 +560,8 @@ def test_public_pdf_in_the_asked_language(client, session, locale, words) -> Non
     pdf = r.content
     assert pdf.startswith(b"%PDF-1.4") and pdf.rstrip().endswith(b"%%EOF")
     assert words in pdf and cert["code"].encode() in pdf and b"Ada Lovelace" in pdf
-    assert b"ada@example.com" in pdf and b"learning.mlflow.es/" in pdf
-    assert b"/S /URI /URI (https://learning.mlflow.es/" in pdf  # the line is a link
+    assert b"ada@example.com" in pdf and b"learning.mymlflow.com/" in pdf
+    assert b"/S /URI /URI (https://learning.mymlflow.com/" in pdf  # the line is a link
     # The certificate is for the exam; it says nothing about finishing a course.
     assert b"complet" not in pdf and b"finaliza" not in pdf
     assert client.get(f"{BASE}/certificates/MLF-0000-0000/pdf").status_code == 404
@@ -581,7 +581,7 @@ def test_passing_emails_the_pdf_with_the_verification_link(client, session, outb
     assert pdf.get_filename() == f"mlflow-certificate-{code}.pdf"
     assert pdf.get_content().startswith(b"%PDF")
     text = body_text(msg)
-    assert f"https://learning.mlflow.es/capacitacion/certificado/{code}" in text and code in text
+    assert f"https://learning.mymlflow.com/capacitacion/certificado/{code}" in text and code in text
 
 
 def test_a_failed_mail_never_takes_the_certificate_away(
@@ -622,7 +622,7 @@ def test_pdf_writer_handles_unicode_and_long_names() -> None:
         score=1.0,
         issued_at=datetime(2026, 11, 22, tzinfo=UTC),
         code="MLF-AAAA-BBBB",
-        verify_url="https://learning.mlflow.es/training/certificate/MLF-AAAA-BBBB",
+        verify_url="https://learning.mymlflow.com/training/certificate/MLF-AAAA-BBBB",
     )
     pdf = render_certificate_pdf(t)
     assert pdf.startswith(b"%PDF") and b"Zo\\353 ?" in pdf  # ë in WinAnsi, CJK as '?'

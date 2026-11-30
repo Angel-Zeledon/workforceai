@@ -1,6 +1,6 @@
 # `apps/site` — agent maintenance guide
 
-The marketing landing page at mlflow.es plus the product docs (`/docs`,
+The marketing landing page at mymlflow.com plus the product docs (`/docs`,
 `/es/docs`). Static export.
 
 ## Layout

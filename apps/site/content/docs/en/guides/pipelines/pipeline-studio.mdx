@@ -103,7 +103,7 @@ A step that would fail says why before you save it, for example that it needs a 
 
 If you leave a step without finishing its settings, it stays in the list marked **Not finished** and is not saved until you complete it.
 
-For the ideas behind common steps, read the lessons on [imputation](https://learning.mlflow.es/features/imputation/), [scaling](https://learning.mlflow.es/features/scaling/) and [encoding](https://learning.mlflow.es/features/encoding/). Columns that no step handles do not stop a run: the engine ordinal-encodes categories, splits dates into parts, turns booleans into 0 and 1, and drops empty or free-text columns.
+For the ideas behind common steps, read the lessons on [imputation](https://learning.mymlflow.com/features/imputation/), [scaling](https://learning.mymlflow.com/features/scaling/) and [encoding](https://learning.mymlflow.com/features/encoding/). Columns that no step handles do not stop a run: the engine ordinal-encodes categories, splits dates into parts, turns booleans into 0 and 1, and drops empty or free-text columns.
 
 ### Time series pipelines
 
@@ -133,7 +133,7 @@ For classification and regression, the **Cross-validation** card sets how models
 - **Fold strategy**: **Stratified k-fold** (keeps each class's share the same in every fold, classification only), **K-fold**, **Group k-fold** or **Stratified group k-fold**.
 - **Group column**: pick one when several rows belong to the same patient, store or customer, so that all the rows of a group stay together. The group strategies need it. The group column is not used as a feature.
 
-Time series pipelines have forecast settings instead, because their folds follow time order. For the theory, read [cross-validation](https://learning.mlflow.es/evaluation/cross-validation/).
+Time series pipelines have forecast settings instead, because their folds follow time order. For the theory, read [cross-validation](https://learning.mymlflow.com/evaluation/cross-validation/).
 
 ## Review and run
 

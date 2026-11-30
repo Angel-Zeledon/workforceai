@@ -98,7 +98,7 @@ mlflow primero reserva una parte de tus datos como conjunto de **holdout** (por 
 - Los **puntajes del ranking son promedios de validación cruzada**, así que están expuestos al efecto de selección descrito arriba, y más aún después de ajustar o de elegir al ganador entre muchos modelos.
 - Los **gráficos** de un candidato (matriz de confusión, curva ROC, residuos y otros) y la fila de muestra de la pestaña Predecir provienen de las filas de holdout, que ningún modelo entrenó. Así que el holdout es el lugar donde compruebas lo que promete el ranking. La pestaña **Validación** de la página del modelo también puede mostrar los puntajes pliegue por pliegue, para que veas la dispersión detrás de un promedio.
 
-El ajuste dentro de mlflow usa la misma parte de entrenamiento, así que el holdout queda intacto durante la búsqueda. Como regla, ajusta solo lo que sea útil, mira el holdout una vez que hayas elegido un candidato final, y no sigas ajustando después de mirarlo: eso convierte el holdout en un conjunto de validación más. Consulta [Validación cruzada y grupos de pliegues](https://mlflow.es/es/docs/modeling/cross-validation/) para la configuración de las particiones.
+El ajuste dentro de mlflow usa la misma parte de entrenamiento, así que el holdout queda intacto durante la búsqueda. Como regla, ajusta solo lo que sea útil, mira el holdout una vez que hayas elegido un candidato final, y no sigas ajustando después de mirarlo: eso convierte el holdout en un conjunto de validación más. Consulta [Validación cruzada y grupos de pliegues](https://mymlflow.com/es/docs/modeling/cross-validation/) para la configuración de las particiones.
 
 ## Errores comunes
 

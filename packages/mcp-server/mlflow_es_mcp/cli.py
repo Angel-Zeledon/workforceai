@@ -23,7 +23,7 @@ from mlflow_es_mcp.server import ServerConfig, build_server
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="mlflow-es-mcp", description="MCP server for the mlflow.es platform."
+        prog="mlflow-es-mcp", description="MCP server for the mymlflow.com platform."
     )
     parser.add_argument("--transport", choices=("stdio", "http"), default="stdio")
     parser.add_argument("--host", default="127.0.0.1", help="HTTP bind address")
@@ -36,7 +36,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.transport == "stdio":
         if not config.api_key:
             # stderr: stdout is the MCP channel in stdio mode.
-            print(f"mlflow-es-mcp: set {ENV_API_KEY} to an mlflow.es API key", file=sys.stderr)
+            print(f"mlflow-es-mcp: set {ENV_API_KEY} to an mymlflow.com API key", file=sys.stderr)
             return 2
         build_server(config, mode="stdio").run("stdio")
         return 0

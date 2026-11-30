@@ -72,7 +72,7 @@ _TASKS = ("classification", "regression", "clustering", "anomaly", "time_series"
 
 #: API-key scope each tool needs (``write`` implies ``read`` and ``predict``;
 #: the two deployment lookups also accept ``read``).
-#: Advertised in each tool's ``_meta`` as ``mlflow.es/scope``; enforced by the API.
+#: Advertised in each tool's ``_meta`` as ``mymlflow.com/scope``; enforced by the API.
 TOOL_SCOPES = {
     "list_workspaces": "read",
     "list_projects": "read",
@@ -118,7 +118,7 @@ Confirm = Annotated[
 ]
 
 INSTRUCTIONS = """\
-Tools for the mlflow.es machine-learning platform.
+Tools for the mymlflow.com machine-learning platform.
 
 Fast path (no ML knowledge needed): quick_train (CSV text, URL or dataset id,
 plus the column to predict) -> deploy_best (endpoint URL, example request,
@@ -321,7 +321,7 @@ def build_server(
     mode: Mode = "stdio",
     fetch: Callable[[str, int, float], tuple[bytes, str]] | None = None,
 ) -> MCPServer:
-    """Create the MCP server with every mlflow.es tool registered.
+    """Create the MCP server with every mymlflow.com tool registered.
 
     Parameters
     ----------
@@ -340,10 +340,10 @@ def build_server(
     logging.getLogger("httpx").setLevel(logging.WARNING)
     server = MCPServer(
         "mlflow-es",
-        title="mlflow.es",
+        title="mymlflow.com",
         instructions=INSTRUCTIONS,
         version=__version__,
-        website_url=cfg.website_url or "https://app.mlflow.es",
+        website_url=cfg.website_url or "https://app.mymlflow.com",
     )
     download_slots = threading.BoundedSemaphore(MAX_CONCURRENT_DOWNLOADS)
 
@@ -395,7 +395,7 @@ def build_server(
         else:
             credential = cfg.api_key
             if not credential:
-                raise ToolError(f"set {ENV_API_KEY} to an mlflow.es API key")
+                raise ToolError(f"set {ENV_API_KEY} to an mymlflow.com API key")
         http_client = (
             httpx.Client(transport=cfg.transport_factory(ctx), timeout=cfg.timeout)
             if cfg.transport_factory is not None
@@ -417,7 +417,7 @@ def build_server(
         def register(fn: Callable[..., Any]) -> Callable[..., Any]:
             meta = {
                 **(options.pop("meta", None) or {}),
-                "mlflow.es/scope": TOOL_SCOPES[fn.__name__],
+                "mymlflow.com/scope": TOOL_SCOPES[fn.__name__],
             }
             server.add_tool(_offload(fn), meta=meta, **options)
             return fn
@@ -667,7 +667,7 @@ def build_server(
             idempotent_hint=False,
             open_world_hint=False,
         ),
-        meta={"mlflow.es/costly": True, "mlflow.es/requires_confirm": True},
+        meta={"mymlflow.com/costly": True, "mymlflow.com/requires_confirm": True},
     )
     def start_training_run(
         ctx: Context,
@@ -795,7 +795,7 @@ def build_server(
             idempotent_hint=False,
             open_world_hint=False,
         ),
-        meta={"mlflow.es/requires_confirm": True},
+        meta={"mymlflow.com/requires_confirm": True},
     )
     def register_model(
         ctx: Context,
@@ -845,7 +845,7 @@ def build_server(
             idempotent_hint=False,
             open_world_hint=False,
         ),
-        meta={"mlflow.es/costly": True, "mlflow.es/requires_confirm": True},
+        meta={"mymlflow.com/costly": True, "mymlflow.com/requires_confirm": True},
     )
     def deploy_model(
         ctx: Context,
@@ -1035,7 +1035,7 @@ def build_server(
             max_columns=MAX_COLUMNS,
             max_inline_csv_chars=MAX_INLINE_CSV_CHARS,
             # Behind the embedded API the client base URL is internal: answer with the public one.
-            public_base=(cfg.website_url or "https://app.mlflow.es")
+            public_base=(cfg.website_url or "https://app.mymlflow.com")
             if cfg.transport_factory is not None
             else cfg.base_url,
             api_prefix=cfg.api_prefix,

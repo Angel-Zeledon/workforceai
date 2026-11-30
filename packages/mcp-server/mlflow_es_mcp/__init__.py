@@ -1,4 +1,4 @@
-"""MCP server for the mlflow.es platform.
+"""MCP server for the mymlflow.com platform.
 
 Exposes training, registry, deployment, prediction and drift as MCP tools,
 built on the ``mlflow_es`` SDK so it obeys the REST API's authorization.

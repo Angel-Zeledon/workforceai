@@ -31,7 +31,7 @@ Para la lista completa de pasos, consulta la [Referencia de preprocesamiento](/d
 
 ## Los pasos se ajustan solo con datos de entrenamiento
 
-Muchos pasos aprenden algo de los datos: un escalador aprende la media y la dispersión de una columna, un imputador aprende el valor con el que rellenar, un codificador aprende las categorías que ha visto. mlflow siempre aprende estos valores **solo de las filas de entrenamiento**, nunca de las filas reservadas para prueba. Luego, las filas reservadas se transforman con lo aprendido de las filas de entrenamiento. Esto es lo que mantiene honesta la puntuación de prueba. Aprender de todas las filas antes de dividir es una forma de fuga de datos; consulta la lección [Fuga de datos](https://learning.mlflow.es/data/data-leakage/).
+Muchos pasos aprenden algo de los datos: un escalador aprende la media y la dispersión de una columna, un imputador aprende el valor con el que rellenar, un codificador aprende las categorías que ha visto. mlflow siempre aprende estos valores **solo de las filas de entrenamiento**, nunca de las filas reservadas para prueba. Luego, las filas reservadas se transforman con lo aprendido de las filas de entrenamiento. Esto es lo que mantiene honesta la puntuación de prueba. Aprender de todas las filas antes de dividir es una forma de fuga de datos; consulta la lección [Fuga de datos](https://learning.mymlflow.com/data/data-leakage/).
 
 Los pasos también pasan a formar parte del modelo. Cuando lo despliegas, cada fila enviada al endpoint pasa primero por los mismos pasos, así que envías valores de columna sin procesar y no valores ya preprocesados.
 

@@ -15,13 +15,13 @@ function envString(value: string | undefined, fallback: string): string {
 export const APP_NAME = envString(import.meta.env.VITE_APP_NAME, 'mlflow');
 
 /** Learning site URL (no trailing slash). */
-export const LEARN_URL = envString(import.meta.env.VITE_LEARN_URL, 'https://learning.mlflow.es').replace(
+export const LEARN_URL = envString(import.meta.env.VITE_LEARN_URL, 'https://learning.mymlflow.com').replace(
   /\/+$/,
   '',
 );
 
 /** Marketing site URL (no trailing slash). */
-export const SITE_URL = envString(import.meta.env.VITE_SITE_URL, 'https://mlflow.es').replace(
+export const SITE_URL = envString(import.meta.env.VITE_SITE_URL, 'https://mymlflow.com').replace(
   /\/+$/,
   '',
 );
@@ -38,7 +38,7 @@ export function documentTitle(page?: string | null): string {
   return name ? `${name}${TITLE_SEPARATOR}${TITLE_BRAND}` : TITLE_BRAND;
 }
 
-/** The site's host ("mlflow.es"), for "Back to mlflow.es" links. */
+/** The site's host ("mymlflow.com"), for "Back to mymlflow.com" links. */
 export const SITE_HOST = (() => {
   try {
     return new URL(SITE_URL).host;
@@ -48,7 +48,7 @@ export const SITE_HOST = (() => {
 })();
 
 /** Sales contact for demo accounts ("Contact sales to keep your work"). */
-export const SALES_EMAIL = envString(import.meta.env.VITE_SALES_EMAIL, 'sales@mlflow.es');
+export const SALES_EMAIL = envString(import.meta.env.VITE_SALES_EMAIL, 'contacto@mymlflow.com');
 
 /** `mailto:` link to {@link SALES_EMAIL}. */
 export const SALES_MAILTO = `mailto:${SALES_EMAIL}`;

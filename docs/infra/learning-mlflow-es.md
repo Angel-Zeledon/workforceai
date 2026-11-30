@@ -1,4 +1,4 @@
-# learning.mlflow.es — deploy notes (not deployed yet)
+# learning.mymlflow.com — deploy notes (not deployed yet)
 
 The learning site is `apps/learn`, a static Next.js export served by nginx
 exactly like the landing (`apps/site`). Image: `infra/docker/Dockerfile.learn`
@@ -6,7 +6,7 @@ exactly like the landing (`apps/site`). Image: `infra/docker/Dockerfile.learn`
 
 ## 1. DNS
 
-Add an **A record** in the Hostinger DNS zone of `mlflow.es`:
+Add an **A record** in the Hostinger DNS zone of `mymlflow.com`:
 
 | Type | Name | Value | TTL |
 |---|---|---|---|
@@ -21,7 +21,7 @@ bundled `Caddyfile` routes `PYCARET_LEARN_DOMAIN` to `learn:8080`. Set in
 `infra/docker/.env`:
 
 ```ini
-PYCARET_LEARN_DOMAIN=learning.mlflow.es
+PYCARET_LEARN_DOMAIN=learning.mymlflow.com
 ```
 
 Behind an existing proxy (`docker-compose.shared-host.yml`) the service joins
@@ -44,9 +44,9 @@ joined to `mlflow-edge` with the alias `mlflow-es-learn`:
       context: ./src
       dockerfile: infra/docker/Dockerfile.learn
       args:
-        NEXT_PUBLIC_LEARN_URL: https://learning.mlflow.es
-        NEXT_PUBLIC_SITE_URL: https://mlflow.es
-        NEXT_PUBLIC_APP_URL: https://app.mlflow.es
+        NEXT_PUBLIC_LEARN_URL: https://learning.mymlflow.com
+        NEXT_PUBLIC_SITE_URL: https://mymlflow.com
+        NEXT_PUBLIC_APP_URL: https://app.mymlflow.com
     restart: unless-stopped
     networks:
       default: {}
@@ -59,28 +59,28 @@ reload faro-caddy (`docker exec faro-caddy-1 caddy reload --config /etc/caddy/Ca
 or the reload command already used for mlflow.caddy):
 
 ```caddyfile
-learning.mlflow.es {
+learning.mymlflow.com {
 	encode zstd gzip
 	reverse_proxy mlflow-es-learn:8080
 }
 ```
 
 The landing also needs a rebuild so its header/footer "Learn" links and docs
-"Learn the theory" cards point at `https://learning.mlflow.es`
+"Learn the theory" cards point at `https://learning.mymlflow.com`
 (`NEXT_PUBLIC_LEARN_URL`, defaulted in `Dockerfile.site`).
 
 ## 4. Verify
 
 ```bash
-curl -sI https://learning.mlflow.es/ | head -1            # 200
-curl -s https://learning.mlflow.es/healthz                 # ok
-curl -s https://learning.mlflow.es/sitemap.xml | head      # lessons + hreflang
-curl -s https://mlflow.es/docs/ | grep -c learning.mlflow  # links present
+curl -sI https://learning.mymlflow.com/ | head -1            # 200
+curl -s https://learning.mymlflow.com/healthz                 # ok
+curl -s https://learning.mymlflow.com/sitemap.xml | head      # lessons + hreflang
+curl -s https://mymlflow.com/docs/ | grep -c learning.mlflow  # links present
 ```
 
 ## 5. Before going public
 
-- The "Try it in mlflow" buttons open `https://app.mlflow.es/go/<section>`.
+- The "Try it in mlflow" buttons open `https://app.mymlflow.com/go/<section>`.
   That route must exist in `apps/web` first (follow-up package W-GO in
   `docs/superpowers/specs/2026-11-21-docs-learning-design.md`).
 - Stub lessons and docs pages carry `noindex` and stay out of the sitemaps

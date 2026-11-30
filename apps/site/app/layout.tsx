@@ -1,5 +1,5 @@
 /**
- * Root layout for mlflow.es.
+ * Root layout for mymlflow.com.
  *
  * Sets up the typography (Geist + Geist Mono via @fontsource-variable, self-hosted),
  * meta tags, and the persistent header / footer that wrap every page

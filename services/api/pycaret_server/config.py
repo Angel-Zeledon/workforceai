@@ -248,9 +248,9 @@ class Settings(BaseSettings):
     # Lead notifications go to ``sales_email`` (PYCARET_SALES_EMAIL). Browsers on
     # these origins (the landing) may call the endpoint; no other route gets
     # these CORS headers.
-    sales_email: str = "sales@mlflow.es"
+    sales_email: str = "contacto@mymlflow.com"
     contact_cors_origins: list[str] = Field(
-        default_factory=lambda: ["https://mlflow.es", "https://www.mlflow.es"]
+        default_factory=lambda: ["https://mymlflow.com", "https://www.mymlflow.com"]
     )
     rate_limit_contact_ip_hour: int = Field(3, ge=0)
     rate_limit_contact_ip_day: int = Field(10, ge=0)
@@ -460,7 +460,7 @@ class Settings(BaseSettings):
     notebook_idle_timeout_seconds: int = 1800
     # ``lite`` — notebooks run in the user's browser (JupyterLite + Pyodide)
     # served from a SEPARATE origin, ``notebook_origin`` (scheme://host[:port],
-    # e.g. https://notebooks.mlflow.es). Nothing executes on this server.
+    # e.g. https://notebooks.mymlflow.com). Nothing executes on this server.
     notebook_origin: str | None = None
     # Largest .ipynb a save may store (outputs included). The web proxy
     # (nginx ``client_max_body_size 8m``) refuses a larger request body before
@@ -485,7 +485,7 @@ class Settings(BaseSettings):
     # Implicit TLS (SMTPS, usually port 465) instead of STARTTLS.
     smtp_ssl: bool = False
     # Display name put in front of a bare PYCARET_SMTP_FROM address
-    # ("mlflow <no-reply@mlflow.es>"). Empty disables it; a From that already
+    # ("mlflow <no-reply@mymlflow.com>"). Empty disables it; a From that already
     # has a display name is used as is.
     smtp_from_name: str = "mlflow"
     # Studio v2 account email (password reset + notifications) is enabled
@@ -663,15 +663,15 @@ class Settings(BaseSettings):
     # Use-case template seeded into the demo workspace.
     demo_template: str = "churn-prediction"
 
-    # --- Academy (learning.mlflow.es courses; pycaret_server/api/academy.py) ---
+    # --- Academy (learning.mymlflow.com courses; pycaret_server/api/academy.py) ---
     # Learner accounts are separate from app users. Off = every academy route
     # answers 404. Sign-up / sign-in need SMTP (503 without it).
     academy_enabled: bool = True
     # Base URL of the learning site: the verify link printed on certificates
     # is built from it, never from the request.
-    academy_site_url: str = "https://learning.mlflow.es"
+    academy_site_url: str = "https://learning.mymlflow.com"
     # Browsers on these origins may call /api/v1/academy/* (no credentials).
-    academy_cors_origins: list[str] = Field(default_factory=lambda: ["https://learning.mlflow.es"])
+    academy_cors_origins: list[str] = Field(default_factory=lambda: ["https://learning.mymlflow.com"])
     # How long an emailed 6-digit code works, and how many wrong guesses kill it.
     academy_code_ttl_minutes: int = Field(10, ge=2, le=120)
     academy_code_max_attempts: int = Field(5, ge=1, le=20)
