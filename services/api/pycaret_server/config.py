@@ -94,6 +94,8 @@ class PlanLimits(BaseModel):
     max_run_seconds: int | None = Field(default=None, ge=1)
     # Bytes of prediction logs (served and ingested) stored per UTC day.
     max_log_bytes_per_day: int | None = Field(default=None, ge=0)
+    # Predictions made through the workspace's public forms per UTC calendar month.
+    max_form_predictions_per_month: int | None = Field(default=None, ge=0)
     # Shortest allowed time between two ticks of a schedule.
     min_schedule_seconds: int | None = Field(default=None, ge=1)
 
@@ -119,6 +121,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_run_seconds": 60 * 60,
         "min_schedule_seconds": 60 * 60,
         "max_log_bytes_per_day": 50 * _MB,
+        "max_form_predictions_per_month": 300,
     },
     "pro": {
         "max_dataset_bytes": 250 * _MB,
@@ -135,6 +138,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_run_seconds": 8 * 60 * 60,
         "min_schedule_seconds": 5 * 60,
         "max_log_bytes_per_day": 1 * _GB,
+        "max_form_predictions_per_month": 10_000,
     },
     "team": {
         "max_dataset_bytes": 1 * _GB,
@@ -151,6 +155,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_run_seconds": 24 * 60 * 60,
         "min_schedule_seconds": 60,
         "max_log_bytes_per_day": 10 * _GB,
+        "max_form_predictions_per_month": 100_000,
     },
 }
 
@@ -291,6 +296,23 @@ class Settings(BaseSettings):
     # Seconds a public page may be cached by browsers and shared caches (this
     # is also how long a revoked link can keep answering from a cache).
     share_cache_seconds: int = Field(60, ge=0)
+
+    # --- public prediction forms (/f/{token}) ---
+    form_max_per_workspace: int = Field(25, ge=1)
+    form_max_fields: int = Field(80, ge=1)
+    form_logo_max_bytes: int = Field(200_000, ge=1000)
+    # Predictions per client address per form, and per form for everybody.
+    rate_limit_form_predict_ip: int = Field(10, ge=0)
+    rate_limit_form_predict_window_seconds: int = Field(60, ge=1)
+    rate_limit_form_predict_form: int = Field(120, ge=0)
+    # Pages and logos per client address; unknown tokens count tighter.
+    rate_limit_form_view_ip: int = Field(120, ge=0)
+    rate_limit_form_view_window_seconds: int = Field(60, ge=1)
+    rate_limit_form_miss_ip: int = Field(20, ge=0)
+    rate_limit_form_miss_window_seconds: int = Field(600, ge=1)
+    # Editors creating or rotating links: per user per hour.
+    rate_limit_form_manage: int = Field(20, ge=0)
+    rate_limit_form_manage_window_seconds: int = Field(3600, ge=1)
 
     # --- external-deployment monitoring ingestion ---
     # Per-key token bucket (records per minute; also the burst size) and the

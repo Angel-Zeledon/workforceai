@@ -50,6 +50,7 @@ from sqlalchemy import (
     UniqueConstraint,
     false,
     text,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -2304,3 +2305,51 @@ class RunShareImage(UUIDMixin, Base):
     png: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
     share: Mapped[RunShare] = relationship(back_populates="images")
+
+
+class PublicForm(UUIDMixin, TimestampMixin, Base):
+    """A public prediction form of one deployment (one per deployment).
+
+    Only the SHA-256 of the token is stored (shown once, at creation and at
+    rotation). ``fields`` is the editable schema the public page renders and
+    validates against; it never holds training rows, only the categories of
+    choice fields, numeric bounds and the editor's fixed defaults.
+    """
+
+    __tablename__ = "public_forms"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, unique=True, index=True
+    )
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
+    logo: Mapped[bytes | None] = mapped_column(LargeBinary)
+    logo_type: Mapped[str | None] = mapped_column(String(16))
+    fields: Mapped[list] = mapped_column(JSON, nullable=False)
+    decision: Mapped[dict | None] = mapped_column(JSON)
+    meta: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    predictions_total: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    token_rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PublicFormUsage(Base):
+    """Predictions made through a workspace's public forms in one UTC month (``YYYY-MM``)."""
+
+    __tablename__ = "public_form_usage"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    month: Mapped[str] = mapped_column(String(7), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
