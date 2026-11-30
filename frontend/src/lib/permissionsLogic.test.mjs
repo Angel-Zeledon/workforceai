@@ -46,6 +46,8 @@ test("personal data in an outgoing action explains itself and is never remembere
   const r = approvalReason("", ["personal_data", "tainted_task"]);
   assert.equal(r.why, "perm.why.personalData");
   assert.equal(r.rememberable, false);
+});
+
 test("remember options: once first, session only where the server allows a standing approval", () => {
   assert.deepEqual(rememberOptions({}).map((o) => o.choice), ["once", "session", "agent"]);
   assert.equal(rememberOptions({ standingEligible: true }).find((o) => o.choice === "session").disabled, true); // no project
