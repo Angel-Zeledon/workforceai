@@ -755,7 +755,8 @@
     "images_zip_too_large_uncompressed": "El ZIP es demasiado grande una vez descomprimido (el límite es {{cap_mb}} MB).",
     "images_zip_too_many_entries": "El ZIP lista {{entries}} archivos; el máximo es {{cap}}.",
     "images_zip_unsafe_entry": "Se rechazó el ZIP: tiene una entrada que intenta salir de su carpeta, o un enlace.",
-    "run_is_not_an_image_run": "Esta ejecución no se entrenó con imágenes."
+    "run_is_not_an_image_run": "Esta ejecución no se entrenó con imágenes.",
+    "onnx_images_not_supported": "La descarga ONNX aún no está disponible para clasificadores de imágenes: el modelo recibe embeddings de las fotos, no las fotos. Usa el endpoint de predicción, que recibe imágenes."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

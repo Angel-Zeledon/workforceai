@@ -374,6 +374,9 @@ def test_train_through_the_normal_flow_then_results_and_predict(world: World) ->
     assert sum(map(sum, body["matrix"])) == body["rows"] and body["rows"] > 0
     for cell in body["cells"]:
         assert cell["actual"] != cell["predicted"] and cell["count"] >= len(cell["examples"])
+    # ONNX download says plainly that it is not available for image classifiers
+    sup = world.client.get(f"{API}/runs/{ids['run_id']}/trials/{best['id']}/export/onnx/support", headers=h).json()
+    assert sup["supported"] is False and sup["code"] == "onnx_images_not_supported"
     # a stranger gets nothing
     out = world.client.get(f"{API}/runs/{ids['run_id']}/trials/{best['id']}/image-results", headers=world.h("outsider"))
     assert out.status_code in (403, 404)

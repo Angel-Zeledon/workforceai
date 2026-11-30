@@ -156,12 +156,23 @@ def _compile(ctx: ExportContext, double: bool = False) -> tuple[Any, list[Any], 
     return builder, cols, est
 
 
+def _refuse_images(ctx: ExportContext) -> None:
+    """An image classifier's features are photo embeddings, not photos."""
+    if any(c.get("name") == "image_sha256" for c in ctx.columns or []):
+        raise OnnxNotSupportedError(
+            "ONNX export of an image classifier is not available yet: the model takes "
+            "photo embeddings, not photos. Use the prediction endpoint, which takes images.",
+            code="onnx_images_not_supported",
+        )
+
+
 def support(ctx: ExportContext) -> None:
     """Raise :class:`OnnxNotSupportedError` when this trial cannot be exported (cheap).
 
     Compiles the preprocessing and checks the estimator, without converting the
     estimator or running the graph.
     """
+    _refuse_images(ctx)
     try:
         import onnx  # noqa: F401
         import skl2onnx  # noqa: F401
@@ -451,6 +462,7 @@ def verify(ctx: ExportContext, onnx_bytes: bytes) -> None:
 
 def render(ctx: ExportContext) -> bytes:
     """Convert ``ctx.pipeline`` to ONNX bytes, or raise :class:`OnnxNotSupportedError`."""
+    _refuse_images(ctx)
     try:
         import onnx  # noqa: F401
         import skl2onnx  # noqa: F401
