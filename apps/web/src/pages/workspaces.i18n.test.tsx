@@ -308,6 +308,7 @@ describe('no raw literals', () => {
         metric_why: 'AUC ranks.',
         models_why: 'Simple baseline.',
         own_data: 'One row per customer.',
+        result_use: 'Call the customers at the top of the list.',
         expected: { metric: 'AUC', low: 0.65, high: 0.8 },
         columns: [
           { name: 'plan', role: 'feature', kind: 'categorical', meaning: 'Plan tier.' },

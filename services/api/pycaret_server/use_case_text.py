@@ -582,6 +582,380 @@ TEXT: dict[str, dict[str, dict[str, Any]]] = {
             "controlaste esa semana (precio, promoción). Las semanas sin ventas pueden faltar.",
         },
     },
+    "store-daily-forecast": {
+        "en": {
+            "title": "Daily store sales",
+            "description": "Forecast the next two weeks of daily sales, with holidays and weekends.",
+            "problem": "You need to know how much the shop will sell in the coming days to plan "
+            "staff, stock and deliveries. Holidays in Spain or Mexico, weekends and promotions "
+            "move sales a lot, so this case learns those days and projects the next two weeks.",
+            "who": "Shop managers, retail chains and franchises that sell in Spain and Mexico.",
+            "metric_why": "MASE compares the error with the simplest forecast (repeating the last "
+            "value). Below 1.0 the model beats it. It works at any sales level and is not "
+            "distorted by quiet days.",
+            "models_why": "Naive and seasonal naive are honest yardsticks; exponential smoothing "
+            "(ETS) and Theta follow the weekly rhythm and the trend.",
+            "columns": {
+                "fecha": "Day of sale. Orders the series; it is the date column.",
+                "ventas": "Target: sales of the day, in euros.",
+                "festivo_espana": "1 if the day is a public holiday in Spain, 0 otherwise.",
+                "festivo_mexico": "1 if the day is a public holiday in Mexico, 0 otherwise.",
+                "fin_de_semana": "1 for Saturdays and Sundays, 0 otherwise.",
+                "promocion": "1 if the shop ran a promotion that day, 0 otherwise.",
+                "temperatura_media": "Average temperature of the day in degrees Celsius (some days are missing).",
+            },
+            "steps": {
+                "log-target": "Sales move in percentages; the log scale makes the weekly pattern easier to learn.",
+                "fill-temp": "Fills missing temperatures with the median.",
+                "scale": "Puts the temperature on a comparable scale.",
+            },
+            "own_data": "One row per day, oldest first, with no repeated dates. Two years of daily "
+            "history are recommended. Holiday and weekend flags are 0/1 columns.",
+            "result_use": "Use the two-week forecast to plan the week ahead: staff on the busy days "
+            "the model flags, and orders that arrive before them. If the error is large, check "
+            "for a missing holiday or promotion in your columns.",
+        },
+        "es": {
+            "title": "Ventas diarias de la tienda",
+            "description": "Pronostica las ventas diarias de las próximas dos semanas, con festivos y fines de semana.",
+            "problem": "Necesitas saber cuánto va a vender la tienda en los próximos días para planificar "
+            "personal, stock y pedidos. Los festivos de España o México, los fines de semana y las "
+            "promociones mueven mucho las ventas, así que este caso aprende esos días y proyecta "
+            "las dos semanas siguientes.",
+            "who": "Responsables de tienda, cadenas y franquicias que venden en España y México.",
+            "metric_why": "El MASE compara el error con el pronóstico más simple (repetir el último "
+            "valor). Por debajo de 1,0 el modelo lo supera. Sirve para cualquier nivel de ventas y "
+            "no se distorsiona con días flojos.",
+            "models_why": "Naive y naive estacional son referencias honestas; el suavizado exponencial "
+            "(ETS) y Theta siguen el ritmo semanal y la tendencia.",
+            "columns": {
+                "fecha": "Día de venta. Ordena la serie; es la columna de fecha.",
+                "ventas": "Objetivo: ventas del día, en euros.",
+                "festivo_espana": "1 si el día es festivo en España, 0 si no.",
+                "festivo_mexico": "1 si el día es festivo en México, 0 si no.",
+                "fin_de_semana": "1 para sábados y domingos, 0 si no.",
+                "promocion": "1 si la tienda hizo promoción ese día, 0 si no.",
+                "temperatura_media": "Temperatura media del día en grados Celsius (faltan algunos días).",
+            },
+            "steps": {
+                "log-target": "Las ventas crecen en porcentajes; la escala logarítmica facilita aprender el ritmo semanal.",
+                "fill-temp": "Rellena las temperaturas que faltan con la mediana.",
+                "scale": "Pone la temperatura en una escala comparable.",
+            },
+            "own_data": "Una fila por día, de la más antigua a la más reciente y sin fechas repetidas. "
+            "Se recomiendan dos años de historial diario. Las columnas de festivo y fin de semana son 0/1.",
+            "result_use": "Usa la previsión de dos semanas para planificar la semana: personal en los días "
+            "de más carga que marque el modelo y pedidos que lleguen antes. Si el error es grande, "
+            "revisa si falta algún festivo o promoción en tus columnas.",
+        },
+    },
+    "invoice-late-payment": {
+        "en": {
+            "title": "Late B2B invoices",
+            "description": "Spot the invoices likely to be paid more than 30 days late.",
+            "problem": "Late payments tie up cash and make planning hard. Before you send an invoice, "
+            "this case estimates whether it will be paid more than 30 days late, using the customer, "
+            "the amount and the payment terms, so you can ask for a deposit or chase it earlier.",
+            "who": "Finance, credit control and administration teams of suppliers that invoice other businesses.",
+            "metric_why": "AUC says how well the model ranks the invoices that will be late above the "
+            "ones that will be paid on time (1.0 is perfect, 0.5 is a coin toss). It does not depend "
+            "on a cut-off.",
+            "models_why": "Logistic regression is a simple, explainable baseline; random forest and "
+            "gradient boosting catch combinations such as long terms with a history of late payments.",
+            "columns": {
+                "id_factura": "Invoice code. Only identifies the row, so it is dropped.",
+                "fecha_emision": "Date the invoice was issued. Only used to order the data, so it is dropped.",
+                "importe_eur": "Invoice amount in euros.",
+                "plazo_pago_dias": "Payment term agreed with the customer, in days: 30, 60 or 90.",
+                "antiguedad_cliente_anios": "Years the customer has been buying from you.",
+                "tamano_cliente": "Customer size: micro, small, medium or large.",
+                "sector_cliente": "Customer sector (some are unknown).",
+                "pais_cliente": "Country where the customer is registered.",
+                "medio_pago": "Payment method agreed: transfer, promissory note, cheque or confirming.",
+                "impagos_12m": "Unpaid invoices from this customer in the last 12 months.",
+                "dias_medios_retraso_historico": "Average days late of this customer's past invoices (blank for new customers).",
+                "limite_credito_eur": "Credit limit you gave this customer, in euros.",
+                "retraso_mas_30d": "Target: 1 if the invoice was paid more than 30 days late, 0 otherwise.",
+            },
+            "steps": {
+                "drop-ids": "The invoice code and issue date do not predict payment and could mislead.",
+                "fill-num": "Fills the missing late-payment history with the median.",
+                "fill-cat": "Fills the unknown sector with the most common one.",
+                "one-hot": "Turns text categories into 0/1 columns the models can read.",
+                "clip": "Caps extreme invoice amounts so a few large ones do not dominate.",
+                "scale": "Puts numbers on the same scale; it matters for logistic regression.",
+            },
+            "own_data": "One row per invoice, with the outcome (1 paid more than 30 days late, 0 otherwise) "
+            "measured after the other columns were recorded. Several thousand invoices give stable results.",
+            "result_use": "Sort open and new invoices by score. For the top of the list, ask for a deposit, "
+            "shorten the term or send a reminder before the due date. Check the score against the real "
+            "outcomes each quarter.",
+        },
+        "es": {
+            "title": "Facturas B2B con retraso",
+            "description": "Detecta las facturas que probablemente se paguen con más de 30 días de retraso.",
+            "problem": "Los pagos tardíos inmovilizan caja y dificultan planificar. Antes de emitir una "
+            "factura, este caso estima si se pagará con más de 30 días de retraso, usando el cliente, "
+            "el importe y las condiciones de pago, para pedir una señal o reclamar antes.",
+            "who": "Equipos de finanzas, cobros y administración de proveedores que facturan a otras empresas.",
+            "metric_why": "El AUC mide qué tan bien el modelo pone por encima las facturas que se pagarán "
+            "tarde respecto a las que se pagarán a tiempo (1,0 es perfecto, 0,5 es lanzar una moneda). "
+            "No depende de un umbral.",
+            "models_why": "La regresión logística es una base sencilla y explicable; random forest y gradient "
+            "boosting captan combinaciones como plazos largos con historial de retrasos.",
+            "columns": {
+                "id_factura": "Código de factura. Solo identifica la fila, por eso se descarta.",
+                "fecha_emision": "Fecha de emisión. Solo sirve para ordenar los datos, por eso se descarta.",
+                "importe_eur": "Importe de la factura en euros.",
+                "plazo_pago_dias": "Plazo de pago pactado con el cliente, en días: 30, 60 o 90.",
+                "antiguedad_cliente_anios": "Años que el cliente lleva comprándote.",
+                "tamano_cliente": "Tamaño del cliente: micro, pequeño, mediano o grande.",
+                "sector_cliente": "Sector del cliente (algunos se desconocen).",
+                "pais_cliente": "País en el que está registrado el cliente.",
+                "medio_pago": "Medio de pago acordado: transferencia, pagaré, cheque o confirming.",
+                "impagos_12m": "Facturas impagadas de este cliente en los últimos 12 meses.",
+                "dias_medios_retraso_historico": "Días de retraso medios de las facturas anteriores de este cliente (vacío en clientes nuevos).",
+                "limite_credito_eur": "Límite de crédito que le diste a este cliente, en euros.",
+                "retraso_mas_30d": "Objetivo: 1 si la factura se pagó con más de 30 días de retraso, 0 si no.",
+            },
+            "steps": {
+                "drop-ids": "El código y la fecha de emisión no predicen el pago y podrían confundir.",
+                "fill-num": "Rellena el historial de retrasos que falta con la mediana.",
+                "fill-cat": "Rellena el sector desconocido con el más habitual.",
+                "one-hot": "Convierte las categorías de texto en columnas 0/1 que los modelos entienden.",
+                "clip": "Limita los importes extremos para que unas pocas facturas grandes no dominen.",
+                "scale": "Pone los números en la misma escala; importa para la regresión logística.",
+            },
+            "own_data": "Una fila por factura, con el resultado (1 pagada con más de 30 días de retraso, 0 si no) "
+            "medido después de registrar las demás columnas. Con varios miles de facturas los resultados son estables.",
+            "result_use": "Ordena las facturas abiertas y nuevas por puntuación. Para las primeras de la lista, "
+            "pide una señal, acorta el plazo o envía un recordatorio antes del vencimiento. Compara cada "
+            "trimestre la puntuación con los pagos reales.",
+        },
+    },
+    "absence-forecast": {
+        "en": {
+            "title": "Absence forecast",
+            "description": "Estimate how many days each employee will be absent next month.",
+            "problem": "Absences leave gaps in shifts and cost overtime and cover. This case estimates, "
+            "from work-related records only (role, shifts, workload, recent absences), how many days "
+            "each employee is likely to be absent next month, so you can plan cover in advance.",
+            "who": "HR, operations and team managers who plan shifts and cover for their teams.",
+            "metric_why": "MAE is the average number of days the estimate is off. If it says 1.0, the "
+            "estimate is typically one day away from the real count. It is easy to read in days.",
+            "models_why": "Linear regression is a plain baseline; random forest and gradient boosting "
+            "catch combinations such as night shifts with a high workload.",
+            "columns": {
+                "id_empleado": "Employee code. Only identifies the row, so it is dropped.",
+                "departamento": "Department of the employee.",
+                "tipo_contrato": "Contract type: permanent, temporary or internship.",
+                "antiguedad_meses": "Months in the company.",
+                "turno": "Usual shift: morning, afternoon, night or split.",
+                "horas_extra_mes": "Overtime hours worked last month (some are missing).",
+                "carga_trabajo_indice": "Workload index from 1 to 10, from the planning tool (some are missing).",
+                "ausencias_ultimos_3m": "Number of absence episodes in the last 3 months.",
+                "dias_ausencia_mes_actual": "Days absent so far this month.",
+                "vacaciones_pendientes_dias": "Holiday days not yet taken.",
+                "formacion_horas_anio": "Training hours completed this year.",
+                "dias_ausencia_proximo_mes": "Target: days absent next month.",
+            },
+            "steps": {
+                "drop-ids": "The employee code only identifies the row and must not be used to predict.",
+                "fill-hours": "Fills missing overtime with the median.",
+                "fill-load": "Fills missing workload scores with the median.",
+                "one-hot": "Turns department, contract and shift into 0/1 columns the models can read.",
+                "scale": "Puts the numbers on the same scale; it matters for linear regression.",
+            },
+            "own_data": "Only work-related columns, one row per employee per month, with the number of days "
+            "absent the following month. Do not include health, family, origin or other personal data.",
+            "result_use": "Use the estimates to plan cover before the month starts, not to judge people. "
+            "Review the employees with the highest estimates with HR and the manager, and check the "
+            "workload and overtime behind them.",
+        },
+        "es": {
+            "title": "Previsión de absentismo",
+            "description": "Estima cuántos días faltará cada empleado el próximo mes.",
+            "problem": "Las ausencias dejan huecos en los turnos y cuestan horas extra y cobertura. Este caso "
+            "estima, solo con datos laborales (puesto, turno, carga de trabajo, ausencias recientes), "
+            "cuántos días es probable que falte cada empleado el mes siguiente, para planificar la "
+            "cobertura con antelación.",
+            "who": "RRHH, operaciones y responsables de equipo que planifican turnos y coberturas.",
+            "metric_why": "El MAE es el número medio de días en que se equivoca la estimación. Si da 1,0, "
+            "la estimación suele estar a un día del número real. Es fácil de leer en días.",
+            "models_why": "La regresión lineal es una base sencilla; random forest y gradient boosting captan "
+            "combinaciones como el turno de noche con mucha carga de trabajo.",
+            "columns": {
+                "id_empleado": "Código del empleado. Solo identifica la fila, por eso se descarta.",
+                "departamento": "Departamento del empleado.",
+                "tipo_contrato": "Tipo de contrato: indefinido, temporal o prácticas.",
+                "antiguedad_meses": "Meses en la empresa.",
+                "turno": "Turno habitual: mañana, tarde, noche o partido.",
+                "horas_extra_mes": "Horas extra del mes anterior (faltan algunas).",
+                "carga_trabajo_indice": "Índice de carga de trabajo de 1 a 10, de la herramienta de planificación (faltan algunos).",
+                "ausencias_ultimos_3m": "Número de episodios de ausencia en los últimos 3 meses.",
+                "dias_ausencia_mes_actual": "Días de ausencia hasta ahora este mes.",
+                "vacaciones_pendientes_dias": "Días de vacaciones aún no disfrutados.",
+                "formacion_horas_anio": "Horas de formación completadas este año.",
+                "dias_ausencia_proximo_mes": "Objetivo: días de ausencia el mes siguiente.",
+            },
+            "steps": {
+                "drop-ids": "El código de empleado solo identifica la fila y no debe usarse para predecir.",
+                "fill-hours": "Rellena las horas extra que faltan con la mediana.",
+                "fill-load": "Rellena los índices de carga que faltan con la mediana.",
+                "one-hot": "Convierte departamento, contrato y turno en columnas 0/1 que los modelos entienden.",
+                "scale": "Pone los números en la misma escala; importa para la regresión lineal.",
+            },
+            "own_data": "Solo columnas laborales, una fila por empleado y mes, con los días de ausencia del mes "
+            "siguiente. No incluyas datos de salud, familia, origen u otros datos personales.",
+            "result_use": "Usa las estimaciones para planificar coberturas antes de que empiece el mes, no para "
+            "juzgar a personas. Revisa con RRHH y el responsable a los empleados con estimaciones más altas "
+            "y mira la carga de trabajo y las horas extra que hay detrás.",
+        },
+    },
+    "restock-units": {
+        "en": {
+            "title": "Restock units",
+            "description": "Work out how many units of each product to reorder for next week.",
+            "problem": "Order too little and shelves empty; order too much and cash sits in stock. This case "
+            "estimates, for each product, how many units to reorder for next week, from what is on the "
+            "shelf, what is already on order, recent sales and supplier lead times.",
+            "who": "Buyers, purchasing and inventory teams of shops, distributors and warehouses.",
+            "metric_why": "MAE is the average number of units the estimate is off. It is easy to compare with "
+            "your order sizes: an MAE of 5 units means typical orders are right within five units.",
+            "models_why": "Linear regression is a plain baseline; random forest and gradient boosting capture "
+            "the effect of promotions, lead times and stock levels together.",
+            "columns": {
+                "semana": "Week the counts were taken. Used to extract month and quarter.",
+                "codigo_producto": "Product code.",
+                "categoria": "Product category: drinks, cleaning, snacks or hygiene.",
+                "stock_actual_uds": "Units on the shelf or in the warehouse at the start of the week.",
+                "pedidos_pendientes_uds": "Units already ordered but not yet received.",
+                "ventas_semana_anterior_uds": "Units sold last week (blank for the first week).",
+                "ventas_media_4s_uds": "Average units sold over the previous four weeks (blank for the first week).",
+                "dias_entrega_proveedor": "Supplier lead time in days (some are missing).",
+                "precio_coste_eur": "Unit cost paid to the supplier, in euros.",
+                "promocion_proxima_semana": "1 if a promotion is planned for next week, 0 otherwise.",
+                "unidades_a_reponer_proxima_semana": "Target: units to reorder for next week.",
+            },
+            "steps": {
+                "dates": "Takes the month and quarter from the week, so seasons can be learned.",
+                "fill-num": "Fills missing lead times and first-week sales with the median.",
+                "one-hot": "Turns product code and category into 0/1 columns the models can read.",
+                "scale": "Puts the stock and sales numbers on a comparable scale.",
+            },
+            "own_data": "One row per product and week, with the stock, the open orders, the sales history, "
+            "the lead time and the units you reordered for the following week. Weeks without sales may be missing.",
+            "result_use": "Use the estimates as the starting point for the weekly order. Check the products "
+            "with large suggestions first, especially if a promotion is planned, and adjust for what you "
+            "know that the model does not (a supplier delay, a new listing).",
+        },
+        "es": {
+            "title": "Reposición de stock",
+            "description": "Calcula cuántas unidades de cada producto conviene reponer para la próxima semana.",
+            "problem": "Si pides poco, las estanterías se vacían; si pides mucho, el dinero se queda en el "
+            "almacén. Este caso estima, para cada producto, cuántas unidades reponer para la próxima semana, "
+            "a partir de lo que hay en stock, lo ya pedido, las ventas recientes y los plazos del proveedor.",
+            "who": "Compradores, compras y equipos de inventario de tiendas, distribuidores y almacenes.",
+            "metric_why": "El MAE es el número medio de unidades en que se equivoca la estimación. Es fácil de "
+            "comparar con tus tamaños de pedido: un MAE de 5 unidades significa que los pedidos típicos "
+            "quedan acertados con cinco unidades de margen.",
+            "models_why": "La regresión lineal es una base sencilla; random forest y gradient boosting captan a la "
+            "vez el efecto de las promociones, los plazos y los niveles de stock.",
+            "columns": {
+                "semana": "Semana en la que se tomaron los datos. Sirve para extraer mes y trimestre.",
+                "codigo_producto": "Código del producto.",
+                "categoria": "Categoría del producto: bebidas, limpieza, snacks o higiene.",
+                "stock_actual_uds": "Unidades en estantería o almacén al inicio de la semana.",
+                "pedidos_pendientes_uds": "Unidades ya pedidas que aún no han llegado.",
+                "ventas_semana_anterior_uds": "Unidades vendidas la semana anterior (vacío en la primera semana).",
+                "ventas_media_4s_uds": "Media de unidades vendidas en las cuatro semanas anteriores (vacío en la primera semana).",
+                "dias_entrega_proveedor": "Plazo de entrega del proveedor en días (faltan algunos).",
+                "precio_coste_eur": "Coste unitario pagado al proveedor, en euros.",
+                "promocion_proxima_semana": "1 si hay promoción prevista para la próxima semana, 0 si no.",
+                "unidades_a_reponer_proxima_semana": "Objetivo: unidades a reponer para la próxima semana.",
+            },
+            "steps": {
+                "dates": "Toma el mes y el trimestre de la semana, para aprender las temporadas.",
+                "fill-num": "Rellena con la mediana los plazos y las ventas de la primera semana que faltan.",
+                "one-hot": "Convierte el código de producto y la categoría en columnas 0/1 que los modelos entienden.",
+                "scale": "Pone los números de stock y ventas en una escala comparable.",
+            },
+            "own_data": "Una fila por producto y semana, con el stock, los pedidos abiertos, el historial de ventas, "
+            "el plazo y las unidades que repusiste para la semana siguiente. Las semanas sin ventas pueden faltar.",
+            "result_use": "Usa las estimaciones como punto de partida del pedido semanal. Revisa primero los productos "
+            "con sugerencias grandes, sobre todo si hay promoción prevista, y ajusta por lo que el modelo no sabe "
+            "(un retraso del proveedor, un producto nuevo).",
+        },
+    },
+    "survey-recommendation": {
+        "en": {
+            "title": "Would recommend us",
+            "description": "Predict which customers would recommend you, from their survey answers.",
+            "problem": "A satisfaction survey tells you the scores, but not which customers will spread the word. "
+            "This case learns from past answers which customers said they would recommend you, so you can see "
+            "what drives recommendations and where to act first.",
+            "who": "Customer experience, product and service teams that run satisfaction or feedback surveys.",
+            "metric_why": "AUC says how well the model ranks customers who would recommend you above those who "
+            "would not (1.0 is perfect, 0.5 is a coin toss). It does not depend on a cut-off.",
+            "models_why": "Logistic regression shows which answers push the score up or down; random forest and "
+            "gradient boosting catch combinations, such as a good product with poor support.",
+            "columns": {
+                "id_encuesta": "Survey response code. Only identifies the row, so it is dropped.",
+                "fecha_respuesta": "Date of the answer. Not a predictor here, so it is dropped.",
+                "valoracion_producto": "Product rating from 1 to 5.",
+                "valoracion_precio": "Price rating from 1 to 5.",
+                "valoracion_atencion": "Customer service rating from 1 to 5.",
+                "valoracion_entrega": "Delivery rating from 1 to 5 (blank when the customer did not buy online).",
+                "facilidad_web": "Ease-of-use rating for the website or app from 1 to 5 (some are blank).",
+                "veces_contacto_soporte": "Times the customer contacted support in the last months.",
+                "meses_como_cliente": "Months the customer has been with you.",
+                "recomendaria": "Target: 1 if the customer would recommend you, 0 otherwise.",
+            },
+            "steps": {
+                "drop-ids": "The response code and date only identify the row and must not be used to predict.",
+                "fill-num": "Fills the missing delivery and website ratings with the median.",
+                "scale": "Puts the ratings and counts on a comparable scale.",
+            },
+            "own_data": "One row per respondent, with the numeric answers and the yes/no answer to the "
+            "recommendation question (1 yes, 0 no). Use a 1 to 5 scale for the ratings.",
+            "result_use": "Rank the customers the model is unsure about and call them to learn what would make them "
+            "recommend you. Use the ratings with the largest effect to decide what to fix first.",
+        },
+        "es": {
+            "title": "Nos recomendaría",
+            "description": "Predice qué clientes te recomendarían, a partir de sus respuestas a la encuesta.",
+            "problem": "Una encuesta de satisfacción te da las puntuaciones, pero no te dice qué clientes van a "
+            "recomendarte. Este caso aprende de respuestas anteriores quién dijo que te recomendaría, para ver "
+            "qué impulsa las recomendaciones y dónde actuar primero.",
+            "who": "Equipos de experiencia de cliente, producto y servicio que hacen encuestas de satisfacción.",
+            "metric_why": "El AUC mide qué tan bien el modelo pone por encima a los clientes que te recomendarían "
+            "respecto a los que no (1,0 es perfecto, 0,5 es lanzar una moneda). No depende de un umbral.",
+            "models_why": "La regresión logística muestra qué respuestas suben o bajan la puntuación; random forest "
+            "y gradient boosting captan combinaciones, como un buen producto con mala atención.",
+            "columns": {
+                "id_encuesta": "Código de la respuesta. Solo identifica la fila, por eso se descarta.",
+                "fecha_respuesta": "Fecha de la respuesta. Aquí no predice nada, por eso se descarta.",
+                "valoracion_producto": "Valoración del producto de 1 a 5.",
+                "valoracion_precio": "Valoración del precio de 1 a 5.",
+                "valoracion_atencion": "Valoración de la atención al cliente de 1 a 5.",
+                "valoracion_entrega": "Valoración de la entrega de 1 a 5 (vacía si el cliente no compró online).",
+                "facilidad_web": "Valoración de la facilidad de uso de la web o app de 1 a 5 (faltan algunas).",
+                "veces_contacto_soporte": "Veces que el cliente contactó con soporte en los últimos meses.",
+                "meses_como_cliente": "Meses que el cliente lleva contigo.",
+                "recomendaria": "Objetivo: 1 si el cliente te recomendaría, 0 si no.",
+            },
+            "steps": {
+                "drop-ids": "El código y la fecha de la respuesta solo identifican la fila y no deben usarse para predecir.",
+                "fill-num": "Rellena con la mediana las valoraciones de entrega y web que faltan.",
+                "scale": "Pone las valoraciones y los recuentos en una escala comparable.",
+            },
+            "own_data": "Una fila por encuestado, con las respuestas numéricas y la respuesta sí/no a la pregunta de "
+            "recomendación (1 sí, 0 no). Usa una escala de 1 a 5 para las valoraciones.",
+            "result_use": "Ordena a los clientes en los que el modelo tiene dudas y llámalos para saber qué les haría "
+            "recomendarte. Usa las valoraciones con más peso para decidir qué arreglar primero.",
+        },
+    },
+
 }
 
 

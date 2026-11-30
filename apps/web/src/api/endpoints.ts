@@ -2132,6 +2132,8 @@ export interface UseCaseTemplate {
   metric_why: string;
   models_why: string;
   own_data: string;
+  /** What to do with the result, in the language asked for. */
+  result_use: string;
   /** Score range measured by training the case on its own sample. */
   expected: { metric: string; low: number; high: number };
   columns: UseCaseColumn[];

@@ -91,6 +91,7 @@ class UseCaseTemplateResponse(BaseModel):
     metric_why: str
     models_why: str
     own_data: str
+    result_use: str
     expected: UseCaseExpected
     columns: list[UseCaseColumn]
     steps: list[UseCaseStep]
@@ -126,6 +127,7 @@ def _serialize(t: UseCaseTemplate, lang: str = "en") -> UseCaseTemplateResponse:
         metric_why=text["metric_why"],
         models_why=text["models_why"],
         own_data=text["own_data"],
+        result_use=text["result_use"],
         expected=UseCaseExpected(metric=t.metric, low=t.expected[0], high=t.expected[1]),
         columns=[
             UseCaseColumn(name=c.name, role=c.role, kind=c.kind, meaning=text["columns"][c.name])

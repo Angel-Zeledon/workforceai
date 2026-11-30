@@ -1,4 +1,4 @@
-"""The eight ready-made use cases: data, text, downloads, usage and an end-to-end run each.
+"""The thirteen ready-made use cases: data, text, downloads, usage and an end-to-end run each.
 
 Training runs on a small sample of each case's data so the suite stays fast; the
 score ranges documented for each case are checked on the full file by the
@@ -79,7 +79,7 @@ def _auth(client: TestClient) -> tuple[dict, str]:
 
 def test_legacy_ids_are_still_registered() -> None:
     assert set(LEGACY_IDS) <= set(IDS)
-    assert len(IDS) == 8
+    assert len(IDS) == 13
 
 
 @pytest.mark.parametrize("name", use_case_data.DATASET_NAMES)
@@ -168,6 +168,7 @@ def test_every_column_and_step_is_explained_in_both_languages(template) -> None:
             "metric_why",
             "models_why",
             "own_data",
+            "result_use",
         ):
             assert text[key].strip(), (template.id, lang, key)
     assert TEXT[template.id]["es"]["problem"] != TEXT[template.id]["en"]["problem"]
