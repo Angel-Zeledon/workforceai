@@ -104,6 +104,7 @@ from .models import SplitPart, SplitRequest, SplitResponse
 from .split import _SplitLLM, build_split_prompt, split_backstory, split_rules
 from .routing import compose_reply, detect_locale, rules_route, validate_route
 from .security import (
+    PLAN_SIZE_RULE,
     build_chat_prompt,
     build_chat_system_prompt,
     build_route_prompt,
@@ -703,6 +704,7 @@ class CrewAIEngine(AgentEngine):
             f"Presupuesto maximo USD: {req.budget_usd}\n\n{language_rule(req.locale, req.tone)}\n\n"
             "Descompone la solicitud en objetivos y tareas. Cada tarea tiene key unica, title, "
             "description, agent_id y depends_on (lista de keys). Maximiza el paralelismo, sin ciclos. "
+            f"{PLAN_SIZE_RULE} "
             "Si falta informacion critica, agrega clarifying_questions. "
             "En cada tarea agrega reason: una frase corta y humana que explique por que ESE agente tiene esa tarea. "
             "Si la solicitud exige una decision de alto impacto entre alternativas (elegir proveedor, precio, contratar, "

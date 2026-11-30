@@ -19,16 +19,21 @@ var approvalArgLabels = map[string]string{
 	"when": "Cuándo", "start": "Inicio", "end": "Fin", "amount": "Importe", "recipient": "Destinatario",
 }
 
+// ApprovalVerb names an action in words a person reads ("email", "send" -> "Enviar correo"); unknown actions keep
+// their own words without underscores.
+func ApprovalVerb(tool, action string) string {
+	if v, ok := approvalVerbs[tool+":"+action]; ok {
+		return v
+	}
+	return strings.ReplaceAll(action, "_", " ")
+}
+
 // approvalText is the title and the details of an approval card: what the action does, readable, never JSON.
 func approvalText(tr ToolRequest, taskTitle string) (title, details string) {
 	if tr.Tool == "mcp" && tr.Action == "act" {
 		return MCPApprovalText(tr.Args, nil)
 	}
-	verb, ok := approvalVerbs[tr.Tool+":"+tr.Action]
-	if !ok {
-		verb = strings.ReplaceAll(tr.Action, "_", " ")
-	}
-	title = fmt.Sprintf("%s: %s", verb, taskTitle)
+	title = fmt.Sprintf("%s: %s", ApprovalVerb(tr.Tool, tr.Action), taskTitle)
 
 	var lines []string
 	body := ""

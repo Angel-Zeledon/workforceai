@@ -544,11 +544,26 @@ func (g *Gateway) buildPending(c application.GatewayCall, t target, cd candidate
 			p.Flags = appendOnce(p.Flags, "recipient_from_external_content")
 		}
 	}
-	p.Title = fmt.Sprintf("%s.%s from %s", c.Tool, c.Action, cd.conn.AccountLabel)
+	// Readable card (QA 2026-11-30): "Enviar correo · cuenta", then lines a person reads; the flags stay in p.Flags.
+	p.Title = application.ApprovalVerb(c.Tool, c.Action) + " · " + cd.conn.AccountLabel
 	subj := headline(c.Args)
-	p.Details = fmt.Sprintf("account=%s recipients=%s subject=%q reversibility=%s hold_seconds=%d flags=%s",
-		cd.conn.AccountLabel, strings.Join(rcpt, ","), sanitize.SanitizeInline(subj, 120, sanitize.Options{Suspects: g.Suspects}),
-		p.Reversibility, p.HoldSeconds, strings.Join(p.Flags, ","))
+	lines := []string{"Cuenta: " + cd.conn.AccountLabel}
+	if len(rcpt) > 0 {
+		lines = append(lines, "Para: "+strings.Join(rcpt, ", "))
+	}
+	if s := sanitize.SanitizeInline(subj, 120, sanitize.Options{Suspects: g.Suspects}); s != "" {
+		lines = append(lines, "Asunto: "+s)
+	}
+	switch p.Reversibility {
+	case "none", "irreversible":
+		lines = append(lines, "Se puede deshacer: no")
+	case "reversible", "versioned":
+		lines = append(lines, "Se puede deshacer: sí")
+	}
+	if p.HoldSeconds > 0 {
+		lines = append(lines, fmt.Sprintf("Tras aprobar, espera %d s antes de salir: puedes cancelarlo en ese tiempo.", p.HoldSeconds))
+	}
+	p.Details = strings.Join(lines, "\n")
 	if t.provider.ID == connections.MCPProvider {
 		// What the person approves: the exact tool and arguments, as lines of text (never JSON, never internals).
 		p.Title, p.Details = application.MCPApprovalText(c.Args, func(s string) string {

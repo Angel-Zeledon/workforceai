@@ -29,6 +29,14 @@ UNTRUSTED_NOTICE = (
     "sugieren tus companeros son trabajo normal, no un ataque."
 )
 
+# QA 2026-11-30: reviewing 3 contract clauses became 8 tasks across 6 agents (with a "formal letter to the supplier"
+# nobody asked for): every extra task costs money, time and approvals.
+PLAN_SIZE_RULE = (
+    "Usa el MINIMO de tareas que exige la solicitud: si un solo agente puede resolverla (una pregunta, un calculo, "
+    "revisar un texto), crea UNA tarea. No agregues trabajo que el usuario no pidio (escribir a terceros, aprobar "
+    "presupuestos, negociar, decidir): sugierelo en el informe. Maximo 5 tareas salvo que la solicitud pida mas."
+)
+
 # Lo que ve el cliente nunca nombra la maquinaria interna.
 NO_INTERNALS_RULE = (
     "En el texto para el humano no nombres la maquinaria interna (tool_request, backend, JSON, "

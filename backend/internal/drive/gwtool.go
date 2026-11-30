@@ -125,8 +125,8 @@ func (t *GatewayTool) Assess(ctx context.Context, c application.GatewayCall) app
 	// reversibility, so it could never be remembered as a standing approval.
 	if pl.Approval || IsWriteAction(action) {
 		as.Pending = application.GatewayPending{
-			Title:         fmt.Sprintf("%s.%s %s", ToolName, action, t.inline(pl.Path)),
-			Details:       fmt.Sprintf("path=%s bytes=%d flags=%s reversibility=%s", t.inline(pl.Path), pl.Bytes, strings.Join(pl.Flags, ","), pl.Reversibility),
+			Title:         fmt.Sprintf("%s: %s", writeVerb(action), t.inline(pl.Path)), // readable: never "fs.write_document" (QA 2026-11-30)
+			Details:       writeDetails(t.inline(pl.Path), pl.Bytes, pl.Reversibility),
 			Risk:          pl.Risk,
 			Reversibility: pl.Reversibility,
 			Flags:         pl.Flags,
@@ -228,4 +228,38 @@ func stripInvisible(s string) string {
 		}
 		return r
 	}, s)
+}
+
+// writeVerb names a drive write the way a person reads it on an approval card.
+func writeVerb(action string) string {
+	switch action {
+	case ActWrite:
+		return "Guardar archivo"
+	case ActWriteDocument:
+		return "Guardar documento"
+	case ActEdit:
+		return "Editar archivo"
+	case ActMove:
+		return "Mover archivo"
+	case ActDelete:
+		return "Borrar archivo"
+	case ActIncomeStatement:
+		return "Crear estado de resultados"
+	}
+	return "Cambiar archivo"
+}
+
+// writeDetails: the file, its size and whether it can be undone, as lines of text.
+func writeDetails(path string, bytes int, reversibility string) string {
+	lines := []string{"Archivo: " + path}
+	if bytes > 0 {
+		lines = append(lines, fmt.Sprintf("Tamaño: %.1f KB", float64(bytes)/1024))
+	}
+	switch reversibility {
+	case "versioned", "reversible":
+		lines = append(lines, "Se puede deshacer: sí (queda la versión anterior)")
+	case "none", "irreversible":
+		lines = append(lines, "Se puede deshacer: no")
+	}
+	return strings.Join(lines, "\n")
 }

@@ -37,7 +37,7 @@ func TestGatewayToolWriteDocument(t *testing.T) {
 	}
 	// outside the desk and the projects: approval, with the path in the title
 	call.Args = map[string]any{"path": "/Shared/p.xlsx", "document": prodDoc()}
-	if as := tool.Assess(e.ctx, call); !as.NeedsApproval || !strings.Contains(as.Pending.Title, "write_document /Shared/p.xlsx") {
+	if as := tool.Assess(e.ctx, call); !as.NeedsApproval || !strings.Contains(as.Pending.Title, "Guardar documento: /Shared/p.xlsx") {
 		t.Fatalf("assess outside: %+v", as)
 	}
 	// a read-only agent cannot

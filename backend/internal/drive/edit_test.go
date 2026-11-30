@@ -255,7 +255,7 @@ func TestGatewayEditAssessRunAndNotify(t *testing.T) {
 	}
 	call := application.GatewayCall{Org: "o1", AgentID: "sales", TaskID: "t1", Tool: "fs", Action: "edit",
 		Args: editArgs("/Agents/sales/mio.md", 1, map[string]any{"op": "replace", "old": "mi", "new": "tu"})}
-	if as := tool.Assess(e.ctx, call); as.DenyCode != "" || as.NeedsApproval || !strings.Contains(as.Pending.Title, "fs.edit /Agents/sales/mio.md") {
+	if as := tool.Assess(e.ctx, call); as.DenyCode != "" || as.NeedsApproval || !strings.Contains(as.Pending.Title, "Editar archivo: /Agents/sales/mio.md") {
 		t.Fatalf("assess: %+v", as)
 	}
 	res := tool.Run(e.ctx, call, false)
