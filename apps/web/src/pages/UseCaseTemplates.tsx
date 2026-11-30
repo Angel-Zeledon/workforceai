@@ -42,6 +42,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { HelpTip, WithHelp, type HelpId } from '@/components/ui/HelpTip';
+import { ImageUseCaseCard } from '@/components/images/ImageUseCaseCard';
+import { useImageCapabilities } from '@/hooks/useImageCapabilities';
 
 const ICONS: Record<string, LucideIcon> = {
   'user-minus': UserMinus,
@@ -112,6 +114,8 @@ export function UseCaseTemplates() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // The API lets every role except viewers create projects.
   const { canWrite } = useWorkspaceAccess(wsId);
+  // The photo use case needs the image model on this server; without it the card is hidden.
+  const images = useImageCapabilities(wsId);
 
   const list = useQuery({
     queryKey: ['use-case-templates', lang],
@@ -216,6 +220,7 @@ export function UseCaseTemplates() {
               onDetails={() => setSelectedId(tpl.id)}
             />
           ))}
+          {images.available && <ImageUseCaseCard workspaceId={wsId} disabled={!canWrite} />}
         </ul>
       )}
     </div>

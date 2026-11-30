@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { CopyField } from '@/components/deploy/CopyField';
 import { modelSummary } from '@/components/deploy/modelIdentity';
-import { buildSnippets, needsKey, type SnippetLang } from '@/components/deploy/endpoint.helpers';
+import { buildSnippets, isImageEndpoint, needsKey, type SnippetLang } from '@/components/deploy/endpoint.helpers';
 
 const LANGS: SnippetLang[] = ['curl', 'python', 'javascript'];
 
@@ -29,6 +29,7 @@ export function UseEndpointCard({
   urlOnly?: boolean;
 }) {
   const { t } = useTranslation('deploy');
+  const { t: ti } = useTranslation('images');
   const qc = useQueryClient();
   const [lang, setLang] = useState<SnippetLang>('curl');
   const [newKey, setNewKey] = useState<string | null>(null);
@@ -67,6 +68,7 @@ export function UseEndpointCard({
   }
 
   const snippets = buildSnippets(d, newKey);
+  const image = isImageEndpoint(d);
 
   return (
     <Card header={header}>
@@ -74,6 +76,11 @@ export function UseEndpointCard({
         {d.model && (
           <p className="text-[13px] text-ink-700 dark:text-ink-200" data-testid="endpoint-model">
             {t('model.serves', { summary: modelSummary(t, d.model) })}
+          </p>
+        )}
+        {image && d.classes && d.classes.length > 0 && (
+          <p className="text-[13px] text-ink-700 dark:text-ink-200" data-testid="endpoint-classes">
+            {ti('endpoint.classes', { count: d.classes.length, list: d.classes.join(', ') })}
           </p>
         )}
         <div className="grid gap-3 sm:grid-cols-[6rem_minmax(0,1fr)]">
@@ -139,12 +146,24 @@ export function UseEndpointCard({
                 ))}
               </div>
               <CopyField label={t(`endpoint.lang.${lang}`)} value={snippets[lang]} multiline />
-              <p className="hint mt-2">
-                {d.columns.length > 0 ? t('endpoint.payloadFromSchema') : t('endpoint.payloadNoSchema')}
-              </p>
-              <p className="hint mt-1" data-testid="send-original-note">
-                {t('endpoint.sendOriginal')}
-              </p>
+              {image ? (
+                <p className="hint mt-2" data-testid="image-payload-note">
+                  {ti('endpoint.payload', {
+                    max: d.image_limits?.max_images ?? 1,
+                    mb: d.image_limits?.max_image_mb ?? 8,
+                    formats: (d.image_limits?.formats ?? ['jpg', 'png', 'webp']).join(', '),
+                  })}
+                </p>
+              ) : (
+                <>
+                  <p className="hint mt-2">
+                    {d.columns.length > 0 ? t('endpoint.payloadFromSchema') : t('endpoint.payloadNoSchema')}
+                  </p>
+                  <p className="hint mt-1" data-testid="send-original-note">
+                    {t('endpoint.sendOriginal')}
+                  </p>
+                </>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-4 text-[13px]">

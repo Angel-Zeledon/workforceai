@@ -461,7 +461,8 @@
       "log": "Training",
       "comments": "Comments",
       "forecast": "Forecast",
-      "charts": "Charts"
+      "charts": "Charts",
+      "images": "Images"
     },
     "deployBest": "Deploy best model",
     "deployOne": "Deploy a model",

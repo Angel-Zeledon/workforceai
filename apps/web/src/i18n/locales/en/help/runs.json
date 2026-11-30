@@ -182,5 +182,13 @@
   "charts": {
     "title": "Charts across models",
     "body": "The same chart drawn for every model that trained, best first, so you can see how they differ and not only which scored highest. A model that cannot draw a chart says why."
+  },
+  "imageMatrix": {
+    "title": "Right and wrong, per class",
+    "body": "A grid of the test photos. Rows are the real class, columns what the model answered. The diagonal holds the right answers; every other cell is a kind of mistake, and you can open it to see the photos."
+  },
+  "imageMistakes": {
+    "title": "Most confident mistakes",
+    "body": "Photos the model got wrong while being very sure. They are the best place to look for a mislabelled photo or for a case the model has not seen enough of."
   }
 }

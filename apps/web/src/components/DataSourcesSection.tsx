@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { BarChart3, Database, History, Plus, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
+import { BarChart3, Database, History, Images, Plus, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { dataSourcesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -26,6 +26,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatBytes, formatInteger } from '@/i18n/format';
+import { isImageDataSource } from '@/api/imageEndpoints';
+import type { DataSource } from '@/api/types';
 import { useProjectQuery } from '@/nav/useProjectQuery';
 
 export interface DataSourcesSectionProps {
@@ -146,6 +148,18 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
         <>
         <ul className="divide-y divide-[#f1f1f3] rounded-xl border border-[#ececef] bg-white dark:divide-ink-800 dark:border-ink-800 dark:bg-ink-900">
           {paginate(csvs, page).map((d) => {
+            if (isImageDataSource(d)) {
+              return (
+                <ImageSourceRow
+                  key={d.id}
+                  source={d}
+                  workspaceId={workspaceId}
+                  canWrite={canWrite}
+                  deleting={remove.isPending}
+                  onDelete={() => setDeleting({ id: d.id, name: d.name })}
+                />
+              );
+            }
             const cfg = d.config as {
               rows?: number;
               size_bytes?: number;
@@ -321,5 +335,59 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
         onClose={() => setSampleBrowserOpen(false)}
       />
     </section>
+  );
+}
+
+/** A set of photos in the list: opens its own page, with an Images badge. */
+function ImageSourceRow({
+  source: d,
+  workspaceId,
+  canWrite,
+  deleting,
+  onDelete,
+}: {
+  source: DataSource;
+  workspaceId: string;
+  canWrite: boolean;
+  deleting: boolean;
+  onDelete: () => void;
+}) {
+  const { t } = useTranslation('data');
+  const { t: ti } = useTranslation('images');
+  const cfg = d.config as { n_images?: number; size_bytes?: number; classes?: Record<string, number> };
+  const nClasses = cfg.classes ? Object.keys(cfg.classes).length : null;
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3.5 py-3">
+      <Link
+        to={`/workspaces/${workspaceId}/image-sources/${d.id}`}
+        className="-mx-2 flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-1 text-left transition-colors hover:bg-ink-50 dark:hover:bg-ink-800"
+      >
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-50 text-accent-600 dark:bg-accent-500/15 dark:text-accent-400">
+          <Images className="h-4 w-4" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium text-ink-900 dark:text-ink-50">
+            {d.name} <span className="pill-accent ml-1 align-middle">{ti('kind.images')}</span>
+          </p>
+          <p className="mt-0.5 text-xs text-ink-500">
+            {cfg.n_images != null && <>{ti('page.images', { count: cfg.n_images, n: formatInteger(cfg.n_images) })}</>}
+            {nClasses != null && <> · {ti('page.classes', { count: nClasses, n: formatInteger(nClasses) })}</>}
+            {cfg.size_bytes != null && <> · {formatBytes(cfg.size_bytes)}</>}
+          </p>
+        </div>
+      </Link>
+      {canWrite && (
+        <button
+          type="button"
+          className={`${ROW_ACTION} hover:!text-red-600`}
+          onClick={onDelete}
+          disabled={deleting}
+          title={t('actions.delete', { ns: 'common' })}
+          aria-label={t('sources.deleteAria', { name: d.name })}
+        >
+          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+        </button>
+      )}
+    </li>
   );
 }

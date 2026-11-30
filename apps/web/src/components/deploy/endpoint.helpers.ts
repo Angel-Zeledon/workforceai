@@ -37,9 +37,10 @@ export function buildSnippets(
   info: DeploymentEndpoint,
   apiKey: string | null,
 ): Record<SnippetLang, string> {
+  if (info.input_kind === 'image') return buildImageSnippets(info, apiKey);
   const key = apiKey ?? KEY_PLACEHOLDER;
   const withKey = needsKey(info);
-  const body = info.example_request;
+  const body = info.example_request as { rows: Record<string, unknown>[] };
   const rows = body.rows;
 
   const who = modelComment(info.model);
@@ -75,6 +76,60 @@ export function buildSnippets(
     `    'Content-Type': 'application/json',`,
     `  },`,
     `  body: JSON.stringify(${JSON.stringify(body, null, 2).split('\n').join('\n  ')}),`,
+    `});`,
+    `if (!resp.ok) throw new Error(await resp.text());`,
+    `const { predictions, model } = await resp.json();`,
+    `console.log(predictions, model);`,
+  ].join('\n');
+
+  return { curl, python, javascript };
+}
+
+/** Whether this deployment takes photos instead of table rows. */
+export function isImageEndpoint(info: Pick<DeploymentEndpoint, 'input_kind'> | undefined | null): boolean {
+  return info?.input_kind === 'image';
+}
+
+/** Snippets that send a photo as a file (multipart), with the right credential header. */
+export function buildImageSnippets(
+  info: DeploymentEndpoint,
+  apiKey: string | null,
+): Record<SnippetLang, string> {
+  const key = apiKey ?? KEY_PLACEHOLDER;
+  const withKey = needsKey(info);
+  const who = modelComment(info.model);
+
+  const curl = [
+    ...(who ? [`# Model: ${who}`] : []),
+    `curl -X POST '${info.url}' \\`,
+    ...(withKey ? [`  -H 'X-API-Key: ${key}' \\`] : []),
+    `  -F "file=@photo.jpg"`,
+  ].join('\n');
+
+  const python = [
+    ...(who ? [`# Model: ${who}`] : []),
+    'import requests',
+    '',
+    `url = ${JSON.stringify(info.url)}`,
+    ...(withKey ? [`headers = {"X-API-Key": ${JSON.stringify(key)}}`] : []),
+    '',
+    'with open("photo.jpg", "rb") as f:',
+    `    resp = requests.post(url, ${withKey ? 'headers=headers, ' : ''}files={"file": f}, timeout=60)`,
+    'resp.raise_for_status()',
+    'out = resp.json()',
+    'print(out["predictions"])',
+    'print(out.get("model"))  # which model answered',
+  ].join('\n');
+
+  const javascript = [
+    ...(who ? [`// Model: ${who}`] : []),
+    `// photo: a File from <input type="file">`,
+    `const form = new FormData();`,
+    `form.append('file', photo);`,
+    `const resp = await fetch(${JSON.stringify(info.url)}, {`,
+    `  method: 'POST',`,
+    ...(withKey ? [`  headers: { 'X-API-Key': ${JSON.stringify(key)} },`] : []),
+    `  body: form, // the browser sets the Content-Type`,
     `});`,
     `if (!resp.ok) throw new Error(await resp.text());`,
     `const { predictions, model } = await resp.json();`,

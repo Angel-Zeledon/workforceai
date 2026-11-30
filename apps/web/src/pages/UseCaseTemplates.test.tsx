@@ -11,6 +11,10 @@ const useMock = vi.fn();
 const usageMock = vi.fn();
 const downloadMock = vi.fn();
 const membersMock = vi.fn();
+const imagesOn = vi.hoisted(() => ({ value: false }));
+vi.mock('@/hooks/useImageCapabilities', () => ({
+  useImageCapabilities: () => ({ available: imagesOn.value, caps: undefined, isLoading: false, isError: false }),
+}));
 
 vi.mock('@/api/endpoints', () => ({
   membersApi: { list: () => membersMock() },
@@ -82,6 +86,7 @@ describe('UseCaseTemplates', () => {
     membersMock.mockReset();
     membersMock.mockResolvedValue([]);
     usageMock.mockResolvedValue({});
+    imagesOn.value = false;
     useAuthStore.setState({ user: null });
   });
 
@@ -231,5 +236,20 @@ describe('UseCaseTemplates', () => {
     renderPage();
     expect(await screen.findByText(/read-only/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try it: Customer churn' })).toBeDisabled();
+  });
+
+  it('adds the photo use case beside the templates only when images are available', async () => {
+    listMock.mockResolvedValue([TEMPLATE]);
+    imagesOn.value = true;
+    renderPage();
+    await screen.findByText('Customer churn');
+    expect(screen.getByTestId('image-use-case')).toHaveTextContent('Classify product photos');
+  });
+
+  it('hides the photo use case when the server cannot classify images', async () => {
+    listMock.mockResolvedValue([TEMPLATE]);
+    renderPage();
+    await screen.findByText('Customer churn');
+    expect(screen.queryByTestId('image-use-case')).not.toBeInTheDocument();
   });
 });

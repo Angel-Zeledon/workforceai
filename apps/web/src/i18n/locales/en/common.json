@@ -250,6 +250,7 @@
       "forecast": "Forecast workbench",
       "dashboard": "Dashboard",
       "dataProfile": "Data profile",
+      "imageSource": "Images",
       "drift": "Drift",
       "deployments": "Deployments",
       "deployment": "Deployment",

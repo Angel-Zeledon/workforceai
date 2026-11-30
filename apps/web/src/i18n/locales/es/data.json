@@ -92,7 +92,8 @@
     "needTestFirst": "Prueba la conexión primero.",
     "needTarget": "Elige una tabla o escribe una consulta primero.",
     "nameTaken": "Ya existe una fuente de datos llamada \"{{name}}\". Escribe otro nombre.",
-    "nameTooLong": "Este nombre es demasiado largo. Usa como máximo {{max}} caracteres."
+    "nameTooLong": "Este nombre es demasiado largo. Usa como máximo {{max}} caracteres.",
+    "tabImages": "Imágenes"
   },
   "sources": {
     "title": "Fuentes de datos",

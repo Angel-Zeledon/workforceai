@@ -22,6 +22,8 @@ import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { formatFixed } from '@/i18n/format';
 import { parseRows } from '@/components/deploy/rowsInput';
+import { isImageEndpoint } from '@/components/deploy/endpoint.helpers';
+import { ImagePredictTester } from '@/components/deploy/ImagePredictTester';
 
 const PROBLEM_KEY = {
   json: 'tester.jsonError',
@@ -32,6 +34,8 @@ const PROBLEM_KEY = {
 
 export interface PredictTesterProps {
   endpointSlug: string;
+  /** With it, a photo classifier gets the photo tester instead of the rows box. */
+  deploymentId?: string;
   /** Linked pipeline id; when present we fetch its input-schema and seed
    *  the textarea with a real holdout row instead of the iris fallback. */
   pipelineId?: string | null;
@@ -39,7 +43,26 @@ export interface PredictTesterProps {
   active?: boolean;
 }
 
-export function PredictTester({ endpointSlug, pipelineId, active = true }: PredictTesterProps) {
+export function PredictTester(props: PredictTesterProps) {
+  // Same query (and cache entry) as the "Use this endpoint" card.
+  const info = useQuery({
+    queryKey: ['deployments', props.deploymentId, 'endpoint'],
+    queryFn: () => deploymentsApi.endpoint(props.deploymentId as string),
+    enabled: !!props.deploymentId,
+  });
+  if (isImageEndpoint(info.data)) {
+    return (
+      <ImagePredictTester
+        endpointSlug={props.endpointSlug}
+        active={props.active ?? true}
+        limits={info.data?.image_limits ?? { max_images: 1, max_image_mb: 8 }}
+      />
+    );
+  }
+  return <RowsPredictTester {...props} />;
+}
+
+function RowsPredictTester({ endpointSlug, pipelineId, active = true }: PredictTesterProps) {
   const { t } = useTranslation('deploy');
   const schema = useQuery({
     queryKey: ['pipelines', pipelineId, 'input-schema'],

@@ -153,7 +153,7 @@ function DeploymentRow({
       {open && (
         <div id={panelId} className="space-y-4 border-t border-[#f1f1f3] px-4 py-4 dark:border-ink-800">
           <UseEndpointCard deploymentId={d.id} slug={d.endpoint_slug} urlOnly />
-          <PredictTester endpointSlug={d.endpoint_slug} pipelineId={d.pipeline_id} active={d.status === 'active'} />
+          <PredictTester deploymentId={d.id} endpointSlug={d.endpoint_slug} pipelineId={d.pipeline_id} active={d.status === 'active'} />
         </div>
       )}
     </li>
