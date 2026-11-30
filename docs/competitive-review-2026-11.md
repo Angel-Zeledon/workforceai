@@ -135,11 +135,18 @@ Terceros:
 | Reintentar una tarea fallada o caducada desde "Te necesitan" | (higiene basica) | Un clic, mismo pedido, con las tareas que esperaban | 209b914, 304d787 |
 | El informe dice que no se hizo; nada de jerga interna en lo que ve el cliente | — | Hallado en QA en produccion | b56f37e |
 | Sesion estable con varias pestanas (margen de reutilizacion del token) | Auth0/Okta (reuse interval) | — | 7d1e7e8 |
+| Conectores MCP (HubSpot, Stripe, Notion...) | Claude for SB, Zapier, Gumloop | Lectura solo de herramientas marcadas por el admin; toda accion con aprobacion y tarjeta legible; clave fuera del modelo; sin IPs privadas | merge 4936756 |
+| Tarjeta de aprobacion con historial ("ya aprobaste 4 envios a esta direccion" / "primera vez") y diferencias del borrador editado | Copilot Studio, Relevance (parametros) | Evidencia, no solo parametros; probado en Postgres real | merge 2802cb7 |
+| Aprobador suplente ("mientras no estoy, aprueba X") | CrewAI, HITL enterprise | Respeta oficina, rol minimo y doble aprobacion (dos humanos distintos); se apaga solo | merge d80a125 |
+| Un agente nunca pregunta dos veces lo mismo | (fallo hallado en QA) | La respuesta anterior vuelve reforzada; si insiste, falla con motivo claro | a45c3fe |
+| Planes del tamano del pedido; tarjetas de archivos y conexiones en texto humano | (fallo hallado en QA) | Minimo de tareas, nada no pedido, maximo 5 | 65a9bb0 |
+| El navegador ya no rellena tu contrasena en claves de conexiones | (fallo hallado en QA) | Prueba que vigila todos los campos | 7ac875f |
 
 Decision deliberada: **no** se permite "aprobar siempre los envios a este destinatario". Todo envio externo sigue pidiendo
 una persona; es el suelo de seguridad que nos separa de los incidentes tipo Manus. Para reducir la fatiga se usan la
 aprobacion por sesion (acciones internas) y la aprobacion desde el correo/Slack/Teams con enlace firmado de un solo uso
 (ya existente).
 
-Pendientes: conector MCP (en curso), aprobador suplente por oficina, tarjeta "ya aprobaste N envios a esta direccion",
-correo entrante como disparador (hoy: webhook), vista de diferencias del borrador editado, casos de QA 7-50.
+Pendientes: "prueba de empleado" (evals para PYME, en curso), correo propio de cada agente, agente que navega la web
+en entorno aislado, Ensenale una vez, Voz, galeria de flujos de un clic, plantillas MCP para QuickBooks/Holded/HubSpot,
+re-descubrir herramientas de una conexion MCP existente, casos de QA 10-50.
