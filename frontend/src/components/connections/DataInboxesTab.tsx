@@ -12,7 +12,7 @@ import { customersApi, type Customer } from "@/lib/customersApi";
 import { dataInboxesApi, InboxApiError } from "@/lib/dataInboxesApi";
 import {
   DEFAULT_MAX_MB, DEFAULT_TRIGGER_PER_HOUR, INBOX_KINDS, MAX_INSTRUCTION, MAX_TRIGGER_PER_HOUR, curlExamples, driveHref, fmtBytes, pushUrlOf, validateInbox,
-  type CreatedDataInbox, type DataInbox, type InboxKind, type InboxPush,
+  type CreatedDataInbox, type DataInbox, type InboxKind, type InboxPush, type InboxTrigger, type TriggerNames, triggerSummary,
 } from "@/lib/dataInboxLogic";
 import { fmtDateTime, tr, useT } from "@/lib/i18n";
 import { officesApi } from "@/lib/officesApi";
@@ -189,6 +189,7 @@ function InboxForm({ edit, onClose, onSaved, onCreated }: {
             <input type="checkbox" role="switch" data-testid="inbox-trigger-on" className="mt-1" checked={f.trigOn} onChange={(e) => setF({ ...f, trigOn: e.target.checked })} />
             <span>{t("dataInbox.trigger.on")}<span className="block text-[11px] font-normal text-mute">{t("dataInbox.trigger.onHint")}</span></span>
           </label>
+          <p data-testid="inbox-trigger-note" className="mt-2 text-[11px] text-mute">{t("dataInbox.trigger.note")}</p>
           {f.trigOn && (
             <div className="mt-3 space-y-3">
               <Field label={t("dataInbox.trigger.instruction")} hint={t("dataInbox.trigger.instructionHint")}>
@@ -327,7 +328,17 @@ function InboxDetail({ ib, isAdmin, onClose, onChanged, onToken }: {
   );
 }
 
-function InboxCard({ ib, onOpen }: { ib: DataInbox; onOpen: () => void }) {
+/** One line under the card: whom the arrivals put to work, and the hourly cap. */
+function TriggerStatusLine({ trigger, names }: { trigger: InboxTrigger; names: TriggerNames }) {
+  const { t } = useT();
+  const s = triggerSummary(trigger, names);
+  const target = !s.target ? t("dataInbox.trigger.status.team")
+    : s.target.kind === "agent" ? s.target.name
+    : t("dataInbox.trigger.status.office", { name: s.target.name });
+  return <p data-testid="inbox-trigger-status" className="mt-2 truncate text-[11px] text-ink2">{t("dataInbox.trigger.status", { target, max: s.perHour })}</p>;
+}
+
+function InboxCard({ ib, names, onOpen }: { ib: DataInbox; names: TriggerNames; onOpen: () => void }) {
   const { t } = useT();
   return (
     <button type="button" data-testid={`inbox-card-${ib.id}`} data-status={ib.status} onClick={onOpen}
@@ -349,6 +360,8 @@ function InboxCard({ ib, onOpen }: { ib: DataInbox; onOpen: () => void }) {
         {ib.trigger?.enabled && <span data-testid="inbox-trigger-badge" className="font-semibold text-accent">{t("dataInbox.trigger.badge")}</span>}
         <span>{ib.last_push_at ? `${t("dataInbox.card.lastPush")} ${fmtDateTime(ib.last_push_at)}` : t("dataInbox.card.never")}</span>
       </div>
+      {/* The API does not return when the team last started work on an arrival, so only the setup is shown. */}
+      {ib.trigger?.enabled && ib.status === "active" && <TriggerStatusLine trigger={ib.trigger} names={names} />}
     </button>
   );
 }
@@ -360,6 +373,13 @@ export function DataInboxesTab({ isAdmin }: { isAdmin: boolean }) {
   const [creating, setCreating] = useState(false);
   const [token, setToken] = useState<CreatedDataInbox | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [names, setNames] = useState<TriggerNames>({ offices: [], agents: [] });
+  useEffect(() => {
+    if (!isAdmin) return;
+    Promise.all([officesApi.list(), officesApi.directory()])
+      .then(([o, d]) => setNames({ offices: o.offices ?? [], agents: d.agents ?? [] }))
+      .catch(() => setNames({ offices: [], agents: [] }));
+  }, [isAdmin]);
   const load = useCallback(() => {
     dataInboxesApi.list().then((l) => { setItems(Array.isArray(l) ? l : []); setErr(null); }).catch((e) => { setItems([]); setErr(errMsg(e)); });
   }, []);
@@ -387,7 +407,7 @@ export function DataInboxesTab({ isAdmin }: { isAdmin: boolean }) {
             <ErrorLine msg={err} />
             {items.length === 0 ? <Empty>{t("dataInbox.empty")}</Empty> : (
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {items.map((ib) => <InboxCard key={ib.id} ib={ib} onOpen={() => setOpenId(ib.id)} />)}
+                {items.map((ib) => <InboxCard key={ib.id} ib={ib} names={names} onOpen={() => setOpenId(ib.id)} />)}
               </div>
             )}
           </>

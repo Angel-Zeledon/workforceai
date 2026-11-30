@@ -104,3 +104,32 @@ export function validateInbox(d: { name: string; folder: string; allowed: InboxK
 
 /** The drive route that shows a pushed file. */
 export const driveHref = (path: string) => `/files?path=${encodeURIComponent(path)}`;
+
+export interface TriggerNames {
+  offices: { id: string; name: string; general?: boolean }[];
+  agents: { id: string; name: string }[];
+}
+
+export interface TriggerSummary {
+  /** who the arrivals are handed to; null when the name is not known (yet) */
+  target: { kind: "agent" | "office"; name: string } | null;
+  /** the hourly cap that applies */
+  perHour: number;
+}
+
+/**
+ * The work goes to the chosen agent when there is one, otherwise to the chosen office (the general office when none
+ * was chosen). A name that is not in the lists (not loaded, or not visible to this viewer) gives a null target.
+ */
+export function triggerSummary(trigger: InboxTrigger, names: TriggerNames): TriggerSummary {
+  const perHour = Number.isInteger(trigger.max_per_hour) && trigger.max_per_hour > 0 ? trigger.max_per_hour : DEFAULT_TRIGGER_PER_HOUR;
+  if (trigger.agent_id) {
+    // A chosen agent that is not in the list is unknown, not silently replaced by the office.
+    const agent = names.agents.find((a) => a.id === trigger.agent_id);
+    return { target: agent ? { kind: "agent", name: agent.name } : null, perHour };
+  }
+  const office = trigger.office_id
+    ? names.offices.find((o) => o.id === trigger.office_id)
+    : names.offices.find((o) => o.general);
+  return { target: office ? { kind: "office", name: office.name } : null, perHour };
+}

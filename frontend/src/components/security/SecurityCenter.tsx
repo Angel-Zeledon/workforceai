@@ -15,6 +15,7 @@ import { CodeExecutionCard } from "./CodeExecutionCard";
 import { WebToolCard } from "./WebToolCard";
 import { NotifySettingsCard } from "../approvals/NotifySettingsCard";
 import { AbsenceCard } from "../approvals/AbsenceCard";
+import { AbsenceTeamCard } from "../approvals/AbsenceTeamCard";
 import { SlackChannelCard } from "../approvals/SlackChannelCard";
 import { InitiativeBudgetCard } from "../initiative/InitiativePanel";
 import { DocSearchCard } from "./DocSearchCard";
@@ -232,6 +233,7 @@ export function SecurityCenter() {
         <WebToolCard />
         <NotifySettingsCard />
         <AbsenceCard />
+        <AbsenceTeamCard />
         <SlackChannelCard />
         <InitiativeBudgetCard />
         <DocSearchCard />
