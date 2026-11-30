@@ -10,6 +10,7 @@ import { useAuthStore } from '@/state/auth';
 import { runBeforeSignOut } from '@/state/beforeSignOut';
 import { clearUserStorage } from '@/state/session';
 import { PipelineStudio } from './PipelineStudio';
+import { saveVersion, unsavedState } from './versionsMenu.testHelpers';
 
 vi.setConfig({ testTimeout: 40_000 });
 configure({ asyncUtilTimeout: 5000 });
@@ -129,7 +130,7 @@ const choose = async (user: ReturnType<typeof userEvent.setup>, column: string) 
   const picker = within(screen.getByTestId('operation-picker'));
   await user.click(picker.getByRole('button', { name: /^Standardise/ }));
 };
-const unsaved = () => screen.queryByText('Unsaved changes');
+const unsaved = unsavedState;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -207,7 +208,7 @@ describe('pipeline drafts', () => {
     });
     const { user } = open('v3');
     await choose(user, 'age');
-    await user.click(await screen.findByRole('button', { name: 'Save version' }));
+    await saveVersion(user);
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(`${BASE}/v5`));
     await waitFor(() => expect(unsaved()).not.toBeInTheDocument());
     expect(keptDrafts()).toEqual([]);

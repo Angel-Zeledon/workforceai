@@ -15,12 +15,12 @@
  */
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { BookMarked, Download, FileArchive, FileText, ListTree, Rocket, RotateCcw, Workflow } from 'lucide-react';
 import { modelsZipFilename, modelsZipPath } from '@/api/downloads';
-import { runsApi } from '@/api/endpoints';
+import { pipelineSpecsApi, runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { CommentsPanel } from '@/components/CommentsPanel';
 import { PromotedPipelinesSection, RegisterBestDialog } from '@/components/RunExtras';
@@ -70,7 +70,43 @@ const RUN_STATUS = {
 } as const;
 type RunStatusKey = (typeof RUN_STATUS)[keyof typeof RUN_STATUS];
 
+/**
+ * `/runs/:runId`. A run of a pipeline has one home: that pipeline's Results step; old links,
+ * e-mails and the API docs keep working through this redirect (query kept; `?log=1` becomes
+ * `tab=log`). A run without a pipeline (quick train, API) keeps the run page.
+ */
 export function RunDetail() {
+  const { t } = useTranslation('runs');
+  const { runId = '' } = useParams<{ runId: string }>();
+  const [searchParams] = useSearchParams();
+  const run = useQuery({
+    queryKey: ['runs', runId],
+    queryFn: () => runsApi.get(runId),
+    enabled: !!runId,
+    refetchInterval: (q) => (isRunPending(q.state.data?.status) ? 2000 : false),
+  });
+  const home = run.data ? openInPipelineHref(run.data) : null;
+  // The pipeline can be gone (deleted): then the run keeps its own page.
+  const spec = useQuery({
+    queryKey: ['pipeline-specs', run.data?.pipeline_spec_id],
+    queryFn: () => pipelineSpecsApi.get(run.data!.pipeline_spec_id!),
+    enabled: !!home,
+  });
+  if (run.isLoading || (home && spec.isLoading)) {
+    return <p className="py-6 text-sm text-ink-500 dark:text-ink-400">{t('runPage.loading')}</p>;
+  }
+  if (home && !spec.isError) {
+    const rest = new URLSearchParams(searchParams);
+    if (rest.get('log') === '1' && !rest.get('tab')) rest.set('tab', 'log');
+    rest.delete('log');
+    const tail = rest.toString();
+    return <Navigate replace to={tail ? `${home}&${tail}` : home} />;
+  }
+  return <RunPage />;
+}
+
+/** The run page itself (runs that belong to no pipeline). */
+export function RunPage() {
   const { t } = useTranslation('runs');
   const { runId = '' } = useParams<{ runId: string }>();
   const qc = useQueryClient();
@@ -157,21 +193,6 @@ export function RunDetail() {
         <Button onClick={() => void run.refetch()}>{t('actions.retry', { ns: 'common' })}</Button>
       </div>
     );
-  }
-
-  // A run of a pipeline has one home: that pipeline's Results step. Old links, e-mails and
-  // the API docs keep working through this redirect. Runs without a pipeline keep this page.
-  const home = openInPipelineHref(r);
-  if (home && spec.isLoading) {
-    return <p className="py-6 text-sm text-ink-500 dark:text-ink-400">{t('runPage.loading')}</p>;
-  }
-  if (home && !spec.isError) {
-    const rest = new URLSearchParams(searchParams);
-    // The old "?log=1" opened the event log: the training tab is where it lives now.
-    if (rest.get('log') === '1' && !rest.get('tab')) rest.set('tab', 'log');
-    rest.delete('log');
-    const tail = rest.toString();
-    return <Navigate replace to={tail ? `${home}&${tail}` : home} />;
   }
 
   const statusKey = (RUN_STATUS as Record<string, RunStatusKey | undefined>)[r.status];

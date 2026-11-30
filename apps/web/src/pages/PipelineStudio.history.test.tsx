@@ -9,6 +9,7 @@ import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PipelineSpecRead } from '@/api/types';
 import { PipelineStudio } from './PipelineStudio';
+import { saveVersion, pickVersion } from './versionsMenu.testHelpers';
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -142,7 +143,7 @@ describe('pipeline editor history', () => {
     await chooseOn(user, 'age', /^Standardise/);
     await user.click(screen.getByTestId('stage-models'));
     await user.click(screen.getByTestId('stage-train'));
-    await user.click(screen.getByRole('button', { name: 'Save version' }));
+    await saveVersion(user);
     await waitFor(() => expect(where()).toBe(`${id}-saved?step=train`));
     await user.click(screen.getByRole('button', { name: 'browser back' }));
     await waitFor(() => expect(where()).toBe(`${id}-saved?step=models`));
@@ -157,7 +158,7 @@ describe('pipeline editor history', () => {
     const { user } = open(id);
     await chooseOn(user, 'age', /^Standardise/);
     await user.click(screen.getByTestId('stage-models'));
-    await user.click(screen.getByRole('button', { name: 'Save version' }));
+    await saveVersion(user);
     await waitFor(() => expect(where()).toBe(`${id}-saved?step=models`));
     await user.click(screen.getByRole('button', { name: /^Step 1/ }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'What this step does' }), 'Logarithm');
@@ -174,9 +175,9 @@ describe('pipeline editor history', () => {
     const id = `a${next}`;
     const { user } = open(id);
     await chooseOn(user, 'age', /^Standardise/);
-    await user.click(screen.getByRole('button', { name: 'Save version' }));
+    await saveVersion(user);
     await waitFor(() => expect(where()).toBe(`${id}-saved`));
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Version' }), id);
+    await pickVersion(user, /^v1/);
     await waitFor(() => expect(where()).toBe(id));
     expect(await screen.findByText(/No steps yet/)).toBeInTheDocument();
   });
@@ -185,10 +186,10 @@ describe('pipeline editor history', () => {
     const id = `a${next}`;
     const { user } = open(id);
     await chooseOn(user, 'age', /^Standardise/);
-    await user.click(screen.getByRole('button', { name: 'Save version' }));
+    await saveVersion(user);
     await waitFor(() => expect(where()).toBe(`${id}-saved`));
     await chooseOn(user, 'fare', /^Logarithm/);
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Version' }), id);
+    await pickVersion(user, /^v1/);
     expect(await screen.findByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument();
     expect(where()).toBe(`${id}-saved`);
   });
@@ -200,7 +201,7 @@ describe('pipeline editor history', () => {
     qc.setQueryData(['pipeline-specs', `a${next}`], SPECS[`a${next}`]);
     await user.click(await screen.findByRole('button', { name: /^Step 1: Logarithm/ }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'What this step does' }), 'Scale from 0 to 1');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Version' }), `a${next}`);
+    await pickVersion(user, /^v1/);
     await user.click(await screen.findByRole('button', { name: 'Leave without saving' }));
     await waitFor(() => expect(where()).toBe(`a${next}`));
     expect(await screen.findByText(/No steps yet/)).toBeInTheDocument();
@@ -213,7 +214,7 @@ describe('pipeline editor history', () => {
     await chooseOn(user, 'age', /^Standardise/);
     await user.click(screen.getByRole('checkbox', { name: 'Select fare' }));
     await user.type(screen.getByRole('searchbox', { name: 'Find a column' }), 'a');
-    await user.click(screen.getByRole('button', { name: 'Save version' }));
+    await saveVersion(user);
     await waitFor(() => expect(screen.getByText('All changes saved')).toBeInTheDocument());
     expect(screen.getByRole('searchbox', { name: 'Find a column' })).toHaveValue('a');
     expect(screen.getByRole('checkbox', { name: 'Select fare' })).toBeChecked();
@@ -251,7 +252,7 @@ describe('leaving with unsaved work', () => {
     expect(closing()).toBe(false);
     await chooseOn(user, 'age', /^Standardise/);
     expect(closing()).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Save version' }));
+    await saveVersion(user);
     await waitFor(() => expect(closing()).toBe(false));
   });
 

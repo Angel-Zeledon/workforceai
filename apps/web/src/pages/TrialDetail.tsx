@@ -223,8 +223,16 @@ export function TrialDetail() {
     runId: string;
     trialId: string;
   }>();
+  return <TrialView runId={runId} trialId={trialId} />;
+}
+
+/**
+ * The route of that page: a model of a pipeline's run opens inside that pipeline (its Results
+ * step), so old links land there; a run without a pipeline keeps this page.
+ */
+export function TrialRoute() {
+  const { runId = '', trialId = '' } = useParams<{ runId: string; trialId: string }>();
   const [params] = useSearchParams();
-  // A model of a pipeline's run opens inside that pipeline (its Results step); old links land there.
   const run = useQuery({
     queryKey: ['runs', runId],
     queryFn: () => runsApi.get(runId),
@@ -232,14 +240,18 @@ export function TrialDetail() {
   });
   const home = run.data ? openInPipelineHref(run.data) : null;
   if (run.isLoading) {
-    return <p role="status" className="py-6 text-sm text-ink-500 dark:text-ink-400">…</p>;
+    return (
+      <p role="status" className="py-6 text-sm text-ink-500 dark:text-ink-400">
+        …
+      </p>
+    );
   }
   if (home) {
     const rest = new URLSearchParams(params);
     rest.set('model', trialId);
     return <Navigate replace to={`${home}&${rest.toString()}`} />;
   }
-  return <TrialView runId={runId} trialId={trialId} />;
+  return <TrialDetail />;
 }
 
 /** One trained model; also shown inside its pipeline (Results step). */

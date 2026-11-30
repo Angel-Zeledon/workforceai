@@ -6,6 +6,7 @@ import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PipelineStudio } from './PipelineStudio';
 import type { PipelineSpecRead } from '@/api/types';
+import { saveVersion, expectSaveVersionDisabled, unsavedState } from './versionsMenu.testHelpers';
 
 // Several clicks per test; give them room on a busy machine.
 vi.setConfig({ testTimeout: 30_000 });
@@ -438,7 +439,7 @@ describe('<PipelineStudio>', () => {
       await user.click(screen.getByRole('button', { name: /^Step 1: Standardise/ }));
       expect(screen.getByTestId('where')).toHaveTextContent('?step=columns&op=s1');
       await changeToMinMax(user);
-      expect(screen.queryByText('Unsaved changes')).toBeInTheDocument();
+      expect(unsavedState()).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Save step' }));
       expect(screen.getByTestId('where')).toHaveTextContent('?step=columns');
       expect(screen.getByRole('button', { name: /Scale from 0 to 1, step 1/ })).toBeInTheDocument();
@@ -484,12 +485,12 @@ describe('<PipelineStudio>', () => {
       render(wrap());
       await user.click(await screen.findByRole('button', { name: 'Options for step 1' }));
       await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
-      expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
+      await waitFor(() => expect(unsavedState()).toBeInTheDocument());
       await user.click(screen.getByRole('button', { name: 'Undo' }));
       expect(screen.getByText('All changes saved')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Options for step 1' }));
       await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
-      await user.click(screen.getByRole('button', { name: 'Save version' }));
+      await saveVersion(user);
       await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
       expect(updateSpecMock.mock.calls[0][1].steps).toEqual([]);
     });
@@ -507,7 +508,7 @@ describe('<PipelineStudio>', () => {
     render(wrap());
 
     await standardiseAge(user);
-    expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
+    await waitFor(() => expect(unsavedState()).toBeInTheDocument());
 
     const saveBtn = screen.getByRole('button', { name: 'Save version' });
     expect(saveBtn).not.toBeDisabled();
@@ -533,7 +534,7 @@ describe('<PipelineStudio>', () => {
     render(wrap());
     await standardiseAge(user);
     await go(user, 'models');
-    await user.click(screen.getByRole('button', { name: 'Save version' }));
+    await saveVersion(user);
     await waitFor(() =>
       expect(navigateMock).toHaveBeenCalledWith(
         '/workspaces/ws-1/projects/proj-1/pipeline-studio/spec-2?step=models',
@@ -703,7 +704,7 @@ describe('<PipelineStudio>', () => {
     render(wrap());
 
     await standardiseAge(user);
-    await user.click(screen.getByRole('button', { name: 'Save version' }));
+    await saveVersion(user);
 
     expect(await screen.findByText('save exploded')).toBeInTheDocument();
     // Navigation must not have happened on failure.
@@ -854,12 +855,12 @@ describe('<PipelineStudio>', () => {
     await unfold(user);
     expect(await screen.findByText(RECOMMENDATION_REASON)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /accept standard scaler/i }));
-    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    expect(unsavedState()).toBeInTheDocument();
     expect(screen.getByTestId('undo-toast')).toHaveTextContent('Applied to 1 column.');
     expect(await screen.findByText('Added')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /accept standard scaler/i })).not.toBeInTheDocument();
     expect(updateSpecMock).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Save version' }));
+    await saveVersion(user);
     await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
     expect(updateSpecMock.mock.calls[0][1].steps).toEqual([RECOMMENDED_STEP]);
   });
@@ -972,7 +973,7 @@ describe('<PipelineStudio>', () => {
     expect(await screen.findByText('age is numeric with a wide range.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Accept' }));
 
-    expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
+    await waitFor(() => expect(unsavedState()).toBeInTheDocument());
     expect(screen.getByTestId('stage-columns')).toHaveTextContent('1 transformation');
     expect(screen.getByTestId('stage-models')).toHaveTextContent('1 chosen');
     await waitFor(() => expect(recordDecisionMock).toHaveBeenCalledWith('c-1', 'accepted'));
@@ -1089,7 +1090,7 @@ describe('<PipelineStudio> for a viewer', () => {
     render(wrap());
     expect(await screen.findByTestId('read-only-note')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Choose a transformation for age' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Save version' })).toBeDisabled();
+    await expectSaveVersionDisabled(user);
     await go(user, 'train');
     expect(screen.getByRole('button', { name: /^Train/ })).toBeDisabled();
     expect(screen.getByText('Only project editors can train.')).toBeInTheDocument();
