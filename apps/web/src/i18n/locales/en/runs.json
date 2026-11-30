@@ -1243,7 +1243,10 @@
     "cannotMake": "This chart could not be made: {{reason}}",
     "retryAria": "Try again: chart of {{model}}",
     "rowToggle": "Charts of {{model}}",
-    "quickAria": "Chart of {{model}}"
+    "quickAria": "Chart of {{model}}",
+    "keyTitle": "This model's charts",
+    "seeAll_one": "See the chart",
+    "seeAll_other": "See all {{count}} charts"
   },
   "plotText": {
     "anomalyScore": "Anomaly score",

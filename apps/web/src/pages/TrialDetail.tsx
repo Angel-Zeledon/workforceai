@@ -80,6 +80,7 @@ import { RecipeApplied } from '@/components/RecipeApplied';
 import { PLOT_COLORS, usePlotlyTheme } from '@/hooks/usePlotlyTheme';
 import { ImpactPanel } from '@/components/impact/ImpactPanel';
 import { ChartTextAlternative } from '@/components/ChartTextAlternative';
+import { ModelKeyCharts } from '@/components/charts/ModelKeyCharts';
 import {
   EMPTY_VALUE,
   formatBytes,
@@ -638,6 +639,18 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
       <section>
         <div {...tab.panelProps} className="pt-1">
 
+        {tab.value === 'overview' && (
+          <div className="mb-8">
+            <ModelKeyCharts
+              runId={runId}
+              trialId={trialId}
+              task={td.task ?? task ?? null}
+              availablePlots={td.available_plots ?? []}
+              model={friendlyName || td.model_id}
+              onSeeAll={() => tab.setValue('plots')}
+            />
+          </div>
+        )}
         {tab.value === 'overview' && (
           <OverviewTab
             runId={runId}

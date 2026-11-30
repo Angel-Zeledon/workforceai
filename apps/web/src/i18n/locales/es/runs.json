@@ -1243,7 +1243,10 @@
     "cannotMake": "No se pudo hacer este gráfico: {{reason}}",
     "retryAria": "Reintentar: gráfico de {{model}}",
     "rowToggle": "Gráficos de {{model}}",
-    "quickAria": "Gráfico de {{model}}"
+    "quickAria": "Gráfico de {{model}}",
+    "keyTitle": "Gráficos de este modelo",
+    "seeAll_one": "Ver el gráfico",
+    "seeAll_other": "Ver los {{count}} gráficos"
   },
   "plotText": {
     "anomalyScore": "Puntaje de anomalía",
