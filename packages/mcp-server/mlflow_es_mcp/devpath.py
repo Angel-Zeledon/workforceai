@@ -100,7 +100,9 @@ def register(h: Helpers) -> None:
     def stamp() -> str:
         return time.strftime("%Y%m%d-%H%M%S")
 
-    def summary_of(c: Client, run: Any, task: str, board: list[Any] | None = None) -> dict[str, Any]:
+    def summary_of(
+        c: Client, run: Any, task: str, board: list[Any] | None = None
+    ) -> dict[str, Any]:
         """Leaderboard, main metric in words and the baseline gap of a finished run."""
         board = board if board is not None else c.runs.leaderboard(run.id, include_baseline=True)
         real = [t for t in board if not t.is_baseline]
@@ -142,7 +144,10 @@ def register(h: Helpers) -> None:
                         "source": "image_source_id",
                         "images": src.get("n_images"),
                         "classes": classes,
-                        "steps": ["prepare the photos (pretrained image model)", "rank classifiers"],
+                        "steps": [
+                            "prepare the photos (pretrained image model)",
+                            "rank classifiers",
+                        ],
                         "wait_up_to_seconds": time_budget_seconds,
                     },
                     "next": "call again with preview=false to start",
@@ -240,7 +245,10 @@ def register(h: Helpers) -> None:
         ] = None,
         dataset_id: Annotated[
             str | None,
-            Field(description="An existing dataset (list_datasets) instead of csv_text/url.", pattern=_ID),
+            Field(
+                description="An existing dataset (list_datasets) instead of csv_text/url.",
+                pattern=_ID,
+            ),
         ] = None,
         image_source_id: Annotated[
             str | None,
@@ -475,7 +483,11 @@ def register(h: Helpers) -> None:
             if guess is not None:
                 lines.append(
                     f"A model that only guesses scores {round(guess, 4)}, so this "
-                    + ("beats guessing." if summ.get("beats_baseline") else "does NOT beat guessing.")
+                    + (
+                        "beats guessing."
+                        if summ.get("beats_baseline")
+                        else "does NOT beat guessing."
+                    )
                 )
             return {
                 **out,
@@ -507,7 +519,9 @@ def register(h: Helpers) -> None:
         ],
         trial_id: Annotated[
             str | None,
-            Field(description="Model to deploy (from the leaderboard); default the best.", pattern=_ID),
+            Field(
+                description="Model to deploy (from the leaderboard); default the best.", pattern=_ID
+            ),
         ] = None,
         auth_mode: Annotated[
             Literal["workspace", "api-key"],
@@ -557,7 +571,9 @@ def register(h: Helpers) -> None:
                 }
             model = c.models.register(run_id, trial.id, reg_name)
             slug_hint = suggestion(c, f"/pipelines/{model.pipeline_id}/deploy-suggestion")
-            slug = endpoint_slug or slug_hint.get("endpoint_slug") or f"model-{model.pipeline_id[:8]}"
+            slug = (
+                endpoint_slug or slug_hint.get("endpoint_slug") or f"model-{model.pipeline_id[:8]}"
+            )
             dep = c.deployments.create(model.pipeline_id, slug, auth_mode=auth_mode)
             slug = dep.endpoint_slug or slug
             try:

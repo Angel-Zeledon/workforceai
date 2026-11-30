@@ -381,13 +381,30 @@ def get_image_source(
     return out
 
 
+STALE_AFTER_SECONDS = 180
+
+
+def _stalled(f: dict[str, Any]) -> bool:
+    """No heartbeat for a few minutes: the process that ran the job is gone."""
+    raw = f.get("updated_at")
+    if not raw or f.get("status") != "running":  # a queued job may just be waiting its turn
+        return False
+    try:
+        beat = datetime.fromisoformat(str(raw))
+    except ValueError:
+        return False
+    return (datetime.now(UTC) - beat).total_seconds() > STALE_AFTER_SECONDS
+
+
 def _sync_job_state(db: Session, ds: DataSource) -> None:
-    """A queued/running state whose job is gone or dead is reported as failed."""
+    """A queued/running state whose job is gone, dead or silent is reported as failed."""
     f = _features(ds.config or {})
     if not f or f.get("status") not in ("queued", "running"):
         return
     job = db.get(Job, f.get("job_id")) if f.get("job_id") else None
-    if job is not None and job.status in ("failed", "cancelled"):
+    if (job is not None and job.status in ("failed", "cancelled")) or (
+        job is not None and job.status in ("queued", "running") and _stalled(f)
+    ):
         cfg = dict(ds.config)
         cfg["features"] = {
             **f,
@@ -545,7 +562,7 @@ def start_features(
     cur = _features(cfg) or {}
     if cur.get("status") in ("queued", "running"):
         job = db.get(Job, cur.get("job_id")) if cur.get("job_id") else None
-        if job is not None and job.status in ("queued", "running"):
+        if job is not None and job.status in ("queued", "running") and not _stalled(cur):
             raise ApiError(
                 status.HTTP_409_CONFLICT,
                 "image_features_already_running",
@@ -561,6 +578,7 @@ def start_features(
         "done": 0,
         "total": cfg.get("n_images", 0),
         "error": None,
+        "updated_at": datetime.now(UTC).isoformat(),
     }
     ds.config = cfg
     db.commit()

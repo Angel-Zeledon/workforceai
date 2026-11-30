@@ -192,7 +192,11 @@ def run_embedding_job(session: Any, source_id: str, job_id: str) -> None:
 
     def set_state(**state: Any) -> None:
         cur = dict(session.get(DataSource, source_id).config or {})  # type: ignore[union-attr]
-        cur["features"] = {**(cur.get("features") or {}), **state}
+        cur["features"] = {
+            **(cur.get("features") or {}),
+            **state,
+            "updated_at": datetime.now(UTC).isoformat(),
+        }
         session.get(DataSource, source_id).config = cur  # type: ignore[union-attr]
         session.commit()
 
