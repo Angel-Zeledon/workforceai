@@ -693,6 +693,9 @@ class Settings(BaseSettings):
     rate_limit_model_report: int = Field(20, ge=0)
     rate_limit_model_report_window_seconds: int = Field(600, ge=1)
     model_report_timeout_seconds: float = Field(25.0, gt=0)
+    # Fairness analysis (scores the holdout once per request): per user.
+    rate_limit_fairness: int = Field(20, ge=0)
+    rate_limit_fairness_window_seconds: int = Field(600, ge=1)
     rate_limit_academy_write_window_seconds: int = Field(3600, ge=1)
 
     # --- Plans, quotas and billing (Studio v2, Task 28) ---

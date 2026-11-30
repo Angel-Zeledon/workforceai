@@ -35,7 +35,7 @@ READ_ONLY = {
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {"start_training_run", "register_model", "deploy_model"}
 #: The one-call developer path (act directly; preview=true describes without changing).
-DEV_PATH = {"quick_train", "deploy_best"}
+DEV_PATH = {"quick_train", "deploy_best", "check_fairness"}
 
 
 def call(server, name: str, args: dict[str, Any] | None = None):
@@ -535,3 +535,43 @@ def test_predict_returns_the_model_that_answered():
     )
     out = payload(call(build_server(CFG), "predict", {"endpoint_slug": "m-v1", "rows": [{"a": 1}]}))
     assert out["model"]["recipe"]["mode"] == "auto" and out["model"]["trial_id"] == "t1"
+
+
+@respx.mock
+def test_check_fairness_posts_columns_and_summarises():
+    route = respx.post(f"{API}/runs/r1/trials/t1/fairness").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "task": "classification",
+                "positive_class": "yes",
+                "rows_scored": 300,
+                "attributes": [
+                    {
+                        "column": "sex",
+                        "overall": "review",
+                        "groups": [{"value": "F", "n": 120, "selection_rate": 0.3, "small": False}],
+                        "disparities": {
+                            "demographic_parity_difference": {"value": 0.15, "verdict": "review"}
+                        },
+                        "warnings": [{"kind": "proxies", "params": {}}],
+                        "proxies": [{"column": "job"}],
+                        "mitigations": [{"kind": "remove_proxies"}],
+                    }
+                ],
+            },
+        )
+    )
+    out = payload(
+        call(
+            build_server(CFG),
+            "check_fairness",
+            {"run_id": "r1", "trial_id": "t1", "columns": ["sex"], "positive_class": "yes"},
+        )
+    )
+    sent = json.loads(route.calls.last.request.content)
+    assert sent == {"columns": [{"column": "sex"}], "positive_class": "yes"}
+    a = out["attributes"][0]
+    assert a["overall"] == "review" and a["proxy_columns"] == ["job"]
+    assert a["measures"]["demographic_parity_difference"]["verdict"] == "review"
+    assert "AI Act" in out["note"]

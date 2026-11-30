@@ -94,6 +94,7 @@ TOOL_SCOPES = {
     "quick_train": "write",
     "deploy_best": "write",
     "explain_run": "read",
+    "check_fairness": "write",
 }
 
 # Parameter types with JSON-schema descriptions, shared across tools. Ids end up
@@ -1023,6 +1024,75 @@ def build_server(
                     for r in reports
                 ],
             }
+
+    @tool(
+        title="Check a model for bias between groups",
+        annotations=ToolAnnotations(
+            read_only_hint=False,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=False,
+        ),
+    )
+    def check_fairness(
+        ctx: Context,
+        run_id: RunId,
+        trial_id: Annotated[
+            str, Field(description="Model (trial) id, from get_leaderboard.", pattern=_ID)
+        ],
+        columns: Annotated[
+            list[Annotated[str, Field(min_length=1, max_length=200)]],
+            Field(
+                description="Protected attributes to compare, e.g. ['sex', 'age'] "
+                "(dataset columns; they need not be model inputs).",
+                min_length=1,
+                max_length=5,
+            ),
+        ],
+        positive_class: Annotated[
+            str | None,
+            Field(description="Classification: the favourable outcome (default: the rarest)."),
+        ] = None,
+    ) -> dict[str, Any]:
+        """Per-group results and disparity checks on the holdout (selection rate,
+        accuracy, equal opportunity, four-fifths rule), with an ok / review / risk
+        verdict per measure, small-group and proxy warnings and mitigation hints.
+        The analysis is stored on the model for its report. Small groups give no
+        conclusions; a per-group threshold is only simulated, never applied."""
+        body: dict[str, Any] = {"columns": [{"column": c} for c in columns]}
+        if positive_class:
+            body["positive_class"] = positive_class
+        with sdk(ctx) as c:
+            res = c.request("POST", f"/runs/{run_id}/trials/{trial_id}/fairness", json=body)
+        out: dict[str, Any] = {
+            "run_id": run_id,
+            "trial_id": trial_id,
+            "task": res.get("task"),
+            "positive_class": res.get("positive_class"),
+            "rows_scored": res.get("rows_scored"),
+            "attributes": [],
+            "note": "Fairness measures are not legal advice; for decisions about people "
+            "(credit, hiring, insurance) the EU AI Act treats the use as high risk.",
+        }
+        for a in res.get("attributes", []):
+            out["attributes"].append(
+                {
+                    "column": a.get("column"),
+                    "overall": a.get("overall"),
+                    "groups": [
+                        {k: g.get(k) for k in ("value", "n", "selection_rate", "accuracy", "tpr", "fpr", "mean_error", "mae", "small")}
+                        for g in a.get("groups", [])
+                    ],
+                    "measures": {
+                        k: {"value": d.get("value"), "verdict": d.get("verdict")}
+                        for k, d in (a.get("disparities") or {}).items()
+                    },
+                    "warnings": [w.get("kind") for w in a.get("warnings", [])],
+                    "proxy_columns": [p.get("column") for p in a.get("proxies", [])],
+                    "suggestions": [m.get("kind") for m in a.get("mitigations", [])],
+                }
+            )
+        return out
 
     devpath.register(
         devpath.Helpers(

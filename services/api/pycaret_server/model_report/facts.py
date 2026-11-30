@@ -250,6 +250,7 @@ def gather(
         ],
         "trial_params": trial.params if isinstance(trial.params, dict) else None,
         "explain": explain,
+        "fairness": dict(trial.fairness) if getattr(trial, "fairness", None) else None,
         "n_rows": int(snap.get("data_inline_rows") or 0) or None,
         "notes": [],
     }
