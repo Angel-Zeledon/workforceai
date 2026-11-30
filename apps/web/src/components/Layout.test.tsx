@@ -296,11 +296,11 @@ describe('<Layout> user menu', () => {
 describe('<Layout> mobile tab bar', () => {
   it('project level: fixed four tabs + More with the rest, Settings and account links', () => {
     setup('/workspaces/w1/projects/p1/runs');
-    expect(tabBar().getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Data', 'Runs', 'Deployments']);
+    expect(tabBar().getAllByRole('link').map((a) => a.textContent)).toEqual(['Data', 'Pipelines', 'Runs', 'Deployments']);
     expect(tabBar().getByRole('link', { name: 'Runs' })).toHaveAttribute('aria-current', 'page');
     fireEvent.click(tabBar().getByRole('button', { name: 'More' }));
     const sheet = within(screen.getByRole('dialog', { name: 'More' }));
-    for (const name of ['Projects', 'Pipelines', 'Saved models', 'Settings', 'Account', 'API keys', 'Help']) {
+    for (const name of ['Projects', 'Overview', 'Saved models', 'Settings', 'Account', 'API keys', 'Help']) {
       expect(sheet.getByRole('link', { name })).toBeInTheDocument();
     }
     expect(sheet.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
@@ -311,7 +311,7 @@ describe('<Layout> mobile tab bar', () => {
 
   it('workspace level: the same tabs (all links); More holds Settings', () => {
     setup('/workspaces/w1/settings/members');
-    expect(tabBar().getByRole('link', { name: 'Overview' })).toBeInTheDocument();
+    expect(tabBar().getByRole('link', { name: 'Pipelines' })).toBeInTheDocument();
     expect(tabBar().getByRole('link', { name: 'Data' })).toBeInTheDocument();
     expect(tabBar().getByRole('link', { name: 'Runs' })).toBeInTheDocument();
     expect(tabBar().getByRole('link', { name: 'Deployments' })).toBeInTheDocument();
