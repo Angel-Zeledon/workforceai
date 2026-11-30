@@ -531,7 +531,7 @@ def _member(ws: str, role: str | None, email: str) -> dict:
 
 
 @pytest.mark.parametrize(
-    ("role", "expected"), [("viewer", 403), ("service_account", 403), (None, 404)]
+    ("role", "expected"), [("viewer", 403), ("service_account", 403), (None, 403)]
 )
 def test_read_only_and_outsiders_are_refused(client: TestClient, role, expected) -> None:
     headers, ws, ds = _setup(client)
