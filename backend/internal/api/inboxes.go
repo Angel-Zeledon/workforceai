@@ -22,7 +22,8 @@ import (
 //	GET    /data-inboxes                    org:manage   every inbox of the organization (never the token)
 //	POST   /data-inboxes                    org:manage   {name, folder, customer_id, allowed, max_bytes, rate_per_min} -> token ONCE
 //	GET    /data-inboxes/{id}               org:manage
-//	PUT    /data-inboxes/{id}               org:manage   {name, allowed, max_bytes, rate_per_min} (folder and customer are fixed)
+//	PUT    /data-inboxes/{id}               org:manage   {name, allowed, max_bytes, rate_per_min, trigger?} (folder and customer are fixed)
+//	                                                     trigger: {enabled, instruction, office_id, agent_id, max_per_hour}: an arrival starts a tainted request
 //	POST   /data-inboxes/{id}/rotate        org:manage   new token ONCE; the old one stops working at once
 //	DELETE /data-inboxes/{id}               org:manage   revoke for good (the files it wrote stay in the drive)
 //	GET    /data-inboxes/{id}/pushes        org:manage   ?limit= (default 20, max 100): recent pushes, metadata only
@@ -175,6 +176,10 @@ func (s *server) inboxCreate(w http.ResponseWriter, r *http.Request) {
 		s.inboxFail(w, err, false)
 		return
 	}
+	if err := s.inboxTriggerOffice(r, &in); err != nil {
+		s.fail(w, err)
+		return
+	}
 	c, err := s.Inboxes.Create(r.Context(), s.actor(r), in)
 	if err != nil {
 		s.inboxFail(w, err, false)
@@ -190,12 +195,30 @@ func (s *server) inboxUpdate(w http.ResponseWriter, r *http.Request) {
 		s.inboxFail(w, err, false)
 		return
 	}
+	if err := s.inboxTriggerOffice(r, &in); err != nil {
+		s.fail(w, err)
+		return
+	}
 	v, err := s.Inboxes.Update(r.Context(), s.actor(r), chi.URLParam(r, "id"), in)
 	if err != nil {
 		s.inboxFail(w, err, false)
 		return
 	}
 	writeJSON(w, 200, s.inboxOut(v))
+}
+
+// inboxTriggerOffice checks that the person saving a trigger may enter the office it asks the work from (404
+// otherwise, like POST /requests): an inbox can never reach an office its configurer cannot.
+func (s *server) inboxTriggerOffice(r *http.Request, in *inboxes.Input) error {
+	if in.Trigger == nil {
+		return nil
+	}
+	office, err := s.enterOffice(r, strings.TrimSpace(in.Trigger.OfficeID))
+	if err != nil {
+		return err
+	}
+	in.Trigger.OfficeID = office
+	return nil
 }
 
 func (s *server) inboxRotate(w http.ResponseWriter, r *http.Request) {

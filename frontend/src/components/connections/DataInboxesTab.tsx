@@ -11,10 +11,12 @@ import { API_URL } from "@/lib/config";
 import { customersApi, type Customer } from "@/lib/customersApi";
 import { dataInboxesApi, InboxApiError } from "@/lib/dataInboxesApi";
 import {
-  DEFAULT_MAX_MB, INBOX_KINDS, curlExamples, driveHref, fmtBytes, pushUrlOf, validateInbox,
+  DEFAULT_MAX_MB, DEFAULT_TRIGGER_PER_HOUR, INBOX_KINDS, MAX_INSTRUCTION, MAX_TRIGGER_PER_HOUR, curlExamples, driveHref, fmtBytes, pushUrlOf, validateInbox,
   type CreatedDataInbox, type DataInbox, type InboxKind, type InboxPush,
 } from "@/lib/dataInboxLogic";
 import { fmtDateTime, tr, useT } from "@/lib/i18n";
+import { officesApi } from "@/lib/officesApi";
+import type { DirectoryEntry, OfficeView } from "@/lib/officesLogic";
 import { hasKey } from "@/lib/i18n-core";
 import { errorText } from "@/lib/errors";
 import { Btn, Empty, Loading } from "../ui";
@@ -98,15 +100,23 @@ function TokenOnce({ created, onClose }: { created: CreatedDataInbox; onClose: (
   );
 }
 
-interface FormState { name: string; folder: string; customer: string; allowed: InboxKind[]; maxMb: number; rate: number }
+interface FormState {
+  name: string; folder: string; customer: string; allowed: InboxKind[]; maxMb: number; rate: number;
+  trigOn: boolean; instruction: string; office: string; agent: string; perHour: number;
+}
 
 function InboxForm({ edit, onClose, onSaved, onCreated }: {
   edit?: DataInbox; onClose: () => void; onSaved: (ib: DataInbox) => void; onCreated: (c: CreatedDataInbox) => void;
 }) {
   const { t } = useT();
   const [f, setF] = useState<FormState>(() => edit
-    ? { name: edit.name, folder: edit.folder, customer: edit.customer_id, allowed: edit.allowed, maxMb: Math.round((edit.max_bytes / (1 << 20)) * 100) / 100, rate: edit.rate_per_min }
-    : { name: "", folder: "", customer: "", allowed: ["json", "csv"], maxMb: DEFAULT_MAX_MB, rate: 30 });
+    ? { name: edit.name, folder: edit.folder, customer: edit.customer_id, allowed: edit.allowed, maxMb: Math.round((edit.max_bytes / (1 << 20)) * 100) / 100, rate: edit.rate_per_min,
+      trigOn: !!edit.trigger?.enabled, instruction: edit.trigger?.instruction ?? "", office: edit.trigger?.office_id ?? "", agent: edit.trigger?.agent_id ?? "",
+      perHour: edit.trigger?.max_per_hour || DEFAULT_TRIGGER_PER_HOUR }
+    : { name: "", folder: "", customer: "", allowed: ["json", "csv"], maxMb: DEFAULT_MAX_MB, rate: 30,
+      trigOn: false, instruction: "", office: "", agent: "", perHour: DEFAULT_TRIGGER_PER_HOUR });
+  const [offices, setOffices] = useState<OfficeView[]>([]);
+  const [team, setTeam] = useState<DirectoryEntry[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -114,12 +124,22 @@ function InboxForm({ edit, onClose, onSaved, onCreated }: {
     if (edit) return;
     customersApi.list().then((cs) => setCustomers(Array.isArray(cs) ? cs.filter((c) => !c.archived) : [])).catch(() => setCustomers([]));
   }, [edit]);
-  const errs = validateInbox({ name: f.name, folder: f.folder, allowed: f.allowed, maxMb: f.maxMb });
+  useEffect(() => {
+    Promise.all([officesApi.list(), officesApi.directory()])
+      .then(([o, d]) => { setOffices((o.offices ?? []).filter((x) => x.can_enter)); setTeam(d.agents ?? []); })
+      .catch(() => { setOffices([]); setTeam([]); });
+  }, []);
+  const generalId = offices.find((o) => o.general)?.id ?? "";
+  const officeValue = f.office || generalId;
+  const agentsHere = team.filter((a) => a.office_id === officeValue || (!a.office_id && officeValue === generalId));
+  const errs = validateInbox({ name: f.name, folder: f.folder, allowed: f.allowed, maxMb: f.maxMb,
+    trigger: { enabled: f.trigOn, instruction: f.instruction, maxPerHour: f.perHour } });
   const toggle = (k: InboxKind) => setF((s) => ({ ...s, allowed: s.allowed.includes(k) ? s.allowed.filter((x) => x !== k) : INBOX_KINDS.filter((x) => x === k || s.allowed.includes(x)) }));
   const submit = async () => {
     if (errs.length) { setErr(t(`dataInbox.err.${errs[0]}`)); return; }
     setBusy(true); setErr(null);
-    const body = { name: f.name.trim(), allowed: f.allowed, max_bytes: Math.round(f.maxMb * (1 << 20)), rate_per_min: f.rate };
+    const body = { name: f.name.trim(), allowed: f.allowed, max_bytes: Math.round(f.maxMb * (1 << 20)), rate_per_min: f.rate,
+      trigger: { enabled: f.trigOn, instruction: f.instruction.trim(), office_id: f.trigOn ? officeValue : "", agent_id: f.trigOn ? f.agent : "", max_per_hour: f.perHour } };
     try {
       if (edit) onSaved(await dataInboxesApi.update(edit.id, body));
       else onCreated(await dataInboxesApi.create({ ...body, folder: f.folder.trim(), customer_id: f.customer }));
@@ -164,6 +184,40 @@ function InboxForm({ edit, onClose, onSaved, onCreated }: {
             <input data-testid="inbox-rate" type="number" min={1} max={600} className={inputCls} value={f.rate} onChange={(e) => setF({ ...f, rate: Math.max(1, Math.min(600, Number(e.target.value) || 1)) })} />
           </Field>
         </div>
+        <fieldset data-testid="inbox-trigger" className="rounded-lg border border-line p-3">
+          <label className="flex items-start gap-2 text-sm font-medium">
+            <input type="checkbox" role="switch" data-testid="inbox-trigger-on" className="mt-1" checked={f.trigOn} onChange={(e) => setF({ ...f, trigOn: e.target.checked })} />
+            <span>{t("dataInbox.trigger.on")}<span className="block text-[11px] font-normal text-mute">{t("dataInbox.trigger.onHint")}</span></span>
+          </label>
+          {f.trigOn && (
+            <div className="mt-3 space-y-3">
+              <Field label={t("dataInbox.trigger.instruction")} hint={t("dataInbox.trigger.instructionHint")}>
+                <textarea data-testid="inbox-trigger-instruction" className={inputCls} rows={3} maxLength={MAX_INSTRUCTION} value={f.instruction}
+                  placeholder={t("dataInbox.trigger.instructionPlaceholder")} onChange={(e) => setF({ ...f, instruction: e.target.value })} />
+              </Field>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {offices.length > 0 && (
+                  <Field label={t("dataInbox.trigger.office")}>
+                    <select data-testid="inbox-trigger-office" className={inputCls} value={officeValue} onChange={(e) => setF({ ...f, office: e.target.value, agent: "" })}>
+                      {offices.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                    </select>
+                  </Field>
+                )}
+                <Field label={t("dataInbox.trigger.agent")} hint={t("dataInbox.trigger.agentHint")}>
+                  <select data-testid="inbox-trigger-agent" className={inputCls} value={f.agent} onChange={(e) => setF({ ...f, agent: e.target.value })}>
+                    <option value="">{t("dataInbox.trigger.anyAgent")}</option>
+                    {agentsHere.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                  </select>
+                </Field>
+              </div>
+              <Field label={t("dataInbox.trigger.perHour")} hint={t("dataInbox.trigger.perHourHint", { max: MAX_TRIGGER_PER_HOUR })}>
+                <input data-testid="inbox-trigger-rate" type="number" min={1} max={MAX_TRIGGER_PER_HOUR} className={inputCls} value={f.perHour}
+                  onChange={(e) => setF({ ...f, perHour: Math.max(1, Math.min(MAX_TRIGGER_PER_HOUR, Math.round(Number(e.target.value)) || 1)) })} />
+              </Field>
+              <p className="text-[11px] text-mute">{t("dataInbox.trigger.safety")}</p>
+            </div>
+          )}
+        </fieldset>
         <ErrorLine msg={err} />
       </div>
       <div className="mt-4 flex justify-end gap-2">
@@ -292,6 +346,7 @@ function InboxCard({ ib, onOpen }: { ib: DataInbox; onOpen: () => void }) {
         <span>{t("dataInbox.card.max", { size: fmtBytes(ib.max_bytes) })}</span>
         <span>{t("dataInbox.card.pushes", { count: ib.push_count })}</span>
         <span>…{ib.token_hint}</span>
+        {ib.trigger?.enabled && <span data-testid="inbox-trigger-badge" className="font-semibold text-accent">{t("dataInbox.trigger.badge")}</span>}
         <span>{ib.last_push_at ? `${t("dataInbox.card.lastPush")} ${fmtDateTime(ib.last_push_at)}` : t("dataInbox.card.never")}</span>
       </div>
     </button>

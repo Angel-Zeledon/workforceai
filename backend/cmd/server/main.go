@@ -395,6 +395,10 @@ func run(log *slog.Logger) error {
 	deps.Portal, deps.PortalLimiter, deps.TrustedProxies = wirePortal(cfg, pg, rec, ws.projects, ws.artifacts, authStore), limiter, cfg.TrustedProxies
 	// Data inboxes: a URL + secret token any software can push JSON, CSV or files to; each push is a tainted drive file.
 	deps.Inboxes, deps.InboxLimiter, deps.InboxBaseURL = wireInboxes(cfg, pg, rec, cw.ctl, custSvc, ws.drive), limiter, inboxBaseURL(cfg.UIBaseURL)
+	if deps.Inboxes != nil { // inbox triggers: an arrival may start a (tainted) request through the orchestrator
+		ir := inboxRequests{orch: orch, agents: store}
+		deps.Inboxes.SetRequests(ir, ir)
+	}
 	deps.Presence, deps.PeopleChat = wirePeople(ctx, pg, pub, queries, orch) // human presence + people chat
 	if meetingsSvc != nil && deps.PeopleChat != nil {
 		meetingsSvc.People = meetingPeople{dir: deps.PeopleChat.Store} // attendee picker: the same directory as the people chat

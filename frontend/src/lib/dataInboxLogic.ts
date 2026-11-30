@@ -7,6 +7,22 @@
 export type InboxKind = "json" | "csv" | "files";
 export const INBOX_KINDS: InboxKind[] = ["json", "csv", "files"];
 
+/** What the team does with each arrival (off by default). The work runs as a request that needs a person's approval for anything external. */
+export interface InboxTrigger {
+  enabled: boolean; instruction: string;
+  /** office the work is asked from ("" = the general office) */
+  office_id: string;
+  /** optional agent the work goes to ("" = the assistant plans it) */
+  agent_id: string;
+  max_per_hour: number;
+  /** person the work runs on behalf of (who saved the trigger) */
+  requested_by?: string;
+}
+export type InboxTriggerInput = Omit<InboxTrigger, "requested_by">;
+export const MAX_INSTRUCTION = 2000;
+export const MAX_TRIGGER_PER_HOUR = 20;
+export const DEFAULT_TRIGGER_PER_HOUR = 20;
+
 export interface DataInbox {
   id: string; name: string; slug: string;
   /** Without a customer: absolute drive folder. With one: relative to the customer's folder. */
@@ -24,10 +40,11 @@ export interface DataInbox {
   push_path: string;
   /** absolute URL when the server knows its public origin, "" otherwise */
   push_url: string;
+  trigger?: InboxTrigger;
 }
 /** Returned at creation and rotation: `token` is the only copy of the secret. */
 export interface CreatedDataInbox extends DataInbox { token: string }
-export interface DataInboxInput { name: string; folder?: string; customer_id?: string; allowed: InboxKind[]; max_bytes: number; rate_per_min?: number }
+export interface DataInboxInput { name: string; folder?: string; customer_id?: string; allowed: InboxKind[]; max_bytes: number; rate_per_min?: number; trigger?: InboxTriggerInput }
 export interface PushedFile { file_id: string; path: string; name: string; version: number; size: number; mime: string; kind: InboxKind; created: boolean; unchanged: boolean }
 export interface InboxPush { id: string; inbox_id: string; status: string; size: number; files: PushedFile[]; received_at: string }
 
@@ -67,7 +84,7 @@ export function fmtBytes(n: number): string {
 }
 
 /** Form errors (i18n key suffixes under dataInbox.err.*); empty = valid. maxMb is the form value in MB. */
-export function validateInbox(d: { name: string; folder: string; allowed: InboxKind[]; maxMb: number }, driveMaxMb = 25): string[] {
+export function validateInbox(d: { name: string; folder: string; allowed: InboxKind[]; maxMb: number; trigger?: { enabled: boolean; instruction: string; maxPerHour: number } }, driveMaxMb = 25): string[] {
   const errs: string[] = [];
   const name = d.name.trim();
   if (!name) errs.push("name_required");
@@ -76,6 +93,12 @@ export function validateInbox(d: { name: string; folder: string; allowed: InboxK
   if (!Number.isFinite(d.maxMb) || d.maxMb * 1024 * 1024 < MIN_MAX_BYTES || d.maxMb > driveMaxMb) errs.push("max_size");
   const f = d.folder.trim();
   if (f && /(^|\/)\.\.(\/|$)/.test(f)) errs.push("folder");
+  if (d.trigger?.enabled) {
+    const n = [...d.trigger.instruction.trim()].length;
+    if (n === 0) errs.push("instruction_required");
+    else if (n > MAX_INSTRUCTION) errs.push("instruction_too_long");
+    if (!Number.isInteger(d.trigger.maxPerHour) || d.trigger.maxPerHour < 1 || d.trigger.maxPerHour > MAX_TRIGGER_PER_HOUR) errs.push("trigger_rate");
+  }
   return errs;
 }
 

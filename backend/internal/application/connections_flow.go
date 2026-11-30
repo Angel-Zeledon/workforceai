@@ -32,6 +32,7 @@ type runExt struct {
 	mu       sync.Mutex
 	readOnly bool                  // the human marked the request "no external actions"
 	rehearsal bool                 // B9: the request runs as a rehearsal (rehearsal.go): no side effect is executed
+	tainted   bool                 // the request was started by third-party content (an inbox trigger): every task starts tainted
 	taint    map[string]*taskTaint // task id -> what it read
 	seen     map[string]*taskSeen  // task id -> ids of what its reads returned (evidence.go)
 }
@@ -62,7 +63,7 @@ func (r *run) taintOf(taskID string) *taskTaint {
 	}
 	t := r.ext.taint[taskID]
 	if t == nil {
-		t = &taskTaint{}
+		t = &taskTaint{tainted: r.ext.tainted}
 		r.ext.taint[taskID] = t
 	}
 	return t
