@@ -2193,6 +2193,7 @@ export interface PipelineSpecDiff {
   task: string | null;
   diff: PipelineDiff;
   results: PipelineDiffResults;
+}
 
 /** A working public link (the secret part is never returned again). */
 export interface ShareLink {
