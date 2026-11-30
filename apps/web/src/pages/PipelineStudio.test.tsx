@@ -683,8 +683,8 @@ describe('<PipelineStudio>', () => {
     runTrialsMock.mockResolvedValue({ run_id: 'run-9', items: [] });
     render(wrap(undefined, '?step=train'));
 
-    const panel = await screen.findByTestId('pipeline-train-run');
-    expect(panel).toHaveTextContent('Training of this pipeline');
+    // The run in flight shows as the full training panel, as when it was started here.
+    expect(await screen.findByTestId('training-overlay')).toBeInTheDocument();
     await waitFor(() => expect(getRunMock).toHaveBeenCalledWith('run-9'));
   });
 

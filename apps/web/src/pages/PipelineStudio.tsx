@@ -185,9 +185,6 @@ function draftIsSaved(draft: PipelineDraft, saved: PipelineSpecRead): boolean {
   );
 }
 
-/** When this page was loaded: drafts kept since then were made by the person in front of it. */
-const PAGE_SESSION_START = Date.now();
-
 export function PipelineStudio() {
   const {
     wsId = '',
@@ -332,6 +329,8 @@ export function PipelineStudio() {
   const [executedRunId, setExecutedRunId] = useState<string | null>(null);
   const [trainingRunId, setTrainingRunId] = useState<string | null>(null);
   const [backgroundRunId, setBackgroundRunId] = useState<string | null>(null);
+  /** Strip of a run kept on screen until its end has been told (see `chipRunId`). */
+  const [stickyChipRunId, setStickyChipRunId] = useState<string | null>(null);
   /** A notice of something done on its own (saved a version, training finished). */
   const [notice, setNotice] = useState<{ id: string; message: string; actionLabel?: string; onAction?: () => void } | null>(null);
   /** Version the last Train saved first (for the notice). */
@@ -364,8 +363,7 @@ export function PipelineStudio() {
     setDrafts(draft.open);
     setValidation(null);
     setUndo(null);
-    // Edits made in this very page session are not news: only older ones are announced.
-    setRestored(draft.at >= PAGE_SESSION_START ? null : { at: draft.at });
+    setRestored({ at: draft.at });
     setDraftKept(true);
     setFormKey((k) => k + 1);
     lastKept.current = null;
@@ -378,6 +376,7 @@ export function PipelineStudio() {
         setExecutedRunId(null);
         setTrainingRunId(null);
         setBackgroundRunId(null);
+        setStickyChipRunId(null);
       }
       runStateFamilyId.current = spec.data.family_id;
       const loaded = spec.data.steps;
@@ -933,8 +932,6 @@ export function PipelineStudio() {
   const inFlightRunId = sortedRuns.find((r) => r.status === 'queued' || r.status === 'running')?.id ?? null;
   const liveRunId = backgroundRunId ? null : (trainingRunId ?? inFlightRunId);
   const wantedChipRunId = backgroundRunId ?? (stage !== 'train' ? (trainingRunId ?? inFlightRunId) : null);
-  // Kept until the run's end has been told, even after the list stops listing it as in flight.
-  const [stickyChipRunId, setStickyChipRunId] = useState<string | null>(null);
   useEffect(() => {
     if (wantedChipRunId && wantedChipRunId !== stickyChipRunId) setStickyChipRunId(wantedChipRunId);
   }, [wantedChipRunId, stickyChipRunId]);

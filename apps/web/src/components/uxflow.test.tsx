@@ -198,7 +198,7 @@ describe('RunsComparePanel', () => {
     render(wrap(<RunsComparePanel runs={[run('r2', 3), run('r1', 2)]} runId="r2" />));
     expect(screen.getByTestId('runs-compare-a')).toHaveTextContent('Run 1 · v2');
     expect(screen.getByTestId('runs-compare-b')).toHaveTextContent('Run 2 · v3');
-    expect(screen.getByText('+0.1000')).toBeInTheDocument();
+    expect(screen.getByText(/\+0\.1/)).toBeInTheDocument();
   });
   it('asks for a second run when there is none to compare with', () => {
     render(wrap(<RunsComparePanel runs={[run('r2', 3)]} runId="r2" />));

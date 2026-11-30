@@ -162,7 +162,7 @@ export function AlgorithmsStep({
           <span className="min-w-0 text-ink-800 dark:text-ink-100">
             <span className="font-semibold">{t('algorithms.recommended.title')}</span>{' '}
             <span className="text-ink-600 dark:text-ink-300">
-              {recommended.map(nameOf).join(', ')}. {t('algorithms.recommended.why')}
+              <span data-i18n-ignore>{recommended.map(nameOf).join(', ')}</span>. {t('algorithms.recommended.why')}
             </span>
           </span>
           <Button variant="primary" disabled={disabled || missingRecommended.length === 0} onClick={addRecommended}>
