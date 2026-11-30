@@ -1,0 +1,375 @@
+---
+sourceHash: "84880a1aa785"
+title: "Clasificar imágenes por HTTP"
+description: "Sube un ZIP de fotos etiquetadas, prepáralo, entrena un clasificador y envía fotos al endpoint, todo con llamadas HTTP simples."
+status: complete
+updated: "2026-11-29"
+lessons: []
+---
+
+Todo lo que puedes hacer con fotos en la app también está disponible por HTTP: subir un conjunto, prepararlo, entrenar un clasificador y enviar fotos al endpoint desplegado. Esta página lista las llamadas. Para el mismo proceso en la app, y para la estructura de carpetas, los límites y los consejos, consulta [Clasificar imágenes](/docs/guides/data/classify-images/).
+
+Envía las credenciales como se explica en [Autenticación](/docs/api/authentication/): un token de sesión en `Authorization: Bearer`, o una clave de API en `X-API-Key`. Las llamadas que escriben requieren el rol de editor o superior en el espacio de trabajo, y las cuentas de demostración no pueden escribir. Una clave limitada al alcance `predict` solo puede llamar a las rutas de predicción. Los ejemplos usan `https://app.mlflow.es`; en un servidor autoalojado usa tu propia dirección.
+
+## Fuentes de imágenes
+
+Un conjunto de imágenes es una fuente de datos de tipo `images`. Todas las rutas empiezan por `/api/v1`.
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /workspaces/{workspace_id}/image-sources/capabilities` | Indica si las imágenes funcionan en este servidor y qué límites se aplican al espacio de trabajo. |
+| `POST /workspaces/{workspace_id}/image-sources` | Sube un ZIP (y opcionalmente un CSV) como un conjunto de imágenes nuevo. |
+| `GET /workspaces/{workspace_id}/image-sources` | Lista los conjuntos de imágenes del espacio de trabajo, del más reciente al más antiguo. |
+| `GET /image-sources/{source_id}` | Un conjunto de imágenes: recuentos por clase, avisos y el estado de sus características. |
+| `GET /image-sources/{source_id}/images` | Las fotos del conjunto, página a página. Consulta: `label` (una clase), `offset`, `limit` (de 1 a 200, 48 por defecto). |
+| `GET /image-sources/{source_id}/images/{sha256}/thumb` | La miniatura de una foto. Consulta: `size` (160 por defecto). |
+| `GET /image-sources/{source_id}/images/{sha256}` | La foto ya limpia (máximo 1024 px). |
+| `POST /image-sources/{source_id}/features` | Inicia el trabajo que prepara las fotos para el entrenamiento. |
+| `POST /image-sources/{source_id}/train` | Crea un proyecto e inicia la ejecución que ordena los clasificadores. |
+| `POST /workspaces/{workspace_id}/image-sources/sample` | Crea el conjunto de ejemplo generado **Fabric patterns**. |
+| `DELETE /data-sources/{id}` | Elimina un conjunto de imágenes, como cualquier fuente de datos. |
+
+Las fotos y las miniaturas exigen tus credenciales en cada solicitud. Nunca son públicas, y una foto que no está en ese conjunto responde `404`, igual que un conjunto que no puedes ver.
+
+### Subir un conjunto
+
+<Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/image-sources" />
+
+Envía `multipart/form-data` con estos campos:
+
+| Campo | Obligatorio | Qué contiene |
+|---|---|---|
+| `file` | sí | El ZIP, con una carpeta por clase. |
+| `name` | sí | Un nombre para el conjunto de imágenes. |
+| `description` | no | Una descripción corta. |
+| `labels` | no | Un CSV con fila de encabezado, una columna de archivo y una columna de etiqueta. Si está presente, las carpetas no importan. Consulta [Etiquetar con un CSV](/docs/guides/data/classify-images/#etiquetar-con-un-csv). |
+
+<Tabs group="client">
+<Tab label="curl">
+
+```bash
+curl -s https://app.mlflow.es/api/v1/workspaces/$WORKSPACE_ID/image-sources \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -F "name=Pets" \
+  -F "file=@pets.zip"
+```
+
+</Tab>
+<Tab label="JavaScript">
+
+```javascript
+const form = new FormData();
+form.append("name", "Pets");
+form.append("file", zipBlob, "pets.zip");
+
+const resp = await fetch(
+  `https://app.mlflow.es/api/v1/workspaces/${workspaceId}/image-sources`,
+  { method: "POST", headers: { "X-API-Key": process.env.MLFLOW_API_KEY }, body: form },
+);
+const source = await resp.json();
+console.log(source.id, source.n_images, source.warnings);
+```
+
+</Tab>
+<Tab label="Python (requests)">
+
+```python
+import os
+import requests
+
+with open("pets.zip", "rb") as f:
+    resp = requests.post(
+        f"https://app.mlflow.es/api/v1/workspaces/{workspace_id}/image-sources",
+        headers={"X-API-Key": os.environ["MLFLOW_API_KEY"]},
+        data={"name": "Pets"},
+        files={"file": ("pets.zip", f, "application/zip")},
+        timeout=600,
+    )
+source = resp.json()
+print(source["id"], source["n_images"], source["warnings"])
+```
+
+</Tab>
+</Tabs>
+
+La respuesta es `201` con el conjunto de imágenes. Los valores son un ejemplo.
+
+```json
+{
+  "id": "5c0e...",
+  "workspace_id": "a1b2...",
+  "name": "Pets",
+  "kind": "images",
+  "n_images": 412,
+  "classes": [
+    {"label": "cat", "count": 205, "preview": ["9f2c...", "1ab7..."]},
+    {"label": "dog", "count": 207, "preview": ["4e8d..."]}
+  ],
+  "warnings": [],
+  "ignored_entries": 2,
+  "size_bytes": 38214411,
+  "features": null
+}
+```
+
+`preview` contiene los identificadores (SHA-256) de algunas fotos de la clase, que puedes pasar a la ruta de miniaturas. `ignored_entries` cuenta las entradas del ZIP que no son fotos, como las carpetas `__MACOSX`. `warnings` es la lista descrita en [Avisos](/docs/guides/data/classify-images/#avisos). La subida tiene un límite de tasa por usuario y el servidor procesa pocas subidas a la vez: cuando está ocupado recibes `429` con `image_ingest_busy`.
+
+### Preparar las fotos
+
+<Endpoint method="POST" path="/api/v1/image-sources/{source_id}/features" />
+
+Sin cuerpo. La llamada responde `202` con un `job_id` y el objeto `features` inicial, y el trabajo continúa en segundo plano. Lee el progreso con `GET /image-sources/{source_id}`:
+
+```json
+{
+  "features": {
+    "status": "running",
+    "job_id": "e41a...",
+    "done": 180,
+    "total": 412,
+    "cached": 0,
+    "error": null
+  }
+}
+```
+
+`status` es `queued`, `running`, `ready` o `failed`. Cuando es `ready`, `features.data_source_id` es la tabla de fotos preparadas, que es una fuente de datos normal. Cuando es `failed`, `features.error` trae un `code` y un `message`. Si el código es `image_embed_time_budget`, se alcanzó el límite de tiempo de tu plan: vuelve a llamar a la ruta y continúa donde se quedó. Si la inicias mientras ya se está ejecutando, responde `409`.
+
+### Entrenar
+
+<Endpoint method="POST" path="/api/v1/image-sources/{source_id}/train" />
+
+Sin cuerpo. Requiere que `features.status` sea `ready`; si no, responde `409` con `image_features_not_ready`. Crea un proyecto e inicia una ejecución que ordena la regresión logística, una máquina de vectores de soporte lineal, k vecinos más cercanos, una red neuronal pequeña y LightGBM. La respuesta es `201`:
+
+```json
+{
+  "project_id": "7d21...",
+  "pipeline_spec_id": "b903...",
+  "experiment_id": "0c4f...",
+  "run_id": "f6a8...",
+  "features_data_source_id": "3e19..."
+}
+```
+
+A partir de aquí es el proceso normal. Lee la ejecución y despliega su mejor modelo con las llamadas habituales. Consulta [Leer una ejecución](/docs/guides/runs/read-a-run/) y [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/).
+
+### Probar el proceso con el ejemplo
+
+<Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/image-sources/sample" />
+
+Envía un campo de formulario opcional `name`. mlflow genera tres clases de patrones de tela sintéticos y los registra como un conjunto de imágenes. Las fotos se crean al momento y no son fotografías reales, así que úsalo para aprender el proceso, no para medir la precisión.
+
+## Predecir con fotos
+
+Un despliegue entrenado a partir de un conjunto de imágenes recibe fotos en lugar de filas. Hay dos rutas, igual que las dos de filas:
+
+<Endpoint method="POST" path="/api/v1/deployments/{slug}/predict-image" />
+
+<Endpoint method="POST" path="/api/v1/inference/{workspace_id}/{model}/predict-image" />
+
+La segunda es la dirección estable de la versión en producción, como se describe en [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/#una-dirección-estable-para-la-versión-en-producción).
+
+Los **modos de acceso** son los mismos que en `/predict`. Un endpoint **público** no necesita credenciales. Un endpoint con **clave de API** necesita un `X-API-Key` con el alcance `predict`. Un endpoint de **espacio de trabajo** necesita un miembro con sesión iniciada. Consulta [Slug del endpoint y modo de acceso](/docs/guides/deployments/deploy-and-test/#slug-del-endpoint-y-modo-de-acceso).
+
+**Límites por solicitud:**
+
+| Límite | Valor |
+|---|---|
+| Fotos | 8 |
+| Una foto | 8 MB y 40 megapíxeles |
+| Cuerpo completo | 32 MB |
+| Formatos | jpg, png y webp, comprobados por contenido |
+
+Envía las fotos de una de estas dos formas.
+
+### Multipart
+
+Envía `multipart/form-data` con una parte `file` por foto. La solicitud debe llevar la cabecera `Content-Length`, algo que cualquier subida normal de archivos incluye.
+
+<Tabs group="client">
+<Tab label="curl">
+
+```bash
+curl -s https://app.mlflow.es/api/v1/deployments/pets/predict-image \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -F "file=@a.jpg" \
+  -F "file=@b.jpg"
+```
+
+</Tab>
+<Tab label="JavaScript">
+
+```javascript
+const form = new FormData();
+form.append("file", fileA, "a.jpg");
+form.append("file", fileB, "b.jpg");
+
+const resp = await fetch("https://app.mlflow.es/api/v1/deployments/pets/predict-image", {
+  method: "POST",
+  headers: { "X-API-Key": process.env.MLFLOW_API_KEY },
+  body: form,
+});
+const out = await resp.json();
+console.log(out.predictions.map((p) => `${p.name}: ${p.prediction}`));
+```
+
+No definas `Content-Type` tú mismo: el navegador o el entorno de ejecución lo agrega con el delimitador.
+
+</Tab>
+<Tab label="Python (requests)">
+
+```python
+import os
+import requests
+
+with open("a.jpg", "rb") as a, open("b.jpg", "rb") as b:
+    resp = requests.post(
+        "https://app.mlflow.es/api/v1/deployments/pets/predict-image",
+        headers={"X-API-Key": os.environ["MLFLOW_API_KEY"]},
+        files=[("file", ("a.jpg", a, "image/jpeg")), ("file", ("b.jpg", b, "image/jpeg"))],
+        timeout=60,
+    )
+for p in resp.json()["predictions"]:
+    print(p["name"], p["prediction"], p["probabilities"])
+```
+
+</Tab>
+</Tabs>
+
+### JSON con base64
+
+Envía `Content-Type: application/json` con una lista de fotos, cada una con un `name` y sus bytes en base64. También se acepta una URL de datos como `data:image/jpeg;base64,...`.
+
+<Tabs group="client">
+<Tab label="curl">
+
+```bash
+curl -s https://app.mlflow.es/api/v1/deployments/pets/predict-image \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d "{\"images\": [{\"name\": \"a.jpg\", \"base64\": \"$(base64 -w0 a.jpg)\"}]}"
+```
+
+</Tab>
+<Tab label="JavaScript">
+
+```javascript
+const bytes = new Uint8Array(await fileA.arrayBuffer());
+let binary = "";
+for (const b of bytes) binary += String.fromCharCode(b);
+
+const resp = await fetch("https://app.mlflow.es/api/v1/deployments/pets/predict-image", {
+  method: "POST",
+  headers: { "X-API-Key": process.env.MLFLOW_API_KEY, "Content-Type": "application/json" },
+  body: JSON.stringify({ images: [{ name: "a.jpg", base64: btoa(binary) }] }),
+});
+console.log((await resp.json()).predictions);
+```
+
+</Tab>
+<Tab label="Python (requests)">
+
+```python
+import base64
+import os
+import requests
+
+with open("a.jpg", "rb") as f:
+    encoded = base64.b64encode(f.read()).decode()
+
+resp = requests.post(
+    "https://app.mlflow.es/api/v1/deployments/pets/predict-image",
+    headers={"X-API-Key": os.environ["MLFLOW_API_KEY"]},
+    json={"images": [{"name": "a.jpg", "base64": encoded}]},
+    timeout=60,
+)
+print(resp.json()["predictions"])
+```
+
+</Tab>
+</Tabs>
+
+Base64 hace el cuerpo un tercio más grande, y el límite de 32 MB se aplica al cuerpo que envías.
+
+### La respuesta
+
+La respuesta tiene la misma forma que la de `/predict`, con el nombre de cada foto y su huella añadidos. Los valores son un ejemplo.
+
+```json
+{
+  "predictions": [
+    {
+      "index": 0,
+      "prediction": "cat",
+      "probabilities": {"cat": 0.93, "dog": 0.07},
+      "name": "a.jpg",
+      "image_sha256": "9f2c..."
+    }
+  ],
+  "model": {
+    "name": "pets-lr",
+    "version": 1,
+    "algorithm": {"id": "lr", "name": "Logistic Regression"},
+    "trial_id": "5d2e...",
+    "run_id": "a91c..."
+  },
+  "latency_ms": 42.1,
+  "input_kind": "image"
+}
+```
+
+`predictions` sigue el orden en que enviaste las fotos. `name` es el nombre del archivo (multipart) o el `name` que indicaste (JSON). `image_sha256` es la huella de la foto tal como se envió. `model` indica qué modelo respondió, igual que con filas, e `input_kind` es `image`.
+
+`GET /deployments/{deployment_id}/endpoint` también devuelve `input_kind: "image"` para estos despliegues, con la dirección de imágenes y un ejemplo. Enviar filas a `/predict` de un despliegue de imágenes, o fotos a `predict-image` de un modelo de tablas, se rechaza con un error con código (consulta abajo).
+
+## Errores
+
+El cuerpo de un error tiene `detail` con un `code` y un `message`, como se describe en [Errores y límites de tasa](/docs/api/errors-and-rate-limits/#cuerpo-de-error). Basa tu lógica en `code`. Subida y preparación:
+
+| Código | Estado | Significado |
+|---|---|---|
+| `images_zip_invalid` | 422 | El archivo no es un ZIP válido. |
+| `images_zip_unsafe_entry` | 422 | Una entrada intenta salir de su carpeta, o es un enlace. El ZIP se rechaza. |
+| `images_zip_bomb` | 422 | El ZIP se expande mucho más de lo normal en fotos. |
+| `images_zip_encrypted` | 422 | El ZIP está protegido con contraseña. |
+| `images_zip_empty` | 422 | El ZIP no contiene ninguna foto jpg, png o webp. |
+| `images_zip_too_many_entries` | 413 | El ZIP lista más archivos de los permitidos. |
+| `images_zip_too_large_uncompressed` | 413 | El ZIP es demasiado grande una vez descomprimido. |
+| `images_too_many` | 413 | Más fotos de las que permite el plan. |
+| `images_too_many_classes` | 422 | Más de 200 clases. |
+| `images_need_two_classes` | 422 | Se encontraron menos de dos clases. |
+| `images_csv_invalid` | 422 | El CSV no es UTF-8, no tiene un encabezado con columna de archivo y de etiqueta, o pesa más de 5 MB (en ese caso el estado es 413). |
+| `image_ingest_busy` | 429 | Se están procesando otras subidas. Inténtalo de nuevo en un minuto. |
+| `image_model_unavailable` | 503 | Las imágenes están desactivadas, o el modelo de imágenes no está instalado en este servidor. |
+| `image_features_not_ready` | 409 | Intentaste entrenar antes de preparar las fotos. |
+| `image_embed_time_budget` | 408 | La preparación agotó el tiempo que permite tu plan. Aparece en `features.error`. Vuelve a lanzarla para continuar. |
+
+Predicción:
+
+| Código | Estado | Significado |
+|---|---|---|
+| `image_invalid` | 422 | Una foto no se puede usar: formato incorrecto, ilegible o de más de 40 megapíxeles. El mensaje nombra la foto. |
+| `image_payload_invalid` | 422 | El cuerpo no es JSON válido, o un valor `base64` no es base64 válido. |
+| `image_predict_no_images` | 422 | La solicitud no trae ninguna foto. |
+| `image_predict_too_many` | 413 | Más de 8 fotos en una solicitud. |
+| `image_predict_body_too_large` | 413 | Una foto pesa más de 8 MB o el cuerpo pesa más de 32 MB. |
+| `image_predict_busy` | 429 | El servidor está ocupado clasificando otras fotos. Reintenta en un momento. |
+| `image_deployment_use_predict_image` | 422 | Enviaste filas a `/predict` de un clasificador de imágenes. Usa `predict-image`. |
+| `deployment_not_image_model` | 422 | Enviaste fotos a un despliegue que recibe filas. Usa `/predict`. |
+| `image_model_mismatch` | 409 | El clasificador se entrenó con un modelo de imágenes distinto del instalado ahora. Vuelve a entrenarlo. |
+
+Exportación:
+
+| Código | Estado | Significado |
+|---|---|---|
+| `onnx_images_not_supported` | 422 | La descarga ONNX de un clasificador de imágenes todavía no está disponible. Usa el endpoint. |
+
+Es seguro reintentar `image_predict_busy` e `image_ingest_busy`. Los demás requieren cambiar antes la solicitud o los datos.
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Clasificar imágenes" href="/docs/guides/data/classify-images/">La guía: estructura de carpetas, límites y consejos.</Card>
+<Card title="Errores y límites de tasa" href="/docs/api/errors-and-rate-limits/">El cuerpo de error y los códigos de estado que debes manejar.</Card>
+<Card title="Claves de API y alcances" href="/docs/api/api-keys/">Crea una clave solo de predicción para tu servicio.</Card>
+</CardGrid>

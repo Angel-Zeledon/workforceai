@@ -10,7 +10,7 @@ lessons:
 
 Every project starts with data. In mlflow, a dataset is a **data source** that belongs to a workspace. Every project in the workspace can use it, so you upload a file once and reuse it in many pipelines.
 
-You can add data in three ways: upload a file, [connect a database](/docs/guides/data/connections/), or add one of the bundled sample datasets. This page covers files and samples.
+You can add data in three ways: upload a file, [connect a database](/docs/guides/data/connections/), or add one of the bundled sample datasets. This page covers files and samples. To upload photos for an image classifier, see [Classify images](/docs/guides/data/classify-images/).
 
 <Note>
 To add or delete data you need a workspace role that can write. Viewers are read-only: they can browse data sources but not change them. See [Roles and permissions](/docs/concepts/roles-and-permissions/).
@@ -130,6 +130,7 @@ Put the date or the source in the name. Runs keep a link to the data source they
 
 <CardGrid>
 <Card title="Explore a dataset" href="/docs/guides/data/explore/">Read the quality score, columns, correlations and missing values.</Card>
+<Card title="Classify images" href="/docs/guides/data/classify-images/">Upload a ZIP of photos and train an image classifier.</Card>
 <Card title="Connect a database" href="/docs/guides/data/connections/">Use tables and queries instead of files.</Card>
 <Card title="Build a pipeline" href="/docs/guides/pipelines/pipeline-studio/">Turn your data into a trained model.</Card>
 </CardGrid>

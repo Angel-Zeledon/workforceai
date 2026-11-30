@@ -184,6 +184,10 @@ Common errors:
 | `409` | The deployment is not active, so it cannot serve. |
 | `429` | Too many calls from outside the workspace to a public endpoint. Wait for the `Retry-After` time. |
 
+<Note title="Image classifiers">
+A model trained on photos does not take `rows`. It has its own address, `POST /api/v1/deployments/<slug>/predict-image`, with the same access modes. See [Classify images over HTTP](/docs/api/image-classification/).
+</Note>
+
 ### A stable address for the production version
 
 If the model is in the registry, you can call the version that is currently in production without knowing the slug:
