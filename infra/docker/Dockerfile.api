@@ -69,6 +69,19 @@ RUN uv sync --inexact --package pycaret --extra boosting --extra anomaly --extra
 RUN uv sync --inexact --package pycaret-server --extra prod --extra export --extra parquet --extra excel --no-dev --no-default-groups --frozen --no-install-workspace
 
 ############################################################
+# Stage 1b — models: the pinned image-embedding model
+############################################################
+# DINOv2 ViT-S/14 (Apache-2.0), published as ONNX by a Hugging Face staff
+# account at a fixed commit. `ADD --checksum` fails the build if the bytes are
+# not exactly the ones reviewed (see docs/revamp/DECISIONS.md, 2026-11-29).
+# No torch anywhere: the API runs it with onnxruntime.
+FROM scratch AS models
+ADD --checksum=sha256:83141175ec78b4ff9a2bb58a4c7c264ba0054d1c2e122e5a8114b79a8d4179ea \
+    https://huggingface.co/Xenova/dinov2-small/resolve/c2bb04a51fab207c420665f1946016107bffc701/onnx/model.onnx \
+    /dinov2-small.onnx
+COPY infra/models/manifest.json /manifest.json
+
+############################################################
 # Stage 2 — runtime
 ############################################################
 FROM python:3.13-slim AS runtime
@@ -114,6 +127,13 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.11.7,source=/uv,target=/usr/local/bin/uv
     /app/.venv/bin/python -c "import mlflow_es_mcp.http_app, mlflow_es; \
         assert mlflow_es.__file__.startswith('/app/packages/'), mlflow_es.__file__" && \
     mkdir -p /data/artifacts && chown -R pycaret:pycaret /data
+
+# The pinned image-embedding model and its manifest (vision, phase 1).
+COPY --from=models --chown=pycaret:pycaret /dinov2-small.onnx /opt/models/dinov2-small.onnx
+COPY --from=models --chown=pycaret:pycaret /manifest.json /opt/models/manifest.json
+RUN /app/.venv/bin/python -c "import hashlib, json; m = json.load(open('/opt/models/manifest.json')); \
+    h = hashlib.sha256(open('/opt/models/dinov2-small.onnx', 'rb').read()).hexdigest(); \
+    assert h == m['sha256'], h"
 
 # Fail the build when a task the product offers would be missing its models.
 RUN /app/.venv/bin/python /app/services/api/scripts/check_image_models.py
