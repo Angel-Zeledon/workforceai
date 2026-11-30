@@ -79,6 +79,9 @@ type Service struct {
 
 	emitMu   sync.Mutex
 	lastEmit map[string]time.Time
+
+	discMu sync.Mutex
+	discAt map[string][]time.Time // MCP discoveries per organization (rate limit)
 }
 
 // NewService builds a Service; manifests come from the embedded providers.
@@ -673,6 +676,13 @@ func (s *Service) Patch(ctx context.Context, org, id string, in PatchInput) (Con
 		src, err := normSource(c.Provider, in.Source)
 		if err != nil {
 			return Connection{}, err
+		}
+		if c.Provider == MCPProvider && c.Source != nil {
+			// fingerprints and the changed flag are the server's: a patch never writes them
+			for i, t := range src.Tools {
+				old, _ := c.Source.Tool(t.Name)
+				src.Tools[i].Hash, src.Tools[i].Changed = old.Hash, old.Changed
+			}
 		}
 		c.Source = src
 	}
@@ -1325,6 +1335,10 @@ func (s *Service) RotateCredential(ctx context.Context, org, id string, secret v
 	if c.Kind != "api_key" || c.Mode != ModeLive {
 		return Connection{}, invalid("only live api_key connections rotate a pasted secret; re-authorize OAuth connections")
 	}
+	addedKey := c.Provider == MCPProvider && c.Source != nil && c.Source.NoKey
+	if addedKey && (!s.Vault.Enabled() || secret.Len() == 0) {
+		return Connection{}, invalid("a key is required")
+	}
 	if c.Status == StatusRevoked {
 		return Connection{}, fmt.Errorf("%w: connection is revoked", ErrConflict)
 	}
@@ -1339,9 +1353,18 @@ func (s *Service) RotateCredential(ctx context.Context, org, id string, secret v
 	if c.Status == StatusExpired || c.Status == StatusError {
 		c.Status, c.StatusReason = StatusActive, ""
 	}
+	if addedKey {
+		// a keyless MCP server that now takes a key: from here on the transport injects it
+		src := *c.Source
+		src.NoKey = false
+		c.Source, c.AccountLabel = &src, ""
+		if c.Status == StatusNeedsReauth { // the server started asking for a key: this is the fix
+			c.Status, c.StatusReason, c.LastErrorCode = StatusActive, "", ""
+		}
+	}
 	c.UpdatedAt = s.Now().UTC()
 	_ = s.Store.UpdateConnection(ctx, c)
-	s.Audit(ctx, org, actor, "connection.rotated", "connection", id, map[string]any{"version": meta.Version, "destroy_previous": destroyPrevious})
+	s.Audit(ctx, org, actor, "connection.rotated", "connection", id, map[string]any{"version": meta.Version, "destroy_previous": destroyPrevious, "key_added": addedKey})
 	s.Emit(ctx, org, "connection.rotated", map[string]any{"connection_id": id, "office_id": NormOffice(c.OfficeID), "version": meta.Version})
 	return s.view(ctx, c), nil
 }

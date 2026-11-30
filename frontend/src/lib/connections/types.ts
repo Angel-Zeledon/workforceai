@@ -72,6 +72,12 @@ export interface McpToolDef {
   params?: string[];
   /** The admin's decision: only read-only tools run without approval (mcp.read); every other call (mcp.act) waits for a person. */
   read_only?: boolean;
+  /** Server fingerprint of the tool as the admin approved it; echoed back untouched (the server decides what it means). */
+  hash?: string;
+  /** The server changed or dropped this tool since the admin approved it: it stays refused until confirmed again. */
+  changed?: boolean;
+  /** Re-discovery only: the server lists it now and the saved list did not. */
+  new?: boolean;
 }
 
 export interface CredentialMeta {

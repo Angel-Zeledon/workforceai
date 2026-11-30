@@ -9,7 +9,7 @@ import { useStore } from "@/lib/store";
 import { Btn } from "../ui";
 import { ApiSourceSection } from "./ApiSourceForm";
 import { DatabaseSection } from "./DatabaseForm";
-import { McpSummary } from "./McpForm";
+import { McpDrawerSection } from "./McpForm";
 import { MCP } from "@/lib/connections/mcpSource";
 import { DATABASE } from "@/lib/connections/dbSource";
 import { CapChip, ErrorLine, errText, inputCls, Modal, StatusBadge, useViewer } from "./shared";
@@ -127,7 +127,7 @@ export function ConnectionDrawer({ id, onClose }: { id: string; onClose: () => v
           {c.provider === MCP && (
             <section data-testid="conn-mcp-section">
               <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-mute">{t("conn.drawer.source")}</h3>
-              <McpSummary source={c.source} hasKey={!!c.credential} />
+              <McpDrawerSection key={`${c.id}:${JSON.stringify(c.source?.tools?.map((x) => [x.name, x.read_only, x.changed]))}`} c={c} canEdit={isAdmin && live} />
             </section>
           )}
           <section>
@@ -140,10 +140,11 @@ export function ConnectionDrawer({ id, onClose }: { id: string; onClose: () => v
               </p>
             ) : <p className="text-mute">{t("conn.cred.none")}</p>}
             <p className="mt-1 text-[11px] text-mute">{t("conn.secretNeverShown")}</p>
-            {c.kind === "api_key" && live && !c.source?.no_key && (
+            {c.kind === "api_key" && live && (
               <div className="mt-2 flex gap-2">
-                <input ref={rotateRef} data-testid="conn-secret-input" data-sensitive type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" className={inputCls} placeholder={c.provider === DATABASE ? t("conn.db.newPassword") : t("conn.apiKey.newPlaceholder")} />
-                <Btn data-testid="conn-rotate" disabled={!isAdmin} onClick={rotate}>{t("conn.rotate")}</Btn>
+                <input ref={rotateRef} data-testid="conn-secret-input" data-sensitive type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" className={inputCls}
+                  placeholder={c.provider === DATABASE ? t("conn.db.newPassword") : t(c.source?.no_key ? "conn.mcp.addKeyPlaceholder" : "conn.apiKey.newPlaceholder")} />
+                <Btn data-testid="conn-rotate" disabled={!isAdmin} onClick={rotate}>{t(c.source?.no_key ? "conn.mcp.addKey" : "conn.rotate")}</Btn>
               </div>
             )}
           </section>

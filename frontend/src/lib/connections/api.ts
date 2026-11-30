@@ -102,7 +102,12 @@ export const mcpApi = {
   discover: async (source: ApiSource, key: string, officeId?: string) =>
     (await callCode<{ tools: McpToolDef[] }>("POST", "/connections/mcp/discover", { source, key, office_id: officeId || undefined })).tools ?? [],
   /** The tools of an existing connection's server (it uses the stored key). */
-  tools: async (id: string) => (await callCode<{ tools: McpToolDef[] }>("POST", `/connections/${id}/mcp/tools`)).tools ?? [],
+  tools: async (id: string) => {
+    const r = await callCode<{ tools?: McpToolDef[]; missing?: string[] }>("POST", `/connections/${id}/mcp/tools`);
+    return { tools: r.tools ?? [], missing: r.missing ?? [] };
+  },
+  /** Confirms the list: the server discovers again and keeps exactly these read-only names. */
+  save: (id: string, readOnly: string[]) => callCode<Connection>("PUT", `/connections/${id}/mcp/tools`, { read_only: readOnly }),
 };
 
 export interface OperatingHoursInterval { day: number; open: string; close: string }

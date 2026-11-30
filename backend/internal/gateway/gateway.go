@@ -747,6 +747,10 @@ func (g *Gateway) fail(ctx context.Context, c application.GatewayCall, t target,
 	case "rate_limited":
 		code = connections.CodeRateLimit
 	case "not_found", connections.CodeInvalidArgs, connections.CodeOutOfScope, connections.CodeConnectionUnavailable:
+	case connections.CodeMCPToolChanged:
+		if tool, _ := c.Args["tool"].(string); tool != "" {
+			g.Conns.MarkMCPToolChanged(ctx, c.Org, cd.conn.ID, strings.TrimSpace(tool)) // stays refused until an admin confirms
+		}
 	default:
 		if t.provider.ID == connections.DatabaseProvider && (strings.HasPrefix(code, "sql_") || strings.HasPrefix(code, "db_")) {
 			break // stable read-only database codes (sql_not_read_only, sql_timeout, db_unreachable...): the agent can act on them

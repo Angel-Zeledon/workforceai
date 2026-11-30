@@ -3,10 +3,12 @@ import { useState, type RefObject } from "react";
 import { useT } from "@/lib/i18n";
 import { mcpApi, errCode } from "@/lib/connections/api";
 import {
-  actionCount, discoverErrorKey, draftToMcpSource, mergeDiscovered, readOnlyCount, setReadOnly, validateMcp,
-  type McpDraft, type McpErrCode, type McpErrors,
+  actionCount, applyPreset, discoverErrorKey, draftToMcpSource, MCP_PRESETS, MCP_PRESET_NAMES, mergeDiscovered, needsConfirm, presetLabel,
+  readOnlyCount, readOnlyDiff, readOnlyNames, setReadOnly, validateMcp,
+  type McpDraft, type McpErrCode, type McpErrors, type McpPresetId,
 } from "@/lib/connections/mcpSource";
-import type { ApiSource, McpToolDef } from "@/lib/connections/types";
+import { useConnections } from "@/lib/connections/store";
+import type { ApiSource, Connection, McpToolDef } from "@/lib/connections/types";
 import { Btn } from "../ui";
 import { Field, inputCls } from "./shared";
 
@@ -38,14 +40,18 @@ function ToolRow({ tool, onToggle }: { tool: McpToolDef; onToggle?: (on: boolean
           {t(tool.read_only ? "conn.mcp.readOnly" : "conn.mcp.needsApproval")}
         </span>
       </div>
+      {tool.changed && <p data-testid={`conn-mcp-changed-${tool.name}`} className="mt-1 font-semibold text-amber-700">{t("conn.mcp.changed")}</p>}
+      {tool.new && <p className="mt-1 font-semibold text-amber-700">{t("conn.mcp.newTool")}</p>}
       {tool.description && <p className="mt-1 whitespace-pre-wrap text-mute">{tool.description}</p>}
       {!!tool.params?.length && <p className="mt-0.5 text-[11px] text-mute">{t("conn.mcp.params", { list: tool.params.join(", ") })}</p>}
     </li>
   );
 }
 
-export function McpFields({ draft, setDraft, errors, keyRef, office }: {
+export function McpFields({ draft, setDraft, errors, keyRef, office, onPreset }: {
   draft: McpDraft; setDraft: SetDraft; errors: McpErrors | null; keyRef: RefObject<HTMLInputElement | null>; office?: string;
+  /** a preset was picked: the wizard suggests its name as the label when none is written yet */
+  onPreset?: (id: McpPresetId) => void;
 }) {
   const { t } = useT();
   const [busy, setBusy] = useState(false);
@@ -66,6 +72,18 @@ export function McpFields({ draft, setDraft, errors, keyRef, office }: {
 
   return (
     <div className="space-y-3">
+      <div>
+        <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-mute">{t("conn.mcp.presets")}</span>
+        <div className="flex flex-wrap gap-1.5">
+          {MCP_PRESETS.map((id) => (
+            <button key={id} type="button" data-testid={`conn-mcp-preset-${id}`} className="rounded-full border border-line bg-panel2 px-2.5 py-1 text-xs font-semibold hover:border-brand"
+              onClick={() => { setDraft((d) => applyPreset(d, t(`conn.mcp.preset.${id}`))); onPreset?.(id); }}>
+              {MCP_PRESET_NAMES[id]}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1 text-[11px] text-mute">{t("conn.mcp.presetsHint")}</p>
+      </div>
       <Field label={t("conn.mcp.url")} hint={t("conn.mcp.urlHint")}>
         <input data-testid="conn-mcp-url" className={inputCls} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false}
           placeholder="https://mcp.example.com/mcp" value={draft.base_url} onChange={(e) => setDraft((d) => ({ ...d, base_url: e.target.value, tools: [] }))} />
@@ -140,6 +158,65 @@ export function McpSummary({ source, hasKey }: { source?: ApiSource; hasKey: boo
           <p className="text-[11px] text-mute">{t("conn.mcp.count", { reads: readOnlyCount(tools), acts: actionCount(tools) })}</p>
           <ul className="max-h-64 space-y-1.5 overflow-y-auto">{tools.map((tool) => <ToolRow key={tool.name} tool={tool} />)}</ul>
         </>
+      )}
+      <p className="text-[11px] text-mute">{t("conn.mcp.agentsSee")}</p>
+    </div>
+  );
+}
+
+/** Drawer of an existing MCP connection: discover the server's tools again (the stored key is used on the server, it never
+ *  reaches the browser), edit which ones are read-only and confirm. Tools the server changed stay refused until then. */
+export function McpDrawerSection({ c, canEdit }: { c: Connection; canEdit: boolean }) {
+  const { t } = useT();
+  const saved = c.source?.tools ?? [];
+  const [tools, setTools] = useState<McpToolDef[]>(saved);
+  const [missing, setMissing] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const dirty = needsConfirm(saved, tools, missing) || readOnlyDiff(saved, tools).length > 0;
+  const hasChanged = tools.some((x) => x.changed);
+
+  const rediscover = async () => {
+    setBusy(true); setErr(null); setDone(false);
+    try {
+      const r = await mcpApi.tools(c.id);
+      setTools(r.tools); setMissing(r.missing);
+    } catch (x) { setErr(t(`conn.mcp.discoverErr.${discoverErrorKey(errCode(x))}`)); }
+    finally { setBusy(false); }
+  };
+  const save = async () => {
+    setBusy(true); setErr(null);
+    try {
+      const next = await mcpApi.save(c.id, readOnlyNames(tools));
+      setTools(next.source?.tools ?? []); setMissing([]); setDone(true);
+      await useConnections.getState().loadConnections();
+    } catch (x) { setErr(t(`conn.mcp.discoverErr.${discoverErrorKey(errCode(x))}`)); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <div data-testid="conn-mcp-summary" className="space-y-2">
+      <p className="break-all font-mono text-[12px]">{c.source?.base_url}</p>
+      <p className="text-mute">{t(c.source?.no_key || !c.credential ? "conn.mcp.summaryNoKey" : "conn.mcp.summaryKey")}</p>
+      {c.source?.description && <p className="whitespace-pre-wrap">{c.source.description}</p>}
+      {hasChanged && <p data-testid="conn-mcp-changed-banner" className="rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] font-medium text-amber-800">{t("conn.mcp.changedBanner")}</p>}
+      {missing.length > 0 && <p data-testid="conn-mcp-missing" className="rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] font-medium text-amber-800">{t("conn.mcp.missing", { list: missing.join(", ") })}</p>}
+      {tools.length === 0 ? <p className="text-mute">{t("conn.mcp.none")}</p> : (
+        <>
+          <p className="text-[11px] text-mute">{t("conn.mcp.count", { reads: readOnlyCount(tools), acts: actionCount(tools) })}</p>
+          <ul className="max-h-64 space-y-1.5 overflow-y-auto">
+            {tools.map((tool) => <ToolRow key={tool.name} tool={tool} onToggle={canEdit ? (on) => setTools((l) => setReadOnly(l, tool.name, on)) : undefined} />)}
+          </ul>
+        </>
+      )}
+      {err && <p data-testid="conn-mcp-drawer-error" className="text-[11px] font-medium text-err">{err}</p>}
+      {done && <p data-testid="conn-mcp-saved" className="text-[11px] font-medium text-emerald-700">{t("conn.mcp.saved")}</p>}
+      {canEdit && (
+        <div className="flex flex-wrap gap-2">
+          <Btn data-testid="conn-mcp-rediscover" disabled={busy} onClick={rediscover}>{busy ? t("conn.mcp.discovering") : t("conn.mcp.rediscoverTools")}</Btn>
+          <Btn data-testid="conn-mcp-save-tools" kind="primary" disabled={busy || !dirty} onClick={save}>{t(hasChanged || missing.length ? "conn.mcp.confirmSave" : "conn.mcp.saveTools")}</Btn>
+        </div>
       )}
       <p className="text-[11px] text-mute">{t("conn.mcp.agentsSee")}</p>
     </div>
