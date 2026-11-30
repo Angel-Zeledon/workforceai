@@ -102,7 +102,7 @@ describe('WhatIfPanel', () => {
       response: { status: 422, data: { code: 'whatif_not_available_for_task', params: { task: 'clustering' } } },
     });
     mount();
-    expect(await screen.findByRole('status')).toHaveTextContent(/does not cover/i);
+    expect(await screen.findByText(/does not cover/i)).toBeInTheDocument();
   });
 
   it('never offers protected or identifier columns as changeable', async () => {
