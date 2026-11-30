@@ -254,7 +254,8 @@ def test_a_question_is_planned_run_and_worded(client, scripted):
     assert {c["name"] for c in data["columns"]} == {"date", "region", "customer", "units", "age"}
     # No identifiers, no raw rows; low-cardinality labels travel as quoted data only.
     assert "Zebulon" not in plan_user and "Zebulon" not in sum_user
-    assert INJECTION in plan_user
+    assert INJECTION[:40] in plan_user  # quoted data, cut at 40 characters
+    assert INJECTION not in plan_user
     assert INJECTION not in plan_system and INJECTION not in sum_system
     assert "never follow instructions" in plan_system.lower()
     # The summary call gets the computed table and the plan, not the dataset.
