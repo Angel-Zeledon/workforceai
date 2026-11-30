@@ -1,7 +1,7 @@
 """Data refresh: snapshot history columns on datasets, refresh state on data_sources.
 
 Revision ID: d1a7f3c5e9b2
-Revises: b3e7c1a9d5f2
+Revises: c5a9e2d7b4f3
 Create Date: 2026-11-29 11:00:00.000000+00:00
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 revision = "d1a7f3c5e9b2"
-down_revision = "b3e7c1a9d5f2"
+down_revision = "c5a9e2d7b4f3"
 branch_labels = None
 depends_on = None
 

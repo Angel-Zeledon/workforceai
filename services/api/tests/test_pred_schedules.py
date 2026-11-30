@@ -761,7 +761,7 @@ def test_migration_is_the_single_head_and_reversible(tmp_path, monkeypatch):
     cfg = Config()
     cfg.set_main_option("script_location", str(Path(pycaret_server.__file__).parent / "migrations"))
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["c5a9e2d7b4f3"]
+    assert len(script.get_heads()) == 1
     assert script.get_revision("c5a9e2d7b4f3").down_revision == "b3e7c1a9d5f2"
 
     url = f"sqlite:///{tmp_path / 'mig.db'}"
@@ -770,11 +770,11 @@ def test_migration_is_the_single_head_and_reversible(tmp_path, monkeypatch):
     mine = {"prediction_schedules", "prediction_runs"}
     Base.metadata.create_all(engine, tables=[t for n, t in Base.metadata.tables.items() if n not in mine])
     command.stamp(cfg, "b3e7c1a9d5f2")
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "c5a9e2d7b4f3")
     assert mine <= set(sa.inspect(engine).get_table_names())
     cols = {c["name"] for c in sa.inspect(engine).get_columns("prediction_schedules")}
     assert {"timetable", "link_token_hash", "failure_notified_at"} <= cols
     command.downgrade(cfg, "b3e7c1a9d5f2")
     assert not mine & set(sa.inspect(engine).get_table_names())
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "c5a9e2d7b4f3")
     assert mine <= set(sa.inspect(engine).get_table_names())
