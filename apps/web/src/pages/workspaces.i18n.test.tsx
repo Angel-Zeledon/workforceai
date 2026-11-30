@@ -324,6 +324,7 @@ describe('no raw literals', () => {
       'Acme ML', 'Customer churn', 'Find who leaves.', 'Retention teams.', 'Customers cancel.',
       'AUC ranks.', 'Simple baseline.', 'One row per customer.', 'Plan tier.', 'Cancelled.',
       'Makes 0/1.', 'plan', 'abandono', 'caso_abandono', 'plan, abandono', 'AUC', /^lr, rf$/,
+      'Call the customers at the top of the list.',
     ];
     expectNoRawLiterals(document.body, { allow });
     await userEvent.click(screen.getAllByRole('button', { name: /Customer churn/ })[0]);
