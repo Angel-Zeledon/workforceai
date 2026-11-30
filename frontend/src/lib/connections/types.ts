@@ -236,6 +236,8 @@ export interface EmailDraft {
   /** at least one recipient only appears in external (untrusted) content. */
   origin_external: boolean;
   new_recipient: boolean;
+  /** what the agent wrote, present once a person has edited the draft (the server keeps it in memory only). */
+  original?: { to: string[]; subject: string; body: string };
   reversibility: Reversibility;
   /** server-decided: mandatory cancellation window, in seconds (>= 60). */
   hold_seconds: number;

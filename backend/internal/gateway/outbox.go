@@ -77,6 +77,15 @@ type OutboxItem struct {
 	ArgsHash       string     `json:"args_hash"`
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
+	// Original is what the agent wrote, when a person has edited it since (nil = never edited). Kept in memory only.
+	Original *OutboxOriginal `json:"original,omitempty"`
+}
+
+// OutboxOriginal is the agent's text before the first human edit, for the draft diff.
+type OutboxOriginal struct {
+	To      []string `json:"to"`
+	Subject string   `json:"subject"`
+	Body    string   `json:"body"`
 }
 
 type outboxEntry struct {
@@ -92,6 +101,7 @@ type outboxEntry struct {
 	reason     string
 	createdAt  time.Time
 	updatedAt  time.Time
+	orig       map[string]any // the agent's args before the first human edit (kept while the process lives)
 }
 
 func (e *outboxEntry) key() string {
@@ -252,7 +262,11 @@ func (g *Gateway) ApprovalResolved(approvalID string, approved bool) {
 
 func (g *Gateway) entryItem(e *outboxEntry) OutboxItem {
 	a := e.call.Args
-	return OutboxItem{ID: e.id, ApprovalID: e.approvalID, AgentID: e.call.AgentID, TaskID: e.call.TaskID, RequestID: e.call.RequestID, ConnectionID: e.connID, AccountLabel: e.account,
+	var orig *OutboxOriginal
+	if e.orig != nil {
+		orig = &OutboxOriginal{To: nonNil(strList(e.orig["to"])), Subject: str(e.orig["subject"]), Body: str(e.orig["body"])}
+	}
+	return OutboxItem{Original: orig,ID: e.id, ApprovalID: e.approvalID, AgentID: e.call.AgentID, TaskID: e.call.TaskID, RequestID: e.call.RequestID, ConnectionID: e.connID, AccountLabel: e.account,
 		Tool: e.call.Tool, Action: e.call.Action, To: strList(a["to"]), Cc: strList(a["cc"]), Subject: str(a["subject"]), Body: str(a["body"]),
 		Status: e.status, BlockReason: e.reason, OriginExternal: e.pending.ExternalOrigin, NewRecipient: contains(e.pending.Flags, "recipient_outside_allowlist"),
 		Tainted: e.pending.Tainted, Reversibility: e.pending.Reversibility, HoldSeconds: e.pending.HoldSeconds, Flags: nonNil(e.pending.Flags),
@@ -406,6 +420,9 @@ func (g *Gateway) OutboxEdit(ctx context.Context, org, id string, p OutboxPatch)
 	defer g.mu.Unlock()
 	if e.status != OutboxPendingApproval {
 		return OutboxItem{}, fmt.Errorf("%w: item is %s", connections.ErrConflict, e.status)
+	}
+	if e.orig == nil {
+		e.orig = cloneArgs(e.call.Args)
 	}
 	e.call.Args = next
 	e.version++

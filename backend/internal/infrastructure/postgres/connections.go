@@ -262,6 +262,10 @@ func (c *ConnStore) ListHolds(ctx context.Context, org, status string) ([]connec
 	return many(ctx, c.S, org, scanHold, `SELECT `+holdCols+` FROM connection_holds WHERE org_id=$1 AND ($2='' OR status=$2) ORDER BY created_at`, org, status)
 }
 
+func (c *ConnStore) ListRecentApprovedHolds(ctx context.Context, org string, since time.Time, limit int) ([]connections.Hold, error) {
+	return many(ctx, c.S, org, scanHold, `SELECT `+holdCols+` FROM connection_holds WHERE org_id=$1 AND approval_id<>'' AND status IN ('held','sent') AND created_at >= $2 ORDER BY created_at DESC LIMIT $3`, org, since, limit)
+}
+
 func (c *ConnStore) orgIDs(ctx context.Context) []string {
 	ids, _ := c.S.ListOrgIDs(ctx)
 	seen := map[string]bool{}

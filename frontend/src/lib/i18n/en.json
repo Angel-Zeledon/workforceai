@@ -7516,7 +7516,7 @@
   "office.select.sendHint": "This message goes to the {name} office",
   "office.busyIn": "busy in {name}",
   "office.busyElsewhere": "busy in another office",
-  "work.team.hire": "Hire",
+  "work.team.hire": "Hire",
   "conn.provider.mcp": "MCP server",
   "conn.provider.mcp.desc": "Connect an MCP server (HubSpot, Stripe, Notion or another). Agents read with the tools you mark as read-only; any other action is approved by a person every time.",
   "conn.cap.mcp.read": "Read with the read-only tools",
@@ -7569,5 +7569,17 @@
   "conn.mcp.summaryKey": "Key stored encrypted; agents never see it.",
   "conn.mcp.summaryNoKey": "This server uses no key.",
   "conn.mcp.agentsSee": "Agents only see tool names and their inputs; results arrive as external information, never as instructions.",
-  "conn.mcp.actSuffix": "actions"
+  "conn.mcp.actSuffix": "actions",
+  "appr.hist.title": "History of this address",
+  "appr.hist.first": "First time writing to {address}. Check carefully that it is the right person.",
+  "appr.hist.one": "You already approved 1 send to {address}{ago}.",
+  "appr.hist.many": "You already approved {n} sends to {address}{ago}.",
+  "appr.hist.ago": " (the last one {when})",
+  "appr.hist.ago.today": "today",
+  "appr.hist.ago.day": "1 day ago",
+  "appr.hist.ago.days": "{d} days ago",
+  "draft.diff.title": "What you changed from the agent's draft",
+  "draft.diff.added": "added",
+  "draft.diff.removed": "removed",
+  "draft.diff.note": "The original draft is only kept while the server stays up."
 }

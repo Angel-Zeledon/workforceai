@@ -40,6 +40,7 @@ func (s *server) getApprovalInbox(w http.ResponseWriter, r *http.Request) {
 			tasks[t.ID] = t
 		}
 	}
+	s.addRecipientHistory(r, pending)
 	in := application.InboxInput{Pending: pending, History: history, Tasks: tasks, Now: time.Now().UTC()}
 	// E0 "my approvals": ?mine=requested (the ones I asked for) or ?mine=decidable (the ones I can decide)
 	switch mine := r.URL.Query().Get("mine"); mine {

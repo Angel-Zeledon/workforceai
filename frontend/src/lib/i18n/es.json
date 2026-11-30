@@ -7516,7 +7516,7 @@
   "office.select.sendHint": "Este mensaje va a la oficina {name}",
   "office.busyIn": "ocupado en {name}",
   "office.busyElsewhere": "ocupado en otra oficina",
-  "work.team.hire": "Contratar",
+  "work.team.hire": "Contratar",
   "conn.provider.mcp": "Servidor MCP",
   "conn.provider.mcp.desc": "Conecta un servidor MCP (HubSpot, Stripe, Notion u otro). Los agentes leen con las herramientas que marques como de solo lectura; cualquier otra acción la aprueba una persona cada vez.",
   "conn.cap.mcp.read": "Leer con las herramientas de solo lectura",
@@ -7569,5 +7569,17 @@
   "conn.mcp.summaryKey": "Clave guardada cifrada; los agentes nunca la ven.",
   "conn.mcp.summaryNoKey": "Este servidor no usa clave.",
   "conn.mcp.agentsSee": "Los agentes ven solo los nombres de las herramientas y los datos que reciben; los resultados llegan como información externa, nunca como instrucciones.",
-  "conn.mcp.actSuffix": "acciones"
+  "conn.mcp.actSuffix": "acciones",
+  "appr.hist.title": "Historial de esta dirección",
+  "appr.hist.first": "Primera vez que se escribe a {address}. Revisa bien que sea la persona correcta.",
+  "appr.hist.one": "Ya aprobaste 1 envío a {address}{ago}.",
+  "appr.hist.many": "Ya aprobaste {n} envíos a {address}{ago}.",
+  "appr.hist.ago": " (el último {when})",
+  "appr.hist.ago.today": "hoy",
+  "appr.hist.ago.day": "hace 1 día",
+  "appr.hist.ago.days": "hace {d} días",
+  "draft.diff.title": "Lo que cambiaste respecto al borrador del agente",
+  "draft.diff.added": "añadido",
+  "draft.diff.removed": "quitado",
+  "draft.diff.note": "El borrador original solo se conserva mientras el servidor sigue encendido."
 }

@@ -302,6 +302,9 @@ type Store interface {
 	GetHold(ctx context.Context, org, id string) (Hold, error)
 	UpdateHold(ctx context.Context, h Hold) error
 	ListHolds(ctx context.Context, org, status string) ([]Hold, error)
+	// ListRecentApprovedHolds returns the newest sends a human approved (held or sent, with an approval id) created at or
+	// after `since`, newest first, at most `limit`: the evidence behind "you already approved N sends to this address".
+	ListRecentApprovedHolds(ctx context.Context, org string, since time.Time, limit int) ([]Hold, error)
 	// ListDueHolds returns held holds of every org whose window ended.
 	ListDueHolds(ctx context.Context, now time.Time) ([]Hold, error)
 }

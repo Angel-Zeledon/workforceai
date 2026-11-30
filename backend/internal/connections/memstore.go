@@ -258,6 +258,22 @@ func (m *MemStore) ListHolds(_ context.Context, org, status string) ([]Hold, err
 	return out, nil
 }
 
+func (m *MemStore) ListRecentApprovedHolds(_ context.Context, org string, since time.Time, limit int) ([]Hold, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Hold
+	for _, h := range m.holds {
+		if h.OrgID == org && h.ApprovalID != "" && (h.Status == HoldHeld || h.Status == HoldSent) && !h.CreatedAt.Before(since) {
+			out = append(out, h)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
 func (m *MemStore) ListDueHolds(_ context.Context, now time.Time) ([]Hold, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

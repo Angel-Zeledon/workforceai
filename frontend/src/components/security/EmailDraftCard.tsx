@@ -7,6 +7,7 @@ import type { EmailDraft } from "@/lib/connections/types";
 import { useStore } from "@/lib/store";
 import { Btn, useTicker } from "../ui";
 import { ErrorLine, errText, inputCls } from "../connections/shared";
+import { DraftDiff } from "./DraftDiff";
 
 const EDITABLE: EmailDraft["status"][] = ["draft", "pending_approval", "blocked"];
 
@@ -33,6 +34,10 @@ export function EmailDraftCard({ draft }: { draft: EmailDraft }) {
   }, [draft, seenVersion]);
 
   const dirty = to !== draft.to.join(", ") || subject !== draft.subject || body !== draft.body;
+  // The agent's text: the server's original once someone saved an edit, otherwise what the draft says now (so unsaved edits diff against it).
+  const baseline = draft.original
+    ? { to: draft.original.to.join(", "), subject: draft.original.subject, body: draft.original.body }
+    : { to: draft.to.join(", "), subject: draft.subject, body: draft.body };
   const recipients = () => to.split(",").map((x) => x.trim()).filter(Boolean);
   const blockedByControls = controls?.kill_switch_level !== "none" || controls?.mode === "read_only";
   const seconds = draft.status === "held" && draft.hold_until ? Math.max(0, Math.ceil((new Date(draft.hold_until).getTime() - Date.now()) / 1000)) : 0;
@@ -80,7 +85,9 @@ export function EmailDraftCard({ draft }: { draft: EmailDraft }) {
         </label>
       </div>
 
-      {draft.block_reason && <p className="mt-2 text-[11px] font-semibold text-amber-700">{trOrKey(`conn.deny.${draft.block_reason}`, "err.c.internal")}</p>}
+      <DraftDiff original={baseline} current={{ to, subject, body }} showNote={!draft.original} />
+
+      {draft.block_reason &&<p className="mt-2 text-[11px] font-semibold text-amber-700">{trOrKey(`conn.deny.${draft.block_reason}`, "err.c.internal")}</p>}
 
       {draft.status === "held" && (
         <div data-testid="ctl-hold-countdown" data-seconds={seconds} className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3">

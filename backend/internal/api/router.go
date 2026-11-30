@@ -743,6 +743,7 @@ func (s *server) listApprovals(w http.ResponseWriter, r *http.Request) {
 			v[i].Context = s.approvalContext(v[i].ID)
 		}
 	}
+	s.addRecipientHistory(r, v)
 	writeJSON(w, 200, s.withDeciders(r, v)) // D3: who may decide each pending one
 }
 
