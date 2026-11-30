@@ -36,7 +36,7 @@ export function useRunLinks(): RunLinks {
 }
 
 /** Params that describe one run's results; another run starts clean. */
-const RUN_VIEW = ['model', 'mtab', 'tab', 'sort', 'pick', 'page', 'a', 'b', 'view'] as const;
+const RUN_VIEW = ['model', 'mtab', 'tab', 'sort', 'pick', 'page', 'a', 'b', 'view', 'kind'] as const;
 
 /** Links that stay in the pipeline whose page has these params. */
 export function pipelineRunLinks(params: URLSearchParams): RunLinks {

@@ -17,6 +17,7 @@ import {
   ArrowUp,
   CheckCircle2,
   ChevronDown,
+  BarChart3,
   ChevronRight,
   Download,
   Info,
@@ -59,6 +60,7 @@ import { RunStateNotice } from '@/components/RunStateNotice';
 import { useRunLinks } from '@/nav/runLinks';
 import { pageParam, useUrlState } from '@/nav/useUrlState';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { TrialQuickCharts } from '@/components/charts/TrialQuickCharts';
 import { RecipeChip } from '@/components/RecipeChip';
 import { useRecipeLabel } from '@/components/useRecipeLabel';
 import { runIsLeakFree, runUsesRecipes, trialRecipeKey } from '@/components/recipes.helpers';
@@ -169,6 +171,7 @@ export function RunLeaderboard({
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   // Below 2xl only the first metrics show; the rest wait behind a toggle so nothing hides under the sticky Download column.
   const [allColumns, setAllColumns] = useState(false);
+  const [chartsOpen, setChartsOpen] = useState<Set<string>>(new Set());
 
   const sortedRows = useMemo(() => {
     if (!sort) return ranked;
@@ -684,9 +687,42 @@ export function RunLeaderboard({
                         </td>
                         {/* Borders as inset shadows: a collapsed-table border does not travel with a sticky cell. */}
                         <td className="sticky right-0 z-10 whitespace-nowrap bg-white px-3.5 py-1.5 text-right shadow-[inset_1px_0_0_#ececef,inset_0_1px_0_#f1f1f3,-8px_0_8px_-8px_rgba(9,9,11,0.12)] dark:bg-ink-900 dark:shadow-[inset_1px_0_0_#27272a,inset_0_1px_0_#27272a,-8px_0_8px_-8px_rgba(0,0,0,0.5)]">
-                          <ModelDownloadButton compact iconOnly={links.embedded} model={asDownload(trial)} />
+                          <span className="inline-flex items-center gap-1">
+                            {trial.status === 'succeeded' && trial.has_artifact && (
+                              <button
+                                type="button"
+                                aria-expanded={chartsOpen.has(trial.id)}
+                                aria-label={t('charts.rowToggle', { model: nameOf(trial) })}
+                                title={t('charts.rowToggle', { model: nameOf(trial) })}
+                                onClick={() =>
+                                  setChartsOpen((prev) => {
+                                    const next = new Set(prev);
+                                    if (!next.delete(trial.id)) next.add(trial.id);
+                                    return next;
+                                  })
+                                }
+                                className="rounded p-1 text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-50"
+                              >
+                                <BarChart3 className="h-4 w-4" />
+                              </button>
+                            )}
+                            <ModelDownloadButton compact iconOnly={links.embedded} model={asDownload(trial)} />
+                          </span>
                         </td>
                       </tr>
+                      {!failed && chartsOpen.has(trial.id) && (
+                        <tr className="bg-ink-50/60 dark:bg-ink-800/30">
+                          <td colSpan={metricKeys.length + 6} className="px-3.5 py-3">
+                            <TrialQuickCharts
+                              runId={runId}
+                              trialId={trial.id}
+                              task={task}
+                              name={nameOf(trial)}
+                              href={links.model(runId, trial.id)}
+                            />
+                          </td>
+                        </tr>
+                      )}
                       {failed && open && (
                         <tr className="bg-red-50/60 dark:bg-red-950/20">
                           <td />

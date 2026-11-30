@@ -719,7 +719,9 @@
     "share_revoke_not_allowed": "Solo quien creó este enlace o un administrador del espacio de trabajo puede desactivarlo.",
     "public_sharing_unavailable": "Los enlaces públicos no están disponibles en este servidor: no tiene una dirección pública configurada.",
     "share_render_busy": "Todavía se está preparando otro enlace público. Inténtalo de nuevo en un minuto.",
-    "share_storage_full": "Los enlaces públicos de este espacio de trabajo usan todo su espacio. Desactiva uno para crear otro."
+    "share_storage_full": "Los enlaces públicos de este espacio de trabajo usan todo su espacio. Desactiva uno para crear otro.",
+    "plot_kind_needs_two_classes": "El gráfico «{{kind}}» solo está disponible cuando el objetivo tiene dos clases.",
+    "chart_renderer_busy_try_again": "El generador de gráficos está ocupado. Inténtalo de nuevo en un momento."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

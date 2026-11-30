@@ -719,7 +719,9 @@
     "share_revoke_not_allowed": "Only the person who made this link or a workspace admin can turn it off.",
     "public_sharing_unavailable": "Public links are not available on this server: it has no public address configured.",
     "share_render_busy": "Another public link is still being prepared. Try again in a minute.",
-    "share_storage_full": "This workspace's public links use all their space. Turn one off to create another."
+    "share_storage_full": "This workspace's public links use all their space. Turn one off to create another.",
+    "plot_kind_needs_two_classes": "The {{kind}} chart is only available when the target has two classes.",
+    "chart_renderer_busy_try_again": "The chart renderer is busy, try again in a moment."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

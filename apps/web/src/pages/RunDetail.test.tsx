@@ -230,7 +230,7 @@ describe('<RunDetail> tabs', () => {
   it('done: Leaderboard by default; no Forecast tab for a non-time-series run', async () => {
     renderAt('/runs/r1abcdef');
     expect(await screen.findByText('run-explainer')).toBeInTheDocument();
-    expect(tabNames()).toEqual(['Leaderboard3', 'Compare', 'Training', 'Comments']);
+    expect(tabNames()).toEqual(['Leaderboard3', 'Compare', 'Charts', 'Training', 'Comments']);
     expect(selectedTab()).toHaveTextContent('Leaderboard');
     expect(await screen.findByRole('table')).toBeInTheDocument();
   });

@@ -460,7 +460,8 @@
       "compare": "Compare",
       "log": "Training",
       "comments": "Comments",
-      "forecast": "Forecast"
+      "forecast": "Forecast",
+      "charts": "Charts"
     },
     "deployBest": "Deploy best model",
     "deployOne": "Deploy a model",
@@ -1176,6 +1177,22 @@
       "label": "Monthly impact:",
       "range": "(likely {{low}} to {{high}}; estimate from your numbers and {{rows}} test rows)"
     }
+  },
+  "charts": {
+    "kind": "Chart",
+    "count_one": "{{count}} model",
+    "count_other": "{{count}} models",
+    "listAria": "{{chart}} of every model",
+    "noModels": "No model has finished training yet, so there are no charts to show.",
+    "noKinds": "This kind of run has no charts to compare across models.",
+    "rank": "Rank #{{rank}}",
+    "openModel": "Open {{model}}",
+    "enlargeAria": "Enlarge {{chart}} of {{model}}",
+    "figureAria": "{{chart}} of {{model}}",
+    "cannotMake": "This chart could not be made: {{reason}}",
+    "retryAria": "Try again: chart of {{model}}",
+    "rowToggle": "Charts of {{model}}",
+    "quickAria": "Chart of {{model}}"
   },
   "plotText": {
     "anomalyScore": "Anomaly score",

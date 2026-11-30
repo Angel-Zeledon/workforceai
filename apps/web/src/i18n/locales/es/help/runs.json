@@ -178,5 +178,9 @@
     "title": "Enlace público",
     "body": "Una dirección web que cualquiera abre sin iniciar sesión. Muestra una copia congelada y de solo lectura: ranking, puntuaciones y gráficos resumen, nunca filas de tus datos. Los nombres que escribiste (pipeline, modelos, recetas) también son públicos. Puedes desactivarla cuando quieras.",
     "example": "Útil para enseñar un resultado a tu equipo o publicarlo en internet."
+  },
+  "charts": {
+    "title": "Gráficos entre modelos",
+    "body": "El mismo gráfico dibujado para cada modelo entrenado, del mejor al peor, para ver en qué se diferencian y no solo cuál puntuó más. Si un modelo no puede dibujarlo, lo explica."
   }
 }

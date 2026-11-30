@@ -19,6 +19,7 @@ import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { Tabs, type TabItem } from '@/components/ui/Tabs';
 import { useRunLinks } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
+import { RunChartsPanel } from '@/components/charts/RunChartsPanel';
 import { ForecastPanel } from '@/pages/ForecastWorkbench';
 import { RunLeaderboard } from '@/pages/RunResults';
 import { TrialComparePanel } from '@/pages/TrialCompare';
@@ -26,7 +27,7 @@ import { useRunResults } from '@/pages/useRunResults';
 
 const TrialView = lazy(() => import('@/pages/TrialDetail').then((m) => ({ default: m.TrialView })));
 
-type ResultsTab = 'leaderboard' | 'compare' | 'forecast' | 'llm';
+type ResultsTab = 'leaderboard' | 'compare' | 'charts' | 'forecast' | 'llm';
 
 export interface PipelineResultsStageProps {
   /** Runs of this pipeline (every version), newest first. */
@@ -78,6 +79,7 @@ function RunResultsBody({
   const tabs: TabItem<ResultsTab>[] = [
     { value: 'leaderboard', label: tr('runPage.tabs.leaderboard'), badge: items.length || undefined },
     { value: 'compare', label: tr('runPage.tabs.compare') },
+    { value: 'charts', label: tr('runPage.tabs.charts') },
     ...(llmVs.data?.has_candidates ? [{ value: 'llm' as const, label: t('llmvs.tab') }] : []),
     ...(task === 'time_series' ? [{ value: 'forecast' as const, label: tr('runPage.tabs.forecast') }] : []),
   ];
@@ -151,6 +153,7 @@ function RunResultsBody({
           />
         )}
         {tab.value === 'compare' && <TrialComparePanel data={data} />}
+        {tab.value === 'charts' && <RunChartsPanel data={data} />}
         {tab.value === 'llm' && <LlmVsPanel runId={runId} />}
         {tab.value === 'forecast' && <ForecastPanel runId={runId} succeeded={run.data?.status === 'succeeded'} />}
       </div>
