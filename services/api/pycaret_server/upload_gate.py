@@ -162,14 +162,14 @@ class UploadGateMiddleware:
         except ApiError as exc:
             error = exc
         if error is None:
-            error = self._too_large(headers, path)
+            error = self._oversize(headers, path)
         if error is not None:
             await self._refuse(scope, receive, send, error)
             return
         await self.app(scope, receive, send)
 
     @staticmethod
-    def _too_large(headers: dict[bytes, bytes], path: str) -> ApiError | None:
+    def _oversize(headers: dict[bytes, bytes], path: str) -> ApiError | None:
         raw = headers.get(b"content-length", b"")
         if not raw.isdigit():
             return None

@@ -72,12 +72,15 @@ def _call(
     method: str = "POST",
     ctype: str = "multipart/form-data; boundary=x",
 ):
-    """Run one request through the ASGI app with an endless body that counts reads."""
+    """Run one request through the ASGI app with a body that counts bytes read."""
     state = {"read": 0}
     sent: list[dict] = []
     hdrs = [(k.lower().encode(), v.encode()) for k, v in {"content-type": ctype, **headers}.items()]
 
     async def receive():
+        # A few chunks, then the client goes away (never an unbounded body).
+        if state["read"] >= 8 * 1024:
+            return {"type": "http.disconnect"}
         state["read"] += 1024
         return {"type": "http.request", "body": b"x" * 1024, "more_body": True}
 
@@ -104,8 +107,8 @@ def _call(
 
     try:
         asyncio.run(run())
-    except (TimeoutError, asyncio.TimeoutError):
-        pass  # the app began consuming the endless body: the caller checks ``read``
+    except Exception:  # noqa: BLE001 - the app may fail on the truncated body
+        pass  # the caller checks ``read`` and the response, if any
     start = next((m for m in sent if m["type"] == "http.response.start"), None)
     body = b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
     return state, start, body
