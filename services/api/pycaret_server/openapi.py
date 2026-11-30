@@ -162,6 +162,10 @@ TAGS: list[dict[str, str]] = [
         "name": "llm-vs",
         "description": "LLM candidates scored on the same holdout rows as the classic models.",
     },
+    {
+        "name": "data-import",
+        "description": "Datasets from a public link, the sample gallery or a synthetic copy.",
+    },
     {"name": "comments", "description": "Comments on experiments, runs and pipelines."},
     {"name": "governance", "description": "Approval workflows."},
     {"name": "git", "description": "Git repository integration."},
