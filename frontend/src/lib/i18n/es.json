@@ -4971,6 +4971,7 @@
   "evidence.kind.cell": "Celda de hoja de cálculo",
   "evidence.kind.conn": "Elemento de una conexión",
   "evidence.kind.request": "Tu pedido",
+  "evidence.kind.calc": "Cálculo comprobado",
   "evidence.task.loading": "Cargando la tarea…",
   "evidence.task.missing": "La tarea ya no está disponible.",
   "evidence.cell.address": "{title} · {sheet}!{cell} = {value}",

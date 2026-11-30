@@ -41,6 +41,8 @@ const (
 	CiteConn   = "conn"
 	// CiteRequest is the person's own request: a figure they wrote is a source (QA 2026-11-29).
 	CiteRequest = "request"
+	// CiteCalc is arithmetic over figures the task saw ("calc:(1000+2500)*0.13"): the backend redoes it.
+	CiteCalc = "calc"
 )
 
 // Reasons of an unverified citation.
@@ -208,6 +210,13 @@ func (v citationCheck) check(c domain.Citation) (domain.Citation, bool) {
 		nc.ValueChecked = reason == ""
 	case CiteConn:
 		src, reason = v.conn(rest)
+	case CiteCalc:
+		src = &domain.CitationSource{Title: "Cálculo: " + oneLine(rest, 120)}
+		if !v.calcChecks(rest, nc.Value) {
+			reason = ReasonNotSeen
+		} else {
+			nc.ValueChecked = true
+		}
 	case CiteRequest:
 		src = &domain.CitationSource{Title: "Tu pedido"}
 		nc.ValueChecked = containsFigure(v.in.Context.RequestText, nc.Value)
@@ -534,4 +543,118 @@ func (q *Queries) ReportEvidence(ctx context.Context, reportID string) (ReportEv
 	ev.Citations = append(ev.Citations, unverified...)
 	ev.Total = len(ev.Citations)
 	return ev, nil
+}
+
+// ---- calc citations ----
+
+// calcChecks redoes the arithmetic of a calc citation and checks every operand against what the task saw (the request
+// and its dependencies; a percentage in a source also matches its fraction: 13 % = 0.13).
+func (v citationCheck) calcChecks(expr, value string) bool {
+	if len(expr) > 200 {
+		return false
+	}
+	p := &calcParser{s: strings.ReplaceAll(expr, " ", "")}
+	res, ok := p.expr()
+	if !ok || p.i != len(p.s) || len(p.operands) == 0 || len(p.operands) > 20 || math.IsInf(res, 0) || math.IsNaN(res) {
+		return false
+	}
+	vs := figures(value)
+	if len(vs) == 0 || math.Abs(vs[0].n-res) > 0.0051*math.Max(1, math.Abs(res)/100) {
+		return false
+	}
+	seen := v.in.Context.RequestText
+	for _, d := range v.in.Context.DependencyOutputs {
+		seen += "\n" + outputText(d.Output)
+	}
+	src := figures(seen)
+	for _, op := range p.operands {
+		found := false
+		for _, f := range src {
+			if near(op, f.n) || (f.pct && near(op, f.n/100)) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
+// calcParser: + - * / and parentheses over plain numbers ("." decimals); no names, no functions.
+type calcParser struct {
+	s        string
+	i        int
+	operands []float64
+}
+
+func (p *calcParser) expr() (float64, bool) {
+	v, ok := p.term()
+	for ok && p.i < len(p.s) && (p.s[p.i] == '+' || p.s[p.i] == '-') {
+		op := p.s[p.i]
+		p.i++
+		var r float64
+		if r, ok = p.term(); ok {
+			if op == '+' {
+				v += r
+			} else {
+				v -= r
+			}
+		}
+	}
+	return v, ok
+}
+
+func (p *calcParser) term() (float64, bool) {
+	v, ok := p.factor()
+	for ok && p.i < len(p.s) && (p.s[p.i] == '*' || p.s[p.i] == '/' || p.s[p.i] == 'x') {
+		op := p.s[p.i]
+		p.i++
+		var r float64
+		if r, ok = p.factor(); ok {
+			if op == '/' {
+				if r == 0 {
+					return 0, false
+				}
+				v /= r
+			} else {
+				v *= r
+			}
+		}
+	}
+	return v, ok
+}
+
+func (p *calcParser) factor() (float64, bool) {
+	if p.i >= len(p.s) {
+		return 0, false
+	}
+	switch p.s[p.i] {
+	case '(':
+		p.i++
+		v, ok := p.expr()
+		if !ok || p.i >= len(p.s) || p.s[p.i] != ')' {
+			return 0, false
+		}
+		p.i++
+		return v, true
+	case '-':
+		p.i++
+		v, ok := p.factor()
+		return -v, ok
+	}
+	start := p.i
+	for p.i < len(p.s) && (p.s[p.i] >= '0' && p.s[p.i] <= '9' || p.s[p.i] == '.') {
+		p.i++
+	}
+	if start == p.i {
+		return 0, false
+	}
+	n, err := strconv.ParseFloat(p.s[start:p.i], 64)
+	if err != nil {
+		return 0, false
+	}
+	p.operands = append(p.operands, n)
+	return n, true
 }

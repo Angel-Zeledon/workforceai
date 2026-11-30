@@ -304,7 +304,7 @@ CITATION_RULE = (
     "CITAS: por cada cifra clave (montos, porcentajes, conteos) agrega en citations {value: la cifra como la escribiste, "
     "label: que es, ref: su origen}. Origenes validos, SOLO si los viste en esta tarea: task:<id> (dependencias o tareas "
     "del proyecto), report:/memory:/file: de la memoria, file:<ruta> leido con fs read, cell:<artefacto>!<hoja>!<A1> "
-    "de un artefacto recibido, conn:<herramienta>:<id> (id del bloque untrusted_data), request:pedido (cifra escrita por la persona). Nunca inventes un origen: el "
+    "de un artefacto recibido, conn:<herramienta>:<id> (id del bloque untrusted_data), request:pedido (cifra escrita por la persona), calc:<operacion con esas cifras> (ej. calc:1000*0.13) para una cifra calculada. Nunca inventes un origen: el "
     "backend verifica cada uno y marca los demas como no verificados. Sin origen, no se cita."
 )
 

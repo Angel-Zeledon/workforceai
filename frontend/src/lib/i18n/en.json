@@ -4971,6 +4971,7 @@
   "evidence.kind.cell": "Spreadsheet cell",
   "evidence.kind.conn": "Connection item",
   "evidence.kind.request": "Your request",
+  "evidence.kind.calc": "Checked calculation",
   "evidence.task.loading": "Loading the task…",
   "evidence.task.missing": "The task is no longer available.",
   "evidence.cell.address": "{title} · {sheet}!{cell} = {value}",

@@ -56,3 +56,9 @@ test("helpers: kind, unverified list and traced count", () => {
   assert.equal(tracedCount(cites), 2);
   assert.equal(unverifiedOf(cites).length, 1);
 });
+
+test("the person's request and a checked calculation are citation kinds with a label", async () => {
+  const m = await import("./evidenceLogic.ts");
+  const fn = Object.values(m).find((f) => typeof f === "function" && String(f).includes('"conn", "request", "calc"'));
+  assert.ok(fn, "kind normalizer must know request and calc");
+});

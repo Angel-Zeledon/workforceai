@@ -132,3 +132,21 @@ func TestRequestCitationChecksTheRequestText(t *testing.T) {
 		t.Fatalf("a figure not in the request must not be checked: %+v", c)
 	}
 }
+
+// A computed figure cites its arithmetic ("calc:1000*0.13"): the backend redoes it and checks that every operand comes
+// from what the task saw (the request or a dependency). A wrong result or an operand from nowhere is not verified.
+func TestCalcCitationRedoesTheArithmetic(t *testing.T) {
+	in := RunTaskRequest{Context: RunContext{RequestText: "IVA del 13 % de las facturas 1000, 2500 y 340"}}
+	v := citationCheck{o: &Orchestrator{}, ctx: context.Background(), t: domain.Task{ID: "t1"}, in: in}
+	for value, ref := range map[string]string{"130": "calc:1000*0.13", "499.20": "calc:(1000+2500+340)*0.13", "44,20": "calc: 340 * 0.13"} {
+		c, ok := v.check(domain.Citation{Value: value, Label: "IVA", Ref: ref})
+		if !ok || c.Status != domain.CitationVerified || !c.ValueChecked || c.Kind != CiteCalc {
+			t.Errorf("%s = %s: %+v", ref, value, c)
+		}
+	}
+	for value, ref := range map[string]string{"140": "calc:1000*0.13", "999": "calc:7777*0.13", "1": "calc:1/0", "5": "calc:2+abc"} {
+		if c, _ := v.check(domain.Citation{Value: value, Label: "x", Ref: ref}); c.Status == domain.CitationVerified {
+			t.Errorf("%s = %s must not verify: %+v", ref, value, c)
+		}
+	}
+}

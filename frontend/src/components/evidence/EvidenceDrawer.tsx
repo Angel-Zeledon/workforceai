@@ -14,6 +14,7 @@ import { useAgentName } from "../ui";
 const KIND_KEY = {
   task: "evidence.kind.task", report: "evidence.kind.report", memory: "evidence.kind.memory",
   file: "evidence.kind.file", cell: "evidence.kind.cell", conn: "evidence.kind.conn",
+  request: "evidence.kind.request", calc: "evidence.kind.calc",
 } as const;
 
 /**

@@ -4,7 +4,7 @@
  * report that match a VERIFIED citation. Unverified citations are shown as a warning, never as a link.
  */
 
-export type CitationKind = "task" | "report" | "memory" | "file" | "cell" | "conn";
+export type CitationKind = "task" | "report" | "memory" | "file" | "cell" | "conn" | "request" | "calc";
 
 export interface CitationSource {
   task_id?: string; title?: string; agent_id?: string;
@@ -119,7 +119,7 @@ export function linkFigures<C extends Citation>(text: string, cites: readonly C[
 /** Kind of a citation (the backend sets it; old rows fall back to the ref prefix). */
 export function kindOf(c: Citation): CitationKind | "" {
   const k = (c.kind || c.ref.split(":")[0] || "").toLowerCase();
-  return (["task", "report", "memory", "file", "cell", "conn"] as const).find((x) => x === k) ?? "";
+  return (["task", "report", "memory", "file", "cell", "conn", "request", "calc"] as const).find((x) => x === k) ?? "";
 }
 
 /** Unverified citations (shown as a warning list, never linked). */
