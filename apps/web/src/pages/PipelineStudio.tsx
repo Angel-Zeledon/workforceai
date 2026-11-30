@@ -22,7 +22,7 @@
 
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Copy, GitCompare, MessageSquare, RotateCcw } from 'lucide-react';
+import { Copy, GitCompare, MessageSquare, RotateCcw, Save } from 'lucide-react';
 import {
   Link,
   useLocation,
@@ -81,7 +81,7 @@ import { CommentsPanel } from '@/components/CommentsPanel';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DatasetStrip } from '@/components/DatasetStrip';
 import { Dialog } from '@/components/Dialog';
-import { OtherDraftBanner, RestoredDraftBanner } from '@/components/DraftBanner';
+import { OtherDraftBanner, OtherTabBanner, RestoredDraftBanner } from '@/components/DraftBanner';
 import { likelyDateColumns } from '@/components/ForecastSettings.helpers';
 import { PipelineAssistantPanel } from '@/components/PipelineAssistantPanel';
 import {
@@ -111,6 +111,8 @@ import { normalizeParams, type WizardContext } from '@/components/stepWizard.hel
 import { NoticeToast } from '@/components/NoticeToast';
 import { TrainingChip } from '@/components/TrainingChip';
 import { StageCoach, type CoachKind } from '@/components/StageCoach';
+import { SaveStatus } from '@/components/SaveStatus';
+import { SaveVersionDialog } from '@/components/SaveVersionDialog';
 import { VersionContext } from '@/components/VersionContext';
 import { TrainingOverlay } from '@/components/TrainingOverlay';
 import { UndoToast } from '@/components/UndoToast';
@@ -308,6 +310,10 @@ export function PipelineStudio() {
   const [restored, setRestored] = useState<{ at: number } | null>(null);
   /** The edits on screen are stored in this browser: leaving loses nothing. */
   const [draftKept, setDraftKept] = useState(false);
+  /** Another tab of this browser wrote this version's draft (when, ms). */
+  const [otherTabAt, setOtherTabAt] = useState<number | null>(null);
+  /** Bumps to write the edits on screen again ("keep mine"). */
+  const [resave, setResave] = useState(0);
   /** Draft of another version the person does not want to see here. */
   const [otherDismissed, setOtherDismissed] = useState<string | null>(null);
   /** Re-reads the model form when the selection is replaced from outside it. */
@@ -323,7 +329,7 @@ export function PipelineStudio() {
   const [compareOpen, setCompareOpen] = useState(false);
   const [duplicateOf, setDuplicateOf] = useState<PipelineSpecRead | null>(null);
   const [restoreOf, setRestoreOf] = useState<PipelineSpecRead | null>(null);
-  const [saveLabel, setSaveLabel] = useState('');
+  const [saveAsOpen, setSaveAsOpen] = useState(false);
   const [loadedForSpecId, setLoadedForSpecId] = useState<string | null>(null);
   /** The Run this session dispatched. Watched live on the review part. */
   const [executedRunId, setExecutedRunId] = useState<string | null>(null);
@@ -351,7 +357,10 @@ export function PipelineStudio() {
     specId: spec.data?.id ?? specId,
     enabled: !readOnly,
     // The kept copy is no longer this tab's: leaving must ask again.
-    onOtherTab: () => setDraftKept(false),
+    onOtherTab: () => {
+      setDraftKept(false);
+      setOtherTabAt(Date.now());
+    },
   });
   const keptDraft =
     spec.data && draftStore.current?.specId === spec.data.id ? draftStore.current : null;
@@ -761,7 +770,7 @@ export function PipelineStudio() {
       setDraftKept(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, spec.data, readOnly, baseSteps, modelSelection, drafts, dirty, unfinished]);
+  }, [loaded, spec.data, readOnly, baseSteps, modelSelection, drafts, dirty, unfinished, resave]);
 
   function discardDraft() {
     if (!spec.data) return;
@@ -804,7 +813,7 @@ export function PipelineStudio() {
   const searchRef = useRef(search);
   searchRef.current = search;
   const save = useMutation({
-    mutationFn: (opts: { force?: boolean } | void) =>
+    mutationFn: (opts: { force?: boolean; label?: string } | void) =>
       pipelineSpecsApi.update(specId, {
         name: spec.data?.name,
         // Asked for explicitly: a new version on top of one saved meanwhile.
@@ -814,10 +823,9 @@ export function PipelineStudio() {
         // Always explicit: without it the server keeps the saved variants, so
         // removing the last one would never stick.
         recipe_variants: savedSelection.recipe_variants ?? [],
-        label: saveLabel.trim() || null,
+        label: (opts?.label ?? '').trim() || null,
       }),
     onSuccess: (updated) => {
-      setSaveLabel('');
       keepDrafts.current = true;
       draftStore.clear(specId);
       if (updated.id !== specId) supersededBy.set(specId, updated.id);
@@ -1061,12 +1069,50 @@ export function PipelineStudio() {
     },
   };
 
-  const saveAction: HeaderAction = {
-    label: save.isPending
-      ? t('states.saving', { ns: 'common' })
-      : t('editor.saveVersion'),
-    disabled: !dirty || save.isPending || readOnly,
-    onClick: () => save.mutate(),
+  const newestSpecId = (versions.data ?? []).reduce<{ id: string; version: number } | null>(
+    (acc, v) => (!acc || v.version > acc.version ? { id: v.id, version: v.version } : acc),
+    null,
+  )?.id;
+  // The editor keeps what is typed by itself; a version is made on purpose (here) or when training.
+  const versionsAction: HeaderAction = {
+    label: t('versions.menuWith', { version: spec.data.version }),
+    icon: GitCompare,
+    menu: [
+      ...(versions.data && versions.data.length > 0
+        ? [
+            { type: 'heading' as const, label: t('versions.menu') },
+            ...[...versions.data]
+              .sort((x, y) => y.version - x.version)
+              .map((v) => ({
+                label: versionOption(t('list.version', { version: v.version }), v.label),
+                hint: v.id === spec.data.id ? t('versions.openNow') : undefined,
+                onSelect: () => {
+                  if (v.id !== spec.data.id) nav(`${editorPath(v.id)}${search}`);
+                },
+              })),
+            { type: 'separator' as const },
+          ]
+        : []),
+      {
+        label: save.isPending ? t('states.saving', { ns: 'common' }) : t('versions.saveAs'),
+        icon: Save,
+        disabled: !dirty || save.isPending || readOnly,
+        title: !dirty ? t('versions.saveAsNothing') : undefined,
+        onSelect: () => setSaveAsOpen(true),
+      },
+      ...(versions.data && versions.data.length > 1
+        ? [{ label: t('versions.compare'), icon: GitCompare, onSelect: () => setCompareOpen(true) }]
+        : []),
+      ...(!readOnly && versions.data && versions.data.length > 1 && newestSpecId && spec.data.id !== newestSpecId
+        ? [
+            {
+              label: t('versions.restoreMenu'),
+              icon: RotateCcw,
+              onSelect: () => setRestoreOf(spec.data),
+            },
+          ]
+        : []),
+    ],
   };
   const onPreview: PreviewFn | undefined = dataSourceId
     ? (previewSteps, stepId) =>
@@ -1161,52 +1207,12 @@ export function PipelineStudio() {
           title={displayExperimentName(spec.data.name)}
           meta={
             <span className="inline-flex flex-wrap items-center gap-2 align-middle">
-              {versions.data && versions.data.length > 1 ? (
-                <>
-                <select
-                  aria-label={t('editor.versionAria')}
-                  className="input !w-auto !py-1 text-xs"
-                  value={spec.data.id}
-                  onChange={(e) => {
-                    nav(editorPath(e.target.value));
-                  }}
-                >
-                  {versions.data.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {versionOption(t('list.version', { version: v.version }), v.label)}
-                    </option>
-                  ))}
-                </select>
-                <HelpTip id="studio.pipelineVersion" />
-                <Button icon={GitCompare} onClick={() => setCompareOpen(true)}>
-                  {t('versions.compare')}
-                </Button>
-                </>
-              ) : (
-                <span className="pill-neutral">
-                  {t('list.version', { version: spec.data.version })}
-                </span>
-              )}
-              {dirty ? (
-                <>
-                  <span className="pill-warn" role="status" title={draftKept ? t('draft.kept') : undefined}>
-                    {t('editor.unsaved')}
-                  </span>
-                  <HelpTip id="studio.savedVersion" />
-                  {!readOnly && (
-                    <input
-                      aria-label={t('versions.labelField')}
-                      className="input !w-56 !py-1 text-xs"
-                      value={saveLabel}
-                      maxLength={140}
-                      placeholder={t('versions.labelPlaceholder')}
-                      onChange={(e) => setSaveLabel(e.target.value)}
-                    />
-                  )}
-                </>
-              ) : (
-                <span className="text-[12.5px]">{t('editor.allSaved')}</span>
-              )}
+              <span className="pill-neutral" data-testid="current-version">
+                {t('list.version', { version: spec.data.version })}
+              </span>
+              <HelpTip id="studio.pipelineVersion" />
+              <SaveStatus dirty={dirty} kept={draftKept} state={draftStore.state} />
+              {dirty && <HelpTip id="studio.savedVersion" />}
               {spec.data.label && (
                 <span className="text-[12.5px] text-ink-600 dark:text-ink-300" data-testid="version-label">
                   “{spec.data.label}”
@@ -1232,8 +1238,7 @@ export function PipelineStudio() {
               )}
             </span>
           }
-          primary={dirty ? saveAction : undefined}
-          secondary={dirty ? [] : [saveAction]}
+          secondary={[versionsAction]}
           overflow={[
             {
               label: t('editor.comments'),
@@ -1246,15 +1251,6 @@ export function PipelineStudio() {
               onSelect: () => setDuplicateOf(spec.data),
               disabled: readOnly,
             },
-            ...(!readOnly && versions.data && versions.data.length > 1 && spec.data.id !== versions.data[versions.data.length - 1].id
-              ? [
-                  {
-                    label: t('versions.restoreMenu'),
-                    icon: RotateCcw,
-                    onSelect: () => setRestoreOf(spec.data),
-                  },
-                ]
-              : []),
           ]}
         />
         {chipRunId && (
@@ -1282,6 +1278,20 @@ export function PipelineStudio() {
             steps={steps.length}
             models={modelNames.length}
             onDismiss={() => setSearchParams((prev) => { const n = new URLSearchParams(prev); n.delete('welcome'); return n; }, { replace: true })}
+          />
+        )}
+        {otherTabAt !== null && !restored && (
+          <OtherTabBanner
+            canLoad={!!keptDraft}
+            onLoad={() => {
+              if (keptDraft) applyDraft(keptDraft);
+              setOtherTabAt(null);
+            }}
+            onKeep={() => {
+              lastKept.current = null;
+              setOtherTabAt(null);
+              setResave((n) => n + 1);
+            }}
           />
         )}
         {restored && (
@@ -1735,6 +1745,16 @@ export function PipelineStudio() {
         onClose={guard.stay}
       />
 
+      <SaveVersionDialog
+        open={saveAsOpen}
+        pending={save.isPending}
+        error={save.error ? errorMessage(save.error) : null}
+        nextVersion={Math.max(spec.data.version, ...(versions.data ?? []).map((v) => v.version)) + 1}
+        onClose={() => setSaveAsOpen(false)}
+        onSave={(label) =>
+          save.mutate({ label }, { onSuccess: () => setSaveAsOpen(false) })
+        }
+      />
       <PipelineVersionDiff
         open={compareOpen}
         onClose={() => setCompareOpen(false)}

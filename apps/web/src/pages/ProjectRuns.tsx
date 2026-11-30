@@ -186,7 +186,7 @@ export function RunRow({
     <tr className="border-b border-ink-100 last:border-0 dark:border-ink-800">
       <td className="px-4 py-2">
         <Link
-          to={`/runs/${run.id}`}
+          to={pipelineHref ?? `/runs/${run.id}`}
           title={t('projectRuns.runId', { id: run.id })}
           className="font-medium text-accent-600 hover:underline dark:text-accent-400"
         >

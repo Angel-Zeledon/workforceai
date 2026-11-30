@@ -452,6 +452,7 @@
     "cancelled": "cancelled"
   },
   "runPage": {
+    "moreActions": "More actions",
     "title": "Run #{{id}}",
     "titleNamed": "{{name}} · {{date}}",
     "loading": "Loading run…",

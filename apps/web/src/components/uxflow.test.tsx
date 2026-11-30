@@ -4,7 +4,9 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Run } from '@/api/types';
 import { NoticeToast } from './NoticeToast';
-import { RestoredDraftBanner } from './DraftBanner';
+import { OtherTabBanner, RestoredDraftBanner } from './DraftBanner';
+import { SaveStatus } from './SaveStatus';
+import { SaveVersionDialog } from './SaveVersionDialog';
 import { ReviewStage } from './ReviewStage';
 import { StageCoach } from './StageCoach';
 import { StageNav, StageTabs } from './StageBar';
@@ -203,5 +205,60 @@ describe('RunsComparePanel', () => {
   it('asks for a second run when there is none to compare with', () => {
     render(wrap(<RunsComparePanel runs={[run('r2', 3)]} runId="r2" />));
     expect(screen.getByTestId('runs-compare-empty')).toBeInTheDocument();
+  });
+});
+
+describe('SaveStatus', () => {
+  it('says all is saved when there is nothing outside a version', () => {
+    render(<SaveStatus dirty={false} kept state={{ phase: 'idle', at: null }} />);
+    expect(screen.getByTestId('save-status')).toHaveTextContent('All changes saved');
+  });
+  it('says the edits are saved, and when', () => {
+    render(<SaveStatus dirty kept state={{ phase: 'saved', at: Date.now() - 3000 }} />);
+    expect(screen.getByTestId('save-status')).toHaveTextContent(/^Saved · /);
+    expect(screen.getByTestId('save-status')).toHaveAttribute('data-phase', 'saved');
+  });
+  it('says it is saving, then that only this browser has them when offline', () => {
+    const { rerender } = render(<SaveStatus dirty kept state={{ phase: 'saving', at: Date.now() }} />);
+    expect(screen.getByTestId('save-status')).toHaveTextContent('Saving…');
+    rerender(<SaveStatus dirty kept state={{ phase: 'offline', at: Date.now() }} />);
+    expect(screen.getByTestId('save-status')).toHaveTextContent(/offline/);
+  });
+  it('warns when the browser cannot keep them', () => {
+    render(<SaveStatus dirty kept={false} state={{ phase: 'saved', at: Date.now() }} />);
+    expect(screen.getByTestId('save-status')).toHaveTextContent('Not saved');
+    expect(screen.getByTestId('save-status')).toHaveAttribute('data-phase', 'failed');
+  });
+});
+
+describe('OtherTabBanner', () => {
+  it('offers to bring the other tab’s changes or keep one’s own', () => {
+    const load = vi.fn();
+    const keep = vi.fn();
+    render(<OtherTabBanner canLoad onLoad={load} onKeep={keep} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('also changed in another tab');
+    fireEvent.click(screen.getByRole('button', { name: /Bring the other tab/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep mine' }));
+    expect(load).toHaveBeenCalled();
+    expect(keep).toHaveBeenCalled();
+  });
+  it('only offers to keep when the other tab left nothing', () => {
+    render(<OtherTabBanner canLoad={false} onLoad={() => {}} onKeep={() => {}} />);
+    expect(screen.queryByRole('button', { name: /Bring the other tab/ })).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent('saved or discarded');
+  });
+});
+
+describe('SaveVersionDialog', () => {
+  it('saves with an optional message and says which version it will be', () => {
+    const save = vi.fn();
+    render(<SaveVersionDialog open pending={false} error={null} nextVersion={4} onClose={() => {}} onSave={save} />);
+    fireEvent.change(screen.getByLabelText('Message (optional)'), { target: { value: 'scaled income' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save as v4' }));
+    expect(save).toHaveBeenCalledWith('scaled income');
+  });
+  it('shows what went wrong', () => {
+    render(<SaveVersionDialog open pending={false} error="Changed elsewhere" nextVersion={2} onClose={() => {}} onSave={() => {}} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Changed elsewhere');
   });
 });

@@ -39,7 +39,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { TFunction } from 'i18next';
 import { Trans, useTranslation } from 'react-i18next';
 import { LazyPlot as Plot } from '@/components/LazyPlot';
@@ -73,7 +73,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { MetricHelp } from '@/components/MetricHelp';
 import type { MenuEntry } from '@/components/ui/OverflowMenu';
-import { useRunLinks } from '@/nav/runLinks';
+import { openInPipelineHref, useRunLinks } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { ModelCardPanel } from './ModelCard';
 import { RecipeApplied } from '@/components/RecipeApplied';
@@ -223,6 +223,22 @@ export function TrialDetail() {
     runId: string;
     trialId: string;
   }>();
+  const [params] = useSearchParams();
+  // A model of a pipeline's run opens inside that pipeline (its Results step); old links land there.
+  const run = useQuery({
+    queryKey: ['runs', runId],
+    queryFn: () => runsApi.get(runId),
+    enabled: !!runId,
+  });
+  const home = run.data ? openInPipelineHref(run.data) : null;
+  if (run.isLoading) {
+    return <p role="status" className="py-6 text-sm text-ink-500 dark:text-ink-400">…</p>;
+  }
+  if (home) {
+    const rest = new URLSearchParams(params);
+    rest.set('model', trialId);
+    return <Navigate replace to={`${home}&${rest.toString()}`} />;
+  }
   return <TrialView runId={runId} trialId={trialId} />;
 }
 

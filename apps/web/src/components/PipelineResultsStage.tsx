@@ -3,12 +3,17 @@
  * of them), compare, forecast, and any model opened in place. Nothing here
  * leaves the pipeline, except the link to the run's own page.
  */
-import { ArrowLeft, ArrowUpRight, BarChart3, Rocket, Settings2 } from 'lucide-react';
-import { Suspense, lazy } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, BarChart3, Rocket, Settings2 } from 'lucide-react';
+import { Suspense, lazy, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { Run } from '@/api/types';
+import { CommentsPanel } from '@/components/CommentsPanel';
 import { PipelineRunPicker } from '@/components/PipelineRunPicker';
+import { RunExplainerCard } from '@/components/RunExplainerCard';
+import { PromotedPipelinesSection } from '@/components/RunExtras';
+import { RunResultsHeader } from '@/components/RunResultsHeader';
+import { RunTrainingPanel } from '@/components/RunTrainingPanel';
 import { useLlmVs } from '@/components/llmvs/helpers';
 import { LlmVsPanel } from '@/components/llmvs/LlmVsPanel';
 import { StageBlocked } from '@/components/StageBlocked';
@@ -24,11 +29,11 @@ import { RunChartsPanel } from '@/components/charts/RunChartsPanel';
 import { ForecastPanel } from '@/pages/ForecastWorkbench';
 import { RunLeaderboard } from '@/pages/RunResults';
 import { TrialComparePanel } from '@/pages/TrialCompare';
-import { useRunResults } from '@/pages/useRunResults';
+import { defaultRunTab, useRunResults } from '@/pages/useRunResults';
 
 const TrialView = lazy(() => import('@/pages/TrialDetail').then((m) => ({ default: m.TrialView })));
 
-type ResultsTab = 'leaderboard' | 'compare' | 'runs' | 'charts' | 'forecast' | 'llm';
+type ResultsTab = 'leaderboard' | 'compare' | 'runs' | 'charts' | 'log' | 'comments' | 'forecast' | 'llm';
 
 export interface PipelineResultsStageProps {
   /** Runs of this pipeline (every version), newest first. */
@@ -84,10 +89,18 @@ function RunResultsBody({
       ? [{ value: 'runs' as const, label: t('runsCompare.tab') }]
       : []),
     { value: 'charts', label: tr('runPage.tabs.charts') },
+    { value: 'log', label: tr('runPage.tabs.log') },
+    { value: 'comments', label: tr('runPage.tabs.comments') },
     ...(llmVs.data?.has_candidates ? [{ value: 'llm' as const, label: t('llmvs.tab') }] : []),
     ...(task === 'time_series' ? [{ value: 'forecast' as const, label: tr('runPage.tabs.forecast') }] : []),
   ];
-  const tab = useUrlTab<ResultsTab>({ tabs, 'aria-label': t('resultsStage.tabsAria') });
+  const [logOpen, setLogOpen] = useState(false);
+  const tab = useUrlTab<ResultsTab>({
+    tabs,
+    defaultValue: defaultRunTab(run.data?.status) as ResultsTab,
+    'aria-label': t('resultsStage.tabsAria'),
+  });
+  const r = run.data;
 
   const modelId = params.get('model');
   const model = modelId ? items.find((x) => x.id === modelId) : undefined;
@@ -128,6 +141,7 @@ function RunResultsBody({
       <StageHeading id="results-stage-title" title={t('resultsStage.title')} lead={t('resultsStage.lead')}>
         <PipelineRunPicker runs={runs} runId={runId} onRun={onRun} />
       </StageHeading>
+      <RunResultsHeader data={data} logOpen={logOpen} onLogOpen={setLogOpen} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {best && (
           <Button icon={Rocket} onClick={() => onDeploy(best.id)}>
@@ -139,22 +153,35 @@ function RunResultsBody({
             {tr('runState.seeHowTrained')}
           </Button>
         )}
-        <Link
-          to={`/runs/${runId}`}
-          className="inline-flex items-center gap-1 text-[13px] font-medium text-accent-700 underline-offset-2 hover:underline dark:text-accent-300 sm:ml-auto"
-        >
-          {t('resultsStage.openRun')}
-          <ArrowUpRight size={14} aria-hidden />
-        </Link>
       </div>
       <Tabs {...tab.tabsProps} />
       <div {...tab.panelProps} className="mt-4">
         {tab.value === 'leaderboard' && (
-          <RunLeaderboard
+          <div className="space-y-5">
+            <RunLeaderboard
+              data={data}
+              previousRunId={previous}
+              onCompare={(a, b) => nav(links.compare(runId, a, b))}
+            />
+            {r?.status === 'succeeded' && <RunExplainerCard runId={runId} />}
+            {r?.status === 'succeeded' && r.workspace_id && (
+              <PromotedPipelinesSection runId={runId} workspaceId={r.workspace_id} />
+            )}
+          </div>
+        )}
+        {tab.value === 'log' && r && (
+          <RunTrainingPanel
             data={data}
-            previousRunId={previous}
-            onCompare={(a, b) => nav(links.compare(runId, a, b))}
+            runId={runId}
+            status={r.status}
+            error={r.error}
+            startedAt={r.started_at ?? r.created_at}
+            snapshot={(r.snapshot ?? {}) as Record<string, unknown>}
+            onOpenEvents={() => setLogOpen(true)}
           />
+        )}
+        {tab.value === 'comments' && r && (
+          <CommentsPanel target="run" targetId={runId} projectId={r.project_id} />
         )}
         {tab.value === 'compare' && <TrialComparePanel data={data} />}
         {tab.value === 'runs' && <RunsComparePanel runs={runs} runId={runId} />}

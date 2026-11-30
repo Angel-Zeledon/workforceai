@@ -452,6 +452,7 @@
     "cancelled": "cancelada"
   },
   "runPage": {
+    "moreActions": "Más acciones",
     "title": "Ejecución #{{id}}",
     "titleNamed": "{{name}} · {{date}}",
     "loading": "Cargando ejecución…",
