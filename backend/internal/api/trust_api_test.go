@@ -1,4 +1,4 @@
-package api_test
+﻿package api_test
 
 import (
 	"context"
@@ -34,7 +34,7 @@ func TestTrustLadderOverHTTP(t *testing.T) {
 
 	got := e.json("GET", a, viewer, nil, 200)
 	m := got["methodology"].(map[string]any)
-	if m["promotion_needs_human"] != true || m["auto_demotion"] != true || len(m["promotion"].([]any)) != 6 {
+	if m["promotion_needs_human"] != true || m["auto_demotion"] != true || len(m["promotion"].([]any)) != 7 {
 		t.Fatalf("methodology: %v", m)
 	}
 	ag := got["agent"].(map[string]any)

@@ -33,6 +33,8 @@ type Config struct {
 	SetAutonomy func(ctx context.Context, org, agentID, level string) error
 	// Quality returns the B11 score of an agent (nil when there is not enough data). Optional.
 	Quality func(ctx context.Context, org, agentID string) (*Quality, error)
+	// Test returns the latest finished employee test of an agent (nil when it never had one). Optional.
+	Test func(ctx context.Context, org, agentID string) (*EmployeeTest, error)
 	// Blocked returns a controls code (kill_switch_active, read_only_mode, agent_paused...) when autonomy must not be
 	// RAISED right now; "" when it may. Lowering autonomy is never blocked. Optional (nil = never blocked).
 	Blocked func(ctx context.Context, org, agentID string) string
@@ -108,6 +110,8 @@ type AgentTrust struct {
 	EvidenceSince time.Time `json:"evidence_since"`
 	Counts        Counts    `json:"counts"`
 	Quality       *Quality  `json:"quality"`
+	// EmployeeTest is the test that counts as evidence now (nil: none, too old, or from before the current level).
+	EmployeeTest *EmployeeTest `json:"employee_test"`
 	Assessment
 	Pending    *Proposal `json:"pending"`     // the proposal waiting for a human, if any
 	LastChange *Proposal `json:"last_change"` // the latest accepted, applied or reverted change
@@ -181,14 +185,24 @@ func (s *Service) view(ctx context.Context, org string, a domain.Agent, now time
 			q = nil // a missing signal never counts against the agent
 		}
 	}
+	var et *EmployeeTest
+	if s.cfg.Test != nil {
+		if et, err = s.cfg.Test(ctx, org, a.ID); err != nil {
+			s.cfg.Log.Warn("trust: employee test unavailable", "agent", a.ID, "err", err)
+			et = nil
+		}
+		if et != nil && (et.At.Before(since) || et.Total == 0) {
+			et = nil // it must be recent and from the current level, like every other piece of evidence
+		}
+	}
 	recent, err := s.cfg.Store.ListProposals(ctx, org, a.ID, "", 50)
 	if err != nil {
 		return AgentTrust{}, err
 	}
 	in := Input{Level: a.Autonomy, Ceiling: roles.AutonomyCeiling(a.Role), Now: now, TrackingSince: r.TrackingSince, LevelSince: r.LevelSince,
-		ProbationCounts: pcounts, Counts: counts, Quality: q}
+		ProbationCounts: pcounts, Counts: counts, Quality: q, Test: et}
 	v := AgentTrust{AgentID: a.ID, Name: a.Name, Role: a.Role, Level: a.Autonomy, Ceiling: in.Ceiling, TrackingSince: r.TrackingSince,
-		LevelSince: r.LevelSince, EvidenceSince: since, Counts: counts, Quality: q}
+		LevelSince: r.LevelSince, EvidenceSince: since, Counts: counts, Quality: q, EmployeeTest: et}
 	for i := range recent {
 		p := recent[i]
 		switch {

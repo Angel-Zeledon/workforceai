@@ -21,7 +21,7 @@ export const TAB_SECTIONS: Record<AgentTab, readonly string[]> = {
   work: ["state", "tasks", "reports", "files", "activity", "thoughts", "chats"],
   can: ["controls", "permissions", "folders", "tools"],
   knows: ["skills", "memory"],
-  profile: ["about", "job", "position", "look", "trust", "quality", "history"],
+  profile: ["about", "job", "position", "look", "trust", "employeeTest", "quality", "history"],
 };
 
 // Old names and handy aliases -> section inside a tab. The new tab ids also work as a `section` value.
@@ -30,7 +30,7 @@ const ALIAS: Record<string, string> = {
   thought: "thoughts", audit: "thoughts", team: "chats", conversations: "chats",
   approvals: "permissions", perm: "permissions", access: "folders", pause: "controls", rehearsal: "controls",
   connections: "tools", skill: "skills", appearance: "look", customizer: "look", knowledge: "knows",
-  historial: "history", versions: "history", changes: "history", puesto: "position",
+  historial: "history", prueba: "employeeTest", test: "employeeTest", evals: "employeeTest", versions: "history", changes: "history", puesto: "position",
 };
 
 export interface PanelTarget { tab: AgentTab; section: string | null; unfold: Folded | null }

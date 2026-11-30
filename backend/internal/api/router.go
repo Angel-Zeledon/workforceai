@@ -33,6 +33,7 @@ import (
 	"aiworkforce/backend/internal/customers"
 	"aiworkforce/backend/internal/docindex"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/employeetest"
 	"aiworkforce/backend/internal/filecomments"
 	"aiworkforce/backend/internal/goals"
 	"aiworkforce/backend/internal/drive"
@@ -165,6 +166,8 @@ type Deps struct {
 	Quality *quality.Service
 	// Trust serves /agents/{id}/trust, /trust/agents and /trust/proposals/* (trust.go): the trust ladder (B1). Optional.
 	Trust *trust.Service
+	// EmployeeTests serves /agents/{id}/employee-test/* (employee_test.go): the owner's cases run in rehearsal. Optional.
+	EmployeeTests *employeetest.Service
 	// Permissions serves /permissions and /agents/{id}/permissions/* (permissions.go): approval permissions per agent. Optional.
 	Permissions *application.PermissionsService
 	// Rituals serves /rituals/* and /settings/rituals (rituals.go): the daily stand-up and the weekly retro. Optional.
@@ -366,6 +369,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountRewards(r)
 			s.mountQuality(r)
 			s.mountTrust(r)
+			s.mountEmployeeTests(r)
 			s.mountPermissions(r) // approval permissions per agent (permissions.go)
 			s.mountAgentHistory(r) // F4: configuration history of each agent, "go back to how it was" (agent_history.go)
 			s.mountRituals(r)

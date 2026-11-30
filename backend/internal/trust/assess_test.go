@@ -172,9 +172,50 @@ func TestNeverExceedsCeilingProperty(t *testing.T) {
 	}
 }
 
+// The owner's employee test is evidence, never a switch: a pass is cited among the promotion criteria, a failure
+// blocks the promotion and suggests (never applies) a lower level, and no test is never held against the agent.
+func TestEmployeeTestIsEvidence(t *testing.T) {
+	good := Counts{Approved: 20, TasksDone: 10}
+	pass := func(score, total int) *EmployeeTest {
+		return &EmployeeTest{RunID: "et_1", Score: score, Passed: score * total / 100, Total: total, At: t0.Add(19 * 24 * time.Hour)}
+	}
+	crit := func(a Assessment) Criterion {
+		for _, c := range a.Criteria {
+			if c.Key == CritEmployeeTest {
+				return c
+			}
+		}
+		t.Fatal("employee_test criterion missing")
+		return Criterion{}
+	}
+	in := base(LevelApproveEach, LevelAutonomous, good)
+	if a := Assess(in); a.Recommendation != RecPromote || crit(a).Status != "not_available" {
+		t.Fatalf("no test must not block: %s %+v", a.Recommendation, crit(a))
+	}
+	in.Test = pass(90, 10)
+	if a := Assess(in); a.Recommendation != RecPromote || crit(a).Status != "met" || *crit(a).Value != 90 {
+		t.Fatalf("a pass is cited and promotes: %s %+v", a.Recommendation, crit(a))
+	}
+	in.Test = pass(70, 10)
+	a := Assess(in)
+	if a.Recommendation != RecGatheringEv || crit(a).Status != "unmet" || a.Target != "" {
+		t.Fatalf("a mediocre test holds the promotion back: %s %+v", a.Recommendation, crit(a))
+	}
+	in.Test = pass(40, 10)
+	a = Assess(in)
+	if a.Recommendation != RecDemote || a.Target != LevelSuggest {
+		t.Fatalf("a failed test suggests one level less: %s %q", a.Recommendation, a.Target)
+	}
+	for _, tr := range a.Triggers {
+		if tr.Key == TrigEmployeeTest && (!tr.Fired || tr.Auto) {
+			t.Fatalf("the test trigger is a suggestion, never automatic: %+v", tr)
+		}
+	}
+}
+
 func TestMethodologyIsComplete(t *testing.T) {
 	m := Describe()
-	if !m.PromotionNeedsHuman || !m.AutoDemotion || len(m.Promotion) != 6 || len(m.Demotion) != 6 || m.WindowDays != WindowDays {
+	if !m.PromotionNeedsHuman || !m.AutoDemotion || len(m.Promotion) != 7 || len(m.Demotion) != 7 || m.WindowDays != WindowDays {
 		t.Fatalf("methodology: %+v", m)
 	}
 }

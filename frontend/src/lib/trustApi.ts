@@ -5,8 +5,8 @@ import type { Agent } from "./types";
 
 export type Level = Agent["autonomy"];
 export type Recommendation = "none" | "promote" | "demote" | "demote_auto" | "probation" | "at_ceiling" | "cooldown" | "gathering";
-export type CriterionKey = "decisions" | "approval_rate" | "high_risk_rejections" | "policy_denials" | "task_failure_rate" | "quality";
-export type TriggerKey = "high_risk_rejection" | "rejection_burst" | "policy_incident" | "low_approval_rate" | "high_task_failure_rate" | "low_quality";
+export type CriterionKey = "decisions" | "approval_rate" | "high_risk_rejections" | "policy_denials" | "task_failure_rate" | "quality" | "employee_test";
+export type TriggerKey = "high_risk_rejection" | "rejection_burst" | "policy_incident" | "low_approval_rate" | "high_task_failure_rate" | "low_quality" | "failed_employee_test";
 export type ProposalStatus = "pending" | "accepted" | "declined" | "applied" | "reverted" | "superseded";
 
 export interface TrustCounts {
@@ -25,6 +25,7 @@ export interface AgentTrust {
   agent_id: string; name: string; role: string; level: Level; ceiling: Level;
   tracking_since: string; level_since: string; evidence_since: string;
   counts: TrustCounts; quality: { score: number; trend: string } | null;
+  employee_test?: { run_id: string; score: number; passed: number; total: number; at: string } | null;
   recommendation: Recommendation; target?: Level; next_level?: Level; at_ceiling: boolean;
   probation: Probation; criteria: Criterion[]; triggers: Trigger[];
   /** 0..1 toward the next level */

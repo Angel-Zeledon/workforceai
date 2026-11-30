@@ -36,7 +36,8 @@ type fixture struct {
 	svc     *trust.Service
 	clk     *clock
 	blocked string
-	org     string
+	test    *trust.EmployeeTest // the employee test the ladder reads (nil = none)
+	org    string
 	ctx     context.Context
 	n       int
 }
@@ -59,7 +60,8 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{t: t, mem: mem, clk: &clock{t: time.Now().UTC().Add(-40 * day)}, org: domain.DemoOrgID}
 	f.svc = trust.New(trust.Config{Store: trust.NewMemStore(), Signals: trust.StoreSignals{Store: mem, Audit: mem}, Agents: mem,
 		SetAutonomy: mem.SetAgentAutonomy, Rec: rec, OrgID: domain.DemoOrgID, Now: f.clk.now, Log: log,
-		Blocked: func(context.Context, string, string) string { return f.blocked }})
+		Blocked: func(context.Context, string, string) string { return f.blocked },
+		Test:    func(context.Context, string, string) (*trust.EmployeeTest, error) { return f.test, nil }})
 	f.ctx = application.WithActor(application.WithOrg(context.Background(), f.org), "owner-1")
 	return f
 }
@@ -97,6 +99,48 @@ func (f *fixture) eval(agent string) trust.AgentTrust {
 func (f *fixture) audits(action string) int {
 	page, _ := f.mem.QueryAudit(context.Background(), f.org, domain.AuditQuery{Action: action, Limit: 1000})
 	return len(page.Items)
+}
+
+// The owner's employee test is cited as evidence: a pass appears among the criteria of a promotion, a failure
+// holds it back and suggests (never applies) a lower level. A test older than the evidence window does not count.
+func TestEmployeeTestIsEvidenceNeverASwitch(t *testing.T) {
+	f := newFixture(t)
+	const a = "data_analyst"
+	f.eval(a)
+	f.clk.add(15 * day)
+	f.decide(a, domain.ApprovalApproved, "low", 20)
+	f.test = &trust.EmployeeTest{RunID: "etr_1", Score: 90, Passed: 9, Total: 10, At: f.clk.now()}
+	v := f.eval(a)
+	cited := false
+	for _, c := range v.Criteria {
+		cited = cited || c.Key == trust.CritEmployeeTest && c.Status == "met"
+	}
+	if v.Recommendation != trust.RecPromote || !cited || v.EmployeeTest == nil || v.Pending == nil {
+		t.Fatalf("a passing test is cited in the promotion: %+v", v)
+	}
+	if f.level(a) != trust.LevelApproveEach {
+		t.Fatal("a passing test must not change autonomy")
+	}
+	seen := false
+	for _, c := range v.Pending.Evidence.Criteria {
+		seen = seen || c.Key == trust.CritEmployeeTest
+	}
+	if !seen {
+		t.Fatalf("the proposal's evidence must carry the test: %+v", v.Pending.Evidence)
+	}
+	f.clk.add(time.Hour)
+	f.test = &trust.EmployeeTest{RunID: "etr_2", Score: 30, Passed: 3, Total: 10, At: f.clk.now()}
+	v = f.eval(a)
+	if v.Recommendation != trust.RecDemote || f.level(a) != trust.LevelApproveEach {
+		t.Fatalf("a failed test suggests, it never applies: %s level %s", v.Recommendation, f.level(a))
+	}
+	if v.Pending == nil || v.Pending.Kind != trust.KindDemotion || v.Pending.Auto {
+		t.Fatalf("pending: %+v", v.Pending)
+	}
+	f.test = &trust.EmployeeTest{RunID: "etr_0", Score: 10, Passed: 1, Total: 10, At: f.clk.now().Add(-90 * day)}
+	if v = f.eval(a); v.EmployeeTest != nil {
+		t.Fatalf("an old test must not count: %+v", v.EmployeeTest)
+	}
 }
 
 // The ladder suggests, a human accepts: autonomy never goes up on its own.

@@ -78,6 +78,8 @@ const (
 	PromoteMaxTaskFailRate = 0.10
 	MinTaskSample          = 5 // the task criterion needs at least this many finished tasks to count
 	PromoteMinQuality      = 75
+	// PromoteMinTestScore is the share (0-100) of the owner's "Prueba de empleado" cases the agent must pass.
+	PromoteMinTestScore = 80
 	// DeclineCooldownDays: after a person declines a promotion, it is not suggested again at the same level for
 	// this long.
 	DeclineCooldownDays = 7
@@ -91,6 +93,7 @@ const (
 	SuggestDemoteApprovalRate = 0.80 // approval rate under this
 	SuggestDemoteTaskFailRate = 0.30 // task failure rate over this (with MinTaskSample)
 	SuggestDemoteQuality      = 50   // quality score under this
+	SuggestDemoteTestScore    = 50   // latest "Prueba de empleado" under this share of cases passed
 	// RevertDays: an automatic demotion can be reverted by a human for this long.
 	RevertDays = 7
 )
@@ -115,6 +118,7 @@ const (
 	CritPolicy       = "policy_denials"
 	CritTaskFailure  = "task_failure_rate"
 	CritQuality      = "quality"
+	CritEmployeeTest = "employee_test"
 )
 
 // Trigger keys (demotion).
@@ -125,6 +129,7 @@ const (
 	TrigApprovalRate = "low_approval_rate"
 	TrigTaskFailure  = "high_task_failure_rate"
 	TrigQuality      = "low_quality"
+	TrigEmployeeTest = "failed_employee_test"
 )
 
 // Counts are the raw observations of one agent since a moment.
@@ -167,6 +172,17 @@ type Quality struct {
 	Trend string `json:"trend"` // up | down | stable | unknown
 }
 
+// EmployeeTest is the latest finished "Prueba de empleado" of an agent (the owner's own cases, run in rehearsal and
+// graded). It is evidence like any other: a pass can be cited when suggesting more autonomy, a fail can suggest less.
+// It never changes autonomy by itself.
+type EmployeeTest struct {
+	RunID  string    `json:"run_id"`
+	Score  int       `json:"score"` // 0-100: cases passed over cases graded
+	Passed int       `json:"passed"`
+	Total  int       `json:"total"`
+	At     time.Time `json:"at"`
+}
+
 // Input is everything Assess needs.
 type Input struct {
 	Level         string
@@ -178,6 +194,9 @@ type Input struct {
 	ProbationCounts Counts
 	Counts          Counts
 	Quality         *Quality
+	// Test is the latest finished employee test (nil = none, or one that does not count: older than the window or
+	// from before the agent reached its level). A missing test is never held against the agent.
+	Test *EmployeeTest
 	// LastDeclined is when a promotion from the current level was last declined (nil = never).
 	LastDeclined *time.Time
 }
@@ -294,6 +313,10 @@ func Assess(in Input) Assessment {
 			quality.Status = "unmet" // quality must not be falling
 		}
 	}
+	var ts *float64
+	if in.Test != nil && in.Test.Total > 0 {
+		ts = f(float64(in.Test.Score))
+	}
 	a.Criteria = []Criterion{
 		ge(CritDecisions, f(float64(c.Decisions())), PromoteMinDecisions),
 		ge(CritApprovalRate, c.ApprovalRate(), PromoteMinApprovalRate),
@@ -301,6 +324,7 @@ func Assess(in Input) Assessment {
 		le(CritPolicy, &pol, 0),
 		le(CritTaskFailure, tfr, PromoteMaxTaskFailRate),
 		quality,
+		ge(CritEmployeeTest, ts, PromoteMinTestScore),
 	}
 	// Decisions and approval rate must be MET (there is no promotion without evidence); the other criteria only
 	// must not be unmet (a signal that does not exist, like a quality score with too little data, is not held
@@ -340,6 +364,7 @@ func Assess(in Input) Assessment {
 			Fired: ar != nil && c.Decisions() >= SuggestDemoteMinDecisions && *ar < SuggestDemoteApprovalRate},
 		{Key: TrigTaskFailure, Value: tfr, Threshold: SuggestDemoteTaskFailRate, Op: ">", Fired: tfr != nil && *tfr > SuggestDemoteTaskFailRate},
 		{Key: TrigQuality, Value: q, Threshold: SuggestDemoteQuality, Op: "<", Fired: q != nil && *q < SuggestDemoteQuality},
+		{Key: TrigEmployeeTest, Value: ts, Threshold: SuggestDemoteTestScore, Op: "<", Fired: ts != nil && *ts < SuggestDemoteTestScore},
 	}
 	down := Down(in.Level)
 	auto, soft := false, false
@@ -408,6 +433,7 @@ func Describe() Methodology {
 			{Key: CritPolicy, Op: "<=", Threshold: 0},
 			{Key: CritTaskFailure, Op: "<=", Threshold: PromoteMaxTaskFailRate},
 			{Key: CritQuality, Op: ">=", Threshold: PromoteMinQuality},
+			{Key: CritEmployeeTest, Op: ">=", Threshold: PromoteMinTestScore},
 		},
 		Demotion: []MethodItem{
 			{Key: TrigHighRisk, Op: ">=", Threshold: AutoHighRiskRejections, Auto: true},
@@ -416,6 +442,7 @@ func Describe() Methodology {
 			{Key: TrigApprovalRate, Op: "<", Threshold: SuggestDemoteApprovalRate},
 			{Key: TrigTaskFailure, Op: ">", Threshold: SuggestDemoteTaskFailRate},
 			{Key: TrigQuality, Op: "<", Threshold: SuggestDemoteQuality},
+			{Key: TrigEmployeeTest, Op: "<", Threshold: SuggestDemoteTestScore},
 		},
 	}
 }
