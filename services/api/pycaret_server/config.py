@@ -250,6 +250,41 @@ class Settings(BaseSettings):
     rate_limit_contact_global_day: int = Field(200, ge=0)
     contact_min_fill_seconds: float = Field(3.0, ge=0)
 
+    # --- public read-only share links (POST /runs/{id}/shares, GET /s/{token}) ---
+    # Active (not revoked, not expired) links a workspace may hold at once.
+    share_max_active_per_workspace: int = Field(50, ge=1)
+    # Rate limits of the public routes, per client address. Misses (unknown,
+    # revoked or expired token) count separately and tighter.
+    rate_limit_share_view_ip: int = Field(120, ge=0)
+    rate_limit_share_view_window_seconds: int = Field(60, ge=1)
+    rate_limit_share_miss_ip: int = Field(20, ge=0)
+    rate_limit_share_miss_window_seconds: int = Field(600, ge=1)
+    # Creating a link queues a render: per user per hour, per workspace per day.
+    rate_limit_share_create: int = Field(5, ge=0)
+    rate_limit_share_create_window_seconds: int = Field(3600, ge=1)
+    rate_limit_share_create_workspace_day: int = Field(20, ge=0)
+    # Chart images are fetched once per chart: their own, higher limit.
+    rate_limit_share_img_ip: int = Field(600, ge=0)
+    # Charts are drawn by a separate process that is killed at this deadline.
+    share_render_timeout_seconds: float = Field(120.0, gt=0)
+    # Address-space limit of the render child, in MB (0 = no limit). The image
+    # renderer's browser needs a few GB of address space: raise it if charts fail.
+    share_render_memory_mb: int = Field(3072, ge=0)
+    # Rows of the dataset the charts are drawn from (the page still shows the full count).
+    share_render_max_rows: int = Field(200_000, ge=1000)
+    # Queue of the render jobs: its own, so trainings never wait behind a render.
+    share_render_queue: str = "share"
+    # Renders running at once on the whole server (one per workspace).
+    share_render_global_cap: int = Field(3, ge=1)
+    # Chart bytes one workspace may keep in active links.
+    share_max_bytes_per_workspace: int = Field(200_000_000, ge=1)
+    # Days a revoked or expired link row is kept before it is deleted.
+    share_purge_after_days: int = Field(7, ge=0)
+    share_purge_interval_minutes: int = Field(60, ge=1)
+    # Seconds a public page may be cached by browsers and shared caches (this
+    # is also how long a revoked link can keep answering from a cache).
+    share_cache_seconds: int = Field(60, ge=0)
+
     # --- external-deployment monitoring ingestion ---
     # Per-key token bucket (records per minute; also the burst size) and the
     # hard cap on a request body, both enforced before any DB work.

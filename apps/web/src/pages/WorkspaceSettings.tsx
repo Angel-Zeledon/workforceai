@@ -28,6 +28,7 @@ const AdminIntegrations = lazy(() => import('@/pages/AdminIntegrations').then((m
 const LLMSettings = lazy(() => import('@/pages/LLMSettings').then((m) => ({ default: m.LLMSettings })));
 const Webhooks = lazy(() => import('@/pages/Webhooks').then((m) => ({ default: m.Webhooks })));
 const GitRepositories = lazy(() => import('@/pages/GitRepositories').then((m) => ({ default: m.GitRepositories })));
+const PublicLinksCard = lazy(() => import('@/components/PublicLinksCard').then((m) => ({ default: m.PublicLinksCard })));
 const Schedules = lazy(() => import('@/pages/Schedules').then((m) => ({ default: m.Schedules })));
 const ExperimentTemplates = lazy(() => import('@/pages/ExperimentTemplates').then((m) => ({ default: m.ExperimentTemplates })));
 
@@ -78,6 +79,9 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
           </Area>
           <Area id="git">
             <GitRepositories />
+          </Area>
+          <Area id="sharing">
+            <PublicLinksCard />
           </Area>
         </div>
       );

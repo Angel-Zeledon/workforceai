@@ -385,6 +385,16 @@ def _handle_batch_predict_file(job: Job, session) -> None:
 register_handler("batch_predict_file", _handle_batch_predict_file)
 
 
+def _handle_share_render(job: Job, session) -> None:
+    """Draw the charts of a public share link in a child process (killed at a deadline)."""
+    from pycaret_server.sharing.jobs import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("share_render", _handle_share_render)
+
+
 def _handle_dataset_refresh(job: Job, session) -> None:
     """Phase 9: dataset refresh Job — re-runs the DataSource driver's
     introspect + writes a new Dataset version row.

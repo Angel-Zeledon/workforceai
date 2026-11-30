@@ -69,6 +69,7 @@ from pycaret_server.api import (
     sample_data,
     schedules,
     setup,
+    shares,
     templates,
     trials,
     use_case_templates,
@@ -100,6 +101,7 @@ from pycaret_server.scheduler import (
     schedule_demo_purge,
     schedule_llm_maintenance,
     schedule_onvo_sync,
+    schedule_share_purge,
     shutdown_scheduler,
 )
 from pycaret_server.serving import reset_registry
@@ -178,6 +180,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("onvo sync scheduling failed")
+    try:
+        schedule_share_purge()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("share purge scheduling failed")
 
     if settings.smtp_host and not settings.public_base_url:
         import logging
@@ -283,6 +291,10 @@ def _lifespan_with(holder: list[Any]) -> Any:
 def create_app() -> FastAPI:
     """Build and return a configured FastAPI application."""
     settings = get_settings()
+    # Share tokens are in URLs: never let them reach the access or error logs.
+    from pycaret_server.sharing.redact import install as install_log_redaction
+
+    install_log_redaction()
     mcp_holder: list[Any] = []
 
     app = FastAPI(
@@ -402,6 +414,8 @@ def create_app() -> FastAPI:
         billing.router,
         # Public (unauthenticated) sales contact form for the landing page.
         public_contact.router,
+        # Public read-only share links of a run's results (JSON + authed side).
+        shares.router,
         # learning.mlflow.es: learner accounts, progress, exams, certificates.
         academy.router,
     ):
@@ -418,6 +432,8 @@ def create_app() -> FastAPI:
     from pycaret_server.api import llm_vs as llm_vs_api
 
     app.include_router(llm_vs_api.router, prefix="/api/v1")
+    # Public share pages and images at /s/<token> (no auth, no prefix).
+    app.include_router(shares.pages_router)
 
     # Optional remote MCP endpoint (PYCARET_MCP_ENABLED); off by default. A
     # plain route rather than Mount, so the exact URL /mcp answers instead of

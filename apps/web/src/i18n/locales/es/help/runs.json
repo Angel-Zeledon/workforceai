@@ -173,5 +173,10 @@
     "title": "Rango",
     "body": "Las filas de prueba son solo una muestra, así que el resultado real puede variar. El rango cubre los valores probables (confianza cercana al 95%). Un conjunto de prueba pequeño da un rango amplio.",
     "example": "Ejemplo: de 4.000 a 9.000 significa que la verdad probablemente está entre ambos."
+  },
+  "publicLink": {
+    "title": "Enlace público",
+    "body": "Una dirección web que cualquiera abre sin iniciar sesión. Muestra una copia congelada y de solo lectura: ranking, puntuaciones y gráficos resumen, nunca filas de tus datos. Los nombres que escribiste (pipeline, modelos, recetas) también son públicos. Puedes desactivarla cuando quieras.",
+    "example": "Útil para enseñar un resultado a tu equipo o publicarlo en internet."
   }
 }

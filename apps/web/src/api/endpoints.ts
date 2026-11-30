@@ -7,6 +7,11 @@
 import type { TrialImpact } from '@/components/impact/impactMath';
 import { api } from './client';
 import type {
+  ShareCreateBody,
+  ShareCreated,
+  ShareList,
+  ShareOptions,
+  SharePreview,
   ApiKeyCreateRequest,
   ApiKeyCreateResponse,
   ApiKeyRead,
@@ -2322,6 +2327,28 @@ export const billingApi = {
     api
       .post<OnvoSyncResult>(`/workspaces/${workspace_id}/billing/onvo/cancel`, {
         cancel_at_period_end,
+      })
+      .then((r) => r.data),
+};
+
+/** Public read-only links to a run's results (and the workspace switch). */
+export const sharesApi = {
+  preview: (run_id: string, body: ShareOptions) =>
+    api.post<SharePreview>(`/runs/${run_id}/shares/preview`, body).then((r) => r.data),
+  create: (run_id: string, body: ShareCreateBody) =>
+    api.post<ShareCreated>(`/runs/${run_id}/shares`, body).then((r) => r.data),
+  listForRun: (run_id: string) => api.get<ShareList>(`/runs/${run_id}/shares`).then((r) => r.data),
+  revoke: (share_id: string) => api.delete(`/shares/${share_id}`).then(() => undefined),
+  listForWorkspace: (workspace_id: string) =>
+    api.get<ShareList>(`/workspaces/${workspace_id}/shares`).then((r) => r.data),
+  settings: (workspace_id: string) =>
+    api
+      .get<{ public_sharing_enabled: boolean }>(`/workspaces/${workspace_id}/share-settings`)
+      .then((r) => r.data),
+  setEnabled: (workspace_id: string, public_sharing_enabled: boolean) =>
+    api
+      .put<{ public_sharing_enabled: boolean }>(`/workspaces/${workspace_id}/share-settings`, {
+        public_sharing_enabled,
       })
       .then((r) => r.data),
 };

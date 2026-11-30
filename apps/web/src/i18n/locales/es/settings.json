@@ -353,5 +353,20 @@
     "subtitle": "Miembros, plan, conexiones, integraciones y automatización de este espacio de trabajo.",
     "sectionsLabel": "Secciones de ajustes",
     "sectionPicker": "Sección"
+  },
+  "sharing": {
+    "title": "Enlaces públicos",
+    "subtitle": "Copias de solo lectura de resultados que se abren sin iniciar sesión.",
+    "switch": "Permitir enlaces públicos en este espacio de trabajo",
+    "switchNote": "Si lo desactivas, nadie puede crear enlaces y los existentes dejan de abrirse. Vuelven a abrirse si lo reactivas.",
+    "listTitle": "Enlaces activos",
+    "count": "{{count}} de {{max}} en uso",
+    "none": "No hay enlaces públicos activos.",
+    "run": "Abrir la ejecución",
+    "revoke": "Desactivar",
+    "revokeAria": "Desactivar el enlace de {{name}}",
+    "adminOnly": "Solo los administradores del espacio pueden cambiar esto.",
+    "loadFailed": "No se pudieron cargar los enlaces públicos.",
+    "unnamed": "Pipeline sin título"
   }
 }
