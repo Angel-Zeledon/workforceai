@@ -1,6 +1,7 @@
 package application
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -400,6 +401,11 @@ func (a *Approvals) decide(ctx context.Context, id, decision, note string, check
 	if ap.Status != domain.ApprovalPending {
 		return ap, fmt.Errorf("%w: approval already %s", domain.ErrConflict, ap.Status)
 	}
+	// A substitute decides for the responsibles who are away: the decision and its audit carry both names.
+	behalf, substitute := a.onBehalf(ctx, ap, PersonID(actor))
+	if substitute {
+		ctx = context.WithValue(ctx, behalfKey{}, behalf)
+	}
 	if isAgentPrincipal(actor, ap.AgentID) {
 		a.deny(ctx, ap, actor, "agents_cannot_decide")
 		return ap, fmt.Errorf("%w: agents and system principals can never decide approvals", domain.ErrForbidden)
@@ -425,9 +431,24 @@ func (a *Approvals) decide(ctx context.Context, id, decision, note string, check
 		if d.By == actor {
 			return ap, fmt.Errorf("%w: you already approved this request; a different person must give the next approval", domain.ErrConflict)
 		}
+		// One seat, one vote: the absent person and their substitute never count twice for the same approval.
+		for _, o := range d.OnBehalfOf {
+			if o.ID == actor {
+				return ap, fmt.Errorf("%w: your substitute already approved this request on your behalf; a different person must give the next approval", domain.ErrConflict)
+			}
+		}
+		for _, o := range behalf.of {
+			if o.ID == d.By {
+				return ap, fmt.Errorf("%w: %s already approved this request; a different person must give the next approval", domain.ErrConflict, cmp.Or(o.Name, o.ID))
+			}
+		}
 	}
 	now := time.Now().UTC()
-	ap.Decisions = append(append([]domain.ApprovalDecision{}, ap.Decisions...), domain.ApprovalDecision{By: actor, Role: role, Note: note, TS: now})
+	dec := domain.ApprovalDecision{By: actor, Role: role, Note: note, TS: now}
+	if substitute {
+		dec.ByName, dec.OnBehalfOf = behalf.by, behalf.of
+	}
+	ap.Decisions = append(append([]domain.ApprovalDecision{}, ap.Decisions...), dec)
 	if len(ap.Decisions) < max(ap.RequiredApprovals, 1) {
 		if err := a.store.UpdateApproval(ctx, a.org(ctx), ap); err != nil {
 			return ap, err
@@ -437,7 +458,7 @@ func (a *Approvals) decide(ctx context.Context, id, decision, note string, check
 				"required_role": ap.RequiredRole, "policy_rule": ap.PolicyRule})})
 		a.rec.Emit(ctx, Action{Type: domain.EvApprovalProgress, AgentID: ap.AgentID, Entity: "approval", EntityID: id, SkipAudit: true,
 			Payload: map[string]any{"approval": ap},
-			Text:    fmt.Sprintf("Aprobación %d/%d: %s", len(ap.Decisions), ap.RequiredApprovals, ap.Title)})
+			Text:    fmt.Sprintf("Aprobación %d/%d: %s%s", len(ap.Decisions), ap.RequiredApprovals, ap.Title, behalfSuffix(ctx))})
 		return ap, nil
 	}
 	return a.resolveLocked(ctx, ap, st, note, actor)
@@ -449,12 +470,63 @@ func (a *Approvals) deny(ctx context.Context, ap domain.Approval, actor, why str
 		Details: withChannel(ctx, map[string]any{"reason": why, "task_id": ap.TaskID, "action": ap.Action, "required_role": ap.RequiredRole})})
 }
 
-// withChannel adds the channel of a decision made outside the app (WithChannel) to audit details.
+// withChannel adds the channel of a decision made outside the app (WithChannel), and the person a substitute decides
+// for (decidedFor), to audit details.
 func withChannel(ctx context.Context, d map[string]any) map[string]any {
 	if ch := ChannelFrom(ctx); ch != "" {
 		d["channel"] = ch
 	}
+	if b, ok := ctx.Value(behalfKey{}).(behalfInfo); ok {
+		d["decided_by_name"], d["on_behalf_of"] = b.by, b.of
+		d["delegation"] = "decided by " + b.by + " on behalf of " + b.names()
+	}
 	return d
+}
+
+// BehalfPolicy is the optional part of an ApproverPolicy that knows substitutes (offices.ApprovalPolicy): who the
+// person decides the approval for while those responsibles are away. Empty when they decide for themselves.
+type BehalfPolicy interface {
+	OnBehalfOf(ctx context.Context, org, userID string, a domain.Approval) (by string, of []domain.OnBehalf)
+}
+
+type behalfKey struct{}
+
+// behalfSuffix is the " (decidido por B en nombre de A)" of an event text ("" when nobody decided for another).
+func behalfSuffix(ctx context.Context) string {
+	if b, ok := ctx.Value(behalfKey{}).(behalfInfo); ok {
+		return " (decidido por " + b.by + " en nombre de " + b.names() + ")"
+	}
+	return ""
+}
+
+type behalfInfo struct {
+	by string
+	of []domain.OnBehalf
+}
+
+func (b behalfInfo) names() string {
+	names := make([]string, 0, len(b.of))
+	for _, o := range b.of {
+		names = append(names, cmp.Or(o.Name, o.ID))
+	}
+	return strings.Join(names, ", ")
+}
+
+// onBehalf returns who the person decides ap for as a substitute (zero when for themselves).
+func (a *Approvals) onBehalf(ctx context.Context, ap domain.Approval, person string) (behalfInfo, bool) {
+	bp, ok := a.Policy().(BehalfPolicy)
+	if !ok || person == "" {
+		return behalfInfo{}, false
+	}
+	by, of := bp.OnBehalfOf(ctx, a.org(ctx), person, ap)
+	return behalfInfo{by: by, of: of}, len(of) > 0
+}
+
+// OnBehalfOf returns, for the listing of an approval, the names of the absent responsibles the person would decide
+// it for as their substitute (nil when for themselves or without substitutes).
+func (a *Approvals) OnBehalfOf(ctx context.Context, userID string, ap domain.Approval) []domain.OnBehalf {
+	b, _ := a.onBehalf(ctx, ap, PersonID(userID))
+	return b.of
 }
 
 // isAgentPrincipal: agents never receive the "approve" capability. Their
@@ -507,7 +579,7 @@ func (a *Approvals) resolveLocked(ctx context.Context, ap domain.Approval, st do
 	}
 	a.rec.Emit(ctx, Action{Type: domain.EvApprovalResolved, AgentID: ap.AgentID, Entity: "approval", EntityID: id, SkipAudit: true,
 		Payload: map[string]any{"approval": ap},
-		Text:    fmt.Sprintf("Aprobación %s: %s", spanishStatus(st), ap.Title)})
+		Text:    fmt.Sprintf("Aprobación %s: %s%s", spanishStatus(st), ap.Title, behalfSuffix(ctx))})
 
 	a.mu.Lock()
 	ch := a.waiters[id]

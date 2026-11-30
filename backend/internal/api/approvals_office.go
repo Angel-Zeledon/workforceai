@@ -228,10 +228,13 @@ type listedApproval struct {
 	domain.Approval
 	CanDecide *bool    `json:"can_decide,omitempty"`
 	Approvers []string `json:"approvers,omitempty"`
+	// OnBehalfOf: the absent responsibles the person decides it for as their substitute.
+	OnBehalfOf []domain.OnBehalf `json:"on_behalf_of,omitempty"`
 }
 
 // withDeciders adds can_decide and approvers to a listing (unchanged without authentication).
 func (s *server) withDeciders(r *http.Request, aps []domain.Approval) any {
+	r = r.WithContext(offices.Once(r.Context())) // one read of the rule for the whole list, shared by the substitutes below
 	dec := s.decider(r)
 	if dec == nil {
 		return list(aps)
@@ -242,6 +245,9 @@ func (s *server) withDeciders(r *http.Request, aps []domain.Approval) any {
 		if ap.Status == domain.ApprovalPending {
 			can, names := dec(ap)
 			it.CanDecide, it.Approvers = &can, names
+			if can {
+				it.OnBehalfOf = s.Approvals.OnBehalfOf(r.Context(), s.actor(r), ap)
+			}
 		}
 		out = append(out, it)
 	}
@@ -281,6 +287,7 @@ func (s *server) inboxOffices(r *http.Request, in *application.InboxInput) {
 	}
 	names := s.approverNames(r)
 	in.Approvers = func(ap domain.Approval) []string { return names(pol.Approvers(ctx, org, ap)) }
+	in.OnBehalf = func(ap domain.Approval) []domain.OnBehalf { return s.Approvals.OnBehalfOf(ctx, viewer, ap) }
 }
 
 // awayDecides is the office rule for "decide now" of the away summary (nil: the role rules).

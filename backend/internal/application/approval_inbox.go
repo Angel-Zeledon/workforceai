@@ -44,6 +44,8 @@ type InboxItem struct {
 	CanDecide     bool `json:"can_decide"`
 	// Approvers (D3) are the names of the responsibles who decide an approval of an office ("Decide: <name>").
 	Approvers []string `json:"approvers,omitempty"`
+	// OnBehalfOf (substitute approver) are the absent responsibles the viewer decides it for ("Aprobando en nombre de A").
+	OnBehalfOf []domain.OnBehalf `json:"on_behalf_of,omitempty"`
 }
 
 // Inbox filters (E0): every pending approval, the ones I asked for, the ones I can decide.
@@ -152,6 +154,8 @@ type InboxInput struct {
 	// Approvers names the responsibles who decide an approval of an office.
 	Decides   func(ap domain.Approval) bool
 	Approvers func(ap domain.Approval) []string
+	// OnBehalf says whom the viewer decides ap for as a substitute (optional).
+	OnBehalf func(ap domain.Approval) []domain.OnBehalf
 }
 
 var riskRank = map[string]int{"low": 0, "medium": 1, "high": 2}
@@ -175,6 +179,9 @@ func BuildApprovalInbox(in InboxInput) ApprovalInbox {
 		}
 		if in.Approvers != nil {
 			it.Approvers = in.Approvers(ap)
+		}
+		if in.OnBehalf != nil && it.CanDecide {
+			it.OnBehalfOf = in.OnBehalf(ap)
 		}
 		out.Counts.All++
 		if it.RequestedByMe {

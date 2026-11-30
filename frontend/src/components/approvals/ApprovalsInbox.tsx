@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, call } from "@/lib/api";
 import { fmtUsd, useT } from "@/lib/i18n";
 import {
-  batchGroupOf, clampIndex, decidersLine, deckOf, emailDrafts, itemDecidable, filterInbox, inboxHref, INBOX_FILTERS, keyToCommand, needsConfirm, parseInboxFilter, swipeIntent, UNDO_MS,
+  batchGroupOf, behalfLine, clampIndex, decidersLine, deckOf, emailDrafts, itemDecidable, filterInbox, inboxHref, INBOX_FILTERS, keyToCommand, needsConfirm, parseInboxFilter, swipeIntent, UNDO_MS,
   type ApprovalInbox, type InboxFilter, type InboxGroup, type InboxItem, type InboxMine,
 } from "@/lib/inboxLogic";
 import { useConnections } from "@/lib/connections/store";
@@ -222,6 +222,7 @@ export function ApprovalsInbox() {
           actions={
             <>
               {deciders && <p data-testid="inbox-deciders" className="rounded-md border border-line bg-panel2 px-3 py-2 text-[12.5px] text-ink2">{t("approvalInbox.decidedBy", { names: deciders })}</p>}
+              {curCan && behalfLine(cur) && <p data-testid="inbox-on-behalf" className="rounded-md border border-line bg-panel2 px-3 py-2 text-[12.5px] text-ink2">{t("approvalInbox.onBehalf", { names: behalfLine(cur) })}</p>}
               {curCan && (
                 <div className="grid grid-cols-2 gap-3">
                   <button type="button" data-testid="inbox-reject" onClick={() => decide(cur, "reject")} className="min-h-[48px] rounded-md border border-err/40 bg-err/10 text-sm font-semibold text-err">{t("approvalInbox.reject")} <kbd className="ml-1 hidden rounded border border-err/30 px-1 text-[10px] sm:inline">R</kbd></button>

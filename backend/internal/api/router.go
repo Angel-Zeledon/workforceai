@@ -25,6 +25,7 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/artifacts"
 	"aiworkforce/backend/internal/auth"
+	"aiworkforce/backend/internal/absences"
 	"aiworkforce/backend/internal/away"
 	"aiworkforce/backend/internal/billing"
 	"aiworkforce/backend/internal/connections"
@@ -170,6 +171,8 @@ type Deps struct {
 	Rituals *rituals.Service
 	// Away serves /away-summary (away.go): "while you were away", what happened since the caller's last visit. Optional.
 	Away *away.Service
+	// Absences serves /me/absence and /absences (absences.go): the substitute approver while someone is away. Optional.
+	Absences *absences.Service
 	// Customers serves /customers/* (customers.go): the customer district, clones and scoped folders (B12). Optional.
 	Customers *customers.Service
 	// Goals serves /goals and the "contributes to" of requests and reports (F1, goals.go). Optional.
@@ -367,6 +370,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountAgentHistory(r) // F4: configuration history of each agent, "go back to how it was" (agent_history.go)
 			s.mountRituals(r)
 			s.mountAway(r)
+			s.mountAbsences(r)
 			s.mountCustomers(r)
 			s.mountLinkImports(r) // import from a link (single line)
 			s.mountPortal(r)
