@@ -292,6 +292,28 @@ class Settings(BaseSettings):
     # is also how long a revoked link can keep answering from a cache).
     share_cache_seconds: int = Field(60, ge=0)
 
+    # --- data preparation recipes ("Prepare data", derived datasets) ---
+    # Rows read from each input, rows / columns / cells of any table inside a recipe
+    # (the plan's dataset caps apply to the result as well), memory estimate in MB,
+    # the time budget of one run, and the width of a pivot.
+    dataprep_max_input_rows: int = Field(1_000_000, ge=1000)
+    dataprep_max_rows: int = Field(2_000_000, ge=1000)
+    dataprep_max_columns: int = Field(500, ge=2)
+    dataprep_max_cells: int = Field(60_000_000, ge=1000)
+    dataprep_max_memory_mb: int = Field(1024, ge=16)
+    dataprep_max_pivot_columns: int = Field(100, ge=2)
+    dataprep_timeout_seconds: float = Field(120.0, gt=0)
+    # Previews read only the first rows of each input and show a few rows per step.
+    dataprep_preview_input_rows: int = Field(20_000, ge=100)
+    dataprep_preview_rows: int = Field(8, ge=1, le=50)
+    # Builds running at once in one workspace (more are refused with 429).
+    dataprep_max_concurrent_per_workspace: int = Field(2, ge=1)
+    rate_limit_dataprep_preview_user: int = Field(40, ge=0)
+    rate_limit_dataprep_preview_window_seconds: int = Field(60, ge=1)
+    rate_limit_dataprep_build_user: int = Field(20, ge=0)
+    rate_limit_dataprep_build_window_seconds: int = Field(3600, ge=1)
+    dataprep_queue: str = "default"
+
     # --- external-deployment monitoring ingestion ---
     # Per-key token bucket (records per minute; also the burst size) and the
     # hard cap on a request body, both enforced before any DB work.

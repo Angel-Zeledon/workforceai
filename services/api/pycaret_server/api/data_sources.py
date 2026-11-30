@@ -72,6 +72,7 @@ from pycaret_server.datasources.tabular_limits import (
     zip_uncompressed_size,
 )
 from pycaret_server.datasources.uploads import (
+    CSV_KINDS,
     UPLOAD_KINDS,
     delete_upload,
     read_upload_bytes,
@@ -927,7 +928,7 @@ def _dataset_profile_cached(
     # fall back to a (data_source_id, sample_rows) cache that the user
     # can bust with the "Refresh" button on the Data screen (it calls
     # POST /data-sources/{id}/refresh which clears this entry).
-    if ds.kind == "csv_upload":
+    if ds.kind in CSV_KINDS:
         stamp = upload_stamp(cfg, workspace_id=ds.workspace_id, db=db)
         if stamp is None:
             raise ApiError(

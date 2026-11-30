@@ -336,7 +336,7 @@ async def create_synthetic_copy(
         raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
     _require_access(user, db, ds.workspace_id)
     _writable_workspace(user, db, ds.workspace_id)
-    if ds.kind != "csv_upload":
+    if ds.kind not in ("csv_upload", "derived"):
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             "synthetic_source_unsupported",

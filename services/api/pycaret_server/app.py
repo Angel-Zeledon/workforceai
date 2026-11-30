@@ -34,6 +34,7 @@ from pycaret_server.api import (
     comments,
     connections,
     data_import,
+    data_prep,
     data_sources,
     deployments,
     describe,
@@ -362,6 +363,8 @@ def create_app() -> FastAPI:
         trials.router,
         data_sources.router,
         data_import.router,
+        # Prepare data: recipes that build a derived dataset.
+        data_prep.router,
         deployments.router,
         agent_tools.router,
         external_deployments.router,

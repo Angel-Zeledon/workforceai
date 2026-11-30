@@ -38,7 +38,9 @@ def list_kinds() -> list[str]:
 # Honest maturity labels. "stable" means exercised against a real backend (or a
 # real file) in CI; everything else is "experimental" — implemented against the
 # vendor's documented API or a SQLite stand-in, never against the real service.
-_STABLE_KINDS = frozenset({"csv_upload", "excel_upload", "parquet_upload", "postgres", "mysql"})
+_STABLE_KINDS = frozenset(
+    {"csv_upload", "excel_upload", "parquet_upload", "derived", "postgres", "mysql"}
+)
 
 
 def maturity(kind: str) -> str:
@@ -66,6 +68,7 @@ def _bootstrap() -> None:
     from pycaret_server.datasources.snowflake_driver import SnowflakeDriver
 
     register("csv_upload", CsvUploadDriver())
+    register("derived", CsvUploadDriver())
     register("postgres", PostgresDriver())
     register("excel_upload", ExcelUploadDriver())
     register("parquet_upload", ParquetUploadDriver())

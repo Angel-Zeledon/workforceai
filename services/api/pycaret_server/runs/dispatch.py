@@ -33,6 +33,7 @@ from pycaret_server.api.schemas import RunCreate
 from pycaret_server.billing.account_limits import admit_run, check_inline_data
 from pycaret_server.billing.plans import check_trial_dispatch
 from pycaret_server.config import get_settings
+from pycaret_server.datasources.uploads import CSV_KINDS
 from pycaret_server.db import (
     DataSource,
     Experiment,
@@ -166,12 +167,19 @@ def dispatch_run(
                 "data_source_belongs_to_a_different_workspace",
                 "data source belongs to a different workspace than the experiment",
             )
-        if ds.kind != "csv_upload":
+        if ds.kind not in CSV_KINDS:
             raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
                 "data_source_kind_kind_not_yet_supported",
                 f"data source kind {ds.kind!r} not yet supported for runs",
                 kind=ds.kind,
+            )
+        if ds.kind == "derived" and (ds.config or {}).get("status") != "ready":
+            raise ApiError(
+                status.HTTP_409_CONFLICT,
+                "dataprep_input_not_ready",
+                f"The prepared dataset {ds.name[:80]} is not ready yet.",
+                name=ds.name[:80],
             )
         data_source_path = (ds.config or {}).get("path")
         if not data_source_path:

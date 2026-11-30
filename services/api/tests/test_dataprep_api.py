@@ -1,0 +1,548 @@
+"""Prepare data end to end: preview, build, lineage, refresh, caps, roles."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Generator
+
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+ORDERS = b"order_id,cust,amount,day\n1,10,5.0,2024-01-01\n2,10,7.5,2024-01-05\n3,20,3.0,2024-01-09\n4,30,9.0,2024-02-01\n"
+CUSTS = b"id,name,churned\n10,Ann,0\n20,Bob,1\n40,Dee,0\n"
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch) -> Generator[TestClient]:
+    db_file = tmp_path / "test.db"
+    monkeypatch.setenv("PYCARET_DATABASE_URL", f"sqlite:///{db_file}")
+    monkeypatch.setenv("PYCARET_JWT_SECRET", "test-secret-only")
+    monkeypatch.setenv("PYCARET_ARTIFACT_DIR", str(tmp_path / "artifacts"))
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    from pycaret_server.db import session as sess_mod
+
+    sess_mod.engine = create_engine(
+        f"sqlite:///{db_file}", connect_args={"check_same_thread": False}, future=True
+    )
+    sess_mod.session_factory = sessionmaker(
+        bind=sess_mod.engine, autocommit=False, autoflush=False, expire_on_commit=False
+    )
+    from pycaret_server.app import create_app
+    from pycaret_server.db import Base
+
+    Base.metadata.create_all(sess_mod.engine)
+    with TestClient(create_app()) as c:
+        yield c
+    get_settings.cache_clear()
+
+
+@pytest.fixture
+def env(client):
+    r = client.post(
+        "/api/v1/setup/bootstrap",
+        json={
+            "email": "admin@example.com",
+            "password": "supersecret",
+            "display_name": "Admin",
+            "workspace_name": "Default",
+        },
+    )
+    assert r.status_code == 201, r.text
+    headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    ws = client.get("/api/v1/workspaces", headers=headers).json()[0]["id"]
+    return client, headers, ws
+
+
+def upload(env, name: str, data: bytes) -> dict:
+    client, headers, ws = env
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/data-sources/upload",
+        headers=headers,
+        files={"file": (f"{name}.csv", data, "text/csv")},
+        data={"name": name},
+    )
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def recipe_for(orders: dict, custs: dict, **over) -> dict:
+    r = {
+        "version": 1,
+        "inputs": [
+            {"alias": "orders", "data_source_id": orders["id"]},
+            {"alias": "custs", "data_source_id": custs["id"]},
+        ],
+        "steps": [
+            {
+                "id": "j",
+                "op": "join",
+                "source": "orders",
+                "with": "custs",
+                "how": "left",
+                "keys": [{"left": "cust", "right": "id"}],
+            },
+            {"id": "f", "op": "filter", "conditions": [{"column": "amount", "operator": "gt", "value": 4}]},
+        ],
+    }
+    r.update(over)
+    return r
+
+
+def wait_built(env, ds_id: str, timeout: float = 30.0) -> dict:
+    client, headers, _ = env
+    end = time.time() + timeout
+    while time.time() < end:
+        d = client.get(f"/api/v1/data-sources/{ds_id}", headers=headers).json()
+        if d["config"].get("status") in ("ready", "failed"):
+            return d
+        time.sleep(0.05)
+    raise AssertionError("the dataset was not built in time")
+
+
+def create(env, name: str, recipe: dict, **extra) -> dict:
+    client, headers, ws = env
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/data-prep",
+        headers=headers,
+        json={"name": name, "recipe": recipe, **extra},
+    )
+    assert r.status_code == 202, r.text
+    return r.json()
+
+
+def read_csv(env, ds: dict) -> pd.DataFrame:
+    from pycaret_server.datasources.uploads import read_upload_bytes
+
+    import io
+
+    return pd.read_csv(io.BytesIO(read_upload_bytes(ds["config"], workspace_id=ds["workspace_id"])))
+
+
+# ----------------------------------------------------------------- schema
+
+
+def test_schema_lists_ops_functions_and_limits(env):
+    client, headers, _ = env
+    body = client.get("/api/v1/data-prep/schema", headers=headers).json()
+    assert {"join", "union", "filter", "group_by", "pivot", "unpivot", "compute"} <= set(body["ops"])
+    assert "if" in body["functions"] and "year" in body["functions"]
+    assert body["limits"]["steps"] == 30
+    assert client.get("/api/v1/data-prep/schema").status_code == 401
+
+
+# ---------------------------------------------------------------- preview
+
+
+def test_preview_reports_rows_columns_and_first_rows_per_step(env):
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/data-prep/preview",
+        headers=headers,
+        json={"recipe": recipe_for(orders, custs)},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["error"] is None and body["sampled"] is False
+    j, f = body["steps"]
+    assert (j["rows_in"], j["rows_out"]) == (4, 4) and (f["rows_in"], f["rows_out"]) == (4, 3)
+    assert j["preview"][0]["name"] == "Ann" and j["columns"][0] == {"name": "order_id", "type": "number"}
+    assert body["rows"] == 3 and [c["name"] for c in body["columns"]][-2:] == ["name", "churned"]
+    assert body["inputs"]["orders"]["total_rows"] == 4
+
+
+def test_preview_returns_a_step_error_as_data_not_as_http_error(env):
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    rec = recipe_for(orders, custs)
+    rec["steps"].append({"op": "compute", "name": "x", "expression": "__import__('os')"})
+    body = client.post(
+        f"/api/v1/workspaces/{ws}/data-prep/preview", headers=headers, json={"recipe": rec}
+    ).json()
+    assert body["error"]["code"] == "dataprep_expr_forbidden"
+    assert body["error"]["step"] == "s3" and len(body["steps"]) == 3
+    assert body["rows"] is None
+
+
+def test_preview_warns_about_a_join_that_multiplies_rows(env):
+    client, headers, ws = env
+    orders = upload(env, "orders", ORDERS)
+    dup = upload(env, "dup", b"id,tag\n20,a\n20,b\n10,c\n")
+    rec = recipe_for(orders, dup)
+    rec["inputs"][1]["alias"] = "custs"
+    body = client.post(
+        f"/api/v1/workspaces/{ws}/data-prep/preview", headers=headers, json={"recipe": rec}
+    ).json()
+    codes = [w["code"] for w in body["warnings"]]
+    assert "join_duplicate_keys" in codes and "join_rows_multiplied" in codes
+
+
+def test_preview_checks_the_recipe_and_its_inputs(env):
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    url = f"/api/v1/workspaces/{ws}/data-prep/preview"
+    bad = client.post(url, headers=headers, json={"recipe": {"version": 1, "inputs": [], "steps": []}})
+    assert bad.status_code == 422 and bad.json()["code"] == "dataprep_recipe_invalid"
+    rec = recipe_for(orders, custs)
+    rec["inputs"][0]["data_source_id"] = "00000000-0000-0000-0000-000000000000"
+    missing = client.post(url, headers=headers, json={"recipe": rec})
+    assert missing.status_code == 404 and missing.json()["code"] == "dataprep_input_not_found"
+    assert client.post(url, json={"recipe": rec}).status_code == 401
+
+
+def test_preview_reads_only_the_first_rows_of_big_inputs(env, monkeypatch):
+    client, headers, ws = env
+    monkeypatch.setenv("PYCARET_DATAPREP_PREVIEW_INPUT_ROWS", "100")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    big = upload(env, "big", ("a,b\n" + "".join(f"{i},{i}\n" for i in range(250))).encode())
+    rec = {"version": 1, "inputs": [{"alias": "big", "data_source_id": big["id"]}],
+           "steps": [{"op": "sort", "by": [{"column": "a", "ascending": False}]}]}
+    body = client.post(
+        f"/api/v1/workspaces/{ws}/data-prep/preview", headers=headers, json={"recipe": rec}
+    ).json()
+    assert body["sampled"] is True and body["rows"] == 100
+    assert body["inputs"]["big"] == {"name": "big", "total_rows": 250, "used_rows": 100, "sampled": True}
+
+
+# ------------------------------------------------------------------ create
+
+
+def test_create_builds_a_normal_dataset_in_the_background(env):
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    ds = create(env, "orders + customers", recipe_for(orders, custs), description="joined")
+    assert ds["kind"] == "derived" and ds["config"]["status"] in ("building", "ready")
+    done = wait_built(env, ds["id"])
+    cfg = done["config"]
+    assert cfg["status"] == "ready" and cfg["error"] is None
+    assert cfg["rows"] == 3 and cfg["columns"][-2:] == ["name", "churned"]
+    assert [s["rows_out"] for s in cfg["steps"]] == [4, 3]
+    frame = read_csv(env, done)
+    assert frame["order_id"].tolist() == [1, 2, 4]
+    assert frame.loc[frame["order_id"] == 1, "name"].iloc[0] == "Ann"
+    # it is an ordinary dataset: listed, profiled, versioned
+    listed = client.get(f"/api/v1/workspaces/{ws}/data-sources", headers=headers).json()
+    assert "orders + customers" in [d["name"] for d in listed]
+    prof = client.get(f"/api/v1/data-sources/{ds['id']}/profile", headers=headers)
+    assert prof.status_code == 200 and prof.json()["shape"]["rows"] == 3
+    versions = client.get(f"/api/v1/data-sources/{ds['id']}/datasets", headers=headers).json()
+    assert [v["version"] for v in versions] == [1] and versions[0]["row_count"] == 3
+
+
+def test_synthetic_copy_accepts_a_derived_dataset(env):
+    client, headers, _ = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    done = wait_built(env, create(env, "d", recipe_for(orders, custs))["id"])
+    assert done["config"]["status"] == "ready"
+    r = client.post(f"/api/v1/data-sources/{done['id']}/synthetic", headers=headers, json={"rows": 50})
+    assert r.status_code in (201, 422)
+    if r.status_code == 422:
+        assert r.json()["code"] != "synthetic_source_unsupported"
+
+
+def test_failed_builds_keep_the_error_and_are_not_trainable(env):
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    rec = recipe_for(orders, custs)
+    rec["steps"].append({"op": "select", "columns": ["nope"]})
+    done = wait_built(env, create(env, "broken", rec)["id"])
+    err = done["config"]["status"], done["config"]["error"]
+    assert err[0] == "failed" and err[1]["code"] == "dataprep_unknown_column" and err[1]["step"] == "s3"
+    assert "path" not in done["config"]
+    p = client.post(f"/api/v1/workspaces/{ws}/projects", json={"name": "P"}, headers=headers).json()
+    e = client.post(
+        f"/api/v1/projects/{p['id']}/experiments",
+        json={"name": "e", "task": "classification", "target": "churned"},
+        headers=headers,
+    ).json()
+    run = client.post(
+        f"/api/v1/experiments/{e['id']}/runs",
+        json={"plan": "setup", "data_source_id": done["id"], "target": "churned"},
+        headers=headers,
+    )
+    assert run.status_code == 409 and run.json()["code"] == "dataprep_input_not_ready"
+
+
+def test_empty_result_is_a_failed_build(env):
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    rec = recipe_for(orders, custs)
+    rec["steps"].append({"op": "filter", "conditions": [{"column": "amount", "operator": "gt", "value": 999}]})
+    done = wait_built(env, create(env, "nothing", rec)["id"])
+    assert done["config"]["error"]["code"] == "dataprep_empty_result"
+
+
+def test_name_must_be_free_and_inputs_must_be_files_of_this_workspace(env):
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/data-prep",
+        headers=headers,
+        json={"name": "orders", "recipe": recipe_for(orders, custs)},
+    )
+    assert r.status_code == 409 and r.json()["code"] == "data_source_name_already_exists"
+    # a connector source cannot be an input
+    pg = client.post(
+        f"/api/v1/workspaces/{ws}/data-sources", headers=headers, json={"name": "pg", "kind": "postgres"}
+    )
+    assert pg.status_code == 201
+    rec = recipe_for(orders, custs)
+    rec["inputs"][1]["data_source_id"] = pg.json()["id"]
+    r = client.post(f"/api/v1/workspaces/{ws}/data-prep", headers=headers, json={"name": "x", "recipe": rec})
+    assert r.status_code == 422 and r.json()["code"] == "dataprep_input_unsupported"
+
+
+def test_viewers_cannot_build_but_members_can_preview(env):
+    from _project_world import add_user
+
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    _uid, vh = add_user(ws, "viewer@example.com", "viewer")
+    _uid, outsider = add_user(None, "out@example.com", None)
+    rec = recipe_for(orders, custs)
+    url = f"/api/v1/workspaces/{ws}/data-prep"
+    assert client.post(f"{url}/preview", headers=vh, json={"recipe": rec}).status_code == 200
+    assert client.post(f"{url}/preview", headers=outsider, json={"recipe": rec}).status_code == 403
+    r = client.post(url, headers=vh, json={"name": "v", "recipe": rec})
+    assert r.status_code == 403
+    ds = wait_built(env, create(env, "mine", rec)["id"])
+    assert client.get(f"/api/v1/data-sources/{ds['id']}/derivation", headers=vh).status_code == 200
+    assert client.post(f"/api/v1/data-sources/{ds['id']}/recompute", headers=vh).status_code == 403
+    put = client.put(f"/api/v1/data-sources/{ds['id']}/recipe", headers=vh, json={"recipe": rec})
+    assert put.status_code == 403
+    assert client.get(f"/api/v1/data-sources/{ds['id']}/derivation", headers=outsider).status_code == 403
+
+
+# ----------------------------------------------------------- caps and plans
+
+
+def test_input_row_cap_fails_the_build_with_a_code(env, monkeypatch):
+    monkeypatch.setenv("PYCARET_DATAPREP_MAX_INPUT_ROWS", "1000")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    big = upload(env, "big", ("a,b\n" + "".join(f"{i},{i}\n" for i in range(1500))).encode())
+    rec = {"version": 1, "inputs": [{"alias": "big", "data_source_id": big["id"]}],
+           "steps": [{"op": "sort", "by": [{"column": "a"}]}]}
+    done = wait_built(env, create(env, "capped", rec)["id"])
+    assert done["config"]["error"]["code"] == "dataprep_input_too_large"
+
+
+def test_output_rows_follow_the_plan(env, monkeypatch):
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    from pycaret_server.billing import account_limits
+
+    def deny(db, workspace_id, *, rows, columns):  # noqa: ARG001
+        from pycaret_server.errors import ApiError
+
+        raise ApiError(402, "dataset_rows_limit", "over the plan", rows=rows, cap=2)
+
+    monkeypatch.setattr(account_limits, "check_dataset_shape", deny)
+    done = wait_built(env, create(env, "plan", recipe_for(orders, custs))["id"])
+    assert done["config"]["status"] == "failed" and done["config"]["error"]["code"] == "dataset_rows_limit"
+
+
+def test_concurrent_builds_are_limited_per_workspace(env, monkeypatch):
+    client, headers, ws = env
+    monkeypatch.setenv("PYCARET_DATAPREP_MAX_CONCURRENT_PER_WORKSPACE", "1")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    from pycaret_server.dataprep import service
+
+    monkeypatch.setattr(service, "submit", lambda ds_id, job_id: None)  # the build never starts
+    create(env, "first", recipe_for(orders, custs))
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/data-prep",
+        headers=headers,
+        json={"name": "second", "recipe": recipe_for(orders, custs)},
+    )
+    assert r.status_code == 429 and r.json()["code"] == "dataprep_busy"
+
+
+def test_a_build_that_died_does_not_block_the_workspace(env, monkeypatch):
+    client, headers, ws = env
+    monkeypatch.setenv("PYCARET_DATAPREP_MAX_CONCURRENT_PER_WORKSPACE", "1")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    from pycaret_server.dataprep import service
+
+    monkeypatch.setattr(service, "submit", lambda ds_id, job_id: None)
+    first = create(env, "first", recipe_for(orders, custs))
+    monkeypatch.setattr(service, "is_stale_build", lambda ds: True)
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/data-prep",
+        headers=headers,
+        json={"name": "second", "recipe": recipe_for(orders, custs)},
+    )
+    assert r.status_code == 202 and first["id"] != r.json()["id"]
+
+
+# --------------------------------------------------- lineage and refreshing
+
+
+def test_derivation_lineage_and_dependents(env):
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    ds = wait_built(env, create(env, "joined", recipe_for(orders, custs))["id"])
+    d = client.get(f"/api/v1/data-sources/{ds['id']}/derivation", headers=headers).json()
+    assert d["derived"] is True and d["status"] == "ready" and d["stale"] is False
+    assert {i["name"] for i in d["inputs"]} == {"orders", "custs"} and all(i["exists"] for i in d["inputs"])
+    assert {u["id"] for u in d["upstream"]} == {orders["id"], custs["id"]}
+    up = client.get(f"/api/v1/data-sources/{orders['id']}/derivation", headers=headers).json()
+    assert up["derived"] is False and up["dependents"] == [{"id": ds["id"], "name": "joined"}]
+    edges = client.get(
+        f"/api/v1/workspaces/{ws}/lineage",
+        headers=headers,
+        params={"node_kind": "data_source", "node_id": ds["id"], "depth": 1},
+    ).json()["edges"]
+    pairs = {(e["source_id"], e["target_id"], e["relation"]) for e in edges}
+    assert (orders["id"], ds["id"], "derived_into") in pairs and (custs["id"], ds["id"], "derived_into") in pairs
+
+
+def test_chained_derived_datasets_list_every_ancestor(env):
+    client, headers, _ = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    first = wait_built(env, create(env, "first", recipe_for(orders, custs))["id"])
+    rec = {"version": 1, "inputs": [{"alias": "f", "data_source_id": first["id"]}],
+           "steps": [{"op": "sort", "by": [{"column": "amount"}]}]}
+    second = wait_built(env, create(env, "second", rec)["id"])
+    assert second["config"]["status"] == "ready"
+    d = client.get(f"/api/v1/data-sources/{second['id']}/derivation", headers=headers).json()
+    assert {u["id"] for u in d["upstream"]} == {first["id"], orders["id"], custs["id"]}
+
+
+def test_a_derived_input_must_be_ready(env, monkeypatch):
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    from pycaret_server.dataprep import service
+
+    monkeypatch.setattr(service, "submit", lambda ds_id, job_id: None)
+    pending = create(env, "pending", recipe_for(orders, custs))
+    rec = {"version": 1, "inputs": [{"alias": "p", "data_source_id": pending["id"]}],
+           "steps": [{"op": "sort", "by": [{"column": "amount"}]}]}
+    r = client.post(f"/api/v1/workspaces/{ws}/data-prep", headers=headers, json={"name": "z", "recipe": rec})
+    assert r.status_code == 409 and r.json()["code"] == "dataprep_input_not_ready"
+
+
+def test_recompute_picks_up_changed_inputs_and_replaces_the_file(env):
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    ds = wait_built(env, create(env, "joined", recipe_for(orders, custs))["id"])
+    old_path = ds["config"]["path"]
+    assert ds["config"]["rows"] == 3
+    # the input file changes (as a refresh of a re-uploaded source would)
+    from pycaret_server.db import DataSource, session as sess_mod
+    from pycaret_server.api.data_sources import _store_upload
+    from pycaret_server.datasources.uploads import upload_key
+    import hashlib
+    import pathlib
+    import tempfile
+
+    newer = ORDERS + b"5,20,50.0,2024-03-01\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        f = pathlib.Path(tmp) / "x.csv"
+        f.write_bytes(newer)
+        uri = _store_upload(upload_key(ws, "11111111-1111-4111-8111-111111111111", ".csv"), f)
+    with sess_mod.session_factory() as db:
+        src = db.get(DataSource, orders["id"])
+        src.config = {**src.config, "path": uri, "sha256": hashlib.sha256(newer).hexdigest(), "rows": 5}
+        db.commit()
+    d = client.get(f"/api/v1/data-sources/{ds['id']}/derivation", headers=headers).json()
+    assert d["stale"] is True and [i["changed"] for i in d["inputs"]] == [True, False]
+    r = client.post(f"/api/v1/data-sources/{ds['id']}/recompute", headers=headers)
+    assert r.status_code == 202
+    again = wait_built(env, ds["id"])
+    # wait until the second build finished (status goes building -> ready)
+    for _ in range(100):
+        again = client.get(f"/api/v1/data-sources/{ds['id']}", headers=headers).json()
+        if again["config"]["status"] == "ready" and again["config"]["rows"] == 4:
+            break
+        time.sleep(0.05)
+    assert again["config"]["rows"] == 4 and again["config"]["path"] != old_path
+    versions = client.get(f"/api/v1/data-sources/{ds['id']}/datasets", headers=headers).json()
+    assert [v["version"] for v in versions] == [2, 1]
+    d = client.get(f"/api/v1/data-sources/{ds['id']}/derivation", headers=headers).json()
+    assert d["stale"] is False
+
+
+def test_refreshing_an_input_rebuilds_the_datasets_that_follow_it(env, monkeypatch):
+    client, headers, _ = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    follow = wait_built(env, create(env, "follow", recipe_for(orders, custs), auto_recompute=True)["id"])
+    still = wait_built(env, create(env, "still", recipe_for(orders, custs))["id"])
+    from pycaret_server.dataprep import service
+
+    calls: list[str] = []
+    monkeypatch.setattr(service, "submit", lambda ds_id, job_id: calls.append(ds_id))
+    from pycaret_server.db import DataSource, session as sess_mod
+
+    # nothing changed: a refresh queues nothing
+    assert client.post(f"/api/v1/data-sources/{orders['id']}/refresh", headers=headers).status_code == 201
+    assert calls == []
+    with sess_mod.session_factory() as db:
+        src = db.get(DataSource, orders["id"])
+        src.config = {**src.config, "sha256": "changed"}
+        db.commit()
+    assert client.post(f"/api/v1/data-sources/{orders['id']}/refresh", headers=headers).status_code == 201
+    assert calls == [follow["id"]] and still["id"] not in calls
+
+
+def test_editing_the_recipe_rebuilds_and_cycles_are_refused(env):
+    client, headers, _ = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    first = wait_built(env, create(env, "first", recipe_for(orders, custs))["id"])
+    rec = recipe_for(orders, custs)
+    rec["steps"][1]["conditions"][0]["value"] = 8
+    r = client.put(f"/api/v1/data-sources/{first['id']}/recipe", headers=headers, json={"recipe": rec})
+    assert r.status_code == 202
+    for _ in range(200):
+        d = client.get(f"/api/v1/data-sources/{first['id']}", headers=headers).json()
+        if d["config"]["status"] == "ready" and d["config"]["rows"] == 1:
+            break
+        time.sleep(0.05)
+    assert d["config"]["rows"] == 1
+    child = wait_built(
+        env,
+        create(env, "child", {"version": 1, "inputs": [{"alias": "f", "data_source_id": first["id"]}],
+                              "steps": [{"op": "sort", "by": [{"column": "amount"}]}]})["id"],
+    )
+    loop = {"version": 1, "inputs": [{"alias": "c", "data_source_id": child["id"]}],
+            "steps": [{"op": "sort", "by": [{"column": "amount"}]}]}
+    r = client.put(f"/api/v1/data-sources/{first['id']}/recipe", headers=headers, json={"recipe": loop})
+    assert r.status_code == 422 and r.json()["code"] == "dataprep_cycle"
+    selfref = {"version": 1, "inputs": [{"alias": "c", "data_source_id": first["id"]}],
+               "steps": [{"op": "sort", "by": [{"column": "amount"}]}]}
+    r = client.put(f"/api/v1/data-sources/{first['id']}/recipe", headers=headers, json={"recipe": selfref})
+    assert r.status_code == 422 and r.json()["code"] == "dataprep_cycle"
+
+
+def test_recipe_and_recompute_need_a_derived_dataset(env):
+    client, headers, _ = env
+    orders = upload(env, "orders", ORDERS)
+    r = client.post(f"/api/v1/data-sources/{orders['id']}/recompute", headers=headers)
+    assert r.status_code == 422 and r.json()["code"] == "dataprep_not_derived"
+    assert client.post("/api/v1/data-sources/nope/recompute", headers=headers).status_code == 404
+
+
+def test_deleting_a_derived_dataset_removes_its_file_but_not_its_inputs(env):
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    ds = wait_built(env, create(env, "joined", recipe_for(orders, custs))["id"])
+    assert client.delete(f"/api/v1/data-sources/{ds['id']}", headers=headers).status_code == 204
+    from pycaret_server.datasources.uploads import local_file
+
+    assert local_file(ds["config"]["path"]) is None
+    assert client.get(f"/api/v1/data-sources/{orders['id']}", headers=headers).status_code == 200
+    # the inputs can go too; nothing else points at them
+    assert client.delete(f"/api/v1/data-sources/{orders['id']}", headers=headers).status_code == 204

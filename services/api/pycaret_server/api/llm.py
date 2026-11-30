@@ -370,7 +370,7 @@ def analyze_dataset(
         raise ApiError(
             status.HTTP_400_BAD_REQUEST, "workspace_id_mismatch", "workspace_id mismatch"
         )
-    if ds.kind != "csv_upload":
+    if ds.kind not in ("csv_upload", "derived"):
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "only_csv_upload_data_sources_are_supported",
@@ -444,7 +444,7 @@ def design_experiment(
         raise ApiError(
             status.HTTP_400_BAD_REQUEST, "workspace_id_mismatch", "workspace_id mismatch"
         )
-    if ds.kind != "csv_upload":
+    if ds.kind not in ("csv_upload", "derived"):
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "only_csv_upload_data_sources_are_supported",

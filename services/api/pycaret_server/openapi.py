@@ -163,6 +163,10 @@ TAGS: list[dict[str, str]] = [
         "description": "LLM candidates scored on the same holdout rows as the classic models.",
     },
     {
+        "name": "data-prep",
+        "description": "Combine and reshape datasets with a recipe (join, stack, filter, group, pivot, formulas) into a new derived dataset.",
+    },
+    {
         "name": "data-import",
         "description": "Datasets from a public link, the sample gallery or a synthetic copy.",
     },

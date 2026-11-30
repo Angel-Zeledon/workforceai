@@ -826,6 +826,13 @@ def refresh_dataset(
     db.add(d)
     db.commit()
     db.refresh(d)
+    # Prepared datasets built from this one that asked to follow it are rebuilt.
+    try:
+        from pycaret_server.dataprep.service import queue_dependents
+
+        queue_dependents(db, data_source_id, only_auto=True)
+    except Exception:  # noqa: BLE001 - never fail a refresh because of a dependent
+        _log.warning("could not queue dependents of %s", data_source_id, exc_info=True)
     return _serialise_dataset(d, include_samples=_can_run_sql(user, membership))
 
 

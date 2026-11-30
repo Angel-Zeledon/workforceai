@@ -444,6 +444,16 @@ def _handle_dataset_refresh(job: Job, session) -> None:
 register_handler("dataset_refresh", _handle_dataset_refresh)
 
 
+def _handle_dataprep_run(job: Job, session) -> None:
+    """Build a derived dataset from its recipe (Prepare data)."""
+    from pycaret_server.dataprep.service import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("dataprep_run", _handle_dataprep_run)
+
+
 def _handle_git_publish(job: Job, session) -> None:
     """Phase 5: publish a project's experiments/trials/runs to a Git repo.
 

@@ -1,0 +1,627 @@
+"""Reading inputs, building the derived dataset, lineage, refresh and queueing.
+
+Everything that touches the database or the object store lives here; the
+engine (:mod:`pycaret_server.dataprep.engine`) only sees pandas tables.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import logging
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pandas as pd
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from pycaret_server.config import get_settings
+from pycaret_server.dataprep import engine
+from pycaret_server.dataprep.errors import DataPrepError
+from pycaret_server.dataprep.recipe import validate_recipe
+from pycaret_server.datasources.base import DatasourceDriverError
+from pycaret_server.datasources.normalize import NormalizeError
+from pycaret_server.datasources.uploads import (
+    UPLOAD_KINDS,
+    delete_upload,
+    read_upload_bytes,
+    upload_is_shared,
+    upload_key,
+    upload_uri,
+)
+from pycaret_server.db import DataSource, Dataset, Job, Lineage, get_session
+from pycaret_server.errors import ApiError
+
+_log = logging.getLogger("pycaret.dataprep")
+
+JOB_KIND = "dataprep_run"
+MAX_CHAIN_DEPTH = 10
+_executor: ThreadPoolExecutor | None = None
+
+
+# ------------------------------------------------------------------- limits
+
+
+def limits_for(*, preview: bool) -> engine.Limits:
+    s = get_settings()
+    return engine.Limits(
+        max_input_rows=s.dataprep_max_input_rows,
+        max_rows=s.dataprep_max_rows,
+        max_columns=s.dataprep_max_columns,
+        max_cells=s.dataprep_max_cells,
+        max_memory_mb=s.dataprep_max_memory_mb,
+        max_pivot_columns=s.dataprep_max_pivot_columns,
+        timeout_seconds=s.dataprep_timeout_seconds,
+        preview_rows=s.dataprep_preview_rows,
+        sample_input_rows=s.dataprep_preview_input_rows if preview else 0,
+    )
+
+
+def to_api_error(exc: DataPrepError) -> ApiError:
+    code = exc.code
+    return ApiError(exc.status, code, exc.message, **exc.params)
+
+
+# ------------------------------------------------------------------- inputs
+
+
+def resolve_inputs(db: Session, workspace_id: str, recipe: dict) -> dict[str, DataSource]:
+    """Data sources of the recipe's inputs; they must be file-backed and in this workspace."""
+    out: dict[str, DataSource] = {}
+    for inp in recipe["inputs"]:
+        ds = db.get(DataSource, inp["data_source_id"])
+        if ds is None or ds.workspace_id != workspace_id:
+            raise DataPrepError(
+                "dataprep_input_not_found",
+                "The dataset {alias} does not exist in this workspace.",
+                status=404,
+                alias=inp["alias"],
+            )
+        if ds.kind not in UPLOAD_KINDS:
+            raise DataPrepError(
+                "dataprep_input_unsupported",
+                "The dataset {name} is a live connection. Import it as a file first.",
+                name=ds.name[:80],
+            )
+        cfg = ds.config or {}
+        if ds.kind == "derived" and cfg.get("status") != "ready":
+            raise DataPrepError(
+                "dataprep_input_not_ready",
+                "The prepared dataset {name} is not ready yet.",
+                status=409,
+                name=ds.name[:80],
+            )
+        out[inp["alias"]] = ds
+    return out
+
+
+def read_input(db: Session, ds: DataSource, limits: engine.Limits) -> tuple[pd.DataFrame, bool]:
+    """``(table, sampled)``: the input, or its first rows when previewing."""
+    cfg = ds.config or {}
+    total = int(cfg.get("rows") or 0)
+    if not limits.sample_input_rows and total > limits.max_input_rows:
+        raise DataPrepError(
+            "dataprep_input_too_large",
+            "The dataset {name} has {rows} rows; a recipe can read at most {cap}.",
+            status=413,
+            name=ds.name[:80],
+            rows=total,
+            cap=limits.max_input_rows,
+        )
+    try:
+        blob = read_upload_bytes(cfg, workspace_id=ds.workspace_id, db=db)
+    except DatasourceDriverError as exc:
+        raise DataPrepError(
+            "dataprep_input_unreadable",
+            "The file of the dataset {name} could not be read.",
+            status=409,
+            name=ds.name[:80],
+        ) from exc
+    nrows = limits.sample_input_rows or None
+    try:
+        df = pd.read_csv(io.BytesIO(blob), nrows=nrows)
+    except Exception as exc:  # noqa: BLE001
+        raise DataPrepError(
+            "dataprep_input_unreadable",
+            "The file of the dataset {name} could not be read.",
+            status=409,
+            name=ds.name[:80],
+        ) from exc
+    df.columns = [str(c) for c in df.columns]
+    return df, bool(nrows and total > nrows)
+
+
+# ------------------------------------------------------------------ preview
+
+
+def preview(db: Session, workspace_id: str, raw_recipe: Any, stop_after: str | None = None) -> dict:
+    """Run the recipe on a sample of each input and describe every step."""
+    recipe = _checked(raw_recipe)
+    sources = resolve_inputs(db, workspace_id, recipe)
+    limits = limits_for(preview=True)
+    sampled: dict[str, dict[str, Any]] = {}
+
+    def load(alias: str) -> pd.DataFrame:
+        ds = sources[alias]
+        df, cut = read_input(db, ds, limits)
+        sampled[alias] = {
+            "name": ds.name,
+            "total_rows": int((ds.config or {}).get("rows") or len(df)),
+            "used_rows": len(df),
+            "sampled": cut,
+        }
+        return df
+
+    res = engine.run(recipe, load, limits, stop_after=stop_after)
+    frame = res.frame
+    return {
+        "recipe": recipe,
+        "steps": [s.as_dict() for s in res.steps],
+        "warnings": res.warnings,
+        "error": res.error,
+        "inputs": sampled,
+        "sampled": any(v["sampled"] for v in sampled.values()),
+        "rows": None if frame is None else len(frame),
+        "columns": [] if frame is None else engine.describe_columns(frame),
+    }
+
+
+def _checked(raw: Any) -> dict:
+    try:
+        return validate_recipe(raw)
+    except DataPrepError as exc:
+        raise to_api_error(exc) from exc
+
+
+def validated(raw: Any) -> dict:
+    return _checked(raw)
+
+
+# ----------------------------------------------------------------- building
+
+
+def fingerprint(sources: dict[str, DataSource]) -> list[dict[str, Any]]:
+    out = []
+    for alias, ds in sources.items():
+        cfg = ds.config or {}
+        out.append(
+            {
+                "alias": alias,
+                "data_source_id": ds.id,
+                "name": ds.name,
+                "sha256": cfg.get("sha256"),
+                "rows": cfg.get("rows"),
+            }
+        )
+    return out
+
+
+def _fail(session: Session, ds: DataSource, err: dict[str, Any]) -> None:
+    cfg = dict(ds.config or {})
+    cfg["status"] = "failed"
+    cfg["error"] = {
+        "code": err.get("code"),
+        "message": err.get("message"),
+        "params": err.get("params", {}),
+        "step": err.get("step"),
+    }
+    cfg["finished_at"] = datetime.now(UTC).isoformat()
+    ds.config = cfg
+    session.commit()
+
+
+def _plan_checks(session: Session, ds: DataSource, rows: int, columns: int, size: int) -> None:
+    from pycaret_server.billing import plans
+    from pycaret_server.billing.account_limits import check_dataset_shape
+
+    check_dataset_shape(session, ds.workspace_id, rows=rows, columns=columns)
+    _plan, limits = plans._workspace_limits(session, ds.workspace_id)
+    if limits is not None and limits.max_dataset_bytes is not None and size > limits.max_dataset_bytes:
+        raise plans.PlanLimitExceeded(
+            limit="dataset_size", current=size, max_=limits.max_dataset_bytes, plan=_plan
+        )
+
+
+def compute_derived(session: Session, ds_id: str, *, _depth: int = 0) -> bool:
+    """Run the stored recipe of a derived data source and replace its file.
+
+    Returns True when the table was built. A recipe or limit problem is stored
+    on the data source (``config.status = "failed"`` and ``config.error``), not
+    raised, so the page can show it.
+    """
+    from pycaret_server.api.data_sources import (
+        _staging_dir,
+        _store_upload,
+        invalidate_profile_cache,
+    )
+    from pycaret_server.datasources.csv_text import csv_summary
+
+    ds = session.get(DataSource, ds_id)
+    if ds is None or ds.kind != "derived":
+        return False
+    cfg = dict(ds.config or {})
+    started = datetime.now(UTC)
+    cfg.update(status="building", error=None, started_at=started.isoformat())
+    ds.config = cfg
+    session.commit()
+    try:
+        recipe = validate_recipe(cfg.get("recipe"))
+        sources = resolve_inputs(session, ds.workspace_id, recipe)
+        limits = limits_for(preview=False)
+
+        def load(alias: str) -> pd.DataFrame:
+            return read_input(session, sources[alias], limits)[0]
+
+        res = engine.run(recipe, load, limits)
+        if res.error is not None or res.frame is None:
+            _fail(session, ds, res.error or {"code": "dataprep_step_failed", "message": "failed"})
+            return False
+        frame = res.frame
+        if len(frame) == 0:
+            raise DataPrepError(
+                "dataprep_empty_result",
+                "The recipe produced no rows. Check the filters and joins.",
+            )
+        if frame.shape[1] == 0:
+            raise DataPrepError("dataprep_no_columns", "This step would remove every column.")
+        names = [str(c) for c in frame.columns]
+        if len(set(names)) != len(names):
+            raise DataPrepError(
+                "dataprep_duplicate_column",
+                "The column name {column} would appear twice.",
+                column=next(n for n in names if names.count(n) > 1)[:80],
+            )
+        frame.columns = names
+        file_id = str(uuid.uuid4())
+        with _staging_dir() as staging:
+            target = staging / f"{file_id}.csv"
+            frame.to_csv(target, index=False, encoding="utf-8")
+            size = target.stat().st_size
+            _plan_checks(session, ds, len(frame), frame.shape[1], size)
+            columns, rows = csv_summary(target)
+            sha = hashlib.sha256(target.read_bytes()).hexdigest()
+            old_cfg = dict(ds.config or {})
+            uri = _store_upload(upload_key(ds.workspace_id, file_id, ".csv"), target)
+    except DataPrepError as exc:
+        _fail(session, ds, _error_dict(exc))
+        return False
+    except NormalizeError as exc:
+        _fail(session, ds, {"code": exc.code, "message": exc.message, "params": dict(exc.params)})
+        return False
+    except ApiError as exc:
+        msg = exc.detail if isinstance(exc.detail, str) else "This dataset is over a limit of your plan."
+        _fail(session, ds, {"code": exc.code, "message": msg, "params": exc.params})
+        return False
+    except Exception as exc:  # noqa: BLE001
+        _log.exception("derived dataset %s failed", ds_id)
+        _fail(
+            session,
+            ds,
+            {
+                "code": "dataprep_step_failed",
+                "message": "This recipe could not run on this data.",
+                "params": {"reason": type(exc).__name__},
+            },
+        )
+        return False
+
+    old_cfg.pop("error", None)
+    new_cfg = {
+        **old_cfg,
+        "path": uri,
+        "sha256": sha,
+        "size_bytes": size,
+        "rows": rows,
+        "columns": columns,
+        "status": "ready",
+        "error": None,
+        "recipe": recipe,
+        "inputs": fingerprint(sources),
+        "computed_at": datetime.now(UTC).isoformat(),
+        "uploaded_at": datetime.now(UTC).isoformat(),
+        "seconds": round((datetime.now(UTC) - started).total_seconds(), 2),
+        "warnings": res.warnings[:50],
+        "steps": [
+            {"id": s.id, "op": s.op, "rows_in": s.rows_in, "rows_out": s.rows_out} for s in res.steps
+        ],
+    }
+    old_uri = upload_uri(old_cfg)
+    ds.config = new_cfg
+    prior = session.scalar(select(func.max(Dataset.version)).where(Dataset.data_source_id == ds.id))
+    session.add(
+        Dataset(
+            workspace_id=ds.workspace_id,
+            data_source_id=ds.id,
+            version=(prior or 0) + 1,
+            name=ds.name,
+            schema_json={"columns": columns, "recipe": True},
+            row_count=rows,
+            byte_count=size,
+            snapshot_uri=uri,
+            created_by=ds.created_by,
+        )
+    )
+    _record_lineage(session, ds, sources)
+    session.commit()
+    if old_uri and old_uri != uri and not upload_is_shared(
+        session, old_uri, workspace_id=ds.workspace_id, exclude_data_source_ids=[ds.id]
+    ):
+        delete_upload({"path": old_uri}, workspace_id=ds.workspace_id, db=session)
+    invalidate_profile_cache(ds.id)
+    if _depth < MAX_CHAIN_DEPTH:
+        queue_dependents(session, ds.id, only_auto=True, _depth=_depth + 1)
+    return True
+
+
+def _error_dict(exc: DataPrepError) -> dict[str, Any]:
+    return {"code": exc.code, "message": exc.message, "params": dict(exc.params), "step": exc.params.get("step")}
+
+
+def _record_lineage(session: Session, ds: DataSource, sources: dict[str, DataSource]) -> None:
+    try:
+        for edge in session.scalars(
+            select(Lineage).where(
+                Lineage.target_kind == "data_source",
+                Lineage.target_id == ds.id,
+                Lineage.relation == "derived_into",
+            )
+        ).all():
+            session.delete(edge)
+        for alias, src in sources.items():
+            session.add(
+                Lineage(
+                    workspace_id=ds.workspace_id,
+                    source_kind="data_source",
+                    source_id=src.id,
+                    target_kind="data_source",
+                    target_id=ds.id,
+                    relation="derived_into",
+                    metadata_json={"alias": alias, "rows": (src.config or {}).get("rows")},
+                )
+            )
+    except Exception:  # noqa: BLE001 - lineage never fails a build
+        _log.warning("could not record lineage for %s", ds.id, exc_info=True)
+
+
+# ------------------------------------------------------- dependents / cycle
+
+
+def input_ids(ds: DataSource) -> list[str]:
+    recipe = (ds.config or {}).get("recipe") or {}
+    return [i.get("data_source_id") for i in recipe.get("inputs", []) if i.get("data_source_id")]
+
+
+def dependents(db: Session, ds_id: str, workspace_id: str) -> list[DataSource]:
+    """Derived data sources of the workspace that read ``ds_id`` directly."""
+    rows = db.scalars(
+        select(DataSource).where(DataSource.workspace_id == workspace_id, DataSource.kind == "derived")
+    ).all()
+    return [r for r in rows if ds_id in input_ids(r)]
+
+
+def upstream_ids(db: Session, ds_id: str, *, limit: int = 200) -> set[str]:
+    """Every data source ``ds_id`` is (transitively) built from."""
+    seen: set[str] = set()
+    stack = [ds_id]
+    while stack and len(seen) < limit:
+        cur = db.get(DataSource, stack.pop())
+        if cur is None or cur.kind != "derived":
+            continue
+        for i in input_ids(cur):
+            if i not in seen:
+                seen.add(i)
+                stack.append(i)
+    return seen
+
+
+def check_no_cycle(db: Session, ds_id: str, recipe: dict) -> None:
+    for inp in recipe["inputs"]:
+        i = inp["data_source_id"]
+        if i == ds_id or ds_id in upstream_ids(db, i):
+            raise DataPrepError(
+                "dataprep_cycle",
+                "A prepared dataset cannot be built from itself, directly or through another one.",
+            )
+
+
+def queue_dependents(db: Session, ds_id: str, *, only_auto: bool, _depth: int = 0) -> int:
+    """Queue a rebuild of the derived datasets that read ``ds_id`` (called after it changed)."""
+    ds = db.get(DataSource, ds_id)
+    if ds is None:
+        return 0
+    n = 0
+    for dep in dependents(db, ds_id, ds.workspace_id):
+        cfg = dep.config or {}
+        if only_auto and (not cfg.get("auto_recompute") or not derivation(db, dep)["stale"]):
+            continue
+        if cfg.get("status") == "building" and not is_stale_build(dep):
+            continue
+        try:
+            enqueue_build(db, dep)
+            n += 1
+        except ApiError:
+            _log.info("dependent %s not queued", dep.id)
+    return n
+
+
+# --------------------------------------------------------------- admission
+
+
+def is_stale_build(ds: DataSource) -> bool:
+    """A build that has run for much longer than its budget died with its worker."""
+    cfg = ds.config or {}
+    raw = cfg.get("started_at") or cfg.get("queued_at")
+    if not raw:
+        return True
+    try:
+        t = datetime.fromisoformat(raw)
+    except ValueError:
+        return True
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=UTC)
+    return datetime.now(UTC) - t > timedelta(seconds=get_settings().dataprep_timeout_seconds * 2 + 60)
+
+
+def admit(db: Session, workspace_id: str) -> None:
+    """Refuse a new build while the workspace already runs its share of them."""
+    cap = get_settings().dataprep_max_concurrent_per_workspace
+    busy = [
+        d
+        for d in db.scalars(
+            select(DataSource).where(DataSource.workspace_id == workspace_id, DataSource.kind == "derived")
+        ).all()
+        if (d.config or {}).get("status") == "building" and not is_stale_build(d)
+    ]
+    if len(busy) >= cap:
+        raise ApiError(
+            429,
+            "dataprep_busy",
+            "Other datasets are still being prepared; try again in a minute.",
+            headers={"Retry-After": "30"},
+        )
+
+
+def enqueue_build(db: Session, ds: DataSource) -> Job:
+    """Mark ``ds`` as building and queue its job."""
+    cfg = dict(ds.config or {})
+    if cfg.get("status") == "building" and not is_stale_build(ds):
+        raise ApiError(
+            409,
+            "dataprep_already_building",
+            "This dataset is already being prepared.",
+        )
+    cfg.update(status="building", error=None, queued_at=datetime.now(UTC).isoformat())
+    cfg.pop("started_at", None)
+    ds.config = cfg
+    job = Job(
+        kind=JOB_KIND,
+        status="queued",
+        payload={"data_source_id": ds.id},
+        max_attempts=1,
+        queue=get_settings().dataprep_queue,
+    )
+    db.add(job)
+    db.commit()
+    submit(ds.id, job.id)
+    return job
+
+
+def handle_job(job: Job, session: Session) -> None:
+    """Worker handler for ``kind="dataprep_run"``."""
+    ds_id = (job.payload or {}).get("data_source_id")
+    if not ds_id:
+        raise ValueError("dataprep job names no data source")
+    compute_derived(session, ds_id)
+
+
+def _run_inprocess(ds_id: str, job_id: str | None) -> None:
+    session = get_session()
+    try:
+        job = session.get(Job, job_id) if job_id else None
+        if job is not None:
+            job.status = "running"
+            job.started_at = datetime.now(UTC)
+            job.attempts += 1
+            session.commit()
+        ok = True
+        try:
+            compute_derived(session, ds_id)
+        except Exception as exc:  # noqa: BLE001
+            _log.exception("dataprep job for %s crashed", ds_id)
+            ok = False
+            session.rollback()
+            ds = session.get(DataSource, ds_id)
+            if ds is not None:
+                _fail(
+                    session,
+                    ds,
+                    {
+                        "code": "dataprep_step_failed",
+                        "message": "This recipe could not run on this data.",
+                        "params": {"reason": type(exc).__name__},
+                    },
+                )
+        if job is not None:
+            job.status = "succeeded" if ok else "failed"
+            job.finished_at = datetime.now(UTC)
+            session.commit()
+    finally:
+        session.close()
+
+
+def submit(ds_id: str, job_id: str | None) -> None:
+    """Hand the build to the Redis queue, or to one background thread as the fallback."""
+    global _executor
+    settings = get_settings()
+    if settings.runs_backend == "redis" and job_id:
+        try:
+            from pycaret_server.runs.queue_redis import enqueue_job
+
+            enqueue_job(job_id, queue=settings.dataprep_queue, redis_url=settings.redis_url)
+            return
+        except Exception:  # noqa: BLE001
+            _log.warning("redis backend selected but enqueue failed; building in-process")
+    if _executor is None:
+        _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="pyc-dataprep")
+    _executor.submit(_run_inprocess, ds_id, job_id)
+
+
+# ----------------------------------------------------------------- reading
+
+
+def derivation(db: Session, ds: DataSource) -> dict[str, Any]:
+    """What a derived data source is built from, and whether it is out of date."""
+    cfg = ds.config or {}
+    if ds.kind != "derived":
+        deps = dependents(db, ds.id, ds.workspace_id)
+        return {
+            "derived": False,
+            "dependents": [{"id": d.id, "name": d.name} for d in deps],
+            "upstream": [],
+        }
+    inputs = []
+    stale = False
+    for fp in cfg.get("inputs") or []:
+        src = db.get(DataSource, fp.get("data_source_id"))
+        exists = src is not None
+        changed = exists and fp.get("sha256") is not None and (src.config or {}).get("sha256") != fp.get("sha256")
+        stale = stale or (not exists) or bool(changed)
+        inputs.append(
+            {
+                "alias": fp.get("alias"),
+                "data_source_id": fp.get("data_source_id"),
+                "name": src.name if exists else fp.get("name"),
+                "exists": exists,
+                "kind": src.kind if exists else None,
+                "rows": (src.config or {}).get("rows") if exists else fp.get("rows"),
+                "changed": bool(changed),
+            }
+        )
+    recipe_inputs = {i["data_source_id"] for i in (cfg.get("recipe") or {}).get("inputs", [])}
+    if recipe_inputs != {i["data_source_id"] for i in inputs} and cfg.get("status") == "ready":
+        stale = True  # the recipe was edited after the last build
+    upstream = []
+    for uid in sorted(upstream_ids(db, ds.id)):
+        u = db.get(DataSource, uid)
+        upstream.append({"id": uid, "name": u.name if u else None, "kind": u.kind if u else None})
+    return {
+        "derived": True,
+        "status": cfg.get("status", "ready"),
+        "error": cfg.get("error"),
+        "recipe": cfg.get("recipe"),
+        "inputs": inputs,
+        "stale": stale,
+        "auto_recompute": bool(cfg.get("auto_recompute")),
+        "computed_at": cfg.get("computed_at"),
+        "warnings": cfg.get("warnings") or [],
+        "steps": cfg.get("steps") or [],
+        "rows": cfg.get("rows"),
+        "dependents": [
+            {"id": d.id, "name": d.name} for d in dependents(db, ds.id, ds.workspace_id)
+        ],
+        "upstream": upstream,
+    }
+
