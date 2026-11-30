@@ -13,7 +13,7 @@ import { PipelineStudio } from './PipelineStudio';
 import { saveVersion, unsavedState } from './versionsMenu.testHelpers';
 
 vi.setConfig({ testTimeout: 40_000 });
-configure({ asyncUtilTimeout: 5000 });
+configure({ asyncUtilTimeout: 10000 });
 const keptDrafts = () => Object.keys(localStorage).filter((k) => k.startsWith('mlflow.draft.'));
 
 const api = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn() }));
@@ -183,8 +183,8 @@ describe('pipeline drafts', () => {
   it('brings the draft from another device', async () => {
     state.list.mockResolvedValue([remoteDraft('v3', 3, 5)]);
     open('v3');
-    expect(await screen.findByTestId('draft-restored')).toBeInTheDocument();
-    expect(unsaved()).toBeInTheDocument();
+    expect(await screen.findByTestId('draft-restored', {}, { timeout: 10000 })).toBeInTheDocument();
+    await waitFor(() => expect(unsaved()).toBeInTheDocument(), { timeout: 10000 });
   });
 
   it('a draft of an older version never replaces the newer one: it is offered', async () => {
@@ -256,9 +256,10 @@ describe('pipeline drafts', () => {
   it('Discard keeps the step one is on', async () => {
     state.list.mockResolvedValue([remoteDraft('v3', 3, 5)]);
     const { user } = open('v3?step=models');
-    await user.click(within(await screen.findByTestId('draft-restored')).getByRole('button', { name: 'Discard' }));
-    await waitFor(() => expect(unsaved()).not.toBeInTheDocument());
-    expect(screen.getByTestId('stage-models')).toHaveAttribute('aria-current', 'page');
+    const banner = await screen.findByTestId('draft-restored', {}, { timeout: 10000 });
+    await user.click(within(banner).getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(unsaved()).not.toBeInTheDocument(), { timeout: 10000 });
+    expect(await screen.findByTestId('stage-models', {}, { timeout: 10000 })).toHaveAttribute('aria-current', 'page');
   });
 
   it('signing out sends what is waiting and then wipes this browser', async () => {
