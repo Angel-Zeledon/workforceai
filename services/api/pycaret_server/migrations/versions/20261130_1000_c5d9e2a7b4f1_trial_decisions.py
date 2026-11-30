@@ -1,7 +1,7 @@
 """Decision optimizer: per-model decision settings and a per-deployment opt-in rule.
 
 Revision ID: c5d9e2a7b4f1
-Revises: b3e7c1a9d5f2
+Revises: d1a7f3c5e9b2
 Create Date: 2026-11-30 10:00:00.000000+00:00
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 revision = "c5d9e2a7b4f1"
-down_revision = "b3e7c1a9d5f2"
+down_revision = "d1a7f3c5e9b2"
 branch_labels = None
 depends_on = None
 
