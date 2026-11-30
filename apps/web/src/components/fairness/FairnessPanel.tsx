@@ -14,6 +14,7 @@ import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { HelpTip, type HelpId } from '@/components/ui/HelpTip';
 import { formatDate, formatInteger, formatNumber, formatPercent } from '@/i18n/format';
+import { metricText } from './fairnessFormat';
 import type {
   Disparity,
   FairnessAttribute,
@@ -28,14 +29,6 @@ const PILL: Record<Verdict, string> = {
   risk: 'pill-danger',
   unknown: 'pill-neutral',
 };
-
-/** Metrics shown as percentage points (differences of rates). */
-const POINTS = new Set([
-  'demographic_parity_difference',
-  'equal_opportunity_difference',
-  'equalized_odds_difference',
-  'error_rate_gap',
-]);
 
 const METRIC_HELP: Record<string, HelpId> = {
   demographic_parity_difference: 'runs.fairnessParity',
@@ -56,10 +49,6 @@ const METRIC_ORDER = [
   'mean_error_gap',
   'error_ratio',
 ];
-
-export function metricText(metric: string, value: number): string {
-  return POINTS.has(metric) ? `${formatNumber(value * 100, { maximumFractionDigits: 1 })} pts` : formatNumber(value, { maximumFractionDigits: 2 });
-}
 
 function Verdicted({ verdict }: { verdict: Verdict }) {
   const { t } = useTranslation('runs');
@@ -342,7 +331,7 @@ function MetricRow({ metric, d }: { metric: string; d: Disparity }) {
     <tr className="border-t border-[#f1f1f3] align-top dark:border-ink-800">
       <th scope="row" className="py-1.5 pr-3 font-normal">
         <span className="inline-flex items-center gap-1">
-          {t(`fairness.metric.${metric}`)}
+          {t(`fairness.metric.${metric}`, { defaultValue: metric })}
           <HelpTip id={METRIC_HELP[metric]} />
         </span>
         <span className="block text-xs text-ink-500 dark:text-ink-400">
