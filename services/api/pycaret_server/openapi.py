@@ -158,6 +158,10 @@ TAGS: list[dict[str, str]] = [
         "name": "llm-gateway",
         "description": "OpenAI-compatible gateway in front of a workspace's LLM endpoints.",
     },
+    {
+        "name": "llm-vs",
+        "description": "LLM candidates scored on the same holdout rows as the classic models.",
+    },
     {"name": "comments", "description": "Comments on experiments, runs and pipelines."},
     {"name": "governance", "description": "Approval workflows."},
     {"name": "git", "description": "Git repository integration."},
