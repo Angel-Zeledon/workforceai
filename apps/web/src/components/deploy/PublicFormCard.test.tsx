@@ -79,7 +79,10 @@ describe('PublicFormCard', () => {
       url: 'https://app.test/f/tok',
     });
     setup();
-    await userEvent.click(await screen.findByRole('button', { name: 'Create public form' }));
+    const create = await screen.findByRole('button', { name: 'Create public form' });
+    // After creating, the card reloads and now finds the form.
+    vi.mocked(publicFormsApi.get).mockResolvedValue({ form, sharing_enabled: true, available: true });
+    await userEvent.click(create);
     expect(await screen.findByDisplayValue('https://app.test/f/tok')).toBeInTheDocument();
     expect(screen.getByText(/shown only once/)).toBeInTheDocument();
   });
