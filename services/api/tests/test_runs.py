@@ -345,3 +345,43 @@ def test_list_project_runs(client: TestClient) -> None:
     assert r.json()["total"] == 0
     assert client.get("/api/v1/projects/nope/runs", headers=headers).status_code == 404
     assert client.get(f"/api/v1/projects/{project_id}/runs").status_code in (401, 403)
+
+
+def test_list_workspace_runs(client: TestClient) -> None:
+    from pycaret_server.auth.passwords import hash_password
+    from pycaret_server.db import Experiment, Run, User
+    from pycaret_server.db import session as sess_mod
+
+    tokens = _bootstrap(client)
+    headers = _headers(tokens)
+    exp_id = _make_classification_experiment(client, headers)
+    me = client.get("/api/v1/auth/me", headers=headers).json()
+    with sess_mod.session_factory() as db:
+        exp = db.get(Experiment, exp_id)
+        project_id, ws_id = exp.project_id, exp.project.workspace_id
+        for st in ("succeeded", "failed"):
+            db.add(Run(experiment_id=exp_id, status=st, created_by=me["id"]))
+        db.add(
+            User(email="o@example.com", password_hash=hash_password("othersecret1"), display_name="O")
+        )
+        db.commit()
+    r = client.get(f"/api/v1/workspaces/{ws_id}/runs", headers=headers)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["total"] == 2
+    assert body["items"][0]["project_id"] == project_id
+    assert body["items"][0]["project_name"] == "Iris"
+    r = client.get(f"/api/v1/workspaces/{ws_id}/runs?status=failed", headers=headers)
+    assert r.json()["total"] == 1
+    r = client.get(f"/api/v1/workspaces/{ws_id}/runs?project_id={project_id}&limit=1", headers=headers)
+    assert r.json()["total"] == 2 and len(r.json()["items"]) == 1
+    r = client.get(f"/api/v1/workspaces/{ws_id}/runs?project_id=nope", headers=headers)
+    assert r.json()["total"] == 0
+    assert client.get("/api/v1/workspaces/nope/runs", headers=headers).status_code == 404
+    assert client.get(f"/api/v1/workspaces/{ws_id}/runs").status_code in (401, 403)
+    # A user outside the workspace gets no access.
+    login = client.post(
+        "/api/v1/auth/login", json={"email": "o@example.com", "password": "othersecret1"}
+    )
+    other = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    assert client.get(f"/api/v1/workspaces/{ws_id}/runs", headers=other).status_code in (403, 404)

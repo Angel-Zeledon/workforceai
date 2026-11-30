@@ -361,6 +361,14 @@ export const runsApi = {
     api
       .get<ProjectRunList>(`/projects/${project_id}/runs`, { params })
       .then((r) => r.data),
+  /** Runs of every project of the workspace the caller can read. */
+  listForWorkspace: (
+    ws_id: string,
+    params: { limit?: number; offset?: number; status?: string; q?: string; project_id?: string } = {},
+  ) =>
+    api
+      .get<ProjectRunList>(`/workspaces/${ws_id}/runs`, { params })
+      .then((r) => r.data),
   listForExperiment: (experiment_id: string) =>
     api.get<Run[]>(`/experiments/${experiment_id}/runs`).then((r) => r.data),
   submit: (experiment_id: string, body: RunCreate) =>

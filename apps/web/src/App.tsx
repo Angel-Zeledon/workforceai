@@ -31,6 +31,8 @@ const WorkspaceDetail = lazy(() => import('@/pages/WorkspaceDetail').then((m) =>
 const ProjectDetail = lazy(() => import('@/pages/ProjectDetail').then((m) => ({ default: m.ProjectDetail })));
 const NewExperiment = lazy(() => import('@/pages/NewExperiment').then((m) => ({ default: m.NewExperiment })));
 const ExperimentDetail = lazy(() => import('@/pages/ExperimentDetail').then((m) => ({ default: m.ExperimentDetail })));
+const WorkspaceRuns = lazy(() => import('@/pages/WorkspaceRuns').then((m) => ({ default: m.WorkspaceRuns })));
+const WorkspacePipelines = lazy(() => import('@/pages/WorkspacePipelines').then((m) => ({ default: m.WorkspacePipelines })));
 const ProjectRuns = lazy(() => import('@/pages/ProjectRuns').then((m) => ({ default: m.ProjectRuns })));
 const RunDetail = lazy(() => import('@/pages/RunDetail').then((m) => ({ default: m.RunDetail })));
 const TrialDetail = lazy(() => import('@/pages/TrialDetail').then((m) => ({ default: m.TrialDetail })));
@@ -129,6 +131,9 @@ function AppRoutes() {
         <Route index element={<Workspaces />} />
         <Route path="/workspaces" element={<Workspaces />} />
         <Route path="/go/:section" element={<GoRoute />} />
+        {/* Workspace-wide lists: where the sidebar lands when no project can be resolved. */}
+        <Route path="/workspaces/:wsId/runs" element={<WorkspaceRuns />} />
+        <Route path="/workspaces/:wsId/pipelines" element={<WorkspacePipelines />} />
         {/* Project Runs list (navigation redesign). */}
         <Route
           path="/workspaces/:wsId/projects/:projectId/runs"
