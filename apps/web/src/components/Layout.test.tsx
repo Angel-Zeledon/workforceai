@@ -113,16 +113,17 @@ describe('<Layout> sidebar', () => {
     expect(navLinkNames()).toEqual(STABLE);
   });
 
-  it('workspace level without a project: project-only items open the picker; Projects stays active', () => {
+  it('workspace level without a project: project-only items are links to workspace-wide pages, never a popover; Projects stays active', () => {
     setup('/workspaces/w1');
     expect(navLinkNames()).toEqual(STABLE);
     expect(sidebarNav().getByRole('link', { name: 'Projects' })).toHaveAttribute('aria-current', 'page');
     expect(sidebarNav().getByRole('link', { name: 'Data' })).toHaveAttribute('href', '/workspaces/w1/datasets');
-    for (const name of ['Overview', 'Pipelines', 'Runs']) {
-      expect(sidebarNav().queryByRole('link', { name })).toBeNull();
-    }
-    fireEvent.click(sidebarNav().getByRole('button', { name: 'Runs' }));
-    expect(sidebar().getByRole('group', { name: 'Switch project or workspace' })).toBeInTheDocument();
+    expect(sidebarNav().getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/workspaces/w1');
+    expect(sidebarNav().getByRole('link', { name: 'Pipelines' })).toHaveAttribute('href', '/workspaces/w1/pipelines');
+    expect(sidebarNav().getByRole('link', { name: 'Runs' })).toHaveAttribute('href', '/workspaces/w1/runs');
+    expect(sidebarNav().queryByRole('button', { name: 'Runs' })).toBeNull();
+    fireEvent.click(sidebarNav().getByRole('link', { name: 'Runs' }));
+    expect(sidebar().queryByRole('group', { name: 'Switch project or workspace' })).toBeNull();
   });
 
   it('workspace level with a remembered project: items go to that project', () => {
@@ -308,11 +309,11 @@ describe('<Layout> mobile tab bar', () => {
     expect(tabBar().getByRole('button', { name: 'More' })).toHaveFocus();
   });
 
-  it('workspace level: the same tabs (project-only ones open the picker); More holds Settings', () => {
+  it('workspace level: the same tabs (all links); More holds Settings', () => {
     setup('/workspaces/w1/settings/members');
-    expect(tabBar().getByRole('button', { name: 'Overview' })).toBeInTheDocument();
+    expect(tabBar().getByRole('link', { name: 'Overview' })).toBeInTheDocument();
     expect(tabBar().getByRole('link', { name: 'Data' })).toBeInTheDocument();
-    expect(tabBar().getByRole('button', { name: 'Runs' })).toBeInTheDocument();
+    expect(tabBar().getByRole('link', { name: 'Runs' })).toBeInTheDocument();
     expect(tabBar().getByRole('link', { name: 'Deployments' })).toBeInTheDocument();
     fireEvent.click(tabBar().getByRole('button', { name: 'More' }));
     expect(
