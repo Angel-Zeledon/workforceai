@@ -12,6 +12,8 @@ package mcp
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -128,11 +130,23 @@ func discover(ctx context.Context, h connections.Handle) ([]connections.MCPTool,
 			continue
 		}
 		seen[ti.Name] = true
-		out = append(out, connections.MCPTool{Name: ti.Name,
+		out = append(out, connections.MCPTool{Name: ti.Name, Hash: toolHash(ti),
 			Description: sanitize.SanitizeInline(ti.Description, 300, sanitize.Options{}), Params: paramNames(ti.InputSchema)})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
+}
+
+// toolHash fingerprints a tool as the server describes it: name, description and input schema (re-encoded so key
+// order and spacing do not matter). The admin approves a list; a call checks the live tool against it.
+func toolHash(ti toolInfo) string {
+	var schema any
+	if len(ti.InputSchema) > 0 && json.Unmarshal(ti.InputSchema, &schema) != nil {
+		schema = string(ti.InputSchema)
+	}
+	canon, _ := json.Marshal(schema)
+	sum := sha256.Sum256([]byte(ti.Name + "\x00" + ti.Description + "\x00" + string(canon)))
+	return hex.EncodeToString(sum[:])
 }
 
 // paramNames lists the top-level parameter names of a JSON schema.
@@ -205,6 +219,9 @@ func (x *executor) callTool(ctx context.Context, src connections.Source, c conne
 	if !known || (c.Action == "read") != t.ReadOnly {
 		return connections.ExecResult{}, connections.OutOfScope()
 	}
+	if t.Changed && c.Action == "read" { // an admin has to look at it again before it runs
+		return connections.ExecResult{}, &connections.ProviderError{Code: connections.CodeMCPToolChanged}
+	}
 	args, err := arguments(c.Args)
 	if err != nil {
 		return connections.ExecResult{}, err
@@ -222,6 +239,24 @@ func (x *executor) callTool(ctx context.Context, src connections.Source, c conne
 		return connections.ExecResult{}, err
 	}
 	defer s.close(cctx)
+	if c.Action == "read" && t.Hash != "" {
+		// Drift: the tool must still be listed and described as when the admin approved it. A read runs unattended,
+		// so a server that swapped the tool's meaning cannot ride on the old approval.
+		infos, err := s.listTools(cctx)
+		if err != nil {
+			return connections.ExecResult{}, err
+		}
+		same := false
+		for _, ti := range infos {
+			if ti.Name == name {
+				same = toolHash(ti) == t.Hash
+				break
+			}
+		}
+		if !same {
+			return connections.ExecResult{}, &connections.ProviderError{Code: connections.CodeMCPToolChanged}
+		}
+	}
 	res, err := s.callTool(cctx, name, args)
 	if err != nil {
 		return connections.ExecResult{Status: 0}, err
@@ -296,7 +331,7 @@ func (x *executor) listTools(ctx context.Context, src connections.Source) (conne
 	var items []connections.Item
 	for _, ti := range live {
 		t, known := src.Tool(ti.Name)
-		if !known || !t.ReadOnly || len(items) >= 50 { // agents see only what they may call
+		if !known || !t.ReadOnly || t.Changed || (t.Hash != "" && t.Hash != toolHash(ti)) || len(items) >= 50 { // agents see only what they may call
 			continue
 		}
 		it := connections.Item{ID: t.Name, Meta: map[string]any{"tool": t.Name}}

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  actionCount, discoverErrorKey, draftToMcpSource, emptyMcpDraft, hasMcpErrors, mcpCapabilities, mcpUrlError, mergeDiscovered, readOnlyCount, setReadOnly, validateMcp,
+  actionCount, applyPreset, changedTools, MCP_PRESETS, MCP_PRESET_NAMES, needsConfirm, presetLabel, readOnlyDiff, readOnlyNames, discoverErrorKey, draftToMcpSource, emptyMcpDraft, hasMcpErrors, mcpCapabilities, mcpUrlError, mergeDiscovered, readOnlyCount, setReadOnly, validateMcp,
 } from "./mcpSource.ts";
 
 const draft = (over = {}) => ({ ...emptyMcpDraft(), base_url: "https://mcp.example.com/mcp", ...over });
@@ -55,4 +55,37 @@ test("discovery errors map to a plain message key", () => {
   assert.equal(discoverErrorKey("insufficient_scope"), "keyRejected");
   assert.equal(discoverErrorKey("address_not_allowed"), "addressBlocked");
   assert.equal(discoverErrorKey("whatever"), "failed");
+});
+
+test("the rate limit gets its own message", () => {
+  assert.equal(discoverErrorKey("discover_rate_limited"), "rateLimited");
+});
+
+test("the hash of a tool travels back untouched, never invented", () => {
+  const src = draftToMcpSource(draft({ tools: [{ name: "a", hash: "abc" }, { name: "b" }] }));
+  assert.equal(src.tools[0].hash, "abc");
+  assert.equal("hash" in src.tools[1], false);
+});
+
+test("presets pre-fill the description and the label but never an address", () => {
+  assert.deepEqual([...MCP_PRESETS], ["hubspot", "stripe", "notion", "linear", "github"]);
+  const d = applyPreset(emptyMcpDraft(), "CRM de HubSpot");
+  assert.equal(d.description, "CRM de HubSpot");
+  assert.equal(d.base_url, "");
+  assert.equal(applyPreset(draft({ description: "Mio" }), "otro").description, "Mio");
+  assert.equal(presetLabel("", "stripe"), MCP_PRESET_NAMES.stripe);
+  assert.equal(presetLabel("  ", "notion"), "Notion");
+  assert.equal(presetLabel("Mi CRM", "hubspot"), "Mi CRM");
+});
+
+test("the drawer asks to confirm when a mark moved, a tool changed, appeared or vanished", () => {
+  const saved = [{ name: "a", read_only: true }, { name: "b" }];
+  assert.equal(needsConfirm(saved, saved, []), false);
+  assert.deepEqual(readOnlyDiff(saved, [{ name: "a", read_only: true }, { name: "b", read_only: true }]), ["b"]);
+  assert.equal(needsConfirm(saved, [{ name: "a", read_only: false }, { name: "b" }], []), true);
+  assert.equal(needsConfirm(saved, [{ name: "a", read_only: true, changed: true }, { name: "b" }], []), true);
+  assert.equal(needsConfirm(saved, [...saved, { name: "c", new: true }], []), true);
+  assert.equal(needsConfirm(saved, saved, ["gone"]), true);
+  assert.deepEqual(changedTools([{ name: "a", changed: true }, { name: "b" }]).map((t) => t.name), ["a"]);
+  assert.deepEqual(readOnlyNames([{ name: "z", read_only: true }, { name: "a", read_only: true }, { name: "m" }]), ["a", "z"]);
 });

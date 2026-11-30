@@ -2,7 +2,9 @@ package connections
 
 import (
 	"context"
+	"fmt"
 	"net/url"
+	"sort"
 	"regexp"
 	"strings"
 	"time"
@@ -22,6 +24,8 @@ const (
 
 // mcpToolNameRe is the name of an MCP tool (the spec allows letters, digits, _ - and .).
 var mcpToolNameRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
+
+var mcpHashRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // ValidMCPToolName reports whether name can be a tool name.
 func ValidMCPToolName(name string) bool { return mcpToolNameRe.MatchString(name) }
@@ -89,6 +93,9 @@ func (s Source) NormalizeMCP() (Source, error) {
 		}
 		seen[t.Name] = true
 		t.Description = Truncate(strings.Join(strings.Fields(t.Description), " "), maxMCPDescription)
+		if !mcpHashRe.MatchString(t.Hash) {
+			t.Hash = ""
+		}
 		t.Params = dedupe(t.Params)
 		if len(t.Params) > maxMCPToolParams {
 			t.Params = t.Params[:maxMCPToolParams]
@@ -125,6 +132,9 @@ func (s *Service) MCPDiscover(ctx context.Context, org, actor string, src Source
 	if !ok || !s.ProviderEnabled(MCPProvider) {
 		return nil, ErrUnknownProvider
 	}
+	if err := s.discoverAllowed(org); err != nil {
+		return nil, err
+	}
 	token := func(context.Context) (string, error) { return "", nil }
 	if key != nil && key.Len() > 0 {
 		k := string(key.Reveal())
@@ -142,12 +152,48 @@ func (s *Service) MCPDiscover(ctx context.Context, org, actor string, src Source
 	return tools, err
 }
 
-// MCPDiscoverConnection lists the tools of an existing connection's server (it uses the stored key).
-func (s *Service) MCPDiscoverConnection(ctx context.Context, org, id, actor string) ([]MCPTool, error) {
-	c, err := s.Store.GetConnection(ctx, org, id)
-	if err != nil {
-		return nil, err
+// MCPDiscoverPerMinute bounds the discoveries one organization can start in a minute: each one opens a session on a
+// third-party server.
+const MCPDiscoverPerMinute = 10
+
+// discoverAllowed counts one discovery against the organization's minute window.
+func (s *Service) discoverAllowed(org string) error {
+	s.discMu.Lock()
+	defer s.discMu.Unlock()
+	if s.discAt == nil {
+		s.discAt = map[string][]time.Time{}
 	}
+	now := s.Now()
+	var keep []time.Time
+	for _, t := range s.discAt[org] {
+		if now.Sub(t) < time.Minute {
+			keep = append(keep, t)
+		}
+	}
+	if len(keep) >= MCPDiscoverPerMinute {
+		s.discAt[org] = keep
+		return ErrDiscoverRateLimited
+	}
+	s.discAt[org] = append(keep, now)
+	return nil
+}
+
+// MCPToolStatus is a freshly discovered tool of an existing connection, set against what the admin saved.
+type MCPToolStatus struct {
+	MCPTool
+	// New: the tool was not in the saved list (it can only be an action until the admin says otherwise).
+	New bool `json:"new,omitempty"`
+}
+
+// MCPDiscovery is the answer of a re-discovery: the live tools (read-only marks as saved; Changed when the server's
+// version differs from the saved one) and the saved tools the server no longer lists.
+type MCPDiscovery struct {
+	Tools   []MCPToolStatus `json:"tools"`
+	Missing []string        `json:"missing"`
+}
+
+// liveMCP lists the live tools of an MCP connection with its stored key (never returned).
+func (s *Service) liveMCP(ctx context.Context, c Connection) ([]MCPTool, error) {
 	if c.Provider != MCPProvider || c.Source == nil {
 		return nil, invalid("not an MCP connection")
 	}
@@ -158,9 +204,137 @@ func (s *Service) MCPDiscoverConnection(ctx context.Context, org, id, actor stri
 	if !ok {
 		return nil, ErrUnknownProvider
 	}
+	if err := s.discoverAllowed(c.OrgID); err != nil {
+		return nil, err
+	}
 	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	tools, err := ex.Discover(cctx, s.Handle(c))
-	s.Audit(ctx, org, actor, "connection.mcp_discovered", "connection", id, map[string]any{"tools": len(tools), "code": errCode(err)})
-	return tools, err
+	return ex.Discover(cctx, s.Handle(c))
+}
+
+// MCPDiscoverConnection lists the tools of an existing connection's server (it uses the stored key) and compares
+// them with what the admin saved.
+func (s *Service) MCPDiscoverConnection(ctx context.Context, org, id, actor string) (MCPDiscovery, error) {
+	c, err := s.Store.GetConnection(ctx, org, id)
+	if err != nil {
+		return MCPDiscovery{}, err
+	}
+	live, err := s.liveMCP(ctx, c)
+	s.Audit(ctx, org, actor, "connection.mcp_discovered", "connection", id, map[string]any{"tools": len(live), "code": errCode(err)})
+	if err != nil {
+		return MCPDiscovery{}, err
+	}
+	out := MCPDiscovery{Tools: []MCPToolStatus{}, Missing: []string{}}
+	seen := map[string]bool{}
+	for _, t := range live {
+		seen[t.Name] = true
+		st := MCPToolStatus{MCPTool: t}
+		if old, ok := c.Source.Tool(t.Name); ok {
+			st.ReadOnly = old.ReadOnly
+			st.Changed = old.Changed || (old.Hash != "" && old.Hash != t.Hash)
+		} else {
+			st.New = true
+		}
+		out.Tools = append(out.Tools, st)
+	}
+	for _, t := range c.Source.Tools {
+		if !seen[t.Name] {
+			out.Missing = append(out.Missing, t.Name)
+		}
+	}
+	return out, nil
+}
+
+// MCPSaveTools is the admin's confirmation: it discovers the tools again (the browser's list is never trusted: names
+// and fingerprints come from the server), marks as read-only exactly the names given and saves. Tools the server no
+// longer lists are dropped; new ones start as actions. The audit keeps the before and after lists.
+func (s *Service) MCPSaveTools(ctx context.Context, org, id, actor string, readOnly []string) (Connection, error) {
+	defer s.writeLock(id)()
+	c, err := s.Store.GetConnection(ctx, org, id)
+	if err != nil {
+		return Connection{}, err
+	}
+	if c.Status == StatusRevoked {
+		return Connection{}, fmt.Errorf("%w: connection is revoked", ErrConflict)
+	}
+	live, err := s.liveMCP(ctx, c)
+	if err != nil {
+		return Connection{}, err
+	}
+	want := map[string]bool{}
+	for _, n := range readOnly {
+		want[n] = true
+	}
+	var before, after, added, removed, changed []string
+	tools := make([]MCPTool, 0, len(live))
+	seen := map[string]bool{}
+	for _, t := range live {
+		seen[t.Name] = true
+		old, had := c.Source.Tool(t.Name)
+		switch {
+		case !had:
+			added = append(added, t.Name)
+		case old.Changed || (old.Hash != "" && old.Hash != t.Hash):
+			changed = append(changed, t.Name)
+		}
+		t.ReadOnly, t.Changed = want[t.Name], false
+		delete(want, t.Name)
+		if t.ReadOnly {
+			after = append(after, t.Name)
+		}
+		tools = append(tools, t)
+	}
+	if len(want) > 0 {
+		return Connection{}, invalid("a tool marked read-only is not on the server")
+	}
+	for _, t := range c.Source.Tools {
+		if t.ReadOnly {
+			before = append(before, t.Name)
+		}
+		if !seen[t.Name] {
+			removed = append(removed, t.Name)
+		}
+	}
+	src := *c.Source
+	src.Tools = tools
+	n, err := src.NormalizeMCP()
+	if err != nil {
+		return Connection{}, err
+	}
+	c.Source = &n
+	c.UpdatedAt = s.Now().UTC()
+	if err := s.Store.UpdateConnection(ctx, c); err != nil {
+		return Connection{}, err
+	}
+	for _, l := range [][]string{before, after, added, removed, changed} {
+		sort.Strings(l)
+	}
+	s.Audit(ctx, org, actor, "connection.mcp_tools_saved", "connection", id, map[string]any{"read_only_before": before, "read_only_after": after,
+		"added": added, "removed": removed, "reconfirmed": changed, "tools": len(tools)})
+	s.Emit(ctx, org, "connection.updated", map[string]any{"connection": s.brief(c)})
+	return s.view(ctx, c), nil
+}
+
+// MarkMCPToolChanged is called by the gateway when a call found a tool gone or different on the server: the tool stays
+// refused until an admin confirms the list again.
+func (s *Service) MarkMCPToolChanged(ctx context.Context, org, id, tool string) {
+	defer s.writeLock(id)()
+	c, err := s.Store.GetConnection(ctx, org, id)
+	if err != nil || c.Source == nil {
+		return
+	}
+	tools := append([]MCPTool(nil), c.Source.Tools...)
+	for i := range tools {
+		if tools[i].Name == tool && !tools[i].Changed {
+			tools[i].Changed = true
+			src := *c.Source
+			src.Tools = tools
+			c.Source = &src
+			c.UpdatedAt = s.Now().UTC()
+			if s.Store.UpdateConnection(ctx, c) == nil {
+				s.Audit(ctx, org, "", "connection.mcp_tool_changed", "connection", id, map[string]any{"tool": tool})
+			}
+			return
+		}
+	}
 }

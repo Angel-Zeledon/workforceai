@@ -32,6 +32,11 @@ type MCPTool struct {
 	// ReadOnly is the admin's decision: only these tools run through mcp.read, without approval. Every other tool
 	// can only run through mcp.act, approved by a human each time.
 	ReadOnly bool `json:"read_only,omitempty"`
+	// Hash fingerprints the tool (name, description and input schema) as the admin saw it. A call whose live tool no
+	// longer matches is refused (mcp_tool_changed). Empty on tools saved before this existed: nothing to compare.
+	Hash string `json:"hash,omitempty"`
+	// Changed is set by the gateway when a call found the tool gone or different; cleared when the admin confirms again.
+	Changed bool `json:"changed,omitempty"`
 }
 
 // SourceAuth says how the API key travels: "bearer" (Authorization: Bearer),

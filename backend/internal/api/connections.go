@@ -41,6 +41,9 @@ func (s *server) connErr(w http.ResponseWriter, err error) {
 	case errors.Is(err, connections.ErrProviderDisabled):
 		codeErr(w, http.StatusForbidden, connections.CodeProviderDisabled,
 			"vendor-specific integrations are disabled in this deployment (VENDOR_INTEGRATIONS); use a generic import")
+	case errors.Is(err, connections.ErrDiscoverRateLimited):
+		w.Header().Set("Retry-After", "60")
+		codeErr(w, http.StatusTooManyRequests, "discover_rate_limited", "too many tool discoveries: wait a minute")
 	case errors.Is(err, connections.ErrOAuthUnavailable):
 		codeErr(w, http.StatusServiceUnavailable, "oauth_not_configured", err.Error())
 	case errors.Is(err, connections.ErrOfficeUnknown):
@@ -103,6 +106,7 @@ func (s *server) mountConnections(r chi.Router) {
 	// MCP servers: the connect wizard lists a server's tools before the connection exists (same rights as creating one)
 	r.With(read).Post("/connections/mcp/discover", s.mcpDiscover)
 	r.With(read, manage).Post("/connections/{id}/mcp/tools", s.mcpTools)
+	r.With(read, manage).Put("/connections/{id}/mcp/tools", s.mcpSaveTools)
 	r.With(read, one(auth.PermConnectionsRead)).Get("/connections/{id}", s.getConnection)
 	r.With(read, manage).Patch("/connections/{id}", s.patchConnection)
 	r.With(read, manage).Post("/connections/{id}/oauth/start", s.oauthStart)
@@ -846,13 +850,33 @@ func (s *server) mcpDiscover(w http.ResponseWriter, r *http.Request) {
 
 // mcpTools lists the tools of an existing MCP connection's server (with its stored key).
 func (s *server) mcpTools(w http.ResponseWriter, r *http.Request) {
-	tools, err := s.Conns.MCPDiscoverConnection(r.Context(), s.org(r), chi.URLParam(r, "id"), s.actor(r))
+	d, err := s.Conns.MCPDiscoverConnection(r.Context(), s.org(r), chi.URLParam(r, "id"), s.actor(r))
 	if err != nil {
 		s.dbErr(w, err)
 		return
 	}
-	if tools == nil {
-		tools = []connections.MCPTool{}
+	writeJSON(w, 200, d)
+}
+
+// mcpSaveTools confirms the tool list of an existing MCP connection: the server discovers again and keeps exactly the
+// read-only names the admin sent (the list itself never comes from the browser).
+func (s *server) mcpSaveTools(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ReadOnly []string `json:"read_only"`
 	}
-	writeJSON(w, 200, map[string]any{"tools": tools})
+	if err := s.decode(w, r, &body); err != nil {
+		s.connErr(w, err)
+		return
+	}
+	sc, err := s.connScope(r)
+	if err != nil {
+		s.connErr(w, err)
+		return
+	}
+	c, err := s.Conns.MCPSaveTools(r.Context(), s.org(r), chi.URLParam(r, "id"), s.actor(r), body.ReadOnly)
+	if err != nil {
+		s.dbErr(w, err)
+		return
+	}
+	writeJSON(w, 200, s.connOut(r, sc, c))
 }

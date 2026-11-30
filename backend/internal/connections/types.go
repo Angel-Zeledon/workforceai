@@ -60,6 +60,9 @@ const (
 	// CodeCredentialRequired: changing where a connection's credential goes (host, port, user, base URL) needs the
 	// secret again in the same call when the person is not an admin.
 	CodeCredentialRequired = "credential_required"
+	// CodeMCPToolChanged: an MCP server no longer lists a tool, or its description or schema changed since the admin
+	// approved the list. The tool is refused until the admin looks at it and confirms again.
+	CodeMCPToolChanged = "mcp_tool_changed"
 )
 
 var (
@@ -67,6 +70,8 @@ var (
 	ErrInvalid          = errors.New("connections: invalid input")
 	ErrConflict         = errors.New("connections: conflict")
 	ErrNoKEK            = vault.ErrNoKEK
+	// ErrDiscoverRateLimited: too many MCP discoveries for this organization in the last minute.
+	ErrDiscoverRateLimited = errors.New("connections: too many tool discoveries; wait a minute")
 	ErrOAuthUnavailable = errors.New("connections: OAuth app not configured for this provider")
 	// ErrProviderDisabled: the provider is a vendor-specific integration switched off (VENDOR_INTEGRATIONS, v1).
 	ErrProviderDisabled = errors.New("connections: vendor-specific integration disabled (VENDOR_INTEGRATIONS)")

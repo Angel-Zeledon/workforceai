@@ -5,7 +5,7 @@ import { useT } from "@/lib/i18n";
 import { connApi, dbApi, type CreateConnectionInput, type TestResult } from "@/lib/connections/api";
 import { DATABASE, draftToDatabase, emptyDbDraft, hasDbErrors, looksLikeConnString, validateDb, type DbDraft } from "@/lib/connections/dbSource";
 import { CUSTOM_API, draftToSource, emptySourceDraft, hasErrors, validateSource, type SourceDraft } from "@/lib/connections/apiSource";
-import { draftToMcpSource, emptyMcpDraft, hasMcpErrors, MCP, mcpCapabilities, validateMcp, type McpDraft } from "@/lib/connections/mcpSource";
+import { draftToMcpSource, emptyMcpDraft, hasMcpErrors, MCP, mcpCapabilities, presetLabel, validateMcp, type McpDraft } from "@/lib/connections/mcpSource";
 import { useConnections } from "@/lib/connections/store";
 import type { CapabilityDef, Connection, ProviderDef } from "@/lib/connections/types";
 import { useStore } from "@/lib/store";
@@ -260,7 +260,7 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
               <input data-testid="conn-label-input" className={inputCls} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder={t("conn.mcp.labelPlaceholder")} />
             </Field>
             {officeField}
-            <McpFields draft={mcp} setDraft={(fn) => setMcp(fn)} errors={mcpErrors} keyRef={secretRef} office={office} />
+            <McpFields draft={mcp} setDraft={(fn) => setMcp(fn)} errors={mcpErrors} keyRef={secretRef} office={office} onPreset={(id) => setLabel((l) => presetLabel(l, id))} />
             <div>
               <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-mute">{t("conn.mcp.modes")}</div>
               <div className="space-y-1.5">

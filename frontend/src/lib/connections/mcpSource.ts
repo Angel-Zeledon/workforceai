@@ -50,7 +50,7 @@ export const hasMcpErrors = (e: McpErrors) => Object.keys(e).length > 0;
 /** The source sent to the server. Tool descriptions are kept (the admin sees them again later); the server trims them. */
 export function draftToMcpSource(d: McpDraft): ApiSource {
   const auth = d.auth_style === "header" ? { style: d.auth_style, name: d.auth_name.trim() } : { style: "bearer" as const };
-  const src: ApiSource = { base_url: d.base_url.trim(), auth, tools: d.tools.map((t) => ({ name: t.name, description: t.description ?? "", params: t.params ?? [], read_only: !!t.read_only })) };
+  const src: ApiSource = { base_url: d.base_url.trim(), auth, tools: d.tools.map((t) => ({ name: t.name, description: t.description ?? "", params: t.params ?? [], read_only: !!t.read_only, ...(t.hash ? { hash: t.hash } : {}) })) };
   if (d.description.trim()) src.description = d.description.trim();
   if (d.no_key) src.no_key = true;
   return src;
@@ -81,6 +81,40 @@ export function discoverErrorKey(code: string): string {
     case "address_not_allowed": return "addressBlocked";
     case "response_too_large": return "tooLarge";
     case "invalid": case "invalid_args": return "badUrl";
+    case "discover_rate_limited": return "rateLimited";
     default: return "failed";
   }
+}
+
+/** Well-known MCP servers the form can pre-fill (name and "what lives there"). The address is never pre-filled: an
+ *  admin pastes the one the vendor documents. */
+export const MCP_PRESETS = ["hubspot", "stripe", "notion", "linear", "github"] as const;
+export type McpPresetId = (typeof MCP_PRESETS)[number];
+export const MCP_PRESET_NAMES: Record<McpPresetId, string> = { hubspot: "HubSpot", stripe: "Stripe", notion: "Notion", linear: "Linear", github: "GitHub" };
+
+/** Fills the description with the preset's text; it never overwrites one the admin wrote, and it never sets an address. */
+export function applyPreset(d: McpDraft, description: string): McpDraft {
+  return d.description.trim() ? d : { ...d, description };
+}
+
+/** The label a preset suggests: only when the admin has not written one yet. */
+export const presetLabel = (current: string, id: McpPresetId): string => (current.trim() ? current : MCP_PRESET_NAMES[id]);
+
+/** What re-discovering a connection's server gives the drawer: the live tools with the saved marks and flags, and the saved
+ *  tools the server no longer lists. */
+export interface McpRediscovery { tools: McpToolDef[]; missing: string[] }
+
+export const readOnlyNames = (tools: McpToolDef[]): string[] => tools.filter((t) => t.read_only).map((t) => t.name).sort();
+export const changedTools = (tools: McpToolDef[]): McpToolDef[] => tools.filter((t) => t.changed);
+
+/** Names whose read-only mark differs between two lists (both directions). */
+export function readOnlyDiff(saved: McpToolDef[], edited: McpToolDef[]): string[] {
+  const was = new Map(saved.map((t) => [t.name, !!t.read_only]));
+  return edited.filter((t) => (was.get(t.name) ?? false) !== !!t.read_only).map((t) => t.name).sort();
+}
+
+/** The drawer needs the admin's confirmation when something differs from what was saved: a mark moved, a tool changed,
+ *  appeared or disappeared. */
+export function needsConfirm(saved: McpToolDef[], edited: McpToolDef[], missing: string[]): boolean {
+  return readOnlyDiff(saved, edited).length > 0 || edited.some((t) => t.changed || t.new) || missing.length > 0;
 }
