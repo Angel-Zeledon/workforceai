@@ -914,6 +914,72 @@ class Deployment(UUIDMixin, TimestampMixin, Base):
     pipeline: Mapped[Pipeline] = relationship(back_populates="deployments")
 
 
+class DeploymentChallenger(UUIDMixin, TimestampMixin, Base):
+    """A model that rides along with a deployment's champion.
+
+    ``mode`` is ``shadow`` (a copy of every request is scored off the request
+    path, never returned), ``split`` (``split_percent`` of the traffic is
+    answered by it) or ``paused``. A champion replaced by a promotion stays as a
+    ``paused`` row with ``former_champion`` set, which is what keeps rollback
+    possible across model families.
+    """
+
+    __tablename__ = "deployment_challengers"
+
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    pipeline_id: Mapped[str] = mapped_column(
+        ForeignKey("pipelines.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    registered_model_version_id: Mapped[str | None] = mapped_column(
+        ForeignKey("registered_model_versions.id", ondelete="SET NULL")
+    )
+    trial_id: Mapped[str | None] = mapped_column(ForeignKey("trials.id", ondelete="SET NULL"))
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id", ondelete="SET NULL"))
+    label: Mapped[str | None] = mapped_column(String(80))
+    mode: Mapped[str] = mapped_column(String(8), default="shadow", nullable=False)
+    split_percent: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    former_champion: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Shadow copies that were not scored because the queue was full.
+    dropped_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class ChallengerLog(UUIDMixin, Base):
+    """One request scored by a challenger (shadow copy or served answer).
+
+    ``request_id`` is the champion request's id, so actuals attached to the
+    deployment's prediction log also apply here.
+    """
+
+    __tablename__ = "challenger_logs"
+
+    challenger_id: Mapped[str] = mapped_column(
+        ForeignKey("deployment_challengers.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    request_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    served: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    n_rows: Mapped[int] = mapped_column(Integer, nullable=False)
+    latency_ms: Mapped[float | None] = mapped_column(Float)
+    status: Mapped[str] = mapped_column(String(16), default="ok", nullable=False)
+    error: Mapped[str | None] = mapped_column(Text)
+    # Predictions of the first rows (values only), in row order.
+    predictions: Mapped[list | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        index=True,
+        default=lambda: datetime.now(UTC),
+    )
+
+
 # -----------------------------------------------------------------------------
 # LLM provider settings + advisory consultations
 # -----------------------------------------------------------------------------

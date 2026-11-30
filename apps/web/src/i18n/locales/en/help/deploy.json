@@ -179,5 +179,34 @@
   "decisionRule": {
     "title": "Yes/no decision",
     "body": "When on, each prediction also says yes or no, using the cut-off you saved for this model in its Impact tab. The probability is still there. Off by default."
+  },
+  "challenger": {
+    "title": "Challenger",
+    "body": "A second model that runs next to the one answering today (the champion), so you can see how it would do on real requests before you switch."
+  },
+  "shadowMode": {
+    "title": "Shadow",
+    "body": "The challenger scores a copy of every request in the background. Its answers are saved for comparison and never sent to your caller, so it cannot cause harm or slow things down."
+  },
+  "splitMode": {
+    "title": "Split (A/B test)",
+    "body": "A share of the requests is answered by the challenger instead of the champion. Use it once the shadow results look good, to test the new model on real callers.",
+    "example": "20% means about 1 request in 5 gets the challenger's answer."
+  },
+  "routingKey": {
+    "title": "Routing key",
+    "body": "An id you send with a request (for example a customer id). The same key always meets the same model, so one customer does not flip between answers."
+  },
+  "agreement": {
+    "title": "Agreement",
+    "body": "How often the challenger gives the same answer as the champion on the same rows. High agreement means little would change; low agreement means one of them is better, and real outcomes tell which."
+  },
+  "actuals": {
+    "title": "Real outcomes",
+    "body": "What truly happened for a prediction (did the customer churn?). You send them back later. With them, mlflow can say which model was actually right."
+  },
+  "formerChampion": {
+    "title": "Previous model",
+    "body": "The model that was answering before you promoted a challenger. It is kept so that promoting it again undoes the change."
   }
 }

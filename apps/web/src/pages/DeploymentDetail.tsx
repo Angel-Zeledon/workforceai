@@ -21,6 +21,7 @@ import { Activity, ArrowLeft, CircleAlert, Clock, Gauge, Info, Timer, Trash2 } f
 import { deploymentsApi, pipelinesApi, runsApi, schedulesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { DeploymentVersionsCard } from '@/components/DeploymentVersionsCard';
+import { ChallengersPanel } from '@/components/deploy/ChallengersPanel';
 import { DriftReportsCard } from '@/components/DriftReportsCard';
 import { UseEndpointCard } from '@/components/deploy/UseEndpointCard';
 import { BatchPredictPanel } from '@/components/deploy/BatchPredictPanel';
@@ -45,7 +46,7 @@ import { openInPipelineHref } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
-type DepTab = 'overview' | 'test' | 'schedule' | 'monitor' | 'versions';
+type DepTab = 'overview' | 'test' | 'schedule' | 'monitor' | 'challengers' | 'versions';
 
 export function DeploymentDetail() {
   const { t } = useTranslation('deploy');
@@ -57,6 +58,7 @@ export function DeploymentDetail() {
       { value: 'test', label: t('detail.tabs.test') },
       { value: 'schedule', label: t('detail.tabs.schedule') },
       { value: 'monitor', label: t('detail.tabs.monitor') },
+      { value: 'challengers', label: t('detail.tabs.challengers') },
       { value: 'versions', label: t('detail.tabs.versions') },
     ],
     'aria-label': t('detail.tabsAria'),
@@ -306,6 +308,15 @@ export function DeploymentDetail() {
               <DriftReportsCard deploymentId={d.id} canWrite={canWrite} />
               <RetrainingPanel deploymentId={d.id} canAdmin={isAdmin} />
             </div>
+          )}
+          {depTab === 'challengers' && (
+            <ChallengersPanel
+              deploymentId={d.id}
+              workspaceId={d.workspace_id}
+              championPipelineId={d.pipeline_id}
+              canWrite={canWrite}
+              isAdmin={isAdmin}
+            />
           )}
           {depTab === 'versions' && (
             <DeploymentVersionsCard

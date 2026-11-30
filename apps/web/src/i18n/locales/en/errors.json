@@ -789,7 +789,20 @@
     "pred_timetable_invalid": "The schedule is not valid: {{field}} must be a whole number from {{lo}} to {{hi}}.",
     "pred_timezone_unknown": "Unknown time zone: {{timezone}}.",
     "pred_too_many_recipients": "At most {{max}} recipients per scheduled prediction.",
-    "pred_too_many_rows": "The data source has {{rows}} rows, more than the {{max}} one run may score."
+    "pred_too_many_rows": "The data source has {{rows}} rows, more than the {{max}} one run may score.",
+    "challenger_limit_reached": "Your plan allows {{max}} challenger(s) per deployment. Remove one or upgrade on the Usage & plan page.",
+    "challenger_split_limit": "Challengers may answer at most {{max}}% of the traffic on your plan (this would be {{requested}}%). Lower the shares or upgrade on the Usage & plan page.",
+    "challenger_model_unreadable": "The file of this challenger model could not be read.",
+    "challenger_schema_mismatch": "This model does not take the same input columns as the deployment's model. Columns it lacks: {{missing}}. Columns it adds: {{extra}}.",
+    "challenger_not_found": "That challenger does not exist on this deployment.",
+    "split_percent_must_be_a_whole_number_0_100": "The share must be a whole number from 1 to 100.",
+    "challenger_mode_must_be_shadow_split_or_paused": "Choose a mode: shadow, split or paused.",
+    "challenger_model_required": "Choose the model to add as a challenger.",
+    "challenger_is_the_champion": "This model already answers on this deployment.",
+    "challenger_already_added": "This model is already a challenger of this deployment.",
+    "challenger_promotion_already_requested": "A promotion request for this challenger is already waiting for approval. Open the approvals inbox instead of sending another.",
+    "actuals_records_required": "Send a non-empty list of records, each with a request_id and the actual value.",
+    "too_many_actuals": "At most {{max}} records per call."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",
