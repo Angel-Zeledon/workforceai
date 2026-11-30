@@ -495,7 +495,7 @@ class Settings(BaseSettings):
     images_predict_max_images: int = Field(default=8, ge=1)
     images_predict_max_body_bytes: int = Field(default=32 * 1024**2, ge=1)
     images_predict_threads: int = Field(default=2, ge=1, le=16)
-    images_predict_queue: int = Field(default=16, ge=1)
+    images_predict_queue: int = Field(default=6, ge=1)
     rate_limit_image_ingest_user: int = Field(20, ge=0)
     rate_limit_image_ingest_window_seconds: int = Field(3600, ge=1)
 
