@@ -48,8 +48,62 @@ def sheets_script(base_url: str, slug: str, columns: list[str]) -> str:
     return _DEFAULTS_LINE.sub(lambda _m: _defaults_line(base_url, slug, columns), src, count=1)
 
 
-def excel_asset(name: str) -> str | None:
-    return _read(f"excel/{name}") if name in EXCEL_ASSETS else None
+_DEFAULT_BASE_LINE = re.compile(r"^var MLFLOW_DEFAULT_BASE = .*;$", re.MULTILINE)
+
+#: Content-Security-Policy per served add-in file. The task pane may load
+#: office.js from Microsoft's CDN and nothing else; it is framed by Office.
+_OFFICE_FRAMES = (
+    "https://*.office.com https://*.office365.com https://*.officeapps.live.com "
+    "https://*.microsoft.com https://*.sharepoint.com https://*.outlook.com"
+)
+CSP_TASKPANE = (
+    "default-src 'none'; script-src 'self' https://appsforoffice.microsoft.com; "
+    "style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
+    f"base-uri 'none'; form-action 'none'; frame-ancestors {_OFFICE_FRAMES}"
+)
+CSP_STATIC = "default-src 'none'; sandbox; frame-ancestors 'none'"
+
+
+def excel_asset(name: str, base_url: str | None = None) -> str | None:
+    """A file of the add-in; with ``base_url`` the instance address is filled in."""
+    if name not in EXCEL_ASSETS:
+        return None
+    text = _read(f"excel/{name}")
+    if base_url is None:
+        return text
+    if name == "functions.js":
+        return _DEFAULTS_LINE.sub(lambda _m: _defaults_line(base_url, "", []), text, count=1)
+    if name == "taskpane.js":
+        blob = json.dumps(base_url).replace("</", "<\\/")
+        return _DEFAULT_BASE_LINE.sub(lambda _m: f"var MLFLOW_DEFAULT_BASE = {blob};", text, count=1)
+    return text
+
+
+def asset_headers(name: str) -> dict[str, str]:
+    """Security headers for an add-in file (the app's own CSP does not cover /api/)."""
+    csp = CSP_TASKPANE if name == "taskpane.html" else CSP_STATIC
+    return {
+        "Content-Security-Policy": csp,
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+        "Cache-Control": "no-cache",
+    }
+
+
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def safe_cell(value: Any) -> Any:
+    """A spreadsheet-safe copy of ``value``.
+
+    Text that starts with ``= + - @`` (or a tab / carriage return) is run as a
+    formula by Excel and Sheets when the file is opened, and headers and
+    sample values come from a dataset someone else may have written. Such text
+    gets a leading apostrophe; numbers and booleans are left alone.
+    """
+    if isinstance(value, str) and value.startswith(_FORMULA_START):
+        return "'" + value
+    return value
 
 
 def excel_manifest(api_base: str) -> str:
@@ -83,8 +137,8 @@ def template_csv(columns: list[str], example: dict[str, Any]) -> bytes:
     """Header row + one example row. UTF-8 with BOM so Excel reads accents."""
     buf = io.StringIO(newline="")
     w = csv.writer(buf)
-    w.writerow(columns)
-    w.writerow(["" if example.get(c) is None else example.get(c) for c in columns])
+    w.writerow([safe_cell(c) for c in columns])
+    w.writerow(["" if example.get(c) is None else safe_cell(example.get(c)) for c in columns])
     return b"\xef\xbb\xbf" + buf.getvalue().encode("utf-8")
 
 
@@ -97,8 +151,14 @@ def template_xlsx(columns: list[str], example: dict[str, Any], slug: str, lang: 
     wb = Workbook()
     ws = wb.active
     ws.title = "Datos" if es else "Data"
-    ws.append(columns)
-    ws.append([example.get(c) for c in columns])
+    # Text cells are stored as strings (never as formulas) and quote-prefixed.
+    for row in ([c for c in columns], [example.get(c) for c in columns]):
+        ws.append(row)
+    for r in ws.iter_rows():
+        for cell in r:
+            if isinstance(cell.value, str):
+                cell.data_type = "s"  # text, never a formula
+                cell.quotePrefix = cell.value.startswith(_FORMULA_START)
     for cell in ws[1]:
         cell.font = Font(bold=True)
     for i, c in enumerate(columns, start=1):
@@ -125,6 +185,7 @@ def template_xlsx(columns: list[str], example: dict[str, Any], slug: str, lang: 
     )
     for line in lines:
         help_ws.append([line])
+        help_ws.cell(row=help_ws.max_row, column=1).data_type = "s"
     help_ws.column_dimensions["A"].width = 90
     out = io.BytesIO()
     wb.save(out)

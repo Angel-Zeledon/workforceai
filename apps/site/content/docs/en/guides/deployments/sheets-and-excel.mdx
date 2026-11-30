@@ -83,9 +83,16 @@ Errors are written in the cell as text so you can read them without opening a lo
 |---|---|
 | Missing API key / The API key was rejected | Paste the key again in the mlflow menu or panel. |
 | This API key cannot predict | Create a key with the `predict` scope. |
-| Endpoint not found | Check the slug or URL in the formula. |
+| Endpoint not found | Check the slug in the formula. |
 | Too many requests | Wait the number of seconds shown. |
-| Missing column names (from the model) | Add the column to your header row. |
+| The model could not score these rows | Check that your headers and values match the model's columns (the **Sheets and Excel** tab lists them). |
+| Too much data in one call | Use a smaller range. |
 | Out of time | Recalculate to finish the remaining rows. |
 
 After you change a key, edit any argument of the formula so the sheet recalculates.
+
+Cells show only these fixed messages: server and error details stay out of shared sheets.
+
+## Where the key goes
+
+The first argument is the model's slug (for example `"my-model"`). The key is saved for one server address, the one this script or add-in came from, and is sent only there: a formula that names another host is refused, so a shared sheet or workbook cannot make your key leave. If you point the sidebar or panel at another address, it shows that address next to the key status and keeps a separate key for it.

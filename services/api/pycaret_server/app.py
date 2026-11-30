@@ -93,6 +93,7 @@ from pycaret_server.openapi import (
     install_openapi,
 )
 from pycaret_server.predict_cors import PredictCorsMiddleware
+from pycaret_server.predict_limits import PredictBodyLimitMiddleware
 from pycaret_server.ratelimit import RateLimitHeadersMiddleware
 from pycaret_server.request_errors import install_error_handlers
 from pycaret_server.request_hygiene import RequestHygieneMiddleware
@@ -334,6 +335,9 @@ def create_app() -> FastAPI:
     # Outermost of the two: refuse oversize ingestion bodies before anything
     # (audit included) reads them.
     app.add_middleware(IngestBodyLimitMiddleware)
+    # Predict bodies (anonymous on public deployments) are capped while read;
+    # inside the predict CORS layer so a refusal is readable by a browser.
+    app.add_middleware(PredictBodyLimitMiddleware)
     # X-RateLimit-* on API-key responses (state set by the API-key auth path).
     app.add_middleware(RateLimitHeadersMiddleware)
     # Outermost: landing origins may call the public contact form (that path

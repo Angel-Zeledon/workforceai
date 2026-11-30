@@ -3,7 +3,7 @@
  *
  * Install: Extensions > Apps Script, replace the content of Code.gs with this
  * file, save, reload the sheet, then mlflow > API key to paste your key.
- * Your key is stored in your own Script Properties (never in the sheet).
+ * Your key is stored in your own user properties for this script (never in the sheet), and is only ever sent to your mlflow server.
  */
 
 // Filled in by mlflow for the deployment you copied this from.
@@ -22,7 +22,7 @@ var MLFLOW_LIMITS = {
 var MLFLOW_TEXT = {
   en: {
     noEndpoint: 'No endpoint: write the model URL or slug as the first argument.',
-    badEndpoint: 'The endpoint must be a https:// URL ending in /predict, or a model slug.',
+    badEndpoint: 'The endpoint must be the model slug (or the address of your own mlflow server).',
     noRange: 'Select a range with a header row and at least one row of data.',
     badHeaders: 'The header row is empty.',
     tooMany: 'Too many rows (max %max%). Use a smaller range.',
@@ -33,14 +33,17 @@ var MLFLOW_TEXT = {
     rate: 'Too many requests. Try again in %s s.',
     server: 'The server failed (%s). Try again in a moment.',
     timeout: 'Out of time (30 s limit): recalculate to finish; done rows are cached.',
-    network: 'Could not reach the server: %s',
+    network: 'Could not reach the server.',
+    rejected: 'The model could not score these rows (HTTP %s). Check that the headers and values match the model columns.',
+    tooBig: 'Too much data in one call: use a smaller range.',
+    otherHost: 'This address is not the one this script came from. Do not paste a key for a server you do not trust.',
     noProba: 'This model does not return probabilities.',
     noClass: 'Class "%s" not found. Options: %s',
     unreadable: 'Unreadable answer from the server.'
   },
   es: {
     noEndpoint: 'Falta el endpoint: escribe la URL o el slug del modelo como primer argumento.',
-    badEndpoint: 'El endpoint debe ser una URL https:// que acabe en /predict, o el slug del modelo.',
+    badEndpoint: 'El endpoint debe ser el slug del modelo (o la dirección de tu propio servidor mlflow).',
     noRange: 'Selecciona un rango con fila de cabeceras y al menos una fila de datos.',
     badHeaders: 'La fila de cabeceras está vacía.',
     tooMany: 'Demasiadas filas (máximo %max%). Usa un rango más pequeño.',
@@ -51,14 +54,17 @@ var MLFLOW_TEXT = {
     rate: 'Demasiadas peticiones. Reintenta en %s s.',
     server: 'El servidor falló (%s). Reintenta en un momento.',
     timeout: 'Se acabó el tiempo (límite de 30 s): recalcula para terminar; las filas hechas están en caché.',
-    network: 'No se pudo conectar con el servidor: %s',
+    network: 'No se pudo conectar con el servidor.',
+    rejected: 'El modelo no pudo puntuar estas filas (HTTP %s). Revisa que las cabeceras y los valores coincidan con las columnas del modelo.',
+    tooBig: 'Demasiados datos en una llamada: usa un rango más pequeño.',
+    otherHost: 'Esta dirección no es la de la que viene este script. No pegues una clave de un servidor en el que no confíes.',
     noProba: 'Este modelo no devuelve probabilidades.',
     noClass: 'No existe la clase "%s". Opciones: %s',
     unreadable: 'Respuesta ilegible del servidor.'
   }
 };
 
-var MLFLOW_PROP_KEY = 'MLFLOW_API_KEY';
+var MLFLOW_PROP_KEY = 'MLFLOW_API_KEY@';
 var MLFLOW_PROP_BASE = 'MLFLOW_BASE_URL';
 
 function mlflowLang_() {
@@ -80,26 +86,28 @@ function MlflowError_(id, a, b) {
   this.id = id;
 }
 
-function mlflowProps_() {
-  var user = PropertiesService.getUserProperties();
-  var script = PropertiesService.getScriptProperties();
-  return {
-    key: user.getProperty(MLFLOW_PROP_KEY) || script.getProperty(MLFLOW_PROP_KEY) || '',
-    base: user.getProperty(MLFLOW_PROP_BASE) || script.getProperty(MLFLOW_PROP_BASE) ||
-      MLFLOW_DEFAULTS.baseUrl || 'https://mlflow.es'
-  };
+function mlflowOrigin_(url) {
+  var m = /^(https:\/\/[^\/?#]+)/i.exec(String(url || '').trim());
+  return m ? m[1].toLowerCase() : '';
 }
 
+// The server this sheet talks to, and the key saved for exactly that server:
+// a key is never sent anywhere else, whatever a formula says.
+function mlflowProps_() {
+  var user = PropertiesService.getUserProperties();
+  var base = mlflowOrigin_(user.getProperty(MLFLOW_PROP_BASE)) || mlflowOrigin_(MLFLOW_DEFAULTS.baseUrl) || 'https://mlflow.es';
+  return {key: user.getProperty(MLFLOW_PROP_KEY + base) || '', base: base};
+}
+
+// Only the model slug, or an address on the configured server, is accepted.
 function mlflowEndpointUrl_(endpoint, base) {
   var e = String(endpoint === undefined || endpoint === null ? '' : endpoint).trim();
   if (!e) e = String(MLFLOW_DEFAULTS.endpoint || '').trim();
   if (!e) throw new MlflowError_('noEndpoint');
-  if (/^https?:\/\//i.test(e)) {
-    if (!/^https:\/\//i.test(e) || !/\/predict\/?$/.test(e)) throw new MlflowError_('badEndpoint');
-    return e.replace(/\/$/, '');
-  }
-  if (!/^[a-z0-9][a-z0-9-]*$/.test(e)) throw new MlflowError_('badEndpoint');
-  return String(base).replace(/\/+$/, '') + '/api/v1/deployments/' + e + '/predict';
+  if (/^[a-z0-9][a-z0-9-]*$/.test(e)) return base + '/api/v1/deployments/' + e + '/predict';
+  var m = /^(https:\/\/[^\/?#]+)(\/api\/v1\/deployments\/[a-z0-9][a-z0-9-]*\/predict)\/?$/i.exec(e);
+  if (m && m[1].toLowerCase() === base) return m[1].toLowerCase() + m[2];
+  throw new MlflowError_('badEndpoint');
 }
 
 function mlflowFlat_(v) {
@@ -160,8 +168,15 @@ function mlflowHex_(bytes) {
   return s;
 }
 
-function mlflowRowKey_(url, headers, cells) {
-  var raw = url + '|' + JSON.stringify(headers) + '|' + JSON.stringify(cells);
+// Cached answers belong to whoever holds the key: a different key (or none) never reads them.
+function mlflowFingerprint_(apiKey) {
+  if (!apiKey) return 'anon';
+  var d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'k|' + apiKey, Utilities.Charset.UTF_8);
+  return mlflowHex_(d).slice(0, 16);
+}
+
+function mlflowRowKey_(url, headers, cells, fp) {
+  var raw = fp + '|' + url + '|' + JSON.stringify(headers) + '|' + JSON.stringify(cells);
   var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw, Utilities.Charset.UTF_8);
   return 'mlf:' + mlflowHex_(digest);
 }
@@ -188,23 +203,20 @@ function mlflowCachePut_(cache, entries) {
   }
 }
 
+// Cells never show server text or exception text: only these fixed messages.
 function mlflowHttpError_(res, hadKey) {
   var code = res.getResponseCode();
-  var text = '';
-  try { text = res.getContentText(); } catch (e) { text = ''; }
-  var detail = '';
-  try { var j = JSON.parse(text); detail = j && j.detail ? String(j.detail) : ''; } catch (e2) { detail = ''; }
   if (code === 401) return new MlflowError_(hadKey ? 'badKey' : 'needKey');
   if (code === 403) return new MlflowError_('scope');
   if (code === 404) return new MlflowError_('notFound');
+  if (code === 413) return new MlflowError_('tooBig');
   if (code === 429) {
     var h = res.getHeaders ? res.getHeaders() : {};
-    return new MlflowError_('rate', h['Retry-After'] || h['retry-after'] || '60');
+    var wait = String(h['Retry-After'] || h['retry-after'] || '60').replace(/[^0-9]/g, '') || '60';
+    return new MlflowError_('rate', wait);
   }
-  var err = new MlflowError_('server', code);
-  // A 4xx (for example a missing column) carries a reason worth showing as is.
-  if (code < 500 && detail) err.message = detail;
-  return err;
+  if (code >= 500) return new MlflowError_('server', code);
+  return new MlflowError_('rejected', code);
 }
 
 // Predict the unique, uncached rows. Returns {key: {p, pr} | {e}}.
@@ -229,7 +241,7 @@ function mlflowFetchRows_(url, headers, pending, apiKey, started, cache) {
     try {
       res = UrlFetchApp.fetch(url, opts);
     } catch (e) {
-      failure = new MlflowError_('network', String(e && e.message ? e.message : e));
+      failure = new MlflowError_('network');
       fail(chunk, failure);
       continue;
     }
@@ -262,9 +274,10 @@ function mlflowPredictRows_(endpoint, table) {
   var started = Date.now();
   var props = mlflowProps_();
   var url = mlflowEndpointUrl_(endpoint, props.base);
-  var cache = CacheService.getScriptCache();
+  var fp = mlflowFingerprint_(props.key);
+  var cache = CacheService.getUserCache();
   var keyed = table.rows.map(function (r) {
-    return {cells: r.cells, blank: r.blank, key: r.blank ? null : mlflowRowKey_(url, table.headers, r.cells)};
+    return {cells: r.cells, blank: r.blank, key: r.blank ? null : mlflowRowKey_(url, table.headers, r.cells, fp)};
   });
   var keys = [];
   var firstCells = {};
@@ -285,7 +298,7 @@ function mlflowGuard_(fn) {
   try {
     return fn();
   } catch (e) {
-    return [['ERROR: ' + (e && e.message ? e.message : String(e))]];
+    return [['ERROR: ' + (e instanceof MlflowError_ ? e.message : mlflowMsg_('server', 'internal'))]];
   }
 }
 
@@ -372,23 +385,26 @@ function mlflowShowSidebar() {
 // The key is only ever written: the sidebar learns whether one exists, never its value.
 function mlflowSettingsStatus() {
   var p = mlflowProps_();
-  return {hasKey: !!p.key, base: p.base, endpoint: MLFLOW_DEFAULTS.endpoint};
+  var home = mlflowOrigin_(MLFLOW_DEFAULTS.baseUrl);
+  return {hasKey: !!p.key, base: p.base, host: p.base.replace(/^https:\/\//, ''), isDefault: p.base === home, endpoint: MLFLOW_DEFAULTS.endpoint};
 }
 
 function mlflowSaveSettings(apiKey, baseUrl) {
   var user = PropertiesService.getUserProperties();
-  var key = String(apiKey || '').trim();
-  if (key) user.setProperty(MLFLOW_PROP_KEY, key);
-  var base = String(baseUrl || '').trim().replace(/\/+$/, '');
-  if (base) {
-    if (!/^https:\/\//i.test(base)) throw new Error('https://');
-    user.setProperty(MLFLOW_PROP_BASE, base);
+  var typed = String(baseUrl || '').trim();
+  if (typed) {
+    var origin = mlflowOrigin_(typed);
+    if (!origin) throw new Error('https://');
+    user.setProperty(MLFLOW_PROP_BASE, origin);
   }
+  var key = String(apiKey || '').trim();
+  // The key is saved for the server shown in the sidebar, nowhere else.
+  if (key) user.setProperty(MLFLOW_PROP_KEY + mlflowProps_().base, key);
   return mlflowSettingsStatus();
 }
 
 function mlflowClearKey() {
-  PropertiesService.getUserProperties().deleteProperty(MLFLOW_PROP_KEY);
+  PropertiesService.getUserProperties().deleteProperty(MLFLOW_PROP_KEY + mlflowProps_().base);
   return mlflowSettingsStatus();
 }
 
@@ -409,13 +425,15 @@ var MLFLOW_SIDEBAR_HTML = '<!doctype html><html><head><base target="_top"><style
   'var ES="%LANG%"==="es";' +
   'var T=ES?{t:"Conecta tus hojas con un modelo de mlflow.",k:"Clave de API (permiso predict)",b:"Dirección de mlflow",s:"Guardar",c:"Quitar clave",' +
   'has:"Hay una clave guardada.",none:"Aún no hay clave guardada.",ok:"Guardado.",rm:"Clave eliminada.",' +
-  'n:"La clave se guarda en tus propiedades de usuario del script, nunca en la hoja. Si la cambias, edita una fórmula para recalcular."}:' +
+  'other:"Esta no es la dirección de la que viene el script: no pegues una clave de un servidor en el que no confíes.",' +
+  'n:"La clave se guarda en tus propiedades de usuario del script, para esa dirección y ninguna otra, nunca en la hoja. Si la cambias, edita una fórmula para recalcular."}:' +
   '{t:"Connect your sheets to an mlflow model.",k:"API key (predict scope)",b:"mlflow address",s:"Save",c:"Remove key",' +
   'has:"A key is saved.",none:"No key saved yet.",ok:"Saved.",rm:"Key removed.",' +
-  'n:"The key is kept in your own script user properties, never in the sheet. After changing it, edit a formula to recalculate."};' +
+  'other:"This is not the address the script came from: do not paste a key for a server you do not trust.",' +
+  'n:"The key is kept in your own script user properties, for that address only, never in the sheet. After changing it, edit a formula to recalculate."};' +
   'function $(i){return document.getElementById(i)}' +
   '$("t").textContent=T.t;$("lk").textContent=T.k;$("lb").textContent=T.b;$("save").textContent=T.s;$("clear").textContent=T.c;$("n").textContent=T.n;' +
-  'function show(st,m){$("s").textContent=(m?m+" ":"")+(st.hasKey?T.has:T.none);$("b").value=st.base||"";}' +
+  'function show(st,m){$("s").textContent=(m?m+" ":"")+(st.hasKey?T.has:T.none)+" ("+st.host+")"+(st.isDefault?"":" "+T.other);$("b").value=st.base||"";}' +
   'google.script.run.withSuccessHandler(function(st){show(st)}).mlflowSettingsStatus();' +
   '$("save").onclick=function(){google.script.run.withSuccessHandler(function(st){$("k").value="";show(st,T.ok)})' +
   '.withFailureHandler(function(e){$("s").textContent=e.message}).mlflowSaveSettings($("k").value,$("b").value)};' +

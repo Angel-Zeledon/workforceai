@@ -19,7 +19,7 @@ var MLFLOW_LIMITS = {
 var MLFLOW_TEXT = {
   en: {
     noEndpoint: 'No endpoint: write the model URL or slug as the first argument.',
-    badEndpoint: 'The endpoint must be a https:// URL ending in /predict, or a model slug.',
+    badEndpoint: 'The endpoint must be the model slug (or the address of your own mlflow server).',
     noRange: 'Select a range with a header row and at least one row of data.',
     badHeaders: 'The header row is empty.',
     tooMany: 'Too many rows (max %max%). Use a smaller range.',
@@ -29,7 +29,9 @@ var MLFLOW_TEXT = {
     notFound: 'Endpoint not found: check the URL or slug.',
     rate: 'Too many requests. Try again in %s s.',
     server: 'The server failed (%s). Try again in a moment.',
-    network: 'Could not reach the server: %s',
+    network: 'Could not reach the server.',
+    rejected: 'The model could not score these rows (HTTP %s). Check that the headers and values match the model columns.',
+    tooBig: 'Too much data in one call: use a smaller range.',
     noProba: 'This model does not return probabilities.',
     noClass: 'Class "%s" not found. Options: %s',
     unreadable: 'Unreadable answer from the server.',
@@ -37,7 +39,7 @@ var MLFLOW_TEXT = {
   },
   es: {
     noEndpoint: 'Falta el endpoint: escribe la URL o el slug del modelo como primer argumento.',
-    badEndpoint: 'El endpoint debe ser una URL https:// que acabe en /predict, o el slug del modelo.',
+    badEndpoint: 'El endpoint debe ser el slug del modelo (o la dirección de tu propio servidor mlflow).',
     noRange: 'Selecciona un rango con fila de cabeceras y al menos una fila de datos.',
     badHeaders: 'La fila de cabeceras está vacía.',
     tooMany: 'Demasiadas filas (máximo %max%). Usa un rango más pequeño.',
@@ -47,7 +49,9 @@ var MLFLOW_TEXT = {
     notFound: 'Endpoint no encontrado: revisa la URL o el slug.',
     rate: 'Demasiadas peticiones. Reintenta en %s s.',
     server: 'El servidor falló (%s). Reintenta en un momento.',
-    network: 'No se pudo conectar con el servidor: %s',
+    network: 'No se pudo conectar con el servidor.',
+    rejected: 'El modelo no pudo puntuar estas filas (HTTP %s). Revisa que las cabeceras y los valores coincidan con las columnas del modelo.',
+    tooBig: 'Demasiados datos en una llamada: usa un rango más pequeño.',
     noProba: 'Este modelo no devuelve probabilidades.',
     noClass: 'No existe la clase "%s". Opciones: %s',
     unreadable: 'Respuesta ilegible del servidor.',
@@ -55,7 +59,7 @@ var MLFLOW_TEXT = {
   }
 };
 
-var MLFLOW_STORE_KEY = 'mlflow.apiKey';
+var MLFLOW_STORE_KEY = 'mlflow.apiKey@';
 var MLFLOW_STORE_BASE = 'mlflow.baseUrl';
 var MLFLOW_STORE_CACHE = 'mlflow.cache.v1';
 
@@ -114,16 +118,21 @@ async function mlflowSaveCache() {
   try { await OfficeRuntime.storage.setItem(MLFLOW_STORE_CACHE, JSON.stringify(list)); } catch (e) { /* best effort */ }
 }
 
+function mlflowOrigin(url) {
+  var m = /^(https:\/\/[^\/?#]+)/i.exec(String(url || '').trim());
+  return m ? m[1].toLowerCase() : '';
+}
+
+// Only the model slug, or an address on the configured server, is accepted:
+// the key is never sent to a host that a cell names.
 function mlflowEndpointUrl(endpoint, base) {
   var e = String(endpoint === undefined || endpoint === null ? '' : endpoint).trim();
   if (!e) e = String(MLFLOW_DEFAULTS.endpoint || '').trim();
   if (!e) throw new MlflowError('noEndpoint');
-  if (/^https?:\/\//i.test(e)) {
-    if (!/^https:\/\//i.test(e) || !/\/predict\/?$/.test(e)) throw new MlflowError('badEndpoint');
-    return e.replace(/\/$/, '');
-  }
-  if (!/^[a-z0-9][a-z0-9-]*$/.test(e)) throw new MlflowError('badEndpoint');
-  return String(base).replace(/\/+$/, '') + '/api/v1/deployments/' + e + '/predict';
+  if (/^[a-z0-9][a-z0-9-]*$/.test(e)) return base + '/api/v1/deployments/' + e + '/predict';
+  var m = /^(https:\/\/[^\/?#]+)(\/api\/v1\/deployments\/[a-z0-9][a-z0-9-]*\/predict)\/?$/i.exec(e);
+  if (m && m[1].toLowerCase() === base) return m[1].toLowerCase() + m[2];
+  throw new MlflowError('badEndpoint');
 }
 
 function mlflowFlat(v) {
@@ -160,25 +169,34 @@ function mlflowTable(data, values) {
   return {headers: headers.map(function (h) { return String(h); }), rows: clean, withLabel: withLabel};
 }
 
-async function mlflowRowKey(url, headers, cells) {
-  var raw = url + '|' + JSON.stringify(headers) + '|' + JSON.stringify(cells);
-  var bytes = new TextEncoder().encode(raw);
-  var digest = await crypto.subtle.digest('SHA-256', bytes);
-  return 'mlf:' + Array.from(new Uint8Array(digest)).map(function (b) {
+async function mlflowSha(text) {
+  var digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest)).map(function (b) {
     return (b < 16 ? '0' : '') + b.toString(16);
   }).join('');
 }
 
+// Cached answers belong to whoever holds the key: another key (or none) never reads them.
+async function mlflowFingerprint(apiKey) {
+  return apiKey ? (await mlflowSha('k|' + apiKey)).slice(0, 16) : 'anon';
+}
+
+async function mlflowRowKey(url, headers, cells, fp) {
+  return 'mlf:' + (await mlflowSha(fp + '|' + url + '|' + JSON.stringify(headers) + '|' + JSON.stringify(cells)));
+}
+
+// Cells never show server text or exception text: only these fixed messages.
 async function mlflowHttpError(res, hadKey) {
-  var detail = '';
-  try { var j = await res.json(); detail = j && j.detail ? String(j.detail) : ''; } catch (e) { detail = ''; }
   if (res.status === 401) return new MlflowError(hadKey ? 'badKey' : 'needKey');
   if (res.status === 403) return new MlflowError('scope');
   if (res.status === 404) return new MlflowError('notFound');
-  if (res.status === 429) return new MlflowError('rate', res.headers.get('Retry-After') || '60');
-  var err = new MlflowError('server', res.status);
-  if (res.status < 500 && detail) err.message = detail;
-  return err;
+  if (res.status === 413) return new MlflowError('tooBig');
+  if (res.status === 429) {
+    var wait = String(res.headers.get('Retry-After') || '60').replace(/[^0-9]/g, '') || '60';
+    return new MlflowError('rate', wait);
+  }
+  if (res.status >= 500) return new MlflowError('server', res.status);
+  return new MlflowError('rejected', res.status);
 }
 
 async function mlflowFetchRows(url, headers, pending, apiKey, cache, signal) {
@@ -201,7 +219,7 @@ async function mlflowFetchRows(url, headers, pending, apiKey, cache, signal) {
         body: JSON.stringify({columns: headers, values: chunk.map(function (p) { return p.cells; })})
       });
     } catch (e) {
-      failure = new MlflowError('network', String(e && e.message ? e.message : e));
+      failure = new MlflowError('network');
       fail(chunk, failure);
       continue;
     }
@@ -224,14 +242,15 @@ async function mlflowFetchRows(url, headers, pending, apiKey, cache, signal) {
 }
 
 async function mlflowPredictRows(endpoint, table, signal) {
-  var base = (await mlflowStoreGet(MLFLOW_STORE_BASE)) || MLFLOW_DEFAULTS.baseUrl || 'https://mlflow.es';
-  var apiKey = await mlflowStoreGet(MLFLOW_STORE_KEY);
+  var base = mlflowOrigin(await mlflowStoreGet(MLFLOW_STORE_BASE)) || mlflowOrigin(MLFLOW_DEFAULTS.baseUrl) || 'https://mlflow.es';
+  var apiKey = await mlflowStoreGet(MLFLOW_STORE_KEY + base);
   var url = mlflowEndpointUrl(endpoint, base);
+  var fp = await mlflowFingerprint(apiKey);
   var cache = await mlflowLoadCache();
   var keyed = [];
   for (var i = 0; i < table.rows.length; i++) {
     var r = table.rows[i];
-    keyed.push({cells: r.cells, blank: r.blank, key: r.blank ? null : await mlflowRowKey(url, table.headers, r.cells)});
+    keyed.push({cells: r.cells, blank: r.blank, key: r.blank ? null : await mlflowRowKey(url, table.headers, r.cells, fp)});
   }
   var results = {};
   var pending = [];
@@ -265,7 +284,7 @@ async function mlflowGuard(fn) {
   try {
     return await fn();
   } catch (e) {
-    return [['ERROR: ' + (e && e.message ? e.message : String(e))]];
+    return [['ERROR: ' + (e instanceof MlflowError ? e.message : mlflowMsg('server', 'internal'))]];
   }
 }
 

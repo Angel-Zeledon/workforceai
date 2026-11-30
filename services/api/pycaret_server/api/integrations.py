@@ -29,21 +29,49 @@ from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
 from pycaret_server.db import get_db
 from pycaret_server.errors import ApiError
+from pycaret_server.ratelimit import enforce_limit
 
 router = APIRouter(tags=["integrations"])
 
-_NO_STORE = {"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"}
+_PRIVATE = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
 
 
-def _base(request: Request) -> str:
+def _base(request: Request, *, strict: bool = False) -> str:
+    """The public address of this server.
+
+    ``strict`` (the add-in manifest and files) refuses to guess it from the
+    request's ``Host`` header in production: a manifest built from a spoofed
+    host would point Excel at someone else's scripts.
+    """
     s = get_settings()
-    return (s.public_url or s.public_base_url or str(request.base_url)).rstrip("/")
+    configured = s.public_url or s.public_base_url
+    if strict and not configured and s.environment == "prod":
+        raise ApiError(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "public_address_not_configured_for_the_add_in",
+            "the public address of this server is not configured (PYCARET_PUBLIC_URL), "
+            "so the Excel add-in cannot be served",
+        )
+    return (configured or str(request.base_url)).rstrip("/")
+
+
+def _limit(request: Request, user: CurrentUser, scope: str) -> None:
+    """Per-user budget: each call reads the dataset behind the deployment."""
+    s = get_settings()
+    enforce_limit(
+        request,
+        scope,
+        str(user.id),
+        s.rate_limit_sheets_kit,
+        s.rate_limit_sheets_kit_window_seconds,
+    )
 
 
 @router.get("/deployments/{deployment_id}/sheets-kit", summary="Everything to call a deployment from Sheets or Excel")
 def sheets_kit(
     deployment_id: str,
     request: Request,
+    response: Response,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
@@ -55,6 +83,8 @@ def sheets_kit(
     """
     d = _get_internal_deployment(db, deployment_id)
     _require_access(user, db, d.workspace_id)
+    _limit(request, user, "sheets-kit")
+    response.headers.update(_PRIVATE)
     base = _base(request)
     schema = _deployment_schema(db, d) or {}
     columns = [str(c["name"]) for c in schema.get("columns", [])]
@@ -92,6 +122,7 @@ def _col_letter(n: int) -> str:
 @router.get("/deployments/{deployment_id}/sheet-template", summary="Sample sheet with the model's headers")
 def sheet_template(
     deployment_id: str,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
     format: Annotated[str, Query(pattern="^(csv|xlsx)$")] = "xlsx",  # noqa: A002
@@ -100,6 +131,7 @@ def sheet_template(
     """A CSV or XLSX whose first row is the model's input columns, in order."""
     d = _get_internal_deployment(db, deployment_id)
     _require_access(user, db, d.workspace_id)
+    _limit(request, user, "sheets-template")
     schema = _deployment_schema(db, d)
     columns = [str(c["name"]) for c in (schema or {}).get("columns", [])]
     if not columns:
@@ -119,7 +151,7 @@ def sheet_template(
     return Response(
         body,
         media_type=media,
-        headers={"Content-Disposition": f'attachment; filename="{stem}-plantilla.{format}"', **_NO_STORE},
+        headers={"Content-Disposition": f'attachment; filename="{stem}-plantilla.{format}"', **_PRIVATE},
     )
 
 
@@ -127,23 +159,23 @@ def sheet_template(
 def excel_manifest(request: Request) -> Response:
     """The manifest to sideload (or publish) the mlflow add-in in Excel."""
     return Response(
-        kit.excel_manifest(_base(request)),
+        kit.excel_manifest(_base(request, strict=True)),
         media_type="application/xml; charset=utf-8",
-        headers=_NO_STORE,
+        headers=kit.asset_headers("manifest.xml"),
     )
 
 
 @router.get("/integrations/excel/assets/{name}", summary="Excel add-in file")
-def excel_asset(name: str) -> Response:
+def excel_asset(name: str, request: Request) -> Response:
     """One file of the Excel add-in (functions, metadata, task pane, icons)."""
     m = re.fullmatch(r"icon-(\d+)\.png", name)
     if m and int(m.group(1)) in kit.ICON_SIZES:
         return Response(
             kit.icon_png(int(m.group(1))),
             media_type="image/png",
-            headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"},
+            headers={**kit.asset_headers("icon.png"), "Cache-Control": "public, max-age=86400"},
         )
-    text = kit.excel_asset(name)
+    text = kit.excel_asset(name, _base(request, strict=True))
     if text is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "add_in_file_not_found", "add-in file not found")
-    return Response(text, media_type=kit.EXCEL_ASSETS[name], headers=_NO_STORE)
+    return Response(text, media_type=kit.EXCEL_ASSETS[name], headers=kit.asset_headers(name))

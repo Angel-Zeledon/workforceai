@@ -747,7 +747,10 @@
     "too_many_rows_in_one_request_max_rows": "Too many rows in one request (up to {{max_rows}} rows and {{max_columns}} columns). Send them in several calls.",
     "two_columns_map_to_the_same_model_column": "The columns '{{first}}' and '{{second}}' both match the model column '{{column}}'. Rename or remove one of them.",
     "model_input_columns_unknown_no_sample_sheet": "The input columns of this model are unknown, so a sample sheet cannot be built.",
-    "add_in_file_not_found": "That add-in file does not exist."
+    "add_in_file_not_found": "That add-in file does not exist.",
+    "too_many_cells_in_one_request_max_cells": "Too many values in one request (up to {{max_cells}} cells, that is rows times columns). Send fewer rows or columns per call.",
+    "request_body_too_large_max_mb": "The request is too large (up to {{max_mb}} MB). Send fewer rows per call.",
+    "public_address_not_configured_for_the_add_in": "This server's public address is not configured, so the Excel add-in cannot be served. Ask an administrator to set it."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

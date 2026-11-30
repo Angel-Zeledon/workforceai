@@ -71,7 +71,7 @@ from pycaret_server.model_identity import deployment_model_block, model_block, s
 from pycaret_server.model_names import clean_model_name
 from pycaret_server.monitoring.predict_metrics import record_predict_metrics
 from pycaret_server.ratelimit import client_ip, enforce_limit
-from pycaret_server.row_mapping import map_columnar
+from pycaret_server.row_mapping import check_cells, count_cells, map_columnar
 from pycaret_server.serving import get_registry
 
 # Cap on input/output rows persisted per PredictionLog row. Total prediction
@@ -996,7 +996,10 @@ def _authorise_prediction(request: Request, db: Session, user: User | None, d: D
         raise _anonymous_denied()
     member = _is_member(db, user, d.workspace_id)
     if d.auth_mode == "public":
-        if not member:
+        # A call that came with an API key is already counted per key (the
+        # auth path); only anonymous callers share the per-IP budget, so one
+        # abuser behind a shared egress IP cannot lock the keyed users out.
+        if not member and getattr(request.state, "api_key_id", None) is None:
             settings = get_settings()
             enforce_limit(
                 request,
@@ -1084,9 +1087,14 @@ def _execute_prediction(
                 expected = get_registry().input_columns(d.endpoint_slug, pipe.stored_path)
             except Exception:  # noqa: BLE001 - no schema: headers are used as written
                 expected = None
-        rows, column_mapping = map_columnar(payload.get("columns"), payload.get("values"), expected)
+        rows, column_mapping, dropped = map_columnar(
+            payload.get("columns"), payload.get("values"), expected
+        )
     else:
         rows = payload.get("rows")
+        dropped = []
+        if isinstance(rows, list):
+            check_cells(count_cells(rows))
     if not isinstance(rows, list) or not rows:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -1112,6 +1120,7 @@ def _execute_prediction(
     try:
         preds, latency = get_registry().predict(d.endpoint_slug, pipe_row.stored_path, rows)
         ignored = _ignored_columns(d.endpoint_slug, pipe_row.stored_path, rows)
+        ignored = [*ignored, *(c for c in dropped if c not in ignored)]
     except Exception as exc:  # noqa: BLE001
         # Rows that do not fit the model's input schema are the caller's to
         # fix: a coded 422 (the column names are the endpoint's contract).

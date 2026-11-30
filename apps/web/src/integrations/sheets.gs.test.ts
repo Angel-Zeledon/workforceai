@@ -75,7 +75,7 @@ function makeRig(locale = 'en_US'): Rig {
       },
     },
     CacheService: {
-      getScriptCache: () => ({
+      getUserCache: () => ({
         getAll: (keys: string[]) => Object.fromEntries(keys.filter((k) => cache.has(k)).map((k) => [k, cache.get(k)])),
         putAll: (obj: Record<string, string>) => Object.entries(obj).forEach(([k, v]) => cache.set(k, v)),
       }),
@@ -96,13 +96,14 @@ function makeRig(locale = 'en_US'): Rig {
   return rig;
 }
 
+const KEY = 'MLFLOW_API_KEY@https://mlflow.es'; // keys are saved per server
 const HEAD = ['age', 'plan'];
 const rangeOf = (n: number): Sheet => [HEAD, ...Array.from({ length: n }, (_, i) => [i + 1, 'basic'])];
 
 let rig: Rig;
 beforeEach(() => {
   rig = makeRig();
-  rig.user.MLFLOW_API_KEY = 'pck_secret';
+  rig.user[KEY] = 'pck_secret';
 });
 
 describe('PREDECIR', () => {
@@ -122,19 +123,35 @@ describe('PREDECIR', () => {
     expect(out).toEqual([[10], [12]]);
   });
 
-  it('accepts a full predict URL and the base URL saved in the sidebar', () => {
-    rig.run('PREDECIR', 'https://other.test/api/v1/deployments/zz/predict', rangeOf(1));
-    expect(rig.calls[0]!.url).toBe('https://other.test/api/v1/deployments/zz/predict');
-    rig.user.MLFLOW_BASE_URL = 'https://self.hosted/';
-    rig.run('PREDECIR', 'slug-b', rangeOf(1));
-    expect(rig.calls[1]!.url).toBe('https://self.hosted/api/v1/deployments/slug-b/predict');
+  it('accepts an address on the configured server', () => {
+    rig.run('PREDECIR', 'https://mlflow.es/api/v1/deployments/zz/predict', rangeOf(1));
+    expect(rig.calls[0]!.url).toBe('https://mlflow.es/api/v1/deployments/zz/predict');
+    expect(rig.calls[0]!.opts.headers['X-API-Key']).toBe('pck_secret');
   });
 
-  it('refuses plain http and nonsense endpoints with a clear cell text', () => {
-    expect(rig.run('PREDECIR', 'http://x.test/predict', rangeOf(1))[0]![0]).toMatch(/^ERROR: .*https/);
-    expect(rig.run('PREDECIR', 'Not A Slug!', rangeOf(1))[0]![0]).toMatch(/^ERROR: /);
-    expect(rig.run('PREDECIR', '', rangeOf(1))[0]![0]).toMatch(/No endpoint/);
+  it('never sends the key to a host named in a formula', () => {
+    for (const evil of [
+      'https://evil.example/api/v1/deployments/zz/predict',
+      'https://evil.example/predict',
+      'https://mlflow.es.evil.example/api/v1/deployments/zz/predict',
+      'https://mlflow.es@evil.example/api/v1/deployments/zz/predict',
+      'https://evil.example/?x=https://mlflow.es/api/v1/deployments/zz/predict',
+      'http://mlflow.es/api/v1/deployments/zz/predict',
+    ]) {
+      expect(rig.run('PREDECIR', evil, rangeOf(1))[0]![0]).toMatch(/^ERROR: .*model slug/);
+    }
     expect(rig.calls).toHaveLength(0);
+  });
+
+  it('a saved server address is the only other place a key goes, and has its own key', () => {
+    rig.user.MLFLOW_BASE_URL = 'https://self.hosted';
+    rig.run('PREDECIR', 'slug-b', rangeOf(1));
+    expect(rig.calls[0]!.url).toBe('https://self.hosted/api/v1/deployments/slug-b/predict');
+    // the mlflow.es key is not sent to the other server
+    expect(rig.calls[0]!.opts.headers).toEqual({});
+    rig.user['MLFLOW_API_KEY@https://self.hosted'] = 'pck_self';
+    rig.run('PREDECIR', 'slug-b', [HEAD, [9, 'z']]);
+    expect(rig.calls[1]!.opts.headers['X-API-Key']).toBe('pck_self');
   });
 
   it('uses the deployment prefilled in the script when the endpoint is blank', () => {
@@ -218,8 +235,9 @@ describe('errors read well in the cell', () => {
     ['404', { code: 404 }, /not found/],
     ['429', { code: 429, headers: { 'Retry-After': '12' } }, /again in 12 s/],
     ['500', { code: 502 }, /server failed \(502\)/],
-    ['422 detail', { code: 422, body: { detail: 'missing columns: age' } }, /^ERROR: missing columns: age$/],
-    ['network', new Error('DNS failure'), /Could not reach the server: DNS failure/],
+    ['422', { code: 422, body: { detail: 'missing columns: age at /srv/secret.pkl' } }, /^ERROR: The model could not score these rows \(HTTP 422\)/],
+    ['413', { code: 413 }, /Too much data/],
+    ['network', new Error('getaddrinfo secret-host.internal'), /^ERROR: Could not reach the server\.$/],
     ['garbage', { code: 200, body: 'not json' }, /Unreadable/],
   ];
   it.each(cases)('%s', (_n, reply, re) => {
@@ -229,8 +247,18 @@ describe('errors read well in the cell', () => {
     expect(out[2]![0]).toMatch(re);
   });
 
+  it('cells never carry server text or exception text', () => {
+    rig.reply = () => ({ code: 422, body: { detail: 'Traceback /srv/app/model.pkl age=41' } });
+    const a = JSON.stringify(rig.run('PREDECIR', 'm', rangeOf(1)));
+    rig.reply = () => new Error('secret-host.internal refused');
+    const b = JSON.stringify(rig.run('PREDECIR', 'm', [HEAD, [77, 'q']]));
+    for (const out of [a, b]) {
+      expect(out).not.toMatch(/Traceback|srv|secret|age=41/);
+    }
+  });
+
   it('401 without a key asks for it; errors are not cached', () => {
-    delete rig.user.MLFLOW_API_KEY;
+    delete rig.user[KEY];
     rig.reply = () => ({ code: 401 });
     expect(rig.run('PREDECIR', 'm', rangeOf(1))[1]![0]).toMatch(/Missing API key/);
     expect(rig.calls[0]!.opts.headers).toEqual({});
@@ -279,28 +307,47 @@ describe('PREDECIR_PROB', () => {
 
 describe('sidebar and key storage', () => {
   it('saves the key in user properties and never hands it back', () => {
-    delete rig.user.MLFLOW_API_KEY;
+    delete rig.user[KEY];
     const st = rig.ctx.mlflowSaveSettings('  pck_abc ', 'https://mlflow.es/');
-    expect(rig.user.MLFLOW_API_KEY).toBe('pck_abc');
+    expect(rig.user[KEY]).toBe('pck_abc');
     expect(rig.user.MLFLOW_BASE_URL).toBe('https://mlflow.es');
-    expect(st).toEqual({ hasKey: true, base: 'https://mlflow.es', endpoint: '' });
+    expect(st).toEqual({ hasKey: true, base: 'https://mlflow.es', host: 'mlflow.es', isDefault: true, endpoint: '' });
     expect(JSON.stringify(st)).not.toContain('pck_abc');
     expect(JSON.stringify(rig.ctx.mlflowSettingsStatus())).not.toContain('pck_abc');
   });
-  it('saving only the address keeps the key; removing clears it', () => {
+  it('keys are kept per server: a new address starts with no key and leaves the old one alone', () => {
     rig.ctx.mlflowSaveSettings('', 'https://self.test');
-    expect(rig.user.MLFLOW_API_KEY).toBe('pck_secret');
+    expect(rig.user[KEY]).toBe('pck_secret');
+    const st = rig.ctx.mlflowSettingsStatus();
+    expect(st).toMatchObject({ hasKey: false, host: 'self.test', isDefault: false });
+    rig.ctx.mlflowSaveSettings('pck_other', '');
+    expect(rig.user['MLFLOW_API_KEY@https://self.test']).toBe('pck_other');
     expect(rig.ctx.mlflowClearKey().hasKey).toBe(false);
-    expect(rig.user.MLFLOW_API_KEY).toBeUndefined();
+    expect(rig.user['MLFLOW_API_KEY@https://self.test']).toBeUndefined();
+    expect(rig.user[KEY]).toBe('pck_secret');
   });
   it('refuses a non-https address', () => {
     expect(() => rig.ctx.mlflowSaveSettings('', 'http://x.test')).toThrow();
   });
-  it('falls back to a key set by hand in the script properties', () => {
-    delete rig.user.MLFLOW_API_KEY;
+  it('ignores keys placed in the script properties (visible to every editor)', () => {
+    delete rig.user[KEY];
+    rig.script['MLFLOW_API_KEY@https://mlflow.es'] = 'pck_team';
     rig.script.MLFLOW_API_KEY = 'pck_team';
     rig.run('PREDECIR', 'm', rangeOf(1));
-    expect(rig.calls[0]!.opts.headers['X-API-Key']).toBe('pck_team');
+    expect(rig.calls[0]!.opts.headers).toEqual({});
+    expect(SOURCE).not.toMatch(/getScriptProperties|getScriptCache/);
+  });
+  it('cached answers belong to the key that fetched them', () => {
+    rig.run('PREDECIR', 'm', rangeOf(2));
+    rig.run('PREDECIR', 'm', rangeOf(2));
+    expect(rig.calls).toHaveLength(1);
+    rig.user[KEY] = 'pck_someone_else';
+    rig.run('PREDECIR', 'm', rangeOf(2));
+    expect(rig.calls).toHaveLength(2);
+    delete rig.user[KEY];
+    rig.run('PREDECIR', 'm', rangeOf(2));
+    expect(rig.calls).toHaveLength(3);
+    for (const k of rig.cache.keys()) expect(k).not.toContain('pck_');
   });
   it('the source never writes the key to the sheet or logs it', () => {
     expect(SOURCE).not.toMatch(/SpreadsheetApp\.getActive\w*\(\)\.(getRange|getSheet)/);

@@ -1,5 +1,5 @@
 ---
-sourceHash: "100e5fffa306"
+sourceHash: "a2b0d2f7c9bf"
 title: "Usa un modelo en Google Sheets y Excel"
 description: "Llama a un modelo desplegado desde una celda con =PREDECIR() en Google Sheets o =MLFLOW.PREDECIR() en Excel, con tu clave de API fuera del archivo."
 status: complete
@@ -84,9 +84,16 @@ Los errores se escriben en la celda como texto para que los leas sin abrir ning�
 |---|---|
 | Falta la clave de API / La clave de API fue rechazada | Vuelve a pegar la clave en el menú o panel de mlflow. |
 | Esta clave de API no puede predecir | Crea una clave con el permiso `predict`. |
-| Endpoint no encontrado | Revisa el slug o la URL de la fórmula. |
+| Endpoint no encontrado | Revisa el slug de la fórmula. |
 | Demasiadas peticiones | Espera los segundos indicados. |
-| Faltan columnas (del modelo) | Añade la columna a tu fila de cabeceras. |
+| El modelo no pudo puntuar estas filas | Revisa que tus cabeceras y valores coincidan con las columnas del modelo (la pestaña **Sheets y Excel** las lista). |
+| Demasiados datos en una llamada | Usa un rango más pequeño. |
 | Se acabó el tiempo | Recalcula para terminar las filas pendientes. |
 
 Tras cambiar una clave, edita cualquier argumento de la fórmula para que la hoja recalcule.
+
+Las celdas muestran solo estos mensajes fijos: los detalles del servidor y de los errores no salen en hojas compartidas.
+
+## A dónde va la clave
+
+El primer argumento es el slug del modelo (por ejemplo `"mi-modelo"`). La clave se guarda para una sola dirección de servidor, la de la que viene este script o complemento, y solo se envía allí: una fórmula que nombre otro servidor se rechaza, así que una hoja o libro compartido no puede hacer que tu clave salga. Si apuntas la barra lateral o el panel a otra dirección, la muestra junto al estado de la clave y guarda una clave distinta para ella.

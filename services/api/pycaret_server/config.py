@@ -309,6 +309,14 @@ class Settings(BaseSettings):
     # IP and deployment (security fix AZ-2). 0 disables the limit.
     rate_limit_public_predict_ip: int = Field(60, ge=0)
     rate_limit_public_predict_window_seconds: int = Field(60, ge=1)
+    # Size caps on the predict routes (public deployments take anonymous bodies):
+    # raw body bytes (checked on Content-Length and while streaming) and total
+    # cells (rows x columns) of one request.
+    predict_max_body_bytes: int = Field(4 * 1024 * 1024, ge=1024)
+    predict_max_cells: int = Field(250_000, ge=1)
+    # Sheets/Excel kit and sample-sheet downloads, per user (each reads the dataset).
+    rate_limit_sheets_kit: int = Field(30, ge=0)
+    rate_limit_sheets_kit_window_seconds: int = Field(60, ge=1)
     # Version diffs per user (GET /pipeline-specs/{a}/diff/{b}).
     rate_limit_pipeline_diff: int = Field(120, ge=0)
     rate_limit_pipeline_diff_window_seconds: int = Field(60, ge=1)

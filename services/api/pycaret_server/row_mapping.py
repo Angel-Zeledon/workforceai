@@ -24,6 +24,26 @@ from pycaret_server.errors import ApiError
 MAX_COLUMNAR_ROWS = 5000
 MAX_COLUMNAR_COLUMNS = 500
 
+
+def check_cells(n_cells: int) -> None:
+    """413 when one predict request carries more cells than the configured cap."""
+    from pycaret_server.config import get_settings
+
+    cap = get_settings().predict_max_cells
+    if n_cells > cap:
+        raise ApiError(
+            413,
+            "too_many_cells_in_one_request_max_cells",
+            f"too many values in one request (max {cap} cells = rows x columns); "
+            "send fewer rows or columns per call",
+            max_cells=cap,
+        )
+
+
+def count_cells(rows: list[Any]) -> int:
+    """Cells of a ``rows`` body (keys of every row object), without copying it."""
+    return sum(len(r) if isinstance(r, dict) else 1 for r in rows)
+
 _SEP = re.compile(r"[\s_\-./]+")
 
 
@@ -66,11 +86,13 @@ def match_headers(headers: list[Any], expected: list[str] | None) -> dict[str, s
 
 def map_columnar(
     columns: Any, values: Any, expected: list[str] | None
-) -> tuple[list[dict[str, Any]], dict[str, str]]:
+) -> tuple[list[dict[str, Any]], dict[str, str], list[str]]:
     """Turn ``columns`` + ``values`` into row dicts keyed by the model's names.
 
-    Returns ``(rows, matched)`` where ``matched`` maps each recognised header
-    to its model column. Empty strings become ``None`` (a blank cell is a
+    Returns ``(rows, matched, dropped)``: ``matched`` maps each recognised
+    header to its model column; ``dropped`` lists the headers the model does
+    not know (left out of the rows when the schema is known, so a wide sheet
+    does not cost memory for columns that are thrown away anyway). Empty strings become ``None`` (a blank cell is a
     missing value); short rows are padded; blank headers are skipped.
     """
     if (
@@ -94,7 +116,9 @@ def map_columnar(
             max_rows=MAX_COLUMNAR_ROWS,
             max_columns=MAX_COLUMNAR_COLUMNS,
         )
+    check_cells(len(columns) * len(values))
     matched = match_headers(columns, expected)
+    dropped: list[str] = []
     names: list[str | None] = []
     seen: dict[str, str] = {}
     for h in columns:
@@ -102,6 +126,10 @@ def map_columnar(
             names.append(None)
             continue
         target = matched.get(str(h), str(h))
+        if expected and str(h) not in matched:
+            dropped.append(str(h))
+            names.append(None)
+            continue
         if target in seen:
             raise ApiError(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -122,4 +150,4 @@ def map_columnar(
             v = raw[i] if i < len(raw) else None
             row[name] = None if isinstance(v, str) and v == "" else v
         rows.append(row)
-    return rows, matched
+    return rows, matched, dropped

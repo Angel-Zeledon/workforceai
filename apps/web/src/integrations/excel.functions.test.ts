@@ -88,13 +88,14 @@ function makeRig(lang = 'en-US'): Rig {
   return rig;
 }
 
+const KEY = 'mlflow.apiKey@https://mlflow.es'; // keys are saved per server
 const HEAD = ['age', 'plan'];
 const rangeOf = (n: number): Sheet => [HEAD, ...Array.from({ length: n }, (_, i) => [i + 1, 'basic'])];
 
 let rig: Rig;
 beforeEach(() => {
   rig = makeRig();
-  rig.storage.set('mlflow.apiKey', 'pck_secret');
+  rig.storage.set(KEY, 'pck_secret');
 });
 
 describe('registration and metadata', () => {
@@ -131,20 +132,40 @@ describe('PREDECIR', () => {
     expect(await rig.call('PREDECIR', 'm', [HEAD], [[5, 'x'], [6, 'y']])).toEqual([[10], [12]]);
   });
 
-  it('uses the address saved in the task pane', async () => {
+  it('a saved server address is the only other place a key goes, and has its own key', async () => {
     rig.storage.set('mlflow.baseUrl', 'https://self.hosted/');
     await rig.call('PREDECIR', 'slug-b', rangeOf(1));
     expect(rig.calls[0]!.url).toBe('https://self.hosted/api/v1/deployments/slug-b/predict');
+    expect(rig.calls[0]!.init.headers['X-API-Key']).toBeUndefined(); // the mlflow.es key stays home
+    rig.storage.set('mlflow.apiKey@https://self.hosted', 'pck_self');
+    await rig.call('PREDECIR', 'slug-b', [HEAD, [9, 'z']]);
+    expect(rig.calls[1]!.init.headers['X-API-Key']).toBe('pck_self');
+  });
+
+  it('never sends the key to a host named in a formula', async () => {
+    for (const evil of [
+      'https://evil.example/api/v1/deployments/zz/predict',
+      'https://evil.example/predict',
+      'https://mlflow.es.evil.example/api/v1/deployments/zz/predict',
+      'https://mlflow.es@evil.example/api/v1/deployments/zz/predict',
+      'https://evil.example/?x=https://mlflow.es/api/v1/deployments/zz/predict',
+      'http://mlflow.es/api/v1/deployments/zz/predict',
+    ]) {
+      expect((await rig.call('PREDECIR', evil, rangeOf(1)))[0]![0]).toMatch(/^ERROR: .*model slug/);
+    }
+    expect(rig.calls).toHaveLength(0);
+    await rig.call('PREDECIR', 'https://mlflow.es/api/v1/deployments/zz/predict', rangeOf(1));
+    expect(rig.calls[0]!.init.headers['X-API-Key']).toBe('pck_secret');
   });
 
   it('works without a key for public deployments (no header sent)', async () => {
-    rig.storage.delete('mlflow.apiKey');
+    rig.storage.delete(KEY);
     await rig.call('PREDECIR', 'pub', rangeOf(1));
     expect(rig.calls[0]!.init.headers['X-API-Key']).toBeUndefined();
   });
 
   it('refuses bad endpoints and ranges with a readable cell', async () => {
-    expect((await rig.call('PREDECIR', 'http://x.test/predict', rangeOf(1)))[0]![0]).toMatch(/^ERROR: .*https/);
+    expect((await rig.call('PREDECIR', 'http://x.test/predict', rangeOf(1)))[0]![0]).toMatch(/^ERROR: .*model slug/);
     expect((await rig.call('PREDECIR', '', rangeOf(1)))[0]![0]).toMatch(/No endpoint/);
     expect((await rig.call('PREDECIR', 'm', [['a', 'b']]))[0]![0]).toMatch(/header row/);
     expect((await rig.call('PREDECIR', 'm', rangeOf(5001)))[0]![0]).toMatch(/Too many rows/);
@@ -171,7 +192,7 @@ describe('cache and chunks', () => {
   it('a reopened workbook (fresh runtime, same storage) does not call the model again', async () => {
     await rig.call('PREDECIR', 'm', rangeOf(3));
     const again = makeRig();
-    again.storage.set('mlflow.apiKey', 'pck_secret');
+    again.storage.set(KEY, 'pck_secret');
     again.storage.set('mlflow.cache.v1', rig.storage.get('mlflow.cache.v1')!);
     expect(await again.call('PREDECIR', 'm', rangeOf(3))).toEqual([['prediccion'], [2], [4], [6]]);
     expect(again.calls).toHaveLength(0);
@@ -208,8 +229,9 @@ describe('errors', () => {
     ['404', { status: 404 }, /not found/],
     ['429', { status: 429, headers: { 'Retry-After': '7' } }, /again in 7 s/],
     ['500', { status: 503 }, /server failed \(503\)/],
-    ['422', { status: 422, body: { detail: 'missing columns: age' } }, /^ERROR: missing columns: age$/],
-    ['network', new Error('offline'), /Could not reach the server: offline/],
+    ['422', { status: 422, body: { detail: 'missing columns: age at /srv/secret.pkl' } }, /^ERROR: The model could not score these rows \(HTTP 422\)/],
+    ['413', { status: 413 }, /Too much data/],
+    ['network', new Error('getaddrinfo secret-host.internal'), /^ERROR: Could not reach the server\.$/],
     ['garbage', { status: 200, body: 'nope' }, /Unreadable/],
   ];
   it.each(cases)('%s', async (_n, reply, re) => {
@@ -219,8 +241,28 @@ describe('errors', () => {
     expect(out[2]![0]).toMatch(re);
   });
 
+  it('cells never carry server text or exception text', async () => {
+    rig.reply = () => ({ status: 422, body: { detail: 'Traceback /srv/app/model.pkl age=41' } });
+    const a = JSON.stringify(await rig.call('PREDECIR', 'm', rangeOf(1)));
+    rig.reply = () => new Error('secret-host.internal refused');
+    const b = JSON.stringify(await rig.call('PREDECIR', 'm', [HEAD, [77, 'q']]));
+    for (const out of [a, b]) expect(out).not.toMatch(/Traceback|srv|secret|age=41/);
+  });
+
+  it('cached answers belong to the key that fetched them', async () => {
+    await rig.call('PREDECIR', 'm', rangeOf(2));
+    await rig.call('PREDECIR', 'm', rangeOf(2));
+    expect(rig.calls).toHaveLength(1);
+    rig.storage.set(KEY, 'pck_someone_else');
+    await rig.call('PREDECIR', 'm', rangeOf(2));
+    expect(rig.calls).toHaveLength(2);
+    for (const k of JSON.parse(rig.storage.get('mlflow.cache.v1')!).map((p: [string, unknown]) => p[0])) {
+      expect(k).not.toContain('pck_');
+    }
+  });
+
   it('401 without a key asks for it, and errors are not cached', async () => {
-    rig.storage.delete('mlflow.apiKey');
+    rig.storage.delete(KEY);
     rig.reply = () => ({ status: 401 });
     expect((await rig.call('PREDECIR', 'm', rangeOf(1)))[1]![0]).toMatch(/Missing API key/);
     expect(rig.storage.has('mlflow.cache.v1') ? JSON.parse(rig.storage.get('mlflow.cache.v1')!) : []).toHaveLength(0);
@@ -267,7 +309,8 @@ describe('key handling', () => {
   });
   it('the task pane writes the key only to OfficeRuntime.storage', () => {
     const pane = readFileSync(resolve(DIR, 'taskpane.js'), 'utf8');
-    expect(pane).toContain('OfficeRuntime.storage.setItem(KEY');
+    expect(pane).toContain('OfficeRuntime.storage.setItem(KEY + base');
+    expect(pane).toContain('MLFLOW_DEFAULT_BASE');
     expect(pane).not.toMatch(/Excel\.run|localStorage|console\./);
     expect(pane).not.toMatch(/\.value = key|textContent = key/);
   });
