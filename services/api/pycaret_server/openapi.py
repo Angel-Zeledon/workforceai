@@ -120,6 +120,8 @@ TAGS: list[dict[str, str]] = [
     {"name": "data-catalog", "description": "Connections, secrets, datasets and lineage."},
     {"name": "sample-datasets", "description": "Bundled sample datasets and quickstart."},
     {"name": "deployments", "description": "Serve models and get real-time predictions."},
+    {"name": "challengers", "description": "Try a second model next to a deployment's live one: shadow or split traffic and compare."},
+    {"name": "prediction-schedules", "description": "Score a data source on a timetable and deliver the result by email, webhook or link."},
     {
         "name": "project-state",
         "description": "Per-user state of a project, such as the last step reached.",
