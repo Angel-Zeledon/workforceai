@@ -9,7 +9,8 @@
  */
 
 export const NS = 'pycaret-notebook';
-export const VERSION = 1;
+/** 2: request files are named `file` (v1 used `path`, which JupyterLite's own message listener chokes on). */
+export const VERSION = 2;
 
 /** Request types the notebook page accepts from the app. */
 export const REQUESTS = ['hello', 'load', 'export', 'add-file'];

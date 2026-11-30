@@ -6,7 +6,11 @@
  * that framed it (`event.source === parent`) AND from the configured app origin
  * (`event.origin === appOrigin`). Everything else is dropped without a reply.
  *
- * Requests: `hello`, `load {path, content}`, `export {path}`,
+ * The request field is `file`, never `path`: JupyterLite's page runs a Comlink
+ * listener on `window` that treats any message with a string `path` as one of
+ * its own calls and throws (`slice(...).reduce is not a function`).
+ *
+ * Requests: `hello`, `load {file, content}`, `export {file}`,
  * `add-file {name, bytes}`. The drive is wiped on every `load`, so another
  * notebook's files never stay readable by the next (possibly hostile) one.
  */
@@ -82,7 +86,7 @@ export function createHostBridge(opts) {
     },
 
     async load(req) {
-      if (typeof req.path !== 'string' || !NOTEBOOK_PATH_RE.test(req.path)) {
+      if (typeof req.file !== 'string' || !NOTEBOOK_PATH_RE.test(req.file)) {
         return { error: 'bad_path' };
       }
       if (typeof req.content !== 'string' || utf8Length(req.content) > maxNotebook) {
@@ -105,12 +109,12 @@ export function createHostBridge(opts) {
         }
       }
       await wipe();
-      await contents.save(req.path, {
+      await contents.save(req.file, {
         type: 'notebook',
         format: 'json',
         content: nb,
       });
-      await runCommand('docmanager:open', { path: req.path });
+      await runCommand('docmanager:open', { path: req.file });
       // One notebook, no Launcher tab. Cosmetic: never fail a load over it.
       try {
         await runCommand('application:close-other-tabs');
@@ -121,7 +125,7 @@ export function createHostBridge(opts) {
     },
 
     async export(req) {
-      if (typeof req.path !== 'string' || !NOTEBOOK_PATH_RE.test(req.path)) {
+      if (typeof req.file !== 'string' || !NOTEBOOK_PATH_RE.test(req.file)) {
         return { error: 'bad_path' };
       }
       let text = null;
@@ -129,7 +133,7 @@ export function createHostBridge(opts) {
         // The open document's own model: what is on screen, with no save (a save
         // of a document JupyterLab holds read-only opens a "Cannot Save" dialog).
         try {
-          const nb = await opts.readNotebook(req.path);
+          const nb = await opts.readNotebook(req.file);
           if (nb !== null && typeof nb === 'object') text = JSON.stringify(nb);
         } catch {
           /* fall back to the drive copy below */
@@ -142,7 +146,7 @@ export function createHostBridge(opts) {
         } catch {
           /* no notebook focused: the drive copy is still the latest saved one */
         }
-        const model = await contents.get(req.path, { content: true, type: 'notebook' });
+        const model = await contents.get(req.file, { content: true, type: 'notebook' });
         text = JSON.stringify(model.content);
       }
       if (utf8Length(text) > maxNotebook) return { error: 'too_large' };

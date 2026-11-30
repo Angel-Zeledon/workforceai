@@ -47,8 +47,8 @@ const NB = JSON.stringify({ cells: [], nbformat: 4, metadata: {} });
 describe('notebook host bridge', () => {
   it('accepts a notebook under a fresh name on every load', async () => {
     const t = setup();
-    await t.send(t.msg('load', { path: 'notebook.ipynb', content: NB }));
-    await t.send(t.msg('load', { path: 'notebook-2.ipynb', content: NB }));
+    await t.send(t.msg('load', { file: 'notebook.ipynb', content: NB }));
+    await t.send(t.msg('load', { file: 'notebook-2.ipynb', content: NB }));
     expect([...t.files.keys()]).toEqual(['notebook-2.ipynb']);
     expect(t.runCommand).toHaveBeenCalledWith('docmanager:open', { path: 'notebook-2.ipynb' });
   });
@@ -81,7 +81,7 @@ describe('notebook host bridge', () => {
         order.push('discard');
       },
     }).start();
-    handler?.({ source: parent, origin: APP, data: t.msg('load', { path: 'notebook-2.ipynb', content: NB }) });
+    handler?.({ source: parent, origin: APP, data: t.msg('load', { file: 'notebook-2.ipynb', content: NB }) });
     await new Promise((r) => setTimeout(r, 0));
     expect(order).toEqual(['discard', 'save', 'open']);
   });
@@ -104,7 +104,7 @@ describe('notebook host bridge', () => {
       readNotebook: () => ({ cells: [1], nbformat: 4 }),
     }).start();
     parent.postMessage.mockClear();
-    handler?.({ source: parent, origin: APP, data: t.msg('export', { path: 'a.ipynb' }) });
+    handler?.({ source: parent, origin: APP, data: t.msg('export', { file: 'a.ipynb' }) });
     await new Promise((r) => setTimeout(r, 0));
     expect(parent.postMessage).toHaveBeenCalledWith(
       expect.objectContaining({ ok: true, content: '{"cells":[1],"nbformat":4}' }),
@@ -117,7 +117,7 @@ describe('notebook host bridge', () => {
     const t = setup();
     t.parent.postMessage.mockClear();
     // 33M characters (under 64M by .length) but 66 MB of UTF-8.
-    await t.send(t.msg('load', { path: 'a.ipynb', content: 'é'.repeat(33 * 1024 * 1024) }));
+    await t.send(t.msg('load', { file: 'a.ipynb', content: 'é'.repeat(33 * 1024 * 1024) }));
     expect(t.parent.postMessage).toHaveBeenCalledWith(
       expect.objectContaining({ ok: false, error: 'too_large' }),
       APP,
@@ -150,7 +150,7 @@ describe('notebook host bridge', () => {
   it('ignores a message from the wrong origin', async () => {
     const t = setup();
     t.parent.postMessage.mockClear();
-    await t.send(t.msg('load', { path: 'a.ipynb', content: NB }), t.parent, 'https://evil.test');
+    await t.send(t.msg('load', { file: 'a.ipynb', content: NB }), t.parent, 'https://evil.test');
     expect(t.contents.save).not.toHaveBeenCalled();
     expect(t.parent.postMessage).not.toHaveBeenCalled();
   });
@@ -158,7 +158,7 @@ describe('notebook host bridge', () => {
   it('ignores a message from another window, even on the right origin', async () => {
     const t = setup();
     t.parent.postMessage.mockClear();
-    await t.send(t.msg('load', { path: 'a.ipynb', content: NB }), { postMessage: vi.fn() });
+    await t.send(t.msg('load', { file: 'a.ipynb', content: NB }), { postMessage: vi.fn() });
     expect(t.contents.save).not.toHaveBeenCalled();
     expect(t.parent.postMessage).not.toHaveBeenCalled();
   });
@@ -169,7 +169,7 @@ describe('notebook host bridge', () => {
     await t.send('hello');
     await t.send(null);
     await t.send({ ns: 'other', v: 1, type: 'load', id: 'x' });
-    await t.send({ ns: NS, v: 2, type: 'load', id: 'x' });
+    await t.send({ ns: NS, v: 1, type: 'load', id: 'x' }); // an older protocol version
     await t.send(t.msg('format-disk'));
     await t.send(t.msg('hello', { id: undefined }));
     await t.send(t.msg('hello', { id: 'x'.repeat(65) }));
@@ -188,7 +188,7 @@ describe('notebook host bridge', () => {
 
   it('load wipes the drive, writes the notebook and opens it', async () => {
     const t = setup();
-    await t.send(t.msg('load', { path: 'a.ipynb', content: NB }));
+    await t.send(t.msg('load', { file: 'a.ipynb', content: NB }));
     expect(t.files.has('old-secret.csv')).toBe(false);
     expect(t.files.has('a.ipynb')).toBe(true);
     expect(t.runCommand).toHaveBeenCalledWith('docmanager:open', { path: 'a.ipynb' });
@@ -203,7 +203,7 @@ describe('notebook host bridge', () => {
   ])('load rejects %s / %s', async (path, content, error) => {
     const t = setup();
     t.parent.postMessage.mockClear();
-    await t.send(t.msg('load', { path, content }));
+    await t.send(t.msg('load', { file: path, content }));
     expect(t.parent.postMessage).toHaveBeenCalledWith(
       expect.objectContaining({ ok: false, error }),
       APP,
@@ -215,7 +215,7 @@ describe('notebook host bridge', () => {
     const t = setup();
     t.files.set('a.ipynb', { cells: [], nbformat: 4 });
     t.parent.postMessage.mockClear();
-    await t.send(t.msg('export', { path: 'a.ipynb' }));
+    await t.send(t.msg('export', { file: 'a.ipynb' }));
     expect(t.runCommand).toHaveBeenCalledWith('docmanager:save');
     const reply = t.parent.postMessage.mock.calls[0][0];
     expect(reply.ok).toBe(true);
