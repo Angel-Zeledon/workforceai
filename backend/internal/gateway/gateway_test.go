@@ -1200,3 +1200,20 @@ func TestPersonalDataInOutgoingArgsForcesApproval(t *testing.T) {
 		t.Fatalf("draft with IBAN/DNI: %+v", out)
 	}
 }
+
+// A draft with unfilled placeholders ("[Nombre del Gerente de Ventas]") never goes out on its own: it is held for a
+// person with the flag unfilled_placeholders (QA 2026-11-29).
+func TestUnfilledPlaceholdersForceApproval(t *testing.T) {
+	e := newEnv(t, gmail.Config{})
+	writeConn(e, "mail.draft")
+	out := e.exec(call("email", "draft", map[string]any{"to": "laura@acme.com", "subject": "Seguimiento",
+		"body": "Hola,\nte escribo por la propuesta.\nSaludos,\n[Nombre del Gerente de Ventas]\n[Teléfono opcional]"}))
+	if out.Decision != "needs_approval" || out.Pending == nil || !slices.Contains(out.Pending.Flags, "unfilled_placeholders") {
+		t.Fatalf("draft with placeholders: %+v", out)
+	}
+	ok := e.exec(call("email", "draft", map[string]any{"to": "laura@acme.com", "subject": "Seguimiento [ref 2026-11]",
+		"body": "Hola, te paso la cotización [adjunta]. Saludos, Valeria"}))
+	if ok.Decision != "allowed" {
+		t.Fatalf("ordinary brackets must not flag: %+v", ok)
+	}
+}

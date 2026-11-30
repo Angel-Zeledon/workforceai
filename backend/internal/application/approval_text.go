@@ -1,6 +1,7 @@
 package application
 
 import (
+	"aiworkforce/backend/internal/sanitize"
 	"regexp"
 	"fmt"
 	"slices"
@@ -66,6 +67,10 @@ func approvalText(tr ToolRequest, taskTitle string) (title, details string) {
 	details = strings.Join(lines, "\n")
 	if body != "" {
 		details = strings.TrimSpace(details + "\n\n" + body)
+	}
+	if gaps := sanitize.FindPlaceholders(body + "\n" + argString(tr.Args["subject"])); len(gaps) > 0 {
+		// a template gap must be seen before approving (QA 2026-11-29: "[Nombre del Gerente de Ventas]")
+		details = "Atención: el borrador tiene huecos sin rellenar: " + strings.Join(gaps, ", ") + "\n\n" + details
 	}
 	return title, details
 }

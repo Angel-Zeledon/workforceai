@@ -6093,6 +6093,7 @@
   "perm.why.gatewayAlways": "Enviar por esta conexão sempre precisa de aprovação.",
   "perm.why.tainted": "A tarefa leu conteúdo de fora e esta ação é revisada por segurança.",
   "perm.why.personalData": "Leva dados pessoais ou bancários (um IBAN ou um documento) que sairiam da empresa: confira antes de aprovar.",
+  "perm.why.placeholders": "O rascunho tem lacunas sem preencher (por exemplo [Nome]): complete ou rejeite antes de sair.",
   "perm.why.rule": "Uma regra de aprovação pediu.",
   "perm.avoid.important": "Defina «Nunca perguntar» para «{cat}» nas Permissões do agente.",
   "perm.avoid.floor": "Só o dono da conta pode remover o piso para este agente.",

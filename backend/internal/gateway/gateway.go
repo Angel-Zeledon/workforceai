@@ -508,6 +508,9 @@ func (g *Gateway) approvalReasons(c application.GatewayCall, t target, cd candid
 	if c.InjectionSuspected {
 		r = append(r, "injection_suspected")
 	}
+	if g.hasPlaceholders(c.Args) {
+		r = append(r, "unfilled_placeholders") // a template gap ("[Nombre]") must not leave the company unseen
+	}
 	if g.carriesPII(c.Args) {
 		r = append(r, "personal_data") // an IBAN or an ID leaving the company: a person looks first, whatever the autonomy
 	}
@@ -597,6 +600,16 @@ func appendOnce(l []string, s string) []string {
 }
 
 // hasSecret scans every string of the outgoing args.
+// hasPlaceholders: the text of an outgoing message still has template gaps (sanitize.FindPlaceholders).
+func (g *Gateway) hasPlaceholders(args map[string]any) bool {
+	for _, k := range []string{"subject", "body", "text", "message", "content"} {
+		if s, ok := args[k].(string); ok && len(sanitize.FindPlaceholders(s)) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // carriesPII: the outgoing arguments carry validated personal or banking data (sanitize.DetectPII).
 func (g *Gateway) carriesPII(args map[string]any) bool {
 	found := false

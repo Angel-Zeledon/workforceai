@@ -375,6 +375,7 @@ class ReworkInfo(_Base):
 
 class AgentInfo(_Base):
     id: str
+    name: str = ""  # how the agent signs what it writes
     role: str
     title: str = ""
     persona: str = ""

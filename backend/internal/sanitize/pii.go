@@ -1,6 +1,7 @@
 package sanitize
 
 import (
+	"unicode"
 	"math/big"
 	"regexp"
 	"strings"
@@ -77,4 +78,32 @@ func validDNI(prefix, digits, letter string) bool {
 		return false
 	}
 	return string(dniLetters[new(big.Int).Mod(n, big.NewInt(23)).Int64()]) == letter
+}
+
+var (
+	bracketRe       = regexp.MustCompile(`\[[^\[\]
+]{2,60}\]`)
+	placeholderWord = regexp.MustCompile(`(?i)\b(nombre|apellidos?|tel[eé]fono|celular|empresa|cargo|puesto|fecha|direcci[oó]n|correo|e-?mail|cliente|firma|opcional|insertar|completar|rellenar|name|phone|company|title|date|address|signature|insert)\b`)
+)
+
+// FindPlaceholders lists template gaps left in a text ("[Nombre del Gerente de Ventas]", "[NOMBRE]"): brackets with a
+// placeholder word or written in capitals. Ordinary brackets ("[adjunta]", "[ref 2026-11]") are not gaps.
+func FindPlaceholders(text string) []string {
+	var out []string
+	for _, m := range bracketRe.FindAllString(text, -1) {
+		inner := strings.TrimSpace(m[1 : len(m)-1])
+		letters, upper := 0, 0
+		for _, r := range inner {
+			if unicode.IsLetter(r) {
+				letters++
+				if unicode.IsUpper(r) {
+					upper++
+				}
+			}
+		}
+		if placeholderWord.MatchString(inner) || (letters >= 3 && upper == letters) {
+			out = append(out, m)
+		}
+	}
+	return out
 }

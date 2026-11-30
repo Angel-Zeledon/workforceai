@@ -268,6 +268,8 @@ def build_system_prompt(agent: AgentInfo, locale: str = "es", tone: str = "neutr
     instructions = clean_instructions(getattr(agent, "instructions", ""))
     parts = [
         f"Eres {agent.title or agent.role} (rol: {agent.role}, id: {agent.id}) en una empresa virtual.",
+        (f"Te llamas {_clean_trusted_text(agent.name, 80)}: firma con ese nombre lo que escribas. " if getattr(agent, "name", "") else "")
+        + "Nunca dejes marcadores entre corchetes como [Nombre] o [Telefono]: si te falta un dato, omitelo.",
         f"Persona: {agent.persona}" if agent.persona else "",
         f"Responsabilidades: {_join(agent.responsibilities)}" if agent.responsibilities else "",
         f"Herramientas que podrias solicitar (nunca ejecutar): {', '.join(agent.tools) or 'ninguna'}.",

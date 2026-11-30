@@ -60,3 +60,11 @@ func TestHumanizeInternalsRewritesMachineryWords(t *testing.T) {
 		t.Fatal("ordinary text must not change")
 	}
 }
+
+func TestApprovalTextWarnsAboutPlaceholders(t *testing.T) {
+	_, d := approvalText(ToolRequest{Tool: "email", Action: "send", Args: map[string]any{"to": "a@b.com", "subject": "Hola",
+		"body": "Saludos,\n[Nombre del Gerente de Ventas]"}}, "T")
+	if !strings.HasPrefix(d, "Atención: el borrador tiene huecos sin rellenar: [Nombre del Gerente de Ventas]") {
+		t.Fatalf("details = %q", d)
+	}
+}

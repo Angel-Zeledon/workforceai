@@ -55,6 +55,7 @@ export function approvalReason(rule?: string | null, flags?: readonly string[] |
   if (r === "amount.unparseable") return { why: "perm.why.amountUnreadable", avoid: "perm.avoid.none", rememberable: false };
   if (r === "policy.unavailable") return { why: "perm.why.unavailable", avoid: "perm.avoid.none", rememberable: false };
   if (f.includes("always_approval")) return { why: "perm.why.gatewayAlways", avoid: "perm.avoid.none", rememberable: false };
+  if (f.includes("unfilled_placeholders")) return { why: "perm.why.placeholders", avoid: "perm.avoid.none", rememberable: false };
   if (f.includes("personal_data")) return { why: "perm.why.personalData", avoid: "perm.avoid.none", rememberable: false };
   if (f.some((x) => x === "tainted_task" || x === "injection_suspected" || x === "cross_connection" || x === "recipient_from_external_content"))
     return { why: "perm.why.tainted", avoid: "perm.avoid.none", rememberable: false };

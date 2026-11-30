@@ -283,6 +283,8 @@ type RunTaskInfo struct {
 
 type RunAgentInfo struct {
 	ID               string   `json:"id"`
+	// Name is how the agent signs what it writes (an email without it ended in "[Nombre del Gerente de Ventas]").
+	Name             string   `json:"name,omitempty"`
 	Role             string   `json:"role"`
 	Title            string   `json:"title"`
 	Persona          string   `json:"persona"`

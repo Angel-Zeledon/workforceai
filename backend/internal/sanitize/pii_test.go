@@ -19,3 +19,10 @@ func TestDetectPIIValidatesBeforeAlarming(t *testing.T) {
 		}
 	}
 }
+
+func TestFindPlaceholders(t *testing.T) {
+	got := FindPlaceholders("Saludos,\n[Nombre del Gerente de Ventas]\n[Teléfono opcional] [adjunta] [ref 2026-11] [NOMBRE]")
+	if len(got) != 3 || got[0] != "[Nombre del Gerente de Ventas]" || got[2] != "[NOMBRE]" {
+		t.Fatalf("placeholders = %q", got)
+	}
+}
