@@ -510,9 +510,10 @@ func TestRegisterLoginRefreshOverHTTP(t *testing.T) {
 	if rc := refreshCookie(resp); rc == nil || rc.Value == loginCookie || ref.AccessToken == "" {
 		t.Fatal("refresh must rotate the refresh cookie")
 	}
-	// Reusing the rotated token is rejected.
-	if resp, _ := e.do("POST", "/api/v1/auth/refresh", "", nil, hdr(loginCookie)); resp.StatusCode != 401 {
-		t.Errorf("refresh token reuse = %d, want 401", resp.StatusCode)
+	// Reusing the rotated token seconds later is a benign race (two tabs, a reload mid-refresh): it gets its own new
+	// token instead of logging the person out. A replay after the grace window is theft: internal/auth covers it.
+	if resp, _ := e.do("POST", "/api/v1/auth/refresh", "", nil, hdr(loginCookie)); resp.StatusCode != 200 {
+		t.Errorf("refresh race within the grace window = %d, want 200", resp.StatusCode)
 	}
 	if c := e.status("GET", "/api/v1/agents", ref.AccessToken, nil); c != 200 {
 		t.Errorf("agents with refreshed token = %d", c)

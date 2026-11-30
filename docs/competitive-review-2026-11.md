@@ -121,3 +121,25 @@ Terceros:
 - Writer / Sacra: https://sacra.com/chat/h/c587a7a5-0904-4d9b-940e-40dd0b29af76/
 
 [no verificado]: cifras de Viktor y precio de Agent 365; HITL y evals de n8n, Dust, Relevance en detalle; fechas de GA de Agent Designer y de la aprobacion de herramientas de Copilot Studio; estado actual de Sintra, Marblism, Cognition.
+
+---
+
+## 6. Lo implementado tras esta revision (2026-11-30)
+
+| Funcion | Copiada / mejorada de | Como la hacemos mejor | Commit |
+|---|---|---|---|
+| Datos personales o bancarios en lo que sale exigen aprobacion | Zapier (guardrail PII), Writer | Obligatorio en el gateway, no una herramienta que el modelo puede saltarse; IBAN y DNI/NIE validados (sin falsas alarmas) | b44999a |
+| Disparadores de entrada: "cuando llegue algo, el equipo trabaja" | Lindy, Zapier, Dust, Gumloop | El pedido nace marcado como contenido de terceros: toda accion con efectos pide aprobacion aunque el agente sea autonomo (el caso Manus); tope por hora, deduplicado, freno de emergencia, auditoria | merge d416df2 |
+| Plano de control en Agentes: autonomia, ultima actividad, gasto del mes, pausa y estado del freno | ServiceNow AI Control Tower, Agent 365, Glean Protect | En una sola pantalla y en espanol, para PYME | f2bff15 |
+| Aprobar "solo esta vez / esta sesion (8 h) / este proyecto / siempre para este agente" | Copilot Studio (aprobar sesion) | Solo para acciones internas y reversibles; los envios externos siempre piden aprobacion | f2bff15 |
+| Reintentar una tarea fallada o caducada desde "Te necesitan" | (higiene basica) | Un clic, mismo pedido, con las tareas que esperaban | 209b914, 304d787 |
+| El informe dice que no se hizo; nada de jerga interna en lo que ve el cliente | — | Hallado en QA en produccion | b56f37e |
+| Sesion estable con varias pestanas (margen de reutilizacion del token) | Auth0/Okta (reuse interval) | — | 7d1e7e8 |
+
+Decision deliberada: **no** se permite "aprobar siempre los envios a este destinatario". Todo envio externo sigue pidiendo
+una persona; es el suelo de seguridad que nos separa de los incidentes tipo Manus. Para reducir la fatiga se usan la
+aprobacion por sesion (acciones internas) y la aprobacion desde el correo/Slack/Teams con enlace firmado de un solo uso
+(ya existente).
+
+Pendientes: conector MCP (en curso), aprobador suplente por oficina, tarjeta "ya aprobaste N envios a esta direccion",
+correo entrante como disparador (hoy: webhook), vista de diferencias del borrador editado, casos de QA 7-50.
