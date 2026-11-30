@@ -97,7 +97,7 @@ For a numeric feature, suppose class A has mean 4 and standard deviation 1, clas
 
 Finally, a computed number: on a sample dataset with 768 rows, Gaussian naive Bayes scored an accuracy of 0.755 in 5-fold stratified cross-validation in scikit-learn (seed 42), close to logistic regression at 0.775 and for almost no training time. When a baseline gets this close, ask whether the extra complexity of a bigger model is worth it.
 
-## How mlflow does it
+## How mymlflow does it
 
 The classification algorithm is **Naive Bayes** (`nb`), the Gaussian version, so it expects numeric features (encode categories first). Its single tunable parameter is `var_smoothing`, a small number added to the variances for numerical stability; the default is almost always fine. There is no Naive Bayes for regression. Because the independence assumption often makes probabilities too extreme, look at the calibration plot before using them as risks.
 

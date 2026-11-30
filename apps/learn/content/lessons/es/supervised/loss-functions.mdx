@@ -113,7 +113,7 @@ Cada paso multiplica la distancia al óptimo, <M tex="w - 2" />, por <M tex="1 -
 
 **Pérdida logarítmica.** Un verdadero positivo predicho con p = 0.9 cuesta -ln(0.9) = 0.105. Predicho con p = 0.1 cuesta -ln(0.1) = 2.303, más de veinte veces más. Con p = 0.5 cuesta 0.693.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 No escribes tú la pérdida ni el descenso; cada algoritmo trae los suyos. Lo que puedes ver y configurar son los hiperparámetros de los algoritmos. Los modelos entrenados con pasos de gradiente, como gradient boosting, XGBoost, LightGBM y la red neuronal, tienen un hiperparámetro **learning_rate**, y algunos tienen una opción de **loss**. En la ficha del modelo de una ejecución, la sección **Hiperparámetros del estimador** muestra los valores que usó cada candidato. Una tasa de aprendizaje menor normalmente necesita más iteraciones o árboles para llegar al mismo ajuste. La [referencia de hiperparámetros](https://mymlflow.com/es/docs/modeling/hyperparameters/) explica cómo cambiarlos.
 

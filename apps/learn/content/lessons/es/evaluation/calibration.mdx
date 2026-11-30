@@ -100,7 +100,7 @@ Un ejemplo pequeño de Brier con cuatro filas: predicciones 0.9, 0.8, 0.3, 0.6 y
 
 Por qué importa: un cupón cuesta 5 y genera una ganancia de 20 si el cliente regresa, así que conviene cuando la probabilidad supera 5 / 20 = 0.25. El modelo dice 0.30 para el intervalo 2, así que la ganancia esperada parece 0.30 × 20 - 5 = **+1**. La tasa real es 0.18, así que la ganancia esperada real es 0.18 × 20 - 5 = **-1.4**. El orden era correcto, pero la regla de decisión estaba mal porque la probabilidad no era honesta. Ajustar una regresión isotónica a estos intervalos asignaría 0.30 a cerca de 0.18 y corregiría la regla. Como siempre, ajusta el calibrador con filas que el modelo no usó para entrenar, y revisa la curva de nuevo con otras filas.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 La pestaña **Gráficos** de un modelo candidato (solo clasificación binaria) tiene un gráfico de **Calibración**: diez intervalos de probabilidad predicha contra la proporción observada de positivos, calculados sobre las filas de holdout. Úsalo para comparar candidatos. La aplicación no agrega por sí sola un paso de calibración. Si trabajas directamente con la biblioteca del motor, allí hay disponible un envoltorio de clasificador calibrado. Consulta [Clasificación](https://mymlflow.com/es/docs/tasks/classification/) para los gráficos disponibles por tarea.
 

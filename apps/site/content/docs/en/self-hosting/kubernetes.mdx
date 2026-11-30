@@ -6,7 +6,7 @@ updated: "2026-11-22"
 lessons: []
 ---
 
-You can run mlflow on a Kubernetes cluster with the Helm chart that comes with your installation package. The chart deploys the API, the workers, the web app, and, if you want, PostgreSQL and Redis inside the cluster. This page walks you through an installation and explains the settings that matter.
+You can run mymlflow on a Kubernetes cluster with the Helm chart that comes with your installation package. The chart deploys the API, the workers, the web app, and, if you want, PostgreSQL and Redis inside the cluster. This page walks you through an installation and explains the settings that matter.
 
 <Warning title="Test in a staging cluster first">
 The chart is a starting point for operators who know Kubernetes. It has not been verified against every cluster setup. Install it in a staging namespace and test sign-in, a training run, a deployment and a backup restore before you use it for production. If you want the shortest supported path, use the [Docker installer](/docs/self-hosting/install/) on one server.
@@ -18,7 +18,7 @@ The chart is a starting point for operators who know Kubernetes. It has not been
 - An **ingress controller** (the chart defaults to the class `nginx`) and, for automatic certificates, **cert-manager** with a cluster issuer.
 - A **DNS name** for the app, for example `app.example.com`, that points to the ingress.
 - **S3-compatible object storage** (a bucket, its endpoint and an access key and secret key). Trained models and datasets are stored there. The chart does not support a local volume shared between the API and the workers.
-- The **container images** of mlflow, from the package or registry you received: one for the API and workers, one for the web app.
+- The **container images** of mymlflow, from the package or registry you received: one for the API and workers, one for the web app.
 - PostgreSQL and Redis. The chart can run both inside the cluster (the default), or you can point it at managed services such as a cloud database.
 
 A small installation fits on three nodes with 16 GB of memory each. The chart's defaults are sized for that.

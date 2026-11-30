@@ -1,6 +1,6 @@
 # `apps/site` — mymlflow.com
 
-Marketing landing page for mlflow: product preview, features, pricing
+Marketing landing page for mymlflow: product preview, features, pricing
 (platform license, contact sales) and FAQ. Next.js static export, Tailwind,
 Geist. The app itself lives at https://app.mymlflow.com.
 

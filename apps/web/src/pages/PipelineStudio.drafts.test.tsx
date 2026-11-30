@@ -269,7 +269,7 @@ describe('pipeline drafts', () => {
     expect(state.put).toHaveBeenCalledWith('p', 'draft:fam:v3', expect.objectContaining({ specId: 'v3' }));
     view.unmount();
     clearUserStorage();
-    expect(Object.keys(localStorage).filter((k) => /^mlflow\.(draft|pipelines)/.test(k))).toEqual([]);
+    expect(Object.keys(localStorage).filter((k) => /^mymlflow\.(draft|pipelines)/.test(k))).toEqual([]);
   });
 
   it('a broken stored draft is ignored', async () => {

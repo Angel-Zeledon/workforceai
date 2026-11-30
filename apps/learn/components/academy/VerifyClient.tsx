@@ -171,7 +171,7 @@ export function VerifyClient({ locale }: { locale: Locale }) {
               <span className="pointer-events-none absolute inset-2.5 rounded-[12px] border border-accent-200" aria-hidden />
               <span className="relative inline-flex items-center gap-2.5 text-lg font-semibold text-ink-900">
                 <Wordmark variant="tile" size={30} />
-                Mlflow Learning
+                Mymlflow Learning
               </span>
               <h2 className="relative mt-6 text-2xl font-semibold tracking-tight text-ink-900 sm:text-[2rem]">{a.sheetHeading}</h2>
               <p className="relative mt-4 text-[15px] text-ink-500">{a.sheetIntro}</p>

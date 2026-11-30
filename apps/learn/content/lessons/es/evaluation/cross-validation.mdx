@@ -115,9 +115,9 @@ El modelo no empeoró; la estimación se volvió honesta. La diferencia de 0.07 
 
 Lo mismo aplica al tiempo: un modelo validado con particiones mezcladas de ventas diarias ha visto días del "futuro" de cada partición de validación, y se verá mejor en las pruebas de lo que jamás se verá en producción. Usa particiones ordenadas en el tiempo para cualquier cosa que haga pronósticos.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
-- **Conjunto de prueba y particiones.** mlflow primero reserva parte de los datos como conjunto de prueba (por defecto, el 70% de las filas se usa para entrenar y el 30% queda reservado), y luego aplica validación cruzada a cada algoritmo sobre la parte de entrenamiento. El ranking muestra los promedios de validación cruzada.
+- **Conjunto de prueba y particiones.** mymlflow primero reserva parte de los datos como conjunto de prueba (por defecto, el 70% de las filas se usa para entrenar y el 30% queda reservado), y luego aplica validación cruzada a cada algoritmo sobre la parte de entrenamiento. El ranking muestra los promedios de validación cruzada.
 - **Estrategias de particiones.** En Pipeline Studio, la tarjeta **Validación cruzada** de la parte **Modelos** del editor del pipeline (titulada “Qué modelos probar”) tiene **Folds de CV** (de 2 a 20, por defecto 10) y **Estrategia de folds**. La clasificación ofrece **K-fold estratificada** (la predeterminada), **K-fold**, **K-fold por grupos** y **K-fold estratificada por grupos**; la regresión ofrece **K-fold** (la predeterminada) y **K-fold por grupos**.
 - **Columna de grupo.** Elegir una **Columna de grupo** mantiene a cada grupo completo, en una misma partición y de un solo lado de la división entrenamiento-prueba; la columna no se usa como variable, no puede ser el objetivo ni puede ser usada por ningún paso. Con una columna de grupo, la proporción del conjunto de prueba cuenta grupos en lugar de filas, y necesitas al menos tantos grupos como particiones.
 - **Series de tiempo.** Los pipelines de pronóstico muestran **Configuración del pronóstico** en su lugar: una **Columna de fecha**, un **Horizonte de pronóstico** y **Folds de CV**, con una estrategia de particiones **Expansiva** o **Deslizante**. Cada partición entrena con el pasado y se evalúa sobre el siguiente horizonte de períodos; la columna de grupo no está disponible para series de tiempo.
@@ -126,7 +126,7 @@ Lo mismo aplica al tiempo: un modelo validado con particiones mezcladas de venta
 
 ## Errores comunes
 
-- **Preprocesar antes de dividir.** Escalar, imputar o seleccionar variables sobre el conjunto completo deja que información de las filas de validación entre al entrenamiento. Ajusta cada transformación dentro de las particiones; en mlflow, ponla en el pipeline y no en el archivo subido.
+- **Preprocesar antes de dividir.** Escalar, imputar o seleccionar variables sobre el conjunto completo deja que información de las filas de validación entre al entrenamiento. Ajusta cada transformación dentro de las particiones; en mymlflow, ponla en el pipeline y no en el archivo subido.
 - **Particiones aleatorias con filas relacionadas.** Las mediciones repetidas de la misma persona, tienda, máquina o documento deben caer en la misma partición. Usa una estrategia por grupos siempre que el modelo vaya a encontrar grupos nuevos.
 - **Mezclar el tiempo.** Cualquier división aleatoria de una serie de tiempo valida sobre el pasado usando el futuro. Usa particiones ordenadas en el tiempo.
 - **Leer el promedio e ignorar la dispersión.** Si los puntajes por partición van de 0.70 a 0.88, una diferencia de 0.01 entre dos modelos no significa nada.

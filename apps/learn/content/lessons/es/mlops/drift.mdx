@@ -39,7 +39,7 @@ quiz:
       - "La ventana actual tiene el mismo número de filas que la referencia"
     answer: 1
     explain: "El PSI suma un término por bucket, y cada término es cero solo cuando la proporción de ese bucket no cambió. Coincidir en promedios o en número de filas no garantiza que coincidan las proporciones de los buckets."
-  - q: "¿Por qué mlflow necesita cientos de valores por lado antes de puntuar una variable?"
+  - q: "¿Por qué mymlflow necesita cientos de valores por lado antes de puntuar una variable?"
     options:
       - "Porque las muestras pequeñas no se pueden guardar"
       - "Porque el PSI solo está definido por encima de 500 filas"
@@ -78,7 +78,7 @@ Cada término es cero o positivo: cuando <M tex="c_i > r_i" /> ambos factores so
 
 Una guía de lectura habitual: por debajo de 0.1 es estable, de 0.1 a 0.2 es un cambio moderado, y por encima de 0.2 es un cambio significativo. Tómalas como convenciones, no como leyes.
 
-**Categorías.** Para una variable categórica, mlflow también reporta la **V de Cramér**, un número entre 0 y 1 que mide qué tan fuertemente se asocian las frecuencias de las categorías en dos ventanas: 0 significa la misma mezcla, y valores cercanos a 1 significan mezclas muy distintas.
+**Categorías.** Para una variable categórica, mymlflow también reporta la **V de Cramér**, un número entre 0 y 1 que mide qué tan fuertemente se asocian las frecuencias de las categorías en dos ventanas: 0 significa la misma mezcla, y valores cercanos a 1 significan mezclas muy distintas.
 
 **Ruido y tamaño de muestra.** Si nada cambió, el PSI tampoco es exactamente 0, porque las muestras son aleatorias. Con <M tex="n_{\mathrm{ref}}" /> y <M tex="n_{\mathrm{cur}}" /> filas, el PSI de datos sin cambios es aproximadamente
 
@@ -110,9 +110,9 @@ Las proporciones actuales suman 1.00. El término de cada bucket es <M tex="(c_i
 
 La suma es **PSI = 0.146**, un cambio moderado. Las mayores contribuciones vienen de los extremos: el bucket más bajo perdió más de la mitad de su proporción, y el más alto ganó un 60%. Con el umbral predeterminado de 0.2, esta variable todavía no generaría una alerta, pero vale la pena vigilarla. Si se mantiene en 0.146 durante semanas, es una nueva normalidad estable. Si crece, es una tendencia.
 
-Una revisión variable por variable importa. Un modelo con 30 variables puede verse tranquilo en promedio mientras dos variables clave se desvían con fuerza, por eso mlflow permite definir el umbral por variable.
+Una revisión variable por variable importa. Un modelo con 30 variables puede verse tranquilo en promedio mientras dos variables clave se desvían con fuerza, por eso mymlflow permite definir el umbral por variable.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - **Referencia.** Las primeras predicciones registradas después de que el modelo actual entró en producción (500 por defecto). La referencia no se desliza, así que un cambio largo y lento sigue apareciendo como deriva en lugar de convertirse en la nueva normalidad. Mientras haya muy pocos registros, se usan los datos de entrenamiento del modelo. Tras una reversión o la promoción de un reentrenamiento, la referencia se reinicia.
 - **Ventana actual.** Las predicciones más recientes (500 por defecto).

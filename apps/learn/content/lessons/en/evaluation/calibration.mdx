@@ -99,7 +99,7 @@ A small Brier example for four rows: predictions 0.9, 0.8, 0.3, 0.6 and outcomes
 
 Why it matters: a coupon costs 5 and earns a profit of 20 if the customer returns, so it pays when the probability is above 5 / 20 = 0.25. The model says 0.30 for bin 2, so the expected profit looks like 0.30 × 20 - 5 = **+1**. The real rate is 0.18, so the real expected profit is 0.18 × 20 - 5 = **-1.4**. The ranking was fine, but the decision rule was wrong because the probability was not honest. Fitting isotonic regression to these bins would map 0.30 to about 0.18 and fix the rule. As always, fit the calibrator on rows the model did not train on, and check the curve again on other rows.
 
-## How mlflow does it
+## How mymlflow does it
 
 The **Plots** tab of a model candidate (binary classification only) has a **Calibration** plot: ten bins of predicted probability against the observed share of positives, computed on the held-out test rows. Use it to compare candidates. The app does not add a calibration step by itself. If you work with the engine library directly, a calibrated classifier wrapper is available there. See [Classification](https://mymlflow.com/docs/tasks/classification/) for the plots available per task.
 

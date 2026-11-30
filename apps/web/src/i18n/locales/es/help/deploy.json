@@ -42,15 +42,15 @@
   },
   "ingestionKey": {
     "title": "Clave de ingesta",
-    "body": "Un secreto que permite a tu propio servidor enviar sus predicciones a mlflow para vigilar el drift. Mantenla privada; si se filtra, rótala y la anterior deja de funcionar."
+    "body": "Un secreto que permite a tu propio servidor enviar sus predicciones a mymlflow para vigilar el drift. Mantenla privada; si se filtra, rótala y la anterior deja de funcionar."
   },
   "externalDeployment": {
     "title": "Despliegue externo",
-    "body": "Un modelo que sirves en otro sitio (tu nube, tus servidores). Registrarlo aquí permite a mlflow vigilarlo con las predicciones que envíes."
+    "body": "Un modelo que sirves en otro sitio (tu nube, tus servidores). Registrarlo aquí permite a mymlflow vigilarlo con las predicciones que envíes."
   },
   "platform": {
     "title": "Plataforma",
-    "body": "Dónde se ejecuta este modelo fuera de mlflow. Solo cambia la etiqueta y el código de ejemplo; no se despliega nada por ti."
+    "body": "Dónde se ejecuta este modelo fuera de mymlflow. Solo cambia la etiqueta y el código de ejemplo; no se despliega nada por ti."
   },
   "driftScore": {
     "title": "Puntuación de drift",
@@ -70,7 +70,7 @@
   },
   "scheduledChecks": {
     "title": "Comprobaciones programadas",
-    "body": "mlflow compara por sí solo las predicciones recientes con las anteriores, con la frecuencia que elijas, y abre una alerta si una columna cambió demasiado."
+    "body": "mymlflow compara por sí solo las predicciones recientes con las anteriores, con la frecuencia que elijas, y abre una alerta si una columna cambió demasiado."
   },
   "checkFrequency": {
     "title": "Frecuencia de comprobación",
@@ -102,7 +102,7 @@
   },
   "retrainFrequency": {
     "title": "Frecuencia de reentrenamiento",
-    "body": "Cada cuánto entrena mlflow un candidato nuevo con los mismos datos y ajustes. El modelo desplegado solo cambia si el candidato es claramente mejor."
+    "body": "Cada cuánto entrena mymlflow un candidato nuevo con los mismos datos y ajustes. El modelo desplegado solo cambia si el candidato es claramente mejor."
   },
   "retrainMetric": {
     "title": "Métrica principal",
@@ -134,7 +134,7 @@
   },
   "schedule": {
     "title": "Programación",
-    "body": "Una tarea que mlflow ejecuta sola según un calendario repetido, como reentrenar o comprobar el drift. Las horas son en UTC."
+    "body": "Una tarea que mymlflow ejecuta sola según un calendario repetido, como reentrenar o comprobar el drift. Las horas son en UTC."
   },
   "scheduleKind": {
     "title": "Tipo",
@@ -142,11 +142,11 @@
   },
   "webhook": {
     "title": "Webhook",
-    "body": "Una dirección web a la que mlflow llama cuando ocurre algo (termina un entrenamiento, se abre una alerta), para que otras herramientas reaccionen sin que nadie vigile."
+    "body": "Una dirección web a la que mymlflow llama cuando ocurre algo (termina un entrenamiento, se abre una alerta), para que otras herramientas reaccionen sin que nadie vigile."
   },
   "webhookSecret": {
     "title": "Secreto de firma",
-    "body": "Una contraseña opcional con la que mlflow firma cada mensaje, para que tu receptor compruebe que viene de aquí. Un webhook sin firma se puede falsificar."
+    "body": "Una contraseña opcional con la que mymlflow firma cada mensaje, para que tu receptor compruebe que viene de aquí. Un webhook sin firma se puede falsificar."
   },
   "webhookEvents": {
     "title": "Eventos",

@@ -9,7 +9,7 @@ minutes: 10
 objectives:
   - "Describir cada etapa del flujo de trabajo"
   - "Explicar por qué el ciclo nunca termina realmente"
-  - "Relacionar cada etapa con una pantalla de mlflow"
+  - "Relacionar cada etapa con una pantalla de mymlflow"
 prerequisites:
   - "craft/what-is-machine-learning"
 docs:
@@ -23,7 +23,7 @@ tryIt:
     - "Lee la barra de flujo bajo la barra superior: enumera los seis pasos y marca los ya hechos, y el actual aparece resaltado."
     - "Sigue el botón Siguiente paso y observa qué pantalla abre."
 quiz:
-  - q: "¿En qué orden se describen los pasos que muestra el flujo de trabajo de un proyecto en mlflow?"
+  - q: "¿En qué orden se describen los pasos que muestra el flujo de trabajo de un proyecto en mymlflow?"
     options:
       - "Datos, Pipeline, Entrenar, Comparar, Desplegar, Monitorizar"
       - "Desplegar, Datos, Entrenar, Pipeline, Comparar, Monitorizar"
@@ -39,7 +39,7 @@ quiz:
       - "Porque cada ejecución necesita un proyecto nuevo"
     answer: 0
     explain: "Un modelo desplegado describe el pasado. Cuando llegan datos nuevos o sus patrones cambian, el modelo debe revisarse y, a menudo, reentrenarse, lo que reinicia el ciclo."
-  - q: "¿Dónde en mlflow comparas los modelos que produjo una ejecución de entrenamiento?"
+  - q: "¿Dónde en mymlflow comparas los modelos que produjo una ejecución de entrenamiento?"
     options:
       - "En la pantalla de Despliegues"
       - "En la pantalla de Ejecuciones, en el Ranking de la ejecución"
@@ -99,13 +99,13 @@ Las semanas 1 a 4 están dentro de la tolerancia: los pequeños movimientos haci
 
 Observa que ningún paso se podía saltar para ahorrar tiempo. Un modelo que nunca se monitoriza seguiría dando respuestas en la semana 5, en silencio y peor.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 Todas las páginas de un proyecto muestran una **barra de flujo** con los mismos seis pasos: **Datos**, **Pipeline**, **Entrenar**, **Resultados**, **Desplegar** y **Monitorear**. Cada paso es un enlace que abre la pantalla correcta, los pasos hechos van marcados y el actual aparece resaltado. El **Resumen** del proyecto además nombra el siguiente paso y tiene un botón principal cuya etiqueta cambia según el estado del proyecto, por ejemplo **Añadir datos**, **Nuevo pipeline**, **Entrenar un pipeline**, **Desplegar el mejor modelo** o **Abrir despliegue**.
 
 Cada etapa tiene su lugar en la navegación:
 
-| Etapa | Dónde está en mlflow |
+| Etapa | Dónde está en mymlflow |
 |---|---|
 | Datos | **Datos**: sube un archivo o conecta una base de datos, y luego revisa el perfil de datos |
 | Pipeline | **Pipelines**: crea los pasos de preprocesamiento y elige algoritmos |

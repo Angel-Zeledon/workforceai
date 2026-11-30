@@ -7,12 +7,12 @@ lessons:
   - "mlops/deployment"
 ---
 
-An API key lets code call the mlflow REST API on your behalf: a CI job that retrains a model, a service that calls a deployment, your own scripts or the [MCP server](/docs/mcp/server/) used by an AI assistant. People signing in to the web app use a session instead; see [Authentication](/docs/api/authentication/).
+An API key lets code call the mymlflow REST API on your behalf: a CI job that retrains a model, a service that calls a deployment, your own scripts or the [MCP server](/docs/mcp/server/) used by an AI assistant. People signing in to the web app use a session instead; see [Authentication](/docs/api/authentication/).
 
 ## How keys work
 
 - **A key acts as you.** It belongs to the user who created it and has that user's workspace and project roles. A key can never do more than you can; [scopes](#scopes) can make it do less.
-- **It is shown once.** mlflow stores only a SHA-256 hash of the key. The plaintext appears a single time, right after you create it.
+- **It is shown once.** mymlflow stores only a SHA-256 hash of the key. The plaintext appears a single time, right after you create it.
 - **It looks like `pck_` followed by 43 random characters.** The first 12 characters (for example `pck_3fA9x2Lm`) are the key's prefix; the app shows the prefix so you can tell keys apart.
 - **It can expire.** You choose a lifetime from 1 to 3650 days, or no expiry.
 - **It can be revoked at any time.** A revoked key stops working on the next request. Revoking keeps the key in the list (and in the audit trail) with the status `revoked`.
@@ -153,6 +153,6 @@ Each key is limited to 600 requests per 60 seconds by default (your server's ope
 
 <CardGrid>
 <Card title="Authentication" href="/docs/api/authentication/">Session tokens and API keys side by side.</Card>
-<Card title="MCP server" href="/docs/mcp/server/">Give an AI assistant a narrow key to work with mlflow.</Card>
+<Card title="MCP server" href="/docs/mcp/server/">Give an AI assistant a narrow key to work with mymlflow.</Card>
 <Card title="Roles and permissions" href="/docs/concepts/roles-and-permissions/">What your roles allow, and therefore what your keys allow.</Card>
 </CardGrid>

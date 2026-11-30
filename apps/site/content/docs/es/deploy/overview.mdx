@@ -1,20 +1,20 @@
 ---
 sourceHash: "ff144e11f517"
 title: "Elige dónde desplegar"
-description: "Ejecuta un modelo en mlflow, en tu propia nube con un kit de despliegue, o descárgalo como archivo."
+description: "Ejecuta un modelo en mymlflow, en tu propia nube con un kit de despliegue, o descárgalo como archivo."
 status: complete
 updated: "2026-11-22"
 lessons:
   - "mlops/deployment"
 ---
 
-Un modelo entrenado solo es útil cuando algo puede llamarlo. mlflow te ofrece tres formas de poner un modelo a trabajar. Puedes ejecutarlo en mlflow, ejecutarlo en tu propia nube o clúster con un kit de despliegue, o descargarlo como archivo y usarlo en tu propio código. Las tres parten del mismo punto: un candidato de modelo que terminó de entrenarse.
+Un modelo entrenado solo es útil cuando algo puede llamarlo. mymlflow te ofrece tres formas de poner un modelo a trabajar. Puedes ejecutarlo en mymlflow, ejecutarlo en tu propia nube o clúster con un kit de despliegue, o descargarlo como archivo y usarlo en tu propio código. Las tres parten del mismo punto: un candidato de modelo que terminó de entrenarse.
 
 ## Tres formas de poner un modelo en producción
 
-**Desplegar en mlflow.** mlflow sirve el modelo por ti. Obtienes un endpoint de predicción, historial de versiones con reversión, un panel de pruebas, predicciones por lotes y monitorización, sin instalar nada. Es la ruta más rápida y la que eligen la mayoría de los equipos al empezar. Consulta [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/).
+**Desplegar en mymlflow.** mymlflow sirve el modelo por ti. Obtienes un endpoint de predicción, historial de versiones con reversión, un panel de pruebas, predicciones por lotes y monitorización, sin instalar nada. Es la ruta más rápida y la que eligen la mayoría de los equipos al empezar. Consulta [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/).
 
-**Desplegar en cualquier lugar con un kit de despliegue.** mlflow genera un archivo zip para la plataforma que elijas. Contiene un pequeño servicio de predicción, una definición de contenedor y los archivos que necesita esa plataforma. Tú construyes la imagen y la ejecutas en tu propia cuenta, así que el modelo y sus datos de entrada nunca pasan por mlflow. Elige esta opción cuando los datos deban quedarse dentro de tu red o cuando ya operes contenedores.
+**Desplegar en cualquier lugar con un kit de despliegue.** mymlflow genera un archivo zip para la plataforma que elijas. Contiene un pequeño servicio de predicción, una definición de contenedor y los archivos que necesita esa plataforma. Tú construyes la imagen y la ejecutas en tu propia cuenta, así que el modelo y sus datos de entrada nunca pasan por mymlflow. Elige esta opción cuando los datos deban quedarse dentro de tu red o cuando ya operes contenedores.
 
 **Descargar el modelo.** Obtienes el modelo ajustado como archivo (joblib, pickle u ONNX) o como paquete con un script, requisitos fijados y un README. Elige esta opción cuando el modelo se ejecute dentro de otra aplicación, un notebook o un trabajo por lotes que tú controlas. Consulta [Descargar el modelo](/docs/deploy/download-model/).
 
@@ -30,8 +30,8 @@ Si una ejecución tiene varios candidatos, usa el menú **Modelo** en la parte s
 | Pestaña | Qué hace |
 |---|---|
 | **Descargar** | Descarga el modelo como joblib, pickle, ONNX o paquete completo (zip). |
-| **Desplegar en cualquier lugar** | Despliega en mlflow, o descarga un kit de despliegue para Docker, AWS, Azure, Google Cloud o Kubernetes. |
-| **Monitorearlo** | Registra un modelo que ejecutas en otro lugar para que mlflow muestre sus predicciones y su deriva. |
+| **Desplegar en cualquier lugar** | Despliega en mymlflow, o descarga un kit de despliegue para Docker, AWS, Azure, Google Cloud o Kubernetes. |
+| **Monitorearlo** | Registra un modelo que ejecutas en otro lugar para que mymlflow muestre sus predicciones y su deriva. |
 
 <Screenshot src="/docs/img/deploy-overview-panel.png" alt="El panel Desplegar y exportar con la pestaña Desplegar en cualquier lugar abierta" />
 
@@ -41,13 +41,13 @@ Solo puede exportarse o desplegarse un candidato que se entrenó correctamente y
 
 ## Comparación
 
-| | Desplegar en mlflow | Kit de despliegue | Descargar |
+| | Desplegar en mymlflow | Kit de despliegue | Descargar |
 |---|---|---|---|
-| Quién ejecuta el modelo | mlflow | Tú | Tú |
+| Quién ejecuta el modelo | mymlflow | Tú | Tú |
 | Qué haces | Elegir un nombre y un modo de acceso | Construir y ejecutar una imagen de contenedor | Cargar el archivo en tu código |
-| Las predicciones pasan por mlflow | Sí | No | No |
+| Las predicciones pasan por mymlflow | Sí | No | No |
 | Versiones, reversión y panel de pruebas | Sí | Los gestionas tú | Los gestionas tú |
-| Monitorización en mlflow | Automática | Registrar el despliegue y enviar predicciones | No incluida |
+| Monitorización en mymlflow | Automática | Registrar el despliegue y enviar predicciones | No incluida |
 | Autenticación en el endpoint | Clave de API, sesión del espacio de trabajo o público, a tu elección | Ninguna integrada: pon una pasarela delante | No aplica |
 | Mejor para | Poner un modelo en línea rápidamente | Datos que deben quedarse en tu nube | Incrustar un modelo en una aplicación |
 
@@ -74,15 +74,15 @@ El servicio de un kit no comprueba quién hace la llamada y no usa TLS. Nunca lo
 
 ## Monitorear modelos desplegados en otro lugar
 
-Un modelo que ejecutas en tu propia nube puede seguir informando a mlflow. Abre la pestaña **Monitorearlo**, elige un **Nombre** y una **Plataforma**, y selecciona **Registrar despliegue**. mlflow muestra una **Clave de ingesta**, una **URL de monitoreo**, **Variables de entorno** listas para usar y un **Fragmento de Python**. La clave se muestra una sola vez, así que cópiala antes de salir del panel.
+Un modelo que ejecutas en tu propia nube puede seguir informando a mymlflow. Abre la pestaña **Monitorearlo**, elige un **Nombre** y una **Plataforma**, y selecciona **Registrar despliegue**. mymlflow muestra una **Clave de ingesta**, una **URL de monitoreo**, **Variables de entorno** listas para usar y un **Fragmento de Python**. La clave se muestra una sola vez, así que cópiala antes de salir del panel.
 
-Cuando el servicio de tu kit tiene configuradas la URL de monitoreo y la clave, envía cada predicción a mlflow en segundo plano. Si mlflow no es accesible, las predicciones siguen funcionando y los registros se descartan. Después, el volumen de predicciones del modelo y su deriva aparecen en mlflow junto a tus otros despliegues. Para el procedimiento completo, lee [Monitorear modelos desplegados en otro lugar](/docs/monitoring/external-models/).
+Cuando el servicio de tu kit tiene configuradas la URL de monitoreo y la clave, envía cada predicción a mymlflow en segundo plano. Si mymlflow no es accesible, las predicciones siguen funcionando y los registros se descartan. Después, el volumen de predicciones del modelo y su deriva aparecen en mymlflow junto a tus otros despliegues. Para el procedimiento completo, lee [Monitorear modelos desplegados en otro lugar](/docs/monitoring/external-models/).
 
 ## Siguientes pasos
 
 <CardGrid>
 <Card title="Desplegar con Docker" href="/docs/deploy/docker/">Construye el kit en una imagen y ejecútala en cualquier lugar.</Card>
 <Card title="Descargar el modelo" href="/docs/deploy/download-model/">Usa el modelo como archivo en tu propio código.</Card>
-<Card title="Desplegar y probar un modelo" href="/docs/guides/deployments/deploy-and-test/">Sirve el modelo desde el propio mlflow.</Card>
-<Card title="Monitorear modelos desplegados en otro lugar" href="/docs/monitoring/external-models/">Envía predicciones desde tu plataforma a mlflow.</Card>
+<Card title="Desplegar y probar un modelo" href="/docs/guides/deployments/deploy-and-test/">Sirve el modelo desde el propio mymlflow.</Card>
+<Card title="Monitorear modelos desplegados en otro lugar" href="/docs/monitoring/external-models/">Envía predicciones desde tu plataforma a mymlflow.</Card>
 </CardGrid>

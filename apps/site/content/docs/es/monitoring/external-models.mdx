@@ -1,20 +1,20 @@
 ---
 sourceHash: "0633ea8e08e6"
 title: "Monitorear modelos desplegados en otro lugar"
-description: "Envía predicciones y resultados reales de un modelo que ejecutas fuera de mlflow y monitoréalo aquí."
+description: "Envía predicciones y resultados reales de un modelo que ejecutas fuera de mymlflow y monitoréalo aquí."
 status: complete
 updated: "2026-11-22"
 lessons:
   - "mlops/monitoring"
 ---
 
-Puedes servir un modelo en tu propia plataforma, por ejemplo con un contenedor en un servicio en la nube o un clúster de Kubernetes (consulta [Desplegar en cualquier lugar](/docs/deploy/overview/)), y aun así vigilarlo en mlflow. Tu código de servicio envía cada predicción a mlflow. mlflow aplica entonces el mismo monitoreo que a sus propios endpoints: conteos, comprobaciones de deriva, alertas y notificaciones. Más adelante también puedes enviar los resultados reales (los valores reales) de las mismas predicciones.
+Puedes servir un modelo en tu propia plataforma, por ejemplo con un contenedor en un servicio en la nube o un clúster de Kubernetes (consulta [Desplegar en cualquier lugar](/docs/deploy/overview/)), y aun así vigilarlo en mymlflow. Tu código de servicio envía cada predicción a mymlflow. mymlflow aplica entonces el mismo monitoreo que a sus propios endpoints: conteos, comprobaciones de deriva, alertas y notificaciones. Más adelante también puedes enviar los resultados reales (los valores reales) de las mismas predicciones.
 
-mlflow solo recibe registros. No llama a tu modelo y no puede reentrenar ni promover un modelo que se ejecuta en otro lugar.
+mymlflow solo recibe registros. No llama a tu modelo y no puede reentrenar ni promover un modelo que se ejecuta en otro lugar.
 
 ## Registrar un despliegue externo
 
-Registras un despliegue externo para un candidato de modelo, para que mlflow sepa con qué datos de entrenamiento comparar.
+Registras un despliegue externo para un candidato de modelo, para que mymlflow sepa con qué datos de entrenamiento comparar.
 
 <Steps>
 
@@ -44,7 +44,7 @@ Los despliegues registrados aparecen en **Despliegues registrados para este mode
 
 La clave de ingesta es independiente de tus claves de API personales. Empieza con `pcm_`, funciona solo para un despliegue externo y solo puede enviar predicciones y resultados reales. Si se filtra, lo peor que puede pasar es que alguien añada registros falsos a ese despliegue, así que guárdala en el almacén de secretos de tu entorno de servicio.
 
-- La clave se muestra una sola vez. mlflow solo guarda una huella digital de ella.
+- La clave se muestra una sola vez. mymlflow solo guarda una huella digital de ella.
 - Selecciona **Rotar clave** para obtener una nueva. La clave anterior deja de funcionar de inmediato, así que actualiza tu entorno de servicio enseguida.
 - Eliminar el despliegue (**Eliminar despliegue**) borra el registro y todos los registros enviados para él, y la clave deja de funcionar.
 
@@ -129,7 +129,7 @@ Un registro tiene estos campos:
 | `prediction` | Sí | Lo que predijo tu modelo. |
 | `probabilities` | No | Un objeto o una lista con las probabilidades de cada clase. |
 | `actual` | No | El resultado real, si ya lo conoces. |
-| `request_id` | No | Tu propio ID, de 1 a 64 caracteres. mlflow crea uno si lo omites. Úsalo para adjuntar los resultados reales más adelante. |
+| `request_id` | No | Tu propio ID, de 1 a 64 caracteres. mymlflow crea uno si lo omites. Úsalo para adjuntar los resultados reales más adelante. |
 | `timestamp` | No | Una hora ISO 8601. Por defecto, la hora actual. No puede estar a más de 5 minutos en el futuro ni tener más de 30 días. |
 
 Reglas y límites:
@@ -151,10 +151,10 @@ El despliegue registrado se comporta como cualquier otro en las pantallas de mon
 - Selecciona **Alertas de deriva** para definir umbrales, ejecutar **Comprobar ahora** y ver las alertas. Estas funcionan exactamente como se describe en [Deriva y alertas](/docs/monitoring/drift-and-alerts/).
 - **Detalles de conexión** muestra de nuevo la **URL de monitoreo**, las variables de entorno y el fragmento de Python (la clave en sí nunca se vuelve a mostrar).
 
-Los registros cuentan como predicciones, así que **Predicciones** sube con cada registro aceptado. La latencia no está disponible, porque mlflow no ve cuánto tardó tu modelo. Las comprobaciones de deriva comparan tus registros recientes con los primeros recibidos, o con los datos de entrenamiento mientras haya muy pocos.
+Los registros cuentan como predicciones, así que **Predicciones** sube con cada registro aceptado. La latencia no está disponible, porque mymlflow no ve cuánto tardó tu modelo. Las comprobaciones de deriva comparan tus registros recientes con los primeros recibidos, o con los datos de entrenamiento mientras haya muy pocos.
 
 <Note title="Los resultados reales se guardan, no se puntúan">
-mlflow guarda los resultados reales que envías junto a cada predicción. Por ahora, la deriva y las alertas usan las características; mlflow no calcula la precisión a partir de los resultados reales por ti.
+mymlflow guarda los resultados reales que envías junto a cada predicción. Por ahora, la deriva y las alertas usan las características; mymlflow no calcula la precisión a partir de los resultados reales por ti.
 </Note>
 
 ## Siguientes pasos

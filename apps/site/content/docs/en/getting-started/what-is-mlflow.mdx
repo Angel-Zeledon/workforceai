@@ -1,6 +1,6 @@
 ---
-title: "What is mlflow"
-description: "What mlflow does, who it is for, and how its pieces fit together."
+title: "What is mymlflow"
+description: "What mymlflow does, who it is for, and how its pieces fit together."
 status: complete
 updated: "2026-11-22"
 lessons:
@@ -8,7 +8,7 @@ lessons:
   - "craft/ml-workflow"
 ---
 
-mlflow is a visual platform for building, deploying and monitoring machine learning models. You connect a dataset, decide how every column is prepared, choose the algorithms to train, compare the results, and publish the best model as an endpoint that other software can call. You can do all of it on screen, and everything you do on screen is also available through the REST API and the MCP server for AI assistants.
+mymlflow is a visual platform for building, deploying and monitoring machine learning models. You connect a dataset, decide how every column is prepared, choose the algorithms to train, compare the results, and publish the best model as an endpoint that other software can call. You can do all of it on screen, and everything you do on screen is also available through the REST API and the MCP server for AI assistants.
 
 It is made for people who want a model that works and a record of how it was made: analysts, data scientists, engineers who need predictions in an application, and teams that need to review and govern models. You do not need to write Python to use it, and the code export is optional.
 
@@ -17,7 +17,7 @@ It is made for people who want a model that works and a record of how it was mad
 Every project follows the same six steps. The project **Overview** tracks them for you, and each step has its own screen.
 
 <CardGrid>
-<Card title="1. Data" href="/docs/concepts/data/">Upload a file or connect a database. mlflow profiles the data and flags problems.</Card>
+<Card title="1. Data" href="/docs/concepts/data/">Upload a file or connect a database. mymlflow profiles the data and flags problems.</Card>
 <Card title="2. Pipeline" href="/docs/concepts/pipelines/">Choose preprocessing steps column by column, then the algorithms to train.</Card>
 <Card title="3. Train" href="/docs/concepts/runs-and-model-candidates/">Train several algorithms at once with cross-validation.</Card>
 <Card title="4. Compare" href="/docs/guides/runs/read-a-run/">Rank the results on a leaderboard and open the plots of any model.</Card>
@@ -29,7 +29,7 @@ The steps are not a one-way street. After monitoring shows that the data has cha
 
 ## What you can build
 
-mlflow supports five kinds of task. Each one has its own algorithms, metrics and plots:
+mymlflow supports five kinds of task. Each one has its own algorithms, metrics and plots:
 
 - **Classification**: predict a category, such as whether a customer will leave.
 - **Regression**: predict a number, such as the price of a house.
@@ -46,7 +46,7 @@ Pipelines are built from a set of building blocks:
 - **Versioned pipelines**: every change is kept as a version you can return to.
 - **Export**: take a model with you as a scikit-learn pipeline, a Python script, a Jupyter notebook or ONNX.
 
-## Ways to use mlflow
+## Ways to use mymlflow
 
 | You want to... | Use |
 |---|---|
@@ -55,21 +55,21 @@ Pipelines are built from a set of building blocks:
 | Script anything the app can do | The [REST API](/docs/api/overview/) with an [API key](/docs/api/api-keys/). |
 | Let an AI assistant read your projects and models | The [MCP server](/docs/mcp/server/). |
 
-There are three ways to use mlflow: the web app, the REST API and the MCP server. All three use the same account, the same workspaces and the same permissions. A key is limited to what its owner can do.
+There are three ways to use mymlflow: the web app, the REST API and the MCP server. All three use the same account, the same workspaces and the same permissions. A key is limited to what its owner can do.
 
 ## Where it runs
 
-mlflow is private by design. Data, models and predictions stay on the server where mlflow runs; there is no shared pool where your data is mixed with anyone else's.
+mymlflow is private by design. Data, models and predictions stay on the server where mymlflow runs; there is no shared pool where your data is mixed with anyone else's.
 
 - **The hosted app** at [app.mymlflow.com](https://app.mymlflow.com) is the quickest way to start.
 - **Your own server.** You can run the whole platform on a server you control with Docker Compose, or on Kubernetes. See [Install with Docker Compose](/docs/self-hosting/install/). Your data then stays on your servers and in your storage.
 
-A model you deploy can run on mlflow itself, in your own cloud, or on any machine as a file. See [Deploy anywhere](/docs/deploy/overview/).
+A model you deploy can run on mymlflow itself, in your own cloud, or on any machine as a file. See [Deploy anywhere](/docs/deploy/overview/).
 
-## What mlflow is not
+## What mymlflow is not
 
-- **Not a data warehouse.** mlflow reads your data from files and databases and keeps versions of the datasets you add. It does not replace the place where your company stores its data.
-- **Not a promise of accuracy.** mlflow makes it easy to train and compare models, and shows you honest cross-validation scores. Whether a model is good enough depends on your data and your problem. The [Learn](https://learning.mymlflow.com) site explains how to judge that.
+- **Not a data warehouse.** mymlflow reads your data from files and databases and keeps versions of the datasets you add. It does not replace the place where your company stores its data.
+- **Not a promise of accuracy.** mymlflow makes it easy to train and compare models, and shows you honest cross-validation scores. Whether a model is good enough depends on your data and your problem. The [Learn](https://learning.mymlflow.com) site explains how to judge that.
 - **Not a replacement for judgment.** The platform removes repetitive work, but choosing the target, checking for leakage and deciding whether a prediction is fair to use remain your decisions.
 - **Not a place for code you write freely.** Pipelines are assembled from the steps and algorithms in the catalog. For free-form work, use [Notebooks and analyses](/docs/guides/notebooks-and-analyses/).
 

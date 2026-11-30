@@ -80,7 +80,7 @@ The leaky procedure uses <M tex="\theta = g(D_{\text{train}} \cup D_{\text{test}
 
 With cross-validation the rule applies to every fold: for each round, <M tex="g" /> sees only the <M tex="k-1" /> training folds of that round, never the validation fold.
 
-To detect suspicious features, mlflow measures how strongly each feature is associated with the target on a scale from 0 to 1 (a normalized mutual-information style measure for categories and binned numbers). A feature that scores close to 1 against the target almost determines it. That is rare in honest data.
+To detect suspicious features, mymlflow measures how strongly each feature is associated with the target on a scale from 0 to 1 (a normalized mutual-information style measure for categories and binned numbers). A feature that scores close to 1 against the target almost determines it. That is rare in honest data.
 
 ## Worked example
 
@@ -93,7 +93,7 @@ Two small computations, both done with NumPy.
 
 **Target leakage.** A telecom dataset has 5,000 customers and a target `churned`. A column `retention_offer_accepted` is filled in only after the customer called to cancel. Its association with the target scores 0.97. A column `monthly_charges` scores 0.12. A model trained with both reaches near-perfect validation scores, but at prediction time (before the customer cancels) `retention_offer_accepted` is always empty. (The numbers in this paragraph are illustrative.) The fix is not a better model: drop the column.
 
-## How mlflow does it
+## How mymlflow does it
 
 - **Leakage signal.** The data profile checks each feature against the target. A feature whose association is **0.80 or higher** is reported as possible leakage, with the column, the strength and the measure. The warning is advisory: you decide whether the column is known at prediction time. No claim is made for datasets under 20 rows, and a large dataset is scored on a stratified sample of up to 50,000 rows; the card says when only a subset was scored. Free-text and high-cardinality categorical columns are skipped.
 - **Where to see it.** Open **Data**, open a dataset with **Explore**, and read the **Quality** tab: the **Target leakage** card lists the strongest associations, and **Quality score** counts leakage as one of its components.

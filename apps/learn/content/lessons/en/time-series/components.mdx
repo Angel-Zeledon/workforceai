@@ -101,7 +101,7 @@ On an ACF or PACF plot, bars outside the shaded confidence band are unlikely to 
 
 The positive autocorrelation at lag 1 comes from the upward trend: neighbours are on the same side of the mean. This is also why a trending series shows a slowly fading ACF, a point the next lesson uses.
 
-## How mlflow does it
+## How mymlflow does it
 
 - **Where to look.** For a run that forecasts a time series, the run page has a **Forecast** tab with the views **Forecast**, **Decomposition**, **Residuals** and **ACF / PACF**. The model candidate page also lists **Decomposition**, **Autocorrelation** and **Partial autocorrelation** under the **Curves** group of its **Plots** tab.
 - **How the decomposition is made.** The plot uses classical decomposition and is additive by default. The seasonal period comes from the frequency of the dates (for example 12 for monthly data) when it is not given.

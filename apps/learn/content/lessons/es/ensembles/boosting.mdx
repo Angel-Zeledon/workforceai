@@ -105,7 +105,7 @@ Después de una ronda, la única fila difícil lleva la mitad del peso total. El
 
 El error cuadrático es 16 + 4 + 36 = 56 en la etapa 0, luego 4 + 1 + 9 = 14, luego 1 + 0.25 + 2.25 = 3.5. Cada etapa multiplica el error por <M tex="(1-\nu)^2 = 0.25" />. Una <M tex="\nu" /> más pequeña lo reduciría más lentamente: ese es el aprendizaje lento y cuidadoso que protege contra el sobreajuste.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - En un candidato de modelo, **Mejorar** y luego **Ensamblar** con **Boosting** envuelve ese modelo como estimador base e inicia un modelo nuevo en la misma ejecución. Puedes fijar la cantidad de estimadores base; **Iniciar boosting** lo ejecuta.
 - El catálogo también incluye algoritmos de boosting como modelos propios: AdaBoost (`ada`), y gradient boosting para clasificación (`gbc`) y regresión (`gbr`). Sus ajustes clave aparecen en el panel de hiperparámetros: la cantidad de estimadores, la tasa de aprendizaje y la profundidad de los árboles. El texto de ayuda de AdaBoost señala un equilibrio entre la tasa de aprendizaje y la cantidad de estimadores.

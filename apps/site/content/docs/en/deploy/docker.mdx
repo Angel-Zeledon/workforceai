@@ -134,9 +134,9 @@ Errors are short and never include internal details. The detailed reason is writ
 curl http://localhost:8080/health
 ```
 
-### Optional: report predictions to mlflow
+### Optional: report predictions to mymlflow
 
-The service can send each prediction to mlflow so you can watch volume and drift for a model that runs outside mlflow. It is off unless you set both of these variables, and it never slows down or fails a prediction.
+The service can send each prediction to mymlflow so you can watch volume and drift for a model that runs outside mymlflow. It is off unless you set both of these variables, and it never slows down or fails a prediction.
 
 ```bash title="monitor.env"
 PYCARET_MONITOR_URL=<MONITOR_URL>

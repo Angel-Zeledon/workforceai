@@ -8,7 +8,7 @@ lessons:
   - "data/exploratory-data-analysis"
 ---
 
-En lugar de subir archivos, puedes conectar mlflow a una base de datos y usar una tabla o una consulta como fuente de datos. Los datos se quedan en tu base de datos. mlflow los lee para perfilarlos y para tomar una instantánea cuando entrenas.
+En lugar de subir archivos, puedes conectar mymlflow a una base de datos y usar una tabla o una consulta como fuente de datos. Los datos se quedan en tu base de datos. mymlflow los lee para perfilarlos y para tomar una instantánea cuando entrenas.
 
 Dos cosas hacen esto posible:
 
@@ -71,7 +71,7 @@ Si eliminas una conexión, las fuentes de datos que la usan siguen en la lista, 
 Los secretos son credenciales que usan las conexiones y otras funciones: contraseñas de bases de datos, claves de API, claves de cuentas de servicio. Viven en la misma sección **Conexiones y secretos** de la configuración del espacio de trabajo, en **Secretos**.
 
 - Selecciona **Nuevo secreto**. Escribe un **Nombre**, elige el **Tipo** (**Genérico opaco**, **Contraseña de base de datos**, **Clave de API**, **PAT de Git** o **Clave secreta de S3**) e introduce el **Valor**.
-- mlflow guarda el valor cifrado. Después de guardarlo, el valor nunca se vuelve a mostrar; la lista solo muestra los últimos cuatro caracteres.
+- mymlflow guarda el valor cifrado. Después de guardarlo, el valor nunca se vuelve a mostrar; la lista solo muestra los últimos cuatro caracteres.
 - Un secreto solo se puede usar dentro de su propio espacio de trabajo. Solo un administrador del espacio de trabajo o la persona que creó el secreto puede asociarlo a una conexión.
 - En el formulario de una conexión, **Usar un secreto guardado** te permite elegir un secreto existente en lugar de escribir una contraseña.
 
@@ -87,13 +87,13 @@ Después de que una conexión pasa su prueba, úsala para crear una fuente de da
 
 ### Elige qué importar
 
-En el diálogo **Agregar datos**, debajo de la conexión, elige el modo de importación: **Tabla** o **Consulta SQL**. Con **Tabla**, mlflow lista las tablas de la base de datos (**Listando tablas…**) y eliges una en **Elige una tabla**. Si la lista está vacía, verás **No se encontraron tablas**.
+En el diálogo **Agregar datos**, debajo de la conexión, elige el modo de importación: **Tabla** o **Consulta SQL**. Con **Tabla**, mymlflow lista las tablas de la base de datos (**Listando tablas…**) y eliges una en **Elige una tabla**. Si la lista está vacía, verás **No se encontraron tablas**.
 
 También puedes seleccionar **Explorar tablas** en una conexión dentro de la configuración y luego **Registrar como DataSource**.
 
 ### O escribe una consulta
 
-Elige **Consulta SQL** y escribe una sola sentencia `SELECT`, por ejemplo `SELECT * FROM orders WHERE created_at > '2025-01-01'`. Usa una consulta para filtrar filas, unir tablas o elegir columnas antes de que los datos lleguen a mlflow.
+Elige **Consulta SQL** y escribe una sola sentencia `SELECT`, por ejemplo `SELECT * FROM orders WHERE created_at > '2025-01-01'`. Usa una consulta para filtrar filas, unir tablas o elegir columnas antes de que los datos lleguen a mymlflow.
 
 ### Vista previa
 
@@ -109,7 +109,7 @@ Para obtener datos más recientes después, abre **Versiones** en la fuente de d
 
 ## Límites
 
-- **Solo consultas de lectura.** Una consulta debe ser una sola sentencia `SELECT`. mlflow rechaza sentencias que cambian datos o la base de datos (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `CREATE`, `COPY` y similares), más de una sentencia, comentarios SQL y algunas otras construcciones. La consulta se ejecuta dentro de una transacción de solo lectura, con tiempo limitado, que siempre se revierte. Las consultas están limitadas a 20,000 caracteres.
+- **Solo consultas de lectura.** Una consulta debe ser una sola sentencia `SELECT`. mymlflow rechaza sentencias que cambian datos o la base de datos (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `CREATE`, `COPY` y similares), más de una sentencia, comentarios SQL y algunas otras construcciones. La consulta se ejecuta dentro de una transacción de solo lectura, con tiempo limitado, que siempre se revierte. Las consultas están limitadas a 20,000 caracteres.
 - **Límite de filas.** Una fuente de datos basada en consulta puede devolver hasta 1,000,000 de filas al tomar la instantánea, por defecto. Un resultado mayor falla con un mensaje que indica el límite. El operador de un servidor autoalojado puede cambiarlo.
 - **Límite de tiempo.** Una consulta se detiene a los 120 segundos, por defecto.
 - **Columnas de salida.** Da a cada columna de salida un nombre único. Por ejemplo, si unes dos tablas que tienen una columna `id`, renombra una con `AS`.
@@ -121,13 +121,13 @@ En SQL Server, Snowflake, BigQuery y Oracle, la base de datos no se puede forzar
 
 ## Acceso a la red
 
-mlflow se conecta a tu base de datos desde el servidor, no desde tu navegador. El servidor debe poder llegar al host y al puerto.
+mymlflow se conecta a tu base de datos desde el servidor, no desde tu navegador. El servidor debe poder llegar al host y al puerto.
 
 - Los **hosts públicos** están permitidos.
 - Las **direcciones privadas** (una base de datos en la misma máquina o en una red interna) están bloqueadas por defecto. En una instalación autoalojada, un administrador puede permitirlas. Consulta [Configuración](/docs/self-hosting/configuration/).
 - Las **direcciones de enlace local y de metadatos de la nube** siempre están bloqueadas.
 
-El nombre del host se comprueba cada vez que mlflow se conecta, para proteger tu red de que se llegue a ella a través de una fuente de datos.
+El nombre del host se comprueba cada vez que mymlflow se conecta, para proteger tu red de que se llegue a ella a través de una fuente de datos.
 
 ### Resultados de la prueba
 
@@ -136,8 +136,8 @@ Si una prueba falla, el mensaje señala la causa:
 | Mensaje | Qué revisar |
 |---|---|
 | Falló la autenticación | El nombre de usuario, y la contraseña o la clave |
-| No se pudo llegar al servidor de la base de datos | El host y el puerto, y que mlflow tenga permiso para conectarse a esa dirección |
-| Se agotó el tiempo de conexión | El host, el puerto y cualquier cortafuegos entre mlflow y la base de datos |
+| No se pudo llegar al servidor de la base de datos | El host y el puerto, y que mymlflow tenga permiso para conectarse a esa dirección |
+| Se agotó el tiempo de conexión | El host, el puerto y cualquier cortafuegos entre mymlflow y la base de datos |
 | No se encontró la base de datos | El nombre de la base de datos |
 | Inicio de sesión correcto, pero este usuario no puede usar la base de datos | Los permisos del usuario |
 

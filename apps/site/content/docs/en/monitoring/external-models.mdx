@@ -1,19 +1,19 @@
 ---
 title: "Monitor models deployed elsewhere"
-description: "Send predictions and actuals from a model you run outside mlflow and monitor it here."
+description: "Send predictions and actuals from a model you run outside mymlflow and monitor it here."
 status: complete
 updated: "2026-11-22"
 lessons:
   - "mlops/monitoring"
 ---
 
-You can serve a model on your own platform, for example with a container on a cloud service or a Kubernetes cluster (see [Deploy anywhere](/docs/deploy/overview/)), and still watch it in mlflow. Your serving code sends each prediction to mlflow. mlflow then applies the same monitoring as for its own endpoints: counts, drift checks, alerts and notifications. Later you can also send the real outcomes (the actuals) for the same predictions.
+You can serve a model on your own platform, for example with a container on a cloud service or a Kubernetes cluster (see [Deploy anywhere](/docs/deploy/overview/)), and still watch it in mymlflow. Your serving code sends each prediction to mymlflow. mymlflow then applies the same monitoring as for its own endpoints: counts, drift checks, alerts and notifications. Later you can also send the real outcomes (the actuals) for the same predictions.
 
-mlflow only receives records. It does not call your model and cannot retrain or promote a model that runs elsewhere.
+mymlflow only receives records. It does not call your model and cannot retrain or promote a model that runs elsewhere.
 
 ## Register an external deployment
 
-You register an external deployment for a model candidate, so that mlflow knows which training data to compare against.
+You register an external deployment for a model candidate, so that mymlflow knows which training data to compare against.
 
 <Steps>
 
@@ -43,7 +43,7 @@ Registered deployments are listed under **Registered deployments for this model*
 
 The ingestion key is separate from your personal API keys. It starts with `pcm_`, works for one external deployment only, and can only send predictions and actuals. If it leaks, the worst that can happen is that someone adds false records to that one deployment, so store it in your serving environment's secret store.
 
-- The key is shown once. mlflow stores only a fingerprint of it.
+- The key is shown once. mymlflow stores only a fingerprint of it.
 - Select **Rotate key** to get a new one. The old key stops working immediately, so update your serving environment right away.
 - Deleting the deployment (**Delete deployment**) removes the registration and every record sent for it, and the key stops working.
 
@@ -128,7 +128,7 @@ A record has these fields:
 | `prediction` | Yes | What your model predicted. |
 | `probabilities` | No | An object or list with the class probabilities. |
 | `actual` | No | The real outcome, if you already know it. |
-| `request_id` | No | Your own ID, 1 to 64 characters. mlflow creates one if you omit it. Use it to attach actuals later. |
+| `request_id` | No | Your own ID, 1 to 64 characters. mymlflow creates one if you omit it. Use it to attach actuals later. |
 | `timestamp` | No | An ISO 8601 time. Defaults to now. It cannot be more than 5 minutes in the future or older than 30 days. |
 
 Rules and limits:
@@ -150,10 +150,10 @@ The registered deployment behaves like any other in the monitoring screens, even
 - Select **Drift alerts** to set thresholds, run **Check now** and see the alerts. These work exactly as described in [Drift and alerts](/docs/monitoring/drift-and-alerts/).
 - **Connection details** shows the **Monitor URL**, the environment variables and the Python snippet again (the key itself is never shown again).
 
-Records count as predictions, so **Predictions** goes up with each accepted record. Latency is not available, because mlflow does not see how long your model took. Drift checks compare your recent records with the first ones received, or with the training data while there are too few.
+Records count as predictions, so **Predictions** goes up with each accepted record. Latency is not available, because mymlflow does not see how long your model took. Drift checks compare your recent records with the first ones received, or with the training data while there are too few.
 
 <Note title="Actuals are stored, not scored">
-mlflow keeps the actuals you send next to each prediction. At the moment drift and alerts use the features; mlflow does not compute accuracy from the actuals for you.
+mymlflow keeps the actuals you send next to each prediction. At the moment drift and alerts use the features; mymlflow does not compute accuracy from the actuals for you.
 </Note>
 
 ## Next steps

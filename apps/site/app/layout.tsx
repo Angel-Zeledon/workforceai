@@ -18,13 +18,13 @@ import { SITE_URL } from '@/lib/site-url';
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'Mlflow — Machine learning, built visually',
-    template: '%s · Mlflow',
+    default: 'Mymlflow — Machine learning, built visually',
+    template: '%s · Mymlflow',
   },
   description:
-    'mlflow is a self-hosted visual machine learning platform. Connect a dataset, decide how every column is transformed, train any algorithm you want, and compare, version and export the results. No code required. Platform license $20,000 USD; contact sales.',
+    'mymlflow is a self-hosted visual machine learning platform. Connect a dataset, decide how every column is transformed, train any algorithm you want, and compare, version and export the results. No code required. Platform license $20,000 USD; contact sales.',
   keywords: [
-    'mlflow',
+    'mymlflow',
     'machine learning',
     'automl',
     'data science',
@@ -34,8 +34,8 @@ export const metadata: Metadata = {
     'self-hosted',
     'mlops',
   ],
-  authors: [{ name: 'mlflow' }],
-  creator: 'mlflow',
+  authors: [{ name: 'mymlflow' }],
+  creator: 'mymlflow',
   openGraph: {
     // OG image comes from the file-based `app/opengraph-image.tsx`
     // convention; Next.js prerenders it to PNG at build time and
@@ -43,14 +43,14 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_US',
     url: SITE_URL,
-    siteName: 'Mlflow',
-    title: 'Mlflow — Machine learning, built visually',
+    siteName: 'Mymlflow',
+    title: 'Mymlflow — Machine learning, built visually',
     description:
       'Self-hosted visual machine learning platform. Platform license $20,000 USD; contact sales.',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Mlflow',
+    title: 'Mymlflow',
     description: 'Machine learning, built visually.',
   },
   icons: {

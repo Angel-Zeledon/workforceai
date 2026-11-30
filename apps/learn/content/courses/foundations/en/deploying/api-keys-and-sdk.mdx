@@ -17,7 +17,7 @@ In this step you will learn how code, not a person, calls your model: with an AP
 
 A person signs in with a session; a script, a CI job or a service uses an API key. A key acts as you, with your roles, and a scope can make it do less. The scope **predict (call deployed models)** can call endpoints and batch jobs and nothing else, which is the right choice for any service that only consumes a model. Keys start with `pck_`, are shown once when created (only a hash is stored), can expire and can be revoked at any time.
 
-mlflow offers three ways in: the web app (what you have used so far), the REST API and the MCP server, which lets an AI assistant such as Claude work with your workspace. The API and the MCP server both authenticate with an API key.
+mymlflow offers three ways in: the web app (what you have used so far), the REST API and the MCP server, which lets an AI assistant such as Claude work with your workspace. The API and the MCP server both authenticate with an API key.
 
 The card **Use this endpoint** on the **Overview** tab of a deployment shows the method, the URL, how to authenticate for the endpoint's access mode and snippets in curl, Python and JavaScript, built with your model's real feature columns.
 
@@ -35,7 +35,7 @@ Demo accounts cannot create API keys ("Demo accounts cannot create API keys. Cre
 4. In **Your keys**, check the **Prefix**, the status (**active**) and **Last used**. Select **Revoke** to disable a key you no longer need; this cannot be undone.
 5. Open your deployment, then **Overview**, then **Use this endpoint**. The card also offers **Create API key with predict scope**, which creates one and fills it into the snippets.
 6. Pick **curl**, **Python** or **JavaScript** and read the snippet. The key travels in the `X-API-Key` header and the body is `{"rows": [{...}]}`.
-7. To let an AI assistant use mlflow instead, give the MCP server a key (the **predict** scope is enough for scoring only) as described in the MCP server page of the documentation.
+7. To let an AI assistant use mymlflow instead, give the MCP server a key (the **predict** scope is enough for scoring only) as described in the MCP server page of the documentation.
 
 </Steps>
 

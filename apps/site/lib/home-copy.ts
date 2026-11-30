@@ -8,9 +8,9 @@ import { DEFAULT_LOCALE, type Locale } from './i18n';
 
 const en = {
   meta: {
-    title: 'Mlflow — Machine learning, built visually',
+    title: 'Mymlflow — Machine learning, built visually',
     description:
-      'mlflow is a self-hosted visual machine learning platform. Connect a dataset, decide how every column is transformed, train any algorithm you want, and compare, version and export the results. No code required. Platform license $20,000 USD; contact sales.',
+      'mymlflow is a self-hosted visual machine learning platform. Connect a dataset, decide how every column is transformed, train any algorithm you want, and compare, version and export the results. No code required. Platform license $20,000 USD; contact sales.',
     ogDescription:
       'Self-hosted visual machine learning platform. Platform license $20,000 USD; contact sales.',
   },
@@ -28,7 +28,7 @@ const en = {
     eyebrow: 'The product',
     title: 'Every choice is on screen.',
     body: 'Pick algorithms, then tune any hyperparameter by hand or let the defaults apply — per algorithm.',
-    alt: 'Preview of the Algorithms step in the mlflow app: a list of classification algorithms on the left with Random Forest, Gradient Boosting and Logistic Regression selected, and on the right one card per algorithm, where Random Forest is tuned manually with sliders and the others use automatic defaults.',
+    alt: 'Preview of the Algorithms step in the mymlflow app: a list of classification algorithms on the left with Random Forest, Gradient Boosting and Logistic Regression selected, and on the right one card per algorithm, where Random Forest is tuned manually with sliders and the others use automatic defaults.',
     pipeline: 'Pipeline A',
     subtitle: 'Sales 2026 · Classification · target',
     steps: ['Data', 'Transformations', 'Algorithms', 'Results'],
@@ -116,7 +116,7 @@ const en = {
     country: 'Country',
     optional: '(optional)',
     message: 'Message',
-    consent: 'I agree that mlflow may use these details to reply to my enquiry.',
+    consent: 'I agree that mymlflow may use these details to reply to my enquiry.',
     sending: 'Sending',
     send: 'Send message',
     errName: 'Enter your name.',
@@ -137,9 +137,9 @@ export type HomeCopy = typeof en;
 
 const es: HomeCopy = {
   meta: {
-    title: 'Mlflow — Machine learning, de forma visual',
+    title: 'Mymlflow — Machine learning, de forma visual',
     description:
-      'mlflow es una plataforma visual de machine learning que instalas en tus propios servidores. Conecta un dataset, decide cómo se transforma cada columna, entrena el algoritmo que quieras y compara, versiona y exporta los resultados. Sin escribir código. Licencia de la plataforma: $20,000 USD; contacta a ventas.',
+      'mymlflow es una plataforma visual de machine learning que instalas en tus propios servidores. Conecta un dataset, decide cómo se transforma cada columna, entrena el algoritmo que quieras y compara, versiona y exporta los resultados. Sin escribir código. Licencia de la plataforma: $20,000 USD; contacta a ventas.',
     ogDescription:
       'Plataforma visual de machine learning autoalojada. Licencia de la plataforma: $20,000 USD; contacta a ventas.',
   },
@@ -157,7 +157,7 @@ const es: HomeCopy = {
     eyebrow: 'El producto',
     title: 'Cada decisión está a la vista.',
     body: 'Elige los algoritmos y ajusta cualquier hiperparámetro a mano, o deja que se apliquen los valores predeterminados, algoritmo por algoritmo.',
-    alt: 'Vista previa del paso Algoritmos en la app de mlflow: a la izquierda, una lista de algoritmos de clasificación con Random Forest, Gradient Boosting y Logistic Regression seleccionados; a la derecha, una tarjeta por algoritmo, donde Random Forest se ajusta manualmente con controles deslizantes y los demás usan los valores predeterminados.',
+    alt: 'Vista previa del paso Algoritmos en la app de mymlflow: a la izquierda, una lista de algoritmos de clasificación con Random Forest, Gradient Boosting y Logistic Regression seleccionados; a la derecha, una tarjeta por algoritmo, donde Random Forest se ajusta manualmente con controles deslizantes y los demás usan los valores predeterminados.',
     pipeline: 'Pipeline A',
     subtitle: 'Ventas 2026 · Clasificación · objetivo',
     steps: ['Datos', 'Transformaciones', 'Algoritmos', 'Resultados'],
@@ -245,7 +245,7 @@ const es: HomeCopy = {
     country: 'País',
     optional: '(opcional)',
     message: 'Mensaje',
-    consent: 'Acepto que mlflow use estos datos para responder a mi consulta.',
+    consent: 'Acepto que mymlflow use estos datos para responder a mi consulta.',
     sending: 'Enviando',
     send: 'Enviar mensaje',
     errName: 'Escribe tu nombre.',

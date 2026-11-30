@@ -98,7 +98,7 @@ Lee la tabla en tres pasos.
 
 Una frase que puedes decirle a un responsable de negocio: "El modelo depende sobre todo de la edad y de la información de tamaño. Mezclar la edad cuesta 30 puntos de exactitud. Esto nos dice qué usa el modelo, no qué causa el resultado."
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - **Dónde.** Abre una ejecución, abre un modelo candidato y ve a la pestaña **Gráficos**. Para clasificación y regresión, el grupo **Explicabilidad** tiene **Importancia de variables** e **Importancia por permutación**.
 - **Importancia de variables** lee las importancias propias del modelo, o los coeficientes absolutos en modelos lineales. Si el modelo no tiene ninguna de las dos (por ejemplo, un modelo de vecinos más cercanos), el gráfico no se puede dibujar; usa la importancia por permutación. Si el preprocesamiento cambia el número de columnas, por ejemplo con one-hot encoding, las barras pueden llevar etiquetas de posición como feature_0 en lugar de nombres de columna.

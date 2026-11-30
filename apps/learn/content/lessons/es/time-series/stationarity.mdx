@@ -101,17 +101,17 @@ Para un crecimiento por un factor constante, la **diferencia logarítmica** es l
 
 **Leer una prueba.** Supón que una prueba ADF sobre la serie original da p = 0.62, y sobre su primera diferencia da p = 0.01. El primer resultado no da razón para rechazar una raíz unitaria; el segundo sí la rechaza. Juntos sugieren que basta una diferencia (d = 1).
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
-- **Transformaciones del objetivo.** En un pipeline de pronóstico puedes poner un paso sobre la serie objetivo. Ahí solo se permiten pasos que no dependen de otros valores y son invertibles: **Estandarizar**, **Escalar de 0 a 1**, **Escalar sin extremos**, **Escalar por el máximo**, **Dar forma de campana** y **Logaritmo**. Se eligen con **Elegir...** sobre la serie a pronosticar, y mlflow deshace los pasos sobre los pronósticos por ti. El paso logarítmico es log1p, así que necesita valores mayores que -1.
+- **Transformaciones del objetivo.** En un pipeline de pronóstico puedes poner un paso sobre la serie objetivo. Ahí solo se permiten pasos que no dependen de otros valores y son invertibles: **Estandarizar**, **Escalar de 0 a 1**, **Escalar sin extremos**, **Escalar por el máximo**, **Dar forma de campana** y **Logaritmo**. Se eligen con **Elegir...** sobre la serie a pronosticar, y mymlflow deshace los pasos sobre los pronósticos por ti. El paso logarítmico es log1p, así que necesita valores mayores que -1.
 - **Diferenciación.** No hay un paso de diferenciación. Los modelos de tipo ARIMA (**arima** y **auto_arima**) diferencian dentro del modelo, y auto_arima elige él mismo el número de diferencias, incluidas las estacionales.
-- **Pruebas de raíz unitaria.** mlflow no muestra en la app el resultado de ADF o KPSS. Para una revisión visual usa el gráfico ACF: en una serie con tendencia las barras decaen muy lentamente en lugar de caer rápido. Si quieres la prueba en sí, ejecútala sobre los datos en un notebook.
+- **Pruebas de raíz unitaria.** mymlflow no muestra en la app el resultado de ADF o KPSS. Para una revisión visual usa el gráfico ACF: en una serie con tendencia las barras decaen muy lentamente en lugar de caer rápido. Si quieres la prueba en sí, ejecútala sobre los datos en un notebook.
 - **Otras columnas.** Los pasos sobre columnas distintas del objetivo preparan las entradas exógenas y son independientes de la serie objetivo.
 
 ## Errores comunes
 
 - **Diferenciar una serie ya estacionaria.** Sobrediferenciar agrega ruido y crea una correlación negativa artificial. Diferencia solo cuando la serie o una prueba lo indiquen, y normalmente no más de una o dos veces.
 - **Tratar "no se rechaza" como "demostrado".** Un p-valor ADF grande no prueba una raíz unitaria, y uno pequeño no prueba una estabilidad perfecta. Combina la prueba con un gráfico.
-- **Olvidar deshacer la transformación.** Un pronóstico de diferencias o de logaritmos no es un pronóstico de los valores originales. Usa un pipeline que invierta la transformación, como hacen las transformaciones del objetivo en mlflow.
+- **Olvidar deshacer la transformación.** Un pronóstico de diferencias o de logaritmos no es un pronóstico de los valores originales. Usa un pipeline que invierta la transformación, como hacen las transformaciones del objetivo en mymlflow.
 - **Tomar el logaritmo de valores cero o negativos.** El logaritmo no está definido ahí. Desplaza la serie o usa una transformación de potencia que maneje valores negativos.
 - **Quitar la estacionalidad a mano y luego agregar un modelo estacional.** El modelo entonces busca un patrón que ya no existe. Haz una cosa u otra.

@@ -7,7 +7,7 @@ updated: "2026-11-22"
 lessons: []
 ---
 
-Cada solicitud a la API de mlflow debe indicar quién la hace. Hay dos formas de hacerlo. Las personas que inician sesión en la aplicación web usan un **token de sesión**. El código, los scripts y los servicios usan una **clave de API**. Ambas llevan al mismo registro de usuario, así que los roles y permisos funcionan igual para las dos.
+Cada solicitud a la API de mymlflow debe indicar quién la hace. Hay dos formas de hacerlo. Las personas que inician sesión en la aplicación web usan un **token de sesión**. El código, los scripts y los servicios usan una **clave de API**. Ambas llevan al mismo registro de usuario, así que los roles y permisos funcionan igual para las dos.
 
 ## Dos formas de autenticarse
 
@@ -55,7 +55,7 @@ La respuesta contiene tres valores que necesitas:
 
 Envía `{"refresh_token": "..."}`. Recibes un nuevo token de acceso **y un nuevo token de refresco**. El token de refresco anterior deja de funcionar de inmediato (rotación), así que guarda siempre el nuevo.
 
-Si se presenta otra vez un token de refresco antiguo después de haber sido intercambiado, mlflow lo trata como un posible robo: revoca todas las sesiones de ese usuario y todos los tokens de acceso ya emitidos. Dos pestañas del navegador que refrescan casi al mismo tiempo se toleran y solo reciben un `401` simple.
+Si se presenta otra vez un token de refresco antiguo después de haber sido intercambiado, mymlflow lo trata como un posible robo: revoca todas las sesiones de ese usuario y todos los tokens de acceso ya emitidos. Dos pestañas del navegador que refrescan casi al mismo tiempo se toleran y solo reciben un `401` simple.
 
 <Endpoint method="POST" path="/api/v1/auth/logout" />
 
@@ -79,7 +79,7 @@ Un nombre de encabezado anterior, `X-PyCaret-Key`, sigue aceptándose para los s
 
 ## Precedencia
 
-Si una solicitud incluye a la vez un token bearer y una clave de API, **se usa el token bearer y la clave se ignora**. Esto responde a una situación común: una persona desarrolladora tiene una clave en una variable de entorno y además ha iniciado sesión en la aplicación. Si el token bearer no es válido o caducó, la solicitud falla con `401`; mlflow no vuelve a la clave.
+Si una solicitud incluye a la vez un token bearer y una clave de API, **se usa el token bearer y la clave se ignora**. Esto responde a una situación común: una persona desarrolladora tiene una clave en una variable de entorno y además ha iniciado sesión en la aplicación. Si el token bearer no es válido o caducó, la solicitud falla con `401`; mymlflow no vuelve a la clave.
 
 ## Verificación de correo electrónico
 

@@ -17,7 +17,7 @@ Ambas están en el proyecto. En el **Resumen** del proyecto, abre el menú **Her
 
 ## Cuadernos
 
-Un cuaderno es un documento que mezcla código, resultados y notas. En mlflow, cada cuaderno se abre en su propia sesión de JupyterLab, que se ejecuta en un contenedor que te pertenece.
+Un cuaderno es un documento que mezcla código, resultados y notas. En mymlflow, cada cuaderno se abre en su propia sesión de JupyterLab, que se ejecuta en un contenedor que te pertenece.
 
 ### Crea un cuaderno
 
@@ -37,7 +37,7 @@ Escribe un nombre, por ejemplo `exploracion.ipynb`, y elige el **Kernel**. Selec
 
 Selecciona **Abrir** en un cuaderno. El botón muestra **Iniciando...** mientras arranca la sesión, y luego JupyterLab aparece integrado en la página. Un enlace encima te permite **abrir en una pestaña nueva**.
 
-Una sesión sigue activa mientras la usas. mlflow la mantiene viva con un latido, y se detiene sola tras un período sin actividad (30 minutos por defecto, definido por tu administrador). El archivo del cuaderno se guarda, así que puedes abrirlo otra vez más tarde y ejecutarlo de nuevo desde el principio.
+Una sesión sigue activa mientras la usas. mymlflow la mantiene viva con un latido, y se detiene sola tras un período sin actividad (30 minutos por defecto, definido por tu administrador). El archivo del cuaderno se guarda, así que puedes abrirlo otra vez más tarde y ejecutarlo de nuevo desde el principio.
 
 <Warning title="Backend de cuadernos no disponible">
 Si la página dice **Backend de cuadernos no disponible**, el servidor se ejecuta sin soporte de contenedores, así que no puede iniciar JupyterLab. Un administrador debe cambiar el backend de cuadernos a Docker y reiniciar el servidor. Consulta [Configuración](/docs/self-hosting/configuration/).
@@ -51,7 +51,7 @@ Usa un cuaderno para explorar y después pasa a un pipeline lo que funcione. Los
 
 ## Análisis
 
-Un **análisis** es un procedimiento estadístico aplicado a una fuente de datos. Responde preguntas como "¿los dos grupos tienen promedios distintos?" o "¿esta variable predice aquella?". mlflow calcula el estadístico de prueba, el valor p, un tamaño del efecto y un intervalo de confianza, dibuja un gráfico y escribe una interpretación breve.
+Un **análisis** es un procedimiento estadístico aplicado a una fuente de datos. Responde preguntas como "¿los dos grupos tienen promedios distintos?" o "¿esta variable predice aquella?". mymlflow calcula el estadístico de prueba, el valor p, un tamaño del efecto y un intervalo de confianza, dibuja un gráfico y escribe una interpretación breve.
 
 Los análisis son distintos del perfil de datos. El perfil describe los datos. Un análisis contrasta una hipótesis sobre ellos. Consulta [Explorar un conjunto de datos](/docs/guides/data/explore/) para el perfil.
 

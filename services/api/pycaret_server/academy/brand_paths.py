@@ -1,4 +1,4 @@
-"""Vector paths of the stacked mlflow tile (``mark`` variant, 512 x 512 viewBox).
+"""Vector paths of the stacked mymlflow tile (``mark`` variant, 512 x 512 viewBox).
 
 Copied from ``apps/learn/components/Wordmark.tsx`` (outlined Geist shapes) so
 the certificate PDF can draw the brand without fonts or images.

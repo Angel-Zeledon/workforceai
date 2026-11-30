@@ -7,7 +7,7 @@ lessons:
   - "craft/problem-framing"
 ---
 
-mlflow organises everything in two levels. A **workspace** is the home of a team: its members, its data, its registered models and its deployments. A **project** is one machine learning problem inside a workspace: the pipelines you build for it and the runs that train them. Knowing which level a thing lives at tells you who can see it and where to find it.
+mymlflow organises everything in two levels. A **workspace** is the home of a team: its members, its data, its registered models and its deployments. A **project** is one machine learning problem inside a workspace: the pipelines you build for it and the runs that train them. Knowing which level a thing lives at tells you who can see it and where to find it.
 
 ## Workspaces
 
@@ -56,7 +56,7 @@ You rarely need to start from an empty project. On the **Projects** page, **Star
 
 On the hosted service, each workspace is on a plan (Free, Pro or Team). A plan limits things such as the number of members, the number of datasets, the size of a dataset, storage, the number of trainings that can run at the same time, and GPU training. **Settings** > **Usage & plan** shows your current use against the limits.
 
-When a limit is reached, mlflow stops the action and shows a message such as "Limit reached" with the figure that applies. Through the API, the same case is an HTTP 402 error with the code `plan_limit`. On a server you run yourself there are no plan limits unless your administrator sets some.
+When a limit is reached, mymlflow stops the action and shows a message such as "Limit reached" with the figure that applies. Through the API, the same case is an HTTP 402 error with the code `plan_limit`. On a server you run yourself there are no plan limits unless your administrator sets some.
 
 ## Next steps
 

@@ -1,6 +1,6 @@
 ---
 title: "Deploy a model"
-description: "Put the best model behind a live endpoint on mlflow and read the deployment page."
+description: "Put the best model behind a live endpoint on mymlflow and read the deployment page."
 kind: app
 minutes: 6
 app:
@@ -11,7 +11,7 @@ docs: ["guides/deployments/deploy-and-test", "concepts/deployments-and-monitorin
 checkpoint: "You should see a deployment page with the status Active and the tabs Overview, Test, Monitor and Versions."
 ---
 
-In this step you will put your model behind a live endpoint on mlflow and read the deployment page. It matters because a model nobody can call helps nobody: an endpoint lets applications ask it questions, and lets you test, monitor and roll back from one place.
+In this step you will put your model behind a live endpoint on mymlflow and read the deployment page. It matters because a model nobody can call helps nobody: an endpoint lets applications ask it questions, and lets you test, monitor and roll back from one place.
 
 ## The idea
 
@@ -22,11 +22,11 @@ A deployment is a live prediction endpoint that serves one specific model versio
 <Steps>
 
 1. Open your finished run and select **Deploy best model** in the run header. A dialog opens with the tabs **Download**, **Deploy anywhere** and **Monitor it**.
-2. Open **Deploy anywhere** and select **Deploy on mlflow**. The other cards create kits for your own infrastructure.
-3. If a dialog titled **Promote and deploy** appears, the model is not yet a pipeline version. Select **Promote and continue**; mlflow creates the version for you.
+2. Open **Deploy anywhere** and select **Deploy on mymlflow**. The other cards create kits for your own infrastructure.
+3. If a dialog titled **Promote and deploy** appears, the model is not yet a pipeline version. Select **Promote and continue**; mymlflow creates the version for you.
 4. In the **Deploy** dialog, enter an **Endpoint slug**, for example `churn-demo`. It uses 3 to 64 lowercase letters, digits and dashes and must be unique on the whole server, so add a few digits if it is taken.
 5. Keep the default under **Access control**, workspace members. In the demo this is the only mode available. Select **Deploy**.
-6. mlflow opens the deployment page. Check the status **Active** and look at the four tabs: **Overview**, **Test**, **Monitor** and **Versions**.
+6. mymlflow opens the deployment page. Check the status **Active** and look at the four tabs: **Overview**, **Test**, **Monitor** and **Versions**.
 7. Select **Deployments** in the sidebar. Your endpoint is listed on the **Endpoints** tab with its **Status**, **Access** and prediction counters, still at zero.
 
 </Steps>

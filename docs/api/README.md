@@ -1,4 +1,4 @@
-# mlflow REST API
+# mymlflow REST API
 
 Everything the app does is available over HTTPS, so you can train and serve
 models from your own code, CI or another service without opening the app.

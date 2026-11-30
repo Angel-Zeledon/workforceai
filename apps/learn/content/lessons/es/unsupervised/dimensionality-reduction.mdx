@@ -100,7 +100,7 @@ Dos componentes conservan el 87.5%, así que un gráfico 2D es un resumen razona
 
 **Qué no leer en t-SNE.** Ejecuta t-SNE sobre los mismos datos con perplexity 5 y otra vez con 50. Normalmente verás distinta cantidad de islas, distancias diferentes entre ellas y, con otra semilla aleatoria, un diseño distinto. La información estable es «estas filas están cerca unas de otras». La inestable es «esta isla es grande» o «estas dos islas están cerca».
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - **PCA como paso del pipeline.** La sección **Entre varias columnas** de la parte Columnas tiene **Combinar columnas (PCA)**, un paso con un ajuste `n_components` (predeterminado 2). Se ajusta dentro del pipeline, solo con las filas de entrenamiento. Consulta la referencia de preprocesamiento.
 - **Gráfico de Proyección 2D.** Para un modelo de clustering, el gráfico **Proyección 2D** proyecta las filas a dos dimensiones y las colorea por clúster. Usa PCA por defecto, que es rápido y determinístico. El motor también puede calcular t-SNE, y UMAP cuando la biblioteca está instalada. Los conjuntos grandes se muestrean para la imagen.

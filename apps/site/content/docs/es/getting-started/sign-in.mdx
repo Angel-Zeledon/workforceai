@@ -7,7 +7,7 @@ updated: "2026-11-22"
 lessons: []
 ---
 
-Necesitas una cuenta para usar mlflow. Esta página cubre cómo iniciar sesión, restablecer una contraseña olvidada, confirmar tu dirección de correo y cómo se crean las cuentas.
+Necesitas una cuenta para usar mymlflow. Esta página cubre cómo iniciar sesión, restablecer una contraseña olvidada, confirmar tu dirección de correo y cómo se crean las cuentas.
 
 ## Inicia sesión
 
@@ -18,7 +18,7 @@ Abre [app.mymlflow.com](https://app.mymlflow.com), o la dirección de tu propio 
 
 Selecciona **Iniciar sesión**. Si el correo o la contraseña son incorrectos, el formulario muestra un error y no ocurre nada más.
 
-Si llegaste a la página de inicio de sesión desde un enlace dentro de la app, mlflow te devuelve a esa página después de iniciar sesión.
+Si llegaste a la página de inicio de sesión desde un enlace dentro de la app, mymlflow te devuelve a esa página después de iniciar sesión.
 
 Es posible que veas uno de estos dos mensajes encima del formulario:
 
@@ -31,13 +31,13 @@ Los intentos fallidos repetidos en poco tiempo se bloquean durante un rato. De f
 
 ## A dónde llegas después de iniciar sesión
 
-Si no hay una página a la que volver, mlflow abre el lugar donde trabajaste por última vez:
+Si no hay una página a la que volver, mymlflow abre el lugar donde trabajaste por última vez:
 
 1. El último **proyecto** que visitaste, si todavía puedes abrirlo.
 2. Si no, la página **Proyectos** del último espacio de trabajo que visitaste.
 3. Si no, la lista de espacios de trabajo. Si perteneces a un solo espacio de trabajo, vas directo a él.
 
-Esta memoria se guarda en tu navegador, por cuenta. En una ventana privada, o después de borrar los datos del sitio, mlflow simplemente empieza desde la lista de espacios de trabajo. Seleccionar el logotipo de mlflow o abrir un espacio de trabajo usa la misma memoria.
+Esta memoria se guarda en tu navegador, por cuenta. En una ventana privada, o después de borrar los datos del sitio, mymlflow simplemente empieza desde la lista de espacios de trabajo. Seleccionar el logotipo de mymlflow o abrir un espacio de trabajo usa la misma memoria.
 
 Una cuenta recién creada no tiene espacios de trabajo todavía. Selecciona **Crear tu primer espacio de trabajo**; consulta [Espacios de trabajo y proyectos](/docs/concepts/workspaces-and-projects/).
 
@@ -45,7 +45,7 @@ Una cuenta recién creada no tiene espacios de trabajo todavía. Selecciona **Cr
 
 En la página de inicio de sesión, selecciona **¿Olvidaste tu contraseña?**, escribe tu correo y selecciona **Enviar enlace**.
 
-mlflow siempre responde "Si existe una cuenta para ese correo, el enlace para restablecer la contraseña va en camino", para que nadie pueda usar el formulario para averiguar qué direcciones tienen cuenta. El enlace del correo:
+mymlflow siempre responde "Si existe una cuenta para ese correo, el enlace para restablecer la contraseña va en camino", para que nadie pueda usar el formulario para averiguar qué direcciones tienen cuenta. El enlace del correo:
 
 - funciona una sola vez;
 - caduca en 30 minutos de forma predeterminada;
@@ -53,9 +53,9 @@ mlflow siempre responde "Si existe una cuenta para ese correo, el enlace para re
 
 Una contraseña nueva necesita al menos 10 caracteres y como máximo 72 bytes. Las contraseñas largas y los caracteres fuera del alfabeto latino ocupan más de un byte cada uno, así que una frase de paso muy larga puede alcanzar el límite de bytes antes que el de caracteres.
 
-Cuando se guarda la contraseña, mlflow cierra todas tus otras sesiones. **Tus claves de API no se revocan.** Abre **Cuenta** > **Claves de API** y revísalas; consulta [Claves de API y alcances](/docs/api/api-keys/).
+Cuando se guarda la contraseña, mymlflow cierra todas tus otras sesiones. **Tus claves de API no se revocan.** Abre **Cuenta** > **Claves de API** y revísalas; consulta [Claves de API y alcances](/docs/api/api-keys/).
 
-Si la página de inicio de sesión muestra "¿Olvidaste tu contraseña? Pide a tu administrador del espacio de trabajo que la restablezca", el correo no está configurado en ese servidor. Pide a la persona que administra mlflow que restablezca tu contraseña.
+Si la página de inicio de sesión muestra "¿Olvidaste tu contraseña? Pide a tu administrador del espacio de trabajo que la restablezca", el correo no está configurado en ese servidor. Pide a la persona que administra mymlflow que restablezca tu contraseña.
 
 ## Verifica tu correo
 
@@ -63,9 +63,9 @@ Algunos servidores requieren que confirmes tu dirección de correo antes de usar
 
 Cuando se requiere verificación y tu dirección aún no está confirmada:
 
-1. Puedes iniciar sesión, pero mlflow muestra **Revisa tu bandeja de entrada** en lugar de la app.
+1. Puedes iniciar sesión, pero mymlflow muestra **Revisa tu bandeja de entrada** en lugar de la app.
 2. Abre el correo y selecciona el enlace. El enlace funciona una sola vez, y solo es válido el enlace más reciente que te enviaron.
-3. El enlace abre mlflow, confirma la dirección y te lleva a la app. Debes haber iniciado sesión con la misma cuenta al abrirlo.
+3. El enlace abre mymlflow, confirma la dirección y te lleva a la app. Debes haber iniciado sesión con la misma cuenta al abrirlo.
 
 Si el correo no llega, revisa la carpeta de spam y luego selecciona **Reenviar correo**. Hay una breve espera entre reenvíos, que aparece como "Reenviar en N s". Selecciona **Ya verifiqué mi correo** después de confirmar desde otro dispositivo.
 
@@ -87,7 +87,7 @@ En el servicio alojado, pide una cuenta al administrador de tu organización, a 
 
 ## Sesiones y cerrar sesión
 
-Cuando inicias sesión, mlflow entrega a tu navegador un token de acceso de corta duración (60 minutos de forma predeterminada) y un token de actualización de mayor duración (30 días de forma predeterminada). Tu navegador renueva el primero automáticamente, así que sigues con la sesión iniciada mientras uses mlflow.
+Cuando inicias sesión, mymlflow entrega a tu navegador un token de acceso de corta duración (60 minutos de forma predeterminada) y un token de actualización de mayor duración (30 días de forma predeterminada). Tu navegador renueva el primero automáticamente, así que sigues con la sesión iniciada mientras uses mymlflow.
 
 Para cerrar sesión, abre el menú de usuario y selecciona **Cerrar sesión**. Esto termina la sesión en ese navegador. Los otros navegadores donde tienes la sesión iniciada siguen así hasta que venza su token de actualización, restablezcas tu contraseña o cierres sesión también allí.
 

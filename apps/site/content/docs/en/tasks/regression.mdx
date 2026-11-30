@@ -37,7 +37,7 @@ As in classification, the engine holds out 30 percent of the rows by default and
 
 ## Metrics
 
-The leaderboard shows MAE, MSE, RMSE, R2, RMSLE and MAPE. R2 is higher-is-better; the other five are errors, where lower is better. mlflow knows the direction of each metric, so the **Best model** card and the default sort pick the right winner. See [Metrics reference](/docs/modeling/metrics/).
+The leaderboard shows MAE, MSE, RMSE, R2, RMSLE and MAPE. R2 is higher-is-better; the other five are errors, where lower is better. mymlflow knows the direction of each metric, so the **Best model** card and the default sort pick the right winner. See [Metrics reference](/docs/modeling/metrics/).
 
 ## Plots
 
@@ -57,7 +57,7 @@ The catalog includes plain and regularized linear models (Linear Regression, Las
 
 ## Skewed targets
 
-Prices, durations and counts are often skewed: many small values and a few very large ones. A few large values can dominate squared-error metrics such as RMSE. Options in mlflow:
+Prices, durations and counts are often skewed: many small values and a few very large ones. A few large values can dominate squared-error metrics such as RMSE. Options in mymlflow:
 
 - Compare MAE with RMSE. If RMSE is much larger than MAE, a few large errors drive the score.
 - Add a **Log Transform** or **Power Transformer** step on the feature columns that are skewed.

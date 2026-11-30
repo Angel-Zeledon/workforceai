@@ -66,7 +66,7 @@ El panel explica la causa con palabras sencillas:
 - **El modelo detrás de este despliegue ya no está disponible.**
 
 <Note title="Las comprobaciones de columnas pueden omitirse">
-Los nombres de columna se comparan con lo que el modelo registró durante el entrenamiento. Si el modelo no registra sus columnas de entrada, mlflow usa los datos de entrenamiento como respaldo; si tampoco están disponibles, omite la comprobación y añade una advertencia al trabajo. En ese caso, una columna incorrecta aparece como una predicción fallida.
+Los nombres de columna se comparan con lo que el modelo registró durante el entrenamiento. Si el modelo no registra sus columnas de entrada, mymlflow usa los datos de entrenamiento como respaldo; si tampoco están disponibles, omite la comprobación y añade una advertencia al trabajo. En ese caso, una columna incorrecta aparece como una predicción fallida.
 </Note>
 
 ## Límites
@@ -119,7 +119,7 @@ Errores al encolar un trabajo: `409` si el despliegue no está activo, `413` si 
 
 ### Reintentar de forma segura
 
-Envía un encabezado `Idempotency-Key` con un valor único, como un UUID. Si tu cliente agota el tiempo de espera y envía la misma solicitud otra vez con la misma clave, el despliegue, el nombre del archivo, el contenido del archivo y las opciones, mlflow devuelve el trabajo que ya encoló (con el encabezado `Idempotent-Replayed: true`) en lugar de puntuar el archivo dos veces. Una clave se recuerda durante 24 horas. Reutilizar una clave para otro archivo devuelve un `422`. Consulta [Paginación e idempotencia](/docs/api/pagination-and-idempotency/) para ver las reglas completas.
+Envía un encabezado `Idempotency-Key` con un valor único, como un UUID. Si tu cliente agota el tiempo de espera y envía la misma solicitud otra vez con la misma clave, el despliegue, el nombre del archivo, el contenido del archivo y las opciones, mymlflow devuelve el trabajo que ya encoló (con el encabezado `Idempotent-Replayed: true`) en lugar de puntuar el archivo dos veces. Una clave se recuerda durante 24 horas. Reutilizar una clave para otro archivo devuelve un `422`. Consulta [Paginación e idempotencia](/docs/api/pagination-and-idempotency/) para ver las reglas completas.
 
 ## Siguientes pasos
 

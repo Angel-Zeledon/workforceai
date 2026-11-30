@@ -38,7 +38,7 @@ Selecciona **Probar conexión**. La página informa "conectado" con el tiempo qu
 
 Para cambiar la clave, selecciona **Rotar clave**. Para quitar el proveedor, selecciona **Borrar**: se eliminan la clave y los ajustes del proveedor, y las funciones de IA dejan de funcionar hasta que guardes una clave nueva. Sin una clave guardada, la página muestra **No hay clave de API guardada**.
 
-La **URL base** opcional (en **URL base personalizada**) apunta mlflow a un endpoint compatible, por ejemplo un proxy. Cambiarla exige volver a introducir la clave. Solo se aceptan direcciones públicas `https`, salvo que el operador del servidor haya permitido direcciones privadas.
+La **URL base** opcional (en **URL base personalizada**) apunta mymlflow a un endpoint compatible, por ejemplo un proxy. Cambiarla exige volver a introducir la clave. Solo se aceptan direcciones públicas `https`, salvo que el operador del servidor haya permitido direcciones privadas.
 
 ## Webhooks
 
@@ -67,11 +67,11 @@ Eventos disponibles:
 | `retrain.decision` | Un reentrenamiento con guardas termina con una decisión. |
 | `schedule.failed` | Falla un trabajo programado. |
 
-El cuerpo es JSON con el nombre del evento, un ID de entrega, la hora y un objeto `data`. Si defines un secreto, cada solicitud lleva una firma HMAC-SHA256 del cuerpo, para que tu servicio compruebe que la llamada vino de mlflow. La lista marca el webhook como **firmado** y guarda el secreto cifrado. La entrega es de mejor esfuerzo: mlflow espera unos segundos a una respuesta y no reintenta, y un fallo nunca bloquea la acción que lo provocó. Revisa la columna **Disparado por última vez** para ver el último estado. Para los encabezados exactos y un ejemplo de verificación, consulta [Webhooks](/docs/api/webhooks/).
+El cuerpo es JSON con el nombre del evento, un ID de entrega, la hora y un objeto `data`. Si defines un secreto, cada solicitud lleva una firma HMAC-SHA256 del cuerpo, para que tu servicio compruebe que la llamada vino de mymlflow. La lista marca el webhook como **firmado** y guarda el secreto cifrado. La entrega es de mejor esfuerzo: mymlflow espera unos segundos a una respuesta y no reintenta, y un fallo nunca bloquea la acción que lo provocó. Revisa la columna **Disparado por última vez** para ver el último estado. Para los encabezados exactos y un ejemplo de verificación, consulta [Webhooks](/docs/api/webhooks/).
 
 ## Git
 
-Vincular un repositorio de Git permite que mlflow publique en él los registros de los experimentos, pruebas y ejecuciones de un proyecto, en archivos YAML. Solo se escriben las ubicaciones de los artefactos, nunca los archivos de los modelos.
+Vincular un repositorio de Git permite que mymlflow publique en él los registros de los experimentos, pruebas y ejecuciones de un proyecto, en archivos YAML. Solo se escriben las ubicaciones de los artefactos, nunca los archivos de los modelos.
 
 <Steps>
 

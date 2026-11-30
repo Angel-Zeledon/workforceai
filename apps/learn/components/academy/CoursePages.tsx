@@ -92,7 +92,7 @@ export function catalogMetadata(locale: Locale): Metadata {
     alternates: { canonical: catalogHref(locale), languages: languages(catalogHref) },
     openGraph: {
       url: `${LEARN_URL}${catalogHref(locale)}`,
-      title: `${a.coursesTitle} · Mlflow Learning`,
+      title: `${a.coursesTitle} · Mymlflow Learning`,
       description: a.coursesMetaDescription,
       locale: OG_LOCALE[locale],
     },
@@ -173,7 +173,7 @@ export function courseMetadata(locale: Locale, id: string): Metadata {
     title: c.title,
     description: c.summary,
     alternates: { canonical: courseHref(locale, id), languages: languages((l) => courseHref(l, id)) },
-    openGraph: { url: `${LEARN_URL}${courseHref(locale, id)}`, title: `${c.title} · Mlflow Learning`, description: c.summary, locale: OG_LOCALE[locale] },
+    openGraph: { url: `${LEARN_URL}${courseHref(locale, id)}`, title: `${c.title} · Mymlflow Learning`, description: c.summary, locale: OG_LOCALE[locale] },
   };
 }
 
@@ -284,9 +284,9 @@ export function stepMetadata(locale: Locale, course: string, key: string): Metad
     openGraph: {
       type: 'article',
       url: `${LEARN_URL}${stepHref(locale, course, key)}`,
-      title: `${s.frontmatter.title} · Mlflow Learning`,
+      title: `${s.frontmatter.title} · Mymlflow Learning`,
       description: s.frontmatter.description,
-      siteName: 'Mlflow Learning',
+      siteName: 'Mymlflow Learning',
       locale: OG_LOCALE[locale],
     },
     robots: s.fallback ? noindex : { index: true, follow: true },
@@ -484,7 +484,7 @@ export function certificationMetadata(locale: Locale): Metadata {
     alternates: { canonical: certificationHref(locale), languages: languages(certificationHref) },
     openGraph: {
       url: `${LEARN_URL}${certificationHref(locale)}`,
-      title: `${a.examTitle} · Mlflow Learning`,
+      title: `${a.examTitle} · Mymlflow Learning`,
       description: a.examMetaDescription,
       locale: OG_LOCALE[locale],
     },
@@ -530,7 +530,7 @@ export function verifyMetadata(locale: Locale): Metadata {
     description: a.verifyMetaDescription,
     robots: noindex,
     alternates: { canonical: href(locale), languages: languages(href) },
-    openGraph: { url: `${LEARN_URL}${href(locale)}`, title: `${a.verifyTitle} · Mlflow Learning`, description: a.verifyMetaDescription, locale: OG_LOCALE[locale] },
+    openGraph: { url: `${LEARN_URL}${href(locale)}`, title: `${a.verifyTitle} · Mymlflow Learning`, description: a.verifyMetaDescription, locale: OG_LOCALE[locale] },
   };
 }
 

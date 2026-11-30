@@ -1,4 +1,4 @@
-"""Public OpenAPI document and docs pages of the mlflow REST API.
+"""Public OpenAPI document and docs pages of the mymlflow REST API.
 
 The schema FastAPI generates from the routers is post-processed here, in one
 place, so routers stay untouched: product title + description, tag
@@ -30,7 +30,7 @@ OPENAPI_URL = "/api/v1/openapi.json"
 DOCS_URL = "/api/docs"
 REDOC_URL = "/api/redoc"
 
-API_TITLE = "mlflow API"
+API_TITLE = "mymlflow API"
 
 API_DESCRIPTION = f"""
 REST API of [mlflow](https://app.mymlflow.com): upload data, train and compare
@@ -129,7 +129,7 @@ TAGS: list[dict[str, str]] = [
         "description": "Deployed models an agent may call, with their columns.",
     },
     {"name": "batch-predictions", "description": "Score whole files against a deployment."},
-    {"name": "external-deployments", "description": "Monitor models served outside mlflow."},
+    {"name": "external-deployments", "description": "Monitor models served outside mymlflow."},
     {"name": "registry", "description": "Registered models and their versions."},
     {"name": "monitoring", "description": "Deployment metrics and alert rules."},
     {"name": "drift", "description": "Data-drift reports."},

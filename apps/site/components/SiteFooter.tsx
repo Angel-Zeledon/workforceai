@@ -42,7 +42,7 @@ export function SiteFooter() {
       </div>
       <div className="flex items-center justify-center gap-4 border-t border-ink-100 py-4 text-xs text-ink-500">
         <span>
-          &copy; {new Date().getFullYear()} mlflow. {d.rights}
+          &copy; {new Date().getFullYear()} mymlflow. {d.rights}
         </span>
         <LocaleSwitcher />
       </div>

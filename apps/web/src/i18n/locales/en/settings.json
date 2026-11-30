@@ -303,7 +303,7 @@
     "paymentPending": "Payment received. ONVO is still confirming it; your plan updates within a few minutes.",
     "onvo": {
       "title": "Pay by card",
-      "subtitle": "Card details go straight to ONVO Pay; mlflow never sees them.",
+      "subtitle": "Card details go straight to ONVO Pay; mymlflow never sees them.",
       "testMode": "Test mode: use ONVO's test cards. No real charge is made.",
       "loading": "Loading the secure payment form...",
       "loadFailed": "The payment form could not load. Nothing was charged.",

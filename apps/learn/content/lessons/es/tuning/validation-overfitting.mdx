@@ -91,14 +91,14 @@ En la vida real, las configuraciones no son todas iguales, así que parte de la 
 
 El costo de la validación cruzada anidada: con 5 pliegues externos y una búsqueda interna de 20 pruebas con 5 pliegues cada una, el ajuste hace 5 × 20 × 5 = **500** ajustes, más 5 ajustes para puntuar los modelos elegidos. Es cinco veces el costo de una sola búsqueda, por eso vale la pena sobre todo en conjuntos de datos pequeños, donde un holdout sería ruidoso.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
-mlflow primero reserva una parte de tus datos como conjunto de **holdout** (por defecto, el 70% de las filas se usa para entrenar y el 30% queda reservado; con una columna de grupo, la proporción cuenta grupos). Luego aplica validación cruzada a cada algoritmo sobre la parte de entrenamiento. Esto tiene dos consecuencias:
+mymlflow primero reserva una parte de tus datos como conjunto de **holdout** (por defecto, el 70% de las filas se usa para entrenar y el 30% queda reservado; con una columna de grupo, la proporción cuenta grupos). Luego aplica validación cruzada a cada algoritmo sobre la parte de entrenamiento. Esto tiene dos consecuencias:
 
 - Los **puntajes del ranking son promedios de validación cruzada**, así que están expuestos al efecto de selección descrito arriba, y más aún después de ajustar o de elegir al ganador entre muchos modelos.
 - Los **gráficos** de un candidato (matriz de confusión, curva ROC, residuos y otros) y la fila de muestra de la pestaña Predecir provienen de las filas de holdout, que ningún modelo entrenó. Así que el holdout es el lugar donde compruebas lo que promete el ranking. La pestaña **Validación** de la página del modelo también puede mostrar los puntajes pliegue por pliegue, para que veas la dispersión detrás de un promedio.
 
-El ajuste dentro de mlflow usa la misma parte de entrenamiento, así que el holdout queda intacto durante la búsqueda. Como regla, ajusta solo lo que sea útil, mira el holdout una vez que hayas elegido un candidato final, y no sigas ajustando después de mirarlo: eso convierte el holdout en un conjunto de validación más. Consulta [Validación cruzada y grupos de pliegues](https://mymlflow.com/es/docs/modeling/cross-validation/) para la configuración de las particiones.
+El ajuste dentro de mymlflow usa la misma parte de entrenamiento, así que el holdout queda intacto durante la búsqueda. Como regla, ajusta solo lo que sea útil, mira el holdout una vez que hayas elegido un candidato final, y no sigas ajustando después de mirarlo: eso convierte el holdout en un conjunto de validación más. Consulta [Validación cruzada y grupos de pliegues](https://mymlflow.com/es/docs/modeling/cross-validation/) para la configuración de las particiones.
 
 ## Errores comunes
 

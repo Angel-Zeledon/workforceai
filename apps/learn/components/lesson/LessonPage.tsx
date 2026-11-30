@@ -1,6 +1,6 @@
 /**
  * One lesson: objectives, MDX body (intuition, picture, math, example,
- * mistakes), "Try it in mlflow", links to the product docs, quiz, done
+ * mistakes), "Try it in mymlflow", links to the product docs, quiz, done
  * button and next lesson. Shared by `/` (en) and `/es` routes.
  */
 import type { Metadata } from 'next';
@@ -56,9 +56,9 @@ export function lessonMetadata(locale: Locale, slug: string): Metadata {
     openGraph: {
       type: 'article',
       url: `${LEARN_URL}${lessonHref(locale, slug)}`,
-      title: `${lesson.frontmatter.title} · Mlflow Learning`,
+      title: `${lesson.frontmatter.title} · Mymlflow Learning`,
       description: lesson.frontmatter.description,
-      siteName: 'Mlflow Learning',
+      siteName: 'Mymlflow Learning',
       locale: OG_LOCALE[locale],
     },
     robots: indexable ? { index: true, follow: true } : { index: false, follow: true },

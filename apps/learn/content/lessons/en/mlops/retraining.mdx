@@ -98,7 +98,7 @@ In the first row, 0.851 is higher, but 0.009 does not reach 0.01. In the second,
 
 After a promotion, keep an eye on the new version. If its live results disappoint, you roll back to the previous version, which is still stored unchanged.
 
-## How mlflow does it
+## How mymlflow does it
 
 - **What is retrained.** The deployed model's pipeline recipe, rerun on the latest version of its dataset.
 - **Settings.** On an endpoint's Monitor tab, Scheduled retraining has Retrain on a schedule, Frequency, Primary metric (Automatic by default), Margin type (Absolute in metric units, or Relative as a percentage of the current value), Required improvement and a timeout (Give up after, in hours).

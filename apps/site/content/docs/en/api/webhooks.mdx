@@ -6,7 +6,7 @@ updated: "2026-11-22"
 lessons: []
 ---
 
-A webhook tells your own system when something happens in mlflow. When an event occurs, for example a training run finishes or a deployment starts to drift, mlflow sends an HTTP `POST` request with a JSON body to an address you choose. You can use it to post a message in a chat tool, open a ticket, start a pipeline of your own or keep a log, without polling the API.
+A webhook tells your own system when something happens in mymlflow. When an event occurs, for example a training run finishes or a deployment starts to drift, mymlflow sends an HTTP `POST` request with a JSON body to an address you choose. You can use it to post a message in a chat tool, open a ticket, start a pipeline of your own or keep a log, without polling the API.
 
 Webhooks belong to a workspace. Everyone in the workspace can see them; only workspace administrators can create, change, test and delete them.
 
@@ -20,15 +20,15 @@ Open your workspace, select **Settings**, then **Integrations**. The **Webhooks*
 
 ### Fill in the form
 
-- **Target URL**: the address that should receive the events, for example `https://example.com/hook`. mlflow's server must be able to reach it.
-- **Shared secret (optional, ≥ 8 chars)**: a secret that mlflow uses to sign every delivery, so that you can check that a request really comes from mlflow. Use a long random value. Without a secret the webhook is marked **unsigned**.
+- **Target URL**: the address that should receive the events, for example `https://example.com/hook`. mymlflow's server must be able to reach it.
+- **Shared secret (optional, ≥ 8 chars)**: a secret that mymlflow uses to sign every delivery, so that you can check that a request really comes from mymlflow. Use a long random value. Without a secret the webhook is marked **unsigned**.
 - **Event types**: select the events to receive. By default `run.succeeded` and `drift.alert` are selected.
 
 Select **Create webhook**.
 
 ### Check it with a test
 
-In the **Subscriptions** table, select **Test** in the **Actions** column. mlflow sends a `test.ping` event to this webhook only. The **Last fired** column then shows the HTTP status your server answered, for example **HTTP 200**, and the time. A red status or an error means your server was unreachable or refused the request.
+In the **Subscriptions** table, select **Test** in the **Actions** column. mymlflow sends a `test.ping` event to this webhook only. The **Last fired** column then shows the HTTP status your server answered, for example **HTTP 200**, and the time. A red status or an error means your server was unreachable or refused the request.
 
 </Steps>
 
@@ -50,7 +50,7 @@ curl -s -X POST "$BASE/workspaces/$WS/webhooks" \
 
 The response (`201`) describes the webhook. It never contains the secret; `has_secret` says whether one is set. Other endpoints: `GET /workspaces/{workspace_id}/webhooks` (list), `GET /webhooks/{id}`, `PATCH /webhooks/{id}` (change `url`, `event_types`, `secret`, `filters`, `enabled`), `DELETE /webhooks/{id}` and `POST /webhooks/{id}/test`. A key needs the `write` scope for changes, and its owner must be a workspace administrator. Unknown event names are rejected with `400`.
 
-mlflow stores the secret encrypted. It is not possible to read it back; to change it, send a new `secret`.
+mymlflow stores the secret encrypted. It is not possible to read it back; to change it, send a new `secret`.
 
 ## Events
 
@@ -114,7 +114,7 @@ The header names keep their original `X-PyCaret-` prefix so that integrations th
 
 ## Verify the signature
 
-When a webhook has a secret, mlflow computes an HMAC with SHA-256 over the **raw request body**, using the secret as the key, and sends it as a lowercase hexadecimal string in `X-PyCaret-Signature`. Compute the same value on your side and compare the two with a constant-time comparison. Reject the request if they differ.
+When a webhook has a secret, mymlflow computes an HMAC with SHA-256 over the **raw request body**, using the secret as the key, and sends it as a lowercase hexadecimal string in `X-PyCaret-Signature`. Compute the same value on your side and compare the two with a constant-time comparison. Reject the request if they differ.
 
 Use the raw bytes exactly as received. If your framework parses the JSON first, the re-serialised text can differ and the check will fail.
 
@@ -153,7 +153,7 @@ Without a secret, anyone who knows your URL can send you fake events. Always set
 
 ## Retries and testing
 
-- **No automatic retries.** mlflow sends each event once and waits at most 5 seconds for an answer. Answer quickly with a `2xx` status and do the real work afterwards, for example in a queue.
+- **No automatic retries.** mymlflow sends each event once and waits at most 5 seconds for an answer. Answer quickly with a `2xx` status and do the real work afterwards, for example in a queue.
 - **Delivery never affects your work.** If your server is down, the run, the deployment or the alert is not affected. The failure is recorded in the **Last fired** column of the webhook (the status code or the error); look there first when events seem to be missing.
 - **Events are not stored.** An event that could not be delivered is not sent again later. If you must not miss one, also read the state from the API, for example `GET /projects/{project_id}/runs`.
 - **Order is not guaranteed.** Events are sent from background tasks.

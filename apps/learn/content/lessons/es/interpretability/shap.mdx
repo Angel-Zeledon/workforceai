@@ -98,9 +98,9 @@ Con <M tex="M = 2" /> hay dos órdenes, cada uno con peso 1/2.
 
 Aquí las contribuciones no dependían del orden. Cuando las variables interactúan, los dos órdenes dan ganancias distintas, y promediarlas es justamente lo que hace justo el reparto.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
-mlflow no dibuja gráficos SHAP en la app por ahora. El grupo **Explicabilidad** de la pestaña **Gráficos** tiene **Importancia de variables** e **Importancia por permutación**. Para obtener valores SHAP, descarga el modelo y calcúlalos tú.
+mymlflow no dibuja gráficos SHAP en la app por ahora. El grupo **Explicabilidad** de la pestaña **Gráficos** tiene **Importancia de variables** e **Importancia por permutación**. Para obtener valores SHAP, descarga el modelo y calcúlalos tú.
 
 1. En la página del modelo candidato, usa las opciones de descarga o exportación. El paquete contiene un archivo llamado pipeline.joblib, que es el pipeline ajustado con su preprocesamiento.
 2. En un notebook con el paquete shap instalado, cárgalo y explica una muestra de filas:

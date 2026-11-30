@@ -7,7 +7,7 @@ updated: "2026-11-22"
 lessons: []
 ---
 
-Todo lo que puedes hacer en la aplicación de mlflow también está disponible por HTTPS. Puedes subir datos, entrenar y comparar modelos, desplegarlos y pedir predicciones desde tu propio código, desde un job de CI o desde otro servicio, sin abrir la aplicación. Esta página te da las direcciones, las reglas que aplican a todos los endpoints y una primera solicitud que puedes ejecutar en un minuto.
+Todo lo que puedes hacer en la aplicación de mymlflow también está disponible por HTTPS. Puedes subir datos, entrenar y comparar modelos, desplegarlos y pedir predicciones desde tu propio código, desde un job de CI o desde otro servicio, sin abrir la aplicación. Esta página te da las direcciones, las reglas que aplican a todos los endpoints y una primera solicitud que puedes ejecutar en un minuto.
 
 ## URL base y versiones
 
@@ -121,9 +121,9 @@ Para archivos completos, `POST /deployments/{endpoint_slug}/batch` encola un tra
 - **Límites de tasa.** Las solicitudes hechas con una clave de API tienen límite por clave, y las respuestas incluyen encabezados que muestran tu cuota restante.
 - **Auditoría.** Cada solicitud que cambia datos (`POST`, `PATCH`, `PUT`, `DELETE`) se registra en el registro de auditoría con el usuario en cuyo nombre se hizo. Las lecturas no se registran.
 
-## Tres formas de usar mlflow
+## Tres formas de usar mymlflow
 
-mlflow está disponible de exactamente tres formas: la aplicación web, esta API REST y el servidor MCP. Comparten una misma cuenta, los mismos roles y las mismas claves de API.
+mymlflow está disponible de exactamente tres formas: la aplicación web, esta API REST y el servidor MCP. Comparten una misma cuenta, los mismos roles y las mismas claves de API.
 
 <CardGrid>
 <Card title="Servidor MCP" href="/docs/mcp/server/">Permite que un asistente de IA como Claude trabaje con tu espacio de trabajo mediante tu clave de API.</Card>

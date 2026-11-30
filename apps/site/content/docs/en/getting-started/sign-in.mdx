@@ -6,7 +6,7 @@ updated: "2026-11-22"
 lessons: []
 ---
 
-You need an account to use mlflow. This page covers signing in, resetting a password you forgot, confirming your email address, and how accounts are created in the first place.
+You need an account to use mymlflow. This page covers signing in, resetting a password you forgot, confirming your email address, and how accounts are created in the first place.
 
 ## Sign in
 
@@ -17,7 +17,7 @@ Open [app.mymlflow.com](https://app.mymlflow.com), or the address of your own se
 
 Select **Sign in**. If the email or the password is wrong, the form shows an error and nothing else happens.
 
-If you were sent to the sign-in page from a link inside the app, mlflow takes you back to that page after you sign in.
+If you were sent to the sign-in page from a link inside the app, mymlflow takes you back to that page after you sign in.
 
 You may also see one of two messages above the form:
 
@@ -30,13 +30,13 @@ Too many failed attempts in a short time are blocked for a while. By default, on
 
 ## Where you land after signing in
 
-If there is no page to return to, mlflow opens the place you worked in last:
+If there is no page to return to, mymlflow opens the place you worked in last:
 
 1. The last **project** you visited, if you can still open it.
 2. Otherwise the **Projects** page of the last workspace you visited.
 3. Otherwise the list of workspaces. If you belong to a single workspace, you go straight to it.
 
-This memory is stored in your browser, per account. In a private window, or after clearing site data, mlflow simply starts from the workspace list. Selecting the mlflow logo or opening a workspace uses the same memory.
+This memory is stored in your browser, per account. In a private window, or after clearing site data, mymlflow simply starts from the workspace list. Selecting the mymlflow logo or opening a workspace uses the same memory.
 
 A brand-new account has no workspaces yet. Select **Create your first workspace**; see [Workspaces and projects](/docs/concepts/workspaces-and-projects/).
 
@@ -44,7 +44,7 @@ A brand-new account has no workspaces yet. Select **Create your first workspace*
 
 On the sign-in page, select **Forgot password?**, enter your email and select **Send reset link**.
 
-mlflow always answers "If an account exists for that email, a reset link is on its way", so nobody can use the form to find out which addresses have accounts. The link in the email:
+mymlflow always answers "If an account exists for that email, a reset link is on its way", so nobody can use the form to find out which addresses have accounts. The link in the email:
 
 - works once;
 - expires in 30 minutes by default;
@@ -52,9 +52,9 @@ mlflow always answers "If an account exists for that email, a reset link is on i
 
 A new password needs at least 10 characters and at most 72 bytes. Long passwords and characters outside the Latin alphabet use more than one byte each, so a very long passphrase may hit the byte limit before the character limit.
 
-When the password is saved, mlflow signs out all your other sessions. **Your API keys are not revoked.** Open **Account** > **API keys** and review them; see [API keys and scopes](/docs/api/api-keys/).
+When the password is saved, mymlflow signs out all your other sessions. **Your API keys are not revoked.** Open **Account** > **API keys** and review them; see [API keys and scopes](/docs/api/api-keys/).
 
-If the sign-in page shows "Forgot your password? Ask your workspace administrator to reset it", email is not set up on that server. Ask the person who runs mlflow to reset your password.
+If the sign-in page shows "Forgot your password? Ask your workspace administrator to reset it", email is not set up on that server. Ask the person who runs mymlflow to reset your password.
 
 ## Verify your email
 
@@ -62,9 +62,9 @@ Some servers require you to confirm your email address before you use the app. T
 
 When verification is required and your address is not confirmed yet:
 
-1. You can sign in, but mlflow shows **Check your inbox** instead of the app.
+1. You can sign in, but mymlflow shows **Check your inbox** instead of the app.
 2. Open the email and select the link. The link works once, and only the newest link you were sent is valid.
-3. The link opens mlflow, confirms the address and takes you into the app. You must be signed in as the same account when you open it.
+3. The link opens mymlflow, confirms the address and takes you into the app. You must be signed in as the same account when you open it.
 
 If the email does not arrive, check your spam folder, then select **Resend email**. There is a short wait between resends, shown as "Resend in N s". Select **I've verified my email** after you confirm from another device.
 
@@ -86,7 +86,7 @@ On the hosted service, ask your organisation's administrator for an account unle
 
 ## Sessions and signing out
 
-When you sign in, mlflow gives your browser a short-lived access token (60 minutes by default) and a longer-lived refresh token (30 days by default). Your browser renews the first one automatically, so you stay signed in while you keep using mlflow.
+When you sign in, mymlflow gives your browser a short-lived access token (60 minutes by default) and a longer-lived refresh token (30 days by default). Your browser renews the first one automatically, so you stay signed in while you keep using mymlflow.
 
 To sign out, open the user menu and select **Sign out**. This ends the session on that browser. Other browsers where you are signed in stay signed in until their refresh token expires, you reset your password, or you sign out there too.
 

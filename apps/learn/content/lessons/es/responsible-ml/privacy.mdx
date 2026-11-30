@@ -108,7 +108,7 @@ Ahora <M tex="k = 3" />. Antes, con edades exactas y códigos postales completos
 
 Otro ahorro pequeño: la tabla de la clínica también tenía nombre, correo y teléfono. Ninguno ayuda a predecir el resultado, así que se quitan antes de que los datos lleguen al modelo. Eso es minimización de datos, y no costó nada en exactitud.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - **Roles.** Los roles del espacio de trabajo incluyen propietario, administrador, administrador de proyecto, ingeniero de ML, científico de datos, visor y cuenta de servicio. Las cuentas de visor y de servicio son de solo lectura en todas partes.
 - **Roles de proyecto.** Dentro de un proyecto, las personas son visor, editor o propietario. Tu rol efectivo en un proyecto depende de tu rol en el espacio de trabajo, de cualquier concesión explícita y del valor predeterminado de la instalación; los roles de espacio de trabajo de solo lectura quedan limitados a visor.
@@ -117,7 +117,7 @@ Otro ahorro pequeño: la tabla de la clínica también tenía nombre, correo y t
 - **Registro de auditoría.** Cada cambio hecho a través de la API (crear, actualizar, borrar) se registra con quién lo hizo y con una carga útil de la que se eliminan los campos que parecen secretos. Las lecturas no se registran. El registro de toda la instalación lo ven los superusuarios; los administradores del espacio de trabajo ven un registro limitado a su espacio.
 - **Despliegues.** Elige el modo de acceso más restringido: Miembros del espacio de trabajo o Clave de API, no Público, a menos que el modelo esté pensado para cualquiera.
 
-Recuerda que mlflow protege quién puede abrir los datos dentro de la plataforma. No decide si puedes usar los datos. Eso sigue siendo tu responsabilidad.
+Recuerda que mymlflow protege quién puede abrir los datos dentro de la plataforma. No decide si puedes usar los datos. Eso sigue siendo tu responsabilidad.
 
 ## Errores comunes
 

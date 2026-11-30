@@ -14,7 +14,7 @@ La validación cruzada da una puntuación más honesta que una única división.
 
 ## Reserva y folds
 
-mlflow usa dos tipos de evaluación en conjunto:
+mymlflow usa dos tipos de evaluación en conjunto:
 
 - **Validación cruzada** sobre las filas de entrenamiento. Produce las métricas del ranking.
 - **Un conjunto de reserva**: filas apartadas que nunca se usan para entrenar ni para puntuar los folds. De forma predeterminada, el motor reserva el 30 por ciento de las filas (el 70 por ciento se usa para entrenar). Las gráficas de evaluación, como la matriz de confusión o las gráficas de residuos, usan estas filas.

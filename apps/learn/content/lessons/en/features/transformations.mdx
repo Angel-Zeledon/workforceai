@@ -93,13 +93,13 @@ Target example. Suppose the price of a house in thousands is 100 and 1,000 for t
 
 **Binning.** Age 18 to 80 cut into "under 30", "30 to 50", "over 50". A linear model can now give each band its own level, so it can capture an effect that rises, then flattens. The costs: everyone in a band is treated as identical (a person of 29 and one of 18 get the same value), the cut points are arbitrary, and a person of 30 and a person of 29 are suddenly "different". Prefer a power transform or a flexible model first; bin when the relationship is truly step-like, or for communication.
 
-## How mlflow does it
+## How mymlflow does it
 
 - **Steps.** In Pipeline Studio, the **Change the shape of the values** group of the **Choose...** list has **Logarithm** (log1p, for values above -1; no settings) and **Make it bell-shaped** (power transform), with **method** set to **yeo-johnson** (the default) or **box-cox** (strictly positive values only). **Spread values evenly** maps values to a uniform or normal distribution.
 - **Learned on training rows.** The power transform's exponent is fitted on the training rows of each fold, like any other step.
 - **Recommendations.** The recommender looks at skew and outliers to suggest scalers; transforms are yours to add.
 - **Quick train wizard.** The **Transformation** toggle applies a Yeo-Johnson power transform to the numeric features.
-- **Time series targets.** In a forecasting pipeline, scalers, **Make it bell-shaped** and **Logarithm** can be applied to the target series itself, and mlflow undoes the transform on the forecasts.
+- **Time series targets.** In a forecasting pipeline, scalers, **Make it bell-shaped** and **Logarithm** can be applied to the target series itself, and mymlflow undoes the transform on the forecasts.
 - **Binning.** There is no binning step at the moment. Prepare bands in your data before upload, using fixed, documented cut points, not ones computed from the test rows.
 
 ## Common mistakes

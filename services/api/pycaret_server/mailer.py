@@ -168,7 +168,7 @@ _BLUE = "#2563eb"
 _FONT = "'Geist Variable', Geist, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
 
 
-_BRAND = "mlflow"
+_BRAND = "mymlflow"
 
 
 def render_html(
@@ -215,8 +215,8 @@ def render_html(
 
 def password_reset_message(link: str, ttl_minutes: int) -> tuple[str, str, str]:
     """Return ``(subject, text, html)`` for the reset email."""
-    subject = "Reset your mlflow password"
-    intro = "We received a request to reset the password for your mlflow account."
+    subject = "Reset your mymlflow password"
+    intro = "We received a request to reset the password for your mymlflow account."
     expiry = f"This link works once and expires in {ttl_minutes} minutes."
     ignore = "If you did not ask for this, you can ignore this email; your password stays the same."
     text = f"{intro}\n\nReset your password: {link}\n\n{expiry}\n{ignore}\n"
@@ -229,7 +229,7 @@ def password_reset_message(link: str, ttl_minutes: int) -> tuple[str, str, str]:
 
 
 def notification_message(
-    *, heading: str, lines: list[str], link: str | None, link_label: str = "Open in mlflow"
+    *, heading: str, lines: list[str], link: str | None, link_label: str = "Open in mymlflow"
 ) -> tuple[str, str]:
     """Return ``(text, html)`` for a notification email."""
     footer = "You can change these emails under Account settings > Notifications."
@@ -244,8 +244,8 @@ def notification_message(
 
 def verification_message(link: str, ttl_hours: int) -> tuple[str, str, str]:
     """Return ``(subject, text, html)`` for the verify-your-email message."""
-    subject = "Verify your email for mlflow"
-    intro = "Confirm that this is your email address to finish setting up your mlflow account. You may be asked to sign in first."
+    subject = "Verify your email for mymlflow"
+    intro = "Confirm that this is your email address to finish setting up your mymlflow account. You may be asked to sign in first."
     expiry = f"This link works once and expires in {ttl_hours} hours."
     ignore = "If you did not create an account, you can ignore this email."
     text = f"{intro}\n\nVerify your email: {link}\n\n{expiry}\n{ignore}\n"
@@ -264,9 +264,9 @@ def account_exists_message(base_url: str) -> tuple[str, str, str]:
     Sign-up answers the same for new and existing addresses, so this mail is
     how the owner of an existing account learns about the attempt.
     """
-    subject = "Sign-up attempt for your mlflow account"
+    subject = "Sign-up attempt for your mymlflow account"
     intro = (
-        "Someone tried to create an mlflow account with this email address, "
+        "Someone tried to create an mymlflow account with this email address, "
         "but an account already exists for it."
     )
     sign_in = f"{base_url}/login"
@@ -289,7 +289,7 @@ def password_changed_message(base_url: str, *, how: str, when: str) -> tuple[str
     ``how`` is ``"changed"`` (from Account settings) or ``"reset"`` (from a
     reset link); ``when`` is a human-readable UTC timestamp.
     """
-    subject = "Your mlflow password was changed"
+    subject = "Your mymlflow password was changed"
     if how == "reset":
         intro = f"The password for your mlflow account was reset with an email link on {when}."
     else:

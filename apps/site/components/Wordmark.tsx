@@ -36,7 +36,7 @@ const SHAPES = {
 export type WordmarkVariant = 'lockup' | 'tile' | 'mark';
 
 /**
- * mlflow brand mark as inline SVG.
+ * mymlflow brand mark as inline SVG.
  * - `lockup` (default): wide rounded rectangle with the one-line word; `size` is the HEIGHT in px.
  * - `tile`: square app icon, stacked "myml" / "flow"; `size` is width and height.
  * - `mark`: same stacked icon in a bolder weight, tuned for small sizes (collapsed sidebar, favicon).
@@ -54,7 +54,7 @@ export function Wordmark({
       width={(size * s.w) / s.h}
       height={size}
       role="img"
-      aria-label="mlflow"
+      aria-label="mymlflow"
       {...rest}
     >
       <rect width={s.w} height={s.h} rx={s.rx} fill="#0f1e45" />

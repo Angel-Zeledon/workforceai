@@ -8,7 +8,7 @@ lessons:
   - "responsible-ml/privacy"
 ---
 
-El acceso en mlflow tiene dos capas. Un **rol de espacio de trabajo** indica lo que puedes hacer en todo un espacio de trabajo. Un **rol de proyecto** indica lo que puedes hacer dentro de un proyecto. Tu rol efectivo en un proyecto se decide a partir de ambos, y siempre es el mismo en la aplicación web, la API REST y el servidor MCP.
+El acceso en mymlflow tiene dos capas. Un **rol de espacio de trabajo** indica lo que puedes hacer en todo un espacio de trabajo. Un **rol de proyecto** indica lo que puedes hacer dentro de un proyecto. Tu rol efectivo en un proyecto se decide a partir de ambos, y siempre es el mismo en la aplicación web, la API REST y el servidor MCP.
 
 ## Roles de espacio de trabajo
 
@@ -49,7 +49,7 @@ Un propietario del proyecto abre **Miembros y acceso** en el encabezado del proy
 
 ## Cómo se decide tu rol efectivo
 
-mlflow mira la primera regla que aplica:
+mymlflow mira la primera regla que aplica:
 
 1. Los **administradores** (Propietario, Administrador o Administrador de proyecto del espacio de trabajo, y administradores de la plataforma) son **Propietario** en cada proyecto.
 2. **No eres miembro del espacio de trabajo**: sin acceso. El proyecto ni siquiera aparece para ti.
@@ -58,7 +58,7 @@ mlflow mira la primera regla que aplica:
 
 Los miembros **Lector** y **Cuenta de servicio** del espacio de trabajo quedan limitados a **Lector** en cada proyecto, sea cual sea el rol que les dé un propietario del proyecto. Un administrador del espacio de trabajo hace que alguien sea de solo lectura; un propietario del proyecto no puede deshacerlo, y intentar otorgar más se rechaza.
 
-Leer requiere Lector, cambiar requiere Editor y gestionar roles requiere Propietario. Algunas cosas están en el nivel del espacio de trabajo y no en un proyecto, como los conjuntos de datos, los secretos, los despliegues y el registro. Para ellos, mlflow solo verifica tu rol en el espacio de trabajo: cualquiera que no sea de solo lectura puede crearlos.
+Leer requiere Lector, cambiar requiere Editor y gestionar roles requiere Propietario. Algunas cosas están en el nivel del espacio de trabajo y no en un proyecto, como los conjuntos de datos, los secretos, los despliegues y el registro. Para ellos, mymlflow solo verifica tu rol en el espacio de trabajo: cualquiera que no sea de solo lectura puede crearlos.
 
 ## Proyectos privados
 

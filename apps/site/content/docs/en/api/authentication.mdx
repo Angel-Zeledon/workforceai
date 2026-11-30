@@ -6,7 +6,7 @@ updated: "2026-11-22"
 lessons: []
 ---
 
-Every request to the mlflow API must say who is calling. There are two ways to do it. People who sign in to the web app use a **session token**. Code, scripts and services use an **API key**. Both lead to the same user record, so roles and permissions work the same way for both.
+Every request to the mymlflow API must say who is calling. There are two ways to do it. People who sign in to the web app use a **session token**. Code, scripts and services use an **API key**. Both lead to the same user record, so roles and permissions work the same way for both.
 
 ## Two ways to authenticate
 
@@ -54,7 +54,7 @@ The response contains three values you need:
 
 Send `{"refresh_token": "..."}`. You receive a new access token **and a new refresh token**. The old refresh token stops working at once (rotation), so always store the new one.
 
-If an old refresh token is presented again after it was exchanged, mlflow treats it as a possible theft: it revokes every session of that user and every access token already issued. Two browser tabs that refresh at almost the same moment are tolerated and only get a plain `401`.
+If an old refresh token is presented again after it was exchanged, mymlflow treats it as a possible theft: it revokes every session of that user and every access token already issued. Two browser tabs that refresh at almost the same moment are tolerated and only get a plain `401`.
 
 <Endpoint method="POST" path="/api/v1/auth/logout" />
 
@@ -78,7 +78,7 @@ An older header name, `X-PyCaret-Key`, is still accepted for existing scripts. U
 
 ## Precedence
 
-If one request carries both a bearer token and an API key, **the bearer token is used and the key is ignored**. This matches a common situation: a developer has a key in an environment variable and is also signed in to the app. If the bearer token is invalid or expired, the request fails with `401`; mlflow does not fall back to the key.
+If one request carries both a bearer token and an API key, **the bearer token is used and the key is ignored**. This matches a common situation: a developer has a key in an environment variable and is also signed in to the app. If the bearer token is invalid or expired, the request fails with `401`; mymlflow does not fall back to the key.
 
 ## Email verification
 

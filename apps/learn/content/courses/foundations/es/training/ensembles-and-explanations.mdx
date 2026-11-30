@@ -16,7 +16,7 @@ En este paso combinarás candidatos en un ensamble, lo compararás con su mejor 
 
 ## La idea
 
-Un ensamble combina varios modelos con la idea de que cometen errores distintos. mlflow ofrece **Combinar** (los modelos votan o promedian sus predicciones) y **Apilar** (un metamodelo se entrena con sus predicciones y aprende cuánto confiar en cada uno). Desde un solo candidato también puedes crear versiones con **Bagging** o **Boosting** de un mismo estimador. Cada resultado es una fila nueva en la misma ejecución.
+Un ensamble combina varios modelos con la idea de que cometen errores distintos. mymlflow ofrece **Combinar** (los modelos votan o promedian sus predicciones) y **Apilar** (un metamodelo se entrena con sus predicciones y aprende cuánto confiar en cada uno). Desde un solo candidato también puedes crear versiones con **Bagging** o **Boosting** de un mismo estimador. Cada resultado es una fila nueva en la misma ejecución.
 
 Una explicación responde a "¿qué columnas empujan la predicción?". En la pestaña **Gráficos** de un candidato, **Explicabilidad** contiene **Importancia de variables** (cuánto se apoya el modelo en cada columna) e **Importancia por permutación** (cuánto cae la puntuación al barajar una columna, más cercana a una prueba real).
 

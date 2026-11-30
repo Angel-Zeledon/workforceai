@@ -287,7 +287,7 @@
     "trustWarning": "Los archivos de modelo ejecutan código al cargarse: carga solo archivos de confianza."
   },
   "anywhere": {
-    "inHouseTitle": "Desplegar en mlflow",
+    "inHouseTitle": "Desplegar en mymlflow",
     "inHouseBody": "Sirve este modelo desde este servidor con un endpoint de predicción, versiones y monitoreo.",
     "inHousePromoteNote": "Sirve este modelo desde este servidor con un endpoint de predicción, versiones y monitoreo. Al desplegarlo, primero se promueve el modelo a un pipeline.",
     "promoting": "Promoviendo...",

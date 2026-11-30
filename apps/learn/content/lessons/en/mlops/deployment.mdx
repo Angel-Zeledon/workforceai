@@ -31,7 +31,7 @@ quiz:
       - "No serving: copy the model by hand into a spreadsheet"
     answer: 2
     explain: "Nobody waits for the answer, and all rows are known in advance. Scoring the whole file in one job is simpler and cheaper than running an always-on endpoint."
-  - q: "Why does an mlflow deployment point at one specific model version instead of at 'the latest model'?"
+  - q: "Why does an mymlflow deployment point at one specific model version instead of at 'the latest model'?"
     options:
       - "To make predictions slower and safer"
       - "Because new versions cannot be created"
@@ -97,7 +97,7 @@ Now change the case: the same company wants to show a retention offer to a custo
 
 Finally, plan the way back. The team deploys version 3 on a Tuesday. By Wednesday the error rate has risen from near 0% to 4%. Because version 2 is still stored unchanged, the rollback is one action: point the endpoint back at version 2. No retraining, no waiting. The team then investigates version 3 calmly.
 
-## How mlflow does it
+## How mymlflow does it
 
 - **Endpoints and slugs.** A deployment has an endpoint slug: 3 to 64 characters, lowercase letters, digits and dashes. Slugs must be unique on the installation.
 - **Access modes.** Choose who may call it: Workspace members, API key, or Public (any signed-in user). Only a workspace admin can choose Public.

@@ -107,7 +107,7 @@ The forecast for every future step is 24, while the naive forecast is 26. The sm
 
 **AR(1).** With <M tex="c = 2" />, <M tex="\varphi = 0.8" /> and last value 20, the forecast one step ahead is 2 + 0.8 x 20 = 18. Two steps ahead it is 2 + 0.8 x 18 = 16.4, and so on. The values fall toward 2 / (1 - 0.8) = 10. For short horizons the model uses the recent value; for long ones it falls back to the mean.
 
-## How mlflow does it
+## How mymlflow does it
 
 - **Setup.** Choose the task **Time series forecasting** in Pipeline Studio and fill the **Forecast settings** card: **Date column**, **Forecast horizon**, **CV folds** and **Fold strategy**. The last horizon of periods is held out to score the models.
 - **Statistical models.** The model list includes **naive**, **grand_means**, **snaive**, **polytrend**, **arima**, **auto_arima**, **exp_smooth**, **ets**, **theta**, **stlf**, **croston**, **bats**, **tbats** and **prophet**. Some of them need optional libraries and are only offered when those are installed.

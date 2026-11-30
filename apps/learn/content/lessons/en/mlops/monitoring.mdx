@@ -95,13 +95,13 @@ The typical request is fast, but 1 in 20 is more than seven times slower. A rule
 
 Now the data layer. Suppose the model was trained on customers whose average age was 41 and today's requests average 29. Nothing failed, latency is flat, yet the inputs have moved. Only a data check shows it. That is the job of the next lesson.
 
-## How mlflow does it
+## How mymlflow does it
 
 - **Live metrics.** Each endpoint's Overview tab shows Predictions, Errors, p50 latency and p95 latency. Latency is measured over the last 100 predictions.
 - **Deployments list.** The columns Endpoint, Access, Predictions, Errors, p50, p95 and Last prediction give a fleet view.
 - **Monitor tab.** Holds drift thresholds, drift alerts, drift reports and scheduled retraining for the endpoint.
 - **Alert rules.** The Health tab of the Deployments page lets you create rules on p95 latency, p50 latency, requests per minute, error rate or drift score, over a window, and notify by Slack, email or webhook.
-- **Models served elsewhere.** A model you run outside mlflow can send its predictions and true outcomes to mlflow over HTTP with an ingestion key and be monitored in the same way.
+- **Models served elsewhere.** A model you run outside mymlflow can send its predictions and true outcomes to mymlflow over HTTP with an ingestion key and be monitored in the same way.
 
 ## Common mistakes
 

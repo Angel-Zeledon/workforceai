@@ -102,7 +102,7 @@ The model is <M tex="\hat{y} = 0.05 + 1.99\,x" />. For x = 6 it predicts 11.99. 
 
 Now add a ridge penalty with alpha = 10. For a single centred input the weight becomes the numerator divided by (denominator + alpha): 19.9 / (10 + 10) = 0.995. The weight is cut in half and the prediction at x = 6 falls to 9.005. Lasso with alpha = 1 gives 1.49 on the same data, and with alpha = 4 or more it gives exactly 0, which means "ignore this input". Both shrinkages are on purpose: with noisy data and many inputs, a smaller weight is often closer to the truth on new rows.
 
-## How mlflow does it
+## How mymlflow does it
 
 Regression pipelines offer **Linear Regression** (`lr`), **Ridge Regression** (`ridge`), **Lasso Regression** (`lasso`) and **Elastic Net** (`en`). Plain linear regression has no tunable parameters. Ridge, lasso and elastic net expose `alpha` and `fit_intercept` (and `l1_ratio` for elastic net); each parameter has a tooltip that explains what raising or lowering it does. For classification the matching linear models are Logistic Regression and Ridge Classifier. Add a scaler step before any of them. The docs pages linked below list every algorithm and parameter.
 

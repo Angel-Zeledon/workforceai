@@ -1,7 +1,7 @@
 ---
 sourceHash: "56f387748ca3"
 title: "Separar y validar"
-description: "Por qué reservas datos, cómo la validación cruzada da una puntuación más estable y dónde configurarla en mlflow."
+description: "Por qué reservas datos, cómo la validación cruzada da una puntuación más estable y dónde configurarla en mymlflow."
 kind: concept
 minutes: 8
 app:
@@ -40,7 +40,7 @@ Los pasos de preprocesamiento de la parte **Columnas** se ajustan solo con filas
 
 ## Errores comunes
 
-- Preparar todo el conjunto de datos (escalar, imputar, codificar) antes de dividirlo. En mlflow deja que lo hagan los pasos de **Columnas**, que se ajustan solo con filas de entrenamiento.
+- Preparar todo el conjunto de datos (escalar, imputar, codificar) antes de dividirlo. En mymlflow deja que lo hagan los pasos de **Columnas**, que se ajustan solo con filas de entrenamiento.
 - Informar la puntuación de entrenamiento como si fuera el rendimiento con datos nuevos.
 - Dividir filas relacionadas, como las visitas de un mismo paciente, entre entrenamiento y prueba. Usa una **Columna de grupo**.
 - Usar folds aleatorios en una serie temporal.
@@ -49,4 +49,4 @@ Los pasos de preprocesamiento de la parte **Columnas** se ajustan solo con filas
 
 ## Como científico de datos
 
-Decide el esquema de validación antes de mirar resultados y ajústalo al uso real del modelo: los clientes nuevos piden folds por grupos, los pronósticos de mañana piden orden temporal. Cita la puntuación de validación cruzada, no una partición afortunada. En mlflow cada ejecución conserva su configuración de validación cruzada, así que siempre puedes explicar cómo se obtuvo una puntuación. Para profundizar, lee [Separación de entrenamiento y prueba](/data/train-test-split/), [Validación cruzada](/evaluation/cross-validation/) y [Fuga de datos](/data/data-leakage/).
+Decide el esquema de validación antes de mirar resultados y ajústalo al uso real del modelo: los clientes nuevos piden folds por grupos, los pronósticos de mañana piden orden temporal. Cita la puntuación de validación cruzada, no una partición afortunada. En mymlflow cada ejecución conserva su configuración de validación cruzada, así que siempre puedes explicar cómo se obtuvo una puntuación. Para profundizar, lee [Separación de entrenamiento y prueba](/data/train-test-split/), [Validación cruzada](/evaluation/cross-validation/) y [Fuga de datos](/data/data-leakage/).

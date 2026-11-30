@@ -102,7 +102,7 @@ A voting example makes the same point. Five independent classifiers, each right 
 
 An accuracy of 83.7% from five 70% models. Real classifiers are never fully independent, so the real gain is smaller, but the direction holds. If the five models are correlated, the number falls toward 70%.
 
-## How mlflow does it
+## How mymlflow does it
 
 - On a finished run, you can select two to ten succeeded models on the leaderboard and combine them as a **Blend** or a **Stack**. The ensemble trains as a new model in the same run, so it appears next to its members and you can compare scores directly.
 - On a single model's page, **Improve** then **Ensemble** wraps that one model in **Bagging** or **Boosting**. The hint on the screen says it briefly: bagging reduces variance, boosting reduces bias.

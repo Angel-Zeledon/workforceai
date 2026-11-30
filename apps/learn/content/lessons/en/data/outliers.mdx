@@ -104,7 +104,7 @@ So the mean moved by almost 3 minutes because of one row; the median did not mov
 
 Now the decision. If 40 was typed in the wrong unit (say 4.0 hours), fix it. If it is a real long commute and you expect more of them, keep it, and prefer a model or scaling method that tolerates it. If you only want the model not to be dominated by it, clip or winsorize.
 
-## How mlflow does it
+## How mymlflow does it
 
 - **Profile.** In the data profile, numeric columns show an **Outliers (IQR)** statistic, the count of values outside the 1.5 x IQR fences. When more than 5% of a column's rows are outliers, the profile raises an outlier warning and the **Quality** tab scores it under **Outliers**.
 - **Winsorization step.** In Pipeline Studio, the **Extreme values** group of the **Choose...** list on a number column has **Cap the extremes** (winsorization) and **Clip outliers**. Its **limits** parameter (default 0.05, from 0 to 0.5) is the share clipped at each end.

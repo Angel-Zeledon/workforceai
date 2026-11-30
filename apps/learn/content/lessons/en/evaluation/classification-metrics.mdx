@@ -93,7 +93,7 @@ Compare with a lazy filter that never flags anything: accuracy = 160 / 200 = 0.8
 
 Now score the "not spam" class the same way. Its precision is 155 / 165 = 0.939, recall 155 / 160 = 0.969 and F1 = 310 / 325 = 0.954. The **macro F1** is (0.80 + 0.954) / 2 = **0.877**. The **weighted F1** is (40 × 0.80 + 160 × 0.954) / 200 = **0.923**. The weighted value is higher because the easy majority class has four times the weight.
 
-## How mlflow does it
+## How mymlflow does it
 
 For classification runs, the leaderboard shows **Accuracy**, **AUC**, **Recall**, **Prec.**, **F1**, **Kappa** and **MCC**. With two classes, Recall, Prec. and F1 score the positive class (the second class in sorted order). With more than two classes they are **weighted** averages, and AUC is computed one class against the rest and weighted. In all of them, higher is better. Click a column header to rank by it. See the [metrics reference](https://mymlflow.com/docs/modeling/metrics/) for the definitions.
 

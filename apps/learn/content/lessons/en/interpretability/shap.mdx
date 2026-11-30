@@ -97,9 +97,9 @@ With <M tex="M = 2" /> there are two orderings, each with weight 1/2.
 
 Here the contributions did not depend on the order. When features interact, the two orderings give different gains, and averaging them is exactly what makes the split fair.
 
-## How mlflow does it
+## How mymlflow does it
 
-mlflow does not draw SHAP plots in the app today. The **Explainability** group of the **Plots** tab has **Feature importance** and **Permutation importance**. To get SHAP values, download the model and compute them yourself.
+mymlflow does not draw SHAP plots in the app today. The **Explainability** group of the **Plots** tab has **Feature importance** and **Permutation importance**. To get SHAP values, download the model and compute them yourself.
 
 1. On the model candidate page, use the download or export options. The bundle contains a file called pipeline.joblib, which is the fitted pipeline with its preprocessing.
 2. In a notebook with the shap package installed, load it and explain a sample of rows:

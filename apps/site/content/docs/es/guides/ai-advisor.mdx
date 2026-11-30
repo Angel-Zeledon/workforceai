@@ -10,7 +10,7 @@ lessons:
 
 El asesor de IA es un asistente opcional. Lee un resumen de tus datos o de tus resultados y da consejos en lenguaje simple: qué probar, qué vigilar y por qué. Está para ahorrarte tiempo, no para decidir por ti.
 
-El asesor está desactivado hasta que un administrador del espacio de trabajo conecta un proveedor de IA. Si no ves el asesor en tu espacio de trabajo, esa es la razón. Todo lo demás en mlflow funciona igual sin él.
+El asesor está desactivado hasta que un administrador del espacio de trabajo conecta un proveedor de IA. Si no ves el asesor en tu espacio de trabajo, esa es la razón. Todo lo demás en mymlflow funciona igual sin él.
 
 ## Lo que puede hacer el asesor
 
@@ -29,11 +29,11 @@ El consejo está escrito para una persona. Lee el razonamiento y las señales an
 
 ## Solo consultivo
 
-El asesor nunca cambia nada por sí mismo. Es una regla de diseño de mlflow, no un ajuste:
+El asesor nunca cambia nada por sí mismo. Es una regla de diseño de mymlflow, no un ajuste:
 
 - Su salida es una **sugerencia**, que siempre se te muestra primero. En una sugerencia de pipeline ves lo que se **Agregaría**, **Quitaría** o quedaría **Sin cambios**, y nada cambia hasta que selecciones **Aceptar**. **Rechazar** deja todo como estaba.
 - Las sugerencias se comparan con el catálogo real de pasos y algoritmos. Lo que el asesor invente y no exista se descarta. Si no queda nada utilizable, verás **No hay una sugerencia utilizable**.
-- Entrenar, desplegar, eliminar y promover los hace el motor fijo de mlflow, y solo cuando tú lo inicias.
+- Entrenar, desplegar, eliminar y promover los hace el motor fijo de mymlflow, y solo cuando tú lo inicias.
 - El asesor puede equivocarse. Trátalo como la opinión rápida de un colega: útil, y vale la pena verificarla.
 
 Las notas que aparecen en las sugerencias (**Solo consultivo**) están para recordarte esto. Por ejemplo, una configuración sugerida para un conjunto de datos es un punto de partida que copias en el asistente.
@@ -64,7 +64,7 @@ Elige el **Proveedor**: **Anthropic (Claude)** u **OpenAI (GPT)**. Otros proveed
 
 ### Introduce la clave
 
-Introduce la **Clave de API** del proveedor. mlflow la guarda cifrada y nunca la vuelve a mostrar; la página solo indica **Clave de API guardada**. Para cambiarla, selecciona **Rotar clave**.
+Introduce la **Clave de API** del proveedor. mymlflow la guarda cifrada y nunca la vuelve a mostrar; la página solo indica **Clave de API guardada**. Para cambiarla, selecciona **Rotar clave**.
 
 Para un proveedor con dirección propia, como un modelo que se ejecuta dentro de tu red, define una **URL base (opcional)**. Por defecto, solo se permiten direcciones https públicas. En un servidor autoalojado, el operador puede permitir direcciones privadas, por ejemplo para un modelo local.
 
@@ -76,7 +76,7 @@ Selecciona **Probar conexión**. Un mensaje muestra el proveedor y el tiempo de 
 
 Para desactivar el asesor, apaga **Activado**, o selecciona **Limpiar** para eliminar la clave y la configuración guardadas. Hasta que se guarde una clave, las funciones del asesor muestran un error en lugar de una respuesta.
 
-Pagas directamente a tu proveedor por las solicitudes. mlflow limita con qué frecuencia una persona puede llamar al asesor (30 solicitudes cada 5 minutos por defecto; el operador puede cambiarlo), para que un error no genere una factura grande.
+Pagas directamente a tu proveedor por las solicitudes. mymlflow limita con qué frecuencia una persona puede llamar al asesor (30 solicitudes cada 5 minutos por defecto; el operador puede cambiarlo), para que un error no genere una factura grande.
 
 ## Privacidad y límites
 

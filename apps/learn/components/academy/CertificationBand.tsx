@@ -1,5 +1,5 @@
 /**
- * "The Mlflow user certification": what the exam is and a button straight to
+ * "The Mymlflow user certification": what the exam is and a button straight to
  * it. Shown on the home, the course catalog and the course page. Nothing here
  * depends on course progress: modules are only for studying.
  */

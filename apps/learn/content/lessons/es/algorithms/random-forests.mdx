@@ -107,7 +107,7 @@ Una comparación calculada, en un conjunto de datos de muestra con 768 filas, ev
 
 El bosque supera al árbol único por siete puntos, y casi toda esa ganancia ya está con diez árboles. Tus números con otros datos serán distintos, pero el orden es típico: un bosque rara vez es peor que un solo árbol.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 Los algoritmos son **Random Forest Classifier** y **Random Forest Regressor** (`rf`), y **Extra Trees Classifier** y **Extra Trees Regressor** (`et`). Los parámetros que puedes ajustar incluyen `n_estimators` (se busca de 10 a 300), `max_depth`, `max_features`, `min_samples_leaf`, `min_samples_split`, `criterion`, `bootstrap` y, para clasificación, `class_weight`. Los bosques no necesitan entradas escaladas. Cada parámetro tiene una descripción emergente que explica qué hace subirlo o bajarlo.
 

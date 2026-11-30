@@ -90,7 +90,7 @@ Luego, una columna sesgada: salarios en miles 30, 35, 40, 45, 50, 55, 60, 200. L
 
 Por último, la falta informativa. Imagina un conjunto de datos de préstamos donde el ingreso está en blanco para solicitantes que no quisieron declararlo, y esos solicitantes incumplen con más frecuencia (ilustrativo). Si rellenas cada vacío con el ingreso mediano, un solicitante que no declaró parece un promedio, y la señal se pierde. Dos remedios: agrega una columna 0/1 "el ingreso faltaba" junto a la columna rellenada; o, para categorías, rellena con un valor nuevo "faltante" para que el modelo aprenda su significado.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - **El paso.** En Pipeline Studio, el grupo **Rellenar vacíos** de la lista **Elegir...** ofrece **Rellenar vacíos: media**, **Rellenar vacíos: mediana**, **Rellenar vacíos: más frecuente** y **Rellenar vacíos: valor fijo** (que pide el valor a usar). Elige la estrategia por columna, o selecciona varias columnas y usa **Elegir para N columnas**; las sugerencias se aplican con **Aplicar**. Como red de seguridad, los pipelines de Studio también rellenan al predecir cualquier valor numérico o booleano faltante con valores aprendidos con las filas de entrenamiento, pero solo un paso de Imputación te deja elegir la estrategia.
 - **Numérica frente a categórica.** La media y la mediana se aplican solo a columnas numéricas. El valor más frecuente y la constante también sirven para categorías.

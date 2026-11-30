@@ -119,9 +119,9 @@ Lectura:
 
 Una sola cifra de exactitud ocultó todo esto. El primer paso es mirar.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
-mlflow no calcula métricas de equidad por ti, pero te da el bloque de construcción: **Métricas por cohorte**. En un candidato a modelo, la pestaña Validación te deja elegir una columna en Segmentar por columna. Las filas de prueba se agrupan por esa columna (las columnas numéricas se parten en cuartiles) y cada grupo muestra su número de filas, n, y sus métricas: exactitud, F1, precisión y recall para clasificación, o R2, MAE y RMSE para regresión. Los grupos se ordenan por tamaño.
+mymlflow no calcula métricas de equidad por ti, pero te da el bloque de construcción: **Métricas por cohorte**. En un candidato a modelo, la pestaña Validación te deja elegir una columna en Segmentar por columna. Las filas de prueba se agrupan por esa columna (las columnas numéricas se parten en cuartiles) y cada grupo muestra su número de filas, n, y sus métricas: exactitud, F1, precisión y recall para clasificación, o R2, MAE y RMSE para regresión. Los grupos se ordenan por tamaño.
 
 Dos precauciones. Primero, la precisión, el recall y el F1 de ahí son promedios ponderados entre las clases, así que describen la calidad global en cada grupo, no la tasa de verdaderos positivos de la clase positiva. Para la tasa de selección o la TPR como en el ejemplo, descarga las predicciones y cuenta por grupo. Segundo, solo puedes segmentar por una columna que esté en los datos. Si quitaste el atributo sensible del entrenamiento, guárdalo en una tabla aparte para poder auditar por grupo.
 

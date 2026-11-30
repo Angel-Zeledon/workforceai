@@ -52,7 +52,7 @@ To read everything, increase `offset` by `limit` until `offset` is greater than 
 
 A network can fail after the server has done the work but before you receive the answer. If you retry a request that creates something, you may end up with it twice: two training runs, or two batch jobs, and the compute that goes with them.
 
-An **idempotency key** prevents this. Add an `Idempotency-Key` header with a value that is unique for each *intended* operation, for example a UUID. If you repeat the request with the same key, mlflow does not start new work. It returns the resource that the first request created.
+An **idempotency key** prevents this. Add an `Idempotency-Key` header with a value that is unique for each *intended* operation, for example a UUID. If you repeat the request with the same key, mymlflow does not start new work. It returns the resource that the first request created.
 
 ```bash
 KEY=$(uuidgen)
@@ -89,7 +89,7 @@ The header is ignored on other endpoints. Other requests that create resources (
 | Same key while the first request is still running | `409` with `Retry-After: 2`. Wait, then retry with the same key. |
 | The first request crashed halfway | Its claim expires after about two minutes (120 seconds by default); then a retry goes through as a new request. |
 | The resource of the first request was deleted | The retry creates a new one. |
-| The key store is unavailable | `503` with `Retry-After: 5`. Retry; mlflow refuses rather than risk a duplicate. |
+| The key store is unavailable | `503` with `Retry-After: 5`. Retry; mymlflow refuses rather than risk a duplicate. |
 
 Because a replay returns the current state, a replayed run may already be `running` or `succeeded`. Always read the `status` field of the response instead of assuming `queued`.
 

@@ -95,7 +95,7 @@ Si la clase verdadera es positiva, la pérdida es -ln(0.668) = 0.403. El gradien
 
 Una comparación calculada muestra por qué importa el escalado. En un conjunto de datos de muestra con 768 filas, un clasificador MLP con los valores por defecto de scikit-learn (una capa oculta de 100 neuronas, ReLU, hasta 500 iteraciones) obtuvo una exactitud de 0.659 con validación cruzada estratificada de 5 particiones (semilla 42) sobre las columnas originales, y el entrenamiento no convergió del todo. Con un escalado estándar al frente, obtuvo 0.745. La regresión logística sobre las mismas particiones obtuvo 0.775, así que un modelo más grande no es automáticamente mejor.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 Los algoritmos de clasificación y regresión son **MLP Classifier** y **MLP Regressor** (`mlp`), que se entrenan con hasta 500 iteraciones. Sus parámetros ajustables incluyen los tamaños de las capas ocultas, `activation`, `alpha` (la penalización de pesos) y `learning_rate`. Cuando los paquetes opcionales de aprendizaje profundo están instalados, también aparecen **PyTorch MLP** (`torch_mlp`) y **Keras MLP** (`keras_mlp`), con una configuración `hidden_layers` que por defecto es 64,32 (dos capas de 64 y 32 neuronas). Agrega un paso de escalado antes de cualquier red y codifica las columnas categóricas. Trata la red como un candidato más en la ejecución, y compárala con los modelos más simples en el ranking.
 

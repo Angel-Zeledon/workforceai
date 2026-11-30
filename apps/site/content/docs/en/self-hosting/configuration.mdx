@@ -6,7 +6,7 @@ updated: "2026-11-22"
 lessons: []
 ---
 
-This page lists the settings of a self-hosted mlflow server. Read the next section first, because it explains which settings you can change in a stack made by the installer.
+This page lists the settings of a self-hosted mymlflow server. Read the next section first, because it explains which settings you can change in a stack made by the installer.
 
 ## How settings reach the application
 
@@ -99,7 +99,7 @@ Email is used for password resets, invitations, verification links and alerts. I
 | `MLFLOW_SMTP_SSL` | `false` | Use implicit TLS instead (normally with port 465). |
 | `MLFLOW_SMTP_USERNAME`, `MLFLOW_SMTP_PASSWORD` | none | Mail server login. |
 | `MLFLOW_SMTP_FROM` | none | The sender address. |
-| `MLFLOW_SMTP_FROM_NAME` | `mlflow` | A display name added to a bare sender address. |
+| `MLFLOW_SMTP_FROM_NAME` | `mymlflow` | A display name added to a bare sender address. |
 | `MLFLOW_PUBLIC_BASE_URL` | none | The public address of the web app. Links in emails are built from it. |
 
 Account emails work only when both the host and `MLFLOW_PUBLIC_BASE_URL` are set. A production server refuses to start with a host but no base URL. The installer sets the base URL to `https://<your domain>`. On an installed server, add these lines to `config.env`, then run `sudo mlflowctl config apply`:
@@ -123,7 +123,7 @@ MLFLOW_SMTP_FROM=mlflow@example.com
 | `MLFLOW_PROJECT_DEFAULT_ROLE` | `editor` | The role workspace members get on a project where they have no explicit role: `none`, `viewer` or `editor`. `none` makes projects private to their members. |
 | `MLFLOW_ACCESS_TOKEN_TTL_MINUTES`, `MLFLOW_REFRESH_TOKEN_TTL_DAYS` | `60` and `30` | How long a sign-in lasts without activity and in total. |
 
-The first administrator is created during installation. On a server you assemble yourself, the first visit to the web app opens a setup page, **Welcome to mlflow**, where you enter the admin email, a password of at least 8 characters, a display name and a workspace name.
+The first administrator is created during installation. On a server you assemble yourself, the first visit to the web app opens a setup page, **Welcome to mymlflow**, where you enter the admin email, a password of at least 8 characters, a display name and a workspace name.
 
 Verification needs working email. A production server with verification on and no email configured refuses to start. See [Your account](/docs/guides/account/) for what people see.
 
@@ -161,7 +161,7 @@ The limits keep their counters in memory, or in Redis when the queue backend is 
 
 ## Network egress
 
-People with access can connect mlflow to databases and web services, and to an AI provider with a custom address. By default the server only connects to public addresses. Private networks, loopback (`localhost`) and cloud metadata addresses are refused, so a member cannot use the server to probe your internal network.
+People with access can connect mymlflow to databases and web services, and to an AI provider with a custom address. By default the server only connects to public addresses. Private networks, loopback (`localhost`) and cloud metadata addresses are refused, so a member cannot use the server to probe your internal network.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -187,6 +187,6 @@ Link-local and cloud-metadata addresses stay blocked unless you list them explic
 
 <CardGrid>
 <Card title="Install with Docker Compose" href="/docs/self-hosting/install/">Install the platform in one command.</Card>
-<Card title="Domains, TLS and reverse proxies" href="/docs/self-hosting/domains-and-tls/">Serve mlflow on your own domain.</Card>
+<Card title="Domains, TLS and reverse proxies" href="/docs/self-hosting/domains-and-tls/">Serve mymlflow on your own domain.</Card>
 <Card title="Backups and upgrades" href="/docs/self-hosting/backups-and-upgrades/">Keep your data and keys safe.</Card>
 </CardGrid>

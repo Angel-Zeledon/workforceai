@@ -10,7 +10,7 @@ lessons:
   - "data/data-leakage"
 ---
 
-Todo modelo empieza con datos. En mlflow, los datos entran a un espacio de trabajo como una **fuente de datos**, y los pipelines de un proyecto leen de ella. Esta página explica las palabras que encuentras en las páginas de **Datos**. Para instrucciones paso a paso, consulta [Agregar datos](/docs/guides/data/add-data/).
+Todo modelo empieza con datos. En mymlflow, los datos entran a un espacio de trabajo como una **fuente de datos**, y los pipelines de un proyecto leen de ella. Esta página explica las palabras que encuentras en las páginas de **Datos**. Para instrucciones paso a paso, consulta [Agregar datos](/docs/guides/data/add-data/).
 
 ## Conjuntos de datos y fuentes
 
@@ -28,7 +28,7 @@ Puedes traer datos de tres maneras:
 | Forma | Detalles |
 |---|---|
 | **Subir un archivo** | CSV, Excel (.xlsx, .xls) o Parquet. Los libros de Excel se leen desde su primera hoja. De forma predeterminada, una sola carga puede pesar hasta 64 MB, y un archivo puede tener hasta 10 millones de filas. |
-| **Conectar una base de datos** | Elige un **Conector** y una **Conexión**, y luego importa una **Tabla** o una **consulta SQL**. mlflow solo ejecuta consultas `SELECT` de solo lectura, con un límite de tiempo y, de forma predeterminada, un límite de 1,000,000 de filas. |
+| **Conectar una base de datos** | Elige un **Conector** y una **Conexión**, y luego importa una **Tabla** o una **consulta SQL**. mymlflow solo ejecuta consultas `SELECT` de solo lectura, con un límite de tiempo y, de forma predeterminada, un límite de 1,000,000 de filas. |
 | **Explorar ejemplos** | Conjuntos de datos públicos incluidos que agregas al espacio de trabajo. Consulta [Conjuntos de datos de ejemplo](#conjuntos-de-datos-de-ejemplo). |
 
 Los conectores incluyen PostgreSQL, MySQL, SQL Server, Oracle, Redshift, BigQuery, Snowflake y APIs HTTP. Las cargas de archivos, PostgreSQL y MySQL están probadas con archivos y servicios reales. Los demás conectores están marcados como experimentales, así que pruébalos con tu propia base de datos antes de depender de ellos.
@@ -36,14 +36,14 @@ Los conectores incluyen PostgreSQL, MySQL, SQL Server, Oracle, Redshift, BigQuer
 Una **conexión** guarda las credenciales una sola vez, cifradas, para que varias fuentes de datos la reutilicen. Selecciona **Probar conexión** para verificarla antes de importar. Las conexiones y los secretos se gestionan en **Ajustes** > **Conexiones y secretos**; consulta [Conectar una base de datos](/docs/guides/data/connections/).
 
 <Warning title="Usa un usuario de base de datos de solo lectura">
-mlflow limita las consultas a sentencias `SELECT` de solo lectura, pero en algunas bases de datos, como Snowflake y BigQuery, el servidor no puede forzar una sesión de solo lectura. Da a la conexión un usuario que solo pueda leer.
+mymlflow limita las consultas a sentencias `SELECT` de solo lectura, pero en algunas bases de datos, como Snowflake y BigQuery, el servidor no puede forzar una sesión de solo lectura. Da a la conexión un usuario que solo pueda leer.
 </Warning>
 
 Los roles de espacio de trabajo de solo lectura no pueden subir datos ni agregar conectores. Tampoco pueden ejecutar consultas sobre conexiones.
 
 ## Versiones
 
-Una fuente de datos conserva un historial de **versiones**. Abre la página **Versiones** de una fuente de datos y selecciona **Actualizar ahora** para capturar una nueva: mlflow vuelve a leer la fuente y registra la versión 1, 2, 3 y así sucesivamente. Cada versión registra:
+Una fuente de datos conserva un historial de **versiones**. Abre la página **Versiones** de una fuente de datos y selecciona **Actualizar ahora** para capturar una nueva: mymlflow vuelve a leer la fuente y registra la versión 1, 2, 3 y así sucesivamente. Cada versión registra:
 
 - el **esquema**: cada columna con su **Tipo de dato**, si admite valores vacíos (**Nullable**) y un valor de **Muestra**;
 - el número de filas y el tamaño;

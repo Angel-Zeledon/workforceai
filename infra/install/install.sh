@@ -150,7 +150,7 @@ check_prerequisites() {
   if ! stack_running; then
     for p in 80 443; do
       if port_in_use "$p"; then
-        die "port $p is already in use. Stop the service using it (see: ss -ltnp 'sport = :$p'); mlflow needs ports 80 and 443 for HTTPS."
+        die "port $p is already in use. Stop the service using it (see: ss -ltnp 'sport = :$p'); mymlflow needs ports 80 and 443 for HTTPS."
       fi
     done
   fi
@@ -252,7 +252,7 @@ print_summary() {
   local note=$1 generated=$2 pw=$3
   echo
   echo "================================================================"
-  echo " mlflow $VERSION is running"
+  echo " mymlflow $VERSION is running"
   echo "================================================================"
   echo "  URL:       https://$DOMAIN"
   if [ "$note" = created ]; then

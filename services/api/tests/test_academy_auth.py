@@ -46,7 +46,7 @@ def test_code_email_is_branded_and_signs_in(client, outbox) -> None:
     (msg,) = outbox
     assert msg["To"] == "ada@example.com"
     code = email_code(msg)
-    assert code in msg["Subject"] and "Mlflow Learning" in msg["Subject"]
+    assert code in msg["Subject"] and "Mymlflow Learning" in msg["Subject"]
     text = body_text(msg)
     assert "10 minutes" in text and "Hi Ada" in text
     # The code is one run of digits in the HTML too, so copying it pastes whole.
@@ -66,7 +66,7 @@ def test_spanish_code_email(client, outbox) -> None:
     _ask(client, "m@example.com", "María", "es")
     text = body_text(outbox[-1])
     assert "Hola, María" in text and "caduca en 10 minutos" in text
-    assert "Tu código de Mlflow Learning" in outbox[-1]["Subject"]
+    assert "Tu código de Mymlflow Learning" in outbox[-1]["Subject"]
 
 
 def test_only_hashes_are_stored(client, outbox) -> None:

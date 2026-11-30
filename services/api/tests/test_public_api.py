@@ -317,10 +317,10 @@ def test_openapi_is_public_branded_and_documented(client) -> None:
     r = client.get(f"{API}/openapi.json")
     assert r.status_code == 200
     spec = r.json()
-    assert spec["info"]["title"] == "mlflow API"
+    assert spec["info"]["title"] == "mymlflow API"
     text = spec["info"]["description"].lower()
     assert "pycaret" not in text and "github" not in text
-    assert client.get("/openapi.json").json()["info"]["title"] == "mlflow API"
+    assert client.get("/openapi.json").json()["info"]["title"] == "mymlflow API"
 
     schemes = spec["components"]["securitySchemes"]
     assert schemes["ApiKeyAuth"] == {

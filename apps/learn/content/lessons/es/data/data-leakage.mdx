@@ -81,7 +81,7 @@ El procedimiento con fuga usa <M tex="\theta = g(D_{\text{train}} \cup D_{\text{
 
 Con validación cruzada la regla se aplica en cada partición: en cada ronda, <M tex="g" /> ve solo las <M tex="k-1" /> particiones de entrenamiento de esa ronda, nunca la partición de validación.
 
-Para detectar variables sospechosas, mlflow mide qué tan fuertemente se asocia cada variable con el objetivo en una escala de 0 a 1 (una medida al estilo de la información mutua normalizada, para categorías y números agrupados en intervalos). Una variable que puntúa cerca de 1 contra el objetivo casi lo determina. Eso es raro en datos honestos.
+Para detectar variables sospechosas, mymlflow mide qué tan fuertemente se asocia cada variable con el objetivo en una escala de 0 a 1 (una medida al estilo de la información mutua normalizada, para categorías y números agrupados en intervalos). Una variable que puntúa cerca de 1 contra el objetivo casi lo determina. Eso es raro en datos honestos.
 
 ## Ejemplo resuelto
 
@@ -94,7 +94,7 @@ Dos cálculos pequeños, ambos hechos con NumPy.
 
 **Fuga de la variable objetivo.** Un conjunto de datos de telecomunicaciones tiene 5,000 clientes y un objetivo `churned`. Una columna `retention_offer_accepted` se llena solo después de que el cliente llama para cancelar. Su asociación con el objetivo es 0.97. Una columna `monthly_charges` puntúa 0.12. Un modelo entrenado con ambas obtiene puntajes de validación casi perfectos, pero al momento de predecir (antes de que el cliente cancele) `retention_offer_accepted` siempre está vacía. (Los números de este párrafo son ilustrativos.) La solución no es un mejor modelo: elimina la columna.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - **Señal de fuga.** El perfil de datos compara cada variable con el objetivo. Una variable con una asociación de **0.80 o más** se reporta como posible fuga, con la columna, la fuerza y la medida. La advertencia es consultiva: tú decides si la columna se conoce al momento de predecir. No se hace ninguna afirmación con conjuntos de menos de 20 filas, y un conjunto grande se evalúa con una muestra estratificada de hasta 50,000 filas; la tarjeta indica cuándo solo se evaluó un subconjunto. Las columnas de texto libre y las categóricas de alta cardinalidad se omiten.
 - **Dónde verla.** Abre **Datos**, abre un conjunto de datos con **Explorar** y lee la pestaña **Calidad**: la tarjeta **Fuga de la variable objetivo** lista las asociaciones más fuertes, y el **Puntaje de calidad** cuenta la fuga como uno de sus componentes.

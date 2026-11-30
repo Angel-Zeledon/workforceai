@@ -12,7 +12,7 @@ function envString(value: string | undefined, fallback: string): string {
 }
 
 /** Product / brand name. Not translated. */
-export const APP_NAME = envString(import.meta.env.VITE_APP_NAME, 'mlflow');
+export const APP_NAME = envString(import.meta.env.VITE_APP_NAME, 'mymlflow');
 
 /** Learning site URL (no trailing slash). */
 export const LEARN_URL = envString(import.meta.env.VITE_LEARN_URL, 'https://learning.mymlflow.com').replace(
@@ -29,10 +29,10 @@ export const SITE_URL = envString(import.meta.env.VITE_SITE_URL, 'https://mymlfl
 /** Separator between the page name and the brand in `document.title`. */
 export const TITLE_SEPARATOR = ' · ';
 
-/** Brand as shown in browser tab titles: always starts with a capital letter ("Mlflow"). */
+/** Brand as shown in browser tab titles: always starts with a capital letter ("Mymlflow"). */
 export const TITLE_BRAND = APP_NAME.charAt(0).toUpperCase() + APP_NAME.slice(1);
 
-/** `document.title` for a page: "Runs · Mlflow", or the brand alone. */
+/** `document.title` for a page: "Runs · Mymlflow", or the brand alone. */
 export function documentTitle(page?: string | null): string {
   const name = page ? page.charAt(0).toUpperCase() + page.slice(1) : '';
   return name ? `${name}${TITLE_SEPARATOR}${TITLE_BRAND}` : TITLE_BRAND;

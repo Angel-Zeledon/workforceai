@@ -12,7 +12,7 @@ lessons:
   - "data/data-leakage"
 ---
 
-Antes de entrenar un modelo, mira tus datos. El **perfil de datos** resume una fuente de datos en un solo lugar: qué tan grande es, qué contiene cada columna, dónde faltan valores, qué columnas se mueven juntas y qué problemas detectó mlflow. Leerlo toma unos minutos y, a menudo, ahorra horas después.
+Antes de entrenar un modelo, mira tus datos. El **perfil de datos** resume una fuente de datos en un solo lugar: qué tan grande es, qué contiene cada columna, dónde faltan valores, qué columnas se mueven juntas y qué problemas detectó mymlflow. Leerlo toma unos minutos y, a menudo, ahorra horas después.
 
 El perfil se calcula con reglas fijas a partir de los datos. No interviene ningún modelo de IA, y los mismos datos siempre dan el mismo perfil.
 
@@ -32,7 +32,7 @@ En la fuente de datos que quieres revisar, selecciona **Explorar**. Se abre la p
 
 <Screenshot src="/docs/img/explore-overview.png" alt="La página Perfil de datos en la pestaña Resumen, con el puntaje de calidad y las cifras clave" />
 
-El perfil se calcula en la primera visita, así que una fuente de datos grande puede tardar un momento en cargar (**Perfilando el conjunto de datos…**). Los perfiles se guardan en caché, y mlflow vuelve a calcular uno cuando cambian los datos.
+El perfil se calcula en la primera visita, así que una fuente de datos grande puede tardar un momento en cargar (**Perfilando el conjunto de datos…**). Los perfiles se guardan en caché, y mymlflow vuelve a calcular uno cuando cambian los datos.
 
 ## Resumen y puntaje de calidad
 
@@ -67,7 +67,7 @@ La pestaña **Calidad** abre la tarjeta **Puntaje de calidad** con su **Nota**. 
 Los problemas menores dan una parte de la penalización. Las notas son A (90 o más), B (80), C (70), D (60) y F (menos de 60).
 
 <Note title="Las comprobaciones de la variable objetivo necesitan una variable objetivo">
-**Fuga de la variable objetivo** y **Balance de clases** necesitan saber qué columna quieres predecir. mlflow no adivina la variable objetivo a partir de los nombres de las columnas. Usa la variable objetivo de un pipeline o de una ejecución que ya use la fuente de datos. Hasta entonces, la tarjeta indica que no hay ninguna variable objetivo registrada, y esas dos comprobaciones se dejan fuera del puntaje en lugar de contarse como correctas.
+**Fuga de la variable objetivo** y **Balance de clases** necesitan saber qué columna quieres predecir. mymlflow no adivina la variable objetivo a partir de los nombres de las columnas. Usa la variable objetivo de un pipeline o de una ejecución que ya use la fuente de datos. Hasta entonces, la tarjeta indica que no hay ninguna variable objetivo registrada, y esas dos comprobaciones se dejan fuera del puntaje en lugar de contarse como correctas.
 </Note>
 
 Junto al puntaje, **Tarea sugerida** indica el tipo de problema que se ajusta a los datos, con la razón. La regla es simple: sin variable objetivo, clustering; una variable objetivo no numérica, o numérica con números enteros y como máximo 20 valores distintos, clasificación; en otro caso, regresión. Un conjunto de datos con exactamente una columna de fecha y hora y otra columna se sugiere como serie temporal. Puedes cambiar la sugerencia al crear un pipeline.
@@ -114,7 +114,7 @@ La pestaña **Calidad** termina con **Todas las advertencias**: una lista de pro
 
 La pestaña **Calidad** también tiene tres tarjetas que dependen de la variable objetivo, cuando se conoce:
 
-- **Fuga de la variable objetivo** lista las columnas más fuertemente asociadas con la variable objetivo (**Asociaciones más fuertes con la variable objetivo**). La fuga significa que una columna contiene información que no tendrás al hacer una predicción real, por ejemplo un campo que se llena después del resultado. Un modelo entrenado con ella parece excelente y falla en uso. Se marca una asociación de 0.80 o más. La comprobación se omite en conjuntos con menos de 20 filas. En datos grandes, mlflow evalúa una muestra y te lo indica.
+- **Fuga de la variable objetivo** lista las columnas más fuertemente asociadas con la variable objetivo (**Asociaciones más fuertes con la variable objetivo**). La fuga significa que una columna contiene información que no tendrás al hacer una predicción real, por ejemplo un campo que se llena después del resultado. Un modelo entrenado con ella parece excelente y falla en uso. Se marca una asociación de 0.80 o más. La comprobación se omite en conjuntos con menos de 20 filas. En datos grandes, mymlflow evalúa una muestra y te lo indica.
 - **Columnas duplicadas** nombra las columnas que tienen valores idénticos en todas las filas. Conserva una y elimina las demás.
 - **Balance de clases** muestra la razón entre la clase mayoritaria y la minoritaria, por ejemplo `4:1 mayoritaria / minoritaria`. Una razón de 3 o más es una advertencia y de 10 o más es un error.
 

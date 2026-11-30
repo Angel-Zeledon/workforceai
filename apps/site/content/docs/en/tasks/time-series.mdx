@@ -10,7 +10,7 @@ lessons:
   - "time-series/backtesting"
 ---
 
-Time series forecasting predicts future values of a number that is recorded over time: daily sales, monthly demand, hourly energy use. Unlike regression, the order of the rows matters, so mlflow never shuffles them and always tests a model on periods that come after the periods it learned from.
+Time series forecasting predicts future values of a number that is recorded over time: daily sales, monthly demand, hourly energy use. Unlike regression, the order of the rows matters, so mymlflow never shuffles them and always tests a model on periods that come after the periods it learned from.
 
 ## When to use it
 
@@ -43,7 +43,7 @@ Tick one or more algorithms and select **Train N models**. The **Cross-validatio
 
 The last _h_ periods of the series (the horizon) are held out to score the models. Cross-validation then works backwards in time: each fold trains on the past and forecasts the next _h_ periods. With **Expanding**, every fold trains on all history up to its cutoff, so later folds see more data. With **Sliding**, every fold trains on a window of the same length that moves forward, which suits series whose behavior drifts.
 
-The series must be long enough: it needs at least (folds + 1) × horizon + 1 rows. With the defaults, 3 folds and a horizon of 12, that is 49 rows. If the dataset is shorter, mlflow tells you how many rows the settings need and disables training until you lower the horizon or the number of folds. See [Cross-validation and group folds](/docs/modeling/cross-validation/).
+The series must be long enough: it needs at least (folds + 1) × horizon + 1 rows. With the defaults, 3 folds and a horizon of 12, that is 49 rows. If the dataset is shorter, mymlflow tells you how many rows the settings need and disables training until you lower the horizon or the number of folds. See [Cross-validation and group folds](/docs/modeling/cross-validation/).
 
 ## Algorithms
 
@@ -66,7 +66,7 @@ Runs of this task have an extra **Forecast** tab next to **Leaderboard**, **Comp
 
 ## Target transforms
 
-A step in Pipeline Studio that selects only the target column transforms the series itself, and mlflow reverses the transform on the forecasts. Only invertible, value-only steps are allowed on the target: **Standard Scaler**, **Min-Max Scaler**, **Robust Scaler**, **MaxAbs Scaler**, **Power Transformer** and **Log Transform**. A step on the target cannot also include other columns; split it into two steps. Steps on the other columns prepare the exogenous inputs. See [Preprocessing steps](/docs/modeling/preprocessing/#time-series-rules).
+A step in Pipeline Studio that selects only the target column transforms the series itself, and mymlflow reverses the transform on the forecasts. Only invertible, value-only steps are allowed on the target: **Standard Scaler**, **Min-Max Scaler**, **Robust Scaler**, **MaxAbs Scaler**, **Power Transformer** and **Log Transform**. A step on the target cannot also include other columns; split it into two steps. Steps on the other columns prepare the exogenous inputs. See [Preprocessing steps](/docs/modeling/preprocessing/#time-series-rules).
 
 ## Next steps
 

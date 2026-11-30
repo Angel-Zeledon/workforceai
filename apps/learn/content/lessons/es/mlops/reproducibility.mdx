@@ -102,7 +102,7 @@ Dos lecciones salen de esta tabla.
 
 Ahora imagina que seis meses después alguien no puede reproducir una puntuación reportada de 0.8412 en un modelo de clientes. El registro muestra que el modelo se entrenó con la versión 2 del conjunto de datos, mientras que el reentrenamiento de hoy usó la versión 3 con 2,000 filas más. Esa es la explicación, encontrada en minutos porque la versión del conjunto de datos quedó registrada. (Este segundo caso es ilustrativo.)
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - **Versiones de conjuntos de datos.** Un conjunto de datos conserva sus versiones, y un reentrenamiento usa la última versión de su fuente de datos y registra cuál fue.
 - **Versiones de pipeline.** Cada reentrenamiento o promoción crea una nueva versión del pipeline dentro de la misma familia. La pestaña Versiones de un endpoint las lista con su hash SHA-256, y las versiones antiguas siguen disponibles.

@@ -100,7 +100,7 @@ The within-cluster sum of squares is (1.78 + 0.11 + 2.78) + (1.78 + 0.11 + 2.78)
 
 Unscaled, the distance from A to B is the square root of 30 squared plus 1,000 squared, about 1,000. From A to C it is about 40,000. Age is invisible: B, 30 years older, looks 40 times closer to A than C does. Now divide each column by an illustrative spread (15 years and 20,000 dollars). A to B becomes about 2.0006 and A to C about 2.0011: about equal, because B is far in age and C is far in income. Both columns now count.
 
-## How mlflow does it
+## How mymlflow does it
 
 - Clustering is one of the tasks of a pipeline: there is no target column.
 - The catalog has these algorithms: k-means (`kmeans`), agglomerative or hierarchical (`hclust`), DBSCAN (`dbscan`), OPTICS (`optics`), Birch (`birch`), affinity propagation (`ap`), mean shift (`meanshift`), spectral (`sc`) and k-modes (`kmodes`, for categorical columns).

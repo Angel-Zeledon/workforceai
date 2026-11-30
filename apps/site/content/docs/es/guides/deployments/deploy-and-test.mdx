@@ -22,7 +22,7 @@ Abre tu proyecto, selecciona **Ejecuciones** y abre una ejecución que haya term
 
 ### Selecciona Desplegar el mejor modelo
 
-En el encabezado de la ejecución, selecciona **Desplegar el mejor modelo**. Se abre un diálogo con tres pestañas: **Descargar**, **Desplegar en cualquier lugar** y **Monitorearlo**. Abre **Desplegar en cualquier lugar** y selecciona **Desplegar en mlflow**. Las demás tarjetas de esta pestaña crean paquetes para tu propia infraestructura; consulta [Desplegar en cualquier lugar](/docs/deploy/overview/).
+En el encabezado de la ejecución, selecciona **Desplegar el mejor modelo**. Se abre un diálogo con tres pestañas: **Descargar**, **Desplegar en cualquier lugar** y **Monitorearlo**. Abre **Desplegar en cualquier lugar** y selecciona **Desplegar en mymlflow**. Las demás tarjetas de esta pestaña crean paquetes para tu propia infraestructura; consulta [Desplegar en cualquier lugar](/docs/deploy/overview/).
 
 También puedes desplegar otro candidato. Abre un candidato del ranking y usa su pestaña **Desplegar y exportar**, que tiene las mismas tres pestañas.
 
@@ -34,7 +34,7 @@ Si el modelo todavía no es una versión de pipeline, aparece un diálogo titula
 
 En el diálogo titulado **Desplegar** seguido del nombre del modelo, escribe un **Slug del endpoint** y selecciona **Desplegar**. El slug se rellena a partir del nombre del modelo; cámbialo si quieres. El modo de acceso está oculto bajo **Control de acceso** y por defecto son los miembros del espacio de trabajo. Consulta [Slug del endpoint y modo de acceso](#slug-del-endpoint-y-modo-de-acceso).
 
-Cuando se crea el despliegue, mlflow abre su página.
+Cuando se crea el despliegue, mymlflow abre su página.
 
 </Steps>
 
@@ -71,9 +71,9 @@ La dirección del endpoint es `POST /api/v1/deployments/<slug>/predict`.
 |---|---|
 | **Miembros del espacio de trabajo** (predeterminado) | Miembros con sesión iniciada del espacio de trabajo, con una sesión o una clave de API. Los demás reciben "no encontrado". |
 | **Clave de API** | Miembros del espacio de trabajo que usan una clave de API. Se rechaza una clave vinculada a otro espacio de trabajo. |
-| **Público** | Cualquier usuario de mlflow con sesión iniciada, incluidas personas fuera de tu espacio de trabajo. Solo un administrador del espacio de trabajo puede elegir este modo. |
+| **Público** | Cualquier usuario de mymlflow con sesión iniciada, incluidas personas fuera de tu espacio de trabajo. Solo un administrador del espacio de trabajo puede elegir este modo. |
 
-<Warning title="Público sigue requiriendo una cuenta de mlflow">
+<Warning title="Público sigue requiriendo una cuenta de mymlflow">
 Público significa cualquier usuario con sesión iniciada, no cualquier persona en internet. Las llamadas de personas fuera del espacio de trabajo tienen un límite de frecuencia por dirección de cliente, y no aparecen en tu registro de predicciones ni en tu monitoreo, así que nadie externo puede leer tu tráfico ni cambiar tu línea base de deriva. Para un servicio que llame a tu modelo, crea una clave de API con el alcance **predict**; consulta [Claves de API y alcances](/docs/api/api-keys/).
 </Warning>
 

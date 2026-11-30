@@ -16,7 +16,7 @@ Both are in the project. In the project **Overview**, open the **Tools** menu an
 
 ## Notebooks
 
-A notebook is a document that mixes code, results and notes. In mlflow, each notebook opens in its own JupyterLab session, running in a container that belongs to you.
+A notebook is a document that mixes code, results and notes. In mymlflow, each notebook opens in its own JupyterLab session, running in a container that belongs to you.
 
 ### Create a notebook
 
@@ -36,7 +36,7 @@ Enter a name, for example `exploration.ipynb`, and choose the **Kernel**. Select
 
 Select **Open** on a notebook. The button shows **Starting...** while the session starts, and then JupyterLab appears embedded in the page. A link above it lets you **open in new tab**.
 
-A session stays alive while you use it. mlflow keeps it alive with a heartbeat, and it stops by itself after a period without activity (30 minutes by default, set by your administrator). Your notebook file is stored, so you can open it again later and run it again from the top.
+A session stays alive while you use it. mymlflow keeps it alive with a heartbeat, and it stops by itself after a period without activity (30 minutes by default, set by your administrator). Your notebook file is stored, so you can open it again later and run it again from the top.
 
 <Warning title="Notebook backend unavailable">
 If the page says **Notebook backend unavailable**, the server is running without container support, so it cannot start JupyterLab. An administrator must switch the notebook backend to Docker and restart the server. See [Configuration](/docs/self-hosting/configuration/).
@@ -50,7 +50,7 @@ Use a notebook to explore, then move what works into a pipeline. Pipelines are v
 
 ## Analyses
 
-An **analysis** is a statistical procedure applied to a data source. It answers questions such as "do the two groups have different averages?" or "does this variable predict that one?". mlflow computes the test statistic, the p-value, an effect size and a confidence interval, draws a chart, and writes a short interpretation.
+An **analysis** is a statistical procedure applied to a data source. It answers questions such as "do the two groups have different averages?" or "does this variable predict that one?". mymlflow computes the test statistic, the p-value, an effect size and a confidence interval, draws a chart, and writes a short interpretation.
 
 Analyses are different from the data profile. The profile describes the data. An analysis tests a hypothesis about it. See [Explore a dataset](/docs/guides/data/explore/) for the profile.
 

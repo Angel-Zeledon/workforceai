@@ -108,7 +108,7 @@ The scores of the five rows on PC1 are -5.83, -2.93, 0.33, 2.51 and 5.92. One nu
 
 Now imagine the same data with Feature 2 measured in thousandths (all values times 1,000). Its variance becomes about 11 million, PC1 points almost exactly along Feature 2, and the explained ratio for PC1 is near 100% for the wrong reason: the scale, not the structure. This is why a scaling step comes first.
 
-## How mlflow does it
+## How mymlflow does it
 
 The **Across several columns** section of the Columns part has **Combine columns (PCA)**, which you add with **Use**. It works on numeric columns and has one parameter, **n_components** (default 2), the number of components to keep. The step does not scale the columns for you, so scale the columns first. After the step the original columns are replaced by the component columns, which no longer carry the original names. See the [preprocessing reference](https://mymlflow.com/docs/modeling/preprocessing/).
 

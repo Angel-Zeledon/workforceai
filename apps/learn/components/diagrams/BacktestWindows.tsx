@@ -1,7 +1,7 @@
 /**
  * Expanding and sliding backtests of the same series. Each row is one fold:
  * grey = training window, blue = the horizon that is scored, dashed = data
- * not used in that fold. Matches how mlflow builds its time-series folds:
+ * not used in that fold. Matches how mymlflow builds its time-series folds:
  * the step between folds equals the horizon and the last fold ends at the
  * end of the training series.
  */

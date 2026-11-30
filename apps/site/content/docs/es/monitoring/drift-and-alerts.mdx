@@ -1,7 +1,7 @@
 ---
 sourceHash: "79a99dab433f"
 title: "Deriva y alertas"
-description: "Cómo mide mlflow la deriva de datos (PSI, V de Cramér), los umbrales, las alertas y las notificaciones."
+description: "Cómo mide mymlflow la deriva de datos (PSI, V de Cramér), los umbrales, las alertas y las notificaciones."
 status: complete
 updated: "2026-11-22"
 lessons:
@@ -9,9 +9,9 @@ lessons:
   - "mlops/monitoring"
 ---
 
-Un modelo se entrena con datos del pasado. Con el tiempo, los datos que recibe en producción pueden cambiar: los clientes se comportan de otra manera, un sensor se reemplaza, un formulario gana una opción nueva. Esto se llama deriva de datos, y a menudo reduce la precisión antes de que alguien lo note. mlflow compara los datos que recibe tu despliegue con una referencia y te avisa cuando una característica se ha alejado demasiado.
+Un modelo se entrena con datos del pasado. Con el tiempo, los datos que recibe en producción pueden cambiar: los clientes se comportan de otra manera, un sensor se reemplaza, un formulario gana una opción nueva. Esto se llama deriva de datos, y a menudo reduce la precisión antes de que alguien lo note. mymlflow compara los datos que recibe tu despliegue con una referencia y te avisa cuando una característica se ha alejado demasiado.
 
-El monitoreo de deriva funciona para los modelos servidos por mlflow y, con las mismas comprobaciones y alertas, para [modelos desplegados en otro lugar](/docs/monitoring/external-models/).
+El monitoreo de deriva funciona para los modelos servidos por mymlflow y, con las mismas comprobaciones y alertas, para [modelos desplegados en otro lugar](/docs/monitoring/external-models/).
 
 ## La pestaña Monitorear
 
@@ -29,7 +29,7 @@ Para ver un resumen de todos los despliegues, selecciona **Despliegues** en la b
 
 Cada comprobación compara dos conjuntos de predicciones registrados para el despliegue:
 
-- La **referencia** son las primeras predicciones registradas después de que el modelo actual entró en producción. Es fija, así que un desplazamiento lento y constante sigue apareciendo en lugar de convertirse en la nueva normalidad. Mientras haya muy pocas predicciones registradas para esto, mlflow usa los datos de entrenamiento del modelo como referencia, si es posible cargarlos.
+- La **referencia** son las primeras predicciones registradas después de que el modelo actual entró en producción. Es fija, así que un desplazamiento lento y constante sigue apareciendo en lugar de convertirse en la nueva normalidad. Mientras haya muy pocas predicciones registradas para esto, mymlflow usa los datos de entrenamiento del modelo como referencia, si es posible cargarlos.
 - La **ventana actual** son las predicciones registradas más recientes después de la referencia.
 
 Luego se puntúa cada característica de entrada:
@@ -69,7 +69,7 @@ Revertir un despliegue a otra versión reinicia la referencia, porque ahora est�
 
 ## Alertas
 
-Cuando una característica alcanza o supera su umbral durante una comprobación, mlflow abre una alerta de deriva. La lista **Alertas de deriva** muestra, para cada alerta:
+Cuando una característica alcanza o supera su umbral durante una comprobación, mymlflow abre una alerta de deriva. La lista **Alertas de deriva** muestra, para cada alerta:
 
 - su estado: **Abierta**, **Reconocida** o **Resuelta**,
 - las características por encima de su umbral y el **PSI máximo**,
@@ -87,7 +87,7 @@ Abre un informe para ver la **Instantánea de deriva de características**: cada
 
 ## Notificaciones
 
-Cuando se abre una alerta, mlflow avisa de dos maneras:
+Cuando se abre una alerta, mymlflow avisa de dos maneras:
 
 - **Webhooks.** Cada webhook suscrito al evento `drift.alert` lo recibe. Consulta [Integraciones y automatización](/docs/guides/settings/integrations-and-automation/).
 - **Correo electrónico.** La persona que creó el despliegue recibe un correo si activó **Alerta de deriva** en sus notificaciones de cuenta y el servidor puede enviar correos. El correo para esto está desactivado hasta que cada persona lo activa. Consulta [Tu cuenta](/docs/guides/account/).

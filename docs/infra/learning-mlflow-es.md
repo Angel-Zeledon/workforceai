@@ -80,7 +80,7 @@ curl -s https://mymlflow.com/docs/ | grep -c learning.mlflow  # links present
 
 ## 5. Before going public
 
-- The "Try it in mlflow" buttons open `https://app.mymlflow.com/go/<section>`.
+- The "Try it in mymlflow" buttons open `https://app.mymlflow.com/go/<section>`.
   That route must exist in `apps/web` first (follow-up package W-GO in
   `docs/superpowers/specs/2026-11-21-docs-learning-design.md`).
 - Stub lessons and docs pages carry `noindex` and stay out of the sitemaps

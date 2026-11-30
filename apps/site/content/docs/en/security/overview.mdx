@@ -1,13 +1,13 @@
 ---
 title: "Security overview"
-description: "How mlflow authenticates users, protects secrets, limits network access and records an audit trail."
+description: "How mymlflow authenticates users, protects secrets, limits network access and records an audit trail."
 status: complete
 updated: "2026-11-22"
 lessons:
   - "responsible-ml/privacy"
 ---
 
-This page describes the protections that mlflow has built in. It explains what is done for you and what you still decide. Where a value is a default, an administrator of a self-hosted server can change it.
+This page describes the protections that mymlflow has built in. It explains what is done for you and what you still decide. Where a value is a default, an administrator of a self-hosted server can change it.
 
 ## Authentication
 
@@ -15,7 +15,7 @@ People sign in with an email address and a password. The server never stores the
 
 - **Sessions.** After sign-in the app receives a short-lived access token (60 minutes by default) and a refresh token (30 days by default). Only a fingerprint of the refresh token is stored on the server, so a stolen database does not reveal usable sessions. Changing your password ends your other sessions.
 - **Accounts come from an administrator.** Public sign-up is off by default. A platform administrator creates accounts, and a workspace admin adds existing users to a workspace.
-- **Email checks.** When the server can send email, accounts are verified by email, and password reset links expire. mlflow sends you a notice when your password changes.
+- **Email checks.** When the server can send email, accounts are verified by email, and password reset links expire. mymlflow sends you a notice when your password changes.
 - **API keys.** Code uses personal API keys instead of a password. A key is shown once, stored only as a SHA-256 fingerprint, can expire and can be revoked. See [API keys and scopes](/docs/api/api-keys/).
 - **Sign-in protection.** Repeated failed sign-in attempts from the same address or against the same account are slowed down and then refused with a `429` answer. The answer never tells you whether an account exists.
 
@@ -31,7 +31,7 @@ Every request is checked twice: by who you are and by what you are doing.
 
 ## Secrets at rest
 
-Credentials that you give to mlflow are encrypted before they are saved: database passwords and keys stored under **Connections & secrets**, access tokens for Git repositories, the API key of your AI provider and webhook signing secrets. Only the last four characters of a stored secret are shown in lists, and the value is never returned again.
+Credentials that you give to mymlflow are encrypted before they are saved: database passwords and keys stored under **Connections & secrets**, access tokens for Git repositories, the API key of your AI provider and webhook signing secrets. Only the last four characters of a stored secret are shown in lists, and the value is never returned again.
 
 Encryption uses a key that belongs to your installation. A production server refuses to start without it, so credentials are never saved unprotected. Deployment-specific keys, such as the keys of [external deployments](/docs/monitoring/external-models/), are stored as fingerprints, not as readable values.
 
@@ -39,7 +39,7 @@ Use read-only logins for the databases you connect, and give each connection the
 
 ## Network egress
 
-mlflow connects to systems that you name: databases, HTTP APIs and your AI provider. To keep this from being abused to reach internal systems, every outgoing connection goes through one check:
+mymlflow connects to systems that you name: databases, HTTP APIs and your AI provider. To keep this from being abused to reach internal systems, every outgoing connection goes through one check:
 
 - Addresses on the public internet are allowed.
 - Addresses inside a private network, on the same machine or in a cloud's internal metadata service are refused by default. On a self-hosted server an administrator can allow private networks, for example for a database in the same data center. Link-local and metadata addresses stay blocked even then.
@@ -50,7 +50,7 @@ If a connection to your database fails with "Could not reach the database server
 
 ## Read-only SQL
 
-You can define a dataset with your own SQL query. mlflow treats that text as untrusted:
+You can define a dataset with your own SQL query. mymlflow treats that text as untrusted:
 
 - Only a single read-only `SELECT` is accepted. Comments, several statements and statements that change data, run commands or call side-effecting functions are rejected.
 - The query is wrapped in a row limit and run in a read-only, time-limited transaction that is always rolled back. The database driver is also told to refuse a second statement.
@@ -58,7 +58,7 @@ You can define a dataset with your own SQL query. mlflow treats that text as unt
 
 ## Rate limits
 
-mlflow limits request rates to protect the service and your accounts. The limits below are defaults:
+mymlflow limits request rates to protect the service and your accounts. The limits below are defaults:
 
 | What | Default limit |
 |---|---|
@@ -72,7 +72,7 @@ A limited request is answered with `429` and a `Retry-After` header. See [Errors
 
 ## Audit log
 
-mlflow records every request that changes something: creating, updating or deleting. Each entry holds who did it, when, what and the outcome. Reading data is not logged.
+mymlflow records every request that changes something: creating, updating or deleting. Each entry holds who did it, when, what and the outcome. Reading data is not logged.
 
 - Workspace admins see the audit log of their workspace: select **Audit log** under **Settings** > **General**.
 - Platform administrators can see the log of the whole installation.
@@ -88,7 +88,7 @@ Secrets never reach the log. Values of secrets, passwords, tokens, connection st
 
 ## Reporting a vulnerability
 
-If you think you found a security problem in mlflow, please tell us before you share it with anyone else. Send an email to contacto@mymlflow.com with the subject "Security report". Include what you found, the steps to reproduce it and the address of the server. Do not include real customer data. We will confirm that we received your report and keep you informed.
+If you think you found a security problem in mymlflow, please tell us before you share it with anyone else. Send an email to contacto@mymlflow.com with the subject "Security report". Include what you found, the steps to reproduce it and the address of the server. Do not include real customer data. We will confirm that we received your report and keep you informed.
 
 On a self-hosted installation, also tell your own administrator.
 

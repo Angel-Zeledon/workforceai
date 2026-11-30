@@ -9,7 +9,7 @@ lessons:
   - "data/train-test-split"
 ---
 
-Todo proyecto empieza con datos. En mlflow, un conjunto de datos es una **fuente de datos** que pertenece a un espacio de trabajo. Todos los proyectos del espacio de trabajo pueden usarla, así que subes un archivo una vez y lo reutilizas en muchos pipelines.
+Todo proyecto empieza con datos. En mymlflow, un conjunto de datos es una **fuente de datos** que pertenece a un espacio de trabajo. Todos los proyectos del espacio de trabajo pueden usarla, así que subes un archivo una vez y lo reutilizas en muchos pipelines.
 
 Puedes agregar datos de tres formas: subir un archivo, [conectar una base de datos](/docs/guides/data/connections/) o agregar uno de los conjuntos de datos de ejemplo incluidos. Esta página cubre archivos y ejemplos.
 
@@ -33,7 +33,7 @@ Selecciona **Agregar datos**. Se abre el diálogo **Agregar datos** en la pesta�
 
 Arrastra un archivo a la zona de carga, o selecciona **Elegir archivo** y escoge uno de tu equipo. Después de elegir un archivo, el botón cambia a **Elegir otro archivo**.
 
-mlflow revisa el tipo y el tamaño del archivo en tu navegador antes de subir nada. Si el tipo no es compatible o el archivo es demasiado grande, verás un mensaje debajo de la zona de carga y no se enviará nada.
+mymlflow revisa el tipo y el tamaño del archivo en tu navegador antes de subir nada. Si el tipo no es compatible o el archivo es demasiado grande, verás un mensaje debajo de la zona de carga y no se enviará nada.
 
 ### Pon nombre a la fuente de datos
 
@@ -54,7 +54,7 @@ Después de la subida, selecciona **Explorar** en la fuente de datos para leer s
 | Formato | Extensiones | Notas |
 |---|---|---|
 | CSV | `.csv` | La primera fila contiene los nombres de las columnas. |
-| Excel | `.xlsx`, `.xls` | mlflow lee la primera hoja del libro. Los nombres de todas las hojas se guardan con la fuente de datos. |
+| Excel | `.xlsx`, `.xls` | mymlflow lee la primera hoja del libro. Los nombres de todas las hojas se guardan con la fuente de datos. |
 | Parquet | `.parquet` | Los tipos de columna se conservan tal como están en el archivo. |
 
 Límites que conviene tener en cuenta:
@@ -74,7 +74,7 @@ El diálogo **Nuevo pipeline** de Pipeline Studio muestra solo las fuentes de da
 
 ## Agregar un conjunto de datos de ejemplo
 
-Los conjuntos de datos de ejemplo son conjuntos públicos y pequeños que vienen incluidos con mlflow. Son una forma rápida de probar el producto o practicar una técnica.
+Los conjuntos de datos de ejemplo son conjuntos públicos y pequeños que vienen incluidos con mymlflow. Son una forma rápida de probar el producto o practicar una técnica.
 
 <Steps>
 
@@ -118,7 +118,7 @@ Incluye la fecha o el origen en el nombre. Las ejecuciones guardan un vínculo a
 | `could not parse CSV: ...` | El archivo no es un CSV válido, o usa una codificación de texto poco habitual | Guarda el archivo otra vez como CSV (UTF-8) desde una hoja de cálculo y vuelve a intentar |
 | `could not parse Excel file: it is not an .xlsx or .xls workbook` | El contenido no es un libro de Excel, aunque el nombre termine en `.xlsx` | Abre el libro y guárdalo de nuevo en Excel |
 | `data source '...' already exists` | El nombre ya está usado en este espacio de trabajo | Elige otro nombre |
-| Un mensaje de que el lector de Excel o Parquet no está instalado | El servidor se instaló sin ese lector | Pide a un administrador que lo instale. Consulta [Instalar mlflow](/docs/self-hosting/install/) |
+| Un mensaje de que el lector de Excel o Parquet no está instalado | El servidor se instaló sin ese lector | Pide a un administrador que lo instale. Consulta [Instalar mymlflow](/docs/self-hosting/install/) |
 | Un aviso de límite del plan | El espacio de trabajo alcanzó su límite del plan en fuentes de datos, tamaño de conjunto de datos o almacenamiento | Elimina datos que ya no necesites, o consulta a un propietario del espacio de trabajo sobre el plan |
 | `your workspace role is read-only` | Eres lector | Pide a un administrador del espacio de trabajo un rol que pueda escribir |
 

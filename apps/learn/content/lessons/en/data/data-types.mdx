@@ -112,7 +112,7 @@ Take an illustrative customer table with eight columns and decide the type and t
 
 **Count the columns.** After these steps the model sees: age (1), plan (1), zip_code (one column per distinct code), country (4), month as sine and cosine (2), weekday (as needed), days since signup (1). A high-cardinality column like zip_code is the one to watch, because it can add thousands of columns. Grouping rare values or using a coarser region is often better.
 
-## How mlflow does it
+## How mymlflow does it
 
 The data profile reads every column and assigns one of five **Type** chips: **numeric**, **categorical**, **datetime**, **boolean** or **text**. To see it, open **Data**, choose a dataset and select **Explore**, then open the **Columns** tab. You can search columns, filter by type and expand a column to see statistics, top values or sample values.
 

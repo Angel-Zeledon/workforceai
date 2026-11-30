@@ -99,7 +99,7 @@ La predicción bagged es el promedio: (310 + 350 + 280 + 330 + 300) / 5 = 1,570 
 
 La proporción esperada de filas out-of-bag en un conjunto pequeño también es fácil de calcular. Con <M tex="n = 8" /> filas, una fila nunca se extrae con probabilidad <M tex="(7/8)^8 = 0.344" />. Así que una muestra típica tiene unas 8 x (1 - 0.344) = 5.25 filas distintas, y 2.75 filas out-of-bag. Eso coincide con el diagrama, donde la muestra 1 tiene seis filas distintas.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - El bagging está disponible sobre un candidato de modelo. Abre el modelo, haz clic en **Mejorar**, luego en **Ensamblar**, elige **Bagging**, fija la cantidad de estimadores base y haz clic en **Iniciar bagging**.
 - El resultado es un modelo nuevo en la misma ejecución, así que puedes compararlo en el ranking con el modelo que envuelve.

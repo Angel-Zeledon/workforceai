@@ -118,9 +118,9 @@ Reading it:
 
 A single accuracy number hid all of this. The first step is to look.
 
-## How mlflow does it
+## How mymlflow does it
 
-mlflow does not compute fairness metrics for you, but it gives you the building block: **Cohort metrics**. On a model candidate, the Validation tab lets you pick a column in Slice by column. The held-out rows are grouped by that column (numeric columns are cut into quartiles) and each group shows its number of rows, n, and its metrics: accuracy, F1, precision and recall for classification, or R2, MAE and RMSE for regression. The groups are sorted by size.
+mymlflow does not compute fairness metrics for you, but it gives you the building block: **Cohort metrics**. On a model candidate, the Validation tab lets you pick a column in Slice by column. The held-out rows are grouped by that column (numeric columns are cut into quartiles) and each group shows its number of rows, n, and its metrics: accuracy, F1, precision and recall for classification, or R2, MAE and RMSE for regression. The groups are sorted by size.
 
 Two cautions. First, precision, recall and F1 there are weighted averages over the classes, so they describe overall quality in each group, not the true positive rate of the positive class. For selection rate or TPR as in the example, download the predictions and count by group. Second, you can only slice by a column that is in the data. If you removed the sensitive attribute from training, keep it in a separate table so you can still audit by group.
 

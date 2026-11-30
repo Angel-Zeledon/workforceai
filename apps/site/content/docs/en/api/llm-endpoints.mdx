@@ -6,7 +6,7 @@ updated: "2026-11-23"
 lessons: []
 ---
 
-An LLM endpoint is a name your applications use as the `model`. mlflow forwards the call to the provider and model you chose, tries a fallback if the first one fails, and stops at the monthly budget you set. You bring your own keys or servers: mlflow does not sell tokens and does not run models on its own machines.
+An LLM endpoint is a name your applications use as the `model`. mymlflow forwards the call to the provider and model you chose, tries a fallback if the first one fails, and stops at the monthly budget you set. You bring your own keys or servers: mymlflow does not sell tokens and does not run models on its own machines.
 
 The feature is off until the administrator of the server sets `PYCARET_LLM_ENDPOINTS_ENABLED=true`. When it is on, open your workspace, then **Models**, then the **LLMs** tab.
 
@@ -102,7 +102,7 @@ const res = await fetch("https://app.mymlflow.com/llm/v1/chat/completions", {
 console.log((await res.json()).choices[0].message.content);
 ```
 
-The API is OpenAI-compatible, so any OpenAI client works when you set its base URL to `https://app.mymlflow.com/llm/v1` and its key to your mlflow key.
+The API is OpenAI-compatible, so any OpenAI client works when you set its base URL to `https://app.mymlflow.com/llm/v1` and its key to your mymlflow key.
 
 | Route | What it does |
 | --- | --- |

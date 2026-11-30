@@ -1,6 +1,6 @@
 ---
 title: "Drift and alerts"
-description: "How mlflow measures data drift (PSI, Cramer's V), thresholds, alerts and notifications."
+description: "How mymlflow measures data drift (PSI, Cramer's V), thresholds, alerts and notifications."
 status: complete
 updated: "2026-11-22"
 lessons:
@@ -8,9 +8,9 @@ lessons:
   - "mlops/monitoring"
 ---
 
-A model is trained on past data. Over time the data it receives in production can change: customers behave differently, a sensor is replaced, a form gains a new option. This is called data drift, and it often lowers accuracy before anyone notices. mlflow compares the data your deployment receives with a reference and alerts you when a feature has moved too far.
+A model is trained on past data. Over time the data it receives in production can change: customers behave differently, a sensor is replaced, a form gains a new option. This is called data drift, and it often lowers accuracy before anyone notices. mymlflow compares the data your deployment receives with a reference and alerts you when a feature has moved too far.
 
-Drift monitoring works for models served by mlflow and, with the same checks and alerts, for [models deployed elsewhere](/docs/monitoring/external-models/).
+Drift monitoring works for models served by mymlflow and, with the same checks and alerts, for [models deployed elsewhere](/docs/monitoring/external-models/).
 
 ## The Monitor tab
 
@@ -28,7 +28,7 @@ For an overview across all deployments, select **Deployments** in the sidebar an
 
 Every check compares two sets of predictions that were logged for the deployment:
 
-- The **reference** is the first predictions logged after the current model went live. It is fixed, so a slow, steady shift keeps showing up instead of becoming the new normal. While there are too few logged predictions for this, mlflow uses the model's training data as the reference when it can be loaded.
+- The **reference** is the first predictions logged after the current model went live. It is fixed, so a slow, steady shift keeps showing up instead of becoming the new normal. While there are too few logged predictions for this, mymlflow uses the model's training data as the reference when it can be loaded.
 - The **current window** is the most recent logged predictions after the reference.
 
 Then each input feature is scored:
@@ -68,7 +68,7 @@ Rolling a deployment back to another version restarts the reference, because a d
 
 ## Alerts
 
-When a feature reaches or goes above its threshold during a check, mlflow opens a drift alert. The list **Drift alerts** shows, for each alert:
+When a feature reaches or goes above its threshold during a check, mymlflow opens a drift alert. The list **Drift alerts** shows, for each alert:
 
 - its status: **Open**, **Acknowledged** or **Resolved**,
 - the features over their threshold and the **Max PSI**,
@@ -86,7 +86,7 @@ Open a report to see the **Feature drift snapshot**: each feature with its kind 
 
 ## Notifications
 
-When an alert opens, mlflow notifies in two ways:
+When an alert opens, mymlflow notifies in two ways:
 
 - **Webhooks.** Every webhook subscribed to the `drift.alert` event receives it. See [Integrations and automation](/docs/guides/settings/integrations-and-automation/).
 - **Email.** The person who created the deployment receives an email if they turned on **Drift alert** in their account notifications and the server can send email. Email for this is off until each person opts in. See [Your account](/docs/guides/account/).

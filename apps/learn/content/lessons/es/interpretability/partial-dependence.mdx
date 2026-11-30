@@ -90,9 +90,9 @@ Un modelo de precios (ilustrativo) se comporta así: si el edificio tiene menos 
 
 Nadie en los datos tiene una pendiente de 1.25. Quien viera solo el PDP diría que "cada metro cuadrado suma 1.25"; las líneas ICE muestran que son 2 en edificios nuevos y 0.5 en antiguos. La antigüedad del edificio cambia el valor del espacio.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
-mlflow no muestra gráficos de dependencia parcial en la app por ahora. La pestaña **Gráficos** ofrece **Importancia de variables** e **Importancia por permutación** en su grupo **Explicabilidad**. Para dibujar las curvas PDP e ICE, descarga el modelo y usa un notebook. El paquete contiene pipeline.joblib, el pipeline ajustado con su preprocesamiento, que recibe como entrada las columnas originales:
+mymlflow no muestra gráficos de dependencia parcial en la app por ahora. La pestaña **Gráficos** ofrece **Importancia de variables** e **Importancia por permutación** en su grupo **Explicabilidad**. Para dibujar las curvas PDP e ICE, descarga el modelo y usa un notebook. El paquete contiene pipeline.joblib, el pipeline ajustado con su preprocesamiento, que recibe como entrada las columnas originales:
 
 ```python
 import joblib

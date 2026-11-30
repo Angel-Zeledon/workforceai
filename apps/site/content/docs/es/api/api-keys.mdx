@@ -8,12 +8,12 @@ lessons:
   - "mlops/deployment"
 ---
 
-Una clave de API permite que el código llame a la API REST de mlflow en tu nombre: un job de CI que reentrena un modelo, un servicio que llama a un despliegue, tus propios scripts o el [servidor MCP](/docs/mcp/server/) que usa un asistente de IA. Las personas que inician sesión en la aplicación web usan una sesión; consulta [Autenticación](/docs/api/authentication/).
+Una clave de API permite que el código llame a la API REST de mymlflow en tu nombre: un job de CI que reentrena un modelo, un servicio que llama a un despliegue, tus propios scripts o el [servidor MCP](/docs/mcp/server/) que usa un asistente de IA. Las personas que inician sesión en la aplicación web usan una sesión; consulta [Autenticación](/docs/api/authentication/).
 
 ## Cómo funcionan las claves
 
 - **Una clave actúa como tú.** Pertenece a la persona que la creó y tiene sus roles en espacios de trabajo y proyectos. Una clave nunca puede hacer más de lo que tú puedes; los [alcances](#alcances) pueden limitarla.
-- **Se muestra una sola vez.** mlflow guarda solo un hash SHA-256 de la clave. El texto completo aparece una única vez, justo después de crearla.
+- **Se muestra una sola vez.** mymlflow guarda solo un hash SHA-256 de la clave. El texto completo aparece una única vez, justo después de crearla.
 - **Tiene el formato `pck_` seguido de 43 caracteres aleatorios.** Los primeros 12 caracteres (por ejemplo `pck_3fA9x2Lm`) son el prefijo de la clave; la aplicación muestra el prefijo para que distingas las claves.
 - **Puede caducar.** Eliges una duración de 1 a 3650 días, o no caducar.
 - **Puede revocarse en cualquier momento.** Una clave revocada deja de funcionar en la siguiente solicitud. Al revocarla, la clave permanece en la lista (y en el registro de auditoría) con el estado `revoked`.
@@ -154,6 +154,6 @@ Cada clave tiene un límite de 600 solicitudes por 60 segundos de forma predeter
 
 <CardGrid>
 <Card title="Autenticación" href="/docs/api/authentication/">Tokens de sesión y claves de API, lado a lado.</Card>
-<Card title="Servidor MCP" href="/docs/mcp/server/">Dale a un asistente de IA una clave restringida para trabajar con mlflow.</Card>
+<Card title="Servidor MCP" href="/docs/mcp/server/">Dale a un asistente de IA una clave restringida para trabajar con mymlflow.</Card>
 <Card title="Roles y permisos" href="/docs/concepts/roles-and-permissions/">Lo que permiten tus roles y, por tanto, lo que permiten tus claves.</Card>
 </CardGrid>

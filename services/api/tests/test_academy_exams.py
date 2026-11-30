@@ -183,7 +183,7 @@ def test_pass_issues_one_certificate_and_blocks_more_attempts(client, session) -
     assert res["passed"] is True and res["score"] == 0.8
     cert = res["certificate"]
     assert re.fullmatch(r"MLF-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}", cert["code"])
-    assert cert["name"] == "Ada Lovelace" and cert["course_title"]["en"].startswith("Mlflow")
+    assert cert["name"] == "Ada Lovelace" and cert["course_title"]["en"].startswith("Mymlflow")
     blocked = _start(client, session)
     assert blocked.status_code == 409 and blocked.json()["detail"]["code"] == "already_certified"
     mine = client.get(f"{BASE}/me/certificates", headers=auth(session)).json()
@@ -327,7 +327,7 @@ def test_a_brand_new_learner_certifies_without_opening_one_lesson(client, outbox
     public = client.get(f"{BASE}/certificates/{cert['code']}").json()
     assert public["name"] == "Grace Hopper" and public["email"] == "grace@example.com"
     assert public["status"] == "valid" and public["score"] == 0.8
-    (mail,) = [m for m in outbox if m["Subject"] == "Tu certificado de usuario de Mlflow"]
+    (mail,) = [m for m in outbox if m["Subject"] == "Tu certificado de usuario de Mymlflow"]
     text = body_text(mail)
     assert "¡Felicidades, Grace!" in text and "80 %" in text
     assert f"/capacitacion/certificado/{cert['code']}" in text
@@ -548,8 +548,8 @@ def test_public_lookup_is_rate_limited(tmp_path, monkeypatch, outbox) -> None:
 @pytest.mark.parametrize(
     "locale, words",
     [
-        ("en", b"passed the Mlflow user certification exam"),
-        ("es", b"aprob\\363 el examen de certificaci\\363n de usuario de Mlflow"),
+        ("en", b"passed the Mymlflow user certification exam"),
+        ("es", b"aprob\\363 el examen de certificaci\\363n de usuario de Mymlflow"),
     ],
 )
 def test_public_pdf_in_the_asked_language(client, session, locale, words) -> None:
@@ -618,7 +618,7 @@ def test_pdf_writer_handles_unicode_and_long_names() -> None:
     t = certificate_text(
         locale="en",
         name="Zoë 李 " + "Bartholomew-Featherstonehaugh " * 4,
-        course_title="Mlflow Foundations",
+        course_title="Mymlflow Foundations",
         score=1.0,
         issued_at=datetime(2026, 11, 22, tzinfo=UTC),
         code="MLF-AAAA-BBBB",

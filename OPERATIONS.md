@@ -168,7 +168,7 @@ never logged; a failed send logs the exception type only.
 | `PYCARET_SMTP_USE_TLS` | `true` | STARTTLS upgrade (ignored when `SMTP_SSL=true`) |
 | `PYCARET_SMTP_USERNAME` / `PYCARET_SMTP_PASSWORD` | unset | login is refused over an unencrypted connection to a non-loopback host |
 | `PYCARET_SMTP_FROM` | the username | sender address |
-| `PYCARET_SMTP_FROM_NAME` | `mlflow` | display name put in front of a bare `SMTP_FROM` |
+| `PYCARET_SMTP_FROM_NAME` | `mymlflow` | display name put in front of a bare `SMTP_FROM` |
 | `PYCARET_PUBLIC_BASE_URL` | unset | required for any account email |
 | `PYCARET_SALES_EMAIL` | `contacto@mymlflow.com` | inbox that receives landing-page "contact sales" leads (see below) |
 
@@ -293,7 +293,7 @@ How it works:
   customer (once) and an `incomplete` subscription with the workspace id in
   its metadata, and the web app opens ONVO's own payment iframe
   (`https://sdk.onvopay.com/sdk.js`). The card is typed into ONVO's frame;
-  it never reaches mlflow. A second click within 30 minutes pays the same
+  it never reaches mymlflow. A second click within 30 minutes pays the same
   subscription.
 - **The plan changes only from ONVO's API.** ONVO webhooks carry a static
   shared secret, not a body signature, so a delivery is only a hint of which
@@ -444,7 +444,7 @@ these are set: `MLFLOW_GOOGLE_CLIENT_ID`, `MLFLOW_GOOGLE_CLIENT_SECRET` (the
 
 1. Open <https://console.cloud.google.com/>, create or pick a project.
 2. **Google Auth Platform -> Branding** (APIs & Services -> OAuth consent
-   screen): user type **External**; app name `mlflow`; support email; logo
+   screen): user type **External**; app name `mymlflow`; support email; logo
    optional; **Authorized domain** `mymlflow.com`; links to the home page, privacy
    policy and terms. **Data access**: scopes `openid`, `email`, `profile` (all
    non-sensitive, no Google review). **Audience -> Publish app** ("In

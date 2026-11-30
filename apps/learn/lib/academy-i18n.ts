@@ -8,8 +8,8 @@ import type { Locale } from '@/lib/i18n';
 const en = {
   // catalog
   coursesTitle: 'Training courses',
-  coursesLead: 'Study the mlflow app step by step, at your own pace. The certification exam is separate: you can take it any time.',
-  coursesMetaDescription: 'Free training courses for the mlflow app: hands-on steps in the free demo and the data-science ideas behind them. The certification exam is open to anyone, with a verifiable certificate.',
+  coursesLead: 'Study the mymlflow app step by step, at your own pace. The certification exam is separate: you can take it any time.',
+  coursesMetaDescription: 'Free training courses for the mymlflow app: hands-on steps in the free demo and the data-science ideas behind them. The certification exam is open to anyone, with a verifiable certificate.',
   theoryNoteBefore: 'Want the ideas in more depth? The ',
   theoryNoteLink: 'theory curriculum',
   theoryNoteAfter: ' is free support material for every course.',
@@ -39,7 +39,7 @@ const en = {
   progressSynced: 'Saved to your account. It is only for you: the exam does not need it.',
 
   // exam card
-  examTitle: 'Mlflow user certification exam',
+  examTitle: 'Mymlflow user certification exam',
   examBlurb: 'Open to anyone, any time. You do not need to study the modules first.',
   nextAttemptAt: 'You can try again from {time}.',
   openAttemptUntil: 'You have an exam in progress until {time}.',
@@ -50,7 +50,7 @@ const en = {
 
   // certificate card
   certificate: 'Certificate',
-  certificateEarned: 'You hold the Mlflow user certificate.',
+  certificateEarned: 'You hold the Mymlflow user certificate.',
   certificateCode: 'Certificate ID',
 
   // sign-in prompt
@@ -62,7 +62,7 @@ const en = {
   // step page
   moduleStep: 'Module {n} · step {s} of {m}',
   checkpoint: 'Checkpoint',
-  openInApp: 'Open in mlflow',
+  openInApp: 'Open in mymlflow',
   theoryNext: 'Theory to read next',
   readDocs: 'Read in the docs',
   markStepDone: 'Mark step as done',
@@ -78,15 +78,15 @@ const en = {
   notTranslated: 'This step is not available in your language yet. You are reading the English version.',
 
   // exam page
-  examMetaDescription: 'Take the Mlflow user certification exam: confirm your email with a code, answer 30 questions and get a certificate anyone can verify. Free, and no course needed first.',
-  certTitleHome: 'The Mlflow user certification',
+  examMetaDescription: 'Take the Mymlflow user certification exam: confirm your email with a code, answer 30 questions and get a certificate anyone can verify. Free, and no course needed first.',
+  certTitleHome: 'The Mymlflow user certification',
   certPoints: [
     'An exam of {questions} questions on using the app and the ideas behind it, drawn at random.',
     'You have {minutes} minutes and pass with {needed} right answers.',
     'You can take it whenever you want: the modules are only for studying.',
     'If you do not pass, you can try again after {hours} hours.',
     'When you pass you get a certificate in your name, as a PDF by email, with an ID anyone can verify on this site.',
-    'It is free and you do not need an mlflow account: just your name and your email.',
+    'It is free and you do not need an mymlflow account: just your name and your email.',
   ],
   returnHint: 'Already took the exam? Use the same email to see your result or your certificate.',
   rulesTitle: 'Before you start',
@@ -140,7 +140,7 @@ const en = {
   reviewTitle: 'Worth reviewing',
   reviewSteps: 'Course steps',
   reviewLessons: 'Theory lessons',
-  alreadyCertified: 'You already hold the Mlflow user certificate.',
+  alreadyCertified: 'You already hold the Mymlflow user certificate.',
   attemptExpired: 'Your exam closed when the time ran out, with the answers saved so far.',
   alreadySubmitted: 'This exam was already submitted.',
   tryAgain: 'Try again',
@@ -190,7 +190,7 @@ const en = {
 
   // certificates page
   certificatesTitle: 'My certificates',
-  certificatesMetaDescription: 'Your mlflow course certificates.',
+  certificatesMetaDescription: 'Your mymlflow course certificates.',
   certificatesEmpty: 'No certificate yet. Take the certification exam to earn it.',
   certificatesSignedOut: 'Sign in with the email you used for the exam to see your certificate.',
   issuedOn: 'Issued {date}',
@@ -200,7 +200,7 @@ const en = {
   // verify
   verifyTitle: 'Verify a certificate',
   verifyLead: 'Enter the ID printed on the certificate (for example, MLF-7K2Q-9XPD).',
-  verifyMetaDescription: 'Check that an mlflow training certificate is genuine with its verification code.',
+  verifyMetaDescription: 'Check that an mymlflow training certificate is genuine with its verification code.',
   verifyAnother: 'Verify another certificate',
   lookupError: 'The certificate could not be checked right now. Try again.',
   codeLabel: 'Certificate ID',
@@ -210,12 +210,12 @@ const en = {
   invalidCode: 'Enter an ID in the format MLF-XXXX-XXXX.',
   valid: 'Valid certificate',
   revoked: 'Revoked certificate',
-  revokedBody: 'This certificate was issued by mlflow but has been revoked. It is no longer valid.',
+  revokedBody: 'This certificate was issued by mymlflow but has been revoked. It is no longer valid.',
   notFound: 'No certificate with this ID',
   notFoundBody: 'Check the code for typing mistakes and try again.',
-  sheetHeading: 'Mlflow user certificate',
+  sheetHeading: 'Mymlflow user certificate',
   sheetIntro: 'This certifies that',
-  sheetBody: 'passed the Mlflow user certification exam, which assesses the use of the app to build, deploy and monitor models, and the ideas behind it.',
+  sheetBody: 'passed the Mymlflow user certification exam, which assesses the use of the app to build, deploy and monitor models, and the ideas behind it.',
   verifyAt: 'Verify at {url}',
   honestyNote: 'Online, unproctored exam.',
   copyLink: 'Copy link',
@@ -225,8 +225,8 @@ export type AcademyDict = typeof en;
 
 const es: AcademyDict = {
   coursesTitle: 'Cursos de formación',
-  coursesLead: 'Estudia la app de mlflow paso a paso y a tu ritmo. El examen de certificación va aparte: puedes hacerlo cuando quieras.',
-  coursesMetaDescription: 'Cursos de formación gratuitos de la app de mlflow: pasos prácticos en la demo gratuita y las ideas de ciencia de datos que hay detrás. El examen de certificación está abierto a todos y da un certificado verificable.',
+  coursesLead: 'Estudia la app de mymlflow paso a paso y a tu ritmo. El examen de certificación va aparte: puedes hacerlo cuando quieras.',
+  coursesMetaDescription: 'Cursos de formación gratuitos de la app de mymlflow: pasos prácticos en la demo gratuita y las ideas de ciencia de datos que hay detrás. El examen de certificación está abierto a todos y da un certificado verificable.',
   theoryNoteBefore: '¿Quieres profundizar en las ideas? El ',
   theoryNoteLink: 'temario de teoría',
   theoryNoteAfter: ' es material de apoyo gratuito para todos los cursos.',
@@ -254,7 +254,7 @@ const es: AcademyDict = {
   progressLocal: 'Guardado solo en este navegador. Entra con tu correo para conservarlo.',
   progressSynced: 'Guardado en tu cuenta. Es solo para ti: el examen no lo necesita.',
 
-  examTitle: 'Examen de certificación de usuario de Mlflow',
+  examTitle: 'Examen de certificación de usuario de Mymlflow',
   examBlurb: 'Abierto a cualquiera, cuando quieras. No hace falta estudiar antes los módulos.',
   nextAttemptAt: 'Puedes volver a intentarlo desde el {time}.',
   openAttemptUntil: 'Tienes un examen en curso hasta el {time}.',
@@ -264,7 +264,7 @@ const es: AcademyDict = {
   goToExam: 'Hacer el examen',
 
   certificate: 'Certificado',
-  certificateEarned: 'Ya tienes tu certificado de usuario de Mlflow.',
+  certificateEarned: 'Ya tienes tu certificado de usuario de Mymlflow.',
   certificateCode: 'Código del certificado',
 
   signInToSave: 'Conserva tu progreso',
@@ -274,7 +274,7 @@ const es: AcademyDict = {
 
   moduleStep: 'Módulo {n} · paso {s} de {m}',
   checkpoint: 'Comprobación',
-  openInApp: 'Abrir en mlflow',
+  openInApp: 'Abrir en mymlflow',
   theoryNext: 'Teoría para leer después',
   readDocs: 'Leer en la documentación',
   markStepDone: 'Marcar paso como hecho',
@@ -289,15 +289,15 @@ const es: AcademyDict = {
   close: 'Cerrar',
   notTranslated: 'Este paso aún no está traducido. Estás leyendo la versión en inglés.',
 
-  examMetaDescription: 'Haz el examen de certificación de usuario de Mlflow: confirma tu correo con un código, responde 30 preguntas y obtén un certificado que cualquiera puede verificar. Gratis y sin cursos previos.',
-  certTitleHome: 'La certificación de usuario de Mlflow',
+  examMetaDescription: 'Haz el examen de certificación de usuario de Mymlflow: confirma tu correo con un código, responde 30 preguntas y obtén un certificado que cualquiera puede verificar. Gratis y sin cursos previos.',
+  certTitleHome: 'La certificación de usuario de Mymlflow',
   certPoints: [
     'Un examen de {questions} preguntas sobre el uso de la app y las ideas que hay detrás, tomadas al azar.',
     'Tienes {minutes} minutos y apruebas con {needed} respuestas correctas.',
     'Puedes hacerlo cuando quieras: los módulos son solo para estudiar.',
     'Si no apruebas, puedes volver a intentarlo a las {hours} horas.',
     'Al aprobar recibes un certificado a tu nombre, en PDF por correo, con un código que cualquiera puede verificar en este sitio.',
-    'Es gratis y no necesitas cuenta de mlflow: solo tu nombre y tu correo.',
+    'Es gratis y no necesitas cuenta de mymlflow: solo tu nombre y tu correo.',
   ],
   returnHint: '¿Ya hiciste el examen? Entra con el mismo correo para ver tu resultado o tu certificado.',
   rulesTitle: 'Antes de empezar',
@@ -351,7 +351,7 @@ const es: AcademyDict = {
   reviewTitle: 'Conviene repasar',
   reviewSteps: 'Pasos del curso',
   reviewLessons: 'Lecciones de teoría',
-  alreadyCertified: 'Ya tienes tu certificado de usuario de Mlflow.',
+  alreadyCertified: 'Ya tienes tu certificado de usuario de Mymlflow.',
   attemptExpired: 'Tu examen se cerró al terminar el tiempo, con las respuestas que alcanzaste a guardar.',
   alreadySubmitted: 'Este examen ya se entregó.',
   tryAgain: 'Intentar de nuevo',
@@ -395,7 +395,7 @@ const es: AcademyDict = {
   signedInAs: 'Sesión iniciada como {name}',
 
   certificatesTitle: 'Mis certificados',
-  certificatesMetaDescription: 'Tus certificados de los cursos de mlflow.',
+  certificatesMetaDescription: 'Tus certificados de los cursos de mymlflow.',
   certificatesEmpty: 'Aún no tienes certificado. Haz el examen de certificación para obtenerlo.',
   certificatesSignedOut: 'Entra con el correo que usaste en el examen para ver tu certificado.',
   issuedOn: 'Emitido el {date}',
@@ -404,7 +404,7 @@ const es: AcademyDict = {
 
   verifyTitle: 'Verificar un certificado',
   verifyLead: 'Escribe el código que aparece en el certificado (por ejemplo, MLF-7K2Q-9XPD).',
-  verifyMetaDescription: 'Comprueba con su código de verificación que un certificado de formación de mlflow es auténtico.',
+  verifyMetaDescription: 'Comprueba con su código de verificación que un certificado de formación de mymlflow es auténtico.',
   verifyAnother: 'Verificar otro certificado',
   lookupError: 'No pudimos verificar el certificado en este momento. Inténtalo de nuevo.',
   codeLabel: 'Código del certificado',
@@ -414,12 +414,12 @@ const es: AcademyDict = {
   invalidCode: 'Escribe un código con el formato MLF-XXXX-XXXX.',
   valid: 'Certificado válido',
   revoked: 'Certificado revocado',
-  revokedBody: 'Este certificado lo emitió mlflow pero se ha revocado. Ya no es válido.',
+  revokedBody: 'Este certificado lo emitió mymlflow pero se ha revocado. Ya no es válido.',
   notFound: 'No hay ningún certificado con este código',
   notFoundBody: 'Revisa que el código esté bien escrito e inténtalo de nuevo.',
-  sheetHeading: 'Certificado de usuario de Mlflow',
+  sheetHeading: 'Certificado de usuario de Mymlflow',
   sheetIntro: 'Se certifica que',
-  sheetBody: 'aprobó el examen de certificación de usuario de Mlflow, que evalúa el uso de la app para construir, desplegar y vigilar modelos, y las ideas que hay detrás.',
+  sheetBody: 'aprobó el examen de certificación de usuario de Mymlflow, que evalúa el uso de la app para construir, desplegar y vigilar modelos, y las ideas que hay detrás.',
   verifyAt: 'Verifícalo en {url}',
   honestyNote: 'Examen en línea, no supervisado.',
   copyLink: 'Copiar enlace',

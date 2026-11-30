@@ -36,7 +36,7 @@ One rule sits above all: every step that learns from data (a mean, a fill value,
 
 </Steps>
 
-Columns that no step handles do not stop a run: text categories are ordinal-encoded, dates are split into year, month, day and day of week, booleans become 0 and 1, and empty or free-text columns are dropped. At prediction time, missing numeric and boolean values are filled with values learned on the training rows. Choosing the steps yourself gives you control. mlflow stores the fitted steps with the model, so a deployed endpoint applies them to the raw values you send.
+Columns that no step handles do not stop a run: text categories are ordinal-encoded, dates are split into year, month, day and day of week, booleans become 0 and 1, and empty or free-text columns are dropped. At prediction time, missing numeric and boolean values are filled with values learned on the training rows. Choosing the steps yourself gives you control. mymlflow stores the fitted steps with the model, so a deployed endpoint applies them to the raw values you send.
 
 ## Common mistakes
 

@@ -174,7 +174,7 @@ class Settings(BaseSettings):
     )
 
     # --- app identity ---
-    app_name: str = "mlflow"
+    app_name: str = "mymlflow"
     environment: Environment = Field(default="dev", description="dev | staging | prod")
     debug: bool = False
 
@@ -487,7 +487,7 @@ class Settings(BaseSettings):
     # Display name put in front of a bare PYCARET_SMTP_FROM address
     # ("mlflow <no-reply@mymlflow.com>"). Empty disables it; a From that already
     # has a display name is used as is.
-    smtp_from_name: str = "mlflow"
+    smtp_from_name: str = "mymlflow"
     # Studio v2 account email (password reset + notifications) is enabled
     # exactly when ``smtp_host`` AND ``public_base_url`` are set. Links in
     # those emails are built from this absolute http(s) base URL of the *web

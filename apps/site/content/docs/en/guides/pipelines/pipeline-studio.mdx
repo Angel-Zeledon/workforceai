@@ -12,7 +12,7 @@ lessons:
 
 A **pipeline** is a recipe: a dataset, an ordered list of preprocessing steps and a selection of algorithms to compare. Pipeline Studio is where you build it, column by column: you choose what happens to each column, pick the models, check the pipeline and train. Every training starts a [run](/docs/guides/runs/read-a-run/).
 
-Pipelines are saved in versions. Each time you save, mlflow creates the next version and nothing is overwritten, so you can always go back to an earlier recipe.
+Pipelines are saved in versions. Each time you save, mymlflow creates the next version and nothing is overwritten, so you can always go back to an earlier recipe.
 
 <Note>
 You need the Editor role in the project to create or change a pipeline. Viewers can open pipelines and read them.
@@ -107,7 +107,7 @@ For the ideas behind common steps, read the lessons on [imputation](https://lear
 
 ### Time series pipelines
 
-In a time series pipeline, a step on the series to forecast changes the series itself, and mlflow undoes the change on the forecasts. Only scalers, power transforms and log transforms are allowed there. Steps on other columns prepare the extra inputs. The date index orders the series, so no step can use it.
+In a time series pipeline, a step on the series to forecast changes the series itself, and mymlflow undoes the change on the forecasts. Only scalers, power transforms and log transforms are allowed there. Steps on other columns prepare the extra inputs. The date index orders the series, so no step can use it.
 
 ## The pipeline assistant
 

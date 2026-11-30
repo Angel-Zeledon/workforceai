@@ -94,11 +94,11 @@ export function LearnHeader() {
       <header className="sticky top-0 print:hidden z-40 border-b border-ink-100 bg-surface/80 backdrop-blur supports-[backdrop-filter]:bg-surface/60">
         <div className="mx-auto flex h-16 max-w-[90rem] items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3 sm:gap-6">
-            <Link href={`${localePrefix(locale)}/`} aria-label="mlflow learning home" className="flex shrink-0 items-center gap-2">
+            <Link href={`${localePrefix(locale)}/`} aria-label="mymlflow learning home" className="flex shrink-0 items-center gap-2">
               <Wordmark size={32} />
               <span className="rounded-md bg-accent-50 px-1.5 py-0.5 text-xs font-semibold text-accent-700">{d.learn}</span>
             </Link>
-            <nav aria-label="mlflow learning" className="hidden items-center gap-6 text-sm lg:flex">
+            <nav aria-label="mymlflow learning" className="hidden items-center gap-6 text-sm lg:flex">
               {items.map((it) => (
                 <Link key={it.href} href={it.href} aria-current={it.active ? 'page' : undefined} className={link(it)}>
                   {it.label}
@@ -119,7 +119,7 @@ export function LearnHeader() {
           </div>
         </div>
       </header>
-      <nav aria-label="mlflow learning" className="overflow-x-auto border-b border-ink-100 px-4 sm:px-6 lg:hidden print:hidden">
+      <nav aria-label="mymlflow learning" className="overflow-x-auto border-b border-ink-100 px-4 sm:px-6 lg:hidden print:hidden">
         <ul className="flex gap-5 text-sm">
           {items
             .filter((it) => !it.wide)
@@ -169,7 +169,7 @@ export function LearnFooter() {
         </ul>
       </div>
       <div className="flex items-center justify-center gap-4 border-t border-ink-100 py-4 text-xs text-ink-500">
-        <span>&copy; {new Date().getFullYear()} mlflow.</span>
+        <span>&copy; {new Date().getFullYear()} mymlflow.</span>
         <LocaleSwitch />
       </div>
     </footer>

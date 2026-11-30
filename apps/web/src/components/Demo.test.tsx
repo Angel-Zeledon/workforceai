@@ -80,7 +80,7 @@ describe('Try the demo', () => {
     mocks.startDemo.mockResolvedValue(SESSION);
     renderAt('/login?demo=1');
     const button = await screen.findByRole('button', { name: /try the demo/i });
-    expect(screen.getByText(/try mlflow with a demo account/i)).toBeInTheDocument();
+    expect(screen.getByText(/try mymlflow with a demo account/i)).toBeInTheDocument();
     expect(mocks.startDemo).not.toHaveBeenCalled();
     await userEvent.click(button);
     expect(await screen.findByTestId('where')).toHaveTextContent(
@@ -94,7 +94,7 @@ describe('Try the demo', () => {
   it('is a secondary option below the form without ?demo=1', async () => {
     renderAt('/login');
     await screen.findByRole('button', { name: /try the demo/i });
-    expect(screen.queryByText(/try mlflow with a demo account/i)).toBeNull();
+    expect(screen.queryByText(/try mymlflow with a demo account/i)).toBeNull();
     expect(screen.getByRole('link', { name: /terms of use/i })).toHaveAttribute('href', '/legal/terms');
   });
 

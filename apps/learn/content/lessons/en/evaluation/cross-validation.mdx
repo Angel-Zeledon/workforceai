@@ -114,9 +114,9 @@ The model did not get worse; the estimate got honest. The 0.07 gap is the part o
 
 The same reasoning applies to time: a model validated on shuffled folds of daily sales has seen days from the "future" of each validation fold, and will look better in testing than it ever will in production. Use time-ordered folds for anything that forecasts.
 
-## How mlflow does it
+## How mymlflow does it
 
-- **Hold-out and folds.** mlflow first keeps part of the data aside as a hold-out test set (by default 70% of the rows train, 30% are held out), then cross-validates every algorithm on the training part. The leaderboard shows the cross-validated averages.
+- **Hold-out and folds.** mymlflow first keeps part of the data aside as a hold-out test set (by default 70% of the rows train, 30% are held out), then cross-validates every algorithm on the training part. The leaderboard shows the cross-validated averages.
 - **Fold strategies.** In Pipeline Studio, the **Cross-validation** card in the **Models** part of the pipeline editor (headed "Which models to try") has **CV folds** (2 to 20, default 10) and **Fold strategy**. Classification offers **Stratified k-fold** (the default), **K-fold**, **Group k-fold** and **Stratified group k-fold**; regression offers **K-fold** (the default) and **Group k-fold**.
 - **Group column.** Picking a **Group column** keeps every group whole, in one fold and on one side of the train/test split; the column is not used as a feature, cannot be the target and cannot be used by a step. With a group column, the hold-out share counts groups instead of rows, and you need at least as many groups as folds.
 - **Time series.** Forecasting pipelines show **Forecast settings** instead: a **Date column**, a **Forecast horizon** and **CV folds**, with an **Expanding** or **Sliding** fold strategy. Every fold trains on the past and is scored on the next horizon of periods; a group column is not available for time series.
@@ -125,7 +125,7 @@ The same reasoning applies to time: a model validated on shuffled folds of daily
 
 ## Common mistakes
 
-- **Preprocessing before splitting.** Scaling, imputing or selecting features on the full dataset lets information from validation rows into training. Fit every transformation inside the folds; in mlflow, put it in the pipeline rather than in the uploaded file.
+- **Preprocessing before splitting.** Scaling, imputing or selecting features on the full dataset lets information from validation rows into training. Fit every transformation inside the folds; in mymlflow, put it in the pipeline rather than in the uploaded file.
 - **Random folds on related rows.** Repeated measurements of the same person, store, machine or document must share a fold. Use a group strategy whenever the model will meet new groups.
 - **Shuffling time.** Any random split of a time series validates on the past using the future. Use time-ordered folds.
 - **Reading the mean and ignoring the spread.** If the fold scores range from 0.70 to 0.88, a 0.01 difference between two models means nothing.

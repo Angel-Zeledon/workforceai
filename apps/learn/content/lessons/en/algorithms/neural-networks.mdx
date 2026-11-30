@@ -94,7 +94,7 @@ If the true class is positive, the loss is -ln(0.668) = 0.403. The gradient of t
 
 A computed comparison shows why scaling matters. On a sample dataset with 768 rows, an MLP classifier with scikit-learn defaults (one hidden layer of 100 neurons, ReLU, up to 500 iterations) scored an accuracy of 0.659 in 5-fold stratified cross-validation (seed 42) on the raw columns, and training did not fully converge. With a standard scaler in front, it scored 0.745. Logistic regression on the same folds scored 0.775, so a bigger model is not automatically a better one.
 
-## How mlflow does it
+## How mymlflow does it
 
 The classification and regression algorithms are **MLP Classifier** and **MLP Regressor** (`mlp`), which train with up to 500 iterations. Their tunable parameters include the hidden layer sizes, `activation`, `alpha` (the weight penalty) and `learning_rate`. When the optional deep-learning packages are installed, **PyTorch MLP** (`torch_mlp`) and **Keras MLP** (`keras_mlp`) also appear, with a `hidden_layers` setting that defaults to 64,32 (two layers of 64 and 32 neurons). Add a scaler step before any network and encode categorical columns. Treat a network as one candidate in the run, and compare it with the simpler models on the leaderboard.
 

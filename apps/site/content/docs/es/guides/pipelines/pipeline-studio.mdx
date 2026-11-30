@@ -13,7 +13,7 @@ lessons:
 
 Un **pipeline** es una receta: un conjunto de datos, una lista ordenada de pasos de preprocesamiento y una selección de algoritmos para comparar. Pipeline Studio es donde lo construyes, columna por columna: decides qué pasa con cada columna, eliges los modelos, revisas el pipeline y entrenas. Cada entrenamiento inicia una [ejecución](/docs/guides/runs/read-a-run/).
 
-Los pipelines se guardan en versiones. Cada vez que guardas, mlflow crea la siguiente versión y nada se sobrescribe, así que siempre puedes volver a una receta anterior.
+Los pipelines se guardan en versiones. Cada vez que guardas, mymlflow crea la siguiente versión y nada se sobrescribe, así que siempre puedes volver a una receta anterior.
 
 <Note>
 Necesitas el rol de Editor en el proyecto para crear o cambiar un pipeline. Los lectores pueden abrir los pipelines y leerlos.
@@ -108,7 +108,7 @@ Para las ideas detrás de los pasos más comunes, lee las lecciones de [imputaci
 
 ### Pipelines de series temporales
 
-En un pipeline de series temporales, un paso sobre la serie a pronosticar cambia la serie en sí, y mlflow deshace el cambio en los pronósticos. Solo se permiten allí los escaladores, las transformaciones de potencia y las transformaciones logarítmicas. Los pasos sobre otras columnas preparan las entradas adicionales. El índice de fecha ordena la serie, así que ningún paso puede usarlo.
+En un pipeline de series temporales, un paso sobre la serie a pronosticar cambia la serie en sí, y mymlflow deshace el cambio en los pronósticos. Solo se permiten allí los escaladores, las transformaciones de potencia y las transformaciones logarítmicas. Los pasos sobre otras columnas preparan las entradas adicionales. El índice de fecha ordena la serie, así que ningún paso puede usarlo.
 
 ## El asistente de pipeline
 

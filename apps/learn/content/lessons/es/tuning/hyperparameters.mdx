@@ -83,11 +83,11 @@ Ajusta una recta <M tex="\hat{y} = a + b x" /> a tres puntos: (1, 2), (2, 4) y (
 
 Ningún valor de <M tex="\lambda" /> es “correcto” por sí mismo. Con tres puntos la penalización solo perjudica, pero con datos ruidosos y muchas variables, una recta más plana suele funcionar mejor con filas nuevas. Solo un puntaje de validación puede decirlo, por eso los hiperparámetros se ajustan con validación cruzada.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 En Pipeline Studio, en la parte **Modelos** del editor del pipeline (titulada “Qué modelos probar”) cada algoritmo es una tarjeta con dos modos. **Automático** usa los valores predeterminados del algoritmo (“Usa los valores predeterminados del algoritmo”). **Manual** te permite fijar los parámetros tú mismo, y **Parámetros avanzados** lista los menos comunes. **Restablecer valores predeterminados** vuelve al punto de partida.
 
-Cada hiperparámetro tiene un tooltip de ayuda con tres partes: qué hace, su rango válido y qué pasa al subirlo o bajarlo. Por ejemplo, para un modelo con boosting, el tooltip de la tasa de aprendizaje indica que una tasa más baja suele dar mejores resultados pero necesita más árboles y más tiempo. Los parámetros que fijas manualmente se mantienen fijos cuando le pides a mlflow que busque mejores valores. Consulta [Hiperparámetros](https://mymlflow.com/es/docs/modeling/hyperparameters/) en la documentación.
+Cada hiperparámetro tiene un tooltip de ayuda con tres partes: qué hace, su rango válido y qué pasa al subirlo o bajarlo. Por ejemplo, para un modelo con boosting, el tooltip de la tasa de aprendizaje indica que una tasa más baja suele dar mejores resultados pero necesita más árboles y más tiempo. Los parámetros que fijas manualmente se mantienen fijos cuando le pides a mymlflow que busque mejores valores. Consulta [Hiperparámetros](https://mymlflow.com/es/docs/modeling/hyperparameters/) en la documentación.
 
 ## Errores comunes
 

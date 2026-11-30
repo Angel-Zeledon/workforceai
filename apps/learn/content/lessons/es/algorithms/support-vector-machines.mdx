@@ -106,7 +106,7 @@ Una comparación calculada en un conjunto de datos de muestra con 768 filas, con
 
 Subir C por encima de 1 hizo que la frontera persiguiera el ruido, y el puntaje bajó. En este problema casi lineal, la SVM lineal simple es tan buena como cualquiera.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 En clasificación existen **SVM - Linear Kernel** (`svm`) y **SVM - Radial Kernel** (`rbfsvm`). La lineal se entrena con descenso de gradiente estocástico y pérdida bisagra, así que escala a muchas filas, y sus parámetros de ajuste son `alpha` (la intensidad de la penalización, donde un valor mayor significa más regularización), `penalty`, `l1_ratio` y `learning_rate`, no `C`. La radial es una SVM con kernel completa, con `C` en 1 por defecto (se busca de 0 a 50) y `gamma` en `auto`, y devuelve probabilidades. En regresión existe **Support Vector Regression** (`svm`) con `C`, `epsilon` y `shrinking`. Agrega un paso de escalado antes de cualquier SVM. Una SVM con kernel necesita un tiempo que crece rápido con la cantidad de filas, así que le conviene a tablas pequeñas y medianas.
 

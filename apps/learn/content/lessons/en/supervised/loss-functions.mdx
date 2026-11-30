@@ -112,7 +112,7 @@ Each step multiplies the distance to the optimum, <M tex="w - 2" />, by <M tex="
 
 **Log loss.** A true positive predicted at p = 0.9 costs -ln(0.9) = 0.105. Predicted at p = 0.1 it costs -ln(0.1) = 2.303, more than twenty times as much. At p = 0.5 it costs 0.693.
 
-## How mlflow does it
+## How mymlflow does it
 
 You do not write the loss or the descent yourself; each algorithm brings its own. What you can see and set are the hyperparameters of the algorithms. Models trained by gradient steps, such as gradient boosting, XGBoost, LightGBM and the neural network, have a **learning_rate** hyperparameter, and some have a **loss** choice. On a run's model card, the section **Estimator hyperparameters** shows the values a candidate used. A smaller learning rate usually needs more iterations or trees to reach the same fit. The [hyperparameters reference](https://mymlflow.com/docs/modeling/hyperparameters/) explains how to change them.
 

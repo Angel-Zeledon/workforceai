@@ -8,7 +8,7 @@ lessons:
   - "craft/problem-framing"
 ---
 
-mlflow organiza todo en dos niveles. Un **espacio de trabajo** es el hogar de un equipo: sus miembros, sus datos, sus modelos registrados y sus despliegues. Un **proyecto** es un problema de machine learning dentro de un espacio de trabajo: los pipelines que construyes para él y las ejecuciones que los entrenan. Saber en qué nivel vive una cosa te dice quién puede verla y dónde encontrarla.
+mymlflow organiza todo en dos niveles. Un **espacio de trabajo** es el hogar de un equipo: sus miembros, sus datos, sus modelos registrados y sus despliegues. Un **proyecto** es un problema de machine learning dentro de un espacio de trabajo: los pipelines que construyes para él y las ejecuciones que los entrenan. Saber en qué nivel vive una cosa te dice quién puede verla y dónde encontrarla.
 
 ## Espacios de trabajo
 
@@ -57,7 +57,7 @@ Rara vez necesitas empezar desde un proyecto vacío. En la página **Proyectos**
 
 En el servicio alojado, cada espacio de trabajo tiene un plan (Free, Pro o Team). Un plan limita cosas como el número de miembros, el número de conjuntos de datos, el tamaño de un conjunto de datos, el almacenamiento, el número de entrenamientos que pueden correr al mismo tiempo y el entrenamiento con GPU. **Ajustes** > **Uso y plan** muestra tu uso actual frente a los límites.
 
-Cuando se alcanza un límite, mlflow detiene la acción y muestra un mensaje como "Límite alcanzado" con la cifra que aplica. Mediante la API, el mismo caso es un error HTTP 402 con el código `plan_limit`. En un servidor que ejecutas tú mismo no hay límites de plan, a menos que tu administrador los configure.
+Cuando se alcanza un límite, mymlflow detiene la acción y muestra un mensaje como "Límite alcanzado" con la cifra que aplica. Mediante la API, el mismo caso es un error HTTP 402 con el código `plan_limit`. En un servidor que ejecutas tú mismo no hay límites de plan, a menos que tu administrador los configure.
 
 ## Próximos pasos
 

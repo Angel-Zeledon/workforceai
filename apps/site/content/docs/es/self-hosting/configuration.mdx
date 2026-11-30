@@ -7,7 +7,7 @@ updated: "2026-11-22"
 lessons: []
 ---
 
-Esta página enumera los ajustes de un servidor mlflow autoalojado. Lee primero la siguiente sección, porque explica qué ajustes puedes cambiar en un stack creado por el instalador.
+Esta página enumera los ajustes de un servidor mymlflow autoalojado. Lee primero la siguiente sección, porque explica qué ajustes puedes cambiar en un stack creado por el instalador.
 
 ## Cómo llegan los ajustes a la aplicación
 
@@ -100,7 +100,7 @@ El correo se usa para restablecer contraseñas, invitaciones, enlaces de verific
 | `MLFLOW_SMTP_SSL` | `false` | Usar TLS implícito en su lugar (normalmente con el puerto 465). |
 | `MLFLOW_SMTP_USERNAME`, `MLFLOW_SMTP_PASSWORD` | ninguno | Inicio de sesión en el servidor de correo. |
 | `MLFLOW_SMTP_FROM` | ninguno | La dirección del remitente. |
-| `MLFLOW_SMTP_FROM_NAME` | `mlflow` | Un nombre visible que se añade a una dirección de remitente sin nombre. |
+| `MLFLOW_SMTP_FROM_NAME` | `mymlflow` | Un nombre visible que se añade a una dirección de remitente sin nombre. |
 | `MLFLOW_PUBLIC_BASE_URL` | ninguno | La dirección pública de la aplicación web. Los enlaces de los correos se construyen a partir de ella. |
 
 Los correos de cuenta solo funcionan cuando están definidos tanto el servidor como `MLFLOW_PUBLIC_BASE_URL`. Un servidor de producción se niega a arrancar con un servidor de correo pero sin base URL. El instalador define la base URL como `https://<tu dominio>`. En un servidor instalado, añade estas líneas a `config.env` y luego ejecuta `sudo mlflowctl config apply`:
@@ -124,7 +124,7 @@ MLFLOW_SMTP_FROM=mlflow@example.com
 | `MLFLOW_PROJECT_DEFAULT_ROLE` | `editor` | El rol que reciben los miembros del espacio de trabajo en un proyecto donde no tienen un rol explícito: `none`, `viewer` o `editor`. `none` hace que los proyectos sean privados para sus miembros. |
 | `MLFLOW_ACCESS_TOKEN_TTL_MINUTES`, `MLFLOW_REFRESH_TOKEN_TTL_DAYS` | `60` y `30` | Cuánto dura un inicio de sesión sin actividad y en total. |
 
-El primer administrador se crea durante la instalación. En un servidor que ensamblas tú, la primera visita a la aplicación web abre una página de configuración, **Bienvenido a mlflow**, donde introduces el correo del administrador, una contraseña de al menos 8 caracteres, un nombre visible y un nombre de espacio de trabajo.
+El primer administrador se crea durante la instalación. En un servidor que ensamblas tú, la primera visita a la aplicación web abre una página de configuración, **Bienvenido a mymlflow**, donde introduces el correo del administrador, una contraseña de al menos 8 caracteres, un nombre visible y un nombre de espacio de trabajo.
 
 La verificación necesita un correo que funcione. Un servidor de producción con la verificación activada y sin correo configurado se niega a arrancar. Consulta [Tu cuenta](/docs/guides/account/) para ver lo que ven las personas.
 
@@ -162,7 +162,7 @@ Los límites mantienen sus contadores en memoria, o en Redis cuando el backend d
 
 ## Salida de red
 
-Las personas con acceso pueden conectar mlflow a bases de datos, a servicios web y a un proveedor de IA con una dirección personalizada. Por defecto, el servidor solo se conecta a direcciones públicas. Se rechazan las redes privadas, el bucle local (`localhost`) y las direcciones de metadatos de la nube, para que un miembro no pueda usar el servidor para sondear tu red interna.
+Las personas con acceso pueden conectar mymlflow a bases de datos, a servicios web y a un proveedor de IA con una dirección personalizada. Por defecto, el servidor solo se conecta a direcciones públicas. Se rechazan las redes privadas, el bucle local (`localhost`) y las direcciones de metadatos de la nube, para que un miembro no pueda usar el servidor para sondear tu red interna.
 
 | Ajuste | Valor por defecto | Significado |
 |---|---|---|
@@ -188,6 +188,6 @@ Las direcciones de enlace local y de metadatos de la nube siguen bloqueadas a me
 
 <CardGrid>
 <Card title="Instalar con Docker Compose" href="/docs/self-hosting/install/">Instala la plataforma en un solo comando.</Card>
-<Card title="Dominios, TLS y proxies inversos" href="/docs/self-hosting/domains-and-tls/">Sirve mlflow en tu propio dominio.</Card>
+<Card title="Dominios, TLS y proxies inversos" href="/docs/self-hosting/domains-and-tls/">Sirve mymlflow en tu propio dominio.</Card>
 <Card title="Copias de seguridad y actualizaciones" href="/docs/self-hosting/backups-and-upgrades/">Mantén tus datos y claves a salvo.</Card>
 </CardGrid>

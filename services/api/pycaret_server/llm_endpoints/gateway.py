@@ -667,7 +667,7 @@ def list_models(
                 "id": r.name,
                 "object": "model",
                 "created": int(r.created_at.timestamp()),
-                "owned_by": "mlflow",
+                "owned_by": "mymlflow",
             }
             for r in rows
         ],

@@ -8,11 +8,11 @@ lessons:
   - "mlops/retraining"
 ---
 
-Un modelo desplegado se queda desactualizado a medida que el mundo cambia. Reentrenar construye un modelo nuevo con datos frescos. El riesgo es que el modelo nuevo no sea mejor, o sea peor. El reentrenamiento con guardas elimina ese riesgo: mlflow entrena un candidato, lo compara con el modelo que está sirviendo y reemplaza el modelo desplegado solo si el candidato gana por un margen que tú eliges. Si no, el modelo actual se queda.
+Un modelo desplegado se queda desactualizado a medida que el mundo cambia. Reentrenar construye un modelo nuevo con datos frescos. El riesgo es que el modelo nuevo no sea mejor, o sea peor. El reentrenamiento con guardas elimina ese riesgo: mymlflow entrena un candidato, lo compara con el modelo que está sirviendo y reemplaza el modelo desplegado solo si el candidato gana por un margen que tú eliges. Si no, el modelo actual se queda.
 
 ## Cómo funciona el reentrenamiento con guardas
 
-En cada ejecución de la programación, mlflow:
+En cada ejecución de la programación, mymlflow:
 
 1. Encuentra la **receta** detrás del modelo desplegado: el pipeline que creaste en [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/), en su última versión guardada.
 2. Encuentra la versión más reciente del conjunto de datos sobre el que se construyó la receta, para que las filas nuevas se incluyan cuando actualizas el origen de datos.
@@ -24,7 +24,7 @@ En cada ejecución de la programación, mlflow:
 El modelo anterior nunca se cambia ni se elimina. Una promoción crea una versión nueva, así que la anterior sigue listada en **Versiones** y puedes revertir con un solo clic.
 
 <Note title="Lo que necesitas">
-El modelo desplegado debe provenir de una receta de Pipeline Studio, y el conjunto de datos de esa receta debe seguir existiendo. Un modelo que solo se descargó o se creó de otra forma no tiene receta que volver a ejecutar, y el registro de decisiones lo indica ("No se encontró una receta de Pipeline Studio para este despliegue"). Los modelos servidos fuera de mlflow no se pueden reentrenar ni promover desde aquí.
+El modelo desplegado debe provenir de una receta de Pipeline Studio, y el conjunto de datos de esa receta debe seguir existiendo. Un modelo que solo se descargó o se creó de otra forma no tiene receta que volver a ejecutar, y el registro de decisiones lo indica ("No se encontró una receta de Pipeline Studio para este despliegue"). Los modelos servidos fuera de mymlflow no se pueden reentrenar ni promover desde aquí.
 </Note>
 
 ## Programarlo
@@ -35,7 +35,7 @@ Abre el despliegue, selecciona la pestaña **Monitorear** y busca la tarjeta **R
 
 ### Actívalo
 
-Activa **Reentrenar según una programación**. La tarjeta muestra el **Modelo desplegado** con su versión, con qué se **Reentrena** (la receta y la versión de su conjunto de datos), y sus **Métricas actuales**. Si el modelo no tiene métricas registradas, mlflow no puede comparar y mantendrá el modelo actual.
+Activa **Reentrenar según una programación**. La tarjeta muestra el **Modelo desplegado** con su versión, con qué se **Reentrena** (la receta y la versión de su conjunto de datos), y sus **Métricas actuales**. Si el modelo no tiene métricas registradas, mymlflow no puede comparar y mantendrá el modelo actual.
 
 ### Elige con qué frecuencia
 
@@ -63,7 +63,7 @@ Puedes ver y gestionar la misma programación en **Ajustes** > **Automatización
 
 El margen es cuánto mejor tiene que ser el candidato. Te protege de reemplazar un buen modelo por una diferencia pequeña que solo es ruido aleatorio.
 
-- **Métrica principal.** La métrica usada en la comparación. Déjala en **Automática** y mlflow elige una que reporte el modelo desplegado, en este orden: Accuracy, AUC, F1, R2, MAE, RMSE, MSE. También puedes elegir una específica. En las métricas de error, como RMSE o MAE, un valor menor es mejor; en las demás, un valor mayor es mejor. mlflow conoce la dirección de cada métrica.
+- **Métrica principal.** La métrica usada en la comparación. Déjala en **Automática** y mymlflow elige una que reporte el modelo desplegado, en este orden: Accuracy, AUC, F1, R2, MAE, RMSE, MSE. También puedes elegir una específica. En las métricas de error, como RMSE o MAE, un valor menor es mejor; en las demás, un valor mayor es mejor. mymlflow conoce la dirección de cada métrica.
 - **Tipo de margen.** **Absoluto (unidades de la métrica)** significa que el candidato debe ser mejor en una cantidad fija de la métrica. **Relativo (% del actual)** significa una fracción del valor actual, de hasta el 100%.
 - **Mejora requerida.** El tamaño del margen.
 

@@ -59,7 +59,7 @@ npm run i18n           # translation status
 
 ## Rules
 
-- Brand "mlflow"; never PyCaret, GitHub or open source in user-facing text.
+- Brand "mymlflow"; never PyCaret, GitHub or open source in user-facing text.
 - Light mode only; Geist, lucide icons, no emojis, 375px usable.
 - Lesson template, frontmatter and quiz format:
   `docs/superpowers/specs/2026-11-21-docs-learning-design.md` section 8.

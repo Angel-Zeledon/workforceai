@@ -8,7 +8,7 @@ const sections: LegalSection[] = [
     body: (
       <p>
         This policy explains how [Operator name] (the Operator) handles personal
-        data in this mlflow instance. Contact: [Contact email].
+        data in this mymlflow instance. Contact: [Contact email].
       </p>
     ),
   },

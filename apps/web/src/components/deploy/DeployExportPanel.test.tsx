@@ -180,7 +180,7 @@ describe('Deploy anywhere tab', () => {
         expect(m.trialKit).toHaveBeenCalledWith('r1', 't1', target, `rf_${target}_kit.zip`),
       );
     }
-    expect(screen.getByRole('button', { name: 'Deploy on mlflow' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Deploy on mymlflow' })).toBeTruthy();
     expect(screen.getByText(/The service has no authentication/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'How to deploy on Kubernetes' }));
     expect(screen.getByText(/Apply the kit manifests with kubectl/)).toBeTruthy();
@@ -192,11 +192,11 @@ describe('In-house deploy and empty states', () => {
     m.trialPromote.mockResolvedValue({ id: 'p1' });
     renderPanel();
     fireEvent.click(screen.getByRole('tab', { name: 'Deploy anywhere' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Deploy on mlflow' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Deploy on mymlflow' }));
     const dlg = await screen.findByRole('dialog');
     fireEvent.click(within(dlg).getByRole('button', { name: 'Cancel' }));
     expect(m.trialPromote).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Deploy on mlflow' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Deploy on mymlflow' }));
     fireEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Promote and continue' }),
     );

@@ -11,7 +11,7 @@ docs: ["monitoring/drift-and-alerts", "concepts/deployments-and-monitoring"]
 checkpoint: "You should see non-zero Predictions and latency counters on the Overview tab, the Recent predictions list, and the Drift thresholds panel on the Monitor tab with a line saying how many predictions are logged so far."
 ---
 
-In this step you will read the health of your churn deployment in mlflow: the counters on its **Overview** tab, the drift settings on its **Monitor** tab and the workspace-wide **Health** page. It matters because a live model fails in two ways: the service breaks (errors, slowness) or the model quietly gets worse. You see the first in counters within minutes, and the second only if you look for it.
+In this step you will read the health of your churn deployment in mymlflow: the counters on its **Overview** tab, the drift settings on its **Monitor** tab and the workspace-wide **Health** page. It matters because a live model fails in two ways: the service breaks (errors, slowness) or the model quietly gets worse. You see the first in counters within minutes, and the second only if you look for it.
 
 ## The idea
 
@@ -45,4 +45,4 @@ In the demo you can read these screens, but you cannot change drift settings or 
 
 ## As a data scientist
 
-Look at the service counters first: they take seconds and rule out boring causes before you suspect the model. Then check drift as the slower signal. mlflow refuses to score a feature with too few values instead of reporting "no drift" for something it did not measure, a habit worth copying in your own analyses.
+Look at the service counters first: they take seconds and rule out boring causes before you suspect the model. Then check drift as the slower signal. mymlflow refuses to score a feature with too few values instead of reporting "no drift" for something it did not measure, a habit worth copying in your own analyses.

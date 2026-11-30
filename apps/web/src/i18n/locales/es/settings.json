@@ -303,7 +303,7 @@
     "paymentPending": "Pago recibido. ONVO aún lo está confirmando; tu plan se actualiza en unos minutos.",
     "onvo": {
       "title": "Pagar con tarjeta",
-      "subtitle": "Los datos de la tarjeta van directo a ONVO Pay; mlflow nunca los ve.",
+      "subtitle": "Los datos de la tarjeta van directo a ONVO Pay; mymlflow nunca los ve.",
       "testMode": "Modo de prueba: usa las tarjetas de prueba de ONVO. No se hace ningún cargo real.",
       "loading": "Cargando el formulario de pago seguro...",
       "loadFailed": "No se pudo cargar el formulario de pago. No se hizo ningún cargo.",

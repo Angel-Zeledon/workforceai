@@ -10,7 +10,7 @@ lessons:
   - "evaluation/roc-auc"
 ---
 
-A **run** is one training job. When you train a pipeline, mlflow fits every algorithm you selected, scores each one with cross-validation and ranks them. Each fitted algorithm is a **model candidate** (the app also calls it a trial). The run keeps all of them, so you can compare, tune and register the one you choose.
+A **run** is one training job. When you train a pipeline, mymlflow fits every algorithm you selected, scores each one with cross-validation and ranks them. Each fitted algorithm is a **model candidate** (the app also calls it a trial). The run keeps all of them, so you can compare, tune and register the one you choose.
 
 ## The Runs list
 
@@ -33,7 +33,7 @@ A run opens on its **Log** tab while it is queued or running. The card at the to
 
 - the state: **Queued - waiting for a worker** or **Training models**;
 - the current stage, for example **Preprocessing complete** or **Comparing models**;
-- **Elapsed** time and, when mlflow can estimate it, the time remaining;
+- **Elapsed** time and, when mymlflow can estimate it, the time remaining;
 - the progress, for example `3 of 8 models trained`, and how many failed so far;
 - a live chart of the main metric for each candidate as it finishes.
 
@@ -106,7 +106,7 @@ The candidate page also has the tabs **Overview**, **Pipeline**, **Hyperparamete
 The **Log** tab keeps the record of the run after it ends:
 
 - The error, if the run failed.
-- The **Request snapshot**: a frozen copy of every parameter mlflow used when the run started. Use it to reproduce a result.
+- The **Request snapshot**: a frozen copy of every parameter mymlflow used when the run started. Use it to reproduce a result.
 - The **Event log**, a timeline of what the engine did: setup, each model trained or failed, tuning and warnings.
 
 The **Comments** tab holds a discussion thread for the run, shared with your team.

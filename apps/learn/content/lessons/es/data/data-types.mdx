@@ -113,7 +113,7 @@ Toma una tabla de clientes ilustrativa con ocho columnas y decide el tipo y el p
 
 **Cuenta las columnas.** Después de estos pasos, el modelo ve: age (1), plan (1), zip_code (una columna por código distinto), country (4), el mes como seno y coseno (2), el día de la semana (según se necesite), y los días desde el alta (1). Una columna de alta cardinalidad como zip_code es la que hay que vigilar, porque puede añadir miles de columnas. Agrupar los valores poco frecuentes o usar una región más amplia suele ser mejor.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 El perfil de datos lee cada columna y le asigna uno de cinco chips de **Tipo**: **numérico**, **categórico**, **fecha y hora**, **booleano** o **texto**. Para verlo, abre **Datos**, elige un conjunto de datos y selecciona **Explorar**, luego abre la pestaña **Columnas**. Puedes buscar columnas, filtrar por tipo y expandir una columna para ver estadísticas, valores más frecuentes o valores de muestra.
 

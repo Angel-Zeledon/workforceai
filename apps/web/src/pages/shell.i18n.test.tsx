@@ -123,7 +123,7 @@ describe('no raw literals', () => {
 
   it('setup', async () => {
     renderPseudo(<Setup />, { wrapper: at('/setup') });
-    await screen.findByText(pseudo('Welcome to mlflow'));
+    await screen.findByText(pseudo('Welcome to mymlflow'));
     expect(screen.getByText(pseudo('Create the admin account and your first workspace.'))).toBeInTheDocument();
     expectNoRawLiterals();
   });

@@ -4,35 +4,35 @@ from __future__ import annotations
 
 from pycaret_server import mailer
 
-BRAND = "Mlflow Learning"
+BRAND = "Mymlflow Learning"
 
 _COPY = {
     "en": {
-        "code_subject": "Your Mlflow Learning code: {code}",
+        "code_subject": "Your Mymlflow Learning code: {code}",
         "code_heading": "Your verification code",
-        "code_intro": "Hi {first}, use this code to confirm your email on Mlflow Learning:",
+        "code_intro": "Hi {first}, use this code to confirm your email on Mymlflow Learning:",
         "code_expiry": "The code works once and expires in {minutes} minutes.",
         "ignore": "If you did not ask for this, you can ignore this email; nothing changes.",
-        "cert_subject": "Your Mlflow user certificate",
+        "cert_subject": "Your Mymlflow user certificate",
         "cert_heading": "Congratulations, {first}!",
-        "cert_intro": "You passed the Mlflow user certification exam ({course}) with {score} %. Your certificate is attached as a PDF, and anyone can verify it with the ID {code}.",
+        "cert_intro": "You passed the Mymlflow user certification exam ({course}) with {score} %. Your certificate is attached as a PDF, and anyone can verify it with the ID {code}.",
         "cert_id": "Certificate ID: {code}",
         "cert_cta": "View my certificate",
-        "cert_footer": "You get this email because this address was used for the Mlflow certification.",
+        "cert_footer": "You get this email because this address was used for the Mymlflow certification.",
         "hint": "If the button does not work, paste this link into your browser:",
     },
     "es": {
-        "code_subject": "Tu código de Mlflow Learning: {code}",
+        "code_subject": "Tu código de Mymlflow Learning: {code}",
         "code_heading": "Tu código de verificación",
-        "code_intro": "Hola, {first}: usa este código para confirmar tu correo en Mlflow Learning:",
+        "code_intro": "Hola, {first}: usa este código para confirmar tu correo en Mymlflow Learning:",
         "code_expiry": "El código funciona una sola vez y caduca en {minutes} minutos.",
         "ignore": "Si no lo has pedido tú, ignora este correo; no cambia nada.",
-        "cert_subject": "Tu certificado de usuario de Mlflow",
+        "cert_subject": "Tu certificado de usuario de Mymlflow",
         "cert_heading": "¡Felicidades, {first}!",
-        "cert_intro": "Aprobaste el examen de certificación de usuario de Mlflow ({course}) con {score} %. Tu certificado va adjunto en PDF, y cualquiera puede verificarlo con el código {code}.",
+        "cert_intro": "Aprobaste el examen de certificación de usuario de Mymlflow ({course}) con {score} %. Tu certificado va adjunto en PDF, y cualquiera puede verificarlo con el código {code}.",
         "cert_id": "Código del certificado: {code}",
         "cert_cta": "Ver mi certificado",
-        "cert_footer": "Recibes este correo porque esta dirección se usó en la certificación de Mlflow.",
+        "cert_footer": "Recibes este correo porque esta dirección se usó en la certificación de Mymlflow.",
         "hint": "Si el botón no funciona, pega este enlace en tu navegador:",
     },
 }

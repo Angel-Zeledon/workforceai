@@ -103,7 +103,7 @@ Fila A: ambos métodos dicen clase 1. Fila B: dos modelos se inclinan levemente 
 
 El metamodelo confía más en el modelo 1 (peso 2.0) y menos en el modelo 2 (0.5). Con la fila B (0.55, 0.55, 0.05): z = -1.2 + 1.1 + 0.275 + 0.075 = 0.25, así que p = 0.562, clase 1. El apilamiento pondera los modelos de forma desigual, por lo que puede diferir de un blend simple. Los pesos son inventados para mostrar la aritmética; en una ejecución real, el metamodelo los aprende de la matriz out-of-fold.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - En una ejecución terminada, selecciona **de 2 a 10** modelos en el ranking. Una barra de acciones ofrece **Apilar**, **Combinar** y **Ensamblar…**. El ensamble se entrena como un **modelo nuevo en la misma ejecución**, con la misma división de datos y las mismas particiones de validación cruzada que sus componentes, así que los puntajes son comparables. No se pueden anidar combinaciones ni apilamientos.
 - **Combinar, clasificación.** El **Método de votación** es **Automático** (suave si todos los modelos seleccionados admiten probabilidades; si no, dura), **Suave** o **Dura**. La votación suave se bloquea con un mensaje cuando un modelo seleccionado no ofrece probabilidades de clase.

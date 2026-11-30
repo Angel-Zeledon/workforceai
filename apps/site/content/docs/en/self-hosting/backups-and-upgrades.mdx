@@ -7,13 +7,13 @@ lessons:
   - "mlops/reproducibility"
 ---
 
-This page is for the person who runs mlflow on their own server. It explains what to back up, how to back up and restore it, and how to upgrade to a new version with a way back.
+This page is for the person who runs mymlflow on their own server. It explains what to back up, how to back up and restore it, and how to upgrade to a new version with a way back.
 
-The commands use `mlflowctl`, the management tool that the installer places in your installation directory (and links in `/usr/local/bin` when you install as root). If you have not installed mlflow yet, see [Install](/docs/self-hosting/install/). For Kubernetes, see the sections that say so, and [Install on Kubernetes](/docs/self-hosting/kubernetes/).
+The commands use `mlflowctl`, the management tool that the installer places in your installation directory (and links in `/usr/local/bin` when you install as root). If you have not installed mymlflow yet, see [Install](/docs/self-hosting/install/). For Kubernetes, see the sections that say so, and [Install on Kubernetes](/docs/self-hosting/kubernetes/).
 
 ## What to back up
 
-mlflow keeps its state in three places. A useful backup contains all of them.
+mymlflow keeps its state in three places. A useful backup contains all of them.
 
 | What | Where | Why it matters |
 |---|---|---|
@@ -161,15 +161,15 @@ sudo mlflowctl restore /opt/mlflow/backups/<the backup made by the upgrade>
 sudo mlflowctl upgrade --version <previous version>
 ```
 
-The restore returns the database to the shape it had before the migrations. Then the upgrade command puts the previous version back. The newest file in the `backups` folder is the one that the failed upgrade made, and `MLFLOW_PREVIOUS_VERSION` in `.env` names the version to return to. Data entered after the upgrade is lost by a restore. If that matters, ask your mlflow contact for help before you restore.
+The restore returns the database to the shape it had before the migrations. Then the upgrade command puts the previous version back. The newest file in the `backups` folder is the one that the failed upgrade made, and `MLFLOW_PREVIOUS_VERSION` in `.env` names the version to return to. Data entered after the upgrade is lost by a restore. If that matters, ask your mymlflow contact for help before you restore.
 
 On Kubernetes, put the previous image tag back and undo the migrations with `pycaret-server migrate --revision <previous revision>`. Every migration can be reversed. If you are unsure, restore the database and artifacts from the backup you took before the upgrade.
 
 ## Related
 
 <CardGrid>
-<Card title="Install" href="/docs/self-hosting/install/">Install mlflow on your own server.</Card>
-<Card title="Install on Kubernetes" href="/docs/self-hosting/kubernetes/">Run mlflow on a cluster.</Card>
+<Card title="Install" href="/docs/self-hosting/install/">Install mymlflow on your own server.</Card>
+<Card title="Install on Kubernetes" href="/docs/self-hosting/kubernetes/">Run mymlflow on a cluster.</Card>
 <Card title="Platform administration" href="/docs/self-hosting/platform-admin/">Users, audit log, queues and workers.</Card>
 <Card title="Changelog" href="/docs/resources/changelog/">What changed in each release.</Card>
 </CardGrid>

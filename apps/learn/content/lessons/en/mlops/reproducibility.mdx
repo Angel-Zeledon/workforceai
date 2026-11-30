@@ -101,7 +101,7 @@ Two lessons come from this table.
 
 Now imagine that six months later someone cannot match a reported score of 0.8412 on a customer model. The record shows the model was trained on dataset version 2, while today's retrain used version 3 with 2,000 more rows. That is the explanation, found in minutes because the dataset version was recorded. (This second case is illustrative.)
 
-## How mlflow does it
+## How mymlflow does it
 
 - **Dataset versions.** A dataset keeps its versions, and a retrain uses the latest version of its data source and records which one.
 - **Pipeline versions.** Each retrain or promotion creates a new pipeline version in the same family. The Versions tab of an endpoint lists them with their SHA-256 hash, and old versions stay available.

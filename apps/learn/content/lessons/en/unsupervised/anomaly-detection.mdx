@@ -100,7 +100,7 @@ A row isolated in 3 cuts scores 0.82, clearly anomalous. A row that needs 12 cut
 
 **Contamination.** With 1,000 rows and contamination 0.02, the threshold flags the 20 highest-scoring rows. If you set 0.10 you get 100 flagged rows, including many ordinary ones. The setting does not change the scores, only where the line is drawn.
 
-## How mlflow does it
+## How mymlflow does it
 
 - Create a pipeline with the task **Anomaly detection**. The catalog includes isolation forest (`iforest`), local outlier factor (`lof`), k-nearest neighbours detector (`knn`), one-class SVM (`svm`), PCA-based (`pca`), minimum covariance determinant (`mcd`), angle-based (`abod`), connectivity-based (`cof`), histogram-based (`histogram`), subspace (`sod`), stochastic outlier selection (`sos`) and clustering-based (`cluster`) detectors.
 - Many detectors expose a **contamination** setting, described in the app as the proportion of outliers in the data set.

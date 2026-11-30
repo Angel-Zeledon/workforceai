@@ -241,13 +241,13 @@ def test_few_rows_leak_and_page_bound() -> None:
         "explain": None,
         "steps": ["standard_scaler"] * 400,
     }
-    txt = _pdf_text(build(facts, "en", "mlflow").render())
+    txt = _pdf_text(build(facts, "en", "mymlflow").render())
     assert "Few rows: there are only 40" in txt
     assert 'column "leaky" is suspiciously tied' in txt
     assert "practically the same as the simple rule" in txt
     assert 'First review column "leaky"' in txt
     assert "November 23, 2026" in txt
-    assert len(build(facts, "es", "mlflow").pages) <= 6
+    assert len(build(facts, "es", "mymlflow").pages) <= 6
 
 
 # ---------------------------------------------------------------- new sections
@@ -316,7 +316,7 @@ def _ts_facts(**over) -> dict:
 
 
 def test_forecast_es_words_and_chart() -> None:
-    data = build(_ts_facts(), "es", "mlflow").render()
+    data = build(_ts_facts(), "es", "mymlflow").render()
     txt = _pdf_text(data)
     _no_internal(txt)
     assert "Informe del modelo: Suavizado exponencial" in txt
@@ -339,7 +339,7 @@ def test_forecast_es_words_and_chart() -> None:
 def test_forecast_en_and_few_cycles() -> None:
     f = _ts_facts()
     f["forecast"] = {**f["forecast"], "n_obs": 20, "chart": None, "refs": {}}
-    txt = _pdf_text(build(f, "en", "mlflow").render())
+    txt = _pdf_text(build(f, "en", "mymlflow").render())
     _no_internal(txt)
     assert 'It forecasts "ventas" month by month.' in txt
     assert "Little history: there are only 1 full cycles of 12 months" in txt
@@ -350,7 +350,7 @@ def test_forecast_en_and_few_cycles() -> None:
 
 def test_forecast_without_stored_parts_leaves_sentences_out() -> None:
     f = _ts_facts(metrics={}, forecast=None)
-    txt = _pdf_text(build(f, "es", "mlflow").render())
+    txt = _pdf_text(build(f, "es", "mymlflow").render())
     assert "se equivoca" not in txt and "MASE" not in txt and "meses de historia" not in txt
 
 
@@ -370,14 +370,14 @@ def _anomaly_facts(**over) -> dict:
 
 
 def test_anomaly_both_languages() -> None:
-    es = _pdf_text(build(_anomaly_facts(), "es", "mlflow").render())
+    es = _pdf_text(build(_anomaly_facts(), "es", "mymlflow").render())
     _no_internal(es)
     assert "Marca 100 de 2000 filas como inusuales (5,0 %)." in es
     assert "Se marcan las que superan 0,62" in es
     assert "No se puede dar un porcentaje de acierto" in es
     assert "«importe» vale 9.500 (lo habitual: 120)" in es
     assert "Isolation forest" in es and "Qué hacer con las filas marcadas" in es
-    en = _pdf_text(build(_anomaly_facts(), "en", "mlflow").render())
+    en = _pdf_text(build(_anomaly_facts(), "en", "mymlflow").render())
     _no_internal(en)
     assert "It marks 100 of 2000 rows as unusual (5.0%)." in en
     assert "No accuracy percentage can be given" in en
@@ -398,13 +398,13 @@ def test_clustering_both_languages() -> None:
         "n_features": 8,
         "clusters": {"n_groups": 2, "n_rows": 1200, "groups": groups, "noise": None},
     }  # fmt: skip
-    es = _pdf_text(build(f, "es", "mlflow").render())
+    es = _pdf_text(build(f, "es", "mymlflow").render())
     _no_internal(es)
     assert "Encontró 2 grupos entre 1200 filas" in es
     assert "Grupo 1 (600 filas, 50 %): «ingresos» más alto (media 5.200 frente a 3.100)" in es
     assert "el 80 % tiene «canal» = «web» (en total, 40 %)" in es
     assert "Calidad de la agrupación (silueta): 0,42" in es
-    en = _pdf_text(build(f, "en", "mlflow").render())
+    en = _pdf_text(build(f, "en", "mymlflow").render())
     _no_internal(en)
     assert "K-means" in en and "silhouette" in en
 
@@ -415,7 +415,7 @@ def test_classification_measures_are_explained() -> None:
         "metrics": {"Accuracy": 0.9, "AUC": 0.95, "Recall": 0.8, "F1": 0.7},
         "steps": [], "n_rows": 900,
     }  # fmt: skip
-    txt = _pdf_text(build(f, "en", "mlflow").render())
+    txt = _pdf_text(build(f, "en", "mymlflow").render())
     assert "Separation between categories: 0.95. 1 is perfect" in txt
     assert "Real cases it finds: 80%" in txt
     assert "Recall" not in txt and "F1" not in txt
@@ -424,7 +424,7 @@ def test_classification_measures_are_explained() -> None:
 def test_model_card_not_split_and_no_tiny_last_page() -> None:
     for facts in (_ts_facts(), _anomaly_facts()):
         for lang in ("es", "en"):
-            doc = build(facts, lang, "mlflow")
+            doc = build(facts, lang, "mymlflow")
             card = "Ficha del modelo" if lang == "es" else "Model card"
             tech = "Datos técnicos" if lang == "es" else "Technical data"
             where = {}

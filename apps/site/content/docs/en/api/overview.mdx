@@ -6,7 +6,7 @@ updated: "2026-11-22"
 lessons: []
 ---
 
-Everything you can do in the mlflow app is also available over HTTPS. You can upload data, train and compare models, deploy them and request predictions from your own code, from a CI job or from another service, without opening the app. This page gives you the addresses, the rules that apply to every endpoint and a first request you can run in a minute.
+Everything you can do in the mymlflow app is also available over HTTPS. You can upload data, train and compare models, deploy them and request predictions from your own code, from a CI job or from another service, without opening the app. This page gives you the addresses, the rules that apply to every endpoint and a first request you can run in a minute.
 
 ## Base URL and versions
 
@@ -120,9 +120,9 @@ For whole files, `POST /deployments/{endpoint_slug}/batch` queues a batch job. A
 - **Rate limits.** Requests made with an API key are limited per key, and responses carry headers that show your remaining budget.
 - **Audit.** Every request that changes data (`POST`, `PATCH`, `PUT`, `DELETE`) is recorded in the audit log with the user it was made for. Reads are not recorded.
 
-## Three ways to use mlflow
+## Three ways to use mymlflow
 
-mlflow is available in exactly three ways: the web app, this REST API and the MCP server. They share one account, the same roles and the same API keys.
+mymlflow is available in exactly three ways: the web app, this REST API and the MCP server. They share one account, the same roles and the same API keys.
 
 <CardGrid>
 <Card title="MCP server" href="/docs/mcp/server/">Let an AI assistant such as Claude work with your workspace through your API key.</Card>
