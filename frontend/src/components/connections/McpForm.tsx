@@ -78,7 +78,7 @@ export function McpFields({ draft, setDraft, errors, keyRef, office }: {
       {!draft.no_key && (
         <>
           <Field label={t("conn.mcp.key")} hint={t("conn.mcp.keyHint")}>
-            <input ref={keyRef} data-testid="conn-secret-input" data-sensitive type="password" autoComplete="off" data-1p-ignore data-lpignore="true" spellCheck={false} className={inputCls} />
+            <input ref={keyRef} data-testid="conn-secret-input" data-sensitive type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" spellCheck={false} className={inputCls} />
           </Field>
           <label className="flex items-start gap-2 text-xs">
             <input type="checkbox" className="mt-0.5" data-testid="conn-mcp-auth-header" checked={draft.auth_style === "header"}

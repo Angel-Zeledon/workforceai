@@ -70,7 +70,7 @@ export function NotifySettingsCard() {
             {([["slack", slack, setSlack, cfg.slack_configured, cfg.slack_masked], ["teams", teams, setTeams, cfg.teams_configured, cfg.teams_masked]] as const).map(([k, val, set, on, masked]) => (
               <div key={k} className="block text-[11px] font-semibold uppercase tracking-wide text-mute">
                 <label htmlFor={`notify-${k}`}>{t(`notify.${k}`)}</label>
-                <input id={`notify-${k}`} data-testid={`notify-${k}`} type="password" autoComplete="off" className={`${inputCls} mt-1 font-mono font-normal normal-case`}
+                <input id={`notify-${k}`} data-testid={`notify-${k}`} type="password" autoComplete="new-password" className={`${inputCls} mt-1 font-mono font-normal normal-case`}
                   value={val} placeholder={t("notify.webhook.ph")} disabled={dis} onChange={(e) => set(e.target.value)} />
                 {on && (
                   <span className="mt-1 flex items-center gap-2 font-normal normal-case">

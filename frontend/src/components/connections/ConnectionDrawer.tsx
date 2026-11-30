@@ -142,7 +142,7 @@ export function ConnectionDrawer({ id, onClose }: { id: string; onClose: () => v
             <p className="mt-1 text-[11px] text-mute">{t("conn.secretNeverShown")}</p>
             {c.kind === "api_key" && live && !c.source?.no_key && (
               <div className="mt-2 flex gap-2">
-                <input ref={rotateRef} data-testid="conn-secret-input" data-sensitive type="password" autoComplete="off" data-1p-ignore data-lpignore="true" className={inputCls} placeholder={c.provider === DATABASE ? t("conn.db.newPassword") : t("conn.apiKey.newPlaceholder")} />
+                <input ref={rotateRef} data-testid="conn-secret-input" data-sensitive type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" className={inputCls} placeholder={c.provider === DATABASE ? t("conn.db.newPassword") : t("conn.apiKey.newPlaceholder")} />
                 <Btn data-testid="conn-rotate" disabled={!isAdmin} onClick={rotate}>{t("conn.rotate")}</Btn>
               </div>
             )}

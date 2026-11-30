@@ -356,7 +356,7 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
                   <input ref={idRef} data-testid="conn-oauth-client-id" className={inputCls} autoComplete="off" spellCheck={false} />
                 </Field>
                 <Field label={t("conn.byoApp.clientSecret")}>
-                  <input ref={secretRef} data-testid="conn-secret-input" data-sensitive type="password" autoComplete="off" data-1p-ignore data-lpignore="true" className={inputCls} />
+                  <input ref={secretRef} data-testid="conn-secret-input" data-sensitive type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" className={inputCls} />
                 </Field>
                 {MOCK && (
                   <label className="flex items-center gap-2 text-[11px] text-mute">
@@ -377,7 +377,7 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
                 {!liveAvailable && <p className="text-[11px] text-mute">{t("conn.src.simulatedOnly")}</p>}
                 {!simulated && (
                   <Field label={t(db.mode === "url" ? "conn.db.connString" : "conn.db.password")} hint={t(db.mode === "url" ? "conn.db.connStringHint" : "conn.db.passwordHint")}>
-                    <input ref={secretRef} data-testid="conn-secret-input" data-sensitive type="password" autoComplete="off" data-1p-ignore data-lpignore="true" spellCheck={false}
+                    <input ref={secretRef} data-testid="conn-secret-input" data-sensitive type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" spellCheck={false}
                       className={`${inputCls} ${db.mode === "url" ? "font-mono" : ""}`} placeholder={db.mode === "url" ? "postgresql://user:****@host:5432/postgres" : ""} />
                   </Field>
                 )}
@@ -393,7 +393,7 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
                 {!liveAvailable && <p className="text-[11px] text-mute">{t("conn.src.simulatedOnly")}</p>}
                 {!simulated && (
                   <Field label={t("conn.apiKey.label")}>
-                    <input ref={secretRef} data-testid="conn-secret-input" data-sensitive type="password" autoComplete="off" data-1p-ignore data-lpignore="true" className={inputCls} />
+                    <input ref={secretRef} data-testid="conn-secret-input" data-sensitive type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" className={inputCls} />
                   </Field>
                 )}
                 <Btn data-testid="conn-secret-submit" kind="primary" disabled={busy} onClick={authorize}>{busy ? t("conn.working") : t("conn.apiKey.save")}</Btn>
@@ -401,7 +401,7 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
             ) : (
               <>
                 <Field label={t("conn.apiKey.label")}>
-                  <input ref={secretRef} data-testid="conn-secret-input" data-sensitive type="password" autoComplete="off" data-1p-ignore data-lpignore="true" className={inputCls} />
+                  <input ref={secretRef} data-testid="conn-secret-input" data-sensitive type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" className={inputCls} />
                 </Field>
                 <Btn data-testid="conn-secret-submit" kind="primary" disabled={busy} onClick={authorize}>{busy ? t("conn.working") : t("conn.apiKey.save")}</Btn>
               </>

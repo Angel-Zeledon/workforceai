@@ -100,11 +100,11 @@ export function SlackChannelCard() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={label}>{t("slack.signing")}
-                  <input data-testid="slack-signing" type="password" autoComplete="off" className={`${inputCls} mt-1 font-mono font-normal normal-case`} value={signing}
+                  <input data-testid="slack-signing" type="password" autoComplete="new-password" className={`${inputCls} mt-1 font-mono font-normal normal-case`} value={signing}
                     placeholder={cfg.signing_secret_set ? t("slack.secret.set") : t("slack.secret.ph")} disabled={busy} onChange={(e) => setSigning(e.target.value)} />
                 </label>
                 <label className={label}>{t("slack.token")}
-                  <input data-testid="slack-token" type="password" autoComplete="off" className={`${inputCls} mt-1 font-mono font-normal normal-case`} value={token}
+                  <input data-testid="slack-token" type="password" autoComplete="new-password" className={`${inputCls} mt-1 font-mono font-normal normal-case`} value={token}
                     placeholder={cfg.bot_token_set ? t("slack.token.set", { last4: cfg.bot_token_last4 ?? "" }) : "xoxb-…"} disabled={busy} onChange={(e) => setToken(e.target.value)} />
                 </label>
                 <label className={label}>{t("slack.channel")}

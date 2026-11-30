@@ -85,7 +85,7 @@ export function EditSecretField({ inputRef }: { inputRef: RefObject<HTMLInputEle
   const { t } = useT();
   return (
     <Field label={t("conn.edit.newSecret")} hint={t("conn.edit.newSecretHint")}>
-      <input ref={inputRef} data-testid="conn-edit-secret" data-sensitive type="password" autoComplete="off" data-1p-ignore data-lpignore="true" className={inputCls} />
+      <input ref={inputRef} data-testid="conn-edit-secret" data-sensitive type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" className={inputCls} />
     </Field>
   );
 }
