@@ -34,7 +34,9 @@ from pycaret_server.api import (
     comments,
     connections,
     data_import,
+    data_refresh,
     data_sources,
+    challengers as challengers_api,
     deployments,
     describe,
     drift,
@@ -45,6 +47,7 @@ from pycaret_server.api import (
     git_repos,
     google_auth,
     governance,
+    decision,
     impact,
     llm,
     members,
@@ -58,6 +61,7 @@ from pycaret_server.api import (
     pipeline_templates,
     plots,
     project_members,
+    prediction_schedules,
     project_state,
     projects,
     public_contact,
@@ -181,6 +185,14 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("onvo sync scheduling failed")
+    try:
+        from pycaret_server.pred_schedules.jobs import schedule_purge as schedule_pred_purge
+
+        schedule_pred_purge()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("prediction purge scheduling failed")
     try:
         schedule_share_purge()
     except Exception:  # noqa: BLE001
@@ -362,7 +374,9 @@ def create_app() -> FastAPI:
         trials.router,
         data_sources.router,
         data_import.router,
+        data_refresh.router,
         deployments.router,
+        challengers_api.router,
         agent_tools.router,
         external_deployments.router,
         batch_predictions.router,
@@ -409,6 +423,7 @@ def create_app() -> FastAPI:
         project_state.router,
         # Impact calculator: the holdout aggregated, priced in the browser.
         impact.router,
+        decision.router,
         use_case_templates.router,
         # Studio v2 — Blend / Stack ensembles from the results screen.
         ensembles.router,
@@ -418,6 +433,8 @@ def create_app() -> FastAPI:
         public_contact.router,
         # Public read-only share links of a run's results (JSON + authed side).
         shares.router,
+        # Scheduled predictions: a deployment scores a data source on a timetable.
+        prediction_schedules.router,
         # learning.mlflow.es: learner accounts, progress, exams, certificates.
         academy.router,
     ):
@@ -440,6 +457,8 @@ def create_app() -> FastAPI:
     app.include_router(ask_data_api.router, prefix="/api/v1")
     # Public share pages and images at /s/<token> (no auth, no prefix).
     app.include_router(shares.pages_router)
+    # Private CSV link of a scheduled prediction at /p/<token>.csv (no auth, no prefix).
+    app.include_router(prediction_schedules.pages_router)
 
     # Optional remote MCP endpoint (PYCARET_MCP_ENABLED); off by default. A
     # plain route rather than Mount, so the exact URL /mcp answers instead of

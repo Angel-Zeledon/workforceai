@@ -29,6 +29,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { formatInterval } from '@/components/monitoring/monitoring.helpers';
+import { PredSchedulesList } from '@/components/predsched/PredSchedulesList';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatDateTime, intlLocale } from '@/i18n/format';
 import {
@@ -224,6 +225,8 @@ export function Schedules() {
   return (
     <div className="space-y-6">
       <SectionHeader title={t('schedules.title')} description={t('schedules.subtitle')} />
+
+      <PredSchedulesList workspaceId={workspaceId} />
 
       <div role="status" aria-live="polite">
         {notice ? (

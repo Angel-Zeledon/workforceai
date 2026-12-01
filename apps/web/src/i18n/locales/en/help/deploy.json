@@ -151,5 +151,62 @@
   "webhookEvents": {
     "title": "Events",
     "body": "Which things trigger a call to this address. Choose only what the receiver needs so it is not flooded."
+  },
+  "predSchedule": {
+    "title": "Scheduled prediction",
+    "body": "A prediction that runs by itself on a timetable. It reads your data again each time, scores it with this deployment, keeps the rows you care about and delivers the list."
+  },
+  "predTimezone": {
+    "title": "Time zone",
+    "body": "The clock the schedule follows. \"Monday at 8:00\" means 8:00 on the wall clock of this zone, also when the clocks change in summer.",
+    "example": "Example: Europe/Madrid, America/Costa_Rica."
+  },
+  "predCron": {
+    "title": "Cron expression",
+    "body": "A compact way to write a timetable with five fields: minute, hour, day of the month, month, day of the week. Use it only when daily, weekly or monthly is not enough.",
+    "example": "0 8 * * 1 = every Monday at 8:00."
+  },
+  "predFilter": {
+    "title": "Filter and top rows",
+    "body": "Keeps only the rows that match, for example the customers whose chance of leaving is at least 0.7, sorted highest first. For a yes/no model the chance of a class is in the column probability_ followed by the class name.",
+    "example": "probability_churn at least 0.7, top 100."
+  },
+  "predLink": {
+    "title": "Private link",
+    "body": "A secret web address, not guessable, that always returns the latest list as a CSV file. It needs no sign-in, so treat it like a password. You can replace it (the old one stops) or turn it off at any time.",
+    "example": "In Google Sheets: =IMPORTDATA(\"link\")."
+  },
+  "decisionRule": {
+    "title": "Yes/no decision",
+    "body": "When on, each prediction also says yes or no, using the cut-off you saved for this model in its Impact tab. The probability is still there. Off by default."
+  },
+  "challenger": {
+    "title": "Challenger",
+    "body": "A second model that runs next to the one answering today (the champion), so you can see how it would do on real requests before you switch."
+  },
+  "shadowMode": {
+    "title": "Shadow",
+    "body": "The challenger scores a copy of every request in the background. Its answers are saved for comparison and never sent to your caller, so it cannot cause harm or slow things down."
+  },
+  "splitMode": {
+    "title": "Split (A/B test)",
+    "body": "A share of the requests is answered by the challenger instead of the champion. Use it once the shadow results look good, to test the new model on real callers.",
+    "example": "20% means about 1 request in 5 gets the challenger's answer."
+  },
+  "routingKey": {
+    "title": "Routing key",
+    "body": "An id you send with a request (for example a customer id). The same key always meets the same model, so one customer does not flip between answers."
+  },
+  "agreement": {
+    "title": "Agreement",
+    "body": "How often the challenger gives the same answer as the champion on the same rows. High agreement means little would change; low agreement means one of them is better, and real outcomes tell which."
+  },
+  "actuals": {
+    "title": "Real outcomes",
+    "body": "What truly happened for a prediction (did the customer churn?). You send them back later. With them, mlflow can say which model was actually right."
+  },
+  "formerChampion": {
+    "title": "Previous model",
+    "body": "The model that was answering before you promoted a challenger. It is kept so that promoting it again undoes the change."
   }
 }

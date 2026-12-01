@@ -16,6 +16,7 @@ import { Select } from './ui/Select';
 import { AdvancedSection } from './ui/AdvancedSection';
 import {
   KIND_SCHEMAS,
+  SSL_MODES,
   kindUsesSecret,
   readOnlyLoginHint,
   secretIsOptional,
@@ -82,18 +83,35 @@ export function ConnectionFields({
 
   return (
     <div className="space-y-3">
-      {schema.map((f) => (
-        <label key={f.key} className="block">
-          <span className="field">{t(`connectionForm.fields.${f.label}`)}</span>
-          <input
-            className="input w-full"
-            type={f.type ?? 'text'}
-            placeholder={f.placeholder}
-            value={values[f.key] ?? ''}
-            onChange={(e) => onValuesChange({ ...values, [f.key]: e.target.value })}
-          />
-        </label>
-      ))}
+      {schema.map((f) =>
+        f.type === 'select' ? (
+          <div key={f.key}>
+            <span className="field">
+              <WithHelp id="data.sslMode">{t(`connectionForm.fields.${f.label}`)}</WithHelp>
+            </span>
+            <Select
+              aria-label={t(`connectionForm.fields.${f.label}`)}
+              value={values[f.key] ?? ''}
+              onChange={(v) => onValuesChange({ ...values, [f.key]: v })}
+              options={SSL_MODES.map((m) => ({
+                value: m,
+                label: t(`connectionForm.sslModes.${m || 'default'}`),
+              }))}
+            />
+          </div>
+        ) : (
+          <label key={f.key} className="block">
+            <span className="field">{t(`connectionForm.fields.${f.label}`)}</span>
+            <input
+              className="input w-full"
+              type={f.type ?? 'text'}
+              placeholder={f.placeholder}
+              value={values[f.key] ?? ''}
+              onChange={(e) => onValuesChange({ ...values, [f.key]: e.target.value })}
+            />
+          </label>
+        ),
+      )}
       {loginHint && (
         <p className="text-xs text-ink-500" data-testid="read-only-login-hint">
           {t(loginHint)}

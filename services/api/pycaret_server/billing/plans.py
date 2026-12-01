@@ -184,6 +184,7 @@ def _dataset_bytes(db: Session, workspace_id: str) -> int:
     # Python keeps this portable across SQLite / Postgres / MySQL. Bundled
     # samples are counted as datasets but not as storage.
     total = 0
+    current_files: set[str] = set()
     for cfg in db.scalars(
         select(DataSource.config).where(DataSource.workspace_id == workspace_id)
     ).all():
@@ -193,18 +194,19 @@ def _dataset_bytes(db: Session, workspace_id: str) -> int:
         size = cfg.get("size_bytes")
         if isinstance(size, int) and size > 0:
             total += size
+            if cfg.get("path"):
+                current_files.add(str(cfg["path"]))
     # Materialised connector snapshots are stored per workspace as well, so
-    # they count too (DC-8); a Dataset row without a snapshot is metadata.
-    total += int(
-        db.scalar(
-            select(func.coalesce(func.sum(Dataset.byte_count), 0)).where(
-                Dataset.workspace_id == workspace_id,
-                Dataset.snapshot_uri.is_not(None),
-                Dataset.byte_count > 0,
-            )
+    # they count too (DC-8); a Dataset row without a snapshot is metadata. The
+    # file an upload reads right now is already counted above through its config.
+    snapshots = db.execute(
+        select(Dataset.snapshot_uri, Dataset.byte_count).where(
+            Dataset.workspace_id == workspace_id,
+            Dataset.snapshot_uri.is_not(None),
+            Dataset.byte_count > 0,
         )
-        or 0
-    )
+    ).all()
+    total += sum(int(size) for uri, size in snapshots if uri not in current_files)
     return total
 
 
