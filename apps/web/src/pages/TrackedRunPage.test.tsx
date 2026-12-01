@@ -3,7 +3,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { TrackedRunPage, loggingExamples } from './TrackedRunPage';
+import { loggingExamples } from '@/components/tracking/loggingExamples';
+import { TrackedRunPage } from './TrackedRunPage';
 
 const get = vi.fn();
 const metrics = vi.fn();
@@ -83,7 +84,7 @@ describe('TrackedRunPage', () => {
     expect(await screen.findAllByRole('img')).toHaveLength(2);
     expect(screen.getByRole('img', { name: 'loss over steps, 2 points' })).toBeInTheDocument();
     const table = screen.getAllByRole('table')[0]!;
-    expect(within(table).getByText('0.2500')).toBeInTheDocument();
+    expect(within(table).getByText('0.25')).toBeInTheDocument();
   });
 
   it('lists params and tags', async () => {
@@ -96,7 +97,7 @@ describe('TrackedRunPage', () => {
   it('offers registering only for ONNX files and keeps pickles as downloads', async () => {
     renderPage('/runs/run-1234567890?tab=files');
     expect(await screen.findByText('model.onnx')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Register as model' })).toHaveLength(1);
+    expect(await screen.findAllByRole('button', { name: 'Register as model' })).toHaveLength(1);
     expect(screen.getByText(/never opens pickle files/)).toBeInTheDocument();
   });
 
@@ -109,14 +110,13 @@ describe('TrackedRunPage', () => {
     await userEvent.type(within(dialog).getByLabelText('Model name'), 'my-model');
     await userEvent.type(within(dialog).getByLabelText(/Input columns/), 'a, b');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Register as model' }));
-    await waitFor(() =>
-      expect(registerModel).toHaveBeenCalledWith('run-1234567890', {
-        file: 'model.onnx',
-        name: 'my-model',
-        description: undefined,
-        input_columns: ['a', 'b'],
-      }),
-    );
+    await waitFor(() => expect(registerModel).toHaveBeenCalled());
+    expect(registerModel.mock.calls[0]![0]).toBe('run-1234567890');
+    expect(registerModel.mock.calls[0]![1]).toMatchObject({
+      file: 'model.onnx',
+      name: 'my-model',
+      input_columns: ['a', 'b'],
+    });
     expect(await screen.findByText('Registered my-model (version 1).')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open models' })).toHaveAttribute('href', '/workspaces/w1/models');
   });

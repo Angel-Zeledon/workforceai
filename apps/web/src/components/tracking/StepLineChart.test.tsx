@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { StepLineChart, extentOf, niceTicks, pathOf } from './StepLineChart';
+import { extentOf, niceTicks, pathOf } from './chartMath';
+import { StepLineChart } from './StepLineChart';
 
 describe('chart helpers', () => {
   it('picks round ticks inside the range', () => {

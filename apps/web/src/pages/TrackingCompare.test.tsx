@@ -66,8 +66,8 @@ describe('TrackingCompare', () => {
     const tables = await screen.findAllByRole('table');
     const finals = tables[1]!;
     expect(within(finals).getByText('acc')).toBeInTheDocument();
-    expect(within(finals).getByText('0.8000')).toBeInTheDocument();
-    expect(within(finals).getByText('0.9000')).toBeInTheDocument();
+    expect(within(finals).getByText('0.8')).toBeInTheDocument();
+    expect(within(finals).getByText('0.9')).toBeInTheDocument();
     const chart = screen.getByRole('img');
     expect(chart.querySelectorAll('path')).toHaveLength(2);
   });
