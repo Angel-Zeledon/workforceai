@@ -1000,7 +1000,7 @@ def build_server(
             idempotent_hint=False,
             open_world_hint=False,
         ),
-        meta={"mlflow.es/requires_confirm": True},
+        meta={"mymlflow.com/requires_confirm": True},
     )
     def create_prediction_schedule(
         ctx: Context,
@@ -1086,7 +1086,7 @@ def build_server(
             idempotent_hint=False,
             open_world_hint=False,
         ),
-        meta={"mlflow.es/requires_confirm": True},
+        meta={"mymlflow.com/requires_confirm": True},
     )
     def run_prediction_schedule(
         ctx: Context,

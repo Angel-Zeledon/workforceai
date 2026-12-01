@@ -203,7 +203,7 @@
   },
   "actuals": {
     "title": "Real outcomes",
-    "body": "What truly happened for a prediction (did the customer churn?). You send them back later. With them, mlflow can say which model was actually right."
+    "body": "What truly happened for a prediction (did the customer churn?). You send them back later. With them, mymlflow can say which model was actually right."
   },
   "formerChampion": {
     "title": "Previous model",

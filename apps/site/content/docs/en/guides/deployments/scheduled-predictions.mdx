@@ -72,14 +72,14 @@ A **private link** is a secret web address that always returns the **latest** re
 
 ### Create the link
 
-In the schedule, under **Private link for Google Sheets**, select **Create link**. The link and a ready-made formula appear **once**: copy them now. mlflow keeps only a fingerprint of the link, so it cannot show it again.
+In the schedule, under **Private link for Google Sheets**, select **Create link**. The link and a ready-made formula appear **once**: copy them now. mymlflow keeps only a fingerprint of the link, so it cannot show it again.
 
 ### Paste the formula into Google Sheets
 
 Click a cell and paste the formula. It looks like this:
 
 ```
-=IMPORTDATA("https://app.mlflow.es/p/<secret>.csv")
+=IMPORTDATA("https://app.mymlflow.com/p/<secret>.csv")
 ```
 
 The sheet fetches the list and Google refreshes it about once an hour. Every time a new run finishes, the sheet shows the new list.
@@ -88,7 +88,7 @@ The sheet fetches the list and Google refreshes it about once an hour. Every tim
 
 Things to know:
 
-- **Treat the link like a password.** Anyone who has it can read the list. It is not indexed by search engines and never appears in mlflow's logs.
+- **Treat the link like a password.** Anyone who has it can read the list. It is not indexed by search engines and never appears in mymlflow's logs.
 - **Replace link** makes a new one and the old one stops working at once. **Turn off link** removes access.
 - The link stops working if the person who owns the schedule leaves the workspace, or if an administrator turns off public links in the workspace settings.
 - Before the first run, the link answers "no result yet".

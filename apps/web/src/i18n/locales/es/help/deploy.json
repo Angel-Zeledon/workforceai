@@ -203,7 +203,7 @@
   },
   "actuals": {
     "title": "Resultados reales",
-    "body": "Lo que de verdad pasó con una predicción (¿el cliente se fue?). Los envías más tarde. Con ellos, mlflow puede decir qué modelo acertó de verdad."
+    "body": "Lo que de verdad pasó con una predicción (¿el cliente se fue?). Los envías más tarde. Con ellos, mymlflow puede decir qué modelo acertó de verdad."
   },
   "formerChampion": {
     "title": "Modelo anterior",
