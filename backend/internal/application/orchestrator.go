@@ -29,6 +29,7 @@ const EvProviderAuthFailed = "provider.auth_failed"
 // Orchestrator turns a user request into a plan, executes it with the
 // scheduler, handles consults and approvals, and produces a report.
 type Orchestrator struct {
+	company companyNames // the organization name agents sign with (company_name.go)
 	cfg       Config
 	store     Store
 	rt        Runtime
@@ -848,6 +849,7 @@ func (o *Orchestrator) buildRunRequest(ctx context.Context, rs *run, t domain.Ta
 		recalled = append(recalled, note)
 	}
 	return RunTaskRequest{
+		Company:     o.companyName(ctx),
 		CodeAutoRun: o.codeAutoRunHint(ctx, agent),
 		Recalled:    recalled,
 		Task:        RunTaskInfo{ID: t.ID, Title: t.Title, Description: t.Description, AgentID: t.AgentID},

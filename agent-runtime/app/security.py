@@ -46,12 +46,14 @@ NO_INTERNALS_RULE = (
 LANGUAGE_RULES = {
     "es": (
         "Idioma: escribe TODO el contenido visible para el humano (resumenes, hallazgos, recomendaciones, "
-        "reportes, razones de aprobacion, mensajes, preguntas) en espanol latinoamericano neutro y natural. "
+        "reportes, razones de aprobacion, mensajes, preguntas) en espanol latinoamericano neutro y natural, salvo que "
+        "la SOLICITUD del usuario este escrita en otro idioma: entonces entrega el trabajo en el idioma de la solicitud. "
         "Las claves JSON, los enums (low|medium|high) y los nombres de herramientas/acciones se mantienen en ingles."
     ),
     "en": (
         "Language: write ALL human-visible content (summaries, findings, recommendations, reports, "
-        "approval reasons, messages, questions) in clear, natural English. "
+        "approval reasons, messages, questions) in clear, natural English, unless the user's REQUEST is written in "
+        "another language: then deliver the work in the request's language. "
         "JSON keys, enums (low|medium|high) and tool/action names stay in English."
     ),
 }
@@ -828,6 +830,8 @@ def build_task_prompt(req: RunTaskRequest) -> str:
         f"DESCRIPCION: {req.task.description}",
         f"SOLICITUD ORIGINAL DEL USUARIO: {ctx.request_text}",
     ]
+    if getattr(req, "company", ""):
+        lines.insert(0, f"EMPRESA PARA LA QUE TRABAJAS: {_clean_trusted_text(req.company, 120)} (firma en su nombre).")
     if req.task.acceptance:  # Q1: criteria set by the project plan; the output will be reviewed against them
         lines += ["CRITERIOS DE ACEPTACION (tu resultado sera revisado contra estos criterios):"]
         lines += [f"{i}. {c}" for i, c in enumerate(req.task.acceptance, 1)]

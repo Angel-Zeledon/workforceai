@@ -186,6 +186,7 @@ func run(log *slog.Logger) error {
 	var authStore auth.Store
 	if cfg.AuthEnabled {
 		authStore = auth.NewPGStore(pg.Pool())
+		orch.SetOrgNamer(authStore.OrgName) // agents sign with the company's name
 		// E0: an approval is pushed to the people who may decide it, a request's result to whoever asked
 		pushWho.Members = func(c context.Context, org string) ([]push.Member, error) {
 			ms, err := authStore.ListMembers(c, org)

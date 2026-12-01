@@ -626,6 +626,7 @@ class HelpAnswer(_Base):
 class RunTaskRequest(_ProviderPolicyMixin):
     # El contrato NO tiene campos de credenciales, connection_id ni URLs de API:
     # el runtime nunca ve secretos ni llama al proveedor (test_contract_has_no_secret_fields).
+    company: str = ""  # nombre de la empresa: el agente firma en su nombre
     task: TaskInfo
     agent: AgentInfo
     context: TaskContext = Field(default_factory=TaskContext)
