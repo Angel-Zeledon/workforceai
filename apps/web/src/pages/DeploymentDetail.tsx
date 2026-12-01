@@ -4,10 +4,11 @@
  * Layout:
  *  - Header: slug, status pill, who can call it, the model behind it.
  *  - URL tabs (?tab=): Overview (counters, recent predictions, identifiers),
- *    Test (single + batch prediction), Monitor (drift, alerts, retraining),
+ *    Test (single + batch prediction), Schedule (scheduled predictions), Monitor (drift, alerts, retraining),
  *    Versions.
  */
 
+import { DeploymentDecisionCard } from '@/components/impact/DeploymentDecisionCard';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import type { HelpId } from '@/components/ui/HelpTip';
 import { useState } from 'react';
@@ -20,6 +21,7 @@ import { Activity, ArrowLeft, CircleAlert, Clock, Gauge, Info, Timer, Trash2 } f
 import { deploymentsApi, pipelinesApi, runsApi, schedulesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { DeploymentVersionsCard } from '@/components/DeploymentVersionsCard';
+import { ChallengersPanel } from '@/components/deploy/ChallengersPanel';
 import { DriftReportsCard } from '@/components/DriftReportsCard';
 import { UseEndpointCard } from '@/components/deploy/UseEndpointCard';
 import { BatchPredictPanel } from '@/components/deploy/BatchPredictPanel';
@@ -32,6 +34,7 @@ import {
 import { StatusChip } from '@/components/deploy/StatusChip';
 import { DriftAlertsPanel } from '@/components/monitoring/DriftAlertsPanel';
 import { RetrainingPanel } from '@/components/monitoring/RetrainingPanel';
+import { PredScheduleTab } from '@/components/predsched/PredScheduleTab';
 import { PredictionLogsCard } from '@/components/PredictionLogsCard';
 import { PredictTester } from '@/components/PredictTester';
 import { Card } from '@/components/ui/Card';
@@ -43,7 +46,7 @@ import { openInPipelineHref } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
-type DepTab = 'overview' | 'test' | 'monitor' | 'versions';
+type DepTab = 'overview' | 'test' | 'schedule' | 'monitor' | 'challengers' | 'versions';
 
 export function DeploymentDetail() {
   const { t } = useTranslation('deploy');
@@ -53,7 +56,9 @@ export function DeploymentDetail() {
     tabs: [
       { value: 'overview', label: t('detail.tabs.overview') },
       { value: 'test', label: t('detail.tabs.test') },
+      { value: 'schedule', label: t('detail.tabs.schedule') },
       { value: 'monitor', label: t('detail.tabs.monitor') },
+      { value: 'challengers', label: t('detail.tabs.challengers') },
       { value: 'versions', label: t('detail.tabs.versions') },
     ],
     'aria-label': t('detail.tabsAria'),
@@ -266,6 +271,9 @@ export function DeploymentDetail() {
                     <MetaRow k={t('fields.created', { ns: 'common' })} v={formatDateTime(d.created_at)} />
                   </dl>
                 </Card>
+                <div className="mt-5">
+                  <DeploymentDecisionCard deployment={d} canWrite={canWrite} />
+                </div>
               </aside>
             </div>
           )}
@@ -286,12 +294,29 @@ export function DeploymentDetail() {
               />
             </div>
           )}
+          {depTab === 'schedule' && (
+            <PredScheduleTab
+              deploymentId={d.id}
+              workspaceId={d.workspace_id}
+              active={d.status === 'active'}
+              canWrite={canWrite}
+            />
+          )}
           {depTab === 'monitor' && (
             <div className="space-y-5">
               <DriftAlertsPanel deploymentId={d.id} canWrite={canWrite} canAdmin={isAdmin} />
               <DriftReportsCard deploymentId={d.id} canWrite={canWrite} />
               <RetrainingPanel deploymentId={d.id} canAdmin={isAdmin} />
             </div>
+          )}
+          {depTab === 'challengers' && (
+            <ChallengersPanel
+              deploymentId={d.id}
+              workspaceId={d.workspace_id}
+              championPipelineId={d.pipeline_id}
+              canWrite={canWrite}
+              isAdmin={isAdmin}
+            />
           )}
           {depTab === 'versions' && (
             <DeploymentVersionsCard

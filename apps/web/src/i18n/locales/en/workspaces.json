@@ -281,6 +281,7 @@
       "added": "Added {{file}} ({{rows}} rows). Read it with:",
       "addedTruncated": "Added {{file}} with the first {{rows}} rows (the dataset is larger than the limit). Read it with:",
       "addDataFailed": "The notebook did not accept the file.",
+      "addDataNoKernel": "The file could not be placed where the notebook code reads it. Wait until the notebook says it is ready (kernel idle), then add the data again.",
       "readFailed": "Could not read the notebook from the editor.",
       "loadFailed": "Could not load the notebook",
       "startFailed": "The notebook editor did not start.",

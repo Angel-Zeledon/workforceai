@@ -65,6 +65,7 @@ Available events:
 | `drift.alert` | A drift alert fires. |
 | `retrain.decision` | A guarded retraining finishes with a decision. |
 | `schedule.failed` | A scheduled job fails. |
+| `prediction.completed`, `prediction.failed` | A [scheduled prediction](/docs/guides/deployments/scheduled-predictions/) finishes or fails (when its webhook option is on). |
 
 The body is JSON with the event name, a delivery ID, the time and a `data` object. If you set a secret, each request carries an HMAC-SHA256 signature of the body, so your service can check that the call came from mymlflow. The list marks the webhook as **signed** and stores the secret encrypted. Delivery is best effort: mymlflow waits a few seconds for an answer and does not retry, and a failure never blocks the action that caused it. Check the **Last fired** column for the last status. For the exact headers and a verification example, see [Webhooks](/docs/api/webhooks/).
 

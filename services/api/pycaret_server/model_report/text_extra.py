@@ -133,6 +133,19 @@ S2: dict[str, dict[str, str]] = {
         "kind_blended": "Mezcla de varios modelos",
         "kind_stacked": "Modelos apilados (uno aprende de los demás)",
         "kind_manual": "Configurado a mano",
+        # decision
+        "h_decision": "Qué decisión conviene tomar",
+        "dec_main": "Con tus números ({cases} casos por periodo, en {cur}), actuar sobre los casos que el modelo puntúa en {thr} o más da un resultado esperado de {net} {cur} por periodo. No hacer nada daría {nothing} {cur}{every}.",
+        "dec_every": " y actuar sobre todos, {everyone} {cur}{over}",
+        "dec_over": " (más de lo que puedes atender)",
+        "dec_nobody": "Con tus números y tu límite, el modelo no recomienda actuar sobre nadie: no hacer nada da {nothing} {cur} por periodo.",
+        "dec_real": "De cada 100 casos sobre los que actúas, unos {x} son realmente «{pos}».",
+        "dec_reach": "De cada 100 casos «{pos}» reales, llegas a unos {y}.",
+        "dec_people": "En un periodo: {tp} acertados, {fp} falsas alarmas, {fn} que se escapan y {tn} dejados en paz correctamente.",
+        "dec_cap": "Tu límite es de {cap} casos por periodo{binding}.",
+        "dec_cap_bind": ", y es el que fija el umbral",
+        "dec_note": "Estimación con {rows} casos de prueba (no usados para aprender) y los números que escribiste; no es una promesa.",
+        "dec_deploy": "Este umbral ({thr}) es el que usa el despliegue cuando activas la decisión sí/no.",
     },
     "en": {
         "task_time_series": "forecast a series over time",
@@ -249,6 +262,19 @@ S2: dict[str, dict[str, str]] = {
         "kind_blended": "Blend of several models",
         "kind_stacked": "Stacked models (one learns from the others)",
         "kind_manual": "Set up by hand",
+        # decision
+        "h_decision": "Which decision pays off",
+        "dec_main": "With your numbers ({cases} cases per period, in {cur}), acting on the cases the model scores at {thr} or more gives an expected result of {net} {cur} per period. Doing nothing would give {nothing} {cur}{every}.",
+        "dec_every": " and acting on everyone, {everyone} {cur}{over}",
+        "dec_over": " (more than you can handle)",
+        "dec_nobody": "With your numbers and your limit, the model does not recommend acting on anyone: doing nothing gives {nothing} {cur} per period.",
+        "dec_real": "Of every 100 cases you act on, about {x} really are \"{pos}\".",
+        "dec_reach": "Of every 100 real \"{pos}\" cases, you reach about {y}.",
+        "dec_people": "In one period: {tp} right catches, {fp} false alarms, {fn} missed and {tn} correctly left alone.",
+        "dec_cap": "Your limit is {cap} cases per period{binding}.",
+        "dec_cap_bind": ", and it is what sets the threshold",
+        "dec_note": "Estimate from {rows} test cases (not used to learn) and the numbers you entered; it is not a promise.",
+        "dec_deploy": "This threshold ({thr}) is the one a deployment uses when you turn on the yes/no decision.",
     },
 }
 
@@ -513,3 +539,64 @@ def cluster_sections(t: Any, doc: Document, f: dict[str, Any]) -> None:
     if sil is not None:
         doc.paragraph(t.s2("cl_sil", value=t.num(sil)))
     doc.paragraph(t.s2("an_cl_noacc"))
+
+
+def decision_section(t: Any, doc: Document, f: dict[str, Any]) -> bool:
+    """The "which decision pays off" section, from the decision saved for the model.
+
+    Every number is stored (computed on the holdout when the decision was
+    saved); nothing is recomputed here. Returns whether a section was written.
+    """
+    d = f.get("decision")
+    s = (d or {}).get("summary") if isinstance(d, dict) else None
+    if not s or "net" not in s:
+        return False
+    cur = str(d.get("currency") or "")
+    pos = t.clip(d.get("positive_class") or "", 40)
+    vals = d.get("values") or {}
+    money = lambda x: t.num(float(x), 0 if abs(float(x)) >= 100 else 2)  # noqa: E731
+    doc.ensure_room(150)
+    doc.heading(t.s2("h_decision"))
+    nothing = money(s["nothing"])
+    thr = t.num(float(s["threshold"]), 2)
+    if float(s["threshold"]) > 1:
+        doc.paragraph(t.s2("dec_nobody", nothing=nothing, cur=cur))
+    else:
+        every = t.s2(
+            "dec_every",
+            everyone=money(s["everyone"]),
+            cur=cur,
+            over="" if s.get("everyone_fits_capacity", True) else t.s2("dec_over"),
+        )
+        doc.paragraph(
+            t.s2(
+                "dec_main",
+                cases=t.num(float(vals.get("cases") or 0), 0),
+                cur=cur,
+                thr=thr,
+                net=money(s["net"]),
+                nothing=nothing,
+                every=every,
+            )
+        )
+        bullets = []
+        if s.get("of_100_contacted_real") is not None:
+            bullets.append(t.s2("dec_real", x=round(s["of_100_contacted_real"]), pos=pos))
+        bullets.append(t.s2("dec_reach", y=round(s["of_100_real_reached"]), pos=pos))
+        p = s["people"]
+        bullets.append(
+            t.s2(
+                "dec_people",
+                tp=t.num(p["tp"], 0),
+                fp=t.num(p["fp"], 0),
+                fn=t.num(p["fn"], 0),
+                tn=t.num(p["tn"], 0),
+            )
+        )
+        doc.bullets(bullets)
+    if vals.get("capacity"):
+        binding = t.s2("dec_cap_bind") if s.get("capacity_binding") else ""
+        doc.paragraph(t.s2("dec_cap", cap=t.num(float(vals["capacity"]), 0), binding=binding))
+    doc.paragraph(t.s2("dec_deploy", thr=thr))
+    doc.note(t.s2("dec_note", rows=t.num(float(s.get("rows_scored") or 0), 0)))
+    return True

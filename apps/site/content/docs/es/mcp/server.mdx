@@ -1,5 +1,5 @@
 ---
-sourceHash: "e0d12882dc31"
+sourceHash: "0ae38e19b503"
 title: "Servidor MCP para asistentes de IA"
 description: "Deja que Claude y otros clientes MCP listen datos, entrenen, desplieguen y predigan con el servidor MCP alojado de mymlflow."
 status: complete
@@ -33,6 +33,9 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `deploy_best` | Despliega el mejor modelo de una ejecución y devuelve la URL del endpoint, una petición de ejemplo y fragmentos de código | `write` |
 | `explain_run` | Explica una ejecución en lenguaje sencillo con los resultados guardados | `read` |
 | `get_drift_report` | Muestra el reporte de deriva más reciente y el historial de puntuaciones de un despliegue | `read` |
+| `list_prediction_schedules` | Lista las [predicciones programadas](/docs/guides/deployments/scheduled-predictions/) de un despliegue con su último resultado | `read` |
+| `create_prediction_schedule` | Programa las predicciones de un conjunto de datos según un calendario (la vista previa no necesita confirmación) | `write` |
+| `run_prediction_schedule` | Ejecuta ahora una predicción programada | `write` |
 
 No hay herramientas que eliminen nada.
 

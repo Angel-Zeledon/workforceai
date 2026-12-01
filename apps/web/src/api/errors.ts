@@ -127,9 +127,31 @@ function statusMessage(status: number | undefined): string {
 /** Catch-all server codes whose sentence says nothing about the cause. */
 const GENERIC_CODES = new Set(['bad_request', 'invalid_request', 'internal_error']);
 
+/**
+ * Why a data refresh failed, in the interface language: a connection failure code
+ * (`auth_failed`, `ssl_failed`, ...), a refresh reason (`data:refresh.reasons.*`) or any
+ * API error code. `null` when this build has no sentence for it.
+ */
+export function refreshReasonText(reason: string | null | undefined): string | null {
+  if (!reason) return null;
+  for (const key of [
+    `settings:connections.testError.${reason}`,
+    `data:refresh.reasons.${reason}`,
+    `errors:codes.${reason}`,
+  ]) {
+    if (i18n.exists(key)) return i18n.t(key as 'errors:status.default');
+  }
+  return null;
+}
+
 /** Resolve a failure to a sentence in the current language (see the module note). */
 export function localizeError(err: unknown): LocalizedError {
   const p = parseApiError(err);
+  if (p.code === 'data_refresh_failed') {
+    // One code for every cause of a failed refresh; the cause travels as `reason`.
+    const text = typeof p.params.reason === 'string' ? refreshReasonText(p.params.reason) : null;
+    if (text) return { message: text, known: true, code: p.code, status: p.status };
+  }
   if (p.code && GENERIC_CODES.has(p.code) && p.serverMessage) {
     // The code names no cause ("The request is not valid."): keep the server's reason.
     return {

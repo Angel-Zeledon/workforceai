@@ -26,6 +26,7 @@ from typing import Any
 from pycaret_server.datasources import sql_guard
 from pycaret_server.datasources._sql_common import (
     build_sql_url,
+    checked_ssl_mode,
     columns_from_dataframe,
     make_engine,
     sample_rows_from_dataframe,
@@ -56,7 +57,35 @@ def _build_url(config: dict[str, Any], secret_value: str | None) -> Any:
         host=config.get("host", "localhost"),
         port=config.get("port", 3306),
         database=db,
+        query=_ssl_query(config),
     )
+
+
+def _ssl_query(config: dict[str, Any]) -> dict[str, str]:
+    """pymysql SSL options (via SQLAlchemy's ``ssl_*`` URL keys) for ``ssl_mode``.
+
+    The server dials a validated IP address (egress guard), so the host name is
+    never part of the TLS handshake: ``verify`` checks the certificate chain
+    against the system's trusted roots, not the host name in it.
+    """
+    mode = checked_ssl_mode(config)
+    if mode == "require":
+        return {"ssl_check_hostname": "false"}
+    if mode == "verify":
+        import ssl
+
+        cafile = ssl.get_default_verify_paths().cafile
+        try:
+            import certifi
+
+            cafile = certifi.where()
+        except ImportError:
+            pass
+        out = {"ssl_check_hostname": "false"}
+        if cafile:
+            out["ssl_ca"] = cafile
+        return out
+    return {}
 
 
 def _quote_ident(name: str) -> str:

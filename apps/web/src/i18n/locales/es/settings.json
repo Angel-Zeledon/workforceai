@@ -28,7 +28,10 @@
       "database_not_found": "No se encontró la base de datos. Revisa el nombre de la base de datos.",
       "permission_denied": "La sesión se inició, pero este usuario no tiene permiso para usar la base de datos.",
       "invalid_config": "La configuración de la conexión no es válida. Revisa los campos e inténtalo de nuevo.",
-      "unknown": "No se pudo conectar. Consulta el registro del servidor para más detalles."
+      "unknown": "No se pudo conectar. Consulta el registro del servidor para más detalles.",
+      "ssl_failed": "Falló la conexión segura (SSL/TLS). Comprueba que la base de datos acepte conexiones cifradas, o cambia el ajuste de SSL.",
+      "host_blocked": "Esta dirección no está permitida. Este servicio solo se conecta a direcciones públicas; el operador puede permitir las privadas.",
+      "driver_unavailable": "Este tipo de base de datos no está instalado en este servidor. Usa otro tipo o pide al operador que lo instale."
     },
     "browse": {
       "title": "Explorar tablas · {{name}}",
@@ -87,13 +90,19 @@
       "dataset": "Dataset",
       "url": "URL",
       "recordsPath": "Ruta de los registros",
-      "uri": "URI"
+      "uri": "URI",
+      "sslMode": "Conexión segura (SSL)"
     },
     "readOnlyHint": {
       "sqlserver": "Usa un inicio de sesión que solo pueda leer (por ejemplo, db_datareader). SQL Server no tiene una sesión de solo lectura que el servidor pueda imponer.",
       "bigquery": "Usa una cuenta de servicio con roles de solo lectura (BigQuery Data Viewer y Job User). BigQuery no tiene una sesión de solo lectura que el servidor pueda imponer.",
       "snowflake": "Usa un rol que solo pueda leer. Snowflake no tiene una sesión de solo lectura que el servidor pueda imponer.",
       "oracle": "Usa un usuario que solo pueda leer, sin EXECUTE sobre paquetes como UTL_HTTP o HTTPURITYPE. Una transacción de solo lectura no detiene las funciones declaradas como transacciones autónomas."
+    },
+    "sslModes": {
+      "default": "Predeterminada",
+      "require": "Siempre cifrar",
+      "verify": "Cifrar y comprobar el certificado"
     }
   },
   "secrets": {

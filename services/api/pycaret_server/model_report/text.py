@@ -616,6 +616,9 @@ def _compose(facts: dict[str, Any], lang: str, app_name: str, compact: bool) -> 
     elif task == "clustering":
         X.cluster_sections(t, doc, facts)
 
+    if task == "classification":
+        X.decision_section(t, doc, facts)
+
     valid = _validation(t, facts)
     if valid:
         doc.heading(t("h_valid"))

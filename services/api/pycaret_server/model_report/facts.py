@@ -214,7 +214,7 @@ def gather(
     from sqlalchemy import select
 
     from pycaret_server.api.plots import _load_pipeline_artifact, load_run_frame
-    from pycaret_server.db import Experiment, Trial
+    from pycaret_server.db import Experiment, Trial, TrialDecision
 
     snap = run.snapshot or {}
     setup = snap.get("setup_params") or {}
@@ -253,6 +253,15 @@ def gather(
         "n_rows": int(snap.get("data_inline_rows") or 0) or None,
         "notes": [],
     }
+    saved = db.scalar(select(TrialDecision).where(TrialDecision.trial_id == trial.id))
+    if saved is not None:
+        facts["decision"] = {
+            "positive_class": saved.positive_class,
+            "currency": saved.currency,
+            "threshold": saved.threshold,
+            "values": saved.values,
+            "summary": saved.summary,
+        }
     df = None
     try:
         df = load_run_frame(run, db)

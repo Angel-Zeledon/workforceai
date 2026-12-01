@@ -1,5 +1,5 @@
 ---
-sourceHash: "31166c7171cf"
+sourceHash: "1df20af0cae4"
 title: "Integraciones y automatización"
 description: "Conecta un proveedor de IA, webhooks y Git, y programa comprobaciones de deriva, reentrenamientos y trabajos por lotes."
 status: complete
@@ -66,6 +66,7 @@ Eventos disponibles:
 | `drift.alert` | Se dispara una alerta de deriva. |
 | `retrain.decision` | Un reentrenamiento con guardas termina con una decisión. |
 | `schedule.failed` | Falla un trabajo programado. |
+| `prediction.completed`, `prediction.failed` | Una [predicción programada](/docs/guides/deployments/scheduled-predictions/) termina o falla (cuando tiene activada la opción de webhook). |
 
 El cuerpo es JSON con el nombre del evento, un ID de entrega, la hora y un objeto `data`. Si defines un secreto, cada solicitud lleva una firma HMAC-SHA256 del cuerpo, para que tu servicio compruebe que la llamada vino de mymlflow. La lista marca el webhook como **firmado** y guarda el secreto cifrado. La entrega es de mejor esfuerzo: mymlflow espera unos segundos a una respuesta y no reintenta, y un fallo nunca bloquea la acción que lo provocó. Revisa la columna **Disparado por última vez** para ver el último estado. Para los encabezados exactos y un ejemplo de verificación, consulta [Webhooks](/docs/api/webhooks/).
 

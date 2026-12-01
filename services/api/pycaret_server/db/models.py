@@ -402,6 +402,14 @@ class DataSource(UUIDMixin, TimestampMixin, Base):
     created_by: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
+    # Refresh bookkeeping (see ``pycaret_server.data_refresh``): when the source was
+    # last copied (``last_refresh_at``) or only checked and found unchanged
+    # (``last_checked_at``), how the last attempt ended, and how many in a row failed.
+    last_refresh_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_refresh_status: Mapped[str | None] = mapped_column(String(16))  # ok | error
+    last_refresh_error: Mapped[str | None] = mapped_column(String(64))  # stable error code
+    refresh_failures: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
 
     workspace: Mapped[Workspace] = relationship(back_populates="data_sources")
 
@@ -895,12 +903,81 @@ class Deployment(UUIDMixin, TimestampMixin, Base):
     # retrain promotion). Drift checks pin their reference window to the
     # first prediction logs after this instant; NULL means ``created_at``.
     live_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Opt-in yes/no rule for predictions: ``{"trial_id", "positive_class", "threshold"}``
+    # copied from the model's saved decision. NULL = the response has no ``decision``.
+    decision_rule: Mapped[dict | None] = mapped_column(JSON)
     created_by: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
 
     workspace: Mapped[Workspace] = relationship(back_populates="deployments")
     pipeline: Mapped[Pipeline] = relationship(back_populates="deployments")
+
+
+class DeploymentChallenger(UUIDMixin, TimestampMixin, Base):
+    """A model that rides along with a deployment's champion.
+
+    ``mode`` is ``shadow`` (a copy of every request is scored off the request
+    path, never returned), ``split`` (``split_percent`` of the traffic is
+    answered by it) or ``paused``. A champion replaced by a promotion stays as a
+    ``paused`` row with ``former_champion`` set, which is what keeps rollback
+    possible across model families.
+    """
+
+    __tablename__ = "deployment_challengers"
+
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    pipeline_id: Mapped[str] = mapped_column(
+        ForeignKey("pipelines.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    registered_model_version_id: Mapped[str | None] = mapped_column(
+        ForeignKey("registered_model_versions.id", ondelete="SET NULL")
+    )
+    trial_id: Mapped[str | None] = mapped_column(ForeignKey("trials.id", ondelete="SET NULL"))
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id", ondelete="SET NULL"))
+    label: Mapped[str | None] = mapped_column(String(80))
+    mode: Mapped[str] = mapped_column(String(8), default="shadow", nullable=False)
+    split_percent: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    former_champion: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Shadow copies that were not scored because the queue was full.
+    dropped_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class ChallengerLog(UUIDMixin, Base):
+    """One request scored by a challenger (shadow copy or served answer).
+
+    ``request_id`` is the champion request's id, so actuals attached to the
+    deployment's prediction log also apply here.
+    """
+
+    __tablename__ = "challenger_logs"
+
+    challenger_id: Mapped[str] = mapped_column(
+        ForeignKey("deployment_challengers.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    request_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    served: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    n_rows: Mapped[int] = mapped_column(Integer, nullable=False)
+    latency_ms: Mapped[float | None] = mapped_column(Float)
+    status: Mapped[str] = mapped_column(String(16), default="ok", nullable=False)
+    error: Mapped[str | None] = mapped_column(Text)
+    # Predictions of the first rows (values only), in row order.
+    predictions: Mapped[list | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        index=True,
+        default=lambda: datetime.now(UTC),
+    )
 
 
 # -----------------------------------------------------------------------------
@@ -1705,6 +1782,18 @@ class Dataset(UUIDMixin, TimestampMixin, Base):
     # wasn't materialised (e.g. cheap small CSVs we re-read each run).
     snapshot_uri: Mapped[str | None] = mapped_column(String(1024))
     sample_uri: Mapped[str | None] = mapped_column(String(1024))
+    # SHA-256 of the snapshot content (order-insensitive row hash for databases).
+    content_hash: Mapped[str | None] = mapped_column(String(64))
+    # Column changes against the previous active version:
+    # ``[{"kind": added|removed|renamed|type_changed, "column", ...}]``.
+    schema_changes: Mapped[list | None] = mapped_column(JSON)
+    # What made this version: manual | schedule | first_use | create.
+    trigger: Mapped[str | None] = mapped_column(String(16))
+    # ``active`` versions are what runs read; a ``held`` one (a scheduled refresh whose
+    # columns changed in a breaking way) waits for a person to accept it.
+    status: Mapped[str] = mapped_column(
+        String(12), default="active", nullable=False, server_default="active"
+    )
     created_by: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
@@ -1959,6 +2048,94 @@ class BatchPrediction(UUIDMixin, TimestampMixin, Base):
     warnings: Mapped[list | None] = mapped_column(JSON)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+
+
+class PredictionSchedule(UUIDMixin, TimestampMixin, Base):
+    """A deployment's scheduled prediction: score a data source on a timetable.
+
+    Every run re-reads the data source, predicts, filters / sorts the result
+    and delivers it (mail to workspace members, a private CSV link, a signed
+    webhook). ``created_by`` is the identity the runs act as: a run stops
+    (and the schedule pauses) when that person leaves the workspace.
+
+    ``timetable`` is ``{"frequency": "daily"|"weekly"|"monthly"|"cron", "hour": 0-23,
+    "minute": 0-59, "weekday": 0-6 (Monday = 0), "day": 1-28, "cron": "..."}``
+    in ``timezone``. ``output`` is ``{"filters": [{"column", "op", "value"}],
+    "sort": {"column", "descending"}, "top_n", "columns": [...]}`` and
+    ``delivery`` is ``{"email": {"enabled", "user_ids"}, "link": {"enabled"},
+    "webhook": {"enabled"}}``. The private link's token is shown once; only
+    its SHA-256 is stored (``link_token_hash``).
+    """
+
+    __tablename__ = "prediction_schedules"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    data_source_id: Mapped[str | None] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="SET NULL"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    timetable: Mapped[dict] = mapped_column(JSON, nullable=False)
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="UTC")
+    output: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    delivery: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    link_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    link_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    link_rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_status: Mapped[str | None] = mapped_column(String(16))
+    #: Set when the failure mail went out; cleared by the next success, so a
+    #: run that keeps failing mails its owner once, not on every run.
+    failure_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    consecutive_failures: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+
+
+class PredictionRun(UUIDMixin, TimestampMixin, Base):
+    """One execution of a :class:`PredictionSchedule`, with its result file."""
+
+    __tablename__ = "prediction_runs"
+
+    schedule_id: Mapped[str] = mapped_column(
+        ForeignKey("prediction_schedules.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    job_id: Mapped[str | None] = mapped_column(
+        ForeignKey("jobs.id", ondelete="SET NULL"), index=True
+    )
+    # queued | running | succeeded | failed
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued", index=True)
+    # schedule | manual
+    trigger: Mapped[str] = mapped_column(String(16), nullable=False, default="schedule")
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    rows_in: Mapped[int | None] = mapped_column(Integer)
+    rows_matched: Mapped[int | None] = mapped_column(Integer)
+    rows_out: Mapped[int | None] = mapped_column(Integer)
+    output_uri: Mapped[str | None] = mapped_column(String(1024))
+    output_bytes: Mapped[int | None] = mapped_column(Integer)
+    #: The file is deleted after ``pred_result_retention_days`` (history stays).
+    output_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error: Mapped[str | None] = mapped_column(Text)
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    error_params: Mapped[dict | None] = mapped_column(JSON)
+    #: ``{"summary": {...}, "email": {"sent", "skipped", "reason"}, "webhook": ...}``.
+    details: Mapped[dict | None] = mapped_column(JSON)
     created_by: Mapped[str | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
@@ -2304,3 +2481,30 @@ class RunShareImage(UUIDMixin, Base):
     png: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
     share: Mapped[RunShare] = relationship(back_populates="images")
+
+
+class TrialDecision(UUIDMixin, TimestampMixin, Base):
+    """What each outcome is worth for one yes/no model, and the threshold chosen.
+
+    ``values`` are the person's numbers; ``summary`` is computed from the
+    model's holdout when saved (never from training rows) and is all the PDF
+    report and the prediction ``decision`` read.
+    """
+
+    __tablename__ = "trial_decisions"
+
+    trial_id: Mapped[str] = mapped_column(
+        ForeignKey("trials.id", ondelete="CASCADE"), nullable=False, unique=True, index=True
+    )
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    positive_class: Mapped[str] = mapped_column(String(200), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    threshold: Mapped[float] = mapped_column(Float, nullable=False)
+    values: Mapped[dict] = mapped_column(JSON, nullable=False)
+    summary: Mapped[dict] = mapped_column(JSON, nullable=False)
+    updated_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
