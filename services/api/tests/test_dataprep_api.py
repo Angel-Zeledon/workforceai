@@ -408,7 +408,7 @@ def test_derivation_lineage_and_dependents(env):
         headers=headers,
         params={"node_kind": "data_source", "node_id": ds["id"], "depth": 1},
     ).json()["edges"]
-    pairs = {(e["source_id"], e["target_id"], e["relation"]) for e in edges}
+    pairs = {(e["source"]["id"], e["target"]["id"], e["relation"]) for e in edges}
     assert (orders["id"], ds["id"], "derived_into") in pairs and (custs["id"], ds["id"], "derived_into") in pairs
 
 
