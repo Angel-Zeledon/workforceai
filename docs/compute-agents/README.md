@@ -9,16 +9,26 @@ engine as the server, so the run shows up like any other: ranking, leaderboard, 
 ## Set it up
 
 1. Open **Workspace settings > Compute**, type a name and press **Add machine**.
-2. Copy the line it shows (once) and run it on the machine. It needs Docker only:
+2. Copy the lines it shows (once) and run them on the machine. It needs Docker only.
+   The token goes into a private file, not onto the command line, so it does not stay in
+   your shell history, `ps` or `docker inspect`. Linux / macOS:
 
    ```bash
+   umask 077
+   cat > mlflow-agent.env <<'EOF'
+   MLFLOW_AGENT_URL=https://your-mlflow
+   MLFLOW_AGENT_TOKEN=mlfa_...
+   EOF
    docker run -d --name mlflow-agent --restart unless-stopped --no-healthcheck \
-     -e MLFLOW_AGENT_URL=https://your-mlflow -e MLFLOW_AGENT_TOKEN=mlfa_... \
-     <the mlflow image> agent
+     --cap-drop ALL --security-opt no-new-privileges --env-file mlflow-agent.env \
+     <the mlflow image, pinned to a version> agent
    ```
 
-   For a GPU machine add `--gpus all`. The container only connects **out** over HTTPS:
-   open no port and change no firewall.
+   Windows (PowerShell) writes the same file and restricts it to your user with `icacls`
+   (the screen shows both). The address must be `https://` (the agent refuses plain
+   `http://` except for localhost). For a GPU machine add `--gpus all`. The container only
+   connects **out** over HTTPS: open no port and change no firewall. Delete the file once
+   the container runs, or keep it readable by your user only.
 3. In the **Train** step choose **Where to train**: the mlflow server, or the machine
    (its status, CPU, GPU and RAM are shown; an offline machine cannot be chosen).
 
@@ -39,8 +49,9 @@ log appear in mlflow. **The trained model stays on your machine** (and, unless y
 never opens). Predicting, plots that need the model, reports, tuning, blending and
 deploying from mlflow are not available for these models: they answer
 `agent_model_not_loadable` (409). If the model can be converted, the agent also sends an
-ONNX file; mlflow checks it in an isolated process and, if it is valid, you can download it
-from the trial.
+ONNX file; mlflow checks it in the background (one at a time, status `pending` then
+`verified` / `rejected` / `unverified`, shown on the trial) in an isolated process and, if it
+is valid, you can download it from the trial.
 
 ## Security
 
@@ -51,6 +62,14 @@ from the trial.
   Creating or re-keying a machine needs a browser session (an API key cannot).
 * **Authorization**: every job call re-checks that the job is assigned to that machine.
   A job of another machine, of another workspace or one that does not exist all answer 404.
+* **Storage and floods**: every uploaded file counts as the workspace's stored bytes the
+  moment it arrives, and the upload is refused from its `Content-Length` before any byte is
+  read when it does not fit (the size must be declared; one upload per machine at a time; bytes
+  are staged in the artifact folder, not `/tmp`). Files of failed, requeued, abandoned or
+  revoked jobs, deleted trials and deleted workspaces are removed. A job may write 5000 event
+  rows / 5 MB, charged to the daily log budget; heartbeats faster than 2 s are not stored; events
+  keep no payload and are cut and cleaned before any AI prompt. Datasets are streamed and may
+  be downloaded 3 times per job.
 * **Data and uploads** use signed URLs bound to machine, job and resource, valid 15 minutes,
   plus the bearer token. The server picks the dataset from the job itself, only from the
   run's own workspace, and never tells the agent its storage path. Uploads are streamed
@@ -75,8 +94,18 @@ byte that came from an agent.** The pickle is stored under `agent-quarantine/`, 
 reach it. Routes that load models refuse trials trained on an agent, and the loader
 functions themselves refuse a quarantine location. The server accepts only data from an
 agent (metrics, params, explanations, events) with size caps, and ONNX graphs, parsed in a
-short-lived `python -I` child process with a scrubbed environment, CPU / memory / file
-limits and a timeout, which rejects non-standard operator domains and external tensor data.
+short-lived `python -I` child process, queued in the background (never on a request thread,
+at most one at a time by default) with a scrubbed environment, its own empty private
+directory as working directory, CPU / memory / file limits set by the child itself, and a
+timeout. It rejects non-standard operator domains, functions, and external tensor data
+anywhere in the model (subgraphs and constants included), and only fixed sentences leave it.
+What a container allows: the child runs under `unshare --net` (no network) when the host lets
+the server's user do that; otherwise there is no network block beyond the scrubbed
+environment and the child having no code that opens a socket. It runs as the server's own
+user (no chroot or second uid inside a normal container), so a native parser bug could read
+what that user can: the verdict is advisory, the server never loads the file, and the safest
+deployment runs the API with a read-only `/data/.secrets` mount or the check in its own
+container.
 
 ## Settings (operators)
 
@@ -91,7 +120,11 @@ limits and a timeout, which rejects non-standard operator domains and external t
 | `PYCARET_AGENT_MAX_ARTIFACT_BYTES` / `_MAX_ONNX_BYTES` | 512 MB / 256 MB | upload caps |
 | `PYCARET_AGENT_RATE_LIMIT_PER_MINUTE` | 600 | requests per machine per minute |
 | `PYCARET_AGENT_AUTH_FAIL_LIMIT` / `_WINDOW_SECONDS` | 20 / 300 | failed tokens per IP |
-| `PYCARET_AGENT_DOCKER_IMAGE` | `mlflow-es/api:latest` | image named in the "add machine" command |
+| `PYCARET_AGENT_DOCKER_IMAGE` | this server's version tag | image named in the "add machine" command; set a digest to pin it |
+| `PYCARET_AGENT_MAX_EVENTS_PER_JOB` / `_MAX_EVENT_BYTES_PER_JOB` | 5000 / 5 MB | event budget of one job |
+| `PYCARET_AGENT_MAX_DATA_DOWNLOADS` | 3 | dataset downloads per job |
+| `PYCARET_AGENT_ONNX_CONCURRENCY` | 1 | ONNX checks running at once on the whole server |
+| `PYCARET_PUBLIC_BASE_URL` | required in prod | address written into the command |
 
 ## Protocol (for reference)
 

@@ -10,17 +10,27 @@ cualquier otra: ranking, tabla de resultados y gráficos.
 ## Cómo configurarlo
 
 1. Abre **Ajustes del espacio > Cómputo**, escribe un nombre y pulsa **Añadir máquina**.
-2. Copia la línea que aparece (solo se muestra una vez) y ejecútala en la máquina. Solo
-   necesita Docker:
+2. Copia las líneas que aparecen (solo se muestran una vez) y ejecútalas en la máquina.
+   Solo necesita Docker. El token va a un archivo privado, no a la línea de comandos, así
+   que no queda en el historial de tu terminal, en `ps` ni en `docker inspect`. Linux / macOS:
 
    ```bash
+   umask 077
+   cat > mlflow-agent.env <<'EOF'
+   MLFLOW_AGENT_URL=https://tu-mlflow
+   MLFLOW_AGENT_TOKEN=mlfa_...
+   EOF
    docker run -d --name mlflow-agent --restart unless-stopped --no-healthcheck \
-     -e MLFLOW_AGENT_URL=https://tu-mlflow -e MLFLOW_AGENT_TOKEN=mlfa_... \
-     <la imagen de mlflow> agent
+     --cap-drop ALL --security-opt no-new-privileges --env-file mlflow-agent.env \
+     <la imagen de mlflow, fijada a una versión> agent
    ```
 
-   Para una máquina con GPU añade `--gpus all`. El contenedor solo se conecta **hacia
-   afuera** por HTTPS: no abras puertos ni cambies el cortafuegos.
+   En Windows (PowerShell) se escribe el mismo archivo y se restringe a tu usuario con
+   `icacls` (la pantalla muestra ambas versiones). La dirección debe ser `https://` (el agente
+   rechaza `http://` salvo en localhost). Para una máquina con GPU añade `--gpus all`. El
+   contenedor solo se conecta **hacia afuera** por HTTPS: no abras puertos ni cambies el
+   cortafuegos. Borra el archivo cuando el contenedor esté en marcha, o déjalo legible solo
+   para tu usuario.
 3. En el paso **Entrenar** elige **Dónde entrenar**: el servidor de mlflow o la máquina
    (se muestran su estado, CPU, GPU y RAM; una máquina desconectada no se puede elegir).
 
@@ -41,8 +51,9 @@ máquina** (y, salvo que pongas `MLFLOW_AGENT_UPLOAD_MODEL=0`, una copia queda e
 cuarentena de mlflow que el servidor nunca abre). Predecir, los gráficos que necesitan el
 modelo, informes, ajuste, mezcla y despliegue desde mlflow no están disponibles para estos
 modelos: responden `agent_model_not_loadable` (409). Si el modelo se puede convertir, el
-agente envía también un archivo ONNX; mlflow lo revisa en un proceso aislado y, si es
-válido, puedes descargarlo desde el entrenamiento.
+agente envía también un archivo ONNX; mlflow lo revisa en segundo plano (uno a la vez,
+estado `pending` y luego `verified` / `rejected` / `unverified`, visible en el entrenamiento)
+en un proceso aislado y, si es válido, puedes descargarlo desde el entrenamiento.
 
 ## Seguridad
 
@@ -54,6 +65,15 @@ válido, puedes descargarlo desde el entrenamiento.
   una máquina exige una sesión de navegador (una clave de API no puede).
 * **Autorización**: cada llamada de trabajo comprueba que el trabajo está asignado a esa
   máquina. Un trabajo de otra máquina, de otro espacio o inexistente responde 404.
+* **Almacenamiento y avalanchas**: cada archivo subido cuenta como bytes guardados del
+  espacio en cuanto llega, y la subida se rechaza a partir de su `Content-Length`, antes de
+  leer un solo byte, si no cabe (el tamaño debe declararse; una subida a la vez por máquina;
+  los bytes se preparan en la carpeta de artefactos, no en `/tmp`). Se borran los archivos de
+  trabajos fallidos, reencolados, abandonados o revocados, de entrenamientos borrados y de
+  espacios borrados. Un trabajo puede escribir 5000 eventos / 5 MB, que cuentan en el
+  presupuesto diario de registros; los latidos más rápidos que 2 s no se guardan; los eventos
+  no guardan datos adjuntos y se recortan y limpian antes de cualquier prompt de IA. Los datos
+  se envían en flujo y se pueden descargar 3 veces por trabajo.
 * **Datos y subidas** usan URL firmadas ligadas a máquina, trabajo y recurso, válidas 15
   minutos, además del token. El servidor elige el conjunto de datos a partir del propio
   trabajo, solo del espacio de esa ejecución, y nunca revela su ruta de almacenamiento. Las
@@ -80,8 +100,17 @@ ningún cargador existente lo alcance. Las rutas que cargan modelos rechazan los
 entrenamientos hechos en un agente y las propias funciones de carga rechazan una ubicación
 de cuarentena. Del agente el servidor solo acepta datos (métricas, parámetros,
 explicaciones, eventos) con topes de tamaño, y grafos ONNX, analizados en un proceso hijo
-efímero `python -I` con entorno limpio, límites de CPU, memoria y archivos y un tiempo
-máximo, que rechaza dominios de operadores no estándar y datos de tensores externos.
+efímero `python -I`, en cola en segundo plano (nunca en un hilo de petición, uno a la vez por
+defecto) con entorno limpio, su propio directorio privado vacío como directorio de trabajo,
+límites de CPU, memoria y archivos puestos por el propio hijo, y un tiempo máximo. Rechaza
+dominios de operadores no estándar, funciones y datos de tensores externos en cualquier parte
+del modelo (subgrafos y constantes incluidos), y solo salen frases fijas. Lo que permite un
+contenedor: el hijo corre bajo `unshare --net` (sin red) cuando el servidor lo permite; si no,
+no hay bloqueo de red más allá del entorno limpio y de que el hijo no tiene código que abra
+sockets. Corre con el usuario del propio servidor (sin chroot ni segundo uid en un contenedor
+normal), así que un fallo nativo del analizador podría leer lo que ese usuario puede: el
+veredicto es solo orientativo, el servidor nunca carga el archivo, y lo más seguro es montar
+`/data/.secrets` en solo lectura o ejecutar la revisión en su propio contenedor.
 
 ## Ajustes (operadores)
 
@@ -90,8 +119,11 @@ Son los mismos que en la versión en inglés: `PYCARET_AGENT_MAX_PER_WORKSPACE` 
 `PYCARET_AGENT_QUEUE_TIMEOUT_SECONDS` (3600), `PYCARET_AGENT_JOB_MAX_SECONDS` (86400),
 `PYCARET_AGENT_SIGNED_URL_TTL_SECONDS` (900), `PYCARET_AGENT_MAX_ARTIFACT_BYTES` (512 MB),
 `PYCARET_AGENT_MAX_ONNX_BYTES` (256 MB), `PYCARET_AGENT_RATE_LIMIT_PER_MINUTE` (600),
-`PYCARET_AGENT_AUTH_FAIL_LIMIT` (20) y `PYCARET_AGENT_DOCKER_IMAGE` (imagen que nombra el
-comando de "añadir máquina").
+`PYCARET_AGENT_AUTH_FAIL_LIMIT` (20), `PYCARET_AGENT_DOCKER_IMAGE` (imagen que nombra el
+comando de "añadir máquina"; por defecto la etiqueta de la versión del servidor, o un digest
+para fijarla), `PYCARET_AGENT_MAX_EVENTS_PER_JOB` (5000), `PYCARET_AGENT_MAX_EVENT_BYTES_PER_JOB`
+(5 MB), `PYCARET_AGENT_MAX_DATA_DOWNLOADS` (3), `PYCARET_AGENT_ONNX_CONCURRENCY` (1) y
+`PYCARET_PUBLIC_BASE_URL` (obligatoria en producción: dirección que va en el comando).
 
 ## Protocolo (referencia)
 
