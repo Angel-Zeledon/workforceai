@@ -35,6 +35,8 @@ type controlsView struct {
 	Agents []controls.AgentControl `json:"agents"`
 	// AdminCount (owners + admins): write grants need a second human only when > 1.
 	AdminCount int `json:"admin_count"`
+	// SetByName is the name of who stopped or limited the org (the screen showed the user id).
+	SetByName string `json:"set_by_name,omitempty"`
 	// Viewer is the caller: what the UI may offer (release is owner-only).
 	Viewer struct {
 		ID         string `json:"id"`
@@ -59,6 +61,11 @@ func (s *server) controlsView(r *http.Request) (controlsView, error) {
 		v.Viewer.ID, v.Viewer.Role = p.UserID, string(p.Role)
 	}
 	v.Viewer.CanRelease, v.Viewer.CanPause = s.has(r, auth.PermControlsRelease), s.has(r, auth.PermControlsPause)
+	if st.SetBy != "" {
+		if n := s.personName(r.Context(), s.org(r), st.SetBy); n != "" && n != "Guest" && n != "You" {
+			v.SetByName = n
+		}
+	}
 	return v, err
 }
 

@@ -1464,6 +1464,7 @@
   "ctl.state.normal": "Todo funciona con normalidad.",
   "ctl.state.readonly": "Modo solo lectura activo.",
   "ctl.setBy": "Por {name} · {when}",
+  "ctl.setByAdmin": "un administrador",
   "ctl.release.help": "Para reanudar, el dueño debe escribir un motivo. Las acciones en espera volverán a pedir aprobación.",
   "ctl.release.reason": "Motivo para reanudar",
   "ctl.release.resumeAll": "Reanudar también todas las conexiones",

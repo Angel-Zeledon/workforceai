@@ -200,6 +200,8 @@ export interface OrgControls {
   kill_switch_level: "none" | "freeze" | "lockdown";
   reason: string | null;
   set_by: string | null;
+  /** name of set_by, resolved by the server */
+  set_by_name?: string;
   set_at: string | null;
   settings: { plan_review: "never" | "touches_writes" | "always" };
   /** per-tool kill switch: tools (capability ids) switched off for everybody. */

@@ -104,7 +104,7 @@ func (o *Orchestrator) admitTask(ctx context.Context, rs *run, t domain.Task) bo
 			announced = true
 			resume = YieldSlot(ctx) // a paused task does not hold a scheduler slot
 			tid := t.ID
-			o.setState(ctx, t.AgentID, domain.StateBlocked, "En pausa ("+v.Code+"): "+t.Title, &tid, 0)
+			o.setState(ctx, t.AgentID, domain.StateBlocked, "En pausa ("+pauseWhy(v.Code)+"): "+t.Title, &tid, 0)
 			o.rec.Audit(ctx, domain.AuditLog{Actor: "system", Action: "task.paused", Entity: "task", EntityID: t.ID,
 				Details: map[string]any{"reason": v.Code, "agent_id": t.AgentID}})
 		}
@@ -559,4 +559,21 @@ func (o *Orchestrator) gatewayAwait(ctx context.Context, rs *run, t *domain.Task
 	}
 	o.setState(ctx, agent.ID, domain.StateWorking, "Acción aprobada, finalizando: "+t.Title, &tid, 90)
 	return OutcomeDone
+}
+
+// pauseWhy is the reason of a pause in words (the agent card showed "En pausa (kill_switch_active)").
+func pauseWhy(code string) string {
+	switch code {
+	case "kill_switch_active":
+		return "todo detenido"
+	case "agent_paused":
+		return "agente en pausa"
+	case "read_only_mode":
+		return "solo lectura"
+	case "outside_hours":
+		return "fuera de horario"
+	case "controls_unavailable":
+		return "controles no disponibles"
+	}
+	return "control de seguridad"
 }

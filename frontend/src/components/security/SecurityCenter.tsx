@@ -45,7 +45,7 @@ function GlobalState() {
       <div className="space-y-3 text-xs">
         <p data-testid="ctl-global-state" data-level={level} data-mode={controls.mode} className="font-semibold">
           {level !== "none" ? t(`ctl.level.${level}`) : ro ? t("ctl.state.readonly") : t("ctl.state.normal")}
-          {controls.set_by && level !== "none" && <span className="ml-2 font-normal text-mute">{t("ctl.setBy", { name: (controls.humans ?? []).find((h) => h.id === controls.set_by)?.name ?? controls.set_by, when: fmtDateTime(controls.set_at) })}</span>}
+          {controls.set_by && level !== "none" && <span className="ml-2 font-normal text-mute">{t("ctl.setBy", { name: controls.set_by_name || (controls.humans ?? []).find((h) => h.id === controls.set_by)?.name || t("ctl.setByAdmin"), when: fmtDateTime(controls.set_at) })}</span>}
         </p>
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-panel2 px-3 py-2">

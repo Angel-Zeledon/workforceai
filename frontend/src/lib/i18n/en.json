@@ -1464,6 +1464,7 @@
   "ctl.state.normal": "Everything is running normally.",
   "ctl.state.readonly": "Read-only mode is on.",
   "ctl.setBy": "By {name} · {when}",
+  "ctl.setByAdmin": "an admin",
   "ctl.release.help": "To resume, the owner must write a reason. Held actions will ask for approval again.",
   "ctl.release.reason": "Reason to resume",
   "ctl.release.resumeAll": "Also resume all connections",
