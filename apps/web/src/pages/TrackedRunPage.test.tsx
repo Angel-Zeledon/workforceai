@@ -107,7 +107,7 @@ describe('TrackedRunPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Register as model' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Model name'), { target: { value: 'my-model' } });
-    fireEvent.change(within(dialog).getByLabelText(/Input columns/), { target: { value: 'a, b' } });
+    fireEvent.change(within(dialog).getByPlaceholderText('age, income, tenure'), { target: { value: 'a, b' } });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Register as model' }));
     await waitFor(() => expect(registerModel).toHaveBeenCalled());
     expect(registerModel.mock.calls[0]![0]).toBe('run-1234567890');
