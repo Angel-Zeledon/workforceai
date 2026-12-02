@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -210,7 +211,15 @@ func (s *server) suggestCommands(w http.ResponseWriter, r *http.Request) {
 	}
 	if application.IsChatConversation(conv) && s.has(r, auth.PermConversationsPost) && s.Orch.HasConvContext() {
 		cc := s.Orch.ConvContextOf(ctx, conv)
-		if msgs, err := s.Orch.ChatMessagesSince(ctx, conv, cc.Cutoff(), 200); err == nil && len(spokenMessages(msgs)) >= suggestMinMsgs {
+		msgs, err := s.Orch.ChatMessagesSince(ctx, conv, cc.Cutoff(), 200)
+		// the office chat is one conversation for every office: count only the office on screen (a new office
+		// showed "40+ mensajes" with ten of its own)
+		if office := strings.TrimSpace(r.URL.Query().Get("office_id")); office != "" && office != "all" && err == nil {
+			msgs = slices.DeleteFunc(msgs, func(m domain.Message) bool {
+				return !(m.OfficeID == office || (office == "general" && m.OfficeID == ""))
+			})
+		}
+		if err == nil && len(spokenMessages(msgs)) >= suggestMinMsgs {
 			out = append(out, suggestion{"compact", commands.L{
 				ES: fmt.Sprintf("La conversación ya tiene %d+ mensajes: resumirla ahorra costo y mantiene el foco.", suggestMinMsgs),
 				EN: fmt.Sprintf("This conversation has %d+ messages: compacting it saves cost and keeps focus.", suggestMinMsgs)}, "info"})

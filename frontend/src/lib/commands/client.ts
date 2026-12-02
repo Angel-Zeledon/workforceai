@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { call } from "../api";
 import { go } from "../navBridge";
 import { useStore } from "../store";
+import { useCurrentOfficeStore } from "../currentOffice";
 import { STATIC_COMMANDS, type CmdResult, type Command, type Completion, type Lang, type RunBody, type RunResponse, type Suggestion } from "./registry";
 
 const qs = (o: Record<string, string | number | undefined>) => {
@@ -38,7 +39,8 @@ export const commandsApi = {
     return Array.isArray(r) ? (r as Completion[]) : [];
   },
   suggest: async (surface: string, conversation_id?: string): Promise<Suggestion[]> => {
-    const r = await call<unknown>("GET", `/commands/suggest${qs({ surface, conversation_id })}`);
+    const office = useCurrentOfficeStore.getState().stored; // the office chat counts only the office on screen
+    const r = await call<unknown>("GET", `/commands/suggest${qs({ surface, conversation_id, office_id: office || undefined })}`);
     return Array.isArray(r) ? (r as Suggestion[]) : [];
   },
   run: (body: RunBody) => call<RunResponse>("POST", "/commands/run", body),
