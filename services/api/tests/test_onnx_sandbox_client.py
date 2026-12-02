@@ -240,8 +240,7 @@ def test_a_hash_that_is_not_64_hex_never_leaves_the_api():
         return httpx.Response(200, json={"ok": True})
 
     c = stub(spy)
-    for bad in ("../healthz", "a" * 63, "A" * 64, ("a" * 64) + "
-", "", None):
+    for bad in ("../healthz", "a" * 63, "A" * 64, ("a" * 64) + "\n", "", None):
         fails(lambda bad=bad: c.signature(bad), "onnx_model_not_loaded", 404)
         fails(lambda bad=bad: c.delete(bad), "onnx_model_not_loaded", 404)
         fails(lambda bad=bad: c.predict(bad, rows=[[1]]), "onnx_model_not_loaded", 404)

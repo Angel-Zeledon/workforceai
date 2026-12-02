@@ -234,7 +234,7 @@ def test_ort_gets_the_canonical_bytes_not_the_upload():
     model = linear_model()
     plain = model.SerializeToString()
     # an unknown protobuf field riding along (what a polyglot would hide behind)
-    padded = plain + b"¨" + b"²ORTM"
+    padded = plain + b"\xa8\x06\x01" + b"\xb2\x06\x04ORTM"
     canon, _model, _stats = child.prepare(padded, child.DEFAULT_LIMITS)
     assert canon != padded and b"ORTM" not in canon
     assert len(canon) < len(padded)
@@ -252,9 +252,7 @@ def test_input_and_output_names_and_counts_are_capped():
     m = make_model([helper.make_node("Identity", ["i0"], ["y"])], many, [f32_output("y", [None, 1])])
     assert code_of(m) == "io_too_big"
     weird = make_model(
-        [helper.make_node("Identity", ["a
-b"], ["y"])], [f32_input("a
-b")], [f32_output()]
+        [helper.make_node("Identity", ["a\nb"], ["y"])], [f32_input("a\nb")], [f32_output()]
     )
     assert code_of(weird) == "io_too_big"
 

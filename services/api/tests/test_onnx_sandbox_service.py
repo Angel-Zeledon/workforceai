@@ -352,10 +352,9 @@ def test_the_child_gets_a_copy_not_a_path_into_the_model_volume(client, cfg, tmp
     digest = loaded(client)
     script = tmp_path / "spy.py"
     out = tmp_path / "argv.txt"
-    script.write_text(f"import sys
-open({str(out)!r}, 'w').write(sys.argv[2])
-print('{{}}')
-")
+    script.write_text(
+        f"import sys\nopen({str(out)!r}, 'w').write(sys.argv[2])\nprint('{{}}')\n"
+    )
     cfg.child_command = [sys.executable, str(script)]
     client.post("/predict", json={"hash": digest, "rows": [[1, 2, 3]]}, headers=AUTH)
     seen = out.read_text()
@@ -365,10 +364,7 @@ print('{{}}')
 def test_a_child_that_floods_stdout_is_cut_off(client, cfg, tmp_path):
     digest = loaded(client)
     script = tmp_path / "flood.py"
-    script.write_text("import sys
-for _ in range(2000):
-    sys.stdout.write('x' * 65536)
-")
+    script.write_text("import sys\nfor _ in range(2000):\n    sys.stdout.write('x' * 65536)\n")
     cfg.child_command = [sys.executable, str(script)]
     cfg.max_child_output_bytes = 1_000_000
     t0 = time.monotonic()
@@ -405,14 +401,10 @@ def test_extra_requests_are_turned_away_before_their_body_is_read(cfg, tmp_path)
 def test_a_child_that_cannot_get_its_limits_answers_misconfigured(client, cfg, tmp_path):
     wrapper = tmp_path / "wrap.py"
     wrapper.write_text(
-        "import resource, runpy, sys
-"
-        "resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))
-"
-        "sys.argv = sys.argv[1:]
-"
-        f"runpy.run_path({str(Path(child_mod.__file__))!r}, run_name='__main__')
-"
+        "import resource, runpy, sys\n"
+        "resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))\n"
+        "sys.argv = sys.argv[1:]\n"
+        f"runpy.run_path({str(Path(child_mod.__file__))!r}, run_name='__main__')\n"
     )
     cfg.child_command = [sys.executable, str(wrapper), "child"]
     cfg.memory_mb = 4096  # above the hard limit the wrapper left: setrlimit must fail
@@ -423,14 +415,10 @@ def test_a_child_that_cannot_get_its_limits_answers_misconfigured(client, cfg, t
 @pytest.mark.skipif(sys.platform != "linux", reason="prctl is Linux only")
 def test_harden_process_makes_the_service_non_dumpable():
     code = (
-        "import ctypes
-"
-        "from pycaret_server.onnx_sandbox.service import harden_process
-"
-        "ok = harden_process()
-"
-        "print(ok, ctypes.CDLL(None).prctl(3, 0, 0, 0, 0))
-"
+        "import ctypes\n"
+        "from pycaret_server.onnx_sandbox.service import harden_process\n"
+        "ok = harden_process()\n"
+        "print(ok, ctypes.CDLL(None).prctl(3, 0, 0, 0, 0))\n"
     )
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert out.stdout.split() == ["True", "0"]
