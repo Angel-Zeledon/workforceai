@@ -1347,3 +1347,60 @@ def test_deleting_the_deployment_deletes_its_form(world: World) -> None:
     with sess_mod.session_factory() as db:
         assert db.query(PublicForm).count() == 0
     assert world.client.get(f"/f/{f['token']}").status_code == 404
+
+
+# ------------------------------------------------------- second review: small fixes
+
+
+def test_the_json_route_needs_a_json_content_type(world: World) -> None:
+    f = _make(world)
+    url = f"/api/v1/public/forms/{f['token']}/predict"
+    body = json.dumps({"values": _answers(f)})
+    for ctype in ("text/plain", "application/x-www-form-urlencoded", "multipart/form-data"):
+        r = world.client.post(url, content=body, headers={"content-type": ctype})
+        assert r.status_code == 415 and r.json()["code"] == "form_body_type", ctype
+    assert world.client.post(url, content=body).status_code == 415  # none at all
+    ok = world.client.post(url, content=body, headers={"content-type": "Application/JSON; charset=utf-8"})
+    assert ok.status_code == 200
+    # an unknown link is still a 404 first: the type is checked after the token
+    miss = world.client.post(f"/api/v1/public/forms/{'a' * 43}/predict", content=body,
+                             headers={"content-type": "text/plain"})
+    assert miss.status_code == 404
+
+
+def test_too_many_posted_fields_is_a_413_not_a_500(world: World) -> None:
+    f = _make(world)
+    many = "&".join(f"k{i}=1" for i in range(500))
+    r = world.client.post(f"/f/{f['token']}", content=many,
+                          headers={"content-type": "application/x-www-form-urlencoded"})
+    assert r.status_code == 413 and r.json()["code"] == "form_body_too_large"
+    fine = "&".join(f"{k}={v}" for k, v in _answers(f).items())
+    assert world.client.post(f"/f/{f['token']}", content=fine,
+                             headers={"content-type": "application/x-www-form-urlencoded"}).status_code == 200
+
+
+def test_the_logo_is_opened_as_the_declared_format_only(world: World, monkeypatch) -> None:
+    from PIL import Image
+
+    f = _make(world)
+    seen: list = []
+    real = Image.open
+
+    def spy(fp, mode="r", formats=None):
+        seen.append(formats)
+        return real(fp, mode, formats)
+
+    monkeypatch.setattr(Image, "open", spy)
+    assert _logo(world, f["dep"], _image(20, 20, "WEBP"), "image/webp").status_code == 200
+    assert _logo(world, f["dep"], _image(20, 20, "GIF"), "image/png").status_code == 415
+    assert seen == [["WEBP"], ["PNG"]]
+
+
+def test_the_pillow_floor_is_11_and_the_installed_version_meets_it() -> None:
+    from pathlib import Path
+
+    import PIL
+
+    toml = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf8")
+    assert '"pillow>=11"' in toml
+    assert int(PIL.__version__.split(".")[0]) >= 11

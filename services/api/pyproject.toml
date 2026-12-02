@@ -40,7 +40,7 @@ dependencies = [
   "pyyaml>=6.0",                     # git/service.py manifests + the MLflow export's MLmodel/conda YAML
   "openpyxl>=3.1",                   # Excel (.xlsx) uploads, normalised to CSV at ingest
   "pyarrow>=17",                     # Parquet uploads, normalised to CSV at ingest
-  "pillow>=10",                      # public form logos: decode, size-check, re-encode as PNG
+  "pillow>=11",                      # public form logos: decode, size-check, re-encode as PNG
 ]
 
 [project.optional-dependencies]

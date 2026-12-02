@@ -579,7 +579,7 @@ def _clean_logo(data: bytes, ctype: str) -> bytes:
         raise bad_type
     max_px = get_settings().form_logo_max_pixels
     try:
-        img = Image.open(io.BytesIO(data))
+        img = Image.open(io.BytesIO(data), formats=[expected])  # only the declared format is tried
         if img.format != expected:
             raise bad_type
         width, height = img.size
@@ -875,6 +875,7 @@ def _json_values(raw: bytes) -> dict[str, Any]:
     },
     responses={
         400: {"description": "Not the expected JSON, or the prediction failed."},
+        415: {"description": "The body is not sent as application/json."},
         413: {"description": "Body larger than the cap (32 KB)."},
         422: {"description": "An answer does not fit its field."},
         429: {"description": "Too many tries, or the workspace's monthly limit is reached."},
@@ -890,6 +891,13 @@ async def public_form_predict(
     form = await run_in_threadpool(_lookup, request, db, token)
     if form is None:
         return _not_found_json()
+    ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    if ctype != "application/json":
+        raise ApiError(
+            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            "form_body_type",
+            "the body must be sent as application/json",
+        )
     cap = get_settings().form_json_body_max_bytes
     raw = await _read_capped(request, cap)
     if raw is None:
@@ -910,7 +918,13 @@ async def public_form_predict(
 
 
 def _page_values(data: bytes) -> dict[str, str]:
-    parsed = parse_qs(data.decode("utf-8", "replace"), keep_blank_values=True, max_num_fields=200)
+    """The posted answers; more than 200 fields is a coded 413, never a 500."""
+    try:
+        parsed = parse_qs(data.decode("utf-8", "replace"), keep_blank_values=True, max_num_fields=200)
+    except ValueError:
+        raise ApiError(
+            status.HTTP_413_CONTENT_TOO_LARGE, "form_body_too_large", "the request is too large"
+        ) from None
     return {k[:40]: v[0][:600] for k, v in parsed.items() if v}
 
 
