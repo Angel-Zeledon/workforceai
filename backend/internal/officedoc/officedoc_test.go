@@ -182,7 +182,7 @@ func TestDeclaredFormulasAreValidated(t *testing.T) {
 		t.Errorf("D3 cached = %q", v)
 	}
 	for _, bad := range []string{
-		"HYPERLINK(\"http://x\",\"y\")", "SUM(B2:B4)+1", "SUM(Sheet2!B2:B4)", "SUM(B2:B99)", "SUM(B1:B4)", "IMPORTXML(B2)", "cmd|' /C calc'!A0",
+		"HYPERLINK(\"http://x\",\"y\")", "SUM(Sheet2!B2:B4)", "A2*2", "E2+1", "B2/0", "NOW()", "SUM(B2:B99)", "SUM(B1:B4)", "IMPORTXML(B2)", "cmd|' /C calc'!A0",
 		"SUM(B2:C4)", "SUM(B2:B4,B2)", "SUM(D2:D3)",
 	} {
 		d := mustParse(t, mk(map[string]any{"cell": "E2", "formula": bad}))
@@ -350,5 +350,42 @@ func TestFormatOfName(t *testing.T) {
 		if FormatOfName(in) != want {
 			t.Errorf("FormatOfName(%q)", in)
 		}
+	}
+}
+
+
+// A cash-flow sheet: the balance columns are real formulas (=B2-C2, =5000+D2, =E2+D3...), computed in dependency order
+// and cached, written only into empty cells of numeric columns (QA 2026-12-01).
+func TestArithmeticFormulasBuildACashFlow(t *testing.T) {
+	d := mustParse(t, map[string]any{"sheets": []any{map[string]any{"name": "Flujo",
+		"columns": []any{"Mes", map[string]any{"header": "Ingresos", "type": "currency"}, map[string]any{"header": "Gastos", "type": "currency"},
+			map[string]any{"header": "Saldo mensual", "type": "currency"}, map[string]any{"header": "Saldo acumulado", "type": "currency"}},
+		"rows": []any{[]any{"Ene", 10000.0, 8000.0, nil, nil}, []any{"Feb", 9000.0, 9500.0, nil, nil}, []any{"Mar", 12000.0, 8000.0, nil, nil}},
+		"formulas": []any{
+			map[string]any{"cell": "E4", "formula": "=E3+D4"}, // declared before what it needs: dependency order
+			map[string]any{"cell": "D2", "formula": "=B2-C2"}, map[string]any{"cell": "D3", "formula": "=B3-C3"},
+			map[string]any{"cell": "D4", "formula": "=B4-C4"}, map[string]any{"cell": "E2", "formula": "=5000+D2"},
+			map[string]any{"cell": "E3", "formula": "=E2+D3"}, map[string]any{"cell": "G2", "formula": "=MAX(E2:E4)"},
+		}}}})
+	b, err := Build("xlsx", d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := openX(t, b)
+	for ref, want := range map[string][2]string{"D2": {"B2-C2", "2000"}, "D3": {"B3-C3", "-500"}, "E2": {"5000+D2", "7000"},
+		"E3": {"E2+D3", "6500"}, "E4": {"E3+D4", "10500"}, "G2": {"MAX(E2:E4)", "10500"}} {
+		if fm, _ := f.GetCellFormula("Flujo", ref); fm != want[0] {
+			t.Errorf("%s formula = %q, want %q", ref, fm, want[0])
+		}
+		if v, _ := f.GetCellValue("Flujo", ref, excelize.Options{RawCellValue: true}); v != want[1] {
+			t.Errorf("%s cached = %q, want %q", ref, v, want[1])
+		}
+	}
+	circle := mustParse(t, map[string]any{"sheets": []any{map[string]any{"name": "s",
+		"columns": []any{"A", map[string]any{"header": "N", "type": "number"}, map[string]any{"header": "M", "type": "number"}},
+		"rows":    []any{[]any{"a", 1.0, nil}, []any{"b", 2.0, nil}},
+		"formulas": []any{map[string]any{"cell": "C2", "formula": "C3+1"}, map[string]any{"cell": "C3", "formula": "C2+1"}}}}})
+	if _, err := Build("xlsx", circle); err == nil {
+		t.Fatal("circular formulas must be refused")
 	}
 }

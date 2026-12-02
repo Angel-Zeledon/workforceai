@@ -34,7 +34,6 @@ type table struct {
 }
 
 var cellRef = regexp.MustCompile(`^([A-Z]{1,2})([1-9][0-9]{0,4})$`)
-var formulaRe = regexp.MustCompile(`^(SUM|AVERAGE)\(([A-Z]{1,2}[1-9][0-9]{0,4}):([A-Z]{1,2}[1-9][0-9]{0,4})\)$`)
 
 // colIndex converts "A" -> 0, "AB" -> 27.
 func colIndex(s string) int {
@@ -299,43 +298,120 @@ func (t *table) withFormulas(totals *Totals, formulas []FormulaCell) error {
 		t.rows = append(t.rows, row)
 		t.totalsRow = len(t.rows) - 1
 	}
-	if len(formulas) > 20 {
-		return bad("at most 20 formulas per sheet")
+	return t.applyFormulas(formulas)
+}
+
+type pendingFormula struct {
+	cc, cr int // 0-based column, 1-based sheet row of the target
+	text   string
+	node   *fnode
+	deps   [][2]int
+}
+
+// applyFormulas validates and computes the declared formulas (formula.go grammar), in dependency order, and stores
+// each with its cached value in extra.
+func (t *table) applyFormulas(formulas []FormulaCell) error {
+	if len(formulas) > 200 {
+		return bad("at most 200 formulas per sheet")
 	}
+	numeric := func(ci int) bool {
+		ty := t.cols[ci].Type
+		return ty == TypeNumber || ty == TypeCurrency || ty == TypePercent
+	}
+	var pend []pendingFormula
+	at := map[[2]int]int{} // (row, col) -> index in pend
 	for _, fc := range formulas {
 		cc, cr, ok := parseRef(fc.Cell)
 		if !ok {
 			return bad("formula cell %q is not a cell reference like E12", fc.Cell)
 		}
-		text := strings.ToUpper(strings.ReplaceAll(strings.TrimPrefix(strings.TrimSpace(fc.Formula), "="), " ", ""))
-		m := formulaRe.FindStringSubmatch(text)
-		if m == nil {
-			return bad("formula %q is not allowed: only SUM(A2:A10) and AVERAGE(A2:A10) over this sheet's own cells", fc.Formula)
-		}
-		c1, r1, _ := parseRef(m[2])
-		c2, r2, _ := parseRef(m[3])
-		if c1 > c2 || r1 > r2 {
-			c1, c2 = c2, c1
-			r1, r2 = r2, r1
-		}
-		if r1 < 2 || r2 > t.data+1 || c2 >= len(t.cols) {
-			return bad("formula %q must stay inside the data of the sheet (rows 2..%d, %d columns; row 1 is the header)", fc.Formula, t.data+1, len(t.cols))
-		}
 		if cr < 2 || cc > len(t.cols)+5 || cr > t.data+6 {
 			return bad("formula cell %s is outside the area of the sheet", fc.Cell)
 		}
-		if cc >= c1 && cc <= c2 && cr >= r1 && cr <= r2 {
-			return bad("formula %s refers to itself", fc.Cell)
+		if cc < len(t.cols) && cr-2 < len(t.rows) {
+			if t.rows[cr-2][cc].kind != 0 {
+				return bad("formula cell %s already has a value: leave it empty (null) to put a formula there", fc.Cell)
+			}
+			if !numeric(cc) {
+				return bad("formula cell %s is in a text column", fc.Cell)
+			}
 		}
-		v := t.compute(m[1], c1, c2, r1, r2)
-		v.formula = text
+		text := strings.ToUpper(strings.ReplaceAll(strings.TrimPrefix(strings.TrimSpace(fc.Formula), "="), " ", ""))
+		node, err := parseArith(text)
+		if err != nil {
+			return bad("formula %q is not allowed (%v): use + - * / between cells of this sheet and SUM, AVERAGE, MIN or MAX over one range", fc.Formula, err)
+		}
+		key := [2]int{cr, cc}
+		if _, dup := at[key]; dup {
+			return bad("two formulas for cell %s", fc.Cell)
+		}
+		var deps [][2]int
+		node.refs(&deps)
+		at[key] = len(pend)
+		pend = append(pend, pendingFormula{cc: cc, cr: cr, text: text, node: node, deps: deps})
+	}
+	// every referenced cell is a number of the data or another formula of this sheet
+	for _, p := range pend {
+		for _, d := range p.deps {
+			r, c := d[0], d[1]
+			if r == p.cr && c == p.cc {
+				return bad("formula %s refers to itself", colName(p.cc)+strconv.Itoa(p.cr))
+			}
+			if _, isF := at[d]; isF {
+				continue
+			}
+			if r < 2 || r > t.data+1 || c >= len(t.cols) {
+				return bad("formula %q must stay inside the data of the sheet (rows 2..%d, %d columns; row 1 is the header)", p.text, t.data+1, len(t.cols))
+			}
+			if k := t.rows[r-2][c].kind; k == 's' || k == 'd' {
+				return bad("formula %q reads %s, which is not a number", p.text, colName(c)+strconv.Itoa(r))
+			}
+		}
+	}
+	done := make([]bool, len(pend))
+	vals := make([]float64, len(pend))
+	val := func(r, c int) (float64, error) {
+		if i, isF := at[[2]int{r, c}]; isF {
+			if !done[i] {
+				return 0, errPending
+			}
+			return vals[i], nil
+		}
+		if x := t.rows[r-2][c]; x.kind == 'n' {
+			return x.f, nil
+		}
+		return 0, nil // an empty cell of the data counts as 0
+	}
+	for left := len(pend); left > 0; {
+		progress := false
+		for i, p := range pend {
+			if done[i] {
+				continue
+			}
+			v, err := p.node.eval(val)
+			if err == errPending {
+				continue
+			}
+			if err != nil {
+				return bad("formula %q: %v", p.text, err)
+			}
+			vals[i], done[i], progress = v, true, true
+			left--
+		}
+		if !progress {
+			return bad("formulas refer to each other in a circle")
+		}
+	}
+	for i, p := range pend {
 		if t.extra == nil {
 			t.extra = map[[2]int]cell{}
 		}
-		t.extra[[2]int{cr - 1, cc}] = v
+		t.extra[[2]int{p.cr - 1, p.cc}] = cell{kind: 'n', f: vals[i], calc: true, formula: p.text}
 	}
 	return nil
 }
+
+var errPending = fmt.Errorf("pending")
 
 // compute evaluates SUM/AVERAGE over data rows r1..r2 (sheet rows, header = 1).
 func (t *table) compute(fn string, c1, c2, r1, r2 int) cell {
