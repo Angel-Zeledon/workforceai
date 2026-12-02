@@ -220,7 +220,7 @@ AUDIT_BODY_CAP = 16 * 1024
 # Inference routes carry customer rows (often from anonymous callers): their
 # bodies are never read nor stored by the audit log.
 _NO_BODY_RE = re.compile(
-    r"/(predict|predictions|inference|infer|batch-predict|score|public)(/|$)", re.IGNORECASE
+    r"predict|inference|/public(/|$)|/score(/|$)", re.IGNORECASE
 )
 
 
