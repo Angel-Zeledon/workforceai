@@ -348,13 +348,29 @@ class Settings(BaseSettings):
     agent_touch_interval_seconds: int = Field(15, ge=0)
     # ONNX checks run in the background, this many at a time on the whole server.
     agent_onnx_concurrency: int = Field(1, ge=1, le=4)
+    # ``off`` | ``local``. Empty = ``off`` in production, ``local`` elsewhere. With ``off`` an
+    # agent's ONNX file is refused (409) and no ONNX is parsed by the API container.
+    agent_onnx_verify: str | None = None
+    # Checks waiting for one workspace, and across the server; beyond them a file is
+    # stored as ``skipped`` (not checked).
+    agent_onnx_pending_per_workspace: int = Field(3, ge=1)
+    agent_onnx_queue_max: int = Field(20, ge=1)
+    # One upload: longest it may take, the slowest it may go once the grace is over,
+    # and how many may run at once on the whole server.
+    agent_upload_max_seconds: int = Field(900, ge=5)
+    agent_upload_min_bytes_per_second: int = Field(20_000, ge=0)
+    agent_upload_grace_seconds: int = Field(30, ge=0)
+    agent_max_concurrent_uploads: int = Field(4, ge=1)
+    # Long polls one agent / one workspace may hold open at once.
+    agent_max_claims_per_agent: int = Field(2, ge=1)
+    agent_max_claims_per_workspace: int = Field(8, ge=1)
     agent_long_poll_seconds: int = Field(25, ge=0, le=55)
     # Requests per minute one agent may make, and failed-token attempts per IP.
     agent_rate_limit_per_minute: int = Field(600, ge=1)
     agent_auth_fail_limit: int = Field(20, ge=1)
     agent_auth_fail_window_seconds: int = Field(300, ge=1)
     # Wall clock of the ONNX check child process, and its address-space cap.
-    agent_onnx_check_timeout_seconds: int = Field(60, ge=1)
+    agent_onnx_check_timeout_seconds: int = Field(20, ge=1)
     agent_onnx_check_memory_bytes: int = Field(2 * 1024**3, ge=64 * 1024 * 1024)
     agent_sweep_interval_seconds: int = Field(30, ge=5)
     # A job one agent holds longer than this is failed whatever its heartbeats say.

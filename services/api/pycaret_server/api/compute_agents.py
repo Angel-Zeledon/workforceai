@@ -113,7 +113,9 @@ def agent_image() -> str:
 
 _RUN = (
     "docker run -d --name mlflow-agent --restart unless-stopped --no-healthcheck "
-    "--cap-drop ALL --security-opt no-new-privileges --env-file mlflow-agent.env "
+    "--cap-drop ALL --security-opt no-new-privileges "
+    "--read-only --tmpfs /tmp:rw,size=2g -e HOME=/tmp --memory 8g --cpus 4 "
+    "--env-file mlflow-agent.env "
 )
 
 

@@ -207,6 +207,9 @@ def delete_experiment(
     from pycaret_server.storage.plot_cache import purge_trial_plot_caches, trial_ids_for
 
     trial_ids = trial_ids_for(db, experiment_ids=[e.id])
+    from pycaret_server.agents.service import purge_trial_artifacts
+
+    purge_trial_artifacts(db, trial_ids)  # compute agents' files of these trials
     delete_comments_for_experiment(db, e)
     db.delete(e)
     db.commit()

@@ -417,6 +417,6 @@
       "unix": "Linux / macOS",
       "windows": "Windows"
     },
-    "fileNote": "El token va a un archivo privado (mlflow-agent.env), no a la línea de comandos, así que no queda en el historial de tu terminal. Borra ese archivo cuando el contenedor esté en marcha, o déjalo legible solo para tu usuario."
+    "fileNote": "El token va a un archivo privado (mlflow-agent.env), no a la línea de comandos del contenedor, así que no se ve en ps ni en docker inspect. Las líneas que pegas sí quedan en el historial de tu terminal: bórralas después (por ejemplo con history -d) o crea el archivo con un editor de texto. Borra el archivo cuando el contenedor esté en marcha, o déjalo legible solo para tu usuario. El contenedor es de solo lectura y está limitado a 8 GB de memoria y 4 CPU: cambia --memory y --cpus según la máquina."
   }
 }

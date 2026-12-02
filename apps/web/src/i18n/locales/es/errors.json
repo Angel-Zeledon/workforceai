@@ -830,7 +830,10 @@
     "agent_data_download_limit": "Este trabajo ya descargó sus datos el número de veces permitido.",
     "agent_length_required": "La subida debe indicar su tamaño.",
     "agent_upload_busy": "Este agente de cómputo ya tiene una subida en curso. Inténtalo de nuevo en unos segundos.",
-    "public_base_url_required": "La dirección pública del servidor no está configurada, así que no se puede generar el comando de conexión. Consulta a tu administrador."
+    "public_base_url_required": "La dirección pública del servidor no está configurada, así que no se puede generar el comando de conexión. Consulta a tu administrador.",
+    "agent_onnx_not_available": "Este servidor todavía no acepta archivos ONNX de agentes de cómputo. El modelo se queda en tu máquina.",
+    "agent_upload_too_slow": "La subida fue demasiado lenta o tardó demasiado. Revisa la conexión e inténtalo de nuevo.",
+    "agent_claim_busy": "Este agente ya tiene abierto el número permitido de esperas."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

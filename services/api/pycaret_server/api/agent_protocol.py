@@ -90,25 +90,58 @@ def agent_hello(body: HelloBody, agent: CurrentAgent, db: DbDep) -> dict:
     return service.hello(db, agent, body.model_dump())
 
 
+#: Long polls held open right now in this process, per agent and per workspace.
+_claims: dict[str, int] = {}
+_claims_lock = threading.Lock()
+
+
+def _enter_claim(agent: AgentPrincipal) -> None:
+    s = get_settings()
+    ka, kw = f"a:{agent.id}", f"w:{agent.workspace_id}"
+    with _claims_lock:
+        if _claims.get(ka, 0) >= s.agent_max_claims_per_agent or _claims.get(kw, 0) >= s.agent_max_claims_per_workspace:
+            raise ApiError(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "agent_claim_busy",
+                "this agent already has the allowed number of waits open",
+                headers={"Retry-After": "5"},
+            )
+        _claims[ka] = _claims.get(ka, 0) + 1
+        _claims[kw] = _claims.get(kw, 0) + 1
+
+
+def _leave_claim(agent: AgentPrincipal) -> None:
+    with _claims_lock:
+        for k in (f"a:{agent.id}", f"w:{agent.workspace_id}"):
+            _claims[k] = max(0, _claims.get(k, 1) - 1)
+            if not _claims[k]:
+                del _claims[k]
+
+
 @router.post("/claim")
 async def agent_claim(agent: CurrentAgent, wait: int | None = None) -> Response:
     """Long poll: wait up to ``wait`` seconds for a job assigned to this agent.
 
     Returns 200 with the job (payload, signed data URL, signed upload URLs) or 204.
     The wait is a series of short database checks, so a waiting agent holds neither
-    a thread nor a database connection.
+    a thread nor a database connection. One agent may hold at most
+    ``agent_max_claims_per_agent`` waits open (its workspace ``..._per_workspace``).
     """
     from fastapi.responses import JSONResponse
 
-    limit = get_settings().agent_long_poll_seconds
-    deadline = time.monotonic() + max(0, min(wait if wait is not None else limit, limit))
-    while True:
-        job = await run_in_threadpool(_claim_once, agent)
-        if job is not None:
-            return JSONResponse(job)
-        if time.monotonic() >= deadline:
-            return Response(status_code=status.HTTP_204_NO_CONTENT)
-        await asyncio.sleep(1.0)
+    _enter_claim(agent)
+    try:
+        limit = get_settings().agent_long_poll_seconds
+        deadline = time.monotonic() + max(0, min(wait if wait is not None else limit, limit))
+        while True:
+            job = await run_in_threadpool(_claim_once, agent)
+            if job is not None:
+                return JSONResponse(job)
+            if time.monotonic() >= deadline:
+                return Response(status_code=status.HTTP_204_NO_CONTENT)
+            await asyncio.sleep(1.0)
+    finally:
+        _leave_claim(agent)
 
 
 def _claim_once(agent: AgentPrincipal) -> dict | None:
@@ -197,7 +230,15 @@ def _check_upload_target(agent: AgentPrincipal, job_id: str, kind: str, length: 
                 AgentArtifact.job_id == job.id, AgentArtifact.kind == kind
             )
         )
-        check_storage_left(db, agent.workspace_id, adding=max(0, length - int(old or 0)))
+        # Bytes other uploads of this workspace are still sending count against the quota
+        # too, so several agents cannot all pass the check and then all fill the disk.
+        with _reserve_lock:
+            check_storage_left(
+                db,
+                agent.workspace_id,
+                adding=max(0, length - int(old or 0)) + _inflight_bytes.get(agent.workspace_id, 0),
+            )
+            _inflight_bytes[agent.workspace_id] = _inflight_bytes.get(agent.workspace_id, 0) + length
 
 
 def _store_artifact(agent: AgentPrincipal, job_id: str, kind: str, fh: Any, sha: str, size: int) -> dict:
@@ -206,6 +247,13 @@ def _store_artifact(agent: AgentPrincipal, job_id: str, kind: str, fh: Any, sha:
 
     with _session_mod.session_factory() as db:
         job = service.own_job(db, agent, job_id)
+        if job.status != "running" or job.locked_by != f"agent:{agent.id}":
+            # The job ended (finished, cancelled, requeued) while the bytes were arriving.
+            raise ApiError(
+                status.HTTP_409_CONFLICT,
+                "agent_job_not_active",
+                "this job is not running on your agent any more",
+            )
         run = db.get(Run, job.run_id)
         assert run is not None
         exp = db.get(Experiment, run.experiment_id)
@@ -245,9 +293,62 @@ def _store_artifact(agent: AgentPrincipal, job_id: str, kind: str, fh: Any, sha:
         return {"artifact_id": art.id, "sha256": sha, "size_bytes": size}
 
 
-#: Agents with an upload in flight in this process: one at a time each.
+#: Agents with an upload in flight in this process: one at a time each, and a server-wide cap.
 _uploading: set[str] = set()
 _uploading_lock = threading.Lock()
+#: Declared bytes of the uploads in flight, per workspace (reserved against its quota).
+_inflight_bytes: dict[str, int] = {}
+_reserve_lock = threading.Lock()
+
+
+def _release_bytes(workspace_id: str, length: int) -> None:
+    with _reserve_lock:
+        left = _inflight_bytes.get(workspace_id, 0) - length
+        if left > 0:
+            _inflight_bytes[workspace_id] = left
+        else:
+            _inflight_bytes.pop(workspace_id, None)
+
+
+async def _spool_body(request: Any, tmp: Any, declared: int, cap: int) -> tuple[str, int]:
+    """Write the request body to ``tmp``; ``(sha256 hex, bytes)``.
+
+    One total deadline (``agent_upload_max_seconds``) and a floor on the rate once the
+    grace period is over: a trickle cannot hold the connection, the agent's slot and a
+    staging file for hours. An idle gap of more than a minute also ends it.
+    """
+    s = get_settings()
+    sha = hashlib.sha256()
+    total = 0
+    started = time.monotonic()
+    it = request.stream().__aiter__()
+
+    def too_slow() -> ApiError:
+        return ApiError(
+            status.HTTP_408_REQUEST_TIMEOUT, "agent_upload_too_slow", "the upload is too slow or took too long"
+        )
+
+    while True:
+        elapsed = time.monotonic() - started
+        remaining = s.agent_upload_max_seconds - elapsed
+        if remaining <= 0:
+            raise too_slow()
+        try:
+            chunk = await asyncio.wait_for(it.__anext__(), timeout=min(remaining, 60.0))
+        except StopAsyncIteration:
+            break
+        except TimeoutError as exc:
+            raise too_slow() from exc
+        total += len(chunk)
+        if total > declared or total > cap:
+            raise ApiError(413, "agent_upload_too_large", "the upload is too large", max_bytes=cap)
+        sha.update(chunk)
+        tmp.write(chunk)
+        elapsed = time.monotonic() - started
+        if elapsed > s.agent_upload_grace_seconds and total / max(elapsed, 1e-6) < s.agent_upload_min_bytes_per_second:
+            raise too_slow()
+    tmp.flush()
+    return sha.hexdigest(), total
 
 
 def _spool_dir() -> str:
@@ -287,8 +388,16 @@ async def agent_upload(
         raise ApiError(413, "agent_upload_too_large", "the upload is too large", max_bytes=cap)
     if int(cl) == 0:
         raise ApiError(status.HTTP_400_BAD_REQUEST, "agent_upload_empty", "the upload is empty")
+    from pycaret_server.agents.onnx_check import verify_mode
+
+    if kind == "onnx" and verify_mode() != "local":
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "agent_onnx_not_available",
+            "ONNX files from compute agents are not accepted on this server yet",
+        )
     with _uploading_lock:
-        if agent.id in _uploading:
+        if agent.id in _uploading or len(_uploading) >= s.agent_max_concurrent_uploads:
             raise ApiError(
                 status.HTTP_429_TOO_MANY_REQUESTS,
                 "agent_upload_busy",
@@ -296,22 +405,18 @@ async def agent_upload(
                 headers={"Retry-After": "5"},
             )
         _uploading.add(agent.id)
+    reserved = False
     try:
         await run_in_threadpool(_check_upload_target, agent, job_id, kind, int(cl))
-        sha = hashlib.sha256()
-        total = 0
+        reserved = True
         with tempfile.NamedTemporaryFile(dir=await run_in_threadpool(_spool_dir)) as tmp:
-            async for chunk in request.stream():
-                total += len(chunk)
-                if total > int(cl) or total > cap:
-                    raise ApiError(413, "agent_upload_too_large", "the upload is too large", max_bytes=cap)
-                sha.update(chunk)
-                tmp.write(chunk)
-            tmp.flush()
+            digest, total = await _spool_body(request, tmp, int(cl), cap)
             if total == 0:
                 raise ApiError(status.HTTP_400_BAD_REQUEST, "agent_upload_empty", "the upload is empty")
-            return await run_in_threadpool(_store_artifact, agent, job_id, kind, tmp, sha.hexdigest(), total)
+            return await run_in_threadpool(_store_artifact, agent, job_id, kind, tmp, digest, total)
     finally:
+        if reserved:
+            _release_bytes(agent.workspace_id, int(cl))
         with _uploading_lock:
             _uploading.discard(agent.id)
 

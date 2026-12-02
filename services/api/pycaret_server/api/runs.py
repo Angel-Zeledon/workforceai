@@ -265,10 +265,13 @@ def _cancel_active_trials(db: Session, run_id: str, trial_id: str | None = None)
     jobs = db.scalars(
         select(Job).where(Job.run_id == run_id, Job.status.in_(("queued", "running")))
     ).all()
+    from pycaret_server.agents.service import purge_job_artifacts
+
     for j in jobs:
         if trial_id is None or j.correlation_id in ids:
             j.status = "cancelled"
             j.finished_at = now
+            purge_job_artifacts(db, j.id)  # whatever an agent had already uploaded for it
     db.commit()
     return len(trials)
 

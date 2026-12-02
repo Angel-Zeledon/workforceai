@@ -148,7 +148,7 @@ def _safe_name(s: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]", "_", s)[:80]
 
 
-def process_job(client: AgentClient, job: dict[str, Any], *, upload_model: bool = True,
+def process_job(client: AgentClient, job: dict[str, Any], *, upload_model: bool = True, want_onnx: bool = True,
                 model_dir: str | None = None, heartbeat_interval: float | None = None) -> str:
     """Run one claimed job end to end; returns ``succeeded`` | ``failed`` | ``cancelled``."""
     import pandas as pd
@@ -167,7 +167,7 @@ def process_job(client: AgentClient, job: dict[str, Any], *, upload_model: bool 
             r = _check(client.call("GET", job["data"]["url"]), "download the data")
             frame = pd.read_csv(io.BytesIO(r.content))
         try:
-            result = train_job(job, frame, logger)
+            result = train_job(job, frame, logger, want_onnx=want_onnx)
         except Exception as exc:  # noqa: BLE001 - report it, never leave the job hanging
             _log.exception("training crashed")
             result = TrainResult({"status": "failed", "error": f"{type(exc).__name__}: {exc}"[:2000]})
@@ -255,6 +255,7 @@ def run_agent(
             _log.info("job %s: %s", job["job_id"], job.get("model_id"))
             outcome = process_job(
                 client, job, upload_model=upload_model, model_dir=model_dir,
+                want_onnx=bool(hello.get("onnx_upload", True)),
                 heartbeat_interval=heartbeat_interval,
             )
             _log.info("job %s %s", job["job_id"], outcome)

@@ -555,12 +555,12 @@ def test_an_agents_failure_text_never_reaches_runs_or_mail(world: World) -> None
         assert trial.params["_agent_error"].startswith("Your account")  # only on the trial page
     # a well-formed code and scalar params are kept
     a2, ids2, _ = _claimed(world)
-    _finish(world, a2["token"], ids2["job"], status="failed", error="x", error_code="model_failed_nan",
+    _finish(world, a2["token"], ids2["job"], status="failed", error="x", error_code="model_out_of_memory",
             error_params={"rows": 12, "bad": {"nested": 1}, "why": "y" * 900})
     with _sess() as db:
         err = db.get(Trial, ids2["trial"]).params["_error"]
-        assert err["code"] == "model_failed_nan" and err["params"]["rows"] == 12
-        assert "bad" not in err["params"] and len(err["params"]["why"]) == 200
+        assert err["code"] == "model_out_of_memory" and err["params"]["rows"] == 12
+        assert "bad" not in err["params"] and len(err["params"]["why"]) == 80
 
 
 def test_results_are_validated_not_trusted(world: World) -> None:

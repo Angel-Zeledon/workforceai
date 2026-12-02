@@ -46,11 +46,26 @@ from pycaret_server.config import get_settings
 
 ALLOWED_DOMAINS = ("", "ai.onnx", "ai.onnx.ml")
 
+
+def verify_mode() -> str:
+    """``off`` or ``local``: whether this server parses agents' ONNX files at all.
+
+    Production defaults to ``off``: the parse would run inside the API container, next to
+    its secrets. The safe way to turn it on is a separate sandbox container with no secrets
+    and no network (future work); ``local`` is for self-hosted and development installs.
+    """
+    s = get_settings()
+    mode = (s.agent_onnx_verify or "").strip().lower()
+    if mode not in ("off", "local"):
+        mode = "off" if s.environment == "prod" else "local"
+    return mode
+
 #: Fixed sentences the UI shows; nothing from the child's own text is ever passed on.
 DETAILS = {
     "verified": "",
     "rejected": "This file is not a model graph mlflow accepts.",
     "unverified": "This server could not check the file.",
+    "skipped": "Too many files were waiting to be checked, so this one was not checked.",
 }
 
 _CHILD = r"""
@@ -64,6 +79,11 @@ try:
     resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 except ImportError:  # Windows: no rlimits; the timeout still applies
+    pass
+try:
+    import os
+    os.nice(10)  # never compete with the API for the CPU
+except (ImportError, AttributeError, OSError):
     pass
 
 def out(status, code=""):

@@ -20,7 +20,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import status
-from sqlalchemy import or_, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from pycaret_server.agents import signing
@@ -185,7 +185,10 @@ def hello(db: Session, agent: AgentPrincipal, raw_info: dict[str, Any]) -> dict[
     row.last_seen_at = _now()
     db.commit()
     s = get_settings()
+    from pycaret_server.agents.onnx_check import verify_mode
+
     return {
+        "onnx_upload": verify_mode() == "local",
         "agent_id": row.id,
         "workspace_id": row.workspace_id,
         "name": row.name,
@@ -538,7 +541,11 @@ def sweep(db: Session) -> dict[str, int]:
     for job in running:
         beat = _aware(job.heartbeat_at or job.locked_at or job.started_at)
         started = _aware(job.started_at)
-        if started is not None and started < max_run:
+        cap = _job_cap_seconds(db, job)
+        too_long = started is not None and (
+            started < max_run or (now - started).total_seconds() > cap
+        )
+        if too_long:
             if fail_job(db, job, "agent_job_timeout", "the job ran longer than the allowed time"):
                 out["failed"] += 1
         elif beat is not None and beat < stale_before:
@@ -564,6 +571,23 @@ def sweep(db: Session) -> dict[str, int]:
     purge_abandoned_artifacts(db)
     resume_onnx_checks(db)
     return out
+
+
+def _job_cap_seconds(db: Session, job: Job) -> float:
+    """Longest a job may run: the server's own cap, or the plan's ``max_run_seconds`` if lower."""
+    cap = float(get_settings().agent_job_max_seconds)
+    try:
+        from pycaret_server.billing import plans
+
+        run = db.get(Run, job.run_id) if job.run_id else None
+        ws = _run_workspace(db, run) if run is not None else None
+        if ws is not None:
+            _plan, limits = plans._workspace_limits(db, ws)  # noqa: SLF001
+            if limits is not None and limits.max_run_seconds:
+                cap = min(cap, float(limits.max_run_seconds))
+    except Exception:  # noqa: BLE001 - a plan lookup must never stop the sweep
+        pass
+    return cap
 
 
 def fail_agent_jobs(db: Session, agent_id: str, code: str, message: str) -> int:
@@ -611,6 +635,27 @@ def _bounded(value: Any, what: str) -> Any:
 
 
 _CODE_RE = re.compile(r"^[a-z][a-z0-9_]{2,63}$")
+_AGENT_CODES = frozenset(
+    {"agent_failed", "agent_lost", "agent_offline", "agent_revoked", "agent_job_timeout", "agent_job_unusable"}
+)
+
+
+def known_failure_codes() -> frozenset[str]:
+    """Codes an agent may report: the ones the hosted worker itself produces, plus ours."""
+    global _known_codes  # noqa: PLW0603
+    if _known_codes is None:
+        import inspect
+
+        from pycaret_server.runs import model_failures, step_failures
+
+        found: set[str] = set(_AGENT_CODES)
+        for mod in (model_failures, step_failures):
+            found |= set(re.findall(r'code="([a-z][a-z0-9_]+)"', inspect.getsource(mod)))
+        _known_codes = frozenset(found)
+    return _known_codes
+
+
+_known_codes: frozenset[str] | None = None
 #: What the agent's own failure becomes when it names no usable code.
 FALLBACK_CODE = "agent_failed"
 #: The only text a run, an email or a webhook shows for an agent's failure.
@@ -621,7 +666,7 @@ _RESERVED_PARAMS = ("_agent", "_error", "_agent_error", "stored_path", "fitted_p
 def _clean_error(body: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     """``(code, params)`` of an agent's failure: a well-formed code, scalar params, or the fallback."""
     code = body.get("error_code")
-    if not isinstance(code, str) or not _CODE_RE.match(code):
+    if not isinstance(code, str) or not _CODE_RE.match(code) or code not in known_failure_codes():
         return FALLBACK_CODE, {}
     raw = body.get("error_params")
     params: dict[str, Any] = {}
@@ -633,7 +678,7 @@ def _clean_error(body: dict[str, Any]) -> tuple[str, dict[str, Any]]:
             elif isinstance(v, (int, float)):
                 params[key] = v if math.isfinite(v) else None
             elif isinstance(v, str):
-                params[key] = _plain(v, 200)
+                params[key] = _plain(v, 80)
     return code, params
 
 
@@ -753,8 +798,7 @@ def finish(db: Session, agent: AgentPrincipal, job_id: str, body: dict[str, Any]
     if onnx_art is not None:
         onnx_art.trial_id = trial.id
         # Checked in the background by a bounded pool; the trial does not wait for it.
-        onnx_art.status = "pending"
-        onnx_status = "pending"
+        onnx_status = _admit_onnx(db, onnx_art, agent.workspace_id)
     purge_job_artifacts(db, job.id, keep=keep)
     params["_agent"] = {
         **_agent_stamp(db, agent),
@@ -784,12 +828,36 @@ def finish(db: Session, agent: AgentPrincipal, job_id: str, body: dict[str, Any]
     audit(db, ws_id, "agent.job.finish", target_id=job.id, agent_id=agent.id,
           payload={"trial_id": trial.id, "model_bytes": size, "onnx": onnx_status})
     db.commit()
-    if onnx_art is not None:
+    if onnx_status == "pending":
         schedule_onnx_verification(onnx_art.id)
     if wrote:
         _fire_run_event(run.id, "trial.succeeded")
     reconcile_run_status(db, run.id)
     return {"ok": True, "onnx": onnx_status}
+
+
+def _admit_onnx(db: Session, art: AgentArtifact, workspace_id: str) -> str:
+    """``pending`` when there is room in the check queue, else ``skipped`` (stored, not checked)."""
+    from pycaret_server.agents.onnx_check import DETAILS, verify_mode
+
+    s = get_settings()
+    mine = db.scalar(
+        select(func.count()).select_from(AgentArtifact).where(
+            AgentArtifact.workspace_id == workspace_id, AgentArtifact.status == "pending"
+        )
+    )
+    total = db.scalar(
+        select(func.count()).select_from(AgentArtifact).where(AgentArtifact.status == "pending")
+    )
+    if (
+        verify_mode() != "local"
+        or int(mine or 0) >= s.agent_onnx_pending_per_workspace
+        or int(total or 0) >= s.agent_onnx_queue_max
+    ):
+        art.status, art.detail = "skipped", DETAILS["skipped"]
+        return "skipped"
+    art.status = "pending"
+    return "pending"
 
 
 def _agent_stamp(db: Session, agent: AgentPrincipal) -> dict[str, Any]:
@@ -857,15 +925,27 @@ def purge_trial_artifacts(db: Session, trial_ids: list[str]) -> int:
 
 
 def purge_abandoned_artifacts(db: Session) -> int:
-    """Uploads no result ever claimed: older than 10 minutes, job over (or gone)."""
+    """Uploads nothing will ever use, older than 10 minutes, decided by the job's state.
+
+    Gone when the job is missing, failed or cancelled; when it succeeded but its trial is
+    gone (deleted project, experiment or run); or when the trial the file names no longer
+    exists. A file of a queued or running job is never touched.
+    """
     cutoff = _now() - timedelta(minutes=10)
-    rows = db.scalars(
-        select(AgentArtifact).where(AgentArtifact.trial_id.is_(None), AgentArtifact.created_at < cutoff)
-    ).all()
+    rows = db.scalars(select(AgentArtifact).where(AgentArtifact.created_at < cutoff)).all()
     n = 0
     for r in rows:
         job = db.get(Job, r.job_id) if r.job_id else None
-        if job is None or job.status in ("succeeded", "failed", "cancelled"):
+        if job is not None and job.status in ("queued", "running"):
+            continue
+        trial = db.get(Trial, r.trial_id) if r.trial_id else None
+        dead = (
+            job is None
+            or job.status in ("failed", "cancelled")
+            or trial is None
+            or (r.kind == "model" and trial.status in ("failed", "cancelled"))
+        )
+        if dead:
             _delete_object(r.stored_path)
             db.delete(r)
             n += 1

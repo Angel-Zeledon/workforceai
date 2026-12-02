@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Annotated
@@ -57,21 +58,37 @@ def status_of(agent: ComputeAgent, now: datetime | None = None) -> str:
     return "online" if age <= get_settings().agent_offline_after_seconds else "offline"
 
 
-_last_failure_audit: dict[str, float] = {}
+_AUDIT_LRU_MAX = 1000
+#: Most failed-token audit rows the whole server writes per minute, whatever the addresses.
+_AUDIT_PER_MINUTE = 30
+_last_failure_audit: "OrderedDict[str, float]" = OrderedDict()
+_global_audit = {"window": 0.0, "count": 0}
 
 
 def audit_auth_failure(ip: str) -> None:
-    """One ``agent.auth_failed`` audit row per address per minute (never one per attempt)."""
+    """At most one ``agent.auth_failed`` row per address per minute and 30 per minute overall.
+
+    The per-address memory is a bounded LRU, so a scanner rotating addresses can neither
+    grow it nor reset it, and the overall sample keeps the audit table from being flooded.
+    """
     import time
 
     from pycaret_server.db import AuditLog
 
     now = time.monotonic()
-    if now - _last_failure_audit.get(ip, -1e9) < 60:
+    last = _last_failure_audit.get(ip)
+    if last is not None and now - last < 60:
+        _last_failure_audit.move_to_end(ip)
         return
-    if len(_last_failure_audit) > 2000:
-        _last_failure_audit.clear()
+    if now - _global_audit["window"] >= 60:
+        _global_audit["window"], _global_audit["count"] = now, 0
+    if _global_audit["count"] >= _AUDIT_PER_MINUTE:
+        return
+    _global_audit["count"] += 1
     _last_failure_audit[ip] = now
+    _last_failure_audit.move_to_end(ip)
+    while len(_last_failure_audit) > _AUDIT_LRU_MAX:
+        _last_failure_audit.popitem(last=False)
     try:
         with _session_mod.session_factory() as db:
             db.add(
