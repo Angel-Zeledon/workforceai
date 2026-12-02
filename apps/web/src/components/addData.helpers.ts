@@ -51,3 +51,39 @@ export function uploadErrorMessage(
   }
   return message;
 }
+
+/** Why `name` cannot be used for a new data source, or null when it can. */
+export function nameProblemFor(
+  name: string,
+  existing: ReadonlyArray<{ name: string }> | undefined,
+  t: TFunction<'data'>,
+): string | null {
+  if (name.length > MAX_NAME_LENGTH) {
+    return t('addData.nameTooLong', { max: formatInteger(MAX_NAME_LENGTH) });
+  }
+  if (existing?.some((d) => d.name === name)) return t('addData.nameTaken', { name });
+  return null;
+}
+
+/** Mirrors the server's default `PYCARET_SYNTHETIC_MAX_ROWS`. */
+export const SYNTHETIC_MAX_ROWS = 100_000;
+
+/** `base`, or `base 2`, `base 3` ... the first name not taken yet. */
+export function freeName(base: string, taken: ReadonlySet<string>): string {
+  const clean = base.slice(0, MAX_NAME_LENGTH);
+  if (!taken.has(clean)) return clean;
+  for (let n = 2; ; n += 1) {
+    const suffix = ` ${n}`;
+    const candidate = clean.slice(0, MAX_NAME_LENGTH - suffix.length) + suffix;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
+/** The server adds "(synthetic)" to a name that does not say it; mirror that for the preview. */
+export function syntheticName(requested: string, sourceName: string): string {
+  const base = requested.trim() || sourceName;
+  const labelled = /synthetic|sint/i.test(base) ? base : `${base} (synthetic)`;
+  return labelled.length > MAX_NAME_LENGTH
+    ? `${labelled.slice(0, MAX_NAME_LENGTH - 12).trimEnd()} (synthetic)`
+    : labelled;
+}

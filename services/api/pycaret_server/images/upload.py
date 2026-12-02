@@ -4,19 +4,28 @@ FastAPI parses a declared ``File()`` parameter before it resolves the
 dependencies that authenticate the caller, so a route that declares one would
 spool a stranger's body to disk first. The upload route therefore declares no
 body at all and calls :func:`read_upload` once the caller is known and the
-size is checked: the ZIP part is streamed straight into the staging file with a
-byte cap enforced while it arrives, the labels CSV and the text fields are
-kept in memory with small caps, and anything else is thrown away.
+size is checked: the ZIP part is streamed into the staging file with a byte cap
+enforced while it arrives, the labels CSV and the text fields are kept in
+memory with small caps, and anything else is thrown away.
+
+The parser is bounded on every axis a hostile body could use: header bytes per
+part, number of parts, one ``file`` part, a fixed set of field names, and
+read deadlines (an idle gap and a floor on the transfer rate) so a client that
+trickles gives the shared slot back. Disk writes happen on a worker thread,
+not on the event loop.
 """
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import anyio
 from fastapi import Request, status
 
+from pycaret_server.config import get_settings
 from pycaret_server.errors import ApiError
 
 try:  # same import dance as Starlette's own form parser
@@ -28,6 +37,9 @@ except ImportError:  # pragma: no cover - older python-multipart
 
 MAX_LABELS_BYTES = 5 * 1024 * 1024
 MAX_FIELD_BYTES = 64 * 1024
+MAX_HEADER_BYTES = 16 * 1024  # all headers of one part together
+MAX_PARTS = 8
+KNOWN_FIELDS = frozenset({"file", "labels", "name", "description"})
 #: Room for the labels CSV, the text fields and the multipart framing.
 BODY_OVERHEAD = MAX_LABELS_BYTES + 256 * 1024
 
@@ -55,6 +67,14 @@ def _too_big(max_file_bytes: int) -> ApiError:
     )
 
 
+def _timeout() -> ApiError:
+    return ApiError(
+        status.HTTP_408_REQUEST_TIMEOUT,
+        "images_upload_timeout",
+        "the upload was too slow or stalled; try again on a faster connection",
+    )
+
+
 def check_declared_size(request: Request, max_file_bytes: int) -> int:
     """The Content-Length (required), refused when over the cap, before any byte is read."""
     raw = request.headers.get("content-length")
@@ -70,8 +90,30 @@ def check_declared_size(request: Request, max_file_bytes: int) -> int:
     return declared
 
 
+async def timed_stream(request: Request, *, idle: float, total: float) -> AsyncIterator[bytes]:
+    """The request body, with an idle-gap deadline and a total deadline per read.
+
+    Raises ``TimeoutError`` when the client stalls or is too slow; the caller
+    turns it into its own coded 408 so the slot it holds is released.
+    """
+    it = request.stream().__aiter__()
+    loop = anyio.current_time
+    end = loop() + total
+    while True:
+        left = end - loop()
+        if left <= 0:
+            raise TimeoutError
+        try:
+            with anyio.fail_after(min(idle, left)):
+                chunk = await it.__anext__()
+        except StopAsyncIteration:
+            return
+        yield chunk
+
+
 async def read_upload(request: Request, zip_path: Path, *, max_file_bytes: int) -> UploadForm:
     """Stream the multipart body: ``file`` to ``zip_path``, ``labels`` and fields in memory."""
+    s = get_settings()
     declared = check_declared_size(request, max_file_bytes)
     ctype = request.headers.get("content-type", "")
     main, opts = parse_options_header(ctype)
@@ -81,29 +123,46 @@ async def read_upload(request: Request, zip_path: Path, *, max_file_bytes: int) 
 
     form = UploadForm()
     cur: dict[str, Any] = {}
-    sink: dict[str, Any] = {"fh": None, "buf": None, "kind": None}
+    sink: dict[str, Any] = {"fh": None, "buf": None, "kind": None, "name": ""}
+    pending: list[bytes] = []  # file bytes of the chunk being parsed, written off the loop
+    to_close: list[Any] = []
+    parts = 0
 
     def on_part_begin() -> None:
+        nonlocal parts
+        parts += 1
+        if parts > MAX_PARTS:
+            raise _bad("too many parts in the form")
         cur.clear()
-        cur.update(headers={}, hf=b"", hv=b"")
-        sink.update(fh=None, buf=None, kind=None)
+        cur.update(headers={}, hf=bytearray(), hv=bytearray(), size=0)
+        sink.update(fh=None, buf=None, kind=None, name="")
+
+    def _grow(kind: str, data: bytes, start: int, end: int) -> None:
+        cur["size"] += end - start
+        if cur["size"] > MAX_HEADER_BYTES:
+            raise _bad("a header of the form is too long")
+        cur[kind].extend(data[start:end])
 
     def on_header_field(data: bytes, start: int, end: int) -> None:
-        cur["hf"] += data[start:end]
+        _grow("hf", data, start, end)
 
     def on_header_value(data: bytes, start: int, end: int) -> None:
-        cur["hv"] += data[start:end]
+        _grow("hv", data, start, end)
 
     def on_header_end() -> None:
-        cur["headers"][cur["hf"].lower()] = cur["hv"]
-        cur["hf"], cur["hv"] = b"", b""
+        cur["headers"][bytes(cur["hf"]).lower()] = bytes(cur["hv"])
+        cur["hf"], cur["hv"] = bytearray(), bytearray()
 
     def on_headers_finished() -> None:
         disp = cur["headers"].get(b"content-disposition", b"")
         _v, params = parse_options_header(disp)
         name = params.get(b"name", b"").decode("utf-8", "replace")
         sink["name"] = name
-        if name == "file":
+        if name not in KNOWN_FIELDS:
+            sink["kind"] = "ignore"  # read and dropped: never stored
+        elif name == "file":
+            if form.has_file:
+                raise _bad("send one ZIP in the form")
             form.has_file = True
             form.filename = (params.get(b"filename") or b"").decode("utf-8", "replace")[:200]
             sink["fh"] = zip_path.open("wb")
@@ -122,7 +181,7 @@ async def read_upload(request: Request, zip_path: Path, *, max_file_bytes: int) 
             form.file_size += len(chunk)
             if form.file_size > max_file_bytes:
                 raise _too_big(max_file_bytes)
-            sink["fh"].write(chunk)
+            pending.append(chunk)
         elif kind == "labels":
             sink["buf"].extend(chunk)
             if len(sink["buf"]) > MAX_LABELS_BYTES:
@@ -131,7 +190,7 @@ async def read_upload(request: Request, zip_path: Path, *, max_file_bytes: int) 
                     "images_csv_invalid",
                     "the labels CSV is larger than 5 MB",
                 )
-        else:
+        elif kind == "field":
             sink["buf"].extend(chunk)
             if len(sink["buf"]) > MAX_FIELD_BYTES:
                 raise _bad("a text field is too long")
@@ -139,7 +198,7 @@ async def read_upload(request: Request, zip_path: Path, *, max_file_bytes: int) 
     def on_part_end() -> None:
         kind = sink["kind"]
         if kind == "file":
-            sink["fh"].close()
+            to_close.append(sink["fh"])  # closed after the pending bytes are written
             sink["fh"] = None
         elif kind == "labels":
             form.labels = bytes(sink["buf"])
@@ -158,21 +217,39 @@ async def read_upload(request: Request, zip_path: Path, *, max_file_bytes: int) 
             "on_part_end": on_part_end,
         },
     )
+
+    def write_pending(handle: Any, blob: bytes) -> None:
+        handle.write(blob)
+
+    total = declared / s.images_upload_min_bytes_per_s + 30
     received = 0
     try:
-        async for chunk in request.stream():
+        async for chunk in timed_stream(request, idle=s.images_upload_idle_seconds, total=total):
             received += len(chunk)
             if received > declared + 1024:  # the server enforces it; belt and braces
                 raise _too_big(max_file_bytes)
             parser.write(chunk)
+            if pending:
+                blob = b"".join(pending)
+                pending.clear()
+                # The file part is the only one that fills ``pending``; its handle is
+                # the open one, or the one that closed in this very chunk.
+                handle = sink["fh"] or (to_close[-1] if to_close else None)
+                if handle is not None:
+                    await anyio.to_thread.run_sync(write_pending, handle, blob)
+            while to_close:
+                await anyio.to_thread.run_sync(to_close.pop().close)
         parser.finalize()
     except ApiError:
         raise
+    except TimeoutError as exc:
+        raise _timeout() from exc
     except Exception as exc:  # noqa: BLE001 - a malformed body is the caller's to fix
         raise _bad("the upload could not be read as a form") from exc
     finally:
-        if sink["fh"] is not None:
-            sink["fh"].close()
+        for h in [sink["fh"], *to_close]:
+            if h is not None:
+                h.close()
     if not form.has_file:
         raise _bad("the upload needs a ZIP in a part named file")
     return form

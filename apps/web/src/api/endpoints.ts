@@ -5,6 +5,11 @@
  */
 
 import type { TrialImpact } from '@/components/impact/impactMath';
+import type {
+  FairnessAnalysis,
+  FairnessRequest,
+  FairnessState,
+} from '@/components/fairness/fairnessTypes';
 import { api } from './client';
 import type {
   ShareCreateBody,
@@ -40,6 +45,11 @@ import type {
   EnsembleOptions,
   RetrainDecisionList,
   RetrainSettings,
+  Challenger,
+  ChallengerComparison,
+  ChallengerList,
+  ChallengerMode,
+  ChallengerPromoteResult,
   RetrainSettingsUpdate,
   Experiment,
   ExperimentCreate,
@@ -98,12 +108,15 @@ import type {
   AnalysisRunRecord,
   AnalysisRunResponse,
   ApprovalWorkflow,
+  AutoRefreshBody,
+  AutoRefreshState,
   Connection,
   Dataset,
   GitRepository,
   LineageEdge,
   MetricPoint,
   Notebook,
+  RefreshSummary,
   NotebookSessionRow,
   NotebookSessionStart,
   NotebookContent,
@@ -122,6 +135,12 @@ import type {
   WorkerRow,
   Workspace,
   ProjectRunList,
+  PredLink,
+  PredPreview,
+  PredRecipient,
+  PredRun,
+  PredSchedule,
+  PredScheduleInput,
 } from './types';
 
 // ───────────────────────────── setup
@@ -361,6 +380,14 @@ export const runsApi = {
     api
       .get<ProjectRunList>(`/projects/${project_id}/runs`, { params })
       .then((r) => r.data),
+  /** Runs of every project of the workspace the caller can read. */
+  listForWorkspace: (
+    ws_id: string,
+    params: { limit?: number; offset?: number; status?: string; q?: string; project_id?: string } = {},
+  ) =>
+    api
+      .get<ProjectRunList>(`/workspaces/${ws_id}/runs`, { params })
+      .then((r) => r.data),
   listForExperiment: (experiment_id: string) =>
     api.get<Run[]>(`/experiments/${experiment_id}/runs`).then((r) => r.data),
   submit: (experiment_id: string, body: RunCreate) =>
@@ -595,6 +622,10 @@ export const runsApi = {
         >;
       }>(`/runs/${run_id}/trials/${trial_id}/cv`, { params: { folds } })
       .then((r) => r.data),
+  trialFairness: (run_id: string, trial_id: string) =>
+    api.get<FairnessState>(`/runs/${run_id}/trials/${trial_id}/fairness`).then((r) => r.data),
+  runFairness: (run_id: string, trial_id: string, body: FairnessRequest) =>
+    api.post<FairnessAnalysis>(`/runs/${run_id}/trials/${trial_id}/fairness`, body).then((r) => r.data),
   trialImpact: (run_id: string, trial_id: string, positive_class?: string) =>
     api
       .get<TrialImpact>(`/runs/${run_id}/trials/${trial_id}/impact`, {
@@ -695,7 +726,13 @@ export const connectionsApi = {
     api
       .get<{
         kinds: string[];
-        catalogue: { kind: string; maturity: 'stable' | 'experimental' }[];
+        catalogue: {
+          kind: string;
+          maturity: 'stable' | 'experimental';
+          /** False when the driver library is not installed on this server. */
+          available?: boolean;
+          missing_package?: string | null;
+        }[];
       }>('/datasource-kinds')
       .then((r) => r.data),
   /** List the tables / objects exposed by a Connection's backend. The
@@ -715,6 +752,8 @@ export const connectionsApi = {
       query?: string;
       name?: string;
       description?: string;
+      /** Copy the data now so it can be trained on at once; nothing is saved when it fails. */
+      snapshot?: boolean;
     },
   ) =>
     api
@@ -747,7 +786,26 @@ export const datasetsApi = {
       .then((r) => r.data),
   refresh: (data_source_id: string) =>
     api
-      .post<Dataset>(`/data-sources/${data_source_id}/refresh`)
+      .post<Dataset & { refresh?: RefreshSummary }>(`/data-sources/${data_source_id}/refresh`)
+      .then((r) => r.data),
+};
+
+/** Keep a data source up to date: schedule, history, schema changes, linked pipelines. */
+export const autoRefreshApi = {
+  get: (data_source_id: string) =>
+    api
+      .get<AutoRefreshState>(`/data-sources/${encodeURIComponent(data_source_id)}/auto-refresh`)
+      .then((r) => r.data),
+  put: (data_source_id: string, body: AutoRefreshBody) =>
+    api
+      .put<AutoRefreshState>(`/data-sources/${encodeURIComponent(data_source_id)}/auto-refresh`, body)
+      .then((r) => r.data),
+  /** Use a version a scheduled refresh held back because its columns changed. */
+  accept: (data_source_id: string, dataset_id: string) =>
+    api
+      .post<AutoRefreshState>(
+        `/data-sources/${encodeURIComponent(data_source_id)}/datasets/${encodeURIComponent(dataset_id)}/accept`,
+      )
       .then((r) => r.data),
 };
 
@@ -1828,6 +1886,39 @@ export const driftAlertsApi = {
     api.post<DriftAlert>(`/drift-alerts/${alert_id}/acknowledge`).then((r) => r.data),
 };
 
+/** Champion / challenger: shadow copies, A/B split, comparison, promotion. */
+export const challengersApi = {
+  list: (deployment_id: string) =>
+    api.get<ChallengerList>(`/deployments/${deployment_id}/challengers`).then((r) => r.data),
+  add: (
+    deployment_id: string,
+    body: { pipeline_id: string; mode: ChallengerMode; split_percent?: number; label?: string },
+  ) =>
+    api.post<Challenger>(`/deployments/${deployment_id}/challengers`, body).then((r) => r.data),
+  update: (
+    deployment_id: string,
+    id: string,
+    body: { mode?: ChallengerMode; split_percent?: number; label?: string },
+  ) =>
+    api
+      .patch<Challenger>(`/deployments/${deployment_id}/challengers/${id}`, body)
+      .then((r) => r.data),
+  remove: (deployment_id: string, id: string) =>
+    api.delete<void>(`/deployments/${deployment_id}/challengers/${id}`).then((r) => r.data),
+  comparison: (deployment_id: string, days = 30) =>
+    api
+      .get<ChallengerComparison>(`/deployments/${deployment_id}/challengers/comparison`, {
+        params: { days },
+      })
+      .then((r) => r.data),
+  promote: (deployment_id: string, id: string, comment?: string) =>
+    api
+      .post<ChallengerPromoteResult>(`/deployments/${deployment_id}/challengers/${id}/promote`, {
+        comment,
+      })
+      .then((r) => r.data),
+};
+
 /** Guarded scheduled retraining: schedule settings + decision log. */
 export const retrainApi = {
   settings: (deployment_id: string) =>
@@ -2024,6 +2115,66 @@ export const sampleDatasetsApi = {
       .then((r) => r.data),
 };
 
+// ─────────────────────────── data without a file: URL, gallery, synthetic copy
+
+export type GalleryTask =
+  | 'classification'
+  | 'regression'
+  | 'time_series'
+  | 'anomaly'
+  | 'clustering'
+  | 'text';
+
+export interface GalleryDataset {
+  id: string;
+  task: GalleryTask;
+  target: string | null;
+  title: { en: string; es: string };
+  description: { en: string; es: string };
+  rows: number;
+  columns: number;
+  origin: string;
+  source: string;
+  licence: string;
+}
+
+/** A data source created from the gallery, with what a pipeline over it should use. */
+export interface GalleryCreated extends DataSource {
+  suggested_task: TaskType;
+  suggested_target: string | null;
+}
+
+export const dataImportApi = {
+  /** Download a public CSV / TSV / JSON / Excel / Parquet link into a new data source. */
+  fromUrl: (
+    workspace_id: string,
+    body: { url: string; name?: string; description?: string; sheet_name?: string },
+    signal?: AbortSignal,
+  ) =>
+    api
+      // The server fetches the file; allow for its own 60 s download limit.
+      .post<DataSource>(`/workspaces/${workspace_id}/data-sources/from-url`, body, {
+        signal,
+        timeout: 90_000,
+      })
+      .then((r) => r.data),
+  gallery: () =>
+    api.get<{ datasets: GalleryDataset[] }>('/dataset-gallery').then((r) => r.data.datasets),
+  fromGallery: (workspace_id: string, sample_id: string, name?: string) =>
+    api
+      .post<GalleryCreated>(`/workspaces/${workspace_id}/data-sources/from-gallery`, {
+        sample_id,
+        name: name || undefined,
+      })
+      .then((r) => r.data),
+  /** A synthetic (made-up) copy of an uploaded data source. */
+  synthetic: (
+    data_source_id: string,
+    body: { rows?: number; name?: string; seed?: number },
+  ) =>
+    api.post<DataSource>(`/data-sources/${data_source_id}/synthetic`, body).then((r) => r.data),
+};
+
 export interface OnboardingProgress {
   datasets: number;
   pipelines: number;
@@ -2072,6 +2223,8 @@ export interface UseCaseTemplate {
   metric_why: string;
   models_why: string;
   own_data: string;
+  /** What to do with the result, in the language asked for. */
+  result_use: string;
   /** Score range measured by training the case on its own sample. */
   expected: { metric: string; low: number; high: number };
   columns: UseCaseColumn[];
@@ -2351,4 +2504,57 @@ export const sharesApi = {
         public_sharing_enabled,
       })
       .then((r) => r.data),
+};
+
+
+export const predSchedulesApi = {
+  listForDeployment: (deployment_id: string) =>
+    api
+      .get<{ items: PredSchedule[] }>(
+        `/deployments/${encodeURIComponent(deployment_id)}/prediction-schedules`,
+      )
+      .then((r) => r.data.items),
+  listForWorkspace: (workspace_id: string) =>
+    api
+      .get<{ items: PredSchedule[] }>(`/workspaces/${workspace_id}/prediction-schedules`)
+      .then((r) => r.data.items),
+  recipients: (workspace_id: string) =>
+    api
+      .get<{ items: PredRecipient[]; max: number }>(`/workspaces/${workspace_id}/prediction-recipients`)
+      .then((r) => r.data),
+  create: (deployment_id: string, body: PredScheduleInput) =>
+    api
+      .post<PredSchedule>(`/deployments/${encodeURIComponent(deployment_id)}/prediction-schedules`, body)
+      .then((r) => r.data),
+  patch: (id: string, body: Partial<PredScheduleInput>) =>
+    api.patch<PredSchedule>(`/prediction-schedules/${id}`, body).then((r) => r.data),
+  remove: (id: string) => api.delete<void>(`/prediction-schedules/${id}`).then((r) => r.data),
+  preview: (
+    deployment_id: string,
+    body: { data_source_id: string; output: PredScheduleInput['output'] },
+  ) =>
+    api
+      .post<PredPreview>(
+        `/deployments/${encodeURIComponent(deployment_id)}/prediction-schedules/preview`,
+        body,
+        { timeout: 120_000 },
+      )
+      .then((r) => r.data),
+  runNow: (id: string) =>
+    api.post<PredRun>(`/prediction-schedules/${id}/run-now`).then((r) => r.data),
+  runs: (id: string, limit = 30) =>
+    api
+      .get<{ items: PredRun[] }>(`/prediction-schedules/${id}/runs`, { params: { limit } })
+      .then((r) => r.data.items),
+  createLink: (id: string) =>
+    api.post<PredLink>(`/prediction-schedules/${id}/link`).then((r) => r.data),
+  revokeLink: (id: string) => api.delete<void>(`/prediction-schedules/${id}/link`).then((r) => r.data),
+  /** Save one run's CSV (fetched with the bearer token, then handed to the browser). */
+  download: async (run_id: string, filename: string): Promise<void> => {
+    try {
+      await downloadBlob(`/prediction-runs/${encodeURIComponent(run_id)}/download`, filename);
+    } catch (err) {
+      throw await withJsonErrorBody(err);
+    }
+  },
 };

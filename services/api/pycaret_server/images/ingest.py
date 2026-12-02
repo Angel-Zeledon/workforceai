@@ -45,6 +45,8 @@ class IngestLimits:
     max_classes: int
     #: Sum of width x height of every decoded image (a budget on decode work).
     max_total_pixels: int = 2_000_000_000
+    #: Bytes of re-encoded photos written to the staging disk.
+    max_output_bytes: int = 1 << 30
     #: Wall clock of the whole ingest; checked between images.
     max_seconds: float = 600.0
 
@@ -169,8 +171,13 @@ def _read_capped(zf: zipfile.ZipFile, info: zipfile.ZipInfo, cap: int) -> bytes 
 
 #: Bytes one central-directory record may use on average (46 fixed + name + extras).
 RECORD_BUDGET = 600
-_EOCD = b"PK"
-_CD_SIG = b"PK"
+# Signatures spelled as escapes on purpose: a formatter or a copy-paste that
+# drops raw control bytes must not be able to change them.
+_EOCD = b"PK\x05\x06"  # end of central directory
+_CD_SIG = b"PK\x01\x02"  # central directory record
+_ZIP64_LOCATOR = b"PK\x06\x07"
+_ZIP64_EOCD = b"PK\x06\x06"
+_ZIP64_EXTRA_ID = 0x0001
 
 
 def guard_central_directory(path: Path, max_entries: int) -> None:
@@ -180,8 +187,14 @@ def guard_central_directory(path: Path, max_entries: int) -> None:
     consumed and ignores the entry count in the end record, so that count is
     never trusted: this reads the end record, caps ``size_cd``, then walks the
     records itself and stops at ``max_entries``. It runs before ``ZipFile()``,
-    so nothing big is allocated for a hostile directory. ZIP64 is not accepted
-    (a photo set never needs more than 65,535 entries).
+    so nothing big is allocated for a hostile directory.
+
+    ZIP64 is refused in every form (a photo set never needs more than 65,535
+    entries): ``zipfile`` replaces the sizes of the classic end record by those
+    of a ZIP64 end record whenever a ZIP64 locator sits right before it, so the
+    classic fields cannot be trusted next to one. A locator or a ZIP64 end
+    record near the end, the 0xFFFF / 0xFFFFFFFF markers, and any record
+    carrying a ZIP64 extra field are all refused.
     """
     too_many = ImageError(
         "images_zip_too_many_entries",
@@ -191,21 +204,25 @@ def guard_central_directory(path: Path, max_entries: int) -> None:
         cap=max_entries,
     )
     invalid = ImageError("images_zip_invalid", "the file is not a valid ZIP archive")
+    zip64 = ImageError(
+        "images_zip_invalid", "ZIP64 archives are not accepted; save the photos as a plain ZIP"
+    )
     try:
         size = path.stat().st_size
         with path.open("rb") as fh:
-            fh.seek(max(0, size - 65_557))
+            fh.seek(max(0, size - 65_557 - 98))
             tail = fh.read()
             at = tail.rfind(_EOCD)
             if at < 0 or len(tail) < at + 22:
                 raise invalid
+            before = tail[max(0, at - 98) : at]
+            if _ZIP64_LOCATOR in before or _ZIP64_EOCD in before:
+                raise zip64
             count = int.from_bytes(tail[at + 10 : at + 12], "little")
             cd_size = int.from_bytes(tail[at + 12 : at + 16], "little")
             cd_off = int.from_bytes(tail[at + 16 : at + 20], "little")
             if count == 0xFFFF or cd_size == 0xFFFFFFFF or cd_off == 0xFFFFFFFF:
-                raise ImageError(
-                    "images_zip_invalid", "ZIP64 archives are not accepted; use a plain ZIP"
-                )
+                raise zip64
             if cd_size > max_entries * RECORD_BUDGET:
                 raise too_many
             eocd_pos = size - len(tail) + at
@@ -221,6 +238,13 @@ def guard_central_directory(path: Path, max_entries: int) -> None:
         if cd[pos : pos + 4] != _CD_SIG or pos + 46 > len(cd):
             raise invalid
         nlen, elen, clen = struct.unpack_from("<HHH", cd, pos + 28)
+        extra = cd[pos + 46 + nlen : pos + 46 + nlen + elen]
+        e = 0
+        while e + 4 <= len(extra):
+            ident, esize = struct.unpack_from("<HH", extra, e)
+            if ident == _ZIP64_EXTRA_ID:
+                raise zip64
+            e += 4 + esize
         pos += 46 + nlen + elen + clen
         n += 1
         if n > max_entries:
@@ -313,6 +337,7 @@ def ingest_zip(
         staging_dir.mkdir(parents=True, exist_ok=True)
         total_read = 0
         total_pixels = 0
+        total_out = 0
         t_end = time.monotonic() + limits.max_seconds
         seen: dict[str, str] = {}  # sha256 -> label
         matched: set[str] = set()
@@ -369,6 +394,14 @@ def ingest_zip(
             if prev is not None:
                 warn.add("duplicate_in_class" if prev == label else "duplicate_across_classes", rel)
                 continue
+            total_out += len(norm.data)
+            if total_out > limits.max_output_bytes:
+                raise ImageError(
+                    "images_zip_too_large_uncompressed",
+                    "the ZIP would expand past the allowed size",
+                    status=413,
+                    cap_mb=limits.max_output_bytes // (1024 * 1024),
+                )
             seen[norm.sha256] = label
             (staging_dir / f"{norm.sha256}.jpg").write_bytes(norm.data)
             res.images.append(

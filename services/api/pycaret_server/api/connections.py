@@ -302,6 +302,12 @@ class FromConnectionPayload(_TargetPayload):
     connection_id: str
     name: str | None = Field(default=None, max_length=255)
     description: str | None = None
+    snapshot: bool = Field(
+        default=False,
+        description="Copy the data right away so the new source can be trained on at once "
+        "and a query that is too big is refused now, not at the first training. Nothing is "
+        "saved when the copy fails.",
+    )
 
 
 def _target_config(c: Connection, table: str | None, query: str | None) -> dict[str, Any]:
@@ -568,6 +574,20 @@ def register_datasource_from_connection(
     db.add(ds)
     db.commit()
     db.refresh(ds)
+    if payload.snapshot:
+        from pycaret_server import data_refresh
+
+        try:
+            data_refresh.refresh_data_source(db, ds, user_id=user.id, trigger="create")
+        except data_refresh.RefreshFailed as exc:
+            # The first copy is part of creating it: do not leave a source that cannot refresh.
+            db.rollback()
+            for d in db.scalars(select(Dataset).where(Dataset.data_source_id == ds.id)):
+                db.delete(d)
+            db.delete(db.get(DataSource, ds.id))
+            db.commit()
+            raise data_refresh.to_api_error(exc) from exc
+        db.refresh(ds)
     return {
         "id": ds.id,
         "workspace_id": ds.workspace_id,
@@ -737,6 +757,10 @@ def _serialise_dataset(d: Dataset, *, include_samples: bool = True) -> dict:
         "byte_count": d.byte_count,
         "snapshot_uri": d.snapshot_uri,
         "sample_uri": d.sample_uri,
+        "content_hash": d.content_hash,
+        "schema_changes": d.schema_changes or [],
+        "trigger": d.trigger,
+        "status": d.status,
         "created_at": d.created_at.isoformat() if d.created_at else None,
     }
 
@@ -770,11 +794,14 @@ def refresh_dataset(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    """Introspect the DataSource via its driver and write a new Dataset row.
+    """Copy the data source's current data now and record it as a new version.
 
-    Captures schema, sample rows, row count, byte count. Doesn't yet
-    materialise a snapshot URI — that ships when the worker handler for
-    ``dataset_refresh`` lands.
+    A database or HTTP source is read in full (read-only, row cap); a data source
+    created from a link is downloaded again; a plain upload registers its stored file.
+    Data that did not change creates no new version (the response says
+    ``refresh.status = "unchanged"``). A refresh pressed by a person always accepts changed
+    columns; the ``refresh`` object lists them (added / removed / renamed / type changed).
+    The same function runs on a schedule (see ``PUT /data-sources/{id}/auto-refresh``).
     """
     ds = db.get(DataSource, data_source_id)
     if ds is None:
@@ -784,49 +811,15 @@ def refresh_dataset(
         _require_sql_role(user, db, ds.workspace_id)
     # Writes a new Dataset row: read-only roles are refused (AZ-1).
     membership = require_workspace_writer(user, db, ds.workspace_id)
-    # A refresh means "the source may have changed": drop the cached profile.
-    invalidate_profile_cache(data_source_id)
-    driver = get_driver(ds.kind)
-    config, secret_value = resolve_datasource_read(db, ds)
+    from pycaret_server import data_refresh
+
     try:
-        schema = driver.introspect(
-            config=config,
-            secret_value=secret_value,
-            sample_rows=20,
-        )
-    except (QueryRejectedError, RowCapExceededError) as exc:
-        raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, exc) from exc
-    except Exception as exc:  # noqa: BLE001
-        raise ApiError(
-            status.HTTP_400_BAD_REQUEST,
-            "bad_request",
-            safe_driver_error(exc, "refresh the data source"),
-        ) from exc
-    # Bump version.
-    prior = db.scalar(
-        select(Dataset)
-        .where(Dataset.data_source_id == data_source_id)
-        .order_by(Dataset.version.desc())
-        .limit(1)
-    )
-    version = (prior.version + 1) if prior else 1
-    d = Dataset(
-        workspace_id=ds.workspace_id,
-        data_source_id=data_source_id,
-        version=version,
-        name=ds.name,
-        schema_json={
-            "columns": schema.columns,
-            "sample_rows": schema.sample_rows,
-        },
-        row_count=schema.row_count,
-        byte_count=schema.byte_count,
-        created_by=user.id,
-    )
-    db.add(d)
-    db.commit()
-    db.refresh(d)
-    return _serialise_dataset(d, include_samples=_can_run_sql(user, membership))
+        result = data_refresh.refresh_data_source(db, ds, user_id=user.id, trigger="manual")
+    except data_refresh.RefreshFailed as exc:
+        raise data_refresh.to_api_error(exc) from exc
+    body = _serialise_dataset(result.dataset, include_samples=_can_run_sql(user, membership))
+    body["refresh"] = result.summary()
+    return body
 
 
 # ──────────────────────────────────────────────── lineage graph

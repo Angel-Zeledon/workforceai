@@ -1,6 +1,6 @@
 {
   "registeredModels": {
-    "title": "Models",
+    "title": "Saved models",
     "subtitle": "Named, versioned references a Deployment points at.",
     "newModel": "New model",
     "emptyTitle": "No registered models yet",

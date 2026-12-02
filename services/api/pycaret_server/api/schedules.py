@@ -228,9 +228,47 @@ def _positive_number(value: Any, field: str) -> float:
     return n
 
 
+def _validate_refresh_spec(spec: dict[str, Any]) -> None:
+    """Shape of a ``dataset_refresh`` spec (``keep``, ``schema_policy``, ``on_change``)."""
+    from pycaret_server.data_refresh import MAX_KEEP, SCHEMA_POLICIES
+
+    keep = spec.get("keep")
+    if keep is not None and (
+        isinstance(keep, bool) or not isinstance(keep, int) or not 1 <= keep <= MAX_KEEP
+    ):
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "spec_keep_out_of_range",
+            "spec.keep must be a whole number from 1 to 20",
+        )
+    policy = spec.get("schema_policy")
+    if policy is not None and policy not in SCHEMA_POLICIES:
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "spec_schema_policy_invalid",
+            "spec.schema_policy must be 'pause' or 'accept'",
+        )
+    on = spec.get("on_change")
+    if on is not None:
+        ok = isinstance(on, dict) and all(
+            isinstance(on.get(k, []), list) and all(isinstance(i, str) for i in on.get(k, []))
+            for k in ("retrain_deployment_ids", "rerun_pipeline_ids")
+        )
+        if not ok or not isinstance(on.get("drift_check", False), bool):
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                "spec_on_change_invalid",
+                "spec.on_change must list retrain_deployment_ids and rerun_pipeline_ids "
+                "(ids) and a drift_check yes / no",
+            )
+
+
 def validate_spec(kind: str, spec: dict[str, Any] | None) -> None:
     """Reject malformed drift-threshold / guarded-retrain knobs up front."""
     if not spec:
+        return
+    if kind == "dataset_refresh":
+        _validate_refresh_spec(spec)
         return
     if kind == "drift_monitor":
         if "psi_threshold" in spec:
@@ -435,6 +473,20 @@ def create_schedule(
                 "deployment_already_has_a_kind_schedule_dup",
                 f"deployment already has a {payload.kind} schedule ({dup}); update it instead",
                 kind=payload.kind,
+                dup=dup,
+            )
+
+    if payload.kind == "dataset_refresh":
+        dup = db.scalar(
+            select(ScheduledJob.id).where(
+                ScheduledJob.kind == "dataset_refresh", ScheduledJob.target_id == payload.target_id
+            )
+        )
+        if dup:
+            raise ApiError(
+                status.HTTP_409_CONFLICT,
+                "data_source_already_has_a_refresh_schedule",
+                "this data source already has a refresh schedule; update it instead",
                 dup=dup,
             )
 

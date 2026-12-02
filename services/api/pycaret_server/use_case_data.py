@@ -36,7 +36,22 @@ SEEDS: dict[str, int] = {
     "caso_segmentos": 1106,
     "caso_transacciones": 1107,
     "caso_demanda": 1108,
+    "caso_tienda_diaria": 1109,
+    "caso_morosidad": 1110,
+    "caso_absentismo": 1111,
+    "caso_reposicion": 1112,
+    "caso_encuestas": 1113,
 }
+
+#: Fixed-date holidays used by the daily-sales case. Moving holidays (Easter,
+#: "first Monday of February") are left out: the flags are a teaching signal,
+#: not a calendar of record.
+_HOLIDAYS_ES: frozenset[tuple[int, int]] = frozenset(
+    {(1, 1), (1, 6), (5, 1), (8, 15), (10, 12), (11, 1), (12, 6), (12, 8), (12, 25)}
+)
+_HOLIDAYS_MX: frozenset[tuple[int, int]] = frozenset(
+    {(1, 1), (2, 5), (3, 17), (5, 1), (9, 16), (11, 20), (12, 25)}
+)
 
 
 def _sigmoid(x: np.ndarray) -> np.ndarray:
@@ -433,7 +448,248 @@ def _demanda(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
     return df, None
 
 
+def _tienda_diaria(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
+    fechas = pd.date_range("2024-01-01", "2025-12-31", freq="D")
+    n = len(fechas)
+    md = list(zip(fechas.month, fechas.day, strict=True))
+    fest_es = np.array([(m, d) in _HOLIDAYS_ES for m, d in md], dtype=int)
+    fest_mx = np.array([(m, d) in _HOLIDAYS_MX for m, d in md], dtype=int)
+    finde = (np.asarray(fechas.dayofweek) >= 5).astype(int)
+    promo = (rng.random(n) < 0.12).astype(int)
+    doy = np.asarray(fechas.dayofyear)
+    temp = (18 - 8 * np.cos(2 * np.pi * (doy - 15) / 365.25) + rng.normal(0, 2.0, n)).round(1)
+    t = np.arange(n)
+    season = 1 + 0.18 * np.cos(2 * np.pi * (doy - 340) / 365.25)  # peak before Christmas
+    holiday = np.maximum(fest_es, fest_mx)
+    ventas = (
+        1150
+        * (1 + 0.0004 * t)
+        * season
+        * (1 + 0.22 * finde)
+        * (1 + 0.30 * holiday)
+        * (1 + 0.15 * promo)
+        * (1 + 0.004 * (temp - 18))
+        * np.exp(rng.normal(0, 0.07, n))
+    )
+    df = pd.DataFrame(
+        {
+            "fecha": fechas.strftime("%Y-%m-%d"),
+            "ventas": ventas.round(2),
+            "festivo_espana": fest_es,
+            "festivo_mexico": fest_mx,
+            "fin_de_semana": finde,
+            "promocion": promo,
+            "temperatura_media": temp,
+        }
+    )
+    df["temperatura_media"] = _blank(rng, df["temperatura_media"], 0.03)
+    return df, None
+
+
+def _morosidad(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
+    n = 2500
+    tam = _pick(rng, ["micro", "pequena", "mediana", "grande"], [0.38, 0.32, 0.18, 0.12], n)
+    sector = _pick(
+        rng,
+        ["industria", "comercio", "servicios", "construccion", "transporte"],
+        [0.2, 0.25, 0.3, 0.12, 0.13],
+        n,
+    )
+    pais = _pick(rng, ["ES", "MX", "CO", "AR", "PE"], [0.4, 0.2, 0.15, 0.12, 0.13], n)
+    medio = _pick(
+        rng, ["transferencia", "pagare", "cheque", "confirming"], [0.55, 0.15, 0.1, 0.2], n
+    )
+    plazo = rng.choice([30, 60, 90], n, p=[0.3, 0.45, 0.25])
+    importe = np.clip(rng.lognormal(8.3, 1.0, n), 150, 300_000).round(2)
+    antig = np.clip(rng.gamma(2.0, 4.0, n), 0.1, 30).round(1)
+    impagos = rng.poisson(np.where(tam == "micro", 0.8, 0.35), n)
+    dias_hist = np.clip(rng.gamma(2.0, 6.0, n) + 3.0 * impagos, 0, 120).round(1)
+    limite = (importe * rng.uniform(1.5, 12.0, n)).round(-2)
+    fecha = pd.Timestamp("2025-01-01") + pd.to_timedelta(rng.integers(0, 365, n), "D")
+    z = (
+        -2.1
+        + 0.9 * (tam == "micro")
+        + 0.5 * (tam == "pequena")
+        - 0.5 * (tam == "grande")
+        + 0.35 * impagos
+        + 0.035 * dias_hist
+        - 0.04 * antig
+        + np.where(plazo == 90, 1.0, np.where(plazo == 60, 0.4, 0.0))
+        + 0.4 * (medio == "pagare")
+        + 0.2 * (sector == "construccion")
+        + 0.25 * (importe / limite > 0.8)
+        + rng.normal(0, 0.5, n)
+    )
+    late = (rng.random(n) < _sigmoid(z)).astype(int)
+    df = pd.DataFrame(
+        {
+            "id_factura": [f"F{i + 1:06d}" for i in range(n)],
+            "fecha_emision": fecha.strftime("%Y-%m-%d"),
+            "importe_eur": importe,
+            "plazo_pago_dias": plazo,
+            "antiguedad_cliente_anios": antig,
+            "tamano_cliente": tam,
+            "sector_cliente": sector.astype(object),
+            "pais_cliente": pais,
+            "medio_pago": medio,
+            "impagos_12m": impagos,
+            "dias_medios_retraso_historico": dias_hist,
+            "limite_credito_eur": limite,
+            "retraso_mas_30d": late,
+        }
+    )
+    df["dias_medios_retraso_historico"] = _blank(rng, df["dias_medios_retraso_historico"], 0.08)
+    df["sector_cliente"] = _blank(rng, df["sector_cliente"].astype(object), 0.03)
+    return df, None
+
+
+def _absentismo(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
+    # Work-related features only: no age, sex, health, family or origin data.
+    n = 1800
+    depto = _pick(
+        rng,
+        ["operaciones", "ventas", "administracion", "logistica", "atencion_cliente"],
+        [0.3, 0.2, 0.14, 0.16, 0.2],
+        n,
+    )
+    contrato = _pick(rng, ["indefinido", "temporal", "practicas"], [0.7, 0.25, 0.05], n)
+    turno = _pick(rng, ["manana", "tarde", "noche", "partido"], [0.4, 0.3, 0.15, 0.15], n)
+    antig = np.clip(rng.gamma(2.0, 30.0, n), 1, 300).round()
+    horas_extra = np.clip(rng.gamma(1.2, 4.0, n), 0, 60).round(1)
+    carga = np.clip(rng.normal(6.0, 1.8, n), 1, 10).round(1)
+    vacaciones = rng.integers(0, 31, n)
+    formacion = np.clip(rng.gamma(2.0, 4.0, n), 0, 80).round(1)
+    mu = (
+        1.2
+        + 0.25 * (carga - 6)
+        + 0.03 * horas_extra
+        - 0.002 * antig
+        + np.where(contrato == "temporal", 0.6, 0.0)
+        + np.where(turno == "noche", 0.4, 0.0)
+    )
+    mu = np.clip(mu, 0.1, None)
+    ausencias_3m = rng.poisson(0.8 * mu)
+    dias_mes = rng.poisson(0.9 * mu)
+    proximo = rng.poisson(np.clip(0.4 * mu + 0.5 * dias_mes + 0.1 * ausencias_3m, 0.05, None))
+    df = pd.DataFrame(
+        {
+            "id_empleado": [f"E{i + 1:05d}" for i in range(n)],
+            "departamento": depto,
+            "tipo_contrato": contrato,
+            "antiguedad_meses": antig,
+            "turno": turno,
+            "horas_extra_mes": horas_extra,
+            "carga_trabajo_indice": carga,
+            "ausencias_ultimos_3m": ausencias_3m,
+            "dias_ausencia_mes_actual": dias_mes,
+            "vacaciones_pendientes_dias": vacaciones,
+            "formacion_horas_anio": formacion,
+            "dias_ausencia_proximo_mes": proximo,
+        }
+    )
+    df["horas_extra_mes"] = _blank(rng, df["horas_extra_mes"], 0.05)
+    df["carga_trabajo_indice"] = _blank(rng, df["carga_trabajo_indice"], 0.04)
+    return df, None
+
+
+def _reposicion(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
+    n_prod, n_weeks = 16, 104
+    semanas = pd.date_range("2024-01-01", periods=n_weeks, freq="W-MON")
+    cats = ["bebidas", "limpieza", "snacks", "higiene"]
+    rows: list[dict] = []
+    for p in range(n_prod):
+        code = f"SKU{p + 1:02d}"
+        cat = cats[p % len(cats)]
+        base = rng.uniform(25, 140)
+        coste = round(float(rng.uniform(0.8, 12.0)), 2)
+        lead = int(rng.integers(2, 15))
+        promo = (rng.random(n_weeks) < 0.15).astype(int)
+        woy = np.asarray(semanas.isocalendar().week)
+        seas = 1 + (0.3 if cat == "bebidas" else 0.05) * np.sin(2 * np.pi * (woy - 14) / 52)
+        festiva = np.isin(woy, [1, 15, 16, 33, 44, 52]).astype(int)
+        lam = base * seas * (1 + 0.25 * promo) * (1 + 0.2 * festiva)
+        ventas = rng.poisson(lam)
+        stock = np.clip(np.round(lam * rng.uniform(0.2, 1.5, n_weeks)), 0, None).astype(int)
+        pendientes = rng.poisson(lam * 0.3 * lead / 7.0).astype(int)
+        lead_row = np.clip(lead + rng.integers(-1, 2, n_weeks), 1, 21)
+        safety = lam * lead_row / 14.0
+        # Units to reorder next week: next week's demand plus safety, minus what is
+        # already on the shelf or on order. Next week's sales are not known today.
+        for w in range(n_weeks - 1):
+            target = max(0, round(ventas[w + 1] + safety[w] - stock[w] - pendientes[w]))
+            prev = ventas[w - 1] if w >= 1 else np.nan
+            media4 = float(np.mean(ventas[max(0, w - 4) : w])) if w >= 1 else np.nan
+            rows.append(
+                {
+                    "semana": semanas[w].strftime("%Y-%m-%d"),
+                    "codigo_producto": code,
+                    "categoria": cat,
+                    "stock_actual_uds": int(stock[w]),
+                    "pedidos_pendientes_uds": int(pendientes[w]),
+                    "ventas_semana_anterior_uds": prev,
+                    "ventas_media_4s_uds": round(media4, 2) if w >= 1 else np.nan,
+                    "dias_entrega_proveedor": float(lead_row[w]),
+                    "precio_coste_eur": coste,
+                    "promocion_proxima_semana": int(promo[w + 1]),
+                    "unidades_a_reponer_proxima_semana": int(target),
+                }
+            )
+    df = pd.DataFrame(rows)
+    df["dias_entrega_proveedor"] = _blank(rng, df["dias_entrega_proveedor"], 0.03)
+    return df, None
+
+
+def _encuestas(rng: np.random.Generator) -> tuple[pd.DataFrame, None]:
+    n = 1500
+
+    def answer(mu: float, sd: float = 1.0) -> np.ndarray:
+        return np.clip(np.round(rng.normal(mu, sd, n)), 1, 5)
+
+    producto = answer(3.8, 0.9)
+    precio = answer(3.4, 1.0)
+    atencion = answer(3.7, 1.1)
+    entrega = answer(3.9, 0.9)
+    facilidad = answer(3.6, 1.0)
+    contactos = np.clip(rng.poisson(0.7, n), 0, 10)
+    meses = np.clip(rng.gamma(2.0, 14.0, n), 1, 240).round()
+    z = (
+        -0.9
+        + 0.9 * (producto - 3.5)
+        + 0.6 * (atencion - 3.5)
+        + 0.4 * (precio - 3.5)
+        + 0.3 * (entrega - 3.5)
+        + 0.5 * (facilidad - 3.5)
+        - 0.35 * contactos
+        + 0.01 * meses
+        + rng.normal(0, 0.5, n)
+    )
+    rec = (rng.random(n) < _sigmoid(z)).astype(int)
+    fecha = pd.Timestamp("2025-01-01") + pd.to_timedelta(rng.integers(0, 365, n), "D")
+    df = pd.DataFrame(
+        {
+            "id_encuesta": [f"R{i + 1:05d}" for i in range(n)],
+            "fecha_respuesta": fecha.strftime("%Y-%m-%d"),
+            "valoracion_producto": producto,
+            "valoracion_precio": precio,
+            "valoracion_atencion": atencion,
+            "valoracion_entrega": entrega,
+            "facilidad_web": facilidad,
+            "veces_contacto_soporte": contactos,
+            "meses_como_cliente": meses,
+            "recomendaria": rec,
+        }
+    )
+    df["valoracion_entrega"] = _blank(rng, df["valoracion_entrega"], 0.2)
+    df["facilidad_web"] = _blank(rng, df["facilidad_web"], 0.15)
+    return df, None
+
+
 _GENERATORS: dict[str, Callable[[np.random.Generator], tuple[pd.DataFrame, np.ndarray | None]]] = {
+    "caso_tienda_diaria": _tienda_diaria,
+    "caso_morosidad": _morosidad,
+    "caso_absentismo": _absentismo,
+    "caso_reposicion": _reposicion,
+    "caso_encuestas": _encuestas,
     "caso_abandono": _abandono,
     "caso_ventas": _ventas,
     "caso_riesgo_pago": _riesgo_pago,

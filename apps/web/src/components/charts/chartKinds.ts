@@ -40,3 +40,14 @@ export function resolveChartKind(task: TaskType | string | null | undefined, kin
   const kinds = chartKindsFor(task);
   return kind && kinds.includes(kind) ? kind : (kinds[0] ?? null);
 }
+
+/** How many charts the model page draws before "see all". */
+export const KEY_CHART_COUNT = 4;
+
+/** The kinds drawn up front: the task's grid kinds this model can make, in grid order. */
+export function keyChartKinds(task: string | null | undefined, available: readonly string[]): string[] {
+  const offered = chartKindsFor(task);
+  const can = new Set(available);
+  const kinds = available.length ? offered.filter((k) => can.has(k)) : offered;
+  return kinds.slice(0, KEY_CHART_COUNT);
+}

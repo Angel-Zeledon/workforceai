@@ -375,7 +375,7 @@ def test_integrity_report_lists_shared_uploads_and_stray_paths(
     assert "/etc/passwd" not in out  # the report names rows, never locations
 
 
-def test_upload_layout_migration_is_the_single_head() -> None:
+def test_migrations_have_a_single_head() -> None:
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 
@@ -385,10 +385,11 @@ def test_upload_layout_migration_is_the_single_head() -> None:
     cfg = Config(str(root / "alembic.ini"))
     cfg.set_main_option("script_location", str(root / "pycaret_server" / "migrations"))
     script = ScriptDirectory.from_config(cfg)
-    (head,) = script.get_heads()
-    rev = script.get_revision(head)
-    assert rev.down_revision == "a3522c874369"
-    assert "upload" in (rev.doc or "").lower()
+    heads = script.get_heads()
+    assert len(heads) == 1, f"the migrations fork: {heads}"
+    # The upload-layout revision is part of that one chain.
+    revisions = {r.revision for r in script.walk_revisions()}
+    assert "a3522c874369" in revisions
 
 
 def test_upload_layout_migration_runs_and_reports(tmp_path: Path, caplog, monkeypatch) -> None:

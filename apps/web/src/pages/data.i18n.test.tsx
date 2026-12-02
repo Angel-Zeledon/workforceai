@@ -34,6 +34,7 @@ const m = vi.hoisted(() => ({
   preview: vi.fn(),
   analyze: vi.fn(),
   samples: vi.fn(),
+  autoGet: vi.fn(),
 }));
 
 vi.mock('@/api/endpoints', () => ({
@@ -48,6 +49,7 @@ vi.mock('@/api/endpoints', () => ({
     uploadParquet: vi.fn(),
   },
   datasetsApi: { list: m.versions, refresh: vi.fn() },
+  autoRefreshApi: { get: m.autoGet, put: vi.fn(), accept: vi.fn() },
   connectionsApi: {
     kinds: m.kinds,
     list: m.connList,
@@ -189,6 +191,7 @@ const SOURCE = {
 // Data shown verbatim: names, ids, column names, server messages, dtypes.
 const DATA = [
   'Acme',
+  'churn-api',
   'sales.parquet',
   'churn.csv',
   'parquet_upload',
@@ -246,6 +249,63 @@ beforeEach(() => {
     },
     { id: 'v-1', version: 1, row_count: null, byte_count: null, created_at: null, schema_json: null },
   ]);
+  m.autoGet.mockResolvedValue({
+    data_source_id: 'ds-1',
+    refreshable: true,
+    reason: null,
+    last_refreshed_at: '2026-11-28T10:00:00Z',
+    last_checked_at: '2026-11-29T03:00:00Z',
+    last_status: 'error',
+    last_error_code: 'auth_failed',
+    failures_in_a_row: 2,
+    schedule: {
+      id: 's-1',
+      enabled: true,
+      frequency: 'daily',
+      hour: 3,
+      weekday: 0,
+      schedule: { cron: '5 3 * * *' },
+      next_run_at: '2026-11-30T03:05:00Z',
+      last_run_at: '2026-11-29T03:05:00Z',
+      last_status: 'ok',
+    },
+    settings: {
+      keep: 5,
+      schema_policy: 'pause',
+      notify: true,
+      on_change: { retrain_deployment_ids: [], rerun_pipeline_ids: [], drift_check: false },
+    },
+    held: {
+      id: 'v-3',
+      version: 3,
+      created_at: '2026-11-29T03:05:00Z',
+      row_count: 10,
+      byte_count: 100,
+      columns: 2,
+      status: 'held',
+      trigger: 'schedule',
+      schema_changes: [{ kind: 'removed', column: 'plan' }],
+      has_file: true,
+    },
+    history: [
+      {
+        id: 'v-3',
+        version: 3,
+        created_at: '2026-11-29T03:05:00Z',
+        row_count: 10,
+        byte_count: 100,
+        columns: 2,
+        status: 'held',
+        trigger: 'schedule',
+        schema_changes: [{ kind: 'removed', column: 'plan' }],
+        has_file: true,
+      },
+    ],
+    linked: {
+      pipelines: [{ id: 'p-1', name: 'churn', version: 1, project_id: 'pr-1' }],
+      deployments: [{ id: 'd-1', slug: 'churn-api', status: 'active', has_retrain_schedule: false }],
+    },
+  });
   m.kinds.mockResolvedValue({
     kinds: ['postgres'],
     catalogue: [{ kind: 'postgres', maturity: 'stable' }],

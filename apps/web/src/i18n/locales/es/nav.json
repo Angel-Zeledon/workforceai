@@ -62,7 +62,7 @@
     "data": "Datos",
     "pipelines": "Pipelines",
     "runs": "Ejecuciones",
-    "models": "Modelos",
+    "models": "Modelos guardados",
     "deployments": "Despliegues",
     "settings": "Ajustes"
   },
@@ -88,7 +88,7 @@
     "forecast": "Pronóstico",
     "modelCard": "Ficha del modelo",
     "modelCandidate": "Modelo candidato",
-    "models": "Modelos",
+    "models": "Modelos guardados",
     "model": "Modelo",
     "approvals": "Aprobaciones",
     "lineage": "Linaje",

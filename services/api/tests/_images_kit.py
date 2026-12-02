@@ -103,3 +103,47 @@ def colour_entries(per_class: int = 12, *, prefix: str = "") -> dict[str, bytes]
 
 def colour_zip(per_class: int = 12, *, prefix: str = "") -> bytes:
     return make_zip(colour_entries(per_class, prefix=prefix))
+
+
+# ---- stand-ins for the ingest child, importable by the spawned process ----------
+
+
+def evil_child(conn, *_args) -> None:
+    """A compromised child: it sends a pickle that would run code in whoever loads it."""
+    import os
+    import pickle
+
+    class Boom:
+        def __reduce__(self):
+            return (os.system, ("echo pwned > " + os.environ["PYCARET_TEST_MARKER"],))
+
+    conn.send_bytes(pickle.dumps(Boom()))
+    conn.close()
+
+
+def probe_child(conn, _zip, _staging, _limits, _labels, mem, cpu) -> None:
+    """Applies the sandbox, then reports the limits it really got (as an error reply)."""
+    import ctypes
+    import json
+    import os
+    import resource
+
+    from pycaret_server.images.ingest_child import _sandbox
+
+    _sandbox(mem, cpu)
+    sig = ctypes.c_int(0)
+    ctypes.CDLL(None).prctl(2, ctypes.byref(sig))  # PR_GET_PDEATHSIG
+    seen = {
+        "as": resource.getrlimit(resource.RLIMIT_AS)[0],
+        "cpu": resource.getrlimit(resource.RLIMIT_CPU)[0],
+        "fsize": resource.getrlimit(resource.RLIMIT_FSIZE)[0],
+        "nice": os.nice(0),
+        "pdeathsig": sig.value,
+    }
+    conn.send_bytes(json.dumps({"err": ["probe", json.dumps(seen), 200, {}]}).encode())
+    conn.close()
+
+
+def oversized_reply_child(conn, *_args) -> None:
+    conn.send_bytes(b"x" * (33 * 1024 * 1024))
+    conn.close()

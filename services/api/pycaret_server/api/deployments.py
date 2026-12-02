@@ -42,7 +42,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server import body_fields
+from pycaret_server import body_fields, challengers
 from pycaret_server.api.project_access import (
     is_workspace_admin,
     require_run_role,
@@ -57,6 +57,7 @@ from pycaret_server.db import (
     ApiKey,
     Artifact,
     Deployment,
+    DeploymentChallenger,
     Pipeline,
     PredictionLog,
     RegisteredModel,
@@ -110,10 +111,22 @@ class ModelInfo(BaseModel):
     recipe: ModelRecipe
     trial_id: str | None = None
     run_id: str | None = None
+    role: str | None = Field(
+        default=None,
+        description="`champion` or `challenger`: which kind of model answered this request.",
+    )
+    challenger_id: str | None = Field(
+        default=None, description="Id of the challenger that answered, when one did."
+    )
 
 
 class PredictResponse(BaseModel):
-    """Body of a successful prediction call."""
+    """Body of a successful prediction call.
+
+    Only for a deployment that opted in to decisions, each prediction row also has
+    `decision` (`yes`/`no`) and the body has `decision_rule` (`positive_class`,
+    `threshold`); otherwise neither key is present.
+    """
 
     model_config = ConfigDict(extra="allow")
 
@@ -246,6 +259,7 @@ def _serialise_deployment(
         "error_count": d.error_count,
         "created_at": d.created_at,
         "created_by": d.created_by,
+        "decision_rule": d.decision_rule,
     }
 
 
@@ -911,7 +925,16 @@ def rollback_deployment(
         )
     same_family = current.family_id is not None and current.family_id == target.family_id
     same_name_fallback = current.family_id is None and current.name == target.name
-    if not (same_family or same_name_fallback):
+    in_history = (
+        db.scalar(
+            select(DeploymentChallenger.id).where(
+                DeploymentChallenger.deployment_id == d.id,
+                DeploymentChallenger.pipeline_id == target.id,
+            )
+        )
+        is not None
+    )
+    if not (same_family or same_name_fallback or in_history):
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "target_pipeline_is_not_in_the_same",
@@ -919,7 +942,17 @@ def rollback_deployment(
         )
 
     previous_pipeline_id = d.pipeline_id
+    # A model that becomes the champion is no longer its own challenger.
+    for other in db.scalars(
+        select(DeploymentChallenger).where(
+            DeploymentChallenger.deployment_id == d.id,
+            DeploymentChallenger.pipeline_id == target.id,
+        )
+    ).all():
+        db.delete(other)
     d.pipeline_id = target.id
+    # The yes/no threshold was chosen for the previous model.
+    d.decision_rule = None
     # A new model is now serving: drift references restart from here.
     d.live_since = datetime.now(UTC)
     db.commit()
@@ -1018,7 +1051,69 @@ def _without_internal_ids(block: dict | None) -> dict | None:
     """The ``model`` block minus ``trial_id`` / ``run_id`` (for non-members)."""
     if block is None:
         return None
-    return {k: v for k, v in block.items() if k not in ("trial_id", "run_id")}
+    return {k: v for k, v in block.items() if k not in ("trial_id", "run_id", "challenger_id")}
+
+
+def _routing_key(request: Request, payload: dict) -> str | None:
+    """Optional key that pins a caller to one model of an A/B split."""
+    raw = request.headers.get("x-routing-key") or payload.get("routing_key")
+    if isinstance(raw, str | int) and not isinstance(raw, bool):
+        return str(raw)[:200] or None
+    return None
+
+
+def _try_challenger(
+    db: Session,
+    d: Deployment,
+    rows: list,
+    payload: dict,
+    request: Request,
+    request_id: str,
+    log_call: bool,
+):
+    """Answer from the A/B challenger this request falls on, if any.
+
+    Returns ``(challenger, predictions, latency_ms, ignored_columns)``. A
+    challenger that fails never fails the call: the failure is logged on it
+    and ``None`` sends the request to the champion.
+    """
+    try:
+        c = challengers.pick_route(db, d, _routing_key(request, payload))
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).warning("challenger routing failed", exc_info=True)
+        return None
+    if c is None:
+        return None
+    pipe = db.get(Pipeline, c.pipeline_id)
+    if pipe is None:
+        return None
+    key = challengers.challenger_key(d.endpoint_slug, c.id)
+    try:
+        preds, latency = get_registry().predict(key, pipe.stored_path, rows)
+        return c, preds, latency, _ignored_columns(key, pipe.stored_path, rows)
+    except Exception as exc:  # noqa: BLE001
+        if log_call:
+            challengers.record_served(
+                db,
+                c,
+                d,
+                request_id,
+                len(rows),
+                latency=None,
+                preds=None,
+                error=f"{type(exc).__name__}: {exc}"[:2000],
+            )
+        return None
+
+
+def _answering_model(db: Session, d: Deployment, served) -> dict | None:
+    """The ``model`` block of whoever answered, with its ``role``."""
+    if served is None:
+        block = deployment_model_block(db, d)
+        return {**block, "role": "champion"} if block is not None else None
+    c = served[0]
+    block = challengers.served_model_block(db, c)
+    return {**block, "role": "challenger", "challenger_id": c.id} if block is not None else None
 
 
 def _ignored_columns(slug: str, path: str, rows: list[dict]) -> list[str]:
@@ -1040,6 +1135,15 @@ def _ignored_columns(slug: str, path: str, rows: list[dict]) -> list[str]:
             if str(key) not in known:
                 seen.setdefault(str(key), None)
     return list(seen)
+
+
+def apply_decision_rule(d: Deployment, preds: list[dict]) -> dict | None:
+    """Add ``decision`` to the rows when the deployment opted in (see ``api.decision``)."""
+    if not d.decision_rule:
+        return None
+    from pycaret_server.api.decision import apply_rule
+
+    return apply_rule(d, preds)
 
 
 def _execute_prediction(
@@ -1104,9 +1208,13 @@ def _execute_prediction(
         )
 
     request_id = str(uuid.uuid4())
+    served = _try_challenger(db, d, rows, payload, request, request_id, log_call)
     try:
-        preds, latency = get_registry().predict(d.endpoint_slug, pipe_row.stored_path, rows)
-        ignored = _ignored_columns(d.endpoint_slug, pipe_row.stored_path, rows)
+        if served is not None:
+            _c, preds, latency, ignored = served
+        else:
+            preds, latency = get_registry().predict(d.endpoint_slug, pipe_row.stored_path, rows)
+            ignored = _ignored_columns(d.endpoint_slug, pipe_row.stored_path, rows)
     except Exception as exc:  # noqa: BLE001
         # Rows that do not fit the model's input schema are the caller's to
         # fix: a coded 422 (the column names are the endpoint's contract).
@@ -1158,6 +1266,8 @@ def _execute_prediction(
         ) from exc
 
     if not log_call:
+        # Strangers get the yes/no, not the rule behind it (the threshold is the owner's).
+        apply_decision_rule(d, preds)
         return {
             "deployment_id": d.id,
             "endpoint_slug": d.endpoint_slug,
@@ -1166,9 +1276,10 @@ def _execute_prediction(
             "request_id": request_id,
             "ignored_columns": ignored,
             # Strangers on a public route learn what answered, not internal ids.
-            "model": _without_internal_ids(deployment_model_block(db, d)),
+            "model": _without_internal_ids(_answering_model(db, d, served)),
         }
 
+    rule_used = apply_decision_rule(d, preds)
     d.inference_count += len(rows)
     d.last_inference_at = datetime.now(UTC)
     p50, p95 = get_registry().latency_percentiles(d.endpoint_slug)
@@ -1186,9 +1297,14 @@ def _execute_prediction(
             error=None,
             request_sample=_log_sample(db, d.workspace_id, rows),
             response_sample=preds[:_MAX_LOG_ROWS],
+            meta={"challenger_id": served[0].id} if served is not None else None,
             user_id=user.id if user else None,
         )
     )
+    if served is not None:
+        challengers.record_served(
+            db, served[0], d, request_id, len(rows), latency=latency, preds=preds, error=None
+        )
     record_predict_metrics(
         db,
         deployment=d,
@@ -1200,6 +1316,13 @@ def _execute_prediction(
     )
     db.commit()
 
+    if served is None:
+        # Shadow challengers get a copy; it is queued, never awaited.
+        try:
+            challengers.submit_shadows(db, d, request_id, rows)
+        except Exception:  # noqa: BLE001
+            logging.getLogger(__name__).warning("shadow dispatch failed", exc_info=True)
+
     return {
         "deployment_id": d.id,
         "endpoint_slug": d.endpoint_slug,
@@ -1207,7 +1330,8 @@ def _execute_prediction(
         "latency_ms": latency,
         "request_id": request_id,
         "ignored_columns": ignored,
-        "model": deployment_model_block(db, d),
+        "model": _answering_model(db, d, served),
+        **({"decision_rule": rule_used} if rule_used else {}),
     }
 
 

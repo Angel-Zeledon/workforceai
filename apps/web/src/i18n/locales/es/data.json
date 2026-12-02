@@ -35,11 +35,17 @@
     "versionsError": "No se pudieron cargar las versiones: {{error}}",
     "retry": "Reintentar",
     "goneTitle": "Esta fuente de datos ya no existe",
-    "goneBack": "Volver a la lista de datos"
+    "goneBack": "Volver a la lista de datos",
+    "statusHeld": "En espera",
+    "changesTitle": "Cambios de columnas desde la versión anterior",
+    "noChanges": "Mismas columnas que la versión anterior.",
+    "refreshedNow": "Datos nuevos copiados.",
+    "refreshedUnchanged": "Sin datos nuevos desde la última copia.",
+    "refreshedHeld": "Se encontraron datos nuevos; quedan en espera porque cambiaron las columnas."
   },
   "addData": {
     "title": "Agregar datos",
-    "description": "Sube un archivo o conecta una base de datos. En ambos casos, el conjunto de datos aparece en las fuentes de datos de este espacio de trabajo.",
+    "description": "Trae datos: sube un archivo, pega un enlace, parte de un conjunto de ejemplo, haz una copia sintética de tus datos o conecta una base de datos.",
     "originAria": "Origen de los datos",
     "tabFile": "Subir un archivo",
     "tabDatabase": "Conectar una base de datos",
@@ -93,17 +99,78 @@
     "needTarget": "Elige una tabla o escribe una consulta primero.",
     "nameTaken": "Ya existe una fuente de datos llamada \"{{name}}\". Escribe otro nombre.",
     "nameTooLong": "Este nombre es demasiado largo. Usa como máximo {{max}} caracteres.",
-    "tabImages": "Imágenes"
+    "tabImages": "Imágenes",
+    "tabUrl": "Desde una URL",
+    "tabSamples": "Datos de ejemplo",
+    "tabSynthetic": "Copia sintética",
+    "url": {
+      "label": "Enlace al archivo",
+      "placeholder": "https://ejemplo.com/datos.csv",
+      "hint": "Un enlace público a un archivo CSV, TSV, JSON, Excel (.xlsx) o Parquet. También sirven los enlaces de archivos de GitHub y las hojas de Google publicadas en la web.",
+      "needHttp": "El enlace debe empezar por http:// o https://.",
+      "nameLabel": "Nombre (opcional)",
+      "namePlaceholder": "Por defecto, el nombre del archivo",
+      "privateHint": "El servidor descarga el archivo por su cuenta, así que el enlace debe ser público (sin iniciar sesión). Si el archivo es privado, descárgalo y usa Subir un archivo.",
+      "downloading": "Descargando y revisando el archivo...",
+      "fetch": "Traer datos",
+      "fetching": "Trayendo...",
+      "pasteFirst": "Pega un enlace primero.",
+      "providers": "También sirven los enlaces para compartir de Google Sheets (cualquiera con el enlace), Google Drive, OneDrive, SharePoint y Dropbox, y se pueden actualizar con una programación. Box, iCloud y Notion aún no son compatibles.",
+      "keepsLink": "El enlace se guarda (cifrado) para poder volver a descargar los datos."
+    },
+    "samples": {
+      "intro": "Conjuntos de datos pequeños y clásicos, listos con un clic. No se descarga nada de internet: vienen con el producto.",
+      "filterAria": "Filtrar por tarea",
+      "all": "Todos",
+      "listAria": "Conjuntos de datos de ejemplo",
+      "tasks": {
+        "classification": "Clasificación",
+        "regression": "Regresión",
+        "time_series": "Serie temporal",
+        "anomaly": "Anomalías",
+        "clustering": "Agrupamiento",
+        "text": "Texto"
+      },
+      "alsoPipeline": "Crear también un pipeline con la tarea y el objetivo sugeridos",
+      "loading": "Cargando conjuntos de ejemplo...",
+      "empty": "No hay conjuntos de ejemplo para esta tarea.",
+      "meta": "{{rows}} filas, {{columns}} columnas",
+      "target": "Objetivo: {{target}}",
+      "noTarget": "No necesita objetivo",
+      "sourceLine": "Fuente: {{source}}. Licencia: {{licence}}.",
+      "use": "Usar este",
+      "adding": "Agregando...",
+      "useAria": "Usar el conjunto de ejemplo {{name}}"
+    },
+    "synthetic": {
+      "intro": "Crea una copia inventada de uno de tus conjuntos de datos: mismas columnas y tipos, filas nuevas. Útil para compartir, hacer demos y pruebas.",
+      "sourceLabel": "Conjunto de datos a copiar",
+      "pickSource": "Elige un conjunto de datos",
+      "rowsLabel": "Filas a generar",
+      "rowsHint": "Entre {{min}} y {{max}}. Por defecto, el tamaño del original.",
+      "nameLabel": "Nombre",
+      "namePlaceholder": "Nombre de la copia",
+      "noSources": "Primero necesitas un conjunto de datos para copiar. Sube un archivo o parte de uno de ejemplo.",
+      "tooSmall": "Ese conjunto tiene menos de {{min}} filas, muy pocas para aprender de ellas.",
+      "privacy": "Los números conservan sus rangos y relaciones, y las categorías sus frecuencias. Los ids, correos, nombres y textos libres se reemplazan por valores falsos. Esto oculta las filas reales pero no es una garantía formal de privacidad: no trates una copia de datos sensibles como si fuera anónima.",
+      "create": "Crear copia sintética",
+      "creating": "Generando..."
+    },
+    "publicOnly": "Este servicio solo se conecta a direcciones públicas. Las direcciones privadas y locales están bloqueadas, salvo que el operador las permita.",
+    "notInstalled": "No instalado en este servidor",
+    "previewHint": "Muestra hasta 50 filas. No se guarda nada hasta que agregues los datos.",
+    "copying": "Copiando los datos… puede tardar un poco con una tabla grande.",
+    "afterAddHint": "Al agregarlos podrás mantenerlos al día automáticamente desde la página del origen de datos."
   },
   "sources": {
     "title": "Fuentes de datos",
     "subtitle": "Archivos y tablas de bases de datos disponibles para los experimentos de este espacio de trabajo.",
-    "browseSamples": "Ver ejemplos",
-    "browseSamplesHint": "Explorar los conjuntos de datos de ejemplo incluidos",
+    "browseSamples": "Datos de ejemplo",
+    "browseSamplesHint": "Parte de un conjunto clásico, sin necesidad de archivo",
     "addData": "Agregar datos",
     "loading": "Cargando fuentes de datos…",
     "emptyTitle": "Aún no hay fuentes de datos",
-    "emptyBody": "Sube un archivo CSV, Excel o Parquet, o conecta una base de datos. Luego, los experimentos pueden usarlo desde el selector de fuentes de datos.",
+    "emptyBody": "Sube un archivo, pega un enlace, parte de un conjunto de ejemplo o conecta una base de datos. Luego los pipelines pueden usarlo.",
     "emptyNextStep": "Crear un pipeline con ellos",
     "exploreModalHint": "Abrir el análisis exploratorio interactivo",
     "rows_one": "{{n}} fila",
@@ -129,7 +196,10 @@
     "inUseSchedules_other": "Dependen de ella {{count}} programaciones de reentrenamiento",
     "inUseConsequence": "Se conservan, pero sin datos: su próxima ejecución fallará hasta que elijas otra fuente de datos.",
     "usageUnknown": "No se pudo comprobar si algo todavía usa esta fuente de datos.",
-    "addedBanner": "\"{{name}}\" se añadió a tus fuentes de datos."
+    "addedBanner": "\"{{name}}\" se añadió a tus fuentes de datos.",
+    "emptyTrySample": "¿No tienes datos a mano? Prueba un conjunto de ejemplo",
+    "badgeSynthetic": "Sintético",
+    "badgeSample": "Ejemplo"
   },
   "kinds": {
     "numeric": "numérica",
@@ -490,5 +560,97 @@
     "createExperiment": "Crear experimento con este dataset",
     "createProjectFirst": "Crea un proyecto para empezar un experimento",
     "projectAria": "Proyecto del nuevo experimento"
+  },
+  "refresh": {
+    "title": "Mantén estos datos al día",
+    "subtitle": "Vuelve a copiar los datos con una programación, conserva las últimas versiones y recibe un aviso cuando cambien las columnas.",
+    "notRefreshable": "Estos datos se subieron como archivo, así que no hay nada que volver a descargar. Agrégalos desde un enlace (Google Sheets, OneDrive, Dropbox…) o desde una base de datos para actualizarlos automáticamente.",
+    "lastRefreshed": "Última actualización",
+    "lastChecked": "Última revisión",
+    "nextRefresh": "Próxima actualización",
+    "never": "nunca",
+    "statusOk": "Funciona",
+    "statusError": "Falla ({{n}} seguidas)",
+    "statusLabel": "Estado",
+    "notScheduled": "sin programar",
+    "frequency": "Con qué frecuencia",
+    "freq": {
+      "off": "Desactivada",
+      "hourly": "Cada hora",
+      "daily": "Cada día",
+      "weekly": "Cada semana",
+      "custom": "Programación personalizada"
+    },
+    "hour": "A las (hora UTC)",
+    "weekday": "El",
+    "weekdays": [
+      "lunes",
+      "martes",
+      "miércoles",
+      "jueves",
+      "viernes",
+      "sábado",
+      "domingo"
+    ],
+    "whenChanges": "Cuando hay datos nuevos",
+    "retrainDeployments": "Reentrenar estos despliegues. Un modelo nuevo reemplaza al actual solo si es mejor.",
+    "needsRetrainSchedule": "Primero configura el reentrenamiento con salvaguarda en este despliegue.",
+    "rerunPipelines": "Ejecutar de nuevo estos pipelines con los datos nuevos",
+    "driftCheck": "Revisar la deriva de los despliegues creados con estos datos",
+    "noneLinked": "Ningún pipeline usa estos datos todavía, así que no hay nada que reentrenar.",
+    "schemaPolicy": "Si se quitan o renombran columnas, o cambian de tipo",
+    "policy": {
+      "pause": "Dejar los datos nuevos en espera hasta que los acepte",
+      "accept": "Usar los datos nuevos de todos modos"
+    },
+    "notify": "Avisarme cuando cambien las columnas o falle una actualización",
+    "keep": "Versiones a conservar",
+    "keepHint": "Las versiones más antiguas conservan su registro, pero se borra su archivo.",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "saved": "Guardado",
+    "held": {
+      "title": "Datos nuevos en espera",
+      "body": "Cambiaron las columnas, así que nada se entrena con ellos todavía. Los pipelines siguen usando la versión anterior hasta que aceptes esta.",
+      "accept": "Usar esta versión",
+      "accepting": "Aceptando…"
+    },
+    "history": "Historial de actualizaciones",
+    "historyEmpty": "Aún no hay copias. Pulsa Actualizar ahora para hacer la primera.",
+    "colVersion": "Versión",
+    "colWhen": "Cuándo",
+    "colRows": "Filas",
+    "colChanges": "Cambios de columnas",
+    "colHow": "Cómo",
+    "trigger": {
+      "manual": "A mano",
+      "schedule": "Programada",
+      "first_use": "Primer uso",
+      "create": "Al agregar"
+    },
+    "change": {
+      "added": "Nueva columna {{column}}",
+      "removed": "Se quitó {{column}}",
+      "renamed": "{{column}} ahora es {{to}}",
+      "type_changed": "{{column}} pasó de {{from}} a {{to}}"
+    },
+    "types": {
+      "number": "número",
+      "text": "texto",
+      "boolean": "sí/no",
+      "date": "fecha"
+    },
+    "linked": "Lo usan",
+    "linkedPipelines": "Pipelines",
+    "linkedDeployments": "Despliegues",
+    "linkedNone": "Nada usa estos datos todavía.",
+    "saveError": "No se pudo guardar: {{error}}",
+    "reasons": {
+      "row_cap_exceeded": "Los datos tienen más filas de las que permite el servidor. Agrega un filtro o una agregación a la consulta.",
+      "query_rejected": "La consulta no es un único SELECT de solo lectura.",
+      "source_empty": "El origen no devolvió columnas.",
+      "link_not_stored": "Ya no se guarda el enlace de este origen. Agrégalo de nuevo desde el enlace.",
+      "upload_not_refreshable": "Archivo subido."
+    }
   }
 }

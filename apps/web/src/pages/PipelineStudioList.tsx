@@ -18,6 +18,7 @@ import {
   datasetsApi,
   experimentsApi,
   pipelineSpecsApi,
+  runsApi,
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import {
@@ -32,12 +33,15 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Select } from '@/components/ui/Select';
 import { Copy, LayoutTemplate, Plus, Trash2, Workflow } from 'lucide-react';
 import { Dialog } from '@/components/Dialog';
-import type { PipelineSpecRead, TaskType } from '@/api/types';
+import { AddDataDialog } from '@/components/AddDataDialog';
+import type { PipelineSpecRead, ProjectRunItem, TaskType } from '@/api/types';
+import type { GalleryCreated } from '@/api/endpoints';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { formatDate } from '@/i18n/format';
+import { formatDate, formatDecimal } from '@/i18n/format';
 import { displayExperimentName } from '@/nav/routes';
+import { useRunLabels } from '@/components/runLabels';
 import { WithHelp } from '@/components/ui/HelpTip';
 
 interface TaskOption {
@@ -82,6 +86,30 @@ export function PipelineStudioList() {
     return m;
   }, [experiments.data]);
 
+  // What each pipeline last did: the newest run of its experiment and how many there are.
+  const runsList = useQuery({
+    queryKey: ['project-runs', projectId, 'summary'],
+    queryFn: () => runsApi.listForProject(projectId, { limit: 100 }),
+    enabled: !!projectId,
+    refetchInterval: (q) =>
+      (q.state.data?.items ?? []).some((r) => r.status === 'queued' || r.status === 'running') ? 5000 : false,
+  });
+  const { bestName, metricName } = useRunLabels();
+  const runSummary = useMemo(() => {
+    const m = new Map<string, { count: number; latest: ProjectRunItem }>();
+    for (const r of [...(runsList.data?.items ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+      const cur = m.get(r.experiment_id);
+      m.set(r.experiment_id, { count: (cur?.count ?? 0) + 1, latest: r });
+    }
+    return m;
+  }, [runsList.data]);
+  const dataSources = useQuery({
+    queryKey: ['data-sources', wsId],
+    queryFn: () => dataSourcesApi.list(wsId),
+    enabled: !!wsId,
+  });
+  const noData = !!dataSources.data && dataSources.data.length === 0;
+
   const [createOpen, setCreateOpen] = useState(false);
   const [listPage, setListPage] = useState(0);
   const [duplicating, setDuplicating] = useState<PipelineSpecRead | null>(null);
@@ -117,7 +145,11 @@ export function PipelineStudioList() {
           title={t('list.emptyTitle')}
           description={t('list.emptyBody')}
           action={{ label: t('list.emptyCta'), icon: Plus, onClick: () => setCreateOpen(true) }}
-          nextStep={{ label: t('list.emptyNextStep'), to: `/workspaces/${wsId}/projects/${projectId}/runs` }}
+          nextStep={
+            noData
+              ? { label: t('list.emptyNextData'), to: `/workspaces/${wsId}/datasets?project=${projectId}` }
+              : { label: t('list.emptyNextStep'), to: `/workspaces/${wsId}/projects/${projectId}/runs` }
+          }
         />
       )}
 
@@ -130,7 +162,10 @@ export function PipelineStudioList() {
                 className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3 hover:bg-ink-50 dark:hover:bg-ink-950/40"
               >
                 <Link
-                  to={`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${spec.id}`}
+                  // Opens where the work stands, not where it was left last time.
+                  to={`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${spec.id}?step=${
+                    runSummary.get(spec.experiment_id)?.latest.status === 'succeeded' ? 'results' : 'train'
+                  }`}
                   className="flex min-w-0 flex-1 items-center gap-3"
                 >
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink-100 text-ink-500 dark:text-ink-400 dark:bg-ink-800">
@@ -147,6 +182,23 @@ export function PipelineStudioList() {
                         </span>
                       )}
                       {t('list.steps', { count: spec.steps.length })}
+                    </p>
+                    <p data-testid="pipeline-run-state" className="mt-0.5 truncate text-xs text-ink-500 dark:text-ink-400">
+                      {(() => {
+                        const s = runSummary.get(spec.experiment_id);
+                        if (!s) return runsList.data ? t('list.neverTrained') : '';
+                        const { latest, count } = s;
+                        if (latest.status === 'queued' || latest.status === 'running') return t('list.training');
+                        if (latest.status === 'succeeded') {
+                          const best = bestName(latest.best_model_id, latest.best_model_name);
+                          const value =
+                            latest.primary_metric && latest.primary_metric_value != null
+                              ? ` ${metricName(latest.primary_metric)} ${formatDecimal(latest.primary_metric_value, 2)}`
+                              : '';
+                          return `${t('list.lastRun', { count })}${best ? ` · ${best}` : ''}${value}`;
+                        }
+                        return t('list.lastFailed');
+                      })()}
                     </p>
                   </div>
                 </Link>
@@ -216,7 +268,7 @@ export function PipelineStudioList() {
         projectId={projectId}
         onCreated={(specId) => {
           qc.invalidateQueries({ queryKey: ['pipeline-specs', projectId] });
-          nav(`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${specId}`);
+          nav(`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${specId}?step=columns&welcome=new`);
         }}
       />
     </div>
@@ -243,6 +295,7 @@ function CreatePipelineDialog({
   const [task, setTask] = useState<TaskType>('classification');
   const [dataSourceId, setDataSourceId] = useState('');
   const [target, setTarget] = useState('');
+  const [addDataOpen, setAddDataOpen] = useState(false);
 
   const dataSources = useQuery({
     queryKey: ['data-sources', wsId],
@@ -311,6 +364,7 @@ function CreatePipelineDialog({
     !create.isPending;
 
   return (
+    <>
     <Dialog
       open={open}
       onClose={onClose}
@@ -368,9 +422,13 @@ function CreatePipelineDialog({
           {csvs.length === 0 ? (
             <p className="text-xs text-ink-500 dark:text-ink-400">
               {t('list.noCsvSources')}{' '}
-              <Link className="font-medium text-accent-600 hover:underline dark:text-accent-400" to={`/workspaces/${wsId}`}>
+              <button
+                type="button"
+                className="font-medium text-accent-600 hover:underline dark:text-accent-400"
+                onClick={() => setAddDataOpen(true)}
+              >
                 {t('list.uploadCsv')}
-              </Link>
+              </button>
             </p>
           ) : (
             <Select
@@ -431,5 +489,21 @@ function CreatePipelineDialog({
         )}
       </div>
     </Dialog>
+    <AddDataDialog
+      workspaceId={wsId}
+      open={addDataOpen}
+      initialTab="samples"
+      onClose={() => setAddDataOpen(false)}
+      onAdded={(_name, created) => {
+        if (!created) return;
+        setDataSourceId(created.id);
+        const suggestion = created as Partial<GalleryCreated>;
+        if (suggestion.suggested_task) {
+          setTask(suggestion.suggested_task);
+          setTarget(suggestion.suggested_target ?? '');
+        }
+      }}
+    />
+    </>
   );
 }

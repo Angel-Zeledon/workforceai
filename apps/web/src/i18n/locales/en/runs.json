@@ -5,8 +5,9 @@
   "trainingChip": {
     "finished": "Training finished",
     "failed": "Training failed",
-    "progress": "Training · {{index}} of {{total}}",
-    "training": "Training",
+    "progress": "Training… {{index}} of {{total}}",
+    "viewResults": "View results",
+    "training": "Training…",
     "dismiss": "Dismiss"
   },
   "anomalyScore": {
@@ -451,6 +452,7 @@
     "cancelled": "cancelled"
   },
   "runPage": {
+    "moreActions": "More actions",
     "title": "Run #{{id}}",
     "titleNamed": "{{name}} · {{date}}",
     "loading": "Loading run…",
@@ -788,7 +790,8 @@
       "validation": "Validation",
       "artifact": "Artifact",
       "modelCard": "Model card",
-      "impact": "Impact"
+      "impact": "Impact",
+      "fairness": "Fairness"
     },
     "rankBest": "{{rank}} · Best",
     "builtFrom_one": "Built from {{count}} source trial",
@@ -956,6 +959,7 @@
     "gridFallbackNoGrid": "This algorithm has no discrete grid, so a random search of {{n_iter}} trials ran instead."
   },
   "projectRuns": {
+    "version": "v{{version}}",
     "title": "Runs",
     "subtitle": "Every training run across this project's pipelines.",
     "runId": "Run {{id}}",
@@ -978,6 +982,15 @@
     "noMatch": "No runs match these filters.",
     "error": "Could not load runs.",
     "loading": "Loading runs"
+  },
+  "workspaceRuns": {
+    "title": "Runs",
+    "subtitle": "Every training run across all projects of this workspace.",
+    "project": "Project",
+    "allProjects": "All projects",
+    "emptyTitle": "No runs yet",
+    "emptyBody": "Runs appear here once you train a pipeline in one of your projects.",
+    "emptyCta": "Go to Projects"
   },
   "failure": {
     "failure_cancelled": {
@@ -1090,6 +1103,8 @@
       "actCost": "Cost of acting on someone",
       "missCost": "Cost of missing a real case",
       "success": "Success rate of the action",
+      "tnValue": "Value of correctly leaving someone alone",
+      "capacity": "Most cases you can act on",
       "positiveClass": "Case to catch",
       "over": "Cost of predicting too high",
       "under": "Cost of predicting too low",
@@ -1142,13 +1157,16 @@
     "chart": {
       "title": "Net value by decision threshold",
       "axis": "Decision threshold (act when probability is at least)",
+      "titleTop": "Net value by share of cases acted on",
+      "axisTop": "Share of cases acted on (best cases first)",
+      "capacity": "Your limit",
       "nothing": "Do nothing",
       "everyone": "Act on everyone",
       "baseline": "Baseline model",
       "best": "Best: {{threshold}}",
       "summary": "Best threshold {{best}} gives {{value}} per month. Doing nothing gives {{nothing}}; acting on everyone gives {{everyone}}."
     },
-    "recommendOnly": "Recommendation only: {{threshold}} is the threshold that looks best for your numbers. Deployments keep using the model default decision; nothing in your deployments changes.",
+    "recommendOnly": "Recommendation only: {{threshold}} is the threshold that looks best for your numbers. Nothing changes in your deployments unless you turn the decision on there.",
     "copy": "Copy summary",
     "copied": "Copied",
     "downloadCsv": "Download CSV",
@@ -1179,6 +1197,40 @@
       "range": "(likely {{low}} to {{high}}; estimate from your numbers and {{rows}} test rows)"
     }
   },
+  "decision": {
+    "title": "Decision",
+    "lead": "Turn this yes/no model into money: the best cut-off for your numbers, what happens if you move it, and a yes/no answer your deployment can use.",
+    "profit": "Expected profit",
+    "contacts_one": "Acting on {{n}} case per month",
+    "contacts_other": "Acting on {{n}} cases per month",
+    "vsNothing": "Versus doing nothing",
+    "nothingIs": "Doing nothing: {{value}}",
+    "vsEveryone": "Versus acting on everyone",
+    "everyoneIs": "Acting on everyone: {{value}}",
+    "everyoneOver": "Acting on everyone: {{value}} (more than your capacity)",
+    "whatIf": "What if the cut-off were different?",
+    "thresholdIs": "Cut-off {{value}}",
+    "nobody": "nobody",
+    "sliderText": "Cut-off {{threshold}}, acting on {{n}} cases per month",
+    "sliderHint": "Lower acts on more cases, higher on fewer.",
+    "useRecommended": "Back to the recommended cut-off ({{threshold}})",
+    "isRecommended": "This is the recommended cut-off",
+    "wordsReal": "Of every 100 cases you act on, about {{x}} really are \"{{positive}}\".",
+    "wordsNobody": "At this cut-off you act on nobody.",
+    "wordsReach": "Of every 100 real \"{{positive}}\" cases, you reach about {{y}}.",
+    "wordsPeople": "Per month: {{tp}} right catches, {{fp}} false alarms, {{fn}} missed and {{tn}} correctly left alone.",
+    "capacityBinds": "Your limit of {{cap}} cases per month is what sets this cut-off: without it a lower one would pay more.",
+    "capacityFree": "Your limit of {{cap}} cases per month is not a constraint here: the best cut-off acts on fewer.",
+    "chartMode": "Chart by",
+    "byThreshold": "Cut-off",
+    "byTop": "Top % acted on",
+    "save": "Use this cut-off for this model",
+    "notSaved": "Not saved yet.",
+    "savedNow": "Saved: this model answers yes from {{threshold}}.",
+    "savedBefore": "Saved before: yes from {{threshold}}. Save again to use what you see now.",
+    "deployHint": "Saving only stores your numbers and cut-off for this model (and its PDF report). To get a yes/no answer in predictions, turn it on in the deployment.",
+    "yesNoOnly": "The decision optimizer (best cut-off, capacity and a yes/no answer in deployments) is for yes/no models for now."
+  },
   "charts": {
     "kind": "Chart",
     "count_one": "{{count}} model",
@@ -1193,7 +1245,10 @@
     "cannotMake": "This chart could not be made: {{reason}}",
     "retryAria": "Try again: chart of {{model}}",
     "rowToggle": "Charts of {{model}}",
-    "quickAria": "Chart of {{model}}"
+    "quickAria": "Chart of {{model}}",
+    "keyTitle": "This model's charts",
+    "seeAll_one": "See the chart",
+    "seeAll_other": "See all {{count}} charts"
   },
   "plotText": {
     "anomalyScore": "Anomaly score",
@@ -1281,5 +1336,94 @@
     "statusRendering": "Preparing charts",
     "withClasses": "class labels",
     "pRecipes": "Recipe names (names you gave them)"
+  },
+  "fairness": {
+    "loading": "Loading...",
+    "lead": "Does the model treat groups of people differently? Pick the attributes to compare (sex, age, region...). Everything is measured on test rows the model never saw. These measures can point at a problem; they cannot prove the model is fair.",
+    "pick": "Attributes to compare",
+    "pickHint": "Up to {{count}}. The column does not have to be a model input.",
+    "suggested": "looks sensitive",
+    "agesBanded": "banded by age",
+    "positive": "Favourable outcome",
+    "run": "Check fairness",
+    "rerun": "Check again",
+    "running": "Checking...",
+    "none": "Nothing checked yet for this model. Pick one or more attributes and run the check.",
+    "computed": "Checked on {{date}} with {{rows}} test rows.",
+    "isInput": "The model uses this attribute as an input.",
+    "notInput": "The model does not use this attribute as an input (other columns can still copy it).",
+    "overall": {
+      "ok": "No important differences between groups on the measures below.",
+      "review": "There are differences worth reviewing.",
+      "risk": "There are large differences between groups.",
+      "unknown": "Not enough rows per group to draw conclusions."
+    },
+    "verdict": {
+      "ok": "OK",
+      "review": "Review",
+      "risk": "Risk",
+      "unknown": "No data"
+    },
+    "grouping": {
+      "age_bands": "age bands",
+      "quartiles": "quartiles",
+      "custom_bins": "custom bands",
+      "top_groups": "largest groups"
+    },
+    "tooSmall": "too few rows",
+    "groupsCaption": "Results by group",
+    "metricsCaption": "Differences between groups",
+    "measure": "Measure",
+    "value": "Value",
+    "verdictCol": "Verdict",
+    "limits": "Limits",
+    "limitMax": "OK up to {{ok}}, review up to {{review}}",
+    "limitMin": "OK from {{ok}}, review from {{review}}",
+    "between": "{{hi}} vs {{lo}}",
+    "fourFifthsFail": "Fails the four-fifths rule.",
+    "metric": {
+      "demographic_parity_difference": "Selection rate difference",
+      "demographic_parity_ratio": "Selection rate ratio (four-fifths rule)",
+      "equal_opportunity_difference": "Equal opportunity difference",
+      "equalized_odds_difference": "Equalized odds difference",
+      "error_rate_gap": "Error rate gap",
+      "mean_error_gap": "Bias gap (in typical errors)",
+      "error_ratio": "Error ratio (worst vs best group)"
+    },
+    "col": {
+      "group": "Group",
+      "rows": "Rows",
+      "positiveRate": "Real positives",
+      "selection": "Selected",
+      "accuracy": "Accuracy",
+      "precision": "Precision",
+      "meanError": "Mean error",
+      "mae": "Mean abs. error"
+    },
+    "warn": {
+      "small_groups": "Groups with fewer than {{min}} rows ({{groups}}) are shown but never compared: no conclusions from them.",
+      "limited_groups": "Groups with fewer than {{rows}} rows ({{groups}}): the figures are not very reliable.",
+      "no_comparison": "Fewer than two groups have enough rows (at least {{min}}): nothing can be compared.",
+      "protected_is_input": "The model uses this attribute directly as an input.",
+      "proxies": "Columns closely tied to this attribute may act as a stand-in: {{columns}}."
+    },
+    "proxiesTitle": "Possible stand-ins (proxies)",
+    "proxyLevel": {
+      "strong": "strong link",
+      "moderate": "moderate link"
+    },
+    "whatIfTitle": "What per-group thresholds would change (simulation only)",
+    "whatIf": "If each group had its own decision threshold, the selection difference would go from {{a}} to {{b}} and overall accuracy from {{c}} to {{d}}. Nothing was applied. Deciding differently by group may be illegal for decisions about people.",
+    "mitTitle": "What can be done",
+    "mit": {
+      "remove_proxies": "Remove or review the stand-in columns ({{columns}}) and measure again. Removing only the protected attribute is not enough while stand-ins exist.",
+      "remove_protected_input": "Try the model without this attribute as an input and measure again.",
+      "per_group_thresholds": "A different threshold per group could shrink the gap, but it can be illegal for decisions about people (credit, hiring, insurance). Get legal advice first; this tool never applies it.",
+      "collect_more_data": "Collect more data for the groups with few rows.",
+      "check_labels": "Check whether the past outcomes the model learned from already reflect unequal treatment.",
+      "human_review": "Keep a person reviewing decisions that affect people."
+    },
+    "euTitle": "EU AI Act.",
+    "eu": "In the European Union, using a model like this for decisions about people in credit, hiring, insurance, education or essential services is classed as high risk. That requires risk management, representative data, human oversight and documentation. This check helps, but it is not a legal assessment."
   }
 }

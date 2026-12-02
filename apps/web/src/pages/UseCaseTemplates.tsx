@@ -22,13 +22,18 @@ import {
   Download,
   FolderOpen,
   House,
+  CalendarDays,
   Lightbulb,
   Package,
+  PackageCheck,
+  Receipt,
   ScanSearch,
   ShieldAlert,
+  Star,
   Target,
   TrendingUp,
   UserMinus,
+  UserX,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -54,6 +59,11 @@ const ICONS: Record<string, LucideIcon> = {
   'chart-scatter': ChartScatter,
   'scan-search': ScanSearch,
   package: Package,
+  'calendar-days': CalendarDays,
+  receipt: Receipt,
+  'user-x': UserX,
+  'package-check': PackageCheck,
+  star: Star,
 };
 
 const TASK_KEY = {
@@ -129,7 +139,7 @@ export function UseCaseTemplates() {
   });
 
   const open = (u: UseCaseUsage) =>
-    navigate(`/workspaces/${wsId}/projects/${u.project_id}/pipeline-studio/${u.pipeline_spec_id}?step=train`);
+    navigate(`/workspaces/${wsId}/projects/${u.project_id}/pipeline-studio/${u.pipeline_spec_id}?step=train&welcome=case`);
 
   const use = useMutation({
     mutationFn: (tpl: UseCaseTemplate) => {
@@ -149,7 +159,7 @@ export function UseCaseTemplates() {
         predicate: (q) => JSON.stringify(q.queryKey).includes(wsId),
       });
       navigate(
-        `/workspaces/${wsId}/projects/${res.project_id}/pipeline-studio/${res.pipeline_spec_id}?step=train`,
+        `/workspaces/${wsId}/projects/${res.project_id}/pipeline-studio/${res.pipeline_spec_id}?step=train&welcome=case`,
       );
     },
   });
@@ -586,6 +596,10 @@ function UseCaseDetail({
           </Section>
         </div>
       </div>
+
+      <Section id="uc-result" title={t('useCases.detail.result')}>
+        <p>{tpl.result_use}</p>
+      </Section>
 
       <Section id="uc-own" title={t('useCases.detail.own')}>
         <p>{tpl.own_data}</p>

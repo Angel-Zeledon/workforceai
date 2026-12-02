@@ -98,6 +98,20 @@ def checked_odbc_driver(value: Any) -> str:
     return name
 
 
+SSL_MODES = ("default", "require", "verify")
+
+
+def checked_ssl_mode(config: dict[str, Any]) -> str:
+    """The connection's ``ssl_mode``: ``default`` (the driver's own behaviour),
+    ``require`` (encrypted, certificate not checked) or ``verify`` (encrypted
+    and the certificate is checked against the system's trusted roots)."""
+    raw = config.get("ssl_mode")
+    mode = "default" if raw in (None, "") else str(raw).strip().lower()
+    if mode not in SSL_MODES:
+        raise InvalidNameError("The SSL setting must be default, require or verify.")
+    return mode
+
+
 def build_sql_url(
     drivername: str,
     *,

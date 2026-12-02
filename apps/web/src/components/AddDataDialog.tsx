@@ -7,7 +7,6 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, FileSpreadsheet, Plug, UploadCloud, XCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
 import { connectionsApi, dataSourcesApi, secretsApi } from '@/api/endpoints';
 import type { ConnectionPreview } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -26,11 +25,13 @@ import {
 } from './connectionForm.helpers';
 import {
   ACCEPTED_EXTENSIONS,
-  MAX_NAME_LENGTH,
   formatForFile,
+  nameProblemFor,
   sizeError,
   uploadErrorMessage,
 } from './addData.helpers';
+import { SamplesPanel, SyntheticPanel, UrlPanel } from './AddDataImport';
+import type { DataSource } from '@/api/types';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { planLimitFromError } from '@/api/planLimit';
 import { formatInteger, formatPercent } from '@/i18n/format';
@@ -48,7 +49,8 @@ const ROUTES = {
 
 // -------------------------------------------------------------------- dialog
 
-type Tab = 'file' | 'database' | 'images';
+export type AddDataTab = 'file' | 'url' | 'samples' | 'synthetic' | 'database' | 'images';
+type Tab = AddDataTab;
 
 export interface AddDataDialogProps {
   workspaceId: string;
@@ -56,7 +58,10 @@ export interface AddDataDialogProps {
   onClose: () => void;
   initialTab?: Tab;
   /** Called with the new data source's name once it is registered. */
-  onAdded?: (name: string) => void;
+  onAdded?: (name: string, created?: DataSource) => void;
+  /** With a project, a sample can also create a pipeline (task and target filled in). */
+  projectId?: string;
+  onPipelineCreated?: (specId: string) => void;
 }
 
 export function AddDataDialog({
@@ -65,6 +70,8 @@ export function AddDataDialog({
   onClose,
   initialTab = 'file',
   onAdded,
+  projectId,
+  onPipelineCreated,
 }: AddDataDialogProps) {
   const { t } = useTranslation('data');
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -75,6 +82,11 @@ export function AddDataDialog({
   useEffect(() => {
     if (open) setTab(initialTab);
   }, [open, initialTab]);
+
+  const done = (name: string, created?: DataSource) => {
+    onAdded?.(name, created);
+    onClose();
+  };
 
   return (
     <Dialog
@@ -87,42 +99,48 @@ export function AddDataDialog({
       <div className="space-y-5">
         <SegmentedControl<Tab>
           aria-label={t('addData.originAria')}
+          className="max-w-full overflow-x-auto"
+          buttonClassName="shrink-0"
           value={tab}
           onChange={setTab}
           options={[
             { value: 'file', label: t('addData.tabFile') },
+            { value: 'url', label: t('addData.tabUrl') },
+            { value: 'samples', label: t('addData.tabSamples') },
+            { value: 'synthetic', label: t('addData.tabSynthetic') },
             { value: 'database', label: t('addData.tabDatabase') },
             ...(imageCaps ? [{ value: 'images' as const, label: t('addData.tabImages') }] : []),
           ]}
         />
-        {tab === 'images' && imageCaps ? (
+        {tab === 'images' && imageCaps && (
           <ImageUploadPanel
             workspaceId={workspaceId}
             caps={imageCaps}
-            onDone={(n) => {
-              onAdded?.(n);
-              onClose();
-            }}
+            onDone={(n) => done(n)}
             onCancel={onClose}
           />
-        ) : tab === 'file' || tab === 'images' ? (
-          <UploadPanel
+        )}
+        {tab === 'file' && (
+          <UploadPanel workspaceId={workspaceId} onDone={(n) => done(n)} onCancel={onClose} />
+        )}
+        {tab === 'url' && <UrlPanel workspaceId={workspaceId} onDone={done} onCancel={onClose} />}
+        {tab === 'samples' && (
+          <SamplesPanel
             workspaceId={workspaceId}
-            onDone={(n) => {
-              onAdded?.(n);
+            projectId={projectId}
+            onDone={done}
+            onPipelineCreated={(id) => {
+              onPipelineCreated?.(id);
               onClose();
             }}
             onCancel={onClose}
           />
-        ) : (
-          <DatabasePanel
-            workspaceId={workspaceId}
-            onDone={(n) => {
-              onAdded?.(n);
-              onClose();
-            }}
-            onCancel={onClose}
-          />
+        )}
+        {tab === 'synthetic' && (
+          <SyntheticPanel workspaceId={workspaceId} onDone={done} onCancel={onClose} />
+        )}
+        {tab === 'database' && (
+          <DatabasePanel workspaceId={workspaceId} onDone={(n) => done(n)} onCancel={onClose} />
         )}
       </div>
     </Dialog>
@@ -531,7 +549,7 @@ function DatabasePanel({
 
   const previewMut = useMutation({
     mutationFn: () =>
-      connectionsApi.preview(workspaceId, activeId as string, { ...target, limit: 10 }),
+      connectionsApi.preview(workspaceId, activeId as string, { ...target, limit: 50 }),
     onSuccess: setPreview,
   });
 
@@ -541,6 +559,7 @@ function DatabasePanel({
         connection_id: activeId as string,
         ...target,
         name: dsName.trim() || undefined,
+        snapshot: true,
       }),
     onSuccess: (created) => {
       void qc.invalidateQueries({ queryKey: ['data-sources', workspaceId] });
@@ -570,31 +589,45 @@ function DatabasePanel({
         {kinds.isLoading && <p className="text-sm text-ink-500">{t('addData.connectorsLoading')}</p>}
         {kinds.error && <p className="error">{errorMessage(kinds.error)}</p>}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {catalogue.map((c) => (
-            <button
-              key={c.kind}
-              type="button"
-              aria-pressed={kind === c.kind}
-              onClick={() => {
-                setKind(c.kind);
-                setConnectionId(NEW_CONNECTION);
-                setValues({});
-                resetPicks();
-              }}
-              className={`flex flex-col items-start gap-1 rounded-[9px] border px-3 py-2 text-left text-[13px] font-medium transition-colors ${
-                kind === c.kind
-                  ? 'border-accent-600 bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-300'
-                  : 'border-ink-200 bg-white text-ink-800 hover:bg-ink-50 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100 dark:hover:bg-ink-800'
-              }`}
-            >
-              <span className="flex items-center gap-1.5">
-                <Plug className="h-3.5 w-3.5" aria-hidden />
-                {kindLabel(c.kind)}
-              </span>
-              <MaturityBadge maturity={c.maturity} />
-            </button>
-          ))}
+          {catalogue.map((c) => {
+            const installed = c.available !== false;
+            return (
+              <button
+                key={c.kind}
+                type="button"
+                aria-pressed={kind === c.kind}
+                disabled={!installed}
+                title={installed ? undefined : t('addData.notInstalled')}
+                onClick={() => {
+                  setKind(c.kind);
+                  setConnectionId(NEW_CONNECTION);
+                  setValues({});
+                  resetPicks();
+                }}
+                className={`flex flex-col items-start gap-1 rounded-[9px] border px-3 py-2 text-left text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                  kind === c.kind
+                    ? 'border-accent-600 bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-300'
+                    : 'border-ink-200 bg-white text-ink-800 hover:bg-ink-50 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100 dark:hover:bg-ink-800'
+                }`}
+              >
+                <span className="flex items-center gap-1.5">
+                  <Plug className="h-3.5 w-3.5" aria-hidden />
+                  {kindLabel(c.kind)}
+                </span>
+                {installed ? (
+                  <MaturityBadge maturity={c.maturity} />
+                ) : (
+                  <span className="text-[11px] font-normal text-ink-500">
+                    {t('addData.notInstalled')}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
+        <p className="mt-2 text-xs text-ink-500">
+          <WithHelp id="data.egress">{t('addData.publicOnly')}</WithHelp>
+        </p>
       </section>
 
       {kind && (
@@ -732,6 +765,7 @@ function DatabasePanel({
               {previewMut.isPending ? t('addData.previewLoading') : t('addData.preview')}
             </Button>
           </div>
+          <p className="text-xs text-ink-500">{t('addData.previewHint')}</p>
           {previewMut.error && <p className="error">{errorMessage(previewMut.error)}</p>}
           {preview && <PreviewTable preview={preview} />}
 
@@ -749,7 +783,9 @@ function DatabasePanel({
             />
           </label>
           {dsNameProblem && <p className="error">{dsNameProblem}</p>}
+          {register.isPending && <p className="text-xs text-ink-500">{t('addData.copying')}</p>}
           {register.error && <p className="error">{errorMessage(register.error)}</p>}
+          <p className="text-xs text-ink-500">{t('addData.afterAddHint')}</p>
         </section>
       )}
 
@@ -774,19 +810,6 @@ function DatabasePanel({
       </div>
     </div>
   );
-}
-
-/** Why `name` cannot be used for a new data source, or null when it can. */
-function nameProblemFor(
-  name: string,
-  existing: ReadonlyArray<{ name: string }> | undefined,
-  t: TFunction<'data'>,
-): string | null {
-  if (name.length > MAX_NAME_LENGTH) {
-    return t('addData.nameTooLong', { max: formatInteger(MAX_NAME_LENGTH) });
-  }
-  if (existing?.some((d) => d.name === name)) return t('addData.nameTaken', { name });
-  return null;
 }
 
 function PreviewTable({ preview }: { preview: ConnectionPreview }) {

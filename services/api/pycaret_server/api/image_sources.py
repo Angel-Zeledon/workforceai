@@ -16,7 +16,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Form, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -351,7 +351,7 @@ async def upload_image_source(
     declared = check_declared_size(request, caps["max_zip_bytes"])
     _check_storage(db, workspace_id, declared)
     try:
-        with ingest_slot(workspace_id), _staging_dir() as staging:
+        with ingest_slot(workspace_id, user.id), _staging_dir() as staging:
             zip_path = staging / "upload.zip"
             form = await read_upload(request, zip_path, max_file_bytes=caps["max_zip_bytes"])
             return serialise_source(
@@ -770,7 +770,7 @@ async def create_sample_image_source(
     request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
-    name: Annotated[str | None, Form()] = None,
+    name: Annotated[str | None, Query(max_length=128)] = None,
 ) -> dict[str, Any]:
     """A small generated image set (three fabric patterns) to try the flow in a minute."""
     from pycaret_server.images.sample import sample_zip_bytes
@@ -785,7 +785,7 @@ async def create_sample_image_source(
     blob = sample_zip_bytes()
     _check_storage(db, workspace_id, len(blob))
     try:
-        with ingest_slot(workspace_id), _staging_dir() as staging:
+        with ingest_slot(workspace_id, user.id), _staging_dir() as staging:
             zip_path = staging / "sample.zip"
             zip_path.write_bytes(blob)
             ds = await _ingest_and_register(

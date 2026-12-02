@@ -64,7 +64,7 @@ def test_every_template_points_at_real_data() -> None:
 
     catalog = {s.name: s for s in _read_catalog()}
     ids = [t.id for t in TEMPLATES]
-    assert len(ids) == len(set(ids)) == 8
+    assert len(ids) == len(set(ids)) == 13
     for t in TEMPLATES:
         sample = catalog.get(t.sample_dataset)
         assert sample is not None and sample.available, t.id

@@ -2,7 +2,8 @@
  * A browser-wide cap on chart requests in flight. A grid of 30 models would
  * otherwise open 30 requests at once, and the API renders each one on demand.
  */
-export const MAX_CHART_REQUESTS = 3;
+/** Matches the API's per-user render limit (`plot_render_per_user`), so no request is turned away as busy. */
+export const MAX_CHART_REQUESTS = 2;
 
 let running = 0;
 const waiting: (() => void)[] = [];
@@ -40,7 +41,7 @@ export function backoffDelayMs(attempt: number, random: () => number = Math.rand
   return Math.min(8000, 1000 * 2 ** attempt) * (0.5 + random());
 }
 
-export const MAX_BUSY_RETRIES = 5;
+export const MAX_BUSY_RETRIES = 8;
 
 /**
  * `queueChartRequest` that, when the renderer is busy, waits (outside the

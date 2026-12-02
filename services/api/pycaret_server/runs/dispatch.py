@@ -173,19 +173,31 @@ def dispatch_run(
                 "image_source_use_features",
                 "train from the prepared features of this image source, not from the images",
             )
-        if ds.kind != "csv_upload":
+        from pycaret_server.datasources.uploads import UPLOAD_KINDS
+
+        if ds.kind in UPLOAD_KINDS and ds.kind != "csv_upload":
             raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
                 "data_source_kind_kind_not_yet_supported",
                 f"data source kind {ds.kind!r} not yet supported for runs",
                 kind=ds.kind,
             )
-        data_source_path = (ds.config or {}).get("path")
-        # An image classifier remembers which embedding model its features came
-        # from; serving needs it even after the feature table is deleted.
-        block = (ds.config or {}).get("image_features")
-        if isinstance(block, dict):
-            image_features = dict(block)
+        if ds.kind == "csv_upload":
+            data_source_path = (ds.config or {}).get("path")
+            # An image classifier remembers which embedding model its features came
+            # from; serving needs it even after the feature table is deleted.
+            block = (ds.config or {}).get("image_features")
+            if isinstance(block, dict):
+                image_features = dict(block)
+        else:
+            # A database / HTTP source trains on its active snapshot (copied by
+            # ``data_refresh``); the first use takes the first copy.
+            from pycaret_server.data_refresh import RefreshFailed, active_snapshot_path, to_api_error
+
+            try:
+                data_source_path = active_snapshot_path(db, ds, user_id=user_id)
+            except RefreshFailed as exc:
+                raise to_api_error(exc) from exc
         if not data_source_path:
             raise ApiError(
                 status.HTTP_500_INTERNAL_SERVER_ERROR,

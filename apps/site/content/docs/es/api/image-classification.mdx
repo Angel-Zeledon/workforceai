@@ -1,5 +1,5 @@
 ---
-sourceHash: "970f74d812c9"
+sourceHash: "be27b2c9c6e3"
 title: "Clasificar imágenes por HTTP"
 description: "Sube un ZIP de fotos etiquetadas, prepáralo, entrena un clasificador y envía fotos al endpoint, todo con llamadas HTTP simples."
 status: complete
@@ -157,7 +157,7 @@ A partir de aquí es el proceso normal. Lee la ejecución y despliega su mejor m
 
 <Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/image-sources/sample" />
 
-Envía un campo de formulario opcional `name`. mlflow genera tres clases de patrones de tela sintéticos y los registra como un conjunto de imágenes. Las fotos se crean al momento y no son fotografías reales, así que úsalo para aprender el proceso, no para medir la precisión.
+Envía un parámetro de consulta opcional `name` (la petición no lleva cuerpo). mlflow genera tres clases de patrones de tela sintéticos y los registra como un conjunto de imágenes. Las fotos se crean al momento y no son fotografías reales, así que úsalo para aprender el proceso, no para medir la precisión.
 
 ## Predecir con fotos
 
@@ -339,7 +339,9 @@ El cuerpo de un error tiene `detail` con un `code` y un `message`, como se descr
 | `images_too_many_classes` | 422 | Más de 200 clases. |
 | `images_need_two_classes` | 422 | Se encontraron menos de dos clases. |
 | `images_csv_invalid` | 422 | El CSV no es UTF-8, no tiene un encabezado con columna de archivo y de etiqueta, o pesa más de 5 MB (en ese caso el estado es 413). |
-| `image_ingest_busy` | 429 | Se están procesando otras subidas. Inténtalo de nuevo en un minuto. |
+| `image_ingest_busy` | 429 | Se están procesando otras subidas, o ya tienes una en curso. Inténtalo de nuevo en un minuto. |
+| `images_upload_timeout` | 408 | La subida fue demasiado lenta o se detuvo. |
+| `image_ingest_time_budget` | 408 | Revisar las fotos tardó más de lo permitido. Sube menos fotos o más pequeñas. |
 | `image_model_unavailable` | 503 | Las imágenes están desactivadas, o el modelo de imágenes no está instalado en este servidor. |
 | `image_features_not_ready` | 409 | Intentaste entrenar antes de preparar las fotos. |
 | `image_embed_time_budget` | 408 | La preparación agotó el tiempo que permite tu plan. Aparece en `features.error`. Vuelve a lanzarla para continuar. |

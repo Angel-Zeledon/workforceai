@@ -164,13 +164,12 @@ export const imageSourcesApi = {
       .then((r) => r.data);
   },
   /** The generated "Fabric patterns" demo set. */
-  sample: (workspace_id: string, name?: string) => {
-    const fd = new FormData();
-    if (name) fd.append('name', name);
-    return api
-      .post<ImageSource>(`/workspaces/${enc(workspace_id)}/image-sources/sample`, fd)
-      .then((r) => r.data);
-  },
+  sample: (workspace_id: string, name?: string) =>
+    api
+      .post<ImageSource>(`/workspaces/${enc(workspace_id)}/image-sources/sample`, null, {
+        params: name ? { name } : undefined,
+      })
+      .then((r) => r.data),
   images: (id: string, opts: { label?: string; offset?: number; limit?: number } = {}) =>
     api
       .get<ImagePage>(`/image-sources/${enc(id)}/images`, {

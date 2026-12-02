@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 from typing import Annotated, Any
 
+import anyio
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
@@ -39,6 +40,7 @@ from pycaret_server.images.predict import (
     images_from_json,
     run_bounded,
 )
+from pycaret_server.images.upload import timed_stream
 from pycaret_server.ratelimit import enforce_limit
 
 _log = logging.getLogger(__name__)
@@ -90,11 +92,10 @@ def _err(exc: ImageError) -> ApiError:
     return ApiError(exc.status, code, exc.message, **exc.params)
 
 
-async def _read_images(request: Request) -> list[PredictImage]:
+def _declared_ok(request: Request) -> None:
+    """Refuse an oversize or length-less body before it takes a place in the line."""
     s = get_settings()
     max_body = s.images_predict_max_body_bytes
-    max_img = s.images_max_image_bytes
-    ctype = (request.headers.get("content-type") or "").lower()
     declared = request.headers.get("content-length")
     if declared is not None and declared.isdigit() and int(declared) > max_body:
         raise _err(
@@ -105,23 +106,44 @@ async def _read_images(request: Request) -> list[PredictImage]:
                 cap_mb=max_body // (1024 * 1024),
             )
         )
-    if ctype.startswith("multipart/form-data"):
-        if declared is None:
-            raise _err(
-                ImageError(
-                    "image_predict_length_required",
-                    "send the request with a Content-Length header",
-                    status=411,
-                )
+    ctype = (request.headers.get("content-type") or "").lower()
+    if ctype.startswith("multipart/form-data") and declared is None:
+        raise _err(
+            ImageError(
+                "image_predict_length_required",
+                "send the request with a Content-Length header",
+                status=411,
             )
-        form = await request.form(max_files=s.images_predict_max_images + 1, max_fields=16)
+        )
+
+
+def _timeout() -> ApiError:
+    return ApiError(
+        status.HTTP_408_REQUEST_TIMEOUT,
+        "images_upload_timeout",
+        "the upload was too slow or stalled; try again on a faster connection",
+    )
+
+
+async def _read_images(request: Request) -> list[PredictImage]:
+    s = get_settings()
+    max_body = s.images_predict_max_body_bytes
+    max_img = s.images_max_image_bytes
+    ctype = (request.headers.get("content-type") or "").lower()
+    if ctype.startswith("multipart/form-data"):
+        try:
+            with anyio.fail_after(s.images_predict_total_seconds):
+                form = await request.form(max_files=s.images_predict_max_images + 1, max_fields=16)
+        except TimeoutError as exc:
+            raise _timeout() from exc
         out: list[PredictImage] = []
         try:
             for key in _MULTIPART_KEYS:
                 for part in form.getlist(key):
                     if not hasattr(part, "read"):
                         continue
-                    data = await part.read(max_img + 1)
+                    with anyio.fail_after(s.images_predict_total_seconds):
+                        data = await part.read(max_img + 1)
                     if len(data) > max_img:
                         raise _err(
                             ImageError(
@@ -149,18 +171,23 @@ async def _read_images(request: Request) -> list[PredictImage]:
     # JSON: read at most the cap.
     chunks: list[bytes] = []
     total = 0
-    async for chunk in request.stream():
-        total += len(chunk)
-        if total > max_body:
-            raise _err(
-                ImageError(
-                    "image_predict_body_too_large",
-                    "the request is larger than the allowed size",
-                    status=413,
-                    cap_mb=max_body // (1024 * 1024),
+    try:
+        async for chunk in timed_stream(
+            request, idle=s.images_predict_idle_seconds, total=s.images_predict_total_seconds
+        ):
+            total += len(chunk)
+            if total > max_body:
+                raise _err(
+                    ImageError(
+                        "image_predict_body_too_large",
+                        "the request is larger than the allowed size",
+                        status=413,
+                        cap_mb=max_body // (1024 * 1024),
+                    )
                 )
-            )
-        chunks.append(chunk)
+            chunks.append(chunk)
+    except TimeoutError as exc:
+        raise _timeout() from exc
     import json
 
     try:
@@ -223,6 +250,7 @@ async def _serve(d: Deployment, request: Request, user: Any, db: Session) -> dic
             s.rate_limit_image_predict_user,
             s.rate_limit_image_predict_window_seconds,
         )
+    _declared_ok(request)  # an oversize body never takes a place in the line
     try:
         with admission():  # taken before the body is read, so a flood buffers nothing
             items = await _read_images(request)
@@ -255,7 +283,7 @@ async def predict_image(
 
     Send `multipart/form-data` with one or more `file` parts, or JSON
     `{"images": [{"name": "a.jpg", "base64": "..."}]}`. Same access modes as
-    `/predict`. At most 8 images per request, 8 MB and 40 megapixels each, jpg,
+    `/predict`. At most 8 images per request, 8 MB and 12 megapixels each, jpg,
     png or webp (checked by content). The answer has `prediction` and
     `probabilities` per image, plus the `model` block.
     """

@@ -33,7 +33,10 @@ from pycaret_server.api import (
     billing,
     comments,
     connections,
+    data_import,
+    data_refresh,
     data_sources,
+    challengers as challengers_api,
     deployments,
     describe,
     drift,
@@ -41,11 +44,13 @@ from pycaret_server.api import (
     ensembles,
     experiments,
     external_deployments,
+    fairness,
     git_repos,
     google_auth,
     governance,
     image_predict,
     image_sources,
+    decision,
     impact,
     llm,
     members,
@@ -59,6 +64,7 @@ from pycaret_server.api import (
     pipeline_templates,
     plots,
     project_members,
+    prediction_schedules,
     project_state,
     projects,
     public_contact,
@@ -96,6 +102,7 @@ from pycaret_server.predict_cors import PredictCorsMiddleware
 from pycaret_server.ratelimit import RateLimitHeadersMiddleware
 from pycaret_server.request_errors import install_error_handlers
 from pycaret_server.request_hygiene import RequestHygieneMiddleware
+from pycaret_server.upload_gate import UploadGateMiddleware
 from pycaret_server.runs.orchestrator import reset_orchestrator
 from pycaret_server.safe_json import SafeJSONResponse
 from pycaret_server.scheduler import (
@@ -124,6 +131,13 @@ async def _lifespan(app: FastAPI):
     """
     settings = get_settings()
     warn_on_weak_secrets(settings)
+    # Staging folders of image uploads that a killed process left in the temp dir.
+    try:
+        from pycaret_server.images.limits import sweep_orphans
+
+        sweep_orphans()
+    except Exception:  # noqa: BLE001 - housekeeping never stops the server
+        pass
     # Pay for the dummy bcrypt hash now, not on the first unknown-account
     # login (that request would otherwise take twice as long, AU-5).
     from pycaret_server.api.auth import _dummy_password_hash
@@ -182,6 +196,14 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("onvo sync scheduling failed")
+    try:
+        from pycaret_server.pred_schedules.jobs import schedule_purge as schedule_pred_purge
+
+        schedule_pred_purge()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("prediction purge scheduling failed")
     try:
         schedule_share_purge()
     except Exception:  # noqa: BLE001
@@ -334,6 +356,10 @@ def create_app() -> FastAPI:
     # Outermost of the two: refuse oversize ingestion bodies before anything
     # (audit included) reads them.
     app.add_middleware(IngestBodyLimitMiddleware)
+    # Outside the audit log (which buffers mutating bodies) and the routes
+    # (FastAPI parses multipart before auth): credentials and Content-Length
+    # of uploads are checked before any body byte is read.
+    app.add_middleware(UploadGateMiddleware)
     # X-RateLimit-* on API-key responses (state set by the API-key auth path).
     app.add_middleware(RateLimitHeadersMiddleware)
     # Outermost: landing origins may call the public contact form (that path
@@ -364,7 +390,10 @@ def create_app() -> FastAPI:
         data_sources.router,
         image_sources.router,
         image_predict.router,
+        data_import.router,
+        data_refresh.router,
         deployments.router,
+        challengers_api.router,
         agent_tools.router,
         external_deployments.router,
         batch_predictions.router,
@@ -375,6 +404,7 @@ def create_app() -> FastAPI:
         llm.router,
         model_library.router,
         model_report.router,
+        fairness.router,
         schedules.router,
         templates.router,
         webhooks.router,
@@ -411,6 +441,7 @@ def create_app() -> FastAPI:
         project_state.router,
         # Impact calculator: the holdout aggregated, priced in the browser.
         impact.router,
+        decision.router,
         use_case_templates.router,
         # Studio v2 — Blend / Stack ensembles from the results screen.
         ensembles.router,
@@ -420,6 +451,8 @@ def create_app() -> FastAPI:
         public_contact.router,
         # Public read-only share links of a run's results (JSON + authed side).
         shares.router,
+        # Scheduled predictions: a deployment scores a data source on a timetable.
+        prediction_schedules.router,
         # learning.mlflow.es: learner accounts, progress, exams, certificates.
         academy.router,
     ):
@@ -438,6 +471,8 @@ def create_app() -> FastAPI:
     app.include_router(llm_vs_api.router, prefix="/api/v1")
     # Public share pages and images at /s/<token> (no auth, no prefix).
     app.include_router(shares.pages_router)
+    # Private CSV link of a scheduled prediction at /p/<token>.csv (no auth, no prefix).
+    app.include_router(prediction_schedules.pages_router)
 
     # Optional remote MCP endpoint (PYCARET_MCP_ENABLED); off by default. A
     # plain route rather than Mount, so the exact URL /mcp answers instead of

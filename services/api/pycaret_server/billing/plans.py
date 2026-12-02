@@ -184,6 +184,7 @@ def _dataset_bytes(db: Session, workspace_id: str) -> int:
     # Python keeps this portable across SQLite / Postgres / MySQL. Bundled
     # samples are counted as datasets but not as storage.
     total = 0
+    current_files: set[str] = set()
     for cfg in db.scalars(
         select(DataSource.config).where(DataSource.workspace_id == workspace_id)
     ).all():
@@ -193,18 +194,19 @@ def _dataset_bytes(db: Session, workspace_id: str) -> int:
         size = cfg.get("size_bytes")
         if isinstance(size, int) and size > 0:
             total += size
+            if cfg.get("path"):
+                current_files.add(str(cfg["path"]))
     # Materialised connector snapshots are stored per workspace as well, so
-    # they count too (DC-8); a Dataset row without a snapshot is metadata.
-    total += int(
-        db.scalar(
-            select(func.coalesce(func.sum(Dataset.byte_count), 0)).where(
-                Dataset.workspace_id == workspace_id,
-                Dataset.snapshot_uri.is_not(None),
-                Dataset.byte_count > 0,
-            )
+    # they count too (DC-8); a Dataset row without a snapshot is metadata. The
+    # file an upload reads right now is already counted above through its config.
+    snapshots = db.execute(
+        select(Dataset.snapshot_uri, Dataset.byte_count).where(
+            Dataset.workspace_id == workspace_id,
+            Dataset.snapshot_uri.is_not(None),
+            Dataset.byte_count > 0,
         )
-        or 0
-    )
+    ).all()
+    total += sum(int(size) for uri, size in snapshots if uri not in current_files)
     return total
 
 
@@ -312,6 +314,24 @@ def check_storage_left(db: Session, workspace_id: str, adding: int = 0) -> None:
         raise PlanLimitExceeded(
             limit="storage", current=used, max_=limits.max_storage_bytes, plan=plan
         )
+
+
+def download_byte_cap(db: Session, workspace_id: str) -> int | None:
+    """Most bytes one new dataset may take in this workspace right now (``None``: no plan cap).
+
+    The smaller of the plan's per-dataset limit and the storage still free, so a
+    download from a URL can stop at the limit instead of fetching a file the
+    plan would refuse afterwards.
+    """
+    _plan, limits = _workspace_limits(db, workspace_id)
+    if limits is None:
+        return None
+    caps: list[int] = []
+    if limits.max_dataset_bytes is not None:
+        caps.append(limits.max_dataset_bytes)
+    if limits.max_storage_bytes is not None:
+        caps.append(max(0, limits.max_storage_bytes - _stored_bytes(db, workspace_id)))
+    return min(caps) if caps else None
 
 
 def workspace_usage(db: Session, workspace_id: str) -> Usage:

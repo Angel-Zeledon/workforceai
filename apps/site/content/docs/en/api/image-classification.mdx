@@ -156,7 +156,7 @@ From here on it is the normal flow. Read the run, then deploy its best model wit
 
 <Endpoint method="POST" path="/api/v1/workspaces/{workspace_id}/image-sources/sample" />
 
-Send an optional form field `name`. mlflow generates three classes of synthetic fabric patterns and registers them as an image set. The photos are made on request and are not real photographs, so use it to learn the flow, not to judge accuracy.
+Send an optional query parameter `name` (the request has no body). mlflow generates three classes of synthetic fabric patterns and registers them as an image set. The photos are made on request and are not real photographs, so use it to learn the flow, not to judge accuracy.
 
 ## Predict with photos
 
@@ -338,7 +338,9 @@ An error body has `detail` with a `code` and a `message`, as described in [Error
 | `images_too_many_classes` | 422 | More than 200 classes. |
 | `images_need_two_classes` | 422 | Fewer than two classes were found. |
 | `images_csv_invalid` | 422 | The CSV is not UTF-8, has no header with a file and a label column, or is over 5 MB (then the status is 413). |
-| `image_ingest_busy` | 429 | Other uploads are being processed. Try again in a minute. |
+| `image_ingest_busy` | 429 | Other uploads are being processed, or you already have one running. Try again in a minute. |
+| `images_upload_timeout` | 408 | The upload was too slow or stalled. |
+| `image_ingest_time_budget` | 408 | Checking the photos took longer than allowed. Upload fewer or smaller photos. |
 | `image_model_unavailable` | 503 | Images are off, or the image model is not installed on this server. |
 | `image_features_not_ready` | 409 | You tried to train before the photos were prepared. |
 | `image_embed_time_budget` | 408 | Preparing used up the time your plan allows. It appears in `features.error`. Run it again to continue. |

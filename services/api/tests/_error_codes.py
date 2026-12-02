@@ -28,6 +28,8 @@ HELPERS = {
     "AnalysisProcedureError",
     "NormalizeError",
     "ImageError",
+    "UrlImportError",
+    "SyntheticError",
 }
 #: Codes raised through constants / subclasses the scan cannot see literally.
 NON_LITERAL = {"UNVERIFIED_CODE": "email_unverified"}
@@ -47,6 +49,7 @@ CODED_RAISES = {
     "PredictSchemaError": 0,
     "ModelFailure": 0,
     "BatchError": 0,
+    "RunError": 0,
     "QueryRejectedError": 0,
     "OnnxNotSupportedError": 0,
 }

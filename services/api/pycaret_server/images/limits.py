@@ -6,7 +6,6 @@ import os
 import re
 import threading
 import time
-import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -46,18 +45,32 @@ def ingest_limits(db: Any, workspace_id: str) -> IngestLimits:
         max_image_bytes=s.images_max_image_bytes,
         max_pixels=s.images_max_pixels,
         max_uncompressed=s.images_max_uncompressed_bytes,
-        max_entries=min(s.images_max_zip_entries, caps["max_images"] + 2_000),
+        # Junk entries (macOS metadata, folders) do not count as photos but are in the
+        # directory: allow two entries per photo; the directory size cap still bounds it.
+        max_entries=min(s.images_max_zip_entries, 2 * caps["max_images"] + 2_000),
         max_ratio=s.images_max_ratio,
         max_classes=s.images_max_classes,
         max_total_pixels=s.images_max_total_pixels,
         max_seconds=float(s.images_ingest_seconds),
+        max_output_bytes=s.images_max_staging_bytes,
     )
 
 
-# Ingest slots are small files in the artifact directory, so every process of
-# this host (several API workers, a worker running ingest) counts the same
-# ones. A slot left by a crashed process goes stale after the ingest deadline.
+# Ingest slots. On Linux each slot is a numbered lock file in the artifact
+# directory held with ``flock``: every process of this host (several API
+# workers, a worker) sees the same locks, the kernel drops a lock when its
+# holder dies (no stale slot to sweep, no slot freed under a running upload),
+# and taking one is atomic. Three kinds are taken together: one of the global
+# slots, one of the workspace's, and the person's own, so two accounts cannot
+# hold every slot. Other systems (development hosts) fall back to a process
+# local counter with the same limits. Slots are per host, not per cluster.
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows
+    fcntl = None  # type: ignore[assignment]
+
 _lock = threading.Lock()
+_local: dict[str, int] = {}
 
 
 def _slot_dir() -> Path:
@@ -74,31 +87,72 @@ def _busy() -> ImageError:
     )
 
 
+def _safe(value: str) -> str:
+    return re.sub(r"[^A-Za-z0-9-]", "", str(value))[:64] or "x"
+
+
+def _take(directory: Path, prefix: str, count: int) -> int | None:
+    """Lock the first free ``<prefix>-<i>.lock`` file (``i < count``); its fd, or None."""
+    for i in range(count):
+        fd = os.open(directory / f"{prefix}-{i}.lock", os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)  # type: ignore[union-attr]
+            return fd
+        except OSError:
+            os.close(fd)
+    return None
+
+
 @contextmanager
-def ingest_slot(workspace_id: str) -> Iterator[None]:
-    """Admit one ingest per free slot (per workspace and in all) or answer 429."""
+def ingest_slot(workspace_id: str, user_id: str | None = None) -> Iterator[None]:
+    """Admit one ingest per free slot (global, workspace, person) or answer 429."""
     s = get_settings()
+    if fcntl is None:
+        keys = [("g", s.images_ingest_global), (f"w-{workspace_id}", s.images_ingest_per_workspace)]
+        if user_id:
+            keys.append((f"u-{user_id}", 1))
+        with _lock:
+            if any(_local.get(k, 0) >= cap for k, cap in keys):
+                raise _busy()
+            for k, _cap in keys:
+                _local[k] = _local.get(k, 0) + 1
+        try:
+            yield
+        finally:
+            with _lock:
+                for k, _cap in keys:
+                    _local[k] = max(0, _local.get(k, 1) - 1)
+        return
     d = _slot_dir()
-    safe = re.sub(r"[^A-Za-z0-9-]", "", str(workspace_id))[:64] or "ws"
-    stale_after = s.images_ingest_seconds + 300
-    with _lock:
-        now = time.time()
-        slots = []
-        for f in d.glob("*.slot"):
-            try:
-                if now - f.stat().st_mtime > stale_after:
-                    f.unlink(missing_ok=True)
-                else:
-                    slots.append(f.name)
-            except OSError:
-                continue
-        mine = sum(1 for n in slots if n.startswith(f"{safe}__"))
-        if mine >= s.images_ingest_per_workspace or len(slots) >= s.images_ingest_global:
-            raise _busy()
-        slot = d / f"{safe}__{uuid.uuid4().hex}.slot"
-        fd = os.open(slot, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-        os.close(fd)
+    fds: list[int] = []
     try:
+        for prefix, cap in (
+            ("global", s.images_ingest_global),
+            (f"ws-{_safe(workspace_id)}", s.images_ingest_per_workspace),
+            *([(f"user-{_safe(user_id)}", 1)] if user_id else []),
+        ):
+            fd = _take(d, prefix, cap)
+            if fd is None:
+                raise _busy()
+            fds.append(fd)
         yield
     finally:
-        slot.unlink(missing_ok=True)
+        for fd in fds:
+            os.close(fd)  # closing releases the flock
+
+
+def sweep_orphans(max_age_seconds: int = 3600) -> int:
+    """Remove staging folders (``pycaret-upload-*``) a killed process left behind."""
+    import shutil
+    import tempfile
+
+    removed = 0
+    now = time.time()
+    for d in Path(tempfile.gettempdir()).glob("pycaret-upload-*"):
+        try:
+            if d.is_dir() and now - d.stat().st_mtime > max_age_seconds:
+                shutil.rmtree(d, ignore_errors=True)
+                removed += 1
+        except OSError:
+            continue
+    return removed

@@ -159,35 +159,6 @@ def test_a_huge_labels_field_is_a_coded_422_not_a_500():
     assert exc.value.code == "images_csv_invalid"
 
 
-def test_slots_are_files_so_other_processes_count_them(tmp_path, monkeypatch):
-    monkeypatch.setenv("PYCARET_ARTIFACT_DIR", str(tmp_path))
-    monkeypatch.setenv("PYCARET_IMAGES_INGEST_PER_WORKSPACE", "1")
-    from pycaret_server.config import get_settings
-    from pycaret_server.images.limits import ingest_slot
-
-    get_settings.cache_clear()
-    slots = tmp_path / ".image-slots"
-    with ingest_slot("w1"):
-        assert len(list(slots.glob("w1__*.slot"))) == 1
-        with pytest.raises(ImageError) as exc, ingest_slot("w1"):
-            pass
-        assert exc.value.status == 429
-        with ingest_slot("w2"):  # another workspace is not affected
-            pass
-    assert not list(slots.glob("*.slot"))
-    # a slot left by another (crashed) process counts until it goes stale
-    other = slots / "w1__deadbeef.slot"
-    other.write_bytes(b"")
-    with pytest.raises(ImageError), ingest_slot("w1"):
-        pass
-    old = time.time() - 10_000
-    os.utime(other, (old, old))
-    with ingest_slot("w1"):
-        pass
-    assert not other.exists()
-    get_settings.cache_clear()
-
-
 def test_labels_that_look_like_formulas_are_quoted_in_the_features_csv(tmp_path):
     import numpy as np
     import pandas as pd

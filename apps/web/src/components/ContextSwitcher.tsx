@@ -16,7 +16,6 @@ import { projectsApi, workspacesApi } from '@/api/endpoints';
 import { useAuthStore } from '@/state/auth';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { workspaceLandingPath } from '@/nav/lastProject';
-import { OPEN_PROJECT_PICKER_EVENT } from '@/nav/stableNav';
 
 const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-ink-900';
@@ -88,13 +87,6 @@ export function ContextSwitcher({ wsId, projectId, workspaceName, projectName, v
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
-
-  // A sidebar item that needs a project opens this menu (see `stableNav`).
-  useEffect(() => {
-    const onPicker = () => setOpen(true);
-    window.addEventListener(OPEN_PROJECT_PICKER_EVENT, onPicker);
-    return () => window.removeEventListener(OPEN_PROJECT_PICKER_EVENT, onPicker);
-  }, []);
 
   const close = () => setOpen(false);
   const atProject = !!projectId;

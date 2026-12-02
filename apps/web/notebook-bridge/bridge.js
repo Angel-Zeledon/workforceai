@@ -6,7 +6,11 @@
  * that framed it (`event.source === parent`) AND from the configured app origin
  * (`event.origin === appOrigin`). Everything else is dropped without a reply.
  *
- * Requests: `hello`, `load {path, content}`, `export {path}`,
+ * The request field is `file`, never `path`: JupyterLite's page runs a Comlink
+ * listener on `window` that treats any message with a string `path` as one of
+ * its own calls and throws (`slice(...).reduce is not a function`).
+ *
+ * Requests: `hello`, `load {file, content}`, `export {file}`,
  * `add-file {name, bytes}`. The drive is wiped on every `load`, so another
  * notebook's files never stay readable by the next (possibly hostile) one.
  */
@@ -45,6 +49,18 @@ export function bytesToBase64(bytes) {
  * @param {{ get: Function, save: Function, delete: Function }} opts.contents
  *   JupyterLab contents manager.
  * @param {(command: string, args?: object) => Promise<unknown>} opts.runCommand
+ * @param {() => boolean} [opts.needsKernelWrite]
+ *   True when the kernel's filesystem is NOT synced with the drive (no service
+ *   worker in this browser): "add-file" then also writes the file into the
+ *   kernel through `writeKernelFile`, or fails with `kernel_unavailable`.
+ * @param {(name: string, base64: string) => Promise<unknown>} [opts.writeKernelFile]
+ * @param {() => unknown} [opts.discardDocuments]
+ *   Closes every open document WITHOUT asking to save. Called before a load, so
+ *   the tab of the previous notebook neither stays around (and gets exported by
+ *   mistake) nor asks "Save your work?" when it is closed.
+ * @param {(path: string) => unknown} [opts.readNotebook]
+ *   Returns the notebook JSON of the open document (its in-memory model), or
+ *   null when it is not open. Preferred by `export`: no save, no dialog.
  * @param {number} [opts.maxNotebookBytes]
  * @param {number} [opts.maxFileBytes]
  * @returns {{ start: () => void, stop: () => void }}
@@ -75,7 +91,7 @@ export function createHostBridge(opts) {
     },
 
     async load(req) {
-      if (typeof req.path !== 'string' || !NOTEBOOK_PATH_RE.test(req.path)) {
+      if (typeof req.file !== 'string' || !NOTEBOOK_PATH_RE.test(req.file)) {
         return { error: 'bad_path' };
       }
       if (typeof req.content !== 'string' || utf8Length(req.content) > maxNotebook) {
@@ -90,13 +106,20 @@ export function createHostBridge(opts) {
       if (nb === null || typeof nb !== 'object' || !Array.isArray(nb.cells)) {
         return { error: 'bad_notebook' };
       }
+      if (opts.discardDocuments) {
+        try {
+          await opts.discardDocuments();
+        } catch {
+          /* best effort: the drive is wiped below either way */
+        }
+      }
       await wipe();
-      await contents.save(req.path, {
+      await contents.save(req.file, {
         type: 'notebook',
         format: 'json',
         content: nb,
       });
-      await runCommand('docmanager:open', { path: req.path });
+      await runCommand('docmanager:open', { path: req.file });
       // One notebook, no Launcher tab. Cosmetic: never fail a load over it.
       try {
         await runCommand('application:close-other-tabs');
@@ -107,17 +130,30 @@ export function createHostBridge(opts) {
     },
 
     async export(req) {
-      if (typeof req.path !== 'string' || !NOTEBOOK_PATH_RE.test(req.path)) {
+      if (typeof req.file !== 'string' || !NOTEBOOK_PATH_RE.test(req.file)) {
         return { error: 'bad_path' };
       }
-      // Flush what is on screen into the drive first.
-      try {
-        await runCommand('docmanager:save');
-      } catch {
-        /* no notebook focused: the drive copy is still the latest saved one */
+      let text = null;
+      if (opts.readNotebook) {
+        // The open document's own model: what is on screen, with no save (a save
+        // of a document JupyterLab holds read-only opens a "Cannot Save" dialog).
+        try {
+          const nb = await opts.readNotebook(req.file);
+          if (nb !== null && typeof nb === 'object') text = JSON.stringify(nb);
+        } catch {
+          /* fall back to the drive copy below */
+        }
       }
-      const model = await contents.get(req.path, { content: true, type: 'notebook' });
-      const text = JSON.stringify(model.content);
+      if (text === null) {
+        // Not open (yet): flush the focused document, then read the drive copy.
+        try {
+          await runCommand('docmanager:save');
+        } catch {
+          /* no notebook focused: the drive copy is still the latest saved one */
+        }
+        const model = await contents.get(req.file, { content: true, type: 'notebook' });
+        text = JSON.stringify(model.content);
+      }
       if (utf8Length(text) > maxNotebook) return { error: 'too_large' };
       return { content: text };
     },
@@ -129,11 +165,17 @@ export function createHostBridge(opts) {
       if (Object.prototype.toString.call(req.bytes) !== '[object ArrayBuffer]' || req.bytes.byteLength > maxFile) {
         return { error: 'too_large' };
       }
-      await contents.save(req.name, {
-        type: 'file',
-        format: 'base64',
-        content: bytesToBase64(new Uint8Array(req.bytes)),
-      });
+      const content = bytesToBase64(new Uint8Array(req.bytes));
+      await contents.save(req.name, { type: 'file', format: 'base64', content });
+      if (opts.needsKernelWrite?.()) {
+        // No service worker: the drive is not what the kernel reads. Write the
+        // file where the notebook code will look for it, or say so.
+        try {
+          await opts.writeKernelFile(req.name, content);
+        } catch {
+          return { error: 'kernel_unavailable' };
+        }
+      }
       return { name: req.name, size: req.bytes.byteLength };
     },
   };

@@ -90,6 +90,7 @@ SERVER_ONLY_CONFIG_KEYS = frozenset(
         "manifest_uri",
         "image_features",
         "_image_source_id",
+        "refresh_url_secret",
         UPLOAD_WORKSPACE_KEY,
     }
 )
