@@ -2397,6 +2397,8 @@ export interface ComputeAgentCreated extends ComputeAgent {
   command_windows: string;
   /** The env file's lines (URL and token). */
   env_file: string;
+}
+
 // ---------------------------------------------------------------- scheduled predictions
 
 export type PredFrequency = 'daily' | 'weekly' | 'monthly' | 'cron';

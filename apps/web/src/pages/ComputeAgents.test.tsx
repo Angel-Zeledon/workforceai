@@ -78,8 +78,7 @@ describe('<ComputeAgents>', () => {
       token: 'mlfa_secret',
       command: 'docker run --env-file mlflow-agent.env mlfa_secret mlflow-es/api agent',
       command_windows: 'icacls mlflow-agent.env mlfa_secret',
-      env_file: 'MLFLOW_AGENT_TOKEN=mlfa_secret
-',
+      env_file: 'MLFLOW_AGENT_TOKEN=mlfa_secret',
     });
     const user = userEvent.setup();
     render(wrap(<ComputeAgents />));
