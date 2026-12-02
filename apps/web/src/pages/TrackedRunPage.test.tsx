@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -106,9 +106,8 @@ describe('TrackedRunPage', () => {
     renderPage('/runs/run-1234567890?tab=files');
     await userEvent.click(await screen.findByRole('button', { name: 'Register as model' }));
     const dialog = await screen.findByRole('dialog');
-    await userEvent.clear(within(dialog).getByLabelText('Model name'));
-    await userEvent.type(within(dialog).getByLabelText('Model name'), 'my-model');
-    await userEvent.type(within(dialog).getByLabelText(/Input columns/), 'a, b');
+    fireEvent.change(within(dialog).getByLabelText('Model name'), { target: { value: 'my-model' } });
+    fireEvent.change(within(dialog).getByLabelText(/Input columns/), { target: { value: 'a, b' } });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Register as model' }));
     await waitFor(() => expect(registerModel).toHaveBeenCalled());
     expect(registerModel.mock.calls[0]![0]).toBe('run-1234567890');
