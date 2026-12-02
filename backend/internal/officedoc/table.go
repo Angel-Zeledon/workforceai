@@ -329,10 +329,9 @@ func (t *table) applyFormulas(formulas []FormulaCell) error {
 			return bad("formula cell %s is outside the area of the sheet", fc.Cell)
 		}
 		if cc < len(t.cols) && cr-2 < len(t.rows) {
-			if t.rows[cr-2][cc].kind != 0 {
-				return bad("formula cell %s already has a value: leave it empty (null) to put a formula there", fc.Cell)
-			}
-			if !numeric(cc) {
+			// a formula may replace a number of a numeric column (agents write the number AND its formula: the formula
+			// wins and its computed value is shown); never a text or date cell, never the header
+			if k := t.rows[cr-2][cc].kind; !numeric(cc) || (k != 0 && k != 'n') {
 				return bad("formula cell %s is in a text column", fc.Cell)
 			}
 		}

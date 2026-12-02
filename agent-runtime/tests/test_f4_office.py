@@ -49,7 +49,7 @@ def test_requested_format_from_the_users_words(text, fmt):
 def test_prompt_teaches_write_document_with_the_schema_and_the_format_rule():
     p = build_task_prompt(_req("Hazme un Excel con 10 productos, precio y stock"))
     for needle in ("write_document", '"sheets"', '"columns"', "currency", "percent", "date",
-                   '"blocks"', "bullets", "NUNCA pongas contenido binario", "SUM, AVERAGE, MIN", "celda VACIA", "invalid_args"):
+                   '"blocks"', "bullets", "NUNCA pongas contenido binario", "SUM, AVERAGE, MIN", "columna numerica", "invalid_args"):
         assert needle in p, needle
     assert '"excel", "hoja de calculo" o "xlsx" -> .xlsx' in p and '"word" o "documento" -> .docx' in p and '"pdf" -> .pdf' in p
     assert "FORMATO PEDIDO: la solicitud pide un archivo XLSX" in p and "/Agents/analyst" in p

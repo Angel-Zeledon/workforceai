@@ -330,7 +330,7 @@ OFFICE_DOC_RULES = (
     "(fraccion 0.15 o \"15%\") | date (\"2026-01-31\"). Pon un numero como numero (1.5), no como texto. Maximo 8 hojas, 5000 filas, "
     "30 columnas. Las celdas son SIEMPRE valores; las formulas se declaran en formulas:[{\"cell\":\"D2\",\"formula\":"
     "\"B2-C2\"},{\"cell\":\"E3\",\"formula\":\"E2+D3\"}] (+ - * / entre celdas y numeros de la misma hoja; SUM, AVERAGE, MIN o "
-    "MAX sobre un rango; filas de datos desde la 2). Una formula va en una celda VACIA (null en rows) de una columna numerica "
+    "MAX sobre un rango; filas de datos desde la 2). Una formula va en una celda de una columna numerica (mejor null en rows) "
     "o al lado de la tabla: usa formulas para saldos, totales y calculos en vez de escribir el numero.",
     "  document para .docx y .pdf: {\"title\":\"...\",\"blocks\":[{\"type\":\"heading\",\"level\":1,\"text\":\"...\"},"
     "{\"type\":\"paragraph\",\"text\":\"...\"},{\"type\":\"bullets\",\"items\":[\"...\"]},{\"type\":\"table\",\"columns\":[\"A\",\"B\"],"

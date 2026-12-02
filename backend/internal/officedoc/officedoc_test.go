@@ -191,7 +191,7 @@ func TestDeclaredFormulasAreValidated(t *testing.T) {
 		}
 	}
 	// the cell it writes to must be a plain reference inside the sheet's area
-	for _, cell := range []string{"A1", "Z999", "B3", "not a cell", "E1"} {
+	for _, cell := range []string{"A1", "Z999", "A3", "not a cell", "E1"} { // A3: a text cell
 		d := mustParse(t, mk(map[string]any{"cell": cell, "formula": "SUM(B2:B4)"}))
 		if _, err := Build("xlsx", d); err == nil {
 			t.Errorf("formula target %q must be refused", cell)
@@ -360,7 +360,8 @@ func TestArithmeticFormulasBuildACashFlow(t *testing.T) {
 	d := mustParse(t, map[string]any{"sheets": []any{map[string]any{"name": "Flujo",
 		"columns": []any{"Mes", map[string]any{"header": "Ingresos", "type": "currency"}, map[string]any{"header": "Gastos", "type": "currency"},
 			map[string]any{"header": "Saldo mensual", "type": "currency"}, map[string]any{"header": "Saldo acumulado", "type": "currency"}},
-		"rows": []any{[]any{"Ene", 10000.0, 8000.0, nil, nil}, []any{"Feb", 9000.0, 9500.0, nil, nil}, []any{"Mar", 12000.0, 8000.0, nil, nil}},
+		// D2 holds a written number under a formula: the formula wins
+		"rows": []any{[]any{"Ene", 10000.0, 8000.0, 1.0, nil}, []any{"Feb", 9000.0, 9500.0, nil, nil}, []any{"Mar", 12000.0, 8000.0, nil, nil}},
 		"formulas": []any{
 			map[string]any{"cell": "E4", "formula": "=E3+D4"}, // declared before what it needs: dependency order
 			map[string]any{"cell": "D2", "formula": "=B2-C2"}, map[string]any{"cell": "D3", "formula": "=B3-C3"},
