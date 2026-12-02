@@ -210,7 +210,7 @@ func (o *Orchestrator) submit(ctx context.Context, text string, preset *PlanResp
 	rs.preset = preset
 	rs.maxParallel = RunParallelFrom(ctx)
 	rs.requestedBy = ActorFrom(ctx, "")
-	rs.style = o.loadStyle(ctx)
+	rs.style = withRequestLanguage(o.loadStyle(ctx), text) // a request in another language is worked in that language
 	rs.chat = chatLinkFrom(ctx)
 	received := map[string]any{"request_id": req.ID, "text": text}
 	if req.OfficeID != "" {

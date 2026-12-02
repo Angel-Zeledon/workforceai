@@ -474,7 +474,7 @@ func (o *Orchestrator) rebuildRun(ctx context.Context, req domain.Request) (*run
 			}
 		}
 	}
-	rs.style = o.loadStyle(ctx)
+	rs.style = withRequestLanguage(o.loadStyle(ctx), rs.req.Text)
 	return rs, nil
 }
 
