@@ -299,7 +299,8 @@ func TestKillSwitchPausesTasksAndResumesAfterRelease(t *testing.T) {
 	reqID, _ := w.orch.Submit(context.Background(), "x")
 	w.waitFor("agent shows the pause", func() bool {
 		a := w.agent("sales")
-		return a.State == domain.StateBlocked && strings.Contains(a.Activity, controls.CodeKillSwitch)
+		// the pause reads in words, never the code (QA case 21)
+		return a.State == domain.StateBlocked && strings.Contains(a.Activity, "todo detenido") && !strings.Contains(a.Activity, controls.CodeKillSwitch)
 	})
 	time.Sleep(100 * time.Millisecond)
 	if n := spy.calls.Load(); n != 0 {

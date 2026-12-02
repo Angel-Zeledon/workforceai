@@ -1,4 +1,5 @@
 "use client";
+import { useOfficeAgentIds } from "@/lib/currentOffice";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
@@ -32,6 +33,8 @@ export function useSlashComposer({ conv, surface, text, caret, setText, inputRef
   const commands = useRegistry((s) => s.commands);
   const load = useRegistry((s) => s.load);
   const agents = useStore((s) => s.agents);
+  // @mentions offer the agents of the office on screen (QA case 31 offered an HR agent of another office)
+  const { ids: officeIds } = useOfficeAgentIds();
   const msgCount = useStore((s) => s.chat[conv]?.length ?? 0);
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState<string | null>(null);
@@ -82,10 +85,11 @@ export function useSlashComposer({ conv, surface, text, caret, setText, inputRef
     }
     if (mention) {
       const q = norm(mention.query);
-      return Object.values(agents).filter((a) => !q || norm(a.name).includes(q)).slice(0, 8).map((a) => {
+      const here = new Set(officeIds);
+      return Object.values(agents).filter((a) => here.has(a.id) && (!q || norm(a.name).includes(q))).slice(0, 8).map((a) => {
         const first = a.name.split(" ")[0];
         const r = replaceRange(text, mention.start, mention.end, `@${first}`);
-        return { key: a.id, label: a.name, hint: a.role, icon: "user", group: t("cmds.mention.label"), pick: { text: r.text, caret: r.caret }, exact: norm(first) === q && q !== "" };
+        return { key: a.id, label: a.name, hint: a.title || a.role, icon: "user", group: t("cmds.mention.label"), pick: { text: r.text, caret: r.caret }, exact: norm(first) === q && q !== "" };
       });
     }
     if (cmd && arg && st) {

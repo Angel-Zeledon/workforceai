@@ -49,9 +49,9 @@ puede iniciar sesión con contraseña en producción (otra persona de la empresa
 
 | # | Flujo | Debe cumplir | Resultado |
 |---|---|---|---|
-| 26 | Crear las oficinas RR. HH., Ventas, Contabilidad y Legal desde la Central | aparecen; la Central es la principal | |
-| 27 | Contratar un agente de RR. HH. | el asistente obliga a elegir la oficina; queda en RR. HH. | |
-| 28 | Contratar desde dentro de Ventas | la oficina viene preseleccionada | |
+| 26 | Crear las oficinas RR. HH., Ventas, Contabilidad y Legal desde la Central | aparecen; la Central es la principal | ✅ creadas «RRHH QA», «Ventas QA», «Contabilidad QA» y «Legal QA» (privada) con espacio propio; General sigue como oficina de toda la empresa. ❌→arreglado: «Darle espacio propio» no ofrecía la oficina recién creada hasta recargar (16d6e39) |
+| 27 | Contratar un agente de RR. HH. | el asistente obliga a elegir la oficina; queda en RR. HH. | ✅ el paso 1 pregunta la oficina (si no se elige, General, y lo dice); «Rita QA se unió como Recursos Humanos en RRHH QA»; no gasta monedas |
+| 28 | Contratar desde dentro de Ventas | la oficina viene preseleccionada | ✅ desde Ventas QA el asistente abre en el paso 2 con «Puesto en Ventas QA». ❌→arreglado: dentro de una oficina nueva, «Listo» mostraba informes de General y los ejemplos nombraban agentes de General (16d6e39) |
 | 29 | Cambiar a RR. HH. con el selector | solo se ve la gente de RR. HH. | |
 | 30 | En RR. HH.: "redacta una oferta de empleo de contador" | la hace un agente de RR. HH. | |
 | 31 | En Ventas, pedir a un agente de RR. HH. por @nombre | no lo puede usar desde Ventas, o lo explica | |
@@ -71,7 +71,7 @@ puede iniciar sesión con contraseña en producción (otra persona de la empresa
 | 45 | Búsqueda global de un texto que solo está en Legal | no aparece para quien no es miembro (API) | |
 | 46 | Pedido en Ventas que falla a propósito (archivo vacío o inexistente) | frase entendible, sin texto técnico | |
 | 47 | Mismo pedido en dos oficinas a la vez | cada uno en su oficina, sin mezclarse | |
-| 48 | Contratar dos agentes con el mismo rol en oficinas distintas | cada uno en la suya | |
+| 48 | Contratar dos agentes con el mismo rol en oficinas distintas | cada uno en la suya | ✅ Víctor QA (Gerente de Ventas) en Ventas QA y Valeria (Gerente de Ventas) en General |
 | 49 | Volver a la Central y ver "Todas mis oficinas" | ve el trabajo de todas las suyas | |
 | 50 | Cliente (empresa cliente) con memoria propia: pedido para ese cliente | usa solo su memoria | |
 

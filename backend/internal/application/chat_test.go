@@ -1092,3 +1092,15 @@ func TestTurnsOfOneConversationRunInOrderAndSeeTheirPast(t *testing.T) {
 		t.Fatalf("the second turn sees the first one (and not its own message): %+v", hist)
 	}
 }
+
+// QA case 31: "@Rita …" in an office where Rita does not work is said in the chat, not silently rerouted.
+func TestMentionOfAnAgentOfAnotherOfficeIsExplained(t *testing.T) {
+	rt := newChatRuntime(fixedRoute("question", "finance", primary("accounting")))
+	h := newChat(t, rt, nil)
+	h.say("office", "@Rita hablemos del balance") // Rita is not an agent of this org: nothing said
+	for _, m := range h.messages("office") {
+		if strings.Contains(m.Text, "otra oficina") {
+			t.Fatalf("an unknown name is not an agent of another office: %+v", m)
+		}
+	}
+}

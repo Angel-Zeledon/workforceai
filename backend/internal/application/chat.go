@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"aiworkforce/backend/internal/domain"
 )
@@ -169,7 +170,7 @@ type chatTurn struct {
 	conv, pub, owner    string
 	author, authorName  string // the person who wrote the message ("" without identity)
 	id, text, userMsgID string
-	said                string // what the person wrote, without the notes added for the agents (attachments, work folder)
+	said                string    // what the person wrote, without the notes added for the agents (attachments, work folder)
 	userTS              time.Time // when the user's message was stamped; replies sort after it
 	loc                 string
 	style               RunStyle
@@ -435,8 +436,8 @@ func (o *Orchestrator) postChat(ctx context.Context, conversation, text string) 
 	rctx := WithOrg(o.base, org)
 	rctx = WithActor(rctx, ActorFrom(ctx, ""))
 	rctx = WithActorRole(rctx, ActorRoleFrom(ctx, ""))
-	rctx = WithCustomer(rctx, customer) // B12: a request born in this turn is linked to the customer before it exists
-	rctx = WithGoal(rctx, goal)         // F1: and points to the goal
+	rctx = WithCustomer(rctx, customer)                    // B12: a request born in this turn is linked to the customer before it exists
+	rctx = WithGoal(rctx, goal)                            // F1: and points to the goal
 	rctx = WithRequestOffice(rctx, RequestOfficeFrom(ctx)) // the turn works for the office it was written in
 	// Turns of one conversation run one after the other, in the order the messages arrived: answers never
 	// interleave between turns and a follow-up always sees what the previous turn said.
@@ -543,7 +544,7 @@ func (o *Orchestrator) chatHistory(ctx context.Context, t *chatTurn) []ChatHisto
 			mine = m.TS
 		}
 	}
-	msgs = officeHistory(ctx, msgs) // only what was said in the office this turn is asked from
+	msgs = officeHistory(ctx, msgs)                        // only what was said in the office this turn is asked from
 	msgs, summary := o.applyConvContext(ctx, t.conv, msgs) // /clear and /compact
 	if RequestOfficeFrom(ctx) != "" {
 		summary = nil // a /compact summary may hold what another office said: a turn of an office starts from its own messages
@@ -594,6 +595,7 @@ func (o *Orchestrator) runTurn(ctx context.Context, t *chatTurn) {
 		o.chatBlocked(ctx, t, domain.Agent{ID: assistantID}, v.Code, true)
 		return
 	}
+	o.noteForeignMentions(ctx, t)
 	var route RouteResponse
 	if h := o.takeHandoff(ctx, t); h != nil && isHandoffAccepted(t.text) {
 		t.handoff = h
@@ -1369,4 +1371,52 @@ func ResolveChatConv(ctx context.Context, id string) (string, error) {
 	}
 	agent := strings.TrimPrefix(domain.PublicChatConv(id), domain.ChatAgentPrefix)
 	return domain.ChatPrivateConv(agent, me), nil
+}
+
+// noteForeignMentions says it when the message calls by @name an agent of the company that does not work in this
+// office (QA case 31: "@Rita …" in Ventas went silently to Ventas' agent). Only agents the person may use are named,
+// so a private office's people are never revealed.
+func (o *Orchestrator) noteForeignMentions(ctx context.Context, t *chatTurn) {
+	if !strings.Contains(t.text, "@") || strings.HasPrefix(domain.PublicChatConv(t.conv), domain.ChatAgentPrefix) {
+		return
+	}
+	all, err := o.store.ListAgents(ctx, o.org(ctx))
+	if err != nil {
+		return
+	}
+	low := strings.ToLower(t.text)
+	for _, a := range all {
+		if _, here := t.byID[a.ID]; here || a.Name == "" || !AgentUsable(ctx, a.ID) {
+			continue
+		}
+		first := strings.ToLower(strings.Fields(a.Name)[0])
+		if len([]rune(first)) < 3 || !mentionsWord(low, "@"+first) {
+			continue
+		}
+		msg := a.Name + " trabaja en otra oficina: desde aquí no puede tomar trabajo. Lo hace el equipo de esta oficina; para pedírselo a " + a.Name + ", cambia a su oficina."
+		if t.loc == "en" {
+			msg = a.Name + " works in another office and cannot take work from here. This office's team does it; to ask " + a.Name + ", switch to that office."
+		}
+		o.chatSystem(ctx, t, msg)
+		return
+	}
+}
+
+// mentionsWord reports whether w appears in s followed by a non-letter (so "@rita" does not match "@ritalin").
+func mentionsWord(s, w string) bool {
+	for i := 0; ; {
+		j := strings.Index(s[i:], w)
+		if j < 0 {
+			return false
+		}
+		end := i + j + len(w)
+		if end == len(s) {
+			return true
+		}
+		r, _ := utf8.DecodeRuneInString(s[end:])
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+			return true
+		}
+		i = end
+	}
 }
