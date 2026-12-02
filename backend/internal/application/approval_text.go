@@ -20,7 +20,7 @@ var actionVerbs = map[string]string{
 	"create_proposal": "Crear propuesta", "send_proposal": "Enviar propuesta", "create_invoice": "Crear factura",
 	"send_invoice": "Enviar factura", "create_contact": "Crear contacto", "update_contact": "Actualizar contacto",
 	"create_deal": "Crear oportunidad", "update_deal": "Actualizar oportunidad", "post": "Publicar", "publish": "Publicar",
-	"pay": "Pagar", "transfer": "Transferir", "schedule": "Programar", "book": "Reservar", "write_document": "Guardar documento",
+	"pay": "Pagar", "transfer": "Transferir", "prepare": "Preparar", "draft": "Redactar", "analyze": "Analizar", "review": "Revisar", "schedule": "Programar", "book": "Reservar", "write_document": "Guardar documento",
 	"send": "Enviar", "reply": "Responder", "delete": "Borrar", "create": "Crear", "update": "Actualizar",
 }
 
@@ -33,6 +33,8 @@ var approvalArgLabels = map[string]string{
 	"description": "Descripción", "quantity": "Cantidad", "unit_price": "Precio unitario", "total": "Total",
 	"total_price": "Precio total", "estimated_total_cost": "Coste total estimado", "gross_margin": "Margen bruto",
 	"gross_margin_percent": "Margen bruto (%)", "currency": "Moneda", "due_date": "Vencimiento", "date": "Fecha",
+	"type": "Tipo", "kind": "Tipo", "outline": "Esquema", "sections": "Secciones", "intro": "Introducción", "next_steps": "Próximos pasos",
+	"financials": "Cifras", "conditions": "Condiciones", "scope": "Alcance", "goal": "Objetivo", "language": "Idioma",
 	"name": "Nombre", "email": "Correo", "phone": "Teléfono", "price": "Precio", "discount": "Descuento", "tax": "Impuesto",
 }
 
@@ -117,7 +119,7 @@ func MCPApprovalText(args map[string]any, inline func(string) string) (title, de
 		}
 		return s
 	}
-	tool := clip(argString(args["tool"]), 64)
+	tool := clip(exactString(args["tool"]), 64) // the exact name the person authorizes
 	if tool == "" {
 		tool = "?"
 	}
@@ -139,7 +141,7 @@ func MCPApprovalText(args map[string]any, inline func(string) string) (title, de
 			lines = append(lines, fmt.Sprintf("… (%d más)", len(keys)-maxLines))
 			break
 		}
-		v := clip(argString(params[k]), 300)
+		v := clip(exactString(params[k]), 300)
 		if v == "" {
 			v = "(vacío)"
 		}
@@ -157,12 +159,26 @@ func argOrder(k string) int {
 	return 100
 }
 
+// exactString is argString without rewording: an MCP card shows the values exactly as they are sent.
+func exactString(v any) string {
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return argString(v)
+}
+
+// snakeValue is a value that is a machine code (lower-case words joined by underscores).
+var snakeValue = regexp.MustCompile(`^[a-z0-9]+(?:_[a-z0-9]+)+$`)
+
 // argString renders a value in words: lists joined by commas, nested objects by their plain values.
 func argString(v any) string {
 	switch x := v.(type) {
 	case nil:
 		return ""
 	case string:
+		if snakeValue.MatchString(x) { // an internal code ("volume_discount_proposal") reads as words
+			return strings.ReplaceAll(x, "_", " ")
+		}
 		return x
 	case []any:
 		parts := make([]string, 0, len(x))

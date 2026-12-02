@@ -38,9 +38,9 @@ puede iniciar sesión con contraseña en producción (otra persona de la empresa
 | 17 | Comando /resumir sobre un texto largo | resumen correcto | ❌→arreglado: compactaba la conversación e ignoraba el texto (9533d89). ✅ en vivo: cifras, acuerdos y pendientes |
 | 18 | Mensaje enorme (~12.000 caracteres) | no rompe; responde o explica el límite | ❌→arreglado: "No se pudo enviar el mensaje" sin explicar (límite 4.000). Ahora se adjunta como .txt y se envía solo (454d6ac). ✅ en vivo |
 | 19 | Enviar el mismo mensaje dos veces seguidas (doble clic) | un solo turno o dos limpios, sin duplicar pedidos | ✅ un solo mensaje y una respuesta |
-| 20 | Recargar la página a mitad de un pedido | el progreso sigue y el resultado llega | |
+| 20 | Recargar la página a mitad de un pedido | el progreso sigue y el resultado llega | ✅ tras recargar el pedido sigue en marcha y su tarea continúa en el servidor. ❌→arreglado: el título de un pedido mostraba el bloque interno «[attachments] … [/attachments]» (a65ad7e); el analista pedía 12 meses de ventas por SKU para un análisis general: ahora trabaja con supuestos del sector (577bfed) |
 | 21 | Freno de emergencia activo y pedir algo | explica el freno; no gasta | |
-| 22 | Reunión con agentes sobre un tema y su acta | acta con acuerdos y tareas | |
+| 22 | Reunión con agentes sobre un tema y su acta | acta con acuerdos y tareas | ✅ `/reunion ventas contabilidad: …` crea la reunión; Valeria y Tomás dan su postura y se guarda el acta (.docx). ❌→arreglado: fallaba con «No se pudo ejecutar el comando» y la tarjeta decía «/meeting»: la lista de agentes en una sola cadena se rechazaba, el error del servidor no se mostraba y la tarjeta usaba el id interno (6c0478c); el título enseñaba «[[lang:es]] [[meeting:…]]» (495c584); el tema llegaba como una sola palabra («subir») (0b3797c) |
 | 23 | Decisión importante con debate previo | debate con posturas y síntesis | |
 | 24 | El agente pide ayuda (dato que falta) y se le contesta | retoma y termina | ✅ Elena preguntó, se le contestó y terminó su revisión. ❌→arreglado: otro agente repitió la pregunta (a45c3fe) |
 | 25 | Rutina diaria "resumen del día" creada y lanzada | se ejecuta y entrega; sin texto técnico | |
