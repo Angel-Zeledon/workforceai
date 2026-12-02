@@ -30,14 +30,12 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy.exc import SQLAlchemyError
-from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from pycaret_server.db import AuditLog
 from pycaret_server.db import session as _session_mod
@@ -218,48 +216,55 @@ def _derive_action(path: str, method: str) -> tuple[str, str | None, str | None,
     return action, target_type, target_id, workspace_id
 
 
-async def _extract_request_payload(request: Request) -> dict | None:
-    """Best-effort JSON body extraction. Returns None for non-JSON bodies.
+# Largest JSON body the audit log will read to record a payload. Bigger
+# bodies (and every non-JSON body) are never read: only content type + size.
+AUDIT_BODY_CAP = 16 * 1024
 
-    Bodies of secret-bearing routes (workspace secrets, webhooks,
-    connections, LLM settings, API keys) are never persisted: only their
-    top-level field names are kept (security audit AU-1).
+# Inference routes carry customer rows (often from anonymous callers): their
+# bodies are never read nor stored by the audit log.
+_NO_BODY_RE = re.compile(
+    r"predict|inference|/public(/|$)|/score(/|$)", re.IGNORECASE
+)
 
-    Starlette lets us read body() once; after that the route handler still
-    needs it, so we stash it into ``request._body`` before returning.
+
+def _is_no_body_path(path: str) -> bool:
+    return _NO_BODY_RE.search(path) is not None
+
+
+def build_payload(path: str, body: bytes) -> dict | None:
+    """Audit payload for a fully read JSON body (<= AUDIT_BODY_CAP).
+
+    Secret-bearing routes keep only top-level field names (security audit AU-1);
+    elsewhere credential-looking fields are redacted.
     """
-    body = await request.body()
-    # Re-inject so downstream route handlers can still read it.
-    request._body = body  # type: ignore[attr-defined]
     if not body:
         return None
-    ctype = request.headers.get("content-type", "")
-    if "application/json" not in ctype:
-        # Don't log multipart uploads / form-encoded / raw bytes — too large
-        # or mostly binary.
-        return {"_non_json_content_type": ctype, "_body_bytes": len(body)}
     try:
         loaded = json.loads(body.decode("utf-8"))
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, UnicodeDecodeError, RecursionError):
         return {"_unparseable_body": True, "_body_bytes": len(body)}
-    if is_secret_route(request.url.path):
+    if is_secret_route(path):
         return route_summary(loaded)
     return _scrub(loaded) if isinstance(loaded, (dict, list)) else {"_value": REDACTED}
 
 
-class AuditLogMiddleware(BaseHTTPMiddleware):
-    """Records one AuditLog row per mutating /api/v1/* request.
+class AuditLogMiddleware:
+    """Records one AuditLog row per mutating /api/v1/* request (pure ASGI).
 
-    Never blocks or fails the request. Failures are logged + swallowed.
+    Never blocks or fails the request, and never buffers a body: uploads and
+    inference bodies are not read at all, a JSON body is read at most
+    ``AUDIT_BODY_CAP`` bytes and replayed untouched to the app.
     """
 
-    async def dispatch(
-        self,
-        request: Request,
-        call_next: Callable[[Request], Awaitable[Response]],
-    ) -> Response:
-        method = request.method.upper()
-        path = request.url.path
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        method = scope["method"].upper()
+        path = scope["path"]
 
         # Ingestion bodies (customer features, up to MBs, key-authenticated)
         # must not be duplicated into audit_logs.
@@ -268,35 +273,99 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
             and not any(path.startswith(p) for p in SKIP_PATH_PREFIXES)
             and not is_ingest_path(path)
         )
+        if not should_audit:
+            await self.app(scope, receive, send)
+            return
 
+        headers = {k.lower(): v for k, v in scope.get("headers", [])}
+        ctype = headers.get(b"content-type", b"").decode("latin-1")
+        try:
+            declared: int | None = int(headers.get(b"content-length", b""))
+        except ValueError:
+            declared = None
+
+        buffered: list[Message] = []
+        read_bytes = 0  # bytes this middleware itself pulled to build the payload
+        passed = 0  # bytes the app received in total
         payload: dict | None = None
-        if should_audit:
+        body_ok = (
+            "application/json" in ctype.lower()
+            and not _is_no_body_path(path)
+            and (declared is None or declared <= AUDIT_BODY_CAP)
+        )
+        if body_ok:
             try:
-                payload = await _extract_request_payload(request)
-            except Exception as exc:  # noqa: BLE001 — best-effort
-                log.warning("audit: failed to extract payload for %s %s: %s", method, path, exc)
-                payload = {"_extract_error": str(exc)}
+                while True:
+                    message = await receive()
+                    buffered.append(message)
+                    if message["type"] != "http.request":
+                        break
+                    read_bytes += len(message.get("body", b""))
+                    if not message.get("more_body", False):
+                        break
+                    if read_bytes > AUDIT_BODY_CAP:
+                        break
+            except Exception as exc:  # noqa: BLE001 - best-effort
+                log.warning("audit: failed to read body for %s %s: %s", method, path, exc)
+                body_ok = False
+        scope["audit_bytes_read"] = read_bytes
 
-        response = await call_next(request)
-
-        if should_audit:
+        complete = bool(
+            body_ok
+            and buffered
+            and buffered[-1]["type"] == "http.request"
+            and not buffered[-1].get("more_body", False)
+            and read_bytes <= AUDIT_BODY_CAP
+        )
+        if complete:
+            body = b"".join(m.get("body", b"") for m in buffered)
             try:
-                self._persist(request, response, path, method, payload)
+                payload = build_payload(path, body)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("audit: failed to build payload for %s %s: %s", method, path, exc)
+                payload = {"_extract_error": type(exc).__name__}
+        pending = list(buffered)
+
+        async def replay() -> Message:
+            nonlocal passed
+            message = pending.pop(0) if pending else await receive()
+            if message["type"] == "http.request":
+                passed += len(message.get("body", b""))
+            return message
+
+        status: list[int] = []
+
+        async def send_wrapper(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                status.append(int(message["status"]))
+            await send(message)
+
+        scope.setdefault("state", {})
+        try:
+            await self.app(scope, replay, send_wrapper)
+        finally:
+            if not complete:
+                payload = {
+                    "_content_type": ctype[:128],
+                    "_body_bytes": passed or declared or 0,
+                    "_body_stored": False,
+                }
+            try:
+                self._persist(scope, status[0] if status else None, path, method, payload)
             except Exception as exc:  # noqa: BLE001
                 log.warning("audit: failed to persist log row for %s %s: %s", method, path, exc)
-
-        return response
 
     # --------------------------------------------------------------- helpers
 
     def _persist(
         self,
-        request: Request,
-        response: Response,
+        scope: Scope,
+        status_code: int | None,
         path: str,
         method: str,
         payload: dict | None,
     ) -> None:
+        request = Request(scope)
         action, target_type, target_id, derived_ws = _derive_action(path, method)
 
         # Resolve user + workspace from request state if the route's auth
@@ -306,6 +375,9 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
         workspace_id = getattr(request.state, "audit_workspace_id", None) or derived_ws
         user_id = getattr(user, "id", None) if user is not None else None
 
+        key_id = getattr(request.state, "audit_api_key_id", None)
+        if key_id and payload is not None:
+            payload = {**payload, "_api_key_id": str(key_id)[:36]}
         client_host = request.client.host if request.client else None
         user_agent = request.headers.get("user-agent")
 
@@ -317,7 +389,7 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
             path=path[:512],
             target_type=target_type[:32] if target_type else None,
             target_id=target_id[:36] if target_id else None,
-            status_code=int(response.status_code) if response is not None else None,
+            status_code=status_code,
             payload=payload,
             ip_address=client_host[:64] if client_host else None,
             user_agent=user_agent[:256] if user_agent else None,

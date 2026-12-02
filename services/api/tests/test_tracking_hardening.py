@@ -56,7 +56,6 @@ def test_oversize_tracking_bodies_are_refused_by_content_length(make) -> None:
     assert r.status_code == 413
 
 
-@pytest.mark.xfail(strict=False, reason="needs the AUDITFIX branch (audit and hygiene middlewares stream or skip upload bodies)")
 def test_a_user_file_is_stored_byte_for_byte_and_never_read_by_the_audit_log(w: World) -> None:
     from pycaret_server.db import AuditLog
     from pycaret_server.db import session as sess_mod
@@ -82,7 +81,6 @@ def test_a_user_file_is_stored_byte_for_byte_and_never_read_by_the_audit_log(w: 
     assert "NaN" not in str(rows[0].payload) and "xxxx" not in str(rows[0].payload)
 
 
-@pytest.mark.xfail(strict=False, reason="needs the AUDITFIX branch (audit and hygiene middlewares stream or skip upload bodies)")
 def test_audit_rows_name_the_key_and_keep_no_metric_payloads(w: World) -> None:
     from pycaret_server.db import ApiKey, AuditLog
     from pycaret_server.db import session as sess_mod
