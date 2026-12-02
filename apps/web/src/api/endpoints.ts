@@ -136,6 +136,9 @@ import type {
   WorkerRow,
   Workspace,
   ProjectRunList,
+  TrackingCompare,
+  TrackingPoint,
+  TrackingRun,
   PredLink,
   PredPreview,
   PredRecipient,
@@ -372,6 +375,34 @@ async function downloadBlob(path: string, filename: string): Promise<void> {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
+
+export const trackingApi = {
+  get: (run_id: string) => api.get<TrackingRun>(`/tracking/runs/${run_id}`).then((r) => r.data),
+  metrics: (run_id: string, max_points = 500) =>
+    api
+      .get<{ metrics: Record<string, TrackingPoint[]> }>(`/tracking/runs/${run_id}/metrics`, {
+        params: { max_points },
+      })
+      .then((r) => r.data.metrics),
+  compare: (run_ids: string[]) =>
+    api
+      .get<TrackingCompare>('/tracking/compare', {
+        params: { run_id: run_ids },
+        paramsSerializer: { indexes: null },
+      })
+      .then((r) => r.data),
+  /** Same-origin download link of a file (the session cookie / token is sent by `downloadFile`). */
+  downloadFile: (run_id: string, name: string) =>
+    api
+      .get<Blob>(`/tracking/runs/${run_id}/files/${name.split('/').map(encodeURIComponent).join('/')}`, {
+        responseType: 'blob',
+      })
+      .then((r) => r.data),
+  registerModel: (
+    run_id: string,
+    body: { file: string; name: string; description?: string; input_columns?: string[] },
+  ) => api.post<Pipeline>(`/tracking/runs/${run_id}/models`, body).then((r) => r.data),
+};
 
 export const runsApi = {
   listForProject: (

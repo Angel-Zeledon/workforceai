@@ -802,6 +802,10 @@ export interface Run {
   pipeline_spec_version?: number | null;
   /** Metric the trials were ranked by; null for older runs or when none applied. */
   ranked_by?: string | null;
+  /** `"code"` for a run logged from the user's own code; absent for AutoML runs. */
+  source?: string | null;
+  /** Name given by the code that logged the run. */
+  tracking_name?: string | null;
 }
 
 export interface RunEvent {
@@ -2173,6 +2177,9 @@ export interface ProjectRunItem {
   finished_at: string | null;
   duration_ms: number | null;
   created_at: string;
+  /** `"code"` for a run logged from the user's own code. */
+  source?: string | null;
+  tracking_name?: string | null;
 }
 
 export interface ProjectRunList {
@@ -2372,6 +2379,65 @@ export interface SharePreview {
   dataset: { rows: boolean; columns: boolean; target: boolean; name: string | null };
   column_names: boolean;
   class_labels: boolean;
+}
+
+
+// ───────────────────────────── Tracking: runs logged from the user's own code
+
+export interface TrackingMetricValue {
+  value: number;
+  step: number;
+  timestamp: number;
+}
+
+export interface TrackingFileInfo {
+  name: string;
+  size_bytes: number;
+  sha256: string | null;
+  content_type: string | null;
+  created_at: string;
+}
+
+export interface TrackingRun {
+  id: string;
+  experiment_id: string;
+  experiment_name: string | null;
+  project_id: string | null;
+  workspace_id: string;
+  name: string | null;
+  status: RunStatus;
+  source: 'code';
+  started_at: string | null;
+  finished_at: string | null;
+  duration_ms: number | null;
+  created_by: string;
+  created_at: string;
+  counts: {
+    params: number;
+    tags: number;
+    metrics: number;
+    metric_points: number;
+    files: number;
+    file_bytes: number;
+  };
+  params: Record<string, string>;
+  tags: Record<string, string>;
+  metrics: Record<string, TrackingMetricValue>;
+  files: TrackingFileInfo[];
+}
+
+export interface TrackingPoint {
+  step: number;
+  value: number;
+  timestamp: number;
+}
+
+export interface TrackingCompare {
+  runs: { id: string; name: string | null; status: string }[];
+  params: { key: string; values: (string | null)[]; differs: boolean }[];
+  metrics: { key: string; values: (number | null)[] }[];
+  /** metric -> one series per run (same order as `runs`). */
+  series: Record<string, TrackingPoint[][]>;
 }
 
 // ---------------------------------------------------------------- scheduled predictions

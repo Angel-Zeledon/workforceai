@@ -43,6 +43,7 @@ import { useUrlTab } from '@/nav/useUrlTab';
 import { useDownloads } from '@/state/downloads';
 import { ForecastPanel } from './ForecastWorkbench';
 import { RunLeaderboard } from './RunResults';
+import { TrackedRunPage } from './TrackedRunPage';
 import { TrialComparePanel } from './TrialCompare';
 import { RunChartsPanel } from '@/components/charts/RunChartsPanel';
 import {
@@ -194,6 +195,9 @@ export function RunPage() {
       </div>
     );
   }
+
+  // Runs logged from the user's own code have their own page (metrics over steps, params, files).
+  if (r.source === 'code') return <TrackedRunPage runId={runId} />;
 
   const statusKey = (RUN_STATUS as Record<string, RunStatusKey | undefined>)[r.status];
 

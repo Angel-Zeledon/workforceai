@@ -206,7 +206,11 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
 }
 
 #: ``(method, path prefix) -> reason`` for whole route families.
-RESTRICTED_PREFIXES: tuple[tuple[str, str, str], ...] = (("POST", "/llm/", _LLM),)
+_TRACKING = "Logging runs from your own code is not available in the demo."
+RESTRICTED_PREFIXES: tuple[tuple[str, str, str], ...] = (
+    ("POST", "/llm/", _LLM),
+    *((m, p, _TRACKING) for m in ("POST", "PUT", "PATCH", "DELETE") for p in ("/tracking/", "/api/2.0/mlflow/")),
+)
 
 
 def route_restriction(method: str, path: str) -> str | None:

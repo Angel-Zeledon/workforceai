@@ -226,7 +226,8 @@
       "write": "write (create and change things; includes read and predict)",
       "predict": "predict (call deployed models)",
       "llm": "llm (call LLM endpoints; spends your budget)",
-      "admin": "admin (platform administration, superusers only)"
+      "admin": "admin (platform administration, superusers only)",
+      "track": "track (log runs from your code; nothing else)"
     },
     "scopesRequired": "Choose at least one permission.",
     "neverExpires": "Never",
@@ -235,7 +236,8 @@
       "write": "write",
       "predict": "predict",
       "llm": "llm",
-      "admin": "admin"
+      "admin": "admin",
+      "track": "track"
     },
     "revokeTitle": "Revoke API key",
     "revoking": "Revoking…"

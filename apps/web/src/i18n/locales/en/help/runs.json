@@ -183,6 +183,34 @@
     "title": "Charts across models",
     "body": "The same chart drawn for every model that trained, best first, so you can see how they differ and not only which scored highest. A model that cannot draw a chart says why."
   },
+  "trackingMetric": {
+    "title": "Metric",
+    "body": "A number your code logs while it trains, such as loss or accuracy. Log it many times with a step to see how it changes."
+  },
+  "trackingStep": {
+    "title": "Step",
+    "body": "The position of a value on the x axis of a chart: the epoch or iteration your code reports. Steps do not have to be consecutive."
+  },
+  "trackingParams": {
+    "title": "Params",
+    "body": "The settings of a run, such as learning rate or number of trees. They are logged once and cannot change afterwards, so runs can be compared fairly."
+  },
+  "trackingParamsDiff": {
+    "title": "Params that differ",
+    "body": "Compare shows first what changed between runs, which is usually what explains a different result."
+  },
+  "trackingFinalMetrics": {
+    "title": "Final metrics",
+    "body": "The last value logged for each metric (the one with the highest step)."
+  },
+  "trackingColumns": {
+    "title": "Input columns",
+    "body": "The names of the features a model expects, in the order it was trained with. Needed when the ONNX file takes a single table-shaped input."
+  },
+  "trackingKey": {
+    "title": "Key with the track permission",
+    "body": "A key that can log runs and nothing else. Create it in Account > API keys and keep it secret; it works like your password for logging."
+  },
   "impactTn": {
     "title": "Value of correctly leaving someone alone",
     "body": "What you gain each time you do not act on someone who did not need it (a call you saved, a discount you did not give). Leave 0 if it is not worth anything.",

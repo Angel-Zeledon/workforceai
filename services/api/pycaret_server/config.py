@@ -673,6 +673,50 @@ class Settings(BaseSettings):
     # not counted). Responses carry X-RateLimit-* headers. 0 disables.
     rate_limit_api_key: int = Field(600, ge=0)
     rate_limit_api_key_window_seconds: int = Field(60, ge=1)
+    # --- Tracking: runs logged from the user's own code (api/tracking.py) ---
+    tracking_max_params_per_run: int = Field(500, ge=1)
+    tracking_max_tags_per_run: int = Field(100, ge=1)
+    tracking_max_key_length: int = Field(250, ge=8, le=250)
+    tracking_max_param_value_length: int = Field(6000, ge=1)
+    tracking_max_tag_value_length: int = Field(5000, ge=1)
+    tracking_max_metric_keys_per_run: int = Field(500, ge=1)
+    tracking_max_metric_points_per_run: int = Field(100_000, ge=1)
+    # One log-batch request: metrics / params / tags.
+    tracking_max_batch_metrics: int = Field(1000, ge=1)
+    tracking_max_batch_params: int = Field(100, ge=1)
+    tracking_max_batch_tags: int = Field(100, ge=1)
+    tracking_max_file_bytes: int = Field(50 * _MB, ge=1024)
+    tracking_max_files_per_run: int = Field(500, ge=1)
+    tracking_max_file_bytes_per_run: int = Field(500 * _MB, ge=1024)
+    tracking_max_model_bytes: int = Field(25 * _MB, ge=1024)
+    # Per workspace (hosted free plan: a tenth, see tracking.limits). Counted from the counters.
+    tracking_max_experiments_per_workspace: int = Field(500, ge=1)
+    tracking_max_runs_per_workspace: int = Field(20_000, ge=1)
+    tracking_max_metric_points_per_workspace: int = Field(5_000_000, ge=1)
+    # File and model bytes of a workspace; applies even when billing is off.
+    tracking_max_bytes_per_workspace: int = Field(10 * _GB, ge=1024)
+    tracking_max_model_versions: int = Field(50, ge=1)
+    # Uploads in flight (this process): per user and in total; registrations in total.
+    tracking_max_concurrent_uploads_per_user: int = Field(2, ge=1)
+    tracking_max_concurrent_uploads: int = Field(8, ge=1)
+    tracking_max_concurrent_registrations: int = Field(2, ge=1)
+    # ONNX model checks and the sandbox process that loads and runs user models.
+    tracking_onnx_max_nodes: int = Field(20_000, ge=1)
+    tracking_onnx_max_tensor_elements: int = Field(50_000_000, ge=1)
+    tracking_onnx_worker_memory_mb: int = Field(2048, ge=256)
+    tracking_onnx_load_timeout_seconds: float = Field(30.0, gt=0)
+    tracking_onnx_predict_timeout_seconds: float = Field(20.0, gt=0)
+    tracking_onnx_max_predict_rows: int = Field(10_000, ge=1)
+    # Tracking writes per user per window, and new runs per user per hour. 0 disables.
+    rate_limit_tracking_writes: int = Field(1200, ge=0)
+    rate_limit_tracking_writes_window_seconds: int = Field(60, ge=1)
+    rate_limit_tracking_runs: int = Field(600, ge=0)
+    rate_limit_tracking_runs_window_seconds: int = Field(3600, ge=1)
+    # Metric points per user (or API key) per minute, charged in blocks of 100.
+    rate_limit_tracking_points: int = Field(60_000, ge=0)
+    rate_limit_tracking_reads: int = Field(600, ge=0)
+    # Model registrations per workspace per hour.
+    rate_limit_tracking_models: int = Field(10, ge=0)
     # How long a completed ``Idempotency-Key`` is remembered (seconds), and how
     # long the in-flight marker lives: a crashed request blocks retries for at
     # most that long (long steps refresh it).

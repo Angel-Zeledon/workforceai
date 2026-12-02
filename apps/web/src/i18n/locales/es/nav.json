@@ -115,6 +115,7 @@
     "platformAdmin": "Administración de la plataforma",
     "platformUsers": "Usuarios",
     "auditLog": "Registro de auditoría",
-    "queues": "Colas y workers"
+    "queues": "Colas y workers",
+    "trackingCompare": "Comparar"
   }
 }

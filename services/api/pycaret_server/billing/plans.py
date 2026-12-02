@@ -211,7 +211,7 @@ def _dataset_bytes(db: Session, workspace_id: str) -> int:
 
 
 def _artifact_bytes(db: Session, workspace_id: str) -> int:
-    return int(
+    trials = int(
         db.scalar(
             select(func.coalesce(func.sum(Trial.size_bytes), 0)).where(
                 Trial.workspace_id == workspace_id
@@ -219,6 +219,18 @@ def _artifact_bytes(db: Session, workspace_id: str) -> int:
         )
         or 0
     )
+    # Files logged from the user's own code (tracking API).
+    from pycaret_server.db import TrackingRun
+
+    tracked = int(
+        db.scalar(
+            select(func.coalesce(func.sum(TrackingRun.file_bytes), 0)).where(
+                TrackingRun.workspace_id == workspace_id
+            )
+        )
+        or 0
+    )
+    return trials + tracked
 
 
 def _fresh_cutoff() -> datetime:

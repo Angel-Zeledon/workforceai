@@ -79,6 +79,7 @@ from pycaret_server.api import (
     setup,
     shares,
     templates,
+    tracking,
     trials,
     use_case_templates,
     webhooks,
@@ -386,6 +387,8 @@ def create_app() -> FastAPI:
         trials.router,
         data_sources.router,
         data_import.router,
+        # Runs logged from the user's own code (API key scope ``track``).
+        tracking.router,
         data_refresh.router,
         deployments.router,
         challengers_api.router,
@@ -467,6 +470,10 @@ def create_app() -> FastAPI:
     from pycaret_server.api import llm_vs as llm_vs_api
 
     app.include_router(llm_vs_api.router, prefix="/api/v1")
+    # The core logging calls of the open-source MLflow tracking REST protocol.
+    from pycaret_server.api import tracking_compat
+
+    app.include_router(tracking_compat.router)
     # Public share pages and images at /s/<token> (no auth, no prefix).
     app.include_router(shares.pages_router)
     # Private CSV link of a scheduled prediction at /p/<token>.csv (no auth, no prefix).

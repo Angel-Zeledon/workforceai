@@ -41,6 +41,9 @@ GATED_CONTENT_TYPES = frozenset(
     {"multipart/form-data", "application/x-www-form-urlencoded", "application/octet-stream"}
 )
 API_PREFIX = "/api/v1/"
+#: Tracking bodies are gated whatever their content type (a raw file can claim to be JSON),
+#: on the native routes and on the MLflow-protocol routes.
+TRACKING_PREFIXES = ("/api/v1/tracking/", "/api/2.0/mlflow/")
 
 #: Routes that accept such bodies WITHOUT a user credential (they have their own
 #: gate: none, a deployment key, a payment signature or a learner account).
@@ -70,6 +73,9 @@ _DATA_UPLOAD = re.compile(
 )
 _BATCH = re.compile(r"^/api/v1/deployments/[^/]+/batch/?$")
 _RESTORE = re.compile(r"^/api/v1/admin/restore/?$")
+_TRACKING_FILE = re.compile(r"^/api/v1/tracking/runs/[^/]+/files/.+$")
+#: Cap of a tracking JSON body (a log-batch of 1000 points is about 100 KB).
+_TRACKING_JSON_CAP = 2 * _MIB
 
 
 def is_public_body_route(path: str) -> bool:
@@ -79,6 +85,10 @@ def is_public_body_route(path: str) -> bool:
 def body_cap(path: str) -> int:
     """Largest request body (bytes) the route at ``path`` may receive."""
     settings = get_settings()
+    if _TRACKING_FILE.match(path):
+        return settings.tracking_max_file_bytes
+    if path.startswith(TRACKING_PREFIXES):
+        return _TRACKING_JSON_CAP
     if _DATA_UPLOAD.match(path):
         from pycaret_server.api.data_sources import _MAX_UPLOAD_BYTES
 
@@ -92,9 +102,12 @@ def body_cap(path: str) -> int:
 
 def is_gated(method: str, path: str, content_type: str) -> bool:
     """True when the request must be authenticated before its body is read."""
+    if method not in GATED_METHODS:
+        return False
+    if path.startswith(TRACKING_PREFIXES):
+        return True
     return (
-        method in GATED_METHODS
-        and path.startswith(API_PREFIX)
+        path.startswith(API_PREFIX)
         and content_type in GATED_CONTENT_TYPES
         and not is_public_body_route(path)
     )
@@ -109,6 +122,9 @@ def _check_credentials(authorization: str, api_key: str) -> None:
 
     scheme, _, token = authorization.partition(" ")
     bearer = token.strip() if scheme.lower() == "bearer" and token.strip() else None
+    if bearer is not None and bearer.startswith("pck_"):
+        # The MLflow-protocol layer sends an API key as the bearer token.
+        api_key, bearer = bearer, None
     if bearer is None and not api_key:
         raise deps._auth_error("missing_credentials", "missing Authorization or X-API-Key header")
 
@@ -189,6 +205,12 @@ class UploadGateMiddleware:
         from pycaret_server.errors import api_error_handler
 
         exc.headers = {**(exc.headers or {}), "Connection": "close"}
-        response = await api_error_handler(Request(scope), exc)
+        if scope["path"].startswith("/api/2.0/mlflow/"):
+            # The protocol's own error body for the clients that speak it.
+            from pycaret_server.api.tracking_compat import _error
+
+            response = _error(exc.status_code, exc.detail, exc.headers)
+        else:
+            response = await api_error_handler(Request(scope), exc)
         await response(scope, receive, send)
 

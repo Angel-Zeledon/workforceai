@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { Play } from 'lucide-react';
+import { GitCompare, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -68,6 +68,11 @@ export function ProjectRuns() {
   });
 
   const items = list.data?.items ?? [];
+  // Runs logged from code can be picked (2 to 6) and compared side by side.
+  const [picked, setPicked] = useState<string[]>([]);
+  const hasCode = items.some((r) => r.source === 'code');
+  const toggle = (id: string) =>
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 6 ? p : [...p, id]));
   const pristine = !status && !q;
   const train = canEdit ? { label: t('projectRuns.train'), icon: Play, to: `${base}/pipeline-studio` } : undefined;
 
@@ -77,6 +82,19 @@ export function ProjectRuns() {
         title={t('projectRuns.title')}
         meta={t('projectRuns.subtitle')}
         primary={train}
+        secondary={
+          hasCode
+            ? [
+                {
+                  label: t('tracking.runsList.compare', { count: picked.length }),
+                  icon: GitCompare,
+                  to: `${base}/tracking/compare?runs=${picked.join(',')}`,
+                  disabled: picked.length < 2,
+                  title: picked.length < 2 ? t('tracking.runsList.compareHint') : undefined,
+                },
+              ]
+            : undefined
+        }
       />
 
       <div className="flex flex-wrap items-end gap-3">
@@ -138,6 +156,7 @@ export function ProjectRuns() {
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
+                  {hasCode && <th className="w-8 px-3 py-2" aria-label={t('tracking.runsList.compareHint')} />}
                   {COLUMNS.map((c) => (
                     <th key={c} className="px-4 py-2 text-left font-medium">
                       {c === 'run' || c === 'bestModel' ? (
@@ -156,6 +175,9 @@ export function ProjectRuns() {
                   <RunRow
                     key={r.id}
                     run={r}
+                    selectable={hasCode}
+                    checked={picked.includes(r.id)}
+                    onToggle={() => toggle(r.id)}
                     pipelineHref={openInPipelineHref({ ...r, workspace_id: wsId, project_id: projectId })}
                   />
                 ))}
@@ -173,25 +195,50 @@ export function RunRow({
   run,
   pipelineHref,
   projectHref,
+  selectable = false,
+  checked = false,
+  onToggle,
 }: {
   run: ProjectRunItem;
   pipelineHref: string | null;
   /** Workspace-wide list: link of the project column (the column is hidden when unset). */
   projectHref?: string;
+  /** Runs from code can be picked for the compare page. */
+  selectable?: boolean;
+  checked?: boolean;
+  onToggle?: () => void;
 }) {
   const { t } = useTranslation('runs');
   const { bestName: bestLabel, metricName } = useRunLabels();
   const bestName = bestLabel(run.best_model_id, run.best_model_name);
+  const fromCode = run.source === 'code';
+  const title =
+    run.tracking_name ||
+    run.pipeline_name ||
+    (run.experiment_name ? displayExperimentName(run.experiment_name) : run.id.slice(0, 8));
   return (
     <tr className="border-b border-ink-100 last:border-0 dark:border-ink-800">
+      {selectable && (
+        <td className="px-3 py-2">
+          {fromCode && (
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={() => onToggle?.()}
+              aria-label={t('tracking.runsList.select', { name: title })}
+            />
+          )}
+        </td>
+      )}
       <td className="px-4 py-2">
         <Link
           to={pipelineHref ?? `/runs/${run.id}`}
           title={t('projectRuns.runId', { id: run.id })}
           className="font-medium text-accent-600 hover:underline dark:text-accent-400"
         >
-          {run.pipeline_name ?? (run.experiment_name ? displayExperimentName(run.experiment_name) : run.id.slice(0, 8))}
+          {title}
         </Link>
+        {fromCode && <span className="pill-accent ml-2 align-middle">{t('tracking.fromCode')}</span>}
         <div className="flex flex-wrap gap-x-3 text-xs text-ink-500 dark:text-ink-400">
           <span>{formatDateTime(run.started_at ?? run.created_at)}</span>
           {run.pipeline_spec_version != null && (
@@ -215,7 +262,9 @@ export function RunRow({
         <RunStatusPill status={run.status} />
       </td>
       <td className="px-4 py-2">
-        {bestName ? (
+        {fromCode ? (
+          EMPTY_VALUE
+        ) : bestName ? (
           <>
             {bestName}
           </>

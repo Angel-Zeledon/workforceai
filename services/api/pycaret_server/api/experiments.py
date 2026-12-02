@@ -206,8 +206,14 @@ def delete_experiment(
         raise ApiError(status.HTTP_404_NOT_FOUND, "experiment_not_found", "experiment not found")
     from pycaret_server.storage.plot_cache import purge_trial_plot_caches, trial_ids_for
 
+    from pycaret_server.storage.purge import purge_objects
+    from pycaret_server.tracking.service import delete_rows_of_runs, purge_run_files
+
     trial_ids = trial_ids_for(db, experiment_ids=[e.id])
+    tracked_files = purge_run_files(db, experiment_ids=[e.id])
+    delete_rows_of_runs(db, list(db.scalars(select(Run.id).where(Run.experiment_id == e.id))))
     delete_comments_for_experiment(db, e)
     db.delete(e)
     db.commit()
     purge_trial_plot_caches(trial_ids)
+    purge_objects(tracked_files)
