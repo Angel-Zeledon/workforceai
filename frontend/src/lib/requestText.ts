@@ -4,6 +4,7 @@
 export function visibleRequestText(text: string): string {
   if (!text) return text;
   return text
+    .replace(/\[\[(?:lang|meeting|debate|draft|format)(?::[^\]]*)?\]\]\s*/gi, "") // routing markers: [[lang:es]] [[meeting:sales]]
     .replace(/\n*\[attachments\][\s\S]*?\[\/attachments\]/g, "")
     .replace(/\n*[^\n]*\n\[work folder\][\s\S]*?\[\/work folder\]/g, "")
     .replace(/\n*\[work folder\][\s\S]*?\[\/work folder\]/g, "")

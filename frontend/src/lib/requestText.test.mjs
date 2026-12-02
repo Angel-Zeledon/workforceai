@@ -9,3 +9,8 @@ test("the agents' delimited blocks never show in a request's text", () => {
   assert.equal(visibleRequestText(wf), "Haz el informe");
   assert.equal(visibleRequestText("Texto normal [con corchetes]"), "Texto normal [con corchetes]");
 });
+
+test("routing markers never show in a request's title", () => {
+  assert.equal(visibleRequestText("[[lang:es]] [[meeting:sales,accounting]] Reunión entre Valeria y Tomás"), "Reunión entre Valeria y Tomás");
+  assert.equal(visibleRequestText("[[debate:legal]] ¿Firmamos?"), "¿Firmamos?");
+});
