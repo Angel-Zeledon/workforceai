@@ -235,7 +235,8 @@ HELP_RULE = (
     "(data, file, decision, contradiction u other), what_happened (que paso, en una frase), need (que necesitas "
     "exactamente de la persona) y options (2 a 5 opciones cortas si es una eleccion; si no, vacio). En output.summary "
     "deja en una frase lo que ya hiciste. La tarea se detiene hasta que una persona responda. Pregunta solo lo "
-    "imprescindible y una sola vez; si puedes avanzar con un supuesto razonable, avanza y no pidas ayuda."
+    "imprescindible y una sola vez; si puedes avanzar con un supuesto razonable, avanza y no pidas ayuda. Si la "
+    "solicitud es general (no pide cifras reales de la empresa), NO pidas datos: usa supuestos del sector y declaralos."
 )
 MAX_HELP_ANSWERS = 5
 MAX_HELP_ANSWER_CHARS = 1200
