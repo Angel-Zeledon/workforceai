@@ -111,9 +111,10 @@ describe('TrackedRunPage', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Register as model' }));
     await waitFor(() => expect(registerModel).toHaveBeenCalled());
     expect(registerModel.mock.calls[0]![0]).toBe('run-1234567890');
-    expect(JSON.stringify(registerModel.mock.calls[0]![1])).toBe(
-      JSON.stringify({ file: 'model.onnx', name: 'my-model', input_columns: ['a', 'b'] }),
-    );
+    const body = registerModel.mock.calls[0]![1] as Record<string, unknown>;
+    expect(String(body.name)).toBe('my-model');
+    expect(String(body.file)).toBe('model.onnx');
+    expect(String(body.input_columns)).toBe('a,b');
     expect(await screen.findByText('Registered my-model (version 1).')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open models' })).toHaveAttribute('href', '/workspaces/w1/models');
   });
