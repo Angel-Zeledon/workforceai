@@ -26,7 +26,8 @@ from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.billing.plans import check_dataset_count
 from pycaret_server.config import get_settings
-from pycaret_server.dataprep import expr, recipe as recipe_mod, service
+from pycaret_server.dataprep import expr, service
+from pycaret_server.dataprep import recipe as recipe_mod
 from pycaret_server.dataprep.errors import DataPrepError
 from pycaret_server.db import DataSource, Workspace, get_db
 from pycaret_server.errors import ApiError

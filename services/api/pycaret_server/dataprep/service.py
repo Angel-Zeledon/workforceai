@@ -38,7 +38,7 @@ from pycaret_server.datasources.uploads import (
     upload_key,
     upload_uri,
 )
-from pycaret_server.db import DataSource, Dataset, Job, Lineage, get_session
+from pycaret_server.db import Dataset, DataSource, Job, Lineage, get_session
 from pycaret_server.errors import ApiError
 
 _log = logging.getLogger("pycaret.dataprep")
@@ -225,13 +225,19 @@ def _plan_checks(session: Session, ds: DataSource, rows: int, columns: int, size
 
     check_dataset_shape(session, ds.workspace_id, rows=rows, columns=columns)
     _plan, limits = plans._workspace_limits(session, ds.workspace_id)
-    if limits is not None and limits.max_dataset_bytes is not None and size > limits.max_dataset_bytes:
+    if (
+        limits is not None
+        and limits.max_dataset_bytes is not None
+        and size > limits.max_dataset_bytes
+    ):
         raise plans.PlanLimitExceeded(
             limit="dataset_size", current=size, max_=limits.max_dataset_bytes, plan=_plan
         )
 
 
-def compute_derived(session: Session, ds_id: str, *, _depth: int = 0, queue_deps: bool = True) -> bool:
+def compute_derived(
+    session: Session, ds_id: str, *, _depth: int = 0, queue_deps: bool = True
+) -> bool:
     """Run the stored recipe of a derived data source and replace its file.
 
     Returns True when the table was built. A recipe or limit problem is stored
@@ -298,7 +304,11 @@ def compute_derived(session: Session, ds_id: str, *, _depth: int = 0, queue_deps
         _fail(session, ds, {"code": exc.code, "message": exc.message, "params": dict(exc.params)})
         return False
     except ApiError as exc:
-        msg = exc.detail if isinstance(exc.detail, str) else "This dataset is over a limit of your plan."
+        msg = (
+            exc.detail
+            if isinstance(exc.detail, str)
+            else "This dataset is over a limit of your plan."
+        )
         _fail(session, ds, {"code": exc.code, "message": msg, "params": exc.params})
         return False
     except Exception as exc:  # noqa: BLE001
@@ -331,7 +341,8 @@ def compute_derived(session: Session, ds_id: str, *, _depth: int = 0, queue_deps
         "seconds": round((datetime.now(UTC) - started).total_seconds(), 2),
         "warnings": res.warnings[:50],
         "steps": [
-            {"id": s.id, "op": s.op, "rows_in": s.rows_in, "rows_out": s.rows_out} for s in res.steps
+            {"id": s.id, "op": s.op, "rows_in": s.rows_in, "rows_out": s.rows_out}
+            for s in res.steps
         ],
     }
     old_uri = upload_uri(old_cfg)
@@ -352,8 +363,12 @@ def compute_derived(session: Session, ds_id: str, *, _depth: int = 0, queue_deps
     )
     _record_lineage(session, ds, sources)
     session.commit()
-    if old_uri and old_uri != uri and not upload_is_shared(
-        session, old_uri, workspace_id=ds.workspace_id, exclude_data_source_ids=[ds.id]
+    if (
+        old_uri
+        and old_uri != uri
+        and not upload_is_shared(
+            session, old_uri, workspace_id=ds.workspace_id, exclude_data_source_ids=[ds.id]
+        )
     ):
         delete_upload({"path": old_uri}, workspace_id=ds.workspace_id, db=session)
     invalidate_profile_cache(ds.id)
@@ -363,7 +378,12 @@ def compute_derived(session: Session, ds_id: str, *, _depth: int = 0, queue_deps
 
 
 def _error_dict(exc: DataPrepError) -> dict[str, Any]:
-    return {"code": exc.code, "message": exc.message, "params": dict(exc.params), "step": exc.params.get("step")}
+    return {
+        "code": exc.code,
+        "message": exc.message,
+        "params": dict(exc.params),
+        "step": exc.params.get("step"),
+    }
 
 
 def _record_lineage(session: Session, ds: DataSource, sources: dict[str, DataSource]) -> None:
@@ -403,7 +423,9 @@ def input_ids(ds: DataSource) -> list[str]:
 def dependents(db: Session, ds_id: str, workspace_id: str) -> list[DataSource]:
     """Derived data sources of the workspace that read ``ds_id`` directly."""
     rows = db.scalars(
-        select(DataSource).where(DataSource.workspace_id == workspace_id, DataSource.kind == "derived")
+        select(DataSource).where(
+            DataSource.workspace_id == workspace_id, DataSource.kind == "derived"
+        )
     ).all()
     return [r for r in rows if ds_id in input_ids(r)]
 
@@ -468,7 +490,9 @@ def is_stale_build(ds: DataSource) -> bool:
         return True
     if t.tzinfo is None:
         t = t.replace(tzinfo=UTC)
-    return datetime.now(UTC) - t > timedelta(seconds=get_settings().dataprep_timeout_seconds * 2 + 60)
+    return datetime.now(UTC) - t > timedelta(
+        seconds=get_settings().dataprep_timeout_seconds * 2 + 60
+    )
 
 
 def admit(db: Session, workspace_id: str) -> None:
@@ -477,7 +501,9 @@ def admit(db: Session, workspace_id: str) -> None:
     busy = [
         d
         for d in db.scalars(
-            select(DataSource).where(DataSource.workspace_id == workspace_id, DataSource.kind == "derived")
+            select(DataSource).where(
+                DataSource.workspace_id == workspace_id, DataSource.kind == "derived"
+            )
         ).all()
         if (d.config or {}).get("status") == "building" and not is_stale_build(d)
     ]
@@ -700,7 +726,11 @@ def derivation(db: Session, ds: DataSource) -> dict[str, Any]:
     for fp in cfg.get("inputs") or []:
         src = db.get(DataSource, fp.get("data_source_id"))
         exists = src is not None
-        changed = exists and fp.get("sha256") is not None and (src.config or {}).get("sha256") != fp.get("sha256")
+        changed = (
+            exists
+            and fp.get("sha256") is not None
+            and (src.config or {}).get("sha256") != fp.get("sha256")
+        )
         stale = stale or (not exists) or bool(changed)
         inputs.append(
             {
@@ -737,4 +767,3 @@ def derivation(db: Session, ds: DataSource) -> dict[str, Any]:
         ],
         "upstream": upstream,
     }
-

@@ -67,7 +67,9 @@ def bad(reason: str, step: str | None = None) -> DataPrepError:
     )
 
 
-def _str(v: Any, what: str, step: str | None, *, maxlen: int = MAX_NAME, empty: bool = False) -> str:
+def _str(
+    v: Any, what: str, step: str | None, *, maxlen: int = MAX_NAME, empty: bool = False
+) -> str:
     if not isinstance(v, str):
         raise bad(f"{what} must be text", step)
     v = v.strip() if what != "value" else v
@@ -80,7 +82,12 @@ def _str(v: Any, what: str, step: str | None, *, maxlen: int = MAX_NAME, empty: 
 
 def _cols(v: Any, what: str, step: str, *, min_len: int = 1) -> list[str]:
     if not isinstance(v, list) or len(v) < min_len or len(v) > MAX_LIST:
-        raise bad(f"{what} must be a list of 1 to {MAX_LIST} columns" if min_len else f"{what} must be a list", step)
+        raise bad(
+            f"{what} must be a list of 1 to {MAX_LIST} columns"
+            if min_len
+            else f"{what} must be a list",
+            step,
+        )
     out = [_str(c, what, step) for c in v]
     if len(set(out)) != len(out):
         raise bad(f"{what} has a column twice", step)
@@ -96,7 +103,9 @@ def _int(v: Any, what: str, step: str, lo: int, hi: int) -> int:
     return v
 
 
-def _choice(v: Any, what: str, step: str, options: tuple[str, ...], default: str | None = None) -> str:
+def _choice(
+    v: Any, what: str, step: str, options: tuple[str, ...], default: str | None = None
+) -> str:
     if v is None and default is not None:
         return default
     if v not in options:
@@ -132,19 +141,25 @@ def _join(p: dict, sid: str) -> dict:
     for k in keys:
         if not isinstance(k, dict):
             raise bad("each key needs a left and a right column", sid)
-        clean.append({"left": _str(k.get("left"), "key", sid), "right": _str(k.get("right"), "key", sid)})
+        clean.append(
+            {"left": _str(k.get("left"), "key", sid), "right": _str(k.get("right"), "key", sid)}
+        )
     out["keys"] = clean
     as_of = p.get("as_of")
     if as_of:
         if not isinstance(as_of, dict):
             raise bad("as_of must be an object", sid)
         tol = as_of.get("tolerance_days")
-        if tol is not None and (isinstance(tol, bool) or not isinstance(tol, (int, float)) or tol < 0):
+        if tol is not None and (
+            isinstance(tol, bool) or not isinstance(tol, (int, float)) or tol < 0
+        ):
             raise bad("tolerance_days must be a positive number", sid)
         out["as_of"] = {
             "left": _str(as_of.get("left"), "as_of column", sid),
             "right": _str(as_of.get("right"), "as_of column", sid),
-            "direction": _choice(as_of.get("direction"), "direction", sid, ASOF_DIRECTIONS, "backward"),
+            "direction": _choice(
+                as_of.get("direction"), "direction", sid, ASOF_DIRECTIONS, "backward"
+            ),
             "tolerance_days": tol,
         }
         if out["how"] not in ("left", "inner"):
@@ -203,7 +218,9 @@ def _rename(p: dict, sid: str) -> dict:
     for it in items:
         if not isinstance(it, dict):
             raise bad("each rename needs from and to", sid)
-        clean.append({"from": _str(it.get("from"), "column", sid), "to": _str(it.get("to"), "new name", sid)})
+        clean.append(
+            {"from": _str(it.get("from"), "column", sid), "to": _str(it.get("to"), "new name", sid)}
+        )
     if len({c["from"] for c in clean}) != len(clean):
         raise bad("a column is renamed twice", sid)
     return {"renames": clean}
@@ -275,7 +292,12 @@ def _sort(p: dict, sid: str) -> dict:
     for it in items:
         if not isinstance(it, dict):
             raise bad("each sort item is an object", sid)
-        clean.append({"column": _str(it.get("column"), "column", sid), "ascending": bool(it.get("ascending", True))})
+        clean.append(
+            {
+                "column": _str(it.get("column"), "column", sid),
+                "ascending": bool(it.get("ascending", True)),
+            }
+        )
     return {"by": clean}
 
 
@@ -348,7 +370,9 @@ def validate_recipe(raw: Any) -> dict:
             raise bad("each input is an object")
         alias = i.get("alias")
         if not isinstance(alias, str) or not ALIAS.fullmatch(alias):
-            raise bad("an input name must start with a letter and use letters, digits or _ (32 max)")
+            raise bad(
+                "an input name must start with a letter and use letters, digits or _ (32 max)"
+            )
         ds_id = i.get("data_source_id")
         if not isinstance(ds_id, str) or not ds_id or len(ds_id) > 64:
             raise bad("each input needs a data_source_id")

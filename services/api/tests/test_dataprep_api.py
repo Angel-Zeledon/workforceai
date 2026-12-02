@@ -88,7 +88,11 @@ def recipe_for(orders: dict, custs: dict, **over) -> dict:
                 "how": "left",
                 "keys": [{"left": "cust", "right": "id"}],
             },
-            {"id": "f", "op": "filter", "conditions": [{"column": "amount", "operator": "gt", "value": 4}]},
+            {
+                "id": "f",
+                "op": "filter",
+                "conditions": [{"column": "amount", "operator": "gt", "value": 4}],
+            },
         ],
     }
     r.update(over)
@@ -118,9 +122,9 @@ def create(env, name: str, recipe: dict, **extra) -> dict:
 
 
 def read_csv(env, ds: dict) -> pd.DataFrame:
-    from pycaret_server.datasources.uploads import read_upload_bytes
-
     import io
+
+    from pycaret_server.datasources.uploads import read_upload_bytes
 
     return pd.read_csv(io.BytesIO(read_upload_bytes(ds["config"], workspace_id=ds["workspace_id"])))
 
@@ -131,7 +135,9 @@ def read_csv(env, ds: dict) -> pd.DataFrame:
 def test_schema_lists_ops_functions_and_limits(env):
     client, headers, _ = env
     body = client.get("/api/v1/data-prep/schema", headers=headers).json()
-    assert {"join", "union", "filter", "group_by", "pivot", "unpivot", "compute"} <= set(body["ops"])
+    assert {"join", "union", "filter", "group_by", "pivot", "unpivot", "compute"} <= set(
+        body["ops"]
+    )
     assert "if" in body["functions"] and "year" in body["functions"]
     assert body["limits"]["steps"] == 30
     assert client.get("/api/v1/data-prep/schema").status_code == 401
@@ -153,7 +159,10 @@ def test_preview_reports_rows_columns_and_first_rows_per_step(env):
     assert body["error"] is None and body["sampled"] is False
     j, f = body["steps"]
     assert (j["rows_in"], j["rows_out"]) == (4, 4) and (f["rows_in"], f["rows_out"]) == (4, 3)
-    assert j["preview"][0]["name"] == "Ann" and j["columns"][0] == {"name": "order_id", "type": "number"}
+    assert j["preview"][0]["name"] == "Ann" and j["columns"][0] == {
+        "name": "order_id",
+        "type": "number",
+    }
     assert body["rows"] == 3 and [c["name"] for c in body["columns"]][-2:] == ["name", "churned"]
     assert body["inputs"]["orders"]["total_rows"] == 4
 
@@ -188,7 +197,9 @@ def test_preview_checks_the_recipe_and_its_inputs(env):
     client, headers, ws = env
     orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
     url = f"/api/v1/workspaces/{ws}/data-prep/preview"
-    bad = client.post(url, headers=headers, json={"recipe": {"version": 1, "inputs": [], "steps": []}})
+    bad = client.post(
+        url, headers=headers, json={"recipe": {"version": 1, "inputs": [], "steps": []}}
+    )
     assert bad.status_code == 422 and bad.json()["code"] == "dataprep_recipe_invalid"
     rec = recipe_for(orders, custs)
     rec["inputs"][0]["data_source_id"] = "00000000-0000-0000-0000-000000000000"
@@ -204,13 +215,21 @@ def test_preview_reads_only_the_first_rows_of_big_inputs(env, monkeypatch):
 
     get_settings.cache_clear()
     big = upload(env, "big", ("a,b\n" + "".join(f"{i},{i}\n" for i in range(250))).encode())
-    rec = {"version": 1, "inputs": [{"alias": "big", "data_source_id": big["id"]}],
-           "steps": [{"op": "sort", "by": [{"column": "a", "ascending": False}]}]}
+    rec = {
+        "version": 1,
+        "inputs": [{"alias": "big", "data_source_id": big["id"]}],
+        "steps": [{"op": "sort", "by": [{"column": "a", "ascending": False}]}],
+    }
     body = client.post(
         f"/api/v1/workspaces/{ws}/data-prep/preview", headers=headers, json={"recipe": rec}
     ).json()
     assert body["sampled"] is True and body["rows"] == 100
-    assert body["inputs"]["big"] == {"name": "big", "total_rows": 250, "used_rows": 100, "sampled": True}
+    assert body["inputs"]["big"] == {
+        "name": "big",
+        "total_rows": 250,
+        "used_rows": 100,
+        "sampled": True,
+    }
 
 
 # ------------------------------------------------------------------ create
@@ -243,7 +262,9 @@ def test_synthetic_copy_accepts_a_derived_dataset(env):
     orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
     done = wait_built(env, create(env, "d", recipe_for(orders, custs))["id"])
     assert done["config"]["status"] == "ready"
-    r = client.post(f"/api/v1/data-sources/{done['id']}/synthetic", headers=headers, json={"rows": 50})
+    r = client.post(
+        f"/api/v1/data-sources/{done['id']}/synthetic", headers=headers, json={"rows": 50}
+    )
     assert r.status_code in (201, 422)
     if r.status_code == 422:
         assert r.json()["code"] != "synthetic_source_unsupported"
@@ -256,7 +277,11 @@ def test_failed_builds_keep_the_error_and_are_not_trainable(env):
     rec["steps"].append({"op": "select", "columns": ["nope"]})
     done = wait_built(env, create(env, "broken", rec)["id"])
     err = done["config"]["status"], done["config"]["error"]
-    assert err[0] == "failed" and err[1]["code"] == "dataprep_unknown_column" and err[1]["step"] == "s3"
+    assert (
+        err[0] == "failed"
+        and err[1]["code"] == "dataprep_unknown_column"
+        and err[1]["step"] == "s3"
+    )
     assert "path" not in done["config"]
     p = client.post(f"/api/v1/workspaces/{ws}/projects", json={"name": "P"}, headers=headers).json()
     e = client.post(
@@ -275,7 +300,9 @@ def test_failed_builds_keep_the_error_and_are_not_trainable(env):
 def test_empty_result_is_a_failed_build(env):
     orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
     rec = recipe_for(orders, custs)
-    rec["steps"].append({"op": "filter", "conditions": [{"column": "amount", "operator": "gt", "value": 999}]})
+    rec["steps"].append(
+        {"op": "filter", "conditions": [{"column": "amount", "operator": "gt", "value": 999}]}
+    )
     done = wait_built(env, create(env, "nothing", rec)["id"])
     assert done["config"]["error"]["code"] == "dataprep_empty_result"
 
@@ -291,12 +318,16 @@ def test_name_must_be_free_and_inputs_must_be_files_of_this_workspace(env):
     assert r.status_code == 409 and r.json()["code"] == "data_source_name_already_exists"
     # a connector source cannot be an input
     pg = client.post(
-        f"/api/v1/workspaces/{ws}/data-sources", headers=headers, json={"name": "pg", "kind": "postgres"}
+        f"/api/v1/workspaces/{ws}/data-sources",
+        headers=headers,
+        json={"name": "pg", "kind": "postgres"},
     )
     assert pg.status_code == 201
     rec = recipe_for(orders, custs)
     rec["inputs"][1]["data_source_id"] = pg.json()["id"]
-    r = client.post(f"/api/v1/workspaces/{ws}/data-prep", headers=headers, json={"name": "x", "recipe": rec})
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/data-prep", headers=headers, json={"name": "x", "recipe": rec}
+    )
     assert r.status_code == 422 and r.json()["code"] == "dataprep_input_unsupported"
 
 
@@ -318,7 +349,10 @@ def test_viewers_cannot_build_but_members_can_preview(env):
     assert client.post(f"/api/v1/data-sources/{ds['id']}/recompute", headers=vh).status_code == 403
     put = client.put(f"/api/v1/data-sources/{ds['id']}/recipe", headers=vh, json={"recipe": rec})
     assert put.status_code == 403
-    assert client.get(f"/api/v1/data-sources/{ds['id']}/derivation", headers=outsider).status_code == 403
+    assert (
+        client.get(f"/api/v1/data-sources/{ds['id']}/derivation", headers=outsider).status_code
+        == 403
+    )
 
 
 # ----------------------------------------------------------- caps and plans
@@ -330,8 +364,11 @@ def test_input_row_cap_fails_the_build_with_a_code(env, monkeypatch):
 
     get_settings.cache_clear()
     big = upload(env, "big", ("a,b\n" + "".join(f"{i},{i}\n" for i in range(1500))).encode())
-    rec = {"version": 1, "inputs": [{"alias": "big", "data_source_id": big["id"]}],
-           "steps": [{"op": "sort", "by": [{"column": "a"}]}]}
+    rec = {
+        "version": 1,
+        "inputs": [{"alias": "big", "data_source_id": big["id"]}],
+        "steps": [{"op": "sort", "by": [{"column": "a"}]}],
+    }
     done = wait_built(env, create(env, "capped", rec)["id"])
     assert done["config"]["error"]["code"] == "dataprep_input_too_large"
 
@@ -348,7 +385,10 @@ def test_output_rows_follow_the_plan(env, monkeypatch):
 
     monkeypatch.setattr(account_limits, "check_dataset_shape", deny)
     done = wait_built(env, create(env, "plan", recipe_for(orders, custs))["id"])
-    assert done["config"]["status"] == "failed" and done["config"]["error"]["code"] == "dataset_rows_limit"
+    assert (
+        done["config"]["status"] == "failed"
+        and done["config"]["error"]["code"] == "dataset_rows_limit"
+    )
 
 
 def test_concurrent_builds_are_limited_per_workspace(env, monkeypatch):
@@ -399,7 +439,9 @@ def test_derivation_lineage_and_dependents(env):
     ds = wait_built(env, create(env, "joined", recipe_for(orders, custs))["id"])
     d = client.get(f"/api/v1/data-sources/{ds['id']}/derivation", headers=headers).json()
     assert d["derived"] is True and d["status"] == "ready" and d["stale"] is False
-    assert {i["name"] for i in d["inputs"]} == {"orders", "custs"} and all(i["exists"] for i in d["inputs"])
+    assert {i["name"] for i in d["inputs"]} == {"orders", "custs"} and all(
+        i["exists"] for i in d["inputs"]
+    )
     assert {u["id"] for u in d["upstream"]} == {orders["id"], custs["id"]}
     up = client.get(f"/api/v1/data-sources/{orders['id']}/derivation", headers=headers).json()
     assert up["derived"] is False and up["dependents"] == [{"id": ds["id"], "name": "joined"}]
@@ -409,15 +451,22 @@ def test_derivation_lineage_and_dependents(env):
         params={"node_kind": "data_source", "node_id": ds["id"], "depth": 1},
     ).json()["edges"]
     pairs = {(e["source"]["id"], e["target"]["id"], e["relation"]) for e in edges}
-    assert (orders["id"], ds["id"], "derived_into") in pairs and (custs["id"], ds["id"], "derived_into") in pairs
+    assert (orders["id"], ds["id"], "derived_into") in pairs and (
+        custs["id"],
+        ds["id"],
+        "derived_into",
+    ) in pairs
 
 
 def test_chained_derived_datasets_list_every_ancestor(env):
     client, headers, _ = env
     orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
     first = wait_built(env, create(env, "first", recipe_for(orders, custs))["id"])
-    rec = {"version": 1, "inputs": [{"alias": "f", "data_source_id": first["id"]}],
-           "steps": [{"op": "sort", "by": [{"column": "amount"}]}]}
+    rec = {
+        "version": 1,
+        "inputs": [{"alias": "f", "data_source_id": first["id"]}],
+        "steps": [{"op": "sort", "by": [{"column": "amount"}]}],
+    }
     second = wait_built(env, create(env, "second", rec)["id"])
     assert second["config"]["status"] == "ready"
     d = client.get(f"/api/v1/data-sources/{second['id']}/derivation", headers=headers).json()
@@ -431,9 +480,14 @@ def test_a_derived_input_must_be_ready(env, monkeypatch):
 
     monkeypatch.setattr(service, "submit", lambda ds_id, job_id: None)
     pending = create(env, "pending", recipe_for(orders, custs))
-    rec = {"version": 1, "inputs": [{"alias": "p", "data_source_id": pending["id"]}],
-           "steps": [{"op": "sort", "by": [{"column": "amount"}]}]}
-    r = client.post(f"/api/v1/workspaces/{ws}/data-prep", headers=headers, json={"name": "z", "recipe": rec})
+    rec = {
+        "version": 1,
+        "inputs": [{"alias": "p", "data_source_id": pending["id"]}],
+        "steps": [{"op": "sort", "by": [{"column": "amount"}]}],
+    }
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/data-prep", headers=headers, json={"name": "z", "recipe": rec}
+    )
     assert r.status_code == 409 and r.json()["code"] == "dataprep_input_not_ready"
 
 
@@ -444,12 +498,14 @@ def test_recompute_picks_up_changed_inputs_and_replaces_the_file(env):
     old_path = ds["config"]["path"]
     assert ds["config"]["rows"] == 3
     # the input file changes (as a refresh of a re-uploaded source would)
-    from pycaret_server.db import DataSource, session as sess_mod
-    from pycaret_server.api.data_sources import _store_upload
-    from pycaret_server.datasources.uploads import upload_key
     import hashlib
     import pathlib
     import tempfile
+
+    from pycaret_server.api.data_sources import _store_upload
+    from pycaret_server.datasources.uploads import upload_key
+    from pycaret_server.db import DataSource
+    from pycaret_server.db import session as sess_mod
 
     newer = ORDERS + b"5,20,50.0,2024-03-01\n"
     with tempfile.TemporaryDirectory() as tmp:
@@ -458,7 +514,12 @@ def test_recompute_picks_up_changed_inputs_and_replaces_the_file(env):
         uri = _store_upload(upload_key(ws, "11111111-1111-4111-8111-111111111111", ".csv"), f)
     with sess_mod.session_factory() as db:
         src = db.get(DataSource, orders["id"])
-        src.config = {**src.config, "path": uri, "sha256": hashlib.sha256(newer).hexdigest(), "rows": 5}
+        src.config = {
+            **src.config,
+            "path": uri,
+            "sha256": hashlib.sha256(newer).hexdigest(),
+            "rows": 5,
+        }
         db.commit()
     d = client.get(f"/api/v1/data-sources/{ds['id']}/derivation", headers=headers).json()
     assert d["stale"] is True and [i["changed"] for i in d["inputs"]] == [True, False]
@@ -481,22 +542,31 @@ def test_recompute_picks_up_changed_inputs_and_replaces_the_file(env):
 def test_refreshing_an_input_rebuilds_the_datasets_that_follow_it(env, monkeypatch):
     client, headers, _ = env
     orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
-    follow = wait_built(env, create(env, "follow", recipe_for(orders, custs), auto_recompute=True)["id"])
+    follow = wait_built(
+        env, create(env, "follow", recipe_for(orders, custs), auto_recompute=True)["id"]
+    )
     still = wait_built(env, create(env, "still", recipe_for(orders, custs))["id"])
     from pycaret_server.dataprep import service
 
     calls: list[str] = []
     monkeypatch.setattr(service, "submit", lambda ds_id, job_id: calls.append(ds_id))
-    from pycaret_server.db import DataSource, session as sess_mod
+    from pycaret_server.db import DataSource
+    from pycaret_server.db import session as sess_mod
 
     # nothing changed: a refresh queues nothing
-    assert client.post(f"/api/v1/data-sources/{orders['id']}/refresh", headers=headers).status_code == 201
+    assert (
+        client.post(f"/api/v1/data-sources/{orders['id']}/refresh", headers=headers).status_code
+        == 201
+    )
     assert calls == []
     with sess_mod.session_factory() as db:
         src = db.get(DataSource, orders["id"])
         src.config = {**src.config, "sha256": "changed"}
         db.commit()
-    assert client.post(f"/api/v1/data-sources/{orders['id']}/refresh", headers=headers).status_code == 201
+    assert (
+        client.post(f"/api/v1/data-sources/{orders['id']}/refresh", headers=headers).status_code
+        == 201
+    )
     assert calls == [follow["id"]] and still["id"] not in calls
 
 
@@ -506,7 +576,9 @@ def test_editing_the_recipe_rebuilds_and_cycles_are_refused(env):
     first = wait_built(env, create(env, "first", recipe_for(orders, custs))["id"])
     rec = recipe_for(orders, custs)
     rec["steps"][1]["conditions"][0]["value"] = 8
-    r = client.put(f"/api/v1/data-sources/{first['id']}/recipe", headers=headers, json={"recipe": rec})
+    r = client.put(
+        f"/api/v1/data-sources/{first['id']}/recipe", headers=headers, json={"recipe": rec}
+    )
     assert r.status_code == 202
     for _ in range(200):
         d = client.get(f"/api/v1/data-sources/{first['id']}", headers=headers).json()
@@ -516,16 +588,33 @@ def test_editing_the_recipe_rebuilds_and_cycles_are_refused(env):
     assert d["config"]["rows"] == 1
     child = wait_built(
         env,
-        create(env, "child", {"version": 1, "inputs": [{"alias": "f", "data_source_id": first["id"]}],
-                              "steps": [{"op": "sort", "by": [{"column": "amount"}]}]})["id"],
+        create(
+            env,
+            "child",
+            {
+                "version": 1,
+                "inputs": [{"alias": "f", "data_source_id": first["id"]}],
+                "steps": [{"op": "sort", "by": [{"column": "amount"}]}],
+            },
+        )["id"],
     )
-    loop = {"version": 1, "inputs": [{"alias": "c", "data_source_id": child["id"]}],
-            "steps": [{"op": "sort", "by": [{"column": "amount"}]}]}
-    r = client.put(f"/api/v1/data-sources/{first['id']}/recipe", headers=headers, json={"recipe": loop})
+    loop = {
+        "version": 1,
+        "inputs": [{"alias": "c", "data_source_id": child["id"]}],
+        "steps": [{"op": "sort", "by": [{"column": "amount"}]}],
+    }
+    r = client.put(
+        f"/api/v1/data-sources/{first['id']}/recipe", headers=headers, json={"recipe": loop}
+    )
     assert r.status_code == 422 and r.json()["code"] == "dataprep_cycle"
-    selfref = {"version": 1, "inputs": [{"alias": "c", "data_source_id": first["id"]}],
-               "steps": [{"op": "sort", "by": [{"column": "amount"}]}]}
-    r = client.put(f"/api/v1/data-sources/{first['id']}/recipe", headers=headers, json={"recipe": selfref})
+    selfref = {
+        "version": 1,
+        "inputs": [{"alias": "c", "data_source_id": first["id"]}],
+        "steps": [{"op": "sort", "by": [{"column": "amount"}]}],
+    }
+    r = client.put(
+        f"/api/v1/data-sources/{first['id']}/recipe", headers=headers, json={"recipe": selfref}
+    )
     assert r.status_code == 422 and r.json()["code"] == "dataprep_cycle"
 
 
@@ -570,10 +659,17 @@ def test_run_isolated_kills_the_child_at_the_deadline():
     from pycaret_server.dataprep import service
 
     t0 = time.time()
-    ok, reason = service.run_isolated("x", 0.5, argv=[sys.executable, "-c", "import time; time.sleep(60)"], memory_mb=0)
+    ok, reason = service.run_isolated(
+        "x", 0.5, argv=[sys.executable, "-c", "import time; time.sleep(60)"], memory_mb=0
+    )
     assert (ok, reason) == (False, "timeout") and time.time() - t0 < 10
-    assert service.run_isolated("x", 20, argv=[sys.executable, "-c", "pass"], memory_mb=0) == (True, "ok")
-    assert service.run_isolated("x", 20, argv=[sys.executable, "-c", "raise SystemExit(3)"], memory_mb=0) == (False, "exit 3")
+    assert service.run_isolated("x", 20, argv=[sys.executable, "-c", "pass"], memory_mb=0) == (
+        True,
+        "ok",
+    )
+    assert service.run_isolated(
+        "x", 20, argv=[sys.executable, "-c", "raise SystemExit(3)"], memory_mb=0
+    ) == (False, "exit 3")
 
 
 def test_a_killed_build_is_a_failed_dataset_with_a_timeout_code(env, monkeypatch):

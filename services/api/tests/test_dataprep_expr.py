@@ -157,7 +157,15 @@ def test_no_attribute_access_or_dunder_names(text, df):
 
 @pytest.mark.parametrize(
     "text",
-    ["eval('1')", "exec('1')", "open('x')", "getattr(a, 'b')", "compile('1','','eval')", "print(1)", "os(1)"],
+    [
+        "eval('1')",
+        "exec('1')",
+        "open('x')",
+        "getattr(a, 'b')",
+        "compile('1','','eval')",
+        "print(1)",
+        "os(1)",
+    ],
 )
 def test_unknown_functions_are_refused(text, df):
     assert code_of(text, df) == "dataprep_expr_unknown_function"
@@ -165,7 +173,18 @@ def test_unknown_functions_are_refused(text, df):
 
 @pytest.mark.parametrize(
     "text",
-    ["lambda: 1", "a if a else b", "[x for x in a]", "a; b", "a = 1", "{1: 2}", "a[0]", "`a`", "a$", "1 +"],
+    [
+        "lambda: 1",
+        "a if a else b",
+        "[x for x in a]",
+        "a; b",
+        "a = 1",
+        "{1: 2}",
+        "a[0]",
+        "`a`",
+        "a$",
+        "1 +",
+    ],
 )
 def test_other_python_syntax_is_a_syntax_error(text, df):
     assert code_of(text, df) in ("dataprep_expr_syntax", "dataprep_expr_unknown_column")

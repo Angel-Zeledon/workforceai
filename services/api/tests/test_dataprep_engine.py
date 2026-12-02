@@ -127,7 +127,9 @@ def test_key_type_mismatch_is_refused(orders):
     text_ids = pd.DataFrame({"id": ["10", "20"], "name": ["a", "b"]})
     res = run(join(), {"orders": orders, "custs": text_ids})
     assert res.error["code"] == "dataprep_join_key_type_mismatch"
-    assert res.error["params"]["left_type"] == "number" and res.error["params"]["right_type"] == "text"
+    assert (
+        res.error["params"]["left_type"] == "number" and res.error["params"]["right_type"] == "text"
+    )
     assert res.error["step"] == "j"
 
 
@@ -172,7 +174,16 @@ def test_no_match_warns(orders):
 def test_join_size_is_counted_before_merging():
     a = pd.DataFrame({"k": [1] * 1000, "x": range(1000)})
     b = pd.DataFrame({"k": [1] * 1000, "y": range(1000)})
-    steps = [{"id": "j", "op": "join", "source": "a", "with": "b", "how": "inner", "keys": [{"left": "k", "right": "k"}]}]
+    steps = [
+        {
+            "id": "j",
+            "op": "join",
+            "source": "a",
+            "with": "b",
+            "how": "inner",
+            "keys": [{"left": "k", "right": "k"}],
+        }
+    ]
     res = run(steps, {"a": a, "b": b}, max_rows=100_000)
     assert res.error["code"] == "dataprep_rows_over_cap"
     assert res.error["params"]["rows"] == 1_000_000 and res.error["step"] == "j"
@@ -268,8 +279,15 @@ def test_as_of_numeric_keys():
     a = pd.DataFrame({"t": [5, 15], "v": [1, 2]})
     b = pd.DataFrame({"t": [0, 10], "w": ["x", "y"]})
     steps = [
-        {"id": "j", "op": "join", "source": "a", "with": "b", "how": "left", "keys": [],
-         "as_of": {"left": "t", "right": "t", "direction": "backward"}}
+        {
+            "id": "j",
+            "op": "join",
+            "source": "a",
+            "with": "b",
+            "how": "left",
+            "keys": [],
+            "as_of": {"left": "t", "right": "t", "direction": "backward"},
+        }
     ]
     assert ok(steps, {"a": a, "b": b})["w"].tolist() == ["x", "y"]
 
@@ -289,12 +307,18 @@ def test_union_stacks_and_aligns_by_name():
 def test_union_origin_column():
     a = pd.DataFrame({"x": [1]})
     b = pd.DataFrame({"x": [2]})
-    out = ok([{"id": "u", "op": "union", "source": "a", "with": "b", "origin_column": "from"}], {"a": a, "b": b})
+    out = ok(
+        [{"id": "u", "op": "union", "source": "a", "with": "b", "origin_column": "from"}],
+        {"a": a, "b": b},
+    )
     assert out["from"].tolist() == ["a", "b"]
 
 
 def test_union_with_nothing_in_common_is_refused():
-    res = run([{"id": "u", "op": "union", "source": "a", "with": "b"}], {"a": pd.DataFrame({"x": [1]}), "b": pd.DataFrame({"y": [1]})})
+    res = run(
+        [{"id": "u", "op": "union", "source": "a", "with": "b"}],
+        {"a": pd.DataFrame({"x": [1]}), "b": pd.DataFrame({"y": [1]})},
+    )
     assert res.error["code"] == "dataprep_union_no_common_columns"
 
 
@@ -308,7 +332,9 @@ def test_union_row_cap():
 
 
 def flt(*conds, mode="all"):
-    return [{"id": "f", "op": "filter", "source": "orders", "mode": mode, "conditions": list(conds)}]
+    return [
+        {"id": "f", "op": "filter", "source": "orders", "mode": mode, "conditions": list(conds)}
+    ]
 
 
 def c(column, operator, value=None):
@@ -335,7 +361,9 @@ def test_filter_nulls_and_in(orders):
 
 def test_filter_text(orders):
     names = pd.DataFrame({"n": ["Ann Lee", "bob", None], "orders": [1, 2, 3]})
-    f = lambda col, op, v: [{"id": "f", "op": "filter", "source": "t", "conditions": [c(col, op, v)]}]  # noqa: E731
+    f = lambda col, op, v: [
+        {"id": "f", "op": "filter", "source": "t", "conditions": [c(col, op, v)]}
+    ]  # noqa: E731
     t = {"t": names}
     assert ok(f("n", "contains", "Lee"), t)["orders"].tolist() == [1]
     assert ok(f("n", "not_contains", "Lee"), t)["orders"].tolist() == [2]
@@ -358,8 +386,13 @@ def test_filter_any_and_all(orders):
 
 
 def test_filter_bad_value_and_unknown_column(orders):
-    assert run(flt(c("amount", "gt", "abc")), {"orders": orders}).error["code"] == "dataprep_filter_bad_value"
-    assert run(flt(c("zzz", "gt", 1)), {"orders": orders}).error["code"] == "dataprep_unknown_column"
+    assert (
+        run(flt(c("amount", "gt", "abc")), {"orders": orders}).error["code"]
+        == "dataprep_filter_bad_value"
+    )
+    assert (
+        run(flt(c("zzz", "gt", 1)), {"orders": orders}).error["code"] == "dataprep_unknown_column"
+    )
 
 
 def test_filter_that_removes_everything_warns(orders):
@@ -371,19 +404,62 @@ def test_filter_that_removes_everything_warns(orders):
 
 
 def test_select_keep_and_drop(orders):
-    keep = ok([{"id": "s", "op": "select", "source": "orders", "columns": ["amount", "order_id"]}], {"orders": orders})
+    keep = ok(
+        [{"id": "s", "op": "select", "source": "orders", "columns": ["amount", "order_id"]}],
+        {"orders": orders},
+    )
     assert keep.columns.tolist() == ["amount", "order_id"]
-    drop = ok([{"id": "s", "op": "select", "source": "orders", "mode": "drop", "columns": ["day"]}], {"orders": orders})
+    drop = ok(
+        [{"id": "s", "op": "select", "source": "orders", "mode": "drop", "columns": ["day"]}],
+        {"orders": orders},
+    )
     assert "day" not in drop.columns
-    everything = run([{"id": "s", "op": "select", "source": "orders", "mode": "drop", "columns": list(orders.columns)}], {"orders": orders})
+    everything = run(
+        [
+            {
+                "id": "s",
+                "op": "select",
+                "source": "orders",
+                "mode": "drop",
+                "columns": list(orders.columns),
+            }
+        ],
+        {"orders": orders},
+    )
     assert everything.error["code"] == "dataprep_no_columns"
-    assert run([{"id": "s", "op": "select", "source": "orders", "columns": ["nope"]}], {"orders": orders}).error["code"] == "dataprep_unknown_column"
+    assert (
+        run(
+            [{"id": "s", "op": "select", "source": "orders", "columns": ["nope"]}],
+            {"orders": orders},
+        ).error["code"]
+        == "dataprep_unknown_column"
+    )
 
 
 def test_rename(orders):
-    out = ok([{"id": "r", "op": "rename", "source": "orders", "renames": [{"from": "amount", "to": "total"}]}], {"orders": orders})
+    out = ok(
+        [
+            {
+                "id": "r",
+                "op": "rename",
+                "source": "orders",
+                "renames": [{"from": "amount", "to": "total"}],
+            }
+        ],
+        {"orders": orders},
+    )
     assert "total" in out.columns and "amount" not in out.columns
-    res = run([{"id": "r", "op": "rename", "source": "orders", "renames": [{"from": "amount", "to": "day"}]}], {"orders": orders})
+    res = run(
+        [
+            {
+                "id": "r",
+                "op": "rename",
+                "source": "orders",
+                "renames": [{"from": "amount", "to": "day"}],
+            }
+        ],
+        {"orders": orders},
+    )
     assert res.error["code"] == "dataprep_duplicate_column"
 
 
@@ -421,27 +497,60 @@ def test_group_by_all_aggregations(orders):
 
 def test_group_by_without_keys_summarises_everything(orders):
     steps = [
-        {"id": "g", "op": "group_by", "source": "orders", "keys": [],
-         "aggregations": [{"fn": "count", "column": "*", "as": "n"}, {"fn": "sum", "column": "amount", "as": "s"},
-                          {"fn": "first", "column": "day", "as": "f"}, {"fn": "last", "column": "day", "as": "l"}]}
+        {
+            "id": "g",
+            "op": "group_by",
+            "source": "orders",
+            "keys": [],
+            "aggregations": [
+                {"fn": "count", "column": "*", "as": "n"},
+                {"fn": "sum", "column": "amount", "as": "s"},
+                {"fn": "first", "column": "day", "as": "f"},
+                {"fn": "last", "column": "day", "as": "l"},
+            ],
+        }
     ]
     out = ok(steps, {"orders": orders})
     assert out.iloc[0].tolist() == [5, 25.5, "2024-01-01", "2024-02-02"]
 
 
 def test_sum_of_text_is_refused(orders):
-    steps = [{"id": "g", "op": "group_by", "source": "orders", "keys": ["cust"], "aggregations": [{"fn": "sum", "column": "day"}]}]
+    steps = [
+        {
+            "id": "g",
+            "op": "group_by",
+            "source": "orders",
+            "keys": ["cust"],
+            "aggregations": [{"fn": "sum", "column": "day"}],
+        }
+    ]
     res = run(steps, {"orders": orders})
     assert res.error["code"] == "dataprep_group_bad_agg"
 
 
 def test_group_by_names_must_not_collide(orders):
-    steps = [{"id": "g", "op": "group_by", "source": "orders", "keys": ["cust"], "aggregations": [{"fn": "sum", "column": "amount", "as": "cust"}]}]
+    steps = [
+        {
+            "id": "g",
+            "op": "group_by",
+            "source": "orders",
+            "keys": ["cust"],
+            "aggregations": [{"fn": "sum", "column": "amount", "as": "cust"}],
+        }
+    ]
     assert run(steps, {"orders": orders}).error["code"] == "dataprep_duplicate_column"
 
 
 def test_group_by_flags_empty_keys(orders):
-    steps = [{"id": "g", "op": "group_by", "source": "orders", "keys": ["cust"], "aggregations": [{"fn": "count", "column": "*"}]}]
+    steps = [
+        {
+            "id": "g",
+            "op": "group_by",
+            "source": "orders",
+            "keys": ["cust"],
+            "aggregations": [{"fn": "count", "column": "*"}],
+        }
+    ]
     assert "group_null_keys" in codes(run(steps, {"orders": orders}))
 
 
@@ -453,14 +562,40 @@ def test_pivot_and_unpivot_round_trip():
         {"id": [1, 1, 2, 2], "metric": ["a", "b", "a", "b"], "val": [1.0, 2.0, 3.0, 4.0]}
     )
     wide = ok(
-        [{"id": "p", "op": "pivot", "source": "long", "index": ["id"], "columns": "metric", "values": "val", "agg": "sum"}],
+        [
+            {
+                "id": "p",
+                "op": "pivot",
+                "source": "long",
+                "index": ["id"],
+                "columns": "metric",
+                "values": "val",
+                "agg": "sum",
+            }
+        ],
         {"long": long},
     )
     assert wide.columns.tolist() == ["id", "a", "b"]
     assert wide.values.tolist() == [[1, 1, 2], [2, 3, 4]]
     back = ok(
-        [{"id": "p", "op": "pivot", "source": "long", "index": ["id"], "columns": "metric", "values": "val"},
-         {"id": "u", "op": "unpivot", "id_columns": ["id"], "value_columns": ["a", "b"], "name_column": "metric", "value_column": "val"}],
+        [
+            {
+                "id": "p",
+                "op": "pivot",
+                "source": "long",
+                "index": ["id"],
+                "columns": "metric",
+                "values": "val",
+            },
+            {
+                "id": "u",
+                "op": "unpivot",
+                "id_columns": ["id"],
+                "value_columns": ["a", "b"],
+                "name_column": "metric",
+                "value_column": "val",
+            },
+        ],
         {"long": long},
     )
     assert len(back) == 4 and back.columns.tolist() == ["id", "metric", "val"]
@@ -468,25 +603,70 @@ def test_pivot_and_unpivot_round_trip():
 
 def test_pivot_aggregates_duplicates():
     long = pd.DataFrame({"id": [1, 1], "m": ["a", "a"], "v": [2.0, 4.0]})
-    mean = ok([{"id": "p", "op": "pivot", "source": "long", "index": ["id"], "columns": "m", "values": "v", "agg": "mean"}], {"long": long})
+    mean = ok(
+        [
+            {
+                "id": "p",
+                "op": "pivot",
+                "source": "long",
+                "index": ["id"],
+                "columns": "m",
+                "values": "v",
+                "agg": "mean",
+            }
+        ],
+        {"long": long},
+    )
     assert mean["a"].tolist() == [3.0]
 
 
 def test_pivot_width_cap():
     df = pd.DataFrame({"id": range(50), "m": [f"c{i}" for i in range(50)], "v": 1.0})
-    res = run([{"id": "p", "op": "pivot", "source": "df", "index": ["id"], "columns": "m", "values": "v"}], {"df": df}, max_pivot_columns=10)
+    res = run(
+        [
+            {
+                "id": "p",
+                "op": "pivot",
+                "source": "df",
+                "index": ["id"],
+                "columns": "m",
+                "values": "v",
+            }
+        ],
+        {"df": df},
+        max_pivot_columns=10,
+    )
     assert res.error["code"] == "dataprep_pivot_too_wide" and res.error["params"]["count"] == 50
 
 
 def test_pivot_text_values_with_sum_refused():
     df = pd.DataFrame({"id": [1], "m": ["a"], "v": ["x"]})
-    res = run([{"id": "p", "op": "pivot", "source": "df", "index": ["id"], "columns": "m", "values": "v", "agg": "sum"}], {"df": df})
+    res = run(
+        [
+            {
+                "id": "p",
+                "op": "pivot",
+                "source": "df",
+                "index": ["id"],
+                "columns": "m",
+                "values": "v",
+                "agg": "sum",
+            }
+        ],
+        {"df": df},
+    )
     assert res.error["code"] == "dataprep_group_bad_agg"
 
 
 def test_unpivot_row_cap_and_mixed_types():
     df = pd.DataFrame({"id": range(100), "a": 1, "b": "x"})
-    step = {"id": "u", "op": "unpivot", "source": "df", "id_columns": ["id"], "value_columns": ["a", "b"]}
+    step = {
+        "id": "u",
+        "op": "unpivot",
+        "source": "df",
+        "id_columns": ["id"],
+        "value_columns": ["a", "b"],
+    }
     res = run([step], {"df": df})
     assert "unpivot_mixed_types" in codes(res) and len(res.frame) == 200
     res = run([step], {"df": df}, max_rows=150)
@@ -497,13 +677,27 @@ def test_unpivot_row_cap_and_mixed_types():
 
 
 def test_compute_adds_a_column(orders):
-    steps = [{"id": "c", "op": "compute", "source": "orders", "name": "big", "expression": "if(amount > 4, 'yes', 'no')"}]
+    steps = [
+        {
+            "id": "c",
+            "op": "compute",
+            "source": "orders",
+            "name": "big",
+            "expression": "if(amount > 4, 'yes', 'no')",
+        }
+    ]
     out = ok(steps, {"orders": orders})
     assert out["big"].tolist() == ["yes", "yes", "no", "yes", "no"]
 
 
 def test_compute_refuses_an_existing_name_unless_overwrite(orders):
-    step = {"id": "c", "op": "compute", "source": "orders", "name": "amount", "expression": "amount * 2"}
+    step = {
+        "id": "c",
+        "op": "compute",
+        "source": "orders",
+        "name": "amount",
+        "expression": "amount * 2",
+    }
     assert run([step], {"orders": orders}).error["code"] == "dataprep_duplicate_column"
     out = ok([{**step, "overwrite": True}], {"orders": orders})
     assert out["amount"].tolist() == [10, 15, 6, 18, 2]
@@ -520,7 +714,15 @@ def test_compute_reports_formula_errors_on_the_step(orders):
 
 
 def test_compute_mostly_empty_warns(orders):
-    steps = [{"id": "c", "op": "compute", "source": "orders", "name": "x", "expression": "to_number(day)"}]
+    steps = [
+        {
+            "id": "c",
+            "op": "compute",
+            "source": "orders",
+            "name": "x",
+            "expression": "to_number(day)",
+        }
+    ]
     assert "compute_mostly_empty" in codes(run(steps, {"orders": orders}))
 
 
@@ -528,14 +730,36 @@ def test_compute_mostly_empty_warns(orders):
 
 
 def test_sort_is_stable_and_puts_empty_last(orders):
-    out = ok([{"id": "s", "op": "sort", "source": "orders", "by": [{"column": "cust", "ascending": False}]}], {"orders": orders})
+    out = ok(
+        [
+            {
+                "id": "s",
+                "op": "sort",
+                "source": "orders",
+                "by": [{"column": "cust", "ascending": False}],
+            }
+        ],
+        {"orders": orders},
+    )
     assert out["order_id"].tolist() == [4, 3, 1, 2, 5]
-    out = ok([{"id": "s", "op": "sort", "source": "orders", "by": [{"column": "cust"}, {"column": "amount", "ascending": False}]}], {"orders": orders})
+    out = ok(
+        [
+            {
+                "id": "s",
+                "op": "sort",
+                "source": "orders",
+                "by": [{"column": "cust"}, {"column": "amount", "ascending": False}],
+            }
+        ],
+        {"orders": orders},
+    )
     assert out["order_id"].tolist() == [2, 1, 3, 4, 5]
 
 
 def test_dedupe(orders):
-    d = lambda **k: ok([{"id": "d", "op": "dedupe", "source": "orders", **k}], {"orders": orders})["order_id"].tolist()  # noqa: E731
+    d = lambda **k: ok([{"id": "d", "op": "dedupe", "source": "orders", **k}], {"orders": orders})[
+        "order_id"
+    ].tolist()  # noqa: E731
     assert d(columns=["cust"]) == [1, 3, 4, 5]
     assert d(columns=["cust"], keep="last") == [2, 3, 4, 5]
     assert d(columns=["cust"], keep="none") == [3, 4, 5]
@@ -543,7 +767,9 @@ def test_dedupe(orders):
 
 
 def test_sample_is_deterministic(orders):
-    s = lambda **k: ok([{"id": "s", "op": "sample", "source": "orders", **k}], {"orders": orders})["order_id"].tolist()  # noqa: E731
+    s = lambda **k: ok([{"id": "s", "op": "sample", "source": "orders", **k}], {"orders": orders})[
+        "order_id"
+    ].tolist()  # noqa: E731
     assert s(n=2, seed=1) == s(n=2, seed=1) and len(s(n=2, seed=1)) == 2
     assert len(s(fraction=0.4, seed=3)) == 2
     res = run([{"id": "s", "op": "sample", "source": "orders", "n": 50}], {"orders": orders})
@@ -556,12 +782,22 @@ def test_sample_is_deterministic(orders):
 def test_steps_chain_and_report_rows_and_previews(orders, custs):
     steps = [
         {"id": "f", "op": "filter", "source": "orders", "conditions": [c("amount", "gt", 2)]},
-        {"id": "j", "op": "join", "with": "custs", "how": "left", "keys": [{"left": "cust", "right": "id"}]},
+        {
+            "id": "j",
+            "op": "join",
+            "with": "custs",
+            "how": "left",
+            "keys": [{"left": "cust", "right": "id"}],
+        },
         {"id": "s", "op": "select", "columns": ["order_id", "name"]},
     ]
     res = run(steps, {"orders": orders, "custs": custs}, preview_rows=2)
     assert res.error is None
-    assert [(s.id, s.rows_in, s.rows_out) for s in res.steps] == [("f", 5, 4), ("j", 4, 4), ("s", 4, 4)]
+    assert [(s.id, s.rows_in, s.rows_out) for s in res.steps] == [
+        ("f", 5, 4),
+        ("j", 4, 4),
+        ("s", 4, 4),
+    ]
     assert len(res.steps[0].preview) == 2 and res.steps[2].columns == [
         {"name": "order_id", "type": "number"},
         {"name": "name", "type": "text"},
@@ -582,9 +818,21 @@ def test_a_failing_step_stops_the_run_after_the_good_ones(orders):
 
 def test_summarise_then_join_back(orders, custs):
     steps = [
-        {"id": "g", "op": "group_by", "source": "orders", "keys": ["cust"],
-         "aggregations": [{"fn": "sum", "column": "amount", "as": "spent"}]},
-        {"id": "j", "op": "join", "source": "custs", "with": "g", "how": "left", "keys": [{"left": "id", "right": "cust"}]},
+        {
+            "id": "g",
+            "op": "group_by",
+            "source": "orders",
+            "keys": ["cust"],
+            "aggregations": [{"fn": "sum", "column": "amount", "as": "spent"}],
+        },
+        {
+            "id": "j",
+            "op": "join",
+            "source": "custs",
+            "with": "g",
+            "how": "left",
+            "keys": [{"left": "id", "right": "cust"}],
+        },
     ]
     out = ok(steps, {"orders": orders, "custs": custs})
     assert out[["id", "spent"]].values.tolist()[:2] == [[10, 12.5], [20, 3.0]]
@@ -597,7 +845,12 @@ def test_steps_nothing_reads_are_not_run(orders):
         {"id": "b", "op": "select", "source": "orders", "columns": ["nope"]},
         {"id": "c", "op": "sample", "source": "a", "n": 2},
     ]
-    recipe = {"version": 1, "inputs": [{"alias": "orders", "data_source_id": "x"}], "steps": steps, "output": "c"}
+    recipe = {
+        "version": 1,
+        "inputs": [{"alias": "orders", "data_source_id": "x"}],
+        "steps": steps,
+        "output": "c",
+    }
     res = engine.run(recipe, lambda a: orders.copy())
     assert res.error is None and [s.id for s in res.steps] == ["a", "c"]
 
@@ -606,31 +859,75 @@ def test_steps_nothing_reads_are_not_run(orders):
 
 
 def test_aggregating_the_target_warns(orders):
-    steps = [{"id": "g", "op": "group_by", "source": "orders", "keys": ["cust"], "aggregations": [{"fn": "mean", "column": "amount"}]}]
+    steps = [
+        {
+            "id": "g",
+            "op": "group_by",
+            "source": "orders",
+            "keys": ["cust"],
+            "aggregations": [{"fn": "mean", "column": "amount"}],
+        }
+    ]
     assert "leak_target_aggregate" in codes(run(steps, {"orders": orders}, target="amount"))
     assert "leak_target_aggregate" not in codes(run(steps, {"orders": orders}))
 
 
 def test_a_formula_with_the_target_warns(orders):
-    steps = [{"id": "c", "op": "compute", "source": "orders", "name": "z", "expression": "amount * 2"}]
+    steps = [
+        {"id": "c", "op": "compute", "source": "orders", "name": "z", "expression": "amount * 2"}
+    ]
     assert "leak_target_expression" in codes(run(steps, {"orders": orders}, target="amount"))
 
 
 def test_target_leak_travels_through_a_join(orders, custs):
     steps = [
-        {"id": "g", "op": "group_by", "source": "orders", "keys": ["cust"], "aggregations": [{"fn": "mean", "column": "amount", "as": "m"}]},
-        {"id": "j", "op": "join", "source": "custs", "with": "g", "how": "left", "keys": [{"left": "id", "right": "cust"}]},
+        {
+            "id": "g",
+            "op": "group_by",
+            "source": "orders",
+            "keys": ["cust"],
+            "aggregations": [{"fn": "mean", "column": "amount", "as": "m"}],
+        },
+        {
+            "id": "j",
+            "op": "join",
+            "source": "custs",
+            "with": "g",
+            "how": "left",
+            "keys": [{"left": "id", "right": "cust"}],
+        },
     ]
     res = run(steps, {"orders": orders, "custs": custs}, target="amount")
     assert [w["step"] for w in res.warnings if w["code"] == "leak_target_aggregate"] == ["g", "j"]
 
 
 def test_summary_of_dated_rows_joined_back_without_as_of_warns():
-    base = pd.DataFrame({"cust": [1, 2], "signup_date": ["2024-01-01", "2024-02-01"], "churned": [0, 1]})
-    events = pd.DataFrame({"cust": [1, 1, 2], "event_date": ["2024-01-02", "2024-06-01", "2024-02-02"], "n": [1, 1, 1]})
+    base = pd.DataFrame(
+        {"cust": [1, 2], "signup_date": ["2024-01-01", "2024-02-01"], "churned": [0, 1]}
+    )
+    events = pd.DataFrame(
+        {
+            "cust": [1, 1, 2],
+            "event_date": ["2024-01-02", "2024-06-01", "2024-02-02"],
+            "n": [1, 1, 1],
+        }
+    )
     steps = [
-        {"id": "g", "op": "group_by", "source": "events", "keys": ["cust"], "aggregations": [{"fn": "sum", "column": "n", "as": "events"}]},
-        {"id": "j", "op": "join", "source": "base", "with": "g", "how": "left", "keys": [{"left": "cust", "right": "cust"}]},
+        {
+            "id": "g",
+            "op": "group_by",
+            "source": "events",
+            "keys": ["cust"],
+            "aggregations": [{"fn": "sum", "column": "n", "as": "events"}],
+        },
+        {
+            "id": "j",
+            "op": "join",
+            "source": "base",
+            "with": "g",
+            "how": "left",
+            "keys": [{"left": "cust", "right": "cust"}],
+        },
     ]
     res = run(steps, {"base": base, "events": events})
     assert "leak_time_unaware_join" in codes(res)
@@ -652,7 +949,9 @@ def test_cell_column_and_row_caps():
 
 
 def test_memory_cap():
-    df = pd.DataFrame({"a": np.arange(300_000, dtype="float64"), "b": np.arange(300_000, dtype="float64")})
+    df = pd.DataFrame(
+        {"a": np.arange(300_000, dtype="float64"), "b": np.arange(300_000, dtype="float64")}
+    )
     step = [{"id": "s", "op": "sort", "source": "df", "by": [{"column": "a"}]}]
     res = run(step, {"df": df}, max_memory_mb=1)
     assert res.error["code"] == "dataprep_memory_over_cap"
@@ -677,7 +976,9 @@ def test_time_cap_is_checked_between_steps_and_while_loading():
 def test_unexpected_pandas_failures_become_a_step_error(orders):
     # a column of unorderable mixed values cannot be sorted
     mixed = pd.DataFrame({"a": [1, "x", 2.5, None]})
-    res = run([{"id": "s", "op": "sort", "source": "mixed", "by": [{"column": "a"}]}], {"mixed": mixed})
+    res = run(
+        [{"id": "s", "op": "sort", "source": "mixed", "by": [{"column": "a"}]}], {"mixed": mixed}
+    )
     assert res.error["code"] == "dataprep_step_failed" and res.error["step"] == "s"
 
 
@@ -702,12 +1003,16 @@ def err(recipe) -> str:
 
 def test_valid_recipe_gets_defaults():
     r = validate_recipe(base_recipe())
-    assert r["steps"][0]["id"] == "s1" and r["steps"][0]["source"] == "orders" and r["output"] == "s1"
+    assert (
+        r["steps"][0]["id"] == "s1" and r["steps"][0]["source"] == "orders" and r["output"] == "s1"
+    )
     assert r["target"] is None
 
 
 def test_unknown_fields_are_dropped():
-    r = validate_recipe(base_recipe(steps=[{"op": "sort", "by": [{"column": "a", "evil": 1}], "code": "x"}]))
+    r = validate_recipe(
+        base_recipe(steps=[{"op": "sort", "by": [{"column": "a", "evil": 1}], "code": "x"}])
+    )
     assert "code" not in r["steps"][0] and "evil" not in r["steps"][0]["by"][0]
 
 
@@ -718,28 +1023,107 @@ def test_unknown_fields_are_dropped():
         (base_recipe(version=2), "dataprep_version_unsupported"),
         (base_recipe(inputs=[]), "dataprep_recipe_invalid"),
         (base_recipe(inputs=[{"alias": "1bad", "data_source_id": "x"}]), "dataprep_recipe_invalid"),
-        (base_recipe(inputs=[{"alias": "a", "data_source_id": "x"}, {"alias": "a", "data_source_id": "y"}]), "dataprep_recipe_invalid"),
-        (base_recipe(inputs=[{"alias": f"t{i}", "data_source_id": "x"} for i in range(7)]), "dataprep_too_many_inputs"),
+        (
+            base_recipe(
+                inputs=[
+                    {"alias": "a", "data_source_id": "x"},
+                    {"alias": "a", "data_source_id": "y"},
+                ]
+            ),
+            "dataprep_recipe_invalid",
+        ),
+        (
+            base_recipe(inputs=[{"alias": f"t{i}", "data_source_id": "x"} for i in range(7)]),
+            "dataprep_too_many_inputs",
+        ),
         (base_recipe(steps=[]), "dataprep_recipe_invalid"),
-        (base_recipe(steps=[{"op": "sort", "by": [{"column": "a"}]}] * (MAX_STEPS + 1)), "dataprep_too_many_steps"),
+        (
+            base_recipe(steps=[{"op": "sort", "by": [{"column": "a"}]}] * (MAX_STEPS + 1)),
+            "dataprep_too_many_steps",
+        ),
         (base_recipe(steps=[{"op": "exec", "code": "1"}]), "dataprep_unknown_op"),
-        (base_recipe(steps=[{"op": "sort", "source": "ghost", "by": [{"column": "a"}]}]), "dataprep_unknown_input"),
-        (base_recipe(steps=[{"op": "join", "with": "ghost", "keys": [{"left": "a", "right": "b"}]}]), "dataprep_unknown_input"),
-        (base_recipe(steps=[{"op": "join", "with": "orders", "keys": []}]), "dataprep_recipe_invalid"),
-        (base_recipe(steps=[{"op": "join", "with": "orders", "how": "cross", "keys": [{"left": "a", "right": "b"}]}]), "dataprep_recipe_invalid"),
+        (
+            base_recipe(steps=[{"op": "sort", "source": "ghost", "by": [{"column": "a"}]}]),
+            "dataprep_unknown_input",
+        ),
+        (
+            base_recipe(
+                steps=[{"op": "join", "with": "ghost", "keys": [{"left": "a", "right": "b"}]}]
+            ),
+            "dataprep_unknown_input",
+        ),
+        (
+            base_recipe(steps=[{"op": "join", "with": "orders", "keys": []}]),
+            "dataprep_recipe_invalid",
+        ),
+        (
+            base_recipe(
+                steps=[
+                    {
+                        "op": "join",
+                        "with": "orders",
+                        "how": "cross",
+                        "keys": [{"left": "a", "right": "b"}],
+                    }
+                ]
+            ),
+            "dataprep_recipe_invalid",
+        ),
         (base_recipe(steps=[{"op": "filter", "conditions": []}]), "dataprep_recipe_invalid"),
-        (base_recipe(steps=[{"op": "filter", "conditions": [{"column": "a", "operator": "regex", "value": "x"}]}]), "dataprep_recipe_invalid"),
-        (base_recipe(steps=[{"op": "filter", "conditions": [{"column": "a", "operator": "eq"}]}]), "dataprep_recipe_invalid"),
-        (base_recipe(steps=[{"op": "group_by", "aggregations": [{"fn": "sum", "column": "*"}]}]), "dataprep_recipe_invalid"),
-        (base_recipe(steps=[{"op": "group_by", "aggregations": [{"fn": "eval", "column": "a"}]}]), "dataprep_recipe_invalid"),
+        (
+            base_recipe(
+                steps=[
+                    {
+                        "op": "filter",
+                        "conditions": [{"column": "a", "operator": "regex", "value": "x"}],
+                    }
+                ]
+            ),
+            "dataprep_recipe_invalid",
+        ),
+        (
+            base_recipe(
+                steps=[{"op": "filter", "conditions": [{"column": "a", "operator": "eq"}]}]
+            ),
+            "dataprep_recipe_invalid",
+        ),
+        (
+            base_recipe(steps=[{"op": "group_by", "aggregations": [{"fn": "sum", "column": "*"}]}]),
+            "dataprep_recipe_invalid",
+        ),
+        (
+            base_recipe(
+                steps=[{"op": "group_by", "aggregations": [{"fn": "eval", "column": "a"}]}]
+            ),
+            "dataprep_recipe_invalid",
+        ),
         (base_recipe(steps=[{"op": "sample"}]), "dataprep_recipe_invalid"),
         (base_recipe(steps=[{"op": "sample", "n": 1, "fraction": 0.5}]), "dataprep_recipe_invalid"),
         (base_recipe(steps=[{"op": "sample", "fraction": 2}]), "dataprep_recipe_invalid"),
-        (base_recipe(steps=[{"op": "compute", "name": "x", "expression": ""}]), "dataprep_recipe_invalid"),
-        (base_recipe(steps=[{"op": "compute", "name": "x", "expression": "1" + "+1" * 600}]), "dataprep_expr_too_complex"),
-        (base_recipe(steps=[{"op": "sort", "id": "orders", "by": [{"column": "a"}]}]), "dataprep_recipe_invalid"),
+        (
+            base_recipe(steps=[{"op": "compute", "name": "x", "expression": ""}]),
+            "dataprep_recipe_invalid",
+        ),
+        (
+            base_recipe(steps=[{"op": "compute", "name": "x", "expression": "1" + "+1" * 600}]),
+            "dataprep_expr_too_complex",
+        ),
+        (
+            base_recipe(steps=[{"op": "sort", "id": "orders", "by": [{"column": "a"}]}]),
+            "dataprep_recipe_invalid",
+        ),
         (base_recipe(output="ghost"), "dataprep_recipe_invalid"),
-        (base_recipe(steps=[{"op": "rename", "renames": [{"from": "a", "to": "b"}, {"from": "a", "to": "c"}]}]), "dataprep_recipe_invalid"),
+        (
+            base_recipe(
+                steps=[
+                    {
+                        "op": "rename",
+                        "renames": [{"from": "a", "to": "b"}, {"from": "a", "to": "c"}],
+                    }
+                ]
+            ),
+            "dataprep_recipe_invalid",
+        ),
     ],
 )
 def test_invalid_recipes(recipe, code):

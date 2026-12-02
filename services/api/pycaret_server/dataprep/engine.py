@@ -174,7 +174,11 @@ def estimate_mb(df: pd.DataFrame) -> float:
         for c in df.columns:
             if df[c].dtype == object:
                 sample = df[c].head(500).dropna()
-                avg = float(sample.map(lambda v: len(v) if isinstance(v, str) else 8).mean()) if len(sample) else 0.0
+                avg = (
+                    float(sample.map(lambda v: len(v) if isinstance(v, str) else 8).mean())
+                    if len(sample)
+                    else 0.0
+                )
                 total += rows * (49 + avg)
     return total / (1024 * 1024)
 
@@ -314,7 +318,10 @@ def _condition(df: pd.DataFrame, c: dict, step: str) -> pd.Series:
     s2, v = _cmp_values(s, op, c["value"], col, step)
     if op in ("contains", "not_contains", "startswith", "endswith"):
         if family(s) != "text":
-            s2, v = s.astype("object").map(lambda x: None if pd.isna(x) else str(x)), str(c["value"])
+            s2, v = (
+                s.astype("object").map(lambda x: None if pd.isna(x) else str(x)),
+                str(c["value"]),
+            )
         text = s2.astype("object")
         if op in ("contains", "not_contains"):
             res = text.str.contains(v, regex=False, na=False)
@@ -603,7 +610,10 @@ def op_union(df: pd.DataFrame, p: dict, ctx: _Ctx) -> pd.DataFrame:
     _check_rows(len(df) + len(other), ctx.limits, ctx.step)
     a, b = df, other
     if p["origin_column"]:
-        _unique_names([*df.columns, *[c for c in other.columns if c not in df.columns], p["origin_column"]], ctx.step)
+        _unique_names(
+            [*df.columns, *[c for c in other.columns if c not in df.columns], p["origin_column"]],
+            ctx.step,
+        )
         a = df.assign(**{p["origin_column"]: p["source"]})
         b = other.assign(**{p["origin_column"]: p["with"]})
     out = pd.concat([a, b], ignore_index=True, sort=False)
@@ -622,7 +632,11 @@ def _norm_key(s: pd.Series) -> pd.Series:
         if len(nn) and (nn == nn.round()).all() and nn.abs().max() < 2**53:
             return s.map(lambda v: None if pd.isna(v) else str(int(v))).astype("object")
     if fam == "date":
-        return expr_mod.to_datetime(s).map(lambda v: None if pd.isna(v) else v.isoformat()).astype("object")
+        return (
+            expr_mod.to_datetime(s)
+            .map(lambda v: None if pd.isna(v) else v.isoformat())
+            .astype("object")
+        )
     return s.map(lambda v: None if pd.isna(v) else str(v)).astype("object")
 
 
@@ -656,12 +670,16 @@ def _estimate_join(lk: pd.DataFrame, rk: pd.DataFrame, how: str) -> dict[str, An
         "matched": matched,
         "right_dupes": int((rc > 1).sum()),
         "right_max": int(rc.max()) if len(rc) else 0,
-        "m2m": int(((matched_keys["l"] > 1) & (matched_keys["r"] > 1)).sum()) if len(matched_keys) else 0,
+        "m2m": int(((matched_keys["l"] > 1) & (matched_keys["r"] > 1)).sum())
+        if len(matched_keys)
+        else 0,
         "null_keys": (len(lk) - len(lok)) + (len(rk) - len(rok)),
     }
 
 
-def _check_key_types(left: pd.DataFrame, right: pd.DataFrame, keys: list[dict], step: str, coerce: bool) -> bool:
+def _check_key_types(
+    left: pd.DataFrame, right: pd.DataFrame, keys: list[dict], step: str, coerce: bool
+) -> bool:
     mismatch = False
     for k in keys:
         fl, fr = family(left[k["left"]]), family(right[k["right"]])
@@ -688,7 +706,9 @@ def op_join(df: pd.DataFrame, p: dict, ctx: _Ctx) -> pd.DataFrame:
     keys = p["keys"]
     _need(df, [k["left"] for k in keys], ctx.step)
     if any(k["right"] not in right.columns for k in keys):
-        raise _unknown_column(next(k["right"] for k in keys if k["right"] not in right.columns), ctx.step)
+        raise _unknown_column(
+            next(k["right"] for k in keys if k["right"] not in right.columns), ctx.step
+        )
     how = p["how"]
     coerced = _check_key_types(df, right, keys, ctx.step, p["coerce_keys"])
     if coerced:
@@ -707,7 +727,12 @@ def op_join(df: pd.DataFrame, p: dict, ctx: _Ctx) -> pd.DataFrame:
             keys=est["right_dupes"],
             max_per_key=est["right_max"],
         )
-    base = {"inner": len(df), "left": len(df), "right": len(right), "outer": max(len(df), len(right))}[how]
+    base = {
+        "inner": len(df),
+        "left": len(df),
+        "right": len(right),
+        "outer": max(len(df), len(right)),
+    }[how]
     if est["rows"] > base:
         ctx.warn("join_rows_multiplied", rows_in=int(base), rows_out=int(est["rows"]))
     if est["matched"] == 0 and len(df) and len(right):
@@ -783,7 +808,9 @@ def _as_of_key(s: pd.Series, col: str, side: str, step: str) -> pd.Series:
     )
 
 
-def _join_as_of(df: pd.DataFrame, right: pd.DataFrame, right_meta: Meta, p: dict, ctx: _Ctx) -> pd.DataFrame:
+def _join_as_of(
+    df: pd.DataFrame, right: pd.DataFrame, right_meta: Meta, p: dict, ctx: _Ctx
+) -> pd.DataFrame:
     a = p["as_of"]
     keys = p["keys"]
     _need(df, [a["left"], *[k["left"] for k in keys]], ctx.step)
@@ -828,7 +855,9 @@ def _join_as_of(df: pd.DataFrame, right: pd.DataFrame, right_meta: Meta, p: dict
         lbad |= L[bys].isna().any(axis=1)
         # An empty "by" key never matches: give each such left row its own value.
         for b in bys:
-            L[b] = L[b].where(L[b].notna(), pd.Series([f"__null_{i}" for i in range(len(L))], index=L.index))
+            L[b] = L[b].where(
+                L[b].notna(), pd.Series([f"__null_{i}" for i in range(len(L))], index=L.index)
+            )
     R = R[R["__on"].notna()].copy()
     R["__m"] = 1
     if bys:
@@ -946,7 +975,9 @@ def run(
             df = load(inp["alias"])
             _check_size(df, limits, inp["alias"])
             tables[inp["alias"]] = df
-            metas[inp["alias"]] = Meta(has_dates=bool(date_columns(df.head(500))), from_target=False)
+            metas[inp["alias"]] = Meta(
+                has_dates=bool(date_columns(df.head(500))), from_target=False
+            )
     except DataPrepError as exc:
         return RunResult(None, [], [], _err(exc))
 
@@ -959,8 +990,14 @@ def run(
             src = tables[s["source"]]
             rep.rows_in = len(src)
             meta_in = metas.get(s["source"], Meta())
-            meta_out = Meta(aggregated=meta_in.aggregated, has_dates=meta_in.has_dates, from_target=meta_in.from_target)
-            ctx = _Ctx(s["id"], limits, deadline, target, tables, metas, meta_in, meta_out, rep.warnings)
+            meta_out = Meta(
+                aggregated=meta_in.aggregated,
+                has_dates=meta_in.has_dates,
+                from_target=meta_in.from_target,
+            )
+            ctx = _Ctx(
+                s["id"], limits, deadline, target, tables, metas, meta_in, meta_out, rep.warnings
+            )
             out = _OPS[s["op"]](src, s, ctx)
             _check_size(out, limits, s["id"])
             out = out.reset_index(drop=True)
@@ -1001,4 +1038,10 @@ def _err(exc: DataPrepError, step: str | None = None) -> dict[str, Any]:
     params = dict(exc.params)
     if step and "step" not in params:
         params["step"] = step
-    return {"code": exc.code, "message": exc.message, "params": params, "status": exc.status, "step": params.get("step")}
+    return {
+        "code": exc.code,
+        "message": exc.message,
+        "params": params,
+        "status": exc.status,
+        "step": params.get("step"),
+    }

@@ -548,9 +548,11 @@ class Evaluator:
     def _num(self, v: Any, what: str) -> Any:
         k = _kind(v)
         if k == "null":
-            return pd.Series(np.nan, index=self.df.index, dtype="float64") if isinstance(
-                v, pd.Series
-            ) else np.nan
+            return (
+                pd.Series(np.nan, index=self.df.index, dtype="float64")
+                if isinstance(v, pd.Series)
+                else np.nan
+            )
         if k != "num":
             raise _type_error(f"{what} needs numbers, got {k}")
         if isinstance(v, pd.Series):
@@ -847,6 +849,11 @@ def tidy(res: pd.Series) -> pd.Series:
     """Whole-number floats become integers (nullable) so ``2 * 3`` is ``6``, not ``6.0``."""
     if pd.api.types.is_float_dtype(res.dtype):
         nn = res.dropna()
-        if len(nn) and np.isfinite(nn).all() and (nn == nn.round()).all() and nn.abs().max() < 2**53:
+        if (
+            len(nn)
+            and np.isfinite(nn).all()
+            and (nn == nn.round()).all()
+            and nn.abs().max() < 2**53
+        ):
             return res.astype("Int64")
     return res
