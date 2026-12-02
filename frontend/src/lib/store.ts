@@ -1,3 +1,4 @@
+import { visibleRequestText } from "./requestText";
 import { create } from "zustand";
 import { api, toChatMessage } from "./api";
 import type { QuestionItem } from "./questionsLogic";
@@ -140,7 +141,7 @@ async function runLoadAll(set: (f: (s: State) => Partial<State>) => void, get: (
     agents: agents.length ? byId(agents) : s.agents,
     agentOrder: agents.length ? agents.map((a) => a.id) : s.agentOrder,
     tasks: { ...s.tasks, ...byId(tasks) },
-    requests: { ...s.requests, ...byId(requests) },
+    requests: { ...s.requests, ...byId(requests.map((r) => ({ ...r, text: visibleRequestText(r.text) }))) },
     conversations: { ...s.conversations, ...byId(conversations) },
     approvals: { ...s.approvals, ...byId(approvals) },
     reports: { ...s.reports, ...byId(reports) },
@@ -225,7 +226,7 @@ export const useStore = create<State>((set, get) => ({
         set((s) => ({
           requests: {
             ...s.requests,
-            [p.request_id]: s.requests[p.request_id] || { id: p.request_id, text: p.text, status: "planning", created_at: f.ts, report_id: null, cost_usd: 0, ...(p.office_id ? { office_id: String(p.office_id) } : {}) },
+            [p.request_id]: s.requests[p.request_id] || { id: p.request_id, text: visibleRequestText(String(p.text ?? "")), status: "planning", created_at: f.ts, report_id: null, cost_usd: 0, ...(p.office_id ? { office_id: String(p.office_id) } : {}) },
           },
         }));
         break;
