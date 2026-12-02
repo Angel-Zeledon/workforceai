@@ -779,6 +779,7 @@
         "max": "el valor más alto de {{column}}",
         "nunique": "contar los valores distintos de {{column}}"
       }
-    }
+    },
+    "privacy": "Para responder, se envían al proveedor de IA de este espacio de trabajo unos pocos valores de ejemplo de las columnas de texto corto y las filas del resultado. Nunca el archivo completo."
   }
 }

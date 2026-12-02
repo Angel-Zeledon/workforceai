@@ -2496,7 +2496,6 @@ class DataChatTurn(UUIDMixin, TimestampMixin, Base):
     summary: Mapped[str | None] = mapped_column(Text)
     model: Mapped[str | None] = mapped_column(String(128))
     error_code: Mapped[str | None] = mapped_column(String(64))
-    error_params: Mapped[dict | None] = mapped_column(JSON)
 
 
 class RunShareImage(UUIDMixin, Base):

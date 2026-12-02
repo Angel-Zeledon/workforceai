@@ -616,6 +616,15 @@ class Settings(BaseSettings):
     ask_max_memory_mb: int = Field(400, ge=16)
     ask_time_limit_seconds: float = Field(8.0, gt=0)
     ask_history_max: int = Field(40, ge=1, le=500)
+    # Turns kept per user across all data sources, model calls per workspace per day
+    # (plan, retry and summary each count), how many queries may run at once in this
+    # process (and how long a request waits for a slot), and how long a column summary
+    # of a data source is reused.
+    ask_history_user_max: int = Field(200, ge=1, le=5000)
+    ask_llm_daily_workspace: int = Field(500, ge=0)
+    ask_concurrency: int = Field(2, ge=1, le=32)
+    ask_wait_seconds: float = Field(3.0, ge=0)
+    ask_schema_cache_seconds: int = Field(60, ge=0)
     # --- LLM endpoints (gateway at /llm/v1, package ``llm_endpoints``) ---
     # Kill switch: off unless the operator turns it on (PYCARET_LLM_ENDPOINTS_ENABLED).
     llm_endpoints_enabled: bool = False

@@ -23,6 +23,7 @@ from pycaret_server.llm.prompt_safety import MAX_COLUMNS, MAX_NAME_CHARS, clean_
 
 _DATE_LIKE = re.compile(r"^\s*(\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4})")
 MAX_GROUPS = 200_000
+MAX_CELL_CHARS = 100
 
 
 class ExecutionError(RuntimeError):
@@ -39,7 +40,7 @@ class Limits:
     max_rows: int = 500_000
     max_memory_mb: int = 400
     time_limit_s: float = 8.0
-    max_result_rows: int = 200
+    max_result_rows: int = 100
 
 
 @dataclass
@@ -56,13 +57,35 @@ class Prepared:
 # ------------------------------------------------------------------- loading
 
 
-def read_frame(blob: bytes, *, parquet: bool, max_rows: int) -> tuple[pd.DataFrame, bool]:
-    """Read at most ``max_rows`` rows; the flag says whether more existed."""
-    if parquet:
-        df = pd.read_parquet(io.BytesIO(blob))
-        return (df.iloc[:max_rows], len(df) > max_rows)
+#: Rough bytes one cell takes once pandas holds it (text columns dominate), and how many
+#: transient copies a query may make on top of the frame (filter, select, sort).
+BYTES_PER_CELL = 64
+COPY_FACTOR = 3
+MIN_ROWS = 1000
+
+
+def rows_allowed(blob: bytes, limits: Limits) -> int:
+    """How many rows may be read, from the file header and the memory budget.
+
+    Decided before anything is parsed: a wide file gets fewer rows than a narrow one,
+    and a file whose first ``MIN_ROWS`` rows would not fit is refused.
+    """
+    head = blob[:65536].split(b"
+", 1)[0]
+    columns = min(max(head.count(b",") + head.count(b"	") + head.count(b";") + 1, 1), MAX_COLUMNS)
+    budget = limits.max_memory_mb * 1024 * 1024 // COPY_FACTOR
+    fits = budget // (columns * BYTES_PER_CELL)
+    if fits < MIN_ROWS:
+        raise ExecutionError("too_large", "the data is too wide to query", max_mb=limits.max_memory_mb)
+    return min(limits.max_rows, fits)
+
+
+def read_frame(blob: bytes, *, max_rows: int) -> tuple[pd.DataFrame, bool]:
+    """Read at most ``max_rows`` rows of a CSV; the flag says whether more existed."""
     df = pd.read_csv(io.BytesIO(blob), nrows=max_rows + 1)
-    return (df.iloc[:max_rows], len(df) > max_rows)
+    if len(df) > max_rows:
+        return df.iloc[:max_rows], True
+    return df, False
 
 
 def _looks_like_date(series: pd.Series) -> bool:
@@ -87,7 +110,8 @@ def _kind(series: pd.Series) -> str:
 
 def prepare(df: pd.DataFrame, *, truncated: bool = False) -> Prepared:
     """Clean the labels, parse date-like text, classify every column."""
-    df = df.iloc[:, :MAX_COLUMNS].copy()
+    if df.shape[1] > MAX_COLUMNS:
+        df = df.iloc[:, :MAX_COLUMNS]
     labels: list[str] = []
     seen: set[str] = set()
     for idx, raw in enumerate(df.columns):
@@ -100,6 +124,9 @@ def prepare(df: pd.DataFrame, *, truncated: bool = False) -> Prepared:
     cols: list[Column] = []
     for name in labels:
         s = df[name]
+        if pd.api.types.is_float_dtype(s) and bool(np.isinf(s.to_numpy()).any()):
+            df[name] = s.replace([np.inf, -np.inf], np.nan)
+            s = df[name]
         if s.dtype == object or pd.api.types.is_string_dtype(s):
             if _looks_like_date(s):
                 df[name] = pd.to_datetime(s, errors="coerce", format="mixed")
@@ -111,7 +138,7 @@ def prepare(df: pd.DataFrame, *, truncated: bool = False) -> Prepared:
 
 
 def check_memory(df: pd.DataFrame, limits: Limits) -> None:
-    used = int(df.memory_usage(deep=True).sum())
+    used = int(df.memory_usage(deep=True).sum()) * COPY_FACTOR
     if used > limits.max_memory_mb * 1024 * 1024:
         raise ExecutionError("too_large", "the data is too large to query", max_mb=limits.max_memory_mb)
 
@@ -164,13 +191,13 @@ def _plain(v: Any) -> Any:
         f = float(v)
         return round(f, 6) if math.isfinite(f) else None
     if isinstance(v, str):
-        return v[:500]
+        return v[:MAX_CELL_CHARS]
     try:
         if pd.isna(v):
             return None
     except (TypeError, ValueError):
         pass
-    return str(v)[:500]
+    return str(v)[:MAX_CELL_CHARS]
 
 
 def _num(x: float) -> str:
@@ -293,27 +320,49 @@ def execute(p: Prepared, plan: dict, limits: Limits) -> Result:
         if time.monotonic() - started > limits.time_limit_s:
             raise ExecutionError("time", "the question took too long", seconds=limits.time_limit_s)
 
+    try:
+        return _execute(p, plan, limits, deadline)
+    except ExecutionError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - a plan that passed validation but pandas refuses
+        raise ExecutionError("failed", f"the query could not run ({type(exc).__name__})") from exc
+
+
+def _execute(p: Prepared, plan: dict, limits: Limits, deadline: Any) -> Result:
     cols = {c.name: c for c in p.columns}
     kinds = {n: c.kind for n, c in cols.items()}
-    df = p.df
+    # One combined row mask over the full frame (views, no copies), then a single copy of
+    # only the columns the query reads.
+    mask = None
     for f in plan["filters"]:
-        df = df[_filter_mask(df, f, kinds)]
+        m = _filter_mask(p.df, f, kinds)
+        mask = m if mask is None else mask & m
         deadline()
-    matched = len(df)
+    matched = int(mask.sum()) if mask is not None else len(p.df)
     out_kinds = output_kinds(plan, cols)
+    if "aggregations" in plan:
+        needed = list(
+            dict.fromkeys(
+                [g["column"] for g in plan["group_by"]]
+                + [a["column"] for a in plan["aggregations"] if a.get("column")]
+            )
+        )
+    else:
+        needed = list(plan["select"])
+    df = p.df[needed] if mask is None else p.df.loc[mask, needed]
+    deadline()
 
     if "aggregations" in plan:
         out = _aggregate(df, plan, deadline)
     else:
-        out = df[plan["select"]]
+        out = df
     names = list(out.columns)
 
     corr = None
     chart = plan.get("chart")
     if chart and chart["type"] == "scatter":
         cx, cy = chart["x"], chart["y"]
-        src = df if (cx in df.columns and cy in df.columns) else out
-        pair = src[[cx, cy]].dropna()
+        pair = out[[cx, cy]].dropna()
         if len(pair) >= 3 and pair[cx].nunique() > 1 and pair[cy].nunique() > 1:
             r = float(pair[cx].astype(float).corr(pair[cy].astype(float)))
             corr = round(r, 4) if math.isfinite(r) else None
@@ -342,6 +391,13 @@ def execute(p: Prepared, plan: dict, limits: Limits) -> Result:
 # -------------------------------------------------------------------- figure
 
 
+def _esc(v: Any) -> Any:
+    """Plotly reads a small HTML subset (``<a href>``) in labels: show ``<`` and ``>`` as text."""
+    if isinstance(v, str):
+        return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return v
+
+
 def build_figure(plan: dict, result: dict[str, Any]) -> dict[str, Any] | None:
     """A Plotly figure (as a plain dict) for the plan's chart, or ``None``."""
     chart = plan.get("chart")
@@ -355,7 +411,7 @@ def build_figure(plan: dict, result: dict[str, Any]) -> dict[str, Any] | None:
         if name is None or name not in names:
             return []
         i = names.index(name)
-        return [r[i] for r in result["rows"]]
+        return [_esc(r[i]) for r in result["rows"]]
 
     t, x, y = chart["type"], chart.get("x"), chart.get("y")
     if t == "bar":
@@ -370,8 +426,8 @@ def build_figure(plan: dict, result: dict[str, Any]) -> dict[str, Any] | None:
         trace = go.Box(y=col(y), x=[str(v) for v in col(x)] if x else None)
     fig = go.Figure(trace)
     fig.update_layout(
-        xaxis_title=x or "",
-        yaxis_title=y or ("count" if t == "histogram" else ""),
+        xaxis_title=_esc(x or ""),
+        yaxis_title=_esc(y or ("count" if t == "histogram" else "")),
         margin={"l": 50, "r": 20, "t": 20, "b": 50},
         height=320,
         showlegend=False,

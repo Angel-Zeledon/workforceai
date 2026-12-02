@@ -18,7 +18,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 # --------------------------------------------------------------------- limits
@@ -34,6 +34,7 @@ MAX_IN_VALUES = 50
 MAX_TEXT_VALUE = 100
 MAX_ALIAS = 40
 MIN_BINS, MAX_BINS = 2, 50
+MIN_YEAR, MAX_YEAR = 1700, 2250
 
 KINDS = ("numeric", "categorical", "boolean", "datetime")
 FUNCTIONS = ("count", "sum", "mean", "median", "min", "max", "nunique")
@@ -156,12 +157,18 @@ def _date(value: Any, path: str) -> str:
     text = _text(value, path)
     try:
         if len(text) == 10:
-            return date.fromisoformat(text).isoformat()
-        return datetime.fromisoformat(text).isoformat()
-    except ValueError:
+            parsed = datetime.combine(date.fromisoformat(text), datetime.min.time())
+        else:
+            parsed = datetime.fromisoformat(text)
+        if parsed.tzinfo is not None:  # data columns are naive UTC: compare like with like
+            parsed = parsed.astimezone(UTC).replace(tzinfo=None)
+        if not MIN_YEAR <= parsed.year <= MAX_YEAR:  # outside what pandas can hold
+            raise ValueError("year")
+    except (ValueError, OverflowError):
         raise PlanError(
             "type_mismatch", f"{path}: not an ISO date (YYYY-MM-DD)", path=path, expected="date"
         ) from None
+    return parsed.date().isoformat() if len(text) == 10 else parsed.isoformat()
 
 
 def _scalar(kind: str, value: Any, path: str, part: str | None) -> Any:

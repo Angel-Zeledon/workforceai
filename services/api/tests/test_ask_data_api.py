@@ -385,3 +385,312 @@ def test_demo_limits_are_lower():
     s = get_settings()
     assert s.rate_limit_ask_demo < s.rate_limit_ask_user
     assert s.ask_demo_max_rows < s.ask_max_rows
+
+
+# ------------------------------------------------ review fixes: load, privacy, caps
+
+
+def _set(monkeypatch, **env):
+    from pycaret_server.config import get_settings
+
+    for k, v in env.items():
+        monkeypatch.setenv(f"PYCARET_{k.upper()}", str(v))
+    get_settings.cache_clear()
+
+
+def test_schema_is_rate_limited_and_cached(client, monkeypatch):
+    from pycaret_server.ask_data import executor
+
+    _set(monkeypatch, rate_limit_ask_user=3)
+    h = _admin(client)
+    ds = _upload(client, h, _ws(client, h))
+    reads = []
+    real = executor.read_frame
+
+    def counting(*a, **k):
+        reads.append(1)
+        return real(*a, **k)
+
+    monkeypatch.setattr(executor, "read_frame", counting)
+    url = f"/api/v1/data-sources/{ds}/ask/schema"
+    codes = [client.get(url, headers=h).status_code for _ in range(4)]
+    assert codes == [200, 200, 200, 429]
+    assert len(reads) == 1  # the file is read once while its version is unchanged
+
+
+def test_schema_cache_follows_a_new_version(client, monkeypatch):
+    from pycaret_server.ask_data import executor
+    from pycaret_server.db import DataSource
+    from pycaret_server.db import session as sess_mod
+
+    h = _admin(client)
+    ds = _upload(client, h, _ws(client, h))
+    url = f"/api/v1/data-sources/{ds}/ask/schema"
+    assert client.get(url, headers=h).json()["rows"] == 120
+    with sess_mod.session_factory() as db:
+        row = db.get(DataSource, ds)
+        row.config = {**row.config, "sha256": "changed"}
+        db.commit()
+    reads = []
+    real = executor.read_frame
+
+    def counting(*a, **k):
+        reads.append(1)
+        return real(*a, **k)
+
+    monkeypatch.setattr(executor, "read_frame", counting)
+    client.get(url, headers=h)
+    assert reads  # a changed upload is read again
+
+
+def test_only_a_few_queries_run_at_once(client, monkeypatch):
+    import pycaret_server.api.ask_data as mod
+
+    _set(monkeypatch, ask_concurrency=1, ask_wait_seconds=0)
+    h = _admin(client)
+    ds = _upload(client, h, _ws(client, h))
+    with mod._slot():  # another request holds the only slot
+        r = client.post(f"/api/v1/data-sources/{ds}/ask/run", headers=h, json={"plan": BAR})
+        assert r.status_code == 429 and r.json()["code"] == "ask_busy"
+        assert r.headers["retry-after"]
+    assert client.post(f"/api/v1/data-sources/{ds}/ask/run", headers=h, json={"plan": BAR}).status_code == 200
+
+
+def test_a_pandas_failure_is_a_422_not_a_500(client, monkeypatch):
+    from pycaret_server.ask_data import executor
+
+    h = _admin(client)
+    ds = _upload(client, h, _ws(client, h))
+
+    def boom(*_a, **_k):
+        raise ValueError("Jane Doe cannot be converted")
+
+    monkeypatch.setattr(executor, "_execute", boom)
+    r = client.post(f"/api/v1/data-sources/{ds}/ask/run", headers=h, json={"plan": BAR})
+    assert r.status_code == 422 and r.json()["code"] == "ask_query_failed"
+    assert "Jane" not in r.text
+    # A date a plan may not use is a plain plan error.
+    plan = {"select": ["date"], "filters": [{"column": "date", "op": "gt", "value": "0001-01-01"}]}
+    r = client.post(f"/api/v1/data-sources/{ds}/ask/run", headers=h, json={"plan": plan})
+    assert r.status_code == 422 and r.json()["code"] == "ask_plan_type_mismatch"
+
+
+def test_prompts_and_answers_are_not_kept_in_the_consultation_log(client, scripted):
+    h = _admin(client)
+    ws = _ws(client, h)
+    ds = _upload(client, h, ws)
+    _enable_llm(client, h, ws)
+    scripted([_say(BAR), _say(None, "The north sells most.")])
+    r = client.post(
+        f"/api/v1/llm/data-sources/{ds}/ask", headers=h, json={"question": "secret question"}
+    )
+    assert r.status_code == 200
+    rows = [
+        x
+        for x in client.get(f"/api/v1/workspaces/{ws}/llm/consultations", headers=h).json()
+        if x["type"] in ("data_question", "data_summary")
+    ]
+    assert len(rows) == 2
+    for row in rows:
+        assert row["prompt"] == "(not stored)"
+        assert row["response_json"] == {} and row["generated_config_json"] is None
+        assert "secret question" not in json.dumps(row) and "Zebulon" not in json.dumps(row)
+
+
+def test_a_provider_error_is_logged_without_the_prompt(client, scripted, caplog):
+    h = _admin(client)
+    ws = _ws(client, h)
+    ds = _upload(client, h, ws)
+    _enable_llm(client, h, ws)
+    scripted([RuntimeError("echoed prompt: Zebulon Quimby 7 secret question")])
+    with caplog.at_level("DEBUG"):
+        r = client.post(
+            f"/api/v1/llm/data-sources/{ds}/ask", headers=h, json={"question": "secret question"}
+        )
+    assert r.status_code == 502
+    assert "Zebulon" not in caplog.text and "secret question" not in caplog.text
+    assert "RuntimeError" in caplog.text
+
+
+def test_consultation_history_is_private_to_each_caller(client, scripted):
+    """The general consultation routes: members see their own, admins everything."""
+    h = _admin(client)
+    ws = _ws(client, h)
+    ds = _upload(client, h, ws)
+    _enable_llm(client, h, ws)
+    r = client.post(
+        "/api/v1/llm/analyze-dataset", headers=h, json={"data_source_id": ds, "workspace_id": ws}
+    )
+    assert r.status_code == 200, r.text
+    cid = r.json()["id"]
+    _uid, hm = _user("member@example.com", ws, "member")
+    _uid2, hv = _user("viewer2@example.com", ws, "viewer")
+    _uid3, hw = _user("wsadmin@example.com", ws, "admin")
+    base = f"/api/v1/workspaces/{ws}/llm/consultations"
+    assert any(x["id"] == cid for x in client.get(base, headers=h).json())
+    assert any(x["id"] == cid for x in client.get(base, headers=hw).json())
+    for who in (hm, hv):
+        assert client.get(base, headers=who).json() == []
+        assert client.get(f"/api/v1/llm/consultations/{cid}", headers=who).status_code == 404
+    assert client.get(f"/api/v1/llm/consultations/{cid}", headers=hw).status_code == 200
+
+
+def _snapshot_source(ws, tmp_path, *, with_file=True, status="active"):
+    from pycaret_server.db import DataSource, Dataset, Workspace
+    from pycaret_server.db import session as sess_mod
+
+    path = tmp_path / f"snap-{status}-{with_file}.csv"
+    path.write_bytes(_csv())
+    with sess_mod.session_factory() as db:
+        owner = db.get(Workspace, ws).created_by
+        ds = DataSource(
+            workspace_id=ws, name=f"orders-{status}", kind="postgres", config={"host": "x"}, created_by=owner
+        )
+        db.add(ds)
+        db.flush()
+        db.add(
+            Dataset(
+                workspace_id=ws,
+                data_source_id=ds.id,
+                version=1,
+                name="orders",
+                schema_json={"columns": []},
+                row_count=120,
+                snapshot_uri=str(path) if with_file else None,
+                status=status,
+                trigger="manual",
+                created_by=owner,
+            )
+        )
+        db.commit()
+        return ds.id
+
+
+def test_a_database_source_is_answerable_from_its_latest_snapshot(client, tmp_path):
+    h = _admin(client)
+    ds = _snapshot_source(_ws(client, h), tmp_path)
+    s = client.get(f"/api/v1/data-sources/{ds}/ask/schema", headers=h)
+    assert s.status_code == 200, s.text
+    assert s.json()["rows"] == 120
+    r = client.post(f"/api/v1/data-sources/{ds}/ask/run", headers=h, json={"plan": BAR})
+    assert r.status_code == 200, r.text
+    assert len(r.json()["result"]["rows"]) == 4
+
+
+def test_a_database_source_without_a_usable_snapshot_stays_unsupported(client, tmp_path):
+    h = _admin(client)
+    ws = _ws(client, h)
+    for kw in ({"with_file": False}, {"status": "held"}):
+        ds = _snapshot_source(ws, tmp_path, **kw)
+        r = client.get(f"/api/v1/data-sources/{ds}/ask/schema", headers=h)
+        assert r.status_code == 422 and r.json()["code"] == "ask_source_unsupported"
+
+
+def test_a_snapshot_is_not_a_side_door(client, tmp_path):
+    h = _admin(client)
+    ws = _ws(client, h)
+    ds = _snapshot_source(ws, tmp_path)
+    _ws_b, hb = _other_tenant(client)
+    assert client.get(f"/api/v1/data-sources/{ds}/ask/schema", headers=hb).status_code == 403
+    _uid, hv = _user("snapviewer@example.com", ws, "viewer")
+    # Reading a database source's rows needs the same role as previewing it.
+    assert client.get(f"/api/v1/data-sources/{ds}/ask/schema", headers=hv).status_code == 403
+
+
+def test_an_excel_source_is_read_from_its_stored_csv(client):
+    from pycaret_server.db import DataSource
+    from pycaret_server.db import session as sess_mod
+
+    h = _admin(client)
+    ds = _upload(client, h, _ws(client, h))
+    with sess_mod.session_factory() as db:
+        db.get(DataSource, ds).kind = "excel_upload"  # converted to CSV at upload
+        db.commit()
+    r = client.post(f"/api/v1/data-sources/{ds}/ask/run", headers=h, json={"plan": BAR})
+    assert r.status_code == 200, r.text
+
+
+def test_a_local_model_without_a_key_counts_as_available(client):
+    from pycaret_server.db import LLMProviderSetting, Workspace
+    from pycaret_server.db import session as sess_mod
+
+    h = _admin(client)
+    ws = _ws(client, h)
+    ds = _upload(client, h, ws)
+    url = f"/api/v1/data-sources/{ds}/ask/schema"
+    assert client.get(url, headers=h).json()["llm_available"] is False
+    with sess_mod.session_factory() as db:
+        owner = db.get(Workspace, ws).created_by
+        db.add(
+            LLMProviderSetting(
+                workspace_id=ws,
+                provider="ollama",
+                model_name="llama3",
+                base_url="https://models.example.com/v1",
+                enabled=True,
+                api_key_encrypted=None,
+                created_by=owner,
+            )
+        )
+        db.commit()
+    assert client.get(url, headers=h).json()["llm_available"] is True
+    with sess_mod.session_factory() as db:  # a hosted provider with no key is still not usable
+        row = db.query(LLMProviderSetting).one()
+        row.provider = "anthropic"
+        db.commit()
+    assert client.get(url, headers=h).json()["llm_available"] is False
+
+
+def test_every_provider_call_counts_against_the_llm_limit(client, scripted, monkeypatch):
+    _set(monkeypatch, rate_limit_llm_user=2)
+    h = _admin(client)
+    ws = _ws(client, h)
+    ds = _upload(client, h, ws)
+    _enable_llm(client, h, ws)
+    p = scripted([_say({"select": ["nope"]}), _say({"select": ["units"], "limit": 3}), _say(None, "ok")])
+    r = client.post(f"/api/v1/llm/data-sources/{ds}/ask", headers=h, json={"question": "q"})
+    # The request and the retry use the budget of 2; the summary call is refused.
+    assert r.status_code == 200, r.text
+    assert len(p.calls) == 2 and r.json()["summary"] is None
+
+
+def test_a_workspace_has_a_daily_budget_of_model_calls(client, scripted, monkeypatch):
+    _set(monkeypatch, ask_llm_daily_workspace=2)
+    h = _admin(client)
+    ws = _ws(client, h)
+    ds = _upload(client, h, ws)
+    _enable_llm(client, h, ws)
+    scripted([_say(BAR), _say(None, "one"), _say(BAR), _say(None, "two")])
+    url = f"/api/v1/llm/data-sources/{ds}/ask"
+    assert client.post(url, headers=h, json={"question": "a"}).status_code == 200  # 2 calls
+    assert client.post(url, headers=h, json={"question": "b"}).status_code == 429
+
+
+def test_history_is_capped_per_user_overall_and_paged(client, monkeypatch):
+    _set(monkeypatch, ask_history_user_max=4, ask_history_max=10)
+    h = _admin(client)
+    ws = _ws(client, h)
+    a, b = _upload(client, h, ws), _upload(client, h, ws)
+    for ds in (a, b, a, b, a, b):
+        assert (
+            client.post(f"/api/v1/data-sources/{ds}/ask/run", headers=h, json={"plan": BAR}).status_code
+            == 200
+        )
+    total = sum(len(client.get(f"/api/v1/data-sources/{d}/ask/turns", headers=h).json()) for d in (a, b))
+    assert total == 4
+    _set(monkeypatch, ask_history_user_max=200)
+    for _ in range(5):
+        client.post(f"/api/v1/data-sources/{a}/ask/run", headers=h, json={"plan": BAR})
+    url = f"/api/v1/data-sources/{a}/ask/turns"
+    page = client.get(url, headers=h, params={"limit": 3}).json()
+    assert len(page) == 3
+    older = client.get(url, headers=h, params={"limit": 3, "before": page[0]["id"]}).json()
+    assert older and {t["id"] for t in older}.isdisjoint(t["id"] for t in page)
+
+
+def test_stored_results_are_capped(client):
+    h = _admin(client)
+    ds = _upload(client, h, _ws(client, h))
+    plan = {"select": ["customer", "units"], "limit": 200}
+    t = client.post(f"/api/v1/data-sources/{ds}/ask/run", headers=h, json={"plan": plan}).json()
+    assert len(t["result"]["rows"]) == 100

@@ -3,19 +3,25 @@
   GET    /data-sources/{id}/ask/schema          columns, kinds, operators, limits, is a model available
   POST   /data-sources/{id}/ask/run             run a plan written in the query builder (no model)
   POST   /llm/data-sources/{id}/ask             a question: the model plans, we run, the model words it
-  GET    /data-sources/{id}/ask/turns           my conversation on this data source
+  GET    /data-sources/{id}/ask/turns           my conversation on this data source (paged)
   DELETE /data-sources/{id}/ask/turns           delete all of it
   DELETE /data-sources/{id}/ask/turns/{turn_id} delete one turn
 
 The model returns a *plan* (see ``ask_data.dsl``), never code. Every plan is
-validated against the real columns and run with row, time and memory caps. Any
-workspace member may use the builder (reading is not spending); the model route
-needs a role that can run consultations and is closed to demo accounts by the
-``/llm/`` prefix. Conversations are per user and data source and bounded.
+validated against the real columns and run with row, time and memory caps, a
+few at a time per process. Any workspace member may use the builder (reading is
+not spending); the model route needs a role that can run consultations and is
+closed to demo accounts by the ``/llm/`` prefix. Uploaded files and the latest
+stored snapshot of a database or link source can be queried. Conversations are
+per user and data source and bounded; the model prompts are not stored.
 """
 
 from __future__ import annotations
 
+import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, status
@@ -31,11 +37,11 @@ from pycaret_server.ask_data import llm as ask_llm
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
 from pycaret_server.datasources.base import DatasourceDriverError
-from pycaret_server.datasources.uploads import UPLOAD_KINDS, read_upload_bytes, upload_uri
-from pycaret_server.db import DataChatTurn, DataSource, get_db
+from pycaret_server.datasources.uploads import UPLOAD_KINDS, local_file, read_upload_bytes
+from pycaret_server.db import DataChatTurn, DataSource, Dataset, get_db
 from pycaret_server.errors import ApiError
 from pycaret_server.llm.language import request_language
-from pycaret_server.llm.router import get_router
+from pycaret_server.llm.router import get_router, setting_usable
 from pycaret_server.ratelimit import enforce_limit
 
 router = APIRouter(tags=["ask-data"])
@@ -56,7 +62,10 @@ def _data_source(db: Session, user: Any, data_source_id: str) -> DataSource:
     ds = db.get(DataSource, data_source_id)
     if ds is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
-    _require_access(user, db, ds.workspace_id)
+    # A database source's data came through its connection: the same role that may preview it.
+    from pycaret_server.api.data_sources import _require_profile_access
+
+    _require_profile_access(user, db, ds)
     return ds
 
 
@@ -75,34 +84,84 @@ def _rate_limit(request: Request, user: Any) -> None:
     enforce_limit(request, "ask", user.id, limit, s.rate_limit_ask_window_seconds)
 
 
-def _prepare(ds: DataSource, user: Any, db: Session) -> executor.Prepared:
-    if ds.kind not in UPLOAD_KINDS:
+# At most ``ask_concurrency`` queries load or run a frame at once in this process.
+_SLOT_LOCK = threading.Lock()
+_SLOTS: dict[int, threading.BoundedSemaphore] = {}
+
+
+@contextmanager
+def _slot() -> Iterator[None]:
+    s = get_settings()
+    with _SLOT_LOCK:
+        sem = _SLOTS.setdefault(s.ask_concurrency, threading.BoundedSemaphore(s.ask_concurrency))
+    if not sem.acquire(timeout=s.ask_wait_seconds):
+        raise ApiError(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "ask_busy",
+            "the server is busy answering other questions, try again in a few seconds",
+            headers={"Retry-After": "5"},
+        )
+    try:
+        yield
+    finally:
+        sem.release()
+
+
+def _snapshot(db: Session, ds: DataSource) -> Dataset | None:
+    from pycaret_server import data_refresh
+
+    snap = data_refresh.active_snapshot(db, ds)
+    if snap is None or not snap.snapshot_uri or snap.workspace_id != ds.workspace_id:
+        return None
+    return snap
+
+
+def _source_blob(ds: DataSource, db: Session) -> bytes:
+    """Bytes of the CSV to query: the upload itself or a database / link source's latest snapshot."""
+    if ds.kind in UPLOAD_KINDS:
+        return read_upload_bytes(ds.config or {}, workspace_id=ds.workspace_id, db=db)
+    snap = _snapshot(db, ds)
+    if snap is None:
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "ask_source_unsupported",
-            f"questions work on uploaded files, not on {ds.kind} sources",
+            f"{ds.kind} sources can be queried once they have a stored snapshot: refresh the source first",
             kind=ds.kind,
         )
+    path = local_file(snap.snapshot_uri)
+    if path is not None:
+        return path.read_bytes()
+    from pycaret_server.storage import get_object_store
+
+    return get_object_store().get_bytes(snap.snapshot_uri)
+
+
+def _too_large(max_mb: int) -> ApiError:
+    return ApiError(
+        status.HTTP_413_CONTENT_TOO_LARGE,
+        "ask_data_too_large",
+        f"the data is too large to query (limit {max_mb} MB in memory)",
+        max_mb=max_mb,
+    )
+
+
+def _prepare(ds: DataSource, user: Any, db: Session) -> executor.Prepared:
+    """Load the frame. Call inside ``_slot()``: it can take hundreds of MB."""
     limits = _limits(user)
-    cfg = ds.config or {}
-    uri = upload_uri(cfg) or ""
+    blob = _source_blob(ds, db)
     try:
-        blob = read_upload_bytes(cfg, workspace_id=ds.workspace_id, db=db)
-        df, truncated = executor.read_frame(blob, parquet=uri.endswith(".parquet"), max_rows=limits.max_rows)
+        cap = executor.rows_allowed(blob, limits)
+        df, truncated = executor.read_frame(blob, max_rows=cap)
+        del blob
         prepared = executor.prepare(df, truncated=truncated)
+        executor.check_memory(prepared.df, limits)
+    except executor.ExecutionError as exc:
+        raise _too_large(int(exc.params.get("max_mb", limits.max_memory_mb))) from exc
+    except MemoryError as exc:
+        raise _too_large(limits.max_memory_mb) from exc
     except (DatasourceDriverError, ValueError, OSError, ImportError) as exc:
         raise ApiError(
             status.HTTP_410_GONE, "ask_data_unreadable", "the data could not be read"
-        ) from exc
-    try:
-        executor.check_memory(prepared.df, limits)
-    except executor.ExecutionError as exc:
-        max_mb = int(exc.params.get("max_mb", limits.max_memory_mb))
-        raise ApiError(
-            status.HTTP_413_CONTENT_TOO_LARGE,
-            "ask_data_too_large",
-            f"the data is too large to query (limit {max_mb} MB in memory)",
-            max_mb=max_mb,
         ) from exc
     return prepared
 
@@ -151,25 +210,76 @@ def _plan_api_error(exc: dsl.PlanError) -> ApiError:
     )
 
 
-def _run(prepared: executor.Prepared, plan: dict, user: Any) -> dict[str, Any]:
-    try:
-        return executor.execute(prepared, plan, _limits(user)).as_dict()
-    except executor.ExecutionError as exc:
-        if exc.kind == "time":
-            seconds = exc.params.get("seconds", 0)
+def _run_plan(ds: DataSource, user: Any, db: Session, raw_plan: dict) -> tuple[dict, dict]:
+    """Validate ``raw_plan`` on the real frame and run it; returns ``(plan, result)``."""
+    with _slot():
+        prepared = _prepare(ds, user, db)
+        try:
+            plan = dsl.validate_plan(raw_plan, prepared.columns)
+        except dsl.PlanError as exc:
+            raise _plan_api_error(exc) from exc
+        try:
+            result = executor.execute(prepared, plan, _limits(user)).as_dict()
+        except executor.ExecutionError as exc:
+            if exc.kind == "time":
+                seconds = exc.params.get("seconds", 0)
+                raise ApiError(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    "ask_time_exceeded",
+                    f"the question took longer than {seconds} seconds",
+                    seconds=seconds,
+                ) from exc
+            if exc.kind == "too_large":
+                raise _too_large(get_settings().ask_max_memory_mb) from exc
             raise ApiError(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
-                "ask_time_exceeded",
-                f"the question took longer than {seconds} seconds",
-                seconds=seconds,
+                "ask_query_failed",
+                "this question cannot be computed on this data; change a filter or a column",
             ) from exc
-        max_mb = get_settings().ask_max_memory_mb
-        raise ApiError(
-            status.HTTP_413_CONTENT_TOO_LARGE,
-            "ask_data_too_large",
-            f"the data is too large to query (limit {max_mb} MB in memory)",
-            max_mb=max_mb,
-        ) from exc
+        except MemoryError as exc:
+            raise _too_large(get_settings().ask_max_memory_mb) from exc
+    return plan, result
+
+
+# Column summaries per data source, reused for ``ask_schema_cache_seconds``.
+_SCHEMA_CACHE: dict[tuple[str, bool], tuple[tuple, float, dict[str, Any]]] = {}
+_SCHEMA_LOCK = threading.Lock()
+_SCHEMA_CACHE_MAX = 128
+
+
+def _version_token(ds: DataSource, db: Session) -> tuple:
+    if ds.kind in UPLOAD_KINDS:
+        cfg = ds.config or {}
+        return ("upload", cfg.get("sha256"), cfg.get("path") or cfg.get("uri"), str(ds.updated_at))
+    snap = _snapshot(db, ds)
+    return ("snapshot", snap.id if snap else None, snap.snapshot_uri if snap else None)
+
+
+def _schema(ds: DataSource, user: Any, db: Session) -> dict[str, Any]:
+    """Column facts of the data source, from the cache while its version is unchanged."""
+    ttl = get_settings().ask_schema_cache_seconds
+    key = (ds.id, demo.is_demo(user))
+    token = _version_token(ds, db)
+    now = time.monotonic()
+    if ttl:
+        with _SCHEMA_LOCK:
+            hit = _SCHEMA_CACHE.get(key)
+        if hit is not None and hit[0] == token and hit[1] > now:
+            return hit[2]
+    with _slot():
+        prepared = _prepare(ds, user, db)
+        payload = {
+            "rows": prepared.total_rows,
+            "truncated": prepared.truncated,
+            "columns": executor.column_facts(prepared),
+            "max_rows_read": _limits(user).max_rows,
+        }
+    if ttl:
+        with _SCHEMA_LOCK:
+            if len(_SCHEMA_CACHE) >= _SCHEMA_CACHE_MAX:
+                _SCHEMA_CACHE.pop(next(iter(_SCHEMA_CACHE)))
+            _SCHEMA_CACHE[key] = (token, now + ttl, payload)
+    return payload
 
 
 def _serialise(t: DataChatTurn) -> dict[str, Any]:
@@ -177,7 +287,7 @@ def _serialise(t: DataChatTurn) -> dict[str, Any]:
     if t.plan and t.result:
         try:
             figure = executor.build_figure(t.plan, t.result)
-        except Exception:  # noqa: BLE001 — the table alone is still the answer
+        except Exception:  # noqa: BLE001 - the table alone is still the answer
             figure = None
     return {
         "id": t.id,
@@ -193,31 +303,40 @@ def _serialise(t: DataChatTurn) -> dict[str, Any]:
     }
 
 
-def _store(
-    db: Session, ds: DataSource, user: Any, *, commit_values: dict[str, Any]
-) -> DataChatTurn:
-    turn = DataChatTurn(
-        workspace_id=ds.workspace_id, data_source_id=ds.id, user_id=user.id, **commit_values
-    )
-    db.add(turn)
-    db.commit()
-    keep = get_settings().ask_history_max
-    old = db.scalars(
+def _prune(db: Session, ds_id: str, user_id: str) -> None:
+    s = get_settings()
+    per_source = db.scalars(
         select(DataChatTurn.id)
-        .where(DataChatTurn.data_source_id == ds.id, DataChatTurn.user_id == user.id)
+        .where(DataChatTurn.data_source_id == ds_id, DataChatTurn.user_id == user_id)
         .order_by(DataChatTurn.created_at.desc(), DataChatTurn.id.desc())
-        .offset(keep)
+        .offset(s.ask_history_max)
     ).all()
+    overall = db.scalars(
+        select(DataChatTurn.id)
+        .where(DataChatTurn.user_id == user_id)
+        .order_by(DataChatTurn.created_at.desc(), DataChatTurn.id.desc())
+        .offset(s.ask_history_user_max)
+    ).all()
+    old = set(per_source) | set(overall)
     if old:
         db.execute(delete(DataChatTurn).where(DataChatTurn.id.in_(old)))
         db.commit()
+
+
+def _store(db: Session, ds: DataSource, user: Any, **values: Any) -> DataChatTurn:
+    turn = DataChatTurn(
+        workspace_id=ds.workspace_id, data_source_id=ds.id, user_id=user.id, **values
+    )
+    db.add(turn)
+    db.commit()
+    _prune(db, ds.id, user.id)
     db.refresh(turn)
     return turn
 
 
 def llm_available(db: Session, workspace_id: str) -> bool:
-    row = get_router().get_active_setting(db, workspace_id)
-    return bool(row is not None and row.api_key_encrypted)
+    """A usable model: enabled with a key, or a local / self-hosted endpoint that needs none."""
+    return setting_usable(get_router().get_active_setting(db, workspace_id))
 
 
 # ------------------------------------------------------------------- routes
@@ -226,6 +345,7 @@ def llm_available(db: Session, workspace_id: str) -> bool:
 @router.get("/data-sources/{data_source_id}/ask/schema")
 def ask_schema(
     data_source_id: str,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, Any]:
@@ -235,15 +355,14 @@ def ask_schema(
     panel offers the guided builder, which sends plans to ``/ask/run``.
     """
     ds = _data_source(db, user, data_source_id)
-    prepared = _prepare(ds, user, db)
-    limits = _limits(user)
-    facts = executor.column_facts(prepared)
+    _rate_limit(request, user)
+    facts = _schema(ds, user, db)
     return {
-        "rows": prepared.total_rows,
-        "truncated": prepared.truncated,
+        "rows": facts["rows"],
+        "truncated": facts["truncated"],
         "columns": [
             {k: v for k, v in f.items() if k in ("name", "kind", "distinct", "min", "max", "samples")}
-            for f in facts
+            for f in facts["columns"]
         ],
         "operators": {k: list(v) for k, v in dsl.OPS_BY_KIND.items()},
         "functions": list(dsl.FUNCTIONS),
@@ -256,7 +375,7 @@ def ask_schema(
             "max_rows": dsl.MAX_LIMIT,
             "default_rows": dsl.DEFAULT_LIMIT,
             "max_question_chars": ask_llm.MAX_QUESTION_CHARS,
-            "max_rows_read": limits.max_rows,
+            "max_rows_read": facts["max_rows_read"],
         },
         "llm_available": llm_available(db, ds.workspace_id) and not demo.is_demo(user),
     }
@@ -273,13 +392,8 @@ def ask_run(
     """Validate and run a plan from the query builder. No model is called."""
     ds = _data_source(db, user, data_source_id)
     _rate_limit(request, user)
-    prepared = _prepare(ds, user, db)
-    try:
-        plan = dsl.validate_plan(body.plan, prepared.columns)
-    except dsl.PlanError as exc:
-        raise _plan_api_error(exc) from exc
-    result = _run(prepared, plan, user)
-    turn = _store(db, ds, user, commit_values={"source": "builder", "plan": plan, "result": result})
+    plan, result = _run_plan(ds, user, db, body.plan)
+    turn = _store(db, ds, user, source="builder", plan=plan, result=result)
     return _serialise(turn)
 
 
@@ -304,7 +418,25 @@ def ask_question(
             "ask_llm_unavailable",
             "no AI model is set up for this workspace; use the query builder",
         )
-    prepared = _prepare(ds, user, db)
+    settings = get_settings()
+
+    def charge_workspace() -> None:
+        enforce_limit(request, "ask_ws_day", ds.workspace_id, settings.ask_llm_daily_workspace, 86400)
+
+    def charge_call() -> None:
+        # A retry or the summary is one more paid call: it counts like the first.
+        enforce_limit(
+            request,
+            "llm",
+            user.id,
+            settings.rate_limit_llm_user,
+            settings.rate_limit_llm_window_seconds,
+        )
+        charge_workspace()
+
+    charge_workspace()
+    facts = _schema(ds, user, db)
+    columns = [dsl.Column(f["name"], f["kind"]) for f in facts["columns"]]
     language = request_language(request)
     try:
         answer = ask_llm.ask_for_plan(
@@ -312,8 +444,11 @@ def ask_question(
             workspace_id=ds.workspace_id,
             user_id=user.id,
             question=question,
-            prepared=prepared,
+            columns=columns,
+            facts=facts["columns"],
+            rows=facts["rows"],
             language=language,
+            charge=charge_call,
         )
     except ask_llm.AskLLMError as exc:
         if exc.kind == "unanswerable":
@@ -321,12 +456,10 @@ def ask_question(
                 db,
                 ds,
                 user,
-                commit_values={
-                    "source": "llm",
-                    "question": question,
-                    "error_code": "ask_unanswerable",
-                    "summary": ask_llm.clean_summary(str(exc)),
-                },
+                source="llm",
+                question=question,
+                error_code="ask_unanswerable",
+                summary=ask_llm.clean_summary(str(exc)),
             )
             return _serialise(turn)
         if exc.kind == "unavailable":
@@ -344,28 +477,27 @@ def ask_question(
         raise ApiError(
             status.HTTP_502_BAD_GATEWAY, "ask_llm_failed", "the AI model call failed"
         ) from exc
-    result = _run(prepared, answer.plan, user)
+    plan, result = _run_plan(ds, user, db, answer.plan)
     summary = ask_llm.ask_for_summary(
         db,
         workspace_id=ds.workspace_id,
         user_id=user.id,
         question=question,
-        plan=answer.plan,
+        plan=plan,
         result=result,
         language=language,
+        charge=charge_call,
     )
     turn = _store(
         db,
         ds,
         user,
-        commit_values={
-            "source": "llm",
-            "question": question,
-            "plan": answer.plan,
-            "result": result,
-            "summary": summary,
-            "model": answer.model,
-        },
+        source="llm",
+        question=question,
+        plan=plan,
+        result=result,
+        summary=summary,
+        model=answer.model,
     )
     return _serialise(turn)
 
@@ -375,14 +507,27 @@ def list_turns(
     data_source_id: str,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
+    limit: int = 20,
+    before: str | None = None,
 ) -> list[dict[str, Any]]:
-    """My conversation on this data source, oldest first."""
+    """My conversation on this data source, oldest first.
+
+    The newest ``limit`` turns (at most ``ask_history_max``); pass ``before=<turn id>`` for the
+    page of turns older than that one.
+    """
     ds = _data_source(db, user, data_source_id)
+    stmt = select(DataChatTurn).where(
+        DataChatTurn.data_source_id == ds.id, DataChatTurn.user_id == user.id
+    )
+    if before:
+        anchor = db.get(DataChatTurn, before)
+        if anchor is not None and anchor.user_id == user.id and anchor.data_source_id == ds.id:
+            stmt = stmt.where(DataChatTurn.created_at < anchor.created_at)
+    cap = get_settings().ask_history_max
     rows = db.scalars(
-        select(DataChatTurn)
-        .where(DataChatTurn.data_source_id == ds.id, DataChatTurn.user_id == user.id)
-        .order_by(DataChatTurn.created_at.desc(), DataChatTurn.id.desc())
-        .limit(get_settings().ask_history_max)
+        stmt.order_by(DataChatTurn.created_at.desc(), DataChatTurn.id.desc()).limit(
+            max(1, min(limit, cap))
+        )
     ).all()
     return [_serialise(t) for t in reversed(rows)]
 

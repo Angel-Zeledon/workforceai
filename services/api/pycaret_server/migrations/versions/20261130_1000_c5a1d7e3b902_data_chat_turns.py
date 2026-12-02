@@ -1,7 +1,7 @@
 """Ask your data: one row per question and answer, per user and data source.
 
 Revision ID: c5a1d7e3b902
-Revises: b3e7c1a9d5f2
+Revises: c1d2e3f4a5b6
 Create Date: 2026-11-30 10:00:00.000000+00:00
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 revision = "c5a1d7e3b902"
-down_revision = "b3e7c1a9d5f2"
+down_revision = "c1d2e3f4a5b6"
 branch_labels = None
 depends_on = None
 
@@ -45,7 +45,6 @@ def upgrade() -> None:
         sa.Column("summary", sa.Text()),
         sa.Column("model", sa.String(length=128)),
         sa.Column("error_code", sa.String(length=64)),
-        sa.Column("error_params", sa.JSON()),
     )
     op.create_index("ix_data_chat_turns_workspace_id", "data_chat_turns", ["workspace_id"])
     op.create_index("ix_data_chat_turns_data_source_id", "data_chat_turns", ["data_source_id"])

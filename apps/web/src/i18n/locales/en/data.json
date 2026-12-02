@@ -779,6 +779,7 @@
         "max": "highest {{column}}",
         "nunique": "count the different values of {{column}}"
       }
-    }
+    },
+    "privacy": "To answer, a few example values of short text columns and the rows of the result are sent to this workspace's AI provider. Never the whole file."
   }
 }

@@ -189,6 +189,7 @@ export function AskDataPanel({ dataSourceId }: AskDataPanelProps) {
                 </button>
               ))}
             </div>
+            <p className="hint">{t('ask.privacy')}</p>
             {ask.error && (
               <p role="alert" className="text-sm text-red-600 dark:text-red-400">
                 {errorMessage(ask.error)}

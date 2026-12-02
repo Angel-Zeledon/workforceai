@@ -413,9 +413,9 @@ def test_the_memory_cap_refuses_a_big_frame():
 
 def test_reading_stops_at_the_row_cap():
     blob = _frame().to_csv(index=False).encode()
-    df, truncated = executor.read_frame(blob, parquet=False, max_rows=100)
+    df, truncated = executor.read_frame(blob, max_rows=100)
     assert len(df) == 100 and truncated
-    df, truncated = executor.read_frame(blob, parquet=False, max_rows=1000)
+    df, truncated = executor.read_frame(blob, max_rows=1000)
     assert len(df) == 240 and not truncated
     p = prepare(df.iloc[:100], truncated=True)
     _, res = _run(p, {"aggregations": [{"fn": "count", "as": "n"}]})
@@ -466,3 +466,102 @@ def test_figures_are_plain_json(prepared, ctype):
     assert fig and fig["data"]
     json.dumps(fig)
     assert executor.build_figure({**plan, "chart": None}, res.as_dict()) is None
+
+
+# ------------------------------------------------- review fixes (dates, caps, HTML)
+
+
+def test_a_date_with_a_timezone_is_compared_as_utc(prepared):
+    plan = validate_plan(
+        {
+            "filters": [{"column": "date", "op": "gte", "value": "2025-06-01T02:00:00+02:00"}],
+            "aggregations": [{"fn": "count", "as": "n"}],
+        },
+        prepared.columns,
+    )
+    assert plan["filters"][0]["value"] == "2025-06-01T00:00:00"
+    assert execute(prepared, plan, Limits()).rows[0][0] > 0
+
+
+@pytest.mark.parametrize("value", ["0001-01-01", "9999-12-31", "2025-13-01", "1699-12-31"])
+def test_dates_pandas_cannot_hold_are_refused_in_the_plan(cols, value):
+    with pytest.raises(PlanError) as err:
+        validate_plan(
+            {"select": ["date"], "filters": [{"column": "date", "op": "gt", "value": value}]}, cols
+        )
+    assert err.value.kind == "type_mismatch"
+
+
+def test_infinite_values_become_missing_and_bins_still_work():
+    df = pd.DataFrame({"x": [1.0, 2.0, np.inf, -np.inf, 5.0, 9.0], "y": [1, 2, 3, 4, 5, 6]})
+    p = prepare(df)
+    plan = validate_plan(
+        {"group_by": [{"column": "x", "bins": 2}], "aggregations": [{"fn": "count", "as": "n"}]},
+        p.columns,
+    )
+    res = execute(p, plan, Limits())
+    assert sum(r[1] for r in res.rows) == 4  # the two infinite rows are left out
+
+
+def test_a_pandas_failure_is_a_coded_execution_error(monkeypatch):
+    p = prepare(pd.DataFrame({"x": [1, 2, 3], "y": [1, 2, 3]}))
+    plan = validate_plan({"aggregations": [{"fn": "count", "as": "n"}]}, p.columns)
+
+    def boom(*_a, **_k):
+        raise ValueError("secret cell value: Jane Doe")
+
+    monkeypatch.setattr(executor, "_aggregate", boom)
+    with pytest.raises(ExecutionError) as err:
+        execute(p, plan, Limits())
+    assert err.value.kind == "failed"
+    assert "Jane" not in str(err.value)  # the type of failure, never the data
+
+
+def test_the_row_budget_comes_from_the_header_before_parsing():
+    narrow = ("a,b\n" + "1,2\n" * 10).encode()
+    wide = (",".join(f"c{i}" for i in range(200)) + "\n1\n").encode()
+    assert executor.rows_allowed(narrow, Limits(max_rows=500_000, max_memory_mb=400)) == 500_000
+    limits = Limits(max_rows=500_000, max_memory_mb=64)
+    assert MIN_ROWS_OK <= executor.rows_allowed(wide, limits) < 500_000
+    with pytest.raises(ExecutionError) as err:
+        executor.rows_allowed(wide, Limits(max_memory_mb=4))
+    assert err.value.kind == "too_large"
+
+
+MIN_ROWS_OK = executor.MIN_ROWS
+
+
+def test_stored_cells_and_rows_are_capped():
+    df = pd.DataFrame({"t": ["z" * 5000] * 300, "n": range(300)})
+    p = prepare(df)
+    plan = validate_plan({"select": ["t", "n"], "limit": 200}, p.columns)
+    res = execute(p, plan, Limits())
+    assert len(res.rows) == 100  # the executor's own cap, not the plan's
+    assert len(res.rows[0][0]) == executor.MAX_CELL_CHARS
+
+
+def test_html_in_labels_is_shown_as_text(prepared):
+    evil = '<a href="https://evil.example/login">Session expired</a>'
+    df = pd.DataFrame({evil: ["<b>x</b>", "y", "y"], "n": [1, 2, 3]})
+    p = prepare(df)
+    plan, res = _run(
+        p,
+        {
+            "group_by": [{"column": p.columns[0].name}],
+            "aggregations": [{"fn": "sum", "column": "n", "as": "total"}],
+            "chart": {"type": "bar"},
+        },
+    )
+    fig = executor.build_figure(plan, res.as_dict())
+    text = json.dumps(fig)
+    assert "<a " not in text and "<b>" not in text and "href" in text  # text kept, tags escaped
+    assert "&lt;a href" in text and "&lt;b&gt;x" in text
+    assert "<" not in fig["layout"]["xaxis"]["title"]["text"]
+
+
+def test_a_bare_domain_in_the_summary_is_removed():
+    from pycaret_server.ask_data.llm import clean_summary
+
+    out = clean_summary("North leads. Verify at evil.example.com/login or evil dot com now. Total 3.5 units.")
+    assert "evil" not in out and "3.5 units" in out
+    assert clean_summary("Sales rose 12.5 percent") == "Sales rose 12.5 percent"

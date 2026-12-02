@@ -12,13 +12,14 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy.orm import Session
 
 from pycaret_server.ask_data import dsl
-from pycaret_server.ask_data.executor import Prepared, column_facts
+from pycaret_server.ask_data.dsl import Column
 from pycaret_server.llm.prompt_safety import UNTRUSTED_INPUT_RULE, clean_text, plain_text
 from pycaret_server.llm.router import (
     ConsultationContext,
@@ -31,6 +32,12 @@ MAX_QUESTION_CHARS = 500
 SUMMARY_ROWS = 12
 SUMMARY_COLUMNS = 8
 MAX_SUMMARY_CHARS = 300
+#: A bare domain ("evil.com/login", "evil dot com") is not a link to the UI, but is no use to the reader.
+_DOMAIN = re.compile(
+    r"\b(?:[a-z0-9-]+(?:\.| dot )){1,4}(?:com|net|org|io|co|es|ru|cn|xyz|info|app|dev|ai|me|biz|top|"
+    r"site|online|link|click|tk|ly|gl|cc|ws|vip|shop|live|store|support)\b(?:/\S*)?",
+    re.IGNORECASE,
+)
 
 PLAN_SYSTEM = (
     "You turn a question about a table into a query plan. You never write code. "
@@ -83,11 +90,11 @@ class AskLLMError(RuntimeError):
         self.kind = kind
 
 
-def plan_prompt(question: str, p: Prepared) -> str:
+def plan_prompt(question: str, rows: int, facts: list[dict[str, Any]]) -> str:
     payload = {
         "question": clean_text(question, MAX_QUESTION_CHARS),
-        "rows": p.total_rows,
-        "columns": column_facts(p),
+        "rows": rows,
+        "columns": facts,
     }
     return json.dumps(payload, ensure_ascii=False, default=str)
 
@@ -112,6 +119,7 @@ def summary_prompt(question: str, plan: dict, result: dict[str, Any]) -> str:
 def clean_summary(text: str) -> str | None:
     """One line of plain text, links removed, capped; ``None`` when nothing is left."""
     out, _ = plain_text(clean_text(text or "", 1000))
+    out = _DOMAIN.sub("[link removed]", out)
     out = re.sub(r"[`*_#>]+", "", out).strip()
     if not out:
         return None
@@ -133,14 +141,19 @@ def ask_for_plan(
     workspace_id: str,
     user_id: str,
     question: str,
-    prepared: Prepared,
+    columns: list[Column],
+    facts: list[dict[str, Any]],
+    rows: int,
     language: str | None,
+    charge: Callable[[], None] | None = None,
 ) -> PlanAnswer:
     """The validated plan for ``question`` (one retry with the validator's message)."""
     router = get_router()
-    user_msg = plan_prompt(question, prepared)
+    user_msg = plan_prompt(question, rows, facts)
     feedback = ""
     for attempt in range(2):
+        if attempt and charge is not None:
+            charge()  # the retry is a second paid call
         ctx = ConsultationContext(
             workspace_id=workspace_id,
             user_id=user_id,
@@ -149,6 +162,7 @@ def ask_for_plan(
             user=user_msg + feedback,
             output_schema=OUTPUT_SCHEMA,
             language=language,
+            redact=True,
         )
         try:
             advice, row = router.consult(db, ctx)
@@ -160,7 +174,7 @@ def ask_for_plan(
         if not raw:
             raise AskLLMError("unanswerable", clean_text(advice.reasoning_summary, 300))
         try:
-            return PlanAnswer(dsl.validate_plan(raw, prepared.columns), row.model_name)
+            return PlanAnswer(dsl.validate_plan(raw, columns), row.model_name)
         except dsl.PlanError as exc:
             feedback = (
                 "\n\nYour previous plan was rejected: "
@@ -181,6 +195,7 @@ def ask_for_summary(
     plan: dict,
     result: dict[str, Any],
     language: str | None,
+    charge: Callable[[], None] | None = None,
 ) -> str | None:
     """One sentence about the computed result; any failure gives ``None`` (the answer stands)."""
     ctx = ConsultationContext(
@@ -191,8 +206,11 @@ def ask_for_summary(
         user=summary_prompt(question, plan, result),
         output_schema=OUTPUT_SCHEMA,
         language=language,
+        redact=True,
     )
     try:
+        if charge is not None:
+            charge()
         advice, _row = get_router().consult(db, ctx)
     except Exception:  # noqa: BLE001 — the table and chart are still a complete answer
         return None

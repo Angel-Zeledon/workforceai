@@ -56,6 +56,10 @@ class ConsultationContext:
     postprocess: Callable[[LLMAdvice], LLMAdvice] | None = None
     # UI language of the caller (``en`` / ``es``); appended to the system prompt.
     language: str | None = None
+    # Features whose prompts carry the user's data ("ask your data"): the audit row
+    # keeps who asked, when, the provider and the latency, but not the prompt or the
+    # answer, and provider errors are logged by type only.
+    redact: bool = False
 
 
 def _egress_error(exc: BaseException) -> BaseException | None:
@@ -97,6 +101,17 @@ def safe_provider_error(exc: BaseException) -> str:
     if "Connect" in name or "Connection" in name:
         return "Could not reach the LLM provider. Check the base URL."
     return f"The LLM call failed ({name}). See the server log for details."
+
+
+#: Providers that may run without an API key (a local or self-hosted endpoint).
+KEYLESS_PROVIDERS = frozenset({"ollama", "custom_openai_compatible"})
+
+
+def setting_usable(setting: LLMProviderSetting | None) -> bool:
+    """Whether the setting can serve a call: enabled, and a key unless the provider is local."""
+    if setting is None or not setting.enabled:
+        return False
+    return bool(setting.api_key_encrypted) or setting.provider in KEYLESS_PROVIDERS
 
 
 class NoLLMConfigured(RuntimeError):
@@ -153,9 +168,12 @@ class LLMRouter:
         )
 
     def build_provider(self, setting: LLMProviderSetting) -> LLMProvider:
-        if not setting.api_key_encrypted:
+        if setting.api_key_encrypted:
+            api_key = _decrypt_secret(setting.api_key_encrypted)
+        elif setting.provider in KEYLESS_PROVIDERS:
+            api_key = "not-needed"  # the SDK wants a non-empty string; local servers ignore it
+        else:
             raise NoLLMConfigured(f"LLM provider {setting.provider!r} has no API key set.")
-        api_key = _decrypt_secret(setting.api_key_encrypted)
         return get_provider(
             provider=setting.provider,
             api_key=api_key,
@@ -199,7 +217,10 @@ class LLMRouter:
             )
         except Exception as exc:  # noqa: BLE001
             error = safe_provider_error(exc)
-            _log.exception("LLM consultation failed")
+            if ctx.redact:
+                _log.warning("LLM consultation failed (%s): %s", ctx.consultation_type, type(exc).__name__)
+            else:
+                _log.exception("LLM consultation failed")
         latency_ms = (time.perf_counter() - started_at) * 1000
 
         advice: LLMAdvice
@@ -235,9 +256,9 @@ class LLMRouter:
             type=ctx.consultation_type,
             provider=setting.provider,
             model_name=setting.model_name,
-            prompt=_truncate(ctx.user, 20_000),
-            response_json=advice.model_dump(),
-            generated_config_json=advice.suggested_config_json or None,
+            prompt="(not stored)" if ctx.redact else _truncate(ctx.user, 20_000),
+            response_json={} if ctx.redact else advice.model_dump(),
+            generated_config_json=None if ctx.redact else (advice.suggested_config_json or None),
             latency_ms=latency_ms,
             error=error,
             created_by=ctx.user_id,
