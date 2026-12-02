@@ -15,16 +15,45 @@ var approvalVerbs = map[string]string{
 	"calendar:create": "Crear evento", "calendar:invite": "Enviar invitación",
 }
 
+// actionVerbs names the action alone when the tool is not in approvalVerbs ("create_proposal" -> "Crear propuesta").
+var actionVerbs = map[string]string{
+	"create_proposal": "Crear propuesta", "send_proposal": "Enviar propuesta", "create_invoice": "Crear factura",
+	"send_invoice": "Enviar factura", "create_contact": "Crear contacto", "update_contact": "Actualizar contacto",
+	"create_deal": "Crear oportunidad", "update_deal": "Actualizar oportunidad", "post": "Publicar", "publish": "Publicar",
+	"pay": "Pagar", "transfer": "Transferir", "schedule": "Programar", "book": "Reservar", "write_document": "Guardar documento",
+	"send": "Enviar", "reply": "Responder", "delete": "Borrar", "create": "Crear", "update": "Actualizar",
+}
+
 // approvalArgLabels are the names a person sees for the usual arguments.
 var approvalArgLabels = map[string]string{
 	"to": "Para", "cc": "Copia", "bcc": "Copia oculta", "subject": "Asunto", "path": "Archivo", "title": "Título",
 	"when": "Cuándo", "start": "Inicio", "end": "Fin", "amount": "Importe", "recipient": "Destinatario",
+	"company": "Empresa", "client": "Cliente", "customer": "Cliente", "lines": "Líneas", "items": "Conceptos",
+	"summary": "Resumen", "notes": "Notas", "note": "Nota", "terms": "Condiciones", "suggested_terms_note": "Condiciones sugeridas",
+	"description": "Descripción", "quantity": "Cantidad", "unit_price": "Precio unitario", "total": "Total",
+	"total_price": "Precio total", "estimated_total_cost": "Coste total estimado", "gross_margin": "Margen bruto",
+	"gross_margin_percent": "Margen bruto (%)", "currency": "Moneda", "due_date": "Vencimiento", "date": "Fecha",
+	"name": "Nombre", "email": "Correo", "phone": "Teléfono", "price": "Precio", "discount": "Descuento", "tax": "Impuesto",
+}
+
+// argLabel is the readable name of an argument key (known keys in Spanish; others without underscores).
+func argLabel(k string) string {
+	if l, ok := approvalArgLabels[strings.ToLower(k)]; ok {
+		return l
+	}
+	if k == "" {
+		return k
+	}
+	return strings.ToUpper(k[:1]) + strings.ReplaceAll(k[1:], "_", " ")
 }
 
 // ApprovalVerb names an action in words a person reads ("email", "send" -> "Enviar correo"); unknown actions keep
 // their own words without underscores.
 func ApprovalVerb(tool, action string) string {
 	if v, ok := approvalVerbs[tool+":"+action]; ok {
+		return v
+	}
+	if v, ok := actionVerbs[action]; ok {
 		return v
 	}
 	return strings.ReplaceAll(action, "_", " ")
@@ -56,10 +85,7 @@ func approvalText(tr ToolRequest, taskTitle string) (title, details string) {
 			}
 			continue
 		}
-		label := approvalArgLabels[k]
-		if label == "" {
-			label = strings.ToUpper(k[:1]) + strings.ReplaceAll(k[1:], "_", " ")
-		}
+		label := argLabel(k)
 		if s := argString(v); s != "" {
 			lines = append(lines, label+": "+s)
 		}
@@ -155,7 +181,7 @@ func argString(v any) string {
 		parts := make([]string, 0, len(x))
 		for _, k := range keys {
 			if s := argString(x[k]); s != "" {
-				parts = append(parts, k+" "+s)
+				parts = append(parts, strings.ToLower(argLabel(k))+" "+s)
 			}
 		}
 		return strings.Join(parts, ", ")

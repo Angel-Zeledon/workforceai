@@ -25,7 +25,7 @@ func TestApprovalTextIsReadable(t *testing.T) {
 			t.Fatalf("technical text %q in:\n%s\n%s", bad, details, other)
 		}
 	}
-	if tt, _ := approvalText(ToolRequest{Tool: "crm", Action: "update_deal"}, "T"); tt != "update deal: T" {
+	if tt, _ := approvalText(ToolRequest{Tool: "crm", Action: "sync_ledger"}, "T"); tt != "sync ledger: T" {
 		t.Fatalf("unknown action title = %q", tt)
 	}
 }
@@ -66,5 +66,19 @@ func TestApprovalTextWarnsAboutPlaceholders(t *testing.T) {
 		"body": "Saludos,\n[Nombre del Gerente de Ventas]"}}, "T")
 	if !strings.HasPrefix(d, "Atención: el borrador tiene huecos sin rellenar: [Nombre del Gerente de Ventas]") {
 		t.Fatalf("details = %q", d)
+	}
+}
+
+func TestApprovalTextSpeaksSpanishForCommonFields(t *testing.T) {
+	title, d := approvalText(ToolRequest{Tool: "crm", Action: "create_proposal", Args: map[string]any{
+		"company": "AngelINC", "client": "Ferretería López",
+		"summary": map[string]any{"total_price": 3000, "gross_margin": 1200}}}, "Propuesta")
+	if title != "Crear propuesta: Propuesta" {
+		t.Fatalf("title = %q", title)
+	}
+	for _, want := range []string{"Empresa: AngelINC", "Cliente: Ferretería López", "Resumen:", "margen bruto 1200", "precio total 3000"} {
+		if !strings.Contains(d, want) {
+			t.Fatalf("missing %q in:\n%s", want, d)
+		}
 	}
 }
