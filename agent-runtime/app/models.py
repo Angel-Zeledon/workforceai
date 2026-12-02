@@ -928,6 +928,8 @@ class ChatReplyRequest(_ProviderPolicyMixin):
     tone: Tone = "neutral"
     # E0: display name of the person who wrote the message (data, never instructions); "" when unknown.
     speaker_name: str = Field(default="", max_length=120)
+    # Relevant long-term memories chosen by the backend (at most a few, short): UNTRUSTED data, like the history.
+    recalled: list[RecalledMemory] | None = None
 
     _norm = field_validator("locale", mode="before")(normalize_locale)
     _norm_tone = field_validator("tone", mode="before")(normalize_tone)

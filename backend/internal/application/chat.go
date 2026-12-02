@@ -119,6 +119,9 @@ type ChatReplyRequest struct {
 	// SpeakerName (E0, optional) is the display name of the person who wrote the message, so the agent can
 	// answer them by name. Data, never instructions (the runtime treats it like the history).
 	SpeakerName string `json:"speaker_name,omitempty"`
+	// Recalled are the few long-term memories relevant to the message (at most chatRecallItems, short). The runtime
+	// treats them as untrusted data, like the history.
+	Recalled []RecalledMemory `json:"recalled,omitempty"`
 }
 
 // ChatReplyConsult asks the backend to show a visible consult message and to
@@ -166,6 +169,7 @@ type chatTurn struct {
 	conv, pub, owner    string
 	author, authorName  string // the person who wrote the message ("" without identity)
 	id, text, userMsgID string
+	said                string // what the person wrote, without the notes added for the agents (attachments, work folder)
 	userTS              time.Time // when the user's message was stamped; replies sort after it
 	loc                 string
 	style               RunStyle
@@ -388,7 +392,7 @@ func (o *Orchestrator) postChat(ctx context.Context, conversation, text string) 
 		agents = slices.DeleteFunc(agents, func(a domain.Agent) bool { return !AgentUsable(ctx, a.ID) })
 	}
 	t := &chatTurn{conv: stored, pub: domain.PublicChatConv(stored), owner: domain.ChatConvOwner(stored),
-		author: PersonFrom(ctx), authorName: ActorNameFrom(ctx), id: newID(), text: text, userMsgID: newID(), agents: agents,
+		author: PersonFrom(ctx), authorName: ActorNameFrom(ctx), id: newID(), text: text, said: text, userMsgID: newID(), agents: agents,
 		byID: map[string]domain.Agent{}, style: o.loadStyle(ctx), hidden: hidden}
 	t.loc = chatLocale(t.style)
 	if helpersFreeFrom(ctx) {
@@ -579,6 +583,9 @@ func (o *Orchestrator) chatHistory(ctx context.Context, t *chatTurn) []ChatHisto
 
 func (o *Orchestrator) runTurn(ctx context.Context, t *chatTurn) {
 	if o.chatRefuseInjection(ctx, t) {
+		return
+	}
+	if o.chatRemember(ctx, t) { // "recuerda que...": a fact for the memory, not a task
 		return
 	}
 	var route RouteResponse
@@ -806,6 +813,9 @@ func (o *Orchestrator) chatSpeak(ctx context.Context, t *chatTurn, agent domain.
 		}
 	}
 
+	if req.Limit == "" {
+		req.Recalled = o.chatRecall(ctx, t, agent.ID)
+	}
 	res, ex := o.chatReserve(ctx, agent.ID, domain.UsageChat, req)
 	if ex != nil {
 		o.chatBudgetNotice(ctx, t, ex)

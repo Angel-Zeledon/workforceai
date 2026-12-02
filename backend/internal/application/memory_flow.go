@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -45,7 +46,14 @@ type MemorySource interface {
 	RememberTask(ctx context.Context, org string, t domain.Task, requestText string)
 	// RememberReport indexes a report.
 	RememberReport(ctx context.Context, org string, r domain.Report)
+	// RememberChatNote stores a fact a person asked to remember in the chat, scoped to the office of agentID when
+	// that office is restricted, else to the organization. It returns the stored (cleaned) text, or ErrNoteUnsafe
+	// when the text looks like a secret or an instruction.
+	RememberChatNote(ctx context.Context, org, agentID, text string) (string, error)
 }
+
+// ErrNoteUnsafe: the fact to remember looks like a secret/credential or an instruction, so it is not stored.
+var ErrNoteUnsafe = errors.New("the note looks like a secret or an instruction")
 
 // SetMemorySource installs the long-term memory (nil removes it).
 func (o *Orchestrator) SetMemorySource(s MemorySource) { o.memSrc = s }
