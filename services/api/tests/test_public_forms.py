@@ -1164,7 +1164,7 @@ def test_range_errors_are_generic_and_the_range_is_wide(world: World) -> None:
     assert _predict(world, f["token"], _answers(f, age=1000)).status_code == 200  # far outside the data
     r = world.client.post(f"/f/{f['token']}?lang=en", data=_answers(f, age="99999999"))
     assert r.status_code == 422 and "outside the allowed range" in r.text
-    message = r.text.split('class="err"')[1].split("</div>")[0]
+    message = r.text.split('class="err"')[1].split("</div>")[0].split(">")[-1]  # the text, not the id
     assert not any(ch.isdigit() for ch in message)  # no limit is named
     by = _fields(f)
     assert "lo" not in by["age"] and "hi" not in by["age"]
