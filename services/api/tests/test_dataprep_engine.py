@@ -153,7 +153,7 @@ def test_duplicate_right_keys_warn_and_multiply_rows(orders):
     assert res.error is None
     assert len(res.frame) == 6  # order 3 appears twice
     assert "join_duplicate_keys" in codes(res) and "join_rows_multiplied" in codes(res)
-    assert "join_many_to_many" not in codes(res)
+    assert "join_repeated_both_sides" not in codes(res)
     mult = next(w for w in res.warnings if w["code"] == "join_rows_multiplied")
     assert mult["params"] == {"rows_in": 5, "rows_out": 6}
 
@@ -161,7 +161,7 @@ def test_duplicate_right_keys_warn_and_multiply_rows(orders):
 def test_many_to_many_is_named(orders):
     dup = pd.DataFrame({"id": [10, 10], "tag": ["a", "b"]})
     res = run(join("inner"), {"orders": orders, "custs": dup})
-    assert "join_many_to_many" in codes(res)
+    assert "join_repeated_both_sides" in codes(res)
     assert len(res.frame) == 4
 
 

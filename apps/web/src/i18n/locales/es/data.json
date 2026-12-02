@@ -833,7 +833,7 @@
     },
     "warn": {
       "join_duplicate_keys": "La otra tabla repite {{keys}} valor(es) de la clave, hasta {{max_per_key}} veces. Cada repetición añade una fila, así que las filas se multiplican. Quita antes los duplicados si no es lo que quieres.",
-      "join_many_to_many": "Ambas tablas repiten algunos valores de la clave ({{keys}} en el otro lado, hasta {{max_per_key}} veces). Cada par se vuelve una fila, así que el resultado puede crecer mucho.",
+      "join_repeated_both_sides": "Ambas tablas repiten algunos valores de la clave ({{keys}} en el otro lado, hasta {{max_per_key}} veces). Cada par se vuelve una fila, así que el resultado puede crecer mucho.",
       "join_rows_multiplied": "Esta unión convierte {{rows_in}} filas en {{rows_out}}. Comprueba que es lo que esperas.",
       "join_no_match": "Ninguna fila coincidió. Comprueba que las columnas clave tienen el mismo tipo de valores.",
       "join_null_keys": "{{rows}} fila(s) tienen la clave vacía y nunca coinciden.",

@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { formatDateTime, formatInteger } from '@/i18n/format';
 import { ErrorLine, WarningLine } from './StepCard';
-import { useTt } from './StepForms';
+import { useTt } from './tt';
 
 export function DerivationCard({
   wsId,

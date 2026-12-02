@@ -723,7 +723,7 @@ def op_join(df: pd.DataFrame, p: dict, ctx: _Ctx) -> pd.DataFrame:
         ctx.warn("join_null_keys", "info", rows=est["null_keys"])
     if est["right_dupes"]:
         ctx.warn(
-            "join_many_to_many" if est["m2m"] else "join_duplicate_keys",
+            "join_repeated_both_sides" if est["m2m"] else "join_duplicate_keys",
             keys=est["right_dupes"],
             max_per_key=est["right_max"],
         )

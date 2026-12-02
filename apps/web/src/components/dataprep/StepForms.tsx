@@ -1,7 +1,6 @@
 /** One form per Prepare-data operation. Plain controls, stacked on a phone. */
 import type { ReactNode } from 'react';
 import { Plus, X } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import type {
   AggFn,
   AsOfDirection,
@@ -14,14 +13,7 @@ import type {
 import { HelpTip, type HelpId } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
 import { parseValue, valueText } from './recipe.helpers';
-
-export type Tt = (key: string, options?: Record<string, unknown>) => string;
-
-/** Typed-key escape hatch: the keys of this file are checked by the catalogue test. */
-export function useTt(): Tt {
-  const { t } = useTranslation('data');
-  return t as unknown as Tt;
-}
+import { useTt } from './tt';
 
 export interface FormProps {
   step: PrepStep;
@@ -680,18 +672,3 @@ export function SampleForm({ step, onChange, disabled }: FormProps) {
     </div>
   );
 }
-
-export const FORMS: Record<PrepStep['op'], (p: FormProps) => ReactNode> = {
-  join: JoinForm,
-  union: UnionForm,
-  filter: FilterForm,
-  select: SelectForm,
-  rename: RenameForm,
-  group_by: GroupForm,
-  pivot: PivotForm,
-  unpivot: UnpivotForm,
-  compute: ComputeForm,
-  sort: SortForm,
-  dedupe: DedupeForm,
-  sample: SampleForm,
-};

@@ -22,8 +22,10 @@ import { HelpTip } from '@/components/ui/HelpTip';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Select } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
-import { OP_ICONS, ErrorLine, PreviewTable, StepCard, WarningLine } from '@/components/dataprep/StepCard';
-import { INPUT, Field, useTt } from '@/components/dataprep/StepForms';
+import { ErrorLine, PreviewTable, StepCard, WarningLine } from '@/components/dataprep/StepCard';
+import { OP_ICONS } from '@/components/dataprep/stepMeta';
+import { INPUT, Field } from '@/components/dataprep/StepForms';
+import { useTt } from '@/components/dataprep/tt';
 import {
   MAX_INPUTS,
   MAX_STEPS,
@@ -112,7 +114,8 @@ export function PrepareData() {
   const preview = useQuery({
     queryKey: ['prep-preview', wsId, debounced],
     queryFn: ({ signal }) => dataPrepApi.preview(wsId, JSON.parse(debounced) as Recipe, signal),
-    enabled: !!wsId && loaded && recipe.inputs.length > 0 && ready.length > 0,
+    enabled:
+      !!wsId && loaded && recipe.inputs.length > 0 && ready.length > 0 && debounced === JSON.stringify(previewRecipe),
     placeholderData: keepPreviousData,
     staleTime: 30_000,
     retry: false,

@@ -833,7 +833,7 @@
     },
     "warn": {
       "join_duplicate_keys": "The other table repeats {{keys}} key value(s), up to {{max_per_key}} times. Each repeat adds a row, so rows get multiplied. Remove duplicates first if that is not what you want.",
-      "join_many_to_many": "Both tables repeat some key values ({{keys}} on the other side, up to {{max_per_key}} times). Every pair becomes a row, so the result can grow a lot.",
+      "join_repeated_both_sides": "Both tables repeat some key values ({{keys}} on the other side, up to {{max_per_key}} times). Every pair becomes a row, so the result can grow a lot.",
       "join_rows_multiplied": "This join turns {{rows_in}} rows into {{rows_out}}. Check that is what you expect.",
       "join_no_match": "No row matched. Check that the key columns hold the same kind of values.",
       "join_null_keys": "{{rows}} row(s) have an empty key and never match.",
