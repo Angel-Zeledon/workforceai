@@ -830,6 +830,17 @@ class Settings(BaseSettings):
     # failed charges, cancellations made from ONVO's dashboard).
     onvo_sync_interval_minutes: int = Field(60, ge=5)
 
+    # --- ONNX sandbox (user-supplied ONNX files are only ever parsed / run there) ---
+    # Base URL of the separate, locked-down sandbox service (compose: the
+    # internal-only network). Empty = every feature that needs it is off.
+    onnx_sandbox_url: str = ""
+    # Shared bearer token: the same value in the sandbox's own env. The only
+    # secret the sandbox holds. Never logged, never returned by the API.
+    onnx_sandbox_token: SecretStr | None = None
+    # Client-side HTTP timeouts, seconds (the sandbox enforces its own, smaller ones).
+    onnx_sandbox_verify_timeout_seconds: float = Field(60.0, gt=0)
+    onnx_sandbox_predict_timeout_seconds: float = Field(30.0, gt=0)
+
     @field_validator("environment", mode="before")
     @classmethod
     def _normalize_environment(cls, v: object) -> object:

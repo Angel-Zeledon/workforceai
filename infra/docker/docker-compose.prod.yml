@@ -173,6 +173,14 @@ services:
       PYCARET_MCP_ENABLED: ${PYCARET_MCP_ENABLED:-false}
       PYCARET_MCP_ALLOWED_HOSTS: ${PYCARET_MCP_ALLOWED_HOSTS:-}
       PYCARET_MCP_ALLOWED_ORIGINS: ${PYCARET_MCP_ALLOWED_ORIGINS:-}
+      # ONNX sandbox (service below, profile `onnx-sandbox`). Empty URL = feature off.
+      # Example: PYCARET_ONNX_SANDBOX_URL=http://onnx-sandbox:8030 and the same
+      # PYCARET_ONNX_SANDBOX_TOKEN in this directory's .env.
+      PYCARET_ONNX_SANDBOX_URL: ${PYCARET_ONNX_SANDBOX_URL:-}
+      PYCARET_ONNX_SANDBOX_TOKEN: ${PYCARET_ONNX_SANDBOX_TOKEN:-}
+    networks:
+      - default
+      - onnx-sandbox
     volumes:
       - artifacts:/data/artifacts
     healthcheck:
@@ -252,6 +260,45 @@ services:
     environment: *backend-env
     volumes:
       - artifacts:/data/artifacts
+    restart: unless-stopped
+    logging: *default-logging
+
+  # The ONLY place a user-supplied ONNX file is parsed, checked or run. Opt-in:
+  #   docker compose --profile onnx-sandbox up -d
+  # No database, no /data, no application secrets (only the shared token), no
+  # internet (it sits alone on an `internal: true` network shared with the api),
+  # read-only root, no capabilities. Each request runs in a child process with
+  # rlimits that is killed on timeout. The model volume is the only thing it keeps.
+  onnx-sandbox:
+    image: pycaret-api:${PYCARET_VERSION:-local}
+    profiles: ["onnx-sandbox"]
+    # Not docker-entrypoint.sh: that one writes secrets under /data.
+    entrypoint: ["pycaret-server", "onnx-sandbox", "--port", "8030"]
+    user: "10001:10001"
+    environment:
+      PYCARET_ONNX_SANDBOX_TOKEN: ${PYCARET_ONNX_SANDBOX_TOKEN:?set PYCARET_ONNX_SANDBOX_TOKEN}
+      PYCARET_ONNX_SANDBOX_MODEL_DIR: /models
+      PYCARET_ONNX_SANDBOX_CONCURRENCY: ${PYCARET_ONNX_SANDBOX_CONCURRENCY:-2}
+    networks:
+      - onnx-sandbox
+    volumes:
+      - onnx-models:/models
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${PYCARET_ONNX_SANDBOX_MEMORY:-4g}
+    cpus: ${PYCARET_ONNX_SANDBOX_CPUS:-2}
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8030/healthz', timeout=4).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     restart: unless-stopped
     logging: *default-logging
 
@@ -390,7 +437,14 @@ services:
     restart: unless-stopped
     logging: *default-logging
 
+networks:
+  # No route to the internet: Docker gives an `internal` network no gateway.
+  # Only the api and the sandbox are on it.
+  onnx-sandbox:
+    internal: true
+
 volumes:
+  onnx-models:
   postgres-data:
   redis-data:
   artifacts:

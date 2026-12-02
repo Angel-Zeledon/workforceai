@@ -129,7 +129,7 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.11.7,source=/uv,target=/usr/local/bin/uv
         -e ./packages/mcp-server && \
     /app/.venv/bin/python -c "import mlflow_es_mcp.http_app, mlflow_es; \
         assert mlflow_es.__file__.startswith('/app/packages/'), mlflow_es.__file__" && \
-    mkdir -p /data/artifacts && chown -R pycaret:pycaret /data
+    mkdir -p /data/artifacts /models && chown -R pycaret:pycaret /data /models
 
 # Fail the build when a task the product offers would be missing its models.
 RUN /app/.venv/bin/python /app/services/api/scripts/check_image_models.py

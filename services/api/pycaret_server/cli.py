@@ -6,6 +6,7 @@ Usage:
     pycaret-server migrate [--url sqlite:///...] [--revision head] [--reset-dev]
     pycaret-server worker [--queues default,gpu] [--worker-id pyc-1]
     pycaret-server doctor
+    pycaret-server onnx-sandbox [--host 0.0.0.0] [--port 8030]
     pycaret-server check-uploads [--json]
     pycaret-server version
 
@@ -48,6 +49,17 @@ def _serve(args: argparse.Namespace) -> int:
         factory=True,
         **reload_kwargs,
     )
+    return 0
+
+
+def _onnx_sandbox(args: argparse.Namespace) -> int:
+    """Run the ONNX sandbox service (no database, no application secrets)."""
+    import uvicorn
+
+    from pycaret_server.onnx_sandbox.service import SandboxConfig, create_app
+
+    cfg = SandboxConfig.from_env()
+    uvicorn.run(create_app(cfg), host=args.host, port=args.port, log_level="warning")
     return 0
 
 
@@ -305,6 +317,14 @@ def main(argv: list[str] | None = None) -> int:
         help="Overwrite an existing .env in the data dir",
     )
     init.set_defaults(fn=_init)
+
+    sbx = sub.add_parser(
+        "onnx-sandbox",
+        help="Run the isolated ONNX sandbox service (PYCARET_ONNX_SANDBOX_TOKEN required)",
+    )
+    sbx.add_argument("--host", default="0.0.0.0")
+    sbx.add_argument("--port", type=int, default=8030)
+    sbx.set_defaults(fn=_onnx_sandbox)
 
     chk = sub.add_parser(
         "check-uploads",
