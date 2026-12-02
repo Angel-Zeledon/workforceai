@@ -23,6 +23,7 @@ import { errorMessage } from '@/api/client';
 import { DeploymentVersionsCard } from '@/components/DeploymentVersionsCard';
 import { ChallengersPanel } from '@/components/deploy/ChallengersPanel';
 import { DriftReportsCard } from '@/components/DriftReportsCard';
+import { SheetsTab } from '@/components/deploy/SheetsTab';
 import { UseEndpointCard } from '@/components/deploy/UseEndpointCard';
 import { BatchPredictPanel } from '@/components/deploy/BatchPredictPanel';
 import {
@@ -47,7 +48,15 @@ import { openInPipelineHref } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
-type DepTab = 'overview' | 'test' | 'whatif' | 'schedule' | 'monitor' | 'challengers' | 'versions';
+type DepTab =
+  | 'overview'
+  | 'test'
+  | 'sheets'
+  | 'whatif'
+  | 'schedule'
+  | 'monitor'
+  | 'challengers'
+  | 'versions';
 
 export function DeploymentDetail() {
   const { t } = useTranslation('deploy');
@@ -57,6 +66,7 @@ export function DeploymentDetail() {
     tabs: [
       { value: 'overview', label: t('detail.tabs.overview') },
       { value: 'test', label: t('detail.tabs.test') },
+      { value: 'sheets', label: t('detail.tabs.sheets') },
       { value: 'whatif', label: t('detail.tabs.whatif') },
       { value: 'schedule', label: t('detail.tabs.schedule') },
       { value: 'monitor', label: t('detail.tabs.monitor') },
@@ -305,6 +315,7 @@ export function DeploymentDetail() {
               canWrite={canWrite}
             />
           )}
+          {depTab === 'sheets' && <SheetsTab deploymentId={d.id} slug={d.endpoint_slug} />}
           {depTab === 'monitor' && (
             <div className="space-y-5">
               <DriftAlertsPanel deploymentId={d.id} canWrite={canWrite} canAdmin={isAdmin} />

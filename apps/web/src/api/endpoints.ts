@@ -31,6 +31,7 @@ import type {
   DeploySuggestion,
   ModelIdentity,
   DeploymentEndpoint,
+  SheetsKit,
   ExternalDeployment,
   ExternalDeploymentWithKey,
   DriftAlert,
@@ -1376,6 +1377,20 @@ export const deploymentsApi = {
     api.get<DeploySuggestion>(`/pipelines/${pipeline_id}/deploy-suggestion`).then((r) => r.data),
   endpoint: (deployment_id: string) =>
     api.get<DeploymentEndpoint>(`/deployments/${deployment_id}/endpoint`).then((r) => r.data),
+  /** The Apps Script, Excel add-in link and formulas for this deployment. */
+  sheetsKit: (deployment_id: string) =>
+    api.get<SheetsKit>(`/deployments/${deployment_id}/sheets-kit`).then((r) => r.data),
+  /** Download the sample sheet (the model's headers plus one example row). */
+  sheetTemplate: (
+    deployment_id: string,
+    format: 'csv' | 'xlsx',
+    lang: 'en' | 'es',
+    filename: string,
+  ): Promise<void> =>
+    downloadBlob(
+      `/deployments/${deployment_id}/sheet-template?format=${format}&lang=${lang}`,
+      filename,
+    ),
   create: (
     pipeline_id: string,
     body: {

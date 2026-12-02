@@ -208,5 +208,10 @@
   "formerChampion": {
     "title": "Previous model",
     "body": "The model that was answering before you promoted a challenger. It is kept so that promoting it again undoes the change."
+  },
+  "sheets": {
+    "title": "Spreadsheet formulas",
+    "body": "A formula you type in a cell that asks this model for a prediction for each row of your sheet. The sheet only needs the model address and an API key that can predict.",
+    "example": "=PREDECIR(\"my-model\", A1:D100) fills the column next to your data."
   }
 }

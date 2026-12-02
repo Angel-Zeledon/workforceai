@@ -813,7 +813,15 @@
     "whatif_feature_not_changeable": "Esa columna no se puede sugerir como cambio (atributo protegido, identificador o no es entrada del modelo).",
     "whatif_changes_features_count": "Marca entre 1 y {{max}} columnas distintas que puedan cambiar.",
     "whatif_bad_goal": "Elige el resultado que buscas: una clase, o una comparación y un número.",
-    "whatif_row_too_large": "La fila debe ser un objeto con como máximo {{max}} valores."
+    "whatif_row_too_large": "La fila debe ser un objeto con como máximo {{max}} valores.",
+    "columns_and_values_must_be_non_empty_lists": "Envía «columns» (los nombres de las cabeceras) y «values» (las filas) como listas con contenido.",
+    "too_many_rows_in_one_request_max_rows": "Demasiadas filas en una sola petición (hasta {{max_rows}} filas y {{max_columns}} columnas). Envíalas en varias llamadas.",
+    "two_columns_map_to_the_same_model_column": "Las columnas «{{first}}» y «{{second}}» corresponden a la misma columna del modelo, «{{column}}». Cambia el nombre de una o quítala.",
+    "model_input_columns_unknown_no_sample_sheet": "No conocemos las columnas de entrada de este modelo, así que no se puede crear la hoja de ejemplo.",
+    "add_in_file_not_found": "Ese archivo del complemento no existe.",
+    "too_many_cells_in_one_request_max_cells": "Demasiados valores en una sola petición (hasta {{max_cells}} celdas, es decir filas por columnas). Envía menos filas o columnas por llamada.",
+    "request_body_too_large_max_mb": "La petición es demasiado grande (hasta {{max_mb}} MB). Envía menos filas por llamada.",
+    "public_address_not_configured_for_the_add_in": "La dirección pública de este servidor no está configurada, así que no se puede servir el complemento de Excel. Pide a un administrador que la configure."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

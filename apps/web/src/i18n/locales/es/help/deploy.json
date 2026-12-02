@@ -208,5 +208,10 @@
   "formerChampion": {
     "title": "Modelo anterior",
     "body": "El modelo que respondía antes de promover a un retador. Se conserva para que promoverlo otra vez deshaga el cambio."
+  },
+  "sheets": {
+    "title": "Fórmulas en hojas de cálculo",
+    "body": "Una fórmula que escribes en una celda y que pide a este modelo una predicción para cada fila de tu hoja. La hoja solo necesita la dirección del modelo y una clave de API que pueda predecir.",
+    "example": "=PREDECIR(\"mi-modelo\", A1:D100) rellena la columna junto a tus datos."
   }
 }

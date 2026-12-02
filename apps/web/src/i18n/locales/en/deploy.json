@@ -81,7 +81,8 @@
       "retraining": "Retraining",
       "schedule": "Schedule",
       "challengers": "Challengers",
-      "whatif": "What if"
+      "whatif": "What if",
+      "sheets": "Sheets and Excel"
     },
     "details": "Details",
     "deploymentId": "Deployment ID",
@@ -677,5 +678,54 @@
       "split": "Split {{percent}}%",
       "paused": "Paused"
     }
+  },
+  "sheets": {
+    "title": "Use it in Sheets and Excel",
+    "intro": "Call this model from a cell: =PREDECIR() in Google Sheets, =MLFLOW.PREDECIR() in Excel. Both send the whole range in one call and keep answers for rows they already know.",
+    "columns": "Column order the model was trained with. Yours can be in any order: the header row is matched by name.",
+    "noColumns": "This model does not record its input columns, so the formulas use a placeholder range.",
+    "key": {
+      "title": "1. An API key",
+      "body": "Create a key that can only predict and paste it in the mlflow panel of the sheet. It is stored in your own account settings, never inside the file.",
+      "create": "Create API key with predict scope",
+      "creating": "Creating...",
+      "once": "Shown only once: copy it now.",
+      "label": "New API key",
+      "public": "This deployment is public: no key is needed.",
+      "workspace": "This deployment is in workspace mode: switch it to API key mode to use it from a spreadsheet."
+    },
+    "gs": {
+      "title": "2. Google Sheets",
+      "step1": "Open the sheet, then Extensions > Apps Script.",
+      "step2": "Delete the existing code, paste this script (it already has your endpoint and columns) and save.",
+      "step3": "Reload the sheet. In the new mlflow menu choose API key and paste your key.",
+      "step4": "Write the formula next to your data:",
+      "script": "Apps Script",
+      "formula": "Formula",
+      "formulaProb": "Probability of the predicted class"
+    },
+    "xl": {
+      "title": "3. Excel",
+      "step1": "In Excel go to Insert > Add-ins > My Add-ins > Upload My Add-in (or add a shared catalog folder).",
+      "step2": "Upload this manifest file. The add-in is served from your mlflow address.",
+      "step3": "Open the mlflow panel from the Home tab and paste your API key. It stays on this device, not in the workbook.",
+      "step4": "Write the formula next to your data:",
+      "manifest": "Manifest address",
+      "download": "Open manifest",
+      "formula": "Formula",
+      "formulaProb": "Probability of the predicted class",
+      "note": "Excel needs the add-in files to be reachable over https."
+    },
+    "template": {
+      "title": "Sample sheet",
+      "body": "A file with the right headers and one example row to start from.",
+      "xlsx": "Download .xlsx",
+      "csv": "Download .csv"
+    },
+    "limits": {
+      "title": "Limits",
+      "body": "Up to {{rows}} rows per formula, sent in groups of {{chunk}}. Google Sheets stops a custom function after {{seconds}} seconds: the finished groups stay cached, so recalculating continues where it stopped. Each key may make a limited number of calls per minute; if you hit it the cell says when to retry."
+    },
+    "errors": "Errors appear in the cell as text starting with ERROR:, with what to do."
   }
 }
