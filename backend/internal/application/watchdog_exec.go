@@ -305,12 +305,19 @@ func (o *Orchestrator) stallRequeue(ctx context.Context, rs *run, t domain.Task,
 // stallBlock stops a task cancelled by a person: its pending approvals are withdrawn and its open question closed
 // (nothing is decided for it), it is blocked with a note and its agent is free again.
 func (o *Orchestrator) stallBlock(ctx context.Context, rs *run, t domain.Task, actor string) Outcome {
+	return o.cancelTask(ctx, t, actor, "stalled", "task cancelled", "the task had stopped making progress")
+}
+
+// cancelTask is the stop of a task by a person: stallBlock (stalled work) and CancelRequest (the whole request) use
+// it. why is the metrics reason, note the note of the withdrawn approvals and the closed question, detail the
+// sentence after "CANCELLED by".
+func (o *Orchestrator) cancelTask(ctx context.Context, t domain.Task, actor, why, note, detail string) Outcome {
 	ctx = context.WithoutCancel(ctx)
 	org := o.org(ctx)
 	if ps, err := o.store.ListApprovals(ctx, org, string(domain.ApprovalPending)); err == nil {
 		for _, a := range ps {
 			if a.TaskID == t.ID {
-				if _, err := o.approvals.Withdraw(WithActor(ctx, actor), a.ID, "task cancelled"); err != nil && !errors.Is(err, domain.ErrConflict) {
+				if _, err := o.approvals.Withdraw(WithActor(ctx, actor), a.ID, note); err != nil && !errors.Is(err, domain.ErrConflict) {
 					o.log.Warn("withdraw approval of cancelled task", "approval", a.ID, "err", err)
 				}
 			}
@@ -318,14 +325,14 @@ func (o *Orchestrator) stallBlock(ctx context.Context, rs *run, t domain.Task, a
 	}
 	if qs := o.help.questions; qs != nil {
 		if q, ok := qs.OpenFor(ctx, t.ID); ok {
-			_, _ = qs.Resolve(ctx, q.ID, "system", Resolution{Kind: QuestionCancelled, Text: "task cancelled"})
+			_, _ = qs.Resolve(ctx, q.ID, "system", Resolution{Kind: QuestionCancelled, Text: note})
 		}
 	}
 	o.dropCheckpoint(ctx, t.ID)
 	fin := time.Now().UTC()
 	t.Status, t.FinishedAt = domain.TaskBlocked, &fin
-	t.Output = &domain.StructuredOutput{Summary: "CANCELLED by " + actor + ": the task had stopped making progress. Its output is NOT available.",
-		Metrics: map[string]any{"cancelled": true, "cancelled_by": actor, "reason": "stalled"}}
+	t.Output = &domain.StructuredOutput{Summary: "CANCELLED by " + actor + ": " + detail + ". Its output is NOT available.",
+		Metrics: map[string]any{"cancelled": true, "cancelled_by": actor, "reason": why}}
 	t.Output.Normalize()
 	if err := o.store.UpdateTask(ctx, org, t); err != nil {
 		o.log.Warn("block cancelled task", "task", t.ID, "err", err)

@@ -171,7 +171,8 @@ function Costs() {
   const name = useAgentName();
   const color = useAgentColor();
   const maxCost = Math.max(0.0001, ...agents.map((a) => a.metrics.cost_usd));
-  const failed = Object.values(tasks).filter((t) => t.status === "failed" || t.status === "blocked");
+  const cancelledIds = new Set(requests.filter((r) => r.status === "cancelled").map((r) => r.id)); // their blocked tasks are the cancellation, not a problem
+  const failed = Object.values(tasks).filter((t) => (t.status === "failed" || t.status === "blocked") && !cancelledIds.has(t.request_id));
   const pct = m ? Math.min(100, (m.cost_usd / Math.max(0.01, m.budget_usd)) * 100) : 0;
   return (
     <div className="space-y-5">

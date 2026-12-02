@@ -205,6 +205,9 @@ func (o *Orchestrator) recoverTask(ctx context.Context, taskID string, skip bool
 	if err != nil {
 		return RecoveryResult{}, err
 	}
+	if req.Status == domain.RequestCancelled {
+		return RecoveryResult{}, fmt.Errorf("%w: the request was cancelled", domain.ErrConflict)
+	}
 	if req.Status == domain.RequestPlanning || req.Status == domain.RequestAwaitingConfirmation {
 		return RecoveryResult{}, fmt.Errorf("%w: the request has not started yet", domain.ErrConflict)
 	}
@@ -463,9 +466,11 @@ func (o *Orchestrator) startReopen(ctx context.Context, rs *run, tasks []domain.
 	if owned {
 		rctx = WithWorkPriority(rctx, PriorityProject)
 	}
+	rctx, stopDone := o.withRunStop(rctx, rs.req.ID)
 	o.wg.Add(1)
 	go func() {
 		defer o.wg.Done()
+		defer stopDone()
 		o.reopenRun(rctx, rs, tasks, restore)
 	}()
 }

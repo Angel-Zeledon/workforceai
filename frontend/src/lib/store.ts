@@ -102,7 +102,7 @@ const TERMINAL = ["done", "failed", "blocked"];
 
 function deriveRequest(requestId: string, tasks: Record<string, Task>, reqs: Record<string, Request>) {
   const r = reqs[requestId];
-  if (!r || r.status === "done") return reqs;
+  if (!r || r.status === "done" || r.status === "cancelled") return reqs; // a cancelled request stays cancelled (its tasks are blocked on purpose)
   const ts = Object.values(tasks).filter((t) => t.request_id === requestId);
   if (!ts.length) return reqs;
   let status = r.status;

@@ -303,7 +303,12 @@ export class MockBackend {
     return mockAway(this.agents, this.approvals, h === null ? undefined : Number(h));
   }
 
+  /** Requests cancelled by the person: what their still-running simulated flow would report is dropped. */
+  private cancelledReqs = new Set<string>();
   private emit(type: string, payload: unknown, agent_id?: string) {
+    const p = payload as { request_id?: string; task?: { request_id?: string } } | null;
+    const rid = p?.request_id ?? p?.task?.request_id;
+    if (rid && this.cancelledReqs.has(rid) && (type === "request.completed" || type === "report.created" || type === "task.completed" || type === "task.started")) return;
     const f = this.frame(type, payload, agent_id);
     this.listeners.forEach((l) => l(f));
   }
@@ -312,6 +317,35 @@ export class MockBackend {
     return new Promise<void>((res, rej) => setTimeout(() => (g === this.gen ? res() : rej(new Cancelled())), ms));
   }
   private agent(id: string) { return this.agents.find((a) => a.id === id)!; }
+  /** POST /requests/{id}/cancel: its open approvals are rejected, its open tasks stop and the request ends as cancelled. */
+  private cancelRequest(id: string) {
+    const req = this.requests.find((r) => r.id === id);
+    if (!req) throw new Error(`POST /requests/${id}/cancel -> 404`);
+    if (req.status === "cancelled") return { request_id: id, status: "cancelled", already: true, stopped_tasks: 0, running_tasks: 0, cancelled_approvals: 0, cancelled_holds: 0, cancelled_questions: 0 };
+    if (req.status === "done" || req.status === "failed") throw new Error(`POST /requests/${id}/cancel -> 409`);
+    this.cancelledReqs.add(id);
+    const mine = this.tasks.filter((t) => t.request_id === id);
+    const ids = new Set(mine.map((t) => t.id));
+    let approvals = 0;
+    for (const ap of this.approvals.filter((a) => a.status === "pending" && ids.has(a.task_id))) {
+      const decide = this.decisions.get(ap.id);
+      if (decide) decide("reject"); else { ap.status = "rejected"; ap.resolved_at = nowIso(); this.emit("approval.resolved", { approval: { ...ap } }, ap.agent_id); }
+      approvals++;
+    }
+    let stopped = 0, running = 0;
+    for (const t of mine) {
+      if (!["pending", "running", "awaiting_approval", "needs_input", "blocked"].includes(t.status) || t.status === "blocked") continue;
+      stopped++;
+      if (t.status !== "pending") running++;
+      t.status = "blocked";
+      this.emitTask("task.blocked", t);
+      this.setState(t.agent_id, "idle", "Disponible", null, 0);
+    }
+    req.status = "cancelled";
+    this.emit("request.status_changed", { request_id: id, status: "cancelled" });
+    this.pushMetrics();
+    return { request_id: id, status: "cancelled", stopped_tasks: stopped, running_tasks: running, cancelled_approvals: approvals, cancelled_holds: 0, cancelled_questions: 0 };
+  }
   /** GET /needs-you(/count): the demo acts as its owner (needsyou-mock.ts). */
   private async needsYou(countOnly: boolean) {
     const inbox = (await this.inbox.handle("GET", ["approvals", "inbox"], undefined, async () => null)) as { items: Parameters<typeof mockNeedsYou>[0] };
@@ -831,6 +865,7 @@ export class MockBackend {
       if (r0 === "messages" && !r1 && body?.customer_id && !this.customers.hasCustomer(String(body.customer_id))) throw new Error("customer not found"); // B12
       if (r0 === "messages" && !r1) this.helpers.note(String(body?.text || ""), Array.isArray(body?.attachments) ? body.attachments.length : 0, body?.helpers === true);
       if (r0 === "messages" && !r1) return this.chat.post(String(body?.conversation || "office"), String(body?.text || "").trim(), Array.isArray(body?.attachments) ? body.attachments.map(String) : [], body?.helpers === true, body?.office_id ? String(body.office_id) : undefined);
+      if (r0 === "requests" && r1 && r2 === "cancel") return this.cancelRequest(r1);
       if (r0 === "requests") {
         const cid = body?.customer_id ? String(body.customer_id) : "";
         if (cid && !this.customers.hasCustomer(cid)) throw new Error("customer not found");
