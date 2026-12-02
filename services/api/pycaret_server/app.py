@@ -77,6 +77,7 @@ from pycaret_server.api import (
     sample_data,
     schedules,
     setup,
+    public_forms,
     shares,
     templates,
     tracking,
@@ -454,6 +455,8 @@ def create_app() -> FastAPI:
         shares.router,
         # Scheduled predictions: a deployment scores a data source on a timetable.
         prediction_schedules.router,
+        # Public prediction forms of a deployment (authed side + public JSON).
+        public_forms.router,
         # learning.mlflow.es: learner accounts, progress, exams, certificates.
         academy.router,
     ):
@@ -478,6 +481,8 @@ def create_app() -> FastAPI:
     app.include_router(shares.pages_router)
     # Private CSV link of a scheduled prediction at /p/<token>.csv (no auth, no prefix).
     app.include_router(prediction_schedules.pages_router)
+    # Public prediction form pages at /f/<token> (no auth, no prefix).
+    app.include_router(public_forms.pages_router)
 
     # Optional remote MCP endpoint (PYCARET_MCP_ENABLED); off by default. A
     # plain route rather than Mount, so the exact URL /mcp answers instead of

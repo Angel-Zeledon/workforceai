@@ -28,7 +28,9 @@ from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 _SUSPECT = re.compile(rb"\\u0000|\\u[dD][89a-fA-F]|NaN|Infinity|[eE]\+?\d{3,}")
-_WEBHOOK = re.compile(r"^/api/v1/billing/(stripe|onvo)/webhook/?$")
+_WEBHOOK = re.compile(
+    r"^/api/v1/(billing/(stripe|onvo)/webhook|public/(forms|shares)/[^/]+/predict)/?$"
+)
 
 
 class _HasNul(ValueError):

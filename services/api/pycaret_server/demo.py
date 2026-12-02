@@ -137,12 +137,17 @@ _ACCOUNT = "This account setting is not available in the demo."
 _COMPUTE = "Notebook sessions are not available in the demo."
 _SHARE = "Demo accounts cannot create public links."
 _CHALLENGER = "Challenger models are not available in the demo."
+_FORM = "Demo accounts cannot create public forms."
 _BILLING = "Demo workspaces cannot be upgraded. Contact sales to keep your work."
 
 #: ``(method, route path) -> reason``; paths are route templates under ``/api/v1``.
 RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/auth/api-keys"): _KEYS,
     ("POST", "/runs/{run_id}/shares"): _SHARE,
+    ("POST", "/deployments/{deployment_id}/form"): _FORM,
+    ("PATCH", "/deployments/{deployment_id}/form"): _FORM,
+    ("POST", "/deployments/{deployment_id}/form/rotate"): _FORM,
+    ("PUT", "/deployments/{deployment_id}/form/logo"): _FORM,
     ("POST", "/auth/change-password"): _ACCOUNT,
     ("PUT", "/auth/me/notifications"): _NOTIFY,
     ("POST", "/workspaces"): "Demo accounts have a single workspace.",

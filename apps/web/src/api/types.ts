@@ -2641,3 +2641,73 @@ export interface ChallengerPromoteResult {
   promoted: boolean;
   approval?: { id: string; status: string; required_approvals: number };
 }
+
+/** One question of a public prediction form (editor's view). */
+export interface PublicFormField {
+  key: string;
+  column: string;
+  kind: 'number' | 'choice' | 'yesno' | 'date' | 'text';
+  label: string;
+  help: string;
+  hidden: boolean;
+  /** What a hidden question always sends. */
+  default: string | number | boolean | null;
+  options?: (string | number | boolean)[];
+  integer?: boolean;
+}
+
+export interface PublicFormDecision {
+  positive_class: string;
+  threshold: number;
+  yes_text: string;
+  no_text: string;
+}
+
+/** `GET /deployments/{id}/form`: the form's settings and usage (never its link). */
+export interface PublicForm {
+  id: string;
+  deployment_id: string;
+  enabled: boolean;
+  title: string;
+  description: string;
+  has_logo: boolean;
+  fields: PublicFormField[];
+  decision: PublicFormDecision | null;
+  task: string | null;
+  classes: string[];
+  predictions_total: number;
+  predictions_month: number;
+  /** `null`: no monthly limit on this plan. */
+  month_cap: number | null;
+  last_used_at: string | null;
+  created_at: string | null;
+  token_rotated_at: string | null;
+}
+
+export interface PublicFormState {
+  form: PublicForm | null;
+  sharing_enabled: boolean;
+  /** `false` when the server has no public address. */
+  available: boolean;
+}
+
+/** Create and rotate answer with the link, once. */
+export interface PublicFormCreated extends PublicForm {
+  token: string;
+  path: string;
+  url: string;
+}
+
+export interface PublicFormPatch {
+  title?: string;
+  description?: string;
+  enabled?: boolean;
+  fields?: {
+    key: string;
+    label?: string;
+    help?: string;
+    hidden?: boolean;
+    default?: string | number | boolean | null;
+  }[];
+  decision?: PublicFormDecision | null;
+}

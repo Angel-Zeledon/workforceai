@@ -213,5 +213,10 @@
     "title": "Spreadsheet formulas",
     "body": "A formula you type in a cell that asks this model for a prediction for each row of your sheet. The sheet only needs the model address and an API key that can predict.",
     "example": "=PREDECIR(\"my-model\", A1:D100) fills the column next to your data."
+  },
+  "publicForm": {
+    "title": "Public form",
+    "body": "A simple web page for this model. Anyone with the link answers its questions and sees the prediction in plain words and what pushed it, without an account. You can rename or hide questions, and turn the link off or replace it at any time.",
+    "example": "Handy to let customers or colleagues try the model from their phone."
   }
 }

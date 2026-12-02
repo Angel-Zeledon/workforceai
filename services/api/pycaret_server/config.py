@@ -94,6 +94,8 @@ class PlanLimits(BaseModel):
     max_run_seconds: int | None = Field(default=None, ge=1)
     # Bytes of prediction logs (served and ingested) stored per UTC day.
     max_log_bytes_per_day: int | None = Field(default=None, ge=0)
+    # Predictions made through the workspace's public forms per UTC calendar month.
+    max_form_predictions_per_month: int | None = Field(default=None, ge=0)
     # Shortest allowed time between two ticks of a schedule.
     min_schedule_seconds: int | None = Field(default=None, ge=1)
     # Scheduled predictions (``pred_schedules``): schedules per workspace, rows
@@ -133,6 +135,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_runs_per_day": 10,
         "max_challengers": 1,
         "max_split_percent": 20,
+        "max_form_predictions_per_month": 300,
     },
     "pro": {
         "max_dataset_bytes": 250 * _MB,
@@ -154,6 +157,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_runs_per_day": 200,
         "max_challengers": 3,
         "max_split_percent": 50,
+        "max_form_predictions_per_month": 10_000,
     },
     "team": {
         "max_dataset_bytes": 1 * _GB,
@@ -175,6 +179,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_runs_per_day": 1_000,
         "max_challengers": 10,
         "max_split_percent": 100,
+        "max_form_predictions_per_month": 100_000,
     },
 }
 
@@ -355,6 +360,36 @@ class Settings(BaseSettings):
     rate_limit_pred_preview_window_seconds: int = Field(60, ge=1)
     rate_limit_pred_run_now_user: int = Field(10, ge=0)
     rate_limit_pred_run_now_window_seconds: int = Field(600, ge=1)
+    # --- public prediction forms (/f/{token}) ---
+    form_max_per_workspace: int = Field(25, ge=1)
+    form_max_fields: int = Field(80, ge=1)
+    form_logo_max_bytes: int = Field(200_000, ge=1000)
+    # A logo is decoded and re-drawn as PNG; larger pictures are refused.
+    form_logo_max_pixels: int = Field(1_048_576, ge=1000)
+    # Categories seen fewer times than this are not offered as choices (they may identify a person).
+    form_min_category_count: int = Field(5, ge=1)
+    # A column whose distinct values exceed this share of its rows is free text, not a list.
+    form_max_category_ratio: float = Field(0.5, gt=0, le=1)
+    # Body cap of the public JSON predict route (read after the guard and the token lookup).
+    form_json_body_max_bytes: int = Field(32_000, ge=1000)
+    # Per client address across every form, per day, and per form per day.
+    rate_limit_form_predict_ip_global: int = Field(30, ge=0)
+    rate_limit_form_predict_ip_day: int = Field(150, ge=0)
+    form_daily_cap: int = Field(200, ge=0)
+    # Operator kill switch: comma-separated form ids that never answer.
+    form_disabled_ids: str = ""
+    # Predictions per client address per form, and per form for everybody.
+    rate_limit_form_predict_ip: int = Field(10, ge=0)
+    rate_limit_form_predict_window_seconds: int = Field(60, ge=1)
+    rate_limit_form_predict_form: int = Field(120, ge=0)
+    # Pages and logos per client address; unknown tokens count tighter.
+    rate_limit_form_view_ip: int = Field(120, ge=0)
+    rate_limit_form_view_window_seconds: int = Field(60, ge=1)
+    rate_limit_form_miss_ip: int = Field(20, ge=0)
+    rate_limit_form_miss_window_seconds: int = Field(600, ge=1)
+    # Editors creating or rotating links: per user per hour.
+    rate_limit_form_manage: int = Field(20, ge=0)
+    rate_limit_form_manage_window_seconds: int = Field(3600, ge=1)
 
     # --- external-deployment monitoring ingestion ---
     # Per-key token bucket (records per minute; also the burst size) and the

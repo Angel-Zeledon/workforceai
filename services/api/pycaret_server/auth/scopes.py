@@ -105,6 +105,12 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("POST", "/api/v1/runs/{run_id}/shares"): frozenset({SESSION_ONLY}),
     ("POST", "/api/v1/runs/{run_id}/shares/preview"): frozenset({SESSION_ONLY}),
     ("POST", "/api/v1/prediction-schedules/{schedule_id}/link"): frozenset({SESSION_ONLY}),
+    ("POST", "/api/v1/deployments/{deployment_id}/form"): frozenset({SESSION_ONLY}),
+    ("POST", "/api/v1/deployments/{deployment_id}/form/rotate"): frozenset({SESSION_ONLY}),
+    ("PATCH", "/api/v1/deployments/{deployment_id}/form"): frozenset({SESSION_ONLY}),
+    ("DELETE", "/api/v1/deployments/{deployment_id}/form"): frozenset({SESSION_ONLY}),
+    ("PUT", "/api/v1/deployments/{deployment_id}/form/logo"): frozenset({SESSION_ONLY}),
+    ("DELETE", "/api/v1/deployments/{deployment_id}/form/logo"): frozenset({SESSION_ONLY}),
 }
 
 _admin_route_cache: dict[int, bool] = {}
