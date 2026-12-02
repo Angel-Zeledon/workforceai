@@ -56,12 +56,16 @@ type Config struct {
 	Requests Requests
 	// Team validates the agent of a trigger (nil = not checked).
 	Team Team
+	// Sealer encrypts the Mailgun signing key of email inboxes (nil = such keys cannot be stored).
+	Sealer Sealer
 }
 
 // Service is the data inbox use-case layer.
 type Service struct {
 	cfg    Config
 	trigMu sync.Mutex // serializes the rate/dedupe check of triggers
+	mgMu   sync.Mutex
+	mgSeen map[string]time.Time // Mailgun tokens of processed emails (replay guard)
 }
 
 // New builds the service.
@@ -293,7 +297,20 @@ func (s *Service) view(ctx context.Context, org string, i Inbox) View {
 	if i.Trigger.MaxPerHour == 0 {
 		i.Trigger.MaxPerHour = DefaultTriggerHour
 	}
+	if i.Mode == "" {
+		i.Mode = ModeData
+	}
+	if i.Email.SenderAllow == nil {
+		i.Email.SenderAllow = []string{}
+	}
+	if i.Email.Provider == "" {
+		i.Email.Provider = ProviderAuto
+	}
+	i.Email.HasSigningKey = len(i.Email.SigningKeySealed) > 0
 	v := View{Inbox: i, Status: i.Status(), PushPath: PushPath(i.ID), FolderPath: i.Folder}
+	if i.Mode == ModeEmail {
+		v.EmailPath = PushPath(i.ID) + "/email"
+	}
 	if i.CustomerID != "" {
 		v.FolderPath = ""
 		if p, err := s.customerFolder(ctx, org, i.CustomerID); err == nil {
@@ -338,6 +355,16 @@ func (s *Service) Create(ctx context.Context, actor string, in Input) (Created, 
 	if err != nil {
 		return Created{}, err
 	}
+	mode := strings.ToLower(strings.TrimSpace(in.Mode))
+	if mode == "" {
+		mode = ModeData
+	}
+	if mode != ModeData && mode != ModeEmail {
+		return Created{}, invalid("mode must be data or email")
+	}
+	if mode == ModeEmail && len(in.Allowed) == 0 {
+		in.Allowed = AllKinds // an email carries documents: accept every kind unless the admin narrows it
+	}
 	kinds, err := cleanKinds(in.Allowed)
 	if err != nil {
 		return Created{}, err
@@ -381,14 +408,18 @@ func (s *Service) Create(ctx context.Context, actor string, in Input) (Created, 
 	i := Inbox{ID: id, Name: name, Slug: slug, Folder: stored, CustomerID: customerID, Allowed: kinds, MaxBytes: maxBytes, RatePerMin: rate,
 		TokenHash: hash, TokenHint: hint, CreatedBy: actor, CreatedAt: now, UpdatedAt: now}
 	i.Trigger.MaxPerHour = DefaultTriggerHour
+	i.Mode = mode
 	if err := s.applyTrigger(ctx, org, actor, &i, in.Trigger); err != nil {
+		return Created{}, err
+	}
+	if err := s.applyEmail(ctx, org, &i, in.Email); err != nil {
 		return Created{}, err
 	}
 	if err := s.cfg.Store.CreateInbox(ctx, org, i); err != nil {
 		return Created{}, err
 	}
 	s.audit(ctx, org, actor, "inbox.created", id, map[string]any{"name": name, "folder": abs, "customer_id": customerID, "allowed": kinds,
-		"max_bytes": maxBytes, "rate_per_min": rate, "trigger": triggerAudit(i.Trigger)})
+		"max_bytes": maxBytes, "rate_per_min": rate, "trigger": triggerAudit(i.Trigger), "email": emailAudit(mode, i.Email)})
 	v := s.view(ctx, org, i)
 	return Created{View: v, Token: plain}, nil
 }
@@ -420,6 +451,9 @@ func (s *Service) Update(ctx context.Context, actor, id string, in Input) (View,
 	if err := s.applyTrigger(ctx, org, actor, &i, in.Trigger); err != nil {
 		return View{}, err
 	}
+	if err := s.applyEmail(ctx, org, &i, in.Email); err != nil {
+		return View{}, err
+	}
 	if err := s.cfg.Store.UpdateInbox(ctx, org, i); err != nil {
 		return View{}, err
 	}
@@ -429,6 +463,12 @@ func (s *Service) Update(ctx context.Context, actor, id string, in Input) (View,
 			return View{}, err
 		}
 		d["trigger"] = triggerAudit(i.Trigger)
+	}
+	if in.Email != nil {
+		if err := s.cfg.Store.SetEmail(ctx, org, id, i.Email, i.UpdatedAt); err != nil {
+			return View{}, err
+		}
+		d["email"] = emailAudit(i.Mode, i.Email)
 	}
 	s.audit(ctx, org, actor, "inbox.updated", id, d)
 	return s.view(ctx, org, i), nil
@@ -604,8 +644,28 @@ func (s *Service) Push(ctx context.Context, org string, ibx Inbox, in PushInput)
 			return Result{}, fmt.Errorf("%w: this inbox does not accept %s content", ErrKindNotAllowed, p.Kind)
 		}
 	}
+	return s.commit(ctx, org, ibx, parsed, commitOpts{key: key})
+}
+
+// commitOpts tunes commit for the callers that are not a plain push (email).
+type commitOpts struct {
+	pushID string
+	key    string // idempotency key hash ("" = none)
+	// hashParts feed the dedupe hash of the trigger (nil = the parts themselves).
+	hashParts []Part
+	// skipReason, when set, stores the push but starts no work (audited as inbox.trigger_skipped).
+	skipReason string
+	extra      map[string]any // more metadata for the push_received audit
+}
+
+// commit reserves, writes, completes, audits and triggers one parsed push.
+func (s *Service) commit(ctx context.Context, org string, ibx Inbox, parsed Parsed, o commitOpts) (Result, error) {
+	key := o.key
 	now := s.now()
-	push := Push{ID: newID("psh_"), InboxID: ibx.ID, IdemKey: key, Status: PushPending, Size: parsed.Size, ReceivedAt: now}
+	if o.pushID == "" {
+		o.pushID = newID("psh_")
+	}
+	push := Push{ID: o.pushID, InboxID: ibx.ID, IdemKey: key, Status: PushPending, Size: parsed.Size, ReceivedAt: now}
 	if err := s.cfg.Store.ReservePush(ctx, org, push); err != nil {
 		if errors.Is(err, domain.ErrConflict) && key != "" { // lost a race with the same key
 			if p, e2 := s.cfg.Store.PushByKey(ctx, org, ibx.ID, key); e2 == nil && p.Status == PushDone {
@@ -632,8 +692,12 @@ func (s *Service) Push(ctx context.Context, org string, ibx Inbox, in PushInput)
 	for _, f := range files {
 		meta = append(meta, map[string]any{"file_id": f.FileID, "kind": f.Kind, "mime": f.Mime, "size": f.Size, "version": f.Version, "created": f.Created})
 	}
-	s.audit(ctx, org, "inbox:"+ibx.ID, "inbox.push_received", ibx.ID, map[string]any{"push_id": push.ID, "size": parsed.Size, "files": meta,
-		"customer_id": ibx.CustomerID, "idempotency_key": key != "", "ignored_fields": parsed.IgnoredFields})
+	details := map[string]any{"push_id": push.ID, "size": parsed.Size, "files": meta,
+		"customer_id": ibx.CustomerID, "idempotency_key": key != "", "ignored_fields": parsed.IgnoredFields}
+	for k, v := range o.extra {
+		details[k] = v
+	}
+	s.audit(ctx, org, "inbox:"+ibx.ID, "inbox.push_received", ibx.ID, details)
 	if s.cfg.Emit != nil {
 		ev := make([]map[string]any, 0, len(files))
 		for _, f := range files {
@@ -642,7 +706,15 @@ func (s *Service) Push(ctx context.Context, org string, ibx Inbox, in PushInput)
 		s.cfg.Emit(ctx, org, EventDataReceived, map[string]any{"inbox_id": ibx.ID, "inbox_name": ibx.Name, "push_id": push.ID, "customer_id": ibx.CustomerID,
 			"size": parsed.Size, "files": ev, "received_at": now})
 	}
-	reqID := s.trigger(ctx, org, ibx, push, parsed.Parts, files)
+	reqID := ""
+	switch {
+	case o.skipReason != "":
+		s.audit(ctx, org, "inbox:"+ibx.ID, "inbox.trigger_skipped", ibx.ID, map[string]any{"push_id": push.ID, "reason": o.skipReason})
+	case o.hashParts != nil:
+		reqID = s.trigger(ctx, org, ibx, push, o.hashParts, files)
+	default:
+		reqID = s.trigger(ctx, org, ibx, push, parsed.Parts, files)
+	}
 	return Result{PushID: push.ID, InboxID: ibx.ID, ReceivedAt: now, Size: parsed.Size, Files: files, IgnoredFields: parsed.IgnoredFields, RequestID: reqID}, nil
 }
 

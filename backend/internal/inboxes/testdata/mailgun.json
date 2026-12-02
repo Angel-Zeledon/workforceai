@@ -1,0 +1,10 @@
+{
+ "recipient": "orders@mg.example.com",
+ "sender": "bob@globex.com",
+ "from": "Bob <bob@globex.com>",
+ "subject": "Question about invoice",
+ "body-plain": "Hi,\nPlease check invoice 77. Use password=hunter2hunter2 and key sk-abcdefghijklmnopqrstuvwxyz123456\nThanks",
+ "body-html": "<p>Hi</p>",
+ "Message-Id": "<mg-1@globex.com>",
+ "Date": "Fri, 27 Nov 2026 10:20:00 +0000"
+}

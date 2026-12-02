@@ -11,8 +11,9 @@ import { API_URL } from "@/lib/config";
 import { customersApi, type Customer } from "@/lib/customersApi";
 import { dataInboxesApi, InboxApiError } from "@/lib/dataInboxesApi";
 import {
-  DEFAULT_MAX_MB, DEFAULT_TRIGGER_PER_HOUR, INBOX_KINDS, MAX_INSTRUCTION, MAX_TRIGGER_PER_HOUR, curlExamples, driveHref, fmtBytes, pushUrlOf, validateInbox,
-  type CreatedDataInbox, type DataInbox, type InboxKind, type InboxPush, type InboxTrigger, type TriggerNames, triggerSummary,
+  DEFAULT_MAX_MB, DEFAULT_TRIGGER_PER_HOUR, EMAIL_PROVIDERS, INBOX_KINDS, MAX_INSTRUCTION, MAX_TRIGGER_PER_HOUR, curlExamples, driveHref, emailUrlOf, emailWebhookUrl,
+  fmtBytes, parseSenders, pushUrlOf, sendersText, validateEmail, validateInbox,
+  type CreatedDataInbox, type DataInbox, type EmailProvider, type InboxKind, type InboxMode, type InboxPush, type InboxTrigger, type TriggerNames, triggerSummary,
 } from "@/lib/dataInboxLogic";
 import { fmtDateTime, tr, useT } from "@/lib/i18n";
 import { officesApi } from "@/lib/officesApi";
@@ -68,6 +69,27 @@ function CodeBlock({ title, code, testId }: { title: string; code: string; testI
   );
 }
 
+/** Email mode: the address to paste at the provider and the steps for each provider. We run no mail server. */
+function EmailSetup({ ib, token }: { ib: DataInbox; token?: string }) {
+  const { t } = useT();
+  const provider: EmailProvider = ib.email?.provider ?? "auto";
+  const url = emailWebhookUrl(emailUrlOf(ib, API_URL, origin()), token ?? "TOKEN");
+  const senders = ib.email?.sender_allow ?? [];
+  return (
+    <div data-testid="inbox-email-setup" className="space-y-2">
+      <p className="rounded-md border border-line bg-panel2 px-3 py-2 text-xs text-ink2">{t("dataInbox.email.notice")}</p>
+      <CopyField label={t("dataInbox.email.webhook")} value={url} testId="inbox-email-url" secret={!!token} />
+      <p className="text-[11px] text-mute">{token ? t("dataInbox.email.webhookToken") : t("dataInbox.email.webhookNoToken")}</p>
+      <div className="rounded-lg border border-line p-3">
+        <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-mute">{t("dataInbox.email.howto.title")}</h4>
+        <p data-testid="inbox-email-howto" className="text-xs leading-relaxed text-ink">{t(`dataInbox.email.howto.${provider}`)}</p>
+      </div>
+      {senders.length > 0 && <p className="text-[11px] text-mute">{t("dataInbox.email.allowlistOn", { list: senders.join(", ") })}</p>}
+      <p className="text-[11px] text-mute">{t("dataInbox.email.what")}</p>
+    </div>
+  );
+}
+
 function Examples({ url, token }: { url: string; token: string }) {
   const { t } = useT();
   const ex = curlExamples(url, token);
@@ -90,9 +112,9 @@ function TokenOnce({ created, onClose }: { created: CreatedDataInbox; onClose: (
       <h2 className="mb-1 font-display text-lg font-semibold">{t("dataInbox.once.title", { name: created.name })}</h2>
       <p role="alert" className="mb-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-800">{t("dataInbox.once.warning")}</p>
       <div className="space-y-3">
-        <CopyField label={t("dataInbox.url")} value={url} testId="inbox-url" />
+        {created.mode === "email" ? <EmailSetup ib={created} token={created.token} /> : <CopyField label={t("dataInbox.url")} value={url} testId="inbox-url" />}
         <CopyField label={t("dataInbox.token")} value={created.token} testId="inbox-token" secret />
-        <Examples url={url} token={created.token} />
+        {created.mode !== "email" && <Examples url={url} token={created.token} />}
         <p className="text-[11px] text-mute">{t("dataInbox.dataNotInstructions")}</p>
       </div>
       <div className="mt-4 flex justify-end"><Btn kind="primary" data-testid="inbox-token-done" onClick={onClose}>{t("dataInbox.once.done")}</Btn></div>
@@ -103,6 +125,7 @@ function TokenOnce({ created, onClose }: { created: CreatedDataInbox; onClose: (
 interface FormState {
   name: string; folder: string; customer: string; allowed: InboxKind[]; maxMb: number; rate: number;
   trigOn: boolean; instruction: string; office: string; agent: string; perHour: number;
+  mode: InboxMode; provider: EmailProvider; senders: string; signingKey: string; removeKey: boolean;
 }
 
 function InboxForm({ edit, onClose, onSaved, onCreated }: {
@@ -112,9 +135,11 @@ function InboxForm({ edit, onClose, onSaved, onCreated }: {
   const [f, setF] = useState<FormState>(() => edit
     ? { name: edit.name, folder: edit.folder, customer: edit.customer_id, allowed: edit.allowed, maxMb: Math.round((edit.max_bytes / (1 << 20)) * 100) / 100, rate: edit.rate_per_min,
       trigOn: !!edit.trigger?.enabled, instruction: edit.trigger?.instruction ?? "", office: edit.trigger?.office_id ?? "", agent: edit.trigger?.agent_id ?? "",
-      perHour: edit.trigger?.max_per_hour || DEFAULT_TRIGGER_PER_HOUR }
+      perHour: edit.trigger?.max_per_hour || DEFAULT_TRIGGER_PER_HOUR,
+      mode: edit.mode ?? "data", provider: edit.email?.provider ?? "auto", senders: sendersText(edit.email?.sender_allow), signingKey: "", removeKey: false }
     : { name: "", folder: "", customer: "", allowed: ["json", "csv"], maxMb: DEFAULT_MAX_MB, rate: 30,
-      trigOn: false, instruction: "", office: "", agent: "", perHour: DEFAULT_TRIGGER_PER_HOUR });
+      trigOn: false, instruction: "", office: "", agent: "", perHour: DEFAULT_TRIGGER_PER_HOUR,
+      mode: "data", provider: "auto", senders: "", signingKey: "", removeKey: false });
   const [offices, setOffices] = useState<OfficeView[]>([]);
   const [team, setTeam] = useState<DirectoryEntry[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -134,15 +159,21 @@ function InboxForm({ edit, onClose, onSaved, onCreated }: {
   const agentsHere = team.filter((a) => a.office_id === officeValue || (!a.office_id && officeValue === generalId));
   const errs = validateInbox({ name: f.name, folder: f.folder, allowed: f.allowed, maxMb: f.maxMb,
     trigger: { enabled: f.trigOn, instruction: f.instruction, maxPerHour: f.perHour } });
+  const isEmail = f.mode === "email";
+  const emailErrs = isEmail ? validateEmail({ provider: f.provider, senders: f.senders, signingKey: f.signingKey }) : [];
+  const setMode = (m: InboxMode) => setF((s) => ({ ...s, mode: m, allowed: m === "email" ? [...INBOX_KINDS] : ["json", "csv"], trigOn: m === "email" ? true : s.trigOn }));
   const toggle = (k: InboxKind) => setF((s) => ({ ...s, allowed: s.allowed.includes(k) ? s.allowed.filter((x) => x !== k) : INBOX_KINDS.filter((x) => x === k || s.allowed.includes(x)) }));
   const submit = async () => {
-    if (errs.length) { setErr(t(`dataInbox.err.${errs[0]}`)); return; }
+    const all = [...errs, ...emailErrs];
+    if (all.length) { setErr(t(`dataInbox.err.${all[0]}`)); return; }
     setBusy(true); setErr(null);
-    const body = { name: f.name.trim(), allowed: f.allowed, max_bytes: Math.round(f.maxMb * (1 << 20)), rate_per_min: f.rate,
+    const email = isEmail ? { provider: f.provider, sender_allow: parseSenders(f.senders).entries,
+      ...(f.removeKey ? { signing_key: "" } : f.signingKey.trim() ? { signing_key: f.signingKey.trim() } : {}) } : undefined;
+    const body = { ...(email ? { email } : {}), name: f.name.trim(), allowed: f.allowed, max_bytes: Math.round(f.maxMb * (1 << 20)), rate_per_min: f.rate,
       trigger: { enabled: f.trigOn, instruction: f.instruction.trim(), office_id: f.trigOn ? officeValue : "", agent_id: f.trigOn ? f.agent : "", max_per_hour: f.perHour } };
     try {
       if (edit) onSaved(await dataInboxesApi.update(edit.id, body));
-      else onCreated(await dataInboxesApi.create({ ...body, folder: f.folder.trim(), customer_id: f.customer }));
+      else onCreated(await dataInboxesApi.create({ ...body, mode: f.mode, folder: f.folder.trim(), customer_id: f.customer }));
     } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
   };
   const selected = customers.find((c) => c.id === f.customer);
@@ -153,6 +184,14 @@ function InboxForm({ edit, onClose, onSaved, onCreated }: {
         <Field label={t("dataInbox.form.name")}>
           <input data-testid="inbox-name" className={inputCls} value={f.name} maxLength={80} placeholder={t("dataInbox.form.namePlaceholder")} onChange={(e) => setF({ ...f, name: e.target.value })} />
         </Field>
+        {!edit && (
+          <Field label={t("dataInbox.mode.label")} hint={isEmail ? t("dataInbox.mode.emailHint") : undefined}>
+            <select data-testid="inbox-mode" className={inputCls} value={f.mode} onChange={(e) => setMode(e.target.value as InboxMode)}>
+              <option value="data">{t("dataInbox.mode.data")}</option>
+              <option value="email">{t("dataInbox.mode.email")}</option>
+            </select>
+          </Field>
+        )}
         {!edit && customers.length > 0 && (
           <Field label={t("dataInbox.form.customer")} hint={t("dataInbox.form.customerHint")}>
             <select data-testid="inbox-customer" className={inputCls} value={f.customer} onChange={(e) => setF({ ...f, customer: e.target.value })}>
@@ -165,6 +204,32 @@ function InboxForm({ edit, onClose, onSaved, onCreated }: {
           <input data-testid="inbox-folder" className={inputCls} value={edit ? (edit.folder_path || edit.folder) : f.folder} disabled={!!edit}
             placeholder={selected ? "Imports/..." : "/Shared/Imports/..."} onChange={(e) => setF({ ...f, folder: e.target.value })} />
         </Field>
+        {isEmail && (
+          <fieldset data-testid="inbox-email" className="space-y-3 rounded-lg border border-line p-3">
+            <p className="text-xs text-ink2">{t("dataInbox.email.notice")}</p>
+            <Field label={t("dataInbox.email.provider")}>
+              <select data-testid="inbox-email-provider" className={inputCls} value={f.provider} onChange={(e) => setF({ ...f, provider: e.target.value as EmailProvider })}>
+                {EMAIL_PROVIDERS.map((p) => <option key={p} value={p}>{t(`dataInbox.email.provider.${p}`)}</option>)}
+              </select>
+            </Field>
+            <Field label={t("dataInbox.email.senders")} hint={t("dataInbox.email.sendersHint")}>
+              <textarea data-testid="inbox-email-senders" className={inputCls} rows={3} value={f.senders} placeholder={t("dataInbox.email.sendersPlaceholder")}
+                onChange={(e) => setF({ ...f, senders: e.target.value })} />
+            </Field>
+            {f.provider === "mailgun" && (
+              <Field label={t("dataInbox.email.signingKey")} hint={edit?.email?.has_signing_key ? t("dataInbox.email.signingKeyStored") : t("dataInbox.email.signingKeyHint")}>
+                <input data-testid="inbox-email-key" type="password" autoComplete="new-password" className={inputCls} value={f.signingKey} disabled={f.removeKey}
+                  onChange={(e) => setF({ ...f, signingKey: e.target.value })} />
+                {edit?.email?.has_signing_key && (
+                  <label className="mt-1 inline-flex items-center gap-1.5 text-[11px]">
+                    <input type="checkbox" checked={f.removeKey} onChange={(e) => setF({ ...f, removeKey: e.target.checked, signingKey: "" })} />
+                    {t("dataInbox.email.signingKeyRemove")}
+                  </label>
+                )}
+              </Field>
+            )}
+          </fieldset>
+        )}
         <fieldset>
           <legend className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-mute">{t("dataInbox.form.allowed")}</legend>
           <div className="flex flex-wrap gap-3">
@@ -272,9 +337,9 @@ function InboxDetail({ ib, isAdmin, onClose, onChanged, onToken }: {
         <StatusPill status={ib.status} />
       </div>
       <div className="space-y-3">
-        <CopyField label={t("dataInbox.url")} value={url} testId="inbox-detail-url" />
+        {ib.mode === "email" ? <EmailSetup ib={ib} /> : <CopyField label={t("dataInbox.url")} value={url} testId="inbox-detail-url" />}
         <p className="text-[11px] text-mute">{t("dataInbox.tokenHidden", { hint: ib.token_hint })}</p>
-        {active && <Examples url={url} token="<TOKEN>" />}
+        {active && ib.mode !== "email" && <Examples url={url} token="<TOKEN>" />}
         <section>
           <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-mute">{t("dataInbox.pushes.title")}</h3>
           {pushes === null ? <Loading rows={2} /> : pushes.length === 0 ? <Empty>{t("dataInbox.pushes.empty")}</Empty> : (
@@ -356,6 +421,7 @@ function InboxCard({ ib, names, onOpen }: { ib: DataInbox; names: TriggerNames; 
         <span>{t("dataInbox.card.max", { size: fmtBytes(ib.max_bytes) })}</span>
         <span>{t("dataInbox.card.pushes", { count: ib.push_count })}</span>
         <span>…{ib.token_hint}</span>
+        {ib.mode === "email" && <span data-testid="inbox-email-badge" className="font-semibold text-accent">{t("dataInbox.email.badge")}</span>}
         {ib.trigger?.enabled && <span data-testid="inbox-trigger-badge" className="font-semibold text-accent">{t("dataInbox.trigger.badge")}</span>}
         <span>{ib.last_push_at ? `${t("dataInbox.card.lastPush")} ${fmtDateTime(ib.last_push_at)}` : t("dataInbox.card.never")}</span>
       </div>

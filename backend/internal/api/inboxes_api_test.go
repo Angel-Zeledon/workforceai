@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"bytes"
+	"encoding/base64"
 	"context"
 	"encoding/json"
 	"io"
@@ -300,5 +301,42 @@ func TestDataInboxTriggerOverHTTP(t *testing.T) {
 	// Same payload again: deduped, push still accepted.
 	if s, _, _ := e.push(id, token, "application/json", []byte(`{"n":2}`), nil); s != 201 || ib.reqs.count() != 1 {
 		t.Fatalf("duplicate: %d requests=%d", s, ib.reqs.count())
+	}
+}
+
+func TestDataInboxEmailOverHTTP(t *testing.T) {
+	ib := &inboxOpts{}
+	e := newEnv(t, opts{auth: true, inboxes: ib})
+	owner := e.register("owner-email@example.com", "EmailCo")
+	base := api1 + "/data-inboxes"
+	c := e.json("POST", base, owner.AccessToken, map[string]any{"name": "Pedidos por correo", "mode": "email",
+		"trigger": map[string]any{"enabled": true, "instruction": "Atiende este pedido"}, "email": map[string]any{"provider": "auto", "sender_allow": []string{"acme.com"}}}, 201)
+	id, token := str(c, "id"), str(c, "token")
+	if c["mode"] != "email" || str(c, "email_url") != "https://app.example.com/api/v1/inbox/"+id+"/email" {
+		t.Fatalf("created: %v", c)
+	}
+	body := []byte(`{"From":"Ana <ana@acme.com>","To":"x@in.example.com","Subject":"Pedido","MessageID":"m1","TextBody":"50 unidades"}`)
+	post := func(hdr map[string]string, tok string) int {
+		resp, _ := e.do("POST", api1+"/inbox/"+id+"/email", tok, body, hdr)
+		return resp.StatusCode
+	}
+	if s := post(nil, ""); s != 401 {
+		t.Fatalf("no token = %d", s)
+	}
+	if s := post(map[string]string{"Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte("inbound:wrong"))}, ""); s != 401 {
+		t.Fatalf("bad basic = %d", s)
+	}
+	basic := map[string]string{"Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte("inbound:"+token))}
+	if s := post(basic, ""); s != 201 || ib.reqs.count() != 1 {
+		t.Fatalf("email with Basic = %d requests=%d", s, ib.reqs.count())
+	}
+	if s := post(nil, token); s != 200 { // Bearer works too; the Message-ID makes it a replay
+		t.Fatalf("bearer replay = %d", s)
+	}
+	// The email door is closed on data inboxes.
+	d := e.json("POST", base, owner.AccessToken, map[string]any{"name": "Datos"}, 201)
+	resp, _ := e.do("POST", api1+"/inbox/"+str(d, "id")+"/email", str(d, "token"), body, nil)
+	if resp.StatusCode != 404 {
+		t.Fatalf("email into a data inbox = %d", resp.StatusCode)
 	}
 }

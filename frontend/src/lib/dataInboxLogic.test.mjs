@@ -1,7 +1,7 @@
 // Unit tests of the data inbox helpers (run: npm run test:unit).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { curlExamples, driveHref, fmtBytes, pushUrlOf, validateInbox } from "./dataInboxLogic.ts";
+import { curlExamples, driveHref, emailUrlOf, emailWebhookUrl, fmtBytes, parseSenders, pushUrlOf, validateEmail, validateInbox } from "./dataInboxLogic.ts";
 
 const ib = { push_url: "", push_path: "/api/v1/inbox/ibx_1" };
 
@@ -47,4 +47,28 @@ test("trigger validation only applies when the trigger is on", () => {
   assert.deepEqual(validateInbox({ ...ok, trigger: { enabled: true, instruction: "x".repeat(2001), maxPerHour: 20 } }), ["instruction_too_long"]);
   assert.deepEqual(validateInbox({ ...ok, trigger: { enabled: true, instruction: "Clasifica este lead", maxPerHour: 21 } }), ["trigger_rate"]);
   assert.deepEqual(validateInbox({ ...ok, trigger: { enabled: true, instruction: "Clasifica este lead", maxPerHour: 5 } }), []);
+});
+
+test("the email webhook URL carries the token as the Basic password, never in the query", () => {
+  const url = emailUrlOf({ email_url: "", email_path: "/api/v1/inbox/ibx_1/email", push_url: "", push_path: "/api/v1/inbox/ibx_1" }, "/api/v1", "https://app.example.com/");
+  assert.equal(url, "https://app.example.com/api/v1/inbox/ibx_1/email");
+  assert.equal(emailUrlOf({ email_url: "https://api.x.io/api/v1/inbox/i/email", email_path: "", push_url: "", push_path: "" }, "/api/v1", ""), "https://api.x.io/api/v1/inbox/i/email");
+  const full = emailWebhookUrl(url, "aiwi_abc-DEF_1");
+  assert.equal(full, "https://inbound:aiwi_abc-DEF_1@app.example.com/api/v1/inbox/ibx_1/email");
+  assert.doesNotMatch(full, /\?/);
+});
+
+test("the sender allowlist accepts addresses and domains, normalizes and reports what is not valid", () => {
+  const r = parseSenders("Ana@Acme.com, globex.com; @initech.io\nana@acme.com not-an-address");
+  assert.deepEqual(r.entries, ["ana@acme.com", "@globex.com", "@initech.io"]);
+  assert.deepEqual(r.invalid, ["not-an-address"]);
+  assert.deepEqual(parseSenders("").entries, []);
+});
+
+test("email form validation: bad senders, signing key only for Mailgun", () => {
+  assert.deepEqual(validateEmail({ provider: "auto", senders: "", signingKey: "" }), []);
+  assert.deepEqual(validateEmail({ provider: "postmark", senders: "ok@x.com, bad", signingKey: "" }), ["sender_invalid"]);
+  assert.deepEqual(validateEmail({ provider: "postmark", senders: "", signingKey: "key-12345678" }), ["signing_key_provider"]);
+  assert.deepEqual(validateEmail({ provider: "mailgun", senders: "", signingKey: "short" }), ["signing_key_short"]);
+  assert.deepEqual(validateEmail({ provider: "mailgun", senders: "", signingKey: "key-12345678" }), []);
 });

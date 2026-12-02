@@ -163,3 +163,42 @@ func TestInboxTriggersPostgres(t *testing.T) {
 		t.Fatalf("RLS: org-b sees %d triggers of org-a", n)
 	}
 }
+
+// Migration 839: email mode, sender allowlist and the sealed signing key round-trip and stay per organization.
+func TestInboxEmailModePostgres(t *testing.T) {
+	env := testStore(t)
+	ctx := context.Background()
+	seedOrg(t, env.Store, "org-a")
+	seedOrg(t, env.Store, "org-b")
+	st := &InboxStore{S: env.Store}
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	i := inboxes.Inbox{ID: "ibx_e1", Name: "Correo", Slug: "correo", Folder: "/Shared/Imports/correo", Allowed: []string{"files"}, MaxBytes: 1 << 20,
+		RatePerMin: 30, TokenHash: inboxes.HashToken("aiwi_email-token"), TokenHint: "oken", CreatedBy: "u1", CreatedAt: now, UpdatedAt: now,
+		Mode: inboxes.ModeEmail, Email: inboxes.EmailConfig{Provider: inboxes.ProviderMailgun, SenderAllow: []string{"@acme.com", "a@b.io"}, SigningKeySealed: []byte{1, 2, 3}}}
+	if err := st.CreateInbox(ctx, "org-a", i); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.GetInbox(ctx, "org-a", "ibx_e1")
+	if err != nil || got.Mode != inboxes.ModeEmail || got.Email.Provider != "mailgun" || len(got.Email.SenderAllow) != 2 || len(got.Email.SigningKeySealed) != 3 {
+		t.Fatalf("email inbox: %+v %v", got, err)
+	}
+	if err := st.SetEmail(ctx, "org-a", "ibx_e1", inboxes.EmailConfig{Provider: inboxes.ProviderPostmark, SenderAllow: []string{}}, now); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = st.GetInbox(ctx, "org-a", "ibx_e1")
+	if got.Email.Provider != "postmark" || len(got.Email.SenderAllow) != 0 || len(got.Email.SigningKeySealed) != 0 {
+		t.Fatalf("after SetEmail: %+v", got.Email)
+	}
+	if err := st.SetEmail(ctx, "org-b", "ibx_e1", inboxes.EmailConfig{Provider: "auto"}, now); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("RLS: org-b must not touch org-a's inbox: %v", err)
+	}
+	// a plain data inbox keeps the defaults
+	if err := st.CreateInbox(ctx, "org-a", inboxes.Inbox{ID: "ibx_d1", Name: "d", Slug: "d", Folder: "/Shared/d", MaxBytes: 1, RatePerMin: 1,
+		TokenHash: inboxes.HashToken("aiwi_other"), CreatedAt: now, UpdatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	d, _ := st.GetInbox(ctx, "org-a", "ibx_d1")
+	if d.Mode != inboxes.ModeData || d.Email.Provider != "auto" {
+		t.Fatalf("defaults: %q %q", d.Mode, d.Email.Provider)
+	}
+}

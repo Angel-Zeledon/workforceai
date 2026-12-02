@@ -93,6 +93,10 @@ type Inbox struct {
 	PushCount  int64      `json:"push_count"`
 	// Trigger is what the team does with each arrival (off by default). See trigger.go.
 	Trigger Trigger `json:"trigger"`
+	// Mode is ModeData (default, "" reads as data) or ModeEmail; fixed at creation. See email.go.
+	Mode string `json:"mode"`
+	// Email is the email-mode configuration (meaningful only when Mode is ModeEmail).
+	Email EmailConfig `json:"email"`
 }
 
 // Status derives the state of the inbox.
@@ -121,6 +125,8 @@ type View struct {
 	FolderPath string `json:"folder_path"`
 	// PushPath is the path of the public endpoint, relative to the API origin ("/api/v1/inbox/<id>").
 	PushPath string `json:"push_path"`
+	// EmailPath is the webhook an email provider posts to ("" unless the inbox is in email mode).
+	EmailPath string `json:"email_path"`
 }
 
 // Created is returned at creation and at rotation: Token is the only copy of the secret.
@@ -140,6 +146,10 @@ type Input struct {
 	RatePerMin int      `json:"rate_per_min"`
 	// Trigger is optional: nil keeps the current trigger on an update and means "off" on a create.
 	Trigger *TriggerInput `json:"trigger,omitempty"`
+	// Mode is read at creation only ("" = data). An existing inbox never changes mode.
+	Mode string `json:"mode"`
+	// Email is optional: nil keeps the current email settings on an update.
+	Email *EmailInput `json:"email,omitempty"`
 }
 
 // PushedFile is one file a push wrote.
@@ -225,4 +235,6 @@ type Store interface {
 	TriggerActivity(ctx context.Context, org, inboxID string, since time.Time, payloadHash string) (started int, duplicate bool, err error)
 	// MarkTriggered records that a push started a request (feeds TriggerActivity).
 	MarkTriggered(ctx context.Context, org, inboxID, pushID, payloadHash, requestID string, at time.Time) error
+	// SetEmail writes the email settings (provider, sender allowlist, sealed signing key).
+	SetEmail(ctx context.Context, org, id string, e EmailConfig, at time.Time) error
 }
