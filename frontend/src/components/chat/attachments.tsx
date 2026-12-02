@@ -7,6 +7,8 @@ import type { FileRef } from "@/lib/types";
 import { Btn } from "../ui";
 import { Icon } from "../icons";
 import { officesApi } from "@/lib/officesApi";
+import { useCurrentOffice } from "@/lib/currentOffice";
+import { ALL_OFFICES } from "@/lib/currentOfficeLogic";
 import { attachDest, frozenDest, officeFolderOfAgent } from "@/lib/officeFoldersLogic";
 
 /**
@@ -56,15 +58,26 @@ export function useAttachments(conv: string) {
   const [frozenS, setFrozenS] = useState<{ conv: string; value: string } | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const tRef = useRef(t); tRef.current = t;
+  const { current: office } = useCurrentOffice();
+  // the office chat is one conversation for every office: a change of office chooses the destination again
+  useEffect(() => { setFrozenS(null); setChosen(null); }, [office]);
   useEffect(() => {
     let alive = true;
     setRes(null);
-    if (!conv.startsWith("agent:")) { setRes({ conv }); return; }
+    if (!conv.startsWith("agent:")) {
+      // the office chat files into the folder of the office on screen, never a company-wide one (QA case 32: a
+      // private office's contract went to /Shared/Chat)
+      if (office === ALL_OFFICES || office === "general" || !office) { setRes({ conv }); return; }
+      officesApi.list()
+        .then((o) => { if (alive) setRes({ conv, folder: o.offices.find((x) => x.id === office)?.folder_path || undefined }); })
+        .catch(() => { if (alive) setRes({ conv }); });
+      return () => { alive = false; };
+    }
     Promise.all([officesApi.directory(), officesApi.list()])
       .then(([d, o]) => { if (alive) setRes({ conv, folder: officeFolderOfAgent(conv, d.agents, o.offices) }); })
       .catch(() => { if (alive) setRes({ conv }); }); // older backend or failure: Shared/Chat
     return () => { alive = false; };
-  }, [conv]);
+  }, [conv, office]);
   const resolved = res?.conv === conv;
   const frozen = frozenS?.conv === conv ? frozenS.value : null;
   const dest = frozenDest({ chosen, frozen, resolved, officeFolder: resolved ? res?.folder : undefined }, today(), t("drive.attachFolder"));
