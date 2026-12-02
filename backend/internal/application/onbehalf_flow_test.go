@@ -139,6 +139,9 @@ func (s *spyRecall) Recall(ctx context.Context, _ string, _ application.MemoryRe
 }
 func (s *spyRecall) RememberTask(context.Context, string, domain.Task, string) {}
 func (s *spyRecall) RememberReport(context.Context, string, domain.Report)     {}
+func (s *spyRecall) RememberChatNote(context.Context, string, string, string) (string, error) {
+	return "", nil
+}
 
 func TestRecallCarriesTheRequester(t *testing.T) {
 	for _, who := range []string{"beto", ""} {

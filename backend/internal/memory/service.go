@@ -582,6 +582,9 @@ func (s *Service) Recall(ctx context.Context, org string, q application.MemoryRe
 		s.cfg.Log.Warn("memory: customer of request, recalling nothing", "request", q.RequestID, "err", err)
 		return out // fail closed: an unknown scope must not see every customer's work
 	}
+	if cid == "" && q.RequestID == "" { // a chat turn has no request: the customer picked in the chat scopes it
+		cid = application.CustomerFrom(ctx)
+	}
 	s.topUp(ctx, org)
 	pid, _ := s.project(ctx, org, q.RequestID)
 	query := Query{AgentID: q.AgentID, OfficeID: s.readOffice(ctx, org, q.AgentID), Text: q.Text, Limit: MaxItems * 2, ExcludeRequest: q.RequestID, PreferProject: pid, CustomerID: cid}
@@ -704,6 +707,53 @@ func (s *Service) RememberNote(ctx context.Context, org, agentID, text string) e
 		AgentID: agentID, Scope: ScopeAgent, CreatedAt: now, UpdatedAt: now}
 	s.embedDocs(ctx, org, &d)
 	return s.cfg.Docs.Upsert(ctx, org, d)
+}
+
+// RememberChatNote implements application.MemorySource: a fact a person asked to remember in the chat. It is
+// stored as a note of the organization or, when the agent that listened works for a restricted (sealed) office,
+// as a note of that office, so a fact said in one department never reaches another. The text goes through the
+// same cleaning as every note: a secret or an injection pattern is refused (application.ErrNoteUnsafe), not
+// stored. The note belongs to agentID (the Memory tab lists and deletes it there) and is audited with the person.
+func (s *Service) RememberChatNote(ctx context.Context, org, agentID, text string) (string, error) {
+	n := strings.Join(strings.Fields(text), " ")
+	if n == "" || s.scrub(n) != n || looksSecret(n) {
+		return "", application.ErrNoteUnsafe
+	}
+	notes := s.CleanNotes([]string{n})
+	if len(notes) == 0 {
+		return "", application.ErrNoteUnsafe
+	}
+	n = notes[0]
+	scope, office := ScopeOrg, ""
+	if agentID != "" {
+		off, err := s.officeOf(ctx, org, agentID)
+		if err != nil { // fail closed: an unknown office must not turn a department's fact into organization memory
+			return "", fmt.Errorf("memory: office of agent: %w", err)
+		}
+		if off != "" {
+			_, sealed := s.officeFns()
+			closed := true
+			if sealed != nil {
+				c, err := sealed(ctx, org, off)
+				closed = err != nil || c
+			}
+			if closed {
+				scope, office = ScopeOffice, off
+			}
+		}
+	}
+	now := time.Now().UTC()
+	id := fmt.Sprintf("%s%s_%d", UserNotePrefix, agentID, now.UnixNano())
+	d := Doc{ID: id, Kind: KindNote, Ref: "memory:" + id, Title: capRunes(n, 120), Body: n, AgentID: agentID, Scope: scope, OfficeID: office,
+		CreatedAt: now, UpdatedAt: now}
+	s.embedDocs(ctx, org, &d)
+	if err := s.cfg.Docs.Upsert(ctx, org, d); err != nil {
+		return "", err
+	}
+	if s.cfg.Audit != nil {
+		s.cfg.Audit(ctx, org, application.ActorFrom(ctx, "user"), "memory.note_saved", id, map[string]any{"agent_id": agentID, "scope": scope, "office": office, "source": "chat"})
+	}
+	return n, nil
 }
 
 // SetOfficeScope installs Config.AgentOffice and Config.OfficeSealed after construction (safe at any time; the
