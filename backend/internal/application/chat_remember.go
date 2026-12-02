@@ -56,8 +56,8 @@ func (o *Orchestrator) chatRemember(ctx context.Context, t *chatTurn) bool {
 	var listener domain.Agent // the agent that listened keeps the note (the Memory tab lists it under that agent)
 	if t.direct != "" {
 		listener = t.byID[t.direct]
-	} else if len(t.agents) > 0 {
-		listener = t.agents[0]
+	} else {
+		listener = o.officeListener(ctx, t)
 	}
 	saved, err := o.memSrc.RememberChatNote(ctx, o.org(ctx), listener.ID, fact)
 	switch {
@@ -120,4 +120,29 @@ func (o *Orchestrator) chatRecall(ctx context.Context, t *chatTurn, agentID stri
 		}
 	}
 	return out
+}
+
+// officeListener is the agent that keeps a note said in an office chat: one whose base office is that office, else
+// the assistant, else the first agent. Never a personal agent that only visits (QA case 33: in RRHH QA the owner's
+// personal lawyer of General answered "Anotado" and kept the office's note).
+func (o *Orchestrator) officeListener(ctx context.Context, t *chatTurn) domain.Agent {
+	if len(t.agents) == 0 {
+		return domain.Agent{}
+	}
+	if office := RequestOfficeFrom(ctx); office != "" && o.officeScope != nil {
+		for _, a := range t.agents {
+			if a.ID == assistantID {
+				continue
+			}
+			if _, base, err := o.officeScope.Effective(ctx, o.org(ctx), a.ID); err == nil && base == office {
+				return a
+			}
+		}
+	}
+	for _, a := range t.agents {
+		if a.ID == assistantID {
+			return a
+		}
+	}
+	return t.agents[0]
 }
