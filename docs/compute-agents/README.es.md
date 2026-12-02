@@ -29,8 +29,11 @@ cualquier otra: ranking, tabla de resultados y gráficos.
    `icacls` (la pantalla muestra ambas versiones). La dirección debe ser `https://` (el agente
    rechaza `http://` salvo en localhost). Para una máquina con GPU añade `--gpus all`. El
    contenedor solo se conecta **hacia afuera** por HTTPS: no abras puertos ni cambies el
-   cortafuegos. Borra el archivo cuando el contenedor esté en marcha, o déjalo legible solo
-   para tu usuario.
+   cortafuegos. Las líneas que pegas
+   sí quedan en el historial de tu terminal: bórralas de él (por ejemplo con `history -d`) o crea
+   el archivo con un editor de texto. Borra el archivo cuando el contenedor esté en marcha, o
+   déjalo legible solo para tu usuario. El contenedor es de solo lectura (`--read-only`, 2 GB de
+   `/tmp`) y está limitado a 8 GB de memoria y 4 CPU: cambia `--memory` y `--cpus` según la máquina.
 3. En el paso **Entrenar** elige **Dónde entrenar**: el servidor de mlflow o la máquina
    (se muestran su estado, CPU, GPU y RAM; una máquina desconectada no se puede elegir).
 
@@ -51,7 +54,7 @@ máquina** (y, salvo que pongas `MLFLOW_AGENT_UPLOAD_MODEL=0`, una copia queda e
 cuarentena de mlflow que el servidor nunca abre). Predecir, los gráficos que necesitan el
 modelo, informes, ajuste, mezcla y despliegue desde mlflow no están disponibles para estos
 modelos: responden `agent_model_not_loadable` (409). Si el modelo se puede convertir, el
-agente envía también un archivo ONNX; mlflow lo revisa en segundo plano (uno a la vez,
+agente envía también un archivo ONNX **solo cuando el servidor lo permite** (`PYCARET_AGENT_ONNX_VERIFY`: `off` es el valor por defecto en producción, donde una subida ONNX se rechaza con 409 `agent_onnx_not_available` y la API no analiza nada; `local` es el valor por defecto en autoalojado y desarrollo). La forma segura de activarlo en producción es un contenedor de aislamiento aparte, sin secretos ni red (trabajo futuro). Cuando se permite, mlflow lo revisa en segundo plano (uno a la vez; como máximo 3 en espera por espacio y 20 en el servidor, los demás se guardan como `skipped`;
 estado `pending` y luego `verified` / `rejected` / `unverified`, visible en el entrenamiento)
 en un proceso aislado y, si es válido, puedes descargarlo desde el entrenamiento.
 
@@ -70,7 +73,7 @@ en un proceso aislado y, si es válido, puedes descargarlo desde el entrenamient
   leer un solo byte, si no cabe (el tamaño debe declararse; una subida a la vez por máquina;
   los bytes se preparan en la carpeta de artefactos, no en `/tmp`). Se borran los archivos de
   trabajos fallidos, reencolados, abandonados o revocados, de entrenamientos borrados y de
-  espacios borrados. Un trabajo puede escribir 5000 eventos / 5 MB, que cuentan en el
+  espacios borrados. Las subidas tienen además un tiempo total máximo (15 min) y una velocidad mínima pasados los primeros 30 s, así que un goteo no ocupa el sitio; como máximo 4 subidas a la vez en el servidor y los bytes de las subidas en curso cuentan contra la cuota; cada agente puede tener 2 esperas largas abiertas (8 por espacio); un trabajo también se detiene en el tiempo máximo de ejecución del plan. Un trabajo puede escribir 5000 eventos / 5 MB, que cuentan en el
   presupuesto diario de registros; los latidos más rápidos que 2 s no se guardan; los eventos
   no guardan datos adjuntos y se recortan y limpian antes de cualquier prompt de IA. Los datos
   se envían en flujo y se pueden descargar 3 veces por trabajo.
@@ -123,7 +126,9 @@ Son los mismos que en la versión en inglés: `PYCARET_AGENT_MAX_PER_WORKSPACE` 
 comando de "añadir máquina"; por defecto la etiqueta de la versión del servidor, o un digest
 para fijarla), `PYCARET_AGENT_MAX_EVENTS_PER_JOB` (5000), `PYCARET_AGENT_MAX_EVENT_BYTES_PER_JOB`
 (5 MB), `PYCARET_AGENT_MAX_DATA_DOWNLOADS` (3), `PYCARET_AGENT_ONNX_CONCURRENCY` (1) y
-`PYCARET_PUBLIC_BASE_URL` (obligatoria en producción: dirección que va en el comando).
+`PYCARET_PUBLIC_BASE_URL` (obligatoria en producción: dirección que va en el comando), `PYCARET_AGENT_ONNX_VERIFY` (`off` en producción, `local` en el resto),
+`PYCARET_AGENT_ONNX_PENDING_PER_WORKSPACE` (3) y `_QUEUE_MAX` (20), `PYCARET_AGENT_UPLOAD_MAX_SECONDS` (900), `_MIN_BYTES_PER_SECOND` (20000),
+`_GRACE_SECONDS` (30), `PYCARET_AGENT_MAX_CONCURRENT_UPLOADS` (4), `PYCARET_AGENT_MAX_CLAIMS_PER_AGENT` (2) y `_PER_WORKSPACE` (8).
 
 ## Protocolo (referencia)
 

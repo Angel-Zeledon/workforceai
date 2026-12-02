@@ -27,8 +27,11 @@ engine as the server, so the run shows up like any other: ranking, leaderboard, 
    Windows (PowerShell) writes the same file and restricts it to your user with `icacls`
    (the screen shows both). The address must be `https://` (the agent refuses plain
    `http://` except for localhost). For a GPU machine add `--gpus all`. The container only
-   connects **out** over HTTPS: open no port and change no firewall. Delete the file once
-   the container runs, or keep it readable by your user only.
+   connects **out** over HTTPS: open no port and change no firewall. The lines you paste
+   do stay in your shell history: delete them from it (for example `history -d`) or create the
+   file in a text editor instead. Delete the file once the container runs, or keep it readable
+   by your user only. The container is read-only (`--read-only`, 2 GB `/tmp`) and limited to
+   8 GB of memory and 4 CPUs: change `--memory` and `--cpus` to fit the machine.
 3. In the **Train** step choose **Where to train**: the mlflow server, or the machine
    (its status, CPU, GPU and RAM are shown; an offline machine cannot be chosen).
 
@@ -49,7 +52,7 @@ log appear in mlflow. **The trained model stays on your machine** (and, unless y
 never opens). Predicting, plots that need the model, reports, tuning, blending and
 deploying from mlflow are not available for these models: they answer
 `agent_model_not_loadable` (409). If the model can be converted, the agent also sends an
-ONNX file; mlflow checks it in the background (one at a time, status `pending` then
+ONNX file **only when the server allows it** (`PYCARET_AGENT_ONNX_VERIFY`: `off` is the default in production, where an ONNX upload is refused with 409 `agent_onnx_not_available` and nothing is parsed by the API; `local` is the default for self-hosted and development). The safe way to enable it in production is a separate sandbox container with no secrets and no network (future work). When allowed, mlflow checks it in the background (one at a time; at most 3 waiting per workspace and 20 on the server, further files are stored as `skipped`; status `pending` then
 `verified` / `rejected` / `unverified`, shown on the trial) in an isolated process and, if it
 is valid, you can download it from the trial.
 
@@ -66,7 +69,7 @@ is valid, you can download it from the trial.
   moment it arrives, and the upload is refused from its `Content-Length` before any byte is
   read when it does not fit (the size must be declared; one upload per machine at a time; bytes
   are staged in the artifact folder, not `/tmp`). Files of failed, requeued, abandoned or
-  revoked jobs, deleted trials and deleted workspaces are removed. A job may write 5000 event
+  revoked jobs, deleted trials and deleted workspaces are removed. Uploads also have a total time limit (15 min) and a minimum speed once the first 30 s are over, so a trickle cannot hold the slot; at most 4 uploads run at once on the server and the bytes of uploads in flight count against the quota; each agent may keep 2 long polls open (8 per workspace); a job also stops at the plan's maximum run time. A job may write 5000 event
   rows / 5 MB, charged to the daily log budget; heartbeats faster than 2 s are not stored; events
   keep no payload and are cut and cleaned before any AI prompt. Datasets are streamed and may
   be downloaded 3 times per job.
@@ -124,6 +127,11 @@ container.
 | `PYCARET_AGENT_MAX_EVENTS_PER_JOB` / `_MAX_EVENT_BYTES_PER_JOB` | 5000 / 5 MB | event budget of one job |
 | `PYCARET_AGENT_MAX_DATA_DOWNLOADS` | 3 | dataset downloads per job |
 | `PYCARET_AGENT_ONNX_CONCURRENCY` | 1 | ONNX checks running at once on the whole server |
+| `PYCARET_AGENT_ONNX_VERIFY` | `off` in prod, else `local` | whether ONNX uploads are accepted and parsed |
+| `PYCARET_AGENT_ONNX_PENDING_PER_WORKSPACE` / `_QUEUE_MAX` | 3 / 20 | ONNX checks waiting |
+| `PYCARET_AGENT_UPLOAD_MAX_SECONDS` / `_MIN_BYTES_PER_SECOND` / `_GRACE_SECONDS` | 900 / 20000 / 30 | total time and slowest speed of one upload |
+| `PYCARET_AGENT_MAX_CONCURRENT_UPLOADS` | 4 | uploads at once on the server |
+| `PYCARET_AGENT_MAX_CLAIMS_PER_AGENT` / `_PER_WORKSPACE` | 2 / 8 | long polls open at once |
 | `PYCARET_PUBLIC_BASE_URL` | required in prod | address written into the command |
 
 ## Protocol (for reference)
