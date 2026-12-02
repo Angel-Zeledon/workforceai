@@ -269,6 +269,10 @@ services:
   # internet (it sits alone on an `internal: true` network shared with the api),
   # read-only root, no capabilities. Each request runs in a child process with
   # rlimits that is killed on timeout. The model volume is the only thing it keeps.
+  # Residual risk, accepted: the api is on the same internal network (it must be, to send
+  # requests), so a sandbox that were compromised by a native-code bug could open connections
+  # to api:8020. It has no secret but the token and no internet; the api's pre-auth routes are
+  # the exposure. The child runs as the same uid as the service (no CAP_SETUID to do better).
   onnx-sandbox:
     image: pycaret-api:${PYCARET_VERSION:-local}
     profiles: ["onnx-sandbox"]
@@ -278,20 +282,23 @@ services:
     environment:
       PYCARET_ONNX_SANDBOX_TOKEN: ${PYCARET_ONNX_SANDBOX_TOKEN:?set PYCARET_ONNX_SANDBOX_TOKEN}
       PYCARET_ONNX_SANDBOX_MODEL_DIR: /models
-      PYCARET_ONNX_SANDBOX_CONCURRENCY: ${PYCARET_ONNX_SANDBOX_CONCURRENCY:-2}
+      # Sizing: mem_limit >= CONCURRENCY x MEMORY_MB + tmpfs + ~150 MB for the service.
+      PYCARET_ONNX_SANDBOX_CONCURRENCY: "1"
+      PYCARET_ONNX_SANDBOX_MEMORY_MB: "1536"
     networks:
       - onnx-sandbox
     volumes:
       - onnx-models:/models
     read_only: true
     tmpfs:
-      - /tmp:size=512m,noexec,nosuid,nodev
+      - /tmp:size=256m,noexec,nosuid,nodev
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
-    mem_limit: ${PYCARET_ONNX_SANDBOX_MEMORY:-4g}
-    cpus: ${PYCARET_ONNX_SANDBOX_CPUS:-2}
+    mem_limit: ${PYCARET_ONNX_SANDBOX_MEMORY:-2g}
+    memswap_limit: ${PYCARET_ONNX_SANDBOX_MEMORY:-2g}   # = mem_limit: no swap
+    cpus: ${PYCARET_ONNX_SANDBOX_CPUS:-1}
     pids_limit: 128
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8030/healthz', timeout=4).status == 200 else 1)"]

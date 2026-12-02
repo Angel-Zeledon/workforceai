@@ -845,7 +845,10 @@
     "onnx_sandbox_misconfigured": "El verificador de modelos rechazó las credenciales de este servidor. Avisa al operador.",
     "onnx_file_too_large": "Ese archivo es demasiado grande.",
     "onnx_store_full": "El almacén de modelos está lleno. Elimina un modelo e inténtalo de nuevo.",
-    "onnx_model_failed": "El modelo falló al ejecutarse."
+    "onnx_model_failed": "El modelo falló al ejecutarse.",
+    "onnx_io_too_big": "El modelo tiene demasiadas entradas o salidas, o sus nombres son demasiado largos.",
+    "onnx_user_busy": "Ya tienes un modelo en ejecución. Espera a que termine.",
+    "onnx_model_limit": "Puedes guardar como máximo {{max}} modelos propios. Elimina uno primero."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

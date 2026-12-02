@@ -56,9 +56,16 @@ def _onnx_sandbox(args: argparse.Namespace) -> int:
     """Run the ONNX sandbox service (no database, no application secrets)."""
     import uvicorn
 
-    from pycaret_server.onnx_sandbox.service import SandboxConfig, create_app
+    import logging
+    import os
 
+    from pycaret_server.onnx_sandbox.service import SandboxConfig, create_app, harden_process
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     cfg = SandboxConfig.from_env()
+    # The token now lives only in ``cfg``; make /proc/<pid>/environ unreadable to a same-uid child.
+    os.environ.pop("PYCARET_ONNX_SANDBOX_TOKEN", None)
+    harden_process()
     uvicorn.run(create_app(cfg), host=args.host, port=args.port, log_level="warning")
     return 0
 

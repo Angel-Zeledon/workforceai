@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import os
+import subprocess
 import sys
 import tempfile
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
@@ -24,6 +26,7 @@ from _onnx_models import (  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from onnx import helper  # noqa: E402
 
+from pycaret_server.onnx_sandbox import child as child_mod  # noqa: E402
 from pycaret_server.onnx_sandbox.service import SandboxConfig, create_app  # noqa: E402
 
 TOKEN = "s3cret-" + "x" * 32
@@ -37,6 +40,11 @@ def raw(model) -> bytes:
 @pytest.fixture
 def cfg(tmp_path):
     return SandboxConfig(token=TOKEN, model_dir=tmp_path / "models", concurrency=2)
+
+
+def test_production_defaults_are_small():
+    c = SandboxConfig.from_env({"PYCARET_ONNX_SANDBOX_TOKEN": TOKEN})
+    assert (c.concurrency, c.memory_mb) == (1, 1536)
 
 
 @pytest.fixture
@@ -90,6 +98,10 @@ def test_every_route_but_healthz_needs_the_token(client, method, path):
     other_scheme = {"Authorization": f"Basic {TOKEN}"}
     assert getattr(client, method)(path, headers=other_scheme).status_code == 401
     assert client.get("/healthz").status_code == 200
+
+
+def test_healthz_says_nothing_but_ok(client):
+    assert client.get("/healthz").json() == {"ok": True}
 
 
 def test_no_docs_or_openapi_are_exposed(client):
@@ -302,3 +314,123 @@ def test_nothing_survives_in_tmp_after_requests(client):
     client.post("/verify", content=raw(linear_model()), headers=AUTH)
     client.post("/verify", content=external_model(), headers=AUTH)
     assert mine() <= before
+
+
+# ------------------------------------------------------------- review fixes
+def test_store_quota_counts_every_file_not_only_models(cfg):
+    data = raw(linear_model())
+    cfg.max_store_bytes = len(data) + 5  # the model alone would fit; with its .json it does not
+    c = TestClient(create_app(cfg))
+    r = c.post("/load", content=data, headers=AUTH)
+    assert r.status_code == 507 and r.json()["code"] == "store_full"
+    assert not list(cfg.model_dir.iterdir())
+
+
+def test_an_oversized_signature_is_refused(cfg):
+    cfg.max_signature_bytes = 10
+    c = TestClient(create_app(cfg))
+    body = c.post("/load", content=raw(linear_model()), headers=AUTH).json()
+    assert body["ok"] is False and body["code"] == "io_too_big" and body["stored"] is False
+
+
+def test_a_model_with_a_huge_input_name_is_refused(client):
+    name = "n" * 5000
+    m = make_model(
+        [helper.make_node("Identity", [name], ["y"])], [f32_input(name)], [f32_output()]
+    )
+    assert client.post("/verify", content=raw(m), headers=AUTH).json()["code"] == "io_too_big"
+
+
+def test_predict_checks_the_stored_file_against_its_hash(client, cfg):
+    digest = loaded(client)
+    (cfg.model_dir / f"{digest}.onnx").write_bytes(raw(linear_model()) + b"tampered")
+    r = client.post("/predict", json={"hash": digest, "rows": [[1, 2, 3]]}, headers=AUTH)
+    assert r.status_code == 500 and r.json()["code"] == "store_corrupt"
+
+
+def test_the_child_gets_a_copy_not_a_path_into_the_model_volume(client, cfg, tmp_path):
+    digest = loaded(client)
+    script = tmp_path / "spy.py"
+    out = tmp_path / "argv.txt"
+    script.write_text(f"import sys
+open({str(out)!r}, 'w').write(sys.argv[2])
+print('{{}}')
+")
+    cfg.child_command = [sys.executable, str(script)]
+    client.post("/predict", json={"hash": digest, "rows": [[1, 2, 3]]}, headers=AUTH)
+    seen = out.read_text()
+    assert str(cfg.model_dir) not in seen and seen.endswith("model.onnx")
+
+
+def test_a_child_that_floods_stdout_is_cut_off(client, cfg, tmp_path):
+    digest = loaded(client)
+    script = tmp_path / "flood.py"
+    script.write_text("import sys
+for _ in range(2000):
+    sys.stdout.write('x' * 65536)
+")
+    cfg.child_command = [sys.executable, str(script)]
+    cfg.max_child_output_bytes = 1_000_000
+    t0 = time.monotonic()
+    r = client.post("/predict", json={"hash": digest, "rows": [[1, 2, 3]]}, headers=AUTH)
+    assert r.status_code == 422 and r.json()["code"] == "limits_exceeded"
+    assert time.monotonic() - t0 < 15
+
+
+def test_deeply_nested_json_is_a_400_not_a_500(client):
+    body = b"[" * 200_000 + b"]" * 200_000
+    r = client.post("/predict", content=body, headers=AUTH)
+    assert r.status_code == 400
+
+
+def test_extra_requests_are_turned_away_before_their_body_is_read(cfg, tmp_path):
+    cfg.concurrency = 1
+    cfg.queue_depth = 0
+    cfg.child_command = sleeper(tmp_path, 60)
+    cfg.verify_timeout_seconds = 3.0
+    app = create_app(cfg)
+    t = threading.Thread(
+        target=lambda: TestClient(app).post("/verify", content=raw(linear_model()), headers=AUTH)
+    )
+    t.start()
+    time.sleep(0.8)
+    t0 = time.monotonic()
+    r = TestClient(app).post("/verify", content=raw(linear_model()), headers=AUTH)
+    assert r.status_code == 503 and r.json()["code"] == "busy"
+    assert time.monotonic() - t0 < cfg.queue_wait_seconds  # no waiting in line
+    t.join(timeout=20)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="RLIMIT_AS is POSIX only")
+def test_a_child_that_cannot_get_its_limits_answers_misconfigured(client, cfg, tmp_path):
+    wrapper = tmp_path / "wrap.py"
+    wrapper.write_text(
+        "import resource, runpy, sys
+"
+        "resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))
+"
+        "sys.argv = sys.argv[1:]
+"
+        f"runpy.run_path({str(Path(child_mod.__file__))!r}, run_name='__main__')
+"
+    )
+    cfg.child_command = [sys.executable, str(wrapper), "child"]
+    cfg.memory_mb = 4096  # above the hard limit the wrapper left: setrlimit must fail
+    r = client.post("/verify", content=raw(linear_model()), headers=AUTH)
+    assert r.status_code == 503 and r.json()["code"] == "sandbox_misconfigured"
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="prctl is Linux only")
+def test_harden_process_makes_the_service_non_dumpable():
+    code = (
+        "import ctypes
+"
+        "from pycaret_server.onnx_sandbox.service import harden_process
+"
+        "ok = harden_process()
+"
+        "print(ok, ctypes.CDLL(None).prctl(3, 0, 0, 0, 0))
+"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert out.stdout.split() == ["True", "0"]

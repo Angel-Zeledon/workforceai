@@ -845,7 +845,10 @@
     "onnx_sandbox_misconfigured": "The model checker refused this server's credentials. Tell the operator.",
     "onnx_file_too_large": "That file is too large.",
     "onnx_store_full": "The model store is full. Delete a model and try again.",
-    "onnx_model_failed": "The model failed while running."
+    "onnx_model_failed": "The model failed while running.",
+    "onnx_io_too_big": "The model has too many inputs or outputs, or their names are too long.",
+    "onnx_user_busy": "You already have a model running. Wait for it to finish.",
+    "onnx_model_limit": "You can keep at most {{max}} custom models. Delete one first."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

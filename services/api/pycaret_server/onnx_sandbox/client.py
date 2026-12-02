@@ -12,7 +12,11 @@ raises ``onnx_sandbox_off``.
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
+import re
 import threading
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -26,9 +30,18 @@ __all__ = [
     "OnnxSandboxClient",
     "PredictOutput",
     "Verdict",
+    "ensure_model_quota",
     "get_client",
     "sandbox_enabled",
+    "user_slot",
 ]
+
+_HASH = re.compile(r"[0-9a-f]{64}")
+#: Largest answer taken from the sandbox (the sandbox is trusted to be small, not to be right).
+MAX_SMALL_REPLY = 2 * 1024 * 1024
+MAX_PREDICT_REPLY = 24 * 1024 * 1024
+_KINDS = {"array", "maps"}
+_MAX_VALUES = 5_000_000
 
 
 @dataclass(frozen=True)
@@ -110,6 +123,12 @@ _REJECTIONS: dict[str, Any] = {
     "load_failed": lambda v: ApiError(
         422, "onnx_load_failed", "The model could not be loaded. Check that it is a valid model."
     ),
+    "io_too_big": lambda v: ApiError(
+        422,
+        "onnx_io_too_big",
+        "The model has too many inputs or outputs, or their names are too long.",
+    ),
+    "sandbox_misconfigured": lambda v: _unavailable(),
     "limits_exceeded": lambda v: ApiError(
         422, "onnx_limits_exceeded", "The model needs more time or memory than allowed."
     ),
@@ -137,6 +156,8 @@ def _off() -> ApiError:
 def _predict_error(status: int, code: str, reason: str) -> ApiError:
     if code == "model_not_found":
         return ApiError(404, "onnx_model_not_loaded", "That model is not loaded. Upload it again.")
+    if code in _REJECTIONS and status == 422 and code not in ("limits_exceeded", "out_of_memory"):
+        return _REJECTIONS[code](Verdict(False, "", code=code, reason=reason))
     if code in ("bad_input", "too_many_rows", "bad_request"):
         return ApiError(
             422, "onnx_bad_input", f"The input does not fit the model: {reason}", reason=reason
@@ -166,6 +187,63 @@ def _predict_error(status: int, code: str, reason: str) -> ApiError:
     return _unavailable()
 
 
+class _Reply:
+    """A sandbox answer after the size cap: status and decoded JSON object (or ``None``)."""
+
+    def __init__(self, status_code: int, body: dict[str, Any] | None) -> None:
+        self.status_code = status_code
+        self.body = body
+
+
+def _bad_hash() -> ApiError:
+    return ApiError(404, "onnx_model_not_loaded", "That model is not loaded. Upload it again.")
+
+
+def _check_hash(model_hash: object) -> str:
+    if not isinstance(model_hash, str) or _HASH.fullmatch(model_hash) is None:
+        raise _bad_hash()
+    return model_hash
+
+
+def _count_values(value: Any, limit: int) -> int:
+    """Number of scalar leaves in nested lists, stopping early past ``limit``."""
+    n = 0
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, list):
+            stack.extend(item)
+        else:
+            n += 1
+            if n > limit:
+                return n
+    return n
+
+
+def _valid_outputs(outputs: Any) -> list[dict[str, Any]]:
+    """Outputs of a prediction, shape-checked: the sandbox is trusted to be small, not right."""
+    if not isinstance(outputs, list) or len(outputs) > 256:
+        raise _unavailable()
+    checked: list[dict[str, Any]] = []
+    budget = _MAX_VALUES
+    for out in outputs:
+        if (
+            not isinstance(out, dict)
+            or not isinstance(out.get("name"), str)
+            or len(out["name"]) > 256
+            or out.get("kind") not in _KINDS
+            or not isinstance(out.get("data"), list)
+            or not isinstance(out.get("dtype", ""), str)
+            or len(out.get("dtype", "")) > 32
+        ):
+            raise _unavailable()
+        budget -= _count_values(out["data"], budget)
+        if budget < 0:
+            raise _unavailable()
+        checked.append(out)
+    return checked
+
+
 class OnnxSandboxClient:
     """Thin client; pass ``http`` (any ``httpx.Client``, e.g. a Starlette ``TestClient``) in tests."""
 
@@ -189,18 +267,39 @@ class OnnxSandboxClient:
 
     # ----------------------------------------------------------------- plumbing
     def _send(
-        self, method: str, path: str, *, timeout: float, retries: int = 0, **kwargs: Any
-    ) -> httpx.Response:
+        self,
+        method: str,
+        path: str,
+        *,
+        timeout: float,
+        retries: int = 0,
+        max_reply: int = MAX_SMALL_REPLY,
+        **kwargs: Any,
+    ) -> _Reply:
         attempt = 0
         while True:
             try:
-                return self._http.request(
+                with self._http.stream(
                     method,
                     path,
                     headers=self._headers,
                     timeout=httpx.Timeout(timeout, connect=3.0),
                     **kwargs,
-                )
+                ) as resp:
+                    chunks: list[bytes] = []
+                    size = 0
+                    for chunk in resp.iter_bytes():
+                        size += len(chunk)
+                        if size > max_reply:
+                            raise _unavailable()  # too big to be a real answer: stop reading
+                        chunks.append(chunk)
+                    status = resp.status_code
+                body = b"".join(chunks)
+                try:
+                    parsed = httpx.Response(status, content=body).json()
+                except ValueError:
+                    parsed = None
+                return _Reply(status, parsed if isinstance(parsed, dict) else None)
             except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
                 attempt += 1
                 if attempt > retries:
@@ -213,42 +312,51 @@ class OnnxSandboxClient:
                 raise _unavailable() from exc
 
     @staticmethod
-    def _json(resp: httpx.Response) -> dict[str, Any]:
-        try:
-            body = resp.json()
-        except ValueError as exc:
-            raise _unavailable() from exc
-        if not isinstance(body, dict):
+    def _body(reply: _Reply) -> dict[str, Any]:
+        if reply.body is None:
             raise _unavailable()
-        return body
+        return reply.body
 
-    def _verdict(self, resp: httpx.Response) -> Verdict:
-        body = self._json(resp)
-        if resp.status_code == 200 and "ok" in body and "hash" in body:
+    @staticmethod
+    def _failure(reply: _Reply) -> ApiError:
+        body = reply.body or {}
+        return _predict_error(
+            reply.status_code, str(body.get("code", "")), str(body.get("reason", ""))[:200]
+        )
+
+    def _verdict(self, reply: _Reply, data: bytes) -> Verdict:
+        body = self._body(reply)
+        if reply.status_code == 200 and "ok" in body and "hash" in body:
+            digest = body["hash"]
+            if digest != hashlib.sha256(data).hexdigest():
+                raise _unavailable()  # not the file we sent: do not trust this answer
+            try:
+                size = int(body.get("size", 0))
+            except (TypeError, ValueError) as exc:
+                raise _unavailable() from exc
+            sig, stats = body.get("signature"), body.get("stats")
             return Verdict(
                 ok=bool(body["ok"]),
-                hash=str(body["hash"]),
-                size=int(body.get("size", 0)),
-                code=str(body.get("code", "")),
-                reason=str(body.get("reason", "")),
-                signature=body.get("signature"),
-                stats=body.get("stats"),
+                hash=digest,
+                size=size,
+                code=str(body.get("code", ""))[:40],
+                reason=str(body.get("reason", ""))[:200],
+                signature=sig if isinstance(sig, dict) else None,
+                stats=stats if isinstance(stats, dict) else None,
                 stored=bool(body.get("stored", False)),
             )
-        raise _predict_error(resp.status_code, str(body.get("code", "")), str(body.get("reason", "")))
+        raise self._failure(reply)
 
     # --------------------------------------------------------------------- calls
     def verify(self, data: bytes) -> Verdict:
         """Static + load checks; nothing is kept. A refusal is a ``Verdict`` with ``ok=False``."""
-        resp = self._send(
-            "POST", "/verify", content=data, timeout=self.verify_timeout, retries=1
-        )
-        return self._verdict(resp)
+        reply = self._send("POST", "/verify", content=data, timeout=self.verify_timeout, retries=1)
+        return self._verdict(reply, data)
 
     def load(self, data: bytes) -> Loaded:
         """Verify and keep by content hash. Raises the coded error when the file is refused."""
-        resp = self._send("POST", "/load", content=data, timeout=self.verify_timeout, retries=1)
-        return self._verdict(resp).raise_if_rejected()
+        reply = self._send("POST", "/load", content=data, timeout=self.verify_timeout, retries=1)
+        return self._verdict(reply, data).raise_if_rejected()
 
     def predict(
         self,
@@ -258,36 +366,91 @@ class OnnxSandboxClient:
         inputs: dict[str, Any] | None = None,
     ) -> PredictOutput:
         """Run a kept model. ``rows`` for a single-input model, else ``inputs`` by name. No retries."""
-        body: dict[str, Any] = {"hash": model_hash}
+        body: dict[str, Any] = {"hash": _check_hash(model_hash)}
         if inputs is not None:
             body["inputs"] = inputs
         if rows is not None:
             body["rows"] = rows
-        resp = self._send("POST", "/predict", json=body, timeout=self.predict_timeout + 5)
-        data = self._json(resp)
-        if resp.status_code == 200 and data.get("ok"):
-            return PredictOutput(list(data.get("outputs", [])), int(data.get("elapsed_ms", 0)))
-        raise _predict_error(resp.status_code, str(data.get("code", "")), str(data.get("reason", "")))
+        reply = self._send(
+            "POST",
+            "/predict",
+            json=body,
+            timeout=self.predict_timeout + 5,
+            max_reply=MAX_PREDICT_REPLY,
+        )
+        data = self._body(reply)
+        if reply.status_code == 200 and data.get("ok"):
+            try:
+                elapsed = int(data.get("elapsed_ms", 0))
+            except (TypeError, ValueError) as exc:
+                raise _unavailable() from exc
+            return PredictOutput(_valid_outputs(data.get("outputs")), elapsed)
+        raise self._failure(reply)
 
     def signature(self, model_hash: str) -> dict[str, Any]:
-        resp = self._send("GET", f"/models/{model_hash}", timeout=10.0, retries=1)
-        data = self._json(resp)
-        if resp.status_code == 200 and data.get("ok"):
-            return dict(data.get("signature") or {})
-        raise _predict_error(resp.status_code, str(data.get("code", "")), str(data.get("reason", "")))
+        reply = self._send("GET", f"/models/{_check_hash(model_hash)}", timeout=10.0, retries=1)
+        data = self._body(reply)
+        if reply.status_code == 200 and data.get("ok"):
+            sig = data.get("signature")
+            return dict(sig) if isinstance(sig, dict) else {}
+        raise self._failure(reply)
 
     def delete(self, model_hash: str) -> bool:
-        resp = self._send("DELETE", f"/models/{model_hash}", timeout=10.0, retries=1)
-        data = self._json(resp)
-        if resp.status_code == 200 and data.get("ok"):
+        reply = self._send("DELETE", f"/models/{_check_hash(model_hash)}", timeout=10.0, retries=1)
+        data = self._body(reply)
+        if reply.status_code == 200 and data.get("ok"):
             return bool(data.get("deleted"))
-        raise _predict_error(resp.status_code, str(data.get("code", "")), str(data.get("reason", "")))
+        raise self._failure(reply)
 
     def healthy(self) -> bool:
         try:
             return self._http.get("/healthz", timeout=3.0).status_code == 200
         except httpx.HTTPError:
             return False
+
+
+# ------------------------------------------------- per-user limits (features call these)
+_user_lock = threading.Lock()
+_user_slots: dict[str, threading.BoundedSemaphore] = {}
+
+
+@contextlib.contextmanager
+def user_slot(user_key: str) -> Iterator[None]:
+    """At most ``onnx_sandbox_user_slots`` sandbox calls in flight per user (this process).
+
+    Wrap every verify / load / predict a user triggers; one user cannot hold the sandbox's few
+    global slots. Raises 429 ``onnx_user_busy`` at once when the user is over their share.
+    """
+    n = max(1, get_settings().onnx_sandbox_user_slots)
+    with _user_lock:
+        sem = _user_slots.setdefault(user_key, threading.BoundedSemaphore(n))
+        if len(_user_slots) > 10_000:  # forget idle users
+            for k in [k for k, v in _user_slots.items() if v._value == n and k != user_key]:  # noqa: SLF001
+                del _user_slots[k]
+    if not sem.acquire(blocking=False):
+        raise ApiError(
+            429,
+            "onnx_user_busy",
+            "You already have a model running. Wait for it to finish.",
+            headers={"Retry-After": "2"},
+        )
+    try:
+        yield
+    finally:
+        sem.release()
+
+
+def ensure_model_quota(current_count: int) -> None:
+    """Raise 409 ``onnx_model_limit`` when a user (or workspace) already keeps the maximum of
+    sandbox models. ``current_count`` comes from the caller's own table."""
+    cap = get_settings().onnx_sandbox_max_models_per_user
+    if current_count >= cap:
+        raise ApiError(
+            409,
+            "onnx_model_limit",
+            f"You can keep at most {cap} custom models. Delete one first.",
+            max=cap,
+        )
 
 
 # ------------------------------------------------------------------- settings

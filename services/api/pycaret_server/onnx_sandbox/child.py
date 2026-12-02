@@ -19,22 +19,33 @@ import math
 import sys
 from typing import Any
 
-#: Operators of the standard and ML domains a classic model needs. Control flow
-#: (Loop / Scan / If) and operators that build a tensor from a dynamic shape
-#: (ConstantOfShape / Expand / Tile / Range / Resize ...) are deliberately absent.
-ALLOWED_OPS = frozenset(
-    """Abs Add And ArgMax ArgMin ArrayFeatureExtractor AveragePool BatchNormalization Binarizer
-    Cast CastLike CastMap CategoryMapper Ceil Clip Compress Concat Constant Conv DictVectorizer
-    Div Dropout Elu Equal Erf Exp Flatten Floor Gather GatherElements Gemm GlobalAveragePool
-    GlobalMaxPool Greater GreaterOrEqual HardSigmoid Identity Imputer IsNaN LabelEncoder LeakyRelu
-    Less LessOrEqual LinearClassifier LinearRegressor Log LogSoftmax MatMul Max MaxPool Mean Min
-    Mod Mul Neg Normalizer Not OneHotEncoder Or Pad Pow PRelu Reciprocal ReduceL1 ReduceL2
-    ReduceLogSum ReduceMax ReduceMean ReduceMin ReduceProd ReduceSum ReduceSumSquare Relu Reshape
-    Round SVMClassifier SVMRegressor Scaler Selu Shape Sigmoid Sign Slice Softmax Softplus Softsign
-    Split Sqrt Squeeze Sub Sum Tanh ThresholdedRelu TopK Transpose TreeEnsembleClassifier
-    TreeEnsembleRegressor Unsqueeze Where Xor ZipMap""".split()
+#: Operators by domain. Control flow (Loop / Scan / If) and operators that build a tensor from
+#: a dynamic shape (ConstantOfShape / Expand / Tile / Range / Resize ...) are deliberately
+#: absent. A name is only valid in its own domain (an ML operator in the standard domain is refused).
+STD_OPS = frozenset(
+    """Abs Add And ArgMax ArgMin AveragePool BatchNormalization Cast CastLike Ceil Clip Compress
+    Concat Constant Conv Div Dropout Elu Equal Erf Exp Flatten Floor Gather GatherElements Gemm
+    GlobalAveragePool GlobalMaxPool Greater GreaterOrEqual HardSigmoid Identity IsNaN LeakyRelu
+    Less LessOrEqual Log LogSoftmax MatMul Max MaxPool Mean Min Mod Mul Neg Not Or Pad Pow PRelu
+    Reciprocal ReduceL1 ReduceL2 ReduceLogSum ReduceMax ReduceMean ReduceMin ReduceProd ReduceSum
+    ReduceSumSquare Relu Reshape Round Selu Shape Sigmoid Sign Slice Softmax Softplus Softsign
+    Split Sqrt Squeeze Sub Sum Tanh ThresholdedRelu TopK Transpose Unsqueeze Where Xor""".split()
+)
+ML_OPS = frozenset(
+    """ArrayFeatureExtractor Binarizer CastMap CategoryMapper DictVectorizer Imputer LabelEncoder
+    LinearClassifier LinearRegressor Normalizer OneHotEncoder SVMClassifier SVMRegressor Scaler
+    TreeEnsembleClassifier TreeEnsembleRegressor ZipMap""".split()
 )
 ALLOWED_DOMAINS = frozenset({"", "ai.onnx", "ai.onnx.ml"})
+MAX_NAME = 256
+MAX_IO = 256
+
+
+def op_allowed(domain: str, op: str) -> bool:
+    if domain in ("", "ai.onnx"):
+        return op in STD_OPS
+    return domain == "ai.onnx.ml" and op in ML_OPS
+
 
 DEFAULT_LIMITS: dict[str, Any] = {
     "memory_bytes": 2048 * 1024 * 1024,
@@ -116,7 +127,15 @@ def _scan(model: Any, onnx: Any) -> dict[str, Any]:
     return found
 
 
+def _bad_name(name: str) -> bool:
+    return len(name) > MAX_NAME or not name.isprintable()
+
+
 def _check_io(model: Any, limits: dict[str, Any]) -> None:
+    if len(model.graph.input) > MAX_IO or len(model.graph.output) > MAX_IO:
+        raise Reject("io_too_big", "the model has too many inputs or outputs")
+    if any(_bad_name(io.name) for io in (*model.graph.input, *model.graph.output)):
+        raise Reject("io_too_big", "an input or output name is too long or not plain text")
     init_names = {t.name for t in model.graph.initializer} | {
         t.values.name for t in model.graph.sparse_initializer
     }
@@ -141,8 +160,29 @@ def _check_io(model: Any, limits: dict[str, Any]) -> None:
                     raise Reject("dim_too_large", "a declared dimension is too large")
 
 
+def _is_ort_format(data: bytes) -> bool:
+    return data[4:8] == b"ORTM"
+
+
+def prepare(data: bytes, limits: dict[str, Any]) -> tuple[bytes, Any, dict[str, Any]]:
+    """Checked model plus its CANONICAL bytes. ORT is given those, re-serialized from the
+    parsed message, never the upload: it only ever sees what the checks saw."""
+    model, stats = parse_and_check(data, limits)
+    canon = model.SerializeToString()
+    if _is_ort_format(canon):  # pragma: no cover - a serialized ModelProto starts with a varint tag
+        raise Reject("not_onnx", "the file is not a valid ONNX model")
+    return canon, model, stats
+
+
 def static_check(data: bytes, limits: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Raise :class:`Reject`, else return ``{"nodes", "ops", "total_elements"}``.
+    """Raise :class:`Reject`, else return ``{"nodes", "ops", "total_elements"}``."""
+    return parse_and_check(data, limits)[1]
+
+
+def parse_and_check(
+    data: bytes, limits: dict[str, Any] | None = None
+) -> tuple[Any, dict[str, Any]]:
+    """Parse ``data`` as an ONNX protobuf and run every check; return ``(model, stats)``.
 
     Priority (most dangerous first): external data, functions, custom domains,
     size of the graph, operators, sub-graphs, tensor sizes, declared shapes.
@@ -150,9 +190,12 @@ def static_check(data: bytes, limits: dict[str, Any] | None = None) -> dict[str,
     import onnx
 
     lim = {**DEFAULT_LIMITS, **(limits or {})}
+    if _is_ort_format(data):
+        raise Reject("not_onnx", "the file is not a valid ONNX model")
     model = onnx.ModelProto()
     try:
         model.ParseFromString(data)
+        model.DiscardUnknownFields()
     except Exception as exc:  # noqa: BLE001 - any parse failure means "not ONNX"
         raise Reject("not_onnx", "the file is not a valid ONNX model") from exc
     found = _scan(model, onnx)
@@ -168,8 +211,8 @@ def static_check(data: bytes, limits: dict[str, Any] | None = None) -> dict[str,
         raise Reject("empty_graph", "the ONNX graph is empty")
     if found["nodes"] > lim["max_nodes"]:
         raise Reject("too_many_nodes", "the model has too many nodes")
-    for _domain, op in sorted(found["ops"]):
-        if op not in ALLOWED_OPS:
+    for domain, op in sorted(found["ops"]):
+        if not op_allowed(domain, op):
             safe = "".join(c for c in op[:40] if c.isalnum() or c == "_")
             raise Reject("op_not_allowed", safe)
     if found["graphs"] > 1:
@@ -181,7 +224,7 @@ def static_check(data: bytes, limits: dict[str, Any] | None = None) -> dict[str,
     ):
         raise Reject("tensor_too_large", "the model stores too many values")
     _check_io(model, lim)
-    return {
+    return model, {
         "nodes": found["nodes"],
         "ops": sorted({op for _d, op in found["ops"]}),
         "total_elements": found["total"],
@@ -200,6 +243,8 @@ def _session(data: bytes) -> Any:
     so.enable_mem_pattern = False
     so.log_severity_level = 3
     so.add_session_config_entry("session.intra_op.allow_spinning", "0")
+    # Never sniff the bytes: an ORT-format (flatbuffer) file would skip every check.
+    so.add_session_config_entry("session.load_model_format", "ONNX")
     return ort.InferenceSession(data, sess_options=so, providers=["CPUExecutionProvider"])
 
 
@@ -218,11 +263,7 @@ def signature(sess: Any) -> dict[str, Any]:
     }
 
 
-def _sig_meta(data: bytes) -> dict[str, Any]:
-    import onnx
-
-    m = onnx.ModelProto()
-    m.ParseFromString(data)
+def _sig_meta(m: Any) -> dict[str, Any]:
     return {
         "ir_version": int(m.ir_version),
         "opsets": {(i.domain or "ai.onnx"): int(i.version) for i in m.opset_import},
@@ -232,17 +273,17 @@ def _sig_meta(data: bytes) -> dict[str, Any]:
 
 def do_verify(data: bytes, limits: dict[str, Any]) -> dict[str, Any]:
     try:
-        stats = static_check(data, limits)
+        canon, model, stats = prepare(data, limits)
     except Reject as exc:
         return {"ok": False, "code": exc.code, "detail": exc.detail}
     try:
-        sess = _session(data)
+        sess = _session(canon)
         sig = signature(sess)
     except MemoryError:
         return {"ok": False, "code": "out_of_memory", "detail": ""}
     except Exception:  # noqa: BLE001 - detail of a failed load is not passed on
         return {"ok": False, "code": "load_failed", "detail": ""}
-    return {"ok": True, "signature": {**sig, **_sig_meta(data)}, "stats": stats}
+    return {"ok": True, "signature": {**sig, **_sig_meta(model)}, "stats": stats}
 
 
 # ---------------------------------------------------------------------- predict
@@ -306,7 +347,8 @@ def do_predict(data: bytes, request: dict[str, Any], limits: dict[str, Any]) -> 
     import numpy as np
 
     try:
-        sess = _session(data)
+        canon, _model, _stats = prepare(data, limits)  # re-checked on every run
+        sess = _session(canon)
         feed = _feed(sess, request, limits, np)
         outs = sess.run(None, feed)
         names = [o.name for o in sess.get_outputs()]
@@ -323,23 +365,33 @@ def do_predict(data: bytes, request: dict[str, Any], limits: dict[str, Any]) -> 
 
 
 # ------------------------------------------------------------------------- main
-def _set_limits(limits: dict[str, Any]) -> None:
+def _set_limits(limits: dict[str, Any]) -> bool:
+    """Apply and VERIFY the resource limits. False = they could not be set: do not go on."""
     try:
         import resource
-    except ImportError:  # Windows: no rlimits (tests only); the parent's timeout still applies
-        return
+    except ImportError:  # Windows: no rlimits (dev machines only); the parent's timeout applies
+        return True
     cpu = int(limits["cpu_seconds"])
-    for res, soft, hard in (
+    wanted = (
         (resource.RLIMIT_AS, limits["memory_bytes"], limits["memory_bytes"]),
         (resource.RLIMIT_CPU, cpu, cpu + 5),
         (resource.RLIMIT_CORE, 0, 0),
         (resource.RLIMIT_FSIZE, 0, 0),
         (resource.RLIMIT_NOFILE, 128, 128),
-    ):
+    )
+    for res, soft, hard in wanted:
         try:
             resource.setrlimit(res, (soft, hard))
+            if resource.getrlimit(res) != (soft, hard):
+                return False
         except (ValueError, OSError):
-            pass
+            return False
+    return True
+
+
+def _say(result: dict[str, Any]) -> None:
+    sys.stdout.write(json.dumps(result, allow_nan=False) + "\n")
+    sys.stdout.flush()
 
 
 def main(argv: list[str]) -> int:
@@ -348,15 +400,16 @@ def main(argv: list[str]) -> int:
     limits = {**DEFAULT_LIMITS, **envelope.get("limits", {})}
     with open(path, "rb") as fh:
         data = fh.read()
-    _set_limits(limits)
+    if not _set_limits(limits):
+        _say({"ok": False, "code": "sandbox_misconfigured", "detail": ""})
+        return 0
     if mode == "verify":
         result = do_verify(data, limits)
     elif mode == "predict":
         result = do_predict(data, envelope.get("request", {}), limits)
     else:
         result = {"ok": False, "code": "bad_mode", "detail": ""}
-    sys.stdout.write(json.dumps(result, allow_nan=False) + "\n")
-    sys.stdout.flush()
+    _say(result)
     return 0
 
 

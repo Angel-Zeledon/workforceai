@@ -840,6 +840,10 @@ class Settings(BaseSettings):
     # Client-side HTTP timeouts, seconds (the sandbox enforces its own, smaller ones).
     onnx_sandbox_verify_timeout_seconds: float = Field(60.0, gt=0)
     onnx_sandbox_predict_timeout_seconds: float = Field(30.0, gt=0)
+    # Per-user share of the sandbox (helpers in onnx_sandbox.client): calls in flight at once,
+    # and how many kept models one user / workspace may have.
+    onnx_sandbox_user_slots: int = Field(1, ge=1)
+    onnx_sandbox_max_models_per_user: int = Field(20, ge=1)
 
     @field_validator("environment", mode="before")
     @classmethod

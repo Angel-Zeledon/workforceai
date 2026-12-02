@@ -19,6 +19,7 @@ from _onnx_models import (  # noqa: E402
 )
 from onnx import AttributeProto, SparseTensorProto, TensorProto, helper, numpy_helper  # noqa: E402
 
+from pycaret_server.onnx_sandbox import child  # noqa: E402
 from pycaret_server.onnx_sandbox.child import Reject, static_check  # noqa: E402
 
 
@@ -196,3 +197,96 @@ def test_declared_dimensions_are_capped():
         [f32_output("y", [None, 10**9])],
     )
     assert code_of(m) == "dim_too_large"
+
+
+# ------------------------------------------------------- review fixes (M1, M3, S11)
+def ort_format_bytes(tmp_path, model) -> bytes:
+    ort = pytest.importorskip("onnxruntime")
+    src = tmp_path / "m.onnx"
+    src.write_bytes(model.SerializeToString())
+    out = tmp_path / "m.ort"
+    so = ort.SessionOptions()
+    so.optimized_model_filepath = str(out)
+    so.add_session_config_entry("session.save_model_format", "ORT")
+    ort.InferenceSession(str(src), so, providers=["CPUExecutionProvider"])
+    data = out.read_bytes()
+    if data[4:8] != b"ORTM":
+        pytest.skip("this onnxruntime cannot write ORT-format files")
+    return data
+
+
+def test_an_ort_format_file_is_never_taken_for_onnx(tmp_path):
+    data = ort_format_bytes(tmp_path, linear_model())
+    with pytest.raises(Reject) as info:
+        static_check(data)
+    assert info.value.code == "not_onnx"
+    assert child.do_verify(data, child.DEFAULT_LIMITS)["code"] == "not_onnx"
+
+
+def test_the_session_refuses_to_sniff_ort_format(tmp_path):
+    data = ort_format_bytes(tmp_path, linear_model())
+    with pytest.raises(Exception):  # noqa: B017, PT011 - ORT's own error type
+        child._session(data)
+    assert child._session(linear_model().SerializeToString()) is not None
+
+
+def test_ort_gets_the_canonical_bytes_not_the_upload():
+    model = linear_model()
+    plain = model.SerializeToString()
+    # an unknown protobuf field riding along (what a polyglot would hide behind)
+    padded = plain + b"¨" + b"²ORTM"
+    canon, _model, _stats = child.prepare(padded, child.DEFAULT_LIMITS)
+    assert canon != padded and b"ORTM" not in canon
+    assert len(canon) < len(padded)
+
+
+def test_input_and_output_names_and_counts_are_capped():
+    long_name = "x" * 300
+    m = make_model(
+        [helper.make_node("Identity", [long_name], ["y"])],
+        [f32_input(long_name)],
+        [f32_output()],
+    )
+    assert code_of(m) == "io_too_big"
+    many = [f32_input(f"i{n}", [None, 1]) for n in range(300)]
+    m = make_model([helper.make_node("Identity", ["i0"], ["y"])], many, [f32_output("y", [None, 1])])
+    assert code_of(m) == "io_too_big"
+    weird = make_model(
+        [helper.make_node("Identity", ["a
+b"], ["y"])], [f32_input("a
+b")], [f32_output()]
+    )
+    assert code_of(weird) == "io_too_big"
+
+
+def test_operators_are_matched_by_domain_and_name():
+    ml_in_std = make_model(
+        [helper.make_node("Scaler", ["x"], ["y"])], [f32_input()], [f32_output()]
+    )
+    assert code_of(ml_in_std) == "op_not_allowed"
+    std_in_ml = make_model(
+        [helper.make_node("Identity", ["x"], ["y"], domain="ai.onnx.ml")],
+        [f32_input()],
+        [f32_output()],
+        opsets=[("", 13), ("ai.onnx.ml", 1)],
+    )
+    assert code_of(std_in_ml) == "op_not_allowed"
+    ok = make_model(
+        [helper.make_node("Scaler", ["x"], ["y"], domain="ai.onnx.ml", scale=[1.0], offset=[0.0])],
+        [f32_input()],
+        [f32_output()],
+        opsets=[("", 13), ("ai.onnx.ml", 1)],
+    )
+    assert static_check(ok.SerializeToString())["ops"] == ["Scaler"]
+
+
+def test_limits_that_cannot_be_applied_are_fatal(monkeypatch):
+    resource = pytest.importorskip("resource")
+    def refuse(*_a):
+        raise ValueError("not permitted")
+
+    monkeypatch.setattr(resource, "setrlimit", refuse)
+    assert child._set_limits({"memory_bytes": 1 << 30, "cpu_seconds": 5}) is False
+    monkeypatch.setattr(resource, "setrlimit", lambda *a: None)  # silently ignored
+    monkeypatch.setattr(resource, "getrlimit", lambda r: (resource.RLIM_INFINITY,) * 2)
+    assert child._set_limits({"memory_bytes": 1 << 30, "cpu_seconds": 5}) is False

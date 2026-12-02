@@ -207,3 +207,127 @@ def test_get_client_builds_one_shared_client_from_settings(settings_env):
     assert a._headers == {"Authorization": f"Bearer {TOKEN}"}
     assert "onnx-sandbox" in str(a._http.base_url)
     assert TOKEN not in repr(get_settings().onnx_sandbox_token)
+
+
+# ------------------------------------------------------------- review fixes
+def good_verdict(data: bytes, **over) -> dict:
+    import hashlib
+
+    return {"ok": True, "hash": hashlib.sha256(data).hexdigest(), "size": len(data), **over}
+
+
+def test_the_hash_in_the_answer_must_be_the_hash_of_what_was_sent():
+    liar = stub(lambda r: httpx.Response(200, json={"ok": True, "hash": "a" * 64, "size": 3}))
+    fails(lambda: liar.verify(b"abc"), "onnx_sandbox_unavailable", 503)
+    fails(lambda: liar.load(b"abc"), "onnx_sandbox_unavailable", 503)
+    honest = stub(lambda r: httpx.Response(200, json=good_verdict(b"abc")))
+    assert honest.verify(b"abc").ok
+
+
+def test_junk_in_a_verdict_is_unavailable_not_a_500():
+    c = stub(lambda r: httpx.Response(200, json=good_verdict(b"abc", size="lots")))
+    fails(lambda: c.verify(b"abc"), "onnx_sandbox_unavailable", 503)
+    c = stub(lambda r: httpx.Response(200, json=good_verdict(b"abc", signature="x", stats=[1])))
+    v = c.verify(b"abc")
+    assert v.signature is None and v.stats is None
+
+
+def test_a_hash_that_is_not_64_hex_never_leaves_the_api():
+    calls: list[str] = []
+
+    def spy(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        return httpx.Response(200, json={"ok": True})
+
+    c = stub(spy)
+    for bad in ("../healthz", "a" * 63, "A" * 64, ("a" * 64) + "
+", "", None):
+        fails(lambda bad=bad: c.signature(bad), "onnx_model_not_loaded", 404)
+        fails(lambda bad=bad: c.delete(bad), "onnx_model_not_loaded", 404)
+        fails(lambda bad=bad: c.predict(bad, rows=[[1]]), "onnx_model_not_loaded", 404)
+    assert calls == []
+
+
+def test_an_answer_bigger_than_the_cap_is_dropped():
+    big = stub(lambda r: httpx.Response(200, content=b"x" * (3 * 1024 * 1024)))
+    fails(lambda: big.verify(b"abc"), "onnx_sandbox_unavailable", 503)
+    fails(lambda: big.signature("a" * 64), "onnx_sandbox_unavailable", 503)
+
+
+@pytest.mark.parametrize(
+    "outputs",
+    [
+        "nope",
+        [1],
+        [{"name": 3, "kind": "array", "data": []}],
+        [{"name": "y", "kind": "pickle", "data": []}],
+        [{"name": "y", "kind": "array", "data": "x"}],
+        [{"name": "n" * 300, "kind": "array", "data": []}],
+        [{"name": "y", "kind": "array", "dtype": "d" * 100, "data": []}],
+        [{"name": "y", "kind": "array", "data": [[0] * 3000] * 2000}],
+    ],
+)
+def test_predict_outputs_are_shape_checked(outputs):
+    c = stub(lambda r: httpx.Response(200, json={"ok": True, "outputs": outputs, "elapsed_ms": 1}))
+    fails(lambda: c.predict("a" * 64, rows=[[1]]), "onnx_sandbox_unavailable", 503)
+
+
+def test_a_well_formed_prediction_passes_the_check():
+    out = [{"name": "y", "kind": "array", "dtype": "float32", "data": [[1.0, None]]}]
+    c = stub(lambda r: httpx.Response(200, json={"ok": True, "outputs": out, "elapsed_ms": 4}))
+    assert c.predict("a" * 64, rows=[[1]]).get("y")["data"] == [[1.0, None]]
+
+
+def test_predict_time_refusals_and_misconfiguration_are_coded():
+    def reply(status, code, reason=""):
+        return lambda r: httpx.Response(status, json={"ok": False, "code": code, "reason": reason})
+
+    err = fails(
+        lambda: stub(reply(422, "op_not_allowed", "Tile")).predict("a" * 64, rows=[[1]]),
+        "onnx_op_not_allowed",
+        422,
+    )
+    assert err.params == {"op": "Tile"}
+    fails(
+        lambda: stub(reply(503, "sandbox_misconfigured")).predict("a" * 64, rows=[[1]]),
+        "onnx_sandbox_unavailable",
+        503,
+    )
+    fails(
+        lambda: stub(reply(200, "x")).verify(b"abc"),
+        "onnx_sandbox_unavailable",
+    )
+    verdict = {"ok": False, "code": "io_too_big", "reason": ""}
+    c = stub(lambda r: httpx.Response(200, json={**good_verdict(b"abc"), **verdict}))
+    fails(lambda: c.load(b"abc"), "onnx_io_too_big", 422)
+
+
+def test_one_user_cannot_hold_more_than_their_share_of_slots():
+    import contextlib
+
+    with client_mod.user_slot("u1"):
+        err = fails(lambda: client_mod.user_slot("u1").__enter__(), "onnx_user_busy", 429)
+        assert err.headers == {"Retry-After": "2"}
+        with client_mod.user_slot("u2"):  # someone else is unaffected
+            pass
+    with contextlib.ExitStack() as stack:  # released when the first block ended
+        stack.enter_context(client_mod.user_slot("u1"))
+
+
+def test_a_slot_is_released_when_the_call_fails():
+    with pytest.raises(RuntimeError), client_mod.user_slot("u3"):
+        raise RuntimeError("boom")
+    with client_mod.user_slot("u3"):
+        pass
+
+
+def test_model_quota_helper(monkeypatch):
+    monkeypatch.setenv("PYCARET_ONNX_SANDBOX_MAX_MODELS_PER_USER", "2")
+    get_settings.cache_clear()
+    try:
+        client_mod.ensure_model_quota(1)
+        err = fails(lambda: client_mod.ensure_model_quota(2), "onnx_model_limit", 409)
+        assert err.params == {"max": 2}
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
