@@ -2421,6 +2421,8 @@ export interface TrackingCompare {
   metrics: { key: string; values: (number | null)[] }[];
   /** metric -> one series per run (same order as `runs`). */
   series: Record<string, TrackingPoint[][]>;
+}
+
 // ---------------------------------------------------------------- scheduled predictions
 
 export type PredFrequency = 'daily' | 'weekly' | 'monthly' | 'cron';
