@@ -390,3 +390,14 @@ func TestArithmeticFormulasBuildACashFlow(t *testing.T) {
 		t.Fatal("circular formulas must be refused")
 	}
 }
+
+func TestFormulaOnTheHeaderRowExplainsTheOffByOne(t *testing.T) {
+	d := mustParse(t, map[string]any{"sheets": []any{map[string]any{"name": "s",
+		"columns":  []any{"Concepto", map[string]any{"header": "Mes 1", "type": "number"}},
+		"rows":     []any{[]any{"Saldo inicial", 5000.0}, []any{"Ingresos", 10000.0}},
+		"formulas": []any{map[string]any{"cell": "C3", "formula": "B1+B2"}}}}})
+	_, err := Build("xlsx", d)
+	if err == nil || !strings.Contains(err.Error(), "HEADER") || !strings.Contains(err.Error(), "use B2") {
+		t.Fatalf("err = %v", err)
+	}
+}

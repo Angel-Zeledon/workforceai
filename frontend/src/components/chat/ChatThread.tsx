@@ -19,6 +19,7 @@ import { HelperResult } from "../helpers/HelperResult";
 import { useSlashComposer } from "./commands/useSlashComposer";
 import { surfaceOf } from "@/lib/commands/logic";
 import { withOpenFile } from "@/lib/fileEdit";
+import { attachmentName, needsAttachment, shortMessage } from "@/lib/longMessage";
 import { useFileViewer } from "@/lib/fileView";
 import { useChatCustomer } from "@/lib/chatCustomer";
 import { useChatGoal } from "@/lib/chatGoal";
@@ -282,6 +283,8 @@ export function ChatInput({ conv, placeholder, testId, submitTestId, onSent, aut
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const att = useAttachments(conv);
+  // a text over the chat limit is attached as a .txt and sent by itself once uploaded (QA case 18)
+  const [sendWhenUploaded, setSendWhenUploaded] = useState(false);
   const [drag, setDrag] = useState(false);
   const [picker, setPicker] = useState<null | "files" | "folder">(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -312,9 +315,22 @@ export function ChatInput({ conv, placeholder, testId, submitTestId, onSent, aut
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
   }, [text]);
   const sc = useSlashComposer({ conv, surface: surfaceOf(conv, general), text, caret, setText, inputRef, onSent });
+  useEffect(() => {
+    if (sendWhenUploaded && !att.uploading && att.refs.length) { setSendWhenUploaded(false); void submit(); }
+    if (sendWhenUploaded && att.failed) { setSendWhenUploaded(false); setErr(t("chat.longAsFileFailed")); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sendWhenUploaded, att.uploading, att.refs.length, att.failed]);
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
     if (!picked.length && sc.submit()) return;
+    if (needsAttachment(text) && !text.trimStart().startsWith("/")) {
+      const file = new File([text], attachmentName(new Date()), { type: "text/plain" });
+      att.addFiles([file]);
+      setText(shortMessage(text, t("chat.longAsFile")));
+      setErr("");
+      setSendWhenUploaded(true);
+      return;
+    }
     const v = text.trim() || (att.refs.length ? t("chat.attach.defaultText") : "");
     if (!v || busy || att.uploading) return;
     setBusy(true); setErr("");

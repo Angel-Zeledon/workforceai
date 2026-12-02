@@ -1634,6 +1634,8 @@
   "chat.typing.one": "{name} is typing…",
   "chat.typing.many": "{name} and others are typing…",
   "chat.sendError": "Couldn't send the message. Please try again.",
+  "chat.longAsFile": "(full text in the attached file)",
+  "chat.longAsFileFailed": "I could not attach the long text as a file. Check the connection and try again, or split it.",
   "chat.someone": "Someone in the company",
   "chat.legacy.start": "Earlier shared history (read-only): these messages are from before each person had their own chat, and the whole company sees them.",
   "chat.legacy.end": "From here on, your private conversation: only you see it.",

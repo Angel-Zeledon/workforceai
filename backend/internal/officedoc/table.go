@@ -359,8 +359,13 @@ func (t *table) applyFormulas(formulas []FormulaCell) error {
 			if _, isF := at[d]; isF {
 				continue
 			}
+			if r == 1 && c < len(t.cols) {
+				// the usual off-by-one: the model counts data rows from 1; say what is there and what it likely meant
+				return bad("formula %q reads %s%d, which is the HEADER (%q); the first data row is row 2 (rows[0]): use %s%d for the first data row and shift every reference of this formula one row down",
+					p.text, colName(c), r, t.cols[c].Header, colName(c), r+1)
+			}
 			if r < 2 || r > t.data+1 || c >= len(t.cols) {
-				return bad("formula %q must stay inside the data of the sheet (rows 2..%d, %d columns; row 1 is the header)", p.text, t.data+1, len(t.cols))
+				return bad("formula %q must stay inside the data of the sheet (rows 2..%d = rows[0]..rows[%d], columns A..%s; row 1 is the header)", p.text, t.data+1, t.data-1, colName(len(t.cols)-1))
 			}
 			if k := t.rows[r-2][c].kind; k == 's' || k == 'd' {
 				return bad("formula %q reads %s, which is not a number", p.text, colName(c)+strconv.Itoa(r))
