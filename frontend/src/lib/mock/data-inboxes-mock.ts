@@ -57,6 +57,14 @@ function check(b: DataInboxInput) {
   if (b.max_bytes < MIN_MAX_BYTES || b.max_bytes > 25 << 20) throw new InboxApiError("invalid", 400, "max_bytes");
 }
 
+function emailOf(b: DataInboxInput, cur?: DataInbox["email"]): DataInbox["email"] {
+  if (!b.email) return cur ?? { provider: "auto", sender_allow: [], has_signing_key: false };
+  const key = b.email.signing_key;
+  if (key && b.email.provider !== "mailgun") throw new InboxApiError("invalid", 400, "email.signing_key");
+  const keep = key === undefined ? !!cur?.has_signing_key : key !== "";
+  return { provider: b.email.provider, sender_allow: b.email.sender_allow, has_signing_key: keep && b.email.provider === "mailgun" };
+}
+
 function triggerOf(b: DataInboxInput, cur?: DataInbox["trigger"]) {
   if (!b.trigger) return cur ?? { enabled: false, instruction: "", office_id: "", agent_id: "", max_per_hour: 20 };
   if (b.trigger.enabled && !b.trigger.instruction.trim()) throw new InboxApiError("invalid", 400, "trigger.instruction");
@@ -81,6 +89,8 @@ export const dataInboxesMock = {
       token_hint: token.slice(-4), created_by: "user", created_at: now(), updated_at: now(), rotated_at: null, revoked_at: null,
       last_push_at: null, push_count: 0, status: "active", folder_path: custFolder ? `${custFolder}/${folder}` : folder, push_path: `/api/v1/inbox/${id}`, push_url: "",
       trigger: triggerOf(b),
+      mode: b.mode === "email" ? "email" : "data",
+      ...(b.mode === "email" ? { email: emailOf(b), email_path: `/api/v1/inbox/${id}/email`, email_url: "" } : {}),
     };
     inboxes.set(id, i);
     pushes.set(id, []);
@@ -90,7 +100,7 @@ export const dataInboxesMock = {
     const i = get(id);
     if (i.status === "revoked") throw new InboxApiError("conflict", 409);
     check(b);
-    Object.assign(i, { name: b.name.trim(), allowed: b.allowed, max_bytes: b.max_bytes, rate_per_min: b.rate_per_min || i.rate_per_min, trigger: triggerOf(b, i.trigger), updated_at: now() });
+    Object.assign(i, { name: b.name.trim(), allowed: b.allowed, max_bytes: b.max_bytes, rate_per_min: b.rate_per_min || i.rate_per_min, trigger: triggerOf(b, i.trigger), ...(i.mode === "email" ? { email: emailOf(b, i.email) } : {}), updated_at: now() });
     return { ...i };
   },
   rotate: async (id: string): Promise<CreatedDataInbox> => {

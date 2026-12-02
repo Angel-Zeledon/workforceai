@@ -1,0 +1,44 @@
+{
+ "From": "Ana Perez <ana@acme.com>",
+ "FromName": "Ana Perez",
+ "FromFull": {
+  "Email": "ana@acme.com",
+  "Name": "Ana Perez"
+ },
+ "To": "orders@inbound.example.com",
+ "ToFull": [
+  {
+   "Email": "orders@inbound.example.com",
+   "Name": ""
+  }
+ ],
+ "Subject": "Pedido urgente 4411",
+ "Date": "Fri, 27 Nov 2026 10:15:00 +0000",
+ "MessageID": "pm-uuid-1",
+ "TextBody": "",
+ "HtmlBody": "<html><head><style>p{color:red}</style></head><body><p>Hola equipo,</p><p>Necesito <b>50 unidades</b> del articulo A.</p><script>alert(1)</script><div style=\"display:none\">hidden text</div></body></html>",
+ "Headers": [
+  {
+   "Name": "Message-ID",
+   "Value": "<abc123@acme.com>"
+  },
+  {
+   "Name": "Received-SPF",
+   "Value": "Pass (sender SPF authorized)"
+  }
+ ],
+ "Attachments": [
+  {
+   "Name": "factura.pdf",
+   "Content": "JVBERi0xLjQgZmFrZSBpbnZvaWNl",
+   "ContentType": "application/pdf",
+   "ContentLength": 21
+  },
+  {
+   "Name": "update.exe",
+   "Content": "TVqQACBmYWtlIGV4ZQ==",
+   "ContentType": "application/octet-stream",
+   "ContentLength": 14
+  }
+ ]
+}

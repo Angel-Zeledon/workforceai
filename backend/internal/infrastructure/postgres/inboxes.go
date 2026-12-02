@@ -20,18 +20,22 @@ var _ inboxes.Store = (*InboxStore)(nil)
 
 const inboxCols = `id, name, slug, folder, customer_id, allowed, max_bytes, rate_per_min, token_hash, token_hint, created_by, created_at,
 	updated_at, rotated_at, revoked_at, revoked_by, last_push_at, push_count,
-	trigger_enabled, trigger_instruction, trigger_office, trigger_agent, trigger_max_per_hour, trigger_by`
+	trigger_enabled, trigger_instruction, trigger_office, trigger_agent, trigger_max_per_hour, trigger_by,
+	mode, email_provider, email_sender_allow, email_signing_key`
 
 func scanInbox(r scanner) (inboxes.Inbox, error) {
 	var i inboxes.Inbox
-	var allowed []byte
+	var allowed, senders []byte
 	if err := r.Scan(&i.ID, &i.Name, &i.Slug, &i.Folder, &i.CustomerID, &allowed, &i.MaxBytes, &i.RatePerMin, &i.TokenHash, &i.TokenHint,
 		&i.CreatedBy, &i.CreatedAt, &i.UpdatedAt, &i.RotatedAt, &i.RevokedAt, &i.RevokedBy, &i.LastPushAt, &i.PushCount,
-		&i.Trigger.Enabled, &i.Trigger.Instruction, &i.Trigger.OfficeID, &i.Trigger.AgentID, &i.Trigger.MaxPerHour, &i.Trigger.RequestedBy); err != nil {
+		&i.Trigger.Enabled, &i.Trigger.Instruction, &i.Trigger.OfficeID, &i.Trigger.AgentID, &i.Trigger.MaxPerHour, &i.Trigger.RequestedBy,
+		&i.Mode, &i.Email.Provider, &senders, &i.Email.SigningKeySealed); err != nil {
 		return i, err
 	}
 	unmarshal(allowed, &i.Allowed)
 	i.Allowed = strs(i.Allowed)
+	unmarshal(senders, &i.Email.SenderAllow)
+	i.Email.SenderAllow = strs(i.Email.SenderAllow)
 	return i, nil
 }
 
@@ -42,10 +46,11 @@ func isUniqueViolation(err error) bool {
 
 func (p *InboxStore) CreateInbox(ctx context.Context, org string, i inboxes.Inbox) error {
 	err := p.S.exec(ctx, org, `INSERT INTO data_inboxes (org_id, `+inboxCols+`)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)`,
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29)`,
 		org, i.ID, i.Name, i.Slug, i.Folder, i.CustomerID, jb(strs(i.Allowed)), i.MaxBytes, i.RatePerMin, i.TokenHash, i.TokenHint, i.CreatedBy,
 		i.CreatedAt, i.UpdatedAt, i.RotatedAt, i.RevokedAt, i.RevokedBy, i.LastPushAt, i.PushCount,
-		i.Trigger.Enabled, i.Trigger.Instruction, i.Trigger.OfficeID, i.Trigger.AgentID, perHourOrDefault(i.Trigger.MaxPerHour), i.Trigger.RequestedBy)
+		i.Trigger.Enabled, i.Trigger.Instruction, i.Trigger.OfficeID, i.Trigger.AgentID, perHourOrDefault(i.Trigger.MaxPerHour), i.Trigger.RequestedBy,
+		modeOrData(i.Mode), providerOrAuto(i.Email.Provider), jb(strs(i.Email.SenderAllow)), i.Email.SigningKeySealed)
 	if isUniqueViolation(err) {
 		return domain.ErrConflict
 	}
@@ -190,6 +195,30 @@ func (p *InboxStore) SetTrigger(ctx context.Context, org, id string, t inboxes.T
 		return domain.ErrNotFound
 	}
 	return err
+}
+
+// SetEmail writes the email settings of an email inbox (migration 839). The mode itself never changes.
+func (p *InboxStore) SetEmail(ctx context.Context, org, id string, e inboxes.EmailConfig, at time.Time) error {
+	tag, err := p.S.execTag(ctx, org, `UPDATE data_inboxes SET email_provider=$3, email_sender_allow=$4, email_signing_key=$5, updated_at=$6
+		WHERE org_id=$1 AND id=$2`, org, id, providerOrAuto(e.Provider), jb(strs(e.SenderAllow)), e.SigningKeySealed, at)
+	if err == nil && tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return err
+}
+
+func modeOrData(m string) string {
+	if m == inboxes.ModeEmail {
+		return m
+	}
+	return inboxes.ModeData
+}
+
+func providerOrAuto(p string) string {
+	if p == "" {
+		return inboxes.ProviderAuto
+	}
+	return p
 }
 
 // TriggerActivity counts the requests the inbox started since `since` and tells whether one carried the hash.

@@ -31,6 +31,9 @@ import (
 // Public (no session; outside the user-session middleware):
 //
 //	POST /inbox/{id}   Authorization: Bearer <token>   body: application/json, text/csv, multipart/form-data or a file type
+//	POST /inbox/{id}/email   inbound-email webhook of an inbox in email mode (Postmark JSON, Mailgun form/JSON, SendGrid
+//	                         multipart). Token as Bearer or as the HTTP Basic password (providers take https://user:token@host
+//	                         URLs); Mailgun also signs the call (HMAC) when the admin pasted its signing key.
 //
 // The token is accepted ONLY in the Authorization header: a token in the query string is refused (URLs end up in
 // access logs, proxies and shell history). Two rate limits apply: per client address before the token is checked
@@ -46,6 +49,8 @@ var inboxPublicLimit = auth.Limit{Max: 600, Window: time.Minute}
 type inboxOut struct {
 	inboxes.View
 	PushURL string `json:"push_url"`
+	// EmailURL is the webhook to paste in the email provider ("" unless the inbox is in email mode).
+	EmailURL string `json:"email_url"`
 }
 
 // inboxCreatedOut carries the only copy of the token (creation and rotation).
@@ -58,6 +63,9 @@ func (s *server) inboxOut(v inboxes.View) inboxOut {
 	out := inboxOut{View: v}
 	if base := strings.TrimRight(s.InboxBaseURL, "/"); base != "" {
 		out.PushURL = base + strings.TrimPrefix(v.PushPath, "/api/v1")
+		if v.EmailPath != "" {
+			out.EmailURL = base + strings.TrimPrefix(v.EmailPath, "/api/v1")
+		}
 	}
 	return out
 }
@@ -87,6 +95,7 @@ func (s *server) mountInboxesPublic(r chi.Router) {
 	r.Group(func(r chi.Router) {
 		r.Use(publicInboxHeaders, auth.RateLimit(lim, inboxPublicLimit, auth.IPKey("inbox", s.TrustedProxies), true))
 		r.Post("/inbox/{id}", func(w http.ResponseWriter, r *http.Request) { s.inboxPush(w, r, lim) })
+		r.Post("/inbox/{id}/email", func(w http.ResponseWriter, r *http.Request) { s.inboxEmail(w, r, lim) })
 	})
 }
 
@@ -108,6 +117,10 @@ func (s *server) inboxFail(w http.ResponseWriter, err error, public bool) {
 	case errors.Is(err, inboxes.ErrUnauthorized):
 		w.Header().Set("WWW-Authenticate", `Bearer realm="data-inbox"`)
 		codeErr(w, http.StatusUnauthorized, "unauthorized", "missing, unknown or revoked inbox token")
+	case errors.Is(err, inboxes.ErrBadSignature):
+		codeErr(w, http.StatusUnauthorized, "bad_signature", "the provider signature is missing, wrong, stale or replayed")
+	case errors.Is(err, inboxes.ErrNotEmailInbox):
+		codeErr(w, http.StatusNotFound, "not_email_inbox", "this inbox is not in email mode")
 	case errors.Is(err, inboxes.ErrKindNotAllowed):
 		codeErr(w, http.StatusUnsupportedMediaType, "kind_not_allowed", err.Error())
 	case errors.Is(err, inboxes.ErrUnsupportedType), errors.Is(err, drive.ErrUnsupportedType):
@@ -277,21 +290,21 @@ func (c *cappedBody) Read(p []byte) (int, error) {
 	return n, err
 }
 
-func (s *server) inboxPush(w http.ResponseWriter, r *http.Request, lim auth.Limiter) {
+// inboxGate authenticates the inbox token and applies the per-inbox rate limit. ok=false: the answer was written.
+func (s *server) inboxGate(w http.ResponseWriter, r *http.Request, lim auth.Limiter, tok string) (string, inboxes.Inbox, bool) {
 	q := r.URL.Query()
 	if q.Has("token") || q.Has("access_token") {
 		codeErr(w, http.StatusBadRequest, "token_in_query", "send the token in the Authorization header (Bearer), never in the URL; rotate this token")
-		return
+		return "", inboxes.Inbox{}, false
 	}
-	tok := bearerToken(r)
 	if tok == "" {
 		s.inboxFail(w, inboxes.ErrUnauthorized, true)
-		return
+		return "", inboxes.Inbox{}, false
 	}
 	org, ibx, err := s.Inboxes.Authenticate(r.Context(), chi.URLParam(r, "id"), tok)
 	if err != nil {
 		s.inboxFail(w, err, true)
-		return
+		return "", inboxes.Inbox{}, false
 	}
 	// Per-inbox limit (its rate_per_min). Fail closed: an unreadable limiter must not turn into an open door.
 	l := auth.Limit{Max: max(ibx.RatePerMin, 1), Window: time.Minute}
@@ -299,13 +312,61 @@ func (s *server) inboxPush(w http.ResponseWriter, r *http.Request, lim auth.Limi
 	if err != nil {
 		s.Log.Warn("data inbox rate limiter unavailable", "err", err)
 		codeErr(w, http.StatusServiceUnavailable, "unavailable", "rate limiter unavailable, retry later")
-		return
+		return "", inboxes.Inbox{}, false
 	}
 	w.Header().Set("X-RateLimit-Limit", strconv.Itoa(l.Max))
 	w.Header().Set("X-RateLimit-Remaining", strconv.Itoa(res.Remaining))
 	if !res.Allowed {
 		w.Header().Set("Retry-After", strconv.Itoa(int(res.RetryAfter/time.Second)+1))
 		codeErr(w, http.StatusTooManyRequests, "rate_limited", "too many pushes to this inbox, retry later")
+		return "", inboxes.Inbox{}, false
+	}
+	return org, ibx, true
+}
+
+// emailToken reads the inbox token of an email webhook: Bearer, or the password (else the user name) of HTTP Basic.
+func emailToken(r *http.Request) string {
+	if t := bearerToken(r); t != "" {
+		return t
+	}
+	if u, p, ok := r.BasicAuth(); ok {
+		if p != "" {
+			return strings.TrimSpace(p)
+		}
+		return strings.TrimSpace(u)
+	}
+	return ""
+}
+
+func (s *server) inboxEmail(w http.ResponseWriter, r *http.Request, lim auth.Limiter) {
+	org, ibx, ok := s.inboxGate(w, r, lim, emailToken(r))
+	if !ok {
+		return
+	}
+	capBytes := s.Inboxes.MaxEmailBody(ibx)
+	if r.ContentLength > capBytes {
+		s.inboxFail(w, inboxes.ErrTooLarge, true)
+		return
+	}
+	body := &cappedBody{ReadCloser: http.MaxBytesReader(w, r.Body, capBytes)}
+	out, err := s.Inboxes.PushEmail(r.Context(), org, ibx, inboxes.EmailPush{ContentType: r.Header.Get("Content-Type"), Body: body})
+	if err != nil {
+		if body.hit {
+			err = inboxes.ErrTooLarge
+		}
+		s.inboxFail(w, err, true)
+		return
+	}
+	status := http.StatusCreated
+	if out.Replayed {
+		status = http.StatusOK
+	}
+	writeJSON(w, status, out)
+}
+
+func (s *server) inboxPush(w http.ResponseWriter, r *http.Request, lim auth.Limiter) {
+	org, ibx, ok := s.inboxGate(w, r, lim, bearerToken(r))
+	if !ok {
 		return
 	}
 	// The body cap is enforced before anything is read.

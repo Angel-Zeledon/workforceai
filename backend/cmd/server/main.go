@@ -401,6 +401,7 @@ func run(log *slog.Logger) error {
 	if deps.Inboxes != nil { // inbox triggers: an arrival may start a (tainted) request through the orchestrator
 		ir := inboxRequests{orch: orch, agents: store}
 		deps.Inboxes.SetRequests(ir, ir)
+		deps.Inboxes.SetSealer(cw.vault) // Mailgun signing keys of email inboxes are stored encrypted
 	}
 	deps.Presence, deps.PeopleChat = wirePeople(ctx, pg, pub, queries, orch) // human presence + people chat
 	if meetingsSvc != nil && deps.PeopleChat != nil {

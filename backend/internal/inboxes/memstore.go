@@ -31,6 +31,8 @@ type memTrigger struct {
 
 func cloneInbox(i Inbox) Inbox {
 	i.Allowed = append([]string(nil), i.Allowed...)
+	i.Email.SenderAllow = append([]string(nil), i.Email.SenderAllow...)
+	i.Email.SigningKeySealed = append([]byte(nil), i.Email.SigningKeySealed...)
 	return i
 }
 
@@ -225,6 +227,18 @@ func (m *MemStore) SetTrigger(_ context.Context, org, id string, t Trigger, at t
 	}
 	i.Trigger, i.UpdatedAt = t, at
 	m.inboxes[org][id] = i
+	return nil
+}
+
+func (m *MemStore) SetEmail(_ context.Context, org, id string, e EmailConfig, at time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	i, ok := m.inboxes[org][id]
+	if !ok {
+		return domain.ErrNotFound
+	}
+	i.Email, i.UpdatedAt = e, at
+	m.inboxes[org][id] = cloneInbox(i)
 	return nil
 }
 

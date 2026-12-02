@@ -4,6 +4,14 @@
  * Contract: backend/internal/api/inboxes.go (/api/v1/data-inboxes and the public POST /api/v1/inbox/{id}).
  */
 
+export type InboxMode = "data" | "email";
+export type EmailProvider = "auto" | "postmark" | "mailgun" | "sendgrid";
+export const EMAIL_PROVIDERS: EmailProvider[] = ["auto", "postmark", "mailgun", "sendgrid"];
+export interface InboxEmail { provider: EmailProvider; sender_allow: string[]; has_signing_key: boolean }
+/** signing_key: undefined keeps the stored one, "" removes it (Mailgun only) */
+export interface InboxEmailInput { provider: EmailProvider; sender_allow: string[]; signing_key?: string }
+export const MAX_SENDER_ALLOW = 100;
+
 export type InboxKind = "json" | "csv" | "files";
 export const INBOX_KINDS: InboxKind[] = ["json", "csv", "files"];
 
@@ -41,10 +49,17 @@ export interface DataInbox {
   /** absolute URL when the server knows its public origin, "" otherwise */
   push_url: string;
   trigger?: InboxTrigger;
+  /** "data" (default) or "email": an inbound-email webhook for a mail provider (fixed at creation) */
+  mode?: InboxMode;
+  email?: InboxEmail;
+  /** "/api/v1/inbox/<id>/email" ("" unless mode is email) */
+  email_path?: string;
+  /** absolute webhook URL when the server knows its public origin */
+  email_url?: string;
 }
 /** Returned at creation and rotation: `token` is the only copy of the secret. */
 export interface CreatedDataInbox extends DataInbox { token: string }
-export interface DataInboxInput { name: string; folder?: string; customer_id?: string; allowed: InboxKind[]; max_bytes: number; rate_per_min?: number; trigger?: InboxTriggerInput }
+export interface DataInboxInput { mode?: InboxMode; email?: InboxEmailInput; name: string; folder?: string; customer_id?: string; allowed: InboxKind[]; max_bytes: number; rate_per_min?: number; trigger?: InboxTriggerInput }
 export interface PushedFile { file_id: string; path: string; name: string; version: number; size: number; mime: string; kind: InboxKind; created: boolean; unchanged: boolean }
 export interface InboxPush { id: string; inbox_id: string; status: string; size: number; files: PushedFile[]; received_at: string }
 
@@ -132,4 +147,52 @@ export function triggerSummary(trigger: InboxTrigger, names: TriggerNames): Trig
     ? names.offices.find((o) => o.id === trigger.office_id)
     : names.offices.find((o) => o.general);
   return { target: office ? { kind: "office", name: office.name } : null, perHour };
+}
+
+/** The email webhook URL: the server's when it has one, otherwise composed like the push URL. */
+export function emailUrlOf(ib: Pick<DataInbox, "email_url" | "email_path" | "push_url" | "push_path">, apiUrl: string, origin: string): string {
+  if (ib.email_url) return ib.email_url;
+  const rel = (ib.email_path || `${ib.push_path}/email`).replace(/^\/api\/v1/, "");
+  const base = apiUrl.replace(/\/$/, "");
+  if (/^https?:\/\//i.test(base)) return base + rel;
+  return origin.replace(/\/$/, "") + base + rel;
+}
+
+/**
+ * The URL to paste at the provider. Providers cannot send an Authorization header, so the token travels as the HTTP
+ * Basic password of the URL ("https://inbound:TOKEN@host/..."), which the server accepts like a Bearer token.
+ */
+export function emailWebhookUrl(url: string, token: string): string {
+  return url.replace(/^(https?:\/\/)/i, `$1inbound:${token}@`);
+}
+
+/** Splits what an admin typed (commas, semicolons, spaces, new lines) into allowlist entries and the ones that are not an address or domain. */
+export function parseSenders(text: string): { entries: string[]; invalid: string[] } {
+  const seen = new Set<string>();
+  const entries: string[] = [];
+  const invalid: string[] = [];
+  const addr = /^[^\s@,;<>]+@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+  const dom = /^@?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+  for (const raw of text.split(/[\s,;]+/)) {
+    const v = raw.trim().toLowerCase();
+    if (!v) continue;
+    if (!addr.test(v) && !dom.test(v)) { invalid.push(raw.trim()); continue; }
+    const norm = v.includes("@") && !v.startsWith("@") ? v : "@" + v.replace(/^@/, "");
+    if (!seen.has(norm)) { seen.add(norm); entries.push(norm); }
+  }
+  return { entries, invalid };
+}
+
+/** Allowlist as shown in the field: one per line. */
+export const sendersText = (list: string[] | undefined): string => (list ?? []).join("\n");
+
+/** Errors of the email part of the form (i18n suffixes under dataInbox.err.*). */
+export function validateEmail(d: { provider: EmailProvider; senders: string; signingKey: string }): string[] {
+  const errs: string[] = [];
+  const s = parseSenders(d.senders);
+  if (s.invalid.length) errs.push("sender_invalid");
+  if (s.entries.length > MAX_SENDER_ALLOW) errs.push("sender_too_many");
+  if (d.signingKey.trim() && d.provider !== "mailgun") errs.push("signing_key_provider");
+  else if (d.signingKey.trim() && d.signingKey.trim().length < 8) errs.push("signing_key_short");
+  return errs;
 }
