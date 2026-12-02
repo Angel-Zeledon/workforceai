@@ -9,7 +9,6 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { computeAgentsApi } from '@/api/endpoints';
-import type { ComputeAgent } from '@/api/types';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { settingsPath } from '@/nav/settingsSections';
 import { AgentStatus } from '@/pages/ComputeAgents';
