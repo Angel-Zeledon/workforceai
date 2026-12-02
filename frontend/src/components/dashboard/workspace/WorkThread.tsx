@@ -1,4 +1,5 @@
 "use client";
+import { useOfficeAgentIds } from "@/lib/currentOffice";
 import { useEffect, useMemo } from "react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
@@ -40,7 +41,7 @@ function ThreadHeader({ target }: { target: string | null }) {
 /** Nothing asked yet: examples under the box; picking one fills it (it is never sent on its own). */
 function Examples({ onPick }: { onPick: (text: string) => void }) {
   const { t } = useT();
-  const order = useStore((s) => s.agentOrder);
+  const { ids: order } = useOfficeAgentIds(); // only the agents of the office on screen (not General's in a new office)
   const agents = useStore((s) => s.agents);
   const ex = useMemo(() => exampleRoles(order, agents, KNOWN_ROLES, 4), [order, agents]);
   const lines = ex.length ? ex.map((e) => ({ key: e.role, text: t(`work.example.${e.role}`) })) : [{ key: "generic", text: t("work.example.generic") }];

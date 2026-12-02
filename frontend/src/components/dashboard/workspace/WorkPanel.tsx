@@ -96,13 +96,16 @@ function ReadyBlock({ onOpenReport }: { onOpenReport: () => void }) {
   const { t } = useT();
   const chat = useStore((s) => s.chat);
   const reports = useStore((s) => s.reports);
+  const requests = useStore((s) => s.requests);
   const open = useFileViewer((s) => s.open);
   const name = useAgentName();
   const { current } = useCurrentOffice();
   const items = useMemo(() => {
     const mine = current === ALL_OFFICES ? chat : Object.fromEntries(Object.entries(chat).map(([k, l]) => [k, l.filter((m) => inOffice(current, m.office_id))]));
-    return readyItems(mine, reports, 6);
-  }, [chat, reports, current]);
+    // a report belongs to the office of its request (QA case 28: General's reports showed in a new office)
+    const ownReports = current === ALL_OFFICES ? reports : Object.fromEntries(Object.entries(reports).filter(([, r]) => inOffice(current, requests[r.request_id]?.office_id)));
+    return readyItems(mine, ownReports, 6);
+  }, [chat, reports, requests, current]);
   return (
     <Block id="ready" title={t("work.panel.ready")} count={items.length} empty={t("work.panel.ready.empty")}>
       <ul className="divide-y divide-line overflow-hidden rounded-[10px] border border-line bg-panel">

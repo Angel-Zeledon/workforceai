@@ -48,7 +48,9 @@ export function OfficesPanel({ people, onChanged, depts = [], onEditDept, focusD
   const load = useCallback(() => {
     officesApi.list().then((d) => { setData(d); setError(null); }).catch(() => setError(t("offices.error.load")));
   }, [t]);
-  useEffect(load, [load]);
+  // a department created in the chart is offered at once in "give it its own space" (QA case 26: only after a reload)
+  const deptKey = depts.map((d) => d.id).join(",");
+  useEffect(load, [load, deptKey]);
   const ready = !!data || !!error;
   useEffect(() => { if (focusDepartments && ready) deptsRef.current?.scrollIntoView({ block: "start" }); }, [focusDepartments, ready]);
 
