@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import status
-from sqlalchemy import and_, delete, func, insert, select
+from sqlalchemy import Integer, and_, cast, delete, func, insert, or_, select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.project_access import require_project_role, require_run_role
@@ -77,10 +77,33 @@ def clean_key(key: Any, kind: str) -> str:
     return key
 
 
+def clean_name(value: Any, kind: str, limit: int = 256) -> str | None:
+    """A run name: optional text without control characters, at most ``limit`` characters."""
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str) or len(value) > limit or _CONTROL.search(value):
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "tracking_key_invalid",
+            f"a {kind} name must have 1 to {limit} characters and no control characters",
+            kind=kind,
+            max=limit,
+        )
+    return value.strip() or None
+
+
 def clean_value(key: str, value: Any, kind: str) -> str:
     s = get_settings()
     limit = s.tracking_max_param_value_length if kind == "param" else s.tracking_max_tag_value_length
     text = "" if value is None else (value if isinstance(value, str) else str(value))
+    if "\x00" in text:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "tracking_text_invalid",
+            f"the {kind} {key} cannot contain a NUL character",
+            kind=kind,
+            key=key,
+        )
     if len(text) > limit:
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -98,8 +121,10 @@ def clean_metric(item: dict[str, Any]) -> tuple[str, float, int, int]:
     key = clean_key(item.get("key"), "metric")
     raw = item.get("value")
     try:
+        if isinstance(raw, str) and (len(raw) > 64 or not raw.isascii()):
+            raise ValueError
         value = float(raw)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         value = math.nan
     if isinstance(raw, bool) or not math.isfinite(value):
         raise ApiError(
@@ -174,6 +199,18 @@ def get_or_create_experiment(
                 name=name,
             )
         return exp, False
+    project = db.get(Project, project_id)
+    assert project is not None
+    check_workspace_cap(
+        db,
+        project.workspace_id,
+        "experiments",
+        get_settings().tracking_max_experiments_per_workspace,
+        select(func.count())
+        .select_from(Experiment)
+        .join(Project, Project.id == Experiment.project_id)
+        .where(Project.workspace_id == project.workspace_id, Experiment.task == TASK),
+    )
     exp = Experiment(
         project_id=project_id, name=name, task=TASK, setup_params={}, created_by=user.id
     )
@@ -184,12 +221,18 @@ def get_or_create_experiment(
 
 
 def experiment_for_write(db: Session, user: Any, experiment_id: str) -> Experiment:
+    missing = ApiError(
+        status.HTTP_404_NOT_FOUND, "tracking_experiment_not_found", "experiment not found"
+    )
     exp = db.get(Experiment, experiment_id)
     if exp is None or exp.task != TASK:
-        raise ApiError(
-            status.HTTP_404_NOT_FOUND, "tracking_experiment_not_found", "experiment not found"
-        )
-    require_project_role(db, user, exp.project_id, "editor", not_found="experiment not found")
+        raise missing
+    try:
+        require_project_role(db, user, exp.project_id, "editor", not_found="experiment not found")
+    except ApiError as err:
+        if err.status_code == status.HTTP_404_NOT_FOUND:
+            raise missing from err
+        raise
     return exp
 
 
@@ -208,9 +251,14 @@ def workspace_for_user(db: Session, user: Any) -> str:
 
 
 def project_by_name(db: Session, user: Any, workspace_id: str, name: str, *, create: bool) -> Project:
+    from pycaret_server.api.project_access import effective_role
+
     p = db.scalar(select(Project).where(Project.workspace_id == workspace_id, Project.name == name))
-    if p is not None:
+    if p is not None and effective_role(db, user, p) is not None:
         return p
+    if p is not None:
+        # A project the caller cannot see answers exactly like one that does not exist.
+        create = False
     if not create:
         raise ApiError(
             status.HTTP_404_NOT_FOUND,
@@ -250,6 +298,15 @@ def create_run(
 ) -> tuple[Run, TrackingRun]:
     project = db.get(Project, exp.project_id)
     assert project is not None
+    check_workspace_cap(
+        db,
+        project.workspace_id,
+        "runs",
+        get_settings().tracking_max_runs_per_workspace,
+        select(func.count())
+        .select_from(TrackingRun)
+        .where(TrackingRun.workspace_id == project.workspace_id),
+    )
     started = _ms_to_dt(start_ms) or datetime.now(UTC)
     run = Run(
         experiment_id=exp.id,
@@ -264,7 +321,7 @@ def create_run(
     tr = TrackingRun(
         run_id=run.id,
         workspace_id=project.workspace_id,
-        name=(name or "").strip()[:256] or None,
+        name=clean_name(name, "run"),
     )
     db.add(tr)
     db.commit()
@@ -274,10 +331,16 @@ def create_run(
 
 def code_run(db: Session, user: Any, run_id: str, min_role: str) -> tuple[Run, TrackingRun, str]:
     """A run logged from code plus its tracking row and workspace id (404 for any other run)."""
-    run, _exp, proj = require_run_role(db, user, run_id, min_role)  # type: ignore[arg-type]
+    missing = ApiError(status.HTTP_404_NOT_FOUND, "run_not_found", "run not found")
+    try:
+        run, _exp, proj = require_run_role(db, user, run_id, min_role)  # type: ignore[arg-type]
+    except ApiError as err:
+        if err.status_code == status.HTTP_404_NOT_FOUND:
+            raise missing from err  # same answer for "no such run" and "not yours"
+        raise
     tr = db.get(TrackingRun, run.id) if run.source == SOURCE else None
     if tr is None:
-        raise ApiError(status.HTTP_404_NOT_FOUND, "run_not_found", "run not found")
+        raise missing
     return run, tr, proj.workspace_id
 
 
@@ -436,6 +499,16 @@ def log_batch(
                 f"a run holds at most {s.tracking_max_metric_points_per_run} metric points",
                 max=s.tracking_max_metric_points_per_run,
             )
+        check_workspace_cap(
+            db,
+            tr.workspace_id,
+            "metric_points",
+            get_settings().tracking_max_metric_points_per_workspace,
+            select(func.coalesce(func.sum(TrackingRun.metric_points), 0)).where(
+                TrackingRun.workspace_id == tr.workspace_id
+            ),
+            adding=len(rows),
+        )
         db.execute(
             insert(TrackingMetric),
             [
@@ -504,17 +577,43 @@ def final_metrics(db: Session, run_id: str) -> dict[str, dict[str, Any]]:
 def metric_history(
     db: Session, run_id: str, key: str | None = None, max_points: int = 1000
 ) -> dict[str, list[dict[str, Any]]]:
-    """Points of one metric (or all), ordered by step, thinned to ``max_points`` per metric."""
-    q = select(TrackingMetric.key, TrackingMetric.step, TrackingMetric.value, TrackingMetric.ts_ms)
-    q = q.where(TrackingMetric.run_id == run_id)
+    """Points of one metric (or all) ordered by step, at most about ``max_points`` per metric.
+
+    The thinning happens in SQL (a stride over the row number, the last point always kept),
+    so a metric with 100 000 points is never loaded whole.
+    """
+    base = select(
+        TrackingMetric.key.label("k"),
+        TrackingMetric.step.label("step"),
+        TrackingMetric.value.label("value"),
+        TrackingMetric.ts_ms.label("ts"),
+        func.row_number()
+        .over(
+            partition_by=TrackingMetric.key,
+            order_by=(TrackingMetric.step, TrackingMetric.id),
+        )
+        .label("rn"),
+        func.count().over(partition_by=TrackingMetric.key).label("cnt"),
+    ).where(TrackingMetric.run_id == run_id)
     if key is not None:
-        q = q.where(TrackingMetric.key == key)
-    q = q.order_by(TrackingMetric.key, TrackingMetric.step, TrackingMetric.id)
+        base = base.where(TrackingMetric.key == key)
+    sub = base.subquery()
+    m = max(2, max_points)
+    stride = cast((sub.c.cnt - 1 + (m - 2)) // (m - 1), Integer)  # ceil((cnt - 1) / (m - 1))
+    q = (
+        select(sub.c.k, sub.c.step, sub.c.value, sub.c.ts)
+        .where(
+            or_(
+                sub.c.cnt <= m,
+                sub.c.rn == sub.c.cnt,
+                ((sub.c.rn - 1) % stride) == 0,
+            )
+        )
+        .order_by(sub.c.k, sub.c.rn)
+    )
     out: dict[str, list[dict[str, Any]]] = {}
     for k, step, value, ts in db.execute(q):
         out.setdefault(k, []).append({"step": step, "value": value, "timestamp": ts})
-    for k, pts in out.items():
-        out[k] = thin(pts, max_points)
     return out
 
 
@@ -616,6 +715,60 @@ def compare(db: Session, runs: list[tuple[Run, TrackingRun]]) -> dict[str, Any]:
             for k in sorted({k for v in views for k in v["series"]})
         },
     }
+
+
+# ----------------------------------------------------------------- workspace caps
+
+
+def plan_scale(db: Session, workspace_id: str) -> float:
+    """Share of the tracking caps a workspace gets: a tenth on the hosted free plan."""
+    from pycaret_server.billing.plans import effective_plan
+    from pycaret_server.db import Workspace
+
+    ws = db.get(Workspace, workspace_id)
+    if ws is not None and get_settings().billing_enabled and effective_plan(ws) == "free":
+        return 0.1
+    return 1.0
+
+
+def check_workspace_cap(
+    db: Session, workspace_id: str, what: str, base_cap: int, count_query: Any, adding: int = 1
+) -> None:
+    """422 ``tracking_workspace_limit`` when ``count_query`` + ``adding`` would pass the plan-aware cap."""
+    cap = max(1, int(base_cap * plan_scale(db, workspace_id)))
+    used = int(db.scalar(count_query) or 0)
+    if used + adding > cap:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "tracking_workspace_limit",
+            f"this workspace reached its limit of {cap} {what} for runs logged from code",
+            what=what,
+            max=cap,
+        )
+
+
+def workspace_tracking_bytes(db: Session, workspace_id: str) -> int:
+    """Files and model blobs of a workspace (always counted, billing on or off)."""
+    return int(
+        db.scalar(
+            select(func.coalesce(func.sum(TrackingRun.file_bytes), 0)).where(
+                TrackingRun.workspace_id == workspace_id
+            )
+        )
+        or 0
+    )
+
+
+def check_workspace_bytes(db: Session, workspace_id: str, adding: int) -> None:
+    """Refuse bytes over the workspace ceiling (a safe default even without a plan)."""
+    cap = int(get_settings().tracking_max_bytes_per_workspace * plan_scale(db, workspace_id))
+    if workspace_tracking_bytes(db, workspace_id) + adding > cap:
+        raise ApiError(
+            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            "tracking_workspace_bytes_limit",
+            "this workspace reached the storage limit for files logged from code",
+            max_mb=cap // (1024 * 1024),
+        )
 
 
 # ----------------------------------------------------------------- files

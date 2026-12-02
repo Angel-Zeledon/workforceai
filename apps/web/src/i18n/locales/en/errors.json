@@ -831,7 +831,11 @@
     "too_many_actuals": "At most {{max}} records per call.",
     "fairness_not_available_for_task": "The fairness analysis does not cover {{task}} models.",
     "fairness_column_cannot_be_the_target": "The protected attribute cannot be the column the model predicts.",
-    "fairness_unknown_class": "{{positive_class}} is not a class of this model."
+    "fairness_unknown_class": "{{positive_class}} is not a class of this model.",
+    "tracking_text_invalid": "The {{kind}} {{key}} cannot contain a NUL character.",
+    "tracking_workspace_limit": "This workspace reached its limit of {{max}} {{what}} for runs logged from code.",
+    "tracking_workspace_bytes_limit": "This workspace reached the {{max_mb}} MB limit for files logged from code.",
+    "tracking_too_many_uploads": "Too many uploads or registrations in progress. Try again in a moment."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

@@ -386,7 +386,9 @@ def test_file_caps(make) -> None:
     rid = w.run()["id"]
     f = f"{T}/runs/{rid}/files"
     r = c.put(f"{f}/big.bin", content=b"x" * 3000, headers=w.admin)
-    assert r.status_code == 413 and _code(r) == "tracking_file_too_large"
+    # refused from Content-Length, before the body is read (by the gate or by the route)
+    assert r.status_code == 413
+    assert _code(r) in ("tracking_file_too_large", "upload_exceeds_value_mb_cap")
     assert c.put(f"{f}/a", content=b"x" * 2000, headers=w.admin).status_code == 201
     r = c.put(f"{f}/b", content=b"x" * 1500, headers=w.admin)
     assert r.status_code == 413 and _code(r) == "tracking_run_files_too_large"
@@ -511,8 +513,15 @@ def test_onnx_model_is_registered_deployed_and_predicts(w: World, per_column) ->
     assert r.status_code == 201, r.text
     pipe = r.json()
     assert pipe["name"] == "from-code-model" and pipe["origin_run_id"] == rid and pipe["version"] == 1
+    # the same model again is the same version (no new blob)
     again = w.c.post(f"{T}/runs/{rid}/models", json=body, headers=w.admin).json()
-    assert again["version"] == 2 and again["family_id"] == pipe["family_id"]
+    assert again["id"] == pipe["id"] and again["version"] == 1
+    counts = w.c.get(f"{T}/runs/{rid}", headers=w.admin).json()["counts"]
+    assert counts["file_bytes"] >= 2 * len(data)  # the registered blob is counted too
+    # a different model of the same name is the next version
+    newer = w.c.post(f"{T}/runs/{rid}/models", json={**body, "classes": [0, 1]}, headers=w.admin)
+    assert newer.status_code == 201 and newer.json()["version"] == 2
+    assert newer.json()["family_id"] == pipe["family_id"]
 
     d = w.c.post(
         f"{API}/pipelines/{pipe['id']}/deployments",
@@ -735,5 +744,7 @@ def test_nginx_routes_tracking_and_the_protocol_prefix_to_the_api() -> None:
     assert "/api/2.0/".startswith("/api/")
     # File uploads may exceed the 8 MB default body size.
     files = blocks["~ ^/api/v1/tracking/runs/[^/]+/files/"]
-    assert "client_max_body_size 110m;" in files and "proxy_pass http://pycaret_api;" in files
+    assert "client_max_body_size 55m;" in files and "proxy_pass http://pycaret_api;" in files
+    assert "client_body_timeout 30s;" in files and "limit_conn tracking_uploads" in files
+    assert "limit_conn_zone $binary_remote_addr zone=tracking_uploads" in conf
     assert re.search(r"^\s*client_max_body_size 8m;", conf, re.M)

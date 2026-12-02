@@ -23,29 +23,44 @@ become a model.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import math
 import mimetypes
 import pickle
 import tempfile
+import threading
 import uuid
 from collections.abc import Iterator
 from typing import Annotated, Any, BinaryIO
 
 from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.project_access import require_project_role
 from pycaret_server.auth import CurrentUser
+from pycaret_server.auth.workspace_binding import bind_session, bound_workspace_id
 from pycaret_server.billing.plans import check_storage_left
 from pycaret_server.config import get_settings
-from pycaret_server.db import Experiment, Pipeline, Run, TrackingFile, TrackingRun, get_db
+from pycaret_server.db import (
+    Experiment,
+    Pipeline,
+    Run,
+    TrackingFile,
+    TrackingRun,
+    User,
+    Workspace,
+    get_db,
+)
+from pycaret_server.db import session as session_mod
 from pycaret_server.errors import ApiError
 from pycaret_server.model_names import clean_model_name
 from pycaret_server.ratelimit import enforce_limit
-from pycaret_server.storage import get_object_store
+from pycaret_server.storage import ObjectStoreError, get_object_store
 from pycaret_server.tracking import service as svc
 
 router = APIRouter(tags=["tracking"])
@@ -108,7 +123,8 @@ class ModelIn(BaseModel):
 # ------------------------------------------------------------------ helpers
 
 
-def _writes(request: Request, user: Any) -> None:
+def _writes(request: Request, user: Any, points: int = 0) -> None:
+    """Rate limit one tracking write; metric points are charged by the point, not by request."""
     s = get_settings()
     enforce_limit(
         request,
@@ -117,6 +133,48 @@ def _writes(request: Request, user: Any) -> None:
         s.rate_limit_tracking_writes,
         s.rate_limit_tracking_writes_window_seconds,
     )
+    if points > 0 and s.rate_limit_tracking_points > 0:
+        # Blocks of 100 points; the subject is the API key when one is used.
+        subject = str(getattr(request.state, "api_key_id", None) or user.id)
+        per_window = max(1, s.rate_limit_tracking_points // 100)
+        for _ in range(math.ceil(points / 100)):
+            enforce_limit(request, "tracking:points", subject, per_window, 60)
+
+
+def _reads(request: Request, user: Any) -> None:
+    s = get_settings()
+    enforce_limit(request, "tracking:read", str(user.id), s.rate_limit_tracking_reads, 60)
+
+
+class _Slots:
+    """Counts of work in flight in this process, with a coded 429 when a ceiling is reached."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._n: dict[Any, int] = {}
+
+    @contextlib.contextmanager
+    def take(self, key: Any, limit: int, what: str):  # noqa: ANN201
+        with self._lock:
+            if self._n.get(key, 0) >= limit:
+                raise ApiError(
+                    status.HTTP_429_TOO_MANY_REQUESTS,
+                    "tracking_too_many_uploads",
+                    f"too many {what} in progress, try again in a moment",
+                    headers={"Retry-After": "5"},
+                    what=what,
+                )
+            self._n[key] = self._n.get(key, 0) + 1
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._n[key] -= 1
+                if self._n[key] <= 0:
+                    del self._n[key]
+
+
+_SLOTS = _Slots()
 
 
 def _new_run_limit(request: Request, user: Any) -> None:
@@ -228,7 +286,7 @@ def log_batch(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, int]:
     """Log params, tags and metric points together; all or nothing."""
-    _writes(request, user)
+    _writes(request, user, len(payload.metrics))
     svc.code_run(db, user, run_id, "editor")
     return svc.log_batch(
         db,
@@ -276,7 +334,7 @@ def log_metrics(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, int]:
     """Log metric points: ``[{"key": "loss", "value": 0.4, "step": 3}]``."""
-    _writes(request, user)
+    _writes(request, user, len(payload.metrics))
     svc.code_run(db, user, run_id, "editor")
     return svc.log_batch(db, run_id, metrics=payload.metrics)
 
@@ -284,12 +342,14 @@ def log_metrics(
 @router.get("/tracking/runs/{run_id}/metrics")
 def metric_history(
     run_id: str,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
     key: Annotated[str | None, Query(max_length=250, description="One metric; default all.")] = None,
     max_points: Annotated[int, Query(ge=2, le=5000)] = 1000,
 ) -> dict[str, Any]:
     """Points of each metric ordered by step (thinned to ``max_points`` per metric)."""
+    _reads(request, user)
     svc.code_run(db, user, run_id, "viewer")
     return {"metrics": svc.metric_history(db, run_id, key, max_points)}
 
@@ -312,38 +372,52 @@ def finish_run(
 # ------------------------------------------------------------------- files
 
 
-@router.put("/tracking/runs/{run_id}/files/{path:path}", status_code=status.HTTP_201_CREATED)
-async def upload_file(
-    run_id: str,
-    path: str,
-    request: Request,
-    user: CurrentUser,
-    db: Annotated[Session, Depends(get_db)],
+def _prepare_upload(
+    request: Request, db: Session, user: Any, run_id: str, declared: int | None
 ) -> dict[str, Any]:
-    """Upload a file as the raw request body; the same path replaces the earlier file."""
+    """Authorise and check the ceilings BEFORE the body is read; then give the session back."""
     _writes(request, user)
-    path = svc.clean_path(path)
     run, _tr, ws = svc.code_run(db, user, run_id, "editor")
-    s = get_settings()
     cap = svc.file_cap(db, ws)
-    declared = request.headers.get("content-length")
-    if declared and declared.isdigit() and int(declared) > cap:
-        raise _too_large(cap)
-    sha = hashlib.sha256()
-    size = 0
-    with tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024) as buf:
-        async for chunk in request.stream():
-            size += len(chunk)
-            if size > cap:
-                raise _too_large(cap)
-            sha.update(chunk)
-            buf.write(chunk)
-        if size == 0:
-            raise ApiError(
-                status.HTTP_422_UNPROCESSABLE_CONTENT,
-                "tracking_file_empty",
-                "the request body is empty; send the file's bytes as the body",
-            )
+    if declared is not None:
+        if declared > cap:
+            raise _too_large(cap)
+        check_storage_left(db, ws, adding=declared)
+        svc.check_workspace_bytes(db, ws, declared)
+    ctx = {
+        "run_id": run.id,
+        "workspace_id": ws,
+        "cap": cap,
+        "user_id": user.id,
+        "bound": bound_workspace_id(db),
+        "dropped_superuser": not user.is_superuser,
+    }
+    db.rollback()  # no database connection is held while the body streams
+    return ctx
+
+
+def _spool(tmp: Any, sha: Any, blocks: list[bytes]) -> None:
+    for blk in blocks:
+        sha.update(blk)
+        tmp.write(blk)
+
+
+def _finalise_upload(ctx: dict[str, Any], path: str, size: int, digest: str, tmp: Any) -> dict[str, Any]:
+    """Record the spooled file in a NEW short session, re-checking access and ceilings."""
+    from pycaret_server.auth.scopes import drop_superuser_bypass
+
+    s = get_settings()
+    with session_mod.session_factory() as db:
+        if ctx["bound"] is not None:
+            bind_session(db, ctx["bound"])
+        user = db.get(User, ctx["user_id"])
+        if user is None or not user.is_active:
+            raise ApiError(status.HTTP_401_UNAUTHORIZED, "user_inactive", "user not found or inactive")
+        if ctx["dropped_superuser"]:
+            drop_superuser_bypass(user)
+        run, _tr, ws = svc.code_run(db, user, ctx["run_id"], "editor")
+        # One upload at a time per workspace decides the ceilings (no race between runs).
+        db.execute(select(Workspace.id).where(Workspace.id == ws).with_for_update())
         tr = svc.lock_tracking_run(db, run.id)
         old = db.scalar(
             select(TrackingFile).where(TrackingFile.run_id == run.id, TrackingFile.name == path)
@@ -363,39 +437,88 @@ async def upload_file(
                 f"the files of a run take at most {s.tracking_max_file_bytes_per_run // (1024 * 1024)} MB",
                 max_mb=s.tracking_max_file_bytes_per_run // (1024 * 1024),
             )
-        check_storage_left(db, ws, adding=max(0, size - old_size))
-        buf.seek(0)
+        extra = max(0, size - old_size)
+        check_storage_left(db, ws, adding=extra)
+        svc.check_workspace_bytes(db, ws, extra)
+        tmp.seek(0)
         store = get_object_store()
-        uri = store.put_file(f"tracking/{ws}/{run.id}/{uuid.uuid4().hex}", _as_binary(buf))
+        uri = store.put_file(f"tracking/{ws}/{run.id}/{uuid.uuid4().hex}", tmp)
         ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
-        if old is None:
-            row = TrackingFile(
-                run_id=run.id,
-                name=path,
-                uri=uri,
-                size_bytes=size,
-                sha256=sha.hexdigest(),
-                content_type=ctype,
-            )
-            db.add(row)
-            tr.file_count += 1
-        else:
-            row, old_uri = old, old.uri
-            row.uri, row.size_bytes, row.sha256, row.content_type = (
-                uri,
-                size,
-                sha.hexdigest(),
-                ctype,
-            )
-            _drop_object(old_uri)
-        tr.file_bytes += size - old_size
-        db.commit()
+        old_uri: str | None = None
+        try:
+            if old is None:
+                row = TrackingFile(
+                    run_id=run.id, name=path, uri=uri, size_bytes=size, sha256=digest, content_type=ctype
+                )
+                db.add(row)
+                tr.file_count += 1
+            else:
+                row, old_uri = old, old.uri
+                row.uri, row.size_bytes, row.sha256, row.content_type = uri, size, digest, ctype
+            tr.file_bytes += size - old_size
+            db.commit()
+        except BaseException:
+            db.rollback()
+            _drop_object(uri)
+            raise
+        if old_uri:
+            _drop_object(old_uri)  # only after the new row is committed
         db.refresh(row)
-    return svc.file_view(row)
+        return svc.file_view(row)
 
 
-def _as_binary(buf: Any) -> BinaryIO:
-    return buf  # SpooledTemporaryFile exposes read()
+@router.put("/tracking/runs/{run_id}/files/{path:path}", status_code=status.HTTP_201_CREATED)
+async def upload_file(
+    run_id: str,
+    path: str,
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Upload a file as the raw request body; the same path replaces the earlier file.
+
+    Access and ceilings are checked first (from ``Content-Length``), the body is then
+    streamed to disk without holding a database connection, and the result is recorded
+    in a new short transaction.
+    """
+    path = svc.clean_path(path)
+    s = get_settings()
+    declared_raw = request.headers.get("content-length", "")
+    declared = int(declared_raw) if declared_raw.isascii() and declared_raw.isdigit() else None
+    uid = str(user.id)
+    with (
+        _SLOTS.take(("upload", "all"), s.tracking_max_concurrent_uploads, "uploads"),
+        _SLOTS.take(("upload", uid), s.tracking_max_concurrent_uploads_per_user, "uploads"),
+    ):
+        ctx = await run_in_threadpool(_prepare_upload, request, db, user, run_id, declared)
+        cap = ctx["cap"]
+        sha = hashlib.sha256()
+        size = 0
+        pending: list[bytes] = []
+        pending_bytes = 0
+        with tempfile.TemporaryFile() as tmp:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > cap:
+                    raise _too_large(cap)
+                pending.append(chunk)
+                pending_bytes += len(chunk)
+                if pending_bytes >= 1024 * 1024:
+                    await run_in_threadpool(_spool, tmp, sha, pending)
+                    pending, pending_bytes = [], 0
+            if pending:
+                await run_in_threadpool(_spool, tmp, sha, pending)
+            if size == 0:
+                raise ApiError(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    "tracking_file_empty",
+                    "the request body is empty; send the file's bytes as the body",
+                )
+            return await run_in_threadpool(_finalise_upload, ctx, path, size, sha.hexdigest(), tmp)
+
+
+def cfg_versions() -> int:
+    return get_settings().tracking_max_model_versions
 
 
 def _too_large(cap: int) -> ApiError:
@@ -449,13 +572,18 @@ def download_file(
     )
     if row is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "tracking_file_not_found", "file not found")
+    try:
+        fp = get_object_store().open(row.uri)
+    except (ObjectStoreError, FileNotFoundError, OSError) as exc:
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "tracking_file_not_found", "file not found"
+        ) from exc
     safe = "".join(c if c.isascii() and (c.isalnum() or c in "-_.") else "_" for c in path.split("/")[-1])
     return StreamingResponse(
-        _stream(get_object_store().open(row.uri)),
+        _stream(fp),
         media_type="application/octet-stream",
         headers={
             "Content-Disposition": f'attachment; filename="{safe or "file"}"',
-            "Content-Length": str(row.size_bytes),
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },
@@ -478,13 +606,21 @@ def register_model(
     Pickle and joblib files are refused: the server never loads files users
     send (a pickle runs code when loaded). Export the model to ONNX instead.
     """
-    from pycaret_server.tracking import onnx_model
-
     _writes(request, user)
     run, _tr, ws = svc.code_run(db, user, run_id, "editor")
     from pycaret_server.api.project_access import require_workspace_writer
 
     require_workspace_writer(user, db, ws)
+    cfg = get_settings()
+    enforce_limit(request, "tracking:models", ws, cfg.rate_limit_tracking_models, 3600)
+    with _SLOTS.take(("register",), cfg.tracking_max_concurrent_registrations, "registrations"):
+        return _register(db, user, run, ws, payload)
+
+
+def _register(db: Session, user: Any, run: Run, ws: str, payload: ModelIn) -> dict[str, Any]:
+    from pycaret_server.tracking import onnx_model
+
+    run_id = run.id
     name = clean_model_name(payload.name)
     row = db.scalar(
         select(TrackingFile).where(TrackingFile.run_id == run_id, TrackingFile.name == payload.file)
@@ -507,7 +643,12 @@ def register_model(
     s = get_settings()
     if row.size_bytes > s.tracking_max_model_bytes:
         raise _too_large(s.tracking_max_model_bytes)
-    data = get_object_store().get_bytes(row.uri)
+    try:
+        data = get_object_store().get_bytes(row.uri)
+    except (ObjectStoreError, FileNotFoundError, OSError) as exc:
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "tracking_file_not_found", "file not found"
+        ) from exc
     if data[:1] == b"\x80":  # a pickle with a misleading name: still never loaded
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -541,14 +682,41 @@ def register_model(
         )
     model = onnx_model.build(data, info, columns or None, payload.classes, payload.task)
     blob = pickle.dumps(model)
-    store = get_object_store()
-    uri = store.put_bytes(f"tracking/{ws}/{run.id}/model-{uuid.uuid4().hex}.pkl", blob)
+    digest = svc.sha_of(blob)
+    # One registration at a time per workspace decides the ceilings.
+    db.execute(select(Workspace.id).where(Workspace.id == ws).with_for_update())
     prior = db.scalar(
         select(Pipeline)
         .where(Pipeline.workspace_id == ws, Pipeline.name == name)
         .order_by(Pipeline.version.desc())
         .limit(1)
     )
+    if prior is not None and prior.sha256 == digest:
+        from pycaret_server.api.deployments import _serialise_pipeline
+
+        return _serialise_pipeline(prior, db)  # the same model again: no new blob, no new version
+    versions = int(
+        db.scalar(
+            select(func.count())
+            .select_from(Pipeline)
+            .where(Pipeline.workspace_id == ws, Pipeline.name == name)
+        )
+        or 0
+    )
+    if versions >= cfg_versions():
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "tracking_workspace_limit",
+            f"this model already has {versions} versions, the limit for models logged from code",
+            what="model versions",
+            max=cfg_versions(),
+        )
+    check_storage_left(db, ws, adding=len(blob))
+    svc.check_workspace_bytes(db, ws, len(blob))
+    store = get_object_store()
+    uri = store.put_bytes(f"tracking/{ws}/{run.id}/model-{uuid.uuid4().hex}.pkl", blob)
+    tr = svc.lock_tracking_run(db, run.id)
+    tr.file_bytes += len(blob)  # counted like any file of the run
     pipe = Pipeline(
         workspace_id=ws,
         name=name,
@@ -557,14 +725,19 @@ def register_model(
         model_id="onnx",
         origin_run_id=run.id,
         stored_path=uri,
-        sha256=svc.sha_of(blob),
+        sha256=digest,
         params={},
         family_id=(prior.family_id or prior.id) if prior else str(uuid.uuid4()),
         version=((prior.version or 1) + 1) if prior else 1,
         created_by=user.id,
     )
     db.add(pipe)
-    db.commit()
+    try:
+        db.commit()
+    except BaseException:
+        db.rollback()
+        _drop_object(uri)
+        raise
     db.refresh(pipe)
     from pycaret_server.api.deployments import _serialise_pipeline
 
@@ -576,11 +749,13 @@ def register_model(
 
 @router.get("/tracking/compare")
 def compare_runs(
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
     run_id: Annotated[list[str], Query(max_length=64)],
 ) -> dict[str, Any]:
     """Params diff, final metrics and metric series of 2 to 6 runs logged from code."""
+    _reads(request, user)
     ids = list(dict.fromkeys(run_id))
     if not 2 <= len(ids) <= 6:
         raise ApiError(

@@ -205,14 +205,19 @@ def _pairs(items: Any) -> list[tuple[str, Any]]:
     return [(i.get("key"), i.get("value")) for i in items]  # type: ignore[misc]
 
 
+def _whole(v: Any) -> Any:
+    """A whole number sent as text (``"12"``) as an int; anything else is left for the caller to refuse."""
+    if isinstance(v, str) and v.isascii() and len(v) <= 18 and v.lstrip("-").isdigit():
+        return int(v)
+    return v
+
+
 def _metric(item: dict[str, Any]) -> dict[str, Any]:
-    ts = item.get("timestamp")
-    step = item.get("step", 0)
     return {
         "key": item.get("key"),
         "value": item.get("value"),
-        "step": int(step) if isinstance(step, str) and step.lstrip("-").isdigit() else step,
-        "timestamp": int(ts) if isinstance(ts, str) and ts.isdigit() else ts,
+        "step": _whole(item.get("step", 0)),
+        "timestamp": _whole(item.get("timestamp")),
     }
 
 
@@ -296,7 +301,7 @@ def runs_update(user: BearerKeyUser, db: Db, request: Request, payload: Body_ = 
     _writes(request, user)
     run, tr, _ws = svc.code_run(db, user, rid, "editor")
     if body.get("run_name"):
-        tr.name = str(body["run_name"])[:256]
+        tr.name = svc.clean_name(str(body["run_name"]), "run")
         db.commit()
     final = _FROM_MLFLOW.get(str(body.get("status", "")).upper())
     if final:
@@ -333,7 +338,7 @@ def runs_set_tag(user: BearerKeyUser, db: Db, request: Request, payload: Body_ =
     _writes(request, user)
     run, tr, _ws = svc.code_run(db, user, rid, "editor")
     if body["key"] == "mlflow.runName":
-        tr.name = str(body.get("value") or "")[:256] or None
+        tr.name = svc.clean_name(str(body.get("value") or ""), "run")
         db.commit()
         return {}
     svc.log_batch(db, rid, tags=[(body["key"], body.get("value"))])
@@ -369,7 +374,7 @@ def metrics_get_history(
 ) -> dict[str, Any]:
     rid = run_id or run_uuid or ""
     svc.code_run(db, user, rid, "viewer")
-    points = svc.metric_history(db, rid, metric_key, max_points=100_000).get(metric_key, [])
+    points = svc.metric_history(db, rid, metric_key, max_points=10_000).get(metric_key, [])
     return {
         "metrics": [
             {"key": metric_key, "value": p["value"], "timestamp": p["timestamp"], "step": p["step"]}

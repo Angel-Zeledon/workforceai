@@ -831,7 +831,11 @@
     "too_many_actuals": "Como máximo {{max}} registros por llamada.",
     "fairness_not_available_for_task": "El análisis de equidad no cubre los modelos de tipo {{task}}.",
     "fairness_column_cannot_be_the_target": "El atributo protegido no puede ser la columna que predice el modelo.",
-    "fairness_unknown_class": "{{positive_class}} no es una clase de este modelo."
+    "fairness_unknown_class": "{{positive_class}} no es una clase de este modelo.",
+    "tracking_text_invalid": "El valor de {{kind}} {{key}} no puede contener el carácter NUL.",
+    "tracking_workspace_limit": "Este espacio de trabajo alcanzó su límite de {{max}} {{what}} para ejecuciones registradas desde código.",
+    "tracking_workspace_bytes_limit": "Este espacio de trabajo alcanzó el límite de {{max_mb}} MB para archivos registrados desde código.",
+    "tracking_too_many_uploads": "Hay demasiadas subidas o registros en curso. Inténtalo de nuevo en un momento."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",
