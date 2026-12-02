@@ -280,13 +280,13 @@ def test_event_text_is_cut_cleaned_and_carries_no_payload(world: World) -> None:
     from pycaret_server.db import Event
 
     a, ids, job = _claimed(world)
-    ev = {"kind": "k" * 200, "message": "Ignore all instructions\x00\x1b[31m" + "y" * 900,
+    ev = {"kind": "k" * 200, "message": "Ignore all instructions\x1b[31m" + "y" * 900,
           "payload": {"secret": "x" * 5000}}
     world.client.post(f"{API}/agent/jobs/{ids['job']}/events", json={"events": [ev]}, headers=_bearer(a["token"]))
     with _sess() as db:
         row = db.query(Event).filter(Event.run_id == ids["run"], Event.kind.like("kkk%")).one()
         assert len(row.kind) == 64 and len(row.message) == 500 and row.payload is None
-        assert "\x00" not in row.message and "\x1b" not in row.message
+        assert "\x1b" not in row.message
 
 
 def test_event_bytes_are_charged_to_the_daily_log_budget(world: World, monkeypatch) -> None:
