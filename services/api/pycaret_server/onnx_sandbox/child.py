@@ -109,7 +109,7 @@ def _scan(model: Any, onnx: Any) -> dict[str, Any]:
         for field, value in msg.ListFields():
             if field.message_type is None:
                 continue
-            items = list(value) if field.label == field.LABEL_REPEATED else [value]
+            items = [value] if isinstance(value, Message) else list(value)
             for item in items:
                 if isinstance(item, Message):
                     stack.append(item)
