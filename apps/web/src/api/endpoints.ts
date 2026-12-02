@@ -5,6 +5,11 @@
  */
 
 import type { TrialImpact } from '@/components/impact/impactMath';
+import type {
+  FairnessAnalysis,
+  FairnessRequest,
+  FairnessState,
+} from '@/components/fairness/fairnessTypes';
 import { api } from './client';
 import type {
   ShareCreateBody,
@@ -617,6 +622,10 @@ export const runsApi = {
         >;
       }>(`/runs/${run_id}/trials/${trial_id}/cv`, { params: { folds } })
       .then((r) => r.data),
+  trialFairness: (run_id: string, trial_id: string) =>
+    api.get<FairnessState>(`/runs/${run_id}/trials/${trial_id}/fairness`).then((r) => r.data),
+  runFairness: (run_id: string, trial_id: string, body: FairnessRequest) =>
+    api.post<FairnessAnalysis>(`/runs/${run_id}/trials/${trial_id}/fairness`, body).then((r) => r.data),
   trialImpact: (run_id: string, trial_id: string, positive_class?: string) =>
     api
       .get<TrialImpact>(`/runs/${run_id}/trials/${trial_id}/impact`, {

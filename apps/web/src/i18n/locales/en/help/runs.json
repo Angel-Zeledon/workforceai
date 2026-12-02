@@ -205,5 +205,45 @@
   "decisionTopN": {
     "title": "Top % acted on",
     "body": "The same profit curve, but along the share of cases you act on, best cases first. Handy when you can only handle a fixed number of cases."
+  },
+  "fairnessProtected": {
+    "title": "Protected attribute",
+    "body": "A characteristic that should not decide how a person is treated, such as sex, age, origin or religion. The column does not have to be something the model uses: it can be unused and still be copied by other columns."
+  },
+  "fairnessSelection": {
+    "title": "Selection rate",
+    "body": "The share of people in a group that the model picks as the favourable outcome (for example approved). Compare it across groups: big gaps are a warning sign."
+  },
+  "fairnessParity": {
+    "title": "Demographic parity",
+    "body": "The gap between the group selected most often and the group selected least often. Zero means every group is picked at the same rate. Real rates can differ for legitimate reasons, so a gap asks for review, not a verdict."
+  },
+  "fairnessFourFifths": {
+    "title": "Four-fifths rule",
+    "body": "A common screening rule: the least selected group should be selected at least 80% as often as the most selected one. Below that, the result is flagged for review."
+  },
+  "fairnessOpportunity": {
+    "title": "Equal opportunity",
+    "body": "Among people who really are positive, how often the model says so for each group (the true positive rate). A gap means deserving cases of one group are missed more often."
+  },
+  "fairnessOdds": {
+    "title": "Equalized odds",
+    "body": "Like equal opportunity, but it also compares false alarms: people wrongly flagged as positive. The larger of the two gaps is shown."
+  },
+  "fairnessErrorGap": {
+    "title": "Error gap",
+    "body": "How much more often the model is wrong for one group than for another. Even if selection is balanced, one group may suffer more mistakes."
+  },
+  "fairnessBias": {
+    "title": "Bias gap",
+    "body": "For numbers: the difference between groups in whether the model over- or under-estimates on average, measured in units of the typical error of the model."
+  },
+  "fairnessProxy": {
+    "title": "Proxy",
+    "body": "A column that is closely tied to a protected attribute and lets the model use it indirectly, for example a postcode standing in for origin. Removing the protected column alone does not fix this."
+  },
+  "fairnessThresholds": {
+    "title": "Per-group thresholds",
+    "body": "Using a different cut-off to approve each group. It can narrow the gap but treats people differently by group, which may be illegal. Here it is only simulated."
   }
 }

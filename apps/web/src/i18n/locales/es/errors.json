@@ -802,7 +802,10 @@
     "challenger_already_added": "Este modelo ya es retador de este despliegue.",
     "challenger_promotion_already_requested": "Ya hay una solicitud para promover a este retador esperando aprobación. Abre la bandeja de aprobaciones en lugar de enviar otra.",
     "actuals_records_required": "Envía una lista no vacía de registros, cada uno con request_id y el valor real.",
-    "too_many_actuals": "Como máximo {{max}} registros por llamada."
+    "too_many_actuals": "Como máximo {{max}} registros por llamada.",
+    "fairness_not_available_for_task": "El análisis de equidad no cubre los modelos de tipo {{task}}.",
+    "fairness_column_cannot_be_the_target": "El atributo protegido no puede ser la columna que predice el modelo.",
+    "fairness_unknown_class": "{{positive_class}} no es una clase de este modelo."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

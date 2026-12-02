@@ -802,7 +802,10 @@
     "challenger_already_added": "This model is already a challenger of this deployment.",
     "challenger_promotion_already_requested": "A promotion request for this challenger is already waiting for approval. Open the approvals inbox instead of sending another.",
     "actuals_records_required": "Send a non-empty list of records, each with a request_id and the actual value.",
-    "too_many_actuals": "At most {{max}} records per call."
+    "too_many_actuals": "At most {{max}} records per call.",
+    "fairness_not_available_for_task": "The fairness analysis does not cover {{task}} models.",
+    "fairness_column_cannot_be_the_target": "The protected attribute cannot be the column the model predicts.",
+    "fairness_unknown_class": "{{positive_class}} is not a class of this model."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

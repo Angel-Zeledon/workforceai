@@ -1992,6 +1992,9 @@ class Trial(UUIDMixin, TimestampMixin, Base):
     # Explainability + overfit signal computed at finalisation
     # (``runs/explain.py``); None when not computed or it failed.
     explain: Mapped[dict | None] = mapped_column(JSON)
+    # Last bias / fairness analysis of the holdout (``fairness/analysis.py``);
+    # None until a person runs it. Read by the PDF report.
+    fairness: Mapped[dict | None] = mapped_column(JSON)
     # Lineage — non-empty for tune/ensemble (1 source) and blend/stack (N).
     parent_trial_ids: Mapped[list[str] | None] = mapped_column(JSON)
     # Groups Trials spawned by one user action (e.g. a compare_models
