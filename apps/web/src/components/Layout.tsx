@@ -37,7 +37,7 @@ import { Breadcrumbs, BreadcrumbHost } from '@/nav/Breadcrumbs';
 import { useBreadcrumbs } from '@/nav/useBreadcrumbs';
 import { parentCrumb, sectionHref } from '@/nav/resolve';
 import { MAIN_NAV, MOBILE_TAB_SECTIONS, SETTINGS_NAV, type NavItemDef, type NavLevel, type NavSection } from '@/nav/routes';
-import { requestProjectPicker, resolveNavTarget } from '@/nav/stableNav';
+import { resolveNavTarget } from '@/nav/stableNav';
 import { useNavContext } from '@/nav/useNavContext';
 import { DownloadTray } from '@/components/DownloadTray';
 import { usePipelinePlacesSync } from '@/hooks/usePipelinePlaces';
@@ -61,9 +61,7 @@ interface ShellItem {
   section: NavSection;
   label: string;
   icon: LucideIcon;
-  to?: string;
-  /** Opens the project picker instead of navigating (no project to open yet). */
-  onSelect?: () => void;
+  to: string;
   active: boolean;
 }
 
@@ -124,15 +122,27 @@ export function Layout() {
   // The list never changes with the screen; only the targets do.
   const rememberedProjectId =
     !ctxProjectId && ctxWsId && user?.id ? readNavMemory(user.id).byWorkspace[ctxWsId] : undefined;
+  // Same query as the context switcher, so it is fetched once.
+  const wsProjects = useQuery({
+    queryKey: ['projects', ctxWsId],
+    queryFn: () => projectsApi.list(ctxWsId!),
+    enabled: !!ctxWsId,
+    staleTime: 30_000,
+  });
+  const projectIds = wsProjects.data?.map((p) => p.id);
   const items: ShellItem[] = MAIN_NAV.map((d: NavItemDef) => {
-    const target = resolveNavTarget(d, { wsId: ctxWsId, projectId: ctxProjectId, rememberedProjectId });
+    const target = resolveNavTarget(d, {
+      wsId: ctxWsId,
+      projectId: ctxProjectId,
+      rememberedProjectId,
+      projectIds,
+    });
     return {
       key: d.section,
       section: d.section,
       label: t(`sections.${d.label}`),
       icon: d.icon,
       to: target.to,
-      onSelect: target.picker ? requestProjectPicker : undefined,
       active: nav.section === d.section,
     };
   });
@@ -142,7 +152,7 @@ export function Layout() {
         section: 'settings',
         label: t(`sections.${SETTINGS_NAV.label}`),
         icon: SETTINGS_NAV.icon,
-        to: sectionHref(SETTINGS_NAV.routeId, { wsId: ctxWsId }, 'workspace'),
+        to: sectionHref(SETTINGS_NAV.routeId, { wsId: ctxWsId }, 'workspace') ?? '/',
         active: nav.section === 'settings',
       }
     : null;
@@ -485,34 +495,17 @@ function SidebarLink({ item, collapsed }: { item: ShellItem; collapsed: boolean 
       {!collapsed && <span className="truncate">{item.label}</span>}
     </>
   );
-  if (item.to) {
-    return (
-      <Link
-        to={item.to}
-        aria-current={item.active ? 'page' : undefined}
-        title={collapsed ? item.label : undefined}
-        aria-label={collapsed ? item.label : undefined}
-        className={navItemClass(item.active, collapsed)}
-      >
-        {inner}
-      </Link>
-    );
-  }
-  if (item.onSelect) {
-    return (
-      <button
-        type="button"
-        onClick={item.onSelect}
-        aria-haspopup="true"
-        title={collapsed ? item.label : undefined}
-        aria-label={collapsed ? item.label : undefined}
-        className={`${navItemClass(item.active, collapsed)} text-left`}
-      >
-        {inner}
-      </button>
-    );
-  }
-  return null;
+  return (
+    <Link
+      to={item.to}
+      aria-current={item.active ? 'page' : undefined}
+      title={collapsed ? item.label : undefined}
+      aria-label={collapsed ? item.label : undefined}
+      className={navItemClass(item.active, collapsed)}
+    >
+      {inner}
+    </Link>
+  );
 }
 
 // ─── Sidebar route-change focus ────────────────────────────────────

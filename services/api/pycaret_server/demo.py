@@ -136,6 +136,7 @@ _SCHEDULE = "Scheduled and automatic jobs are not available in the demo."
 _ACCOUNT = "This account setting is not available in the demo."
 _COMPUTE = "Notebook sessions are not available in the demo."
 _SHARE = "Demo accounts cannot create public links."
+_CHALLENGER = "Challenger models are not available in the demo."
 _BILLING = "Demo workspaces cannot be upgraded. Contact sales to keep your work."
 
 #: ``(method, route path) -> reason``; paths are route templates under ``/api/v1``.
@@ -182,11 +183,20 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/webhooks/{webhook_id}/test"): _NOTIFY,
     ("POST", "/workspaces/{workspace_id}/alert-rules"): _NOTIFY,
     ("PATCH", "/alert-rules/{rule_id}"): _NOTIFY,
+    ("POST", "/deployments/{deployment_ref}/prediction-schedules"): _SCHEDULE,
+    ("POST", "/deployments/{deployment_ref}/prediction-schedules/preview"): _SCHEDULE,
+    ("PATCH", "/prediction-schedules/{schedule_id}"): _SCHEDULE,
+    ("POST", "/prediction-schedules/{schedule_id}/run-now"): _SCHEDULE,
+    ("POST", "/prediction-schedules/{schedule_id}/link"): _SHARE,
     ("POST", "/workspaces/{workspace_id}/schedules"): _SCHEDULE,
+    ("PUT", "/data-sources/{data_source_id}/auto-refresh"): _SCHEDULE,
     ("PATCH", "/schedules/{job_id}"): _SCHEDULE,
     ("POST", "/schedules/{job_id}/run-now"): _SCHEDULE,
     ("PUT", "/deployments/{deployment_id}/retrain-settings"): _SCHEDULE,
     ("PUT", "/deployments/{deployment_id}/drift-settings"): _SCHEDULE,
+    ("POST", "/deployments/{deployment_id}/challengers"): _CHALLENGER,
+    ("PATCH", "/deployments/{deployment_id}/challengers/{challenger_id}"): _CHALLENGER,
+    ("POST", "/deployments/{deployment_id}/challengers/{challenger_id}/promote"): _CHALLENGER,
     ("POST", "/notebooks/{notebook_id}/sessions"): _COMPUTE,
     ("POST", "/workspaces/{workspace_id}/billing/checkout"): _BILLING,
     ("POST", "/workspaces/{workspace_id}/billing/portal"): _BILLING,

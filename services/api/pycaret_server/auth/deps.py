@@ -89,13 +89,16 @@ def _auth_error(code: str, detail: str) -> ApiError:
     )
 
 
-def _resolve_api_key(db: Session, header_value: str) -> tuple[User, ApiKey]:
+def _resolve_api_key(
+    db: Session, header_value: str, *, touch: bool = True
+) -> tuple[User, ApiKey]:
     """Validate an API key header value and return the associated user and key.
 
     Checks (in order): key exists, not revoked, not expired, user exists and
     is active. Updates ``last_used_at`` on success, and limits ``db`` to the
     key's workspace when it is bound to one (every later authorization check
-    of this request runs on that session).
+    of this request runs on that session). ``touch=False`` only checks (no
+    ``last_used_at`` write, no workspace binding): the pre-body upload gate.
     """
     token_hash = hashlib.sha256(header_value.encode("utf-8")).hexdigest()
     key = db.scalar(select(ApiKey).where(ApiKey.token_hash == token_hash))
@@ -115,6 +118,8 @@ def _resolve_api_key(db: Session, header_value: str) -> tuple[User, ApiKey]:
     if user is None or not user.is_active:
         raise _auth_error("api_key_user_inactive", "API key's user not found or inactive")
 
+    if not touch:
+        return user, key
     # Touch the last-used timestamp so operators can spot dormant keys.
     # Don't fail the request on a commit failure — the auth decision is made.
     try:

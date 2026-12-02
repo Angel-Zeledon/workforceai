@@ -63,3 +63,8 @@ caso_leads,Multivariate,Classification (Binary),convertido,None,1500,12,Y
 caso_segmentos,Multivariate,Clustering,None,None,1200,8,Y
 caso_transacciones,Multivariate,Anomaly Detection,None,None,2000,10,Y
 caso_demanda,Multivariate,Regression,unidades_vendidas,None,1188,9,Y
+caso_tienda_diaria,Time Series,Time Series Forecasting,ventas,None,731,7,Y
+caso_morosidad,Multivariate,Classification (Binary),retraso_mas_30d,None,2500,13,Y
+caso_absentismo,Multivariate,Regression,dias_ausencia_proximo_mes,None,1800,12,Y
+caso_reposicion,Multivariate,Regression,unidades_a_reponer_proxima_semana,None,1648,11,Y
+caso_encuestas,Multivariate,Classification (Binary),recomendaria,None,1500,10,Y

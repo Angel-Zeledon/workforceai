@@ -35,7 +35,13 @@
     "versionsError": "Couldn't load versions: {{error}}",
     "retry": "Retry",
     "goneTitle": "This data source no longer exists",
-    "goneBack": "Back to the data list"
+    "goneBack": "Back to the data list",
+    "statusHeld": "On hold",
+    "changesTitle": "Column changes since the previous version",
+    "noChanges": "Same columns as the previous version.",
+    "refreshedNow": "New data copied.",
+    "refreshedUnchanged": "No new data since the last copy.",
+    "refreshedHeld": "New data found, on hold because columns changed."
   },
   "addData": {
     "title": "Add data",
@@ -107,7 +113,9 @@
       "downloading": "Downloading and checking the file...",
       "fetch": "Fetch data",
       "fetching": "Fetching...",
-      "pasteFirst": "Paste a link first."
+      "pasteFirst": "Paste a link first.",
+      "providers": "Google Sheets (anyone with the link), Google Drive, OneDrive, SharePoint and Dropbox share links work too, and can be refreshed on a schedule. Box, iCloud and Notion are not supported yet.",
+      "keepsLink": "The link is kept (encrypted) so the data can be fetched again."
     },
     "samples": {
       "intro": "Classic small datasets, ready in one click. Nothing is downloaded from the internet: they come with the product.",
@@ -146,7 +154,12 @@
       "privacy": "Numbers keep their ranges and relationships and categories keep their frequencies. Ids, emails, names and free text are replaced by fake values. This hides the real rows but is not a formal privacy guarantee: do not treat a copy of sensitive data as anonymous.",
       "create": "Create synthetic copy",
       "creating": "Generating..."
-    }
+    },
+    "publicOnly": "This service connects only to public addresses. Private and local addresses are blocked unless the operator allows them.",
+    "notInstalled": "Not installed on this server",
+    "previewHint": "Shows up to 50 rows. Nothing is saved until you add the data.",
+    "copying": "Copying the data… this can take a moment for a big table.",
+    "afterAddHint": "After adding it you can keep it up to date automatically from the data source page."
   },
   "sources": {
     "title": "Data sources",
@@ -546,5 +559,97 @@
     "createExperiment": "Create experiment with this dataset",
     "createProjectFirst": "Create a project to start an experiment",
     "projectAria": "Project for the new experiment"
+  },
+  "refresh": {
+    "title": "Keep this data up to date",
+    "subtitle": "Copy the data again on a schedule, keep the last versions, and be told when columns change.",
+    "notRefreshable": "This data was uploaded as a file, so there is nothing to fetch again. Add it from a link (Google Sheets, OneDrive, Dropbox…) or from a database to refresh it automatically.",
+    "lastRefreshed": "Last refreshed",
+    "lastChecked": "Last checked",
+    "nextRefresh": "Next refresh",
+    "never": "never",
+    "statusOk": "Working",
+    "statusError": "Failing ({{n}} in a row)",
+    "statusLabel": "Status",
+    "notScheduled": "not scheduled",
+    "frequency": "How often",
+    "freq": {
+      "off": "Off",
+      "hourly": "Every hour",
+      "daily": "Every day",
+      "weekly": "Every week",
+      "custom": "Custom schedule"
+    },
+    "hour": "At (UTC hour)",
+    "weekday": "On",
+    "weekdays": [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+      "Sunday"
+    ],
+    "whenChanges": "When there is new data",
+    "retrainDeployments": "Retrain these deployments. A new model replaces the current one only if it is better.",
+    "needsRetrainSchedule": "Set up guarded retraining on this deployment first.",
+    "rerunPipelines": "Run these pipelines again on the new data",
+    "driftCheck": "Check drift on the deployments built from this data",
+    "noneLinked": "No pipeline uses this data yet, so there is nothing to retrain.",
+    "schemaPolicy": "If columns are removed, renamed or change type",
+    "policy": {
+      "pause": "Hold the new data until I accept it",
+      "accept": "Use the new data anyway"
+    },
+    "notify": "Tell me when columns change or a refresh fails",
+    "keep": "Versions to keep",
+    "keepHint": "Older versions keep their record but their file is deleted.",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "held": {
+      "title": "New data is on hold",
+      "body": "The columns changed, so nothing trains on it yet. Pipelines keep using the previous version until you accept this one.",
+      "accept": "Use this version",
+      "accepting": "Accepting…"
+    },
+    "history": "Refresh history",
+    "historyEmpty": "No copies yet. Press Refresh now to make the first one.",
+    "colVersion": "Version",
+    "colWhen": "When",
+    "colRows": "Rows",
+    "colChanges": "Column changes",
+    "colHow": "How",
+    "trigger": {
+      "manual": "By hand",
+      "schedule": "On schedule",
+      "first_use": "First use",
+      "create": "When added"
+    },
+    "change": {
+      "added": "Added {{column}}",
+      "removed": "Removed {{column}}",
+      "renamed": "{{column}} is now {{to}}",
+      "type_changed": "{{column}} changed from {{from}} to {{to}}"
+    },
+    "types": {
+      "number": "number",
+      "text": "text",
+      "boolean": "yes/no",
+      "date": "date"
+    },
+    "linked": "Used by",
+    "linkedPipelines": "Pipelines",
+    "linkedDeployments": "Deployments",
+    "linkedNone": "Nothing uses this data yet.",
+    "saveError": "Could not save: {{error}}",
+    "reasons": {
+      "row_cap_exceeded": "The data has more rows than the server allows. Add a filter or an aggregate to the query.",
+      "query_rejected": "The query is not a single read-only SELECT.",
+      "source_empty": "The source returned no columns.",
+      "link_not_stored": "The link of this data source is no longer stored. Add it again from the link.",
+      "upload_not_refreshable": "Uploaded file."
+    }
   }
 }

@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from pycaret_server.model_report import text_extra as X
+from pycaret_server.model_report import text_fairness as XF
 from pycaret_server.model_report.names import algorithm_name, looks_internal, step_name
 from pycaret_server.model_report.pdfdoc import INK4, Document
 
@@ -602,6 +603,7 @@ def _compose(facts: dict[str, Any], lang: str, app_name: str, compact: bool) -> 
             doc.paragraph(seg)
         else:
             missing.append(t("sec_worse"))
+        XF.fairness_section(t, doc, facts)
     elif task == "time_series":
         good = X.forecast_good(t, facts)
         if good:
@@ -615,6 +617,9 @@ def _compose(facts: dict[str, Any], lang: str, app_name: str, compact: bool) -> 
         X.anomaly_sections(t, doc, facts)
     elif task == "clustering":
         X.cluster_sections(t, doc, facts)
+
+    if task == "classification":
+        X.decision_section(t, doc, facts)
 
     valid = _validation(t, facts)
     if valid:

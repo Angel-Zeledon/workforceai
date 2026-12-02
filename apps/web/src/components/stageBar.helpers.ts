@@ -34,6 +34,8 @@ export function readPlace(params: URLSearchParams): StagePlace {
 export function placeParams(params: URLSearchParams, stage: StageKey, op: string | null = null): URLSearchParams {
   const next = new URLSearchParams(params);
   next.delete('stage');
+  // Moving on is the answer to the first-visit note.
+  next.delete('welcome');
   next.set('step', stage);
   if (op) next.set('op', op);
   else next.delete('op');

@@ -535,7 +535,7 @@ function DatabasePanel({
 
   const previewMut = useMutation({
     mutationFn: () =>
-      connectionsApi.preview(workspaceId, activeId as string, { ...target, limit: 10 }),
+      connectionsApi.preview(workspaceId, activeId as string, { ...target, limit: 50 }),
     onSuccess: setPreview,
   });
 
@@ -545,6 +545,7 @@ function DatabasePanel({
         connection_id: activeId as string,
         ...target,
         name: dsName.trim() || undefined,
+        snapshot: true,
       }),
     onSuccess: (created) => {
       void qc.invalidateQueries({ queryKey: ['data-sources', workspaceId] });
@@ -574,31 +575,45 @@ function DatabasePanel({
         {kinds.isLoading && <p className="text-sm text-ink-500">{t('addData.connectorsLoading')}</p>}
         {kinds.error && <p className="error">{errorMessage(kinds.error)}</p>}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {catalogue.map((c) => (
-            <button
-              key={c.kind}
-              type="button"
-              aria-pressed={kind === c.kind}
-              onClick={() => {
-                setKind(c.kind);
-                setConnectionId(NEW_CONNECTION);
-                setValues({});
-                resetPicks();
-              }}
-              className={`flex flex-col items-start gap-1 rounded-[9px] border px-3 py-2 text-left text-[13px] font-medium transition-colors ${
-                kind === c.kind
-                  ? 'border-accent-600 bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-300'
-                  : 'border-ink-200 bg-white text-ink-800 hover:bg-ink-50 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100 dark:hover:bg-ink-800'
-              }`}
-            >
-              <span className="flex items-center gap-1.5">
-                <Plug className="h-3.5 w-3.5" aria-hidden />
-                {kindLabel(c.kind)}
-              </span>
-              <MaturityBadge maturity={c.maturity} />
-            </button>
-          ))}
+          {catalogue.map((c) => {
+            const installed = c.available !== false;
+            return (
+              <button
+                key={c.kind}
+                type="button"
+                aria-pressed={kind === c.kind}
+                disabled={!installed}
+                title={installed ? undefined : t('addData.notInstalled')}
+                onClick={() => {
+                  setKind(c.kind);
+                  setConnectionId(NEW_CONNECTION);
+                  setValues({});
+                  resetPicks();
+                }}
+                className={`flex flex-col items-start gap-1 rounded-[9px] border px-3 py-2 text-left text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                  kind === c.kind
+                    ? 'border-accent-600 bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-300'
+                    : 'border-ink-200 bg-white text-ink-800 hover:bg-ink-50 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100 dark:hover:bg-ink-800'
+                }`}
+              >
+                <span className="flex items-center gap-1.5">
+                  <Plug className="h-3.5 w-3.5" aria-hidden />
+                  {kindLabel(c.kind)}
+                </span>
+                {installed ? (
+                  <MaturityBadge maturity={c.maturity} />
+                ) : (
+                  <span className="text-[11px] font-normal text-ink-500">
+                    {t('addData.notInstalled')}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
+        <p className="mt-2 text-xs text-ink-500">
+          <WithHelp id="data.egress">{t('addData.publicOnly')}</WithHelp>
+        </p>
       </section>
 
       {kind && (
@@ -736,6 +751,7 @@ function DatabasePanel({
               {previewMut.isPending ? t('addData.previewLoading') : t('addData.preview')}
             </Button>
           </div>
+          <p className="text-xs text-ink-500">{t('addData.previewHint')}</p>
           {previewMut.error && <p className="error">{errorMessage(previewMut.error)}</p>}
           {preview && <PreviewTable preview={preview} />}
 
@@ -753,7 +769,9 @@ function DatabasePanel({
             />
           </label>
           {dsNameProblem && <p className="error">{dsNameProblem}</p>}
+          {register.isPending && <p className="text-xs text-ink-500">{t('addData.copying')}</p>}
           {register.error && <p className="error">{errorMessage(register.error)}</p>}
+          <p className="text-xs text-ink-500">{t('addData.afterAddHint')}</p>
         </section>
       )}
 

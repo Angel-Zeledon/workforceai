@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import type { ProjectRunItem } from '@/api/types';
 import { RunStatusPill } from '@/components/ui/StatusPill';
-import { useModelNames } from '@/hooks/useModelNames';
+import { useRunLabels } from '@/components/runLabels';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { DEFAULT_PAGE_SIZE } from '@/components/ui/paginate';
@@ -191,24 +191,31 @@ export function ProjectRuns() {
   );
 }
 
-function RunRow({
+export function RunRow({
   run,
   pipelineHref,
-  selectable,
-  checked,
+  projectHref,
+  selectable = false,
+  checked = false,
   onToggle,
 }: {
   run: ProjectRunItem;
   pipelineHref: string | null;
-  selectable: boolean;
-  checked: boolean;
-  onToggle: () => void;
+  /** Workspace-wide list: link of the project column (the column is hidden when unset). */
+  projectHref?: string;
+  /** Runs from code can be picked for the compare page. */
+  selectable?: boolean;
+  checked?: boolean;
+  onToggle?: () => void;
 }) {
   const { t } = useTranslation('runs');
-  const { resolve } = useModelNames();
-  const bestName = resolve(run.best_model_id, run.best_model_name);
+  const { bestName: bestLabel, metricName } = useRunLabels();
+  const bestName = bestLabel(run.best_model_id, run.best_model_name);
   const fromCode = run.source === 'code';
-  const title = run.tracking_name || run.pipeline_name || (run.experiment_name ? displayExperimentName(run.experiment_name) : run.id.slice(0, 8));
+  const title =
+    run.tracking_name ||
+    run.pipeline_name ||
+    (run.experiment_name ? displayExperimentName(run.experiment_name) : run.id.slice(0, 8));
   return (
     <tr className="border-b border-ink-100 last:border-0 dark:border-ink-800">
       {selectable && (
@@ -217,7 +224,7 @@ function RunRow({
             <input
               type="checkbox"
               checked={checked}
-              onChange={onToggle}
+              onChange={() => onToggle?.()}
               aria-label={t('tracking.runsList.select', { name: title })}
             />
           )}
@@ -225,7 +232,7 @@ function RunRow({
       )}
       <td className="px-4 py-2">
         <Link
-          to={`/runs/${run.id}`}
+          to={pipelineHref ?? `/runs/${run.id}`}
           title={t('projectRuns.runId', { id: run.id })}
           className="font-medium text-accent-600 hover:underline dark:text-accent-400"
         >
@@ -234,6 +241,9 @@ function RunRow({
         {fromCode && <span className="pill-accent ml-2 align-middle">{t('tracking.fromCode')}</span>}
         <div className="flex flex-wrap gap-x-3 text-xs text-ink-500 dark:text-ink-400">
           <span>{formatDateTime(run.started_at ?? run.created_at)}</span>
+          {run.pipeline_spec_version != null && (
+            <span data-testid="run-version">{t('projectRuns.version', { version: run.pipeline_spec_version })}</span>
+          )}
           {pipelineHref && (
             <Link to={pipelineHref} className="text-accent-600 hover:underline dark:text-accent-400">
               {t('runPage.openInPipeline')}
@@ -241,6 +251,13 @@ function RunRow({
           )}
         </div>
       </td>
+      {projectHref && (
+        <td className="px-4 py-2">
+          <Link to={projectHref} className="text-accent-600 hover:underline dark:text-accent-400">
+            {run.project_name ?? run.project_id}
+          </Link>
+        </td>
+      )}
       <td className="px-4 py-2">
         <RunStatusPill status={run.status} />
       </td>
@@ -250,9 +267,6 @@ function RunRow({
         ) : bestName ? (
           <>
             {bestName}
-            {run.best_model_id && run.best_model_id !== bestName && (
-              <span className="ml-1.5 font-mono text-xs text-ink-500">{run.best_model_id}</span>
-            )}
           </>
         ) : (
           EMPTY_VALUE
@@ -260,7 +274,7 @@ function RunRow({
       </td>
       <td className="px-4 py-2 tabular-nums">
         {run.primary_metric && run.primary_metric_value != null
-          ? `${run.primary_metric} ${formatDecimal(run.primary_metric_value, 4)}`
+          ? `${metricName(run.primary_metric)} ${formatDecimal(run.primary_metric_value, 4)}`
           : EMPTY_VALUE}
       </td>
     </tr>

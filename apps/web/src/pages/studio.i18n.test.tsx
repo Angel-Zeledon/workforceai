@@ -296,7 +296,7 @@ describe('no raw literals: Pipeline Studio editor', () => {
     expectNoRawLiterals(document.body, { allow: DATA });
     await user.click(screen.getByRole('button', { name: pseudo('Step 1: ⟦Standardise⟧. Open it') }));
     expect(screen.getByTestId('step-editor')).toBeInTheDocument();
-    expect(screen.getByText(pseudo('Unsaved changes'))).toBeInTheDocument();
+    expect(screen.getByTestId('save-status')).not.toHaveAttribute('data-phase', 'version');
     expectNoRawLiterals(document.body, { allow: DATA });
   });
 

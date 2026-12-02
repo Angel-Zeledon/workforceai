@@ -5,8 +5,9 @@
   "trainingChip": {
     "finished": "Entrenamiento terminado",
     "failed": "El entrenamiento falló",
-    "progress": "Entrenando · {{index}} de {{total}}",
-    "training": "Entrenando",
+    "progress": "Entrenando… {{index}} de {{total}}",
+    "viewResults": "Ver resultados",
+    "training": "Entrenando…",
     "dismiss": "Descartar"
   },
   "anomalyScore": {
@@ -451,6 +452,7 @@
     "cancelled": "cancelada"
   },
   "runPage": {
+    "moreActions": "Más acciones",
     "title": "Ejecución #{{id}}",
     "titleNamed": "{{name}} · {{date}}",
     "loading": "Cargando ejecución…",
@@ -787,7 +789,8 @@
       "validation": "Validación",
       "artifact": "Artefacto",
       "modelCard": "Ficha del modelo",
-      "impact": "Impacto"
+      "impact": "Impacto",
+      "fairness": "Equidad"
     },
     "rankBest": "{{rank}} · Mejor",
     "builtFrom_one": "Creado a partir de {{count}} prueba de origen",
@@ -955,6 +958,7 @@
     "gridFallbackNoGrid": "Este algoritmo no tiene una rejilla discreta, así que se ejecutó una búsqueda aleatoria de {{n_iter}} intentos."
   },
   "projectRuns": {
+    "version": "v{{version}}",
     "title": "Ejecuciones",
     "subtitle": "Todas las ejecuciones de entrenamiento de las pipelines de este proyecto.",
     "runId": "Ejecución {{id}}",
@@ -977,6 +981,15 @@
     "noMatch": "Ninguna ejecución coincide con estos filtros.",
     "error": "No se pudieron cargar las ejecuciones.",
     "loading": "Cargando ejecuciones"
+  },
+  "workspaceRuns": {
+    "title": "Ejecuciones",
+    "subtitle": "Todas las ejecuciones de entrenamiento de todos los proyectos de este espacio de trabajo.",
+    "project": "Proyecto",
+    "allProjects": "Todos los proyectos",
+    "emptyTitle": "Aún no hay ejecuciones",
+    "emptyBody": "Las ejecuciones aparecen aquí cuando entrenas una pipeline en alguno de tus proyectos.",
+    "emptyCta": "Ir a Proyectos"
   },
   "failure": {
     "failure_cancelled": {
@@ -1089,6 +1102,8 @@
       "actCost": "Costo de actuar sobre alguien",
       "missCost": "Costo de perder un caso real",
       "success": "Tasa de éxito de la acción",
+      "tnValue": "Valor de dejar en paz a quien no hace falta",
+      "capacity": "Máximo de casos que puedes atender",
       "positiveClass": "Caso a detectar",
       "over": "Costo de predecir de más",
       "under": "Costo de predecir de menos",
@@ -1141,13 +1156,16 @@
     "chart": {
       "title": "Valor neto por umbral de decisión",
       "axis": "Umbral de decisión (actuar cuando la probabilidad sea al menos)",
+      "titleTop": "Valor neto según el porcentaje de casos atendidos",
+      "axisTop": "Porcentaje de casos atendidos (primero los mejores)",
+      "capacity": "Tu límite",
       "nothing": "No hacer nada",
       "everyone": "Actuar sobre todos",
       "baseline": "Modelo base",
       "best": "Mejor: {{threshold}}",
       "summary": "El mejor umbral {{best}} da {{value}} al mes. No hacer nada da {{nothing}}; actuar sobre todos da {{everyone}}."
     },
-    "recommendOnly": "Solo una recomendación: {{threshold}} es el umbral que mejor se ve con tus números. Los despliegues siguen usando la decisión por defecto del modelo; nada cambia en tus despliegues.",
+    "recommendOnly": "Solo una recomendación: {{threshold}} es el umbral que parece mejor para tus números. Nada cambia en tus despliegues salvo que actives allí la decisión.",
     "copy": "Copiar resumen",
     "copied": "Copiado",
     "downloadCsv": "Descargar CSV",
@@ -1178,6 +1196,40 @@
       "range": "(probable {{low}} a {{high}}; estimación a partir de tus números y {{rows}} filas de prueba)"
     }
   },
+  "decision": {
+    "title": "Decisión",
+    "lead": "Convierte este modelo de sí/no en dinero: el mejor punto de corte para tus números, qué pasa si lo mueves y una respuesta sí/no que tu despliegue puede usar.",
+    "profit": "Beneficio esperado",
+    "contacts_one": "Actuando sobre {{n}} caso al mes",
+    "contacts_other": "Actuando sobre {{n}} casos al mes",
+    "vsNothing": "Frente a no hacer nada",
+    "nothingIs": "No hacer nada: {{value}}",
+    "vsEveryone": "Frente a actuar sobre todos",
+    "everyoneIs": "Actuar sobre todos: {{value}}",
+    "everyoneOver": "Actuar sobre todos: {{value}} (más de lo que puedes atender)",
+    "whatIf": "¿Y si el punto de corte fuera otro?",
+    "thresholdIs": "Corte {{value}}",
+    "nobody": "nadie",
+    "sliderText": "Corte {{threshold}}, actuando sobre {{n}} casos al mes",
+    "sliderHint": "Más bajo actúa sobre más casos, más alto sobre menos.",
+    "useRecommended": "Volver al corte recomendado ({{threshold}})",
+    "isRecommended": "Este es el corte recomendado",
+    "wordsReal": "De cada 100 casos sobre los que actúas, unos {{x}} son realmente «{{positive}}».",
+    "wordsNobody": "Con este corte no actúas sobre nadie.",
+    "wordsReach": "De cada 100 casos «{{positive}}» reales, llegas a unos {{y}}.",
+    "wordsPeople": "Al mes: {{tp}} aciertos, {{fp}} falsas alarmas, {{fn}} que se escapan y {{tn}} dejados en paz correctamente.",
+    "capacityBinds": "Tu límite de {{cap}} casos al mes es lo que fija este corte: sin él, uno más bajo rendiría más.",
+    "capacityFree": "Tu límite de {{cap}} casos al mes no estorba aquí: el mejor corte actúa sobre menos.",
+    "chartMode": "Gráfico por",
+    "byThreshold": "Corte",
+    "byTop": "% superior atendido",
+    "save": "Usar este corte para este modelo",
+    "notSaved": "Aún sin guardar.",
+    "savedNow": "Guardado: este modelo responde sí desde {{threshold}}.",
+    "savedBefore": "Guardado antes: sí desde {{threshold}}. Guarda de nuevo para usar lo que ves ahora.",
+    "deployHint": "Guardar solo almacena tus números y el corte para este modelo (y su informe en PDF). Para recibir un sí/no en las predicciones, actívalo en el despliegue.",
+    "yesNoOnly": "El optimizador de decisiones (mejor corte, capacidad y respuesta sí/no en despliegues) es, por ahora, solo para modelos de sí/no."
+  },
   "charts": {
     "kind": "Gráfico",
     "count_one": "{{count}} modelo",
@@ -1192,7 +1244,10 @@
     "cannotMake": "No se pudo hacer este gráfico: {{reason}}",
     "retryAria": "Reintentar: gráfico de {{model}}",
     "rowToggle": "Gráficos de {{model}}",
-    "quickAria": "Gráfico de {{model}}"
+    "quickAria": "Gráfico de {{model}}",
+    "keyTitle": "Gráficos de este modelo",
+    "seeAll_one": "Ver el gráfico",
+    "seeAll_other": "Ver los {{count}} gráficos"
   },
   "plotText": {
     "anomalyScore": "Puntaje de anomalía",
@@ -1340,5 +1395,94 @@
       "compareHint": "Elige de 2 a 6 ejecuciones desde código",
       "pickMore": "Elige al menos 2"
     }
+  },
+  "fairness": {
+    "loading": "Cargando...",
+    "lead": "¿El modelo trata distinto a grupos de personas? Elige los atributos a comparar (sexo, edad, región...). Todo se mide con filas de prueba que el modelo nunca vio. Estas medidas pueden señalar un problema; no demuestran que el modelo sea justo.",
+    "pick": "Atributos a comparar",
+    "pickHint": "Hasta {{count}}. La columna no tiene que ser un dato de entrada del modelo.",
+    "suggested": "parece sensible",
+    "agesBanded": "agrupada por tramos de edad",
+    "positive": "Resultado favorable",
+    "run": "Revisar equidad",
+    "rerun": "Revisar de nuevo",
+    "running": "Revisando...",
+    "none": "Todavía no se ha revisado este modelo. Elige uno o más atributos y ejecuta la revisión.",
+    "computed": "Revisado el {{date}} con {{rows}} filas de prueba.",
+    "isInput": "El modelo usa este atributo como dato de entrada.",
+    "notInput": "El modelo no usa este atributo como dato de entrada (otras columnas pueden copiarlo igual).",
+    "overall": {
+      "ok": "No hay diferencias importantes entre grupos en las medidas de abajo.",
+      "review": "Hay diferencias que conviene revisar.",
+      "risk": "Hay diferencias grandes entre grupos.",
+      "unknown": "No hay suficientes filas por grupo para sacar conclusiones."
+    },
+    "verdict": {
+      "ok": "Bien",
+      "review": "Revisar",
+      "risk": "Riesgo",
+      "unknown": "Sin datos"
+    },
+    "grouping": {
+      "age_bands": "tramos de edad",
+      "quartiles": "cuartiles",
+      "custom_bins": "tramos propios",
+      "top_groups": "grupos más grandes"
+    },
+    "tooSmall": "muy pocas filas",
+    "groupsCaption": "Resultados por grupo",
+    "metricsCaption": "Diferencias entre grupos",
+    "measure": "Medida",
+    "value": "Valor",
+    "verdictCol": "Veredicto",
+    "limits": "Límites",
+    "limitMax": "Bien hasta {{ok}}, revisar hasta {{review}}",
+    "limitMin": "Bien desde {{ok}}, revisar desde {{review}}",
+    "between": "{{hi}} frente a {{lo}}",
+    "fourFifthsFail": "No cumple la regla de los cuatro quintos.",
+    "metric": {
+      "demographic_parity_difference": "Diferencia en la tasa de selección",
+      "demographic_parity_ratio": "Razón de selección (regla de los cuatro quintos)",
+      "equal_opportunity_difference": "Diferencia de igualdad de oportunidades",
+      "equalized_odds_difference": "Diferencia de probabilidades igualadas",
+      "error_rate_gap": "Diferencia en la tasa de error",
+      "mean_error_gap": "Diferencia de sesgo (en errores típicos)",
+      "error_ratio": "Razón de error (peor frente a mejor grupo)"
+    },
+    "col": {
+      "group": "Grupo",
+      "rows": "Filas",
+      "positiveRate": "Positivos reales",
+      "selection": "Seleccionados",
+      "accuracy": "Acierto",
+      "precision": "Precisión",
+      "meanError": "Error medio",
+      "mae": "Error abs. medio"
+    },
+    "warn": {
+      "small_groups": "Los grupos con menos de {{min}} filas ({{groups}}) se muestran pero no se comparan: no se sacan conclusiones de ellos.",
+      "limited_groups": "Grupos con menos de {{rows}} filas ({{groups}}): las cifras son poco fiables.",
+      "no_comparison": "Menos de dos grupos tienen filas suficientes (mínimo {{min}}): no se puede comparar.",
+      "protected_is_input": "El modelo usa este atributo directamente como dato de entrada.",
+      "proxies": "Columnas muy ligadas a este atributo pueden hacer de sustituto: {{columns}}."
+    },
+    "proxiesTitle": "Posibles sustitutos (proxies)",
+    "proxyLevel": {
+      "strong": "vínculo fuerte",
+      "moderate": "vínculo moderado"
+    },
+    "whatIfTitle": "Qué cambiaría un umbral por grupo (solo simulación)",
+    "whatIf": "Si cada grupo tuviera su propio umbral de decisión, la diferencia de selección pasaría de {{a}} a {{b}} y el acierto total de {{c}} a {{d}}. No se aplicó nada. Decidir distinto según el grupo puede ser ilegal en decisiones sobre personas.",
+    "mitTitle": "Qué se puede hacer",
+    "mit": {
+      "remove_proxies": "Quitar o revisar las columnas sustitutas ({{columns}}) y volver a medir. Quitar solo el atributo protegido no basta mientras haya sustitutos.",
+      "remove_protected_input": "Probar el modelo sin este atributo como dato de entrada y volver a medir.",
+      "per_group_thresholds": "Un umbral distinto por grupo podría reducir la diferencia, pero puede ser ilegal en decisiones sobre personas (crédito, empleo, seguros). Pida asesoría jurídica antes; esta herramienta nunca lo aplica.",
+      "collect_more_data": "Reunir más datos de los grupos con pocas filas.",
+      "check_labels": "Revisar si los resultados pasados con los que aprendió el modelo ya reflejan un trato desigual.",
+      "human_review": "Mantener a una persona revisando las decisiones que afecten a personas."
+    },
+    "euTitle": "Reglamento de IA de la UE.",
+    "eu": "En la Unión Europea, usar un modelo así para decisiones sobre personas en crédito, empleo, seguros, educación o servicios esenciales se considera de alto riesgo. Eso exige gestión de riesgos, datos representativos, supervisión humana y documentación. Esta revisión ayuda, pero no es una evaluación jurídica."
   }
 }

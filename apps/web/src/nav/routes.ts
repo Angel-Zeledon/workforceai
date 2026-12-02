@@ -150,6 +150,10 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'workspace.projects', path: W, level: 'workspace', section: 'projects', title: 'app.pageTitles.workspace', crumb: 'projects' },
   { id: 'workspace.useCases', path: `${W}/use-cases`, level: 'workspace', section: 'projects', title: 'app.pageTitles.useCases', crumb: 'useCases' },
 
+  // Workspace-wide lists across every project (the sidebar lands here when no project can be picked for the user).
+  { id: 'workspace.pipelines', path: `${W}/pipelines`, level: 'workspace', section: 'pipelines', title: 'app.pageTitles.pipelines', crumb: 'pipelines' },
+  { id: 'workspace.runs', path: `${W}/runs`, level: 'workspace', section: 'runs', title: 'app.pageTitles.runs', crumb: 'runs' },
+
   { id: 'workspace.data', path: `${W}/datasets`, level: 'auto', section: 'data', title: 'app.pageTitles.datasets', crumb: 'data' },
   {
     id: 'workspace.dataset',
@@ -266,12 +270,14 @@ export interface NavItemDef {
   /** Route the item links to. */
   routeId: string;
   /**
-   * `project`: the page only exists inside a project, so without one the item
-   * goes to the last-used project or opens the project picker.
+   * `project`: the page lives inside a project; without one the item goes to
+   * the last-used project, the only project, or `workspaceRouteId` (never a popover).
    * `either`: a workspace-level page exists and takes the project as a filter.
    * `workspace`: workspace-wide (the project list).
    */
   scope: 'workspace' | 'project' | 'either';
+  /** `project` scope: workspace-wide page used when no project can be resolved. */
+  workspaceRouteId?: string;
 }
 
 /**
@@ -281,16 +287,16 @@ export interface NavItemDef {
  */
 export const MAIN_NAV: readonly NavItemDef[] = [
   { section: 'projects', label: 'projects', icon: FolderKanban, routeId: 'workspace.projects', scope: 'workspace' },
-  { section: 'overview', label: 'overview', icon: LayoutDashboard, routeId: 'project.overview', scope: 'project' },
+  { section: 'overview', label: 'overview', icon: LayoutDashboard, routeId: 'project.overview', scope: 'project', workspaceRouteId: 'workspace.projects' },
   { section: 'data', label: 'data', icon: Database, routeId: 'workspace.data', scope: 'either' },
-  { section: 'pipelines', label: 'pipelines', icon: Workflow, routeId: 'project.pipelines', scope: 'project' },
-  { section: 'runs', label: 'runs', icon: Play, routeId: 'project.runs', scope: 'project' },
+  { section: 'pipelines', label: 'pipelines', icon: Workflow, routeId: 'project.pipelines', scope: 'project', workspaceRouteId: 'workspace.pipelines' },
+  { section: 'runs', label: 'runs', icon: Play, routeId: 'project.runs', scope: 'project', workspaceRouteId: 'workspace.runs' },
   { section: 'models', label: 'models', icon: Package, routeId: 'workspace.models', scope: 'either' },
   { section: 'deployments', label: 'deployments', icon: Rocket, routeId: 'workspace.deployments', scope: 'either' },
 ];
 
 /** Mobile bottom tab bar: fixed set (the rest goes under More). */
-export const MOBILE_TAB_SECTIONS: readonly NavSection[] = ['overview', 'data', 'runs', 'deployments'];
+export const MOBILE_TAB_SECTIONS: readonly NavSection[] = ['data', 'pipelines', 'runs', 'deployments'];
 
 /** Sidebar footer item. */
 export const SETTINGS_NAV: NavItemDef = {

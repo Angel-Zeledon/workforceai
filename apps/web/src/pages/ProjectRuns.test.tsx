@@ -68,9 +68,9 @@ describe('ProjectRuns', () => {
     expect(screen.getByText('Logistic Regression')).toBeInTheDocument();
     expect(screen.getByText(/Accuracy 0\.93/)).toBeInTheDocument();
     // Leads with the pipeline name; the id is only the tooltip.
-    expect(screen.getByRole('link', { name: 'Churn pipeline' })).toHaveAttribute(
-      'href',
-      '/runs/abcdef123456',
+    // A pipeline run opens in its pipeline (Results); its id stays the tooltip.
+    expect(screen.getByRole('link', { name: 'Churn pipeline' }).getAttribute('href')).toMatch(
+      /\/pipeline-studio\/s1\?step=results&run=abcdef123456$/,
     );
     expect(screen.getByRole('link', { name: 'Churn pipeline' })).toHaveAttribute('title', 'Run abcdef123456');
   });
