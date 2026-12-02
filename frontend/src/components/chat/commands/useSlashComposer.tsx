@@ -128,7 +128,11 @@ export function useSlashComposer({ conv, surface, text, caret, setText, inputRef
   const exec = async (c: Command, body: RunBody) => {
     setRunning(c.id); setErr("");
     let res: RunResponse;
-    try { res = await commandsApi.run(body); } catch { res = { status: "error", error: { code: "network", message: t("cmds.error") } }; }
+    try { res = await commandsApi.run(body); } catch (e) {
+      // a refused command answers 4xx with its own reason ("No encuentro al agente «x»"): show it, not a generic error
+      const b = (e as { body?: { status?: string; error?: { code?: string; message?: string } } })?.body;
+      res = b?.status === "error" && b.error?.message ? (b as typeof res) : { status: "error", error: { code: "network", message: t("cmds.error") } };
+    }
     setRunning(null);
     if (res.status === "needs_confirmation") { setPending({ cmd: c, body, message: confirmText(res, body.lang) || t("cmds.confirm.default") }); return; }
     applyResult(conv, c, res, t("cmds.error"));

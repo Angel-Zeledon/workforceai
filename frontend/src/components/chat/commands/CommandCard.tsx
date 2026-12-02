@@ -5,7 +5,8 @@ import { useT } from "@/lib/i18n";
 import { usePreferences } from "@/lib/preferences";
 import { go } from "@/lib/navBridge";
 import { openPedido, pedidoLink } from "@/lib/pedidoNav";
-import { sortRows } from "@/lib/commands/logic";
+import { primaryAlias, sortRows } from "@/lib/commands/logic";
+import { useRegistry } from "@/lib/commands/client";
 import type { ChatMessage } from "@/lib/types";
 import { Icon } from "../../icons";
 
@@ -59,8 +60,11 @@ function Table({ columns, rows }: { columns: { key?: string; label: string }[]; 
 
 /** System card of a command result: message, table, navigate, download, card (key/values) or request. */
 export function CommandCard({ m }: { m: ChatMessage }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const card = m.card!;
+  // the word the person typed ("/reunion"), never the internal id ("/meeting")
+  const cmdDef = useRegistry((s) => s.commands.find((c) => c.id === card.command));
+  const cmdLabel = card.command ? `/${cmdDef ? primaryAlias(cmdDef, locale === "en" ? "en" : "es") : card.command}` : "";
   const columns = (card.columns ?? []).map((c) => (typeof c === "string" ? { label: c } : { key: c.key, label: c.label }));
   const rows: unknown[][] = (card.rows ?? []).map((r) => (Array.isArray(r) ? r : columns.map((c) => (r as Record<string, unknown>)?.[c.key ?? c.label])));
   const kv = card.kind === "card" && card.data && typeof card.data === "object" && !Array.isArray(card.data) ? Object.entries(card.data as Record<string, unknown>) : [];
@@ -89,7 +93,7 @@ export function CommandCard({ m }: { m: ChatMessage }) {
       <div className={`rounded-xl border px-3 py-2 text-[12.5px] leading-[1.45] ${card.error ? "border-err/40 bg-err/5 text-err" : "border-line bg-panel2 text-ink"}`}>
         <div className="mb-0.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-mute">
           <Icon name={card.error ? "alert" : "chevron"} size={11} className={card.error ? "" : "-rotate-90"} />
-          {card.command ? `/${card.command}` : t("cmds.card.system")}
+          {card.command ? cmdLabel : t("cmds.card.system")}
         </div>
         {card.title && <div className="font-semibold">{card.title}</div>}
         {card.text && <div className="whitespace-pre-line break-words"><SafeText text={card.text} /></div>}

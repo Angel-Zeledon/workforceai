@@ -9,7 +9,8 @@ import { afterRequest } from "./firstSteps";
 /** A refused call. The message keeps the "METHOD path -> status" form other screens read; `code` is the backend's
  * stable error code when the body carries one (the drive's "not_found", "folder_invalid"...). */
 export class ApiError extends Error {
-  constructor(message: string, public status: number, public code?: string) { super(message); }
+  /** body: the parsed JSON of the error response, when there is one (a command's {status, error:{code,message}}). */
+  constructor(message: string, public status: number, public code?: string, public body?: unknown) { super(message); }
 }
 
 export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -27,8 +28,9 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
   });
   if (!res.ok) {
     let code: string | undefined;
-    try { const j = JSON.parse(await res.text()); if (typeof j?.code === "string") code = j.code; } catch { /* no JSON body */ }
-    throw new ApiError(`${method} ${path} -> ${res.status}`, res.status, code);
+    let parsed: unknown;
+    try { parsed = JSON.parse(await res.text()); const j = parsed as { code?: unknown }; if (typeof j?.code === "string") code = j.code; } catch { /* no JSON body */ }
+    throw new ApiError(`${method} ${path} -> ${res.status}`, res.status, code, parsed);
   }
   const text = await res.text();
   afterRequest(method, path);

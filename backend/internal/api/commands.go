@@ -554,7 +554,11 @@ func (c *cmdCall) validateArgs() *cmdFail {
 			c.args[a.Name] = v
 		}
 		if a.Kind == commands.KindAgent && !empty {
-			for _, ref := range append(c.list(a.Name), c.strIf(a)) {
+			refs := c.list(a.Name)
+			if one := c.strIf(a); one != "" && !strings.ContainsAny(one, " ,") { // a list sent as one string is split above
+				refs = append(refs, one)
+			}
+			for _, ref := range refs {
 				if ref == "" {
 					continue
 				}
