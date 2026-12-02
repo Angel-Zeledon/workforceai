@@ -113,7 +113,9 @@ func (o *Orchestrator) Wait() { o.wg.Wait() }
 
 // run is the in-memory state of one request execution.
 type run struct {
-	req    domain.Request
+	// failedWrites: drive writes of a task that failed (write_fix.go): the agent gets one round to correct them.
+	failedWrites sync.Map // task id -> []failedWrite
+	req          domain.Request
 	convID string
 	agents map[string]domain.Agent
 
@@ -774,6 +776,9 @@ func (o *Orchestrator) runTaskOnce(ctx context.Context, rs *run, t domain.Task) 
 
 	o.handleConsults(ctx, rs, &t, agent, resp.Consults)
 	if out := o.handleTools(ctx, rs, &t, agent, resp.ToolRequests); out != OutcomeDone {
+		return out, false
+	}
+	if out := o.fixFailedWrites(ctx, rs, &t, agent, in); out != OutcomeDone {
 		return out, false
 	}
 	return o.completeTask(ctx, rs, t, agent), false
