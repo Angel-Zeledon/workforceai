@@ -187,6 +187,7 @@ def get_current_user_allow_unverified(
         _require_verified(user)
         apply_api_key_policy(request, user, key)
         request.state.audit_user = user
+        request.state.audit_api_key_id = getattr(key, "id", None)
         return user
 
     raise _auth_error("missing_credentials", "missing Authorization or X-API-Key header")
