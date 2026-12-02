@@ -949,7 +949,7 @@ class ChatReplyResponse(_Base):
 class SummarizeRequest(_ProviderPolicyMixin):
     """Summarize a conversation (compact), write a meeting conclusion or a daily summary. Any provider."""
 
-    mode: Literal["compact", "meeting", "daily"] = "compact"
+    mode: Literal["compact", "meeting", "daily", "text"] = "compact"
     messages: list[HistoryItem] = Field(default_factory=list)
     previous_summary: str = ""
     topic: str = ""

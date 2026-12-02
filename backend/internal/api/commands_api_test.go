@@ -945,3 +945,24 @@ func TestCommandsCatalogListsAreNeverNull(t *testing.T) {
 		}
 	}
 }
+
+// "/resumir <texto>" summarizes that text and leaves the conversation as it is (QA case 17: it compacted the chat and
+// ignored the pasted text).
+func TestResumirWithTextSummarizesTheText(t *testing.T) {
+	e := newCmdEnv(t, cmdOpts{})
+	long := "La reunión trimestral revisó las ventas del tercer trimestre, que crecieron un 12 % gracias a la nueva línea."
+	out := e.ok(e.member, map[string]any{"command": "resumir", "raw": "/resumir " + long, "context": agentCtx("sales")})
+	if r := resultOf(out); !strings.HasPrefix(r["text"].(string), "SUM[text|es]") || r["title"] != "Resumen" {
+		t.Fatalf("/resumir <texto>: %v", out)
+	}
+	for _, m := range e.messagesOf(e.member, "agent:sales") {
+		if m.From == "system" && strings.Contains(m.Text, "Conversación resumida") {
+			t.Fatal("summarizing a pasted text must not compact the conversation")
+		}
+	}
+	e.rt.mu.Lock()
+	defer e.rt.mu.Unlock()
+	if n := len(e.rt.sums); n != 1 || e.rt.sums[0].Mode != "text" || !strings.Contains(e.rt.sums[0].Messages[0].Text, "tercer trimestre") {
+		t.Fatalf("summarizer got %+v", e.rt.sums)
+	}
+}

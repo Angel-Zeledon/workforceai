@@ -115,7 +115,7 @@ func (o *Orchestrator) applyConvContext(ctx context.Context, conv string, msgs [
 
 // ---- runtime ports (optional, type-asserted like ChatRuntime) ----
 
-// SummarizeRequest asks the runtime for a summary. Mode: compact | meeting | daily.
+// SummarizeRequest asks the runtime for a summary. Mode: compact | meeting | daily | text (a text the person pasted).
 type SummarizeRequest struct {
 	Mode            string            `json:"mode"`
 	Messages        []ChatHistoryItem `json:"messages"`

@@ -93,6 +93,7 @@ _TITLES = {
     "compact": {"es": "Resumen de la conversación", "en": "Conversation summary"},
     "meeting": {"es": "Conclusión de la reunión", "en": "Meeting conclusion"},
     "daily": {"es": "Resumen del día", "en": "Summary of the day"},
+    "text": {"es": "Resumen", "en": "Summary"},
 }
 
 
@@ -102,6 +103,9 @@ def build_summarize_prompt(req: SummarizeRequest) -> str:
     if req.mode == "meeting":
         task = (f"Las personas {', '.join(req.participants)} hablaron del tema «{req.topic}». "
                 "Redacta la CONCLUSION de la reunion: acuerdos, desacuerdos, decisiones y proximos pasos con responsable.")
+    elif req.mode == "text":  # "/resumir <texto>": the person's own text, summarized for a person
+        task = ("Resume este texto para una persona: ideas clave, cifras, acuerdos, decisiones y pendientes, en pocas "
+                "lineas y sin inventar nada.")
     elif req.mode == "daily":
         task = ("Redacta el RESUMEN DEL DIA para la direccion: que se hizo, que esta pendiente, riesgos y lo que "
                 "necesita una decision humana. Usa solo los hechos dados.")

@@ -84,6 +84,15 @@ func (c *cmdCall) hidesAnyAgent() bool {
 }
 
 func cmdCompact(c *cmdCall) (*cmdResult, *cmdFail) {
+	// "/resumir <texto>": the person wants THAT text summarized, not the conversation compacted (QA case 17)
+	if _, rest, ok := commands.Split(c.raw); ok && len([]rune(strings.TrimSpace(rest))) >= 40 {
+		res, err := c.s.Orch.Summarize(c.ctx, c.agentID, application.SummarizeRequest{Mode: "text", Locale: c.lang,
+			Messages: []application.ChatHistoryItem{{From: "user", Text: trunc(strings.TrimSpace(rest), 12000)}}})
+		if err != nil {
+			return nil, c.serviceFail(err)
+		}
+		return msgResult(c.t("Resumen", "Summary"), res.Text, map[string]any{"source": res.Source, "mode": "text"}), nil
+	}
 	// D3: like /export, the chat with an agent is the person's own thread (when they may chat with it or already
 	// have one), never the history shared before private threads when they do not see the agent's work
 	agent, direct := strings.CutPrefix(domain.PublicChatConv(c.conv), domain.ChatAgentPrefix)
