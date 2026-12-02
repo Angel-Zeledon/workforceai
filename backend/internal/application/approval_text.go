@@ -239,7 +239,14 @@ var internalWords = []struct{ re *regexp.Regexp; to string }{
 	{regexp.MustCompile(`(?i)\bbackend\b`), "sistema"},
 	{regexp.MustCompile(`(?i)\besquema JSON\b`), "formato"},
 	{regexp.MustCompile(`(?i)\breglas? inquebrantables?\b`), "reglas de seguridad"},
+	// a risk level the model leaves in English inside Spanish text ("Riesgo si se aprueba: high")
+	{regexp.MustCompile(`(?i)(\briesgos?\b[^:\n]{0,80}:\s*)high\b`), "${1}alto"},
+	{regexp.MustCompile(`(?i)(\briesgos?\b[^:\n]{0,80}:\s*)medium\b`), "${1}medio"},
+	{regexp.MustCompile(`(?i)(\briesgos?\b[^:\n]{0,80}:\s*)low\b`), "${1}bajo"},
 }
+
+// HumanizeInternals is humanizeInternals for the API layer (command answers written by a model).
+func HumanizeInternals(s string) string { return humanizeInternals(s) }
 
 // humanizeInternals rewrites the machinery's names in text a person reads (reports): the prompt asks the model not to
 // use them, and it still does.

@@ -222,7 +222,11 @@ func cmdDaily(c *cmdCall) (*cmdResult, *cmdFail) {
 	if err != nil {
 		return nil, c.serviceFail(err)
 	}
-	return msgResult(c.t("Resumen del día", "Summary of the day"), res.Text, map[string]any{"tasks_done": done, "pending_approvals": len(appr), "source": res.Source}), nil
+	text := res.Text
+	if c.lang != "en" {
+		text = application.HumanizeInternals(text) // never "Riesgo: high" or the machinery's names
+	}
+	return msgResult(c.t("Resumen del día", "Summary of the day"), text, map[string]any{"tasks_done": done, "pending_approvals": len(appr), "source": res.Source}), nil
 }
 
 // ---- pending ----
@@ -235,14 +239,14 @@ func cmdPending(c *cmdCall) (*cmdResult, *cmdFail) {
 	}
 	appr = slices.DeleteFunc(appr, func(a domain.Approval) bool { return !c.work.seesApproval(a) }) // D3
 	for _, a := range appr {
-		rows = append(rows, []string{c.t("Aprobación", "Approval"), trunc(a.Title, 90), a.AgentID, "/approvals/" + a.ID})
+		rows = append(rows, []string{c.t("Aprobación", "Approval"), trunc(a.Title, 90), c.agentName(a.AgentID), "/approvals/" + a.ID})
 	}
 	tasks, _ := c.s.Store.ListTasks(c.ctx, c.org, "", "")
 	open := 0
 	for _, t := range tasks {
 		if (t.Status == domain.TaskRunning || t.Status == domain.TaskPending || t.Status == domain.TaskBlocked) && c.work.task(t) {
 			open++
-			rows = append(rows, []string{c.t("Tarea", "Task"), trunc(t.Title, 90), t.AgentID, string(t.Status)})
+			rows = append(rows, []string{c.t("Tarea", "Task"), trunc(t.Title, 90), c.agentName(t.AgentID), c.taskStatus(t.Status)})
 		}
 	}
 	return tableResult(c.t("Pendientes", "Pending"), []string{c.t("Tipo", "Type"), c.t("Qué", "What"), c.t("Quién", "Who"), c.t("Detalle", "Detail")}, rows,
@@ -660,4 +664,25 @@ func cmdUndo(c *cmdCall) (*cmdResult, *cmdFail) {
 	return msgResult(c.t("Cambio deshecho", "Change undone"),
 		fmt.Sprintf(c.t("%s volvió a la versión %d (ahora es la versión %d).", "%s went back to version %d (it is now version %d)."), path, v-1, res.File.CurrentVersion),
 		map[string]any{"file_id": id, "restored_version": v - 1, "new_version": res.File.CurrentVersion}), nil
+}
+
+// agentName is the name a person knows an agent by ("Valeria Ríos"), the id when it is not found.
+func (c *cmdCall) agentName(id string) string {
+	if a := c.agentRef(id); a != nil && a.Name != "" {
+		return a.Name
+	}
+	return id
+}
+
+// taskStatus is a task state in words of the person's language.
+func (c *cmdCall) taskStatus(s domain.TaskStatus) string {
+	switch s {
+	case domain.TaskRunning:
+		return c.t("En marcha", "Running")
+	case domain.TaskPending:
+		return c.t("En cola", "Queued")
+	case domain.TaskBlocked:
+		return c.t("Espera una respuesta", "Waiting for an answer")
+	}
+	return string(s)
 }

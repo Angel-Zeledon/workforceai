@@ -20,3 +20,11 @@ func TestApprovalTextPrepareInWords(t *testing.T) {
 		}
 	}
 }
+
+func TestHumanizeRiskLevels(t *testing.T) {
+	got := humanizeInternals("- Riesgo si se aprueba sin verificación: high (posible impacto)\nRiesgo operativo: medium. Prioridad: high")
+	want := "- Riesgo si se aprueba sin verificación: alto (posible impacto)\nRiesgo operativo: medio. Prioridad: high"
+	if got != want {
+		t.Errorf("got %q", got)
+	}
+}
