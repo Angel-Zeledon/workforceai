@@ -245,5 +245,29 @@
   "fairnessThresholds": {
     "title": "Per-group thresholds",
     "body": "Using a different cut-off to approve each group. It can narrow the gap but treats people differently by group, which may be illegal. Here it is only simulated."
+  },
+  "whatIf": {
+    "title": "What if",
+    "body": "Change the values of one row and see how the model's answer changes. It shows what the model would say, not what would really happen."
+  },
+  "whatIfTypical": {
+    "title": "Typical row",
+    "body": "A row where every value is the most common one in your data (the middle for numbers, the most frequent for categories). It is a neutral place to start."
+  },
+  "whatIfReasons": {
+    "title": "What pushes this answer",
+    "body": "For each value in this row, how much the answer moves compared with a typical value in its place. It is a quick guide to this one answer, not a proof of cause."
+  },
+  "whatIfSensitivity": {
+    "title": "One value at a time",
+    "body": "The model's answer as one value moves across its range while every other value stays as it is above. A flat line means that value barely matters here."
+  },
+  "whatIfChangeable": {
+    "title": "Values that may change",
+    "body": "The values you could realistically change. Protected attributes (age, sex, and similar) and identifiers are never offered, so the suggestions cannot depend on them."
+  },
+  "whatIfProtected": {
+    "title": "Protected attribute",
+    "body": "A personal trait that decisions should not depend on, such as age, sex, race or religion. It can still be an input of the model, but it is never suggested as a change."
   }
 }

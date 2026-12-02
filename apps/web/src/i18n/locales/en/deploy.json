@@ -80,7 +80,8 @@
       "drift": "Drift",
       "retraining": "Retraining",
       "schedule": "Schedule",
-      "challengers": "Challengers"
+      "challengers": "Challengers",
+      "whatif": "What if"
     },
     "details": "Details",
     "deploymentId": "Deployment ID",

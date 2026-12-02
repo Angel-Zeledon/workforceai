@@ -805,7 +805,15 @@
     "too_many_actuals": "Como máximo {{max}} registros por llamada.",
     "fairness_not_available_for_task": "El análisis de equidad no cubre los modelos de tipo {{task}}.",
     "fairness_column_cannot_be_the_target": "El atributo protegido no puede ser la columna que predice el modelo.",
-    "fairness_unknown_class": "{{positive_class}} no es una clase de este modelo."
+    "fairness_unknown_class": "{{positive_class}} no es una clase de este modelo.",
+    "whatif_not_available_for_task": "El explorador de escenarios no cubre los modelos de tipo {{task}}.",
+    "whatif_needs_training_data": "Los datos con los que se entrenó este modelo ya no están disponibles, así que el explorador de escenarios no puede partir de ellos.",
+    "whatif_unknown_feature": "Esa columna no es una entrada de este modelo.",
+    "whatif_bad_value": "El valor de {{feature}} no encaja en esa columna.",
+    "whatif_feature_not_changeable": "Esa columna no se puede sugerir como cambio (atributo protegido, identificador o no es entrada del modelo).",
+    "whatif_changes_features_count": "Marca entre 1 y {{max}} columnas distintas que puedan cambiar.",
+    "whatif_bad_goal": "Elige el resultado que buscas: una clase, o una comparación y un número.",
+    "whatif_row_too_large": "La fila debe ser un objeto con como máximo {{max}} valores."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

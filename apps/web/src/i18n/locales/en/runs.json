@@ -790,7 +790,8 @@
       "artifact": "Artifact",
       "modelCard": "Model card",
       "impact": "Impact",
-      "fairness": "Fairness"
+      "fairness": "Fairness",
+      "whatif": "What if"
     },
     "rankBest": "{{rank}} · Best",
     "builtFrom_one": "Built from {{count}} source trial",
@@ -1424,5 +1425,63 @@
     },
     "euTitle": "EU AI Act.",
     "eu": "In the European Union, using a model like this for decisions about people in credit, hiring, insurance, education or essential services is classed as high risk. That requires risk management, representative data, human oversight and documentation. This check helps, but it is not a legal assessment."
+  },
+  "whatif": {
+    "title": "What if",
+    "lead": "Pick a real test row or type your own values, then move the sliders: the answer updates as you go. Nothing is saved and nothing is sent anywhere.",
+    "loading": "Loading...",
+    "values": "Values",
+    "reset": "Reset",
+    "startFrom": "Start from",
+    "typicalRow": "A typical row",
+    "sampleRow": "Test row {{n}} (real answer: {{actual}})",
+    "result": "The model says",
+    "updating": "Updating...",
+    "predicts": "Predicted {{target}}",
+    "usualRange": "Usual range in your data: {{low}} to {{high}}",
+    "probabilities": "How sure the model is",
+    "reasons": "What pushes this answer",
+    "reasonToward": "toward {{cls}}",
+    "reasonAway": "away from {{cls}}",
+    "reasonRaises": "raises it",
+    "reasonLowers": "lowers it",
+    "empty": "(empty)",
+    "yes": "Yes",
+    "no": "No",
+    "blocked": {
+      "protected": "Protected",
+      "id": "Identifier",
+      "other": "Not changeable"
+    },
+    "sensitivity": "One value at a time",
+    "vary": "Vary",
+    "showClass": "Chance of",
+    "chart": {
+      "title": "Prediction against {{feature}}",
+      "summary": "Moving {{feature}} across its range changes the answer from {{from}} to {{to}}.",
+      "axisProbability": "Chance of {{class}}, all other values fixed",
+      "axisValue": "Predicted value, all other values fixed"
+    },
+    "changes": {
+      "title": "What would have to change",
+      "lead": "Tick up to {{max}} values that could realistically change and say what outcome you want. The search tries values seen in your data and shows the smallest changes that get there. It is a suggestion about the model, not advice about a person.",
+      "mayChange": "Values that may change (up to {{max}})",
+      "wantedClass": "Outcome I want",
+      "wantedValue": "Prediction I want",
+      "atLeast": "At least",
+      "atMost": "At most",
+      "about": "About",
+      "number": "Target value",
+      "find": "Find changes",
+      "searching": "Searching...",
+      "markOne": "Tick at least one value.",
+      "already": "The model already gives this outcome for this row.",
+      "none": "No change to those values, within what your data has seen, reaches this outcome. Try ticking more values.",
+      "noneTruncated": "None found before the search hit its time limit. Try fewer values.",
+      "found_one": "Smallest change found",
+      "found_other": "Smallest changes found",
+      "truncated": "The search stopped at its time limit, so a smaller change may exist.",
+      "caveat": "Protected attributes (such as age or sex) and identifiers are never suggested."
+    }
   }
 }

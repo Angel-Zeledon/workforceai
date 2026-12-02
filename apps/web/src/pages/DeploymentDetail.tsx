@@ -36,6 +36,7 @@ import { DriftAlertsPanel } from '@/components/monitoring/DriftAlertsPanel';
 import { RetrainingPanel } from '@/components/monitoring/RetrainingPanel';
 import { PredScheduleTab } from '@/components/predsched/PredScheduleTab';
 import { PredictionLogsCard } from '@/components/PredictionLogsCard';
+import { WhatIfPanel } from '@/components/whatif/WhatIfPanel';
 import { PredictTester } from '@/components/PredictTester';
 import { Card } from '@/components/ui/Card';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
@@ -46,7 +47,7 @@ import { openInPipelineHref } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
-type DepTab = 'overview' | 'test' | 'schedule' | 'monitor' | 'challengers' | 'versions';
+type DepTab = 'overview' | 'test' | 'whatif' | 'schedule' | 'monitor' | 'challengers' | 'versions';
 
 export function DeploymentDetail() {
   const { t } = useTranslation('deploy');
@@ -56,6 +57,7 @@ export function DeploymentDetail() {
     tabs: [
       { value: 'overview', label: t('detail.tabs.overview') },
       { value: 'test', label: t('detail.tabs.test') },
+      { value: 'whatif', label: t('detail.tabs.whatif') },
       { value: 'schedule', label: t('detail.tabs.schedule') },
       { value: 'monitor', label: t('detail.tabs.monitor') },
       { value: 'challengers', label: t('detail.tabs.challengers') },
@@ -294,6 +296,7 @@ export function DeploymentDetail() {
               />
             </div>
           )}
+          {depTab === 'whatif' && d.status === 'active' && <WhatIfPanel target={{ kind: 'deployment', deploymentId: d.id }} />}
           {depTab === 'schedule' && (
             <PredScheduleTab
               deploymentId={d.id}

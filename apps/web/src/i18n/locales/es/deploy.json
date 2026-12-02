@@ -80,7 +80,8 @@
       "drift": "Deriva",
       "retraining": "Reentrenamiento",
       "schedule": "Programación",
-      "challengers": "Retadores"
+      "challengers": "Retadores",
+      "whatif": "Y si"
     },
     "details": "Detalles",
     "deploymentId": "ID del despliegue",

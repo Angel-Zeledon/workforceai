@@ -805,7 +805,15 @@
     "too_many_actuals": "At most {{max}} records per call.",
     "fairness_not_available_for_task": "The fairness analysis does not cover {{task}} models.",
     "fairness_column_cannot_be_the_target": "The protected attribute cannot be the column the model predicts.",
-    "fairness_unknown_class": "{{positive_class}} is not a class of this model."
+    "fairness_unknown_class": "{{positive_class}} is not a class of this model.",
+    "whatif_not_available_for_task": "The what-if explorer does not cover {{task}} models.",
+    "whatif_needs_training_data": "The data this model was trained on is no longer available, so the what-if explorer cannot start from it.",
+    "whatif_unknown_feature": "That column is not an input of this model.",
+    "whatif_bad_value": "The value for {{feature}} does not fit that column.",
+    "whatif_feature_not_changeable": "That column cannot be suggested as a change (protected attribute, identifier or not a model input).",
+    "whatif_changes_features_count": "Mark between 1 and {{max}} different columns that may change.",
+    "whatif_bad_goal": "Choose a wanted outcome: a class, or a comparison and a number.",
+    "whatif_row_too_large": "The row must be an object with at most {{max}} values."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",
