@@ -39,6 +39,7 @@ EXTRA = {
     "agent_offline": "The compute agent has been offline too long, so this model was not trained.",
     "agent_revoked": "The compute agent was removed, so this model was not trained.",
     "agent_job_timeout": "The compute agent took longer than the allowed time on this model.",
+    "agent_failed": "The compute agent reported a failure while training this model.",
     "plan_limit": None,  # PlanLimitExceeded builds its own message.
     "invalid_request": None,  # ``from_exception`` fallback for an exception with no code.
 }
@@ -54,6 +55,7 @@ CODED_RAISES = {
     "PredictSchemaError": 0,
     "ModelFailure": 0,
     "BatchError": 0,
+    "RunError": 0,
     "QueryRejectedError": 0,
     "OnnxNotSupportedError": 0,
 }

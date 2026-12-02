@@ -455,7 +455,7 @@ def test_finish_applies_the_result_like_a_hosted_trial(world: World) -> None:
     r = _finish(
         world, a["token"], ids["job"], status="succeeded",
         metrics={"Accuracy": 0.9, "AUC": None, "F1": 0.8}, params={"C": 1.0},
-        explain={"top": [1, 2]}, artifacts={"model": {"artifact_id": up["artifact_id"]}},
+        explain={"importance": [{"column": "x1", "mean": 0.2, "std": 0.01}], "junk": "dropped"}, artifacts={"model": {"artifact_id": up["artifact_id"]}},
     )
     assert r.status_code == 200, r.text
     from pycaret_server.db import Job, Run, Trial
@@ -466,7 +466,7 @@ def test_finish_applies_the_result_like_a_hosted_trial(world: World) -> None:
         assert t.stored_path is None  # the server-visible model slot stays empty
         assert t.sha256 == hashlib.sha256(blob).hexdigest() and t.size_bytes == len(blob)
         assert t.metrics["Accuracy"] == 0.9 and t.metrics.get("AUC") is None
-        assert t.params["_agent"]["id"] == a["id"] and t.explain == {"top": [1, 2]}
+        assert t.params["_agent"]["id"] == a["id"] and t.explain == {"status": "ok", "importance": [{"column": "x1", "mean": 0.2, "std": 0.01}]}
         assert db.get(Job, ids["job"]).status == "succeeded"
         run = db.get(Run, ids["run"])
         assert run.status == "succeeded" and run.leaderboard
@@ -751,6 +751,25 @@ def test_a_trial_never_points_at_quarantine_even_if_the_agent_asks(world: World)
     assert t["has_artifact"] is False if "has_artifact" in t else True
 
 
+def _wait_onnx(w: World, ids: dict, artifact_id: str, expect: str) -> None:
+    base = f"{API}/runs/{ids['run']}/trials/{ids['trial']}/agent-artifacts"
+    deadline = time.time() + 60
+    while time.time() < deadline:
+        rows = w.client.get(base, headers=w.h("admin")).json()
+        if rows and rows[0]["status"] != "pending":
+            break
+        time.sleep(0.3)
+    assert rows[0]["status"] == expect, rows
+
+
+@pytest.fixture(autouse=True)
+def _fresh_onnx_pool():
+    yield
+    from pycaret_server.agents import service
+
+    service.reset_onnx_pool()
+
+
 def test_onnx_is_verified_in_an_isolated_process_and_only_then_downloadable(world: World) -> None:
     onnx = pytest.importorskip("onnx")
     pytest.importorskip("onnxruntime")
@@ -790,7 +809,8 @@ def test_onnx_is_verified_in_an_isolated_process_and_only_then_downloadable(worl
         up = _upload(world, job["uploads"]["onnx"]["url"], a["token"], blob).json()
         r = _finish(world, a["token"], ids["job"], status="succeeded", metrics={"Accuracy": 1},
                     artifacts={"onnx": {"artifact_id": up["artifact_id"]}})
-        assert r.json()["onnx"] == expect
+        assert r.json()["onnx"] == "pending"  # checked in the background, not in this request
+        _wait_onnx(world, ids, up["artifact_id"], expect)
         base = f"{API}/runs/{ids['run']}/trials/{ids['trial']}/agent-artifacts"
         listed = world.client.get(base, headers=world.h("admin")).json()
         assert listed[0]["status"] == expect

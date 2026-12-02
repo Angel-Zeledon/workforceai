@@ -40,7 +40,12 @@ def verify(agent_id: str, job_id: str, resource: str, exp: str | None, sig: str 
         exp_i = int(exp or "")
     except ValueError:
         exp_i = 0
-    ok = bool(sig) and hmac.compare_digest(_mac(agent_id, job_id, resource, exp_i), sig or "")
+    try:
+        ok = bool(sig) and hmac.compare_digest(
+            _mac(agent_id, job_id, resource, exp_i).encode(), (sig or "").encode("utf-8")
+        )
+    except Exception:  # noqa: BLE001 - anything odd in the query string is a bad signature
+        ok = False
     if not ok or exp_i < time.time():
         raise ApiError(
             status.HTTP_403_FORBIDDEN,

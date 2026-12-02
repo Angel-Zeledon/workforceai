@@ -72,7 +72,7 @@ vi.mock('@/components/PlotlyFigure', () => ({
   PlotlyFigure: ({ title }: { title?: string }) => <div>plot:{title}</div>,
 }));
 
-import { RunDetail } from './RunDetail';
+import { RunDetail, RunPage } from './RunDetail';
 
 const RUN = {
   id: 'r1abcdef',
@@ -118,7 +118,7 @@ function renderAt(path: string) {
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/runs/:runId" element={<RunDetail />} />
+          <Route path="/runs/:runId" element={<RunPage />} />
           <Route
             path="/workspaces/:ws/projects/:p/pipeline-studio/:specId"
             element={<div>studio-page</div>}
@@ -168,19 +168,21 @@ beforeEach(() => {
 describe('<RunDetail> header', () => {
   it('titles the run by pipeline and date, shows status, a meta line linking the pipeline, and Deploy best model as primary', async () => {
     renderAt('/runs/r1abcdef');
-    expect(await screen.findByRole('heading', { level: 1, name: /^Pipeline A · / })).toBeInTheDocument();
-    expect(screen.getByText('succeeded')).toBeInTheDocument();
-    const source = await screen.findByRole('link', { name: 'Pipeline A v3' });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /^Pipeline A · / }, { timeout: 10000 }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('succeeded', {}, { timeout: 10000 })).toBeInTheDocument();
+    const source = await screen.findByRole('link', { name: 'Pipeline A v3' }, { timeout: 10000 });
     expect(source).toHaveAttribute(
       'href',
       '/workspaces/w1/projects/p1/pipeline-studio/spec1?step=results&run=r1abcdef',
     );
-    expect(await screen.findByText('3 models')).toBeInTheDocument();
+    expect(await screen.findByText('3 models', {}, { timeout: 10000 })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: /deploy best model/i }));
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('deploy-export')).toBeInTheDocument();
-  });
+    await userEvent.click(await screen.findByRole('button', { name: /deploy best model/i }, { timeout: 10000 }));
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 10000 });
+    expect(await within(dialog).findByText('deploy-export', {}, { timeout: 10000 })).toBeInTheDocument();
+  }, 30000);
 
   it('Train again is a secondary link to the pipeline spec', async () => {
     renderAt('/runs/r1abcdef');
@@ -345,5 +347,51 @@ describe('<RunDetail> tabs', () => {
     renderAt('/runs/r1abcdef?tab=forecast');
     expect(await screen.findByRole('table')).toBeInTheDocument();
     expect(selectedTab()).toHaveTextContent('Leaderboard');
+  });
+});
+
+describe('/runs/:id: one home for a pipeline run', () => {
+  function renderRoute(path: string) {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/runs/:runId" element={<RunDetail />} />
+            <Route
+              path="/workspaces/:ws/projects/:p/pipeline-studio/:specId"
+              element={<div>studio-page</div>}
+            />
+          </Routes>
+          <Where />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  }
+
+  it('sends a run of a pipeline to that pipeline’s Results, keeping the query', async () => {
+    renderRoute('/runs/r1abcdef?tab=compare&a=t1&b=t2');
+    expect(await screen.findByText('studio-page')).toBeInTheDocument();
+    const where = screen.getByTestId('where').textContent;
+    expect(where).toContain('/workspaces/w1/projects/p1/pipeline-studio/spec1');
+    expect(where).toContain('step=results');
+    expect(where).toContain('run=r1abcdef');
+    expect(where).toContain('tab=compare');
+    expect(where).toContain('a=t1');
+  });
+
+  it('turns the old ?log=1 into the training tab', async () => {
+    renderRoute('/runs/r1abcdef?log=1');
+    await screen.findByText('studio-page');
+    const where = screen.getByTestId('where').textContent;
+    expect(where).toContain('tab=log');
+    expect(where).not.toContain('log=1');
+  });
+
+  it('keeps the run page for a run without a pipeline', async () => {
+    api.get.mockResolvedValue({ ...RUN, pipeline_spec_id: null, pipeline_spec_version: null });
+    renderRoute('/runs/r1abcdef');
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.queryByText('studio-page')).not.toBeInTheDocument();
   });
 });

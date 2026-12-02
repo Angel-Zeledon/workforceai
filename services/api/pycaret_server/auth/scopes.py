@@ -95,6 +95,7 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
         "/api/v1/workspaces/{workspace_id}/compute-agents/{agent_id}/rotate-token",
     ): frozenset({SESSION_ONLY}),
     ("POST", "/api/v1/runs/{run_id}/shares/preview"): frozenset({SESSION_ONLY}),
+    ("POST", "/api/v1/prediction-schedules/{schedule_id}/link"): frozenset({SESSION_ONLY}),
 }
 
 _admin_route_cache: dict[int, bool] = {}

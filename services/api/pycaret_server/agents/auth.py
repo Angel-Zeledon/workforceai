@@ -57,6 +57,34 @@ def status_of(agent: ComputeAgent, now: datetime | None = None) -> str:
     return "online" if age <= get_settings().agent_offline_after_seconds else "offline"
 
 
+_last_failure_audit: dict[str, float] = {}
+
+
+def audit_auth_failure(ip: str) -> None:
+    """One ``agent.auth_failed`` audit row per address per minute (never one per attempt)."""
+    import time
+
+    from pycaret_server.db import AuditLog
+
+    now = time.monotonic()
+    if now - _last_failure_audit.get(ip, -1e9) < 60:
+        return
+    if len(_last_failure_audit) > 2000:
+        _last_failure_audit.clear()
+    _last_failure_audit[ip] = now
+    try:
+        with _session_mod.session_factory() as db:
+            db.add(
+                AuditLog(
+                    workspace_id=None, user_id=None, action="agent.auth_failed", method="AGENT",
+                    path="agent/auth_failed", status_code=401, ip_address=ip[:64],
+                )
+            )
+            db.commit()
+    except Exception:  # noqa: BLE001 - never let auditing break the 401
+        pass
+
+
 def _unauthorized() -> ApiError:
     return ApiError(
         status.HTTP_401_UNAUTHORIZED,
@@ -67,17 +95,13 @@ def _unauthorized() -> ApiError:
 
 
 def authenticate_agent(request: Request) -> AgentPrincipal:
-    """Resolve ``Authorization: Bearer mlfa_...`` to an agent, or raise 401 / 429."""
+    """Resolve ``Authorization: Bearer mlfa_...`` to an agent, or raise 401 / 429.
+
+    The token is checked first: a valid agent is never throttled by the failed-token
+    limiter (a scanner behind the same address cannot lock agents out). Only failures
+    are counted, and ``last_seen_at`` is written at most every few seconds.
+    """
     settings = get_settings()
-    ip = client_ip(request)
-    # Failed attempts only are counted: a valid agent is never locked out by its own polling.
-    check_limit(
-        request,
-        "agent-auth-fail",
-        ip,
-        settings.agent_auth_fail_limit,
-        settings.agent_auth_fail_window_seconds,
-    )
     header = request.headers.get("authorization", "")
     scheme, _, token = header.partition(" ")
     token = token.strip()
@@ -86,17 +110,20 @@ def authenticate_agent(request: Request) -> AgentPrincipal:
         with _session_mod.session_factory() as db:
             agent = db.scalar(select(ComputeAgent).where(ComputeAgent.token_hash == hash_token(token)))
             if agent is not None and agent.revoked_at is None:
-                agent.last_seen_at = datetime.now(UTC)
-                db.commit()
+                now = datetime.now(UTC)
+                seen = agent.last_seen_at
+                if seen is not None and seen.tzinfo is None:
+                    seen = seen.replace(tzinfo=UTC)
+                if seen is None or (now - seen).total_seconds() >= settings.agent_touch_interval_seconds:
+                    agent.last_seen_at = now
+                    db.commit()
                 principal = AgentPrincipal(agent.id, agent.workspace_id, agent.name)
     if principal is None:
-        record_hit(
-            request,
-            "agent-auth-fail",
-            ip,
-            settings.agent_auth_fail_limit,
-            settings.agent_auth_fail_window_seconds,
-        )
+        ip = client_ip(request)
+        limit, window = settings.agent_auth_fail_limit, settings.agent_auth_fail_window_seconds
+        check_limit(request, "agent-auth-fail", ip, limit, window)
+        record_hit(request, "agent-auth-fail", ip, limit, window)
+        audit_auth_failure(ip)
         raise _unauthorized()
     enforce_limit(request, "agent", principal.id, settings.agent_rate_limit_per_minute, 60)
     return principal

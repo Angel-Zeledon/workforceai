@@ -82,6 +82,19 @@ export function selectionFromEntries(
   return next;
 }
 
+/** A short list of reliable, quick algorithms per task, for someone who does not know which to pick. */
+const RECOMMENDED: Partial<Record<TaskType, readonly string[]>> = {
+  classification: ['lr', 'rf', 'gbc'],
+  regression: ['lr', 'rf', 'gbr'],
+  clustering: ['kmeans'],
+  anomaly: ['iforest'],
+};
+
+/** The recommended algorithms that this task's catalogue really has, in order. */
+export function recommendedIds(task: TaskType, models: readonly { id: string }[]): string[] {
+  return (RECOMMENDED[task] ?? []).filter((id) => models.some((m) => m.id === id));
+}
+
 export interface ModelGroup {
   family: string;
   models: ModelCard[];

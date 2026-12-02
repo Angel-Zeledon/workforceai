@@ -11,8 +11,11 @@ export type ConfigField = {
   /** Rendered as `t(`connectionForm.fields.${label}`)` (ns `settings`). */
   label: ConfigFieldLabel;
   placeholder?: string;
-  type?: 'text' | 'number';
+  type?: 'text' | 'number' | 'select';
 };
+
+/** The SSL choices of a database connection (values of `ssl_mode`). */
+export const SSL_MODES = ['', 'require', 'verify'] as const;
 
 export const KIND_SCHEMAS: Record<string, ConfigField[]> = {
   postgres: [
@@ -21,6 +24,7 @@ export const KIND_SCHEMAS: Record<string, ConfigField[]> = {
     { key: 'database', label: 'database', placeholder: 'pycaret' },
     { key: 'user', label: 'user', placeholder: 'pycaret' },
     { key: 'schema', label: 'schemaDefaultPublic', placeholder: 'public' },
+    { key: 'ssl_mode', label: 'sslMode', type: 'select' },
   ],
   redshift: [
     { key: 'host', label: 'host', placeholder: 'cluster.example.redshift.amazonaws.com' },
@@ -28,18 +32,21 @@ export const KIND_SCHEMAS: Record<string, ConfigField[]> = {
     { key: 'database', label: 'database', placeholder: 'dev' },
     { key: 'user', label: 'user', placeholder: 'awsuser' },
     { key: 'schema', label: 'schemaDefaultPublic', placeholder: 'public' },
+    { key: 'ssl_mode', label: 'sslMode', type: 'select' },
   ],
   mysql: [
     { key: 'host', label: 'host', placeholder: 'localhost' },
     { key: 'port', label: 'port', placeholder: '3306', type: 'number' },
     { key: 'database', label: 'database', placeholder: 'pycaret' },
     { key: 'user', label: 'user', placeholder: 'root' },
+    { key: 'ssl_mode', label: 'sslMode', type: 'select' },
   ],
   sqlserver: [
     { key: 'host', label: 'host', placeholder: 'localhost' },
     { key: 'port', label: 'port', placeholder: '1433', type: 'number' },
     { key: 'database', label: 'database', placeholder: 'pycaret' },
     { key: 'user', label: 'user', placeholder: 'sa' },
+    { key: 'ssl_mode', label: 'sslMode', type: 'select' },
   ],
   oracle: [
     { key: 'host', label: 'host', placeholder: 'localhost' },

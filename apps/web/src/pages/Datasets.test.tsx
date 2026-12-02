@@ -9,12 +9,14 @@ const m = vi.hoisted(() => ({
   get: vi.fn(),
   list: vi.fn(),
   refresh: vi.fn(),
+  autoGet: vi.fn(),
   canWrite: { value: true },
 }));
 
 vi.mock('@/api/endpoints', () => ({
   dataSourcesApi: { get: m.get },
   datasetsApi: { list: m.list, refresh: m.refresh },
+  autoRefreshApi: { get: m.autoGet, put: vi.fn(), accept: vi.fn() },
 }));
 vi.mock('@/hooks/useWorkspaceAccess', () => ({
   useWorkspaceAccess: () => ({ canWrite: m.canWrite.value, isAdmin: m.canWrite.value }),
@@ -39,6 +41,26 @@ beforeEach(() => {
   m.get.mockResolvedValue({ id: 'ds-1', name: 'iris', kind: 'csv_upload' });
   m.list.mockResolvedValue([]);
   m.refresh.mockResolvedValue({ id: 'v2', version: 2, schema_json: { columns: [] } });
+  m.autoGet.mockResolvedValue({
+    data_source_id: 'ds-1',
+    refreshable: true,
+    reason: null,
+    last_refreshed_at: '2026-11-28T10:00:00Z',
+    last_checked_at: '2026-11-29T03:00:00Z',
+    last_status: 'ok',
+    last_error_code: null,
+    failures_in_a_row: 0,
+    schedule: null,
+    settings: {
+      keep: 5,
+      schema_policy: 'pause',
+      notify: true,
+      on_change: { retrain_deployment_ids: [], rerun_pipeline_ids: [], drift_check: false },
+    },
+    held: null,
+    history: [],
+    linked: { pipelines: [], deployments: [] },
+  });
 });
 
 describe('Datasets', () => {

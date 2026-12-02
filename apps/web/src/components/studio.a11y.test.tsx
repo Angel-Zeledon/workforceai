@@ -124,7 +124,7 @@ describe('Parts of the pipeline', () => {
       />,
     );
     expect(screen.getByRole('button', { name: /2\. Columns.*done/ })).not.toHaveAttribute('aria-current');
-    expect(screen.getByRole('button', { name: /Models.*You are here/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: /Algorithms.*You are here/ })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: /Train.*needs attention/ })).toBeInTheDocument();
   });
 });

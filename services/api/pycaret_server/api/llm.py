@@ -528,9 +528,13 @@ def explain_run(
             "duration_ms": e.duration_ms,
             "emitted_at": e.emitted_at.isoformat() if e.emitted_at else None,
         }
-        for e in db.scalars(
-            select(Event).where(Event.run_id == run.id).order_by(Event.emitted_at.asc())
-        ).all()
+        # Bounded here as well: an agent may have written thousands of events, and the
+        # prompt keeps only the first and last few (``run_explanation._truncate_events``).
+        for e in reversed(
+            db.scalars(
+                select(Event).where(Event.run_id == run.id).order_by(Event.emitted_at.desc()).limit(200)
+            ).all()
+        )
     ]
     leaderboard = run.leaderboard if isinstance(run.leaderboard, list) else None
 

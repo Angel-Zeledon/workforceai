@@ -81,7 +81,13 @@ def register_jobs_from_db() -> int:
                 n += 1
             except Exception as exc:  # noqa: BLE001
                 _log.exception("failed to schedule job %s: %s", row.id, exc)
-        return n
+    try:
+        from pycaret_server.pred_schedules.jobs import register_from_db
+
+        n += register_from_db()
+    except Exception:  # noqa: BLE001 - the other schedules are already loaded
+        _log.exception("failed to load scheduled predictions")
+    return n
 
 
 def schedule_job(job: ScheduledJob) -> None:

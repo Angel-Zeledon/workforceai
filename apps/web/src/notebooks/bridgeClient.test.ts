@@ -38,11 +38,24 @@ describe('bridge client', () => {
     const t = setup();
     const p = t.client.load('a.ipynb', '{}');
     expect(t.frame.postMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ ns: NS, type: 'load', path: 'a.ipynb' }),
+      expect.objectContaining({ ns: NS, type: 'load', file: 'a.ipynb' }),
       ORIGIN,
     );
     t.deliver(t.result({ id: t.lastId(), ok: true }));
     await expect(p).resolves.toBeUndefined();
+  });
+
+  it('never puts a `path` field on a request (the Comlink listener in the JupyterLite page throws on it)', () => {
+    const t = setup();
+    void t.client.load('a.ipynb', '{}').catch(() => undefined);
+    void t.client.exportNotebook('a.ipynb').catch(() => undefined);
+    void t.client.addFile('d.csv', new ArrayBuffer(1)).catch(() => undefined);
+    void t.client.hello().catch(() => undefined);
+    for (const [msg] of t.frame.postMessage.mock.calls) {
+      expect(msg).not.toHaveProperty('path');
+      expect(msg).not.toHaveProperty('argumentList');
+    }
+    expect(t.frame.postMessage).toHaveBeenCalledTimes(4);
   });
 
   it('ignores results from another origin or another window', async () => {

@@ -95,6 +95,13 @@ def collect_workspace_objects(db: Session, workspace_ids: Iterable[str]) -> list
     uris.update(
         u for u in db.scalars(select(Trial.stored_path).where(Trial.workspace_id.in_(ids))) if u
     )
+    from pycaret_server.db import AgentArtifact
+
+    uris.update(
+        db.scalars(
+            select(AgentArtifact.stored_path).where(AgentArtifact.workspace_id.in_(ids))
+        ).all()
+    )
     for u in db.scalars(select(Notebook.object_uri).where(Notebook.workspace_id.in_(ids))):
         if u:
             uris.add(u)

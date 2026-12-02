@@ -187,6 +187,7 @@ def _dataset_bytes(db: Session, workspace_id: str) -> int:
     # Python keeps this portable across SQLite / Postgres / MySQL. Bundled
     # samples are counted as datasets but not as storage.
     total = 0
+    current_files: set[str] = set()
     for cfg in db.scalars(
         select(DataSource.config).where(DataSource.workspace_id == workspace_id)
     ).all():
@@ -196,30 +197,47 @@ def _dataset_bytes(db: Session, workspace_id: str) -> int:
         size = cfg.get("size_bytes")
         if isinstance(size, int) and size > 0:
             total += size
+            if cfg.get("path"):
+                current_files.add(str(cfg["path"]))
     # Materialised connector snapshots are stored per workspace as well, so
-    # they count too (DC-8); a Dataset row without a snapshot is metadata.
-    total += int(
-        db.scalar(
-            select(func.coalesce(func.sum(Dataset.byte_count), 0)).where(
-                Dataset.workspace_id == workspace_id,
-                Dataset.snapshot_uri.is_not(None),
-                Dataset.byte_count > 0,
-            )
+    # they count too (DC-8); a Dataset row without a snapshot is metadata. The
+    # file an upload reads right now is already counted above through its config.
+    snapshots = db.execute(
+        select(Dataset.snapshot_uri, Dataset.byte_count).where(
+            Dataset.workspace_id == workspace_id,
+            Dataset.snapshot_uri.is_not(None),
+            Dataset.byte_count > 0,
         )
-        or 0
-    )
+    ).all()
+    total += sum(int(size) for uri, size in snapshots if uri not in current_files)
     return total
 
 
 def _artifact_bytes(db: Session, workspace_id: str) -> int:
-    return int(
+    """Stored model files: server trials, plus every file a compute agent uploaded.
+
+    An agent trial's own ``size_bytes`` describes the same file as its ``agent_artifacts``
+    row, so only the latter is counted (including uploads of jobs still running).
+    """
+    from pycaret_server.db import AgentArtifact
+
+    trials = int(
         db.scalar(
             select(func.coalesce(func.sum(Trial.size_bytes), 0)).where(
-                Trial.workspace_id == workspace_id
+                Trial.workspace_id == workspace_id, Trial.origin != "agent"
             )
         )
         or 0
     )
+    agents = int(
+        db.scalar(
+            select(func.coalesce(func.sum(AgentArtifact.size_bytes), 0)).where(
+                AgentArtifact.workspace_id == workspace_id
+            )
+        )
+        or 0
+    )
+    return trials + agents
 
 
 def _fresh_cutoff() -> datetime:
@@ -451,10 +469,10 @@ def check_agent_limit(db: Session, workspace_id: str) -> None:
 
     plan, limits = _workspace_limits(db, workspace_id)
     cap = limits.max_compute_agents if limits is not None else None
-    if limits is None or cap is None:
+    if cap is None:
+        # Fail closed: no plan limit (self-hosted, or an override that omits it) still
+        # means the operator's own per-workspace ceiling, never "unlimited".
         cap = get_settings().agent_max_per_workspace
-        if limits is not None:  # a plan that lists no cap: unlimited
-            return
     current = int(
         db.scalar(
             select(func.count())

@@ -295,7 +295,7 @@ export const MAIN_NAV: readonly NavItemDef[] = [
 ];
 
 /** Mobile bottom tab bar: fixed set (the rest goes under More). */
-export const MOBILE_TAB_SECTIONS: readonly NavSection[] = ['overview', 'data', 'runs', 'deployments'];
+export const MOBILE_TAB_SECTIONS: readonly NavSection[] = ['data', 'pipelines', 'runs', 'deployments'];
 
 /** Sidebar footer item. */
 export const SETTINGS_NAV: NavItemDef = {

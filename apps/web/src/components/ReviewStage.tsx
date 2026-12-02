@@ -31,6 +31,8 @@ export interface ReviewStageProps {
   checkError: string | null;
   onCheck: () => void;
   training: boolean;
+  /** A run of this pipeline is already running: a second one is not started from here. */
+  runInFlight?: boolean;
   trainError: string | null;
   /** Why training is not possible yet, in words. */
   blocker: string | null;
@@ -60,6 +62,7 @@ export function ReviewStage({
   checkError,
   onCheck,
   training,
+  runInFlight = false,
   trainError,
   blocker,
   onTrain,
@@ -187,16 +190,25 @@ export function ReviewStage({
       )}
 
       {compute}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      {!blocker && dirty && !runInFlight && (
+        <p data-testid="train-saves" className="mt-4 text-[13px] text-ink-600 dark:text-ink-300">
+          {t('reviewStage.saves')}
+        </p>
+      )}
+      <div className={`${!blocker && dirty && !runInFlight ? 'mt-2' : 'mt-4'} flex flex-wrap items-center gap-2`}>
         <Button
           variant="primary"
           icon={Play}
           className="!px-5 !py-2.5 !text-[14px]"
-          disabled={training || blocker !== null || refused > 0}
+          disabled={training || runInFlight || blocker !== null || refused > 0}
           aria-describedby={blocker ? 'train-blocker' : refused > 0 ? 'train-refused' : undefined}
           onClick={onTrain}
         >
-          {training ? t('reviewStage.starting') : t('reviewStage.train', { count: models.length })}
+          {training
+            ? t('reviewStage.starting')
+            : runInFlight
+              ? t('reviewStage.running')
+              : t('reviewStage.train', { count: models.length })}
         </Button>
         <Button disabled={checking} onClick={onCheck} className="!py-2.5">
           {checking ? t('reviewStage.checking') : t('reviewStage.check')}
@@ -223,11 +235,7 @@ export function ReviewStage({
             {t('reviewStage.goModels')}
           </button>
         </p>
-      ) : (
-        dirty && (
-          <p className="mt-2 text-[13px] text-ink-500 dark:text-ink-400">{t('reviewStage.saves')}</p>
-        )
-      )}
+      ) : null}
       {children}
     </section>
   );

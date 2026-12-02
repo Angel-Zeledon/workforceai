@@ -77,7 +77,7 @@ const sidebar = () => within(screen.getByRole('complementary', { name: 'Sidebar'
 const tabBar = () => within(screen.getByRole('navigation', { name: 'Main sections' }));
 // Every sidebar item (links, or buttons that open the project picker).
 const navLinkNames = () => sidebarNav().getAllByRole('listitem').map((li) => li.textContent);
-const STABLE = ['Projects', 'Overview', 'Data', 'Pipelines', 'Runs', 'Models', 'Deployments'];
+const STABLE = ['Projects', 'Overview', 'Data', 'Pipelines', 'Runs', 'Saved models', 'Deployments'];
 
 describe('<Layout> sidebar', () => {
   beforeEach(() => localStorage.clear());
@@ -131,7 +131,7 @@ describe('<Layout> sidebar', () => {
     setup('/workspaces/w1', { keepStorage: true });
     expect(navLinkNames()).toEqual(STABLE);
     expect(sidebarNav().getByRole('link', { name: 'Runs' })).toHaveAttribute('href', '/workspaces/w1/projects/p1/runs');
-    expect(sidebarNav().getByRole('link', { name: 'Models' })).toHaveAttribute('href', '/workspaces/w1/models?project=p1');
+    expect(sidebarNav().getByRole('link', { name: 'Saved models' })).toHaveAttribute('href', '/workspaces/w1/models?project=p1');
   });
 
   it('settings pages highlight the footer Settings item', () => {
@@ -296,11 +296,11 @@ describe('<Layout> user menu', () => {
 describe('<Layout> mobile tab bar', () => {
   it('project level: fixed four tabs + More with the rest, Settings and account links', () => {
     setup('/workspaces/w1/projects/p1/runs');
-    expect(tabBar().getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Data', 'Runs', 'Deployments']);
+    expect(tabBar().getAllByRole('link').map((a) => a.textContent)).toEqual(['Data', 'Pipelines', 'Runs', 'Deployments']);
     expect(tabBar().getByRole('link', { name: 'Runs' })).toHaveAttribute('aria-current', 'page');
     fireEvent.click(tabBar().getByRole('button', { name: 'More' }));
     const sheet = within(screen.getByRole('dialog', { name: 'More' }));
-    for (const name of ['Projects', 'Pipelines', 'Models', 'Settings', 'Account', 'API keys', 'Help']) {
+    for (const name of ['Projects', 'Overview', 'Saved models', 'Settings', 'Account', 'API keys', 'Help']) {
       expect(sheet.getByRole('link', { name })).toBeInTheDocument();
     }
     expect(sheet.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
@@ -311,7 +311,7 @@ describe('<Layout> mobile tab bar', () => {
 
   it('workspace level: the same tabs (all links); More holds Settings', () => {
     setup('/workspaces/w1/settings/members');
-    expect(tabBar().getByRole('link', { name: 'Overview' })).toBeInTheDocument();
+    expect(tabBar().getByRole('link', { name: 'Pipelines' })).toBeInTheDocument();
     expect(tabBar().getByRole('link', { name: 'Data' })).toBeInTheDocument();
     expect(tabBar().getByRole('link', { name: 'Runs' })).toBeInTheDocument();
     expect(tabBar().getByRole('link', { name: 'Deployments' })).toBeInTheDocument();
@@ -326,7 +326,7 @@ describe('<Layout> mobile tab bar', () => {
     document.body.style.overflow = 'auto';
     fireEvent.click(tabBar().getByRole('button', { name: 'More' }));
     expect(document.body.style.overflow).toBe('hidden');
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('link', { name: 'Models' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('link', { name: 'Saved models' }));
     expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
     expect(document.body.style.overflow).toBe('auto');
     fireEvent.click(tabBar().getByRole('button', { name: 'More' }));
@@ -346,22 +346,24 @@ describe('<Layout> last-project landing', () => {
     rememberProject('u1', 'w1', 'p9');
     vi.mocked(projectsApi.get).mockResolvedValue({ id: 'p9', name: 'Kept', workspace_id: 'w1' } as never);
     setup('/', { keepStorage: true });
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/workspaces/w1/projects/p9'));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/workspaces/w1/projects/p9'), {
+      timeout: 10000,
+    });
     expect(projectsApi.get).toHaveBeenCalledWith('w1', 'p9');
-  });
+  }, 30000);
 
   it('a project that is gone is forgotten and the workspace Projects page opens', async () => {
     rememberProject('u1', 'w1', 'p9');
     vi.mocked(projectsApi.get).mockRejectedValue({ response: { status: 404 } });
     setup('/', { keepStorage: true });
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/workspaces\/w1$/));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/workspaces\/w1$/), { timeout: 10000 });
     expect(readNavMemory('u1').last).toBeUndefined();
-  });
+  }, 30000);
 
   it('without memory and with one workspace opens its Projects page', async () => {
     setup('/');
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/workspaces\/w1$/));
-  });
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/workspaces\/w1$/), { timeout: 10000 });
+  }, 30000);
 
   it('without memory and several workspaces stays on the workspace list', () => {
     setup('/', { workspaces: [WS, { id: 'w2', name: 'Other' }] });

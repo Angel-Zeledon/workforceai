@@ -273,15 +273,40 @@ def run_agent(
     return EXIT_OK
 
 
+def insecure_url(url: str) -> bool:
+    """True for a plain ``http://`` address that is not this machine (the token would travel in clear)."""
+    from urllib.parse import urlparse
+
+    u = urlparse(url)
+    if u.scheme == "https":
+        return False
+    return not (u.scheme == "http" and (u.hostname or "") in ("localhost", "127.0.0.1", "::1"))
+
+
+def _token_from_env() -> str:
+    """``MLFLOW_AGENT_TOKEN``, or the first line of the file ``MLFLOW_AGENT_TOKEN_FILE`` names."""
+    token = os.environ.get("MLFLOW_AGENT_TOKEN") or os.environ.get("PYCARET_AGENT_TOKEN") or ""
+    path = os.environ.get("MLFLOW_AGENT_TOKEN_FILE")
+    if not token and path:
+        try:
+            token = Path(path).read_text(encoding="utf-8").strip().splitlines()[0]
+        except (OSError, IndexError):
+            token = ""
+    return token
+
+
 def main_from_env(once: bool = False) -> int:
     """Entry point of ``pycaret-server agent``."""
     import signal
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s agent %(levelname)s %(message)s")
     url = os.environ.get("MLFLOW_AGENT_URL") or os.environ.get("PYCARET_AGENT_URL") or ""
-    token = os.environ.get("MLFLOW_AGENT_TOKEN") or os.environ.get("PYCARET_AGENT_TOKEN") or ""
+    token = _token_from_env()
     if not url or not token:
         print("MLFLOW_AGENT_URL and MLFLOW_AGENT_TOKEN must be set.", flush=True)
+        return EXIT_BAD_CONFIG
+    if insecure_url(url):
+        print("MLFLOW_AGENT_URL must start with https:// (the token would be sent in clear).", flush=True)
         return EXIT_BAD_CONFIG
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):

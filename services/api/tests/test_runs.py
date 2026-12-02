@@ -307,7 +307,12 @@ def test_list_project_runs(client: TestClient) -> None:
         project_id = exp.project_id
         ws_id = exp.project.workspace_id
         for i, st in enumerate(["succeeded", "failed", "queued"]):
-            run = Run(experiment_id=exp_id, status=st, created_by=me["id"])
+            run = Run(
+                experiment_id=exp_id,
+                status=st,
+                created_by=me["id"],
+                pipeline_spec_version=4 if i == 0 else None,
+            )
             db.add(run)
             db.flush()
             if i == 0:
@@ -334,6 +339,7 @@ def test_list_project_runs(client: TestClient) -> None:
     assert item["best_model_name"] == "Logistic Regression"
     assert item["primary_metric"] and item["primary_metric_value"] is not None
     assert item["experiment_name"] == "baseline"
+    assert item["pipeline_spec_version"] == 4
     # ``q`` filters across the whole project before paging.
     r = client.get(f"/api/v1/projects/{project_id}/runs?q=LOGISTIC", headers=headers)
     assert r.json()["total"] == 1 and r.json()["items"][0]["status"] == "succeeded"

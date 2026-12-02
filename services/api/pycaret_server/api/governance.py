@@ -46,6 +46,9 @@ from pycaret_server.errors import ApiError
 router = APIRouter(tags=["governance"])
 
 PROMOTE_ACTION = ("registered_model_version", "promote_to_production")
+CHALLENGER_ACTION = ("deployment_challenger", "promote_challenger")
+#: Gated promotions: signed by a workspace admin other than the requester.
+PROMOTE_ACTIONS = (PROMOTE_ACTION, CHALLENGER_ACTION)
 
 
 def min_production_approvals(db: Session, workspace_id: str) -> int:
@@ -267,7 +270,7 @@ def approve(
             f"approval is {w.status!r}, can't approve",
             status_=w.status,
         )
-    is_promotion = (w.target_kind, w.action) == PROMOTE_ACTION
+    is_promotion = (w.target_kind, w.action) in PROMOTE_ACTIONS
     if is_promotion:
         if not is_workspace_admin(db, user, w.workspace_id):
             raise ApiError(
@@ -355,7 +358,7 @@ def execute(
             f"approval is {w.status!r}, must be ``approved`` first",
             status_=w.status,
         )
-    if (w.target_kind, w.action) == PROMOTE_ACTION and not promotion_is_approved(db, w):
+    if (w.target_kind, w.action) in PROMOTE_ACTIONS and not promotion_is_approved(db, w):
         # Rows approved under the old rules (auto-signed requester) or whose
         # signer has since lost the admin role do not pass.
         raise ApiError(
@@ -406,6 +409,18 @@ def _dispatch_action(db: Session, w: ApprovalWorkflow, executor_user_id: str) ->
         v.promoted_by = executor_user_id
         v.promoted_at = datetime.now(UTC)
         m.current_version_id = v.id
+        return
+    if (w.target_kind, w.action) == CHALLENGER_ACTION:
+        from pycaret_server import challengers
+        from pycaret_server.db import Deployment, DeploymentChallenger
+
+        c = db.get(DeploymentChallenger, w.target_id) if w.target_id else None
+        d = db.get(Deployment, c.deployment_id) if c is not None else None
+        if c is None or d is None or d.workspace_id != w.workspace_id:
+            raise ApiError(
+                status.HTTP_404_NOT_FOUND, "challenger_not_found", "challenger not found"
+            )
+        challengers.promote_now(db, d, c, executor_user_id)
         return
     raise ApiError(
         status.HTTP_400_BAD_REQUEST,

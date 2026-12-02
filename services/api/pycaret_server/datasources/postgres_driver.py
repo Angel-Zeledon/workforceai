@@ -17,7 +17,11 @@ from __future__ import annotations
 from typing import Any
 
 from pycaret_server.datasources import sql_guard
-from pycaret_server.datasources._sql_common import build_sql_url, make_engine
+from pycaret_server.datasources._sql_common import (
+    build_sql_url,
+    checked_ssl_mode,
+    make_engine,
+)
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
@@ -50,7 +54,19 @@ def _build_url(
         host=config.get("host", "localhost"),
         port=config.get("port", default_port),
         database=db,
+        query=_ssl_query(config),
     )
+
+
+def _ssl_query(config: dict[str, Any]) -> dict[str, str]:
+    """libpq SSL options for ``ssl_mode`` (``default`` leaves libpq's own ``prefer``)."""
+    mode = checked_ssl_mode(config)
+    if mode == "require":
+        return {"sslmode": "require"}
+    if mode == "verify":
+        # libpq 16+: ``system`` = the operating system's trusted roots.
+        return {"sslmode": "verify-full", "sslrootcert": "system"}
+    return {}
 
 
 def _quote_ident(name: str) -> str:

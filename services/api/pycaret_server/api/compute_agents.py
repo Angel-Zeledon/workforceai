@@ -79,23 +79,64 @@ class ComputeAgentCreated(ComputeAgentRead):
     """Returned once on create and on rotate: the token is never shown again."""
 
     token: str
-    #: One line to run on the machine (Docker). Contains the token.
+    #: What to run on Linux / macOS: writes a private env file, then starts the container.
     command: str
+    #: The same for Windows PowerShell.
+    command_windows: str
+    #: The env file's own lines, for those who prefer to make it by hand.
+    env_file: str
 
 
 def _base_url(request: Request) -> str:
     s = get_settings()
-    base = (getattr(s, "public_base_url", None) or str(request.base_url)).rstrip("/")
-    return base
+    if not s.public_base_url:
+        if s.environment == "prod":
+            # The Host header is not a trustworthy place to learn our own address from.
+            raise ApiError(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                "public_base_url_required",
+                "the server's public address is not configured (PYCARET_PUBLIC_BASE_URL)",
+            )
+        return str(request.base_url).rstrip("/")
+    return s.public_base_url.rstrip("/")
 
 
-def _command(request: Request, token: str, has_gpu_hint: bool = False) -> str:
+def agent_image() -> str:
+    """The image the command names: the operator's setting, else this server's own version tag."""
     s = get_settings()
-    return (
-        "docker run -d --name mlflow-agent --restart unless-stopped --no-healthcheck "
-        f"-e MLFLOW_AGENT_URL={_base_url(request)} -e MLFLOW_AGENT_TOKEN={token} "
-        f"{s.agent_docker_image} agent"
+    if s.agent_docker_image:
+        return s.agent_docker_image
+    from pycaret_server import __version__
+
+    return f"mlflow-es/api:{__version__}"
+
+
+_RUN = (
+    "docker run -d --name mlflow-agent --restart unless-stopped --no-healthcheck "
+    "--cap-drop ALL --security-opt no-new-privileges --env-file mlflow-agent.env "
+)
+
+
+def _commands(request: Request, token: str) -> dict[str, str]:
+    """Copy-paste commands. The token goes into a private file, not onto the command line
+    (shell history, ``ps`` and ``docker inspect`` would all keep it)."""
+    url = _base_url(request)
+    env_file = f"MLFLOW_AGENT_URL={url}\nMLFLOW_AGENT_TOKEN={token}\n"
+    image = agent_image()
+    posix = (
+        "umask 077\n"
+        "cat > mlflow-agent.env <<'EOF'\n"
+        f"{env_file}"
+        "EOF\n"
+        f"{_RUN}{image} agent"
     )
+    windows = (
+        'Set-Content -Encoding ascii -Path mlflow-agent.env -Value '
+        f'"MLFLOW_AGENT_URL={url}","MLFLOW_AGENT_TOKEN={token}"' + "\n"
+        'icacls mlflow-agent.env /inheritance:r /grant:r "$($env:USERNAME):(R,W)"' + "\n"
+        f"{_RUN}{image} agent"
+    )
+    return {"command": posix, "command_windows": windows, "env_file": env_file}
 
 
 def _serialise(db: Session, a: ComputeAgent) -> ComputeAgentRead:
@@ -176,9 +217,12 @@ def create_agent(
         created_by=user.id,
     )
     db.add(a)
+    db.flush()
+    service.audit(db, workspace_id, "compute_agent.created", target_type="compute_agent",
+                  target_id=a.id, payload={"by": user.id, "name": payload.name})
     db.commit()
     db.refresh(a)
-    return ComputeAgentCreated(**_serialise(db, a).model_dump(), token=token, command=_command(request, token))
+    return ComputeAgentCreated(**_serialise(db, a).model_dump(), token=token, **_commands(request, token))
 
 
 @router.post(
@@ -197,9 +241,11 @@ def rotate_token(
     token, prefix, token_hash = mint_token()
     a.token_hash, a.token_prefix = token_hash, prefix
     a.token_rotated_at = datetime.now(UTC)
+    service.audit(db, workspace_id, "compute_agent.rotated", target_type="compute_agent",
+                  target_id=a.id, payload={"by": user.id})
     db.commit()
     db.refresh(a)
-    return ComputeAgentCreated(**_serialise(db, a).model_dump(), token=token, command=_command(request, token))
+    return ComputeAgentCreated(**_serialise(db, a).model_dump(), token=token, **_commands(request, token))
 
 
 @router.delete("/workspaces/{workspace_id}/compute-agents/{agent_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -209,6 +255,8 @@ def revoke_agent(workspace_id: str, agent_id: str, user: CurrentUser, db: DbDep)
     a = _agent_of(db, workspace_id, agent_id)
     if a.revoked_at is None:
         a.revoked_at = datetime.now(UTC)
+        service.audit(db, workspace_id, "compute_agent.revoked", target_type="compute_agent",
+                      target_id=a.id, payload={"by": user.id})
         db.commit()
         service.fail_agent_jobs(db, a.id, "agent_revoked", "the compute agent was removed")
 

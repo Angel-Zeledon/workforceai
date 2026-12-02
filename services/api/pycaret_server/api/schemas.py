@@ -771,6 +771,8 @@ class ProjectRunItem(BaseModel):
     status: str
     pipeline_spec_id: str | None = None
     pipeline_name: str | None = None
+    #: Version of the pipeline this run trained (additive).
+    pipeline_spec_version: int | None = None
     best_model_id: str | None = None
     best_model_name: str | None = None
     primary_metric: str | None = None

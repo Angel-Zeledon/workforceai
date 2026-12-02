@@ -150,12 +150,12 @@ describe('TrainingOverlay', () => {
 });
 
 describe('TrainingChip', () => {
-  function chip(onDismiss = () => {}) {
+  function chip(onDismiss = () => {}, onFinished?: () => void) {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(
       <QueryClientProvider client={qc}>
         <MemoryRouter>
-          <TrainingChip runId="r1" onDismiss={onDismiss} />
+          <TrainingChip runId="r1" onDismiss={onDismiss} onFinished={onFinished} />
         </MemoryRouter>
       </QueryClientProvider>,
     );
@@ -175,9 +175,30 @@ describe('TrainingChip', () => {
     const d = vi.fn();
     chip(d);
     expect(await screen.findByText('Training finished')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'View' })).toHaveAttribute('href', '/runs/r1?tab=leaderboard');
+    expect(screen.getByRole('link', { name: 'View results' })).toHaveAttribute('href', '/runs/r1?tab=leaderboard');
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(d).toHaveBeenCalled();
+  });
+
+  it('can be cancelled from the strip, asking first', async () => {
+    getRun.mockResolvedValue({ status: 'running', error: null });
+    trials.mockResolvedValue({ items: [tr('lr', 'running', null)] });
+    cancelRun.mockResolvedValue({});
+    chip();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel training' }));
+    expect(cancelRun).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel run' }));
+    await waitFor(() => expect(cancelRun).toHaveBeenCalledWith('r1'));
+  });
+
+  it('tells once that the run finished well', async () => {
+    getRun.mockResolvedValue({ status: 'succeeded', error: null });
+    trials.mockResolvedValue({ items: [tr('lr', 'succeeded', 5)] });
+    const finished = vi.fn();
+    chip(() => {}, finished);
+    await waitFor(() => expect(finished).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(finished).toHaveBeenCalledTimes(1);
   });
 
   it('has a labelled progressbar and cancels the run only after confirming', async () => {

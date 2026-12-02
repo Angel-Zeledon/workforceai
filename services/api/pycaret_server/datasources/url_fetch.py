@@ -26,6 +26,7 @@ the web app) and the HTTP status the API should answer with.
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import re
 import threading
@@ -78,6 +79,8 @@ STATUS = {
     "url_encoding_unsupported": 422,
     "url_import_busy": 429,
     "url_import_disabled": 403,
+    "url_provider_unsupported": 422,
+    "url_login_required": 422,
 }
 
 
@@ -134,7 +137,68 @@ def normalise_url(raw: str) -> str:
             return urlunsplit(
                 ("https", host, f"/spreadsheets/d/{m.group(1)}/export", urlencode(q2), "")
             )
+    if host in ("drive.google.com", "www.drive.google.com"):
+        m = re.match(r"^/file/d/([\w-]+)", parts.path)
+        file_id = m.group(1) if m else dict(parse_qsl(parts.query)).get("id")
+        if parts.path.startswith(("/drive/folders", "/folders")):
+            raise _unsupported("Google Drive folders")
+        if file_id and (m or parts.path in ("/open", "/uc")):
+            q2 = urlencode([("export", "download"), ("id", file_id)])
+            return urlunsplit(("https", "drive.google.com", "/uc", q2, ""))
+    if host in ("dropbox.com", "www.dropbox.com"):
+        if parts.path.startswith(("/scl/fo/", "/sh/")):
+            raise _unsupported("Dropbox folders")
+        if parts.path.startswith(("/s/", "/scl/fi/")):
+            q3 = [(k, v) for k, v in parse_qsl(parts.query) if k not in ("dl", "raw")]
+            q3.append(("dl", "1"))
+            return urlunsplit(("https", "www.dropbox.com", parts.path, urlencode(q3), ""))
+    if host in ("1drv.ms", "onedrive.live.com") and not parts.path.startswith("/download"):
+        # Personal OneDrive share links: the public "shares" API turns the link itself
+        # into the file content, no sign-in needed for "anyone with the link" shares.
+        token = base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii").rstrip("=")
+        return f"https://api.onedrive.com/v1.0/shares/u!{token}/root/content"
+    if host.endswith(".sharepoint.com"):
+        q4 = [(k, v) for k, v in parse_qsl(parts.query) if k != "download"]
+        q4.append(("download", "1"))
+        return urlunsplit(("https", host, parts.path, urlencode(q4), ""))
+    for provider, label in _UNSUPPORTED_PROVIDERS.items():
+        if host == provider or host.endswith("." + provider):
+            raise _unsupported(label)
     return raw
+
+
+#: Hosts of file-sharing services that cannot be read without signing in.
+_UNSUPPORTED_PROVIDERS = {
+    "box.com": "Box",
+    "icloud.com": "iCloud",
+    "notion.so": "Notion",
+    "airtable.com": "Airtable",
+    "wetransfer.com": "WeTransfer",
+}
+#: Hosts that answer a sign-in page when the file is not shared with "anyone with the link".
+_SIGN_IN_HOSTS = (
+    "docs.google.com",
+    "drive.google.com",
+    "dropbox.com",
+    "1drv.ms",
+    "onedrive.live.com",
+    "api.onedrive.com",
+    "sharepoint.com",
+)
+
+
+def _unsupported(what: str) -> UrlImportError:
+    return UrlImportError(
+        "url_provider_unsupported",
+        f"Links from {what} are not supported yet. Download the file and upload it, "
+        "or share it from Google Sheets, Google Drive, OneDrive, SharePoint or Dropbox.",
+        provider=what,
+    )
+
+
+def _needs_sign_in(url: str) -> bool:
+    host = (urlsplit(url).hostname or "").lower()
+    return any(host == h or host.endswith("." + h) for h in _SIGN_IN_HOSTS)
 
 
 def validate_url(raw: str) -> str:
@@ -444,6 +508,7 @@ def _fetch(url: str, dest: Path, cap: int, deadline: float, state: _State) -> Fe
         write=s.url_import_read_timeout_seconds,
     )
     current = normalise_url(validate_url(url))
+    first = current
     client = _make_client(timeout)
     state.client = client
     try:
@@ -468,7 +533,23 @@ def _fetch(url: str, dest: Path, cap: int, deadline: float, state: _State) -> Fe
                             )
                         current = urljoin(str(resp.url), location)
                         continue
-                    return _read_body(resp, dest, cap, deadline, current)
+                    try:
+                        return _read_body(resp, dest, cap, deadline, current)
+                    except UrlImportError as exc:
+                        if exc.code in ("url_not_data", "url_http_status") and (
+                            _needs_sign_in(first) or _needs_sign_in(current)
+                        ):
+                            if exc.code == "url_not_data" or exc.params.get("http_status") in (
+                                401,
+                                403,
+                            ):
+                                raise UrlImportError(
+                                    "url_login_required",
+                                    "That link asks for a sign-in. Open the file's sharing "
+                                    "settings and choose 'Anyone with the link can view', "
+                                    "then paste the link again.",
+                                ) from exc
+                        raise
             except UrlImportError:
                 raise
             except Exception as exc:

@@ -75,6 +75,11 @@ COPY apps/web/notebook-bridge/protocol.js apps/web/notebook-bridge/bridge.js app
 COPY infra/notebooks/inject_bridge.py /tmp/inject_bridge.py
 RUN python /tmp/inject_bridge.py /lite/_output/lab/index.html
 
+# JupyterLite fetches api/contents/all.json at start-up; without a (here empty)
+# listing the 404 reaches code that expects an array and throws in the page.
+COPY infra/notebooks/write_contents_listing.py /tmp/write_contents_listing.py
+RUN python /tmp/write_contents_listing.py /lite/_output
+
 RUN SIZE_MB=$(du -sm /lite/_output | cut -f1) \
     && echo "notebook site: ${SIZE_MB} MB" \
     && [ "${SIZE_MB}" -le "${NOTEBOOK_MAX_SITE_MB}" ] \

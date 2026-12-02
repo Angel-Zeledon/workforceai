@@ -19,6 +19,7 @@ import { errorMessage } from '@/api/client';
 import { dataSourcesApi, datasetsApi } from '@/api/endpoints';
 import type { Dataset } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { DataRefreshCard, SchemaChangeList } from '@/components/DataRefreshCard';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { ResourceLoadError } from '@/components/ResourceLoadError';
 import { Pagination } from '@/components/ui/Pagination';
@@ -57,6 +58,7 @@ export function Datasets() {
     mutationFn: () => datasetsApi.refresh(dataSourceId),
     onSuccess: (data) => {
       setSelectedVersion(data.id);
+      qc.invalidateQueries({ queryKey: ['auto-refresh', dataSourceId] });
       // A refresh changes the underlying table, so every cache derived from
       // it (versions, profile, explore) must refetch, not just the versions.
       qc.invalidateQueries({ queryKey: ['datasets', 'for-source', dataSourceId] });
@@ -130,6 +132,18 @@ export function Datasets() {
         </Card>
       )}
 
+      {refresh.data?.refresh && (
+        <p role="status" className="text-sm text-ink-600 dark:text-ink-300">
+          {refresh.data.refresh.status === 'unchanged'
+            ? t('datasets.refreshedUnchanged')
+            : refresh.data.refresh.status === 'held'
+              ? t('datasets.refreshedHeld')
+              : t('datasets.refreshedNow')}
+        </p>
+      )}
+
+      <DataRefreshCard wsId={wsId} dataSourceId={dataSourceId} />
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <section className="md:col-span-1">
           <h2 className="h-section mb-3">
@@ -186,7 +200,12 @@ export function Datasets() {
                     }`}
                     onClick={() => setSelectedVersion(v.id)}
                   >
-                    <p className="text-sm font-medium">{t('datasets.versionLabel', { version: v.version })}</p>
+                    <p className="text-sm font-medium">
+                      {t('datasets.versionLabel', { version: v.version })}
+                      {v.status === 'held' && (
+                        <span className="pill-warn ml-1.5">{t('datasets.statusHeld')}</span>
+                      )}
+                    </p>
                     <p className="text-xs text-ink-500 mt-1">
                       {v.row_count != null
                         ? t('datasets.rows', { count: v.row_count, n: formatInteger(v.row_count) })
@@ -254,6 +273,11 @@ function DatasetDetail({ dataset }: { dataset: Dataset }) {
 
   return (
     <div className="space-y-4">
+      {(dataset.schema_changes?.length ?? 0) > 0 && (
+        <Card header={<WithHelp id="data.schemaChanges">{t('datasets.changesTitle')}</WithHelp>}>
+          <SchemaChangeList changes={dataset.schema_changes ?? []} />
+        </Card>
+      )}
       <Card header={<WithHelp id="data.schema">{t('datasets.schemaTitle')}</WithHelp>}>
         {columns.length === 0 ? (
           <p className="text-xs text-ink-500">{t('datasets.schemaEmpty')}</p>

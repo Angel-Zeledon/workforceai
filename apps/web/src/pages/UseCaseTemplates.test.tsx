@@ -42,6 +42,7 @@ const TEMPLATE = {
   metric_why: 'AUC ranks leavers above stayers.',
   models_why: 'Logistic regression is a simple baseline.',
   own_data: 'One row per customer.',
+  result_use: 'Call the customers at the top of the list.',
   expected: { metric: 'AUC', low: 0.65, high: 0.8 },
   columns: [
     { name: 'id_cliente', role: 'id', kind: 'text', meaning: 'Customer code.' },

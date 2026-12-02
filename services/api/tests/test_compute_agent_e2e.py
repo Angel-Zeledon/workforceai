@@ -19,6 +19,14 @@ API = "/api/v1"
 CSV = "x1,x2,y\n" + "\n".join(f"{(i * 7) % 11},{(i * 3) % 5},{1 if (i * 7) % 11 > 5 else 0}" for i in range(80)) + "\n"
 
 
+@pytest.fixture(autouse=True)
+def _fresh_onnx_pool():
+    yield
+    from pycaret_server.agents import service
+
+    service.reset_onnx_pool()
+
+
 @pytest.fixture
 def world(client) -> World:  # noqa: F811
     return make_world(client)
@@ -126,7 +134,11 @@ def test_a_failing_training_comes_back_as_a_failed_trial(world: World, monkeypat
     run = _run(world, a, ds, plan="create", model_id="lr")
     _drain(world, a, 1)
     r = world.client.get(f"{API}/runs/{run['id']}", headers=world.h("admin")).json()
-    assert r["status"] == "failed" and "caught fire" in (r["error"] or "")
+    assert r["status"] == "failed"
+    # the run shows a fixed sentence; the agent's own words stay on the trial page only
+    assert "caught fire" not in (r["error"] or "")
+    trials = world.client.get(f"{API}/runs/{run['id']}/trials", headers=world.h("admin")).json()["items"]
+    assert trials[0]["status"] == "failed"
 
 
 def test_the_agent_stops_when_its_token_is_revoked(world: World) -> None:

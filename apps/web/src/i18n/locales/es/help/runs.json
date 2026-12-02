@@ -182,5 +182,68 @@
   "charts": {
     "title": "Gráficos entre modelos",
     "body": "El mismo gráfico dibujado para cada modelo entrenado, del mejor al peor, para ver en qué se diferencian y no solo cuál puntuó más. Si un modelo no puede dibujarlo, lo explica."
+  },
+  "impactTn": {
+    "title": "Valor de dejar en paz a quien no hace falta",
+    "body": "Lo que ganas cada vez que no actúas sobre alguien que no lo necesitaba (una llamada que ahorras, un descuento que no das). Deja 0 si no vale nada.",
+    "example": "Ejemplo: un cliente que no iba a irse y no recibió descuento vale 2."
+  },
+  "impactCapacity": {
+    "title": "Máximo de casos que puedes atender",
+    "body": "Lo máximo que puedes atender en el mismo periodo que tus casos, por ejemplo las llamadas que puedes hacer. El corte recomendado nunca lo supera. Déjalo vacío si no hay límite.",
+    "example": "Ejemplo: podemos llamar como mucho a 200 clientes a la semana (usa casos semanales arriba)."
+  },
+  "decisionOptimizer": {
+    "title": "Decisión",
+    "body": "Elige el punto de corte del modelo (la probabilidad desde la que actúas) que más gana con tus números y tu límite, usando solo las filas de prueba que el modelo nunca vio."
+  },
+  "decisionWhatIf": {
+    "title": "Corte hipotético",
+    "body": "Muévelo para ver qué ganaría otro corte y a quién llegarías. Al guardar se almacena el que elegiste.",
+    "example": "Ejemplo: 0,30 actúa sobre más gente que 0,60."
+  },
+  "decisionTopN": {
+    "title": "% superior atendido",
+    "body": "La misma curva de beneficio, pero según el porcentaje de casos que atiendes, empezando por los mejores. Útil si solo puedes atender un número fijo."
+  },
+  "fairnessProtected": {
+    "title": "Atributo protegido",
+    "body": "Una característica que no debería decidir cómo se trata a una persona, como sexo, edad, origen o religión. La columna no tiene que ser algo que use el modelo: puede no usarse y aun así ser copiada por otras columnas."
+  },
+  "fairnessSelection": {
+    "title": "Tasa de selección",
+    "body": "La parte de personas de un grupo que el modelo marca con el resultado favorable (por ejemplo, aprobado). Compárala entre grupos: las diferencias grandes son una señal de alerta."
+  },
+  "fairnessParity": {
+    "title": "Paridad demográfica",
+    "body": "La diferencia entre el grupo seleccionado más a menudo y el seleccionado menos. Cero significa que todos los grupos se eligen al mismo ritmo. Las tasas reales pueden diferir por motivos legítimos, así que una diferencia pide revisión, no es un veredicto."
+  },
+  "fairnessFourFifths": {
+    "title": "Regla de los cuatro quintos",
+    "body": "Una regla habitual de control: el grupo menos seleccionado debería serlo al menos el 80 % de las veces que el más seleccionado. Por debajo, el resultado se marca para revisión."
+  },
+  "fairnessOpportunity": {
+    "title": "Igualdad de oportunidades",
+    "body": "Entre las personas que de verdad son positivas, cuántas veces el modelo lo detecta en cada grupo (la tasa de verdaderos positivos). Una diferencia significa que se pierden más casos merecedores en un grupo."
+  },
+  "fairnessOdds": {
+    "title": "Probabilidades igualadas",
+    "body": "Como la igualdad de oportunidades, pero además compara las falsas alarmas: personas marcadas como positivas por error. Se muestra la mayor de las dos diferencias."
+  },
+  "fairnessErrorGap": {
+    "title": "Diferencia de error",
+    "body": "Cuánto más se equivoca el modelo con un grupo que con otro. Aunque la selección esté equilibrada, un grupo puede sufrir más errores."
+  },
+  "fairnessBias": {
+    "title": "Diferencia de sesgo",
+    "body": "Para números: la diferencia entre grupos en si el modelo sobrestima o subestima de media, medida en unidades del error típico del modelo."
+  },
+  "fairnessProxy": {
+    "title": "Sustituto (proxy)",
+    "body": "Una columna muy ligada a un atributo protegido que permite al modelo usarlo de forma indirecta, por ejemplo un código postal que hace de origen. Quitar solo la columna protegida no lo arregla."
+  },
+  "fairnessThresholds": {
+    "title": "Umbrales por grupo",
+    "body": "Usar un punto de corte distinto para aprobar a cada grupo. Puede reducir la diferencia pero trata distinto a las personas según su grupo, lo que puede ser ilegal. Aquí solo se simula."
   }
 }

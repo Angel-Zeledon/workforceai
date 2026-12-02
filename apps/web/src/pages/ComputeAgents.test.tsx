@@ -76,14 +76,19 @@ describe('<ComputeAgents>', () => {
     createMock.mockResolvedValue({
       ...agent({ name: 'Laptop', status: 'offline' }),
       token: 'mlfa_secret',
-      command: 'docker run -e MLFLOW_AGENT_TOKEN=mlfa_secret mlflow-es/api agent',
+      command: 'docker run --env-file mlflow-agent.env mlfa_secret mlflow-es/api agent',
+      command_windows: 'icacls mlflow-agent.env mlfa_secret',
+      env_file: 'MLFLOW_AGENT_TOKEN=mlfa_secret
+',
     });
     const user = userEvent.setup();
     render(wrap(<ComputeAgents />));
     expect(await screen.findByText(/no machines yet/i)).toBeInTheDocument();
     await user.type(screen.getByLabelText(/name of the machine/i), 'Laptop');
     await user.click(screen.getByRole('button', { name: 'Add machine' }));
-    expect(await screen.findByText(/docker run -e MLFLOW_AGENT_TOKEN=mlfa_secret/)).toBeInTheDocument();
+    expect(await screen.findByText(/docker run --env-file mlflow-agent.env mlfa_secret/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Windows' }));
+    expect(screen.getByText(/icacls mlflow-agent.env/)).toBeInTheDocument();
     expect(createMock).toHaveBeenCalledWith('ws-1', 'Laptop');
     await user.click(screen.getByRole('button', { name: 'I have run it' }));
     expect(screen.queryByText(/mlfa_secret/)).toBeNull();
@@ -92,7 +97,7 @@ describe('<ComputeAgents>', () => {
   it('asks before replacing a token and before removing a machine', async () => {
     listMock.mockResolvedValue([agent()]);
     revokeMock.mockResolvedValue(undefined);
-    rotateMock.mockResolvedValue({ ...agent(), token: 'mlfa_new', command: 'docker run mlfa_new' });
+    rotateMock.mockResolvedValue({ ...agent(), token: 'mlfa_new', command: 'docker run mlfa_new', command_windows: 'win mlfa_new', env_file: '' });
     const user = userEvent.setup();
     render(wrap(<ComputeAgents />));
     await user.click(await screen.findByRole('button', { name: /New token/ }));

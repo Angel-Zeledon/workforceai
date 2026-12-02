@@ -307,6 +307,9 @@ def _handle_batch_predict(job: Job, session) -> None:
         raise ValueError(f"deployment {deployment_id} has no resolvable artifact")
 
     # Load the model into memory.
+    from pycaret_server.agents.trust import refuse_quarantine
+
+    refuse_quarantine(artifact_uri)
     store = get_object_store()
     try:
         blob = store.get_bytes(artifact_uri)
@@ -395,15 +398,31 @@ def _handle_share_render(job: Job, session) -> None:
 register_handler("share_render", _handle_share_render)
 
 
-def _handle_dataset_refresh(job: Job, session) -> None:
-    """Phase 9: dataset refresh Job — re-runs the DataSource driver's
-    introspect + writes a new Dataset version row.
+def _handle_scheduled_prediction(job: Job, session) -> None:
+    """One run of a scheduled prediction (``pycaret_server.pred_schedules``)."""
+    from pycaret_server.pred_schedules.jobs import handle_job
 
-    Mirrors ``POST /data-sources/{id}/refresh`` so a scheduled refresh
-    yields the same artifacts the manual button does.
+    handle_job(job, session)
+
+
+register_handler("scheduled_prediction", _handle_scheduled_prediction)
+
+
+def _handle_dataset_refresh(job: Job, session) -> None:
+    """Scheduled data refresh: copy the source's current data and react to a change.
+
+    The same function the Refresh button uses (``data_refresh.refresh_data_source``), so a
+    scheduled and a manual refresh leave the same history. ``payload`` is the schedule's
+    spec plus ``data_source_id``; after a changed refresh it announces schema changes and
+    starts what the spec asks for (guarded retrain, pipeline re-run, drift check).
     """
-    from pycaret_server.datasources import get_driver
-    from pycaret_server.db import Dataset, DataSource
+    from pycaret_server.data_refresh import (
+        RefreshFailed,
+        refresh_data_source,
+        run_after_refresh,
+        settings_from_spec,
+    )
+    from pycaret_server.db import DataSource, ScheduledJob
 
     p = job.payload or {}
     ds_id = p.get("data_source_id")
@@ -412,33 +431,24 @@ def _handle_dataset_refresh(job: Job, session) -> None:
     ds = session.get(DataSource, ds_id)
     if ds is None:
         raise ValueError(f"data source {ds_id} not found")
-    from pycaret_server.api.connections import resolve_datasource_read
-
-    driver = get_driver(ds.kind)
-    read_config, secret_value = resolve_datasource_read(session, ds)
-    schema = driver.introspect(config=read_config, secret_value=secret_value, sample_rows=20)
-    prior = session.scalar(
-        select(Dataset)
-        .where(Dataset.data_source_id == ds_id)
-        .order_by(Dataset.version.desc())
-        .limit(1)
-    )
-    version = (prior.version + 1) if prior else 1
-    session.add(
-        Dataset(
-            workspace_id=ds.workspace_id,
-            data_source_id=ds_id,
-            version=version,
-            name=ds.name,
-            schema_json={
-                "columns": schema.columns,
-                "sample_rows": schema.sample_rows,
-            },
-            row_count=schema.row_count,
-            byte_count=schema.byte_count,
-            created_by=ds.created_by,
+    sched = session.get(ScheduledJob, job.correlation_id) if job.correlation_id else None
+    owner = (sched.created_by if sched is not None else None) or ds.created_by
+    settings = settings_from_spec(p)
+    try:
+        result = refresh_data_source(
+            session,
+            ds,
+            user_id=owner,
+            trigger="schedule",
+            schema_policy=settings["schema_policy"],
+            keep=settings["keep"],
+            notify=settings["notify"],
+            notify_user_id=owner,
         )
-    )
+    except RefreshFailed as exc:
+        raise RuntimeError(f"{exc.code}: {exc.message}") from exc
+    outcome = run_after_refresh(session, ds, result, p, owner)
+    job.payload = {**p, "result": {**result.summary(), "follow_ups": outcome}}
 
 
 register_handler("dataset_refresh", _handle_dataset_refresh)

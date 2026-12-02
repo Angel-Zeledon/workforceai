@@ -8,6 +8,7 @@ import type { PipelineSpecRead } from '@/api/types';
 import { resetPlaces } from '@/nav/pipelinePlaces';
 import { useAuthStore } from '@/state/auth';
 import { PipelineStudio } from './PipelineStudio';
+import { saveVersion, expectSaveVersionDisabled } from './versionsMenu.testHelpers';
 
 vi.setConfig({ testTimeout: 40_000 });
 
@@ -144,7 +145,7 @@ describe('recipes in the pipeline page', () => {
     );
     expect(where()).toContain('recipe=robust');
 
-    await user.click(screen.getByRole('button', { name: 'Save version' }));
+    await saveVersion(user);
     await waitFor(() => expect(api.update).toHaveBeenCalled());
     const body = api.update.mock.calls[0]![1];
     expect(body.steps).toEqual([STEP]);
@@ -158,7 +159,7 @@ describe('recipes in the pipeline page', () => {
     const user = open('?step=columns&recipe=robust');
     expect(await screen.findByTestId('recipe-banner')).toBeInTheDocument();
     // Opening a variant that is saved is not a change.
-    expect(screen.getByRole('button', { name: 'Save version' })).toBeDisabled();
+    await expectSaveVersionDisabled(user);
     await user.click(screen.getByRole('button', { name: 'Base (all algorithms)' }));
     await waitFor(() => expect(screen.queryByTestId('recipe-banner')).not.toBeInTheDocument());
     expect(where()).not.toContain('recipe=');
@@ -177,7 +178,7 @@ describe('recipes in the pipeline page', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('1 model that used it goes back to the base steps.');
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
-    await user.click(await screen.findByRole('button', { name: 'Save version' }));
+    await saveVersion(user);
     await waitFor(() => expect(api.update).toHaveBeenCalled());
     const selection = api.update.mock.calls[0]![1].model_selection;
     expect(selection.recipe_variants).toBeUndefined();

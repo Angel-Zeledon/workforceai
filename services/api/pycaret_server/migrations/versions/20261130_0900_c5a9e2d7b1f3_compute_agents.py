@@ -1,7 +1,7 @@
 """Compute agents: bring-your-own compute, agent jobs and quarantined artifacts.
 
 Revision ID: c5a9e2d7b1f3
-Revises: b3e7c1a9d5f2
+Revises: c5f1a8d3e7b2
 Create Date: 2026-11-30 09:00:00.000000+00:00
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 revision = "c5a9e2d7b1f3"
-down_revision = "b3e7c1a9d5f2"
+down_revision = "c5f1a8d3e7b2"
 branch_labels = None
 depends_on = None
 
@@ -73,6 +73,10 @@ def upgrade() -> None:
     with op.batch_alter_table("jobs") as batch:
         batch.add_column(sa.Column("agent_id", sa.String(length=36), nullable=True))
         batch.add_column(sa.Column("heartbeat_at", sa.DateTime(timezone=True), nullable=True))
+        for col in ("event_count", "event_bytes", "data_downloads"):
+            batch.add_column(
+                sa.Column(col, sa.Integer(), nullable=False, server_default="0")
+            )
         batch.create_foreign_key(
             "fk_jobs_agent_id", "compute_agents", ["agent_id"], ["id"], ondelete="SET NULL"
         )
@@ -97,6 +101,9 @@ def downgrade() -> None:
     with op.batch_alter_table("jobs") as batch:
         batch.drop_index("ix_jobs_agent_id")
         batch.drop_constraint("fk_jobs_agent_id", type_="foreignkey")
+        batch.drop_column("data_downloads")
+        batch.drop_column("event_bytes")
+        batch.drop_column("event_count")
         batch.drop_column("heartbeat_at")
         batch.drop_column("agent_id")
     op.drop_index("ix_agent_artifacts_trial_id", table_name="agent_artifacts")

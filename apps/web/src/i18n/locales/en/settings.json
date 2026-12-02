@@ -28,7 +28,10 @@
       "database_not_found": "The database was not found. Check the database name.",
       "permission_denied": "Signed in, but this user is not allowed to use the database.",
       "invalid_config": "The connection settings are not valid. Check the fields and try again.",
-      "unknown": "Could not connect. See the server log for details."
+      "unknown": "Could not connect. See the server log for details.",
+      "ssl_failed": "The secure (SSL/TLS) connection failed. Check that the database accepts encrypted connections, or change the SSL setting.",
+      "host_blocked": "This address is not allowed. This service connects only to public addresses; the operator can allow private ones.",
+      "driver_unavailable": "This database type is not installed on this server. Use another type, or ask the operator to install it."
     },
     "browse": {
       "title": "Browse tables · {{name}}",
@@ -87,13 +90,19 @@
       "dataset": "Dataset",
       "url": "URL",
       "recordsPath": "Records path",
-      "uri": "URI"
+      "uri": "URI",
+      "sslMode": "Secure connection (SSL)"
     },
     "readOnlyHint": {
       "sqlserver": "Use a login that can only read (for example db_datareader). SQL Server has no read-only session the server can enforce.",
       "bigquery": "Use a service account with read-only roles (BigQuery Data Viewer and Job User). BigQuery has no read-only session the server can enforce.",
       "snowflake": "Use a role that can only read. Snowflake has no read-only session the server can enforce.",
       "oracle": "Use a user that can only read, with no EXECUTE on packages such as UTL_HTTP or HTTPURITYPE. A read-only transaction does not stop functions declared as autonomous transactions."
+    },
+    "sslModes": {
+      "default": "Default",
+      "require": "Always encrypt",
+      "verify": "Encrypt and check the certificate"
     }
   },
   "secrets": {
@@ -377,7 +386,7 @@
     "add": "Add machine",
     "adding": "Adding…",
     "createdTitle": "{{name}} is ready",
-    "createdBody": "Run this line on the machine (it needs Docker). It contains the machine's secret token and is shown only once.",
+    "createdBody": "Run these lines on the machine (it needs Docker). They contain the machine's secret token and are shown only once.",
     "gpuHint": "For a GPU machine, add --gpus all after docker run.",
     "copyCommand": "Copy command",
     "savedIt": "I have run it",
@@ -402,6 +411,12 @@
     "rotateConfirm": "{{name}} stops working until you restart it with the new token. The old token is cancelled right away.",
     "revoke": "Remove",
     "revokeTitle": "Remove this machine?",
-    "revokeConfirm": "{{name}} can no longer connect and its running or waiting trainings fail. This cannot be undone."
+    "revokeConfirm": "{{name}} can no longer connect and its running or waiting trainings fail. This cannot be undone.",
+    "osLabel": "Operating system",
+    "os": {
+      "unix": "Linux / macOS",
+      "windows": "Windows"
+    },
+    "fileNote": "The token goes into a private file (mlflow-agent.env), not onto the command line, so it does not stay in your shell history. Delete that file once the container is running, or keep it with only your user able to read it."
   }
 }

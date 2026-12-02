@@ -10,7 +10,7 @@ describe('stable nav', () => {
     expect(MAIN_NAV.map((i) => i.section)).toEqual(order);
     expect(navItemsFor('project')).toBe(navItemsFor('workspace'));
     for (const i of MAIN_NAV) routeById(i.routeId);
-    expect(MOBILE_TAB_SECTIONS).toEqual(['overview', 'data', 'runs', 'deployments']);
+    expect(MOBILE_TAB_SECTIONS).toEqual(['data', 'pipelines', 'runs', 'deployments']);
   });
 
   it('inside a project links to the project sections', () => {

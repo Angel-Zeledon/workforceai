@@ -51,6 +51,7 @@ export function ComputeAgents() {
   const [name, setName] = useState('');
   const [fresh, setFresh] = useState<ComputeAgentCreated | null>(null);
   const [copied, setCopied] = useState(false);
+  const [os, setOs] = useState<'unix' | 'windows'>('unix');
   const [revokeTarget, setRevokeTarget] = useState<ComputeAgent | null>(null);
   const [rotateTarget, setRotateTarget] = useState<ComputeAgent | null>(null);
 
@@ -98,14 +99,28 @@ export function ComputeAgents() {
             {t('compute.createdTitle', { name: fresh.name })}
           </h3>
           <p className="hint">{t('compute.createdBody')}</p>
-          <CodeBox raw>{fresh.command}</CodeBox>
+          <div role="group" aria-label={t('compute.osLabel')} className="flex gap-2">
+            {(['unix', 'windows'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={os === k}
+                className={os === k ? 'btn-secondary' : 'btn-ghost'}
+                onClick={() => setOs(k)}
+              >
+                {t(`compute.os.${k}`)}
+              </button>
+            ))}
+          </div>
+          <CodeBox raw>{os === 'windows' ? fresh.command_windows : fresh.command}</CodeBox>
+          <p className="hint">{t('compute.fileNote')}</p>
           <p className="hint">{t('compute.gpuHint')}</p>
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               className="btn-secondary"
               onClick={() => {
-                void navigator.clipboard?.writeText(fresh.command);
+                void navigator.clipboard?.writeText(os === 'windows' ? fresh.command_windows : fresh.command);
                 setCopied(true);
                 window.setTimeout(() => setCopied(false), 2000);
               }}

@@ -187,6 +187,9 @@ def delete_trial(
             "trial_is_promoted_to_a_pipeline_un",
             "trial is promoted to a Pipeline — un-promote it before deleting",
         )
+    from pycaret_server.agents.service import purge_trial_artifacts
+
+    purge_trial_artifacts(db, [t.id])
     db.delete(t)
     db.commit()
     from pycaret_server.storage.plot_cache import purge_trial_plot_caches

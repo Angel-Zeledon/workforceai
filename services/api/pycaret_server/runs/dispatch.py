@@ -166,14 +166,26 @@ def dispatch_run(
                 "data_source_belongs_to_a_different_workspace",
                 "data source belongs to a different workspace than the experiment",
             )
-        if ds.kind != "csv_upload":
+        from pycaret_server.datasources.uploads import UPLOAD_KINDS
+
+        if ds.kind in UPLOAD_KINDS and ds.kind != "csv_upload":
             raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
                 "data_source_kind_kind_not_yet_supported",
                 f"data source kind {ds.kind!r} not yet supported for runs",
                 kind=ds.kind,
             )
-        data_source_path = (ds.config or {}).get("path")
+        if ds.kind == "csv_upload":
+            data_source_path = (ds.config or {}).get("path")
+        else:
+            # A database / HTTP source trains on its active snapshot (copied by
+            # ``data_refresh``); the first use takes the first copy.
+            from pycaret_server.data_refresh import RefreshFailed, active_snapshot_path, to_api_error
+
+            try:
+                data_source_path = active_snapshot_path(db, ds, user_id=user_id)
+            except RefreshFailed as exc:
+                raise to_api_error(exc) from exc
         if not data_source_path:
             raise ApiError(
                 status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -556,6 +568,10 @@ def _spawn_trials(
     agent_id = (snapshot.get("compute") or {}).get("agent_id")
     if agent_id:
         # Only that agent can claim these jobs; nothing goes to redis or the in-process pool.
+        # Checked again here, where the jobs are created, not only where the run was admitted.
+        from pycaret_server.agents.service import ensure_agent_usable
+
+        ensure_agent_usable(db, workspace_id, agent_id)
         queue_name, requested_resources = "agent", None
 
     if entries is None:
@@ -781,6 +797,9 @@ def _spawn_search_trials(
     search_requested_resources = {"gpu": 1} if search_queue == "gpu" else None
     agent_id = (snapshot.get("compute") or {}).get("agent_id")
     if agent_id:
+        from pycaret_server.agents.service import ensure_agent_usable
+
+        ensure_agent_usable(db, workspace_id, agent_id)
         search_queue, search_requested_resources = "agent", None
 
     trials: list[Trial] = []
