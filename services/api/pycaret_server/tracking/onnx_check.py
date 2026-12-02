@@ -79,9 +79,9 @@ def _walk(msg: Any, onnx: Any, seen: list[int]) -> None:
         if msg.op_type not in ALLOWED_OPS:
             raise OnnxRejected(f"the operator {msg.op_type[:40]} is not supported")
     for field, value in msg.ListFields():
-        if field.type != field.TYPE_MESSAGE:
+        if field.message_type is None:
             continue
-        for item in value if field.label == field.LABEL_REPEATED else [value]:
+        for item in [value] if isinstance(value, Message) else list(value):
             if isinstance(item, Message):
                 _walk(item, onnx, seen)
 

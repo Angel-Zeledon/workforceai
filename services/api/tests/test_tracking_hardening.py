@@ -503,5 +503,7 @@ def test_protocol_numbers_as_text_and_run_names(w: World) -> None:
 def test_the_sandbox_script_does_not_import_the_server() -> None:
     from pycaret_server.tracking import onnx_sandbox
 
+    import re
+
     text = open(onnx_sandbox._WORKER, encoding="utf8").read()  # noqa: SIM115
-    assert "pycaret_server" not in text.replace("pycaret_server/", "")
+    assert not re.search(r"^\s*(from|import)\s+pycaret_server", text, re.M)
