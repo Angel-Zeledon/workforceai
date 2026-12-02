@@ -248,6 +248,23 @@ def build_payload(path: str, body: bytes) -> dict | None:
     return _scrub(loaded) if isinstance(loaded, (dict, list)) else {"_value": REDACTED}
 
 
+def _user_id_of(user: object) -> str | None:
+    """Id of the request's user, also when a route rolled back and expired the object.
+
+    Reading an expired attribute of an object whose session is closed raises; the primary
+    key survives in the identity, so it is read from there.
+    """
+    if user is None:
+        return None
+    try:
+        return getattr(user, "id", None)
+    except Exception:  # noqa: BLE001 - detached and expired
+        from sqlalchemy import inspect as sa_inspect
+
+        ident = sa_inspect(user).identity
+        return str(ident[0]) if ident else None
+
+
 class AuditLogMiddleware:
     """Records one AuditLog row per mutating /api/v1/* request (pure ASGI).
 
@@ -373,7 +390,7 @@ class AuditLogMiddleware:
         # failed-auth calls are still audit-worthy (intrusion forensics).
         user = getattr(request.state, "audit_user", None)
         workspace_id = getattr(request.state, "audit_workspace_id", None) or derived_ws
-        user_id = getattr(user, "id", None) if user is not None else None
+        user_id = _user_id_of(user)
 
         key_id = getattr(request.state, "audit_api_key_id", None)
         if key_id and payload is not None:

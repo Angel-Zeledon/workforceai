@@ -31,6 +31,8 @@ _SUSPECT = re.compile(rb"\\u0000|\\u[dD][89a-fA-F]|NaN|Infinity|[eE]\+?\d{3,}")
 # JSON bodies up to this size are scanned (and repaired) in memory; bigger
 # ones are passed through untouched, never buffered whole.
 _SCAN_CAP = 4 * 1024 * 1024
+# Files logged from code are stored byte for byte, whatever their content type.
+_RAW_FILE = re.compile(r"^/api/v1/tracking/runs/[^/]+/files/.+$")
 _WEBHOOK = re.compile(
     r"^/api/v1/(billing/(stripe|onvo)/webhook|public/(forms|shares)/[^/]+/predict)/?$"
 )
@@ -101,7 +103,7 @@ class RequestHygieneMiddleware:
         content_type = next(
             (v for k, v in scope["headers"] if k == b"content-type"), b""
         ).lower()  # fmt: skip
-        if b"json" not in content_type or _WEBHOOK.match(scope["path"]):
+        if b"json" not in content_type or _WEBHOOK.match(scope["path"]) or _RAW_FILE.match(scope["path"]):
             await self.app(scope, receive, send)
             return
 
