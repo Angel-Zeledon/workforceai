@@ -198,6 +198,11 @@ type durableState struct {
 	reopening map[string]int
 	// live are the schedulers of each request that accept amendments (plan_dynamic.go).
 	live map[string][]*liveRun
+	// stops are the cancel functions of the runs of each request in this process (CancelRequest stops them all).
+	stops   map[string]map[int]context.CancelCauseFunc
+	stopSeq int
+	// cancelled are the requests a person cancelled (a late write of a run never moves them out of that state).
+	cancelled map[string]bool
 }
 
 // track registers a request as being processed; false if it already was.
@@ -443,9 +448,11 @@ func (o *Orchestrator) recoverRequest(ctx context.Context, req domain.Request) b
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	rctx := WithRequestOffice(WithRequestID(WithOrg(o.base, org), req.ID), req.OfficeID)
+	rctx, stopDone := o.withRunStop(rctx, req.ID)
 	o.wg.Add(1)
 	go func() {
 		defer o.wg.Done()
+		defer stopDone()
 		if gated {
 			o.resumeGated(rctx, rs, tasks, meta.Gate)
 			return

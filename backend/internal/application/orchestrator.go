@@ -245,9 +245,11 @@ func (o *Orchestrator) submit(ctx context.Context, text string, preset *PlanResp
 	rctx = WithWorkPriority(rctx, WorkPriorityFrom(ctx))             // queue priority (orgqueue.go)
 	rctx = WithWorkPeople(WithWorkAgents(rctx, addressed...), asker) // D3: who receives its live events
 	o.track(req.ID)
+	rctx, stopDone := o.withRunStop(rctx, req.ID) // CancelRequest stops it
 	o.wg.Add(1)
 	go func() {
 		defer o.wg.Done()
+		defer stopDone()
 		o.process(rctx, rs)
 	}()
 	return req.ID, nil
@@ -1332,6 +1334,9 @@ func (o *Orchestrator) noticeStop(ctx context.Context, agentID string, f Failure
 }
 
 func (o *Orchestrator) setRequestStatus(ctx context.Context, rs *run, st domain.RequestStatus) {
+	if st != domain.RequestCancelled && o.requestCancelled(rs.req.ID) {
+		return // a person cancelled it: a run that was stopping never moves it out of that state
+	}
 	rs.mu.Lock()
 	prev := rs.req.Status
 	rs.req.Status = st

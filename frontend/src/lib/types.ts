@@ -87,7 +87,7 @@ export interface Report {
 }
 export interface ActivityItem { id: string; ts: string; agent_id: string | null; kind: string; text: string; code?: string; ref?: string; key_source?: string }
 export type RequestStatus =
-  | "planning" | "running" | "awaiting_approval" | "awaiting_confirmation" | "paused" | "done" | "failed";
+  | "planning" | "running" | "awaiting_approval" | "awaiting_confirmation" | "paused" | "done" | "failed" | "cancelled";
 export interface Request {
   id: string; text: string; status: RequestStatus; created_at: string; report_id: string | null; cost_usd: number;
   /** Office it was asked from (absent = General). */

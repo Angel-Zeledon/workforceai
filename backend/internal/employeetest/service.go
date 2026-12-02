@@ -518,7 +518,7 @@ func (s *Service) wait(ctx context.Context, id string) (domain.Request, []domain
 		if err == nil {
 			req, tasks = r, t
 			switch r.Status {
-			case domain.RequestDone, domain.RequestFailed:
+			case domain.RequestDone, domain.RequestFailed, domain.RequestCancelled:
 				return req, tasks, ""
 			case domain.RequestAwaitingApproval:
 				return req, tasks, CodeNeedsPerson

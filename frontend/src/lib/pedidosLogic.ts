@@ -3,12 +3,13 @@
 // A pedido is a request (its id is the request id) plus its internal conversation (the conversation of kind
 // "request", where archive / rename / search already work).
 
-export type PedidoStatus = "running" | "needs_help" | "needs_approval" | "paused" | "done" | "failed" | "unknown";
+export type PedidoStatus = "running" | "needs_help" | "needs_approval" | "paused" | "done" | "failed" | "cancelled" | "unknown";
 
 /** Status of a pedido out of its request, its tasks, its open questions ("needs your help") and pending approvals. */
 export function pedidoStatus(req: { status: string } | undefined, tasks: { status: string }[], openQuestions: number, pendingApprovals: number): PedidoStatus {
   if (!req) return "unknown";
   if (req.status === "failed") return "failed";
+  if (req.status === "cancelled") return "cancelled";
   if (req.status === "done") return "done";
   if (openQuestions > 0 || tasks.some((t) => t.status === "needs_input")) return "needs_help";
   if (req.status === "awaiting_approval" || req.status === "awaiting_confirmation" || pendingApprovals > 0 || tasks.some((t) => t.status === "awaiting_approval")) return "needs_approval";

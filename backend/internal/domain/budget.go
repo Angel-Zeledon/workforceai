@@ -15,6 +15,7 @@ const (
 const (
 	EvCostEstimated  = "cost.estimated"
 	EvRequestStatus  = "request.status_changed"
+	EvRequestCancelled = "request.cancelled"
 	EvBudgetWarning  = "budget.warning"
 	EvBudgetExceeded = "budget.exceeded"
 	EvBudgetResumed  = "budget.resumed"

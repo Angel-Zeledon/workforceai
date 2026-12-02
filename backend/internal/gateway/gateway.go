@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"net/mail"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -951,6 +952,23 @@ func (g *Gateway) CancelHoldsFor(ctx context.Context, org, connID, reason string
 	for _, h := range hs {
 		if connID == "" || h.ConnectionID == connID {
 			g.finishHold(ctx, h, connections.HoldCancelled, reason, "system")
+			n++
+		}
+	}
+	return n
+}
+
+// CancelHoldsOfTasks cancels the held sends that belong to the given tasks or approvals (a cancelled request): an
+// approved send waiting in its undo window never goes out. It returns how many were cancelled.
+func (g *Gateway) CancelHoldsOfTasks(ctx context.Context, org string, taskIDs, approvalIDs []string, reason, actor string) int {
+	hs, err := g.Conns.Store.ListHolds(ctx, org, connections.HoldHeld)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, h := range hs {
+		if (h.TaskID != "" && slices.Contains(taskIDs, h.TaskID)) || (h.ApprovalID != "" && slices.Contains(approvalIDs, h.ApprovalID)) {
+			g.finishHold(ctx, h, connections.HoldCancelled, reason, firstNonEmpty(actor, "system"))
 			n++
 		}
 	}

@@ -372,6 +372,8 @@ const (
 	RequestAwaitingApproval RequestStatus = "awaiting_approval"
 	RequestDone             RequestStatus = "done"
 	RequestFailed           RequestStatus = "failed"
+	// RequestCancelled: a person cancelled it while it ran (nothing else of it runs, executes or resumes).
+	RequestCancelled RequestStatus = "cancelled"
 )
 
 // Plan is what the runtime planner returned for a request.

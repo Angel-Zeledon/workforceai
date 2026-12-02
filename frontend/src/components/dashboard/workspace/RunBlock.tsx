@@ -6,6 +6,7 @@ import { Icon } from "../../icons";
 import { useHelpers } from "@/lib/helpers";
 import { doneOf, groupPct } from "@/lib/helpersLogic";
 import { HelperProgress } from "../../helpers/HelperProgress";
+import { CancelRequest } from "./CancelRequest";
 import type { RunRow, StepKind } from "./workspaceLogic";
 
 function StepMark({ kind }: { kind: StepKind }) {
@@ -63,6 +64,7 @@ export function RunBlock({ row, collapsible = false, defaultOpen = true }: { row
         </ol>
       )}
       {shown && helperGroup && <HelperProgress group={helperGroup} />}
+      {shown && <CancelRequest requestId={row.id} status={row.status} className="px-3 pb-3" />}
       {!shown || (row.steps.length === 0 && !helperGroup) ? <div className="h-2.5" /> : null}
     </article>
   );

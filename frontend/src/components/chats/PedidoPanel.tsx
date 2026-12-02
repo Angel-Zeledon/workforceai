@@ -19,6 +19,7 @@ import { FileCards } from "../files/FileCard";
 import { ReportView } from "../ReportView";
 import { useAgentName } from "../ui";
 import { ApprovalPending, QuestionPending } from "../approvals/PendingCard";
+import { CancelRequest } from "../dashboard/workspace/CancelRequest";
 import { Glyph, StatusPill } from "./chatsUi";
 import { DetailPanel } from "../ui/DetailPanel";
 
@@ -262,7 +263,7 @@ export function PedidoPanel({ requestId, onClose }: { requestId: string; onClose
           <dl className="rounded-xl border border-line bg-panel px-3.5">
             <Field label={t("pedido.asked")}><span className="whitespace-pre-line break-words">{req?.text || title}</span></Field>
             <Field label={t("pedido.state")}>
-              <span className="flex flex-col items-start gap-1"><StatusPill status={info.status} testId="pedido-summary-status" /><span className="text-[12px] text-ink2">{t(`pedido.statusHint.${info.status}`)}</span></span>
+              <span className="flex flex-col items-start gap-1"><StatusPill status={info.status} testId="pedido-summary-status" /><span className="text-[12px] text-ink2">{t(`pedido.statusHint.${info.status}`)}</span>{req && <CancelRequest requestId={requestId} status={req.status} />}</span>
             </Field>
             <Field label={t("pedido.who")}><Who ids={info.agents} /></Field>
             <Field label={t("pedido.cost")}><span className="font-mono text-[12px]">{fmtUsd(req?.cost_usd ?? 0)}</span></Field>
