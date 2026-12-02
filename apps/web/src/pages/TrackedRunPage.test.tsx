@@ -10,6 +10,7 @@ const get = vi.fn();
 const metrics = vi.fn();
 const registerModel = vi.fn();
 const access = vi.fn();
+const authConfig = vi.fn();
 vi.mock('@/api/endpoints', () => ({
   trackingApi: {
     get: (...a: unknown[]) => get(...a),
@@ -18,6 +19,7 @@ vi.mock('@/api/endpoints', () => ({
     downloadFile: vi.fn(),
   },
   projectMembersApi: { access: (...a: unknown[]) => access(...a) },
+  authApi: { config: (...a: unknown[]) => authConfig(...a) },
 }));
 
 const RUN = {
@@ -74,6 +76,7 @@ describe('TrackedRunPage', () => {
       ],
     });
     registerModel.mockReset();
+    authConfig.mockReset().mockResolvedValue({ tracking_onnx_enabled: true });
     access.mockReset().mockResolvedValue({ can_edit: true, can_manage: false });
   });
 
@@ -117,6 +120,15 @@ describe('TrackedRunPage', () => {
     expect(String(body.input_columns)).toBe('a,b');
     expect(await screen.findByText('Registered my-model (version 1).')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open models' })).toHaveAttribute('href', '/workspaces/w1/models');
+  });
+
+  it('disables registration with the reason where ONNX registration is switched off', async () => {
+    authConfig.mockResolvedValue({ tracking_onnx_enabled: false });
+    renderPage('/runs/run-1234567890?tab=files');
+    expect(
+      await screen.findByText("Registering ONNX models from code isn't available yet on the hosted service."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Register as model' })).toBeDisabled();
   });
 
   it('hides model registration from viewers', async () => {

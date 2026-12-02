@@ -107,6 +107,8 @@ class AuthConfigResponse(BaseModel):
     # Largest .ipynb a save may store / dataset sample "Add data" may send.
     notebook_max_bytes: int = 0
     notebook_sample_max_bytes: int = 0
+    # False where registering ONNX models from code is switched off (the hosted service).
+    tracking_onnx_enabled: bool = True
 
 
 class DemoRequest(BaseModel):

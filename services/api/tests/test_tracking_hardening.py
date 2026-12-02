@@ -508,3 +508,80 @@ def test_the_sandbox_script_does_not_import_the_server() -> None:
 
     text = open(onnx_sandbox._WORKER, encoding="utf8").read()  # noqa: SIM115
     assert not re.search(r"^\s*(from|import)\s+pycaret_server", text, re.M)
+
+
+# ------------------------------------------- user ONNX switched off (hosted service)
+
+
+def _onnx_setting(monkeypatch, value: str | None, environment: str | None = None) -> None:
+    from pycaret_server.config import get_settings
+
+    for k, v in (("PYCARET_TRACKING_ONNX_ENABLED", value), ("PYCARET_ENVIRONMENT", environment)):
+        if v is None:
+            monkeypatch.delenv(k, raising=False)
+        else:
+            monkeypatch.setenv(k, v)
+    get_settings.cache_clear()
+
+
+def test_the_onnx_switch_defaults_to_off_only_in_production(monkeypatch) -> None:
+    from pycaret_server.config import Settings
+
+    assert Settings.model_construct(environment="prod", tracking_onnx_enabled=None).tracking_onnx_allowed is False
+    assert Settings.model_construct(environment="dev", tracking_onnx_enabled=None).tracking_onnx_allowed is True
+    assert Settings.model_construct(environment="staging", tracking_onnx_enabled=None).tracking_onnx_allowed is True
+    assert Settings.model_construct(environment="prod", tracking_onnx_enabled=True).tracking_onnx_allowed is True
+    assert Settings.model_construct(environment="dev", tracking_onnx_enabled=False).tracking_onnx_allowed is False
+
+
+def test_registration_is_a_coded_409_when_onnx_is_off_and_the_rest_of_tracking_works(
+    w: World, monkeypatch
+) -> None:
+    rid = w.run()["id"]
+    _onnx_setting(monkeypatch, "false")
+    r = w.c.put(f"{T}/runs/{rid}/files/model.onnx", content=b"x" * 50, headers=w.admin)
+    assert r.status_code == 201  # files stay on
+    r = w.c.post(f"{T}/runs/{rid}/models", json={"file": "model.onnx", "name": "m"}, headers=w.admin)
+    assert r.status_code == 409 and _code(r) == "tracking_onnx_disabled", r.text
+    assert "isn't available yet on the hosted service" in r.json()["detail"]
+    # metrics and params are unaffected
+    ok = w.c.post(
+        f"{T}/runs/{rid}/log-batch",
+        json={"metrics": [{"key": "loss", "value": 1.0, "step": 0, "timestamp": 1_700_000_000_000}], "params": {"a": "1"}},
+        headers=w.admin,
+    )
+    assert ok.status_code == 200, ok.text
+    # the public config tells the web to disable the button
+    cfg = w.c.get(f"{API}/auth/config").json()
+    assert cfg["tracking_onnx_enabled"] is False
+    _onnx_setting(monkeypatch, None)
+    assert w.c.get(f"{API}/auth/config").json()["tracking_onnx_enabled"] is True
+
+
+def test_a_registered_onnx_model_is_not_deployed_or_served_once_onnx_is_off(w: World, monkeypatch) -> None:
+    data, _model = _fit_onnx(True)
+    rid = w.run()["id"]
+    w.c.put(f"{T}/runs/{rid}/files/model.onnx", content=data, headers=w.admin)
+    r = w.c.post(f"{T}/runs/{rid}/models", json={"file": "model.onnx", "name": "m"}, headers=w.admin)
+    assert r.status_code == 201, r.text
+    pipe = r.json()
+    d = w.c.post(
+        f"{API}/pipelines/{pipe['id']}/deployments",
+        json={"endpoint_slug": "onnx-off", "auth_mode": "workspace"},
+        headers=w.admin,
+    )
+    assert d.status_code == 201, d.text
+    rows = [{"f1": 2.0, "f2": 1.0}]
+    assert w.c.post(f"{API}/deployments/onnx-off/predict", json={"rows": rows}, headers=w.admin).status_code == 200
+    _onnx_setting(monkeypatch, "false")
+    from pycaret_server.serving import get_registry
+
+    get_registry().evict("onnx-off")
+    p = w.c.post(f"{API}/deployments/onnx-off/predict", json={"rows": rows}, headers=w.admin)
+    assert p.status_code == 409 and _code(p) == "tracking_onnx_disabled", p.text
+    d2 = w.c.post(
+        f"{API}/pipelines/{pipe['id']}/deployments",
+        json={"endpoint_slug": "onnx-off-2", "auth_mode": "workspace"},
+        headers=w.admin,
+    )
+    assert d2.status_code == 409 and _code(d2) == "tracking_onnx_disabled"

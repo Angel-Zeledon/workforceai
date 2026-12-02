@@ -607,6 +607,9 @@ def register_model(
     send (a pickle runs code when loaded). Export the model to ONNX instead.
     """
     _writes(request, user)
+    from pycaret_server.tracking import onnx_check
+
+    onnx_check.require_enabled()
     run, _tr, ws = svc.code_run(db, user, run_id, "editor")
     from pycaret_server.api.project_access import require_workspace_writer
 

@@ -168,13 +168,23 @@ class DeploymentRegistry:
             from pycaret_server.storage import get_object_store
 
             try:
-                return cloudpickle.loads(get_object_store().get_bytes(path))
+                obj = cloudpickle.loads(get_object_store().get_bytes(path))
             except Exception as exc:  # noqa: BLE001
                 raise FileNotFoundError(f"pipeline artifact not found: {path}") from exc
+            return self._checked(obj)
         p = Path(path)
         if not p.is_file():
             raise FileNotFoundError(f"pipeline artifact not found: {path}")
-        return cloudpickle.loads(p.read_bytes())
+        return self._checked(cloudpickle.loads(p.read_bytes()))
+
+    @staticmethod
+    def _checked(obj: Any) -> Any:
+        """A model made of a user's ONNX file is only served where that is switched on."""
+        if type(obj).__name__ == "OnnxPipeline":
+            from pycaret_server.tracking import onnx_check
+
+            onnx_check.require_enabled()
+        return obj
 
 
 def pipeline_input_columns(pipe: Any) -> list[str] | None:

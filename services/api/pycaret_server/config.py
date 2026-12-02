@@ -736,6 +736,9 @@ class Settings(BaseSettings):
     tracking_max_concurrent_uploads: int = Field(8, ge=1)
     tracking_max_concurrent_registrations: int = Field(2, ge=1)
     # ONNX model checks and the sandbox process that loads and runs user models.
+    # User-supplied ONNX files are parsed and run by onnxruntime; on the hosted service that must
+    # not happen next to the server's secrets. ``None`` = on, except when environment is "prod".
+    tracking_onnx_enabled: bool | None = None
     tracking_onnx_max_nodes: int = Field(20_000, ge=1)
     tracking_onnx_max_tensor_elements: int = Field(50_000_000, ge=1)
     tracking_onnx_worker_memory_mb: int = Field(2048, ge=256)
@@ -908,6 +911,13 @@ class Settings(BaseSettings):
     # How often the server re-reads live ONVO subscriptions (renewals,
     # failed charges, cancellations made from ONVO's dashboard).
     onvo_sync_interval_minutes: int = Field(60, ge=5)
+
+    @property
+    def tracking_onnx_allowed(self) -> bool:
+        """Whether ONNX files from code may be registered, loaded and run."""
+        if self.tracking_onnx_enabled is not None:
+            return self.tracking_onnx_enabled
+        return self.environment != "prod"
 
     @field_validator("environment", mode="before")
     @classmethod

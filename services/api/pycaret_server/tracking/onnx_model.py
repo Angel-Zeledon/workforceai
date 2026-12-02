@@ -48,6 +48,7 @@ class OnnxInfo:
 
 def inspect_onnx(data: bytes) -> OnnxInfo:
     """Check ``data`` statically, then load it once in the sandbox."""
+    onnx_check.require_enabled()
     onnx_check.check(data)
     try:
         meta = onnx_sandbox.probe(data)
@@ -100,6 +101,7 @@ class OnnxPipeline:
         return self._columns if self._columns else [i["name"] for i in self._inputs]
 
     def _sandbox(self) -> onnx_sandbox.OnnxWorker:
+        onnx_check.require_enabled()
         if self._worker is None:
             self._worker = onnx_sandbox.OnnxWorker(self._onnx)
         return self._worker

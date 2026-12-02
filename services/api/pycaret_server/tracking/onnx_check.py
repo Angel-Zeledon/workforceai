@@ -20,6 +20,20 @@ from typing import Any
 from pycaret_server.config import get_settings
 
 
+def require_enabled() -> None:
+    """409 ``tracking_onnx_disabled`` when this deployment does not run user ONNX models."""
+    if not get_settings().tracking_onnx_allowed:
+        from fastapi import status
+
+        from pycaret_server.errors import ApiError
+
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "tracking_onnx_disabled",
+            "Registering ONNX models from code isn't available yet on the hosted service",
+        )
+
+
 class OnnxUnavailable(RuntimeError):
     """``onnx`` / ``onnxruntime`` are not installed on this server."""
 

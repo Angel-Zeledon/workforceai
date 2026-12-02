@@ -1370,6 +1370,7 @@
     "download": "Descargar",
     "downloadFile": "Descargar {{name}}",
     "registerModel": "Registrar como modelo",
+    "onnxDisabled": "Registrar modelos ONNX desde código aún no está disponible en el servicio alojado.",
     "registerTitle": "Registrar un archivo ONNX como modelo",
     "registerBody": "El modelo se une a los modelos de tu espacio de trabajo y puedes desplegarlo como cualquier otro.",
     "modelName": "Nombre del modelo",

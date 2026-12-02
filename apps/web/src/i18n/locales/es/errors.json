@@ -863,6 +863,7 @@
     "tracking_file_not_found": "No se encontró el archivo.",
     "tracking_pickle_not_deployable": "Los archivos pickle se guardan como descargas pero no se pueden desplegar. Exporta el modelo a ONNX.",
     "tracking_model_format_unsupported": "Solo se pueden registrar como modelo los archivos .onnx.",
+    "tracking_onnx_disabled": "Registrar modelos ONNX desde código aún no está disponible en el servicio alojado.",
     "tracking_onnx_unavailable": "En este servidor no se pueden registrar modelos ONNX.",
     "tracking_model_invalid": "El archivo ONNX no sirve como modelo: {{reason}}.",
     "tracking_model_columns_required": "Este modelo tiene un solo tensor de entrada. Envía input_columns con un nombre por variable.",

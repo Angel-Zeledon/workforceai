@@ -12,7 +12,7 @@ import { Link } from 'react-router-dom';
 import { Download, Rocket } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/client';
-import { trackingApi } from '@/api/endpoints';
+import { authApi, trackingApi } from '@/api/endpoints';
 import type { TrackingFileInfo, TrackingRun } from '@/api/types';
 import { StepLineChart } from '@/components/tracking/StepLineChart';
 import { loggingExamples } from '@/components/tracking/loggingExamples';
@@ -200,6 +200,8 @@ function FilesPanel({ run, canEdit }: { run: TrackingRun; canEdit: boolean }) {
   const { t } = useTranslation('runs');
   const [registering, setRegistering] = useState<TrackingFileInfo | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const cfg = useQuery({ queryKey: ['auth', 'config'], queryFn: authApi.config, retry: false, staleTime: 5 * 60_000 });
+  const onnxOff = cfg.data?.tracking_onnx_enabled === false;
   if (run.files.length === 0)
     return (
       <div className="rounded-xl border border-dashed border-ink-300 p-8 text-center dark:border-ink-700">
@@ -244,9 +246,17 @@ function FilesPanel({ run, canEdit }: { run: TrackingRun; canEdit: boolean }) {
                 <td className="px-4 py-2 text-right">
                   <span className="inline-flex gap-2">
                     {canEdit && /\.onnx$/i.test(f.name) && (
-                      <Button icon={Rocket} onClick={() => setRegistering(f)}>
+                      <Button
+                        icon={Rocket}
+                        disabled={onnxOff}
+                        title={onnxOff ? t('tracking.onnxDisabled') : undefined}
+                        onClick={() => setRegistering(f)}
+                      >
                         {t('tracking.registerModel')}
                       </Button>
+                    )}
+                    {canEdit && onnxOff && /\.onnx$/i.test(f.name) && (
+                      <span className="self-center text-xs text-ink-500">{t('tracking.onnxDisabled')}</span>
                     )}
                     <Button
                       icon={Download}

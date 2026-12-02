@@ -59,6 +59,8 @@ export interface AuthConfig {
   notebook_origin?: string | null;
   notebook_max_bytes?: number;
   notebook_sample_max_bytes?: number;
+  /** False where registering ONNX models from code is switched off (hosted service). */
+  tracking_onnx_enabled?: boolean;
 }
 
 /** `POST /auth/demo`: a signed-in session for a new demo account. */

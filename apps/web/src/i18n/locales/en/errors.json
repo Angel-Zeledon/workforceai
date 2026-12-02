@@ -863,6 +863,7 @@
     "tracking_file_not_found": "File not found.",
     "tracking_pickle_not_deployable": "Pickle files are kept as downloads but cannot be deployed. Export the model to ONNX instead.",
     "tracking_model_format_unsupported": "Only .onnx files can be registered as a model.",
+    "tracking_onnx_disabled": "Registering ONNX models from code isn't available yet on the hosted service.",
     "tracking_onnx_unavailable": "ONNX models cannot be registered on this server.",
     "tracking_model_invalid": "The ONNX file cannot be used as a model: {{reason}}.",
     "tracking_model_columns_required": "This model has one input tensor. Send input_columns with one name per feature.",

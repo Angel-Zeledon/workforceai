@@ -558,6 +558,10 @@ def create_deployment(
     if p is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "pipeline_not_found", "pipeline not found")
     require_workspace_writer(user, db, p.workspace_id)
+    if p.model_id == "onnx":
+        from pycaret_server.tracking import onnx_check
+
+        onnx_check.require_enabled()
 
     slug = payload.get("endpoint_slug")
     if not isinstance(slug, str) or not _SLUG_RE.match(slug):
