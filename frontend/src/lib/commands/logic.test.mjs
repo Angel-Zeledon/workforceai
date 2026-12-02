@@ -129,3 +129,12 @@ test("parseArgs: /reunion agents before a colon, or none (the topic is not read 
   assert.equal(st.values.agents, "Valeria Elena");
   assert.equal(st.values.topic, "precio final");
 });
+
+test("parseArgs: the server's /reunion (topic not marked variadic) keeps the whole topic", () => {
+  const real = { ...meetingApi, args: [meetingApi.args[0], { name: "topic", kind: "text", required: true }] };
+  let st = parseArgs(real, "ventas contabilidad: subir los precios un 5 % en enero");
+  assert.equal(st.values.agents, "ventas contabilidad");
+  assert.equal(st.values.topic, "subir los precios un 5 % en enero");
+  st = parseArgs(real, "lanzamiento del producto de otoño");
+  assert.equal(st.values.topic, "lanzamiento del producto de otoño");
+});

@@ -121,8 +121,16 @@ export function parseArgs(cmd: Command, rest: string): ArgState {
       ti += names.length;
       if (colon >= 0) {
         const after = rest.slice(colon + 1);
+        const nextArgs = cmd.args.slice(ai + 1);
+        // one text argument after the colon is the whole topic, not its first word (QA case 22: "subir")
+        if (nextArgs.length === 1 && nextArgs[0].kind === "text" && after.trim()) {
+          values[nextArgs[0].name] = after.trim();
+          current = ai + 1;
+          ti = toks.length;
+          break;
+        }
         // the remaining arguments read what follows the colon
-        const sub = parseArgs({ ...cmd, args: cmd.args.slice(ai + 1) } as Command, after);
+        const sub = parseArgs({ ...cmd, args: nextArgs } as Command, after);
         Object.assign(values, sub.values); mentions.push(...sub.mentions);
         currentTok = sub.currentTok; current = ai + 1 + sub.current;
         ti = toks.length;
@@ -130,7 +138,8 @@ export function parseArgs(cmd: Command, rest: string): ArgState {
       }
       continue;
     }
-    if (a.variadic) {
+    // the last text argument reads the rest of the line (the server's registry does not always mark it variadic)
+    if (a.variadic || (a.kind === "text" && ai === cmd.args.length - 1)) {
       const slice = toks.slice(ti);
       values[a.name] = rest.slice(slice[0].start).trim();
       for (const t of slice) if (t.text.startsWith("@")) mentions.push(stripAt(t.text));
