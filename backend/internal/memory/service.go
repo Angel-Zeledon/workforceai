@@ -710,8 +710,8 @@ func (s *Service) RememberNote(ctx context.Context, org, agentID, text string) e
 }
 
 // RememberChatNote implements application.MemorySource: a fact a person asked to remember in the chat. It is
-// stored as a note of the organization or, when the agent that listened works for a restricted (sealed) office,
-// as a note of that office, so a fact said in one department never reaches another. The text goes through the
+// stored as a note of the organization (an agent of General) or of the office the agent that listened works for,
+// so a fact said in one department never reaches another. The text goes through the
 // same cleaning as every note: a secret or an injection pattern is refused (application.ErrNoteUnsafe), not
 // stored. The note belongs to agentID (the Memory tab lists and deletes it there) and is audited with the person.
 func (s *Service) RememberChatNote(ctx context.Context, org, agentID, text string) (string, error) {
@@ -730,16 +730,9 @@ func (s *Service) RememberChatNote(ctx context.Context, org, agentID, text strin
 		if err != nil { // fail closed: an unknown office must not turn a department's fact into organization memory
 			return "", fmt.Errorf("memory: office of agent: %w", err)
 		}
-		if off != "" {
-			_, sealed := s.officeFns()
-			closed := true
-			if sealed != nil {
-				c, err := sealed(ctx, org, off)
-				closed = err != nil || c
-			}
-			if closed {
-				scope, office = ScopeOffice, off
-			}
+		if off != "" { // a department's fact stays in that department, open or private (QA case 33: an open
+			// office's note became organization memory and another office's assistant quoted it)
+			scope, office = ScopeOffice, off
 		}
 	}
 	now := time.Now().UTC()

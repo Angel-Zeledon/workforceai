@@ -3,6 +3,7 @@ package memory_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -175,5 +176,37 @@ func TestNoOfficeServiceKeepsOrgMemory(t *testing.T) {
 	svc.RememberTask(context.Background(), "o", finished("t1", "acct1", "Conciliación bancaria del trimestre"), "conciliación bancaria")
 	if d, _ := store.GetByRef(context.Background(), "o", "task:t1"); d.Scope != memory.ScopeOrg {
 		t.Fatalf("scope: %+v", d)
+	}
+}
+
+// QA case 33: a fact said in the chat of an OPEN office ("acct" is not sealed) stays in that office; another office
+// does not recall it. Only General's agents write organization memory.
+func TestChatNoteOfAnOpenOfficeStaysInIt(t *testing.T) {
+	store := memory.NewMemStore()
+	svc := officeSvc(store)
+	ctx := context.Background()
+	if _, err := svc.RememberChatNote(ctx, "o", "acct1", "El plus de idiomas es de 85 euros al mes"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.RememberChatNote(ctx, "o", "general1", "La oficina abre a las nueve"); err != nil {
+		t.Fatal(err)
+	}
+	docs, _ := store.List(ctx, "o", "acct1", 10)
+	more, _ := store.List(ctx, "o", "general1", 10)
+	if len(docs) != 1 || len(more) != 1 {
+		t.Fatalf("both notes are stored: %d %d", len(docs), len(more))
+	}
+	for _, d := range append(docs, more...) {
+		switch {
+		case d.AgentID == "acct1" && (d.Scope != memory.ScopeOffice || d.OfficeID != "acct"):
+			t.Errorf("an open office's note must stay in it: %+v", d)
+		case d.AgentID == "general1" && d.Scope != memory.ScopeOrg:
+			t.Errorf("General's note is organization memory: %+v", d)
+		}
+	}
+	for _, m := range svc.Recall(ctx, "o", application.MemoryRecall{AgentID: "legal1", Text: "plus de idiomas"}) {
+		if strings.Contains(m.Snippet, "85") {
+			t.Fatalf("another office recalled the note: %+v", m)
+		}
 	}
 }
