@@ -69,7 +69,12 @@ export function useAttachments(conv: string) {
       // private office's contract went to /Shared/Chat)
       if (office === ALL_OFFICES || office === "general" || !office) { setRes({ conv }); return; }
       officesApi.list()
-        .then((o) => { if (alive) setRes({ conv, folder: o.offices.find((x) => x.id === office)?.folder_path || undefined }); })
+        .then((o) => {
+          const here = o.offices.find((x) => x.id === office);
+          // only where the person may write: its members (an admin outside a private office does not even read its
+          // folder, by design); anyone else keeps the shared chat folder (QA case 35: the owner got a 403)
+          if (alive) setRes({ conv, folder: here?.is_member ? here.folder_path || undefined : undefined });
+        })
         .catch(() => { if (alive) setRes({ conv }); });
       return () => { alive = false; };
     }
