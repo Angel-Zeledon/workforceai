@@ -378,7 +378,13 @@ func (o *Orchestrator) finish(ctx context.Context, rs *run, tasks []domain.Task,
 		}
 	}
 	if len(outs) == 0 {
-		o.failRequest(ctx, rs, assistantID, "Ninguna tarea se completó", Phrased(Failure{Code: FailInternal}, "No hubo resultados que consolidar."))
+		// say which tasks did not finish and how (QA 2026-12-02: an approval nobody answered in 12 h ended as
+		// "No hubo resultados que consolidar", which explained nothing)
+		why := "No hubo resultados que consolidar."
+		if len(unfinished) > 0 {
+			why = "No terminó ninguna tarea: " + strings.Join(unfinished, "; ") + ". Puedes reintentarlo desde «Te necesitan»."
+		}
+		o.failRequest(ctx, rs, assistantID, "Ninguna tarea se completó", Phrased(Failure{Code: FailInternal}, why))
 		return
 	}
 	o.setState(ctx, assistantID, domain.StateWorking, "Consolidando resultados", nil, 85)
@@ -455,7 +461,7 @@ func statusLabel(o Outcome) string {
 	case OutcomeFailed:
 		return "fallida"
 	case OutcomeBlocked:
-		return "bloqueada"
+		return "detenida (una aprobación sin respuesta, un permiso o un paso anterior)"
 	}
 	return "no ejecutada"
 }

@@ -126,7 +126,7 @@ export function useSlashComposer({ conv, surface, text, caret, setText, inputRef
   // ---- running ----
   const agentId = conv.startsWith("agent:") ? conv.slice(6) : undefined;
   const exec = async (c: Command, body: RunBody) => {
-    setRunning(c.id); setErr("");
+    setRunning(primaryAlias(c, lang)); setErr(""); // the alias the person typed, not the id
     let res: RunResponse;
     try { res = await commandsApi.run(body); } catch (e) {
       // a refused command answers 4xx with its own reason ("No encuentro al agente «x»"): show it, not a generic error
