@@ -185,8 +185,11 @@ def test_workspace_caps_on_experiments_runs_and_metric_points(make) -> None:
     assert r.status_code == 422 and _code(r) == "tracking_workspace_limit"
 
 
-def test_the_hosted_free_plan_gets_a_tenth_of_the_caps(make) -> None:
-    c = make(PYCARET_TRACKING_MAX_RUNS_PER_WORKSPACE="20", PYCARET_BILLING_ENABLED="true")
+def test_the_hosted_free_plan_gets_a_tenth_of_the_caps(make, monkeypatch) -> None:
+    from pycaret_server.config import Settings
+
+    c = make(PYCARET_TRACKING_MAX_RUNS_PER_WORKSPACE="20")
+    monkeypatch.setattr(Settings, "billing_enabled", property(lambda self: True))
     w = World(c)
     exp = w.experiment()
     assert w.run(experiment_id=exp)["status"] == "running"
@@ -196,7 +199,7 @@ def test_the_hosted_free_plan_gets_a_tenth_of_the_caps(make) -> None:
 
 
 def test_workspace_bytes_ceiling_counts_even_without_billing(make) -> None:
-    c = make(PYCARET_TRACKING_MAX_BYTES_PER_WORKSPACE="3000", PYCARET_BILLING_ENABLED="false")
+    c = make(PYCARET_TRACKING_MAX_BYTES_PER_WORKSPACE="3000")
     w = World(c)
     rid = w.run()["id"]
     assert c.put(f"{T}/runs/{rid}/files/a", content=b"x" * 2000, headers=w.admin).status_code == 201
