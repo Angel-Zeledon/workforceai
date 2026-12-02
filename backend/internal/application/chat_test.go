@@ -515,12 +515,13 @@ func TestKillSwitchSilencesTheChatAndCreatesNoWork(t *testing.T) {
 	h.orch.SetConnections(guardFake{deny: map[string]string{"*": "kill_switch_active"}}, nil, nil)
 	h.say("office", "prepara una propuesta")
 	ms := h.messages("office")
-	if got := spoken(ms); len(got) != 1 || got[0] != "assistant" || ms[1].Text != "LIMIT:kill_switch:assistant" {
-		t.Fatalf("one limit line in the assistant's own voice, nobody else speaks: %v %+v", got, ms)
+	if len(ms) != 2 || ms[1].From != "system" || !strings.Contains(ms[1].Text, "Detener todo") {
+		t.Fatalf("one fixed line from the system, nobody else speaks: %+v", ms)
 	}
 	h.noWork()
-	if len(rt.speakers()) != 0 {
-		t.Fatalf("the runtime must not be called under the kill switch")
+	// QA case 21: not even the routing call or a voiced limit (both are model calls that cost)
+	if len(rt.speakers()) != 0 || len(rt.routes) != 0 {
+		t.Fatalf("the runtime must not be called under the kill switch: %d replies, %d routes", len(rt.speakers()), len(rt.routes))
 	}
 	if !h.hasAudit("chat.blocked") {
 		t.Fatalf("blocked chat is audited")
@@ -724,7 +725,7 @@ func TestPlainSystemNoticesWhenTheRuntimeCannotVoiceALimit(t *testing.T) {
 	h.orch.SetConnections(guardFake{deny: map[string]string{"*": "kill_switch_active"}}, nil, nil)
 	h.say("office", "prepara una propuesta")
 	ms := h.messages("office")
-	if len(ms) != 2 || ms[1].From != "system" || !strings.Contains(ms[1].Text, "pausa") {
+	if len(ms) != 2 || ms[1].From != "system" || !strings.Contains(ms[1].Text, "detenido") {
 		t.Fatalf("fallback: one system notice: %+v", ms)
 	}
 	h.noWork()

@@ -588,6 +588,12 @@ func (o *Orchestrator) runTurn(ctx context.Context, t *chatTurn) {
 	if o.chatRemember(ctx, t) { // "recuerda que...": a fact for the memory, not a task
 		return
 	}
+	// stop everything: say so before routing, which is itself a model call (QA case 21: the frozen office still
+	// spent a routing call to answer "the agents are stopped")
+	if v := o.chatAdmit(ctx, ""); !v.Allowed && (v.Code == "kill_switch_active" || v.Code == "controls_unavailable") {
+		o.chatBlocked(ctx, t, domain.Agent{ID: assistantID}, v.Code, true)
+		return
+	}
 	var route RouteResponse
 	if h := o.takeHandoff(ctx, t); h != nil && isHandoffAccepted(t.text) {
 		t.handoff = h
@@ -938,7 +944,8 @@ func (o *Orchestrator) chatBlocked(ctx context.Context, t *chatTurn, agent domai
 	case "agent_paused":
 		key = "blocked_agent_paused"
 	}
-	if o.chatLimitSay(ctx, t, agent, limitOf(code)) {
+	// voicing the limit is a model call: never while everything is stopped (it must not spend)
+	if key != "blocked_kill_switch_active" && key != "blocked_controls_unavailable" && o.chatLimitSay(ctx, t, agent, limitOf(code)) {
 		return
 	}
 	msg := chatText(t.loc, key)
