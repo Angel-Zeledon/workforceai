@@ -1104,3 +1104,25 @@ func TestMentionOfAnAgentOfAnotherOfficeIsExplained(t *testing.T) {
 		}
 	}
 }
+
+// QA case 30: the specialist who took the request in the chat does the part of their area the planner gave to the
+// assistant.
+func TestSpecialistWhoTookItDoesTheAssistantsPartOfTheirArea(t *testing.T) {
+	rt := newChatRuntime(fixedRoute("task", "hr", primary("hr")))
+	rt.fakeRuntime.plan = func(application.PlanRequest) (application.PlanResponse, error) {
+		return application.PlanResponse{Tasks: []application.PlannedTask{{Key: "a", Title: "Redactar oferta de empleo para contador", AgentID: "assistant"}}}, nil
+	}
+	h := newChat(t, rt, nil)
+	h.say("office", "Redacta una oferta de empleo de contador")
+	h.orch.Wait()
+	reqs, _ := h.store.ListRequests(context.Background(), domain.DemoOrgID)
+	var got []string
+	for _, r := range reqs {
+		for _, task := range h.tasks(r.ID) {
+			got = append(got, task.AgentID)
+		}
+	}
+	if len(got) != 1 || got[0] != "hr" {
+		t.Fatalf("the HR agent who took it must do it: %v", got)
+	}
+}
