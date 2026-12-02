@@ -86,7 +86,8 @@ class AgentClient:
         self.headers = {"Authorization": f"Bearer {token}"}
 
     def call(self, method: str, url: str, **kw: Any) -> Any:
-        r = self.http.request(method, url, headers=self.headers, **kw)
+        headers = {**self.headers, **(kw.pop("headers", None) or {})}
+        r = self.http.request(method, url, headers=headers, **kw)
         if r.status_code == 401:
             raise TokenRejected()
         return r
