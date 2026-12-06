@@ -138,6 +138,10 @@ TAGS: list[dict[str, str]] = [
     {"name": "drift-alerts", "description": "Drift thresholds and alerts."},
     {"name": "retraining", "description": "Guarded scheduled retraining."},
     {"name": "pipeline-specs", "description": "Visual pipeline definitions."},
+    {
+        "name": "autofe",
+        "description": "Automatic feature engineering: propose new columns and measure which ones help.",
+    },
     {"name": "pipeline-steps", "description": "Catalog of pipeline steps."},
     {"name": "pipeline-templates", "description": "Reusable pipeline templates."},
     {"name": "recommendations", "description": "Rule-based data and pipeline recommendations."},

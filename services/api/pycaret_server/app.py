@@ -28,6 +28,7 @@ from pycaret_server.api import (
     api_keys,
     audit,
     auth,
+    autofe,
     backup,
     batch_predictions,
     billing,
@@ -444,6 +445,8 @@ def create_app() -> FastAPI:
         decision.router,
         # What-if explorer: move a row's values, find what would flip the outcome.
         whatif.router,
+        # Automatic feature engineering: propose new columns, measure which help.
+        autofe.router,
         use_case_templates.router,
         # Studio v2 — Blend / Stack ensembles from the results screen.
         ensembles.router,

@@ -265,6 +265,18 @@ class Settings(BaseSettings):
     rate_limit_whatif_window_seconds: int = Field(60, ge=1)
     whatif_search_seconds: float = Field(6.0, gt=0)
     whatif_search_max_evals: int = Field(20_000, ge=100)
+    # Automatic feature engineering (background job, one per workspace). The
+    # request may ask for less than the defaults and never for more than the
+    # caps; the plan's per-model training time further limits the time budget.
+    autofe_sample_rows: int = Field(20_000, ge=100)
+    autofe_max_sample_rows: int = Field(100_000, ge=100)
+    autofe_max_candidates: int = Field(30, ge=1, le=60)
+    autofe_time_seconds: float = Field(120.0, ge=5)
+    autofe_max_time_seconds: float = Field(600.0, ge=5)
+    autofe_max_cells: int = Field(4_000_000, ge=1000)
+    autofe_max_columns: int = Field(200, ge=2)
+    rate_limit_autofe: int = Field(10, ge=0)
+    rate_limit_autofe_window_seconds: int = Field(600, ge=1)
     plot_render_concurrency: int = Field(3, ge=1)
     plot_render_wait_seconds: float = Field(2.0, gt=0)
     plot_render_per_user: int = Field(2, ge=1)

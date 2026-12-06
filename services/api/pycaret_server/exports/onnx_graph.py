@@ -401,6 +401,7 @@ class Compiler:
         return handler(trans, cols)
 
     def _handler(self, trans: Any):  # noqa: C901 - one dispatch table
+        from pycaret.steps import autofe as afe
         from pycaret.steps import datetime_features as dtf
         from pycaret.steps import (
             dimensionality,
@@ -442,6 +443,14 @@ class Compiler:
             return self.date_extraction
         if t is dtf._CyclicalEncodingTransformer:  # noqa: SLF001
             return self.cyclical
+        if t is afe._DateFeaturesTransformer:  # noqa: SLF001
+            return self.date_features
+        if t is afe._NumericCombinationTransformer:  # noqa: SLF001
+            return self.numeric_combination
+        if t is afe._GroupStatisticsTransformer:  # noqa: SLF001
+            return self.group_statistics
+        if t is afe._MissingIndicatorTransformer:  # noqa: SLF001
+            return self.missing_indicator
         if t is encoding._FrequencyEncodingTransformer:  # noqa: SLF001
             return self.frequency
         if t is encoding._TargetEncodingTransformer:  # noqa: SLF001
@@ -814,6 +823,89 @@ class Compiler:
                 raise refuse_step("Date Extraction", f"column {c.name!r} must hold dates as text")
             values = self.date_parts(c, list(trans.parts))
             out.extend(Col(f"{c.name}_{p}", values[p], "num") for p in trans.parts)
+        return out
+
+    # --- automatic feature engineering (steps that add columns) -------------------
+    def date_features(self, trans: Any, cols: list[Col]) -> list[Col]:
+        from pycaret.steps.autofe import CYCLES, DATE_PARTS
+
+        b = self.b
+        p = trans._params()  # noqa: SLF001
+        if p["days_since_latest"]:
+            raise refuse_step("Date features", "days since the latest date")
+        need = {x for x in (*p["parts"], *p["cyclical"]) if x in DATE_PARTS or x in CYCLES}
+        base = {"year", "month", "day", "dayofweek", "hour"} & need
+        if "is_weekend" in need:
+            base.add("dayofweek")
+        out: list[Col] = []
+        for c in cols:
+            if c.kind != "str":
+                raise refuse_step("Date features", f"column {c.name!r} must hold dates as text")
+            vals = dict(self.date_parts(c, sorted(base)))
+            if "is_weekend" in need:
+                dow = vals["dayofweek"]
+                vals["is_weekend"] = b.keep_nan(
+                    dow, b.cast(b.op("Greater", [dow, b.f(4.5)]), TP.DOUBLE)
+                )
+            for part in p["parts"]:
+                out.append(Col(f"{c.name}_{part}", vals[part], "num"))
+            for part in p["cyclical"]:
+                rad = b.op(
+                    "Div", [b.op("Mul", [vals[part], b.f(2 * math.pi)]), b.f(CYCLES[part])]
+                )
+                out.append(Col(f"{c.name}_{part}_sin", b.op("Sin", [rad]), "num"))
+                out.append(
+                    Col(
+                        f"{c.name}_{part}_cos",
+                        b.op("Sin", [b.op("Add", [rad, b.f(math.pi / 2)])]),
+                        "num",
+                    )
+                )
+        return out
+
+    def numeric_combination(self, trans: Any, cols: list[Col]) -> list[Col]:
+        self._need_num(trans, cols)
+        b = self.b
+        out = list(cols)
+        for i, x in enumerate(cols):
+            for z in cols[i + 1 :]:
+                for op in trans._ops():  # noqa: SLF001
+                    if op == "ratio":
+                        zero = b.op("Equal", [z.t, b.f(0.0)])
+                        t = b.where(zero, b.f(math.nan), b.op("Div", [x.t, z.t]))
+                        name = f"{x.name}_div_{z.name}"
+                    elif op == "difference":
+                        t, name = b.op("Sub", [x.t, z.t]), f"{x.name}_minus_{z.name}"
+                    else:
+                        t, name = b.op("Mul", [x.t, z.t]), f"{x.name}_times_{z.name}"
+                    out.append(Col(name, t, "num"))
+        return out
+
+    def group_statistics(self, trans: Any, cols: list[Col]) -> list[Col]:
+        table = {c.name: c for c in cols}
+        by = table[trans.by_]
+        stats = trans._stats()  # noqa: SLF001
+        out = list(cols)
+        if "mean" in stats:
+            for v in trans.values_:
+                if table[v].kind != "num":
+                    raise refuse_step("Group statistics", f"column {v!r} must be numeric")
+                t = self._value_lookup(by, trans.means_[v], trans.overall_[v], "Group statistics")
+                out.append(Col(f"{v}_mean_by_{trans.by_}", t, "num"))
+        if "count" in stats:
+            t = self._value_lookup(by, trans.counts_, 0.0, "Group statistics")
+            out.append(Col(f"{trans.by_}_count", t, "num"))
+        return out
+
+    def missing_indicator(self, trans: Any, cols: list[Col]) -> list[Col]:
+        b = self.b
+        out = list(cols)
+        for c in cols:
+            if c.kind == "num":
+                miss = b.isnan(c.t)
+            else:
+                miss = b.flag(c.t, [""])
+            out.append(Col(f"{c.name}_was_missing", b.cast(miss, TP.DOUBLE), "num"))
         return out
 
     def date_parts(self, col: Col, parts: list[str]) -> dict[str, str]:
