@@ -288,7 +288,7 @@ class Settings(BaseSettings):
     # Lead notifications go to ``sales_email`` (PYCARET_SALES_EMAIL). Browsers on
     # these origins (the landing) may call the endpoint; no other route gets
     # these CORS headers.
-    sales_email: str = "contacto@mymlflow.com"
+    sales_email: str = "sales@mlflow.es"
     contact_cors_origins: list[str] = Field(
         default_factory=lambda: ["https://mymlflow.com", "https://www.mymlflow.com"]
     )
@@ -597,7 +597,7 @@ class Settings(BaseSettings):
     # Implicit TLS (SMTPS, usually port 465) instead of STARTTLS.
     smtp_ssl: bool = False
     # Display name put in front of a bare PYCARET_SMTP_FROM address
-    # ("mymlflow <no-reply@mymlflow.com>"). Empty disables it; a From that already
+    # ("mymlflow <no-reply@mlflow.es>"). Empty disables it; a From that already
     # has a display name is used as is.
     smtp_from_name: str = "mymlflow"
     # Studio v2 account email (password reset + notifications) is enabled

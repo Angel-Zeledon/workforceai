@@ -11,7 +11,7 @@ export const LOGIN_URL = `${APP_URL}/login`;
 export const DEMO_URL = `${APP_URL}/login?demo=1`;
 
 /** Sales contact: the platform is sold by license, not self-serve. */
-export const SALES_EMAIL = 'contacto@mymlflow.com';
+export const SALES_EMAIL = 'sales@mlflow.es';
 export const SALES_URL = `mailto:${SALES_EMAIL}?subject=${encodeURIComponent('mymlflow license inquiry')}`;
 
 /** Public sales contact form endpoint (build-time constant). */

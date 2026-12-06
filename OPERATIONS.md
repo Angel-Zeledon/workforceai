@@ -170,7 +170,7 @@ never logged; a failed send logs the exception type only.
 | `PYCARET_SMTP_FROM` | the username | sender address |
 | `PYCARET_SMTP_FROM_NAME` | `mymlflow` | display name put in front of a bare `SMTP_FROM` |
 | `PYCARET_PUBLIC_BASE_URL` | unset | required for any account email |
-| `PYCARET_SALES_EMAIL` | `contacto@mymlflow.com` | inbox that receives landing-page "contact sales" leads (see below) |
+| `PYCARET_SALES_EMAIL` | `sales@mlflow.es` | inbox that receives landing-page "contact sales" leads (see below) |
 
 ### Sales contact form
 
@@ -196,9 +196,9 @@ Hostinger mailbox, implicit TLS (recommended):
 PYCARET_SMTP_HOST=smtp.hostinger.com
 PYCARET_SMTP_PORT=465
 PYCARET_SMTP_SSL=true
-PYCARET_SMTP_USERNAME=no-reply@mymlflow.com
+PYCARET_SMTP_USERNAME=no-reply@mlflow.es
 PYCARET_SMTP_PASSWORD=<mailbox password>
-PYCARET_SMTP_FROM=no-reply@mymlflow.com
+PYCARET_SMTP_FROM=no-reply@mlflow.es
 ```
 
 STARTTLS instead: `PYCARET_SMTP_PORT=587`, `PYCARET_SMTP_SSL=false`,

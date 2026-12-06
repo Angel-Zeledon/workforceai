@@ -48,7 +48,7 @@ export const SITE_HOST = (() => {
 })();
 
 /** Sales contact for demo accounts ("Contact sales to keep your work"). */
-export const SALES_EMAIL = envString(import.meta.env.VITE_SALES_EMAIL, 'contacto@mymlflow.com');
+export const SALES_EMAIL = envString(import.meta.env.VITE_SALES_EMAIL, 'sales@mlflow.es');
 
 /** `mailto:` link to {@link SALES_EMAIL}. */
 export const SALES_MAILTO = `mailto:${SALES_EMAIL}`;

@@ -93,7 +93,7 @@ def test_success_stores_lead_and_sends_both_emails(client, outbox) -> None:
     assert lead.email == "ada@example.com" and lead.notified_at is not None
     assert len(outbox) == 2
     sales, ack = outbox
-    assert sales["To"] == "contacto@mymlflow.com"
+    assert sales["To"] == "sales@mlflow.es"
     assert sales["Reply-To"] == "ada@example.com"
     assert "30 seats" in sales.get_body(preferencelist=("plain",)).get_content()
     assert ack["To"] == "ada@example.com" and "Reply-To" not in ack

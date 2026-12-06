@@ -1,7 +1,7 @@
 # mlflow-es production monitoring
 
 `healthcheck.sh` runs from root cron every 5 minutes on the VPS and emails
-`ALERT_EMAIL` (default `contacto@mymlflow.com`). It only observes the `mlflow-es`
+`ALERT_EMAIL` (default `sales@mlflow.es`). It only observes the `mlflow-es`
 compose project (through `/opt/mlflow-es/dc.sh`); other tenants are never touched.
 
 ## Checks
@@ -25,7 +25,7 @@ compose project (through `/opt/mlflow-es/dc.sh`); other tenants are never touche
 ```
 install -d -m 700 /opt/mlflow-es/ops
 install -m 700 healthcheck.sh /opt/mlflow-es/ops/healthcheck.sh
-printf 'ALERT_EMAIL=contacto@mymlflow.com\n' > /opt/mlflow-es/ops.env && chmod 600 /opt/mlflow-es/ops.env
+printf 'ALERT_EMAIL=sales@mlflow.es\n' > /opt/mlflow-es/ops.env && chmod 600 /opt/mlflow-es/ops.env
 # crontab -e (keep the existing backup entry):
 */5 * * * * /opt/mlflow-es/ops/healthcheck.sh >/dev/null 2>&1 # mlflow-es healthcheck
 ```
