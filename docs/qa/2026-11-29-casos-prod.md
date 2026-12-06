@@ -73,7 +73,7 @@ puede iniciar sesión con contraseña en producción (otra persona de la empresa
 | 47 | Mismo pedido en dos oficinas a la vez | cada uno en su oficina, sin mezclarse | ✅ «Escribe un eslogan corto para la oficina» en Ventas QA y RRHH QA con 6 s de diferencia: dos pedidos, cada uno con su oficina y su informe (5 y 12 propuestas) |
 | 48 | Contratar dos agentes con el mismo rol en oficinas distintas | cada uno en la suya | ✅ Víctor QA (Gerente de Ventas) en Ventas QA y Valeria (Gerente de Ventas) en General |
 | 49 | Volver a la Central y ver "Todas mis oficinas" | ve el trabajo de todas las suyas | ✅ salen los pedidos de Ventas QA y General y en «Te esperan» Víctor QA y Veneco. ❌→arreglado: ningún pedido decía de qué oficina era (el diseño lo pide); ahora la línea de estado añade «· Ventas QA» |
-| 50 | Cliente (empresa cliente) con memoria propia: pedido para ese cliente | usa solo su memoria | |
+| 50 | Cliente (empresa cliente) con memoria propia: pedido para ese cliente | usa solo su memoria | ❌→arreglado (fuga de datos): tras una ficha de «Panadería Sol QA» (paga a 45 días, contacto Marta Ruiz), la pregunta «¿a cuántos días nos paga?» para «Taller Norte QA» respondió «45 días, Marta Ruiz»: la memoria «última tarea» del agente se separaba por oficina pero no por cliente. Ahora también por cliente (prueba que reproduce la fuga). ⚠️ «Recuerda…» desde el panel del cliente crea una tarea que pide aprobar un notes.txt, en vez de anotarlo como en el chat; la aprobación «search contact and terms» sale en inglés. Pendiente: las notas que la persona escribe en la conversación de un pedido (memoria «conversation») llegan a todas las tareas del agente, sin mirar oficina ni cliente |
 
 ## Hallazgos fuera de la tabla
 

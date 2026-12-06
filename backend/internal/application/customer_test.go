@@ -195,3 +195,52 @@ func TestScopeCustomer(t *testing.T) {
 		t.Fatal("blank customer must not scope")
 	}
 }
+
+// QA case 50: asked about Taller Norte, the agent answered with Panadería Sol's payment terms, read from its "last
+// task" memory. The agent's own memory of work for a customer is that customer's only.
+func TestAgentLastTaskMemoryDoesNotCrossCustomers(t *testing.T) {
+	var mu sync.Mutex
+	seen := map[string]string{} // request text -> the agent memory its task received
+	rt := &fakeRuntime{
+		plan: func(in application.PlanRequest) (application.PlanResponse, error) {
+			return application.PlanResponse{Tasks: []application.PlannedTask{{Key: "a", Title: "Responder", AgentID: "sales"}}}, nil
+		},
+		runTask: func(in application.RunTaskRequest) (application.RunTaskResponse, error) {
+			var b strings.Builder
+			for _, m := range in.Context.Memory {
+				b.WriteString(m.Value + "\n")
+			}
+			mu.Lock()
+			seen[in.Context.RequestText] = b.String()
+			mu.Unlock()
+			if strings.HasPrefix(in.Context.RequestText, "ficha") {
+				return okResult("PANADERIA45 paga a 45 días, contacto Marta"), nil
+			}
+			return okResult("hecho"), nil
+		},
+	}
+	h := newHarness(t, rt, nil)
+	fc := &fakeCustomers{store: h.store, known: map[string]bool{"cus_a": true, "cus_b": true}, links: map[string]string{}, assigned: map[string][]string{}}
+	h.orch.SetCustomerScope(fc)
+	submit := func(ctx context.Context, text string) {
+		t.Helper()
+		if _, err := h.orch.Submit(ctx, text); err != nil {
+			t.Fatal(err)
+		}
+		h.orch.Wait()
+	}
+	submit(application.WithCustomer(context.Background(), "cus_a"), "ficha de la panadería")
+	submit(application.WithCustomer(context.Background(), "cus_b"), "pregunta del taller")
+	submit(context.Background(), "pregunta general")
+	submit(application.WithCustomer(context.Background(), "cus_a"), "pregunta de la panadería")
+	mu.Lock()
+	defer mu.Unlock()
+	for _, other := range []string{"pregunta del taller", "pregunta general"} {
+		if strings.Contains(seen[other], "PANADERIA45") {
+			t.Fatalf("%q received another customer's memory: %q", other, seen[other])
+		}
+	}
+	if !strings.Contains(seen["pregunta de la panadería"], "PANADERIA45") {
+		t.Fatalf("the same customer keeps its memory: %q", seen["pregunta de la panadería"])
+	}
+}

@@ -97,8 +97,18 @@ func (o *Orchestrator) officeAgents(ctx context.Context, office string, agents [
 // always been); work for another office is kept apart under "agent@<office>".
 const memoryScopeAgent = "agent"
 
-// agentMemoryScope is the Memory.Scope an agent writes under for ctx's request, and the one it reads.
+// agentMemoryScope is the Memory.Scope an agent writes under for ctx's request, and the one it reads. Work for a
+// customer is kept apart too ("…#<customer>"): QA case 50, asked about Taller Norte the agent answered with the
+// payment terms of Panadería Sol, read from its "last task" memory.
 func (o *Orchestrator) agentMemoryScope(ctx context.Context, agentID string) string {
+	scope := o.agentOfficeMemoryScope(ctx, agentID)
+	if c := CustomerFrom(ctx); c != "" {
+		scope += "#" + c
+	}
+	return scope
+}
+
+func (o *Orchestrator) agentOfficeMemoryScope(ctx context.Context, agentID string) string {
 	if o.officeScope == nil || RequestOfficeFrom(ctx) == "" {
 		return memoryScopeAgent
 	}
@@ -118,7 +128,7 @@ func (o *Orchestrator) scopedMemory(ctx context.Context, agentID string, mem []d
 	want := o.agentMemoryScope(ctx, agentID)
 	out := mem[:0:0]
 	for _, m := range mem {
-		if m.Scope == memoryScopeAgent || strings.HasPrefix(m.Scope, memoryScopeAgent+"@") {
+		if m.Scope == memoryScopeAgent || strings.HasPrefix(m.Scope, memoryScopeAgent+"@") || strings.HasPrefix(m.Scope, memoryScopeAgent+"#") {
 			if m.Scope != want {
 				continue
 			}
