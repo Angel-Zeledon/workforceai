@@ -547,6 +547,28 @@ class RecommendationDismissal(UUIDMixin, TimestampMixin, Base):
     rule: Mapped[str] = mapped_column(String(64), nullable=False)
 
 
+class DataDoctorDismissal(UUIDMixin, TimestampMixin, Base):
+    """A data doctor finding one user chose to ignore, with the reason given.
+
+    ``key`` is the finding's stable identity (``code:columns``). The dismissal
+    only hides the finding for that user; it never changes training.
+    """
+
+    __tablename__ = "data_doctor_dismissals"
+    __table_args__ = (
+        UniqueConstraint("user_id", "data_source_id", "key", name="uq_data_doctor_dismissal"),
+    )
+
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    data_source_id: Mapped[str] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    key: Mapped[str] = mapped_column(String(160), nullable=False)
+    reason: Mapped[str] = mapped_column(String(300), nullable=False)
+
+
 class Experiment(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "experiments"
     __table_args__ = (UniqueConstraint("project_id", "name", name="uq_experiment_name"),)

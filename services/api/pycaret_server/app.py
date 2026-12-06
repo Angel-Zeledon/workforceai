@@ -35,6 +35,7 @@ from pycaret_server.api import (
     connections,
     data_import,
     data_refresh,
+    data_doctor,
     data_sources,
     challengers as challengers_api,
     deployments,
@@ -387,6 +388,7 @@ def create_app() -> FastAPI:
         run_downloads.router,
         trials.router,
         data_sources.router,
+        data_doctor.router,
         data_import.router,
         # Runs logged from the user's own code (API key scope ``track``).
         tracking.router,
