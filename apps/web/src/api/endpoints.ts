@@ -55,6 +55,13 @@ import type {
   ChallengerList,
   ChallengerMode,
   ChallengerPromoteResult,
+  ComplianceState,
+  ComplianceCard,
+  ComplianceText,
+  RecordKeepingSettings,
+  RiskAnswer,
+  RiskQuestionnaire,
+  RiskResult,
   RetrainSettingsUpdate,
   Experiment,
   ExperimentCreate,
@@ -2629,4 +2636,45 @@ export const publicFormsApi = {
       .then((r) => r.data),
   removeLogo: (deployment_id: string) =>
     api.delete(`/deployments/${deployment_id}/form/logo`).then(() => undefined),
+};
+
+/** EU compliance pack: model card, AI risk self-assessment, record keeping. */
+export const complianceApi = {
+  questionnaire: (lang: string) =>
+    api
+      .get<RiskQuestionnaire>('/compliance/risk-questionnaire', { params: { lang } })
+      .then((r) => r.data),
+  get: (deployment_id: string, lang: string) =>
+    api
+      .get<ComplianceState>(`/deployments/${deployment_id}/compliance`, { params: { lang } })
+      .then((r) => r.data),
+  saveText: (deployment_id: string, body: Partial<ComplianceText>, lang: string) =>
+    api
+      .put<ComplianceState>(`/deployments/${deployment_id}/compliance`, body, { params: { lang } })
+      .then((r) => r.data),
+  saveRisk: (deployment_id: string, answers: Record<string, RiskAnswer>, lang: string) =>
+    api
+      .put<RiskResult>(
+        `/deployments/${deployment_id}/compliance/risk`,
+        { answers },
+        { params: { lang } },
+      )
+      .then((r) => r.data),
+  card: (deployment_id: string, lang: string) =>
+    api
+      .get<ComplianceCard>(`/deployments/${deployment_id}/model-card`, { params: { lang } })
+      .then((r) => r.data),
+  saveRecordKeeping: (deployment_id: string, body: RecordKeepingSettings, lang: string) =>
+    api
+      .put<ComplianceState>(`/deployments/${deployment_id}/record-keeping`, body, {
+        params: { lang },
+      })
+      .then((r) => r.data),
+};
+
+/** Paths of the compliance downloads (see `fetchFile`). */
+export const compliancePaths = {
+  cardPdf: (id: string, lang: string) => `/deployments/${id}/model-card.pdf?lang=${lang}`,
+  records: (id: string, format: 'csv' | 'jsonl') =>
+    `/deployments/${id}/records/export?format=${format}`,
 };

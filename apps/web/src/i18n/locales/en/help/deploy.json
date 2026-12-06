@@ -218,5 +218,30 @@
     "title": "Public form",
     "body": "A simple web page for this model. Anyone with the link answers its questions and sees the prediction in plain words and what pushed it, without an account. You can rename or hide questions, and turn the link off or replace it at any time.",
     "example": "Handy to let customers or colleagues try the model from their phone."
+  },
+  "modelCard": {
+    "title": "Model card",
+    "body": "A short document that says what a model is for, how it was built and checked, and where it can fail. Auditors, customers and your own team can read it without knowing the code."
+  },
+  "riskCategory": {
+    "title": "Risk category",
+    "body": "The EU AI Act sorts AI systems by the harm they could cause: prohibited, high, limited and minimal. The category decides which duties apply. Here it is your own estimate, not an official ruling."
+  },
+  "highRiskAi": {
+    "title": "High-risk system",
+    "body": "A system used in areas such as hiring, education, credit or essential public services. It must meet strict duties on data, documentation, logging, human oversight and accuracy."
+  },
+  "recordKeeping": {
+    "title": "Record keeping",
+    "body": "Keeping a trace of what a system was asked and what it answered, so that a decision can be reviewed later. More records help audits and also mean more personal data to protect."
+  },
+  "retention": {
+    "title": "Retention",
+    "body": "How long records are kept before they are deleted. Keep them as long as you need them for audits and no longer, so you hold less personal data."
+  },
+  "piiMasking": {
+    "title": "Masking personal data",
+    "body": "Replacing the values of a column, such as email or name, with *** before they are stored. The model still gets the real value; only the record loses it.",
+    "example": "A row with email ana@example.com is stored with email ***."
   }
 }

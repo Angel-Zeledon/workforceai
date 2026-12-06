@@ -218,5 +218,30 @@
     "title": "Formulario público",
     "body": "Una página web sencilla para este modelo. Cualquiera con el enlace responde sus preguntas y ve la predicción en palabras claras y qué la empujó, sin cuenta. Puedes renombrar u ocultar preguntas, y desactivar o cambiar el enlace cuando quieras.",
     "example": "Útil para que clientes o compañeros prueben el modelo desde el móvil."
+  },
+  "modelCard": {
+    "title": "Ficha del modelo",
+    "body": "Un documento breve que dice para qué sirve un modelo, cómo se construyó y se comprobó, y dónde puede fallar. Auditores, clientes y tu propio equipo pueden leerlo sin saber de código."
+  },
+  "riskCategory": {
+    "title": "Categoría de riesgo",
+    "body": "El Reglamento de IA de la UE ordena los sistemas por el daño que podrían causar: prohibido, alto, limitado y mínimo. La categoría decide qué obligaciones se aplican. Aquí es tu propia estimación, no una resolución oficial."
+  },
+  "highRiskAi": {
+    "title": "Sistema de alto riesgo",
+    "body": "Un sistema usado en áreas como contratación, educación, crédito o servicios públicos esenciales. Debe cumplir obligaciones estrictas sobre datos, documentación, registros, supervisión humana y precisión."
+  },
+  "recordKeeping": {
+    "title": "Registro de predicciones",
+    "body": "Guardar una huella de lo que se le preguntó a un sistema y de lo que respondió, para poder revisar una decisión más tarde. Más registros ayudan en las auditorías, pero también son más datos personales que proteger."
+  },
+  "retention": {
+    "title": "Conservación",
+    "body": "Cuánto tiempo se guardan los registros antes de borrarse. Consérvalos solo el tiempo que necesites para auditorías: así guardas menos datos personales."
+  },
+  "piiMasking": {
+    "title": "Enmascarar datos personales",
+    "body": "Sustituir los valores de una columna, como el correo o el nombre, por *** antes de guardarlos. El modelo sigue recibiendo el valor real; solo el registro lo pierde.",
+    "example": "Una fila con el correo ana@example.com se guarda con el correo ***."
   }
 }
