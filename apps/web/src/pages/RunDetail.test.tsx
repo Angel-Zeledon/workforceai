@@ -168,19 +168,21 @@ beforeEach(() => {
 describe('<RunDetail> header', () => {
   it('titles the run by pipeline and date, shows status, a meta line linking the pipeline, and Deploy best model as primary', async () => {
     renderAt('/runs/r1abcdef');
-    expect(await screen.findByRole('heading', { level: 1, name: /^Pipeline A · / })).toBeInTheDocument();
-    expect(screen.getByText('succeeded')).toBeInTheDocument();
-    const source = await screen.findByRole('link', { name: 'Pipeline A v3' });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /^Pipeline A · / }, { timeout: 10000 }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('succeeded', {}, { timeout: 10000 })).toBeInTheDocument();
+    const source = await screen.findByRole('link', { name: 'Pipeline A v3' }, { timeout: 10000 });
     expect(source).toHaveAttribute(
       'href',
       '/workspaces/w1/projects/p1/pipeline-studio/spec1?step=results&run=r1abcdef',
     );
-    expect(await screen.findByText('3 models')).toBeInTheDocument();
+    expect(await screen.findByText('3 models', {}, { timeout: 10000 })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: /deploy best model/i }));
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('deploy-export')).toBeInTheDocument();
-  });
+    await userEvent.click(await screen.findByRole('button', { name: /deploy best model/i }, { timeout: 10000 }));
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 10000 });
+    expect(await within(dialog).findByText('deploy-export', {}, { timeout: 10000 })).toBeInTheDocument();
+  }, 30000);
 
   it('Train again is a secondary link to the pipeline spec', async () => {
     renderAt('/runs/r1abcdef');

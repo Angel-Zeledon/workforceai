@@ -9,7 +9,7 @@ import reactRefresh from 'eslint-plugin-react-refresh';
  * ruff setup in spirit.
  */
 export default [
-  { ignores: ['dist', 'node_modules', 'src/api/schema.ts'] },
+  { ignores: ['dist', 'node_modules', 'src/api/schema.ts', 'src/integrations/fixtures'] },
   js.configs.recommended,
   {
     files: ['**/*.{ts,tsx}'],

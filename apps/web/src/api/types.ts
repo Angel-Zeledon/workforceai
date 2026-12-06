@@ -389,7 +389,99 @@ export interface Dataset {
   byte_count: number | null;
   snapshot_uri: string | null;
   sample_uri: string | null;
+  /** `active` versions are what pipelines read; `held` waits for a person to accept it. */
+  status?: 'active' | 'held';
+  /** What made the version: manual, schedule, first_use or create. */
+  trigger?: string | null;
+  schema_changes?: SchemaChange[];
   created_at: string | null;
+}
+
+/** A column change between two versions of a data source. */
+export interface SchemaChange {
+  kind: 'added' | 'removed' | 'renamed' | 'type_changed';
+  column: string;
+  to_column?: string;
+  from?: string;
+  to?: string;
+}
+
+/** What one refresh did (`POST /data-sources/{id}/refresh`). */
+export interface RefreshSummary {
+  status: 'unchanged' | 'updated' | 'held';
+  changed: boolean;
+  first: boolean;
+  held: boolean;
+  breaking: boolean;
+  schema_changes: SchemaChange[];
+  rows: number | null;
+  previous_rows: number | null;
+}
+
+export type RefreshFrequency = 'off' | 'hourly' | 'daily' | 'weekly' | 'custom';
+
+export interface RefreshHistoryRow {
+  id: string;
+  version: number;
+  created_at: string | null;
+  row_count: number | null;
+  byte_count: number | null;
+  columns: number;
+  status: 'active' | 'held';
+  trigger: string | null;
+  schema_changes: SchemaChange[];
+  has_file: boolean;
+}
+
+export interface RefreshSettings {
+  keep: number;
+  schema_policy: 'pause' | 'accept';
+  notify: boolean;
+  on_change: {
+    retrain_deployment_ids: string[];
+    rerun_pipeline_ids: string[];
+    drift_check: boolean;
+  };
+}
+
+/** `GET /data-sources/{id}/auto-refresh`. */
+export interface AutoRefreshState {
+  data_source_id: string;
+  refreshable: boolean;
+  reason: string | null;
+  last_refreshed_at: string | null;
+  last_checked_at: string | null;
+  last_status: 'ok' | 'error' | null;
+  last_error_code: string | null;
+  failures_in_a_row: number;
+  schedule: {
+    id: string;
+    enabled: boolean;
+    frequency: RefreshFrequency;
+    hour: number | null;
+    weekday: number | null;
+    schedule: { cron?: string; interval_seconds?: number };
+    next_run_at: string | null;
+    last_run_at: string | null;
+    last_status: string | null;
+  } | null;
+  settings: RefreshSettings;
+  held: RefreshHistoryRow | null;
+  history: RefreshHistoryRow[];
+  linked: {
+    pipelines: { id: string; name: string; version: number; project_id: string | null }[];
+    deployments: { id: string; slug: string; status: string; has_retrain_schedule: boolean }[];
+  };
+}
+
+export interface AutoRefreshBody {
+  frequency: 'off' | 'hourly' | 'daily' | 'weekly';
+  hour?: number;
+  weekday?: number;
+  keep?: number;
+  schema_policy?: 'pause' | 'accept';
+  notify?: boolean;
+  on_change?: Partial<RefreshSettings['on_change']>;
 }
 
 export interface LineageEdge {
@@ -927,6 +1019,9 @@ export interface ModelIdentity {
   recipe: { mode: 'base' | 'auto' | 'custom' | string; variant_id: string | null; name: string };
   trial_id: string | null;
   run_id: string | null;
+  /** On a prediction answer: which kind of model answered. */
+  role?: 'champion' | 'challenger' | null;
+  challenger_id?: string | null;
 }
 
 /** Name and slug a promote or deploy dialog proposes (already free of clashes). */
@@ -958,6 +1053,8 @@ export interface Deployment {
   error_count: number;
   created_at: string;
   created_by: string;
+  /** Set when predictions add a yes/no `decision` at this threshold (opt-in). */
+  decision_rule?: { trial_id: string; positive_class: string; threshold: number } | null;
 }
 
 /** `GET /deployments/{id}/endpoint`: everything to call a deployment from outside the app. */
@@ -979,6 +1076,23 @@ export interface DeploymentEndpoint {
   columns: { name: string; dtype: string }[];
   target: string | null;
   example_request: { rows: Record<string, unknown>[] };
+}
+
+/** Everything to call a deployment from Google Sheets or Excel. */
+export interface SheetsKit {
+  deployment_id: string;
+  endpoint_slug: string;
+  endpoint_url: string;
+  base_url: string;
+  auth_mode: 'workspace' | 'api-key' | 'public';
+  needs_key: boolean;
+  /** The model's input columns, in training order. */
+  columns: string[];
+  /** Apps Script (Code.gs) prefilled with the slug, address and columns. */
+  apps_script: string;
+  excel_manifest_url: string;
+  formulas: { sheets: string; sheets_prob: string; excel: string; excel_prob: string };
+  limits: { rows_per_call: number; rows_per_request: number; seconds: number };
 }
 
 // ──────────────────────────────────────────────────────────── batch predictions
@@ -2258,4 +2372,206 @@ export interface SharePreview {
   dataset: { rows: boolean; columns: boolean; target: boolean; name: string | null };
   column_names: boolean;
   class_labels: boolean;
+}
+
+// ---------------------------------------------------------------- scheduled predictions
+
+export type PredFrequency = 'daily' | 'weekly' | 'monthly' | 'cron';
+
+export interface PredTimetable {
+  frequency: PredFrequency;
+  hour?: number;
+  minute?: number;
+  /** 0 = Monday. */
+  weekday?: number;
+  /** 1 to 28. */
+  day?: number;
+  cron?: string;
+}
+
+export type PredFilterOp = '>' | '>=' | '<' | '<=' | '==' | '!=' | 'contains' | 'is_empty' | 'not_empty';
+
+export interface PredFilter {
+  column: string;
+  op: PredFilterOp;
+  value?: number | string;
+}
+
+export interface PredOutput {
+  filters?: PredFilter[];
+  sort?: { column: string; descending: boolean };
+  top_n?: number;
+  columns?: string[];
+  id_columns?: string[];
+}
+
+export interface PredDelivery {
+  email?: { enabled: boolean; user_ids: string[] };
+  webhook?: { enabled: boolean };
+}
+
+export interface PredRunSummary {
+  rows_in: number;
+  rows_matched: number;
+  rows_out: number;
+  filtered: boolean;
+  previous_matched: number | null;
+  change: number | null;
+  new_in_list: number | null;
+}
+
+export interface PredRun {
+  id: string;
+  schedule_id: string;
+  status: 'queued' | 'running' | 'succeeded' | 'failed';
+  trigger: 'schedule' | 'manual';
+  created_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  duration_ms: number | null;
+  rows_in: number | null;
+  rows_matched: number | null;
+  rows_out: number | null;
+  output_bytes: number | null;
+  summary: PredRunSummary | null;
+  delivery: {
+    email?: { status: string; sent: number; attached?: boolean };
+    webhook?: { fired: number };
+    failure_email?: boolean;
+  } | null;
+  warnings: string[];
+  error: string | null;
+  error_code: string | null;
+  error_params: Record<string, unknown>;
+  downloadable: boolean;
+  download_url: string | null;
+  expires_at: string | null;
+}
+
+export interface PredSchedule {
+  id: string;
+  workspace_id: string;
+  deployment_id: string;
+  deployment_slug: string | null;
+  data_source_id: string | null;
+  data_source_name: string | null;
+  name: string;
+  enabled: boolean;
+  timetable: PredTimetable;
+  timezone: string;
+  output: PredOutput;
+  delivery: PredDelivery;
+  link: { enabled: boolean; created_at: string | null; rotated_at: string | null };
+  next_run_at: string | null;
+  last_run_at: string | null;
+  last_status: string | null;
+  consecutive_failures: number;
+  last_run: PredRun | null;
+  created_at: string | null;
+  created_by: string | null;
+}
+
+export interface PredScheduleInput {
+  name: string;
+  data_source_id: string;
+  timetable: PredTimetable;
+  timezone: string;
+  output: PredOutput;
+  delivery: PredDelivery;
+  enabled?: boolean;
+}
+
+export interface PredPreview {
+  columns: string[];
+  out_columns: string[];
+  rows: Record<string, string | number | boolean | null>[];
+  rows_in: number;
+  rows_matched: number;
+  rows_out: number;
+  sampled: boolean;
+  warnings: string[];
+}
+
+export interface PredRecipient {
+  id: string;
+  name: string | null;
+  email: string;
+}
+
+export interface PredLink {
+  url: string;
+  importdata: string;
+  rotated: boolean;
+}
+
+export type ChallengerMode = 'shadow' | 'split' | 'paused';
+
+export interface Challenger {
+  id: string;
+  deployment_id: string;
+  pipeline_id: string;
+  registered_model_version_id: string | null;
+  label: string | null;
+  mode: ChallengerMode;
+  split_percent: number;
+  former_champion: boolean;
+  dropped_count: number;
+  created_at: string;
+  model: ModelIdentity | null;
+}
+
+export interface ChallengerLimits {
+  max_challengers: number | null;
+  max_split_percent: number;
+  challengers: number;
+  split_used: number;
+}
+
+export interface ChallengerList {
+  champion: ModelIdentity | null;
+  items: Challenger[];
+  limits: ChallengerLimits;
+}
+
+export interface ActualsMetric {
+  n: number;
+  value: number | null;
+}
+
+export interface ChallengerStats extends Challenger {
+  requests: number;
+  served_requests: number;
+  error_rate: number | null;
+  p50_latency_ms: number | null;
+  p95_latency_ms: number | null;
+  agreement_rate: number | null;
+  agreement_rows: number;
+  with_actuals: ActualsMetric;
+  champion_same_requests: ActualsMetric;
+  delta: number | null;
+  enough_actuals: boolean;
+}
+
+export interface ChallengerComparison {
+  days: number;
+  metric: 'accuracy' | 'mae';
+  higher_is_better: boolean;
+  min_actuals: number;
+  champion: {
+    requests: number;
+    rows: number;
+    error_rate: number | null;
+    p50_latency_ms: number | null;
+    p95_latency_ms: number | null;
+    with_actuals: ActualsMetric;
+    model: ModelIdentity | null;
+  };
+  challengers: ChallengerStats[];
+  shadow_queue_dropped: number;
+}
+
+/** `POST .../promote`: promoted now, or an approval request was opened. */
+export interface ChallengerPromoteResult {
+  promoted: boolean;
+  approval?: { id: string; status: string; required_approvals: number };
 }

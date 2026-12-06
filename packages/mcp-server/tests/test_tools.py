@@ -31,11 +31,18 @@ READ_ONLY = {
     "get_leaderboard",
     "get_drift_report",
     "explain_run",
+    "list_prediction_schedules",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
-REQUIRES_CONFIRM = {"start_training_run", "register_model", "deploy_model"}
+REQUIRES_CONFIRM = {
+    "start_training_run",
+    "register_model",
+    "deploy_model",
+    "create_prediction_schedule",
+    "run_prediction_schedule",
+}
 #: The one-call developer path (act directly; preview=true describes without changing).
-DEV_PATH = {"quick_train", "deploy_best"}
+DEV_PATH = {"quick_train", "deploy_best", "check_fairness"}
 
 
 def call(server, name: str, args: dict[str, Any] | None = None):
@@ -535,3 +542,103 @@ def test_predict_returns_the_model_that_answered():
     )
     out = payload(call(build_server(CFG), "predict", {"endpoint_slug": "m-v1", "rows": [{"a": 1}]}))
     assert out["model"]["recipe"]["mode"] == "auto" and out["model"]["trial_id"] == "t1"
+
+
+@respx.mock
+def test_prediction_schedule_tools():
+    listing = respx.get(f"{API}/deployments/d1/prediction-schedules").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "items": [
+                    {
+                        "id": "s1",
+                        "name": "Risk",
+                        "enabled": True,
+                        "timetable": {"frequency": "weekly"},
+                        "timezone": "UTC",
+                        "data_source_name": "customers",
+                        "next_run_at": None,
+                        "last_status": "succeeded",
+                        "last_run": {"summary": {"rows_in": 3}},
+                        "link": {"enabled": True},
+                    }
+                ]
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "list_prediction_schedules", {"deployment_id": "d1"}))
+    assert listing.called
+    assert out["schedules"][0]["schedule_id"] == "s1"
+    assert out["schedules"][0]["private_link"] is True
+
+    created = respx.post(f"{API}/deployments/d1/prediction-schedules").mock(
+        return_value=httpx.Response(201, json={"id": "s2", "next_run_at": "2026-12-07T08:00:00Z"})
+    )
+    args = {
+        "deployment_id": "d1",
+        "dataset_id": "ds1",
+        "name": "Risk",
+        "filter_column": "probability_churn",
+        "filter_min": 0.7,
+        "top_n": 50,
+    }
+    preview = payload(call(build_server(CFG), "create_prediction_schedule", args))
+    assert preview["status"] == "preview"
+    assert not created.called
+    assert preview["would_create"]["output"]["filters"][0]["value"] == 0.7
+    done = payload(call(build_server(CFG), "create_prediction_schedule", {**args, "confirm": True}))
+    assert done["status"] == "created"
+    assert created.called
+
+    run = respx.post(f"{API}/prediction-schedules/s2/run-now").mock(
+        return_value=httpx.Response(202, json={"id": "r1", "status": "queued"})
+    )
+    asked = payload(call(build_server(CFG), "run_prediction_schedule", {"schedule_id": "s2"}))
+    assert asked["status"] == "preview"
+    assert not run.called
+    ran = payload(
+        call(build_server(CFG), "run_prediction_schedule", {"schedule_id": "s2", "confirm": True})
+    )
+    assert ran["run_id"] == "r1"
+    assert run.called
+
+
+@respx.mock
+def test_check_fairness_posts_columns_and_summarises():
+    route = respx.post(f"{API}/runs/r1/trials/t1/fairness").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "task": "classification",
+                "positive_class": "yes",
+                "rows_scored": 300,
+                "attributes": [
+                    {
+                        "column": "sex",
+                        "overall": "review",
+                        "groups": [{"value": "F", "n": 120, "selection_rate": 0.3, "small": False}],
+                        "disparities": {
+                            "demographic_parity_difference": {"value": 0.15, "verdict": "review"}
+                        },
+                        "warnings": [{"kind": "proxies", "params": {}}],
+                        "proxies": [{"column": "job"}],
+                        "mitigations": [{"kind": "remove_proxies"}],
+                    }
+                ],
+            },
+        )
+    )
+    out = payload(
+        call(
+            build_server(CFG),
+            "check_fairness",
+            {"run_id": "r1", "trial_id": "t1", "columns": ["sex"], "positive_class": "yes"},
+        )
+    )
+    sent = json.loads(route.calls.last.request.content)
+    assert sent == {"columns": [{"column": "sex"}], "positive_class": "yes"}
+    a = out["attributes"][0]
+    assert a["overall"] == "review" and a["proxy_columns"] == ["job"]
+    assert a["measures"]["demographic_parity_difference"]["verdict"] == "review"
+    assert "AI Act" in out["note"]

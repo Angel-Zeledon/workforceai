@@ -24,6 +24,7 @@ import re
 from typing import Any
 from urllib.parse import unquote_to_bytes
 
+from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 _SUSPECT = re.compile(rb"\\u0000|\\u[dD][89a-fA-F]|NaN|Infinity|[eE]\+?\d{3,}")
@@ -128,7 +129,7 @@ class RequestHygieneMiddleware:
         from pycaret_server.errors import ApiError, api_error_handler
 
         response = await api_error_handler(
-            None,
+            Request(scope),
             ApiError(
                 422,
                 "text_has_a_nul_character",

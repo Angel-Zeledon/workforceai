@@ -14,6 +14,7 @@ Pure ASGI, like ``public_contact.ContactCorsMiddleware``.
 from __future__ import annotations
 
 import re
+import time
 from typing import Any
 
 from sqlalchemy import select
@@ -23,6 +24,25 @@ from starlette.responses import PlainTextResponse
 _SLUG = re.compile(r"^/api/v1/deployments/([^/]+)/predict/?$")
 _ALIAS = re.compile(r"^/api/v1/inference/([^/]+)/([^/]+)/predict/?$")
 CORS_MODES = frozenset({"public", "api-key"})
+
+# A browser page can send an ``Origin`` header at will, so the access-mode
+# lookup (one DB session) is remembered for a few seconds per path: a flood
+# of cross-origin calls costs a dict hit, not a query.
+_MODE_TTL_SECONDS = 5.0
+_MODE_CACHE_MAX = 512
+_mode_cache: dict[str, tuple[float, str | None]] = {}
+
+
+def _cached_auth_mode(path: str) -> str | None:
+    now = time.monotonic()
+    hit = _mode_cache.get(path)
+    if hit is not None and now - hit[0] < _MODE_TTL_SECONDS:
+        return hit[1]
+    mode = _auth_mode(path)
+    if len(_mode_cache) >= _MODE_CACHE_MAX:
+        _mode_cache.clear()
+    _mode_cache[path] = (now, mode)
+    return mode
 
 
 def _auth_mode(path: str) -> str | None:
@@ -71,7 +91,7 @@ class PredictCorsMiddleware:
         if "origin" not in headers:
             await self.app(scope, receive, send)
             return
-        allowed = await run_in_threadpool(_auth_mode, path) in CORS_MODES
+        allowed = await run_in_threadpool(_cached_auth_mode, path) in CORS_MODES
         if scope["method"] == "OPTIONS" and "access-control-request-method" in headers:
             if allowed:
                 resp = PlainTextResponse(

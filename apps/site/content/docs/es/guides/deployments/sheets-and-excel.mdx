@@ -1,0 +1,99 @@
+---
+sourceHash: "a2b0d2f7c9bf"
+title: "Usa un modelo en Google Sheets y Excel"
+description: "Llama a un modelo desplegado desde una celda con =PREDECIR() en Google Sheets o =MLFLOW.PREDECIR() en Excel, con tu clave de API fuera del archivo."
+status: complete
+updated: "2026-11-30"
+lessons:
+  - "mlops/deployment"
+---
+
+Si tus datos ya viven en una hoja de cálculo, no necesitas exportarlos para obtener predicciones. Dos funciones llaman a un [modelo desplegado](/docs/guides/deployments/deploy-and-test/) desde una celda:
+
+- `PREDECIR(endpoint, rango)` devuelve la predicción del modelo para cada fila del rango.
+- `PREDECIR_PROB(endpoint, rango, [clase])` devuelve la probabilidad de una clase, o la confianza en la clase predicha si omites la clase. Funciona con modelos de clasificación que devuelven probabilidades.
+
+En Google Sheets los nombres son `=PREDECIR()` y `=PREDECIR_PROB()`. En Excel están en el espacio de nombres `MLFLOW`: `=MLFLOW.PREDECIR()` y `=MLFLOW.PREDECIR_PROB()`.
+
+Todo lo necesario está en la página del despliegue, en la pestaña **Sheets y Excel**. Allí ves los pasos de instalación con tu endpoint y el orden de columnas del modelo ya rellenados, las fórmulas para copiar y una hoja de ejemplo para descargar.
+
+## Antes de empezar
+
+El despliegue debe estar en modo **clave de API** (o **público**). Crea una clave que solo pueda predecir: en la pestaña **Sheets y Excel** pulsa **Crear clave de API con permiso predict**, o crea una en [Claves de API y alcances](/docs/api/api-keys/) y dale solo el permiso `predict`. La clave se muestra una vez; cópiala.
+
+## Google Sheets
+
+<Steps>
+
+### Abre el editor de scripts
+
+En tu hoja elige **Extensiones** y después **Apps Script**.
+
+### Pega el script
+
+Borra el código que haya y pega el script de la pestaña (es un único archivo). Guarda.
+
+### Guarda tu clave
+
+Recarga la hoja. Aparece un menú **mlflow**; elige **Clave de API** y pega la clave. Se guarda en las propiedades de usuario de tu script. Nunca se escribe en la hoja, así que compartir la hoja no comparte la clave.
+
+### Escribe la fórmula
+
+Junto a tus datos, en la celda siguiente a la última columna, escribe por ejemplo `=PREDECIR("mi-modelo", A1:D100)`. La primera fila del rango debe tener los nombres de las columnas.
+
+</Steps>
+
+La respuesta tiene la misma altura que el rango: la primera celda es la etiqueta `prediccion` y cada celda siguiente es la predicción de la fila que tiene a su izquierda. También puedes dar las cabeceras y las filas por separado, `=PREDECIR("mi-modelo", A1:D1, A2:D100)`, y entonces solo vuelven las predicciones.
+
+## Excel
+
+<Steps>
+
+### Añade el complemento
+
+En Excel elige **Insertar**, después **Complementos**, **Mis complementos** y **Cargar mi complemento**, y sube el archivo de manifiesto de la pestaña. Los archivos del complemento se sirven desde tu dirección de mlflow, así que esa dirección debe ser accesible por https. Las organizaciones también pueden distribuir el manifiesto desde el centro de administración de Microsoft 365.
+
+### Guarda tu clave
+
+Abre el panel **mlflow** en la pestaña **Inicio** y pega la clave. Se guarda en el almacén del complemento de ese equipo, no en el libro.
+
+### Escribe la fórmula
+
+Por ejemplo `=MLFLOW.PREDECIR("mi-modelo", A1:D100)`. El resultado se extiende hacia abajo junto a tus datos, con la misma forma que en Google Sheets.
+
+</Steps>
+
+## Columnas en cualquier orden
+
+Tu hoja no necesita tener las columnas en el orden en que se entrenó el modelo. mlflow empareja cada cabecera con la columna del modelo por nombre, sin distinguir mayúsculas, acentos, espacios ni guiones: `Total Charges`, `total_charges` y `TotalCharges` son la misma columna. Las cabeceras que el modelo no usa se ignoran. Si dos de tus cabeceras corresponden a la misma columna del modelo, la celda muestra un error con los dos nombres. Una celda en blanco cuenta como valor ausente.
+
+El mismo emparejamiento está disponible para cualquier programa: envía `{"columns": [...], "values": [[...], ...]}` al [endpoint de predicción](/docs/guides/deployments/deploy-and-test/) en lugar de `rows`. La respuesta lista las coincidencias en `column_mapping`.
+
+## Límites y velocidad
+
+- **Una llamada por rango.** Un rango se envía en una petición de hasta 500 filas (los rangos mayores se cortan en varias) y una fórmula acepta hasta 5.000 filas.
+- **Las filas idénticas se responden desde una caché.** Google Sheets las guarda seis horas; Excel guarda las filas más recientes en el almacén del complemento. Recalcular una hoja no vuelve a llamar al modelo para las filas que ya conoce.
+- **Google Sheets corta una función personalizada a los 30 segundos.** El script se detiene un poco antes. Las filas que no se pudieron hacer muestran `ERROR: Se acabó el tiempo` y las terminadas quedan en caché, así que recalcular continúa donde se quedó. Google Apps Script también limita al día el número de peticiones externas de tu cuenta.
+- **Cada clave tiene un límite de llamadas** (600 por minuto por defecto). Si lo alcanzas, la celda indica cuántos segundos esperar.
+
+## Cuando una celda dice ERROR
+
+Los errores se escriben en la celda como texto para que los leas sin abrir ningún registro:
+
+| El mensaje empieza por | Qué hacer |
+|---|---|
+| Falta la clave de API / La clave de API fue rechazada | Vuelve a pegar la clave en el menú o panel de mlflow. |
+| Esta clave de API no puede predecir | Crea una clave con el permiso `predict`. |
+| Endpoint no encontrado | Revisa el slug de la fórmula. |
+| Demasiadas peticiones | Espera los segundos indicados. |
+| El modelo no pudo puntuar estas filas | Revisa que tus cabeceras y valores coincidan con las columnas del modelo (la pestaña **Sheets y Excel** las lista). |
+| Demasiados datos en una llamada | Usa un rango más pequeño. |
+| Se acabó el tiempo | Recalcula para terminar las filas pendientes. |
+
+Tras cambiar una clave, edita cualquier argumento de la fórmula para que la hoja recalcule.
+
+Las celdas muestran solo estos mensajes fijos: los detalles del servidor y de los errores no salen en hojas compartidas.
+
+## A dónde va la clave
+
+El primer argumento es el slug del modelo (por ejemplo `"mi-modelo"`). La clave se guarda para una sola dirección de servidor, la de la que viene este script o complemento, y solo se envía allí: una fórmula que nombre otro servidor se rechaza, así que una hoja o libro compartido no puede hacer que tu clave salga. Si apuntas la barra lateral o el panel a otra dirección, la muestra junto al estado de la clave y guarda una clave distinta para ella.

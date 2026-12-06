@@ -224,7 +224,7 @@ def resolve_pipeline_spec(
 
 
 def resolve_latest_dataset(db: Session, spec: PipelineSpec) -> Dataset | None:
-    """Newest ``Dataset`` version of the data source the recipe was built on."""
+    """Newest active ``Dataset`` version (a held one is not trained on) of the recipe's data source."""
     if not spec.dataset_id:
         return None
     ds = db.get(Dataset, spec.dataset_id)
@@ -232,7 +232,7 @@ def resolve_latest_dataset(db: Session, spec: PipelineSpec) -> Dataset | None:
         return None
     return db.scalars(
         select(Dataset)
-        .where(Dataset.data_source_id == ds.data_source_id)
+        .where(Dataset.data_source_id == ds.data_source_id, Dataset.status != "held")
         .order_by(Dataset.version.desc(), Dataset.created_at.desc())
         .limit(1)
     ).first()

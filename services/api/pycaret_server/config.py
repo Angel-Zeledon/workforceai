@@ -96,6 +96,15 @@ class PlanLimits(BaseModel):
     max_log_bytes_per_day: int | None = Field(default=None, ge=0)
     # Shortest allowed time between two ticks of a schedule.
     min_schedule_seconds: int | None = Field(default=None, ge=1)
+    # Scheduled predictions (``pred_schedules``): schedules per workspace, rows
+    # scored per run, and runs (scheduled + "run now") per workspace per UTC day.
+    max_prediction_schedules: int | None = Field(default=None, ge=0)
+    max_prediction_rows: int | None = Field(default=None, ge=1)
+    max_prediction_runs_per_day: int | None = Field(default=None, ge=0)
+    # Challenger models a deployment may hold, and the largest share of its
+    # traffic (percent) challengers may serve in total. ``None`` = unlimited.
+    max_challengers: int | None = Field(default=None, ge=0)
+    max_split_percent: int | None = Field(default=None, ge=0, le=100)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -119,6 +128,11 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_run_seconds": 60 * 60,
         "min_schedule_seconds": 60 * 60,
         "max_log_bytes_per_day": 50 * _MB,
+        "max_prediction_schedules": 3,
+        "max_prediction_rows": 10_000,
+        "max_prediction_runs_per_day": 10,
+        "max_challengers": 1,
+        "max_split_percent": 20,
     },
     "pro": {
         "max_dataset_bytes": 250 * _MB,
@@ -135,6 +149,11 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_run_seconds": 8 * 60 * 60,
         "min_schedule_seconds": 5 * 60,
         "max_log_bytes_per_day": 1 * _GB,
+        "max_prediction_schedules": 25,
+        "max_prediction_rows": 200_000,
+        "max_prediction_runs_per_day": 200,
+        "max_challengers": 3,
+        "max_split_percent": 50,
     },
     "team": {
         "max_dataset_bytes": 1 * _GB,
@@ -151,6 +170,11 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_run_seconds": 24 * 60 * 60,
         "min_schedule_seconds": 60,
         "max_log_bytes_per_day": 10 * _GB,
+        "max_prediction_schedules": 100,
+        "max_prediction_rows": 1_000_000,
+        "max_prediction_runs_per_day": 1_000,
+        "max_challengers": 10,
+        "max_split_percent": 100,
     },
 }
 
@@ -225,6 +249,17 @@ class Settings(BaseSettings):
     # asks for one per model); at most N renders run at once, the rest queue.
     rate_limit_trial_plots: int = Field(300, ge=0)
     rate_limit_trial_plots_window_seconds: int = Field(600, ge=1)
+    # What-if explorer (per user): live predictions / sensitivity lines, and the
+    # heavier "what would have to change" search; demo accounts get less. The
+    # search stops at ``whatif_search_seconds`` or ``whatif_search_max_evals``
+    # scored rows and says so in its answer.
+    rate_limit_whatif: int = Field(240, ge=0)
+    rate_limit_whatif_demo: int = Field(60, ge=0)
+    rate_limit_whatif_search: int = Field(20, ge=0)
+    rate_limit_whatif_search_demo: int = Field(6, ge=0)
+    rate_limit_whatif_window_seconds: int = Field(60, ge=1)
+    whatif_search_seconds: float = Field(6.0, gt=0)
+    whatif_search_max_evals: int = Field(20_000, ge=100)
     plot_render_concurrency: int = Field(3, ge=1)
     plot_render_wait_seconds: float = Field(2.0, gt=0)
     plot_render_per_user: int = Field(2, ge=1)
@@ -292,6 +327,35 @@ class Settings(BaseSettings):
     # is also how long a revoked link can keep answering from a cache).
     share_cache_seconds: int = Field(60, ge=0)
 
+    # --- Scheduled predictions (pycaret_server/pred_schedules) ---
+    # Safety nets that also apply to self-hosted installs (plan limits are
+    # off there): schedules per workspace, runs (scheduled + manual) per
+    # workspace per UTC day, mails per workspace per UTC day.
+    pred_max_schedules_per_workspace: int = Field(100, ge=0)
+    pred_max_runs_per_day_per_workspace: int = Field(500, ge=0)
+    pred_max_emails_per_day_per_workspace: int = Field(200, ge=0)
+    #: Recipients of one schedule (members only, see ``pred_schedules.recipients``).
+    pred_max_recipients: int = Field(10, ge=1, le=50)
+    #: Largest CSV attached to a mail; bigger results get a link instead.
+    pred_email_attach_max_bytes: int = Field(2 * 1024 * 1024, ge=0)
+    #: Largest CSV a run may write / the private link serves.
+    pred_output_max_bytes: int = Field(50 * 1024 * 1024, ge=1024)
+    #: Days a run's result file can be downloaded; the latest one is always kept.
+    pred_result_retention_days: int = Field(30, ge=1)
+    #: Days a run's history row is kept.
+    pred_history_retention_days: int = Field(180, ge=1)
+    pred_purge_interval_minutes: int = Field(60, ge=1)
+    #: Per-address limits of the public CSV link and of the preview route.
+    rate_limit_pred_link_ip: int = Field(60, ge=0)
+    rate_limit_pred_link_window_seconds: int = Field(60, ge=1)
+    rate_limit_pred_link_token: int = Field(120, ge=0)
+    rate_limit_pred_link_miss_ip: int = Field(20, ge=0)
+    rate_limit_pred_link_miss_window_seconds: int = Field(600, ge=1)
+    rate_limit_pred_preview_user: int = Field(10, ge=0)
+    rate_limit_pred_preview_window_seconds: int = Field(60, ge=1)
+    rate_limit_pred_run_now_user: int = Field(10, ge=0)
+    rate_limit_pred_run_now_window_seconds: int = Field(600, ge=1)
+
     # --- external-deployment monitoring ingestion ---
     # Per-key token bucket (records per minute; also the burst size) and the
     # hard cap on a request body, both enforced before any DB work.
@@ -308,7 +372,20 @@ class Settings(BaseSettings):
     # Calls to a ``public`` deployment from outside its workspace, per client
     # IP and deployment (security fix AZ-2). 0 disables the limit.
     rate_limit_public_predict_ip: int = Field(60, ge=0)
+    # Shadow challengers: queued copies of requests scored off the request path.
+    challenger_shadow_queue_size: int = Field(200, ge=1)
+    challenger_shadow_workers: int = Field(2, ge=1, le=16)
+    # A request with more rows than this is not copied to shadow challengers.
+    challenger_shadow_max_rows: int = Field(200, ge=1)
     rate_limit_public_predict_window_seconds: int = Field(60, ge=1)
+    # Size caps on the predict routes (public deployments take anonymous bodies):
+    # raw body bytes (checked on Content-Length and while streaming) and total
+    # cells (rows x columns) of one request.
+    predict_max_body_bytes: int = Field(4 * 1024 * 1024, ge=1024)
+    predict_max_cells: int = Field(250_000, ge=1)
+    # Sheets/Excel kit and sample-sheet downloads, per user (each reads the dataset).
+    rate_limit_sheets_kit: int = Field(30, ge=0)
+    rate_limit_sheets_kit_window_seconds: int = Field(60, ge=1)
     # Version diffs per user (GET /pipeline-specs/{a}/diff/{b}).
     rate_limit_pipeline_diff: int = Field(120, ge=0)
     rate_limit_pipeline_diff_window_seconds: int = Field(60, ge=1)
@@ -693,6 +770,12 @@ class Settings(BaseSettings):
     rate_limit_model_report: int = Field(20, ge=0)
     rate_limit_model_report_window_seconds: int = Field(600, ge=1)
     model_report_timeout_seconds: float = Field(25.0, gt=0)
+    # Decision optimizer: saving a decision scores the holdout once.
+    rate_limit_decision: int = Field(30, ge=0)
+    rate_limit_decision_window_seconds: int = Field(600, ge=1)
+    # Fairness analysis (scores the holdout once per request): per user.
+    rate_limit_fairness: int = Field(20, ge=0)
+    rate_limit_fairness_window_seconds: int = Field(600, ge=1)
     rate_limit_academy_write_window_seconds: int = Field(3600, ge=1)
 
     # --- Plans, quotas and billing (Studio v2, Task 28) ---

@@ -296,7 +296,7 @@ describe('Connect a database', () => {
     fireEvent.change(await screen.findByLabelText('Table'), { target: { value: 'public.orders' } });
     fireEvent.click(screen.getByRole('button', { name: 'Preview rows' }));
     expect(await screen.findByText('7')).toBeInTheDocument();
-    expect(m.preview).toHaveBeenCalledWith('ws-1', 'conn-1', { table: 'public.orders', limit: 10 });
+    expect(m.preview).toHaveBeenCalledWith('ws-1', 'conn-1', { table: 'public.orders', limit: 50 });
 
     fireEvent.click(screen.getByRole('button', { name: 'Add data source' }));
     await waitFor(() =>
@@ -304,8 +304,55 @@ describe('Connect a database', () => {
         connection_id: 'conn-1',
         table: 'public.orders',
         name: undefined,
+        snapshot: true,
       }),
     );
+  });
+
+  it('says only public addresses are reachable, and disables a connector that is not installed', async () => {
+    m.kinds.mockResolvedValue({
+      kinds: ['postgres', 'mysql'],
+      catalogue: [
+        { kind: 'postgres', maturity: 'stable', available: true },
+        { kind: 'mysql', maturity: 'stable', available: false, missing_package: 'pymysql' },
+      ],
+    });
+    openDatabaseTab();
+    expect(await screen.findByText(/only to public addresses/i)).toBeInTheDocument();
+    const mysql = await screen.findByRole('button', { name: /MySQL/ });
+    expect(mysql).toBeDisabled();
+    expect(mysql).toHaveTextContent('Not installed on this server');
+    expect(screen.getByRole('button', { name: /PostgreSQL/ })).toBeEnabled();
+  });
+
+  it('offers the SSL setting and sends it with the connection', async () => {
+    m.create.mockResolvedValue({ id: 'conn-1' });
+    m.test.mockResolvedValue({ ok: true, error: null });
+    m.tables.mockResolvedValue({ connection_id: 'conn-1', kind: 'postgres', tables: [] });
+    openDatabaseTab();
+    fireEvent.click(await screen.findByRole('button', { name: /PostgreSQL/ }));
+    fireEvent.change(screen.getByLabelText('Connection name'), { target: { value: 'w' } });
+    fireEvent.change(screen.getByLabelText('Host'), { target: { value: 'db.local' } });
+    fireEvent.change(screen.getByLabelText('Secure connection (SSL)'), {
+      target: { value: 'verify' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
+    await waitFor(() =>
+      expect(m.create).toHaveBeenCalledWith(
+        'ws-1',
+        expect.objectContaining({ config: { host: 'db.local', ssl_mode: 'verify' } }),
+      ),
+    );
+  });
+
+  it('shows the SSL failure in plain words', async () => {
+    m.list.mockResolvedValue([{ id: 'conn-2', name: 'old', kind: 'postgres' }]);
+    m.test.mockResolvedValue({ ok: false, error: 'x', error_code: 'ssl_failed' });
+    openDatabaseTab();
+    fireEvent.click(await screen.findByRole('button', { name: /PostgreSQL/ }));
+    fireEvent.change(await screen.findByLabelText('Connection'), { target: { value: 'conn-2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/secure \(SSL\/TLS\) connection failed/i);
   });
 
   it('shows a failed connection test and blocks registration', async () => {
@@ -337,6 +384,7 @@ describe('Connect a database', () => {
         connection_id: 'conn-2',
         query: 'SELECT 1',
         name: undefined,
+        snapshot: true,
       }),
     );
   });

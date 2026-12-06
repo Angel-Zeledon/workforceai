@@ -115,3 +115,25 @@ def test_ingress_does_not_wait_for_notebooks_to_be_healthy() -> None:
     compose = (INFRA / "docker" / "docker-compose.prod.yml").read_text(encoding="utf-8")
     assert "      notebooks:\n        condition: service_started" in compose
     assert "notebooks:\n        condition: service_healthy" not in compose
+
+
+def test_contents_listing_is_a_valid_empty_directory(tmp_path: Path) -> None:
+    """JupyterLite's start-up fetch of api/contents/all.json must not 404."""
+    mod = _load("write_contents_listing")
+    target = mod.write(tmp_path)
+    assert target == tmp_path / "api" / "contents" / "all.json"
+    model = json.loads(target.read_text(encoding="utf-8"))
+    assert model["type"] == "directory"
+    assert model["path"] == "" and model["name"] == ""
+    assert model["content"] == []
+    assert model["writable"] is True
+    # A listing the build produced itself is never overwritten.
+    target.write_text('{"mine": 1}', encoding="utf-8")
+    mod.write(tmp_path)
+    assert json.loads(target.read_text(encoding="utf-8")) == {"mine": 1}
+
+
+def test_dockerfile_writes_the_contents_listing_after_the_build() -> None:
+    text = (INFRA / "docker" / "Dockerfile.notebooks").read_text(encoding="utf-8")
+    assert "write_contents_listing.py /lite/_output" in text
+    assert text.index("jupyter lite build") < text.index("write_contents_listing.py /lite/_output")

@@ -155,6 +155,9 @@ export function UrlPanel({
         <p id="add-data-url-hint" className="mt-1 text-xs text-ink-500">
           {t('addData.url.hint')}
         </p>
+        <p className="mt-1 text-xs text-ink-500">
+          {t('addData.url.providers')} {t('addData.url.keepsLink')}
+        </p>
       </div>
 
       <div>

@@ -485,7 +485,11 @@ def test_llm_providers_do_not_follow_redirects(which: str, monkeypatch, settings
 def test_connection_test_classifier_keeps_the_egress_message(settings_env) -> None:
     """``check_connection`` failures go through ``classify_connect_error``."""
     from pycaret_server.datasources.bigquery_driver import BigQueryDriver
-    from pycaret_server.datasources.connect_errors import INVALID_CONFIG, classify_connect_error
+    from pycaret_server.datasources.connect_errors import (
+        HOST_BLOCKED,
+        INVALID_CONFIG,
+        classify_connect_error,
+    )
     from pycaret_server.datasources.postgres_driver import PostgresDriver
 
     settings_env()
@@ -494,7 +498,7 @@ def test_connection_test_classifier_keeps_the_egress_message(settings_env) -> No
             config={"host": "169.254.169.254", "database": "d"}, secret_value="pw"
         )
     result = classify_connect_error(ei.value, ["169.254.169.254", "d", "pw"])
-    assert result.code == INVALID_CONFIG and "PYCARET_ALLOW_PRIVATE_EGRESS" in result.message
+    assert result.code == HOST_BLOCKED and "PYCARET_ALLOW_PRIVATE_EGRESS" in result.message
     with pytest.raises(DatasourceDriverError) as ei:
         BigQueryDriver().check_connection(config={"project_id": "p"}, secret_value=None)
     result = classify_connect_error(ei.value)

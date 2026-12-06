@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { NotebookBridgeError } from '@/notebooks/bridgeClient';
 import { useAuthStore } from '@/state/auth';
 import { AUTOSAVE_MS, NotebookEditor } from './NotebookEditor';
 
@@ -124,7 +125,7 @@ describe('NotebookEditor', () => {
     // A notebook must not open windows or dialogs of its own.
     expect(frame.getAttribute('sandbox')).not.toMatch(/allow-popups|allow-modals/);
     expect(h.opts.value?.origin).toBe('https://nb.test');
-    expect(h.client.load).toHaveBeenCalledWith('notebook.ipynb', JSON.stringify(CONTENT.content));
+    expect(h.client.load).toHaveBeenCalledWith('notebook-1.ipynb', JSON.stringify(CONTENT.content));
   });
 
   it('saves with the digest it loaded, and uses the new one next time', async () => {
@@ -181,7 +182,7 @@ describe('NotebookEditor', () => {
     expect(h.client.load.mock.calls[0][1]).toContain('"v":2');
     // Under a new name, so the stale open tab cannot be what gets exported and saved next.
     const path = h.client.load.mock.calls[0][0] as string;
-    expect(path).not.toBe('notebook.ipynb');
+    expect(path).toBe('notebook-2.ipynb');
     await waitFor(() => expect(h.client.exportNotebook).toHaveBeenLastCalledWith(path));
     h.client.exportNotebook.mockClear();
     h.saveContent.mockResolvedValue({ sha256: 'n', last_modified_at: null, last_modified_by: 'me' });
@@ -295,6 +296,16 @@ describe('NotebookEditor', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(h.client.addFile).toHaveBeenCalledWith('Sales_2024.csv', expect.any(ArrayBuffer)));
     expect(await screen.findByText('pd.read_csv("Sales_2024.csv")')).toBeInTheDocument();
+  });
+
+  it('says what to do when the file could not be placed in the kernel', async () => {
+    await ready();
+    h.dataSample.mockResolvedValue({ bytes: new ArrayBuffer(3), rows: 2, truncated: false });
+    h.client.addFile.mockRejectedValue(new NotebookBridgeError('kernel_unavailable'));
+    await userEvent.click(screen.getByRole('button', { name: 'Add data' }));
+    await userEvent.selectOptions(await screen.findByLabelText('Dataset'), 'd1');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(await screen.findByText(/could not be placed where the notebook code reads it/i)).toBeInTheDocument();
   });
 
   it('downloads the notebook as .ipynb', async () => {

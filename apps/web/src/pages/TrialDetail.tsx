@@ -78,8 +78,11 @@ import { useUrlTab } from '@/nav/useUrlTab';
 import { ModelCardPanel } from './ModelCard';
 import { RecipeApplied } from '@/components/RecipeApplied';
 import { PLOT_COLORS, usePlotlyTheme } from '@/hooks/usePlotlyTheme';
+import { FairnessPanel } from '@/components/fairness/FairnessPanel';
+import { WhatIfPanel } from '@/components/whatif/WhatIfPanel';
 import { ImpactPanel } from '@/components/impact/ImpactPanel';
 import { ChartTextAlternative } from '@/components/ChartTextAlternative';
+import { ModelKeyCharts } from '@/components/charts/ModelKeyCharts';
 import {
   EMPTY_VALUE,
   formatBytes,
@@ -106,9 +109,11 @@ type Tab =
   | 'params'
   | 'plots'
   | 'predict'
+  | 'whatif'
   | 'validation'
   | 'modelCard'
   | 'impact'
+  | 'fairness'
   | 'artifact'
   | 'deploy';
 type PlotCategory = 'diagnostics' | 'explainability' | 'curves' | 'raw';
@@ -303,8 +308,10 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
       { value: 'params', label: t('trialDetail.tabs.params'), badge: Object.keys(tdForTabs?.params ?? {}).length },
       { value: 'plots', label: t('trialDetail.tabs.plots'), badge: tdForTabs?.available_plots?.length || 0 },
       { value: 'predict', label: t('trialDetail.tabs.predict') },
+      ...(['classification', 'regression'].includes(String(task)) ? [{ value: 'whatif' as const, label: t('trialDetail.tabs.whatif') }] : []),
       { value: 'validation', label: t('trialDetail.tabs.validation') },
       { value: 'modelCard', label: t('trialDetail.tabs.modelCard') },
+      ...(['classification', 'regression'].includes(String(task)) ? [{ value: 'fairness' as const, label: t('trialDetail.tabs.fairness') }] : []),
       { value: 'artifact', label: t('trialDetail.tabs.artifact') },
       { value: 'deploy', label: t('runResults.deployTab') },
     ],
@@ -639,6 +646,18 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
         <div {...tab.panelProps} className="pt-1">
 
         {tab.value === 'overview' && (
+          <div className="mb-8">
+            <ModelKeyCharts
+              runId={runId}
+              trialId={trialId}
+              task={td.task ?? task ?? null}
+              availablePlots={td.available_plots ?? []}
+              model={friendlyName || td.model_id}
+              onSeeAll={() => tab.setValue('plots')}
+            />
+          </div>
+        )}
+        {tab.value === 'overview' && (
           <OverviewTab
             runId={runId}
             trialId={trialId}
@@ -680,6 +699,7 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
             inputSchema={td.input_schema ?? null}
           />
         )}
+        {tab.value === 'whatif' && <WhatIfPanel target={{ kind: 'trial', runId, trialId }} />}
         {tab.value === 'validation' && (
           <ValidationTab
             runId={runId}
@@ -689,6 +709,7 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
         )}
         {tab.value === 'modelCard' && <ModelCardPanel runId={runId} />}
         {tab.value === 'impact' && <ImpactPanel runId={runId} trialId={trialId} />}
+        {tab.value === 'fairness' && <FairnessPanel runId={runId} trialId={trialId} />}
         {tab.value === 'artifact' && <ArtifactTab trial={td} />}
         {tab.value === 'deploy' && (
           <DeployExportPanel
