@@ -620,6 +620,29 @@ class Settings(BaseSettings):
     rate_limit_image_features_user: int = Field(20, ge=0)
     rate_limit_image_ingest_window_seconds: int = Field(3600, ge=1)
 
+    # --- Text classification on CPU (docs: design-textclf) ---
+    texts_enabled: bool = True
+    # ``onnx`` is the real model; ``fake`` is a hashing test double (tests only).
+    texts_backend: str = Field(default="onnx", pattern="^(onnx|fake)$")
+    # Directory with model.onnx, tokenizer.json, manifest.json (pinned, hashed).
+    texts_model_dir: str = "/opt/models/text"
+    texts_max_rows: int = Field(default=20_000, ge=1)  # plan-aware (plan max_images)
+    texts_max_chars: int = Field(default=2_000, ge=20)  # cut before the model
+    texts_max_tokens: int = Field(default=128, ge=8, le=512)  # cut by the tokenizer
+    texts_max_classes: int = Field(default=50, ge=2)
+    texts_batch_size: int = Field(default=32, ge=1, le=256)
+    texts_threads: int = Field(default=2, ge=1, le=16)
+    texts_child_memory_mb: int = Field(default=3072, ge=0)
+    texts_request_seconds: int = Field(default=60, ge=1)  # one batch, wall clock
+    texts_predict_max_rows: int = Field(default=32, ge=1)
+    texts_predict_seconds: int = Field(default=30, ge=1)
+    texts_predict_queue: int = Field(default=6, ge=0)
+    texts_child_idle_seconds: int = Field(default=300, ge=1)
+    rate_limit_text_predict_user: int = Field(120, ge=0)
+    rate_limit_text_predict_window_seconds: int = Field(60, ge=1)
+    rate_limit_text_features_user: int = Field(20, ge=0)
+    rate_limit_text_features_window_seconds: int = Field(3600, ge=1)
+
     # --- Phase 8: notebook runtime ---
     # ``local`` (default) — no container spawn; sessions show up as
     # "backend unavailable" placeholders. Use this on Windows dev
