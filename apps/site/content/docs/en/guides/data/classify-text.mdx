@@ -1,0 +1,72 @@
+---
+title: "Classify text"
+description: "Turn a column of support tickets, reviews or emails into a classifier, in Spanish or English, and call it over HTTP."
+status: complete
+updated: "2026-12-06"
+lessons: []
+---
+
+Give the app a CSV with a column of written text and a column with the group each text belongs to (the topic of a support ticket, the sentiment of a review, the folder of an email), and it trains a classifier for you. The texts can be in Spanish, English or a mix. Everything runs on the server's processor, with no graphics card, and your texts never leave the server.
+
+To prepare, train and deploy you need an editor role or higher in the workspace. See [Roles and permissions](/docs/concepts/roles-and-permissions/).
+
+## How it works
+
+A ready-made language model reads each text and writes down its meaning as a list of 384 numbers (an embedding). Texts that mean similar things get similar numbers, even in different languages. Those numbers become a normal table, and the usual training ranks the best algorithms on it. Because the heavy reading is done once, training is quick.
+
+## The five-minute path
+
+<Steps>
+
+### Upload the CSV
+
+On the **Data** page, upload a CSV as usual. The file needs a free-text column and a column with the classes (between 2 and 50 different values, each with at least 5 texts).
+
+### Prepare the text
+
+Open the data profile of the file. The card **Classify text** appears when the file has a text column. Choose the **text to classify** and the **class to predict**, then select **Prepare text**. A progress bar shows how many texts are read. You can leave the page; it keeps going.
+
+### Check what was changed
+
+Before training, the card lists anything that was changed: texts longer than 2,000 characters are cut, the model reads about the first 100 words of each text, rows with an empty text or class are skipped, classes with fewer than 5 texts are left out, and the number of rows can be capped by your plan. Nothing is cut silently.
+
+### Train
+
+Select **Train**. You land on the normal run page and the leaderboard ranks the algorithms. See [Read a run](/docs/guides/runs/read-a-run/).
+
+### Read the results
+
+A run on text has a **Text** tab with the accuracy, the confusion matrix (each row is the real class, each column the answer, the diagonal holds the right ones) and sample predictions from texts the model had not seen. Each sample shows the three most likely classes and how sure the model was. Mistakes come first. The excerpts are read from your original CSV, so they disappear if you delete that file.
+
+### Deploy it
+
+Select **Deploy best model**. The **Test** tab has a text box, and a public form for the endpoint shows a text area. See [Deploy and test a model](/docs/guides/deployments/deploy-and-test/).
+
+</Steps>
+
+## Limits
+
+| What | Limit |
+|---|---|
+| Rows | The smaller of 20,000 and what your plan allows. Extra rows are ignored and the card says so. |
+| Characters per text | 2,000; the rest is cut. |
+| Words read by the model per text | About 100 (128 tokens). |
+| Classes | 2 to 50, each label up to 64 characters. |
+| Preparing time | The time budget of your plan. A job that goes over it stops with a clear message. |
+| Texts per prediction request | 32. |
+
+Preparing texts shares the server's capacity with preparing images. If the server is busy you get a clear message and can try again in a minute.
+
+## Not supported yet
+
+Batch predictions, scheduled predictions and ONNX export are not available for text classifiers. Explanations per prediction are not shown either.
+
+## Call the endpoint
+
+```bash
+curl -s https://app.mlflow.es/api/v1/deployments/tickets/predict \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{"rows": [{"ticket": "Mi paquete no ha llegado"}]}'
+```
+
+See [Classify text over HTTP](/docs/api/text-classification/).

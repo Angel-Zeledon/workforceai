@@ -1,0 +1,73 @@
+---
+sourceHash: "0f9d0243ab94"
+title: "Clasificar texto"
+description: "Convierte una columna de tickets de soporte, reseñas o correos en un clasificador, en español o inglés, y llámalo por HTTP."
+status: complete
+updated: "2026-12-06"
+lessons: []
+---
+
+Dale a la aplicación un CSV con una columna de texto escrito y otra con el grupo al que pertenece cada texto (el tema de un ticket de soporte, el sentimiento de una reseña, la carpeta de un correo) y entrena un clasificador por ti. Los textos pueden estar en español, inglés o mezclados. Todo se ejecuta en el procesador del servidor, sin tarjeta gráfica, y tus textos no salen del servidor.
+
+Para preparar, entrenar y desplegar necesitas el rol de editor o superior en el espacio de trabajo. Consulta [Roles y permisos](/docs/concepts/roles-and-permissions/).
+
+## Cómo funciona
+
+Un modelo de lenguaje ya entrenado lee cada texto y anota su significado como una lista de 384 números (un embedding). Los textos que significan algo parecido reciben números parecidos, incluso en idiomas distintos. Esos números forman una tabla normal y el entrenamiento de siempre ordena los mejores algoritmos con ella. Como la lectura pesada se hace una sola vez, entrenar es rápido.
+
+## El camino de cinco minutos
+
+<Steps>
+
+### Sube el CSV
+
+En la página **Datos**, sube un CSV como siempre. El archivo necesita una columna de texto libre y una columna con las clases (entre 2 y 50 valores distintos, cada uno con al menos 5 textos).
+
+### Prepara el texto
+
+Abre el perfil de datos del archivo. La tarjeta **Clasificar texto** aparece cuando el archivo tiene una columna de texto. Elige el **texto a clasificar** y la **clase a predecir** y selecciona **Preparar texto**. Una barra de progreso muestra cuántos textos se han leído. Puedes salir de la página; sigue en marcha.
+
+### Revisa qué se cambió
+
+Antes de entrenar, la tarjeta enumera todo lo que se cambió: los textos de más de 2.000 caracteres se cortan, el modelo lee unas 100 palabras de cada texto, se omiten las filas con texto o clase vacíos, se dejan fuera las clases con menos de 5 textos y tu plan puede limitar el número de filas. Nada se corta en silencio.
+
+### Entrena
+
+Selecciona **Entrenar**. Llegas a la página normal de la ejecución y la tabla de posiciones ordena los algoritmos. Consulta [Leer una ejecución](/docs/guides/runs/read-a-run/).
+
+### Lee los resultados
+
+Una ejecución de texto tiene una pestaña **Texto** con la precisión, la matriz de confusión (cada fila es la clase real, cada columna la respuesta y la diagonal tiene los aciertos) y ejemplos de predicciones sobre textos que el modelo no había visto. Cada ejemplo muestra las tres clases más probables y qué tan seguro estaba el modelo. Primero van los errores. Los fragmentos se leen de tu CSV original, así que desaparecen si borras ese archivo.
+
+### Despliégalo
+
+Selecciona **Desplegar mejor modelo**. La pestaña **Probar** tiene un cuadro de texto y un formulario público del endpoint muestra un área de texto. Consulta [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/).
+
+</Steps>
+
+## Límites
+
+| Qué | Límite |
+|---|---|
+| Filas | El menor entre 20.000 y lo que permita tu plan. Las filas sobrantes se ignoran y la tarjeta lo indica. |
+| Caracteres por texto | 2.000; el resto se corta. |
+| Palabras que lee el modelo por texto | Unas 100 (128 tokens). |
+| Clases | De 2 a 50, cada etiqueta de hasta 64 caracteres. |
+| Tiempo de preparación | El presupuesto de tiempo de tu plan. Un trabajo que lo supera se detiene con un mensaje claro. |
+| Textos por petición de predicción | 32. |
+
+Preparar textos comparte la capacidad del servidor con preparar imágenes. Si el servidor está ocupado recibes un mensaje claro y puedes intentarlo de nuevo en un minuto.
+
+## Todavía no disponible
+
+Las predicciones por lotes, las predicciones programadas y la exportación a ONNX no están disponibles para clasificadores de texto. Tampoco se muestran explicaciones por predicción.
+
+## Llama al endpoint
+
+```bash
+curl -s https://app.mlflow.es/api/v1/deployments/tickets/predict \
+  -H "X-API-Key: $MLFLOW_API_KEY" -H "Content-Type: application/json" \
+  -d '{"rows": [{"ticket": "Mi paquete no ha llegado"}]}'
+```
+
+Consulta [Clasificar texto por HTTP](/docs/api/text-classification/).
