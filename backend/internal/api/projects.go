@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/projects"
@@ -117,7 +118,13 @@ func (s *server) createProjectDraft(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, errInvalid("template_id is required"))
 		return
 	}
-	rec, err := s.Projects.CreateDraft(r.Context(), body)
+	office, err := s.enterOffice(r, strings.TrimSpace(body.OfficeID)) // a private office you are not in: 404
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	// the office the project is created from (QA case 38: the Projects page made office-less projects)
+	rec, err := s.Projects.CreateDraft(application.WithRequestOffice(r.Context(), office), body)
 	if err != nil {
 		s.fail(w, err)
 		return

@@ -5,6 +5,8 @@
  */
 import { API_URL, MOCK } from "../config";
 import { authFetch } from "../session";
+import { useCurrentOfficeStore } from "../currentOffice";
+import { ALL_OFFICES } from "../currentOfficeLogic";
 import { afterRequest, noteDecision } from "../firstSteps";
 import type { StandingApproval } from "../types";
 import type {
@@ -63,7 +65,12 @@ export const projectsApi = {
   standing: async (id: string): Promise<StandingApproval[]> => (MOCK ? [] : items<StandingApproval>(await http("GET", `/projects/${id}/standing-approvals`))),
   revokeStanding: async (id: string, sid: string): Promise<StandingApproval | null> => (MOCK ? null : http("DELETE", `/projects/${id}/standing-approvals/${sid}`)),
   health: async (id: string): Promise<ProjectHealth | null> => (MOCK ? (await mock()).health(id) : http("GET", `/projects/${id}/health`)),
-  createDraft: async (b: NewProjectBody): Promise<{ project_id: string }> => (MOCK ? (await mock()).createDraft(b) : http("POST", "/projects/draft", b)),
+  createDraft: async (b: NewProjectBody): Promise<{ project_id: string }> => {
+    // the project belongs to the office on screen (QA case 38: the Projects page created office-less projects)
+    const office = useCurrentOfficeStore.getState().stored;
+    const body = office && office !== ALL_OFFICES && !b.office_id ? { ...b, office_id: office } : b;
+    return MOCK ? (await mock()).createDraft(body) : http("POST", "/projects/draft", body);
+  },
   patchPlan: async (id: string, ops: PlanOp[]) => (MOCK ? (await mock()).patchPlan(id, ops) : http("PATCH", `/projects/${id}/plan`, { ops })),
   estimate: async (id: string): Promise<{ estimate: ProjectEstimate }> => (MOCK ? { estimate: (await mock().then((m) => m.get(id))).estimate! } : http("POST", `/projects/${id}/estimate`)),
   launch: async (id: string, b: LaunchBody) => (MOCK ? (await mock()).launch(id, b) : http("POST", `/projects/${id}/launch`, b)),

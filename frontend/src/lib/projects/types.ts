@@ -260,7 +260,7 @@ export type PlanOp =
   | { op: "update"; id: string; fields: { title?: string; agent_id?: string; acceptance?: string[] } }
   | { op: "set_quality"; id?: string; fields: { review: ReviewMode } };
 
-export interface NewProjectBody { goal: string; template_id?: string; params?: Record<string, string>; budget_usd?: number; /** F1: the company goal the project contributes to */ goal_id?: string }
+export interface NewProjectBody { goal: string; template_id?: string; params?: Record<string, string>; budget_usd?: number; /** F1: the company goal the project contributes to */ goal_id?: string; /** the office it is created from */ office_id?: string }
 export interface LaunchBody { approved_budget_usd: number; acknowledge_underbudget?: boolean; max_parallel?: number; proceed_without_inputs?: boolean }
 export type ControlAction = "pause" | "resume" | "cancel";
 

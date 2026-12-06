@@ -483,6 +483,9 @@ type NewProject struct {
 	CustomerID string `json:"customer_id,omitempty"`
 	// GoalID (F1, optional) is the company goal the project contributes to; its request inherits it at launch.
 	GoalID string `json:"goal_id,omitempty"`
+	// OfficeID (optional) is the office the project is created from; the API checks the person may enter it and puts
+	// it in the context (CreateDraft reads it there). QA case 38: the Projects page created office-less projects.
+	OfficeID string `json:"office_id,omitempty"`
 }
 
 type LaunchBody struct {
