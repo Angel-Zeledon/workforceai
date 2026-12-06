@@ -121,6 +121,16 @@ def evaluate_prediction(cond: dict[str, Any], table: pd.DataFrame | None, rows_o
                 f"the result has no column {col!r}", code="action_column_missing", column=str(col)[:80]
             ),
         )
+    numeric_op = cond.get("op", ">=") in (">", ">=", "<", "<=")
+    if numeric_op and len(table) and pd.to_numeric(table[col], errors="coerce").notna().sum() == 0:
+        return Verdict(
+            fire=False,
+            error=ActionError(
+                "the condition needs a number but the column holds text",
+                code="action_condition_needs_number",
+                column=str(col)[:80],
+            ),
+        )
     try:
         mask = output._compare(table[col], cond.get("op", ">="), cond.get("value"))  # noqa: SLF001
     except RunError as exc:

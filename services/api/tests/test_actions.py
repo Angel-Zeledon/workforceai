@@ -268,12 +268,12 @@ def test_roles_on_destinations_and_rules(setup, net):
         w.client.get(f"/api/v1/deployments/{dep}/action-rules", headers=w.h("wsviewer")).status_code
         == 200
     )
-    for method, path in (
-        ("patch", f"/api/v1/action-rules/{rid}"),
-        ("post", f"/api/v1/action-rules/{rid}/test"),
-        ("delete", f"/api/v1/action-rules/{rid}"),
+    for method, path, extra in (
+        ("patch", f"/api/v1/action-rules/{rid}", {"json": {}}),
+        ("post", f"/api/v1/action-rules/{rid}/test", {}),
+        ("delete", f"/api/v1/action-rules/{rid}", {}),
     ):
-        assert getattr(w.client, method)(path, headers=w.h("wsviewer")).status_code == 403
+        assert getattr(w.client, method)(path, headers=w.h("wsviewer"), **extra).status_code == 403
     assert w.client.get(f"/api/v1/action-rules/{rid}", headers=w.h("outsider")).status_code == 403
 
 
@@ -592,7 +592,12 @@ def test_failed_run_fires_deployment_error_rules_once(setup, net):
     )
     sid = _create(w, dep, ds, delivery={"webhook": {"enabled": True}}).json()["id"]
     # break the data source so the run fails
-    w.client.delete(f"/api/v1/workspaces/{w.ws}/data-sources/{ds}", headers=w.h("admin"))
+    from pycaret_server.db import PredictionSchedule
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        db.get(PredictionSchedule, sid).data_source_id = None
+        db.commit()
     run = _run(w, sid)
     assert run["status"] == "failed"
     texts = [json.loads(c["body"])["text"] for c in net.calls if "slack" in c["url"]]
