@@ -16,6 +16,10 @@ import type {
   ShareCreated,
   ShareList,
   ShareOptions,
+  PublicForm,
+  PublicFormCreated,
+  PublicFormPatch,
+  PublicFormState,
   SharePreview,
   ApiKeyCreateRequest,
   ApiKeyCreateResponse,
@@ -31,6 +35,7 @@ import type {
   DeploySuggestion,
   ModelIdentity,
   DeploymentEndpoint,
+  SheetsKit,
   ExternalDeployment,
   ExternalDeploymentWithKey,
   DriftAlert,
@@ -135,6 +140,9 @@ import type {
   WorkerRow,
   Workspace,
   ProjectRunList,
+  TrackingCompare,
+  TrackingPoint,
+  TrackingRun,
   PredLink,
   PredPreview,
   PredRecipient,
@@ -371,6 +379,34 @@ async function downloadBlob(path: string, filename: string): Promise<void> {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
+
+export const trackingApi = {
+  get: (run_id: string) => api.get<TrackingRun>(`/tracking/runs/${run_id}`).then((r) => r.data),
+  metrics: (run_id: string, max_points = 500) =>
+    api
+      .get<{ metrics: Record<string, TrackingPoint[]> }>(`/tracking/runs/${run_id}/metrics`, {
+        params: { max_points },
+      })
+      .then((r) => r.data.metrics),
+  compare: (run_ids: string[]) =>
+    api
+      .get<TrackingCompare>('/tracking/compare', {
+        params: { run_id: run_ids },
+        paramsSerializer: { indexes: null },
+      })
+      .then((r) => r.data),
+  /** Same-origin download link of a file (the session cookie / token is sent by `downloadFile`). */
+  downloadFile: (run_id: string, name: string) =>
+    api
+      .get<Blob>(`/tracking/runs/${run_id}/files/${name.split('/').map(encodeURIComponent).join('/')}`, {
+        responseType: 'blob',
+      })
+      .then((r) => r.data),
+  registerModel: (
+    run_id: string,
+    body: { file: string; name: string; description?: string; input_columns?: string[] },
+  ) => api.post<Pipeline>(`/tracking/runs/${run_id}/models`, body).then((r) => r.data),
+};
 
 export const runsApi = {
   listForProject: (
@@ -1376,6 +1412,20 @@ export const deploymentsApi = {
     api.get<DeploySuggestion>(`/pipelines/${pipeline_id}/deploy-suggestion`).then((r) => r.data),
   endpoint: (deployment_id: string) =>
     api.get<DeploymentEndpoint>(`/deployments/${deployment_id}/endpoint`).then((r) => r.data),
+  /** The Apps Script, Excel add-in link and formulas for this deployment. */
+  sheetsKit: (deployment_id: string) =>
+    api.get<SheetsKit>(`/deployments/${deployment_id}/sheets-kit`).then((r) => r.data),
+  /** Download the sample sheet (the model's headers plus one example row). */
+  sheetTemplate: (
+    deployment_id: string,
+    format: 'csv' | 'xlsx',
+    lang: 'en' | 'es',
+    filename: string,
+  ): Promise<void> =>
+    downloadBlob(
+      `/deployments/${deployment_id}/sheet-template?format=${format}&lang=${lang}`,
+      filename,
+    ),
   create: (
     pipeline_id: string,
     body: {
@@ -2557,4 +2607,26 @@ export const predSchedulesApi = {
       throw await withJsonErrorBody(err);
     }
   },
+};
+
+/** A deployment's public prediction form (editors) and its link lifecycle. */
+export const publicFormsApi = {
+  get: (deployment_id: string) =>
+    api.get<PublicFormState>(`/deployments/${deployment_id}/form`).then((r) => r.data),
+  create: (deployment_id: string, body: { title?: string; description?: string } = {}) =>
+    api.post<PublicFormCreated>(`/deployments/${deployment_id}/form`, body).then((r) => r.data),
+  patch: (deployment_id: string, body: PublicFormPatch) =>
+    api.patch<PublicForm>(`/deployments/${deployment_id}/form`, body).then((r) => r.data),
+  rotate: (deployment_id: string) =>
+    api.post<PublicFormCreated>(`/deployments/${deployment_id}/form/rotate`).then((r) => r.data),
+  remove: (deployment_id: string) =>
+    api.delete(`/deployments/${deployment_id}/form`).then(() => undefined),
+  setLogo: (deployment_id: string, file: File) =>
+    api
+      .put<PublicForm>(`/deployments/${deployment_id}/form/logo`, file, {
+        headers: { 'Content-Type': file.type },
+      })
+      .then((r) => r.data),
+  removeLogo: (deployment_id: string) =>
+    api.delete(`/deployments/${deployment_id}/form/logo`).then(() => undefined),
 };

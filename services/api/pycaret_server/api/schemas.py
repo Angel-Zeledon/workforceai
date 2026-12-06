@@ -107,6 +107,8 @@ class AuthConfigResponse(BaseModel):
     # Largest .ipynb a save may store / dataset sample "Add data" may send.
     notebook_max_bytes: int = 0
     notebook_sample_max_bytes: int = 0
+    # False where registering ONNX models from code is switched off (the hosted service).
+    tracking_onnx_enabled: bool = True
 
 
 class DemoRequest(BaseModel):
@@ -748,6 +750,10 @@ class RunResponse(BaseModel):
     #: Metric the trials were ranked by (additive; ``None`` for runs finished before
     #: it was recorded, or when no metric applied).
     ranked_by: str | None = None
+    #: ``"code"`` for a run logged from the user's own code; ``None`` for AutoML runs.
+    source: str | None = None
+    #: Name given by the code that logged the run (``source == "code"`` only).
+    tracking_name: str | None = None
 
 
 class ProjectRunItem(BaseModel):
@@ -771,6 +777,9 @@ class ProjectRunItem(BaseModel):
     finished_at: datetime | None = None
     duration_ms: float | None = None
     created_at: datetime
+    #: ``"code"`` for a run logged from the user's own code; ``None`` for AutoML runs.
+    source: str | None = None
+    tracking_name: str | None = None
 
 
 class ProjectRunListResponse(BaseModel):

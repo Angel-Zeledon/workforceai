@@ -28,7 +28,14 @@ from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 _SUSPECT = re.compile(rb"\\u0000|\\u[dD][89a-fA-F]|NaN|Infinity|[eE]\+?\d{3,}")
-_WEBHOOK = re.compile(r"^/api/v1/billing/(stripe|onvo)/webhook/?$")
+# JSON bodies up to this size are scanned (and repaired) in memory; bigger
+# ones are passed through untouched, never buffered whole.
+_SCAN_CAP = 4 * 1024 * 1024
+# Files logged from code are stored byte for byte, whatever their content type.
+_RAW_FILE = re.compile(r"^/api/v1/tracking/runs/[^/]+/files/.+$")
+_WEBHOOK = re.compile(
+    r"^/api/v1/(billing/(stripe|onvo)/webhook|public/(forms|shares)/[^/]+/predict)/?$"
+)
 
 
 class _HasNul(ValueError):
@@ -96,18 +103,44 @@ class RequestHygieneMiddleware:
         content_type = next(
             (v for k, v in scope["headers"] if k == b"content-type"), b""
         ).lower()  # fmt: skip
-        if b"json" not in content_type or _WEBHOOK.match(scope["path"]):
+        if b"json" not in content_type or _WEBHOOK.match(scope["path"]) or _RAW_FILE.match(scope["path"]):
             await self.app(scope, receive, send)
             return
 
+        try:
+            declared = int(next((v for k, v in scope["headers"] if k == b"content-length"), b""))
+        except ValueError:
+            declared = None
+        if declared is not None and declared > _SCAN_CAP:
+            await self.app(scope, receive, send)
+            return
+
+        messages: list[Message] = []
         chunks: list[bytes] = []
+        total = 0
+        complete = False
         while True:
             message = await receive()
             if message["type"] == "http.disconnect":
                 return
-            chunks.append(message.get("body", b""))
+            messages.append(message)
+            chunk = message.get("body", b"")
+            chunks.append(chunk)
+            total += len(chunk)
             if not message.get("more_body", False):
+                complete = True
                 break
+            if total > _SCAN_CAP:
+                break
+        if not complete:
+            # Too big to scan: replay what was read, stream the rest untouched.
+            pending = list(messages)
+
+            async def passthrough() -> Message:
+                return pending.pop(0) if pending else await receive()
+
+            await self.app(scope, passthrough, send)
+            return
         try:
             body = clean_body(b"".join(chunks))
         except _HasNul:

@@ -291,7 +291,8 @@
       "privacy": "Política de privacidad",
       "cookies": "Política de cookies",
       "notFound": "Página no encontrada",
-      "error": "Error"
+      "error": "Error",
+      "trackingCompare": "Comparar ejecuciones desde código"
     }
   },
   "access": {

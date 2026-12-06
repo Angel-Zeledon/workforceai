@@ -1,0 +1,32 @@
+{
+  "allowCustomDataForDataTypeAny": true,
+  "functions": [
+    {
+      "id": "PREDECIR",
+      "name": "PREDECIR",
+      "description": "Predicts with a deployed mlflow model, one value per data row.",
+      "helpUrl": "https://mlflow.es/docs/guides/deployments/sheets-and-excel",
+      "result": {"type": "any", "dimensionality": "matrix"},
+      "parameters": [
+        {"name": "endpoint", "description": "Model URL (ends in /predict) or slug.", "type": "string", "dimensionality": "scalar"},
+        {"name": "data", "description": "Range with a header row, or just the header cells.", "type": "any", "dimensionality": "matrix"},
+        {"name": "values", "description": "Optional: the rows, when data holds only the headers.", "type": "any", "dimensionality": "matrix", "optional": true}
+      ],
+      "options": {"cancelable": true, "requiresAddress": false}
+    },
+    {
+      "id": "PREDECIR_PROB",
+      "name": "PREDECIR_PROB",
+      "description": "Probability of a class from a deployed mlflow classifier.",
+      "helpUrl": "https://mlflow.es/docs/guides/deployments/sheets-and-excel",
+      "result": {"type": "any", "dimensionality": "matrix"},
+      "parameters": [
+        {"name": "endpoint", "description": "Model URL (ends in /predict) or slug.", "type": "string", "dimensionality": "scalar"},
+        {"name": "data", "description": "Range with a header row, or just the header cells.", "type": "any", "dimensionality": "matrix"},
+        {"name": "values", "description": "The class whose probability you want (with a full range), or the rows when data holds only the headers.", "type": "any", "dimensionality": "matrix", "optional": true},
+        {"name": "className", "description": "Optional: the class, when you pass header cells and a separate values range.", "type": "any", "dimensionality": "scalar", "optional": true}
+      ],
+      "options": {"cancelable": true, "requiresAddress": false}
+    }
+  ]
+}

@@ -116,6 +116,7 @@
     "platformAdmin": "Platform admin",
     "platformUsers": "Users",
     "auditLog": "Audit log",
-    "queues": "Queues & workers"
+    "queues": "Queues & workers",
+    "trackingCompare": "Compare"
   }
 }

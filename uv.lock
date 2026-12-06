@@ -3905,6 +3905,7 @@ requires-dist = [
     { name = "onnxruntime", marker = "extra == 'export'", specifier = ">=1.19" },
     { name = "openai", marker = "extra == 'llm-openai'", specifier = ">=1.54" },
     { name = "openpyxl", specifier = ">=3.1" },
+    { name = "pillow", specifier = ">=11" },
     { name = "openpyxl", marker = "extra == 'excel'", specifier = ">=3.1" },
     { name = "oracledb", marker = "extra == 'oracle'", specifier = ">=2.4" },
     { name = "pillow", specifier = ">=11.0" },

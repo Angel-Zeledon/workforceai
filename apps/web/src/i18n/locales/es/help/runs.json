@@ -191,6 +191,34 @@
     "title": "Errores con más seguridad",
     "body": "Fotos que el modelo falló estando muy seguro. Son el mejor sitio para buscar una foto mal etiquetada o un caso que el modelo no ha visto lo bastante."
   },
+  "trackingMetric": {
+    "title": "Métrica",
+    "body": "Un número que tu código registra mientras entrena, como la pérdida o la exactitud. Regístralo muchas veces con un paso para ver cómo cambia."
+  },
+  "trackingStep": {
+    "title": "Paso",
+    "body": "La posición de un valor en el eje x de un gráfico: la época o iteración que informa tu código. Los pasos no tienen que ser consecutivos."
+  },
+  "trackingParams": {
+    "title": "Parámetros",
+    "body": "Los ajustes de una ejecución, como la tasa de aprendizaje o el número de árboles. Se registran una vez y no pueden cambiar después, para comparar ejecuciones con justicia."
+  },
+  "trackingParamsDiff": {
+    "title": "Parámetros que difieren",
+    "body": "Comparar muestra primero lo que cambió entre ejecuciones, que suele explicar un resultado distinto."
+  },
+  "trackingFinalMetrics": {
+    "title": "Métricas finales",
+    "body": "El último valor registrado de cada métrica (el del paso más alto)."
+  },
+  "trackingColumns": {
+    "title": "Columnas de entrada",
+    "body": "Los nombres de las variables que espera un modelo, en el orden con que se entrenó. Se necesitan cuando el archivo ONNX recibe una sola entrada con forma de tabla."
+  },
+  "trackingKey": {
+    "title": "Clave con el permiso track",
+    "body": "Una clave que solo puede registrar ejecuciones. Créala en Cuenta > Claves de API y mantenla en secreto; funciona como tu contraseña para registrar."
+  },
   "impactTn": {
     "title": "Valor de dejar en paz a quien no hace falta",
     "body": "Lo que ganas cada vez que no actúas sobre alguien que no lo necesitaba (una llamada que ahorras, un descuento que no das). Deja 0 si no vale nada.",
@@ -253,5 +281,29 @@
   "fairnessThresholds": {
     "title": "Umbrales por grupo",
     "body": "Usar un punto de corte distinto para aprobar a cada grupo. Puede reducir la diferencia pero trata distinto a las personas según su grupo, lo que puede ser ilegal. Aquí solo se simula."
+  },
+  "whatIf": {
+    "title": "Y si",
+    "body": "Cambia los valores de una fila y mira cómo cambia la respuesta del modelo. Muestra lo que diría el modelo, no lo que pasaría de verdad."
+  },
+  "whatIfTypical": {
+    "title": "Fila típica",
+    "body": "Una fila en la que cada valor es el más común en tus datos (el del medio en los números, el más frecuente en las categorías). Es un punto de partida neutro."
+  },
+  "whatIfReasons": {
+    "title": "Qué empuja esta respuesta",
+    "body": "Para cada valor de esta fila, cuánto se mueve la respuesta si pusiéramos un valor típico en su lugar. Es una guía rápida de esta respuesta, no una prueba de causa."
+  },
+  "whatIfSensitivity": {
+    "title": "Un valor cada vez",
+    "body": "La respuesta del modelo mientras un valor recorre su rango y los demás se quedan como arriba. Una línea plana significa que ese valor casi no influye aquí."
+  },
+  "whatIfChangeable": {
+    "title": "Valores que pueden cambiar",
+    "body": "Los valores que podrías cambiar de forma realista. Los atributos protegidos (edad, sexo y similares) y los identificadores nunca se ofrecen, así que las sugerencias no dependen de ellos."
+  },
+  "whatIfProtected": {
+    "title": "Atributo protegido",
+    "body": "Un rasgo personal del que no deberían depender las decisiones, como la edad, el sexo, la raza o la religión. Puede ser una entrada del modelo, pero nunca se sugiere como cambio."
   }
 }

@@ -185,7 +185,23 @@ def delete_project(
         )
     from pycaret_server.storage.plot_cache import purge_trial_plot_caches, trial_ids_for
 
+    from pycaret_server.db import Experiment, Run
+    from pycaret_server.storage.purge import purge_objects
+    from pycaret_server.tracking.service import delete_rows_of_runs, purge_run_files
+
     trial_ids = trial_ids_for(db, project_ids=[p.id])
+    tracked_files = purge_run_files(db, project_ids=[p.id])
+    delete_rows_of_runs(
+        db,
+        list(
+            db.scalars(
+                select(Run.id).join(Experiment, Experiment.id == Run.experiment_id).where(
+                    Experiment.project_id == p.id
+                )
+            )
+        ),
+    )
     db.delete(p)
     db.commit()
     purge_trial_plot_caches(trial_ids)
+    purge_objects(tracked_files)

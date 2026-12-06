@@ -177,6 +177,21 @@ TAGS: list[dict[str, str]] = [
         "name": "data-import",
         "description": "Datasets from a public link, the sample gallery or a synthetic copy.",
     },
+    {
+        "name": "integrations",
+        "description": "Use a deployed model from Google Sheets and Excel: the script, the add-in and a sample sheet.",
+    },
+    {
+        "name": "tracking",
+        "description": "Log runs from your own code (params, metrics over steps, files, "
+        "ONNX models) with an API key of scope `track`; they show next to the AutoML runs.",
+    },
+    {
+        "name": "tracking-compat",
+        "description": "Core logging calls of the open-source MLflow tracking REST protocol "
+        "under /api/2.0/mlflow, for clients that speak it (see the tracking guide for what is "
+        "not supported).",
+    },
     {"name": "comments", "description": "Comments on experiments, runs and pipelines."},
     {"name": "governance", "description": "Approval workflows."},
     {"name": "git", "description": "Git repository integration."},
@@ -186,6 +201,10 @@ TAGS: list[dict[str, str]] = [
     {
         "name": "Sharing",
         "description": "Public read-only links to a run's results: create, list, turn off.",
+    },
+    {
+        "name": "Public forms",
+        "description": "A public prediction form for a deployment: create, rename or hide fields, rotate or delete the link, and the unauthenticated answer routes.",
     },
     {
         "name": "Academy",

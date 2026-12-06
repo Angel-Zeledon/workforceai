@@ -94,6 +94,8 @@ class PlanLimits(BaseModel):
     max_run_seconds: int | None = Field(default=None, ge=1)
     # Bytes of prediction logs (served and ingested) stored per UTC day.
     max_log_bytes_per_day: int | None = Field(default=None, ge=0)
+    # Predictions made through the workspace's public forms per UTC calendar month.
+    max_form_predictions_per_month: int | None = Field(default=None, ge=0)
     # Shortest allowed time between two ticks of a schedule.
     min_schedule_seconds: int | None = Field(default=None, ge=1)
     # Images (vision): per source, ZIP upload size and the time one embedding
@@ -141,6 +143,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_runs_per_day": 10,
         "max_challengers": 1,
         "max_split_percent": 20,
+        "max_form_predictions_per_month": 300,
     },
     "pro": {
         "max_dataset_bytes": 250 * _MB,
@@ -165,6 +168,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_runs_per_day": 200,
         "max_challengers": 3,
         "max_split_percent": 50,
+        "max_form_predictions_per_month": 10_000,
     },
     "team": {
         "max_dataset_bytes": 1 * _GB,
@@ -189,6 +193,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_runs_per_day": 1_000,
         "max_challengers": 10,
         "max_split_percent": 100,
+        "max_form_predictions_per_month": 100_000,
     },
 }
 
@@ -263,6 +268,17 @@ class Settings(BaseSettings):
     # asks for one per model); at most N renders run at once, the rest queue.
     rate_limit_trial_plots: int = Field(300, ge=0)
     rate_limit_trial_plots_window_seconds: int = Field(600, ge=1)
+    # What-if explorer (per user): live predictions / sensitivity lines, and the
+    # heavier "what would have to change" search; demo accounts get less. The
+    # search stops at ``whatif_search_seconds`` or ``whatif_search_max_evals``
+    # scored rows and says so in its answer.
+    rate_limit_whatif: int = Field(240, ge=0)
+    rate_limit_whatif_demo: int = Field(60, ge=0)
+    rate_limit_whatif_search: int = Field(20, ge=0)
+    rate_limit_whatif_search_demo: int = Field(6, ge=0)
+    rate_limit_whatif_window_seconds: int = Field(60, ge=1)
+    whatif_search_seconds: float = Field(6.0, gt=0)
+    whatif_search_max_evals: int = Field(20_000, ge=100)
     plot_render_concurrency: int = Field(3, ge=1)
     plot_render_wait_seconds: float = Field(2.0, gt=0)
     plot_render_per_user: int = Field(2, ge=1)
@@ -358,6 +374,36 @@ class Settings(BaseSettings):
     rate_limit_pred_preview_window_seconds: int = Field(60, ge=1)
     rate_limit_pred_run_now_user: int = Field(10, ge=0)
     rate_limit_pred_run_now_window_seconds: int = Field(600, ge=1)
+    # --- public prediction forms (/f/{token}) ---
+    form_max_per_workspace: int = Field(25, ge=1)
+    form_max_fields: int = Field(80, ge=1)
+    form_logo_max_bytes: int = Field(200_000, ge=1000)
+    # A logo is decoded and re-drawn as PNG; larger pictures are refused.
+    form_logo_max_pixels: int = Field(1_048_576, ge=1000)
+    # Categories seen fewer times than this are not offered as choices (they may identify a person).
+    form_min_category_count: int = Field(5, ge=1)
+    # A column whose distinct values exceed this share of its rows is free text, not a list.
+    form_max_category_ratio: float = Field(0.5, gt=0, le=1)
+    # Body cap of the public JSON predict route (read after the guard and the token lookup).
+    form_json_body_max_bytes: int = Field(32_000, ge=1000)
+    # Per client address across every form, per day, and per form per day.
+    rate_limit_form_predict_ip_global: int = Field(30, ge=0)
+    rate_limit_form_predict_ip_day: int = Field(150, ge=0)
+    form_daily_cap: int = Field(200, ge=0)
+    # Operator kill switch: comma-separated form ids that never answer.
+    form_disabled_ids: str = ""
+    # Predictions per client address per form, and per form for everybody.
+    rate_limit_form_predict_ip: int = Field(10, ge=0)
+    rate_limit_form_predict_window_seconds: int = Field(60, ge=1)
+    rate_limit_form_predict_form: int = Field(120, ge=0)
+    # Pages and logos per client address; unknown tokens count tighter.
+    rate_limit_form_view_ip: int = Field(120, ge=0)
+    rate_limit_form_view_window_seconds: int = Field(60, ge=1)
+    rate_limit_form_miss_ip: int = Field(20, ge=0)
+    rate_limit_form_miss_window_seconds: int = Field(600, ge=1)
+    # Editors creating or rotating links: per user per hour.
+    rate_limit_form_manage: int = Field(20, ge=0)
+    rate_limit_form_manage_window_seconds: int = Field(3600, ge=1)
 
     # --- external-deployment monitoring ingestion ---
     # Per-key token bucket (records per minute; also the burst size) and the
@@ -381,6 +427,14 @@ class Settings(BaseSettings):
     # A request with more rows than this is not copied to shadow challengers.
     challenger_shadow_max_rows: int = Field(200, ge=1)
     rate_limit_public_predict_window_seconds: int = Field(60, ge=1)
+    # Size caps on the predict routes (public deployments take anonymous bodies):
+    # raw body bytes (checked on Content-Length and while streaming) and total
+    # cells (rows x columns) of one request.
+    predict_max_body_bytes: int = Field(4 * 1024 * 1024, ge=1024)
+    predict_max_cells: int = Field(250_000, ge=1)
+    # Sheets/Excel kit and sample-sheet downloads, per user (each reads the dataset).
+    rate_limit_sheets_kit: int = Field(30, ge=0)
+    rate_limit_sheets_kit_window_seconds: int = Field(60, ge=1)
     # Version diffs per user (GET /pipeline-specs/{a}/diff/{b}).
     rate_limit_pipeline_diff: int = Field(120, ge=0)
     rate_limit_pipeline_diff_window_seconds: int = Field(60, ge=1)
@@ -715,6 +769,53 @@ class Settings(BaseSettings):
     # not counted). Responses carry X-RateLimit-* headers. 0 disables.
     rate_limit_api_key: int = Field(600, ge=0)
     rate_limit_api_key_window_seconds: int = Field(60, ge=1)
+    # --- Tracking: runs logged from the user's own code (api/tracking.py) ---
+    tracking_max_params_per_run: int = Field(500, ge=1)
+    tracking_max_tags_per_run: int = Field(100, ge=1)
+    tracking_max_key_length: int = Field(250, ge=8, le=250)
+    tracking_max_param_value_length: int = Field(6000, ge=1)
+    tracking_max_tag_value_length: int = Field(5000, ge=1)
+    tracking_max_metric_keys_per_run: int = Field(500, ge=1)
+    tracking_max_metric_points_per_run: int = Field(100_000, ge=1)
+    # One log-batch request: metrics / params / tags.
+    tracking_max_batch_metrics: int = Field(1000, ge=1)
+    tracking_max_batch_params: int = Field(100, ge=1)
+    tracking_max_batch_tags: int = Field(100, ge=1)
+    tracking_max_file_bytes: int = Field(50 * _MB, ge=1024)
+    tracking_max_files_per_run: int = Field(500, ge=1)
+    tracking_max_file_bytes_per_run: int = Field(500 * _MB, ge=1024)
+    tracking_max_model_bytes: int = Field(25 * _MB, ge=1024)
+    # Per workspace (hosted free plan: a tenth, see tracking.limits). Counted from the counters.
+    tracking_max_experiments_per_workspace: int = Field(500, ge=1)
+    tracking_max_runs_per_workspace: int = Field(20_000, ge=1)
+    tracking_max_metric_points_per_workspace: int = Field(5_000_000, ge=1)
+    # File and model bytes of a workspace; applies even when billing is off.
+    tracking_max_bytes_per_workspace: int = Field(10 * _GB, ge=1024)
+    tracking_max_model_versions: int = Field(50, ge=1)
+    # Uploads in flight (this process): per user and in total; registrations in total.
+    tracking_max_concurrent_uploads_per_user: int = Field(2, ge=1)
+    tracking_max_concurrent_uploads: int = Field(8, ge=1)
+    tracking_max_concurrent_registrations: int = Field(2, ge=1)
+    # ONNX model checks and the sandbox process that loads and runs user models.
+    # User-supplied ONNX files are parsed and run by onnxruntime; on the hosted service that must
+    # not happen next to the server's secrets. ``None`` = on, except when environment is "prod".
+    tracking_onnx_enabled: bool | None = None
+    tracking_onnx_max_nodes: int = Field(20_000, ge=1)
+    tracking_onnx_max_tensor_elements: int = Field(50_000_000, ge=1)
+    tracking_onnx_worker_memory_mb: int = Field(2048, ge=256)
+    tracking_onnx_load_timeout_seconds: float = Field(30.0, gt=0)
+    tracking_onnx_predict_timeout_seconds: float = Field(20.0, gt=0)
+    tracking_onnx_max_predict_rows: int = Field(10_000, ge=1)
+    # Tracking writes per user per window, and new runs per user per hour. 0 disables.
+    rate_limit_tracking_writes: int = Field(1200, ge=0)
+    rate_limit_tracking_writes_window_seconds: int = Field(60, ge=1)
+    rate_limit_tracking_runs: int = Field(600, ge=0)
+    rate_limit_tracking_runs_window_seconds: int = Field(3600, ge=1)
+    # Metric points per user (or API key) per minute, charged in blocks of 100.
+    rate_limit_tracking_points: int = Field(60_000, ge=0)
+    rate_limit_tracking_reads: int = Field(600, ge=0)
+    # Model registrations per workspace per hour.
+    rate_limit_tracking_models: int = Field(10, ge=0)
     # How long a completed ``Idempotency-Key`` is remembered (seconds), and how
     # long the in-flight marker lives: a crashed request blocks retries for at
     # most that long (long steps refresh it).
@@ -871,6 +972,13 @@ class Settings(BaseSettings):
     # How often the server re-reads live ONVO subscriptions (renewals,
     # failed charges, cancellations made from ONVO's dashboard).
     onvo_sync_interval_minutes: int = Field(60, ge=5)
+
+    @property
+    def tracking_onnx_allowed(self) -> bool:
+        """Whether ONNX files from code may be registered, loaded and run."""
+        if self.tracking_onnx_enabled is not None:
+            return self.tracking_onnx_enabled
+        return self.environment != "prod"
 
     @field_validator("environment", mode="before")
     @classmethod

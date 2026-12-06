@@ -39,7 +39,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pycaret.core.errors import PredictSchemaError
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from pycaret_server import body_fields, challengers
@@ -60,6 +60,7 @@ from pycaret_server.db import (
     DeploymentChallenger,
     Pipeline,
     PredictionLog,
+    PublicForm,
     RegisteredModel,
     RegisteredModelVersion,
     Run,
@@ -73,6 +74,7 @@ from pycaret_server.model_identity import deployment_model_block, model_block, s
 from pycaret_server.model_names import clean_model_name
 from pycaret_server.monitoring.predict_metrics import record_predict_metrics
 from pycaret_server.ratelimit import client_ip, enforce_limit
+from pycaret_server.row_mapping import check_cells, count_cells, map_columnar
 from pycaret_server.serving import get_registry
 
 # Cap on input/output rows persisted per PredictionLog row. Total prediction
@@ -143,6 +145,11 @@ class PredictResponse(BaseModel):
         description="Input columns the model was not trained on. They are dropped, not "
         "an error, and listed here so a typo in a column name is visible.",
     )
+    column_mapping: dict[str, str] | None = Field(
+        default=None,
+        description="Only for a `columns` + `values` request: each header that was matched "
+        "to a model column (`{header: model column}`).",
+    )
     model: ModelInfo | None = Field(
         default=None,
         description="The model behind this route: algorithm, recipe, trial, run and version.",
@@ -156,8 +163,21 @@ _PREDICT_OPENAPI_EXTRA: dict[str, Any] = {
             "application/json": {
                 "schema": {
                     "type": "object",
-                    "required": ["rows"],
+                    "anyOf": [{"required": ["rows"]}, {"required": ["columns", "values"]}],
                     "properties": {
+                        "columns": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "Alternative to `rows`, shaped like a spreadsheet "
+                            "range: the header row. Headers are matched to the model's columns "
+                            "ignoring case, accents and separators, in any order.",
+                        },
+                        "values": {
+                            "type": "array",
+                            "description": "With `columns`: one array of cell values per row "
+                            "(blank cell = missing value), at most 5000 rows.",
+                            "items": {"type": "array", "items": {}},
+                        },
                         "rows": {
                             "type": "array",
                             "minItems": 1,
@@ -539,6 +559,10 @@ def create_deployment(
     if p is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "pipeline_not_found", "pipeline not found")
     require_workspace_writer(user, db, p.workspace_id)
+    if p.model_id == "onnx":
+        from pycaret_server.tracking import onnx_check
+
+        onnx_check.require_enabled()
 
     slug = payload.get("endpoint_slug")
     if not isinstance(slug, str) or not _SLUG_RE.match(slug):
@@ -797,6 +821,22 @@ def _example_row(schema: dict | None) -> dict[str, Any]:
     }
 
 
+def _deployment_schema(db: Session, d: Deployment) -> dict | None:
+    """``{columns, sample_row, target}`` of the data a deployment's model was trained on."""
+    if not d.pipeline_id:
+        return None
+    pipe = db.get(Pipeline, d.pipeline_id)
+    run = db.get(Run, pipe.origin_run_id) if pipe is not None and pipe.origin_run_id else None
+    if run is None:
+        return None
+    from pycaret_server.api.runs import _input_schema_for_run
+
+    try:
+        return _input_schema_for_run(run, db)
+    except Exception:  # noqa: BLE001 - the dataset may be gone; the URL still works
+        return None
+
+
 @router.get("/deployments/{deployment_id}/endpoint")
 def deployment_endpoint(
     deployment_id: str,
@@ -815,17 +855,7 @@ def deployment_endpoint(
     _require_access(user, db, d.workspace_id)
     settings = get_settings()
     base = (settings.public_url or settings.public_base_url or str(request.base_url)).rstrip("/")
-    schema = None
-    if d.pipeline_id:
-        pipe = db.get(Pipeline, d.pipeline_id)
-        run = db.get(Run, pipe.origin_run_id) if pipe is not None and pipe.origin_run_id else None
-        if run is not None:
-            from pycaret_server.api.runs import _input_schema_for_run
-
-            try:
-                schema = _input_schema_for_run(run, db)
-            except Exception:  # noqa: BLE001 - the dataset may be gone; the URL still works
-                schema = None
+    schema = _deployment_schema(db, d)
     image_info = image_features_of(db, d)
     predict_path = "predict-image" if image_info is not None else "predict"
     image_extra: dict[str, Any] = {}
@@ -876,6 +906,8 @@ def delete_deployment(
     require_workspace_writer(user, db, d.workspace_id)
     get_registry().evict(d.endpoint_slug)
     event_payload = _deployment_event_payload(d, user)
+    # The public form goes with its deployment even where the database does not enforce the cascade.
+    db.execute(delete(PublicForm).where(PublicForm.deployment_id == d.id))
     db.delete(d)
     db.commit()
     _fire_webhook("deployment.deleted", event_payload)
@@ -1026,7 +1058,10 @@ def _authorise_prediction(request: Request, db: Session, user: User | None, d: D
         raise _anonymous_denied()
     member = _is_member(db, user, d.workspace_id)
     if d.auth_mode == "public":
-        if not member:
+        # A call that came with an API key is already counted per key (the
+        # auth path); only anonymous callers share the per-IP budget, so one
+        # abuser behind a shared egress IP cannot lock the keyed users out.
+        if not member and getattr(request.state, "api_key_id", None) is None:
             settings = get_settings()
             enforce_limit(
                 request,
@@ -1178,7 +1213,24 @@ def _execute_prediction(
             status_=d.status,
         )
 
-    rows = payload.get("rows")
+    column_mapping: dict[str, str] | None = None
+    if "rows" not in payload and "columns" in payload:
+        # A spreadsheet range: a header row plus cell values, matched to the
+        # model's own column names (see ``row_mapping``).
+        expected = None
+        if d.pipeline_id and (pipe := db.get(Pipeline, d.pipeline_id)) is not None:
+            try:
+                expected = get_registry().input_columns(d.endpoint_slug, pipe.stored_path)
+            except Exception:  # noqa: BLE001 - no schema: headers are used as written
+                expected = None
+        rows, column_mapping, dropped = map_columnar(
+            payload.get("columns"), payload.get("values"), expected
+        )
+    else:
+        rows = payload.get("rows")
+        dropped = []
+        if isinstance(rows, list):
+            check_cells(count_cells(rows))
     if not isinstance(rows, list) or not rows:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
@@ -1215,6 +1267,7 @@ def _execute_prediction(
         else:
             preds, latency = get_registry().predict(d.endpoint_slug, pipe_row.stored_path, rows)
             ignored = _ignored_columns(d.endpoint_slug, pipe_row.stored_path, rows)
+        ignored = [*ignored, *(c for c in dropped if c not in ignored)]
     except Exception as exc:  # noqa: BLE001
         # Rows that do not fit the model's input schema are the caller's to
         # fix: a coded 422 (the column names are the endpoint's contract).
@@ -1275,6 +1328,7 @@ def _execute_prediction(
             "latency_ms": latency,
             "request_id": request_id,
             "ignored_columns": ignored,
+            "column_mapping": column_mapping,
             # Strangers on a public route learn what answered, not internal ids.
             "model": _without_internal_ids(_answering_model(db, d, served)),
         }
@@ -1330,6 +1384,7 @@ def _execute_prediction(
         "latency_ms": latency,
         "request_id": request_id,
         "ignored_columns": ignored,
+        "column_mapping": column_mapping,
         "model": _answering_model(db, d, served),
         **({"decision_rule": rule_used} if rule_used else {}),
     }
@@ -1351,7 +1406,10 @@ def predict(
     """Run inference against a deployment: the stable public URL of a model.
 
     ``POST /api/v1/deployments/{endpoint_slug}/predict`` with body
-    ``{"rows": [{<feature>: <value>, ...}]}``. Callable from anywhere
+    ``{"rows": [{<feature>: <value>, ...}]}`` (or, shaped like a spreadsheet
+    range, ``{"columns": [<header>...], "values": [[<cell>...]...]}``: headers
+    are matched to the model's columns in any order, see ``column_mapping`` in
+    the response). Callable from anywhere
     (browser, server, notebook), depending on the deployment's access mode:
 
     - ``public``: no credential needed (rate limited per client IP).

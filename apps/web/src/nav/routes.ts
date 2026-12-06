@@ -232,6 +232,7 @@ export const ROUTES: readonly RouteDef[] = [
       entities.experiment ? displayExperimentName(entities.experiment.name) : t('experiment'),
     parent: 'project.runs',
   },
+  { id: 'project.trackingCompare', path: `${P}/tracking/compare`, level: 'project', section: 'runs', title: 'app.pageTitles.trackingCompare', crumb: 'trackingCompare', parent: 'project.runs' },
   // Runs have flat URLs; the project comes from the loaded run.
   { id: 'project.run', path: '/runs/:runId', level: 'auto', section: 'runs', title: 'app.pageTitles.run', crumb: runLabel, parent: 'project.runs' },
   { id: 'project.runModelCard', path: '/runs/:runId/model-card', level: 'auto', section: 'runs', title: 'app.pageTitles.modelCard', crumb: 'modelCard', parent: 'project.run' },

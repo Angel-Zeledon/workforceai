@@ -315,3 +315,18 @@ def test_image_routes_have_their_own_caps_and_the_public_predict_patterns(world)
     cap = upload_gate.body_cap(up)
     state, start, body = _call(client.app, up, {**headers, "content-length": str(cap + 1)})
     assert state["read"] == 0 and start["status"] == 413
+
+
+def test_tracking_routes_are_gated_whatever_the_content_type():
+    for ctype in ("application/json", "application/octet-stream", "text/plain", ""):
+        assert upload_gate.is_gated("PUT", "/api/v1/tracking/runs/x/files/a.json", ctype), ctype
+        assert upload_gate.is_gated("POST", "/api/v1/tracking/runs/x/log-batch", ctype), ctype
+        assert upload_gate.is_gated("POST", "/api/2.0/mlflow/runs/log-batch", ctype), ctype
+    assert not upload_gate.is_gated("GET", "/api/v1/tracking/runs/x", "application/json")
+    assert not upload_gate.is_public_body_route("/api/v1/tracking/runs/x/files/a")
+    assert not upload_gate.is_public_body_route("/api/2.0/mlflow/runs/create")
+    from pycaret_server.config import get_settings
+
+    cap = get_settings().tracking_max_file_bytes
+    assert upload_gate.body_cap("/api/v1/tracking/runs/x/files/a/b.bin") == cap
+    assert upload_gate.body_cap("/api/2.0/mlflow/runs/log-batch") < cap

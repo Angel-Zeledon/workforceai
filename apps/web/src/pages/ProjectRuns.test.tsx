@@ -157,4 +157,42 @@ describe('ProjectRuns', () => {
       '/workspaces/w1/projects/p1/pipeline-studio',
     );
   });
+  it('marks runs logged from code and compares up to the picked ones', async () => {
+    const base = {
+      experiment_id: 'e1',
+      experiment_name: 'exp',
+      pipeline_spec_id: null,
+      pipeline_name: null,
+      best_model_id: null,
+      best_model_name: null,
+      started_at: null,
+      finished_at: null,
+      duration_ms: null,
+      created_at: '2026-11-01T10:00:00Z',
+      status: 'succeeded',
+    };
+    listForProject.mockResolvedValue({
+      total: 3,
+      limit: 20,
+      offset: 0,
+      items: [
+        { ...base, id: 'c1', source: 'code', tracking_name: 'baseline', primary_metric: 'loss', primary_metric_value: 0.25 },
+        { ...base, id: 'c2', source: 'code', tracking_name: 'wider', primary_metric: 'loss', primary_metric_value: 0.2 },
+        { ...base, id: 'a1', source: null, tracking_name: null, primary_metric: null, primary_metric_value: null },
+      ],
+    });
+    renderPage();
+    expect(await screen.findByRole('link', { name: 'baseline' })).toHaveAttribute('href', '/runs/c1');
+    expect(screen.getAllByText('From code')).toHaveLength(2);
+    expect(screen.getByText(/loss 0\.25/)).toBeInTheDocument();
+    // AutoML runs cannot be picked.
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: /^Compare/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select baseline to compare' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select wider to compare' }));
+    expect(screen.getByRole('link', { name: 'Compare (2)' })).toHaveAttribute(
+      'href',
+      '/workspaces/w1/projects/p1/tracking/compare?runs=c1,c2',
+    );
+  });
 });

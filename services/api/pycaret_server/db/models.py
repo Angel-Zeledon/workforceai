@@ -50,6 +50,7 @@ from sqlalchemy import (
     UniqueConstraint,
     false,
     text,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -711,6 +712,8 @@ class Run(UUIDMixin, TimestampMixin, Base):
         ForeignKey("pipeline_specs.id", ondelete="SET NULL"), index=True
     )
     pipeline_spec_version: Mapped[int | None] = mapped_column(Integer)
+    # "code" for a run logged from the user's own code (tracking API); NULL for AutoML runs.
+    source: Mapped[str | None] = mapped_column(String(16), index=True)
 
     experiment: Mapped[Experiment] = relationship(back_populates="runs")
     trials: Mapped[list[Trial]] = relationship(back_populates="run", cascade="all, delete-orphan")
@@ -2486,6 +2489,76 @@ class RunShareImage(UUIDMixin, Base):
     share: Mapped[RunShare] = relationship(back_populates="images")
 
 
+# -----------------------------------------------------------------------------
+# tracking: runs logged from the user's own code
+# -----------------------------------------------------------------------------
+
+_BigId = BigInteger().with_variant(Integer, "sqlite")
+
+
+class TrackingRun(Base):
+    """Extra data of a ``Run`` with ``source == "code"`` (name and the counters the caps use)."""
+
+    __tablename__ = "tracking_runs"
+
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str | None] = mapped_column(String(256))
+    param_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    tag_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    metric_keys: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    metric_points: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    file_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    file_bytes: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    last_metric_key: Mapped[str | None] = mapped_column(String(250))
+    last_metric_value: Mapped[float | None] = mapped_column(Float)
+
+
+class TrackingKV(Base):
+    """One param or tag of a tracked run."""
+
+    __tablename__ = "tracking_kv"
+
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(8), primary_key=True)  # param | tag
+    key: Mapped[str] = mapped_column(String(250), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class TrackingMetric(Base):
+    """One logged point of a metric (``step`` is the x axis, ``ts_ms`` the wall clock)."""
+
+    __tablename__ = "tracking_metrics"
+    __table_args__ = (Index("ix_tracking_metrics_run_key_step", "run_id", "key", "step"),)
+
+    id: Mapped[int] = mapped_column(_BigId, primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    key: Mapped[str] = mapped_column(String(250), nullable=False)
+    value: Mapped[float] = mapped_column(Float, nullable=False)
+    step: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    ts_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+
+class TrackingFile(UUIDMixin, TimestampMixin, Base):
+    """A file uploaded to a tracked run; ``uri`` is the object-store location."""
+
+    __tablename__ = "tracking_files"
+    __table_args__ = (UniqueConstraint("run_id", "name", name="uq_tracking_file_name"),)
+
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(512), nullable=False)
+    uri: Mapped[str] = mapped_column(String(1024), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    content_type: Mapped[str | None] = mapped_column(String(128))
+
+
 class TrialDecision(UUIDMixin, TimestampMixin, Base):
     """What each outcome is worth for one yes/no model, and the threshold chosen.
 
@@ -2511,3 +2584,52 @@ class TrialDecision(UUIDMixin, TimestampMixin, Base):
     values: Mapped[dict] = mapped_column(JSON, nullable=False)
     summary: Mapped[dict] = mapped_column(JSON, nullable=False)
     updated_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+class PublicForm(UUIDMixin, TimestampMixin, Base):
+    """A public prediction form of one deployment (one per deployment).
+
+    Only the SHA-256 of the token is stored (shown once, at creation and at
+    rotation). ``fields`` is the editable schema the public page renders and
+    validates against; it never holds training rows, only the categories of
+    choice fields, numeric bounds and the editor's fixed defaults.
+    """
+
+    __tablename__ = "public_forms"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, unique=True, index=True
+    )
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
+    # Loaded only by the logo route (deferred): page views never read the blob.
+    logo: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    logo_type: Mapped[str | None] = mapped_column(String(16))
+    # Version of the logo (hash prefix): its ETag and the cache key of its URL; NULL = no logo.
+    logo_etag: Mapped[str | None] = mapped_column(String(32))
+    fields: Mapped[list] = mapped_column(JSON, nullable=False)
+    decision: Mapped[dict | None] = mapped_column(JSON)
+    meta: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    predictions_total: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    token_rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PublicFormUsage(Base):
+    """Predictions made through a workspace's public forms in one UTC month (``YYYY-MM``)."""
+
+    __tablename__ = "public_form_usage"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    month: Mapped[str] = mapped_column(String(7), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")

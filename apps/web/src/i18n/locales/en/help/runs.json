@@ -191,6 +191,34 @@
     "title": "Most confident mistakes",
     "body": "Photos the model got wrong while being very sure. They are the best place to look for a mislabelled photo or for a case the model has not seen enough of."
   },
+  "trackingMetric": {
+    "title": "Metric",
+    "body": "A number your code logs while it trains, such as loss or accuracy. Log it many times with a step to see how it changes."
+  },
+  "trackingStep": {
+    "title": "Step",
+    "body": "The position of a value on the x axis of a chart: the epoch or iteration your code reports. Steps do not have to be consecutive."
+  },
+  "trackingParams": {
+    "title": "Params",
+    "body": "The settings of a run, such as learning rate or number of trees. They are logged once and cannot change afterwards, so runs can be compared fairly."
+  },
+  "trackingParamsDiff": {
+    "title": "Params that differ",
+    "body": "Compare shows first what changed between runs, which is usually what explains a different result."
+  },
+  "trackingFinalMetrics": {
+    "title": "Final metrics",
+    "body": "The last value logged for each metric (the one with the highest step)."
+  },
+  "trackingColumns": {
+    "title": "Input columns",
+    "body": "The names of the features a model expects, in the order it was trained with. Needed when the ONNX file takes a single table-shaped input."
+  },
+  "trackingKey": {
+    "title": "Key with the track permission",
+    "body": "A key that can log runs and nothing else. Create it in Account > API keys and keep it secret; it works like your password for logging."
+  },
   "impactTn": {
     "title": "Value of correctly leaving someone alone",
     "body": "What you gain each time you do not act on someone who did not need it (a call you saved, a discount you did not give). Leave 0 if it is not worth anything.",
@@ -253,5 +281,29 @@
   "fairnessThresholds": {
     "title": "Per-group thresholds",
     "body": "Using a different cut-off to approve each group. It can narrow the gap but treats people differently by group, which may be illegal. Here it is only simulated."
+  },
+  "whatIf": {
+    "title": "What if",
+    "body": "Change the values of one row and see how the model's answer changes. It shows what the model would say, not what would really happen."
+  },
+  "whatIfTypical": {
+    "title": "Typical row",
+    "body": "A row where every value is the most common one in your data (the middle for numbers, the most frequent for categories). It is a neutral place to start."
+  },
+  "whatIfReasons": {
+    "title": "What pushes this answer",
+    "body": "For each value in this row, how much the answer moves compared with a typical value in its place. It is a quick guide to this one answer, not a proof of cause."
+  },
+  "whatIfSensitivity": {
+    "title": "One value at a time",
+    "body": "The model's answer as one value moves across its range while every other value stays as it is above. A flat line means that value barely matters here."
+  },
+  "whatIfChangeable": {
+    "title": "Values that may change",
+    "body": "The values you could realistically change. Protected attributes (age, sex, and similar) and identifiers are never offered, so the suggestions cannot depend on them."
+  },
+  "whatIfProtected": {
+    "title": "Protected attribute",
+    "body": "A personal trait that decisions should not depend on, such as age, sex, race or religion. It can still be an input of the model, but it is never suggested as a change."
   }
 }
