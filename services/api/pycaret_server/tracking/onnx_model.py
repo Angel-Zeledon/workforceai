@@ -1,9 +1,11 @@
 """A deployable model made from an ONNX file a user logged.
 
-ONNX is data, not code, but a hostile graph can still eat memory and CPU. So the
-file is first checked statically (:mod:`onnx_check`: operator allowlist, no
-external data, size caps), then loaded and run ONLY in a separate resource-capped
-process (:mod:`onnx_sandbox`). :class:`OnnxPipeline` is the sklearn-like object the
+ONNX is data, not code, but a hostile graph can still eat memory and CPU. Where the
+ONNX sandbox service is configured (hosted / production) the file is checked, kept and
+run ONLY there (:mod:`pycaret_server.onnx_sandbox.client`); this process never imports
+``onnx`` for it. Without the service (development) the file is first checked statically
+(:mod:`onnx_check`: operator allowlist, no external data, size caps), then loaded and run
+ONLY in a separate resource-capped process (:mod:`onnx_sandbox`). :class:`OnnxPipeline` is the sklearn-like object the
 existing serving path loads (``predict`` / ``predict_proba`` / ``classes_`` /
 ``feature_names_in_``); the server pickles *this class* itself and never unpickles
 anything a user sent. The API process never creates an ``onnxruntime`` session.
@@ -15,6 +17,7 @@ given at registration.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from typing import Any
 
@@ -46,16 +49,36 @@ class OnnxInfo:
     classifier: bool
 
 
-def inspect_onnx(data: bytes) -> OnnxInfo:
-    """Check ``data`` statically, then load it once in the sandbox."""
+def _use_service() -> bool:
+    """``True`` when user ONNX goes through the sandbox service (else the in-process child)."""
+    from pycaret_server.onnx_sandbox.routing import SANDBOX, tracking_backend
+
+    return tracking_backend() == SANDBOX
+
+
+def inspect_onnx(data: bytes, *, user_key: str | None = None, kept_models: int = 0) -> OnnxInfo:
+    """Check ``data`` and read its signature.
+
+    Sandbox service: ``verify`` (a refusal is a coded ``onnx_*`` error, raised as is; nothing
+    is kept yet), under the user's slot and the per-workspace model quota. Otherwise: static
+    checks, then one load in a throwaway child process.
+    """
     onnx_check.require_enabled()
-    onnx_check.check(data)
-    try:
-        meta = onnx_sandbox.probe(data)
-    except onnx_sandbox.OnnxSandboxError as exc:
-        raise OnnxRejected("the ONNX model could not be loaded within the limits") from exc
-    inputs = meta["inputs"]
-    outputs = meta["outputs"]
+    if _use_service():
+        from pycaret_server.onnx_sandbox import client as sbx
+
+        sbx.ensure_model_quota(kept_models)
+        with sbx.user_slot(user_key or "-"):
+            verdict = sbx.get_client().verify(data).raise_if_rejected()
+        meta = verdict.signature or {}
+    else:
+        onnx_check.check(data)
+        try:
+            meta = onnx_sandbox.probe(data)
+        except onnx_sandbox.OnnxSandboxError as exc:
+            raise OnnxRejected("the ONNX model could not be loaded within the limits") from exc
+    inputs = meta.get("inputs") or []
+    outputs = meta.get("outputs") or []
     if not inputs:
         raise OnnxRejected("the ONNX model has no inputs")
     shape = inputs[0]["shape"]
@@ -89,6 +112,7 @@ class OnnxPipeline:
         self._classes = list(classes) if classes else None
         self._columns = list(columns) if columns else None
         self._worker: onnx_sandbox.OnnxWorker | None = None
+        self._sha = hashlib.sha256(onnx_bytes).hexdigest()
         self.feature_names_in_ = np.array(self._input_columns(), dtype=object)
 
     # pickling keeps the bytes; the sandbox process is started on first use
@@ -99,6 +123,21 @@ class OnnxPipeline:
 
     def _input_columns(self) -> list[str]:
         return self._columns if self._columns else [i["name"] for i in self._inputs]
+
+    def _remote(self, feed: dict[str, Any]) -> list[dict[str, Any]]:
+        """Run on the sandbox service; load the bytes there first when it does not know them."""
+        from pycaret_server.errors import ApiError
+        from pycaret_server.onnx_sandbox import client as sbx
+
+        sha = getattr(self, "_sha", None) or hashlib.sha256(self._onnx).hexdigest()
+        c = sbx.get_client()
+        try:
+            return c.predict(sha, inputs=feed).outputs
+        except ApiError as exc:
+            if exc.code != "onnx_model_not_loaded":
+                raise
+        c.load(self._onnx)
+        return c.predict(sha, inputs=feed).outputs
 
     def _sandbox(self) -> onnx_sandbox.OnnxWorker:
         onnx_check.require_enabled()
@@ -116,27 +155,35 @@ class OnnxPipeline:
         if len(df) > get_settings().tracking_onnx_max_predict_rows:
             raise ValueError("too many rows for one prediction of this model")
         feed: dict[str, Any] = {}
+        service = _use_service()
         if self._single:
             spec = self._inputs[0]
             dtype = _TYPES.get(spec["type"], np.float32)
             arr = df[self._input_columns()].to_numpy().astype(dtype)
-            feed[spec["name"]] = {"shape": list(arr.shape), "data": arr.tolist()}
+            # the service takes plain nested lists by input name; the child takes shape + data
+            feed[spec["name"]] = arr.tolist() if service else {"shape": list(arr.shape), "data": arr.tolist()}
             return feed
         for spec in self._inputs:
             dtype = _TYPES.get(spec["type"], np.float32)
             col = df[spec["name"]].to_numpy()
             col = col.astype(str).astype(object) if dtype is object else col.astype(dtype)
-            feed[spec["name"]] = {"shape": [len(col), 1], "data": col.reshape(-1, 1).tolist()}
+            rows = col.reshape(-1, 1).tolist()
+            feed[spec["name"]] = rows if service else {"shape": [len(col), 1], "data": rows}
         return feed
 
     @staticmethod
     def _load(out: dict[str, Any]) -> Any:
         if out["kind"] == "maps":
             return [{k: v for k, v in row} for row in out["data"]]
+        dtype = str(out.get("dtype", ""))
+        if dtype.startswith("float"):  # the service sends NaN / inf as null
+            return np.asarray(out["data"], dtype=float)
         return np.asarray(out["data"])
 
     def _run(self, df: Any) -> list[Any]:
-        return [self._load(o) for o in self._sandbox().predict(self._feed(df))]
+        feed = self._feed(df)
+        raw = self._remote(feed) if _use_service() else self._sandbox().predict(feed)
+        return [self._load(o) for o in raw]
 
     def predict(self, df: Any) -> np.ndarray:
         first = self._run(df)[0]
@@ -150,7 +197,8 @@ class OnnxPipeline:
             labels = self._classes or sorted(raw[0])
             if self._classes is None:
                 self._classes = list(labels)
-            return np.array([[float(row[c]) for c in labels] for row in raw])
+            # the service names map keys as text: class 1 comes back as "1"
+            return np.array([[float(row[c] if c in row else row[str(c)]) for c in labels] for row in raw])
         arr = np.asarray(raw, dtype=float)
         if self._classes is None:
             self._classes = list(range(arr.shape[1]))

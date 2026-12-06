@@ -390,7 +390,7 @@ async def agent_upload(
         raise ApiError(status.HTTP_400_BAD_REQUEST, "agent_upload_empty", "the upload is empty")
     from pycaret_server.agents.onnx_check import verify_mode
 
-    if kind == "onnx" and verify_mode() != "local":
+    if kind == "onnx" and verify_mode() == "off":
         raise ApiError(
             status.HTTP_409_CONFLICT,
             "agent_onnx_not_available",

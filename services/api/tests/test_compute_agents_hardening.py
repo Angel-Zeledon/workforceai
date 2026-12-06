@@ -381,7 +381,8 @@ def test_the_onnx_child_is_not_set_up_with_preexec_and_says_only_fixed_words() -
 
     src = inspect.getsource(onnx_check)
     assert "preexec_fn=" not in src.replace("not by ``preexec_fn``", "")
-    assert set(onnx_check.DETAILS) == {"verified", "rejected", "unverified"}
+    # "skipped" = the bounded queue was full, so the file was not checked (legitimate, a fixed sentence)
+    assert set(onnx_check.DETAILS) == {"verified", "rejected", "unverified", "skipped"}
     assert isinstance(onnx_check.network_isolation_prefix(), tuple)
     assert "resource.setrlimit(resource.RLIMIT_CPU" in onnx_check._CHILD  # limits set by the child itself
 

@@ -173,11 +173,18 @@ services:
       PYCARET_MCP_ENABLED: ${PYCARET_MCP_ENABLED:-false}
       PYCARET_MCP_ALLOWED_HOSTS: ${PYCARET_MCP_ALLOWED_HOSTS:-}
       PYCARET_MCP_ALLOWED_ORIGINS: ${PYCARET_MCP_ALLOWED_ORIGINS:-}
-      # ONNX sandbox (service below, profile `onnx-sandbox`). Empty URL = feature off.
-      # Example: PYCARET_ONNX_SANDBOX_URL=http://onnx-sandbox:8030 and the same
-      # PYCARET_ONNX_SANDBOX_TOKEN in this directory's .env.
+      # ONNX sandbox (service below, profile `onnx-sandbox`). Empty URL = no sandbox.
+      # User-supplied ONNX (models logged from code, ONNX from compute agents) is parsed and
+      # run ONLY there. To turn it on in production set URL + token AND the two flags:
+      #   PYCARET_ONNX_SANDBOX_URL=http://onnx-sandbox:8030
+      #   PYCARET_ONNX_SANDBOX_TOKEN=<same value as the sandbox's, `openssl rand -hex 32`>
+      #   PYCARET_TRACKING_ONNX_ENABLED=true     (blank = off in production)
+      #   PYCARET_AGENT_ONNX_VERIFY=sandbox      (blank = off in production)
+      # Without the sandbox URL production never parses user ONNX in this container.
       PYCARET_ONNX_SANDBOX_URL: ${PYCARET_ONNX_SANDBOX_URL:-}
       PYCARET_ONNX_SANDBOX_TOKEN: ${PYCARET_ONNX_SANDBOX_TOKEN:-}
+      PYCARET_TRACKING_ONNX_ENABLED: ${PYCARET_TRACKING_ONNX_ENABLED:-}
+      PYCARET_AGENT_ONNX_VERIFY: ${PYCARET_AGENT_ONNX_VERIFY:-}
     networks:
       - default
       - onnx-sandbox
@@ -211,7 +218,16 @@ services:
     depends_on:
       api:
         condition: service_healthy
-    environment: *backend-env
+    environment:
+      <<: *backend-env
+      # Batch predictions of a model made from a user's ONNX file run in the sandbox too.
+      PYCARET_ONNX_SANDBOX_URL: ${PYCARET_ONNX_SANDBOX_URL:-}
+      PYCARET_ONNX_SANDBOX_TOKEN: ${PYCARET_ONNX_SANDBOX_TOKEN:-}
+      PYCARET_TRACKING_ONNX_ENABLED: ${PYCARET_TRACKING_ONNX_ENABLED:-}
+      PYCARET_AGENT_ONNX_VERIFY: ${PYCARET_AGENT_ONNX_VERIFY:-}
+    networks:
+      - default
+      - onnx-sandbox
     volumes:
       - artifacts:/data/artifacts
     # Asserts exactly two things, and nothing else: Redis answers PING, and the
@@ -446,7 +462,7 @@ services:
 
 networks:
   # No route to the internet: Docker gives an `internal` network no gateway.
-  # Only the api and the sandbox are on it.
+  # Only the api, the worker (batch predictions) and the sandbox are on it.
   onnx-sandbox:
     internal: true
 

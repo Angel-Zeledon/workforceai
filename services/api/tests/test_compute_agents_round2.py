@@ -79,14 +79,18 @@ def test_the_onnx_child_is_niced_and_the_timeout_is_short() -> None:
 def test_onnx_is_off_in_production_and_local_elsewhere(monkeypatch) -> None:
     from pycaret_server.agents import onnx_check
 
-    def mode(env: str, setting: str | None) -> str:
-        fake = SimpleNamespace(agent_onnx_verify=setting, environment=env)
+    def mode(env: str, setting: str | None, url: str = "") -> str:
+        fake = SimpleNamespace(agent_onnx_verify=setting, environment=env, onnx_sandbox_url=url)
         monkeypatch.setattr(onnx_check, "get_settings", lambda: fake)
         return onnx_check.verify_mode()
 
     assert mode("prod", None) == "off"
     assert mode("dev", None) == "local" and mode("staging", None) == "local"
-    assert mode("prod", "local") == "local"  # an operator may turn it on
+    # production never parses in the API container: it needs the sandbox service
+    assert mode("prod", "local") == "off" and mode("prod", "sandbox") == "off"
+    assert mode("prod", "sandbox", "http://s") == "sandbox" and mode("prod", "local", "http://s") == "sandbox"
+    assert mode("prod", None, "http://s") == "off"  # turned on deliberately, not by the URL alone
+    assert mode("dev", None, "http://s") == "sandbox" and mode("dev", "off", "http://s") == "off"
     assert mode("dev", "off") == "off"
     assert mode("dev", "garbage") == "local" and mode("prod", "garbage") == "off"
 

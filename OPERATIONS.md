@@ -551,6 +551,17 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://app.mlflow.es/.well-known/oaut
 Revoke the key afterwards. To turn the endpoint off, unset
 `PYCARET_MCP_ENABLED` and recreate the api container.
 
+## ONNX sandbox (models from code, ONNX from compute agents)
+
+Two features take ONNX files written by users: models logged from their own code (register, deploy, predict) and the ONNX export of a model trained on their own machine (compute agent). A file is untrusted bytes read by native code, so in production it is only ever checked and run by the separate `onnx-sandbox` service (no database, no secrets, no internet), never inside the api container.
+
+1. Add `PYCARET_ONNX_SANDBOX_TOKEN` (`openssl rand -hex 32`) to `infra/docker/.env`, rebuild the image, and start the service: `docker compose --profile onnx-sandbox up -d onnx-sandbox`.
+2. Point the api and worker at it: `PYCARET_ONNX_SANDBOX_URL=http://onnx-sandbox:8030`.
+3. Switch the features on (blank = off in production): `PYCARET_TRACKING_ONNX_ENABLED=true`, `PYCARET_AGENT_ONNX_VERIFY=sandbox`.
+4. `docker compose up -d api worker`.
+
+With no sandbox URL, production keeps both features off (the in-process check runs only in `dev` / `staging`). An explicit `false` / `off` always wins. If the sandbox is down, registering a model and agent ONNX checks answer `onnx_sandbox_unavailable` / stay `unverified`; nothing else is affected.
+
 ## Troubleshooting
 
 | Symptom                                                | Likely cause | Fix |

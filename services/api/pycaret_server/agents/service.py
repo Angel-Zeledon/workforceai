@@ -188,7 +188,7 @@ def hello(db: Session, agent: AgentPrincipal, raw_info: dict[str, Any]) -> dict[
     from pycaret_server.agents.onnx_check import verify_mode
 
     return {
-        "onnx_upload": verify_mode() == "local",
+        "onnx_upload": verify_mode() != "off",
         "agent_id": row.id,
         "workspace_id": row.workspace_id,
         "name": row.name,
@@ -850,7 +850,7 @@ def _admit_onnx(db: Session, art: AgentArtifact, workspace_id: str) -> str:
         select(func.count()).select_from(AgentArtifact).where(AgentArtifact.status == "pending")
     )
     if (
-        verify_mode() != "local"
+        verify_mode() == "off"
         or int(mine or 0) >= s.agent_onnx_pending_per_workspace
         or int(total or 0) >= s.agent_onnx_queue_max
     ):

@@ -659,7 +659,15 @@ def _register(db: Session, user: Any, run: Run, ws: str, payload: ModelIn) -> di
             "pickle files are kept as downloads but cannot be deployed: export the model to ONNX",
         )
     try:
-        info = onnx_model.inspect_onnx(data)
+        kept = int(
+            db.scalar(
+                select(func.count())
+                .select_from(Pipeline)
+                .where(Pipeline.workspace_id == ws, Pipeline.model_id == "onnx")
+            )
+            or 0
+        )
+        info = onnx_model.inspect_onnx(data, user_key=str(user.id), kept_models=kept)
     except onnx_model.OnnxUnavailable as exc:
         raise ApiError(
             status.HTTP_503_SERVICE_UNAVAILABLE,

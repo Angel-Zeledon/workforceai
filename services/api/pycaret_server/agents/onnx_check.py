@@ -48,17 +48,16 @@ ALLOWED_DOMAINS = ("", "ai.onnx", "ai.onnx.ml")
 
 
 def verify_mode() -> str:
-    """``off`` or ``local``: whether this server parses agents' ONNX files at all.
+    """``off`` | ``sandbox`` | ``local``: how (whether) this server checks agents' ONNX files.
 
-    Production defaults to ``off``: the parse would run inside the API container, next to
-    its secrets. The safe way to turn it on is a separate sandbox container with no secrets
-    and no network (future work); ``local`` is for self-hosted and development installs.
+    ``sandbox``: the separate no-secrets service (``onnx_sandbox.client``). ``local``: the
+    in-process child below, development only (in production it resolves to ``off``). Production
+    is ``off`` until the operator sets the sandbox URL and ``PYCARET_AGENT_ONNX_VERIFY``.
     """
-    s = get_settings()
-    mode = (s.agent_onnx_verify or "").strip().lower()
-    if mode not in ("off", "local"):
-        mode = "off" if s.environment == "prod" else "local"
-    return mode
+    from pycaret_server.onnx_sandbox.routing import agent_backend
+
+    return agent_backend(get_settings())
+
 
 #: Fixed sentences the UI shows; nothing from the child's own text is ever passed on.
 DETAILS = {
@@ -182,8 +181,44 @@ def _scratch_root() -> str | None:
         return None
 
 
+#: Coded errors that mean "the sandbox could not be asked", not "the file is bad".
+_TRANSPORT_CODES = frozenset(
+    {
+        "onnx_sandbox_unavailable",
+        "onnx_sandbox_off",
+        "onnx_sandbox_busy",
+        "onnx_sandbox_timeout",
+        "onnx_sandbox_misconfigured",
+        "onnx_user_busy",
+    }
+)
+
+
+def verify_via_sandbox(path: str) -> OnnxVerdict:
+    """Ask the ONNX sandbox service about the file at ``path``; never raises."""
+    from pycaret_server.errors import ApiError
+    from pycaret_server.onnx_sandbox.client import get_client
+
+    try:
+        size = os.path.getsize(path)
+        if size > get_settings().onnx_sandbox_max_file_bytes:
+            return OnnxVerdict("rejected", DETAILS["rejected"])
+        with open(path, "rb") as fh:
+            data = fh.read()
+        verdict = get_client().verify(data)
+    except ApiError as exc:
+        status = "unverified" if exc.code in _TRANSPORT_CODES else "rejected"
+        return OnnxVerdict(status, DETAILS[status])
+    except Exception:  # noqa: BLE001
+        return OnnxVerdict("unverified", DETAILS["unverified"])
+    status = "verified" if verdict.ok else "rejected"
+    return OnnxVerdict(status, DETAILS[status])
+
+
 def verify_onnx_file(path: str) -> OnnxVerdict:
-    """Check the ONNX file at ``path`` in an isolated child; never raises."""
+    """Check the ONNX file at ``path``: in the sandbox service, else in an isolated child; never raises."""
+    if verify_mode() == "sandbox":
+        return verify_via_sandbox(path)
     s = get_settings()
     timeout = s.agent_onnx_check_timeout_seconds
     env = {

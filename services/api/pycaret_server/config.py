@@ -364,8 +364,11 @@ class Settings(BaseSettings):
     agent_touch_interval_seconds: int = Field(15, ge=0)
     # ONNX checks run in the background, this many at a time on the whole server.
     agent_onnx_concurrency: int = Field(1, ge=1, le=4)
-    # ``off`` | ``local``. Empty = ``off`` in production, ``local`` elsewhere. With ``off`` an
-    # agent's ONNX file is refused (409) and no ONNX is parsed by the API container.
+    # ``off`` | ``sandbox`` | ``local``. Empty = ``off`` in production, elsewhere ``sandbox`` when
+    # ``onnx_sandbox_url`` is set, else ``local`` (in-process child, development only: in
+    # production ``local`` without a sandbox is ``off``). With ``off`` an agent's ONNX file is
+    # refused (409) and no ONNX is parsed by the API container. ``sandbox`` / ``local`` with a
+    # sandbox URL always go through the sandbox service.
     agent_onnx_verify: str | None = None
     # Checks waiting for one workspace, and across the server; beyond them a file is
     # stored as ``skipped`` (not checked).
@@ -987,14 +990,22 @@ class Settings(BaseSettings):
     # Per-user share of the sandbox (helpers in onnx_sandbox.client): calls in flight at once,
     # and how many kept models one user / workspace may have.
     onnx_sandbox_user_slots: int = Field(1, ge=1)
+    # Largest file the API sends to the sandbox (a bigger agent upload is "rejected" unread).
+    onnx_sandbox_max_file_bytes: int = Field(50 * 1024 * 1024, ge=1024)
     onnx_sandbox_max_models_per_user: int = Field(20, ge=1)
 
     @property
     def tracking_onnx_allowed(self) -> bool:
         """Whether ONNX files from code may be registered, loaded and run."""
-        if self.tracking_onnx_enabled is not None:
-            return self.tracking_onnx_enabled
-        return self.environment != "prod"
+        from pycaret_server.onnx_sandbox.routing import OFF, tracking_backend
+
+        return tracking_backend(self) != OFF
+
+    @field_validator("tracking_onnx_enabled", mode="before")
+    @classmethod
+    def _empty_switch_is_unset(cls, v: object) -> object:
+        """Compose passes ``PYCARET_TRACKING_ONNX_ENABLED=`` when the operator left it blank."""
+        return None if isinstance(v, str) and not v.strip() else v
 
     @field_validator("environment", mode="before")
     @classmethod

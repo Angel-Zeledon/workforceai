@@ -530,7 +530,11 @@ def test_the_onnx_switch_defaults_to_off_only_in_production(monkeypatch) -> None
     assert Settings.model_construct(environment="prod", tracking_onnx_enabled=None).tracking_onnx_allowed is False
     assert Settings.model_construct(environment="dev", tracking_onnx_enabled=None).tracking_onnx_allowed is True
     assert Settings.model_construct(environment="staging", tracking_onnx_enabled=None).tracking_onnx_allowed is True
-    assert Settings.model_construct(environment="prod", tracking_onnx_enabled=True).tracking_onnx_allowed is True
+    # In production the switch needs the sandbox service too: never the in-process path next to the secrets.
+    assert Settings.model_construct(environment="prod", tracking_onnx_enabled=True).tracking_onnx_allowed is False
+    on = Settings.model_construct(environment="prod", tracking_onnx_enabled=True, onnx_sandbox_url="http://onnx-sandbox:8030")
+    assert on.tracking_onnx_allowed is True
+    assert Settings.model_construct(environment="prod", tracking_onnx_enabled=None, onnx_sandbox_url="http://s").tracking_onnx_allowed is False
     assert Settings.model_construct(environment="dev", tracking_onnx_enabled=False).tracking_onnx_allowed is False
 
 

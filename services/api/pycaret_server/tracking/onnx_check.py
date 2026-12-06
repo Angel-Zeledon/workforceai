@@ -22,7 +22,7 @@ from pycaret_server.config import get_settings
 
 def require_enabled() -> None:
     """409 ``tracking_onnx_disabled`` when this deployment does not run user ONNX models."""
-    if not get_settings().tracking_onnx_allowed:
+    if get_settings().tracking_onnx_allowed is False:
         from fastapi import status
 
         from pycaret_server.errors import ApiError
