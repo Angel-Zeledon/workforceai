@@ -236,7 +236,28 @@ func (s *server) suggestCommands(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if s.has(r, auth.PermApprovalsRead) {
-		if ap, err := s.Store.ListApprovals(ctx, s.org(r), string(domain.ApprovalPending)); err == nil && len(ap) > 0 {
+		ap, err := s.Store.ListApprovals(ctx, s.org(r), string(domain.ApprovalPending))
+		if err == nil {
+			ap, err = s.visibleApprovals(r, ap) // a private office's approvals are its members'
+		}
+		// only the office on screen (QA case 37: RR. HH. said "1 aprobación esperando" for an email of Ventas)
+		if office := strings.TrimSpace(r.URL.Query().Get("office_id")); office != "" && office != "all" && err == nil {
+			taskOffice := map[string]string{}
+			ap = slices.DeleteFunc(ap, func(a domain.Approval) bool {
+				o, seen := taskOffice[a.TaskID]
+				if !seen {
+					if t, terr := s.Store.GetTask(ctx, s.org(r), a.TaskID); terr == nil {
+						o = t.OfficeID
+						if o == "" && t.RequestID != "" { // an older task: the office of its request
+							o, _ = s.Orch.OfficeOfRequest(ctx, s.org(r), t.RequestID)
+						}
+					}
+					taskOffice[a.TaskID] = o
+				}
+				return !(o == office || (office == "general" && o == ""))
+			})
+		}
+		if err == nil && len(ap) > 0 {
 			out = append(out, suggestion{"pending", commands.L{
 				ES: plural(len(ap), "Hay 1 aprobación esperando.", "Hay %d aprobaciones esperando."), EN: plural(len(ap), "1 approval is waiting.", "%d approvals are waiting.")}, "info"})
 		}

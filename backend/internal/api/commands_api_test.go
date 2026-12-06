@@ -776,6 +776,44 @@ func TestCommandsNavigationSearchFilesAndSuggestions(t *testing.T) {
 	}
 }
 
+// QA case 37: the "N aprobaciones esperando" hint of an office counts that office's approvals only.
+func TestCommandsSuggestPendingCountsTheOfficeOnScreen(t *testing.T) {
+	e := newCmdEnv(t, cmdOpts{})
+	ctx, now := context.Background(), time.Now().UTC()
+	for _, tk := range []domain.Task{
+		{ID: "t-ventas", RequestID: "r1", Title: "Correo", AgentID: "sales", Status: domain.TaskAwaitingApproval, CreatedAt: now, OfficeID: "dept_ventas"},
+		{ID: "t-general", RequestID: "r2", Title: "Archivo", AgentID: "sales", Status: domain.TaskAwaitingApproval, CreatedAt: now},
+	} {
+		if err := e.store.CreateTask(ctx, e.org, tk); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.store.CreateApproval(ctx, e.org, domain.Approval{ID: "ap-" + tk.ID, TaskID: tk.ID, AgentID: "sales", Action: "send",
+			Title: tk.Title, Risk: "low", Status: domain.ApprovalPending, CreatedAt: now, RequiredApprovals: 1, Decisions: []domain.ApprovalDecision{}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pending := func(q string) string {
+		for _, s := range e.list(api1+"/commands/suggest?surface=office"+q, e.admin) {
+			if s["command"] == "pending" {
+				return s["reason"].(map[string]any)["es"].(string)
+			}
+		}
+		return ""
+	}
+	if got := pending(""); got != "Hay 2 aprobaciones esperando." {
+		t.Fatalf("all offices: %q", got)
+	}
+	if got := pending("&office_id=dept_ventas"); got != "Hay 1 aprobación esperando." {
+		t.Fatalf("Ventas: %q", got)
+	}
+	if got := pending("&office_id=general"); got != "Hay 1 aprobación esperando." {
+		t.Fatalf("General: %q", got)
+	}
+	if got := pending("&office_id=dept_rrhh"); got != "" {
+		t.Fatalf("RR. HH. has none: %q", got)
+	}
+}
+
 func TestCommandsBudgetSuggestionAndLLMCommandsRespectIt(t *testing.T) {
 	e := newCmdEnv(t, cmdOpts{budget: 1})
 	ctx := context.Background()
