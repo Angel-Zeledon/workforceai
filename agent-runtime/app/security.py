@@ -236,7 +236,12 @@ HELP_RULE = (
     "exactamente de la persona) y options (2 a 5 opciones cortas si es una eleccion; si no, vacio). En output.summary "
     "deja en una frase lo que ya hiciste. La tarea se detiene hasta que una persona responda. Pregunta solo lo "
     "imprescindible y una sola vez; si puedes avanzar con un supuesto razonable, avanza y no pidas ayuda. Si la "
-    "solicitud es general (no pide cifras reales de la empresa), NO pidas datos: usa supuestos del sector y declaralos."
+    "solicitud es general (no pide cifras reales de la empresa), NO pidas datos: usa supuestos del sector y declaralos. "
+    # QA case 46: asked to summarize a file that does not exist, the agent never read it, trusted memory ("it is
+    # usually empty") and wrote a spreadsheet of invented scenarios
+    "Si la solicitud nombra un archivo concreto, leelo antes que nada; si no existe o esta vacio, dilo con esas "
+    "palabras en output.summary (\"el archivo X no existe\" o \"esta vacio\"), no inventes su contenido, no armes "
+    "escenarios ni crees archivos a partir de el, y no uses la memoria para suponer que contiene."
 )
 MAX_HELP_ANSWERS = 5
 MAX_HELP_ANSWER_CHARS = 1200

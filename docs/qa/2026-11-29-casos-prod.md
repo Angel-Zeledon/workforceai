@@ -69,8 +69,8 @@ puede iniciar sesión con contraseña en producción (otra persona de la empresa
 | 43 | Cerrar la oficina privada Legal | pide abrirla antes y lo explica | |
 | 44 | Invitar a una persona solo a RR. HH. | ve solo RR. HH. (API) | |
 | 45 | Búsqueda global de un texto que solo está en Legal | no aparece para quien no es miembro (API) | |
-| 46 | Pedido en Ventas que falla a propósito (archivo vacío o inexistente) | frase entendible, sin texto técnico | |
-| 47 | Mismo pedido en dos oficinas a la vez | cada uno en su oficina, sin mezclarse | |
+| 46 | Pedido en Ventas que falla a propósito (archivo vacío o inexistente) | frase entendible, sin texto técnico | ❌→arreglado: sin texto técnico, pero Víctor no llegó a leer /Offices/Ventas QA/no_existe_QA.xlsx: se fio de la memoria («suele estar vacío»), nunca dijo que no existe e inventó escenarios («50 líneas de venta al día») en un Excel nuevo. Ahora la regla de los agentes manda leer el archivo nombrado y, si no existe o está vacío, decirlo así sin inventar ni crear archivos |
+| 47 | Mismo pedido en dos oficinas a la vez | cada uno en su oficina, sin mezclarse | ✅ «Escribe un eslogan corto para la oficina» en Ventas QA y RRHH QA con 6 s de diferencia: dos pedidos, cada uno con su oficina y su informe (5 y 12 propuestas) |
 | 48 | Contratar dos agentes con el mismo rol en oficinas distintas | cada uno en la suya | ✅ Víctor QA (Gerente de Ventas) en Ventas QA y Valeria (Gerente de Ventas) en General |
 | 49 | Volver a la Central y ver "Todas mis oficinas" | ve el trabajo de todas las suyas | |
 | 50 | Cliente (empresa cliente) con memoria propia: pedido para ese cliente | usa solo su memoria | |
