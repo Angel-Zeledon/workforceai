@@ -35,6 +35,7 @@ import { WithHelp } from '@/components/ui/HelpTip';
 import type { HelpId } from '@/components/ui/HelpTip';
 
 import { CreateExperimentCta } from '@/components/CreateExperimentCta';
+import { TextClassifyCard } from '@/components/text/TextClassifyCard';
 import { DataQualityPanel } from '@/components/DataQualityPanel';
 import { warningKindLabel, warningText } from '@/components/dataQuality.helpers';
 import {
@@ -165,6 +166,10 @@ export function DataProfile() {
       {profile.data && (
         <>
           <KpiStrip profile={profile.data} />
+
+          {wsId && ds.data?.kind === 'csv_upload' && (
+            <TextClassifyCard wsId={wsId} sourceId={dataSourceId} profile={profile.data} />
+          )}
 
           <section>
             <div {...urlTab.panelProps}>

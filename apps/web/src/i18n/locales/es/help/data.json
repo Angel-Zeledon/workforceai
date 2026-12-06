@@ -147,5 +147,14 @@
   "schemaChanges": {
     "title": "Cambios de columnas",
     "body": "Qué es distinto en las columnas de esta versión respecto a la anterior: nuevas, quitadas, renombradas o con otro tipo de valor (número, texto, sí/no, fecha). Las columnas nuevas no hacen daño; el resto puede romper un pipeline."
+  },
+  "textEmbedding": {
+    "title": "Leer texto como números",
+    "body": "Un modelo ya entrenado lee cada texto y anota su significado como una lista de números (un embedding). Los textos que significan algo parecido reciben números parecidos, en español y en inglés. El clasificador se entrena con esos números, por eso es rápido y corre en un servidor normal.",
+    "example": "Ejemplo: \"my parcel is late\" y \"mi paquete no llega\" quedan muy cerca."
+  },
+  "textTopClasses": {
+    "title": "Clases más probables",
+    "body": "Para cada texto el modelo da una puntuación a cada clase. Las clases más probables son las tres que le parecen mejores, con qué tan seguro está de cada una. Si la primera va muy por delante la respuesta es fiable; si dos están cerca, conviene que una persona lo revise."
   }
 }

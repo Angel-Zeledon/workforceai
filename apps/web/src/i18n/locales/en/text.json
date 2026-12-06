@@ -1,0 +1,78 @@
+{
+  "unavailable": "Text classification is not installed on this server.",
+  "readOnly": "Only editors can prepare or train. You can follow the progress here.",
+  "card": {
+    "title": "Classify text",
+    "body": "Turn a column of free text (support tickets, reviews, emails) into a classifier. A ready-made model reads each text and writes down its meaning as a list of numbers, in Spanish or English; then the usual training ranks the best methods on those numbers. Nothing leaves this server.",
+    "textColumn": "Text to classify",
+    "textColumnHint": "The column with the written text.",
+    "labelColumn": "Class to predict",
+    "labelColumnHint": "The column with the group each text belongs to, such as \"billing\" or \"shipping\".",
+    "noLabel": "No column here looks like a list of classes (a few repeated values).",
+    "limits": "Up to {{rows}} rows, about {{words}} words of each text are read, and preparing takes up to {{minutes}} min on your plan."
+  },
+  "prepare": {
+    "action": "Prepare text",
+    "starting": "Starting...",
+    "retry": "Try again",
+    "failedGeneric": "The texts could not be prepared."
+  },
+  "progress": {
+    "aria": "Preparing the texts",
+    "queued": "Waiting for a free place...",
+    "count": "{{done}} of {{total}} texts read",
+    "eta_one": "About {{count}} minute left.",
+    "eta_other": "About {{count}} minutes left.",
+    "stay": "You can leave this page; it keeps going."
+  },
+  "train": {
+    "ready": "{{rows}} texts in {{classes}} classes are ready (prepared in {{seconds}} s).",
+    "algorithms": "Methods that will be ranked",
+    "action": "Train",
+    "starting": "Starting..."
+  },
+  "notes": {
+    "chars_one": "{{n}} text was longer than {{max}} characters and was cut.",
+    "chars_other": "{{n}} texts were longer than {{max}} characters and were cut.",
+    "tokens_one": "{{n}} text was too long for the model to read in full; only its first part counted.",
+    "tokens_other": "{{n}} texts were too long for the model to read in full; only their first part counted.",
+    "capped": "Only the first {{n}} rows were used (the limit of your plan).",
+    "empty_one": "{{n}} row with no text was skipped.",
+    "empty_other": "{{n}} rows with no text were skipped.",
+    "label_one": "{{n}} row with an empty or too long class was skipped.",
+    "label_other": "{{n}} rows with an empty or too long class were skipped.",
+    "dropped_one": "{{n}} class with fewer than 5 texts was left out.",
+    "dropped_other": "{{n}} classes with fewer than 5 texts were left out."
+  },
+  "results": {
+    "noModel": "No trained model to show yet.",
+    "model": "Model",
+    "loading": "Loading the results...",
+    "errorTitle": "The text results could not be loaded",
+    "samplesTitle": "Sample predictions",
+    "samplesHow": "Texts from the test set that the model had not seen: its three most likely classes with how sure it was. Mistakes first.",
+    "sourceGone": "The original file is no longer here, so the texts are not shown.",
+    "noExcerpt": "(text not available)",
+    "right": "Right: {{actual}}",
+    "wrong": "Said {{predicted}}, it was {{actual}}",
+    "matrixTitle": "Right and wrong, per class",
+    "summary": "{{accuracy}} right on {{rows}} test texts.",
+    "matrixText": "The most common mistake: {{actual}} read as {{predicted}}, {{count}} times.",
+    "matrixTextClean": "No mistakes on the test texts.",
+    "matrixCaption": "Test texts by real class and answered class",
+    "actualDown": "Real class (down)",
+    "predictedAcross": "Answer (across)",
+    "notesTitle": "What was changed in your texts"
+  },
+  "tester": {
+    "title": "Try a text",
+    "label": "Text",
+    "placeholder": "Write or paste a text...",
+    "hint": "Up to {{max}} characters are read; the rest is cut.",
+    "send": "Classify",
+    "sending": "Classifying...",
+    "answer": "Answer:",
+    "cut": "This text was longer than {{max}} characters and was cut.",
+    "latency": "Answered in {{ms}} ms."
+  }
+}

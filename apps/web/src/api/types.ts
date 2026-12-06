@@ -1083,10 +1083,13 @@ export interface DeploymentEndpoint {
   target: string | null;
   example_request: { rows: Record<string, unknown>[] } | { images: { name: string; base64: string }[] };
   /** `image`: a photo classifier (send files to `url`); absent or `rows` for tables. */
-  input_kind?: 'rows' | 'image';
+  input_kind?: 'rows' | 'image' | 'text';
   /** Photo classifiers: the labels it can answer with. */
   classes?: string[];
   image_limits?: { max_images: number; max_image_mb: number; formats?: string[] };
+  /** Text classifiers: the field of each row that holds the text, and the limits. */
+  text_column?: string;
+  text_limits?: { max_rows: number; max_chars: number; languages?: string[] };
 }
 
 /** Everything to call a deployment from Google Sheets or Excel. */

@@ -147,5 +147,14 @@
   "schemaChanges": {
     "title": "Column changes",
     "body": "What is different in the columns of this version compared with the one before: added, removed, renamed or a different kind of value (number, text, yes/no, date). Added columns are harmless; the others can break a pipeline."
+  },
+  "textEmbedding": {
+    "title": "Reading text as numbers",
+    "body": "A ready-made model reads each text and writes down its meaning as a list of numbers (an embedding). Texts that mean similar things get similar numbers, in Spanish and in English. The classifier is trained on those numbers, which is why it is quick and runs on a normal server.",
+    "example": "Example: \"my parcel is late\" and \"mi paquete no llega\" end up close together."
+  },
+  "textTopClasses": {
+    "title": "Top classes",
+    "body": "For each text the model gives a score to every class. The top classes are the three it finds most likely, with how sure it is of each. When the first one is far ahead the answer is safe; when two are close, a person should look."
   }
 }

@@ -464,7 +464,8 @@
       "comments": "Comentarios",
       "forecast": "Pronóstico",
       "charts": "Gráficos",
-      "images": "Imágenes"
+      "images": "Imágenes",
+      "text": "Texto"
     },
     "deployBest": "Desplegar el mejor modelo",
     "deployOne": "Desplegar un modelo",
