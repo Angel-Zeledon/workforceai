@@ -70,7 +70,7 @@ LOGO_FORMATS = {"image/png": "PNG", "image/jpeg": "JPEG", "image/webp": "WEBP"}
 LOGO_BOX = 400  # the stored logo fits in this square
 PAGE_BODY_MAX = 32_000
 DEFAULT_TITLE = "Prediction form"
-REPORT_ADDRESS = "contacto@mymlflow.com"
+REPORT_ADDRESS = "sales@mlflow.es"
 
 
 # ----------------------------------------------------------------- helpers

@@ -1176,7 +1176,7 @@ def test_range_errors_are_generic_and_the_range_is_wide(world: World) -> None:
 def test_the_page_has_a_report_link_with_the_form_id_not_the_token(world: World) -> None:
     f = _make(world)
     html = world.client.get(f"/f/{f['token']}?lang=es").text
-    assert "mailto:contacto@mymlflow.com?subject=Report%20form%20" + f["id"] in html
+    assert "mailto:sales@mlflow.es?subject=Report%20form%20" + f["id"] in html
     assert "Denunciar este formulario" in html
     mail = html.split("mailto:")[1].split('"')[0]
     assert f["token"] not in mail

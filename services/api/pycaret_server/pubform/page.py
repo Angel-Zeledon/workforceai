@@ -15,7 +15,7 @@ from typing import Any
 from pycaret_server.pubform.schema import TEXT_MAX, clean_text
 
 LANGS = ("en", "es")
-REPORT_ADDRESS = "contacto@mymlflow.com"
+REPORT_ADDRESS = "sales@mlflow.es"
 
 CSS = """
 :root{color-scheme:light dark;--bg:#f7f7f8;--card:#fff;--line:#e4e4e7;--ink:#18181b;--mute:#52525b;--acc:#2563eb;--accsoft:#eff6ff;--up:#047857;--down:#b45309;--err:#b91c1c}
