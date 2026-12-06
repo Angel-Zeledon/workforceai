@@ -1,5 +1,5 @@
 ---
-sourceHash: "0ae38e19b503"
+sourceHash: "b3c30793fb71"
 title: "Servidor MCP para asistentes de IA"
 description: "Deja que Claude y otros clientes MCP listen datos, entrenen, desplieguen y predigan con el servidor MCP alojado de mlflow."
 status: complete
@@ -22,6 +22,7 @@ Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave d
 | `list_projects` | Lista los espacios de trabajo y sus proyectos | `read` |
 | `list_datasets` | Lista los conjuntos de datos de un espacio de trabajo: filas, columnas, si pueden usarse para entrenar | `read` |
 | `describe_dataset` | Perfila un conjunto de datos: tipos, valores faltantes, calidad, fuga de datos, tarea sugerida | `read` |
+| `check_dataset` | Revisa un conjunto de datos antes de entrenar: fugas, identificadores, desequilibrio, fechas mal formadas, con arreglos propuestos | `read` |
 | `upload_dataset` | Crea un conjunto de datos desde una URL o desde texto CSV | `write` |
 | `start_training_run` | Crea un experimento e inicia una ejecución de comparación: tarea, target, algoritmos, estrategia de pliegues | `write` |
 | `get_run_status` | Muestra el estado de una ejecución y el progreso de cada trial | `read` |

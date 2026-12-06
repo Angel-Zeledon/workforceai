@@ -1,0 +1,49 @@
+---
+sourceHash: "dc8ebdd797c0"
+title: "Doctor de datos"
+description: "Una revisión automática de tus datos antes de entrenar: qué podría salir mal, con palabras sencillas y un arreglo con un clic."
+status: complete
+updated: "2026-12-06"
+---
+
+El **doctor de datos** revisa un conjunto de datos antes de entrenar y te dice, con palabras sencillas, qué puede hacer que un modelo parezca bueno pero falle en el uso real, o que entrene peor de lo que podría. Cada hallazgo trae un arreglo propuesto. Nada cambia hasta que haces clic.
+
+La revisión sigue reglas fijas. No interviene ningún modelo de IA, así que los mismos datos dan los mismos hallazgos. Lee como máximo 100.000 filas y 200 columnas y se detiene tras unos 2,5 segundos; si tuvo que muestrear o parar antes, lo indica.
+
+## Dónde lo ves
+
+- En la página **Perfil de datos** de una fuente de datos, encima de las pestañas.
+- En un pipeline, en el paso **Datos**, y como resumen compacto en el paso **Entrenar**. Cuando hay un problema grave abierto, el paso Datos muestra una marca de problema en la barra de pasos.
+
+Los problemas graves se muestran primero, pero nunca te impiden entrenar.
+
+## Qué revisa
+
+| Hallazgo | Gravedad | Qué significa |
+|---|---|---|
+| Fuga de información | Grave o aviso | Una columna predice casi perfectamente la respuesta, o está hecha a partir de ella. |
+| Solo se conoce después del resultado | Grave, aviso o nota | Una columna solo se rellena cuando ya ocurrió el resultado (por ejemplo una fecha de cancelación). |
+| Columna de identificador | Aviso | Un valor distinto en cada fila. Numera las filas y no dice nada al modelo. |
+| Columna constante o casi constante | Aviso o nota | Nada que aprender. |
+| Muchas o algunas celdas vacías | Aviso o nota | Columnas vacías en la mitad de las filas o más, o con algunos huecos. |
+| Clases desequilibradas | Aviso o nota | Una respuesta es mucho más común que otra. |
+| Clases con pocas filas | Grave o aviso | Una clase con una fila no se puede validar. |
+| Filas o columnas duplicadas | Aviso o nota | Las copias cuentan dos veces el mismo dato y pueden inflar la puntuación. |
+| Fechas o números escritos como texto | Aviso o nota | Las fechas y los números en texto no se leen como tales. |
+| Muchísimas categorías | Nota | Cientos de valores en una columna. |
+| Respuestas que faltan | Grave o aviso | Filas sin valor en la columna a predecir. |
+| Datos que cambian con el tiempo | Aviso o nota | La respuesta es distinta al principio y al final de una columna de fecha. |
+
+Cada hallazgo tiene un **?** que explica por qué importa.
+
+## Aplicar un arreglo o ignorar un hallazgo
+
+Dentro de un pipeline, cada hallazgo ofrece los arreglos que corresponden a ajustes que el pipeline ya tiene: dejar una columna fuera, añadir un paso (rellenar celdas vacías, separar una fecha, leer texto como números, codificar una categoría grande), equilibrar las clases, dejar fuera las clases raras o usar menos partes de validación. Haz clic en el arreglo para aplicarlo; el hallazgo pasa a mostrarse como **Aplicado**.
+
+Elige **Ignorar** para ocultar un hallazgo solo para ti. Debes dar un motivo, que se guarda con él. Ignorar nunca cambia el entrenamiento. **Volver a mostrar** lo recupera.
+
+Algunos hallazgos no tienen arreglo con un clic, por ejemplo las filas duplicadas y los datos que cambian con el tiempo. Se explican para que arregles el archivo o juzgues el resultado con cuidado.
+
+## Úsalo desde la API o el asistente
+
+`GET /api/v1/data-sources/{id}/doctor?target_column=...` devuelve los hallazgos con gravedad, columnas afectadas, una frase en inglés, por qué importa y los arreglos propuestos. Los resultados se guardan en caché por versión de los datos. Requiere acceso de lectura al espacio de trabajo y tiene límite de frecuencia por usuario. La herramienta `check_dataset` del servidor MCP devuelve la misma información.

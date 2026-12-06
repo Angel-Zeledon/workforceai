@@ -21,6 +21,7 @@ Every tool call is an ordinary REST call made with **your API key**, so everythi
 | `list_projects` | Lists workspaces and their projects | `read` |
 | `list_datasets` | Lists the datasets of a workspace: rows, columns, whether they can be used for training | `read` |
 | `describe_dataset` | Profiles a dataset: types, missing values, quality, leakage, suggested task | `read` |
+| `check_dataset` | Checks a dataset before training: leaks, IDs, imbalance, bad dates, with proposed fixes | `read` |
 | `upload_dataset` | Creates a dataset from a URL or from CSV text | `write` |
 | `start_training_run` | Creates an experiment and starts a compare run: task, target, algorithms, fold strategy | `write` |
 | `get_run_status` | Shows the status of a run and the progress of each trial | `read` |
