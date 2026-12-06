@@ -1,0 +1,17 @@
+{
+  "id": "multilingual-e5-small-int8",
+  "name": "multilingual-e5-small (int8, text embeddings)",
+  "file": "model.onnx",
+  "sha256": "f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193",
+  "bytes": 118308185,
+  "tokenizer_file": "tokenizer.json",
+  "tokenizer_sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+  "dim": 384,
+  "licence": "MIT",
+  "licence_note": "Weights and code MIT (intfloat/multilingual-e5-small model card). The ONNX int8 conversion is by the Xenova account; it states no licence of its own.",
+  "upstream": "https://huggingface.co/intfloat/multilingual-e5-small",
+  "onnx_source": "https://huggingface.co/Xenova/multilingual-e5-small/resolve/761b726dd34fb83930e26aab4e9ac3899aa1fa78/onnx/model_quantized.onnx",
+  "onnx_source_commit": "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
+  "prefix": "query: ",
+  "pooling": "mean over the attention mask, L2 normalised"
+}
