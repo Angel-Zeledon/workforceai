@@ -25,6 +25,10 @@ func TestApprovalTextIsReadable(t *testing.T) {
 			t.Fatalf("technical text %q in:\n%s\n%s", bad, details, other)
 		}
 	}
+	// QA case 37: sending a drafted email read "send draft: …"
+	if tt, _ := approvalText(ToolRequest{Tool: "email", Action: "send_draft"}, "Gracias"); tt != "Enviar correo: Gracias" {
+		t.Fatalf("send_draft title = %q", tt)
+	}
 	if tt, _ := approvalText(ToolRequest{Tool: "crm", Action: "sync_ledger"}, "T"); tt != "sync ledger: T" {
 		t.Fatalf("unknown action title = %q", tt)
 	}

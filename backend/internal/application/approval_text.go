@@ -10,7 +10,7 @@ import (
 
 // approvalVerbs names the common actions in words a person reads ("send" -> "Enviar correo").
 var approvalVerbs = map[string]string{
-	"email:send": "Enviar correo", "email:send_proposal": "Enviar propuesta", "email:reply": "Responder correo",
+	"email:send": "Enviar correo", "email:send_draft": "Enviar correo", "email:send_proposal": "Enviar propuesta", "email:reply": "Responder correo",
 	"fs:write": "Guardar archivo", "fs:delete": "Borrar archivo", "fs:move": "Mover archivo",
 	"calendar:create": "Crear evento", "calendar:invite": "Enviar invitación",
 }
@@ -21,7 +21,7 @@ var actionVerbs = map[string]string{
 	"send_invoice": "Enviar factura", "create_contact": "Crear contacto", "update_contact": "Actualizar contacto",
 	"create_deal": "Crear oportunidad", "update_deal": "Actualizar oportunidad", "post": "Publicar", "publish": "Publicar",
 	"pay": "Pagar", "transfer": "Transferir", "prepare": "Preparar", "draft": "Redactar", "analyze": "Analizar", "review": "Revisar", "schedule": "Programar", "book": "Reservar", "write_document": "Guardar documento",
-	"send": "Enviar", "reply": "Responder", "delete": "Borrar", "create": "Crear", "update": "Actualizar",
+	"send": "Enviar", "send_draft": "Enviar borrador", "save_draft": "Guardar borrador", "reply": "Responder", "delete": "Borrar", "create": "Crear", "update": "Actualizar",
 }
 
 // approvalArgLabels are the names a person sees for the usual arguments.
