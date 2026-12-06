@@ -1,0 +1,111 @@
+---
+title: "Actions after a prediction"
+description: "Send a message to Slack, Telegram, email, Zapier, Make, n8n or your own server when a prediction finishes, drift appears, retraining ends or something fails."
+status: complete
+updated: "2026-12-06"
+---
+
+A prediction that nobody acts on does not change anything. An **action** is a rule on a deployment: *when this happens, and the result looks like this, tell that destination.* The typical case: **every Monday, when at least 20 customers have a churn probability above 0.7, post in the sales channel with a link to the list.**
+
+Actions only send messages. They never change your data or your models.
+
+## The pieces
+
+- **Trigger.** What starts the rule:
+  - a [scheduled prediction](/docs/guides/deployments/scheduled-predictions/) finished;
+  - a drift alert opened;
+  - a retraining finished (new model promoted, current model kept, or failed);
+  - something failed: a scheduled prediction or a schedule of the deployment ended in error.
+- **Condition.** For a finished prediction, a test on the result list: a column, a comparison, a value and the **minimum number of rows**, for example `probability_churn` at least `0.7` in at least `20` rows. The rule looks at the list the schedule delivers, after its own filter and top rows. For drift you can set a minimum PSI, for retraining the outcomes you care about.
+- **Destination.** Where the message goes. Destinations belong to the workspace and are managed by admins.
+- **Message.** Optional text with fields in double braces: `{{rule}}`, `{{deployment}}`, `{{count}}`, `{{threshold}}`, `{{event}}`, `{{link}}`, `{{summary}}`.
+
+## Create an action
+
+Open a deployment, select the **Actions** tab and **New action**. The wizard asks, in four steps: when, the condition, the destination and the message. After saving, **Send test event** delivers a made-up event through the rule so you see the message arrive before the first real one. The tab also shows each rule with its last result and a **delivery log** where a failed message can be sent again with **Retry**.
+
+Viewers see everything and change nothing. Editors manage rules; workspace admins manage destinations. Demo accounts cannot create actions.
+
+## Destinations
+
+| Type | You provide | Notes |
+|---|---|---|
+| Slack | An incoming webhook address (`https://hooks.slack.com/services/...`) | Messages are plain text; links and mentions in values are neutralised. |
+| Telegram | The bot token from BotFather and the chat id (or `@channel`) | Add the bot to the chat first. The token is stored encrypted. |
+| Email | Workspace members with a verified address | Never an arbitrary address. |
+| Zapier, Make, n8n | The webhook address of your Zap, scenario or workflow | See the recipes below. |
+| Webhook | The address of your server and an optional signing secret | Signed JSON, see [Verify the signature](#verify-the-signature). |
+
+Addresses, tokens and secrets are encrypted at rest and are never shown again after saving. Only public addresses work: private, internal and cloud-metadata addresses are blocked when you save and again when the message is sent, and redirects are not followed.
+
+## Zapier, Make and n8n
+
+These tools receive a webhook, so a destination of that type sends them the same JSON as the generic webhook. In each case: create the trigger in the tool, paste its address into a new destination, press **Send test event** so the tool learns the fields, then build the rest of the flow.
+
+**Zapier.** Create a Zap with *Webhooks by Zapier*, event *Catch Hook*. Copy the custom webhook URL. After the test event, map `data.matched_rows`, `data.sample`, `data.link` or any other field in the next step.
+
+**Make.** Create a scenario starting with *Webhooks*, *Custom webhook*. Copy the address, then run the test event so Make learns the structure.
+
+**n8n.** Add a *Webhook* node with method POST and copy its production URL (the instance must be reachable from the internet). Start listening for a test event in n8n, then send it. The body is under `body` in the node output.
+
+## The payload
+
+```json
+{
+  "event": "prediction.completed",
+  "delivery_id": "0b2f...",
+  "fired_at": "2026-12-07T08:00:03+00:00",
+  "data": {
+    "test": false,
+    "rule": { "id": "...", "name": "Customers to call" },
+    "deployment": { "id": "...", "slug": "churn-model" },
+    "title": "Customers to call: 31 rows",
+    "matched_rows": 31,
+    "condition": { "column": "probability_churn", "op": ">=", "value": 0.7, "min_rows": 20 },
+    "summary": { "rows_in": 1200, "rows_matched": 31, "rows_out": 31 },
+    "columns": ["customer_id", "prediction", "probability_churn"],
+    "sample": [{ "customer_id": "c-1042", "prediction": "churn", "probability_churn": 0.91 }],
+    "link": "https://.../deployments/...?tab=actions",
+    "download_url": "https://.../api/v1/prediction-runs/.../download"
+  }
+}
+```
+
+The payload never carries the whole result. `sample` has at most the number of rows you chose (0 to 10, long cells are cut) and `download_url` points at the full file, which needs a sign-in or an API key. If the body would pass 16 KB the sample is dropped first. Chat messages carry counts and a link, never rows. Drift, retraining and error events have the same envelope with their own fields (see **Send test event** for exact samples, also served by `GET /api/v1/actions/catalog`).
+
+## Verify the signature
+
+Every webhook, n8n, Zapier and Make delivery has these headers: `X-Mlflow-Event`, `X-Mlflow-Delivery` (unique, use it to ignore duplicates) and, when the destination has a secret, `X-Mlflow-Signature`: the hex HMAC-SHA256 of the **raw body** with your signing secret.
+
+```js
+const crypto = require('crypto');
+const expected = crypto.createHmac('sha256', SIGNING_SECRET).update(rawBody).digest('hex');
+const given = req.headers['x-mlflow-signature'] || '';
+const ok = given.length === expected.length &&
+  crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(given));
+```
+
+```python
+import hashlib, hmac
+expected = hmac.new(SECRET.encode(), raw_body, hashlib.sha256).hexdigest()
+ok = hmac.compare_digest(expected, request.headers.get("X-Mlflow-Signature", ""))
+```
+
+Use the raw bytes, not a re-serialised JSON. Answer with any 2xx code; 429 and 5xx answers and network errors are retried (3 attempts in total, waiting 1 s and then 3 s), other 4xx answers are final.
+
+## Limits and safety
+
+- Each attempt times out after 5 seconds.
+- Per workspace: 120 messages per hour (more are logged as skipped), 100 email messages per day. Per rule: 20 per hour. A **minutes between messages** setting adds a pause on top.
+- The number of rules and destinations depends on your plan.
+- Message fields are shortened (200 characters), stripped of control characters and escaped for the destination.
+- The delivery log keeps 30 days and never contains addresses, tokens or response bodies.
+
+## API and MCP
+
+Everything on this page is in the public API (tag **actions**): `GET /api/v1/actions/catalog`, destinations under `/workspaces/{id}/action-destinations`, rules under `/deployments/{id}/action-rules`, the log under `/deployments/{id}/action-deliveries` and `POST /action-deliveries/{id}/retry`. The MCP server has `list_action_rules` and `test_action_rule`.
+
+## Coming next
+
+- **WhatsApp**, only through your own Twilio or Meta credentials. Messages that start a conversation need templates approved by WhatsApp and recipients who opted in, so it is not offered as free text yet.
+- **Shopify, WooCommerce and Holded**: tag a customer or create a task from the rows of a list. They need an id column mapping and their own credentials.

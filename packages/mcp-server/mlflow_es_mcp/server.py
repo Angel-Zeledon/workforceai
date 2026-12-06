@@ -85,6 +85,8 @@ TOOL_SCOPES = {
     "list_prediction_schedules": "read",
     "create_prediction_schedule": "write",
     "run_prediction_schedule": "write",
+    "list_action_rules": "read",
+    "test_action_rule": "write",
     "describe_dataset": "read",
     "upload_dataset": "write",
     "start_training_run": "write",
@@ -1108,6 +1110,67 @@ def build_server(
         with sdk(ctx) as c:
             run = c.request("POST", f"/prediction-schedules/{schedule_id}/run-now")
             return {"status": run.get("status"), "run_id": run.get("id")}
+
+    @tool(title="List action rules", annotations=read_only)
+    def list_action_rules(
+        ctx: Context,
+        deployment_id: Annotated[
+            str,
+            Field(description="Deployment id, from list_deployments or deploy_model.", pattern=_ID),
+        ],
+    ) -> dict[str, Any]:
+        """The actions of a deployment: rules that send a message (Slack, Telegram, email,
+        Zapier, Make, n8n, webhook) when a scheduled prediction finishes with matching rows,
+        drift appears, retraining ends or something fails. Each rule shows its trigger,
+        condition, destination and last result. Secrets are never returned."""
+        with sdk(ctx) as c:
+            body = c.request("GET", f"/deployments/{deployment_id}/action-rules")
+            items = [
+                {
+                    "rule_id": x["id"],
+                    "name": x["name"],
+                    "enabled": x["enabled"],
+                    "trigger": x["trigger"],
+                    "condition": x.get("condition"),
+                    "destination": x.get("destination"),
+                    "last_fired_at": x.get("last_fired_at"),
+                    "last_status": x.get("last_status"),
+                }
+                for x in (body or {}).get("items", [])
+            ]
+            return {"rules": items}
+
+    @tool(
+        title="Send a test event through an action rule",
+        annotations=ToolAnnotations(
+            read_only_hint=False,
+            destructive_hint=False,
+            idempotent_hint=False,
+            open_world_hint=True,
+        ),
+        meta={"mlflow.es/requires_confirm": True},
+    )
+    def test_action_rule(
+        ctx: Context,
+        rule_id: Annotated[str, Field(description="Rule id, from list_action_rules.", pattern=_ID)],
+        confirm: Confirm = False,
+    ) -> dict[str, Any]:
+        """Send a made-up event (flagged test) through an action rule to its destination, so
+        you can see the message arrive. It really sends a message. Without confirm=true
+        nothing is sent."""
+        if not confirm:
+            return {
+                "status": "preview",
+                "would_send_test_to": rule_id,
+                "next": "call again with confirm=true to send it",
+            }
+        with sdk(ctx) as c:
+            d = c.request("POST", f"/action-rules/{rule_id}/test")
+            return {
+                "status": d.get("status"),
+                "error_code": d.get("error_code"),
+                "attempts": d.get("attempts"),
+            }
 
     @tool(title="Describe deployment", annotations=read_only)
     def describe_deployment(ctx: Context, endpoint_slug: EndpointSlug) -> dict[str, Any]:
