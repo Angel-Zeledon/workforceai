@@ -140,10 +140,28 @@ def probe_child(conn, _zip, _staging, _limits, _labels, mem, cpu) -> None:
         "nice": os.nice(0),
         "pdeathsig": sig.value,
     }
-    conn.send_bytes(json.dumps({"err": ["probe", json.dumps(seen), 200, {}]}).encode())
+    conn.send_bytes(json.dumps({"err": ["image_ingest_failed", json.dumps(seen), 500, {}]}).encode())
     conn.close()
 
 
 def oversized_reply_child(conn, *_args) -> None:
-    conn.send_bytes(b"x" * (33 * 1024 * 1024))
+    conn.send_bytes(b"x" * (65 * 1024 * 1024))
     conn.close()
+
+
+def scripted_child(conn, *_args) -> None:
+    """A compromised child that answers with the JSON in ``PYCARET_TEST_REPLY``."""
+    import os
+
+    conn.send_bytes(os.environ["PYCARET_TEST_REPLY"].encode())
+    conn.close()
+
+
+def stalled_child(conn, *_args) -> None:
+    """Starts a reply (length header and two bytes) and then never finishes it."""
+    import os
+    import struct
+    import time
+
+    os.write(conn.fileno(), struct.pack("!i", 1000) + b"ab")
+    time.sleep(120)

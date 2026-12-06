@@ -33,6 +33,9 @@ _SUSPECT = re.compile(rb"\\u0000|\\u[dD][89a-fA-F]|NaN|Infinity|[eE]\+?\d{3,}")
 _SCAN_CAP = 4 * 1024 * 1024
 # Files logged from code are stored byte for byte, whatever their content type.
 _RAW_FILE = re.compile(r"^/api/v1/tracking/runs/[^/]+/files/.+$")
+# Image predictions carry base64 photos (up to 40 MB): nothing in them needs repairing and
+# they must not be buffered here before the route's own admission and size checks.
+_IMAGE_BODY = re.compile(r"^/api/v1/(deployments/[^/]+|inference/[^/]+/[^/]+)/predict-image/?$")
 _WEBHOOK = re.compile(
     r"^/api/v1/(billing/(stripe|onvo)/webhook|public/(forms|shares)/[^/]+/predict)/?$"
 )
@@ -103,7 +106,13 @@ class RequestHygieneMiddleware:
         content_type = next(
             (v for k, v in scope["headers"] if k == b"content-type"), b""
         ).lower()  # fmt: skip
-        if b"json" not in content_type or _WEBHOOK.match(scope["path"]) or _RAW_FILE.match(scope["path"]):
+        path = scope["path"]
+        if (
+            b"json" not in content_type
+            or _WEBHOOK.match(path)
+            or _RAW_FILE.match(path)
+            or _IMAGE_BODY.match(path)
+        ):
             await self.app(scope, receive, send)
             return
 

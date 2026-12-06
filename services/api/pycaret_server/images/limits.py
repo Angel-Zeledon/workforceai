@@ -91,16 +91,34 @@ def _safe(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9-]", "", str(value))[:64] or "x"
 
 
-def _take(directory: Path, prefix: str, count: int) -> int | None:
-    """Lock the first free ``<prefix>-<i>.lock`` file (``i < count``); its fd, or None."""
+def _take(directory: Path, prefix: str, count: int) -> tuple[int, Path] | None:
+    """Lock the first free ``<prefix>-<i>.lock`` file (``i < count``); (fd, path) or None.
+
+    The holder unlinks the file before it lets go (``_release``), so no lock files pile
+    up. A file that was unlinked between our ``open`` and our ``flock`` is a stale inode
+    nobody else will ever see: ``st_nlink == 0`` says so and we open again.
+    """
     for i in range(count):
-        fd = os.open(directory / f"{prefix}-{i}.lock", os.O_CREAT | os.O_RDWR, 0o600)
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)  # type: ignore[union-attr]
-            return fd
-        except OSError:
-            os.close(fd)
+        path = directory / f"{prefix}-{i}.lock"
+        for _attempt in range(5):
+            fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)  # type: ignore[union-attr]
+            except OSError:
+                os.close(fd)
+                break
+            if os.fstat(fd).st_nlink > 0:
+                return fd, path
+            os.close(fd)  # unlinked under us: try again with a fresh file
     return None
+
+
+def _release(fd: int, path: Path) -> None:
+    try:
+        path.unlink()  # while still holding the lock: waiters see nlink 0 and reopen
+    except OSError:
+        pass
+    os.close(fd)  # closing releases the flock
 
 
 @contextmanager
@@ -124,21 +142,45 @@ def ingest_slot(workspace_id: str, user_id: str | None = None) -> Iterator[None]
                     _local[k] = max(0, _local.get(k, 1) - 1)
         return
     d = _slot_dir()
-    fds: list[int] = []
+    held: list[tuple[int, Path]] = []
     try:
         for prefix, cap in (
             ("global", s.images_ingest_global),
             (f"ws-{_safe(workspace_id)}", s.images_ingest_per_workspace),
             *([(f"user-{_safe(user_id)}", 1)] if user_id else []),
         ):
-            fd = _take(d, prefix, cap)
-            if fd is None:
+            got = _take(d, prefix, cap)
+            if got is None:
                 raise _busy()
-            fds.append(fd)
+            held.append(got)
         yield
     finally:
-        for fd in fds:
-            os.close(fd)  # closing releases the flock
+        for fd, path in held:
+            _release(fd, path)
+
+
+def sweep_slot_files() -> int:
+    """Remove lock files nobody holds (left by older versions or a crash)."""
+    if fcntl is None:
+        return 0
+    removed = 0
+    try:
+        files = list(_slot_dir().glob("*.lock"))
+    except OSError:
+        return 0
+    for path in files:
+        try:
+            fd = os.open(path, os.O_RDWR)
+        except OSError:
+            continue
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            os.close(fd)
+            continue
+        _release(fd, path)
+        removed += 1
+    return removed
 
 
 def sweep_orphans(max_age_seconds: int = 3600) -> int:

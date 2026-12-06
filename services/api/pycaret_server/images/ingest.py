@@ -289,6 +289,9 @@ def ingest_zip(
                 )
             if info.flag_bits & 0x1:
                 raise ImageError("images_zip_encrypted", "encrypted ZIP files are not accepted")
+            if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                # Photos never need bzip2 or LZMA, and an LZMA header can ask for a 4 GB dictionary.
+                raise ImageError("images_zip_invalid", "the file is not a valid ZIP archive")
             if info.is_dir():
                 continue
             declared += info.file_size

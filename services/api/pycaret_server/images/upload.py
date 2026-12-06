@@ -90,6 +90,32 @@ def check_declared_size(request: Request, max_file_bytes: int) -> int:
     return declared
 
 
+#: Rolling minimum rate: after ``RATE_GRACE`` seconds, every ``RATE_WINDOW`` seconds of the
+#: upload must bring at least a quarter of the nominal minimum rate. The idle and total
+#: deadlines alone let a client sending one byte every 29 s hold a slot for minutes.
+RATE_GRACE = 15.0
+RATE_WINDOW = 10.0
+
+
+class RateFloor:
+    """Rolling minimum transfer rate; ``check`` raises ``TimeoutError`` when too slow."""
+
+    def __init__(self, min_bytes_per_s: float, now: float) -> None:
+        self.rate = min_bytes_per_s
+        self.start = now
+        self.mark_t = now + RATE_GRACE
+        self.mark_bytes = 0
+
+    def check(self, received: int, now: float) -> None:
+        if now < self.mark_t + RATE_WINDOW:
+            return
+        gained = received - self.mark_bytes
+        if gained < self.rate * (now - self.mark_t):
+            raise TimeoutError
+        self.mark_t = now
+        self.mark_bytes = received
+
+
 async def timed_stream(request: Request, *, idle: float, total: float) -> AsyncIterator[bytes]:
     """The request body, with an idle-gap deadline and a total deadline per read.
 
@@ -223,9 +249,11 @@ async def read_upload(request: Request, zip_path: Path, *, max_file_bytes: int) 
 
     total = declared / s.images_upload_min_bytes_per_s + 30
     received = 0
+    floor = RateFloor(s.images_upload_min_bytes_per_s / 4, anyio.current_time())
     try:
         async for chunk in timed_stream(request, idle=s.images_upload_idle_seconds, total=total):
             received += len(chunk)
+            floor.check(received, anyio.current_time())
             if received > declared + 1024:  # the server enforces it; belt and braces
                 raise _too_big(max_file_bytes)
             parser.write(chunk)

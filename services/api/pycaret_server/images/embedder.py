@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -88,7 +89,10 @@ class Embedder:
         want = (manifest or {}).get("sha256")
         if not isinstance(want, str) or len(want) != 64:
             raise _unavailable("its manifest is missing or has no checksum")
-        blob = path.read_bytes()
+        try:
+            blob = path.read_bytes()
+        except OSError as exc:  # e.g. PermissionError: not readable by this user
+            raise _unavailable("the file cannot be read") from exc
         sha = hashlib.sha256(blob).hexdigest()
         if sha != want:
             raise _unavailable("its checksum does not match the manifest")
@@ -150,7 +154,8 @@ def _manifest(path: Path) -> dict[str, Any] | None:
 
 def model_available() -> bool:
     s = get_settings()
-    if not (s.images_enabled and model_path().is_file()):
+    p = model_path()
+    if not (s.images_enabled and p.is_file() and os.access(p, os.R_OK)):
         return False
     m = _manifest(model_path())
     return isinstance(m, dict) and isinstance(m.get("sha256"), str)

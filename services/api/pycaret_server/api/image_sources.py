@@ -220,6 +220,7 @@ async def _ingest_and_register(
             labels,
             hard_seconds=s.images_ingest_seconds + 30,
             memory_bytes=s.images_ingest_memory_mb * 1024 * 1024,
+            cpu_seconds=s.images_ingest_seconds + 30,
         )
         # The quota counts what is stored (re-encoded photos), not the ZIP.
         check_storage_left(db, workspace_id, sum(i.bytes for i in res.images))
@@ -782,7 +783,7 @@ async def create_sample_image_source(
     while final in taken:
         final = f"{base_name} ({n})"
         n += 1
-    blob = sample_zip_bytes()
+    blob = await run_in_threadpool(sample_zip_bytes)  # 120 JPEGs: not on the event loop
     _check_storage(db, workspace_id, len(blob))
     try:
         with ingest_slot(workspace_id, user.id), _staging_dir() as staging:

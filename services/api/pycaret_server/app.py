@@ -138,9 +138,10 @@ async def _lifespan(app: FastAPI):
     warn_on_weak_secrets(settings)
     # Staging folders of image uploads that a killed process left in the temp dir.
     try:
-        from pycaret_server.images.limits import sweep_orphans
+        from pycaret_server.images.limits import sweep_orphans, sweep_slot_files
 
         sweep_orphans()
+        sweep_slot_files()
     except Exception:  # noqa: BLE001 - housekeeping never stops the server
         pass
     # Pay for the dummy bcrypt hash now, not on the first unknown-account
