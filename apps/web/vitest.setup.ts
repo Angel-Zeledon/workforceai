@@ -9,7 +9,7 @@ Object.defineProperty(globalThis, 'scrollTo', { value: () => {}, writable: true,
 // a real request would fail in the background and disturb tests that mock the other APIs.
 // A test that cares mocks '@/api/dataprep' itself.
 vi.mock('@/api/dataprep', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./src/api/dataprep')>();
+  const actual = await importOriginal<{ dataPrepApi: Record<string, unknown> }>();
   return {
     ...actual,
     dataPrepApi: {
