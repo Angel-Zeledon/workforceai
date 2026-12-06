@@ -107,5 +107,18 @@
   "llmLatency": {
     "title": "Tiempo por predicción",
     "body": "Medido aquí, una predicción cada vez. En un LLM es la llamada completa al endpoint; en un modelo clásico, el modelo guardado prediciendo una fila."
+  },
+  "autofe": {
+    "title": "Columnas nuevas a partir de tus datos",
+    "body": "El sistema construye columnas extra a partir de las que ya tienes, como el mes de una fecha o un número dividido entre otro. Una prueba rápida muestra si cada una mejora las predicciones. Solo las que conservas entran en tu pipeline.",
+    "example": "Ejemplo: el precio dividido entre la superficie puede predecir mejor que cualquiera de los dos por separado."
+  },
+  "autofeGain": {
+    "title": "Puntuación y mejora",
+    "body": "La puntuación sale de una prueba rápida con parte de tus filas: los datos se dividen en tres, el modelo aprende con dos partes y se evalúa con la tercera, tres veces. La mejora es cuánto se mueve la puntuación al añadir la columna. Todo lo que aprende la columna viene solo de las partes de aprendizaje, así que la nota es honesta."
+  },
+  "autofeOnnx": {
+    "title": "ONNX",
+    "body": "ONNX es un formato de archivo portátil para un modelo entrenado. Algunas columnas nuevas, como la longitud del texto o los días desde la última fecha, no se pueden escribir en él. El modelo sigue funcionando en la app y a través de la API."
   }
 }

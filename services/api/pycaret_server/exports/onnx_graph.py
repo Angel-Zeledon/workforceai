@@ -865,20 +865,23 @@ class Compiler:
 
     def numeric_combination(self, trans: Any, cols: list[Col]) -> list[Col]:
         self._need_num(trans, cols)
+        from pycaret.steps.autofe import pairs
+
         b = self.b
+        table = {c.name: c for c in cols}
         out = list(cols)
-        for i, x in enumerate(cols):
-            for z in cols[i + 1 :]:
-                for op in trans._ops():  # noqa: SLF001
-                    if op == "ratio":
-                        zero = b.op("Equal", [z.t, b.f(0.0)])
-                        t = b.where(zero, b.f(math.nan), b.op("Div", [x.t, z.t]))
-                        name = f"{x.name}_div_{z.name}"
-                    elif op == "difference":
-                        t, name = b.op("Sub", [x.t, z.t]), f"{x.name}_minus_{z.name}"
-                    else:
-                        t, name = b.op("Mul", [x.t, z.t]), f"{x.name}_times_{z.name}"
-                    out.append(Col(name, t, "num"))
+        for a_name, z_name in pairs([c.name for c in cols]):
+            x, z = table[a_name], table[z_name]
+            for op in trans._ops():  # noqa: SLF001
+                if op == "ratio":
+                    zero = b.op("Equal", [z.t, b.f(0.0)])
+                    t = b.where(zero, b.f(math.nan), b.op("Div", [x.t, z.t]))
+                    name = f"{x.name}_div_{z.name}"
+                elif op == "difference":
+                    t, name = b.op("Sub", [x.t, z.t]), f"{x.name}_minus_{z.name}"
+                else:
+                    t, name = b.op("Mul", [x.t, z.t]), f"{x.name}_times_{z.name}"
+                out.append(Col(name, t, "num"))
         return out
 
     def group_statistics(self, trans: Any, cols: list[Col]) -> list[Col]:

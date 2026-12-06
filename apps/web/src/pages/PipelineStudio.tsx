@@ -83,6 +83,8 @@ import { DatasetStrip } from '@/components/DatasetStrip';
 import { Dialog } from '@/components/Dialog';
 import { OtherDraftBanner, OtherTabBanner, RestoredDraftBanner } from '@/components/DraftBanner';
 import { likelyDateColumns } from '@/components/ForecastSettings.helpers';
+import { AutoFeaturePanel } from '@/components/AutoFeaturePanel';
+import { appendKept, supportsAutoFe } from '@/components/AutoFeaturePanel.helpers';
 import { PipelineAssistantPanel } from '@/components/PipelineAssistantPanel';
 import {
   duplicateStep,
@@ -207,6 +209,7 @@ export function PipelineStudio() {
   const qc = useQueryClient();
   const navigationType = useNavigationType();
   const userId = useAuthStore((s) => s.user?.id ?? null);
+  const isDemoUser = useAuthStore((s) => s.user?.is_demo === true);
   const supersededBy = supersededOf(qc);
   // Resolved while rendering, so an outdated version is never loaded.
   const specId = navigationType === 'PUSH' ? routeSpecId : newestOf(supersededBy, routeSpecId);
@@ -1515,6 +1518,23 @@ export function PipelineStudio() {
                   models={models.data ?? []}
                   onApply={handleApplySuggestion}
                   disabled={busy}
+                />
+              )}
+              {!isForecast && !variant && projectId && supportsAutoFe(experiment.data?.task) && (
+                <AutoFeaturePanel
+                  projectId={projectId}
+                  dataSourceId={dataSourceId}
+                  target={target}
+                  task={experiment.data?.task ?? null}
+                  steps={steps}
+                  readOnly={readOnly || isDemoUser}
+                  disabled={busy}
+                  onKeep={(kept, columns) =>
+                    changeSteps(
+                      appendKept(steps, kept),
+                      t('autofe.kept', { count: columns.length }),
+                    )
+                  }
                 />
               )}
               {dataSourceId && (

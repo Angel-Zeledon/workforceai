@@ -94,6 +94,7 @@ export function isAcrossColumns(card: Pick<StepCard, 'id' | 'category'>): boolea
   return (
     card.category === 'dimensionality' ||
     card.category === 'feature_selection' ||
+    card.category === 'feature_interaction' ||
     card.id === 'normalizer'
   );
 }
@@ -590,7 +591,32 @@ export function newAcrossStep(
         fitsRow(r, card, params, catalogById, ctx),
     )
     .map((r) => r.current);
-  return { id, type: card.id, columns, params, enabled: true };
+  return { id, type: card.id, ...pickInteractionColumns(card, columns, profileColumns, params) };
+}
+
+/**
+ * Steps that add a column per pair or per category must start small: two
+ * number columns for a combination, a category and two numbers for group
+ * statistics. The user widens them in the editor.
+ */
+function pickInteractionColumns(
+  card: StepCard,
+  columns: string[],
+  profileColumns: DatasetColumn[],
+  params: Params,
+): { columns: string[]; params: Params; enabled: true } {
+  const kindOf = (name: string) => profileColumns.find((c) => c.name === name)?.kind;
+  if (card.id === 'numeric_combination') {
+    return { columns: columns.filter((c) => kindOf(c) === 'numeric').slice(0, 2), params, enabled: true };
+  }
+  if (card.id === 'group_statistics') {
+    const by = columns.find((c) => kindOf(c) === 'categorical');
+    const values = columns.filter((c) => kindOf(c) === 'numeric').slice(0, 2);
+    return by
+      ? { columns: [by, ...values], params: { ...params, by }, enabled: true }
+      : { columns: [], params, enabled: true };
+  }
+  return { columns, params, enabled: true };
 }
 
 // ─── What is wrong ───────────────────────────────────────────────────

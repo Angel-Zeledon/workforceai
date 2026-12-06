@@ -205,7 +205,7 @@ def pair_name(a: str, op: str, b: str) -> str:
     return f"{a}_{_OP_SUFFIX[op]}_{b}"
 
 
-def _pairs(columns: list[str]) -> list[tuple[str, str]]:
+def pairs(columns: list[str]) -> list[tuple[str, str]]:
     return [(a, b) for i, a in enumerate(columns) for b in columns[i + 1 :]]
 
 
@@ -224,7 +224,7 @@ class _NumericCombinationTransformer(InputNamesMixin, BaseEstimator, Transformer
         df = _frame(X)
         cols = list(df.columns)
         new: dict[str, Any] = {}
-        for a, b in _pairs(cols):
+        for a, b in pairs(cols):
             x = pd.to_numeric(df[a], errors="coerce").astype("float64")
             z = pd.to_numeric(df[b], errors="coerce").astype("float64")
             for op in self._ops():
@@ -240,7 +240,7 @@ class _NumericCombinationTransformer(InputNamesMixin, BaseEstimator, Transformer
 
     def get_feature_names_out(self, input_features: Any = None) -> list[str]:
         cols = self._input_names(input_features)
-        return cols + [pair_name(a, op, b) for a, b in _pairs(cols) for op in self._ops()]
+        return cols + [pair_name(a, op, b) for a, b in pairs(cols) for op in self._ops()]
 
 
 @register_step
@@ -275,7 +275,7 @@ class NumericCombinationStep(TransformStep):
     @classmethod
     def added_columns(cls, columns: list[str], params: dict[str, Any]) -> list[str] | None:
         ops = list(params.get("ops") or ["ratio", "difference"])
-        return [pair_name(a, op, b) for a, b in _pairs(columns) for op in ops]
+        return [pair_name(a, op, b) for a, b in pairs(columns) for op in ops]
 
     @classmethod
     def build(cls, params: dict[str, Any]) -> _NumericCombinationTransformer:

@@ -44,6 +44,11 @@ const KNOWN = [
   'low_variance_removal',
   'correlation_removal',
   'feature_selection',
+  'date_features',
+  'numeric_combination',
+  'group_statistics',
+  'missing_indicator',
+  'text_statistics',
 ] as const;
 type KnownOp = (typeof KNOWN)[number];
 
