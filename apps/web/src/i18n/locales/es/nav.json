@@ -116,6 +116,7 @@
     "platformUsers": "Usuarios",
     "auditLog": "Registro de auditoría",
     "queues": "Colas y workers",
-    "trackingCompare": "Comparar"
+    "trackingCompare": "Comparar",
+    "clients": "Clientes"
   }
 }

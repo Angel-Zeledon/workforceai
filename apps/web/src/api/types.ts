@@ -121,6 +121,8 @@ export interface Project {
   created_by: string;
   /** The caller's effective role on this project. */
   my_role?: ProjectRole | null;
+  /** Agency mode: the client this project is done for. */
+  client_id?: string | null;
 }
 
 // ───────────────────────────────────────────────────────────── project roles + comments
@@ -2712,4 +2714,86 @@ export interface PublicFormPatch {
     default?: string | number | boolean | null;
   }[];
   decision?: PublicFormDecision | null;
+}
+
+
+// ───────────────────────────────────────────────────────────── agency mode
+
+export interface AgencyClient {
+  id: string;
+  workspace_id: string;
+  name: string;
+  contact_name: string | null;
+  contact_email: string | null;
+  brand_color: string | null;
+  has_logo: boolean;
+  logo_version: string | null;
+  created_at: string | null;
+  project_count?: number;
+}
+
+export interface AgencyProfile {
+  name: string | null;
+  show_prepared_by: boolean;
+  has_logo: boolean;
+  logo_version: string | null;
+}
+
+export interface AgencyOverview {
+  /** False when the workspace plan does not include agency mode. */
+  enabled: boolean;
+  clients: AgencyClient[];
+  agency: AgencyProfile;
+  max_clients: number;
+}
+
+export interface ClientBody {
+  name?: string;
+  contact_name?: string | null;
+  contact_email?: string | null;
+  brand_color?: string | null;
+}
+
+export interface ClientLink {
+  id: string;
+  client_id: string;
+  label: string;
+  created_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+  last_viewed_at: string | null;
+  view_count: number;
+  active: boolean;
+}
+
+/** Returned once, at creation: the only time the link's address is known. */
+export interface ClientLinkCreated extends ClientLink {
+  token: string;
+  path: string;
+  url: string;
+}
+
+export interface ClientUsageTotals {
+  runs: number;
+  trials: number;
+  compute_seconds: number;
+  predictions: number;
+  storage_bytes: number;
+}
+
+export interface ClientUsageProject extends ClientUsageTotals {
+  project_id: string;
+  project: string;
+}
+
+export interface ClientUsageGroup {
+  client_id: string | null;
+  client: string;
+  projects: ClientUsageProject[];
+  totals: ClientUsageTotals;
+}
+
+export interface ClientUsage {
+  month: string;
+  clients: ClientUsageGroup[];
 }

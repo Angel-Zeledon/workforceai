@@ -148,5 +148,22 @@
   "llmPrice": {
     "title": "Price per million tokens",
     "body": "What a model costs. It drives the cost you see and the budget. Built-in values are indicative; set your provider's real price here."
+  },
+  "client": {
+    "title": "Client",
+    "body": "Someone you do projects for. Give a project a client and its reports, share links and forms show that client's logo and colour instead of ours.",
+    "example": "Example: a shop that orders a sales forecast from you."
+  },
+  "clientLink": {
+    "title": "Client view link",
+    "body": "A private address that shows one client's results, reports and prediction counts, read-only and with no sign-in. It expires, and you can turn it off at any time. It never shows other clients."
+  },
+  "preparedBy": {
+    "title": "Prepared by",
+    "body": "A small line, with your logo if you add one, at the bottom of your clients' reports and pages that says your agency made them."
+  },
+  "computeTime": {
+    "title": "Compute time",
+    "body": "The time the server spent training models for a project this month. Use it, with runs and predictions, to decide what to bill."
   }
 }

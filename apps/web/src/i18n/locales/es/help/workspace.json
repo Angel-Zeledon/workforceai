@@ -148,5 +148,22 @@
   "llmPrice": {
     "title": "Precio por millón de tokens",
     "body": "Lo que cuesta un modelo. Define el costo que ves y el presupuesto. Los valores incluidos son orientativos: pon aquí el precio real de tu proveedor."
+  },
+  "client": {
+    "title": "Cliente",
+    "body": "Alguien para quien haces proyectos. Si le asignas un cliente a un proyecto, sus informes, enlaces compartidos y formularios muestran el logo y el color de ese cliente en lugar de los nuestros.",
+    "example": "Ejemplo: una tienda que te encarga una previsión de ventas."
+  },
+  "clientLink": {
+    "title": "Enlace de vista para cliente",
+    "body": "Una dirección privada que muestra los resultados, informes y número de predicciones de un cliente, solo en lectura y sin iniciar sesión. Caduca y puedes apagarla cuando quieras. Nunca muestra a otros clientes."
+  },
+  "preparedBy": {
+    "title": "Preparado por",
+    "body": "Una línea pequeña, con tu logo si lo añades, al pie de los informes y páginas de tus clientes que dice que los hizo tu agencia."
+  },
+  "computeTime": {
+    "title": "Tiempo de cálculo",
+    "body": "El tiempo que el servidor dedicó este mes a entrenar modelos de un proyecto. Úsalo, junto con ejecuciones y predicciones, para decidir qué facturar."
   }
 }

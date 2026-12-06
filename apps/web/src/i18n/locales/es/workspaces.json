@@ -558,5 +558,15 @@
     "deleteDialogBody": "Se eliminarán todos los proyectos, conjuntos de datos, ejecuciones, modelos y despliegues de este espacio de trabajo. No se puede deshacer.",
     "deleteConfirm": "Eliminar espacio de trabajo",
     "deleting": "Eliminando…"
+  },
+  "clients": {
+    "filterLabel": "Cliente",
+    "filterAll": "Todos los clientes",
+    "filterNone": "Sin cliente",
+    "field": "Cliente",
+    "fieldNone": "Sin cliente",
+    "fieldNote": "Opcional. Los informes y enlaces compartidos de este proyecto muestran el logo y el color del cliente.",
+    "teamOnly": "Los clientes forman parte del plan Team.",
+    "manage": "Gestionar clientes"
   }
 }

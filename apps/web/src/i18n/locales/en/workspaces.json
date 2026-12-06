@@ -558,5 +558,15 @@
     "deleteDialogBody": "All projects, datasets, runs, models and deployments in this workspace will be deleted. This cannot be undone.",
     "deleteConfirm": "Delete workspace",
     "deleting": "Deleting…"
+  },
+  "clients": {
+    "filterLabel": "Client",
+    "filterAll": "All clients",
+    "filterNone": "No client",
+    "field": "Client",
+    "fieldNone": "No client",
+    "fieldNote": "Optional. Reports and share links of this project show the client's logo and colour.",
+    "teamOnly": "Clients are part of the Team plan.",
+    "manage": "Manage clients"
   }
 }

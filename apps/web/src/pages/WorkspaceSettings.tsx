@@ -31,6 +31,7 @@ const GitRepositories = lazy(() => import('@/pages/GitRepositories').then((m) =>
 const PublicLinksCard = lazy(() => import('@/components/PublicLinksCard').then((m) => ({ default: m.PublicLinksCard })));
 const Schedules = lazy(() => import('@/pages/Schedules').then((m) => ({ default: m.Schedules })));
 const ExperimentTemplates = lazy(() => import('@/pages/ExperimentTemplates').then((m) => ({ default: m.ExperimentTemplates })));
+const Clients = lazy(() => import('@/pages/Clients').then((m) => ({ default: m.Clients })));
 
 /** A sub-area of a section, addressable by `#id`. */
 function Area({ id, children }: { id: string; children: ReactNode }) {
@@ -89,6 +90,8 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
       return <Schedules />;
     case 'templates':
       return <ExperimentTemplates />;
+    case 'clients':
+      return <Clients />;
   }
 }
 

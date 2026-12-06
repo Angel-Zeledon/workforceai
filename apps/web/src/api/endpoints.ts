@@ -12,6 +12,13 @@ import type {
 } from '@/components/fairness/fairnessTypes';
 import { api } from './client';
 import type {
+  AgencyClient,
+  AgencyOverview,
+  AgencyProfile,
+  ClientBody,
+  ClientLink,
+  ClientLinkCreated,
+  ClientUsage,
   ShareCreateBody,
   ShareCreated,
   ShareList,
@@ -216,15 +223,20 @@ export const workspacesApi = {
 // ───────────────────────────── projects
 
 export const projectsApi = {
-  list: (workspace_id: string) =>
-    api.get<Project[]>(`/workspaces/${workspace_id}/projects`).then((r) => r.data),
+  /** `clientId`: only that client's projects; `'none'` = projects without a client. */
+  list: (workspace_id: string, clientId?: string) =>
+    api
+      .get<Project[]>(`/workspaces/${workspace_id}/projects`, {
+        params: clientId ? { client_id: clientId } : undefined,
+      })
+      .then((r) => r.data),
   get: (workspace_id: string, project_id: string) =>
     api
       .get<Project>(`/workspaces/${workspace_id}/projects/${project_id}`)
       .then((r) => r.data),
   create: (
     workspace_id: string,
-    body: { name: string; description?: string; tags?: string[] },
+    body: { name: string; description?: string; tags?: string[]; client_id?: string | null },
   ) =>
     api
       .post<Project>(`/workspaces/${workspace_id}/projects`, body)
@@ -232,7 +244,7 @@ export const projectsApi = {
   update: (
     workspace_id: string,
     project_id: string,
-    body: { name?: string; description?: string | null },
+    body: { name?: string; description?: string | null; client_id?: string | null },
   ) =>
     api
       .patch<Project>(`/workspaces/${workspace_id}/projects/${project_id}`, body)
@@ -2629,4 +2641,57 @@ export const publicFormsApi = {
       .then((r) => r.data),
   removeLogo: (deployment_id: string) =>
     api.delete(`/deployments/${deployment_id}/form/logo`).then(() => undefined),
+};
+
+
+/** Agency mode (Team plan): clients, the agency's own profile, client view links, usage. */
+export const agencyApi = {
+  overview: (ws: string) => api.get<AgencyOverview>(`/workspaces/${ws}/clients`).then((r) => r.data),
+  create: (ws: string, body: ClientBody & { name: string }) =>
+    api.post<AgencyClient>(`/workspaces/${ws}/clients`, body).then((r) => r.data),
+  update: (ws: string, id: string, body: ClientBody) =>
+    api.patch<AgencyClient>(`/workspaces/${ws}/clients/${id}`, body).then((r) => r.data),
+  remove: (ws: string, id: string) =>
+    api.delete(`/workspaces/${ws}/clients/${id}`).then(() => undefined),
+  setLogo: (ws: string, id: string, file: File) =>
+    api
+      .put<AgencyClient>(`/workspaces/${ws}/clients/${id}/logo`, file, {
+        headers: { 'Content-Type': file.type },
+      })
+      .then((r) => r.data),
+  removeLogo: (ws: string, id: string) =>
+    api.delete(`/workspaces/${ws}/clients/${id}/logo`).then(() => undefined),
+  /** The logo bytes (the route needs the bearer token, so an `<img src>` cannot fetch it). */
+  logo: (ws: string, id: string, version: string | null) =>
+    api
+      .get<Blob>(`/workspaces/${ws}/clients/${id}/logo`, {
+        responseType: 'blob',
+        params: version ? { v: version } : undefined,
+      })
+      .then((r) => r.data),
+  putProfile: (ws: string, body: { name?: string | null; show_prepared_by?: boolean }) =>
+    api.put<AgencyProfile>(`/workspaces/${ws}/agency`, body).then((r) => r.data),
+  setProfileLogo: (ws: string, file: File) =>
+    api
+      .put<AgencyProfile>(`/workspaces/${ws}/agency/logo`, file, {
+        headers: { 'Content-Type': file.type },
+      })
+      .then((r) => r.data),
+  removeProfileLogo: (ws: string) =>
+    api.delete(`/workspaces/${ws}/agency/logo`).then(() => undefined),
+  links: (ws: string, id: string) =>
+    api
+      .get<{ links: ClientLink[] }>(`/workspaces/${ws}/clients/${id}/links`)
+      .then((r) => r.data.links),
+  createLink: (ws: string, id: string, body: { label?: string; expires_in_days?: number }) =>
+    api.post<ClientLinkCreated>(`/workspaces/${ws}/clients/${id}/links`, body).then((r) => r.data),
+  revokeLink: (ws: string, id: string, linkId: string) =>
+    api.delete(`/workspaces/${ws}/clients/${id}/links/${linkId}`).then(() => undefined),
+  usage: (ws: string, month?: string) =>
+    api
+      .get<ClientUsage>(`/workspaces/${ws}/clients/usage`, { params: month ? { month } : undefined })
+      .then((r) => r.data),
+  /** Save the month's usage as a CSV file. */
+  usageCsv: (ws: string, month: string) =>
+    downloadBlob(`/workspaces/${ws}/clients/usage.csv?month=${encodeURIComponent(month)}`, `usage-${month}.csv`),
 };
