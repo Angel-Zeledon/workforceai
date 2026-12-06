@@ -70,9 +70,8 @@ def rows_allowed(blob: bytes, limits: Limits) -> int:
     Decided before anything is parsed: a wide file gets fewer rows than a narrow one,
     and a file whose first ``MIN_ROWS`` rows would not fit is refused.
     """
-    head = blob[:65536].split(b"
-", 1)[0]
-    columns = min(max(head.count(b",") + head.count(b"	") + head.count(b";") + 1, 1), MAX_COLUMNS)
+    head = blob[:65536].split(b"\n", 1)[0]
+    columns = min(max(head.count(b",") + head.count(b"\t") + head.count(b";") + 1, 1), MAX_COLUMNS)
     budget = limits.max_memory_mb * 1024 * 1024 // COPY_FACTOR
     fits = budget // (columns * BYTES_PER_CELL)
     if fits < MIN_ROWS:
