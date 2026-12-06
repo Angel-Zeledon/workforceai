@@ -3,7 +3,7 @@
  * wrong with it and some rows. Another dataset means another pipeline (a copy
  * of this one), because the transformations belong to these columns.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ArrowUpRight, CircleAlert, Info, Replace, Target } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -44,6 +44,8 @@ export interface PipelineDataStageProps {
   unsaved: boolean;
   /** Opens the copy that uses the other dataset. */
   onCopied: (copy: PipelineSpecRead) => void;
+  /** The data doctor panel. */
+  doctor?: ReactNode;
 }
 
 export function PipelineDataStage({
@@ -59,6 +61,7 @@ export function PipelineDataStage({
   readOnly,
   unsaved,
   onCopied,
+  doctor,
 }: PipelineDataStageProps) {
   const { t } = useTranslation('studio');
   const { t: td } = useTranslation('data');
@@ -125,6 +128,8 @@ export function PipelineDataStage({
               )}
             </p>
           </div>
+
+          {doctor}
 
           <div className={card}>
             <h3 className="px-4 pt-3 text-[13.5px] font-semibold text-ink-900 dark:text-ink-50">

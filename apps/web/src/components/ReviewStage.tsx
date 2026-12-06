@@ -40,6 +40,8 @@ export interface ReviewStageProps {
   dirty: boolean;
   onGo: (stage: StageKey) => void;
   onOpenStep: (stepId: string) => void;
+  /** The data doctor (compact: serious problems open it). */
+  doctor?: ReactNode;
   /** The check on the real data (`PreflightPanel`). */
   preflight?: ReactNode;
   /** Opens the Results step; left out when nothing was trained. */
@@ -67,6 +69,7 @@ export function ReviewStage({
   dirty,
   onGo,
   onOpenStep,
+  doctor,
   preflight,
   onResults,
   children,
@@ -178,6 +181,7 @@ export function ReviewStage({
           {t('reviewStage.valid', { count: validColumns })}
         </p>
       )}
+      {doctor && <div className="mt-3">{doctor}</div>}
       {preflight}
       {checkError && <p className="error mt-3 !text-[13px]">{checkError}</p>}
       {trainError && (

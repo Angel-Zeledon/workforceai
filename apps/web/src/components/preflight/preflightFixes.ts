@@ -28,6 +28,9 @@ export interface FixResult {
   switchTask?: string;
 }
 
+/** Classifiers of the catalogue that take `class_weight`. */
+const CLASS_WEIGHT_MODELS = ['lr', 'svm', 'rf', 'et', 'dt'];
+
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const num = (v: unknown) => (typeof v === 'number' ? v : undefined);
 
@@ -145,6 +148,31 @@ export function applyFix(fix: PreflightFix, ctx: FixContext): FixResult | null {
       return {
         steps: dropColumns(ctx, Array.isArray(p.columns) ? p.columns.map(String) : []),
       };
+    case 'add_step': {
+      const columns = Array.isArray(p.columns) ? p.columns.map(String) : [];
+      if (!str(p.type) || columns.length === 0) return null;
+      const params = (p.step_params ?? {}) as Record<string, unknown>;
+      return {
+        steps: [
+          ...ctx.steps,
+          { id: ctx.newStepId(), type: str(p.type), columns, params, enabled: true },
+        ],
+      };
+    }
+    case 'set_class_weight': {
+      const ids = Array.isArray(p.models) ? p.models.map(String) : CLASS_WEIGHT_MODELS;
+      const entries = entriesFromSelection(selection);
+      if (!entries.some((e) => ids.includes(e.id))) return { go: 'models' };
+      return {
+        selection: withModels(selection, (m) =>
+          m.map((e) =>
+            ids.includes(e.id)
+              ? { ...e, mode: 'manual', params: { ...e.params, class_weight: str(p.value) || 'balanced' } }
+              : e,
+          ),
+        ),
+      };
+    }
     case 'remove_step':
       return { steps: ctx.steps.filter((s) => s.id !== p.step_id) };
     case 'open_step':
@@ -168,3 +196,38 @@ export const NAVIGATION_FIXES = new Set([
   'pick_target',
   'change_data',
 ]);
+
+/**
+ * Whether a fix is already in the pipeline (so the data doctor shows it as
+ * applied). Judged on the same steps and selection `applyFix` edits.
+ */
+export function isFixApplied(
+  fix: PreflightFix,
+  steps: PipelineSpecStep[],
+  selection: ModelSelection,
+): boolean {
+  const p = fix.params;
+  const columns = Array.isArray(p.columns) ? p.columns.map(String) : [];
+  const on = steps.filter((s) => s.enabled);
+  switch (fix.action) {
+    case 'drop_columns': {
+      const dropped = new Set(on.filter((s) => s.type === 'drop_columns').flatMap((s) => s.columns));
+      return columns.length > 0 && columns.every((c) => dropped.has(c));
+    }
+    case 'add_step': {
+      const done = new Set(on.filter((s) => s.type === str(p.type)).flatMap((s) => s.columns));
+      return columns.length > 0 && columns.every((c) => done.has(c));
+    }
+    case 'set_class_weight': {
+      const ids = Array.isArray(p.models) ? p.models.map(String) : CLASS_WEIGHT_MODELS;
+      const chosen = entriesFromSelection(selection).filter((e) => ids.includes(e.id));
+      return chosen.length > 0 && chosen.every((e) => e.params?.class_weight === (str(p.value) || 'balanced'));
+    }
+    case 'drop_rare_classes':
+      return selection.validation?.drop_rare_classes === true;
+    case 'set_folds':
+      return selection.validation?.fold === num(p.fold);
+    default:
+      return false;
+  }
+}

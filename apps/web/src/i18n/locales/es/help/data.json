@@ -121,5 +121,67 @@
   "schemaChanges": {
     "title": "Cambios de columnas",
     "body": "Qué es distinto en las columnas de esta versión respecto a la anterior: nuevas, quitadas, renombradas o con otro tipo de valor (número, texto, sí/no, fecha). Las columnas nuevas no hacen daño; el resto puede romper un pipeline."
+  },
+  "doctor": {
+    "title": "Doctor de datos",
+    "body": "Una revisión automática de tus datos antes de entrenar. Busca lo que hace que un modelo parezca bueno pero falle en el uso real, y lo que empeora el entrenamiento, y propone un arreglo para cada caso. Nada cambia hasta que haces clic."
+  },
+  "doctorLeak": {
+    "title": "Fuga de información",
+    "body": "Una fuga es una columna que ya contiene la respuesta o está hecha a partir de ella. El modelo aprende a leer la respuesta en vez de aprender el patrón, así que puntúa casi perfecto en las pruebas y falla con datos nuevos, donde esa columna aún no existe.",
+    "example": "Predecir si un cliente cancela, con una columna 'motivo_de_cancelacion' en los datos."
+  },
+  "doctorAfterOutcome": {
+    "title": "Solo se conoce después del resultado",
+    "body": "Algunas columnas se rellenan solo cuando ya ocurrió lo que quieres predecir, como una fecha de cierre o un importe de reembolso. Al predecir están vacías, así que un modelo que dependa de ellas no sirve en el uso real.",
+    "example": "Una fecha 'resuelto_el' al predecir si un ticket se resuelve."
+  },
+  "doctorId": {
+    "title": "Columna de identificador",
+    "body": "Un identificador da a cada fila su propia etiqueta y no dice nada sobre la fila. Un modelo puede memorizarlo, lo que hace que el entrenamiento se vea genial y luego falle con filas nuevas. Dejarlo fuera no cuesta nada."
+  },
+  "doctorConstant": {
+    "title": "Columna sin variedad",
+    "body": "Una columna que siempre, o casi siempre, tiene el mismo valor no ayuda a distinguir filas. Solo añade ruido y hace más lento el entrenamiento."
+  },
+  "doctorNulls": {
+    "title": "Celdas vacías",
+    "body": "Los modelos no pueden usar una celda vacía, así que algo debe rellenarla. Por defecto los números reciben el valor central y el resto el más común. Cuando casi toda la columna está vacía, el relleno es casi una suposición, y es mejor dejarla fuera."
+  },
+  "doctorImbalance": {
+    "title": "Clases desequilibradas",
+    "body": "Cuando una respuesta es mucho más común que la otra, un modelo acierta casi siempre adivinando la común, y aun así no sirve. Equilibrar hace que los errores en la respuesta rara pesen más, y el modelo le presta atención."
+  },
+  "doctorRareClass": {
+    "title": "Clases con pocas filas",
+    "body": "La validación corta los datos en partes y prueba cada una con las demás. Una clase con una o pocas filas puede faltar en una parte, y la puntuación deja de ser fiable o la validación falla. Quita la clase, usa menos partes o consigue más filas."
+  },
+  "doctorDuplicates": {
+    "title": "Duplicados",
+    "body": "Las copias exactas de una fila, o de una columna, cuentan dos veces el mismo dato. Las copias de una fila pueden caer a ambos lados de la división de entrenamiento y prueba, y el modelo se prueba con filas que ya vio, así que la puntuación parece mejor de lo que es."
+  },
+  "doctorDates": {
+    "title": "Fechas escritas como texto",
+    "body": "Una fecha guardada como texto, como 2024-03-05, para un modelo son solo letras y cifras. Se separa en año, mes y día por ti. Los formatos mezclados como 03/04 (¿4 de marzo o 3 de abril?) o los valores que no son fechas desplazan o pierden información sin avisar, así que arréglalos en el archivo."
+  },
+  "doctorNumbersText": {
+    "title": "Números escritos como texto",
+    "body": "Un número guardado como texto, por ejemplo con signo $ o con coma, se trata como una etiqueta, así que el modelo no sabe que 20 es más que 3. Leerlo como número lo arregla."
+  },
+  "doctorCardinality": {
+    "title": "Muchísimas categorías",
+    "body": "Una columna con cientos de valores distintos deja muy pocas filas por valor para aprender, y convertir cada valor en su propia columna hace lento el entrenamiento. Codificar según la frecuencia de cada valor la mantiene en una sola columna."
+  },
+  "doctorTargetMissing": {
+    "title": "Problema con la columna a predecir",
+    "body": "El modelo aprende de las filas donde la respuesta se conoce. Las filas sin respuesta se dejan fuera, y una columna con un solo valor no tiene nada que aprender."
+  },
+  "doctorFewRows": {
+    "title": "Pocas filas",
+    "body": "Con unas pocas decenas de filas la puntuación cambia mucho de una división a otra, así que un buen resultado puede ser suerte. Más filas dan resultados más fiables."
+  },
+  "doctorTimeOrder": {
+    "title": "Datos que cambian con el tiempo",
+    "body": "Por defecto la validación mezcla filas viejas y nuevas, así que el modelo se prueba con días que están entre días con los que entrenó. Las predicciones reales siempre son sobre el futuro. Si la respuesta cambia con el tiempo, la puntuación puede ser demasiado optimista; revisa a mano las filas más nuevas."
   }
 }
