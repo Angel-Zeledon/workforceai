@@ -218,7 +218,8 @@ describe('WorkspaceSecurity', () => {
     expect(await screen.findByText('pck_abcd1234')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Revoke' })).toHaveLength(1); // the revoked key has none
     await userEvent.click(screen.getByRole('button', { name: 'Revoke' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Revoke' , hidden: false }).then(() => screen.getAllByRole('button', { name: 'Revoke' }).at(-1)!));
+    const confirm = await screen.findAllByRole('button', { name: 'Revoke' });
+    await userEvent.click(confirm[confirm.length - 1]);
     await waitFor(() => expect(m.revoke).toHaveBeenCalledWith('ws-1', 'k1'));
   });
 });
