@@ -4,6 +4,9 @@ import { useT } from "@/lib/i18n";
 import { useAgentName } from "../../ui";
 import { Icon } from "../../icons";
 import { useHelpers } from "@/lib/helpers";
+import { useStore } from "@/lib/store";
+import { useCurrentOffice } from "@/lib/currentOffice";
+import { officeOf } from "@/lib/currentOfficeLogic";
 import { doneOf, groupPct } from "@/lib/helpersLogic";
 import { HelperProgress } from "../../helpers/HelperProgress";
 import { CancelRequest } from "./CancelRequest";
@@ -24,6 +27,10 @@ export function RunBlock({ row, collapsible = false, defaultOpen = true }: { row
   const [open, setOpen] = useState(defaultOpen);
   const helperGroup = useHelpers((s) => (s.enabled ? Object.values(s.groups).filter((g) => g.request_id === row.id && g.status !== "declined" && g.status !== "proposed").pop() : undefined));
   const shown = !collapsible || open;
+  // in "Todas mis oficinas" each request says which office it is from (QA case 49)
+  const { all, offices } = useCurrentOffice();
+  const reqOffice = useStore((s) => s.requests[row.id]?.office_id);
+  const officeName = all && offices && offices.length > 1 ? offices.find((o) => o.id === officeOf(reqOffice))?.name : undefined;
   const waiting = row.steps.some((s) => s.kind === "waiting");
   // with helpers launched, the progress is the parts' (the plan's own steps do not move until they are done)
   const parts = helperGroup ? doneOf(helperGroup) : null;
@@ -37,7 +44,7 @@ export function RunBlock({ row, collapsible = false, defaultOpen = true }: { row
     <>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 block break-words text-[13px] font-semibold leading-snug text-ink">{row.text}</span>
-        <span className={`mt-0.5 block text-[12px] ${waiting ? "font-medium text-warn" : "text-ink2"}`}>{status}</span>
+        <span className={`mt-0.5 block text-[12px] ${waiting ? "font-medium text-warn" : "text-ink2"}`}>{status}{officeName ? <span className="font-normal text-mute"> · {officeName}</span> : null}</span>
       </span>
       {collapsible && <Icon name="down" size={14} className={`mt-1 shrink-0 text-mute transition-transform ${open ? "rotate-180" : ""}`} />}
     </>
