@@ -116,6 +116,13 @@ def start_search(
         request, "autofe", str(user.id), s.rate_limit_autofe, s.rate_limit_autofe_window_seconds
     )
     ds_id = own_data_source_id(db, project.workspace_id, body.data_source_id)
+    # Re-running a database source's query needs the role that may run SQL.
+    from pycaret_server.api.connections import SQL_SOURCE_KINDS, _require_sql_role
+    from pycaret_server.db import DataSource
+
+    ds = db.get(DataSource, ds_id)
+    if ds is not None and ds.kind in SQL_SOURCE_KINDS:
+        _require_sql_role(user, db, ds.workspace_id)
     task = body.task
     if task is not None and task not in ("classification", "regression"):
         raise from_exception(
