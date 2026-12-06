@@ -527,6 +527,33 @@ def schedule_share_purge() -> None:
     )
 
 
+#: APScheduler id of the per-workspace audit retention sweep.
+AUDIT_RETENTION_JOB_ID = "system:audit-retention"
+
+
+def run_audit_retention() -> None:
+    from pycaret_server.audit_export import apply_retention
+
+    try:
+        apply_retention()
+    except Exception:  # noqa: BLE001 - the next tick retries
+        _log.exception("audit retention failed")
+
+
+def schedule_audit_retention() -> None:
+    """Run :func:`run_audit_retention` every ``PYCARET_AUDIT_RETENTION_INTERVAL_HOURS``."""
+    from pycaret_server.config import get_settings
+
+    get_scheduler().add_job(
+        run_audit_retention,
+        IntervalTrigger(hours=get_settings().audit_retention_interval_hours),
+        id=AUDIT_RETENTION_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
 #: APScheduler id of the LLM endpoints maintenance (stale reservations, old usage rows).
 LLM_MAINTENANCE_JOB_ID = "system:llm-endpoints-maintenance"
 

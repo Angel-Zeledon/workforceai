@@ -491,7 +491,12 @@ def resolve_user(db: Session, cfg: WorkspaceSsoConfig, identity: Identity) -> Us
 
 
 def password_login_blocked(db: Session, user: User) -> bool:
-    """True when ``user`` sits in a workspace that enforces SSO and is not its break-glass owner."""
+    """True when ``user`` sits in a workspace that enforces SSO and is not its break-glass owner.
+
+    Platform superusers are exempt: they are the installation's own break-glass accounts.
+    """
+    if user.is_superuser:
+        return False
     rows = db.execute(
         select(WorkspaceMember.role)
         .join(

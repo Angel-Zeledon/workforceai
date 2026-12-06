@@ -871,7 +871,20 @@
     "tracking_text_invalid": "The {{kind}} {{key}} cannot contain a NUL character.",
     "tracking_workspace_limit": "This workspace reached its limit of {{max}} {{what}} for runs logged from code.",
     "tracking_workspace_bytes_limit": "This workspace reached the {{max_mb}} MB limit for files logged from code.",
-    "tracking_too_many_uploads": "Too many uploads or registrations in progress. Try again in a moment."
+    "tracking_too_many_uploads": "Too many uploads or registrations in progress. Try again in a moment.",
+    "sso_not_available": "Single sign-on needs the server's public base URL to be set. Ask the person who runs this installation.",
+    "sso_secret_required": "The client secret is required the first time.",
+    "sso_domain_taken": "The domain {{domain}} already belongs to another workspace's sign-in.",
+    "sso_enforce_needs_owner": "To require single sign-on it must be on, and the workspace needs at least one owner, who keeps password sign-in as the emergency account.",
+    "sso_not_configured": "Single sign-on is not set up for this workspace.",
+    "sso_idp_url_blocked": "That address is not allowed. Use an https address of a public identity provider.",
+    "sso_provider_unavailable": "The identity provider did not answer correctly. Check the issuer address and try again.",
+    "sso_discovery_invalid": "The provider's discovery document is incomplete. Check the issuer address.",
+    "sso_issuer_mismatch": "The provider names a different issuer than the one you entered. Copy the issuer exactly as the provider shows it.",
+    "sso_domain_invalid": "That is not a valid email domain.",
+    "sso_domain_public": "Free email domains such as gmail.com cannot be used for single sign-on.",
+    "sso_required": "Your workspace requires single sign-on. Sign in with your organization account.",
+    "plan_feature_required": "{{feature}} is part of the Team plan. Upgrade on the Usage & plan page."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

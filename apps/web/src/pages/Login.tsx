@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Info } from 'lucide-react';
-import { authApi } from '@/api/endpoints';
+import { ArrowLeft, Building2, CircleAlert, Info } from 'lucide-react';
+import { authApi, ssoApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import { returnPath } from '@/state/sessionRouting';
@@ -76,6 +76,27 @@ export function Login() {
   const allowSignup = !!config.data?.allow_public_signup;
   const googleEnabled = !!config.data?.google_enabled;
   const googleError = new URLSearchParams(loc.search).get('google_error');
+  const ssoError = new URLSearchParams(loc.search).get('sso_error');
+
+  // Single sign-on is routed by the email's domain: once the address looks complete,
+  // ask whether its organization signs in through its own identity provider.
+  const ssoOn = !!config.data?.sso_enabled;
+  const [typed, setTyped] = useState('');
+  const [usePassword, setUsePassword] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setTyped(email.trim()), 400);
+    return () => window.clearTimeout(id);
+  }, [email]);
+  const looksLikeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(typed);
+  const discover = useQuery({
+    queryKey: ['auth', 'sso-discover', typed],
+    queryFn: () => ssoApi.discover(typed),
+    enabled: ssoOn && looksLikeEmail,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const viaSso = ssoOn && looksLikeEmail && typed === email.trim() && !!discover.data?.sso;
+  const ssoActive = viaSso && !usePassword;
 
   const login = useMutation({
     mutationFn: () => authApi.login({ email, password }),
@@ -111,6 +132,18 @@ export function Login() {
         </div>
       )}
       {googleError && <GoogleError code={googleError} />}
+      {ssoError && (
+        <div
+          role="alert"
+          className="mb-5 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100"
+        >
+          <CircleAlert size={16} aria-hidden className="mt-0.5 shrink-0" />
+          <span>
+            <strong className="block font-medium">{t('sso.errors.title')}</strong>
+            {t(`sso.errors.${ssoError}`, { defaultValue: t('sso.errors.unknown') })}
+          </span>
+        </div>
+      )}
       {googleEnabled && (
         <div className="mb-5">
           <GoogleButton intent="login" />
@@ -120,7 +153,8 @@ export function Login() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          login.mutate();
+          if (ssoActive) window.location.assign(ssoApi.startUrl(email.trim()));
+          else login.mutate();
         }}
         className="card space-y-5"
       >
@@ -138,6 +172,15 @@ export function Login() {
             required
           />
         </div>
+        {ssoActive ? (
+          <div className="flex items-start gap-2 rounded-lg border border-accent-200 bg-accent-50 px-3 py-2.5 text-sm text-accent-900 dark:border-accent-800 dark:bg-accent-950 dark:text-accent-100">
+            <Building2 size={16} aria-hidden className="mt-0.5 shrink-0" />
+            <span>
+              {t('sso.explain')}
+              {discover.data?.enforced && <span className="mt-1 block text-xs">{t('sso.enforcedNote')}</span>}
+            </span>
+          </div>
+        ) : (
         <div>
           <label className="field" htmlFor="password">
             {t('fields.password', { ns: 'common' })}
@@ -150,14 +193,28 @@ export function Login() {
             required
           />
         </div>
+        )}
         {login.error && <p role="alert" className="error">{errorMessage(login.error)}</p>}
         <button
           type="submit"
           className="btn-accent w-full"
-          disabled={login.isPending || !email || !password}
+          disabled={login.isPending || !email || (!ssoActive && !password)}
         >
-          {login.isPending ? t('login.submitting') : t('login.submit')}
+          {ssoActive
+            ? t('sso.continue')
+            : login.isPending
+              ? t('login.submitting')
+              : t('login.submit')}
         </button>
+        {viaSso && (
+          <button
+            type="button"
+            className="block w-full text-center text-sm text-accent-700 underline hover:no-underline dark:text-accent-400"
+            onClick={() => setUsePassword((v) => !v)}
+          >
+            {usePassword ? t('sso.useSso') : t('sso.usePassword')}
+          </button>
+        )}
       </form>
       {demoEnabled && !demoRequested && (
         <div className="mt-5">

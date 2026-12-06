@@ -53,6 +53,8 @@ export interface AuthConfig {
   demo_enabled?: boolean;
   /** True when "Continue with Google" is configured. */
   google_enabled?: boolean;
+  /** True when some workspace signs in through its own identity provider (OIDC). */
+  sso_enabled?: boolean;
   /** Notebook runtime: 'local' (stub), 'docker' or 'lite' (in the browser). */
   notebook_backend?: string;
   /** Origin serving JupyterLite (lite backend only). */
@@ -2712,4 +2714,52 @@ export interface PublicFormPatch {
     default?: string | number | boolean | null;
   }[];
   decision?: PublicFormDecision | null;
+}
+
+// -- Workspace SSO, audit export and workspace keys (Team plan) -----------------
+
+export type SsoRole = 'viewer' | 'member' | 'data_scientist' | 'ml_engineer';
+
+export interface SsoConfig {
+  configured: boolean;
+  enabled: boolean;
+  issuer: string | null;
+  client_id: string | null;
+  client_secret_set: boolean;
+  allowed_domains: string[];
+  default_role: string;
+  enforce_sso: boolean;
+  /** Register this exact URL at the identity provider. */
+  redirect_uri: string | null;
+  available: boolean;
+}
+
+export interface SsoConfigWrite {
+  issuer: string;
+  client_id: string;
+  /** Required the first time; omit to keep the stored secret. */
+  client_secret?: string | null;
+  allowed_domains: string[];
+  default_role: SsoRole;
+  enabled: boolean;
+  enforce_sso: boolean;
+}
+
+export interface SsoDiscover {
+  sso: boolean;
+  enforced: boolean;
+}
+
+export type AuditExportFormat = 'csv' | 'jsonl';
+
+export interface AuditExportParams {
+  format: AuditExportFormat;
+  action?: string;
+  since?: string;
+  until?: string;
+}
+
+export interface WorkspaceApiKeyRead extends ApiKeyRead {
+  owner_id: string | null;
+  owner_email: string | null;
 }

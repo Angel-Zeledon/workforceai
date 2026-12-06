@@ -871,7 +871,20 @@
     "tracking_text_invalid": "El valor de {{kind}} {{key}} no puede contener el carácter NUL.",
     "tracking_workspace_limit": "Este espacio de trabajo alcanzó su límite de {{max}} {{what}} para ejecuciones registradas desde código.",
     "tracking_workspace_bytes_limit": "Este espacio de trabajo alcanzó el límite de {{max_mb}} MB para archivos registrados desde código.",
-    "tracking_too_many_uploads": "Hay demasiadas subidas o registros en curso. Inténtalo de nuevo en un momento."
+    "tracking_too_many_uploads": "Hay demasiadas subidas o registros en curso. Inténtalo de nuevo en un momento.",
+    "sso_not_available": "El inicio de sesión único necesita que el servidor tenga configurada su URL pública. Pídeselo a quien administra esta instalación.",
+    "sso_secret_required": "El secreto de cliente es obligatorio la primera vez.",
+    "sso_domain_taken": "El dominio {{domain}} ya pertenece al inicio de sesión de otro espacio de trabajo.",
+    "sso_enforce_needs_owner": "Para exigir el inicio de sesión único debe estar activado y el espacio de trabajo necesita al menos un propietario, que conserva el acceso con contraseña como cuenta de emergencia.",
+    "sso_not_configured": "El inicio de sesión único no está configurado en este espacio de trabajo.",
+    "sso_idp_url_blocked": "Esa dirección no está permitida. Usa una dirección https de un proveedor de identidad público.",
+    "sso_provider_unavailable": "El proveedor de identidad no respondió correctamente. Revisa la dirección del emisor e inténtalo de nuevo.",
+    "sso_discovery_invalid": "El documento de descubrimiento del proveedor está incompleto. Revisa la dirección del emisor.",
+    "sso_issuer_mismatch": "El proveedor indica un emisor distinto del que escribiste. Copia el emisor exactamente como lo muestra el proveedor.",
+    "sso_domain_invalid": "Ese no es un dominio de correo válido.",
+    "sso_domain_public": "Los dominios de correo gratuitos, como gmail.com, no se pueden usar para el inicio de sesión único.",
+    "sso_required": "Tu espacio de trabajo exige inicio de sesión único. Entra con la cuenta de tu organización.",
+    "plan_feature_required": "{{feature}} forma parte del plan Team. Mejora tu plan en la página de Uso y plan."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

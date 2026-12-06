@@ -148,5 +148,48 @@
   "llmPrice": {
     "title": "Precio por millón de tokens",
     "body": "Lo que cuesta un modelo. Define el costo que ves y el presupuesto. Los valores incluidos son orientativos: pon aquí el precio real de tu proveedor."
+  },
+  "ssoIssuer": {
+    "title": "URL del emisor",
+    "body": "La dirección web del servicio de inicio de sesión de tu empresa (Microsoft Entra ID, Google Workspace, Okta, Keycloak). De ahí leemos el resto de sus ajustes.",
+    "example": "Ejemplo: https://login.microsoftonline.com/<id del inquilino>/v2.0"
+  },
+  "ssoClientId": {
+    "title": "ID de cliente",
+    "body": "El nombre público que tu servicio de inicio de sesión dio a esta aplicación cuando la registraste allí."
+  },
+  "ssoClientSecret": {
+    "title": "Secreto de cliente",
+    "body": "Una contraseña privada que el servicio de inicio de sesión dio a esta aplicación. La guardamos cifrada y no se vuelve a mostrar. Déjala vacía al editar para conservar la actual."
+  },
+  "ssoDomains": {
+    "title": "Dominios de correo permitidos",
+    "body": "Solo pueden entrar así las personas cuyo correo termina en uno de estos dominios, y la página de acceso las envía a tu servicio de inicio de sesión. Un dominio solo puede pertenecer a un espacio de trabajo.",
+    "example": "Ejemplo: acme.com, acme.es"
+  },
+  "ssoDefaultRole": {
+    "title": "Rol por defecto",
+    "body": "Lo que puede hacer una persona la primera vez que entra con inicio de sesión único. Se une solo a este espacio de trabajo. Puedes cambiar su rol después en Miembros."
+  },
+  "ssoEnforce": {
+    "title": "Exigir inicio de sesión único",
+    "body": "Los miembros ya no pueden entrar con contraseña; deben usar tu servicio de inicio de sesión. Los propietarios conservan la contraseña como acceso de emergencia. Las sesiones y claves de API existentes siguen funcionando hasta que terminen o las revoques."
+  },
+  "breakGlass": {
+    "title": "Cuenta de emergencia",
+    "body": "Si tu servicio de inicio de sesión falla o está mal configurado, un propietario aún puede entrar con correo y contraseña. Mantén al menos un propietario y una contraseña que puedas recuperar."
+  },
+  "auditExport": {
+    "title": "Exportar auditoría",
+    "body": "Descarga el registro de actividad del espacio de trabajo como archivo: el CSV se abre en una hoja de cálculo, JSON lines sirve para herramientas de logs. Las exportaciones grandes se detienen en un número fijo de filas y lo indican."
+  },
+  "auditRetention": {
+    "title": "Conservación",
+    "body": "Cuántos días se conserva el registro de actividad. Las entradas más antiguas se borran automáticamente cada día. Vacío significa conservar todo.",
+    "example": "Ejemplo: 365"
+  },
+  "workspaceKey": {
+    "title": "Clave del espacio de trabajo",
+    "body": "Una clave de API limitada a este espacio de trabajo: quien la tenga actúa como su dueño aquí y en ningún otro sitio. Los administradores pueden ver y revocar todas."
   }
 }

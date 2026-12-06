@@ -22,6 +22,7 @@ import {
 const AdminWorkspace = lazy(() => import('@/pages/AdminWorkspace').then((m) => ({ default: m.AdminWorkspace })));
 const WorkspaceMembers = lazy(() => import('@/pages/WorkspaceMembers').then((m) => ({ default: m.WorkspaceMembers })));
 const UsagePlan = lazy(() => import('@/pages/UsagePlan').then((m) => ({ default: m.UsagePlan })));
+const WorkspaceSecurity = lazy(() => import('@/pages/WorkspaceSecurity').then((m) => ({ default: m.WorkspaceSecurity })));
 const Connections = lazy(() => import('@/pages/Connections').then((m) => ({ default: m.Connections })));
 const Secrets = lazy(() => import('@/pages/Secrets').then((m) => ({ default: m.Secrets })));
 const AdminIntegrations = lazy(() => import('@/pages/AdminIntegrations').then((m) => ({ default: m.AdminIntegrations })));
@@ -54,6 +55,8 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
       return <WorkspaceMembers />;
     case 'usage':
       return <UsagePlan />;
+    case 'security':
+      return <WorkspaceSecurity />;
     case 'connections':
       return (
         <div className="space-y-10">

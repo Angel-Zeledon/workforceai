@@ -24,6 +24,11 @@ import type {
   ApiKeyCreateRequest,
   ApiKeyCreateResponse,
   ApiKeyRead,
+  AuditExportParams,
+  SsoConfig,
+  SsoConfigWrite,
+  SsoDiscover,
+  WorkspaceApiKeyRead,
   AuditLogFilters,
   AuditLogRead,
   BatchJob,
@@ -1996,6 +2001,68 @@ export const auditApi = {
         params: filters,
       })
       .then((r) => r.data),
+};
+
+export const ssoApi = {
+  get: (workspace_id: string) =>
+    api.get<SsoConfig>(`/workspaces/${workspace_id}/sso`).then((r) => r.data),
+  save: (workspace_id: string, body: SsoConfigWrite) =>
+    api.put<SsoConfig>(`/workspaces/${workspace_id}/sso`, body).then((r) => r.data),
+  remove: (workspace_id: string) =>
+    api.delete<void>(`/workspaces/${workspace_id}/sso`).then((r) => r.data),
+  test: (workspace_id: string) =>
+    api
+      .post<{ ok: boolean; code: string | null }>(`/workspaces/${workspace_id}/sso/test`)
+      .then((r) => r.data),
+  /** Public: does this email sign in through a workspace's identity provider? */
+  discover: (email: string) =>
+    api.post<SsoDiscover>('/auth/sso/discover', { email }).then((r) => r.data),
+  /** Browser navigation target of the redirect to the identity provider. */
+  startUrl: (email: string) => `/api/v1/auth/sso/start?email=${encodeURIComponent(email)}`,
+};
+
+export const auditExportApi = {
+  /** The file plus how many rows it holds and whether the server cap cut it short. */
+  download: async (workspace_id: string, params: AuditExportParams) => {
+    try {
+      const r = await api.get<Blob>(`/workspaces/${workspace_id}/audit-logs/export`, {
+        params,
+        responseType: 'blob',
+        timeout: 0,
+      });
+      return {
+        blob: r.data,
+        rows: Number(r.headers['x-export-rows'] ?? 0),
+        truncated: r.headers['x-export-truncated'] === 'true',
+      };
+    } catch (err) {
+      // A refused export answers JSON; with a blob response type it arrives as a Blob.
+      const res = (err as { response?: { data?: unknown } } | null)?.response;
+      if (res?.data instanceof Blob) {
+        try {
+          res.data = JSON.parse(await res.data.text());
+        } catch {
+          // Not JSON: the message falls back to the status.
+        }
+      }
+      throw err;
+    }
+  },
+  getRetention: (workspace_id: string) =>
+    api
+      .get<{ days: number | null }>(`/workspaces/${workspace_id}/audit-retention`)
+      .then((r) => r.data),
+  setRetention: (workspace_id: string, days: number | null) =>
+    api
+      .put<{ days: number | null }>(`/workspaces/${workspace_id}/audit-retention`, { days })
+      .then((r) => r.data),
+};
+
+export const workspaceKeysApi = {
+  list: (workspace_id: string) =>
+    api.get<WorkspaceApiKeyRead[]>(`/workspaces/${workspace_id}/api-keys`).then((r) => r.data),
+  revoke: (workspace_id: string, key_id: string) =>
+    api.delete<void>(`/workspaces/${workspace_id}/api-keys/${key_id}`).then((r) => r.data),
 };
 
 export interface ExcelSheet {

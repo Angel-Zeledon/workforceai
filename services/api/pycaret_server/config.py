@@ -328,6 +328,11 @@ class Settings(BaseSettings):
     # Days a revoked or expired link row is kept before it is deleted.
     share_purge_after_days: int = Field(7, ge=0)
     share_purge_interval_minutes: int = Field(60, ge=1)
+    # Audit export (Team): most rows one export streams, and exports per user per hour.
+    audit_export_max_rows: int = Field(100_000, ge=1)
+    audit_export_per_hour: int = Field(10, ge=1)
+    # How often the per-workspace audit retention window is applied.
+    audit_retention_interval_hours: int = Field(24, ge=1)
     # Seconds a public page may be cached by browsers and shared caches (this
     # is also how long a revoked link can keep answering from a cache).
     share_cache_seconds: int = Field(60, ge=0)
