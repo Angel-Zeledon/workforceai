@@ -60,6 +60,8 @@ _SECRET_ROUTES = (
     re.compile(r"^/workspaces/[^/]+/secrets(/|$)"),
     re.compile(r"^/workspaces/[^/]+/webhooks(/|$)"),
     re.compile(r"^/webhooks(/|$)"),
+    re.compile(r"^/workspaces/[^/]+/action-destinations(/|$)"),
+    re.compile(r"^/action-destinations(/|$)"),
     re.compile(r"^/workspaces/[^/]+/connections(/|$)"),
     re.compile(r"^/workspaces/[^/]+/llm/settings(/|$)"),
     re.compile(r"^/workspaces/[^/]+/llm-providers(/|$)"),

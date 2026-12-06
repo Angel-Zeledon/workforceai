@@ -2222,6 +2222,87 @@ class PredictionRun(UUIDMixin, TimestampMixin, Base):
     )
 
 
+class ActionDestination(UUIDMixin, TimestampMixin, Base):
+    """Where an action rule sends its message (webhook, Slack, Telegram, email, ...).
+
+    ``url_encrypted`` / ``secret_encrypted`` hold the parts that are secrets
+    (a Slack or Zapier hook URL carries a token, a Telegram bot token is the
+    password of the bot); the API only ever returns a hint. ``config`` keeps
+    the harmless part (Telegram chat id, mail recipients, the host shown to people).
+    """
+
+    __tablename__ = "action_destinations"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    # webhook | zapier | make | n8n | slack | telegram | email
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    config: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    url_encrypted: Mapped[str | None] = mapped_column(Text)
+    secret_encrypted: Mapped[str | None] = mapped_column(Text)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+
+
+class ActionRule(UUIDMixin, TimestampMixin, Base):
+    """A rule: when this happens on the deployment and the result looks like this, tell that destination."""
+
+    __tablename__ = "action_rules"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    destination_id: Mapped[str] = mapped_column(
+        ForeignKey("action_destinations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    # prediction.completed | drift.alert | retrain.finished | deployment.error
+    trigger: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    condition: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    template: Mapped[str | None] = mapped_column(Text)
+    sample_rows: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    cooldown_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_fired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_status: Mapped[str | None] = mapped_column(String(16))
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+
+
+class ActionDelivery(UUIDMixin, TimestampMixin, Base):
+    """One firing of a rule (or a test): what was sent, how it ended, kept for retry."""
+
+    __tablename__ = "action_deliveries"
+
+    rule_id: Mapped[str] = mapped_column(
+        ForeignKey("action_rules.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    destination_kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    event: Mapped[str] = mapped_column(String(32), nullable=False)
+    # sent | failed | skipped
+    status: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    http_status: Mapped[int | None] = mapped_column(Integer)
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    error_params: Mapped[dict | None] = mapped_column(JSON)
+    #: Compact event data (no secrets, a few sample rows at most): the retry re-sends it.
+    payload: Mapped[dict | None] = mapped_column(JSON)
+    is_test: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class ExternalDeployment(UUIDMixin, TimestampMixin, Base):
     """A model served on the customer's own platform, monitored from Studio.
 

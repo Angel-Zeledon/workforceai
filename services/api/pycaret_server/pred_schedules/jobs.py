@@ -290,6 +290,12 @@ def run_purge() -> None:
         purge()
     except Exception:  # noqa: BLE001 - the next tick retries
         _log.exception("prediction purge failed")
+    try:
+        from pycaret_server.actions import dispatch
+
+        dispatch.purge()
+    except Exception:  # noqa: BLE001
+        _log.exception("action delivery purge failed")
 
 
 def schedule_purge() -> None:

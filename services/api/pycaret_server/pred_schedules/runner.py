@@ -348,6 +348,14 @@ def execute_run(run_id: str) -> tuple[str, str | None]:
             # who sees "failed" can start the next run before they are recorded.
             delivery.after_run(session, sched, run, csv_bytes)
         session.commit()
+        # Action rules (Slack, Telegram, Zapier, ...) look at the finished result; after the
+        # commit, with their own session, and never able to change the run.
+        try:
+            from pycaret_server.actions import dispatch
+
+            dispatch.dispatch_prediction(run.id, shaped.table if shaped is not None else None)
+        except Exception:  # noqa: BLE001
+            _log.exception("action rules of run %s failed", run_id)
         return run.status, run.error
     finally:
         session.close()

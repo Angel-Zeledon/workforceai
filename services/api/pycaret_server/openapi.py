@@ -123,6 +123,7 @@ TAGS: list[dict[str, str]] = [
     {"name": "sample-datasets", "description": "Bundled sample datasets and quickstart."},
     {"name": "deployments", "description": "Serve models and get real-time predictions."},
     {"name": "challengers", "description": "Try a second model next to a deployment's live one: shadow or split traffic and compare."},
+    {"name": "actions", "description": "Rules that send a message (Slack, Telegram, Zapier, Make, n8n, a signed webhook or email) when a prediction finishes, drift is found, retraining ends or a deployment fails."},
     {"name": "prediction-schedules", "description": "Score a data source on a timetable and deliver the result by email, webhook or link."},
     {
         "name": "project-state",

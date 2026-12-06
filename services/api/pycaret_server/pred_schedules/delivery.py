@@ -178,7 +178,9 @@ def after_run(
             try:
                 from pycaret_server.webhooks import fire_event
 
-                delivery["webhook"] = {"fired": fire_event(event, webhook_payload(sched, run))}
+                delivery["webhook"] = {
+                    "fired": fire_event(event, webhook_payload(sched, run), actions=False)
+                }
             except Exception:  # noqa: BLE001
                 _log.exception("prediction webhook failed")
                 delivery["webhook"] = {"fired": 0, "error": True}

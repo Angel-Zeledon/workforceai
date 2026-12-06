@@ -105,6 +105,9 @@ class PlanLimits(BaseModel):
     max_prediction_schedules: int | None = Field(default=None, ge=0)
     max_prediction_rows: int | None = Field(default=None, ge=1)
     max_prediction_runs_per_day: int | None = Field(default=None, ge=0)
+    # Action rules and destinations (``actions``) a workspace may keep.
+    max_action_rules: int | None = Field(default=None, ge=0)
+    max_action_destinations: int | None = Field(default=None, ge=0)
     # Challenger models a deployment may hold, and the largest share of its
     # traffic (percent) challengers may serve in total. ``None`` = unlimited.
     max_challengers: int | None = Field(default=None, ge=0)
@@ -136,6 +139,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_schedules": 3,
         "max_prediction_rows": 10_000,
         "max_prediction_runs_per_day": 10,
+        "max_action_rules": 2,
+        "max_action_destinations": 2,
         "max_challengers": 1,
         "max_split_percent": 20,
         "max_form_predictions_per_month": 300,
@@ -159,6 +164,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_schedules": 25,
         "max_prediction_rows": 200_000,
         "max_prediction_runs_per_day": 200,
+        "max_action_rules": 20,
+        "max_action_destinations": 10,
         "max_challengers": 3,
         "max_split_percent": 50,
         "max_form_predictions_per_month": 10_000,
@@ -182,6 +189,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_schedules": 100,
         "max_prediction_rows": 1_000_000,
         "max_prediction_runs_per_day": 1_000,
+        "max_action_rules": 100,
+        "max_action_destinations": 50,
         "max_challengers": 10,
         "max_split_percent": 100,
         "max_form_predictions_per_month": 100_000,
@@ -425,6 +434,22 @@ class Settings(BaseSettings):
     rate_limit_pred_preview_window_seconds: int = Field(60, ge=1)
     rate_limit_pred_run_now_user: int = Field(10, ge=0)
     rate_limit_pred_run_now_window_seconds: int = Field(600, ge=1)
+
+    # --- Actions after prediction (pycaret_server/actions) ---
+    # Install safety nets; the plan limits above apply on top while billing is on.
+    actions_max_rules_per_workspace: int = Field(50, ge=0)
+    actions_max_destinations_per_workspace: int = Field(20, ge=0)
+    #: Messages one workspace may send per hour (more are logged as skipped).
+    actions_max_deliveries_per_hour: int = Field(120, ge=0)
+    actions_max_deliveries_per_hour_per_rule: int = Field(20, ge=0)
+    actions_max_emails_per_day_per_workspace: int = Field(100, ge=0)
+    #: Largest body sent to a destination; the sample rows are dropped first.
+    actions_max_payload_bytes: int = Field(16 * 1024, ge=1024)
+    actions_max_sample_rows: int = Field(10, ge=0, le=50)
+    actions_timeout_seconds: float = Field(5.0, gt=0, le=30)
+    actions_delivery_retention_days: int = Field(30, ge=1)
+    rate_limit_actions_test_user: int = Field(10, ge=0)
+    rate_limit_actions_test_window_seconds: int = Field(60, ge=1)
     # --- public prediction forms (/f/{token}) ---
     form_max_per_workspace: int = Field(25, ge=1)
     form_max_fields: int = Field(80, ge=1)

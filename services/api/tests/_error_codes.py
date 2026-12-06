@@ -56,6 +56,7 @@ CODED_RAISES = {
     "ModelFailure": 0,
     "BatchError": 0,
     "RunError": 0,
+    "ActionError": 0,
     "QueryRejectedError": 0,
     "OnnxNotSupportedError": 0,
 }
