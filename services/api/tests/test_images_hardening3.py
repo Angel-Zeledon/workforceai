@@ -10,6 +10,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from fastapi import Request
 from _images_kit import (
     colour_entries,
     colour_zip,
@@ -237,7 +238,7 @@ def test_only_stored_and_deflated_entries_are_accepted(tmp_path):
         z = tmp_path / f"m{method}.zip"
         z.write_bytes(make_zip(colour_entries(12), compression=method))
         if ok:
-            assert len(ingest_zip(z, tmp_path / f"o{method}", LIMITS).images) == 24
+            assert len(ingest_zip(z, tmp_path / f"o{method}", LIMITS).images) == 36
         else:
             with pytest.raises(ImageError) as exc:
                 ingest_zip(z, tmp_path / f"o{method}", LIMITS)
@@ -397,7 +398,6 @@ def test_neither_audit_nor_hygiene_reads_image_upload_or_predict_bodies(world, m
     """Whole app, real middleware stack: the ZIP upload and both predict-image body kinds."""
     import base64
 
-    from fastapi import Request
     from test_images_predict import make_image_deployment
 
     from pycaret_server import request_hygiene

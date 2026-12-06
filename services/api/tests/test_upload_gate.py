@@ -310,8 +310,10 @@ def test_image_routes_have_their_own_caps_and_the_public_predict_patterns(world)
     # anonymous: refused before a byte is read; signed in: a real ZIP size reaches the route
     state, start, _ = _call(client.app, up, {"content-length": str(100 * mib)})
     assert state["read"] == 0 and start["status"] == 401
+    # (the route then applies the caller's own plan cap; the audit middleware no longer
+    # reads the body for it, so what proves "not the gate" is the gate's own code)
     state, start, body = _call(client.app, up, {**headers, "content-length": str(300 * mib)})
-    assert state["read"] > 0, "a 300 MB ZIP must not be refused by the gate"
+    assert b"upload_exceeds_value_mb_cap" not in body, "a 300 MB ZIP must not be refused by the gate"
     cap = upload_gate.body_cap(up)
     state, start, body = _call(client.app, up, {**headers, "content-length": str(cap + 1)})
     assert state["read"] == 0 and start["status"] == 413
