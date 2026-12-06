@@ -12,6 +12,8 @@ import hashlib
 from html import escape as _escape
 from typing import Any
 
+from pycaret_server.agency import html as brand_html
+from pycaret_server.agency.core import Brand
 from pycaret_server.pubform.schema import TEXT_MAX, clean_text
 
 LANGS = ("en", "es")
@@ -67,6 +69,7 @@ T: dict[str, dict[str, str]] = {
         "choose": "Choose...",
         "yes": "Yes",
         "no": "No",
+        "prepared": "Prepared by {agency}",
         "made": "Made with mlflow",
         "report": "Report this form",
         "result": "Result",
@@ -103,6 +106,7 @@ T: dict[str, dict[str, str]] = {
         "choose": "Elige...",
         "yes": "Sí",
         "no": "No",
+        "prepared": "Preparado por {agency}",
         "made": "Hecho con mlflow",
         "report": "Denunciar este formulario",
         "result": "Resultado",
@@ -135,6 +139,16 @@ T: dict[str, dict[str, str]] = {
         "title_default": "Formulario de predicción",
     },
 }
+
+
+def style_of(brand: Brand | None) -> str:
+    """The stylesheet text a page serves (the constant one, plus a brand override when branded)."""
+    return CSS if brand is None else CSS + brand_html.css_extra(brand.color)
+
+
+def csp_of(brand: Brand | None) -> str:
+    """The content policy that allows exactly :func:`style_of`."""
+    return CSP if brand is None else brand_html.csp_for(CSP, CSS_HASH, style_of(brand))
 
 
 def pick_lang(query: str | None, accept: str | None) -> str:
@@ -266,8 +280,13 @@ def render_page(
     errors: dict[str, str] | None = None,
     result: dict[str, Any] | None = None,
     notice: str | None = None,
+    brand: Brand | None = None,
 ) -> str:
-    """The whole page. ``form``: title, description, has_logo, fields (public view), meta."""
+    """The whole page. ``form``: title, description, has_logo, fields (public view), meta.
+
+    ``brand`` (agency mode) gives the page the client's accent colour and, when the form has
+    no logo of its own, the client's logo; the footer then names the agency instead of the product.
+    """
     t = T[lang]
     values = values or {}
     errors = errors or {}
@@ -279,12 +298,16 @@ def render_page(
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
         '<meta name="robots" content="noindex,nofollow,noarchive">',
         '<meta name="referrer" content="no-referrer">',
-        f"<title>{title}</title><style>{CSS}</style></head><body><main>",
+        f"<title>{title}</title><style>{style_of(brand)}</style></head><body><main>",
         f'<nav class="lang" aria-label="Language">{langs}</nav>',
     ]
     if form.get("has_logo"):
         version = esc(form.get("logo_version") or "", 40)
         parts.append(f'<img class="logo" src="/f/{esc(token, 200)}/logo?v={version}" alt="">')
+    elif brand is not None and brand.logo_version:
+        parts.append(
+            f'<img class="logo" src="/f/{esc(token, 200)}/brand/logo?v={esc(brand.logo_version, 40)}" alt="">'
+        )
     parts.append(f"<h1>{title}</h1>")
     if form.get("description"):
         parts.append(f'<p class="desc">{esc(form["description"], 500)}</p>')
@@ -307,10 +330,18 @@ def render_page(
     parts.append(f'<button type="submit">{esc(t["predict"])}</button></form>')
     # The report link names the form by its id, never by its secret link.
     report = esc(f"mailto:{REPORT_ADDRESS}?subject=Report form {form.get('id', '')}", 200).replace(" ", "%20")
-    parts.append(
-        f'<footer><a href="{esc(base_url, 200)}" rel="noopener noreferrer">{esc(t["made"])}</a>'
-        f' &middot; <a href="{report}">{esc(t["report"])}</a></footer>'
-    )
+    if brand is not None:
+        who = (
+            esc(t["prepared"].format(agency=brand.agency_name or ""), 120)
+            if brand.prepared_by and brand.agency_name
+            else esc(brand.client_name, 120)
+        )
+        parts.append(f'<footer>{who} &middot; <a href="{report}">{esc(t["report"])}</a></footer>')
+    else:
+        parts.append(
+            f'<footer><a href="{esc(base_url, 200)}" rel="noopener noreferrer">{esc(t["made"])}</a>'
+            f' &middot; <a href="{report}">{esc(t["report"])}</a></footer>'
+        )
     parts.append("</main></body></html>")
     return "".join(parts)
 

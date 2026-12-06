@@ -13,6 +13,8 @@ import hashlib
 from html import escape as _escape
 from typing import Any
 
+from pycaret_server.agency import html as brand_html
+from pycaret_server.agency.core import Brand
 from pycaret_server.sharing.snapshot import clean_text
 
 LANGS = ("en", "es")
@@ -92,6 +94,7 @@ T: dict[str, dict[str, str]] = {
         "nocharts": "No charts in this snapshot.",
         "preparing": "The charts are being prepared. Reload this page in a minute.",
         "failed": "The charts could not be prepared; the ranking above is complete.",
+        "prepared": "Prepared by {agency}",
         "made": "Made with mlflow",
         "madesub": "Build, compare and ship machine-learning models without being a data scientist.",
         "signup": "Create your free account",
@@ -126,6 +129,7 @@ T: dict[str, dict[str, str]] = {
         "nocharts": "Esta copia no incluye gráficos.",
         "preparing": "Se están preparando los gráficos. Recarga esta página en un minuto.",
         "failed": "No se pudieron preparar los gráficos; el ranking de arriba está completo.",
+        "prepared": "Preparado por {agency}",
         "made": "Hecho con mlflow",
         "madesub": "Crea, compara y publica modelos de aprendizaje automático sin ser científico de datos.",
         "signup": "Crea tu cuenta gratis",
@@ -139,6 +143,16 @@ T: dict[str, dict[str, str]] = {
         "plots": "confusion_matrix:Matriz de confusión|roc_curve:Curva ROC|feature_importance:Qué pesa más|prediction_error:Predicho vs real|residuals:Residuos|cluster_distribution:Tamaño de los grupos|embedding_2d:Grupos en 2D|pr_curve:Precisión y exhaustividad|calibration_curve:Calibración|learning_curve:Curva de aprendizaje|ranking_bars:Modelos comparados",
     },
 }
+
+
+def style_of(brand: Brand | None) -> str:
+    """The stylesheet text a page serves (the constant one, plus a brand override when branded)."""
+    return CSS if brand is None else CSS + brand_html.css_extra(brand.color)
+
+
+def csp_of(brand: Brand | None) -> str:
+    """The content policy that allows exactly :func:`style_of`."""
+    return CSP if brand is None else brand_html.csp_for(CSP, CSS_HASH, style_of(brand))
 
 
 def pick_lang(query: str | None, accept: str | None) -> str:
@@ -201,15 +215,26 @@ def render_page(
     base_url: str,
     n_images: int,
     status: str = "ready",
+    brand: Brand | None = None,
+    logo_url: str | None = None,
+    agency_logo_url: str | None = None,
+    base_path: str | None = None,
+    actions_html: str = "",
 ) -> str:
-    """The full document for a share (``token`` is only used to build image URLs)."""
+    """The full document for a share (``token`` is only used to build image URLs).
+
+    ``brand`` (agency mode) swaps the product's name, accent colour and call to action
+    for the client's logo, colour and an optional "Prepared by" line. The stylesheet
+    then differs from :data:`CSS`: use :func:`style_of` for the matching policy.
+    """
     t = T[lang]
     tasks, kinds, plots = _map(lang, "tasks"), _map(lang, "kinds"), _map(lang, "plots")
     ds = payload.get("dataset") or {}
     name = str(payload.get("pipeline_name") or "Pipeline")
     title = t["title"].format(name=name)
     desc = render_description(payload, lang)
-    path = f"/s/{token}"
+    path = base_path or f"/s/{token}"
+    portal = status == "portal"  # a client page: live ranking, no charts, no snapshot note
     charts = [c for c in payload.get("charts", []) if 0 <= int(c["position"]) < n_images]
     ranking = payload.get("ranking", [])
 
@@ -222,7 +247,7 @@ def render_page(
         f"<title>{escape(title)}</title>",
         f'<meta name="description" content="{escape(desc)}">',
         '<meta property="og:type" content="website">',
-        '<meta property="og:site_name" content="mlflow">',
+        f'<meta property="og:site_name" content="{escape(brand.client_name if brand else "mlflow")}">',
         f'<meta property="og:title" content="{escape(title)}">',
         f'<meta property="og:description" content="{escape(desc)}">',
         f'<meta property="og:image" content="{escape(og_img)}">',
@@ -231,7 +256,7 @@ def render_page(
         f'<meta name="twitter:description" content="{escape(desc)}">',
         f'<meta name="twitter:image" content="{escape(og_img)}">',
         f'<link rel="icon" href="{escape(base_url)}/brand/favicon-32.png">',
-        f"<style>{CSS}</style>",
+        f"<style>{style_of(brand)}</style>",
     ]
 
     cards = [(t["rows"], _int(ds.get("rows"), lang)), (t["columns"], _int(ds.get("columns"), lang))]
@@ -303,17 +328,27 @@ def render_page(
         for code in LANGS
     )
     expiry = f" · {escape(t['expires'].format(date=expires_on))}" if expires_on else ""
+    if brand is not None:
+        top = brand_html.brand_mark(brand, logo_url)
+        cta = brand_html.prepared_by(
+            brand, t["prepared"].format(agency=brand.agency_name or ""), agency_logo_url
+        )
+    else:
+        top = f'<a class="brand" href="{escape(signup_url)}" rel="noopener noreferrer nofollow">mlflow</a>'
+        cta = (
+            f'<section class="cta"><div><b>{escape(t["made"])}</b><div>{escape(t["madesub"])}</div></div>'
+            f'<a href="{escape(signup_url)}" rel="noopener noreferrer nofollow">{escape(t["signup"])}</a></section>'
+        )
     body = f"""<main>
-<header class="top"><a class="brand" href="{escape(signup_url)}" rel="noopener noreferrer nofollow">mlflow</a><span class="lang">{lang_links}</span></header>
+<header class="top">{top}<span class="lang">{lang_links}</span></header>
 <span class="badge">{escape(t["readonly"])}</span>
 <h1>{escape(name)}</h1>
-<p class="sub">{escape(tasks.get(payload.get("task", ""), ""))} · {escape(t["shared"].format(date=shared_on))}{expiry}</p>
+<p class="sub">{escape(tasks.get(payload.get("task", ""), ""))} · {escape(t["shared"].format(date=shared_on))}{expiry}</p>{actions_html}
 <div class="cards">{cards_html}</div>
 <h2>{escape(t["steps"])}</h2>{steps_html}
 <h2>{escape(t["ranking"])}</h2>{table}
-<h2>{escape(t["charts"])}</h2>{charts_html}
-<section class="cta"><div><b>{escape(t["made"])}</b><div>{escape(t["madesub"])}</div></div>
-<a href="{escape(signup_url)}" rel="noopener noreferrer nofollow">{escape(t["signup"])}</a></section>
-<p class="note">{escape(t["note"])}</p>
+{"" if portal else f'<h2>{escape(t["charts"])}</h2>{charts_html}'}
+{cta}
+{"" if portal else f'<p class="note">{escape(t["note"])}</p>'}
 </main>"""
     return f'<!doctype html><html lang="{lang}"><head>{"".join(head)}</head><body>{body}</body></html>'

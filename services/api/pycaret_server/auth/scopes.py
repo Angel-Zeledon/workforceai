@@ -111,6 +111,10 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("DELETE", "/api/v1/deployments/{deployment_id}/form"): frozenset({SESSION_ONLY}),
     ("PUT", "/api/v1/deployments/{deployment_id}/form/logo"): frozenset({SESSION_ONLY}),
     ("DELETE", "/api/v1/deployments/{deployment_id}/form/logo"): frozenset({SESSION_ONLY}),
+    # Agency mode: a client's view link outlives the key; logos go through the same image checks.
+    ("POST", "/api/v1/workspaces/{workspace_id}/clients/{client_id}/links"): frozenset({SESSION_ONLY}),
+    ("PUT", "/api/v1/workspaces/{workspace_id}/clients/{client_id}/logo"): frozenset({SESSION_ONLY}),
+    ("PUT", "/api/v1/workspaces/{workspace_id}/agency/logo"): frozenset({SESSION_ONLY}),
 }
 
 _admin_route_cache: dict[int, bool] = {}

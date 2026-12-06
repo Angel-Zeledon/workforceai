@@ -871,7 +871,16 @@
     "tracking_text_invalid": "El valor de {{kind}} {{key}} no puede contener el carácter NUL.",
     "tracking_workspace_limit": "Este espacio de trabajo alcanzó su límite de {{max}} {{what}} para ejecuciones registradas desde código.",
     "tracking_workspace_bytes_limit": "Este espacio de trabajo alcanzó el límite de {{max_mb}} MB para archivos registrados desde código.",
-    "tracking_too_many_uploads": "Hay demasiadas subidas o registros en curso. Inténtalo de nuevo en un momento."
+    "tracking_too_many_uploads": "Hay demasiadas subidas o registros en curso. Inténtalo de nuevo en un momento.",
+    "agency_requires_team": "El modo agencia (clientes, informes con tu marca y enlaces para clientes) forma parte del plan Team. Mejora tu plan en la página Uso y plan.",
+    "client_color_invalid": "El color de marca debe tener el formato #1d4ed8.",
+    "client_email_invalid": "El correo de contacto no parece una dirección de correo.",
+    "client_limit_reached": "Este espacio ya tiene {{max}} clientes, el máximo.",
+    "client_link_limit_reached": "Este cliente ya tiene {{max}} enlaces activos. Revoca uno para crear otro.",
+    "client_link_not_found": "No se encontró ese enlace.",
+    "client_name_exists": "Ya existe un cliente llamado '{{name}}'.",
+    "client_not_found": "No se encontró ese cliente.",
+    "usage_month_invalid": "El mes debe tener el formato 2026-12."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

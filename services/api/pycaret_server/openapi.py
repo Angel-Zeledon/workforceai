@@ -202,6 +202,10 @@ TAGS: list[dict[str, str]] = [
         "description": "A public prediction form for a deployment: create, rename or hide fields, rotate or delete the link, and the unauthenticated answer routes.",
     },
     {
+        "name": "agency",
+        "description": "Agency mode (Team plan): clients, white-label logo and colour, read-only client view links and per-client usage for billing.",
+    },
+    {
         "name": "Academy",
         "description": "Learner accounts, course progress, exams and certificates for learning.mlflow.es (separate from app users).",
     },

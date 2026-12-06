@@ -8,6 +8,8 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+from pycaret_server.agency.core import project_of_run
+from pycaret_server.agency.pdfbrand import white_label_for_project
 from pycaret_server.api.runs import _trial_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
@@ -55,8 +57,10 @@ def trial_report_pdf(
             "the model has not finished training, so there is no report yet",
         )
     facts = report_facts.gather(run, trial, db, timeout=settings.model_report_timeout_seconds)
+    # Agency mode: a client's project gets the client's colour and logo (Team plan).
+    white_label = white_label_for_project(db, project_of_run(db, run.id))
     db.close()
-    pdf = build(facts, lang, settings.app_name).render()
+    pdf = build(facts, lang, settings.app_name, white_label).render()
     if len(pdf) > MAX_REPORT_BYTES:
         raise ApiError(413, "report_too_large", "the report is too large")
     stem = "".join(c if c.isalnum() or c in "-_" else "_" for c in trial.model_id) or "model"

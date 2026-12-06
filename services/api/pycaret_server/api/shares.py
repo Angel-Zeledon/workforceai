@@ -32,11 +32,15 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from pycaret_server.agency import core, logos
+from pycaret_server.agency.core import Brand
 from pycaret_server.api.project_access import require_run_role
 from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
 from pycaret_server.db import (
+    AgencyProfile,
+    Client,
     Project,
     RunShare,
     RunShareImage,
@@ -541,6 +545,9 @@ def public_share_json(
         "expires_at": _utc(share.expires_at).isoformat() if share.expires_at else None,
         "images": share.image_count,
     }
+    brand = _brand_of(db, share)
+    if brand is not None:  # agency mode: whose report this is (white label)
+        body["brand"] = brand.public()
     return JSONResponse(
         body,
         headers={
@@ -567,6 +574,7 @@ def public_share_page(
         )
     base = public_base_url() or ""
     exp = _utc(share.expires_at)
+    brand = _brand_of(db, share)
     html = page.render_page(
         share.payload,
         lang=chosen,
@@ -577,10 +585,62 @@ def public_share_page(
         base_url=base,
         n_images=share.image_count,
         status=share.status,
+        brand=brand,
+        logo_url=f"/s/{token}/brand/logo?v={brand.logo_version}"
+        if brand and brand.logo_version
+        else None,
+        agency_logo_url=f"/s/{token}/brand/agency-logo?v={brand.agency_logo_version}"
+        if brand and brand.prepared_by and brand.agency_logo_version
+        else None,
     )
-    return HTMLResponse(
-        html,
-        headers={**public_headers(cache=share.status != "rendering"), "Vary": "Accept-Language"},
+    headers = {**public_headers(cache=share.status != "rendering"), "Vary": "Accept-Language"}
+    headers["Content-Security-Policy"] = page.csp_of(brand)
+    return HTMLResponse(html, headers=headers)
+
+
+def _brand_of(db: Session, share: RunShare) -> Brand | None:
+    """The client's brand for the run's project (agency mode, Team plan), resolved at view time."""
+    return core.brand_for_project(db, core.project_of_run(db, share.run_id))
+
+
+@pages_router.get("/s/{token}/brand/logo")
+def public_share_brand_logo(
+    token: str,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    v: str | None = None,
+) -> Response:
+    """The client's logo on a branded share page (cached by version)."""
+    ip = _view_guard(request, image=True)
+    share = find_live_share(db, token)
+    brand = _brand_of(db, share) if share is not None else None
+    if brand is None or brand.logo_version is None:
+        _miss(request, ip)
+        return Response(status_code=404, headers=public_headers(cache=False))
+    blob = db.scalar(select(Client.logo).where(Client.id == brand.client_id))
+    return logos.logo_response(
+        request, blob, brand.logo_version, "image/png", v, public_headers(cache=False)
+    )
+
+
+@pages_router.get("/s/{token}/brand/agency-logo")
+def public_share_agency_logo(
+    token: str,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    v: str | None = None,
+) -> Response:
+    """The agency's logo ("prepared by") on a branded share page."""
+    ip = _view_guard(request, image=True)
+    share = find_live_share(db, token)
+    brand = _brand_of(db, share) if share is not None else None
+    if brand is None or not brand.prepared_by or brand.agency_logo_version is None:
+        _miss(request, ip)
+        return Response(status_code=404, headers=public_headers(cache=False))
+    ws_id = share.workspace_id
+    blob = db.scalar(select(AgencyProfile.logo).where(AgencyProfile.workspace_id == ws_id))
+    return logos.logo_response(
+        request, blob, brand.agency_logo_version, "image/png", v, public_headers(cache=False)
     )
 
 

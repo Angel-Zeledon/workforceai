@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -39,7 +39,16 @@ def _serialize(p: Project, my_role: str | None = None) -> ProjectResponse:
         created_at=p.created_at,
         created_by=p.created_by,
         my_role=my_role,
+        client_id=p.client_id,
     )
+
+
+def _client_for_project(db: Session, workspace_id: str, client_id: str) -> str:
+    """``client_id`` when agency mode is on and it is a client of this workspace (else 402/404)."""
+    from pycaret_server.agency import core
+
+    core.require_agency(db, workspace_id)
+    return core.get_client(db, workspace_id, client_id).id
 
 
 @router.get("", response_model=list[ProjectResponse])
@@ -47,15 +56,20 @@ def list_projects(
     workspace_id: str,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
+    client_id: Annotated[
+        str | None,
+        Query(description="Only the projects of this client; `none` = projects without a client."),
+    ] = None,
 ) -> list[ProjectResponse]:
     if db.get(Workspace, workspace_id) is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_access(user, db, workspace_id)
-    projects = db.scalars(
-        select(Project)
-        .where(Project.workspace_id == workspace_id)
-        .order_by(Project.created_at.desc(), Project.id)
-    ).all()
+    stmt = select(Project).where(Project.workspace_id == workspace_id)
+    if client_id == "none":
+        stmt = stmt.where(Project.client_id.is_(None))
+    elif client_id:
+        stmt = stmt.where(Project.client_id == client_id)
+    projects = db.scalars(stmt.order_by(Project.created_at.desc(), Project.id)).all()
     roles = effective_roles(db, user, workspace_id, projects)
     return [_serialize(p, roles[p.id]) for p in projects if roles[p.id] is not None]
 
@@ -98,12 +112,14 @@ def create_project(
     from pycaret_server.billing.account_limits import check_project_create
 
     check_project_create(db, workspace_id)
+    client_id = _client_for_project(db, workspace_id, payload.client_id) if payload.client_id else None
     p = Project(
         workspace_id=workspace_id,
         name=payload.name,
         description=payload.description,
         tags=payload.tags,
         created_by=user.id,
+        client_id=client_id,
     )
     db.add(p)
     db.flush()
@@ -135,7 +151,7 @@ def update_project(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> ProjectResponse:
-    """Rename a project and/or change its description (project owners)."""
+    """Rename a project, change its description and/or its client (project owners)."""
     p = db.get(Project, project_id)
     if p is None or p.workspace_id != workspace_id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "project_not_found", "project not found")
@@ -159,6 +175,11 @@ def update_project(
         p.name = payload.name
     if "description" in fields:
         p.description = payload.description
+    if "client_id" in fields and payload.client_id != p.client_id:
+        # Removing a client is always allowed; attaching one is agency mode (Team).
+        p.client_id = (
+            _client_for_project(db, workspace_id, payload.client_id) if payload.client_id else None
+        )
     db.commit()
     db.refresh(p)
     return _serialize(p, effective_role(db, user, p))

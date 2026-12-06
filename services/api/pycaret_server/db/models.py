@@ -428,6 +428,10 @@ class Project(UUIDMixin, TimestampMixin, Base):
     created_by: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
+    # Agency mode: the client this project is done for (``clients``); NULL = none.
+    client_id: Mapped[str | None] = mapped_column(
+        ForeignKey("clients.id", ondelete="SET NULL"), index=True
+    )
 
     workspace: Mapped[Workspace] = relationship(back_populates="projects")
     experiments: Mapped[list[Experiment]] = relationship(
@@ -2633,3 +2637,80 @@ class PublicFormUsage(Base):
     )
     month: Mapped[str] = mapped_column(String(7), primary_key=True)
     count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+# -----------------------------------------------------------------------------
+# agency mode: clients, white-label profile, client view links
+# -----------------------------------------------------------------------------
+
+
+class Client(UUIDMixin, TimestampMixin, Base):
+    """One client of an agency workspace: a name, contact, brand colour and logo.
+
+    Projects point at it through ``projects.client_id``. It is not a tenancy
+    level: roles, quotas and billing stay on the workspace and the project.
+    """
+
+    __tablename__ = "clients"
+    __table_args__ = (UniqueConstraint("workspace_id", "name", name="uq_client_name"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    contact_name: Mapped[str | None] = mapped_column(String(120))
+    contact_email: Mapped[str | None] = mapped_column(String(254))
+    brand_color: Mapped[str | None] = mapped_column(String(7))
+    # Loaded only by the logo routes (deferred): lists never read the blob.
+    logo: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    logo_type: Mapped[str | None] = mapped_column(String(16))
+    logo_etag: Mapped[str | None] = mapped_column(String(32))
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+    links: Mapped[list[ClientLink]] = relationship(
+        back_populates="client", cascade="all, delete-orphan"
+    )
+
+
+class AgencyProfile(UUIDMixin, TimestampMixin, Base):
+    """The agency's own name and logo ("prepared by"), one per workspace."""
+
+    __tablename__ = "agency_profiles"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, unique=True, index=True
+    )
+    name: Mapped[str | None] = mapped_column(String(80))
+    logo: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    logo_type: Mapped[str | None] = mapped_column(String(16))
+    logo_etag: Mapped[str | None] = mapped_column(String(32))
+    show_prepared_by: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+
+
+class ClientLink(UUIDMixin, TimestampMixin, Base):
+    """A read-only, expiring, revocable link to one client's results.
+
+    Only the SHA-256 of the token is stored (shown once, at creation).
+    """
+
+    __tablename__ = "client_links"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    client_id: Mapped[str] = mapped_column(
+        ForeignKey("clients.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    label: Mapped[str] = mapped_column(String(80), nullable=False, default="", server_default="")
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_viewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    view_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+
+    client: Mapped[Client] = relationship(back_populates="links")

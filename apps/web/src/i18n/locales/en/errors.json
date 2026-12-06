@@ -871,7 +871,16 @@
     "tracking_text_invalid": "The {{kind}} {{key}} cannot contain a NUL character.",
     "tracking_workspace_limit": "This workspace reached its limit of {{max}} {{what}} for runs logged from code.",
     "tracking_workspace_bytes_limit": "This workspace reached the {{max_mb}} MB limit for files logged from code.",
-    "tracking_too_many_uploads": "Too many uploads or registrations in progress. Try again in a moment."
+    "tracking_too_many_uploads": "Too many uploads or registrations in progress. Try again in a moment.",
+    "agency_requires_team": "Agency mode (clients, white-label reports and client links) is part of the Team plan. Upgrade on the Usage & plan page.",
+    "client_color_invalid": "The brand colour must look like #1d4ed8.",
+    "client_email_invalid": "The contact email does not look like an email address.",
+    "client_limit_reached": "This workspace already has {{max}} clients, the maximum.",
+    "client_link_limit_reached": "This client already has {{max}} active links. Revoke one to create another.",
+    "client_link_not_found": "That link was not found.",
+    "client_name_exists": "A client named '{{name}}' already exists.",
+    "client_not_found": "That client was not found.",
+    "usage_month_invalid": "The month must look like 2026-12."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",
