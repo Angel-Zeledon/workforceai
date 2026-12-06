@@ -21,6 +21,7 @@ from typing import Any
 
 MAX_OPTIONS = 50
 TEXT_MAX = 100
+LONGTEXT_MAX = 2000  # the text of a text classifier: a textarea, not a single line
 LABEL_MAX = 80
 HELP_MAX = 200
 MIN_YEAR, MAX_YEAR = 1900, 2100
@@ -163,6 +164,20 @@ def build_fields(
     return [_field(i, c, df[c], min_count, max_ratio) for i, c in enumerate(columns)]
 
 
+def longtext_field(column: str) -> dict[str, Any]:
+    """The one field of a text classifier's form: free text, required, shown as a textarea."""
+    return {
+        "key": "f0",
+        "column": column,
+        "kind": "longtext",
+        "label": humanize(column),
+        "help": "",
+        "hidden": False,
+        "baseline": None,
+        "default": None,
+    }
+
+
 def admin_view(fields: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """What the editor sees: everything but the explanation baseline and the numeric bounds."""
     return [{k: v for k, v in f.items() if k not in ("baseline", "lo", "hi")} for f in fields]
@@ -274,6 +289,13 @@ def _coerce(field: dict[str, Any], raw: Any) -> Any:
         if not MIN_YEAR <= d.year <= MAX_YEAR:
             raise FieldError("date")
         return d.isoformat()
+    if kind == "longtext":
+        if not isinstance(raw, str) or len(raw) > LONGTEXT_MAX * 4:
+            raise FieldError("too_long")
+        text = clean_text(raw, LONGTEXT_MAX + 1)
+        if len(text) > LONGTEXT_MAX:
+            raise FieldError("too_long")
+        return text
     # text
     if not isinstance(raw, str):
         raise FieldError("too_long")

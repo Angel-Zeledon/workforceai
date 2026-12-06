@@ -12,7 +12,7 @@ import hashlib
 from html import escape as _escape
 from typing import Any
 
-from pycaret_server.pubform.schema import TEXT_MAX, clean_text
+from pycaret_server.pubform.schema import LONGTEXT_MAX, TEXT_MAX, clean_text
 
 LANGS = ("en", "es")
 REPORT_ADDRESS = "contacto@mymlflow.com"
@@ -210,6 +210,11 @@ def _input(f: dict[str, Any], raw: str, lang: str, bad: bool) -> str:
             for v, label in opts
         )
         return f'<select id="{fid}" name="{name}"{req}{inv}{describedby}>{body}</select>'
+    if kind == "longtext":
+        return (
+            f'<textarea id="{fid}" name="{name}" rows="6" maxlength="{LONGTEXT_MAX}" '
+            f"required{inv}{describedby}>{esc(raw, LONGTEXT_MAX)}</textarea>"
+        )
     return (
         f'<input id="{fid}" name="{name}" type="text" maxlength="{TEXT_MAX}" '
         f'value="{val}"{inv}{describedby}>'

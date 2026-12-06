@@ -59,6 +59,7 @@ from pycaret_server.errors import ApiError
 from pycaret_server.pubform import explain, page, schema
 from pycaret_server.ratelimit import client_ip, enforce_limit
 from pycaret_server.serving import get_registry, pipeline_input_columns
+from pycaret_server.texts.deployment import text_features_of
 
 log = logging.getLogger(__name__)
 
@@ -246,6 +247,12 @@ def _build_schema(db: Session, d: Deployment) -> tuple[list[dict[str, Any]], dic
     )
     if pipe_row is None or run is None:
         raise unavailable
+    text_info = text_features_of(db, d)
+    if text_info is not None:  # a text classifier: one textarea, the classes come from training
+        return [schema.longtext_field(str(text_info["text_column"]))], {
+            "task": "classification",
+            "classes": [str(c) for c in text_info.get("classes", [])][: schema.MAX_CLASSES],
+        }
     try:
         df, target = _training_frame(db, run)
         pipe = get_registry().get(d.endpoint_slug, pipe_row.stored_path)
@@ -791,7 +798,15 @@ def predict_for_form(
         )
     try:
         pipe = get_registry().get(d.endpoint_slug, pipe_row.stored_path)
-        result = explain.predict_with_reasons(pipe, form.fields, row, form.decision)
+        text_info = text_features_of(db, d)
+        if text_info is not None:
+            from pycaret_server.texts import predict as text_predict
+
+            feat_rows, _cut = text_predict.embed_rows([row], text_info)
+            # No per-field explanation for a text: the prediction and its sureness only.
+            result = explain.predict_with_reasons(pipe, [], feat_rows[0], form.decision)
+        else:
+            result = explain.predict_with_reasons(pipe, form.fields, row, form.decision)
     except Exception:  # noqa: BLE001 - strangers see no internals
         log.warning("form prediction failed (deployment %s)", d.id, exc_info=True)
         _release_usage(db, form.workspace_id)

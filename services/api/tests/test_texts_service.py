@@ -90,7 +90,7 @@ def test_deadline_kills_the_child(env):
         ch._proc.stdin.flush()
         with pytest.raises(TextError) as e:
             ch._exchange(None, 0.5)
-        assert e.value.code == "text_embed_time_budget"
+        assert e.value.code == "text_embed_timeout"
         ch._proc.wait(5)
         assert not ch.alive
     finally:
@@ -196,7 +196,7 @@ def test_a_hostile_child_cannot_make_the_parent_unpickle(env, tmp_path, monkeypa
     try:
         with pytest.raises(TextError) as e:
             ch.embed(["a"])
-        assert e.value.code in ("text_embed_failed", "text_embed_time_budget")
+        assert e.value.code in ("text_embed_failed", "text_embed_timeout")
     finally:
         ch.close()
     assert not marker.exists()

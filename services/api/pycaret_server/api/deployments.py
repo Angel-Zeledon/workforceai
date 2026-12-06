@@ -70,6 +70,7 @@ from pycaret_server.db import (
 )
 from pycaret_server.errors import ApiError, from_exception
 from pycaret_server.images.deployment import image_features_of
+from pycaret_server.texts.deployment import text_features_of
 from pycaret_server.model_identity import deployment_model_block, model_block, suggest_slug
 from pycaret_server.model_names import clean_model_name
 from pycaret_server.monitoring.predict_metrics import record_predict_metrics
@@ -857,8 +858,23 @@ def deployment_endpoint(
     base = (settings.public_url or settings.public_base_url or str(request.base_url)).rstrip("/")
     schema = _deployment_schema(db, d)
     image_info = image_features_of(db, d)
+    text_info = text_features_of(db, d) if image_info is None else None
     predict_path = "predict-image" if image_info is not None else "predict"
     image_extra: dict[str, Any] = {}
+    if text_info is not None:
+        s = get_settings()
+        col = str(text_info["text_column"])
+        image_extra = {
+            "input_kind": "text",
+            "classes": text_info.get("classes", []),
+            "text_column": col,
+            "text_limits": {
+                "max_rows": s.texts_predict_max_rows,
+                "max_chars": int(text_info.get("max_chars") or s.texts_max_chars),
+                "languages": ["es", "en"],
+            },
+        }
+        schema = {"columns": [{"name": col, "dtype": "object"}], "target": text_info.get("target")}
     if image_info is not None:
         s = get_settings()
         image_extra = {
@@ -889,6 +905,8 @@ def deployment_endpoint(
         "example_request": (
             {"images": [{"name": "photo.jpg", "base64": "<base64 of a jpg, png or webp>"}]}
             if image_info is not None
+            else {"rows": [{str(text_info["text_column"]): "Escribe aqui el texto a clasificar"}]}
+            if text_info is not None
             else {"rows": [_example_row(schema)]}
         ),
         "input_kind": "rows",
@@ -1181,6 +1199,29 @@ def apply_decision_rule(d: Deployment, preds: list[dict]) -> dict | None:
     return apply_rule(d, preds)
 
 
+def _embed_text_rows(
+    request: Request, user: User | None, rows: list[Any], info: dict[str, Any]
+) -> tuple[list[dict[str, Any]], list[bool]]:
+    """Raw text rows of a text classifier -> feature rows (bounded child, coded errors)."""
+    from pycaret_server.texts import predict as text_predict
+    from pycaret_server.texts.errors import TextError
+
+    s = get_settings()
+    if user is not None:  # members and API keys are limited per person; strangers per IP already
+        enforce_limit(
+            request,
+            "text-predict",
+            str(user.id),
+            s.rate_limit_text_predict_user,
+            s.rate_limit_text_predict_window_seconds,
+        )
+    try:
+        return text_predict.embed_rows(rows, info)
+    except TextError as exc:
+        code = exc.code
+        raise ApiError(exc.status, code, exc.message, **exc.params) from exc
+
+
 def _execute_prediction(
     *,
     d: Deployment,
@@ -1244,6 +1285,10 @@ def _execute_prediction(
             "image_deployment_use_predict_image",
             "this deployment classifies images; send them to the predict-image route",
         )
+
+    text_truncated: list[bool] | None = None
+    if authorised is None and (text_info := text_features_of(db, d)) is not None:
+        rows, text_truncated = _embed_text_rows(request, user, rows, text_info)
 
     if not d.pipeline_id:
         raise ApiError(
@@ -1331,6 +1376,7 @@ def _execute_prediction(
             "column_mapping": column_mapping,
             # Strangers on a public route learn what answered, not internal ids.
             "model": _without_internal_ids(_answering_model(db, d, served)),
+            **({"text_truncated": text_truncated} if text_truncated is not None else {}),
         }
 
     rule_used = apply_decision_rule(d, preds)
@@ -1387,6 +1433,7 @@ def _execute_prediction(
         "column_mapping": column_mapping,
         "model": _answering_model(db, d, served),
         **({"decision_rule": rule_used} if rule_used else {}),
+        **({"text_truncated": text_truncated} if text_truncated is not None else {}),
     }
 
 

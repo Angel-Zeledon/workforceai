@@ -134,6 +134,13 @@ def _predict(db: Session, d: Deployment, df: pd.DataFrame) -> tuple[pd.DataFrame
     from pycaret_server.errors import coded_params
     from pycaret_server.serving import get_registry
 
+    from pycaret_server.texts.deployment import text_features_of
+
+    if text_features_of(db, d) is not None:
+        raise RunError(
+            "this deployment classifies raw text; scheduled predictions are not supported",
+            code="text_batch_unsupported",
+        )
     try:
         uri = _artifact_uri(db, d)
         expected, warnings = _expected_columns(db, d, uri)

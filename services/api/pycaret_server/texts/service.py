@@ -133,10 +133,11 @@ def validate_reply(msg: Any, rid: int, n: int, dim: int) -> tuple[np.ndarray, in
     if msg.get("ok") is False:
         if set(msg) != {"id", "ok", "code"}:
             raise _failed()
-        code = msg["code"]
-        if code == "text_embed_too_heavy":
+        if msg["code"] == "text_embed_too_heavy":
             raise TextError(
-                code, "the texts need more memory than allowed to prepare", status=413
+                "text_embed_too_heavy",
+                "the texts need more memory than allowed to prepare",
+                status=413,
             )
         raise _failed()
     if set(msg) != {"id", "ok", "n", "dim", "truncated", "vectors"} or msg["ok"] is not True:
@@ -274,13 +275,13 @@ class EmbedChild:
             late = self._proc.poll() is not None
             if late:
                 _log.warning("text child ended: %s", " | ".join(self._tail))
-            raise TextError(
-                "text_embed_time_budget" if not late or timer.finished.is_set() else "text_embed_failed",
-                "preparing the texts took longer than allowed"
-                if timer.finished.is_set()
-                else "the texts could not be prepared",
-                status=408 if timer.finished.is_set() else 500,
-            ) from exc
+            if timer.finished.is_set():
+                raise TextError(
+                    "text_embed_timeout",
+                    "preparing the texts took longer than allowed",
+                    status=408,
+                ) from exc
+            raise _failed() from exc
         finally:
             timer.cancel()
 
@@ -427,6 +428,10 @@ class _PredictService:
 
 
 predict_service = _PredictService()
+
+
+def feature_columns_for(dim: int) -> list[str]:
+    return [f"emb_{i}" for i in range(dim)]
 
 
 def clean_text(value: Any, max_chars: int) -> tuple[str, bool]:

@@ -307,6 +307,13 @@ def execute_batch(batch_id: str) -> tuple[str, str | None]:
             d = session.get(Deployment, b.deployment_id)
             if d is None:
                 raise BatchError("deployment no longer exists", code="deployment_not_found")
+            from pycaret_server.texts.deployment import text_features_of
+
+            if text_features_of(session, d) is not None:
+                raise BatchError(
+                    "this deployment classifies raw text; send texts to its predict route",
+                    code="text_batch_unsupported",
+                )
             # The row is stored, so it is checked before any byte is read: its
             # deployment must be of its own workspace and its input the object
             # the upload route wrote for it. The error never names the location.

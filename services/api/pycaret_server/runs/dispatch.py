@@ -154,6 +154,7 @@ def dispatch_run(
 
     data_source_path: str | None = None
     image_features: dict[str, Any] | None = None
+    text_features: dict[str, Any] | None = None
     if payload.data_source_id:
         ds = db.get(DataSource, payload.data_source_id)
         if ds is None:
@@ -189,6 +190,10 @@ def dispatch_run(
             block = (ds.config or {}).get("image_features")
             if isinstance(block, dict):
                 image_features = dict(block)
+            # Same for a text classifier: serving embeds raw text with the pinned model.
+            tblock = (ds.config or {}).get("text_features")
+            if isinstance(tblock, dict):
+                text_features = dict(tblock)
         else:
             # A database / HTTP source trains on its active snapshot (copied by
             # ``data_refresh``); the first use takes the first copy.
@@ -249,6 +254,7 @@ def dispatch_run(
         "data_source_id": payload.data_source_id,
         "data_source_path": data_source_path,
         "image_features": image_features,
+        "text_features": text_features,
         "triggered_by": triggered_by or "user",
         "triggered_by_id": triggered_by_id,
     }
