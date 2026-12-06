@@ -7089,6 +7089,8 @@
   "err.boundary.detail": "Tu trabajo guardado está a salvo. Puedes reintentar o volver al inicio.",
   "err.boundary.retry": "Reintentar",
   "err.boundary.home": "Volver al inicio",
+  "err.notFound.title": "Esta página no existe",
+  "err.notFound.detail": "Puede que el enlace esté mal escrito o que la página se haya movido.",
   "err.c.plan_limit": "Llegaste al límite de tu plan para esto.",
   "err.c.plan_limit.action": "Mejora tu plan para seguir.",
   "err.c.readonly_folder": "Esta carpeta es de solo lectura; no se puede cambiar.",

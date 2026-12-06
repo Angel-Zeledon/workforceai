@@ -7089,6 +7089,8 @@
   "err.boundary.detail": "Your saved work is safe. You can try again or go back to the start.",
   "err.boundary.retry": "Try again",
   "err.boundary.home": "Back to the start",
+  "err.notFound.title": "This page does not exist",
+  "err.notFound.detail": "The link may be mistyped or the page may have moved.",
   "err.c.plan_limit": "You reached your plan's limit for this.",
   "err.c.plan_limit.action": "Upgrade your plan to continue.",
   "err.c.readonly_folder": "This folder is read-only; it cannot be changed.",
