@@ -206,7 +206,18 @@ def test_name_applies_only_once_the_code_is_right(client, outbox) -> None:
 
 
 def test_name_is_stripped_of_control_and_bidi_characters(client, outbox) -> None:
-    s = sign_up(client, outbox, name="A‮da​ Love\x00lace⁦")
+    # A NUL is refused outright by the request hygiene middleware, before any code is sent.
+    before = len(outbox)
+    r = client.post(
+        f"{BASE}/auth/code",
+        json={"name": "Ada\x00 Lovelace", "email": "ada@example.com", "locale": "en"},
+    )
+    assert r.status_code == 422, r.text
+    assert r.json()["code"] == "text_has_a_nul_character"
+    assert len(outbox) == before
+
+    # Other control and bidi characters (no NUL) are still stripped from the name.
+    s = sign_up(client, outbox, name="A‮da​ Love\x07lace⁦")
     assert s["learner"]["name"] == "Ada Lovelace"
 
 

@@ -72,6 +72,7 @@ vi.mock('@/components/PredictionLogsCard', () => ({
   PredictionLogsCard: () => <div>predictions-card</div>,
 }));
 vi.mock('@/components/DriftReportsCard', () => ({ DriftReportsCard: () => <div>drift-card</div> }));
+vi.mock('@/components/deploy/PublicFormCard', () => ({ PublicFormCard: () => null }));
 vi.mock('@/components/monitoring/DriftAlertsPanel', () => ({
   DriftAlertsPanel: () => <div>drift-alerts-panel</div>,
 }));

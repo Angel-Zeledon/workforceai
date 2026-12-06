@@ -930,7 +930,7 @@ def test_nginx_does_not_log_tokens_anywhere() -> None:
         m.group(1).strip(): m.group(2)
         for m in re.finditer(r"location\s+([^{]+)\{(.*?)\n  \}", conf, re.S)
     }
-    for loc in ("/s/", "~ ^/api/v1/public/shares/"):
+    for loc in ("/s/", "/f/", "~ ^/api/v1/public/(shares|forms)/"):
         body = blocks[loc]
         assert "access_log off;" in body, loc
         assert "error_log /dev/null emerg;" in body, loc

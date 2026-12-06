@@ -59,6 +59,8 @@ export interface AuthConfig {
   notebook_origin?: string | null;
   notebook_max_bytes?: number;
   notebook_sample_max_bytes?: number;
+  /** False where registering ONNX models from code is switched off (hosted service). */
+  tracking_onnx_enabled?: boolean;
 }
 
 /** `POST /auth/demo`: a signed-in session for a new demo account. */
@@ -802,6 +804,10 @@ export interface Run {
   pipeline_spec_version?: number | null;
   /** Metric the trials were ranked by; null for older runs or when none applied. */
   ranked_by?: string | null;
+  /** `"code"` for a run logged from the user's own code; absent for AutoML runs. */
+  source?: string | null;
+  /** Name given by the code that logged the run. */
+  tracking_name?: string | null;
 }
 
 export interface RunEvent {
@@ -1076,6 +1082,23 @@ export interface DeploymentEndpoint {
   columns: { name: string; dtype: string }[];
   target: string | null;
   example_request: { rows: Record<string, unknown>[] };
+}
+
+/** Everything to call a deployment from Google Sheets or Excel. */
+export interface SheetsKit {
+  deployment_id: string;
+  endpoint_slug: string;
+  endpoint_url: string;
+  base_url: string;
+  auth_mode: 'workspace' | 'api-key' | 'public';
+  needs_key: boolean;
+  /** The model's input columns, in training order. */
+  columns: string[];
+  /** Apps Script (Code.gs) prefilled with the slug, address and columns. */
+  apps_script: string;
+  excel_manifest_url: string;
+  formulas: { sheets: string; sheets_prob: string; excel: string; excel_prob: string };
+  limits: { rows_per_call: number; rows_per_request: number; seconds: number };
 }
 
 // ──────────────────────────────────────────────────────────── batch predictions
@@ -2156,6 +2179,9 @@ export interface ProjectRunItem {
   finished_at: string | null;
   duration_ms: number | null;
   created_at: string;
+  /** `"code"` for a run logged from the user's own code. */
+  source?: string | null;
+  tracking_name?: string | null;
 }
 
 export interface ProjectRunList {
@@ -2355,6 +2381,65 @@ export interface SharePreview {
   dataset: { rows: boolean; columns: boolean; target: boolean; name: string | null };
   column_names: boolean;
   class_labels: boolean;
+}
+
+
+// ───────────────────────────── Tracking: runs logged from the user's own code
+
+export interface TrackingMetricValue {
+  value: number;
+  step: number;
+  timestamp: number;
+}
+
+export interface TrackingFileInfo {
+  name: string;
+  size_bytes: number;
+  sha256: string | null;
+  content_type: string | null;
+  created_at: string;
+}
+
+export interface TrackingRun {
+  id: string;
+  experiment_id: string;
+  experiment_name: string | null;
+  project_id: string | null;
+  workspace_id: string;
+  name: string | null;
+  status: RunStatus;
+  source: 'code';
+  started_at: string | null;
+  finished_at: string | null;
+  duration_ms: number | null;
+  created_by: string;
+  created_at: string;
+  counts: {
+    params: number;
+    tags: number;
+    metrics: number;
+    metric_points: number;
+    files: number;
+    file_bytes: number;
+  };
+  params: Record<string, string>;
+  tags: Record<string, string>;
+  metrics: Record<string, TrackingMetricValue>;
+  files: TrackingFileInfo[];
+}
+
+export interface TrackingPoint {
+  step: number;
+  value: number;
+  timestamp: number;
+}
+
+export interface TrackingCompare {
+  runs: { id: string; name: string | null; status: string }[];
+  params: { key: string; values: (string | null)[]; differs: boolean }[];
+  metrics: { key: string; values: (number | null)[] }[];
+  /** metric -> one series per run (same order as `runs`). */
+  series: Record<string, TrackingPoint[][]>;
 }
 
 // ---------------------------------------------------------------- scheduled predictions
@@ -2557,4 +2642,74 @@ export interface ChallengerComparison {
 export interface ChallengerPromoteResult {
   promoted: boolean;
   approval?: { id: string; status: string; required_approvals: number };
+}
+
+/** One question of a public prediction form (editor's view). */
+export interface PublicFormField {
+  key: string;
+  column: string;
+  kind: 'number' | 'choice' | 'yesno' | 'date' | 'text';
+  label: string;
+  help: string;
+  hidden: boolean;
+  /** What a hidden question always sends. */
+  default: string | number | boolean | null;
+  options?: (string | number | boolean)[];
+  integer?: boolean;
+}
+
+export interface PublicFormDecision {
+  positive_class: string;
+  threshold: number;
+  yes_text: string;
+  no_text: string;
+}
+
+/** `GET /deployments/{id}/form`: the form's settings and usage (never its link). */
+export interface PublicForm {
+  id: string;
+  deployment_id: string;
+  enabled: boolean;
+  title: string;
+  description: string;
+  has_logo: boolean;
+  fields: PublicFormField[];
+  decision: PublicFormDecision | null;
+  task: string | null;
+  classes: string[];
+  predictions_total: number;
+  predictions_month: number;
+  /** `null`: no monthly limit on this plan. */
+  month_cap: number | null;
+  last_used_at: string | null;
+  created_at: string | null;
+  token_rotated_at: string | null;
+}
+
+export interface PublicFormState {
+  form: PublicForm | null;
+  sharing_enabled: boolean;
+  /** `false` when the server has no public address. */
+  available: boolean;
+}
+
+/** Create and rotate answer with the link, once. */
+export interface PublicFormCreated extends PublicForm {
+  token: string;
+  path: string;
+  url: string;
+}
+
+export interface PublicFormPatch {
+  title?: string;
+  description?: string;
+  enabled?: boolean;
+  fields?: {
+    key: string;
+    label?: string;
+    help?: string;
+    hidden?: boolean;
+    default?: string | number | boolean | null;
+  }[];
+  decision?: PublicFormDecision | null;
 }

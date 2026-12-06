@@ -29,7 +29,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.project_access import require_run_role
@@ -418,6 +418,12 @@ def put_sharing_settings(
     ws.config = cfg
     if not body.public_sharing_enabled:
         jobs.revoke_shares(db, [RunShare.workspace_id == workspace_id], user.id)
+        # Public prediction forms are public links too: off for good.
+        from pycaret_server.db import PublicForm
+
+        db.execute(
+            update(PublicForm).where(PublicForm.workspace_id == workspace_id).values(enabled=False)
+        )
     db.commit()
     return body
 

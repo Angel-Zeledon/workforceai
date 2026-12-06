@@ -104,6 +104,7 @@ def auth_config() -> AuthConfigResponse:
         notebook_origin=(settings.notebook_origin if settings.notebook_backend == "lite" else None),
         notebook_max_bytes=settings.notebook_max_bytes,
         notebook_sample_max_bytes=settings.notebook_sample_max_bytes,
+        tracking_onnx_enabled=settings.tracking_onnx_allowed,
     )
 
 

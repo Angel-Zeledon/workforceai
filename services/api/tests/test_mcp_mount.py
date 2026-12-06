@@ -352,6 +352,10 @@ def test_real_mcp_client_session(tmp_path, monkeypatch):
     info, tools, out, preview = asyncio.run(main())
     assert info.server_info.name == "mlflow-es"
     assert "data written by other people" in info.instructions
-    assert len(tools.tools) == 17
+    # Compare with the tool names the package declares (its TOOL_SCOPES map, keyed by
+    # every registered tool), so adding a tool does not break this test.
+    from mlflow_es_mcp.server import TOOL_SCOPES
+
+    assert {t.name for t in tools.tools} == set(TOOL_SCOPES)
     assert out.structured_content["workspaces"][0]["name"] == "Default"
     assert preview.structured_content["status"] == "preview"

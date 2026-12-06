@@ -39,7 +39,7 @@ from pycaret_server.db import User
 from pycaret_server.errors import ApiError
 
 #: The scope vocabulary accepted when minting a key.
-API_KEY_SCOPES = frozenset({"read", "write", "predict", "admin", "llm"})
+API_KEY_SCOPES = frozenset({"read", "write", "predict", "admin", "llm", "track"})
 
 #: Pseudo-scope of routes that refuse API keys altogether.
 SESSION_ONLY = "session"
@@ -47,13 +47,17 @@ SESSION_ONLY = "session"
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 _EXPANDS = {
     "read": {"read"},
-    "write": {"read", "write", "predict"},
+    "write": {"read", "write", "predict", "track"},
     "predict": {"predict"},
     "admin": {"admin"},
+    # Logging runs from the user's own code (tracking API); nothing else.
+    "track": {"track"},
     # Paid LLM calls through /llm/v1 only; ``write`` does not imply it.
     "llm": {"llm"},
 }
 _ADMIN_PREFIX = "/api/v1/admin/"
+#: Route families a ``track`` key may use: native tracking and the MLflow-protocol layer.
+_TRACKING_PREFIXES = ("/api/v1/tracking/", "/api/2.0/mlflow/")
 
 #: ``(method, route path) -> accepted scopes`` exceptions to the method rule.
 #: A route listing several scopes accepts a key holding any one of them.
@@ -74,9 +78,20 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("POST", "/llm/v1/chat/completions"): frozenset({"llm"}),
     ("POST", "/llm/v1/embeddings"): frozenset({"llm"}),
     ("GET", "/llm/v1/models"): frozenset({"llm"}),
+    # What-if explorer: computations on a model, nothing stored.
+    ("POST", "/api/v1/runs/{run_id}/trials/{trial_id}/whatif/predict"): frozenset({"read", "predict"}),
+    ("POST", "/api/v1/runs/{run_id}/trials/{trial_id}/whatif/sensitivity"): frozenset({"read", "predict"}),
+    ("POST", "/api/v1/runs/{run_id}/trials/{trial_id}/whatif/changes"): frozenset({"read", "predict"}),
+    ("GET", "/api/v1/runs/{run_id}/trials/{trial_id}/whatif"): frozenset({"read", "predict"}),
+    ("POST", "/api/v1/deployments/{deployment_id}/whatif/predict"): frozenset({"read", "predict"}),
+    ("POST", "/api/v1/deployments/{deployment_id}/whatif/sensitivity"): frozenset({"read", "predict"}),
+    ("POST", "/api/v1/deployments/{deployment_id}/whatif/changes"): frozenset({"read", "predict"}),
+    ("GET", "/api/v1/deployments/{deployment_id}/whatif"): frozenset({"read", "predict"}),
     # POST routes that change nothing.
     ("POST", "/api/v1/runs/{run_id}/wait"): frozenset({"read"}),
     ("POST", "/api/v1/pipeline-specs/{spec_id}/validate"): frozenset({"read"}),
+    # A model version is a registry change: a logging-only key must not make one.
+    ("POST", "/api/v1/tracking/runs/{run_id}/models"): frozenset({"write"}),
     # Account, credential and billing routes: interactive session only. A key
     # that could mint keys would survive its own revocation.
     ("POST", "/api/v1/auth/api-keys"): frozenset({SESSION_ONLY}),
@@ -90,6 +105,12 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("POST", "/api/v1/runs/{run_id}/shares"): frozenset({SESSION_ONLY}),
     ("POST", "/api/v1/runs/{run_id}/shares/preview"): frozenset({SESSION_ONLY}),
     ("POST", "/api/v1/prediction-schedules/{schedule_id}/link"): frozenset({SESSION_ONLY}),
+    ("POST", "/api/v1/deployments/{deployment_id}/form"): frozenset({SESSION_ONLY}),
+    ("POST", "/api/v1/deployments/{deployment_id}/form/rotate"): frozenset({SESSION_ONLY}),
+    ("PATCH", "/api/v1/deployments/{deployment_id}/form"): frozenset({SESSION_ONLY}),
+    ("DELETE", "/api/v1/deployments/{deployment_id}/form"): frozenset({SESSION_ONLY}),
+    ("PUT", "/api/v1/deployments/{deployment_id}/form/logo"): frozenset({SESSION_ONLY}),
+    ("DELETE", "/api/v1/deployments/{deployment_id}/form/logo"): frozenset({SESSION_ONLY}),
 }
 
 _admin_route_cache: dict[int, bool] = {}
@@ -152,6 +173,11 @@ def required_scopes(method: str, path: str, route: Any = None) -> frozenset[str]
         return override
     if path.startswith(_ADMIN_PREFIX) or (route is not None and _depends_on_require_admin(route)):
         return frozenset({"admin"})
+    if path.startswith(_TRACKING_PREFIXES):
+        # Writes: ``track`` (``write`` implies it). Reads: ``read`` or ``track``.
+        return (
+            frozenset({"read", "track"}) if method in _SAFE_METHODS else frozenset({"track"})
+        )
     return frozenset({"read"}) if method in _SAFE_METHODS else frozenset({"write"})
 
 
