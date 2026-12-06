@@ -7819,7 +7819,6 @@
   "simple.hello": "Hola, soy {name}. ¿En qué te ayudo?",
   "simple.footer": "{name} te pide permiso antes de enviar nada fuera de la empresa.",
   "simple.loading": "Cargando tu asistente…",
-  "simple.work.help": "Necesita una respuesta tuya",
   "simple.work.approval": "Esperando una aprobación",
   "simple.teach.cta": "Hazlo siempre así",
   "simple.teach.title": "Enséñale a hacerlo siempre así",

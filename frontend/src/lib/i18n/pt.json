@@ -7820,7 +7820,6 @@
   "simple.hello": "Olá, sou {name}. Como posso ajudar?",
   "simple.footer": "{name} pede sua permissão antes de enviar algo para fora da empresa.",
   "simple.loading": "Carregando seu assistente…",
-  "simple.work.help": "Precisa de uma resposta sua",
   "simple.work.approval": "Aguardando uma aprovação",
   "simple.teach.cta": "Faça sempre assim",
   "simple.teach.title": "Ensine a fazer sempre assim",

@@ -102,14 +102,14 @@ function WorkRow({ row, active, onOpen, onTeach }: { row: ConvRow; active: boole
   const { t } = useT();
   const status = useStore((s) => (row.request_id ? s.requests[row.request_id]?.status : undefined));
   const done = status === "done";
-  const waiting = status === "awaiting_approval" || status === "needs_help";
+  const waiting = status === "awaiting_approval";
   return (
     <li className={`group rounded-md ${active ? "bg-accent-soft" : "hover:bg-panel2"}`}>
       <button type="button" onClick={onOpen} data-testid="simple-work" data-request={row.request_id ?? ""} className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left">
         <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${waiting ? "bg-warn" : done ? "bg-ok" : "bg-accent"}`} />
         <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink">{row.title}</span>
       </button>
-      {waiting && <p className="px-6 pb-1.5 text-[11px] text-warn">{t(status === "needs_help" ? "simple.work.help" : "simple.work.approval")}</p>}
+      {waiting && <p className="px-6 pb-1.5 text-[11px] text-warn">{t("simple.work.approval")}</p>}
       {done && (
         <button type="button" onClick={onTeach} data-testid="simple-teach-open" className="mx-6 mb-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline">
           <Icon name="bot" size={11} />{t("simple.teach.cta")}

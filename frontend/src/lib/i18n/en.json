@@ -7819,7 +7819,6 @@
   "simple.hello": "Hi, I'm {name}. How can I help?",
   "simple.footer": "{name} asks you before sending anything outside the company.",
   "simple.loading": "Loading your assistant…",
-  "simple.work.help": "Needs an answer from you",
   "simple.work.approval": "Waiting for an approval",
   "simple.teach.cta": "Always do it like this",
   "simple.teach.title": "Teach it to always do it like this",
