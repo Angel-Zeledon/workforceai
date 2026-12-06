@@ -249,6 +249,17 @@ class Settings(BaseSettings):
     # asks for one per model); at most N renders run at once, the rest queue.
     rate_limit_trial_plots: int = Field(300, ge=0)
     rate_limit_trial_plots_window_seconds: int = Field(600, ge=1)
+    # What-if explorer (per user): live predictions / sensitivity lines, and the
+    # heavier "what would have to change" search; demo accounts get less. The
+    # search stops at ``whatif_search_seconds`` or ``whatif_search_max_evals``
+    # scored rows and says so in its answer.
+    rate_limit_whatif: int = Field(240, ge=0)
+    rate_limit_whatif_demo: int = Field(60, ge=0)
+    rate_limit_whatif_search: int = Field(20, ge=0)
+    rate_limit_whatif_search_demo: int = Field(6, ge=0)
+    rate_limit_whatif_window_seconds: int = Field(60, ge=1)
+    whatif_search_seconds: float = Field(6.0, gt=0)
+    whatif_search_max_evals: int = Field(20_000, ge=100)
     plot_render_concurrency: int = Field(3, ge=1)
     plot_render_wait_seconds: float = Field(2.0, gt=0)
     plot_render_per_user: int = Field(2, ge=1)
@@ -367,6 +378,14 @@ class Settings(BaseSettings):
     # A request with more rows than this is not copied to shadow challengers.
     challenger_shadow_max_rows: int = Field(200, ge=1)
     rate_limit_public_predict_window_seconds: int = Field(60, ge=1)
+    # Size caps on the predict routes (public deployments take anonymous bodies):
+    # raw body bytes (checked on Content-Length and while streaming) and total
+    # cells (rows x columns) of one request.
+    predict_max_body_bytes: int = Field(4 * 1024 * 1024, ge=1024)
+    predict_max_cells: int = Field(250_000, ge=1)
+    # Sheets/Excel kit and sample-sheet downloads, per user (each reads the dataset).
+    rate_limit_sheets_kit: int = Field(30, ge=0)
+    rate_limit_sheets_kit_window_seconds: int = Field(60, ge=1)
     # Version diffs per user (GET /pipeline-specs/{a}/diff/{b}).
     rate_limit_pipeline_diff: int = Field(120, ge=0)
     rate_limit_pipeline_diff_window_seconds: int = Field(60, ge=1)
@@ -775,6 +794,9 @@ class Settings(BaseSettings):
     # Decision optimizer: saving a decision scores the holdout once.
     rate_limit_decision: int = Field(30, ge=0)
     rate_limit_decision_window_seconds: int = Field(600, ge=1)
+    # Fairness analysis (scores the holdout once per request): per user.
+    rate_limit_fairness: int = Field(20, ge=0)
+    rate_limit_fairness_window_seconds: int = Field(600, ge=1)
     rate_limit_academy_write_window_seconds: int = Field(3600, ge=1)
 
     # --- Plans, quotas and billing (Studio v2, Task 28) ---

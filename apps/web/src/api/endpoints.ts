@@ -6,6 +6,11 @@
 
 import type { TrialImpact } from '@/components/impact/impactMath';
 import type { AskSchema, AskTurn } from './askTypes';
+import type {
+  FairnessAnalysis,
+  FairnessRequest,
+  FairnessState,
+} from '@/components/fairness/fairnessTypes';
 import { api } from './client';
 import type {
   ShareCreateBody,
@@ -27,6 +32,7 @@ import type {
   DeploySuggestion,
   ModelIdentity,
   DeploymentEndpoint,
+  SheetsKit,
   ExternalDeployment,
   ExternalDeploymentWithKey,
   DriftAlert,
@@ -618,6 +624,10 @@ export const runsApi = {
         >;
       }>(`/runs/${run_id}/trials/${trial_id}/cv`, { params: { folds } })
       .then((r) => r.data),
+  trialFairness: (run_id: string, trial_id: string) =>
+    api.get<FairnessState>(`/runs/${run_id}/trials/${trial_id}/fairness`).then((r) => r.data),
+  runFairness: (run_id: string, trial_id: string, body: FairnessRequest) =>
+    api.post<FairnessAnalysis>(`/runs/${run_id}/trials/${trial_id}/fairness`, body).then((r) => r.data),
   trialImpact: (run_id: string, trial_id: string, positive_class?: string) =>
     api
       .get<TrialImpact>(`/runs/${run_id}/trials/${trial_id}/impact`, {
@@ -1368,6 +1378,20 @@ export const deploymentsApi = {
     api.get<DeploySuggestion>(`/pipelines/${pipeline_id}/deploy-suggestion`).then((r) => r.data),
   endpoint: (deployment_id: string) =>
     api.get<DeploymentEndpoint>(`/deployments/${deployment_id}/endpoint`).then((r) => r.data),
+  /** The Apps Script, Excel add-in link and formulas for this deployment. */
+  sheetsKit: (deployment_id: string) =>
+    api.get<SheetsKit>(`/deployments/${deployment_id}/sheets-kit`).then((r) => r.data),
+  /** Download the sample sheet (the model's headers plus one example row). */
+  sheetTemplate: (
+    deployment_id: string,
+    format: 'csv' | 'xlsx',
+    lang: 'en' | 'es',
+    filename: string,
+  ): Promise<void> =>
+    downloadBlob(
+      `/deployments/${deployment_id}/sheet-template?format=${format}&lang=${lang}`,
+      filename,
+    ),
   create: (
     pipeline_id: string,
     body: {

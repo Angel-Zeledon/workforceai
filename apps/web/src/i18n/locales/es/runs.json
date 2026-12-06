@@ -789,7 +789,9 @@
       "validation": "Validación",
       "artifact": "Artefacto",
       "modelCard": "Ficha del modelo",
-      "impact": "Impacto"
+      "impact": "Impacto",
+      "fairness": "Equidad",
+      "whatif": "Y si"
     },
     "rankBest": "{{rank}} · Mejor",
     "builtFrom_one": "Creado a partir de {{count}} prueba de origen",
@@ -1334,5 +1336,152 @@
     "statusRendering": "Preparando gráficos",
     "withClasses": "nombres de clases",
     "pRecipes": "Nombres de recetas (los que les diste)"
+  },
+  "fairness": {
+    "loading": "Cargando...",
+    "lead": "¿El modelo trata distinto a grupos de personas? Elige los atributos a comparar (sexo, edad, región...). Todo se mide con filas de prueba que el modelo nunca vio. Estas medidas pueden señalar un problema; no demuestran que el modelo sea justo.",
+    "pick": "Atributos a comparar",
+    "pickHint": "Hasta {{count}}. La columna no tiene que ser un dato de entrada del modelo.",
+    "suggested": "parece sensible",
+    "agesBanded": "agrupada por tramos de edad",
+    "positive": "Resultado favorable",
+    "run": "Revisar equidad",
+    "rerun": "Revisar de nuevo",
+    "running": "Revisando...",
+    "none": "Todavía no se ha revisado este modelo. Elige uno o más atributos y ejecuta la revisión.",
+    "computed": "Revisado el {{date}} con {{rows}} filas de prueba.",
+    "isInput": "El modelo usa este atributo como dato de entrada.",
+    "notInput": "El modelo no usa este atributo como dato de entrada (otras columnas pueden copiarlo igual).",
+    "overall": {
+      "ok": "No hay diferencias importantes entre grupos en las medidas de abajo.",
+      "review": "Hay diferencias que conviene revisar.",
+      "risk": "Hay diferencias grandes entre grupos.",
+      "unknown": "No hay suficientes filas por grupo para sacar conclusiones."
+    },
+    "verdict": {
+      "ok": "Bien",
+      "review": "Revisar",
+      "risk": "Riesgo",
+      "unknown": "Sin datos"
+    },
+    "grouping": {
+      "age_bands": "tramos de edad",
+      "quartiles": "cuartiles",
+      "custom_bins": "tramos propios",
+      "top_groups": "grupos más grandes"
+    },
+    "tooSmall": "muy pocas filas",
+    "groupsCaption": "Resultados por grupo",
+    "metricsCaption": "Diferencias entre grupos",
+    "measure": "Medida",
+    "value": "Valor",
+    "verdictCol": "Veredicto",
+    "limits": "Límites",
+    "limitMax": "Bien hasta {{ok}}, revisar hasta {{review}}",
+    "limitMin": "Bien desde {{ok}}, revisar desde {{review}}",
+    "between": "{{hi}} frente a {{lo}}",
+    "fourFifthsFail": "No cumple la regla de los cuatro quintos.",
+    "metric": {
+      "demographic_parity_difference": "Diferencia en la tasa de selección",
+      "demographic_parity_ratio": "Razón de selección (regla de los cuatro quintos)",
+      "equal_opportunity_difference": "Diferencia de igualdad de oportunidades",
+      "equalized_odds_difference": "Diferencia de probabilidades igualadas",
+      "error_rate_gap": "Diferencia en la tasa de error",
+      "mean_error_gap": "Diferencia de sesgo (en errores típicos)",
+      "error_ratio": "Razón de error (peor frente a mejor grupo)"
+    },
+    "col": {
+      "group": "Grupo",
+      "rows": "Filas",
+      "positiveRate": "Positivos reales",
+      "selection": "Seleccionados",
+      "accuracy": "Acierto",
+      "precision": "Precisión",
+      "meanError": "Error medio",
+      "mae": "Error abs. medio"
+    },
+    "warn": {
+      "small_groups": "Los grupos con menos de {{min}} filas ({{groups}}) se muestran pero no se comparan: no se sacan conclusiones de ellos.",
+      "limited_groups": "Grupos con menos de {{rows}} filas ({{groups}}): las cifras son poco fiables.",
+      "no_comparison": "Menos de dos grupos tienen filas suficientes (mínimo {{min}}): no se puede comparar.",
+      "protected_is_input": "El modelo usa este atributo directamente como dato de entrada.",
+      "proxies": "Columnas muy ligadas a este atributo pueden hacer de sustituto: {{columns}}."
+    },
+    "proxiesTitle": "Posibles sustitutos (proxies)",
+    "proxyLevel": {
+      "strong": "vínculo fuerte",
+      "moderate": "vínculo moderado"
+    },
+    "whatIfTitle": "Qué cambiaría un umbral por grupo (solo simulación)",
+    "whatIf": "Si cada grupo tuviera su propio umbral de decisión, la diferencia de selección pasaría de {{a}} a {{b}} y el acierto total de {{c}} a {{d}}. No se aplicó nada. Decidir distinto según el grupo puede ser ilegal en decisiones sobre personas.",
+    "mitTitle": "Qué se puede hacer",
+    "mit": {
+      "remove_proxies": "Quitar o revisar las columnas sustitutas ({{columns}}) y volver a medir. Quitar solo el atributo protegido no basta mientras haya sustitutos.",
+      "remove_protected_input": "Probar el modelo sin este atributo como dato de entrada y volver a medir.",
+      "per_group_thresholds": "Un umbral distinto por grupo podría reducir la diferencia, pero puede ser ilegal en decisiones sobre personas (crédito, empleo, seguros). Pida asesoría jurídica antes; esta herramienta nunca lo aplica.",
+      "collect_more_data": "Reunir más datos de los grupos con pocas filas.",
+      "check_labels": "Revisar si los resultados pasados con los que aprendió el modelo ya reflejan un trato desigual.",
+      "human_review": "Mantener a una persona revisando las decisiones que afecten a personas."
+    },
+    "euTitle": "Reglamento de IA de la UE.",
+    "eu": "En la Unión Europea, usar un modelo así para decisiones sobre personas en crédito, empleo, seguros, educación o servicios esenciales se considera de alto riesgo. Eso exige gestión de riesgos, datos representativos, supervisión humana y documentación. Esta revisión ayuda, pero no es una evaluación jurídica."
+  },
+  "whatif": {
+    "title": "Y si",
+    "lead": "Elige una fila real de prueba o escribe tus propios valores y mueve los controles: la respuesta se actualiza al momento. No se guarda nada ni se envía a ningún sitio.",
+    "loading": "Cargando...",
+    "values": "Valores",
+    "reset": "Restablecer",
+    "startFrom": "Partir de",
+    "typicalRow": "Una fila típica",
+    "sampleRow": "Fila de prueba {{n}} (respuesta real: {{actual}})",
+    "result": "El modelo dice",
+    "updating": "Actualizando...",
+    "predicts": "{{target}} previsto",
+    "usualRange": "Rango habitual en tus datos: de {{low}} a {{high}}",
+    "probabilities": "Cuán seguro está el modelo",
+    "reasons": "Qué empuja esta respuesta",
+    "reasonToward": "hacia {{cls}}",
+    "reasonAway": "lejos de {{cls}}",
+    "reasonRaises": "la sube",
+    "reasonLowers": "la baja",
+    "empty": "(vacío)",
+    "yes": "Sí",
+    "no": "No",
+    "blocked": {
+      "protected": "Protegido",
+      "id": "Identificador",
+      "other": "No se puede cambiar"
+    },
+    "sensitivity": "Un valor cada vez",
+    "vary": "Variar",
+    "showClass": "Probabilidad de",
+    "chart": {
+      "title": "Predicción según {{feature}}",
+      "summary": "Al mover {{feature}} por todo su rango, la respuesta pasa de {{from}} a {{to}}.",
+      "axisProbability": "Probabilidad de {{class}}, con los demás valores fijos",
+      "axisValue": "Valor previsto, con los demás valores fijos"
+    },
+    "changes": {
+      "title": "Qué tendría que cambiar",
+      "lead": "Marca hasta {{max}} valores que podrían cambiar de verdad y di qué resultado quieres. La búsqueda prueba valores vistos en tus datos y muestra los cambios más pequeños que lo consiguen. Es una pista sobre el modelo, no un consejo sobre una persona.",
+      "mayChange": "Valores que pueden cambiar (hasta {{max}})",
+      "wantedClass": "Resultado que quiero",
+      "wantedValue": "Predicción que quiero",
+      "atLeast": "Al menos",
+      "atMost": "Como mucho",
+      "about": "Alrededor de",
+      "number": "Valor objetivo",
+      "find": "Buscar cambios",
+      "searching": "Buscando...",
+      "markOne": "Marca al menos un valor.",
+      "already": "El modelo ya da este resultado para esta fila.",
+      "none": "Ningún cambio en esos valores, dentro de lo que han visto tus datos, llega a este resultado. Prueba a marcar más valores.",
+      "noneTruncated": "No se encontró nada antes de que la búsqueda llegara a su límite de tiempo. Prueba con menos valores.",
+      "found_one": "Cambio más pequeño encontrado",
+      "found_other": "Cambios más pequeños encontrados",
+      "truncated": "La búsqueda se detuvo en su límite de tiempo, así que puede haber un cambio más pequeño.",
+      "caveat": "Nunca se sugieren atributos protegidos (como la edad o el sexo) ni identificadores."
+    }
   }
 }
