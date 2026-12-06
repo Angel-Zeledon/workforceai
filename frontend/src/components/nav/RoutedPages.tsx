@@ -24,6 +24,7 @@ import { useBootConnections } from "../security/ControlsChrome";
 import { useStore } from "@/lib/store";
 import { useOffice3d, useOffice3dReady } from "@/lib/preferences";
 import { useOfficeView } from "@/lib/officeView";
+import { simpleHomeAgent, useHome } from "@/lib/home";
 import { Office3dNotice } from "./Office3dNotice";
 import { WorkspaceHost } from "../workspace/WorkspaceHost";
 import { ShopOff } from "../shop/ShopOff";
@@ -62,7 +63,13 @@ function ListHome() {
 /** Thin client wrappers so every route renders one existing screen; query strings carry the deep links. */
 export function OfficePage() {
   const { view, ready } = useOfficeView();
-  if (!ready) return <PageSkeleton />;
+  // a person with one agent and no admin role starts in the simple home (ChatGPT-like), unless they asked for the full app
+  const router = useRouter();
+  const homeLoaded = useHome((s) => s.loaded);
+  const simpleAgent = useHome(simpleHomeAgent);
+  useEffect(() => { void useHome.getState().load(); }, []);
+  useEffect(() => { if (simpleAgent) router.replace("/asistente"); }, [simpleAgent, router]);
+  if (!ready || !homeLoaded || simpleAgent) return <PageSkeleton />;
   return view === "3d" ? <><OfficeView /><Office3dNotice /></> : <ListHome />;
 }
 /** The old `/dashboard` address is the list. */

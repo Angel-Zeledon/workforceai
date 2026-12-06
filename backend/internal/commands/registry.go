@@ -278,7 +278,7 @@ var all = []Command{
 		Title:       L{"Aprender de la tarea", "Learn from the task"},
 		Description: L{"Guarda la última tarea terminada como habilidad (borrador para revisión).", "Saves the last finished task as a skill (draft for review)."},
 		Example:     L{"/aprender cotizacion-mensual", "/learn monthly-quote"}, Group: GroupOffice, Icon: "graduation-cap",
-		Args:       []Arg{{Name: "name", Kind: KindText}, agentArg(false)},
+		Args:       []Arg{{Name: "name", Kind: KindText}, agentArg(false), {Name: "request", Kind: KindText}, {Name: "notes", Kind: KindText}},
 		Permission: "skills:write", Surfaces: allSurfaces},
 	{ID: "undo", Aliases: Aliases{ES: []string{"deshacer"}, EN: []string{"undo"}},
 		Title:       L{"Deshacer el último cambio", "Undo the last change"},

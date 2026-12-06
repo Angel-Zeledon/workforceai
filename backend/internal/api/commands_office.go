@@ -566,6 +566,10 @@ func cmdLearn(c *cmdCall) (*cmdResult, *cmdFail) {
 		return nil, c.serviceFail(err)
 	}
 	tasks = slices.DeleteFunc(tasks, func(t domain.Task) bool { return !c.work.task(t) }) // D3: only work the person sees
+	// «Hazlo siempre así» on one finished piece of work (the simple home): that request's work, not the last one
+	if req := strings.TrimSpace(c.str("request")); req != "" {
+		tasks = slices.DeleteFunc(tasks, func(t domain.Task) bool { return t.RequestID != req })
+	}
 	var last *domain.Task
 	for i := range tasks {
 		if tasks[i].Output != nil && (last == nil || tasks[i].CreatedAt.After(last.CreatedAt)) {
@@ -584,6 +588,9 @@ func cmdLearn(c *cmdCall) (*cmdResult, *cmdFail) {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s\n\n%s\n\n", last.Title, c.t("Cómo se resolvió esta tarea (guardado desde un trabajo terminado; revísalo antes de usarlo).", "How this task was solved (saved from finished work; review it before using it)."))
+	if notes := strings.TrimSpace(c.str("notes")); notes != "" { // what the person taught comes first
+		fmt.Fprintf(&b, "## %s\n\n%s\n\n", c.t("Lo que pidió quien lo enseñó", "What the person who taught it asked for"), trunc(notes, 2000))
+	}
 	fmt.Fprintf(&b, "## %s\n\n%s\n", c.t("Resumen", "Summary"), last.Output.Summary)
 	for _, sec := range []struct {
 		h     string

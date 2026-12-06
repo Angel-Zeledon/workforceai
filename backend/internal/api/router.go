@@ -389,6 +389,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountTenantData(r)
 			s.mountGovernance(r)  // governance (single line)
 			s.mountPresence(r)    // human presence + people chat (presence_people.go)
+			s.mountHome(r)        // the simple (one agent) or full home per person (home.go)
 			s.mountTeams(r)       // E1: welcome per person and team set-up (teams.go)
 			s.mountTeamCatalog(r) // F2: ready-to-hire teams with a preview (teams_catalog.go)
 			s.mountOfficeTemplates(r) // F3: a department saved as a template and installed elsewhere (office_templates.go)

@@ -193,6 +193,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [currentOffice]); // eslint-disable-line react-hooks/exhaustive-deps
   const officeSelect = hasOffices && ["office", "dashboard", "pending", "agents", "projects", "department"].includes(section);
 
+  // the simple home (one agent, ChatGPT-like) brings its own column: no office menu, header or metrics around it
+  if (pathname === "/asistente" || pathname.startsWith("/asistente/")) {
+    return <div data-reduce={reduce ? "1" : "0"} className="flex h-dvh w-full overflow-hidden bg-bg text-ink">{children}</div>;
+  }
+
   return (
     <div data-reduce={reduce ? "1" : "0"} className="flex h-dvh w-full overflow-hidden bg-bg text-ink">
       <aside className={`hidden shrink-0 transition-[width] duration-200 ease-out md:block ${collapsed ? "w-[64px]" : "w-[224px]"}`}>

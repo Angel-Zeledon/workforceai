@@ -280,7 +280,7 @@ function useLiveMessages(sel: Sel): { msgs: ChatMessage[]; hist: ReturnType<type
   return { msgs, hist };
 }
 
-function TypingNow({ thread }: { thread: string }) {
+export function TypingNow({ thread }: { thread: string }) {
   const { t } = useT();
   const name = useAgentName();
   const typing = useStore((s) => s.typing);
@@ -302,7 +302,7 @@ function TypingNow({ thread }: { thread: string }) {
   );
 }
 
-function Messages({ sel, onOpenPedido, empty }: { sel: Sel; onOpenPedido: (id: string) => void; empty: ReactNode }) {
+export function Messages({ sel, onOpenPedido, empty }: { sel: Sel; onOpenPedido: (id: string) => void; empty: ReactNode }) {
   const { t } = useT();
   const { msgs, hist } = useLiveMessages(sel);
   const loadOlder = useChats((s) => s.loadOlder);
