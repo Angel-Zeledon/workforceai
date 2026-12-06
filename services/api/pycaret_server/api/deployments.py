@@ -1236,6 +1236,10 @@ def _execute_prediction(
             preds, latency = get_registry().predict(d.endpoint_slug, pipe_row.stored_path, rows)
             ignored = _ignored_columns(d.endpoint_slug, pipe_row.stored_path, rows)
         ignored = [*ignored, *(c for c in dropped if c not in ignored)]
+    except HTTPException:
+        # A deliberate, coded refusal from the serving layer (for example
+        # ``tracking_onnx_disabled``) keeps its own status and code.
+        raise
     except Exception as exc:  # noqa: BLE001
         # Rows that do not fit the model's input schema are the caller's to
         # fix: a coded 422 (the column names are the endpoint's contract).
