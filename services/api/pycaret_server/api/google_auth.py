@@ -18,6 +18,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from pycaret_server import google_auth as g
+from pycaret_server import sso
 from pycaret_server.auth import create_refresh_token
 from pycaret_server.db import Session as UserSession
 from pycaret_server.db import get_db
@@ -94,6 +95,8 @@ def callback(
             raise g.GoogleAuthError("cancelled", f"provider error: {error or 'no code'}")
         identity = g.exchange_code(code, flow)
         user = g.resolve_user(db, identity, terms_accepted=flow.terms)
+        if sso.password_login_blocked(db, user):
+            raise g.GoogleAuthError("sso_required", "workspace enforces single sign-on")
         now = datetime.now(UTC)
         user.last_login_at = now
         plain, token_hash, expires_at = create_refresh_token()

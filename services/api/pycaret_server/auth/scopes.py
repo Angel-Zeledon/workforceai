@@ -96,6 +96,11 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     # that could mint keys would survive its own revocation.
     ("POST", "/api/v1/auth/api-keys"): frozenset({SESSION_ONLY}),
     ("POST", "/api/v1/auth/change-password"): frozenset({SESSION_ONLY}),
+    # Who may sign in and how long the trail is kept: a key must not rewrite it.
+    ("PUT", "/api/v1/workspaces/{workspace_id}/sso"): frozenset({SESSION_ONLY}),
+    ("DELETE", "/api/v1/workspaces/{workspace_id}/sso"): frozenset({SESSION_ONLY}),
+    ("POST", "/api/v1/workspaces/{workspace_id}/sso/test"): frozenset({SESSION_ONLY}),
+    ("PUT", "/api/v1/workspaces/{workspace_id}/audit-retention"): frozenset({SESSION_ONLY}),
     ("DELETE", "/api/v1/auth/me"): frozenset({SESSION_ONLY}),
     # Full personal-data export: an account action, not a data API.
     ("GET", "/api/v1/auth/me/export"): frozenset({SESSION_ONLY}),

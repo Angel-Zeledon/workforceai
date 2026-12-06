@@ -27,18 +27,20 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server.api.workspaces import _require_access
+from pycaret_server import audit
+from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.auth.scopes import API_KEY_SCOPES
-from pycaret_server.db import ApiKey, Workspace, get_db
+from pycaret_server.db import ApiKey, User, Workspace, get_db
 from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["api-keys"])
+workspace_router = APIRouter(prefix="/workspaces/{workspace_id}/api-keys", tags=["api-keys"])
 
 # Keys are 32 bytes of randomness url-safe-b64-encoded. That's ~43 chars
 # plus the 4-char prefix = 47 chars. Recognisable `pck_` prefix so leaked
@@ -130,6 +132,7 @@ def _serialise(key: ApiKey) -> ApiKeyRead:
 )
 def create_api_key(
     payload: ApiKeyCreate,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> ApiKeyCreateResponse:
@@ -168,6 +171,22 @@ def create_api_key(
         scopes=list(payload.scopes) if payload.scopes else ["read"],
     )
     db.add(key)
+    db.flush()
+    audit.record_event(
+        db,
+        "api_key.create",
+        request=request,
+        user_id=user.id,
+        workspace_id=payload.workspace_id,
+        target_type="api_key",
+        target_id=key.id,
+        payload={
+            "name": payload.name,
+            "prefix": prefix,
+            "scopes": key.scopes,
+            "expires_at": expires_at.isoformat() if expires_at else None,
+        },
+    )
     db.commit()
     db.refresh(key)
 
@@ -193,6 +212,7 @@ def list_api_keys(
 @router.delete("/auth/api-keys/{key_id}", status_code=status.HTTP_204_NO_CONTENT)
 def revoke_api_key(
     key_id: str,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
@@ -206,6 +226,68 @@ def revoke_api_key(
             "can_only_revoke_your_own_api_keys",
             "can only revoke your own API keys",
         )
+    _revoke(db, key, request, user)
+
+
+def _revoke(db: Session, key: ApiKey, request: Request, user) -> None:
     if key.revoked_at is None:
         key.revoked_at = datetime.now(UTC)
+        audit.record_event(
+            db,
+            "api_key.revoke",
+            request=request,
+            user_id=user.id,
+            workspace_id=key.workspace_id,
+            target_type="api_key",
+            target_id=key.id,
+            payload={"prefix": key.prefix, "owner_id": key.user_id},
+        )
         db.commit()
+
+
+# ------------------------------------------------- workspace admin view
+
+
+class WorkspaceApiKeyRead(ApiKeyRead):
+    owner_id: str | None
+    owner_email: str | None = None
+
+
+@workspace_router.get("", response_model=list[WorkspaceApiKeyRead])
+def list_workspace_api_keys(
+    workspace_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> list[WorkspaceApiKeyRead]:
+    """Every API key limited to this workspace, whoever minted it (workspace admin)."""
+    if db.get(Workspace, workspace_id) is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
+    _require_admin(user, db, workspace_id)
+    rows = db.execute(
+        select(ApiKey, User.email)
+        .outerjoin(User, User.id == ApiKey.user_id)
+        .where(ApiKey.workspace_id == workspace_id)
+        .order_by(ApiKey.created_at.desc())
+    ).all()
+    return [
+        WorkspaceApiKeyRead(**_serialise(k).model_dump(), owner_id=k.user_id, owner_email=email)
+        for k, email in rows
+    ]
+
+
+@workspace_router.delete("/{key_id}", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_workspace_api_key(
+    workspace_id: str,
+    key_id: str,
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> None:
+    """Revoke any key limited to this workspace (workspace admin)."""
+    if db.get(Workspace, workspace_id) is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
+    _require_admin(user, db, workspace_id)
+    key = db.get(ApiKey, key_id)
+    if key is None or key.workspace_id != workspace_id:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "api_key_not_found", "api key not found")
+    _revoke(db, key, request, user)

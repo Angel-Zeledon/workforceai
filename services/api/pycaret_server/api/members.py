@@ -19,17 +19,19 @@ v1 semantics:
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from pycaret_server import audit
 from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
-from pycaret_server.db import User, Workspace, WorkspaceMember, get_db
+from pycaret_server.db import ApiKey, User, Workspace, WorkspaceMember, get_db
 from pycaret_server.errors import ApiError
 from pycaret_server.ratelimit import enforce_limit
 
@@ -196,6 +198,16 @@ def invite_member(
         role=payload.role,
     )
     db.add(m)
+    audit.record_event(
+        db,
+        "member.add",
+        request=request,
+        user_id=user.id,
+        workspace_id=workspace_id,
+        target_type="user",
+        target_id=target.id,
+        payload={"email": target.email, "role": payload.role},
+    )
     db.commit()
     db.refresh(m)
     return _serialise(m, target)
@@ -206,6 +218,7 @@ def change_role(
     workspace_id: str,
     user_id: str,
     payload: PatchRoleRequest,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> MemberRead:
@@ -243,7 +256,18 @@ def change_role(
             "cannot demote the last admin of this workspace",
         )
 
+    old_role = m.role
     m.role = payload.role
+    audit.record_event(
+        db,
+        "member.role.change",
+        request=request,
+        user_id=user.id,
+        workspace_id=workspace_id,
+        target_type="user",
+        target_id=user_id,
+        payload={"from": old_role, "to": payload.role},
+    )
     db.commit()
     db.refresh(m)
     target = db.get(User, user_id)
@@ -258,6 +282,7 @@ def change_role(
 def remove_member(
     workspace_id: str,
     user_id: str,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
@@ -287,5 +312,25 @@ def remove_member(
     from pycaret_server.api.project_access import drop_project_roles
 
     drop_project_roles(db, workspace_id, user_id)
+    # Their workspace-bound keys stop working with the membership; mark them revoked.
+    revoked = db.execute(
+        update(ApiKey)
+        .where(
+            ApiKey.workspace_id == workspace_id,
+            ApiKey.user_id == user_id,
+            ApiKey.revoked_at.is_(None),
+        )
+        .values(revoked_at=datetime.now(UTC))
+    ).rowcount
+    audit.record_event(
+        db,
+        "member.remove",
+        request=request,
+        user_id=user.id,
+        workspace_id=workspace_id,
+        target_type="user",
+        target_id=user_id,
+        payload={"role": m.role, "api_keys_revoked": revoked or 0},
+    )
     db.delete(m)
     db.commit()

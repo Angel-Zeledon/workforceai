@@ -100,6 +100,8 @@ class AuthConfigResponse(BaseModel):
     demo_enabled: bool = False
     # True when "Continue with Google" is configured (client id + secret + base URL).
     google_enabled: bool = False
+    # True when at least one workspace signs in through its own identity provider (OIDC).
+    sso_enabled: bool = False
     # Notebook runtime: ``local`` (stub), ``docker`` or ``lite`` (in the browser).
     notebook_backend: str = "local"
     # Origin that serves JupyterLite (lite backend only; never this app's origin).
