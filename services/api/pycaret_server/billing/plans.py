@@ -434,6 +434,26 @@ def check_trial_dispatch(
             raise PlanLimitExceeded(limit="concurrent_trials", current=active, max_=cap, plan=plan)
 
 
+def require_team_feature(db: Session, workspace_id: str, feature: str) -> None:
+    """Refuse a Team-plan feature (SSO, audit export) on a lower hosted plan.
+
+    Self-hosted installs (billing off) have every feature. 402
+    ``plan_feature_required`` so the web app can point at Usage & plan.
+    """
+    if not get_settings().billing_enabled:
+        return
+    ws = db.get(Workspace, workspace_id)
+    plan = effective_plan(ws) if ws is not None else "free"
+    if plan != "team":
+        raise ApiError(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            "plan_feature_required",
+            f"{feature} is part of the Team plan. Upgrade on the Usage & plan page.",
+            feature=feature,
+            plan=plan,
+        )
+
+
 def check_member_invite(db: Session, workspace_id: str, *, adding: int = 1) -> None:
     """Refuse adding members beyond the plan's seat count.
 
