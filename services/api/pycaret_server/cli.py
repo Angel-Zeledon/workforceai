@@ -7,6 +7,7 @@ Usage:
     pycaret-server worker [--queues default,gpu] [--worker-id pyc-1]
     pycaret-server agent [--once]   (env MLFLOW_AGENT_URL, MLFLOW_AGENT_TOKEN)
     pycaret-server doctor
+    pycaret-server onnx-sandbox [--host 0.0.0.0] [--port 8030]
     pycaret-server check-uploads [--json]
     pycaret-server version
 
@@ -49,6 +50,24 @@ def _serve(args: argparse.Namespace) -> int:
         factory=True,
         **reload_kwargs,
     )
+    return 0
+
+
+def _onnx_sandbox(args: argparse.Namespace) -> int:
+    """Run the ONNX sandbox service (no database, no application secrets)."""
+    import uvicorn
+
+    import logging
+    import os
+
+    from pycaret_server.onnx_sandbox.service import SandboxConfig, create_app, harden_process
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    cfg = SandboxConfig.from_env()
+    # The token now lives only in ``cfg``; make /proc/<pid>/environ unreadable to a same-uid child.
+    os.environ.pop("PYCARET_ONNX_SANDBOX_TOKEN", None)
+    harden_process()
+    uvicorn.run(create_app(cfg), host=args.host, port=args.port, log_level="warning")
     return 0
 
 
@@ -320,6 +339,14 @@ def main(argv: list[str] | None = None) -> int:
         help="Overwrite an existing .env in the data dir",
     )
     init.set_defaults(fn=_init)
+
+    sbx = sub.add_parser(
+        "onnx-sandbox",
+        help="Run the isolated ONNX sandbox service (PYCARET_ONNX_SANDBOX_TOKEN required)",
+    )
+    sbx.add_argument("--host", default="0.0.0.0")
+    sbx.add_argument("--port", type=int, default=8030)
+    sbx.set_defaults(fn=_onnx_sandbox)
 
     chk = sub.add_parser(
         "check-uploads",

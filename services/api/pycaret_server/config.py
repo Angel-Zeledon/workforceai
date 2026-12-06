@@ -974,6 +974,21 @@ class Settings(BaseSettings):
     # failed charges, cancellations made from ONVO's dashboard).
     onvo_sync_interval_minutes: int = Field(60, ge=5)
 
+    # --- ONNX sandbox (user-supplied ONNX files are only ever parsed / run there) ---
+    # Base URL of the separate, locked-down sandbox service (compose: the
+    # internal-only network). Empty = every feature that needs it is off.
+    onnx_sandbox_url: str = ""
+    # Shared bearer token: the same value in the sandbox's own env. The only
+    # secret the sandbox holds. Never logged, never returned by the API.
+    onnx_sandbox_token: SecretStr | None = None
+    # Client-side HTTP timeouts, seconds (the sandbox enforces its own, smaller ones).
+    onnx_sandbox_verify_timeout_seconds: float = Field(60.0, gt=0)
+    onnx_sandbox_predict_timeout_seconds: float = Field(30.0, gt=0)
+    # Per-user share of the sandbox (helpers in onnx_sandbox.client): calls in flight at once,
+    # and how many kept models one user / workspace may have.
+    onnx_sandbox_user_slots: int = Field(1, ge=1)
+    onnx_sandbox_max_models_per_user: int = Field(20, ge=1)
+
     @property
     def tracking_onnx_allowed(self) -> bool:
         """Whether ONNX files from code may be registered, loaded and run."""
