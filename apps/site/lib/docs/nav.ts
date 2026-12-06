@@ -141,6 +141,7 @@ export const DOCS_NAV: DocsNavSection[] = [
     title: { en: 'Security', es: 'Seguridad' },
     items: [
       'security/overview',
+      'security/trust',
     ],
   },
   {
