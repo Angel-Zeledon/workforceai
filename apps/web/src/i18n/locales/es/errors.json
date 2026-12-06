@@ -871,7 +871,15 @@
     "tracking_text_invalid": "El valor de {{kind}} {{key}} no puede contener el carácter NUL.",
     "tracking_workspace_limit": "Este espacio de trabajo alcanzó su límite de {{max}} {{what}} para ejecuciones registradas desde código.",
     "tracking_workspace_bytes_limit": "Este espacio de trabajo alcanzó el límite de {{max_mb}} MB para archivos registrados desde código.",
-    "tracking_too_many_uploads": "Hay demasiadas subidas o registros en curso. Inténtalo de nuevo en un momento."
+    "tracking_too_many_uploads": "Hay demasiadas subidas o registros en curso. Inténtalo de nuevo en un momento.",
+    "compliance_text_too_long": "El texto es demasiado largo: {{limit}} caracteres como máximo. Acórtalo e inténtalo de nuevo.",
+    "compliance_unknown_question": "Esa pregunta no forma parte del cuestionario de riesgo. Recarga la página e inténtalo de nuevo.",
+    "compliance_bad_answer": "Cada respuesta debe ser sí, no o no estoy seguro.",
+    "record_retention_invalid": "La conservación debe ser de al menos 1 día.",
+    "record_retention_over_plan": "Tu plan conserva los registros de predicciones {{cap}} días como máximo. Elige un periodo más corto o mejora el plan.",
+    "record_masked_columns_invalid": "Indica hasta {{limit}} nombres de columna, de 128 caracteres como máximo.",
+    "record_export_bad_range": "Las fechas no son válidas. Usa un formato como 2026-01-31 y que el final sea posterior al inicio.",
+    "record_export_format_invalid": "Elige CSV o JSON Lines como formato de exportación."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

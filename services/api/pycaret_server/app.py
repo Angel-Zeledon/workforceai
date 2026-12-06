@@ -32,6 +32,7 @@ from pycaret_server.api import (
     batch_predictions,
     billing,
     comments,
+    compliance as compliance_api,
     connections,
     data_import,
     data_refresh,
@@ -113,6 +114,7 @@ from pycaret_server.scheduler import (
     schedule_demo_purge,
     schedule_llm_maintenance,
     schedule_onvo_sync,
+    schedule_record_retention,
     schedule_share_purge,
     shutdown_scheduler,
 )
@@ -186,6 +188,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("llm maintenance scheduling failed")
+    try:
+        schedule_record_retention()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("record retention scheduling failed")
     try:
         schedule_onvo_sync()
     except Exception:  # noqa: BLE001
@@ -393,6 +401,7 @@ def create_app() -> FastAPI:
         data_refresh.router,
         deployments.router,
         challengers_api.router,
+        compliance_api.router,
         integrations.router,
         agent_tools.router,
         external_deployments.router,

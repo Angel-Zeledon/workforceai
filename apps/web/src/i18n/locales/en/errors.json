@@ -871,7 +871,15 @@
     "tracking_text_invalid": "The {{kind}} {{key}} cannot contain a NUL character.",
     "tracking_workspace_limit": "This workspace reached its limit of {{max}} {{what}} for runs logged from code.",
     "tracking_workspace_bytes_limit": "This workspace reached the {{max_mb}} MB limit for files logged from code.",
-    "tracking_too_many_uploads": "Too many uploads or registrations in progress. Try again in a moment."
+    "tracking_too_many_uploads": "Too many uploads or registrations in progress. Try again in a moment.",
+    "compliance_text_too_long": "That text is too long: {{limit}} characters at most. Shorten it and try again.",
+    "compliance_unknown_question": "That question is not part of the risk questionnaire. Reload the page and try again.",
+    "compliance_bad_answer": "Each answer must be yes, no or not sure.",
+    "record_retention_invalid": "The retention must be at least 1 day.",
+    "record_retention_over_plan": "Your plan keeps prediction records for {{cap}} days at most. Choose a shorter period or upgrade the plan.",
+    "record_masked_columns_invalid": "Give up to {{limit}} column names, each up to 128 characters.",
+    "record_export_bad_range": "The dates are not valid. Use a format like 2026-01-31, and make the end later than the start.",
+    "record_export_format_invalid": "Choose CSV or JSON Lines as the export format."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

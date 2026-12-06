@@ -121,6 +121,7 @@ TAGS: list[dict[str, str]] = [
     {"name": "sample-datasets", "description": "Bundled sample datasets and quickstart."},
     {"name": "deployments", "description": "Serve models and get real-time predictions."},
     {"name": "challengers", "description": "Try a second model next to a deployment's live one: shadow or split traffic and compare."},
+    {"name": "compliance", "description": "EU compliance pack: model card, AI risk self-assessment and prediction record keeping. Documentation support, not legal advice."},
     {"name": "prediction-schedules", "description": "Score a data source on a timetable and deliver the result by email, webhook or link."},
     {
         "name": "project-state",

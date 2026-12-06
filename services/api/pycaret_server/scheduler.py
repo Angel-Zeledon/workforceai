@@ -559,6 +559,28 @@ def schedule_llm_maintenance() -> None:
     )
 
 
+#: APScheduler id of the daily deletion of prediction records past their retention.
+RECORD_RETENTION_JOB_ID = "system:record-retention"
+
+
+def schedule_record_retention() -> None:
+    """Delete prediction records older than each deployment's retention, daily.
+
+    Only deployments with a retention set (EU compliance pack) are touched; the
+    sweep is idempotent, so several API processes running it is harmless.
+    """
+    from pycaret_server.compliance.records import run_retention
+
+    get_scheduler().add_job(
+        run_retention,
+        IntervalTrigger(hours=24),
+        id=RECORD_RETENTION_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
 #: APScheduler id of the built-in ONVO subscription sync.
 ONVO_SYNC_JOB_ID = "system:onvo-sync"
 

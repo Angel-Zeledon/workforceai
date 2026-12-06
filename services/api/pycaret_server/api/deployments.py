@@ -52,6 +52,7 @@ from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.auth.deps import OptionalUser
 from pycaret_server.billing.account_limits import claim_log_bytes
+from pycaret_server.compliance import records as record_keeping
 from pycaret_server.config import get_settings
 from pycaret_server.db import (
     ApiKey,
@@ -82,11 +83,22 @@ from pycaret_server.serving import get_registry
 _MAX_LOG_ROWS = 50
 
 
-def _log_sample(db: Session, workspace_id: str, rows: list) -> list | None:
-    """The request rows a prediction log keeps; none once today's bytes are used."""
-    sample = rows[:_MAX_LOG_ROWS]
-    size = len(json.dumps(sample, default=str))
-    return sample if claim_log_bytes(db, workspace_id, size) else None
+def _log_sample(db: Session, d: Deployment, rows: list) -> list | None:
+    """The request rows a prediction log keeps; none once today's bytes are used.
+
+    Follows the deployment's record-keeping choices (inputs off, masked columns):
+    a masked value is replaced here, so the clear value is never stored.
+    """
+    kept = record_keeping.stored_inputs(db, d.id, rows[:_MAX_LOG_ROWS])
+    if kept is None:
+        return None
+    size = len(json.dumps(kept, default=str))
+    return kept if claim_log_bytes(db, d.workspace_id, size) else None
+
+
+def _log_outputs(db: Session, d: Deployment, preds: list) -> list | None:
+    kept = record_keeping.stored_outputs(db, d.id, preds)
+    return None if kept is None else kept[:_MAX_LOG_ROWS]
 
 
 router = APIRouter(tags=["deployments"])
@@ -1262,7 +1274,7 @@ def _execute_prediction(
                 latency_ms=None,
                 status="error",
                 error=f"{type(exc).__name__}: {exc}"[:2000],
-                request_sample=_log_sample(db, d.workspace_id, rows),
+                request_sample=_log_sample(db, d, rows),
                 response_sample=None,
                 user_id=user.id if user else None,
             )
@@ -1317,8 +1329,8 @@ def _execute_prediction(
             latency_ms=latency,
             status="ok",
             error=None,
-            request_sample=_log_sample(db, d.workspace_id, rows),
-            response_sample=preds[:_MAX_LOG_ROWS],
+            request_sample=_log_sample(db, d, rows),
+            response_sample=_log_outputs(db, d, preds),
             meta={"challenger_id": served[0].id} if served is not None else None,
             user_id=user.id if user else None,
         )
