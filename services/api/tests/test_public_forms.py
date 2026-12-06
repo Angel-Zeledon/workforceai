@@ -875,7 +875,14 @@ def test_migration_is_the_single_head_and_reversible() -> None:
         down = re.search(r"^down_revision[^=]*=\s*(.*)$", s, re.M).group(1)
         downs |= set(re.findall(r"[\"'](\w+)[\"']", down))
     heads = [r for r in revs if r not in downs]
-    assert heads == ["c5f1a8d3e7b9"]
+    # Later migrations (compute agents) chain on top of this one: one head, and it descends from ours.
+    assert len(heads) == 1, heads
+    chain, cur = set(), heads[0]
+    while cur in revs:
+        chain.add(cur)
+        down = re.search(r"^down_revision[^=]*=\s*[\"'](\w+)[\"']", revs[cur], re.M)
+        cur = down.group(1) if down else None
+    assert "c5f1a8d3e7b9" in chain
     assert "def downgrade" in revs["c5f1a8d3e7b9"] and "drop_table(\"public_forms\")" in revs["c5f1a8d3e7b9"]
 
 

@@ -324,6 +324,10 @@ def promote_run(
     best_trial = db.scalar(
         select(Trial).where(Trial.run_id == run_id, Trial.is_best.is_(True)).limit(1)
     )
+    if art is None and best_trial is not None:
+        from pycaret_server.agents.trust import require_server_loadable
+
+        require_server_loadable(best_trial)
     if art is None and (best_trial is None or not best_trial.stored_path):
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,

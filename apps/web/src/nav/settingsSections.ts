@@ -16,6 +16,7 @@ export const SETTINGS_SECTIONS = [
   'connections',
   'integrations',
   'automation',
+  'compute',
   'templates',
 ] as const;
 
@@ -29,6 +30,7 @@ export const SETTINGS_SECTION_LABELS: Record<SettingsSection, string> = {
   connections: 'connections',
   integrations: 'integrations',
   automation: 'automation',
+  compute: 'compute',
   templates: 'templates',
 };
 

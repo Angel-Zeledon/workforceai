@@ -148,5 +148,13 @@
   "llmPrice": {
     "title": "Precio por millón de tokens",
     "body": "Lo que cuesta un modelo. Define el costo que ves y el presupuesto. Los valores incluidos son orientativos: pon aquí el precio real de tu proveedor."
+  },
+  "computeAgent": {
+    "title": "Agente de cómputo",
+    "body": "Un programa que ejecutas en tu propia máquina. Se conecta hacia mlflow, toma los entrenamientos que le envías, los ejecuta allí y devuelve los resultados. Sirve para una GPU, datos grandes o datos que no deben salir de tu red."
+  },
+  "computeTarget": {
+    "title": "Dónde entrenar",
+    "body": "El servidor de mlflow no necesita configuración. Una máquina tuya entrena con tu hardware y aparece aquí cuando está en línea. Sus modelos se quedan en esa máquina."
   }
 }

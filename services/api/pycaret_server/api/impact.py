@@ -292,7 +292,7 @@ def trial_impact(
     from pycaret_server.api.plots import _resolve_run_task
     from pycaret_server.api.runs import _trial_access, _trial_stored_path
 
-    run, trial = _trial_access(run_id, trial_id, user, db, "viewer")
+    run, trial = _trial_access(run_id, trial_id, user, db, "viewer", loads=True)
     task = _resolve_run_task(run)
     kind = _KINDS.get(task)
     if kind is None:

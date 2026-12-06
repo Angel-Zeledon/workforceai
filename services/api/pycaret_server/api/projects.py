@@ -201,6 +201,9 @@ def delete_project(
             )
         ),
     )
+    from pycaret_server.agents.service import purge_trial_artifacts
+
+    purge_trial_artifacts(db, trial_ids)  # compute agents' files of these trials
     db.delete(p)
     db.commit()
     purge_trial_plot_caches(trial_ids)

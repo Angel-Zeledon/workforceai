@@ -47,7 +47,7 @@ def trial_report_pdf(
         settings.rate_limit_model_report,
         settings.rate_limit_model_report_window_seconds,
     )
-    run, trial = _trial_access(run_id, trial_id, user, db, "viewer")
+    run, trial = _trial_access(run_id, trial_id, user, db, "viewer", loads=True)
     if trial.status != "succeeded":
         raise ApiError(
             409,

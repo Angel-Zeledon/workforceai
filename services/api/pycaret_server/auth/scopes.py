@@ -103,6 +103,12 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("POST", "/api/v1/workspaces/{workspace_id}/billing/portal"): frozenset({SESSION_ONLY}),
     # A public link outlives the key that made it: browser session only.
     ("POST", "/api/v1/runs/{run_id}/shares"): frozenset({SESSION_ONLY}),
+    # Compute agents: a leaked API key must not mint or re-key a machine that trains.
+    ("POST", "/api/v1/workspaces/{workspace_id}/compute-agents"): frozenset({SESSION_ONLY}),
+    (
+        "POST",
+        "/api/v1/workspaces/{workspace_id}/compute-agents/{agent_id}/rotate-token",
+    ): frozenset({SESSION_ONLY}),
     ("POST", "/api/v1/runs/{run_id}/shares/preview"): frozenset({SESSION_ONLY}),
     ("POST", "/api/v1/prediction-schedules/{schedule_id}/link"): frozenset({SESSION_ONLY}),
     ("POST", "/api/v1/deployments/{deployment_id}/form"): frozenset({SESSION_ONLY}),

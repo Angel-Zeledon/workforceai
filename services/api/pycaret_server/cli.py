@@ -5,6 +5,7 @@ Usage:
     pycaret-server serve [--host 0.0.0.0] [--port 8020] [--reload]
     pycaret-server migrate [--url sqlite:///...] [--revision head] [--reset-dev]
     pycaret-server worker [--queues default,gpu] [--worker-id pyc-1]
+    pycaret-server agent [--once]   (env MLFLOW_AGENT_URL, MLFLOW_AGENT_TOKEN)
     pycaret-server doctor
     pycaret-server check-uploads [--json]
     pycaret-server version
@@ -100,6 +101,13 @@ def _worker(args: argparse.Namespace) -> int:
         worker_id=args.worker_id,
         redis_url=args.redis_url,
     )
+
+
+def _agent(args: argparse.Namespace) -> int:
+    """Run a compute agent: train this workspace's jobs on this machine."""
+    from pycaret_server.agents.client import main_from_env
+
+    return main_from_env(once=args.once)
 
 
 def _doctor(_args: argparse.Namespace) -> int:
@@ -282,6 +290,13 @@ def main(argv: list[str] | None = None) -> int:
         help="override Redis URL (default: PYCARET_REDIS_URL)",
     )
     worker.set_defaults(fn=_worker)
+
+    agent = sub.add_parser(
+        "agent",
+        help="Run a compute agent (MLFLOW_AGENT_URL + MLFLOW_AGENT_TOKEN): train jobs on this machine",
+    )
+    agent.add_argument("--once", action="store_true", help="exit after one job or one empty poll")
+    agent.set_defaults(fn=_agent)
 
     doc = sub.add_parser(
         "doctor",

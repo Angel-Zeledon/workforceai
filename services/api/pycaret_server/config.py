@@ -98,6 +98,8 @@ class PlanLimits(BaseModel):
     max_form_predictions_per_month: int | None = Field(default=None, ge=0)
     # Shortest allowed time between two ticks of a schedule.
     min_schedule_seconds: int | None = Field(default=None, ge=1)
+    # Compute agents (bring-your-own compute) a workspace may register.
+    max_compute_agents: int | None = Field(default=None, ge=0)
     # Scheduled predictions (``pred_schedules``): schedules per workspace, rows
     # scored per run, and runs (scheduled + "run now") per workspace per UTC day.
     max_prediction_schedules: int | None = Field(default=None, ge=0)
@@ -130,6 +132,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_run_seconds": 60 * 60,
         "min_schedule_seconds": 60 * 60,
         "max_log_bytes_per_day": 50 * _MB,
+        "max_compute_agents": 1,
         "max_prediction_schedules": 3,
         "max_prediction_rows": 10_000,
         "max_prediction_runs_per_day": 10,
@@ -152,6 +155,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_run_seconds": 8 * 60 * 60,
         "min_schedule_seconds": 5 * 60,
         "max_log_bytes_per_day": 1 * _GB,
+        "max_compute_agents": 5,
         "max_prediction_schedules": 25,
         "max_prediction_rows": 200_000,
         "max_prediction_runs_per_day": 200,
@@ -174,6 +178,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_run_seconds": 24 * 60 * 60,
         "min_schedule_seconds": 60,
         "max_log_bytes_per_day": 10 * _GB,
+        "max_compute_agents": 25,
         "max_prediction_schedules": 100,
         "max_prediction_rows": 1_000_000,
         "max_prediction_runs_per_day": 1_000,
@@ -332,6 +337,63 @@ class Settings(BaseSettings):
     # is also how long a revoked link can keep answering from a cache).
     share_cache_seconds: int = Field(60, ge=0)
 
+    # --- compute agents (bring-your-own compute), see ``pycaret_server/agents`` ---
+    # Agents one workspace may register when no plan limit applies (self-hosted).
+    agent_max_per_workspace: int = Field(25, ge=0)
+    # An agent not heard from for this long shows as offline.
+    agent_offline_after_seconds: int = Field(60, ge=5)
+    # A running job whose agent has been silent this long is requeued / failed.
+    agent_heartbeat_timeout_seconds: int = Field(90, ge=5)
+    # A queued job whose agent has been offline this long is failed.
+    agent_queue_timeout_seconds: int = Field(3600, ge=30)
+    # Seconds a signed data / upload URL stays valid.
+    agent_signed_url_ttl_seconds: int = Field(900, ge=30)
+    agent_max_artifact_bytes: int = Field(512 * 1024 * 1024, ge=1)
+    agent_max_onnx_bytes: int = Field(256 * 1024 * 1024, ge=1)
+    agent_max_json_bytes: int = Field(2_000_000, ge=1_000)
+    agent_max_events_per_post: int = Field(200, ge=1)
+    # Hard budget of events one job may write (rows and bytes) and the least time
+    # between two heartbeats the server records (faster ones are answered, not stored).
+    agent_max_events_per_job: int = Field(5000, ge=1)
+    agent_max_event_bytes_per_job: int = Field(5_000_000, ge=1_000)
+    agent_min_heartbeat_seconds: float = Field(2.0, ge=0)
+    agent_progress_event_seconds: float = Field(10.0, ge=0)
+    # Times an agent may download its job's dataset, and how often a token's
+    # ``last_seen_at`` is written.
+    agent_max_data_downloads: int = Field(3, ge=1)
+    agent_touch_interval_seconds: int = Field(15, ge=0)
+    # ONNX checks run in the background, this many at a time on the whole server.
+    agent_onnx_concurrency: int = Field(1, ge=1, le=4)
+    # ``off`` | ``local``. Empty = ``off`` in production, ``local`` elsewhere. With ``off`` an
+    # agent's ONNX file is refused (409) and no ONNX is parsed by the API container.
+    agent_onnx_verify: str | None = None
+    # Checks waiting for one workspace, and across the server; beyond them a file is
+    # stored as ``skipped`` (not checked).
+    agent_onnx_pending_per_workspace: int = Field(3, ge=1)
+    agent_onnx_queue_max: int = Field(20, ge=1)
+    # One upload: longest it may take, the slowest it may go once the grace is over,
+    # and how many may run at once on the whole server.
+    agent_upload_max_seconds: int = Field(900, ge=5)
+    agent_upload_min_bytes_per_second: int = Field(20_000, ge=0)
+    agent_upload_grace_seconds: int = Field(30, ge=0)
+    agent_max_concurrent_uploads: int = Field(4, ge=1)
+    # Long polls one agent / one workspace may hold open at once.
+    agent_max_claims_per_agent: int = Field(2, ge=1)
+    agent_max_claims_per_workspace: int = Field(8, ge=1)
+    agent_long_poll_seconds: int = Field(25, ge=0, le=55)
+    # Requests per minute one agent may make, and failed-token attempts per IP.
+    agent_rate_limit_per_minute: int = Field(600, ge=1)
+    agent_auth_fail_limit: int = Field(20, ge=1)
+    agent_auth_fail_window_seconds: int = Field(300, ge=1)
+    # Wall clock of the ONNX check child process, and its address-space cap.
+    agent_onnx_check_timeout_seconds: int = Field(20, ge=1)
+    agent_onnx_check_memory_bytes: int = Field(2 * 1024**3, ge=64 * 1024 * 1024)
+    agent_sweep_interval_seconds: int = Field(30, ge=5)
+    # A job one agent holds longer than this is failed whatever its heartbeats say.
+    agent_job_max_seconds: int = Field(24 * 3600, ge=60)
+    # Docker image the "add agent" command names (the same image as the API).
+    # Empty = the tag of this server's own version (never a floating ``latest``).
+    agent_docker_image: str = ""
     # --- Scheduled predictions (pycaret_server/pred_schedules) ---
     # Safety nets that also apply to self-hosted installs (plan limits are
     # off there): schedules per workspace, runs (scheduled + manual) per

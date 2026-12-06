@@ -159,6 +159,9 @@ def _load_pipeline_artifact(stored_path: str) -> Any:
 
     import joblib
 
+    from pycaret_server.agents.trust import refuse_quarantine
+
+    refuse_quarantine(stored_path)
     path = stored_path
     if path.startswith("file://"):
         raw = urlparse(path).path
@@ -297,7 +300,7 @@ def render_trial_plot(
     """
     from pycaret_server.api.runs import _trial_access  # late import: avoid cycle
 
-    run, trial = _trial_access(run_id, trial_id, user, db, "viewer")
+    run, trial = _trial_access(run_id, trial_id, user, db, "viewer", loads=True)
     task = _resolve_run_task(run)
 
     if kind not in _PLOT_REGISTRY.get(task, {}):

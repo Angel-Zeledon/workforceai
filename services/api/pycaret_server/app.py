@@ -23,6 +23,7 @@ from pycaret_server import __version__
 from pycaret_server.api import (
     academy,
     admin,
+    agent_protocol,
     agent_tools,
     analyses,
     api_keys,
@@ -32,6 +33,7 @@ from pycaret_server.api import (
     batch_predictions,
     billing,
     comments,
+    compute_agents,
     connections,
     data_import,
     data_refresh,
@@ -110,6 +112,7 @@ from pycaret_server.runs.orchestrator import reset_orchestrator
 from pycaret_server.safe_json import SafeJSONResponse
 from pycaret_server.scheduler import (
     register_jobs_from_db,
+    schedule_agent_sweep,
     schedule_demo_purge,
     schedule_llm_maintenance,
     schedule_onvo_sync,
@@ -192,6 +195,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("onvo sync scheduling failed")
+    try:
+        schedule_agent_sweep()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("agent sweep scheduling failed")
     try:
         from pycaret_server.pred_schedules.jobs import schedule_purge as schedule_pred_purge
 
@@ -459,6 +468,9 @@ def create_app() -> FastAPI:
         public_forms.router,
         # learning.mlflow.es: learner accounts, progress, exams, certificates.
         academy.router,
+        # Bring-your-own compute: agent management (users) and protocol (agents).
+        compute_agents.router,
+        agent_protocol.router,
     ):
         app.include_router(router, prefix="/api/v1")
 

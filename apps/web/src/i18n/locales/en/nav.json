@@ -116,6 +116,7 @@
     "platformUsers": "Users",
     "auditLog": "Audit log",
     "queues": "Queues & workers",
-    "trackingCompare": "Compare"
+    "trackingCompare": "Compare",
+    "compute": "Compute"
   }
 }

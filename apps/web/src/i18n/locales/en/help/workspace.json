@@ -148,5 +148,13 @@
   "llmPrice": {
     "title": "Price per million tokens",
     "body": "What a model costs. It drives the cost you see and the budget. Built-in values are indicative; set your provider's real price here."
+  },
+  "computeAgent": {
+    "title": "Compute agent",
+    "body": "A program you run on your own machine. It connects out to mlflow, takes the trainings you send it, runs them there and sends back the results. Useful for a GPU, big data or data that must not leave your network."
+  },
+  "computeTarget": {
+    "title": "Where to train",
+    "body": "The mlflow server needs no setup. A machine of yours trains on your own hardware and appears here when it is online. Its models stay on that machine."
   }
 }

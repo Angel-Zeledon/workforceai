@@ -29,6 +29,8 @@ import type {
   BatchJob,
   BillingOverview,
   BillingPayment,
+  ComputeAgent,
+  ComputeAgentCreated,
   BootstrapRequest,
   DataSource,
   Deployment,
@@ -1355,6 +1357,8 @@ export const pipelineSpecsApi = {
       data_source_id?: string | null;
       /** Cost the user confirmed for the pipeline's LLM candidates (USD). */
       llm_confirm_usd?: number | null;
+      /** Train on this compute agent of the workspace instead of the mlflow server. */
+      compute_agent_id?: string | null;
     },
   ) => api.post<Run>(`/pipeline-specs/${spec_id}/execute`, body).then((r) => r.data),
 };
@@ -1885,6 +1889,23 @@ export const apiKeysApi = {
     api.post<ApiKeyCreateResponse>('/auth/api-keys', body).then((r) => r.data),
   revoke: (id: string) =>
     api.delete<void>(`/auth/api-keys/${id}`).then((r) => r.data),
+};
+
+// ───────────────────────────── compute agents (bring your own compute)
+
+export const computeAgentsApi = {
+  list: (workspace_id: string) =>
+    api.get<ComputeAgent[]>(`/workspaces/${workspace_id}/compute-agents`).then((r) => r.data),
+  create: (workspace_id: string, name: string) =>
+    api
+      .post<ComputeAgentCreated>(`/workspaces/${workspace_id}/compute-agents`, { name })
+      .then((r) => r.data),
+  rotate: (workspace_id: string, agent_id: string) =>
+    api
+      .post<ComputeAgentCreated>(`/workspaces/${workspace_id}/compute-agents/${agent_id}/rotate-token`)
+      .then((r) => r.data),
+  revoke: (workspace_id: string, agent_id: string) =>
+    api.delete<void>(`/workspaces/${workspace_id}/compute-agents/${agent_id}`).then((r) => r.data),
 };
 
 // ───────────────────────────── drift reports + audit logs (session 21)

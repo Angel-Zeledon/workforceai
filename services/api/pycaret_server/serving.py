@@ -160,6 +160,9 @@ class DeploymentRegistry:
         """Unpickle a Pipeline. Phase 2 aware: routes ``file://`` /
         ``s3://`` URIs through the ObjectStore and falls back to a bare
         filesystem path for pre-Phase-2 DB rows."""
+        from pycaret_server.agents.trust import refuse_quarantine
+
+        refuse_quarantine(path)
         try:
             import cloudpickle
         except ImportError:

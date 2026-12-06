@@ -212,6 +212,9 @@ def delete_experiment(
     trial_ids = trial_ids_for(db, experiment_ids=[e.id])
     tracked_files = purge_run_files(db, experiment_ids=[e.id])
     delete_rows_of_runs(db, list(db.scalars(select(Run.id).where(Run.experiment_id == e.id))))
+    from pycaret_server.agents.service import purge_trial_artifacts
+
+    purge_trial_artifacts(db, trial_ids)  # compute agents' files of these trials
     delete_comments_for_experiment(db, e)
     db.delete(e)
     db.commit()

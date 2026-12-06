@@ -379,5 +379,46 @@
     "adminOnly": "Solo los administradores del espacio pueden cambiar esto.",
     "loadFailed": "No se pudieron cargar los enlaces públicos.",
     "unnamed": "Pipeline sin título"
+  },
+  "compute": {
+    "title": "Cómputo",
+    "subtitle": "Conecta tu propia máquina (un portátil, un servidor o una GPU en la nube) para que entrene tus modelos. Se conecta hacia mlflow, así que no abres ningún puerto.",
+    "nameLabel": "Nombre de la máquina",
+    "namePlaceholder": "Por ejemplo: Equipo con GPU",
+    "add": "Añadir máquina",
+    "adding": "Añadiendo…",
+    "createdTitle": "{{name}} está lista",
+    "createdBody": "Ejecuta estas líneas en la máquina (necesita Docker). Incluyen el token secreto de la máquina y solo se muestran una vez.",
+    "gpuHint": "Para una máquina con GPU, añade --gpus all después de docker run.",
+    "copyCommand": "Copiar comando",
+    "savedIt": "Ya la ejecuté",
+    "empty": "Aún no hay máquinas. Añade una para entrenar con tu propio hardware.",
+    "listLabel": "Tus máquinas",
+    "status": {
+      "online": "En línea",
+      "offline": "Desconectada",
+      "revoked": "Eliminada"
+    },
+    "cpu": "{{count}} CPU",
+    "ram": "{{value}} GB de RAM",
+    "gpu": "GPU",
+    "noGpu": "Sin GPU",
+    "busy_one": "{{count}} trabajo",
+    "busy_other": "{{count}} trabajos",
+    "revokedOn": "Eliminada el {{date}}",
+    "lastSeen": "Vista por última vez: {{date}}",
+    "neverSeen": "Todavía no se ha conectado",
+    "rotate": "Nuevo token",
+    "rotateTitle": "¿Reemplazar el token?",
+    "rotateConfirm": "{{name}} deja de funcionar hasta que la reinicies con el nuevo token. El token anterior se cancela de inmediato.",
+    "revoke": "Eliminar",
+    "revokeTitle": "¿Eliminar esta máquina?",
+    "revokeConfirm": "{{name}} ya no podrá conectarse y sus entrenamientos en curso o en espera fallan. No se puede deshacer.",
+    "osLabel": "Sistema operativo",
+    "os": {
+      "unix": "Linux / macOS",
+      "windows": "Windows"
+    },
+    "fileNote": "El token va a un archivo privado (mlflow-agent.env), no a la línea de comandos del contenedor, así que no se ve en ps ni en docker inspect. Las líneas que pegas sí quedan en el historial de tu terminal: bórralas después (por ejemplo con history -d) o crea el archivo con un editor de texto. Borra el archivo cuando el contenedor esté en marcha, o déjalo legible solo para tu usuario. El contenedor es de solo lectura y está limitado a 8 GB de memoria y 4 CPU: cambia --memory y --cpus según la máquina."
   }
 }

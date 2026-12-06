@@ -136,6 +136,7 @@ _SCHEDULE = "Scheduled and automatic jobs are not available in the demo."
 _ACCOUNT = "This account setting is not available in the demo."
 _COMPUTE = "Notebook sessions are not available in the demo."
 _SHARE = "Demo accounts cannot create public links."
+_AGENT = "Demo accounts cannot connect their own compute."
 _CHALLENGER = "Challenger models are not available in the demo."
 _FORM = "Demo accounts cannot create public forms."
 _BILLING = "Demo workspaces cannot be upgraded. Contact sales to keep your work."
@@ -203,6 +204,8 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("PATCH", "/deployments/{deployment_id}/challengers/{challenger_id}"): _CHALLENGER,
     ("POST", "/deployments/{deployment_id}/challengers/{challenger_id}/promote"): _CHALLENGER,
     ("POST", "/notebooks/{notebook_id}/sessions"): _COMPUTE,
+    ("POST", "/workspaces/{workspace_id}/compute-agents"): _AGENT,
+    ("POST", "/workspaces/{workspace_id}/compute-agents/{agent_id}/rotate-token"): _AGENT,
     ("POST", "/workspaces/{workspace_id}/billing/checkout"): _BILLING,
     ("POST", "/workspaces/{workspace_id}/billing/portal"): _BILLING,
     ("POST", "/workspaces/{workspace_id}/billing/onvo/checkout"): _BILLING,

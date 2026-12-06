@@ -109,6 +109,8 @@ return an object report the `total` next to `items`.
 TAGS: list[dict[str, str]] = [
     {"name": "auth", "description": "Sign-in, the current user and account settings."},
     {"name": "api-keys", "description": "Create, list and revoke personal API keys."},
+    {"name": "compute-agents", "description": "Your own machines that train for a workspace: add, list, new token, remove."},
+    {"name": "compute-agent", "description": "The protocol a compute agent speaks (agent token only): claim jobs, heartbeats, data, uploads, results."},
     {"name": "workspaces", "description": "Workspaces: the tenancy boundary."},
     {"name": "workspace-members", "description": "Who belongs to a workspace, and their role."},
     {"name": "projects", "description": "Projects group experiments inside a workspace."},

@@ -307,6 +307,9 @@ def _handle_batch_predict(job: Job, session) -> None:
         raise ValueError(f"deployment {deployment_id} has no resolvable artifact")
 
     # Load the model into memory.
+    from pycaret_server.agents.trust import refuse_quarantine
+
+    refuse_quarantine(artifact_uri)
     store = get_object_store()
     try:
         blob = store.get_bytes(artifact_uri)

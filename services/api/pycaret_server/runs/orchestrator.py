@@ -643,7 +643,10 @@ class RunOrchestrator:
             store = get_object_store()
             source_paths = spec.source_stored_paths or []
             sources = []
+            from pycaret_server.agents.trust import refuse_quarantine
+
             for p in source_paths:
+                refuse_quarantine(p)
                 if "://" in p:
                     sources.append(cloudpickle.loads(store.get_bytes(p)))
                 else:
@@ -1246,6 +1249,8 @@ def _fit_experiment_from_payload(
     run: Run,
     *,
     setup_override: dict[str, Any] | None = None,
+    loader: Any = None,
+    logger: Any = None,
 ) -> tuple[Any, RunSpec]:
     """Rebuild and fit the engine ``Experiment`` a trial / ensemble Job describes.
 
@@ -1279,7 +1284,9 @@ def _fit_experiment_from_payload(
         target_override=payload.get("target_override"),
         pipeline_spec_steps=payload.get("pipeline_spec_steps"),
     )
-    df, target = get_orchestrator()._load_data(spec)  # noqa: SLF001
+    # ``loader`` / ``logger`` let a compute agent reuse this very function with
+    # its own data source and event sink (no database on its side).
+    df, target = (loader or get_orchestrator())._load_data(spec)  # noqa: SLF001
     pre = preflight_supervised(
         df,
         target or spec.target,
@@ -1294,7 +1301,7 @@ def _fit_experiment_from_payload(
         setup_params["_pipeline_spec_steps"] = spec.pipeline_spec_steps
         setup_params["_pipeline_spec_columns"] = list(df.columns)
     exp = _build_experiment(spec.task, target or spec.target, setup_params)
-    exp.logger = DBEventLogger(run_id=run.id, experiment_id=spec.experiment_id)
+    exp.logger = logger or DBEventLogger(run_id=run.id, experiment_id=spec.experiment_id)
     exp.fit(df)
     return exp, spec
 

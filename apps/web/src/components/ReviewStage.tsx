@@ -42,6 +42,8 @@ export interface ReviewStageProps {
   onOpenStep: (stepId: string) => void;
   /** The check on the real data (`PreflightPanel`). */
   preflight?: ReactNode;
+  /** Where to train (`ComputeTargetPicker`). */
+  compute?: ReactNode;
   /** Opens the Results step; left out when nothing was trained. */
   onResults: (() => void) | null;
   children?: ReactNode;
@@ -68,6 +70,7 @@ export function ReviewStage({
   onGo,
   onOpenStep,
   preflight,
+  compute,
   onResults,
   children,
 }: ReviewStageProps) {
@@ -186,6 +189,7 @@ export function ReviewStage({
         </p>
       )}
 
+      {compute}
       {!blocker && dirty && !runInFlight && (
         <p data-testid="train-saves" className="mt-4 text-[13px] text-ink-600 dark:text-ink-300">
           {t('reviewStage.saves')}

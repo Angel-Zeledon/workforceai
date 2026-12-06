@@ -248,15 +248,34 @@ def dispatch_run(
         if recipe_source.get("recipe_variants"):
             snapshot["recipe_variants"] = list(recipe_source["recipe_variants"])
 
-    # Plan quota (Task 28): refuse before any Run / Trial row exists.
+    # Where to train: the mlflow server (default) or a compute agent of the workspace.
     project = db.get(Project, experiment.project_id)
+    agent = None
+    if payload.compute_agent_id:
+        from pycaret_server.agents.service import resolve_agent_for_dispatch
+
+        if payload.plan == "setup":
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                "agent_plan_not_supported",
+                "a setup check runs on the mlflow server, not on a compute agent",
+            )
+        agent = resolve_agent_for_dispatch(
+            db, project.workspace_id if project else "", payload.compute_agent_id
+        )
+        snapshot["compute"] = {"type": "agent", "agent_id": agent.id, "agent_name": agent.name}
+
+    # Plan quota (Task 28): refuse before any Run / Trial row exists.
     if project is not None:
         requested, use_gpu = _trial_demand(
             experiment,
             payload,
             disabled=disabled_models(db, project.workspace_id, experiment.task),
         )
-        check_trial_dispatch(db, project.workspace_id, requested=requested, use_gpu=use_gpu)
+        # A compute agent trains on the user's own hardware: the plan's GPU switch is for ours.
+        check_trial_dispatch(
+            db, project.workspace_id, requested=requested, use_gpu=use_gpu and agent is None
+        )
         check_inline_data(db, project.workspace_id, payload.data_inline)
         admit_run(db, project.workspace_id, user_id)
         # Demo workspaces: one training at a time, a fixed budget (demo.py).
@@ -546,6 +565,14 @@ def _spawn_trials(
         str(queue_hint) if queue_hint in ("default", "cpu-heavy", "gpu", "inference") else "default"
     )
     requested_resources = {"gpu": 1} if queue_name == "gpu" else None
+    agent_id = (snapshot.get("compute") or {}).get("agent_id")
+    if agent_id:
+        # Only that agent can claim these jobs; nothing goes to redis or the in-process pool.
+        # Checked again here, where the jobs are created, not only where the run was admitted.
+        from pycaret_server.agents.service import ensure_agent_usable
+
+        ensure_agent_usable(db, workspace_id, agent_id)
+        queue_name, requested_resources = "agent", None
 
     if entries is None:
         entries = [{"key": m, "id": m, "recipe": None} for m in model_ids]
@@ -563,6 +590,8 @@ def _spawn_trials(
             status="queued",
             is_best=False,
             created_by_action_id=action_id,
+            origin="agent" if agent_id else "server",
+            agent_id=agent_id,
         )
         db.add(t)
         trials.append(t)
@@ -579,6 +608,8 @@ def _spawn_trials(
             is_best=False,
             is_baseline=True,
             created_by_action_id=action_id,
+            origin="agent" if agent_id else "server",
+            agent_id=agent_id,
         )
         db.add(bt)
         trials.append(bt)
@@ -663,6 +694,7 @@ def _spawn_trials(
             queue=queue_name,
             correlation_id=t.id,
             requested_resources=requested_resources,
+            agent_id=agent_id,
         )
         db.add(job)
         jobs.append(job)
@@ -680,7 +712,8 @@ def _enqueue_or_submit(jobs: list[Job], settings: Any) -> None:
     If redis fails part-way, only the jobs not yet enqueued fall back to the
     in-process executor, so an already-enqueued job never runs twice.
     """
-    pending = list(jobs)
+    # Jobs assigned to a compute agent wait for that agent to claim them.
+    pending = [j for j in jobs if not getattr(j, "agent_id", None)]
     if settings.runs_backend == "redis":
         try:
             from pycaret_server.runs.queue_redis import enqueue_job
@@ -762,6 +795,12 @@ def _spawn_search_trials(
         str(queue_hint) if queue_hint in ("default", "cpu-heavy", "gpu", "inference") else "default"
     )
     search_requested_resources = {"gpu": 1} if search_queue == "gpu" else None
+    agent_id = (snapshot.get("compute") or {}).get("agent_id")
+    if agent_id:
+        from pycaret_server.agents.service import ensure_agent_usable
+
+        ensure_agent_usable(db, workspace_id, agent_id)
+        search_queue, search_requested_resources = "agent", None
 
     trials: list[Trial] = []
     job_payloads: list[dict[str, Any]] = []
@@ -778,6 +817,8 @@ def _spawn_search_trials(
                 status="queued",
                 is_best=False,
                 created_by_action_id=action_id,
+                origin="agent" if agent_id else "server",
+                agent_id=agent_id,
             )
             db.add(t)
             trials.append(t)
@@ -830,6 +871,7 @@ def _spawn_search_trials(
             queue=search_queue,
             correlation_id=t.id,
             requested_resources=search_requested_resources,
+            agent_id=agent_id,
         )
         db.add(job)
         jobs.append(job)

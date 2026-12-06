@@ -57,6 +57,9 @@ AUDITED_METHODS = frozenset({"POST", "PATCH", "PUT", "DELETE"})
 # Don't log these even if POST — token exchange is already tracked by
 # `sessions` table + login attempts, and heartbeats are just noise.
 SKIP_PATH_PREFIXES = (
+    # Compute agents: polling, heartbeats and result uploads. The calls that
+    # matter (claim, upload, finish, requeue, loss) write their own rows.
+    "/api/v1/agent/",
     "/api/v1/auth/refresh",
     # Stripe deliveries: signed customer data, recorded in billing_events.
     "/api/v1/billing/stripe/webhook",

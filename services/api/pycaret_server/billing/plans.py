@@ -51,7 +51,9 @@ PLAN_LABELS = {
     "team": "Team",
 }
 
-LimitKey = Literal["dataset_size", "datasets", "storage", "concurrent_trials", "members", "gpu"]
+LimitKey = Literal[
+    "dataset_size", "datasets", "storage", "concurrent_trials", "members", "gpu", "agents"
+]
 
 LIMIT_LABELS: dict[str, str] = {
     "dataset_size": "Dataset size",
@@ -60,6 +62,7 @@ LIMIT_LABELS: dict[str, str] = {
     "concurrent_trials": "Concurrent trials",
     "members": "Members",
     "gpu": "GPU training",
+    "agents": "Compute agents",
 }
 
 # Trial / Job states that occupy a concurrency slot.
@@ -211,17 +214,22 @@ def _dataset_bytes(db: Session, workspace_id: str) -> int:
 
 
 def _artifact_bytes(db: Session, workspace_id: str) -> int:
+    """Stored model files: server trials, every file a compute agent uploaded, and files
+    logged from the user's own code (tracking API).
+
+    An agent trial's own ``size_bytes`` describes the same file as its ``agent_artifacts``
+    row, so only the latter is counted (including uploads of jobs still running).
+    """
+    from pycaret_server.db import AgentArtifact, TrackingRun
+
     trials = int(
         db.scalar(
             select(func.coalesce(func.sum(Trial.size_bytes), 0)).where(
-                Trial.workspace_id == workspace_id
+                Trial.workspace_id == workspace_id, Trial.origin != "agent"
             )
         )
         or 0
     )
-    # Files logged from the user's own code (tracking API).
-    from pycaret_server.db import TrackingRun
-
     tracked = int(
         db.scalar(
             select(func.coalesce(func.sum(TrackingRun.file_bytes), 0)).where(
@@ -230,7 +238,15 @@ def _artifact_bytes(db: Session, workspace_id: str) -> int:
         )
         or 0
     )
-    return trials + tracked
+    agents = int(
+        db.scalar(
+            select(func.coalesce(func.sum(AgentArtifact.size_bytes), 0)).where(
+                AgentArtifact.workspace_id == workspace_id
+            )
+        )
+        or 0
+    )
+    return trials + tracked + agents
 
 
 def _fresh_cutoff() -> datetime:
@@ -450,6 +466,32 @@ def check_member_invite(db: Session, workspace_id: str, *, adding: int = 1) -> N
         raise PlanLimitExceeded(
             limit="members", current=current, max_=limits.max_members, plan=plan
         )
+
+
+def check_agent_limit(db: Session, workspace_id: str) -> None:
+    """Refuse registering one more compute agent beyond the plan's count.
+
+    Revoked agents do not count. Without a plan limit (self-hosted) the
+    ``agent_max_per_workspace`` setting caps it.
+    """
+    from pycaret_server.db import ComputeAgent
+
+    plan, limits = _workspace_limits(db, workspace_id)
+    cap = limits.max_compute_agents if limits is not None else None
+    if cap is None:
+        # Fail closed: no plan limit (self-hosted, or an override that omits it) still
+        # means the operator's own per-workspace ceiling, never "unlimited".
+        cap = get_settings().agent_max_per_workspace
+    current = int(
+        db.scalar(
+            select(func.count())
+            .select_from(ComputeAgent)
+            .where(ComputeAgent.workspace_id == workspace_id, ComputeAgent.revoked_at.is_(None))
+        )
+        or 0
+    )
+    if current + 1 > cap:
+        raise PlanLimitExceeded(limit="agents", current=current, max_=cap, plan=plan)
 
 
 def reserve_action_slot(db: Session, *, run_id: str, requested_by: str | None = None) -> str:

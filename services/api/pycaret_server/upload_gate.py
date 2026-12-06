@@ -76,6 +76,10 @@ _RESTORE = re.compile(r"^/api/v1/admin/restore/?$")
 _TRACKING_FILE = re.compile(r"^/api/v1/tracking/runs/[^/]+/files/.+$")
 #: Cap of a tracking JSON body (a log-batch of 1000 points is about 100 KB).
 _TRACKING_JSON_CAP = 2 * _MIB
+#: A compute agent's result upload: raw bytes, authenticated by the AGENT token (not a
+#: user credential), capped per kind. Gated like every other upload: it is not public.
+_AGENT_ARTIFACT = re.compile(r"^/api/v1/agent/jobs/[^/]+/artifacts/(model|onnx)/?$")
+_AGENT_ROUTE = re.compile(r"^/api/v1/agent/")
 
 
 def is_public_body_route(path: str) -> bool:
@@ -97,6 +101,9 @@ def body_cap(path: str) -> int:
         return settings.batch_max_upload_bytes + _ENVELOPE
     if _RESTORE.match(path):
         return settings.restore_max_bytes + _ENVELOPE
+    m = _AGENT_ARTIFACT.match(path)
+    if m:
+        return settings.agent_max_artifact_bytes if m.group(1) == "model" else settings.agent_max_onnx_bytes
     return DEFAULT_CAP
 
 
@@ -149,6 +156,36 @@ def _check_credentials(authorization: str, api_key: str) -> None:
         deps._require_verified(user)
 
 
+def _check_agent_credentials(scope: Scope, authorization: str) -> None:
+    """Raise the agent route's coded 401 (or 429) unless the bearer is a live agent token."""
+    from sqlalchemy import select
+
+    from pycaret_server.agents.auth import TOKEN_PREFIX, hash_token
+    from pycaret_server.db import ComputeAgent
+    from pycaret_server.db import session as session_mod
+    from pycaret_server.ratelimit import check_limit, client_ip, record_hit
+
+    scheme, _, token = authorization.partition(" ")
+    token = token.strip()
+    if scheme.lower() == "bearer" and token.startswith(TOKEN_PREFIX) and len(token) < 200:
+        with session_mod.session_factory() as db:
+            agent = db.scalar(select(ComputeAgent).where(ComputeAgent.token_hash == hash_token(token)))
+            if agent is not None and agent.revoked_at is None:
+                return
+    settings = get_settings()
+    request = Request(scope)
+    ip = client_ip(request)
+    limit, window = settings.agent_auth_fail_limit, settings.agent_auth_fail_window_seconds
+    check_limit(request, "agent-auth-fail", ip, limit, window)
+    record_hit(request, "agent-auth-fail", ip, limit, window)
+    from pycaret_server.agents.auth import audit_auth_failure
+
+    audit_auth_failure(ip)
+    raise ApiError(
+        401, "agent_token_invalid", "the agent token is not valid", headers={"WWW-Authenticate": "Bearer"}
+    )
+
+
 class UploadGateMiddleware:
     """See the module docstring."""
 
@@ -174,7 +211,10 @@ class UploadGateMiddleware:
 
         error: ApiError | None = None
         try:
-            await anyio.to_thread.run_sync(_check_credentials, authorization, api_key)
+            if _AGENT_ROUTE.match(path):
+                await anyio.to_thread.run_sync(_check_agent_credentials, scope, authorization)
+            else:
+                await anyio.to_thread.run_sync(_check_credentials, authorization, api_key)
         except ApiError as exc:
             error = exc
         if error is None:
