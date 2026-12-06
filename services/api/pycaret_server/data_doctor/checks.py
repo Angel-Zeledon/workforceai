@@ -529,7 +529,7 @@ def _check_text_formats(ctx: _Ctx) -> list[Finding]:
         if info["kind"] == "boolean":
             continue
         # Some values read as dates, some do not: a date column with junk.
-        if info["kind"] == "categorical":
+        if info["kind"] in ("categorical", "text"):
             bad = _mostly_dates_with_junk(s)
             if bad:
                 bad_dates[c] = bad
@@ -667,10 +667,10 @@ def _mostly_dates_with_junk(s: pd.Series) -> list[str]:
         return []
     with _warnings.catch_warnings():
         _warnings.simplefilter("ignore")
-        parsed = pd.to_datetime(text[plausible], errors="coerce", format="mixed")
-    ok_share = float(parsed.notna().sum()) / len(text)
+        parsed = pd.to_datetime(text, errors="coerce", format="mixed")
+    ok_share = float(parsed.notna().mean())
     if DATES_HALF_SHARE <= ok_share < DATES_MIN_SHARE:
-        return [str(v) for v in text[plausible][parsed.isna()].drop_duplicates().head(5)]
+        return [str(v) for v in text[parsed.isna()].drop_duplicates().head(5)]
     return []
 
 

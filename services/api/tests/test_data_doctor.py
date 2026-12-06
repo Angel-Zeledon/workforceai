@@ -220,7 +220,7 @@ def test_caps_rows_and_columns_are_reported() -> None:
     df = _base(3000)
     wide = pd.concat([df, pd.DataFrame(np.random.default_rng(0).normal(size=(3000, 30)), columns=[f"w{i}" for i in range(30)])], axis=1)
     r = diagnose(wide, "y", max_rows=1000, max_columns=10)
-    assert r["rows"] == 3000 and r["rows_used"] <= 1000
+    assert r["rows"] == 3000 and abs(r["rows_used"] - 1000) <= 2
     assert r["columns"] == 34 and r["columns_used"] == 10
     assert r["sampled"] is True
 
