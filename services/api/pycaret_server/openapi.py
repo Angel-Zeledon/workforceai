@@ -33,7 +33,7 @@ REDOC_URL = "/api/redoc"
 API_TITLE = "mymlflow API"
 
 API_DESCRIPTION = f"""
-REST API of [mlflow](https://app.mymlflow.com): upload data, train and compare
+REST API of [mymlflow](https://app.mymlflow.com): upload data, train and compare
 models, deploy them and get predictions, from any language.
 
 ## Base URL and versioning

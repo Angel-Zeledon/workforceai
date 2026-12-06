@@ -373,7 +373,7 @@ def test_the_page_is_strict_script_free_and_has_no_cors(world: World) -> None:
     html = r.text
     assert "<script" not in html.lower() and "javascript:" not in html.lower()
     assert "Loan check" in html and "Answer six questions." in html
-    assert "Made with mlflow" in html and ">Predict<" in html
+    assert "Made with mymlflow" in html and ">Predict<" in html
     assert 'type="date"' in html and 'type="number"' in html and "<select" in html
     assert "madrid" in html  # the training categories are the choices
     for secret in ("loan-model-v1", w_id(world), "Loan model", f["dep"], "admin@example.com", "age_in_years"):
@@ -394,7 +394,7 @@ def w_id(world: World) -> str:
 def test_the_page_speaks_spanish_and_never_prefills_training_values(world: World) -> None:
     f = _make(world)
     es = world.client.get(f"/f/{f['token']}?lang=es")
-    assert ">Predecir<" in es.text and "Hecho con mlflow" in es.text and 'lang="es"' in es.text
+    assert ">Predecir<" in es.text and "Hecho con mymlflow" in es.text and 'lang="es"' in es.text
     by_accept = world.client.get(f"/f/{f['token']}", headers={"Accept-Language": "es-ES,es;q=0.9"})
     assert ">Predecir<" in by_accept.text
     assert 'value=""' in es.text and 'selected' not in es.text

@@ -34,7 +34,7 @@ Delete the code that is there and paste the script from the tab (it is one file)
 
 ### Store your key
 
-Reload the sheet. A new **mlflow** menu appears; choose **API key** and paste the key. It is saved in your own script user properties. It is never written to the sheet, so sharing the sheet does not share the key.
+Reload the sheet. A new **mymlflow** menu appears; choose **API key** and paste the key. It is saved in your own script user properties. It is never written to the sheet, so sharing the sheet does not share the key.
 
 ### Write the formula
 
@@ -50,11 +50,11 @@ The answer has the same height as the range: the first cell is the label `predic
 
 ### Add the add-in
 
-In Excel choose **Insert** then **Add-ins** then **My Add-ins** then **Upload My Add-in**, and upload the manifest file from the tab. The add-in files are served from your mlflow address, so the address must be reachable over https. Organisations can also distribute the manifest through the Microsoft 365 admin centre.
+In Excel choose **Insert** then **Add-ins** then **My Add-ins** then **Upload My Add-in**, and upload the manifest file from the tab. The add-in files are served from your mymlflow address, so the address must be reachable over https. Organisations can also distribute the manifest through the Microsoft 365 admin centre.
 
 ### Store your key
 
-Open the **mlflow** panel from the **Home** tab and paste the key. It is stored in the add-in's storage on that device, not in the workbook.
+Open the **mymlflow** panel from the **Home** tab and paste the key. It is stored in the add-in's storage on that device, not in the workbook.
 
 ### Write the formula
 
@@ -64,7 +64,7 @@ For example `=MLFLOW.PREDECIR("my-model", A1:D100)`. The result spills down next
 
 ## Columns in any order
 
-Your sheet does not need the columns in the order the model was trained with. mlflow matches each header to the model's column by name, ignoring upper and lower case, accents, spaces and dashes: `Total Charges`, `total_charges` and `TotalCharges` are the same column. Headers the model does not use are ignored. If two of your headers match the same model column, the cell shows an error naming both. A blank cell counts as a missing value.
+Your sheet does not need the columns in the order the model was trained with. mymlflow matches each header to the model's column by name, ignoring upper and lower case, accents, spaces and dashes: `Total Charges`, `total_charges` and `TotalCharges` are the same column. Headers the model does not use are ignored. If two of your headers match the same model column, the cell shows an error naming both. A blank cell counts as a missing value.
 
 The same matching is available to any program: send `{"columns": [...], "values": [[...], ...]}` to the [predict endpoint](/docs/guides/deployments/deploy-and-test/) instead of `rows`. The response lists the matches in `column_mapping`.
 
@@ -81,7 +81,7 @@ Errors are written in the cell as text so you can read them without opening a lo
 
 | Message starts with | What to do |
 |---|---|
-| Missing API key / The API key was rejected | Paste the key again in the mlflow menu or panel. |
+| Missing API key / The API key was rejected | Paste the key again in the mymlflow menu or panel. |
 | This API key cannot predict | Create a key with the `predict` scope. |
 | Endpoint not found | Check the slug in the formula. |
 | Too many requests | Wait the number of seconds shown. |

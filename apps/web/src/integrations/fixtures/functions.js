@@ -1,5 +1,5 @@
 /**
- * mlflow for Excel: =MLFLOW.PREDECIR() and =MLFLOW.PREDECIR_PROB().
+ * mymlflow for Excel: =MLFLOW.PREDECIR() and =MLFLOW.PREDECIR_PROB().
  *
  * An Office custom-functions add-in (shared runtime). The API key and the
  * server address live in OfficeRuntime.storage (per user and per device),
@@ -8,7 +8,7 @@
 
 /* global CustomFunctions, OfficeRuntime */
 
-var MLFLOW_DEFAULTS = {"baseUrl": "https://mlflow.es", "endpoint": "", "columns": []};
+var MLFLOW_DEFAULTS = {"baseUrl": "https://app.mymlflow.com", "endpoint": "", "columns": []};
 
 var MLFLOW_LIMITS = {
   CHUNK_ROWS: 500,
@@ -19,12 +19,12 @@ var MLFLOW_LIMITS = {
 var MLFLOW_TEXT = {
   en: {
     noEndpoint: 'No endpoint: write the model URL or slug as the first argument.',
-    badEndpoint: 'The endpoint must be the model slug (or the address of your own mlflow server).',
+    badEndpoint: 'The endpoint must be the model slug (or the address of your own mymlflow server).',
     noRange: 'Select a range with a header row and at least one row of data.',
     badHeaders: 'The header row is empty.',
     tooMany: 'Too many rows (max %max%). Use a smaller range.',
-    needKey: 'Missing API key: open the mlflow task pane and paste it.',
-    badKey: 'The API key was rejected: check it in the mlflow task pane (it needs the predict scope).',
+    needKey: 'Missing API key: open the mymlflow task pane and paste it.',
+    badKey: 'The API key was rejected: check it in the mymlflow task pane (it needs the predict scope).',
     scope: 'This API key cannot predict: create one with the predict scope.',
     notFound: 'Endpoint not found: check the URL or slug.',
     rate: 'Too many requests. Try again in %s s.',
@@ -39,12 +39,12 @@ var MLFLOW_TEXT = {
   },
   es: {
     noEndpoint: 'Falta el endpoint: escribe la URL o el slug del modelo como primer argumento.',
-    badEndpoint: 'El endpoint debe ser el slug del modelo (o la dirección de tu propio servidor mlflow).',
+    badEndpoint: 'El endpoint debe ser el slug del modelo (o la dirección de tu propio servidor mymlflow).',
     noRange: 'Selecciona un rango con fila de cabeceras y al menos una fila de datos.',
     badHeaders: 'La fila de cabeceras está vacía.',
     tooMany: 'Demasiadas filas (máximo %max%). Usa un rango más pequeño.',
-    needKey: 'Falta la clave de API: abre el panel de mlflow y pégala.',
-    badKey: 'La clave de API fue rechazada: revísala en el panel de mlflow (necesita el permiso predict).',
+    needKey: 'Falta la clave de API: abre el panel de mymlflow y pégala.',
+    badKey: 'La clave de API fue rechazada: revísala en el panel de mymlflow (necesita el permiso predict).',
     scope: 'Esta clave de API no puede predecir: crea una con el permiso predict.',
     notFound: 'Endpoint no encontrado: revisa la URL o el slug.',
     rate: 'Demasiadas peticiones. Reintenta en %s s.',
@@ -242,7 +242,7 @@ async function mlflowFetchRows(url, headers, pending, apiKey, cache, signal) {
 }
 
 async function mlflowPredictRows(endpoint, table, signal) {
-  var base = mlflowOrigin(await mlflowStoreGet(MLFLOW_STORE_BASE)) || mlflowOrigin(MLFLOW_DEFAULTS.baseUrl) || 'https://mlflow.es';
+  var base = mlflowOrigin(await mlflowStoreGet(MLFLOW_STORE_BASE)) || mlflowOrigin(MLFLOW_DEFAULTS.baseUrl) || 'https://app.mymlflow.com';
   var apiKey = await mlflowStoreGet(MLFLOW_STORE_KEY + base);
   var url = mlflowEndpointUrl(endpoint, base);
   var fp = await mlflowFingerprint(apiKey);
@@ -289,7 +289,7 @@ async function mlflowGuard(fn) {
 }
 
 /**
- * Predicts with a deployed mlflow model.
+ * Predicts with a deployed mymlflow model.
  * @customfunction PREDECIR
  * @param {string} endpoint Model URL (.../predict) or slug.
  * @param {any[][]} data Range with a header row, or just the header cells.
@@ -308,7 +308,7 @@ async function PREDECIR(endpoint, data, values, invocation) {
 }
 
 /**
- * Probability of a class from a deployed mlflow classifier (without a class,
+ * Probability of a class from a deployed mymlflow classifier (without a class,
  * the confidence in the predicted class).
  * @customfunction PREDECIR_PROB
  * @param {string} endpoint Model URL (.../predict) or slug.

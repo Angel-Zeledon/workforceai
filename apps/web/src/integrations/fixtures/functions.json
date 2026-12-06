@@ -4,8 +4,8 @@
     {
       "id": "PREDECIR",
       "name": "PREDECIR",
-      "description": "Predicts with a deployed mlflow model, one value per data row.",
-      "helpUrl": "https://mlflow.es/docs/guides/deployments/sheets-and-excel",
+      "description": "Predicts with a deployed mymlflow model, one value per data row.",
+      "helpUrl": "https://mymlflow.com/docs/guides/deployments/sheets-and-excel",
       "result": {"type": "any", "dimensionality": "matrix"},
       "parameters": [
         {"name": "endpoint", "description": "Model URL (ends in /predict) or slug.", "type": "string", "dimensionality": "scalar"},
@@ -17,8 +17,8 @@
     {
       "id": "PREDECIR_PROB",
       "name": "PREDECIR_PROB",
-      "description": "Probability of a class from a deployed mlflow classifier.",
-      "helpUrl": "https://mlflow.es/docs/guides/deployments/sheets-and-excel",
+      "description": "Probability of a class from a deployed mymlflow classifier.",
+      "helpUrl": "https://mymlflow.com/docs/guides/deployments/sheets-and-excel",
       "result": {"type": "any", "dimensionality": "matrix"},
       "parameters": [
         {"name": "endpoint", "description": "Model URL (ends in /predict) or slug.", "type": "string", "dimensionality": "scalar"},

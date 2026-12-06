@@ -686,7 +686,7 @@
     "noColumns": "This model does not record its input columns, so the formulas use a placeholder range.",
     "key": {
       "title": "1. An API key",
-      "body": "Create a key that can only predict and paste it in the mlflow panel of the sheet. It is stored in your own account settings, never inside the file.",
+      "body": "Create a key that can only predict and paste it in the mymlflow panel of the sheet. It is stored in your own account settings, never inside the file.",
       "create": "Create API key with predict scope",
       "creating": "Creating...",
       "once": "Shown only once: copy it now.",
@@ -698,7 +698,7 @@
       "title": "2. Google Sheets",
       "step1": "Open the sheet, then Extensions > Apps Script.",
       "step2": "Delete the existing code, paste this script (it already has your endpoint and columns) and save.",
-      "step3": "Reload the sheet. In the new mlflow menu choose API key and paste your key.",
+      "step3": "Reload the sheet. In the new mymlflow menu choose API key and paste your key.",
       "step4": "Write the formula next to your data:",
       "script": "Apps Script",
       "formula": "Formula",
@@ -707,8 +707,8 @@
     "xl": {
       "title": "3. Excel",
       "step1": "In Excel go to Insert > Add-ins > My Add-ins > Upload My Add-in (or add a shared catalog folder).",
-      "step2": "Upload this manifest file. The add-in is served from your mlflow address.",
-      "step3": "Open the mlflow panel from the Home tab and paste your API key. It stays on this device, not in the workbook.",
+      "step2": "Upload this manifest file. The add-in is served from your mymlflow address.",
+      "step3": "Open the mymlflow panel from the Home tab and paste your API key. It stays on this device, not in the workbook.",
       "step4": "Write the formula next to your data:",
       "manifest": "Manifest address",
       "download": "Open manifest",

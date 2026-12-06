@@ -172,7 +172,7 @@ def template_xlsx(columns: list[str], example: dict[str, Any], slug: str, lang: 
             f"Google Sheets:  =PREDECIR(\"{slug}\"; A1:{last}100)",
             f"Excel:  =MLFLOW.PREDECIR(\"{slug}\"; A1:{last}100)",
             "Probabilidad:  =PREDECIR_PROB(...)  /  =MLFLOW.PREDECIR_PROB(...)",
-            "La clave de API se guarda en el panel de mlflow, nunca en esta hoja.",
+            "La clave de API se guarda en el panel de mymlflow, nunca en esta hoja.",
         ]
         if es
         else [
@@ -180,7 +180,7 @@ def template_xlsx(columns: list[str], example: dict[str, Any], slug: str, lang: 
             f"Google Sheets:  =PREDECIR(\"{slug}\", A1:{last}100)",
             f"Excel:  =MLFLOW.PREDECIR(\"{slug}\", A1:{last}100)",
             "Probability:  =PREDECIR_PROB(...)  /  =MLFLOW.PREDECIR_PROB(...)",
-            "The API key is kept in the mlflow panel, never in this sheet.",
+            "The API key is kept in the mymlflow panel, never in this sheet.",
         ]
     )
     for line in lines:

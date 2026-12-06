@@ -597,7 +597,7 @@ class Settings(BaseSettings):
     # Implicit TLS (SMTPS, usually port 465) instead of STARTTLS.
     smtp_ssl: bool = False
     # Display name put in front of a bare PYCARET_SMTP_FROM address
-    # ("mlflow <no-reply@mymlflow.com>"). Empty disables it; a From that already
+    # ("mymlflow <no-reply@mymlflow.com>"). Empty disables it; a From that already
     # has a display name is used as is.
     smtp_from_name: str = "mymlflow"
     # Studio v2 account email (password reset + notifications) is enabled

@@ -157,7 +157,7 @@ def sheet_template(
 
 @router.get("/integrations/excel/manifest.xml", summary="Excel add-in manifest", include_in_schema=True)
 def excel_manifest(request: Request) -> Response:
-    """The manifest to sideload (or publish) the mlflow add-in in Excel."""
+    """The manifest to sideload (or publish) the mymlflow add-in in Excel."""
     return Response(
         kit.excel_manifest(_base(request, strict=True)),
         media_type="application/xml; charset=utf-8",
