@@ -1,5 +1,5 @@
 "use client";
-import { useOfficeAgentIds } from "@/lib/currentOffice";
+import { useCurrentOfficeStore, useOfficeAgentIds } from "@/lib/currentOffice";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
@@ -36,6 +36,9 @@ export function useSlashComposer({ conv, surface, text, caret, setText, inputRef
   // @mentions offer the agents of the office on screen (QA case 31 offered an HR agent of another office)
   const { ids: officeIds } = useOfficeAgentIds();
   const msgCount = useStore((s) => s.chat[conv]?.length ?? 0);
+  // the "40+ mensajes" hint counts the office on screen: ask again when it changes (QA case 35 kept the count of
+  // "Todas mis oficinas" after switching to a new office)
+  const office = useCurrentOfficeStore((s) => s.stored);
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [comp, setComp] = useState<{ key: string; items: Completion[] }>({ key: "", items: [] });
@@ -119,7 +122,7 @@ export function useSlashComposer({ conv, surface, text, caret, setText, inputRef
       commandsApi.suggest(surface, conv).then((r) => { if (!stale) setSug(r); }).catch(() => { if (!stale) setSug([]); });
     }, 500);
     return () => { stale = true; clearTimeout(h); };
-  }, [surface, conv, Math.floor(msgCount / 4)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [surface, conv, office, Math.floor(msgCount / 4)]); // eslint-disable-line react-hooks/exhaustive-deps
   const suggestion = sug.find((s) => !sugOff.includes(s.command) && commands.some((c) => c.id === s.command));
 
   const focusAt = useCallback((n: number) => {

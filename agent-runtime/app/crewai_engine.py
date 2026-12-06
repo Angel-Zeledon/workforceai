@@ -701,7 +701,8 @@ class CrewAIEngine(AgentEngine):
         desc = (
             f"SOLICITUD DEL USUARIO: {req.request_text}\n\n"
             f"Agentes disponibles (usa SOLO estos agent_id): {json.dumps(agents, ensure_ascii=False)}\n"
-            f"Presupuesto maximo USD: {req.budget_usd}\n\n{language_rule(req.locale, req.tone)}\n\n"
+            # no budget_usd here: it caps the AI spend and the model took it for a business budget (QA case 36)
+            f"\n{language_rule(req.locale, req.tone)}\n\n"
             "Descompone la solicitud en objetivos y tareas. Cada tarea tiene key unica, title, "
             "description, agent_id y depends_on (lista de keys). Maximiza el paralelismo, sin ciclos. "
             f"{PLAN_SIZE_RULE} "
@@ -735,7 +736,7 @@ class CrewAIEngine(AgentEngine):
         desc = (
             f"SOLICITUD DEL USUARIO (proyecto grande): {req.request_text}\n\n"
             f"Agentes disponibles: {json.dumps(agents, ensure_ascii=False)}\n"
-            f"Presupuesto maximo USD: {req.budget_usd}\n\n{language_rule(req.locale, req.tone)}\n\n"
+            f"\n{language_rule(req.locale, req.tone)}\n\n"  # no budget_usd: the AI spend cap, not a business budget
             f"Divide el proyecto en FASES (hoja de ruta de 3 a {req.max_phases} fases, en orden logico). "
             "Cada fase tiene key unica (p1, p2...), title, goal (1-2 frases), size (S, M, L o XL segun cuanto "
             "trabajo contiene: S~6 tareas, M~12, L~16, XL~22) y depends_on (keys de fases anteriores que deben "
