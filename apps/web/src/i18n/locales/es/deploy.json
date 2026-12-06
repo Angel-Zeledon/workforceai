@@ -80,6 +80,7 @@
       "drift": "Deriva",
       "retraining": "Reentrenamiento",
       "schedule": "Programación",
+      "actions": "Acciones",
       "challengers": "Retadores",
       "whatif": "Y si",
       "sheets": "Sheets y Excel"
@@ -804,5 +805,221 @@
     "publish": "Publicar",
     "choicesShown": "Opciones que verá la gente: {{list}}",
     "defaultNamesNote": "Los nombres de las preguntas parten de los nombres de tus columnas. Cambia los que no quieras mostrar."
+  },
+  "actions": {
+    "title": "Acciones",
+    "intro": "Envía un mensaje cuando pase algo en este despliegue: termina una predicción programada con las filas que te interesan, aparece deriva, termina un reentrenamiento o algo falla. Los mensajes van a Slack, Telegram, correo, Zapier, Make, n8n o a tu propia dirección.",
+    "readOnly": "Puedes ver las reglas y lo que se envió. Los editores pueden cambiarlas.",
+    "new": "Nueva acción",
+    "empty": "Aún no hay acciones",
+    "emptyHint": "Crea una para que te avisen, por ejemplo, cuando más de 20 clientes tengan una probabilidad de fuga superior a 0,7.",
+    "loadError": "No se pudieron cargar las acciones",
+    "close": "Cerrar",
+    "cancel": "Cancelar",
+    "back": "Atrás",
+    "next": "Siguiente",
+    "saveRule": "Guardar acción",
+    "saveChanges": "Guardar cambios",
+    "sendTest": "Enviar evento de prueba",
+    "testSent": "El mensaje de prueba se entregó.",
+    "testFailed": "No se pudo entregar el mensaje de prueba.",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "deleteTitle": "¿Eliminar esta acción?",
+    "deleteBody": "Se borran la regla y su registro de envíos. Los mensajes ya enviados se quedan donde se enviaron.",
+    "on": "Activa",
+    "off": "Apagada",
+    "toggle": "Activar o apagar {{name}}",
+    "noDestination": "Sin destino",
+    "lastSent": "Último mensaje {{when}}",
+    "neverSent": "Aún no se ha enviado nada",
+    "status": {
+      "sent": "Enviado",
+      "failed": "Fallido",
+      "skipped": "Omitido"
+    },
+    "kind": {
+      "webhook": "Webhook (firmado)",
+      "zapier": "Zapier",
+      "make": "Make",
+      "n8n": "n8n",
+      "slack": "Slack",
+      "telegram": "Telegram",
+      "email": "Correo"
+    },
+    "op": {
+      ">": "es mayor que",
+      ">=": "es al menos",
+      "<": "es menor que",
+      "<=": "es como máximo",
+      "==": "es igual a",
+      "!=": "es distinto de",
+      "contains": "contiene",
+      "is_empty": "está vacío",
+      "not_empty": "no está vacío"
+    },
+    "outcome": {
+      "promoted": "Nuevo modelo promovido",
+      "kept": "Se mantiene el modelo actual",
+      "failed": "El reentrenamiento falló"
+    },
+    "sentence": {
+      "predictionColumn": "Cuando termina una predicción programada y al menos {{rows}} filas cumplen {{cond}}.",
+      "predictionRows": "Cuando termina una predicción programada con al menos {{rows}} filas.",
+      "drift": "Cuando se abre una alerta de deriva.",
+      "driftPsi": "Cuando se abre una alerta de deriva con un PSI de al menos {{psi}}.",
+      "retrain": "Cuando se toma una decisión de reentrenamiento.",
+      "retrainSome": "Cuando el reentrenamiento termina con: {{outcomes}}.",
+      "error": "Cuando falla una predicción programada o una programación de este despliegue."
+    },
+    "trigger": {
+      "prediction.completed": {
+        "title": "Terminó una predicción programada",
+        "body": "Mira la lista de resultados y se activa cuando suficientes filas cumplen tu regla."
+      },
+      "drift.alert": {
+        "title": "Alerta de deriva",
+        "body": "Los datos que ve el modelo se han alejado de los de entrenamiento."
+      },
+      "retrain.finished": {
+        "title": "Terminó un reentrenamiento",
+        "body": "Se promovió un modelo nuevo, se mantuvo el actual o el reentrenamiento falló."
+      },
+      "deployment.error": {
+        "title": "Algo falló",
+        "body": "Una predicción programada o una programación de este despliegue terminó con error."
+      }
+    },
+    "wizard": {
+      "title": "Nueva acción",
+      "editTitle": "Editar acción",
+      "step": "Paso {{n}} de {{total}}: {{name}}",
+      "steps": {
+        "trigger": "Cuándo",
+        "condition": "Condición",
+        "destination": "Destino",
+        "message": "Mensaje y prueba"
+      },
+      "triggerLegend": "¿Qué debe iniciar esta acción?",
+      "destination": "Enviarlo a",
+      "pickDestination": "Elige un destino",
+      "noDestinations": "Aún no hay destinos.",
+      "addDestination": "Añadir un destino",
+      "askAdmin": "Pide a un administrador del espacio que añada un destino (Slack, Telegram, correo...).",
+      "name": "Nombre",
+      "namePlaceholder": "Clientes a punto de irse",
+      "template": "Mensaje (opcional)",
+      "templateFields": "Campos que puedes usar: {{fields}}",
+      "sampleRows": "Filas en el contenido",
+      "sampleRowsHint": "Los webhooks llevan como máximo estas filas; los mensajes de chat nunca llevan filas. La lista completa se queda en mymlflow.",
+      "cooldown": "Minutos entre mensajes",
+      "saved": "Acción guardada",
+      "testHint": "Envía un evento inventado por ella para ver llegar el mensaje antes del primero real."
+    },
+    "condition": {
+      "predictionIntro": "Se activa cuando suficientes filas de la lista de resultados cumplen la condición. Deja la columna vacía para que se active siempre que la lista tenga filas suficientes.",
+      "schedule": "Predicción programada",
+      "anySchedule": "Cualquier predicción programada de este despliegue",
+      "column": "Columna",
+      "op": "Comparación",
+      "value": "Valor",
+      "minRows": "Al menos tantas filas",
+      "deliveredOnly": "La regla mira la lista que entrega la programación (después de su propio filtro y de sus primeras filas).",
+      "minPsi": "Solo cuando el PSI sea al menos",
+      "minPsiHint": "Déjalo vacío para que te avisen de todas las alertas de deriva.",
+      "outcomes": "Activar con",
+      "outcomesHint": "No marques ninguno para que te avisen de los tres.",
+      "errorIntro": "No hace falta condición: se activa con cada fallo de una predicción programada o programación de este despliegue."
+    },
+    "issue": {
+      "minRows": "Las filas deben ser un número entero desde 1.",
+      "value": "Escribe un valor.",
+      "number": "Esta comparación necesita un número.",
+      "psi": "El PSI debe ser un número desde 0.",
+      "destination": "Elige un destino.",
+      "name": "Ponle un nombre.",
+      "template": "El mensaje es demasiado largo (500 caracteres).",
+      "field": "El mensaje usa un campo que no existe.",
+      "sample": "Filas en el contenido: de 0 a 10.",
+      "cooldown": "Minutos entre mensajes: de 0 a 10080."
+    },
+    "destinations": {
+      "title": "Destinos",
+      "add": "Añadir destino",
+      "empty": "Aún no hay destinos. Añade Slack, Telegram, correo o un webhook.",
+      "people": "{{count}} personas",
+      "test": "Enviar prueba",
+      "enable": "Activar",
+      "disable": "Apagar",
+      "deleteTitle": "¿Eliminar este destino?",
+      "deleteBody": "También se eliminan las acciones que envían a él."
+    },
+    "destination": {
+      "kind": "Tipo",
+      "name": "Nombre",
+      "url": {
+        "slack": "Dirección del webhook entrante de Slack",
+        "zapier": "Dirección del Catch Hook de Zapier",
+        "make": "Dirección del webhook de Make",
+        "n8n": "Dirección del webhook de n8n",
+        "webhook": "Dirección que recibe el POST"
+      },
+      "publicOnly": "Solo funcionan direcciones públicas. Las privadas e internas están bloqueadas. La dirección se guarda cifrada y no se vuelve a mostrar.",
+      "secret": "Secreto de firma (opcional)",
+      "secretAuto": "Déjalo vacío para generar uno",
+      "secretOnce": "Copia el secreto de firma ahora. Solo se muestra una vez; sirve para comprobar que un mensaje viene de verdad de mymlflow.",
+      "signingSecret": "Secreto de firma",
+      "done": "Listo",
+      "botToken": "Token del bot",
+      "chatId": "Id del chat o @canal",
+      "members": "Quién recibe el correo (miembros del espacio con dirección verificada)",
+      "save": "Guardar destino"
+    },
+    "recipe": {
+      "verify": "Comprueba la firma en tu servidor: HMAC-SHA256 del cuerpo sin modificar con tu secreto, comparado con la cabecera X-Mlflow-Signature.",
+      "verifyCode": "Comprobar en Node.js",
+      "sample": "Contenido de ejemplo (lo que envía el evento de prueba)",
+      "zapier": {
+        "title": "Configurar Zapier",
+        "step1": "En Zapier crea un Zap con el disparador Webhooks by Zapier, evento Catch Hook.",
+        "step2": "Copia la URL del webhook personalizado que muestra Zapier y pégala aquí.",
+        "step3": "Guarda y usa Enviar evento de prueba: Zapier recibe el ejemplo de abajo y te deja asignar sus campos.",
+        "step4": "Añade el paso siguiente (Sheets, un CRM, correo...) y publica el Zap."
+      },
+      "make": {
+        "title": "Configurar Make",
+        "step1": "En Make crea un escenario que empiece con Webhooks, Custom webhook.",
+        "step2": "Copia la dirección del webhook que te da Make y pégala aquí.",
+        "step3": "Guarda y usa Enviar evento de prueba para que Make aprenda la estructura de los datos.",
+        "step4": "Añade tus módulos detrás y activa el escenario."
+      },
+      "n8n": {
+        "title": "Configurar n8n",
+        "step1": "En n8n añade un nodo Webhook, método POST, y copia su URL de producción.",
+        "step2": "Pega la URL aquí. Tu instancia de n8n debe ser accesible desde internet.",
+        "step3": "Guarda y usa Enviar evento de prueba (antes pon n8n a escuchar un evento de prueba).",
+        "step4": "Conecta los nodos siguientes. El cuerpo está en la salida del nodo, dentro de body."
+      },
+      "webhook": {
+        "title": "Webhook firmado genérico",
+        "step1": "Publica un endpoint HTTPS que acepte POST con cuerpo JSON.",
+        "step2": "Pega su dirección aquí y guarda el secreto de firma que se muestra una sola vez.",
+        "step3": "Comprueba la cabecera X-Mlflow-Signature antes de fiarte del cuerpo.",
+        "step4": "Responde con cualquier código 2xx; las respuestas 429 y 5xx se reintentan hasta 3 veces."
+      }
+    },
+    "log": {
+      "title": "Registro de envíos",
+      "empty": "Aún no se ha enviado nada.",
+      "test": "prueba",
+      "retry": "Reintentar",
+      "attempts_one": "{{count}} intento",
+      "attempts_other": "{{count}} intentos",
+      "status": {
+        "sent": "Enviado",
+        "failed": "Fallido",
+        "skipped": "Omitido"
+      }
+    }
   }
 }

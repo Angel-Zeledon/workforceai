@@ -150,6 +150,13 @@ import type {
   PredRecipient,
   PredRun,
   PredSchedule,
+  ActionCatalog,
+  ActionDelivery,
+  ActionDestination,
+  ActionDestinationInput,
+  ActionRule,
+  ActionRuleInput,
+  ActionTestResult,
   PredScheduleInput,
 } from './types';
 
@@ -2628,6 +2635,45 @@ export const predSchedulesApi = {
       throw await withJsonErrorBody(err);
     }
   },
+};
+
+/** Actions after prediction: rules, destinations and the delivery log. */
+export const actionsApi = {
+  catalog: () => api.get<ActionCatalog>('/actions/catalog').then((r) => r.data),
+  destinations: (workspace_id: string) =>
+    api
+      .get<{ items: ActionDestination[] }>(`/workspaces/${workspace_id}/action-destinations`)
+      .then((r) => r.data.items),
+  createDestination: (workspace_id: string, body: ActionDestinationInput) =>
+    api
+      .post<ActionDestination>(`/workspaces/${workspace_id}/action-destinations`, body)
+      .then((r) => r.data),
+  patchDestination: (id: string, body: Partial<ActionDestinationInput>) =>
+    api.patch<ActionDestination>(`/action-destinations/${id}`, body).then((r) => r.data),
+  removeDestination: (id: string) => api.delete<void>(`/action-destinations/${id}`).then((r) => r.data),
+  testDestination: (id: string) =>
+    api.post<ActionTestResult>(`/action-destinations/${id}/test`).then((r) => r.data),
+  rules: (deployment_id: string) =>
+    api
+      .get<{ items: ActionRule[] }>(`/deployments/${encodeURIComponent(deployment_id)}/action-rules`)
+      .then((r) => r.data.items),
+  createRule: (deployment_id: string, body: ActionRuleInput) =>
+    api
+      .post<ActionRule>(`/deployments/${encodeURIComponent(deployment_id)}/action-rules`, body)
+      .then((r) => r.data),
+  patchRule: (id: string, body: Partial<ActionRuleInput>) =>
+    api.patch<ActionRule>(`/action-rules/${id}`, body).then((r) => r.data),
+  removeRule: (id: string) => api.delete<void>(`/action-rules/${id}`).then((r) => r.data),
+  testRule: (id: string) => api.post<ActionDelivery>(`/action-rules/${id}/test`).then((r) => r.data),
+  deliveries: (deployment_id: string, limit = 30) =>
+    api
+      .get<{ items: ActionDelivery[] }>(
+        `/deployments/${encodeURIComponent(deployment_id)}/action-deliveries`,
+        { params: { limit } },
+      )
+      .then((r) => r.data.items),
+  retry: (delivery_id: string) =>
+    api.post<ActionDelivery>(`/action-deliveries/${delivery_id}/retry`).then((r) => r.data),
 };
 
 /** A deployment's public prediction form (editors) and its link lifecycle. */

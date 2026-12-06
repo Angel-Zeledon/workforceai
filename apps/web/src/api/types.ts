@@ -2755,3 +2755,123 @@ export interface PublicFormPatch {
   }[];
   decision?: PublicFormDecision | null;
 }
+
+// ───────────────────────────── actions after prediction
+
+export type ActionTrigger =
+  | 'prediction.completed'
+  | 'drift.alert'
+  | 'retrain.finished'
+  | 'deployment.error';
+export type ActionKind = 'webhook' | 'zapier' | 'make' | 'n8n' | 'slack' | 'telegram' | 'email';
+
+export interface ActionCatalog {
+  triggers: ActionTrigger[];
+  kinds: ActionKind[];
+  operators: string[];
+  retrain_outcomes: string[];
+  placeholders: string[];
+  default_template: string;
+  limits: {
+    template_chars: number;
+    sample_rows: number;
+    payload_bytes: number;
+    deliveries_per_hour: number;
+    deliveries_per_hour_per_rule: number;
+    timeout_seconds: number;
+    attempts: number;
+  };
+  signature: { algorithm: string; header: string; other_headers: string[] };
+  samples: Record<string, Record<string, unknown>>;
+}
+
+export interface ActionDestination {
+  id: string;
+  workspace_id: string;
+  name: string;
+  kind: ActionKind;
+  /** Host, end of the chat id or number of recipients: never a secret. */
+  hint: string;
+  has_secret: boolean;
+  enabled: boolean;
+  created_at: string | null;
+  /** Only in the answer that created it. */
+  signing_secret?: string;
+}
+
+export interface ActionDestinationInput {
+  name: string;
+  kind: ActionKind;
+  url?: string | null;
+  secret?: string | null;
+  bot_token?: string | null;
+  chat_id?: string | null;
+  user_ids?: string[] | null;
+  enabled?: boolean;
+}
+
+export interface ActionCondition {
+  schedule_id?: string;
+  column?: string;
+  op?: string;
+  value?: string | number;
+  min_rows?: number;
+  min_psi?: number;
+  outcomes?: string[];
+}
+
+export interface ActionRule {
+  id: string;
+  workspace_id: string;
+  deployment_id: string;
+  deployment_slug: string | null;
+  name: string;
+  trigger: ActionTrigger;
+  condition: ActionCondition;
+  condition_text: string;
+  destination: { id: string; name: string; kind: ActionKind; enabled: boolean } | null;
+  template: string | null;
+  sample_rows: number;
+  cooldown_minutes: number;
+  enabled: boolean;
+  last_fired_at: string | null;
+  last_status: string | null;
+  created_at: string | null;
+}
+
+export interface ActionRuleInput {
+  name: string;
+  trigger: ActionTrigger;
+  condition: ActionCondition;
+  destination_id: string;
+  template?: string | null;
+  sample_rows?: number;
+  cooldown_minutes?: number;
+  enabled?: boolean;
+}
+
+export interface ActionDelivery {
+  id: string;
+  rule_id: string;
+  rule_name: string | null;
+  deployment_id: string;
+  destination_kind: ActionKind;
+  event: string;
+  status: 'sent' | 'failed' | 'skipped';
+  attempts: number;
+  http_status: number | null;
+  error_code: string | null;
+  error_params: Record<string, unknown>;
+  is_test: boolean;
+  message: string | null;
+  created_at: string | null;
+  finished_at: string | null;
+  retryable: boolean;
+}
+
+export interface ActionTestResult {
+  ok: boolean;
+  error_code: string | null;
+  error_params: Record<string, unknown>;
+  http_status: number | null;
+}
