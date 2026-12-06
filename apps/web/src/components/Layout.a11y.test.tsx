@@ -76,6 +76,24 @@ describe('<Layout> accessibility', () => {
     await waitFor(() => expect(heading).toHaveFocus());
   });
 
+  it('project-level items are plain links that never open the switcher popover', async () => {
+    const user = userEvent.setup();
+    setup('/workspaces/w1');
+    const nav = within(screen.getByRole('navigation', { name: 'Main' }));
+    for (const [name, href] of [
+      ['Overview', '/workspaces/w1'],
+      ['Pipelines', '/workspaces/w1/pipelines'],
+      ['Runs', '/workspaces/w1/runs'],
+    ] as const) {
+      const link = nav.getByRole('link', { name });
+      expect(link).not.toHaveAttribute('aria-haspopup');
+      expect(link).toHaveAttribute('href', href);
+    }
+    await user.click(nav.getByRole('link', { name: 'Runs' }));
+    await screen.findByRole('heading', { level: 1, name: /workspaces\/w1\/runs/ });
+    expect(document.querySelector('[aria-expanded="true"]')).toBeNull();
+  });
+
   it('context switcher exposes its popup state, marks the current workspace and restores focus on Escape', async () => {
     const user = userEvent.setup();
     setup('/workspaces/w1');

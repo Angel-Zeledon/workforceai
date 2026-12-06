@@ -120,6 +120,8 @@ TAGS: list[dict[str, str]] = [
     {"name": "data-catalog", "description": "Connections, secrets, datasets and lineage."},
     {"name": "sample-datasets", "description": "Bundled sample datasets and quickstart."},
     {"name": "deployments", "description": "Serve models and get real-time predictions."},
+    {"name": "challengers", "description": "Try a second model next to a deployment's live one: shadow or split traffic and compare."},
+    {"name": "prediction-schedules", "description": "Score a data source on a timetable and deliver the result by email, webhook or link."},
     {
         "name": "project-state",
         "description": "Per-user state of a project, such as the last step reached.",
@@ -147,6 +149,10 @@ TAGS: list[dict[str, str]] = [
     {"name": "use-case-templates", "description": "Ready-made use-case templates."},
     {"name": "model-library", "description": "Workspace model allow-list."},
     {"name": "schedules", "description": "Scheduled jobs."},
+    {
+        "name": "data-refresh",
+        "description": "Keep a data source up to date: refresh schedule, version history, column changes.",
+    },
     {"name": "webhooks", "description": "Outgoing event webhooks."},
     {"name": "notebooks", "description": "Hosted notebooks and their sessions."},
     {"name": "llm", "description": "Advisory AI consultations (never act on their own)."},
@@ -169,6 +175,10 @@ TAGS: list[dict[str, str]] = [
     {
         "name": "data-import",
         "description": "Datasets from a public link, the sample gallery or a synthetic copy.",
+    },
+    {
+        "name": "integrations",
+        "description": "Use a deployed model from Google Sheets and Excel: the script, the add-in and a sample sheet.",
     },
     {"name": "comments", "description": "Comments on experiments, runs and pipelines."},
     {"name": "governance", "description": "Approval workflows."},

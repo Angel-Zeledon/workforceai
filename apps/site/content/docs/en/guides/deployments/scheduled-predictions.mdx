@@ -1,0 +1,136 @@
+---
+title: "Scheduled predictions"
+description: "Score a data source on a timetable and receive the list by email, in a Google Sheet or in your own system."
+status: complete
+updated: "2026-11-29"
+lessons:
+  - "mlops/deployment"
+---
+
+A scheduled prediction scores a data source on a timetable, keeps the rows you care about and delivers the list without anybody having to remember. The typical case: **every Monday at 8:00, the customers most likely to leave, in your inbox or in a spreadsheet.**
+
+Every run reads the data source again, so a database query or a web address brings the new rows. An uploaded file always gives the same rows: to follow changing data, connect a database or a web address under **Data**.
+
+## Create a schedule
+
+Open a deployment (it must be active), select the **Schedule** tab and **New schedule**. The wizard has five steps.
+
+<Steps>
+
+### Data
+
+Give it a name and choose the **data source**. It needs the columns the model was trained on, like a [batch prediction](/docs/guides/deployments/batch-predictions/).
+
+### When
+
+Choose **every day**, **every week** or **every month**, the time and the **time zone**. "Monday at 8:00" follows the clock of that zone, also when the clocks change in summer. Monthly schedules use a day from 1 to 28. **Advanced (cron)** accepts a five-field cron expression, for example `0 8 * * 1`. Your plan sets how often a cron schedule may run.
+
+### List
+
+Decide what the list contains:
+
+- **Only keep some rows.** Pick a column, a test and a value, for example `probability_churn` at least `0.7`. For classification models the chance of each class is in the column `probability_<class>`; the column `prediction` holds the predicted value.
+- **Sort by** a column, highest or lowest first, and keep **only the top** N rows.
+- **Columns to include.** Choose the id columns you want plus the prediction and the probability. By default every column is delivered.
+- **Row id column.** Lets the summary say how many rows are new since the last run.
+
+Select **Try it on the data** to read the source and score it now: the column pickers then offer the real column names. Nothing is saved or sent.
+
+### Delivery
+
+Choose where the list goes. You can combine all three:
+
+- **Email.** Pick members of the workspace. See [Email](#email).
+- **Private link for a spreadsheet.** See [A link for Google Sheets](#a-link-for-google-sheets).
+- **Webhook.** See [Webhook](#webhook).
+
+### Review
+
+The last step shows the summary and runs the schedule on the data now: the **first 20 rows** of the list, with how many rows were read and how many match. Select **Create schedule**.
+
+</Steps>
+
+The **Schedule** tab shows each schedule with its next run, its last result and its history. **Run now** starts a run immediately. **Pause** stops the timetable without deleting anything. All the schedules of a workspace are also listed on the **Schedules** page.
+
+## Email
+
+Each recipient gets one message with a short summary and the CSV attached:
+
+- how many rows were scored and how many match your filter;
+- the change since the last run, for example "+3 (was 12)";
+- how many rows are new in the list (when you chose a row id column).
+
+Mail only goes to **members of the workspace whose email address is verified**. You cannot type any other address. This keeps the feature from being used to send mail to strangers. If a member leaves the workspace, they stop receiving it. A schedule can have up to 10 recipients, and a workspace has a daily limit of emails.
+
+A file bigger than 2 MB is not attached: the message says so and points to the history, where you can download it.
+
+## A link for Google Sheets
+
+A **private link** is a secret web address that always returns the **latest** result as a CSV file. It needs no sign-in, so a spreadsheet can read it.
+
+<Steps>
+
+### Create the link
+
+In the schedule, under **Private link for Google Sheets**, select **Create link**. The link and a ready-made formula appear **once**: copy them now. mlflow keeps only a fingerprint of the link, so it cannot show it again.
+
+### Paste the formula into Google Sheets
+
+Click a cell and paste the formula. It looks like this:
+
+```
+=IMPORTDATA("https://app.mlflow.es/p/<secret>.csv")
+```
+
+The sheet fetches the list and Google refreshes it about once an hour. Every time a new run finishes, the sheet shows the new list.
+
+</Steps>
+
+Things to know:
+
+- **Treat the link like a password.** Anyone who has it can read the list. It is not indexed by search engines and never appears in mlflow's logs.
+- **Replace link** makes a new one and the old one stops working at once. **Turn off link** removes access.
+- The link stops working if the person who owns the schedule leaves the workspace, or if an administrator turns off public links in the workspace settings.
+- Before the first run, the link answers "no result yet".
+- Text cells that start with `=`, `+`, `-` or `@` get a leading quote in every CSV (attachment, link and download), so a spreadsheet never runs them as a formula.
+
+## Webhook
+
+Turn on **Notify my system (webhook)** and subscribe a [webhook](/docs/api/webhooks/) of the workspace to `prediction.completed` and `prediction.failed`. The signed message carries the summary (rows, matches, change since the last run), the schedule and run ids and a `download_url` that you call with an API key. You can filter the subscription by `schedule_id`. The private link itself is not included: only its fingerprint is stored.
+
+## History and failures
+
+Each run is listed with its status, time, rows, duration and delivery. You can **download the CSV of every run for 30 days**; the newest result is always kept, and the history rows stay for 180 days.
+
+If a run fails, the schedule shows the reason in plain words (for example, a column that is not in the data). The person who owns the schedule gets **one email** about it, not one per run, and nothing more until it works again. After 10 failures in a row the schedule is paused. If the owner can no longer edit the workspace it is paused at once: turn it on again to take it over.
+
+## Who can do what
+
+Editors (and workspace admins) create, change, run and delete schedules and manage the link. Viewers can see schedules, history and downloads. Demo accounts cannot use scheduled predictions. Data sources that run SQL need a role that may run queries, and that is checked again at every run.
+
+## Limits
+
+| | Free | Pro | Team |
+|---|---|---|---|
+| Schedules per workspace | 3 | 25 | 100 |
+| Rows per run | 10,000 | 200,000 | 1,000,000 |
+| Runs per day (scheduled and manual) | 10 | 200 | 1,000 |
+
+A self-hosted server has no plan limits, only the safety limits set by its administrator.
+
+## Use it from an assistant
+
+The [MCP server](/docs/mcp/server/) has `list_prediction_schedules`, `create_prediction_schedule` and `run_prediction_schedule`. Delivery by email, link or webhook is set up in the app.
+
+## API
+
+| Method and path | What it does |
+|---|---|
+| `GET /deployments/{id}/prediction-schedules` | Lists the schedules of a deployment. |
+| `POST /deployments/{id}/prediction-schedules` | Creates one. |
+| `POST /deployments/{id}/prediction-schedules/preview` | Dry run of a draft: first 20 rows and counts. |
+| `PATCH` / `DELETE /prediction-schedules/{id}` | Changes or deletes one. |
+| `POST /prediction-schedules/{id}/run-now` | Starts a run. |
+| `GET /prediction-schedules/{id}/runs` | History. |
+| `GET /prediction-runs/{id}/download` | The CSV of a run. |
+| `POST` / `DELETE /prediction-schedules/{id}/link` | Creates or replaces the private link (shown once; needs a signed-in session, not an API key), or turns it off. |

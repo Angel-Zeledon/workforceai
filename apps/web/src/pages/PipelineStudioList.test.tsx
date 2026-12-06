@@ -20,6 +20,7 @@ const saveTemplateMock = vi.fn();
 const listTemplatesMock = vi.fn();
 const createFromTemplateMock = vi.fn();
 const removeTemplateMock = vi.fn();
+const listRunsMock = vi.fn();
 
 vi.mock('@/api/endpoints', () => ({
   workspacesApi: { get: (id: string) => getWsMock(id) },
@@ -37,6 +38,7 @@ vi.mock('@/api/endpoints', () => ({
     createPipeline: (id: string, body: unknown) => createFromTemplateMock(id, body),
   },
   experimentsApi: { list: (id: string) => listExperimentsMock(id) },
+  runsApi: { listForProject: (id: string, p: unknown) => listRunsMock(id, p) },
   dataSourcesApi: {
     list: (ws: string) => listDataSourcesMock(ws),
     profile: (id: string, n: number) => profileMock(id, n),
@@ -90,6 +92,7 @@ beforeEach(() => {
   listExperimentsMock.mockResolvedValue([]);
   listDataSourcesMock.mockResolvedValue([]);
   listTemplatesMock.mockResolvedValue([]);
+  listRunsMock.mockResolvedValue({ items: [], total: 0, limit: 100, offset: 0 });
 });
 
 afterEach(() => {
@@ -101,6 +104,46 @@ describe('<PipelineStudioList>', () => {
     listSpecsMock.mockResolvedValue([]);
     render(wrap());
     expect(await screen.findByText(/no pipelines yet/i)).toBeInTheDocument();
+  });
+
+  it('says where each pipeline stands: never trained, training, or its latest result', async () => {
+    listSpecsMock.mockResolvedValue([
+      { id: 's1', name: 'Never', experiment_id: 'e1', version: 1, steps: [], created_at: '2026-11-01T00:00:00Z' },
+      { id: 's2', name: 'Busy', experiment_id: 'e2', version: 2, steps: [], created_at: '2026-11-01T00:00:00Z' },
+      { id: 's3', name: 'Done', experiment_id: 'e3', version: 3, steps: [], created_at: '2026-11-01T00:00:00Z' },
+    ]);
+    const run = (id: string, exp: string, status: string, at: string) => ({
+      id,
+      experiment_id: exp,
+      status,
+      created_at: at,
+      best_model_id: 'rf',
+      best_model_name: 'Random Forest',
+      primary_metric: null,
+      primary_metric_value: null,
+    });
+    listRunsMock.mockResolvedValue({
+      items: [
+        run('r1', 'e2', 'running', '2026-11-02T00:00:00Z'),
+        run('r2', 'e3', 'succeeded', '2026-11-02T00:00:00Z'),
+        run('r3', 'e3', 'succeeded', '2026-11-03T00:00:00Z'),
+      ],
+      total: 3,
+      limit: 100,
+      offset: 0,
+    });
+    render(wrap());
+    await screen.findByText('Never');
+    await waitFor(() => {
+      const states = screen.getAllByTestId('pipeline-run-state').map((n) => n.textContent);
+      expect(states[0]).toBe('Not trained yet');
+      expect(states[1]).toBe('Training…');
+      expect(states[2]).toMatch(/^Latest of 2 runs/);
+    });
+    // A pipeline opens where its work stands: results once trained, the train step otherwise.
+    const links = screen.getAllByRole('link');
+    expect(links.find((l) => l.textContent?.includes('Done'))).toHaveAttribute('href', expect.stringContaining('?step=results'));
+    expect(links.find((l) => l.textContent?.includes('Never'))).toHaveAttribute('href', expect.stringContaining('?step=train'));
   });
 
   it('offers the quick train wizard under the New menu', async () => {
@@ -249,7 +292,7 @@ describe('<PipelineStudioList>', () => {
     });
     await waitFor(() =>
       expect(navigateMock).toHaveBeenCalledWith(
-        '/workspaces/ws-1/projects/proj-1/pipeline-studio/spec-new',
+        '/workspaces/ws-1/projects/proj-1/pipeline-studio/spec-new?step=columns&welcome=new',
       ),
     );
   });

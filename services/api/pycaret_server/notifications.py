@@ -210,6 +210,8 @@ def email_notifier(db: Session, kind: str, payload: dict[str, Any]) -> str:
     """
     if not mailer.email_enabled():
         return "not_configured"
+    if kind in ("data_source_changed", "data_source_refresh_failed"):
+        return _email_data_source(db, kind, payload)
     if kind != "drift_alert":
         return "skipped"
     dep = db.get(Deployment, payload.get("deployment_id") or "")
@@ -232,6 +234,41 @@ def email_notifier(db: Session, kind: str, payload: dict[str, Any]) -> str:
     link = f"{base}/deployments/{dep.id}" if base else None
     text, page = mailer.notification_message(
         heading=subject, lines=lines, link=link, link_label="View the deployment"
+    )
+    mailer.send_async(user.email, subject, text, page)
+    return "sent"
+
+
+def _email_data_source(db: Session, kind: str, payload: dict[str, Any]) -> str:
+    """Mail the person who set up a data source's auto-refresh when it breaks or its columns change."""
+    user = db.get(User, payload.get("notify_user_id") or "")
+    if user is None or not user.is_active or user.email.endswith("@invalid"):
+        return "skipped"
+    name = str(payload.get("name") or "data source")
+    if kind == "data_source_refresh_failed":
+        subject = f"Data refresh failed: {name}"
+        lines = [
+            f"The automatic refresh of {name} failed ({payload.get('code') or 'unknown'}).",
+            "Your pipelines keep using the last copy until it works again.",
+        ]
+    else:
+        changes = [c for c in payload.get("schema_changes") or [] if isinstance(c, dict)]
+        held = payload.get("event") == "held"
+        subject = f"Columns changed in {name}"
+        lines = [f"The columns of {name} changed ({len(changes)} change(s))."]
+        for c in changes[:8]:
+            extra = f" -> {c['to_column']}" if c.get("to_column") else ""
+            lines.append(f"{c.get('kind')}: {c.get('column')}{extra}")
+        if held:
+            lines.append("The new data is on hold: nothing trains on it until you accept it.")
+    base = mailer.web_base_url()
+    link = (
+        f"{base}/workspaces/{payload.get('workspace_id')}/datasets/{payload.get('data_source_id')}"
+        if base
+        else None
+    )
+    text, page = mailer.notification_message(
+        heading=subject, lines=lines, link=link, link_label="Open the data source"
     )
     mailer.send_async(user.email, subject, text, page)
     return "sent"

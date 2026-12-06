@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PipelineSpecRead } from '@/api/types';
+import { compareVersions, listedVersions, openVersionsMenu, restoreThisVersion } from './versionsMenu.testHelpers';
 import { PipelineStudio } from './PipelineStudio';
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -119,10 +120,12 @@ beforeEach(() => {
 
 describe('pipeline editor version history', () => {
   it('shows each version message in the selector and the fork origin as a link', async () => {
-    open('v3');
-    const select = await screen.findByRole('combobox', { name: 'Version' });
-    expect(within(select).getByRole('option', { name: 'v2 · scale age' })).toBeInTheDocument();
-    expect(within(select).getByRole('option', { name: 'v1' })).toBeInTheDocument();
+    const user = open('v3');
+    await screen.findByTestId('current-version');
+    const listed = await listedVersions(user);
+    expect(listed.some((l) => l.startsWith('v2 · scale age'))).toBe(true);
+    expect(listed.some((l) => l.startsWith('v1'))).toBe(true);
+    expect(listed.some((l) => l.startsWith('v3') && l.includes('open'))).toBe(true);
     const link = await screen.findByRole('link', { name: 'Forked from Churn v4' });
     expect(link).toHaveAttribute('href', `${BASE}/src-spec`);
   });
@@ -134,7 +137,8 @@ describe('pipeline editor version history', () => {
 
   it('opens the comparison of the selected version with the previous one', async () => {
     const user = open('v3');
-    await user.click(await screen.findByRole('button', { name: 'Compare versions' }));
+    await screen.findByTestId('current-version');
+    await compareVersions(user);
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByText('These two versions are the same.');
     expect(api.diff).toHaveBeenCalledWith('v2', 'v3');
@@ -147,9 +151,8 @@ describe('pipeline editor version history', () => {
       return Promise.resolve(restored);
     });
     const user = open('v2');
-    await screen.findByRole('combobox', { name: 'Version' });
-    await user.click(screen.getByRole('button', { name: 'More actions' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Restore this version' }));
+    await screen.findByTestId('current-version');
+    await restoreThisVersion(user);
     const dialog = await screen.findByRole('dialog', { name: 'Restore v2?' });
     await user.click(within(dialog).getByRole('button', { name: 'Restore' }));
     await waitFor(() => expect(api.restore).toHaveBeenCalledWith('v2'));
@@ -157,9 +160,9 @@ describe('pipeline editor version history', () => {
 
   it('offers no restore on the newest version', async () => {
     const user = open('v3');
-    await screen.findByRole('combobox', { name: 'Version' });
-    await user.click(screen.getByRole('button', { name: 'More actions' }));
-    await screen.findByRole('menuitem', { name: 'Duplicate as a new pipeline' });
+    await screen.findByTestId('current-version');
+    await openVersionsMenu(user);
+    await screen.findByRole('menuitem', { name: 'Compare versions' });
     expect(screen.queryByRole('menuitem', { name: 'Restore this version' })).toBeNull();
   });
 });

@@ -6,6 +6,7 @@ import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PipelineStudio } from './PipelineStudio';
 import type { PipelineSpecRead } from '@/api/types';
+import { saveVersion, expectSaveVersionDisabled, unsavedState } from './versionsMenu.testHelpers';
 
 // Several clicks per test; give them room on a busy machine.
 vi.setConfig({ testTimeout: 30_000 });
@@ -372,12 +373,12 @@ describe('<PipelineStudio>', () => {
     await go(user, 'train');
     expect(screen.getByTestId('where')).toHaveTextContent('?step=train');
     expect(screen.getByRole('heading', { name: 'Train' })).toHaveFocus();
-    await user.click(screen.getByRole('button', { name: 'Back: Models' }));
+    await user.click(screen.getByRole('button', { name: 'Back: Algorithms' }));
     expect(screen.getByTestId('where')).toHaveTextContent('?step=models');
     expect(screen.getByRole('heading', { name: 'Which models to try' })).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Back: Columns' }));
     expect(screen.getByRole('heading', { name: 'What to do with each column' })).toHaveFocus();
-    expect(screen.getByRole('button', { name: 'Next: Models' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next: Algorithms' })).toBeInTheDocument();
   });
 
   it('a link to a part opens it', async () => {
@@ -438,7 +439,7 @@ describe('<PipelineStudio>', () => {
       await user.click(screen.getByRole('button', { name: /^Step 1: Standardise/ }));
       expect(screen.getByTestId('where')).toHaveTextContent('?step=columns&op=s1');
       await changeToMinMax(user);
-      expect(screen.queryByText('Unsaved changes')).toBeInTheDocument();
+      expect(unsavedState()).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Save step' }));
       expect(screen.getByTestId('where')).toHaveTextContent('?step=columns');
       expect(screen.getByRole('button', { name: /Scale from 0 to 1, step 1/ })).toBeInTheDocument();
@@ -484,12 +485,12 @@ describe('<PipelineStudio>', () => {
       render(wrap());
       await user.click(await screen.findByRole('button', { name: 'Options for step 1' }));
       await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
-      expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
+      await waitFor(() => expect(unsavedState()).toBeInTheDocument());
       await user.click(screen.getByRole('button', { name: 'Undo' }));
       expect(screen.getByText('All changes saved')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Options for step 1' }));
       await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
-      await user.click(screen.getByRole('button', { name: 'Save version' }));
+      await saveVersion(user);
       await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
       expect(updateSpecMock.mock.calls[0][1].steps).toEqual([]);
     });
@@ -507,17 +508,18 @@ describe('<PipelineStudio>', () => {
     render(wrap());
 
     await standardiseAge(user);
-    expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
+    await waitFor(() => expect(unsavedState()).toBeInTheDocument());
 
-    const saveBtn = screen.getByRole('button', { name: 'Save version' });
-    expect(saveBtn).not.toBeDisabled();
-    await user.click(saveBtn);
+    // Nothing is sent by typing: the edits are only kept as a draft until a version is made on purpose.
+    expect(updateSpecMock).not.toHaveBeenCalled();
+    await saveVersion(user, 'scaled age');
 
     await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
     const [id, body] = updateSpecMock.mock.calls[0];
     expect(id).toBe('spec-1');
     expect(body.steps).toHaveLength(1);
     expect(body.steps[0].type).toBe('standard_scaler');
+    expect(body.label).toBe('scaled age');
 
     await waitFor(() =>
       expect(navigateMock).toHaveBeenCalledWith(
@@ -533,7 +535,7 @@ describe('<PipelineStudio>', () => {
     render(wrap());
     await standardiseAge(user);
     await go(user, 'models');
-    await user.click(screen.getByRole('button', { name: 'Save version' }));
+    await saveVersion(user);
     await waitFor(() =>
       expect(navigateMock).toHaveBeenCalledWith(
         '/workspaces/ws-1/projects/proj-1/pipeline-studio/spec-2?step=models',
@@ -683,8 +685,8 @@ describe('<PipelineStudio>', () => {
     runTrialsMock.mockResolvedValue({ run_id: 'run-9', items: [] });
     render(wrap(undefined, '?step=train'));
 
-    const panel = await screen.findByTestId('pipeline-train-run');
-    expect(panel).toHaveTextContent('Training of this pipeline');
+    // The run in flight shows as the full training panel, as when it was started here.
+    expect(await screen.findByTestId('training-overlay')).toBeInTheDocument();
     await waitFor(() => expect(getRunMock).toHaveBeenCalledWith('run-9'));
   });
 
@@ -703,7 +705,7 @@ describe('<PipelineStudio>', () => {
     render(wrap());
 
     await standardiseAge(user);
-    await user.click(screen.getByRole('button', { name: 'Save version' }));
+    await saveVersion(user);
 
     expect(await screen.findByText('save exploded')).toBeInTheDocument();
     // Navigation must not have happened on failure.
@@ -794,7 +796,7 @@ describe('<PipelineStudio>', () => {
     await screen.findByText('iris.csv');
     expect(train).toBeDisabled();
     expect(train).toHaveAccessibleDescription(/Select at least one algorithm to train/);
-    await user.click(screen.getByRole('button', { name: 'Go to Models' }));
+    await user.click(screen.getByRole('button', { name: 'Go to Algorithms' }));
     expect(screen.getByRole('heading', { name: 'Which models to try' })).toBeInTheDocument();
   });
 
@@ -854,12 +856,12 @@ describe('<PipelineStudio>', () => {
     await unfold(user);
     expect(await screen.findByText(RECOMMENDATION_REASON)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /accept standard scaler/i }));
-    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    expect(unsavedState()).toBeInTheDocument();
     expect(screen.getByTestId('undo-toast')).toHaveTextContent('Applied to 1 column.');
     expect(await screen.findByText('Added')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /accept standard scaler/i })).not.toBeInTheDocument();
     expect(updateSpecMock).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Save version' }));
+    await saveVersion(user);
     await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
     expect(updateSpecMock.mock.calls[0][1].steps).toEqual([RECOMMENDED_STEP]);
   });
@@ -972,7 +974,7 @@ describe('<PipelineStudio>', () => {
     expect(await screen.findByText('age is numeric with a wide range.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Accept' }));
 
-    expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
+    await waitFor(() => expect(unsavedState()).toBeInTheDocument());
     expect(screen.getByTestId('stage-columns')).toHaveTextContent('1 transformation');
     expect(screen.getByTestId('stage-models')).toHaveTextContent('1 chosen');
     await waitFor(() => expect(recordDecisionMock).toHaveBeenCalledWith('c-1', 'accepted'));
@@ -1089,7 +1091,7 @@ describe('<PipelineStudio> for a viewer', () => {
     render(wrap());
     expect(await screen.findByTestId('read-only-note')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Choose a transformation for age' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Save version' })).toBeDisabled();
+    await expectSaveVersionDisabled(user);
     await go(user, 'train');
     expect(screen.getByRole('button', { name: /^Train/ })).toBeDisabled();
     expect(screen.getByText('Only project editors can train.')).toBeInTheDocument();

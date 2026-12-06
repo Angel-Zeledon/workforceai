@@ -100,6 +100,28 @@
     "title": "Synthetic copy",
     "body": "Made-up rows with the same columns, types, ranges and relationships as your data, so you can share or test without exposing the real rows. Ids, emails, names and free text become fake values. It is not a formal privacy guarantee."
   },
+  "sslMode": {
+    "title": "Secure connection (SSL)",
+    "body": "Encrypts what travels between this service and your database. \"Always encrypt\" refuses a plain connection. \"Encrypt and check the certificate\" also verifies the server is who it says (needs a certificate from a known authority).",
+    "example": "Use it for any database reachable over the internet."
+  },
+  "egress": {
+    "title": "Public addresses only",
+    "body": "This service connects to databases from the internet, so it only reaches public addresses. Addresses inside a private network or on the same machine are blocked, unless whoever runs the service allows them."
+  },
+  "autoRefresh": {
+    "title": "Automatic refresh",
+    "body": "Copies the data again on a schedule (every hour, day or week). Each copy with new data becomes a version; if nothing changed, no version is made. A copy can also retrain a deployment, re-run a pipeline or check drift.",
+    "example": "Example: every night at 3, copy the orders table and retrain the sales forecast."
+  },
+  "heldVersion": {
+    "title": "Version on hold",
+    "body": "A scheduled refresh found that columns were removed, renamed or changed type. It kept the new data aside so pipelines built on the old columns do not break. Look at the changes, then accept it or fix the source."
+  },
+  "schemaChanges": {
+    "title": "Column changes",
+    "body": "What is different in the columns of this version compared with the one before: added, removed, renamed or a different kind of value (number, text, yes/no, date). Added columns are harmless; the others can break a pipeline."
+  },
   "derivedDataset": {
     "title": "Prepared dataset",
     "body": "A dataset built from other datasets with Prepare data (joins, filters, summaries, formulas). It is calculated once, before training, and saved like a file. Pipelines use it as any dataset.",

@@ -2,9 +2,9 @@
  * Under the review of the Train step: the training of one run of this
  * pipeline (live while it runs, how it was trained afterwards).
  */
-import { ArrowUpRight, BarChart3 } from 'lucide-react';
+import { BarChart3 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { Run } from '@/api/types';
 import { EventLogDrawer } from '@/components/EventLogDrawer';
@@ -45,13 +45,6 @@ export function PipelineTrainRun({
         <Button icon={BarChart3} onClick={() => nav(links.results(runId))}>
           {t('trainStage.seeResults')}
         </Button>
-        <Link
-          to={`/runs/${runId}?tab=log`}
-          className="inline-flex items-center gap-1 text-[13px] font-medium text-accent-700 underline-offset-2 hover:underline dark:text-accent-300 sm:ml-auto"
-        >
-          {t('resultsStage.openRun')}
-          <ArrowUpRight size={14} aria-hidden />
-        </Link>
       </div>
       {data.run.isLoading ? (
         <p role="status" className="text-[13px] text-ink-500 dark:text-ink-400">

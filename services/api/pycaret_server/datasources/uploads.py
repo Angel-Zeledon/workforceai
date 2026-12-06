@@ -85,7 +85,15 @@ UPLOAD_WORKSPACE_KEY = "_upload_workspace_id"
 # receives, ``source`` marks bundled samples, and the workspace stamp says
 # whose upload a driver may read.
 SERVER_ONLY_CONFIG_KEYS = frozenset(
-    {"path", "stored_path", "uri", "connection_id", "source", UPLOAD_WORKSPACE_KEY}
+    {
+        "path",
+        "stored_path",
+        "uri",
+        "connection_id",
+        "source",
+        "refresh_url_secret",
+        UPLOAD_WORKSPACE_KEY,
+    }
 )
 
 # An upload's object name: ``<uuid4>.<ext>`` (the upload routes mint both).

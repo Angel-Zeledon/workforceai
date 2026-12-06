@@ -167,7 +167,9 @@ def dispatch_run(
                 "data_source_belongs_to_a_different_workspace",
                 "data source belongs to a different workspace than the experiment",
             )
-        if ds.kind not in CSV_KINDS:
+        from pycaret_server.datasources.uploads import UPLOAD_KINDS
+
+        if ds.kind in UPLOAD_KINDS and ds.kind not in CSV_KINDS:
             raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
                 "data_source_kind_kind_not_yet_supported",
@@ -181,7 +183,17 @@ def dispatch_run(
                 f"The prepared dataset {ds.name[:80]} is not ready yet.",
                 name=ds.name[:80],
             )
-        data_source_path = (ds.config or {}).get("path")
+        if ds.kind in CSV_KINDS:
+            data_source_path = (ds.config or {}).get("path")
+        else:
+            # A database / HTTP source trains on its active snapshot (copied by
+            # ``data_refresh``); the first use takes the first copy.
+            from pycaret_server.data_refresh import RefreshFailed, active_snapshot_path, to_api_error
+
+            try:
+                data_source_path = active_snapshot_path(db, ds, user_id=user_id)
+            except RefreshFailed as exc:
+                raise to_api_error(exc) from exc
         if not data_source_path:
             raise ApiError(
                 status.HTTP_500_INTERNAL_SERVER_ERROR,

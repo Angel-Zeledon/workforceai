@@ -15,6 +15,9 @@ export const CONNECTION_TEST_ERROR_CODES = [
   'database_not_found',
   'permission_denied',
   'invalid_config',
+  'ssl_failed',
+  'host_blocked',
+  'driver_unavailable',
   'unknown',
 ] as const;
 

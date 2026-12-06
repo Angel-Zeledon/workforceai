@@ -182,5 +182,92 @@
   "charts": {
     "title": "Charts across models",
     "body": "The same chart drawn for every model that trained, best first, so you can see how they differ and not only which scored highest. A model that cannot draw a chart says why."
+  },
+  "impactTn": {
+    "title": "Value of correctly leaving someone alone",
+    "body": "What you gain each time you do not act on someone who did not need it (a call you saved, a discount you did not give). Leave 0 if it is not worth anything.",
+    "example": "Example: a customer who was never going to leave and did not get a discount is worth 2."
+  },
+  "impactCapacity": {
+    "title": "Most cases you can act on",
+    "body": "The most people you can act on in the same period as your cases, for example calls you can make. The recommended cut-off never goes over it. Leave blank for no limit.",
+    "example": "Example: we can call at most 200 customers a week (use weekly cases above)."
+  },
+  "decisionOptimizer": {
+    "title": "Decision",
+    "body": "Picks the model cut-off (the probability from which you act) that earns the most with your numbers and your limit, using only the test rows the model never saw."
+  },
+  "decisionWhatIf": {
+    "title": "What-if cut-off",
+    "body": "Move it to see what a different cut-off would earn and who you would reach. Saving stores the one you picked.",
+    "example": "Example: 0.30 acts on more people than 0.60."
+  },
+  "decisionTopN": {
+    "title": "Top % acted on",
+    "body": "The same profit curve, but along the share of cases you act on, best cases first. Handy when you can only handle a fixed number of cases."
+  },
+  "fairnessProtected": {
+    "title": "Protected attribute",
+    "body": "A characteristic that should not decide how a person is treated, such as sex, age, origin or religion. The column does not have to be something the model uses: it can be unused and still be copied by other columns."
+  },
+  "fairnessSelection": {
+    "title": "Selection rate",
+    "body": "The share of people in a group that the model picks as the favourable outcome (for example approved). Compare it across groups: big gaps are a warning sign."
+  },
+  "fairnessParity": {
+    "title": "Demographic parity",
+    "body": "The gap between the group selected most often and the group selected least often. Zero means every group is picked at the same rate. Real rates can differ for legitimate reasons, so a gap asks for review, not a verdict."
+  },
+  "fairnessFourFifths": {
+    "title": "Four-fifths rule",
+    "body": "A common screening rule: the least selected group should be selected at least 80% as often as the most selected one. Below that, the result is flagged for review."
+  },
+  "fairnessOpportunity": {
+    "title": "Equal opportunity",
+    "body": "Among people who really are positive, how often the model says so for each group (the true positive rate). A gap means deserving cases of one group are missed more often."
+  },
+  "fairnessOdds": {
+    "title": "Equalized odds",
+    "body": "Like equal opportunity, but it also compares false alarms: people wrongly flagged as positive. The larger of the two gaps is shown."
+  },
+  "fairnessErrorGap": {
+    "title": "Error gap",
+    "body": "How much more often the model is wrong for one group than for another. Even if selection is balanced, one group may suffer more mistakes."
+  },
+  "fairnessBias": {
+    "title": "Bias gap",
+    "body": "For numbers: the difference between groups in whether the model over- or under-estimates on average, measured in units of the typical error of the model."
+  },
+  "fairnessProxy": {
+    "title": "Proxy",
+    "body": "A column that is closely tied to a protected attribute and lets the model use it indirectly, for example a postcode standing in for origin. Removing the protected column alone does not fix this."
+  },
+  "fairnessThresholds": {
+    "title": "Per-group thresholds",
+    "body": "Using a different cut-off to approve each group. It can narrow the gap but treats people differently by group, which may be illegal. Here it is only simulated."
+  },
+  "whatIf": {
+    "title": "What if",
+    "body": "Change the values of one row and see how the model's answer changes. It shows what the model would say, not what would really happen."
+  },
+  "whatIfTypical": {
+    "title": "Typical row",
+    "body": "A row where every value is the most common one in your data (the middle for numbers, the most frequent for categories). It is a neutral place to start."
+  },
+  "whatIfReasons": {
+    "title": "What pushes this answer",
+    "body": "For each value in this row, how much the answer moves compared with a typical value in its place. It is a quick guide to this one answer, not a proof of cause."
+  },
+  "whatIfSensitivity": {
+    "title": "One value at a time",
+    "body": "The model's answer as one value moves across its range while every other value stays as it is above. A flat line means that value barely matters here."
+  },
+  "whatIfChangeable": {
+    "title": "Values that may change",
+    "body": "The values you could realistically change. Protected attributes (age, sex, and similar) and identifiers are never offered, so the suggestions cannot depend on them."
+  },
+  "whatIfProtected": {
+    "title": "Protected attribute",
+    "body": "A personal trait that decisions should not depend on, such as age, sex, race or religion. It can still be an input of the model, but it is never suggested as a change."
   }
 }

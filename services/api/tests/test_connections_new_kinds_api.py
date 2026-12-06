@@ -239,9 +239,10 @@ def test_refresh_busts_the_remote_profile_cache(client: TestClient, monkeypatch)
     assert (
         client.post(f"/api/v1/data-sources/{ds['id']}/refresh", headers=headers).status_code == 201
     )
+    assert calls["n"] == 2  # a refresh copies the data: one more read
     after = client.get(profile, headers=headers).json()
-    assert calls["n"] == 2  # refresh dropped the cached entry
-    assert after["shape"]["rows"] == 4
+    assert calls["n"] == 3  # and dropped the cached profile
+    assert after["shape"]["rows"] == 5
 
 
 class _FakeDriver:
@@ -250,6 +251,12 @@ class _FakeDriver:
     kind = "fake"
     last_config: dict | None = None
     rows_returned = 100
+
+    def read_full(self, *, config, secret_value):
+        import pandas as pd
+
+        _FakeDriver.last_config = dict(config)
+        return pd.DataFrame({"a": range(5)})
 
     def introspect(self, *, config, secret_value, sample_rows=20):
         from pycaret_server.datasources.base import SchemaDescription
@@ -641,7 +648,11 @@ def test_refresh_profile_and_analysis_errors_are_sanitised(client: TestClient, m
         def introspect(self, **_kw):
             raise QueryRejectedError("Only SELECT queries are allowed.")
 
+        def read_full(self, **_kw):
+            raise QueryRejectedError("Only SELECT queries are allowed.")
+
     monkeypatch.setattr(conn_mod, "get_driver", lambda k: _Rejecting())
+    monkeypatch.setattr(ds_pkg, "get_driver", lambda k: _Rejecting())
     r = client.post(f"/api/v1/data-sources/{ds_id}/refresh", headers=headers)
     assert r.status_code == 422 and "Only SELECT" in r.text
 
@@ -746,9 +757,20 @@ def test_bigquery_table_pick_works_without_a_default_dataset(
     cfg = r.json()["config"]
     assert cfg["dataset"] == "ds2" and cfg["table"] == "events" and "schema" not in cfg
 
+    seen: dict = {}
+
+    def fake_read_full(self, *, config, secret_value):  # noqa: ARG001
+        import pandas as pd
+
+        seen.update(config)
+        return pd.DataFrame({"a": [1, 2]})
+
+    from pycaret_server.datasources import bigquery_driver
+
+    monkeypatch.setattr(bigquery_driver.BigQueryDriver, "read_full", fake_read_full)
     r = client.post(f"/api/v1/data-sources/{r.json()['id']}/refresh", headers=headers)
     assert r.status_code == 201, r.text
-    assert fake.got_tables[-1] == "proj.ds2.events"
+    assert (seen["project_id"], seen["dataset"], seen["table"]) == ("proj", "ds2", "events")
 
 
 @pytest.mark.parametrize(

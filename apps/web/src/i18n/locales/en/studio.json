@@ -146,6 +146,16 @@
     "time_series": "time series"
   },
   "versions": {
+    "menu": "Saved versions",
+    "menuWith": "Versions · v{{version}}",
+    "openNow": "open",
+    "saveAs": "Save as version…",
+    "saveAsNothing": "There are no new changes to save as a version.",
+    "saveAsTitle": "Save as version",
+    "saveAsBody": "Your changes are already saved as you go. A version is a point you can return to, compare or restore. One is made by itself when you train.",
+    "saveAsMessage": "Message (optional)",
+    "saveAsPlaceholder": "e.g. scaled income, removed the id",
+    "saveAsSubmit": "Save as v{{version}}",
     "title": "Compare versions",
     "body": "What changed between two saved versions of this pipeline, like a commit diff.",
     "compare": "Compare versions",
@@ -242,6 +252,16 @@
     "templateMeta_one": "{{task}} · {{count}} step",
     "templateMeta_other": "{{task}} · {{count}} steps"
   },
+  "workspaceList": {
+    "title": "Pipelines",
+    "subtitle": "Every pipeline across all projects of this workspace. Open a project to create or train one.",
+    "project": "Project",
+    "allProjects": "All projects",
+    "emptyTitle": "No pipelines yet",
+    "emptyBody": "Open a project and create your first pipeline there.",
+    "emptyCta": "Go to Projects",
+    "loadError": "Could not load the pipelines of {{name}}."
+  },
   "list": {
     "title": "Pipelines",
     "subtitle": "Visual preprocessing and model recipes. Every save creates a new version; nothing is overwritten.",
@@ -252,6 +272,12 @@
     "emptyBody": "Assemble a chain of preprocessing steps and a model selection, then run it against a dataset.",
     "emptyCta": "Create your first pipeline",
     "emptyNextStep": "Train it",
+    "emptyNextData": "Upload your data",
+    "neverTrained": "Not trained yet",
+    "training": "Training…",
+    "lastRun_one": "Latest run",
+    "lastRun_other": "Latest of {{count}} runs",
+    "lastFailed": "The latest run failed",
     "steps_one": "{{count}} step",
     "steps_other": "{{count}} steps",
     "version": "v{{version}}",
@@ -283,6 +309,13 @@
     "notFound": "Pipeline not found.",
     "versionAria": "Version",
     "unsaved": "Unsaved changes",
+    "savedAgo": "Saved · {{ago}}",
+    "savedDraft": "Saved",
+    "savingDraft": "Saving…",
+    "offlineDraft": "Saved in this browser · offline · {{ago}}",
+    "notKept": "Not saved",
+    "notKeptHelp": "This browser cannot keep your changes by itself: save a version before leaving.",
+    "draftHelp": "Your changes are saved as you type. They become a new version when you train or when you choose “Save as version”.",
     "openLatest": "Open the latest version",
     "saveAnyway": "Save mine as a new version",
     "comments": "Comments",
@@ -294,6 +327,9 @@
     "saveVersion": "Save version",
     "readOnly": "You can look at this pipeline but not change it. Ask an editor of the project.",
     "readOnlyTrain": "Only project editors can train.",
+    "savedAndTraining": "Saved as v{{version}}. Training…",
+    "trainingDone": "Training is ready",
+    "seeResults": "View results",
     "allSaved": "All changes saved"
   },
   "stepForm": {
@@ -500,10 +536,11 @@
   },
   "stages": {
     "aria": "Steps of this pipeline",
+    "stepOf": "Step {{n}} of {{total}} · {{name}}",
     "names": {
       "data": "Data",
       "columns": "Columns",
-      "models": "Models",
+      "models": "Algorithms",
       "train": "Train",
       "results": "Results",
       "deploy": "Deploy"
@@ -724,6 +761,7 @@
     "hide": "Hide"
   },
   "modelsStage": {
+    "loading": "Loading the algorithms…",
     "title": "Which models to try",
     "lead": "Choose one or several. They are compared when you run the pipeline."
   },
@@ -764,6 +802,7 @@
     "checking": "Checking…",
     "train_one": "Train {{count}} model",
     "train_other": "Train {{count}} models",
+    "running": "Training…",
     "starting": "Starting…",
     "valid_one": "All good: {{count}} column reaches the models.",
     "valid_other": "All good: {{count}} columns reach the models.",
@@ -771,12 +810,39 @@
     "invalid_other": "{{count}} steps need a fix:",
     "openStep": "Open step {{index}}",
     "saves": "Your unsaved changes are saved as a new version first.",
-    "goModels": "Go to Models",
+    "goModels": "Go to Algorithms",
     "latest": "See the latest results",
     "dataset": "Dataset",
     "predicts": "predicts {{target}}"
   },
+  "coach": {
+    "ok": "Got it",
+    "new": {
+      "title": "Step 2 of 6: your columns.",
+      "body": "Choose what to do with each column, or press “Apply the suggestion”. Then go on to the algorithms and train."
+    },
+    "case": {
+      "title": "Everything is ready.",
+      "body": "This case already comes with its columns ({{steps}} transformations) and {{models}} algorithms. Press Train, or change them first with the steps on the left."
+    }
+  },
+  "context": {
+    "older": "You are looking at v{{version}}, an older version. The newest is v{{newest}}.",
+    "openVersion": "Open v{{version}}",
+    "runOther": "This run was trained with v{{runVersion}}; v{{version}} is open."
+  },
+  "runsCompare": {
+    "tab": "Compare runs",
+    "lead": "Compare the best model of this run with the one of another run: it shows whether a change made the result better.",
+    "with": "Compare with",
+    "needTwo": "You need at least two finished runs to compare them. Change something and train again.",
+    "metric": "Metric",
+    "change": "Change",
+    "bestModel": "Best model",
+    "models": "Models trained"
+  },
   "runPicker": {
+    "run": "Run {{n}}",
     "label_one": "Run",
     "label_other": "Run ({{count}} in total)",
     "unknown": "Current run",
@@ -846,7 +912,13 @@
     "viewerOnly": "Only project editors can deploy a model."
   },
   "draft": {
-    "restored": "Restored your unsaved changes",
+    "otherTab": "This pipeline was also changed in another tab.",
+    "otherTabBody": "If you stay here, whatever is saved last overwrites the other. You can bring the other tab’s changes here or keep yours.",
+    "otherTabGone": "The other tab saved or discarded its changes. Keeping yours saves them again.",
+    "otherTabLoad": "Bring the other tab’s changes",
+    "otherTabKeep": "Keep mine",
+    "restored": "Picking up where you left off: we brought back your unsaved changes",
+    "details": "Details",
     "from": "from {{date}}",
     "newerSaved": "They were made on version {{version}}, and version {{newest}} was saved later. Nothing is replaced: saving asks first, and version {{newest}} is kept.",
     "discard": "Discard",
@@ -916,7 +988,7 @@
     "total": "Estimated cost of all LLM candidates: {{cost}} USD",
     "totalFree": "The LLM candidates run on your own servers: no cost per token.",
     "confirm": "I confirm this run will spend about {{cost}} USD",
-    "needConfirm": "Confirm the estimated cost of the LLM candidates (Models step) before training.",
+    "needConfirm": "Confirm the estimated cost of the LLM candidates (Algorithms step) before training.",
     "template": {
       "title": "Prompt template (fixed)",
       "lead": "Every candidate gets exactly these words, so scores are comparable. The text goes between the text tags and the answer must be one of your labels.",

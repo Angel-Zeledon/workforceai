@@ -6,42 +6,45 @@
 import { hrefFor } from '@/nav/resolve';
 import { routeById, type NavItemDef } from '@/nav/routes';
 
-/** Window event the shell fires to open the project picker (context switcher). */
-export const OPEN_PROJECT_PICKER_EVENT = 'mlflow:open-project-picker';
-
-export function requestProjectPicker(): void {
-  window.dispatchEvent(new CustomEvent(OPEN_PROJECT_PICKER_EVENT));
-}
-
 export interface NavTarget {
-  /** Link target, when the item can navigate right now. */
-  to?: string;
-  /** True when there is no project to open: the item opens the picker instead. */
-  picker?: boolean;
+  /** Link target. A sidebar click always navigates; it never opens a popover. */
+  to: string;
 }
 
 export interface NavTargetCtx {
   wsId?: string;
-  /** Project of the current page, if any. */
+  /** Project of the current page / URL, if any. */
   projectId?: string;
-  /** Last-used project of this workspace (nav memory). */
+  /** Last project the user opened in this workspace (nav memory). */
   rememberedProjectId?: string;
+  /**
+   * Ids of the projects of the workspace, once loaded (`undefined` while
+   * loading). Used to drop a stale remembered project and to find the only one.
+   */
+  projectIds?: readonly string[];
 }
 
 /**
- * - Current project wins, then the remembered one.
- * - Project-only sections with no project: picker.
- * - Sections with a workspace-level page (data, models, deployments) with no
- *   project: that page, unfiltered.
- * - Projects: always the workspace's project list.
- * - No workspace at all: the workspace list.
+ * Project-level items resolve a target without asking:
+ * 1. the project in the URL; else
+ * 2. the last project opened in this workspace (if it still exists); else
+ * 3. the workspace's only project; else
+ * 4. the item's workspace-wide page (all projects, with a project column).
+ * Items with a workspace-level page (data, models, deployments) carry the
+ * project as a filter when there is one. Projects: the project list.
+ * No workspace at all: the workspace list.
  */
 export function resolveNavTarget(item: NavItemDef, ctx: NavTargetCtx): NavTarget {
   if (!ctx.wsId) return { to: '/' };
-  const route = routeById(item.routeId);
-  if (item.scope === 'workspace') return { to: hrefFor(route, { wsId: ctx.wsId }, 'workspace') };
-  const projectId = ctx.projectId ?? ctx.rememberedProjectId;
-  if (projectId) return { to: hrefFor(route, { wsId: ctx.wsId, projectId }, 'project') };
-  if (item.scope === 'either') return { to: hrefFor(route, { wsId: ctx.wsId }, 'workspace') };
-  return { picker: true };
+  const wsId = ctx.wsId;
+  if (item.scope === 'workspace') return { to: hrefFor(routeById(item.routeId), { wsId }, 'workspace')! };
+  const remembered =
+    ctx.rememberedProjectId && (!ctx.projectIds || ctx.projectIds.includes(ctx.rememberedProjectId))
+      ? ctx.rememberedProjectId
+      : undefined;
+  const only = ctx.projectIds?.length === 1 ? ctx.projectIds[0] : undefined;
+  const projectId = ctx.projectId ?? remembered ?? only;
+  if (projectId) return { to: hrefFor(routeById(item.routeId), { wsId, projectId }, 'project')! };
+  const fallback = routeById(item.scope === 'project' ? (item.workspaceRouteId ?? 'workspace.projects') : item.routeId);
+  return { to: hrefFor(fallback, { wsId }, 'workspace')! };
 }

@@ -100,6 +100,28 @@
     "title": "Copia sintética",
     "body": "Filas inventadas con las mismas columnas, tipos, rangos y relaciones que tus datos, para compartir o probar sin exponer las filas reales. Los ids, correos, nombres y textos libres pasan a ser valores falsos. No es una garantía formal de privacidad."
   },
+  "sslMode": {
+    "title": "Conexión segura (SSL)",
+    "body": "Cifra lo que viaja entre este servicio y tu base de datos. \"Siempre cifrar\" rechaza una conexión sin cifrar. \"Cifrar y comprobar el certificado\" además verifica que el servidor es quien dice ser (requiere un certificado de una autoridad conocida).",
+    "example": "Úsala con cualquier base de datos accesible por internet."
+  },
+  "egress": {
+    "title": "Solo direcciones públicas",
+    "body": "Este servicio se conecta a bases de datos desde internet, así que solo llega a direcciones públicas. Las direcciones dentro de una red privada o en la misma máquina están bloqueadas, salvo que quien opera el servicio las permita."
+  },
+  "autoRefresh": {
+    "title": "Actualización automática",
+    "body": "Vuelve a copiar los datos con una programación (cada hora, día o semana). Cada copia con datos nuevos es una versión; si nada cambió, no se crea ninguna. Una copia también puede reentrenar un despliegue, volver a ejecutar un pipeline o revisar la deriva.",
+    "example": "Ejemplo: cada noche a las 3, copiar la tabla de pedidos y reentrenar la previsión de ventas."
+  },
+  "heldVersion": {
+    "title": "Versión en espera",
+    "body": "Una actualización programada detectó que se quitaron o renombraron columnas, o que cambió su tipo. Dejó los datos nuevos aparte para que los pipelines creados con las columnas antiguas no se rompan. Revisa los cambios y luego acéptala o arregla el origen."
+  },
+  "schemaChanges": {
+    "title": "Cambios de columnas",
+    "body": "Qué es distinto en las columnas de esta versión respecto a la anterior: nuevas, quitadas, renombradas o con otro tipo de valor (número, texto, sí/no, fecha). Las columnas nuevas no hacen daño; el resto puede romper un pipeline."
+  },
   "derivedDataset": {
     "title": "Dataset preparado",
     "body": "Un dataset construido a partir de otros con Preparar datos (uniones, filtros, resúmenes, fórmulas). Se calcula una vez, antes de entrenar, y se guarda como un archivo. Los pipelines lo usan como cualquier dataset.",

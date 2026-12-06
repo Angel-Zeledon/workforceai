@@ -138,6 +138,6 @@ def test_endpoint_info_and_openapi(world: World, monkeypatch) -> None:  # noqa: 
     op = spec["paths"]["/api/v1/deployments/{endpoint_slug}/predict"]["post"]
     assert {} in op["security"]
     schema = op["requestBody"]["content"]["application/json"]["schema"]
-    assert schema["required"] == ["rows"]
+    assert schema["anyOf"] == [{"required": ["rows"]}, {"required": ["columns", "values"]}]
     assert "example" in op["requestBody"]["content"]["application/json"]
     assert "PredictResponse" in str(op["responses"]["200"])

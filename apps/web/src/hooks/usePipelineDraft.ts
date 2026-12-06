@@ -6,7 +6,7 @@
  * One draft per version (`draft:<family>:<spec>`): saving always creates a new
  * version, so a draft never replaces something saved later.
  */
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { projectStateApi, type ProjectStateItem } from '@/api/projectState';
 import type { ModelSelection, PipelineSpecStep } from '@/api/types';
@@ -85,7 +85,16 @@ function localDrafts(userId: string, family: string): PipelineDraft[] {
   return out;
 }
 
+/** How safe the edits on screen are: `saving` until the server has them, `offline` when only this browser has them. */
+export interface DraftSaveState {
+  phase: 'idle' | 'saving' | 'saved' | 'offline' | 'failed';
+  /** When the newest copy was kept (ms). */
+  at: number | null;
+}
+
 export interface PipelineDraftStore {
+  /** How the last keep went. */
+  state: DraftSaveState;
   /** Newest copy of this version's draft known now. */
   current: PipelineDraft | null;
   /** Newest draft of another version of the same pipeline. */
@@ -131,6 +140,10 @@ export function usePipelineDraft({
     retry: 1,
   });
 
+  const [state, setState] = useState<DraftSaveState>({ phase: 'idle', at: null });
+  // Another tab changed this version's draft in this browser: re-read the stored copies.
+  const [stamp, setStamp] = useState(0);
+
   const pending = useRef(new Map<string, { draft: PipelineDraft; timer: ReturnType<typeof setTimeout> }>());
 
   /** `at` of the draft this tab wrote last, by version. */
@@ -141,7 +154,8 @@ export function usePipelineDraft({
       if (!family) return Promise.resolve();
       return projectStateApi
         .put(projectId, stateKey(family, draft.specId), draft)
-        .catch(() => undefined); // the browser's copy stays
+        .then(() => setState((s) => (s.at === draft.at ? { phase: 'saved', at: draft.at } : s)))
+        .catch(() => setState((s) => (s.at === draft.at ? { phase: 'offline', at: draft.at } : s))); // the browser's copy stays
     },
     [family, projectId],
   );
@@ -151,6 +165,7 @@ export function usePipelineDraft({
       if (!on || !userId || !family) return false;
       const before = pending.current.get(draft.specId);
       if (before) clearTimeout(before.timer);
+      setState({ phase: 'saving', at: draft.at });
       const timer = setTimeout(() => {
         pending.current.delete(draft.specId);
         send(draft);
@@ -161,6 +176,8 @@ export function usePipelineDraft({
         localStorage.setItem(localKey(userId, family, draft.specId), JSON.stringify(draft));
         return true;
       } catch {
+        // Only the server will have it, if it gets there.
+        setState((s) => ({ ...s, phase: 'failed' }));
         return false;
       }
     },
@@ -174,6 +191,7 @@ export function usePipelineDraft({
       // Another tab's work: not this tab's to throw away.
       if (stored && stored.at !== (at ?? wrote.current.get(id))) return;
       wrote.current.delete(id);
+      setState({ phase: 'idle', at: null });
       const waiting = pending.current.get(id);
       if (waiting) clearTimeout(waiting.timer);
       pending.current.delete(id);
@@ -200,7 +218,10 @@ export function usePipelineDraft({
     const key = localKey(userId, family, specId);
     // Fired only by other tabs.
     const onStorage = (e: StorageEvent) => {
-      if (e.key === key) otherTab.current?.();
+      if (e.key === key) {
+        setStamp((n) => n + 1);
+        otherTab.current?.();
+      }
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
@@ -243,7 +264,8 @@ export function usePipelineDraft({
       .filter((d) => d.specId !== specId)
       .sort((a, b) => b.at - a.at);
     return { current: newest.get(specId) ?? null, other: others[0] ?? null };
-  }, [on, userId, family, specId, remote.data]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, userId, family, specId, remote.data, stamp]);
 
-  return { current, other, settled: !on || remote.isFetched, save, clear };
+  return { state, current, other, settled: !on || remote.isFetched, save, clear };
 }

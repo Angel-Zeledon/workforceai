@@ -48,9 +48,43 @@ def maturity(kind: str) -> str:
     return "stable" if kind in _STABLE_KINDS else "experimental"
 
 
-def catalogue() -> list[dict[str, str]]:
-    """Registered kinds with their maturity label, sorted by kind."""
-    return [{"kind": k, "maturity": maturity(k)} for k in list_kinds()]
+# The Python module a kind needs at connection time (``None``: nothing optional).
+# Checked with ``find_spec`` so asking never imports a heavy client library.
+_REQUIRES: dict[str, tuple[str, str] | None] = {
+    "postgres": ("psycopg", "psycopg"),
+    "redshift": ("psycopg", "psycopg"),
+    "mysql": ("pymysql", "pymysql"),
+    "sqlserver": ("pyodbc", "pyodbc"),
+    "oracle": ("oracledb", "oracledb"),
+    "bigquery": ("google.cloud.bigquery", "google-cloud-bigquery"),
+    "snowflake": ("snowflake.connector", "snowflake-connector-python"),
+}
+
+
+def availability(kind: str) -> tuple[bool, str | None]:
+    """``(True, None)`` when the kind's client library can be imported here, else
+    ``(False, <package>)``. The Add data dialog disables kinds that are not installed
+    instead of letting a person fill in a form that can never connect."""
+    import importlib.util
+
+    need = _REQUIRES.get(kind)
+    if need is None:
+        return True, None
+    module, package = need
+    try:
+        found = importlib.util.find_spec(module) is not None
+    except (ImportError, ValueError):
+        found = False
+    return (True, None) if found else (False, package)
+
+
+def catalogue() -> list[dict[str, object]]:
+    """Registered kinds with their maturity label and whether they are installed."""
+    out: list[dict[str, object]] = []
+    for k in list_kinds():
+        ok, package = availability(k)
+        out.append({"kind": k, "maturity": maturity(k), "available": ok, "missing_package": package})
+    return out
 
 
 # Built-in drivers register on import.

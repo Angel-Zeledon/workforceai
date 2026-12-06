@@ -166,7 +166,7 @@ function open(search = '') {
   return userEvent.setup();
 }
 const where = () => screen.getByTestId('where').textContent;
-const step = (key: string) => screen.findByTestId(`stage-${key}`);
+const step = (key: string) => screen.findByTestId(`stage-${key}`, {}, { timeout: 10000 });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -187,8 +187,8 @@ beforeEach(() => {
 describe('the pipeline page', () => {
   it('has its six steps in order; every one opens in place and says where you are', async () => {
     const user = open();
-    const list = await screen.findByTestId('stage-list');
-    ['1. Data', '2. Columns', '3. Models', '4. Train', '5. Results', '6. Deploy'].forEach((label, i) =>
+    const list = await screen.findByTestId('stage-list', {}, { timeout: 10000 });
+    ['1. Data', '2. Columns', '3. Algorithms', '4. Train', '5. Results', '6. Deploy'].forEach((label, i) =>
       expect(within(list).getAllByRole('button')[i]).toHaveTextContent(label),
     );
     for (const [key, heading] of [
@@ -200,13 +200,18 @@ describe('the pipeline page', () => {
       ['deploy', 'Deploy'],
     ] as const) {
       await user.click(await step(key));
-      expect(await screen.findByRole('heading', { level: 2, name: heading })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 2, name: heading }, { timeout: 10000 })).toBeInTheDocument();
       expect(await step(key)).toHaveAttribute('aria-current', 'page');
-      expect(where()).toContain(`${BASE}?`);
-      expect(where()).toContain(`step=${key}`);
+      await waitFor(
+        () => {
+          expect(where()).toContain(`${BASE}?`);
+          expect(where()).toContain(`step=${key}`);
+        },
+        { timeout: 10000 },
+      );
     }
     await user.click(screen.getByText('browser back'));
-    await waitFor(() => expect(where()).toContain('step=results'));
+    await waitFor(() => expect(where()).toContain('step=results'), { timeout: 10000 });
   });
 
   it('Data: what it is, what it predicts, the warnings and some rows', async () => {

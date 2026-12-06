@@ -60,7 +60,7 @@ vi.mock('@/components/TrainingChart', () => ({ TrainingChart: () => null }));
 vi.mock('@/components/EventLogDrawer', () => ({ EventLogDrawer: () => null }));
 vi.mock('@/components/RunExplainerCard', () => ({ RunExplainerCard: () => null }));
 
-import { RunDetail } from './RunDetail';
+import { RunPage } from './RunDetail';
 import { ModelCard } from './ModelCard';
 
 function at(path: string, route: string, element: ReactElement) {
@@ -155,7 +155,7 @@ afterEach(() => {
 describe('no raw literals: run pages', () => {
   it('run page header, leaderboard (with promoted versions) and log tabs', async () => {
     api.trials.mockResolvedValue({ run_id: 'r1', items: [] });
-    at('/runs/r1', '/runs/:runId', <RunDetail />);
+    at('/runs/r1', '/runs/:runId', <RunPage />);
     await screen.findByText(pseudo('succeeded'));
     await screen.findByText(/No trial from this run has been promoted yet/);
     expectNoRawLiterals(document.body, { allow: ['r1', 'House prices', ...FORMATTED] });
@@ -182,7 +182,7 @@ describe('no raw literals: run pages', () => {
         }),
       ],
     });
-    at('/runs/r1', '/runs/:runId', <RunDetail />);
+    at('/runs/r1', '/runs/:runId', <RunPage />);
     await screen.findByText(pseudo('Best model'));
     await screen.findByText(pseudo('Select models to download them together, or 2 to 10 to blend or stack them into a new model.'));
     await userEvent.click(screen.getByRole('button', { name: pseudo('Show error') }));
@@ -204,7 +204,7 @@ describe('no raw literals: run pages', () => {
   it('run results while training is in progress', async () => {
     api.get.mockResolvedValue({ ...RUN, status: 'running', finished_at: null });
     api.trials.mockResolvedValue({ run_id: 'r1', items: [trialRow('ridge', { status: 'running', metrics: {} })] });
-    at('/runs/r1?tab=leaderboard', '/runs/:runId', <RunDetail />);
+    at('/runs/r1?tab=leaderboard', '/runs/:runId', <RunPage />);
     await screen.findByText(pseudo('Training is still in progress.'));
     expectNoRawLiterals(document.body, { allow: ['House prices', 'ridge', ...FORMATTED] });
   });
@@ -223,7 +223,7 @@ describe('no raw literals: run pages', () => {
     );
     api.trialPlot.mockResolvedValue({ figure: { data: [], layout: {} } });
     api.trials.mockResolvedValue({ run_id: 'r1', items: [trialRow('a'), trialRow('b')] });
-    at('/runs/r1?tab=compare&a=a&b=b', '/runs/:runId', <RunDetail />);
+    at('/runs/r1?tab=compare&a=a&b=b', '/runs/:runId', <RunPage />);
     await screen.findByText(pseudo('Rank #1 · Best'));
     const allow = ['ridge', 'lasso', 'a', 'b', 'RMSE', 'r1', 'House prices', ...FORMATTED];
     expectNoRawLiterals(document.body, { allow });
@@ -234,7 +234,7 @@ describe('no raw literals: run pages', () => {
 
   it('trial compare with fewer than two trained models', async () => {
     api.trials.mockResolvedValue({ run_id: 'r1', items: [trialRow('a')] });
-    at('/runs/r1?tab=compare', '/runs/:runId', <RunDetail />);
+    at('/runs/r1?tab=compare', '/runs/:runId', <RunPage />);
     await screen.findByText(pseudo('Compare needs two trained models in this run.'));
     expectNoRawLiterals(document.body, { allow: ['r1', 'House prices', ...FORMATTED] });
   });
@@ -257,7 +257,7 @@ describe('no raw literals: run pages', () => {
     api.get.mockResolvedValue({ ...RUN, snapshot: { task: 'time_series' } });
     api.plotForRun.mockResolvedValue({ figure: { data: [], layout: {} } });
     api.trials.mockResolvedValue({ run_id: 'r1', items: [] });
-    at('/runs/r1?tab=forecast', '/runs/:runId', <RunDetail />);
+    at('/runs/r1?tab=forecast', '/runs/:runId', <RunPage />);
     await screen.findByText(pseudo('Diagnostics for the time-series model.'));
     const allow = ['r1', 'House prices', ...FORMATTED];
     expectNoRawLiterals(document.body, { allow });
@@ -282,7 +282,7 @@ describe('Spanish', () => {
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={['/runs/r1']}>
           <Routes>
-            <Route path="/runs/:runId" element={<RunDetail />} />
+            <Route path="/runs/:runId" element={<RunPage />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,

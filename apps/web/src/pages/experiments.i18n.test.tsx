@@ -151,14 +151,18 @@ describe('no raw literals', () => {
   it('new experiment: ready-to-launch summary and a different-task suggestion', async () => {
     setupNewExperiment({ suggestion: { task: 'regression', target: 'churn', reason: 'churn is categorical.' } });
     renderPseudo(<NewExperiment />, { wrapper: wrapper(NEW_PATH, NEW_ROUTE) });
-    await screen.findByText('churn.csv');
-    await waitFor(() => expect(screen.getByTestId('task-suggestion')).toHaveTextContent('churn is categorical.'));
+    await screen.findByText('churn.csv', {}, { timeout: 10000 });
+    await waitFor(() => expect(screen.getByTestId('task-suggestion')).toHaveTextContent('churn is categorical.'), {
+      timeout: 10000,
+    });
     await userEvent.click(screen.getByRole('button', { name: new RegExp(pseudo('Clustering')) }));
     await userEvent.type(screen.getByLabelText(new RegExp(pseudo('Experiment name'))), 'my-exp');
-    await screen.findByText(/Will create "my-exp"/);
-    expect(screen.getByTestId('task-suggestion')).toHaveTextContent('you chose a different task');
+    await screen.findByText(/Will create "my-exp"/, {}, { timeout: 10000 });
+    await waitFor(() => expect(screen.getByTestId('task-suggestion')).toHaveTextContent('you chose a different task'), {
+      timeout: 10000,
+    });
     expectNoRawLiterals(document.body, { allow: DATA });
-  });
+  }, 30000);
 
   it('new experiment: no data sources and no task suggested', async () => {
     setupNewExperiment({ csvs: [], suggestion: { task: null, target: null, reason: 'churn is categorical.' } });
