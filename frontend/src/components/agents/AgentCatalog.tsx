@@ -50,7 +50,7 @@ export function AgentCatalog() {
   const options = proposableAgents(data);
 
   return (
-    <div className="grid gap-4" data-testid="agent-catalog">
+    <div className="grid min-w-0 grid-cols-1 gap-4" data-testid="agent-catalog">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-2xl text-[13px] text-mute">{t("catalog.intro")}</p>
         {options.length > 0 && <button type="button" data-testid="catalog-propose-open" onClick={() => setPropose((v) => !v)} className={btnPrimary}>{t("catalog.propose.open")}</button>}
@@ -60,10 +60,10 @@ export function AgentCatalog() {
       {propose && <ProposePanel options={options} busy={busy === "propose"} minCases={data.min_cases}
         onCancel={() => setPropose(false)} onSend={(agent, summary) => act("propose", () => agentCatalogApi.propose(agent, summary), t("catalog.proposed"))} />}
 
-      <section aria-label={t("catalog.section.published")} className="grid gap-2">
+      <section aria-label={t("catalog.section.published")} className="grid min-w-0 grid-cols-1 gap-2">
         <h2 className="text-[13px] font-semibold">{t("catalog.section.published")}</h2>
         {g.published.length === 0 && <p className="text-[13px] text-mute" data-testid="catalog-empty">{t("catalog.empty")}</p>}
-        <ul className="grid gap-3 sm:grid-cols-2" data-testid="catalog-published">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="catalog-published">
           {g.published.map((i) => (
             <Card key={i.id} item={i} offices={data.offices} busy={busy} using={using === i.id}
               onUse={() => setUsing(using === i.id ? null : i.id)}
@@ -76,9 +76,9 @@ export function AgentCatalog() {
       </section>
 
       {g.pending.length > 0 && (
-        <section aria-label={t("catalog.section.pending")} className="grid gap-2">
+        <section aria-label={t("catalog.section.pending")} className="grid min-w-0 grid-cols-1 gap-2">
           <h2 className="text-[13px] font-semibold">{t("catalog.section.pending")}</h2>
-          <ul className="grid gap-3 sm:grid-cols-2" data-testid="catalog-pending">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="catalog-pending">
             {g.pending.map((i) => (
               <Card key={i.id} item={i} offices={data.offices} busy={busy} using={false} onUse={() => undefined} onConfirmUse={() => undefined}
                 onWithdraw={() => act(`withdraw:${i.id}`, () => agentCatalogApi.withdraw(i.id), t("catalog.withdrawn"))}
@@ -93,7 +93,7 @@ export function AgentCatalog() {
       {g.closed.length > 0 && (
         <details className="rounded-[10px] border border-line bg-panel px-3 py-2" data-testid="catalog-closed">
           <summary className="cursor-pointer text-[13px] font-semibold">{t("catalog.section.closed", { n: g.closed.length })}</summary>
-          <ul className="mt-2 grid gap-3 sm:grid-cols-2">
+          <ul className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {g.closed.map((i) => (
               <Card key={i.id} item={i} offices={data.offices} busy={busy} using={false} onUse={() => undefined} onConfirmUse={() => undefined}
                 onWithdraw={() => undefined} onApprove={() => undefined} onReject={() => undefined}
@@ -143,7 +143,7 @@ function Card({ item: i, offices, busy, using, onUse, onConfirmUse, onWithdraw, 
   const owners = i.owners.length > 0 ? i.owners.map((o) => o.name).join(", ") : i.proposed_by_name;
   const working = busy.endsWith(`:${i.id}`);
   return (
-    <li data-testid={`catalog-card-${i.source_agent_id}`} data-status={i.status} className="grid content-start gap-2 rounded-[10px] border border-line bg-panel p-3">
+    <li data-testid={`catalog-card-${i.source_agent_id}`} data-status={i.status} className="grid min-w-0 grid-cols-1 content-start gap-2 rounded-[10px] border border-line bg-panel p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0"><div className="text-[14px] font-semibold">{i.name}</div><div className="text-[12px] text-mute">{i.title}</div></div>
         <span className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${TONE[statusTone(i.status)]}`}>{t(statusKey(i.status))}</span>

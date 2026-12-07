@@ -24,7 +24,7 @@ import (
 //	POST /agent-catalog/{id}/reject      owner/admin: {"note"}
 //	POST /agent-catalog/{id}/withdraw    owner/admin or the proposer: takes it out of the catalog
 //	POST /agent-catalog/{id}/resubmit    who may propose it: sends it back to review (after a change or a rejection)
-//	POST /agent-catalog/{id}/use         agents:write (the same right as hiring) + leads the target office: {"office_id","name"}
+//	POST /agent-catalog/{id}/use         the same right as hiring: agents:write, or leading the target office when the direction delegated hiring: {"office_id","name"}
 //
 // Using an entry hires a new agent of the same role in the target office through the normal hiring path (plan and
 // office limits included). Nothing of the source agent travels: no memory, files or conversations.
@@ -41,7 +41,7 @@ func (s *server) mountAgentCatalog(r chi.Router) {
 	r.With(read).Post("/agent-catalog/{id}/reject", s.catalogDecide)
 	r.With(read).Post("/agent-catalog/{id}/withdraw", s.catalogWithdraw)
 	r.With(read).Post("/agent-catalog/{id}/resubmit", s.catalogResubmit)
-	r.With(s.can(auth.PermAgentsWrite)).Post("/agent-catalog/{id}/use", s.catalogUse)
+	r.With(read).Post("/agent-catalog/{id}/use", s.catalogUse)
 }
 
 func (s *server) catalogFail(w http.ResponseWriter, err error) {
@@ -141,6 +141,21 @@ func (s *server) canProposeAgent(v offices.Viewer, m *offices.Model, agentID str
 	return m != nil && m.CanManage(v, catalogOfficeOf(m, agentID))
 }
 
+// hireOffices are the departments the caller may hire into: where mayHire lets them (agents:write, or leading it when
+// the direction delegated hiring) and they manage it.
+func (s *server) hireOffices(r *http.Request, m *offices.Model, v offices.Viewer) []catalogOffice {
+	out := []catalogOffice{}
+	if m == nil {
+		return out
+	}
+	for _, o := range m.Offices() {
+		if visibleOffice(m, v, o) && m.CanManage(v, o.ID) && s.mayHire(r, hireBody{OfficeID: o.ID}) {
+			out = append(out, catalogOffice{ID: o.ID, Name: o.Name})
+		}
+	}
+	return out
+}
+
 func (s *server) catalogEnrich(r *http.Request, m *offices.Model, v offices.Viewer, actor string, e agentcatalog.View) catalogItem {
 	person := func(id string) string {
 		if m != nil {
@@ -163,7 +178,7 @@ func (s *server) catalogEnrich(r *http.Request, m *offices.Model, v offices.View
 	it.CanReview = v.Admin && e.Status == agentcatalog.StatusPending && e.ProposedBy != actor
 	it.CanWithdraw = (v.Admin || e.ProposedBy == actor) && (e.Status == agentcatalog.StatusPublished || e.Status == agentcatalog.StatusInReview || e.Status == agentcatalog.StatusPending)
 	it.CanResubmit = s.canProposeAgent(v, m, e.SourceAgentID) && (e.Status == agentcatalog.StatusInReview || e.Status == agentcatalog.StatusRejected || e.Status == agentcatalog.StatusWithdrawn)
-	it.CanUse = e.Status == agentcatalog.StatusPublished && s.has(r, auth.PermAgentsWrite)
+	it.CanUse = e.Status == agentcatalog.StatusPublished && len(s.hireOffices(r, m, v)) > 0
 	return it
 }
 
@@ -193,14 +208,7 @@ func (s *server) catalogList(w http.ResponseWriter, r *http.Request) {
 			items = append(items, s.catalogEnrich(r, m, v, actor, e))
 		}
 	}
-	offs, agents := []catalogOffice{}, []catalogAgent{}
-	if m != nil && s.has(r, auth.PermAgentsWrite) {
-		for _, o := range m.Offices() {
-			if visibleOffice(m, v, o) && m.CanManage(v, o.ID) {
-				offs = append(offs, catalogOffice{ID: o.ID, Name: o.Name})
-			}
-		}
-	}
+	offs, agents := s.hireOffices(r, m, v), []catalogAgent{}
 	if m != nil {
 		for _, a := range m.Agents() {
 			if m.Rights(v, a.ID).See && s.canProposeAgent(v, m, a.ID) {
@@ -344,6 +352,10 @@ func (s *server) catalogUse(w http.ResponseWriter, r *http.Request) {
 	office := strings.TrimSpace(in.OfficeID)
 	if office == "" {
 		s.fail(w, fmt.Errorf("%w: office_id is required", domain.ErrInvalid))
+		return
+	}
+	if !s.mayHire(r, hireBody{OfficeID: office}) {
+		codeErr(w, http.StatusForbidden, "forbidden", "only an administrator, or the leader of that department when hiring was delegated, can use it")
 		return
 	}
 	total := 0

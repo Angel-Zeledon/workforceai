@@ -172,13 +172,34 @@ func TestCatalogQualityGateReviewAndUse(t *testing.T) {
 	if s := c.e.status("POST", api1+"/agent-catalog/"+id+"/use", c.viewer, map[string]any{"office_id": fin}); s != 403 {
 		t.Fatalf("a viewer using it = %d", s)
 	}
+	// A leader uses it for her own department only once the direction delegated hiring; never for another one.
+	legal := ""
+	for _, o := range c.e.json("GET", api1+"/offices", own, nil, 200)["offices"].([]any) {
+		if m := o.(map[string]any); m["name"] == "Legal" {
+			legal = m["id"].(string)
+		}
+	}
+	if s := c.e.status("POST", api1+"/agent-catalog/"+sid+"/use", ana, map[string]any{"office_id": legal}); s != 403 {
+		t.Fatalf("a leader using it before the delegation = %d", s)
+	}
+	if card := c.find(ana, "legal"); card["can_use"] != false {
+		t.Fatalf("can_use before the delegation: %+v", card)
+	}
+	c.e.json("PUT", api1+"/org/delegation", own, map[string]any{"leads_invite": false, "leads_hire": true}, 200)
+	if card := c.find(ana, "legal"); card["can_use"] != true {
+		t.Fatalf("can_use after the delegation: %+v", card)
+	}
+	if s := c.e.status("POST", api1+"/agent-catalog/"+id+"/use", ana, map[string]any{"office_id": fin}); s != 403 {
+		t.Fatalf("a leader using it for another department = %d", s)
+	}
+	c.e.json("POST", api1+"/agent-catalog/"+id+"/use", ana, map[string]any{"office_id": legal}, 201)
 	used := c.e.json("POST", api1+"/agent-catalog/"+id+"/use", beto, map[string]any{"office_id": fin}, 201)
 	newID := used["agent"].(map[string]any)["id"].(string)
 	if newID == "legal" {
 		t.Fatal("the source agent must not be moved")
 	}
 	card = c.find(own, "legal")
-	if ub, _ := card["used_by"].([]any); len(ub) != 1 || ub[0].(map[string]any)["office_name"] != "Finanzas" {
+	if ub, _ := card["used_by"].([]any); len(ub) != 2 || ub[1].(map[string]any)["office_name"] != "Finanzas" {
 		t.Fatalf("who uses it: %+v", card["used_by"])
 	}
 	c.e.json("POST", api1+"/agent-catalog/"+id+"/use", beto, map[string]any{}, 400) // an office is needed
