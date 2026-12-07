@@ -200,7 +200,12 @@ def create_derived(
     db.add(ds)
     db.commit()
     db.refresh(ds)
-    service.enqueue_build(db, ds)
+    try:
+        service.enqueue_build(db, ds, enforce_cap=True)
+    except ApiError:
+        db.delete(ds)  # parallel requests beat us to the last slot: leave no stray draft
+        db.commit()
+        raise
     db.refresh(ds)
     return _serialise(ds)
 
@@ -243,7 +248,7 @@ def update_recipe(
         cfg["auto_recompute"] = payload.auto_recompute
     ds.config = cfg
     db.commit()
-    service.enqueue_build(db, ds)
+    service.enqueue_build(db, ds, enforce_cap=True)
     db.refresh(ds)
     return _serialise(ds)
 
@@ -268,7 +273,7 @@ def recompute(
         s.rate_limit_dataprep_build_window_seconds,
     )
     service.admit(db, ds.workspace_id)
-    service.enqueue_build(db, ds)
+    service.enqueue_build(db, ds, enforce_cap=True)
     db.refresh(ds)
     return _serialise(ds)
 
