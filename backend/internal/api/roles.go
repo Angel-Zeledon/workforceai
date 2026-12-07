@@ -44,7 +44,9 @@ type roleTemplateView struct {
 func (s *server) mountRoles(r chi.Router) {
 	r.With(s.can(auth.PermAgentsRead)).Get("/role-templates", s.listRoleTemplates)
 	r.With(s.can(auth.PermAgentsRead)).Get("/role-templates/{id}", s.getRoleTemplate)
-	r.With(s.can(auth.PermAgentsWrite)).Post("/agents/from-template", s.hireFromTemplate)
+	// agents:write hires anywhere; a member who leads a department hires for it when the direction delegated that
+	// (mayHire decides once the body names the office).
+	r.With(s.can(auth.PermAgentsRead)).Post("/agents/from-template", s.hireFromTemplate)
 	s.mountHireSuggestions(r)
 }
 
@@ -108,6 +110,10 @@ func (s *server) hireFromTemplate(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.TrimSpace(body.TemplateID) == "" {
 		s.fail(w, fmt.Errorf("%w: template_id is required", domain.ErrInvalid))
+		return
+	}
+	if !s.mayHire(r, body) {
+		s.fail(w, fmt.Errorf("%w: only an administrator hires agents", domain.ErrForbidden))
 		return
 	}
 	total := 0

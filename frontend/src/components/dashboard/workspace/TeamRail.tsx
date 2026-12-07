@@ -1,5 +1,8 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useCan } from "@/lib/session";
+import { officesApi } from "@/lib/officesApi";
+import { leadAction, NO_DELEGATION } from "@/lib/officesLogic";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { stateMeta } from "@/lib/meta";
@@ -50,7 +53,20 @@ function AgentRow({ id, active, waiting, onPick, onPanel }: { id: string; active
 function HireLink({ chip = false }: { chip?: boolean }) {
   const { t } = useT();
   const { current } = useCurrentOffice();
-  const href = `/agents?hire=1${current !== ALL_OFFICES ? `&office=${encodeURIComponent(current)}` : ""}`;
+  // who holds agents:write hires anywhere; a responsible only where the direction delegated hiring (never a button that fails)
+  const canWrite = useCan("agents:write");
+  const [leadMay, setLeadMay] = useState(false);
+  useEffect(() => {
+    if (canWrite || current === ALL_OFFICES) { setLeadMay(false); return; }
+    let live = true;
+    officesApi.list().then((r) => {
+      const o = r.offices.find((x) => x.id === current);
+      if (live) setLeadMay(!!o && leadAction(o, r.me.admin, (r.delegation ?? NO_DELEGATION).leads_hire) === "can");
+    }).catch(() => { if (live) setLeadMay(false); });
+    return () => { live = false; };
+  }, [canWrite, current]);
+  if (!canWrite && !leadMay) return null;
+  const href =`/agents?hire=1${current !== ALL_OFFICES ? `&office=${encodeURIComponent(current)}` : ""}`;
   return (
     <Link href={href} prefetch={false} data-testid="team-hire"
       className={chip ? "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-accent bg-accent-soft px-3 text-[13px] font-semibold text-accent transition hover:bg-accent hover:text-white" : "inline-flex min-h-10 items-center gap-1 rounded-md px-2 text-[12.5px] font-semibold text-accent transition hover:bg-accent-soft md:min-h-8"}>
