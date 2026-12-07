@@ -358,6 +358,12 @@ Checklist before `PYCARET_ALLOW_PUBLIC_SIGNUP=true` on a hosted server:
 5. The api and worker containers have memory and CPU limits and
    `restart: unless-stopped`: a training that ignores its time limit inside
    one native call is stopped by replacing the worker process (exit code 75).
+   Defaults in `infra/docker/docker-compose.prod.yml`: `api` has
+   `mem_limit: ${PYCARET_API_MEMORY:-4g}` and `cpus: ${PYCARET_API_CPUS:-2.0}`;
+   `worker` has `${PYCARET_WORKER_MEMORY:-6g}` and `${PYCARET_WORKER_CPUS:-2}`.
+   Image ingest runs in the api container, so its global concurrency
+   (`images_ingest_global`, env `PYCARET_IMAGES_INGEST_GLOBAL`) defaults to 2
+   (was 3) to keep a burst of ingests inside the api memory limit on a shared host.
 
 Limits of the hosted plans (`PYCARET_PLAN_LIMITS` overrides any of them, key
 by key; nothing applies while billing is off, superusers are not limited per

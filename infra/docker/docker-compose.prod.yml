@@ -190,6 +190,10 @@ services:
       - onnx-sandbox
     volumes:
       - artifacts:/data/artifacts
+    # Image ingest (child processes, staging in /tmp) runs in this container;
+    # cap it so a burst cannot OOM the shared host.
+    mem_limit: ${PYCARET_API_MEMORY:-4g}
+    cpus: ${PYCARET_API_CPUS:-2.0}
     healthcheck:
       # /readyz, not /healthz. /healthz returns {"ok": true} unconditionally
       # — no database, no queue — so this probe passed for an API that could
