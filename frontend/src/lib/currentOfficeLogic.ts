@@ -56,6 +56,13 @@ export function filterAgentIds(order: string[], current: string, baseOf: (id: st
   return current === ALL_OFFICES ? order : order.filter((id) => agentInOffice(current, baseOf(id), alsoIn[id]));
 }
 
+/** The agents the 3D scene draws (characters, desks, labels, helpers, folders, signals, desk editor), in order. One office
+ *  chosen in a company with several: only its agents (base or accepted "also works in"). "Todas mis oficinas" or a single
+ *  office: everyone. The index of an agent in THIS list is its desk index everywhere. */
+export function sceneAgentList(order: string[], current: string, hasSelector: boolean, baseOf: (id: string) => string | null | undefined, alsoIn: Record<string, AlsoIn[]> = {}): string[] {
+  return hasSelector && current !== ALL_OFFICES ? filterAgentIds(order, current, baseOf, alsoIn) : order;
+}
+
 /** Agents of other offices that work for this one: they sit at a visiting desk in the 3D. None in "all". */
 export function visitorIds(order: string[], current: string, baseOf: (id: string) => string | null | undefined, alsoIn: Record<string, AlsoIn[]> = {}): string[] {
   if (current === ALL_OFFICES) return [];

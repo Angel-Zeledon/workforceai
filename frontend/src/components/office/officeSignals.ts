@@ -7,6 +7,7 @@ import { useProjects } from "@/lib/projects/store";
 import { useRituals } from "@/lib/rituals";
 import type { Approval } from "@/lib/types";
 import { ZONE_CAP, debateSeats, liveDebate } from "./officeState";
+import { sceneAgentIds } from "@/lib/currentOffice";
 
 export interface Signals {
   /** agentId -> slot at the approvals desk (oldest pending approval first) */
@@ -59,7 +60,7 @@ export function getSignals(): Signals {
   // exactly when the next turn starts or the team walks back
   const ld = liveDebate(Object.values(S.debateClocks), Date.now());
   const stageKey = ld ? `${ld.clock.id}:${ld.stage.phase}:${ld.stage.turn}` : "";
-  const k = [S.approvals, S.tasks, S.requests, S.plans, S.agentOrder, S.agents, C.alerts, C.status, P.projects, P.planningPhases, R.gathering, S.debates, stageKey];
+  const k = [S.approvals, S.tasks, S.requests, S.plans, S.agentOrder, S.agents, sceneAgentIds().join(","), C.alerts, C.status, P.projects, P.planningPhases, R.gathering, S.debates, stageKey];
   if (key.length && same(k, key)) return cached;
   key = k;
   cached = compute(S, C, P, R.gathering?.ids ?? []);
@@ -68,7 +69,7 @@ export function getSignals(): Signals {
 
 function compute(S: ReturnType<typeof useStore.getState>, C: ReturnType<typeof useCost.getState>, P: ReturnType<typeof useProjects.getState>, ritualIds: string[] = []): Signals {
   const now = Date.now();
-  const order = S.agentOrder;
+  const order = sceneAgentIds();
   const known = (id: string) => !!S.agents[id];
   const assistant = order.find((id) => S.agents[id]?.role === "assistant") ?? (S.agents.assistant ? "assistant" : null);
   const taskList = Object.values(S.tasks);
