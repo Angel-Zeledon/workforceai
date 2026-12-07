@@ -7,6 +7,8 @@ import { errorMessage } from '@/api/client';
 import { llmApi, streamChat } from '@/api/llmEndpoints';
 import type { LlmEndpoint, PlaygroundMessage } from '@/api/llmEndpoints';
 import { formatDateTime, formatInteger } from '@/i18n/format';
+import { EndpointQuality } from '@/components/llmeval/EndpointQuality';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { snippets } from './snippets';
 
 const usd = (v: number) => `$${v < 1 ? v.toFixed(4) : v.toFixed(2)}`;
@@ -193,6 +195,7 @@ export interface EndpointDetailProps {
 
 export function EndpointDetail({ wsId, endpoint, canCall, onBack }: EndpointDetailProps) {
   const { t } = useTranslation('llm');
+  const { isAdmin } = useWorkspaceAccess(wsId);
   const series = useQuery({
     queryKey: ['llm-usage-series', endpoint.id],
     queryFn: () => llmApi.usageSeries(endpoint.id, 30),
@@ -268,6 +271,8 @@ export function EndpointDetail({ wsId, endpoint, canCall, onBack }: EndpointDeta
         />
         <p className="hint">{t('detail.metadataOnly')}</p>
       </section>
+
+      <EndpointQuality wsId={wsId} endpointId={endpoint.id} isAdmin={isAdmin} canWrite={canCall} />
 
       <Playground wsId={wsId} endpoint={endpoint} canCall={canCall} />
 

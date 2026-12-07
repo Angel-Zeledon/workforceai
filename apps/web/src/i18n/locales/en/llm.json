@@ -184,5 +184,202 @@
   },
   "errors": {
     "stream": "The answer was cut short because the provider failed."
+  },
+  "eval": {
+    "viewSwitch": "View",
+    "viewEndpoints": "Endpoints",
+    "viewEval": "Evaluation and tests",
+    "title": "Evaluate your LLM endpoints",
+    "intro": "Write a table of test questions, run it against one or more endpoints, and see which answers are right, how fast and at what cost. Change the prompt or the model and run again to compare.",
+    "back": "Back",
+    "cancel": "Stop run",
+    "cancelDialog": "Cancel",
+    "best": "Best",
+    "progress": "{{done}} of {{total}} answers done",
+    "spent": "Spent {{spent}} of the {{cap}} limit",
+    "errorsCount_one": "{{count}} call failed",
+    "errorsCount_other": "{{count}} calls failed",
+    "judgeAdvisory": "The AI judge is an opinion to help you read the answers. The checks decide pass or fail; the judge never changes them.",
+    "status": {
+      "queued": "Waiting",
+      "running": "Running",
+      "succeeded": "Done",
+      "partial": "Stopped early",
+      "failed": "Failed",
+      "cancelled": "Stopped"
+    },
+    "runError": {
+      "llm_budget_exceeded": "The monthly budget of the endpoint ran out",
+      "llm_eval_budget_reached": "The run budget was reached",
+      "llm_eval_no_answers": "No answer came back",
+      "llm_eval_interrupted": "The server restarted during the run, run it again",
+      "llm_eval_internal": "Something went wrong inside the run",
+      "llm_eval_no_user": "The account that started it no longer exists"
+    },
+    "judgeError": {
+      "judge_invalid": "The judge did not answer in the required format",
+      "judge_failed": "The judge could not be asked",
+      "llm_budget_exceeded": "The judge endpoint has no budget left"
+    },
+    "result": {
+      "pass": "Pass",
+      "fail": "Fail",
+      "error": "Call failed",
+      "notRun": "Not run",
+      "unchecked": "No check applied",
+      "judge": "Judge: {{score}}"
+    },
+    "col": {
+      "candidate": "Candidate",
+      "passRate": "Pass rate",
+      "judge": "Judge",
+      "latency": "Latency p50 / p95",
+      "tokens": "Tokens in / out",
+      "cost": "Cost",
+      "status": "Status"
+    },
+    "chart": {
+      "title": "Pass rate and judge score by candidate (%)",
+      "pass": "Pass rate",
+      "judge": "Judge score"
+    },
+    "compare": {
+      "title": "Answers side by side",
+      "onlyDiff": "Only rows where candidates differ",
+      "empty": "No rows to show.",
+      "input": "Input:",
+      "expected": "Expected:",
+      "prev": "Previous",
+      "next": "Next"
+    },
+    "sets": {
+      "name": "Name of the new test set",
+      "create": "Create test set",
+      "emptyTitle": "No test sets yet",
+      "emptyBody": "A test set is a table of inputs, each with an optional expected answer. Create one and paste your rows.",
+      "rows_one": "{{count}} row",
+      "rows_other": "{{count}} rows",
+      "run": "Run against endpoints",
+      "delete": "Delete",
+      "deleteTitle": "Delete this test set?",
+      "deleteBody": "Its rows are removed. Past runs keep their results.",
+      "colInput": "Input",
+      "colExpected": "Expected answer",
+      "paste": "Paste rows as CSV",
+      "pasteHint": "First line is the header: input, and optionally expected. This replaces every row of the set.",
+      "replaceRows": "Replace rows"
+    },
+    "runs": {
+      "title": "Recent runs",
+      "empty": "No runs yet."
+    },
+    "run": {
+      "title": "Run {{name}}",
+      "start": "Start run",
+      "candidates": "What to compare",
+      "candidatesHint": "Each candidate is an endpoint, optionally with its own system prompt. Add two to compare models or two versions of a prompt on the same rows.",
+      "endpoint": "Endpoint",
+      "label": "Name (optional)",
+      "systemPrompt": "System prompt (optional)",
+      "systemPromptPlaceholder": "Instructions sent before every input",
+      "addCandidate": "Add candidate",
+      "removeCandidate": "Remove candidate",
+      "checks": "How to score each answer",
+      "checksHint": "A row passes when every check that applies passes. Checks that need an expected answer are skipped on rows without one.",
+      "containsValue": "Text to look for (empty = the expected answer)",
+      "pattern": "Regular expression",
+      "schema": "JSON schema the answer must follow",
+      "absTol": "Allowed difference",
+      "relTol": "Allowed difference (fraction, 0.05 = 5%)",
+      "judge": "Also ask an AI judge",
+      "judgeHint": "The judge reads the rubric, the input, the expected answer and the answer, and returns a score from 0 to 1. Keys and personal data are masked before it sees them.",
+      "judgeEndpoint": "Judge endpoint",
+      "rubric": "Rubric",
+      "rubricPlaceholder": "For example: the answer is correct, polite and under 3 sentences",
+      "budget": "Spending limit for this run (USD)",
+      "budgetHint": "The run stops when it reaches this amount (at most {{max}} USD). {{rows}} rows per candidate.",
+      "err": {
+        "schema": "The JSON schema is not valid JSON.",
+        "pattern": "Write the regular expression.",
+        "nothing": "Pick at least one check or turn on the judge."
+      }
+    },
+    "check": {
+      "exact": "Exact match",
+      "contains": "Contains text",
+      "regex": "Matches a pattern",
+      "json_valid": "Is valid JSON",
+      "json_schema": "JSON follows a schema",
+      "numeric": "Number within tolerance"
+    }
+  },
+  "quality": {
+    "title": "Quality of live traffic",
+    "intro": "What your callers actually get from this endpoint: errors, speed and answer quality per day. Test runs are not counted here.",
+    "rateNote_one": "Empty, refusal and schema rates cover the {{count}} non-streaming call checked.",
+    "rateNote_other": "Empty, refusal and schema rates cover the {{count}} non-streaming calls checked.",
+    "stat": {
+      "calls": "Calls (14 days)",
+      "errorRate": "Error rate",
+      "p95": "Latency p95",
+      "empty": "Empty answers",
+      "refusal": "Refusals",
+      "schema": "Schema failures"
+    },
+    "chart": {
+      "calls": "Calls per day",
+      "ok": "Succeeded",
+      "errors": "Errors",
+      "latency": "Latency per day (ms)",
+      "p50": "p50",
+      "p95": "p95",
+      "rates": "Answer quality per day (%)",
+      "empty": "Empty",
+      "refusal": "Refusal",
+      "schema": "Schema failure"
+    },
+    "alerts": {
+      "title": "Alerts",
+      "empty": "No alerts. Set limits below to get one when quality drops.",
+      "ack": "Mark as seen",
+      "calls": "over {{count}} calls",
+      "webhook": "Alerts are also sent to webhooks subscribed to the llm.alert event.",
+      "kind": {
+        "error_rate": "Error rate (%)",
+        "latency_p95": "Latency p95 (ms)",
+        "refusal_rate": "Refusal rate (%)",
+        "empty_rate": "Empty answer rate (%)",
+        "schema_fail_rate": "Schema failure rate (%)"
+      },
+      "status": {
+        "open": "Open",
+        "acknowledged": "Seen"
+      }
+    },
+    "settings": {
+      "title": "Monitoring settings",
+      "adminOnly": "Only workspace admins can change these settings.",
+      "alerts": "Alert limits",
+      "alertsHint": "Leave a field empty to switch that alert off. Each is checked over the last 24 hours, and only once there are enough calls.",
+      "error_pct": "Errors above (%)",
+      "p95_ms": "Latency p95 above (ms)",
+      "refusal_pct": "Refusals above (%)",
+      "empty_pct": "Empty answers above (%)",
+      "schema_fail_pct": "Schema failures above (%)",
+      "minCalls": "Minimum calls before alerting",
+      "schema": "JSON schema answers should follow (optional)",
+      "schemaBad": "The JSON schema is not valid JSON.",
+      "sampling": "Keep examples",
+      "samplingOn": "Keep a redacted sample of prompts and answers",
+      "samplingHint": "Off by default. Prompts can contain personal data: only turn this on if you need to read real examples. Keys, e-mails and long numbers are masked, at most {{samples}} are kept, and the share is capped at {{max}}.",
+      "rate": "Share of calls (0.05 = 5%)",
+      "retention": "Days to keep",
+      "save": "Save settings"
+    },
+    "samples": {
+      "title": "Kept examples",
+      "wipe": "Delete all examples",
+      "empty": "No example kept yet."
+    }
   }
 }

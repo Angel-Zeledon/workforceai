@@ -184,5 +184,205 @@
   },
   "errors": {
     "stream": "La respuesta se cortó porque el proveedor falló."
+  },
+  "eval": {
+    "viewSwitch": "Vista",
+    "viewEndpoints": "Endpoints",
+    "viewEval": "Evaluación y pruebas",
+    "title": "Evalúa tus endpoints de LLM",
+    "intro": "Escribe una tabla de preguntas de prueba, ejecútala contra uno o más endpoints y mira qué respuestas son correctas, qué tan rápidas y a qué costo. Cambia el prompt o el modelo y vuelve a ejecutar para comparar.",
+    "back": "Volver",
+    "cancel": "Detener ejecución",
+    "cancelDialog": "Cancelar",
+    "best": "Mejor",
+    "progress": "{{done}} de {{total}} respuestas listas",
+    "spent": "Gastado {{spent}} del límite de {{cap}}",
+    "errorsCount_one": "{{count}} llamada falló",
+    "errorsCount_many": "{{count}} llamadas fallaron",
+    "errorsCount_other": "{{count}} llamadas fallaron",
+    "judgeAdvisory": "El juez de IA es una opinión para ayudarte a leer las respuestas. Las comprobaciones deciden si pasa o falla; el juez nunca las cambia.",
+    "status": {
+      "queued": "En espera",
+      "running": "En curso",
+      "succeeded": "Terminada",
+      "partial": "Detenida antes",
+      "failed": "Falló",
+      "cancelled": "Detenida"
+    },
+    "runError": {
+      "llm_budget_exceeded": "Se agotó el presupuesto mensual del endpoint",
+      "llm_eval_budget_reached": "Se alcanzó el presupuesto de la ejecución",
+      "llm_eval_no_answers": "No llegó ninguna respuesta",
+      "llm_eval_interrupted": "El servidor se reinició durante la ejecución, vuelve a ejecutarla",
+      "llm_eval_internal": "Algo falló dentro de la ejecución",
+      "llm_eval_no_user": "La cuenta que la inició ya no existe"
+    },
+    "judgeError": {
+      "judge_invalid": "El juez no respondió en el formato requerido",
+      "judge_failed": "No se pudo consultar al juez",
+      "llm_budget_exceeded": "El endpoint del juez no tiene presupuesto"
+    },
+    "result": {
+      "pass": "Pasa",
+      "fail": "Falla",
+      "error": "La llamada falló",
+      "notRun": "No ejecutada",
+      "unchecked": "Ninguna comprobación aplicó",
+      "judge": "Juez: {{score}}"
+    },
+    "col": {
+      "candidate": "Candidato",
+      "passRate": "Tasa de aciertos",
+      "judge": "Juez",
+      "latency": "Latencia p50 / p95",
+      "tokens": "Tokens entrada / salida",
+      "cost": "Costo",
+      "status": "Estado"
+    },
+    "chart": {
+      "title": "Tasa de aciertos y nota del juez por candidato (%)",
+      "pass": "Tasa de aciertos",
+      "judge": "Nota del juez"
+    },
+    "compare": {
+      "title": "Respuestas lado a lado",
+      "onlyDiff": "Solo filas donde los candidatos difieren",
+      "empty": "No hay filas que mostrar.",
+      "input": "Entrada:",
+      "expected": "Esperado:",
+      "prev": "Anterior",
+      "next": "Siguiente"
+    },
+    "sets": {
+      "name": "Nombre del nuevo conjunto de prueba",
+      "create": "Crear conjunto de prueba",
+      "emptyTitle": "Aún no hay conjuntos de prueba",
+      "emptyBody": "Un conjunto de prueba es una tabla de entradas, cada una con una respuesta esperada opcional. Crea uno y pega tus filas.",
+      "rows_one": "{{count}} fila",
+      "rows_many": "{{count}} filas",
+      "rows_other": "{{count}} filas",
+      "run": "Ejecutar contra endpoints",
+      "delete": "Borrar",
+      "deleteTitle": "¿Borrar este conjunto de prueba?",
+      "deleteBody": "Se borran sus filas. Las ejecuciones pasadas conservan sus resultados.",
+      "colInput": "Entrada",
+      "colExpected": "Respuesta esperada",
+      "paste": "Pega las filas como CSV",
+      "pasteHint": "La primera línea es la cabecera: input y, si quieres, expected. Esto reemplaza todas las filas del conjunto.",
+      "replaceRows": "Reemplazar filas"
+    },
+    "runs": {
+      "title": "Ejecuciones recientes",
+      "empty": "Aún no hay ejecuciones."
+    },
+    "run": {
+      "title": "Ejecutar {{name}}",
+      "start": "Iniciar ejecución",
+      "candidates": "Qué comparar",
+      "candidatesHint": "Cada candidato es un endpoint, con su propio prompt de sistema si quieres. Añade dos para comparar modelos o dos versiones de un prompt sobre las mismas filas.",
+      "endpoint": "Endpoint",
+      "label": "Nombre (opcional)",
+      "systemPrompt": "Prompt de sistema (opcional)",
+      "systemPromptPlaceholder": "Instrucciones que se envían antes de cada entrada",
+      "addCandidate": "Añadir candidato",
+      "removeCandidate": "Quitar candidato",
+      "checks": "Cómo puntuar cada respuesta",
+      "checksHint": "Una fila pasa cuando pasan todas las comprobaciones que aplican. Las que necesitan respuesta esperada se omiten en filas que no la tienen.",
+      "containsValue": "Texto a buscar (vacío = la respuesta esperada)",
+      "pattern": "Expresión regular",
+      "schema": "Esquema JSON que debe cumplir la respuesta",
+      "absTol": "Diferencia permitida",
+      "relTol": "Diferencia permitida (fracción, 0.05 = 5%)",
+      "judge": "Pedir también opinión a un juez de IA",
+      "judgeHint": "El juez lee la rúbrica, la entrada, la respuesta esperada y la respuesta, y devuelve una nota de 0 a 1. Las claves y los datos personales se ocultan antes de que los vea.",
+      "judgeEndpoint": "Endpoint del juez",
+      "rubric": "Rúbrica",
+      "rubricPlaceholder": "Por ejemplo: la respuesta es correcta, amable y de menos de 3 frases",
+      "budget": "Límite de gasto de esta ejecución (USD)",
+      "budgetHint": "La ejecución se detiene al llegar a este importe (máximo {{max}} USD). {{rows}} filas por candidato.",
+      "err": {
+        "schema": "El esquema JSON no es JSON válido.",
+        "pattern": "Escribe la expresión regular.",
+        "nothing": "Elige al menos una comprobación o activa el juez."
+      }
+    },
+    "check": {
+      "exact": "Coincidencia exacta",
+      "contains": "Contiene un texto",
+      "regex": "Cumple un patrón",
+      "json_valid": "Es JSON válido",
+      "json_schema": "El JSON cumple un esquema",
+      "numeric": "Número dentro de la tolerancia"
+    }
+  },
+  "quality": {
+    "title": "Calidad del tráfico real",
+    "intro": "Lo que de verdad reciben quienes llaman a este endpoint: errores, velocidad y calidad de las respuestas por día. Las ejecuciones de prueba no cuentan aquí.",
+    "rateNote_one": "Las tasas de vacías, rechazos y esquema cubren la {{count}} llamada sin streaming revisada.",
+    "rateNote_many": "Las tasas de vacías, rechazos y esquema cubren las {{count}} llamadas sin streaming revisadas.",
+    "rateNote_other": "Las tasas de vacías, rechazos y esquema cubren las {{count}} llamadas sin streaming revisadas.",
+    "stat": {
+      "calls": "Llamadas (14 días)",
+      "errorRate": "Tasa de errores",
+      "p95": "Latencia p95",
+      "empty": "Respuestas vacías",
+      "refusal": "Rechazos",
+      "schema": "Fallos de esquema"
+    },
+    "chart": {
+      "calls": "Llamadas por día",
+      "ok": "Correctas",
+      "errors": "Errores",
+      "latency": "Latencia por día (ms)",
+      "p50": "p50",
+      "p95": "p95",
+      "rates": "Calidad de respuestas por día (%)",
+      "empty": "Vacías",
+      "refusal": "Rechazo",
+      "schema": "Fallo de esquema"
+    },
+    "alerts": {
+      "title": "Alertas",
+      "empty": "Sin alertas. Define límites abajo para recibir una cuando baje la calidad.",
+      "ack": "Marcar como vista",
+      "calls": "sobre {{count}} llamadas",
+      "webhook": "Las alertas también se envían a los webhooks suscritos al evento llm.alert.",
+      "kind": {
+        "error_rate": "Tasa de errores (%)",
+        "latency_p95": "Latencia p95 (ms)",
+        "refusal_rate": "Tasa de rechazos (%)",
+        "empty_rate": "Tasa de respuestas vacías (%)",
+        "schema_fail_rate": "Tasa de fallos de esquema (%)"
+      },
+      "status": {
+        "open": "Abierta",
+        "acknowledged": "Vista"
+      }
+    },
+    "settings": {
+      "title": "Ajustes de monitorización",
+      "adminOnly": "Solo los administradores del espacio de trabajo pueden cambiar estos ajustes.",
+      "alerts": "Límites de alerta",
+      "alertsHint": "Deja un campo vacío para apagar esa alerta. Cada una se revisa sobre las últimas 24 horas y solo cuando hay suficientes llamadas.",
+      "error_pct": "Errores por encima de (%)",
+      "p95_ms": "Latencia p95 por encima de (ms)",
+      "refusal_pct": "Rechazos por encima de (%)",
+      "empty_pct": "Respuestas vacías por encima de (%)",
+      "schema_fail_pct": "Fallos de esquema por encima de (%)",
+      "minCalls": "Mínimo de llamadas para alertar",
+      "schema": "Esquema JSON que deberían cumplir las respuestas (opcional)",
+      "schemaBad": "El esquema JSON no es JSON válido.",
+      "sampling": "Guardar ejemplos",
+      "samplingOn": "Guardar una muestra anonimizada de prompts y respuestas",
+      "samplingHint": "Apagado por defecto. Los prompts pueden contener datos personales: actívalo solo si necesitas leer ejemplos reales. Se ocultan claves, correos y números largos, se guardan como máximo {{samples}} y la proporción está limitada a {{max}}.",
+      "rate": "Proporción de llamadas (0.05 = 5%)",
+      "retention": "Días que se guardan",
+      "save": "Guardar ajustes"
+    },
+    "samples": {
+      "title": "Ejemplos guardados",
+      "wipe": "Borrar todos los ejemplos",
+      "empty": "Aún no se guardó ningún ejemplo."
+    }
   }
 }

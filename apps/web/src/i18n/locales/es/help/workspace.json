@@ -173,5 +173,60 @@
   "computeTime": {
     "title": "Tiempo de cálculo",
     "body": "El tiempo que el servidor dedicó este mes a entrenar modelos de un proyecto. Úsalo, junto con ejecuciones y predicciones, para decidir qué facturar."
+  },
+  "llmTestSet": {
+    "title": "Conjunto de prueba",
+    "body": "Una tabla de entradas que quieres que el modelo responda, cada una con una respuesta esperada opcional. Ejecútala de nuevo tras cada cambio para ver si la calidad se mueve.",
+    "example": "Ejemplo: 50 preguntas reales de clientes con las respuestas correctas."
+  },
+  "llmCandidate": {
+    "title": "Candidato",
+    "body": "Lo que se prueba: un endpoint (un modelo) con un prompt de sistema opcional. Dos candidatos sobre las mismas filas muestran qué modelo o qué prompt rinde mejor."
+  },
+  "llmCheck": {
+    "title": "Comprobación",
+    "body": "Una regla automática que marca una respuesta como correcta o no: texto exacto, contiene, patrón, JSON válido, JSON que cumple un esquema o un número suficientemente cercano.",
+    "example": "Ejemplo: la respuesta debe contener el número de pedido."
+  },
+  "llmJudge": {
+    "title": "Juez de IA",
+    "body": "Otro modelo que lee la respuesta y da una nota de 0 a 1 según tu rúbrica. Sirve para respuestas abiertas, pero es una opinión: puede equivocarse o tener sesgos, así que nunca reemplaza las comprobaciones."
+  },
+  "llmRubric": {
+    "title": "Rúbrica",
+    "body": "Las reglas con las que puntúa el juez, en palabras simples.",
+    "example": "Ejemplo: correcta, amable, no más de 3 frases."
+  },
+  "llmPassRate": {
+    "title": "Tasa de aciertos",
+    "body": "Proporción de filas con comprobación que pasaron todas las comprobaciones que aplicaban."
+  },
+  "llmRunBudget": {
+    "title": "Presupuesto de la ejecución",
+    "body": "Lo máximo que puede gastar esta ejecución. Al llegar se detiene y conserva lo que tiene. El presupuesto mensual de cada endpoint también sigue aplicando."
+  },
+  "llmP95": {
+    "title": "Latencia p95",
+    "body": "95 de cada 100 llamadas fueron al menos así de rápidas. Muestra la cola lenta que el promedio esconde."
+  },
+  "llmRefusal": {
+    "title": "Tasa de rechazos",
+    "body": "Proporción de respuestas en las que el modelo se negó a ayudar (por ejemplo \"No puedo ayudarte con eso\"). Es una estimación a partir de frases comunes, en inglés y español."
+  },
+  "llmSchemaFail": {
+    "title": "Fallo de esquema",
+    "body": "La respuesta no es JSON válido o no cumple el esquema JSON que definiste. Solo se cuenta en endpoints con esquema."
+  },
+  "llmAlertRule": {
+    "title": "Límite de alerta",
+    "body": "Cuando las últimas 24 horas superan este valor (y hay suficientes llamadas) recibes una alerta por día y se avisa a los webhooks suscritos a llm.alert."
+  },
+  "llmSampling": {
+    "title": "Guardar ejemplos",
+    "body": "Guarda opcionalmente una pequeña proporción de prompts y respuestas reales para que puedas leerlos. Apagado por defecto porque los prompts pueden contener datos personales. El texto se oculta y se borra pasado el tiempo de retención."
+  },
+  "llmRetention": {
+    "title": "Retención",
+    "body": "Días que se guarda un ejemplo antes de borrarse automáticamente."
   }
 }

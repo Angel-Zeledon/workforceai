@@ -173,5 +173,60 @@
   "computeTime": {
     "title": "Compute time",
     "body": "The time the server spent training models for a project this month. Use it, with runs and predictions, to decide what to bill."
+  },
+  "llmTestSet": {
+    "title": "Test set",
+    "body": "A table of inputs you want the model to answer, each with an optional expected answer. Run it again after every change to see if quality moves.",
+    "example": "Example: 50 real customer questions with the right answers."
+  },
+  "llmCandidate": {
+    "title": "Candidate",
+    "body": "One thing under test: an endpoint (a model) with an optional system prompt. Two candidates on the same rows show which model or which prompt does better."
+  },
+  "llmCheck": {
+    "title": "Check",
+    "body": "An automatic rule that marks an answer right or wrong: exact text, contains, pattern, valid JSON, JSON that follows a schema, or a number close enough.",
+    "example": "Example: the answer must contain the order number."
+  },
+  "llmJudge": {
+    "title": "AI judge",
+    "body": "Another model that reads the answer and gives a score from 0 to 1 against your rubric. Useful for open answers, but it is an opinion: it can be wrong or biased, so it never replaces the checks."
+  },
+  "llmRubric": {
+    "title": "Rubric",
+    "body": "The rules the judge grades by, in plain words.",
+    "example": "Example: correct, polite, no more than 3 sentences."
+  },
+  "llmPassRate": {
+    "title": "Pass rate",
+    "body": "Share of the rows with a check that passed every check that applied."
+  },
+  "llmRunBudget": {
+    "title": "Run budget",
+    "body": "The most this run may spend. It stops and keeps what it has when it gets there. The monthly budget of each endpoint also still applies."
+  },
+  "llmP95": {
+    "title": "Latency p95",
+    "body": "95 out of 100 calls were at least this fast. It shows the slow tail that the average hides."
+  },
+  "llmRefusal": {
+    "title": "Refusal rate",
+    "body": "Share of answers where the model declined to help (for example \"I cannot help with that\"). It is an estimate from common phrases, in English and Spanish."
+  },
+  "llmSchemaFail": {
+    "title": "Schema failure",
+    "body": "The answer is not valid JSON or does not follow the JSON schema you set. Only counted for endpoints with a schema."
+  },
+  "llmAlertRule": {
+    "title": "Alert limit",
+    "body": "When the last 24 hours go above this value (and there are enough calls) you get one alert per day, and webhooks subscribed to llm.alert are notified."
+  },
+  "llmSampling": {
+    "title": "Keeping examples",
+    "body": "Optionally keeps a small share of real prompts and answers so you can read them. Off by default because prompts can hold personal data. Text is masked and deleted after the retention time."
+  },
+  "llmRetention": {
+    "title": "Retention",
+    "body": "Days an example is kept before it is deleted automatically."
   }
 }
