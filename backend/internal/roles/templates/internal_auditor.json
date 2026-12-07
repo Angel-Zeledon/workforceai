@@ -101,11 +101,11 @@
   ],
   "recommended_connections": [
     {
-      "provider": "google_drive",
+      "provider": "database",
       "capabilities": [
-        "drive.read"
+        "db.read"
       ],
-      "why": "evidence in chosen folders (read only)"
+      "why": "the company's own ledger database for audit samples, read-only"
     }
   ],
   "starter_files": [

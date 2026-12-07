@@ -1,6 +1,6 @@
 import { ApiError } from "../api";
 import {
-  clampToSuperior, covers, descendantsOf, exceeds, levelOf,
+  AUTONOMY_LEVELS, TONES, autonomyRank, clampLimits, clampToSuperior, covers, descendantsOf, exceeds, levelOf, limitsOver,
   type Bounds, type Change, type Impact, type LibraryEntry, type Position, type Template,
 } from "../positionsLogic";
 
@@ -63,7 +63,25 @@ export class MockPositions {
   private get(id: string): Position { return this.list().find((p) => p.id === id) ?? fail(404, "not_found"); }
   private office(id: string) { if (!OFFICES[id]) fail(404, "office_unavailable"); this.ctx = id; }
 
-  private validate(body: Record<string, unknown>, self: Position | null): { name: string; reports_to: string; skills: string[]; library: LibraryEntry[] } {
+  /** The limits of a body: omitted keeps what the position has; the same refusals as the server. */
+  private limits(body: Record<string, unknown>, self: Position | null, sup: Position | null) {
+    const out = {
+      capacity: self?.capacity ?? 0, suggested_specialty: self?.suggested_specialty ?? "", autonomy_ceiling: self?.autonomy_ceiling ?? "",
+      spend_cap_usd: self?.spend_cap_usd ?? 0, default_level: self?.default_level ?? "", default_tone: self?.default_tone ?? "",
+    };
+    if (typeof body.capacity === "number") { if (!Number.isInteger(body.capacity) || body.capacity < 0 || body.capacity > 500) fail(400, "capacity_invalid"); out.capacity = body.capacity; }
+    if (typeof body.suggested_specialty === "string") out.suggested_specialty = body.suggested_specialty.trim();
+    if (typeof body.autonomy_ceiling === "string") { if (body.autonomy_ceiling && !(AUTONOMY_LEVELS as readonly string[]).includes(body.autonomy_ceiling)) fail(400, "ceiling_invalid"); out.autonomy_ceiling = body.autonomy_ceiling; }
+    if (typeof body.spend_cap_usd === "number") { if (!(body.spend_cap_usd >= 0) || body.spend_cap_usd > 1_000_000) fail(400, "spend_cap_invalid"); out.spend_cap_usd = body.spend_cap_usd; }
+    if (typeof body.default_level === "string") { if (body.default_level && !(AUTONOMY_LEVELS as readonly string[]).includes(body.default_level)) fail(400, "default_level_invalid"); out.default_level = body.default_level; }
+    if (typeof body.default_tone === "string") { if (body.default_tone && !(TONES as readonly string[]).includes(body.default_tone)) fail(400, "tone_invalid"); out.default_tone = body.default_tone; }
+    const ceiling = autonomyRank(sup?.autonomy_ceiling) && autonomyRank(out.autonomy_ceiling) ? (autonomyRank(sup!.autonomy_ceiling) < autonomyRank(out.autonomy_ceiling) ? sup!.autonomy_ceiling! : out.autonomy_ceiling) : out.autonomy_ceiling || sup?.autonomy_ceiling || "";
+    if (out.default_level && ceiling && autonomyRank(out.default_level) > autonomyRank(ceiling)) fail(400, "default_level_above_ceiling");
+    if (self && out.capacity > 0 && self.occupants.length > out.capacity) fail(409, "capacity_below_occupants");
+    return out;
+  }
+
+  private validate(body: Record<string, unknown>, self: Position | null) {
     const name = String(body.name ?? "").trim();
     if (!name) fail(400, "name_required");
     if (name.length > 60) fail(400, "name_too_long");
@@ -83,11 +101,13 @@ export class MockPositions {
       if (!e || typeof e.path !== "string" || !["read", "edit", "none"].includes(e.level)) fail(400, "folder_invalid");
       if (![this.bounds.office_folder, this.bounds.shared, ...this.bounds.shared_in].some((r) => covers(r, e.path))) fail(400, "folder_outside");
     }
+    const limits = this.limits(body, self, sup);
     if (sup) {
       const x = exceeds(sup, { skills, library }, this.bounds);
-      if (x.skills.length || x.folders.length) throw new ApiError("mock -> 409", 409, "exceeds_superior");
+      const l = limitsOver(sup, limits);
+      if (x.skills.length || x.folders.length || l.ceiling || l.spend) throw new ApiError("mock -> 409", 409, "exceeds_superior");
     }
-    return { name, reports_to, skills, library };
+    return { name, reports_to, skills, library, ...limits };
   }
 
   /** What the subordinates of `id` lose when it becomes `next`; with `apply` they are trimmed (parents first). */
@@ -99,10 +119,17 @@ export class MockPositions {
       const sup = all.find((p) => p.id === queue.shift())!;
       for (const sub of all.filter((p) => p.reports_to === sup.id)) {
         const x = exceeds(sup, sub, this.bounds);
-        if (x.skills.length || x.folders.length) {
+        const l = limitsOver(sup, sub);
+        if (x.skills.length || x.folders.length || l.ceiling || l.spend) {
+          const lim = clampLimits(sup, sub);
           changed.push({ position_id: sub.id, name: sub.name, skills_removed: x.skills,
-            folders: x.folders.map((f) => ({ path: f.path, from: f.level, to: levelOf(sup.library, f.path, this.bounds) })) });
-          if (apply) { const c = clampToSuperior(sup, sub, this.bounds); sub.skills = c.skills; sub.library = c.library; sub.updated_at = now(); }
+            folders: x.folders.map((f) => ({ path: f.path, from: f.level, to: levelOf(sup.library, f.path, this.bounds) })),
+            ...(l.ceiling ? { ceiling_from: sub.autonomy_ceiling ?? "", ceiling_to: lim.autonomy_ceiling } : {}),
+            ...(l.spend ? { spend_from: sub.spend_cap_usd ?? 0, spend_to: lim.spend_cap_usd } : {}) });
+          if (apply) {
+            const c = clampToSuperior(sup, sub, this.bounds);
+            sub.skills = c.skills; sub.library = c.library; sub.autonomy_ceiling = lim.autonomy_ceiling; sub.spend_cap_usd = lim.spend_cap_usd; sub.updated_at = now();
+          }
         }
         queue.push(sub.id);
       }
@@ -125,6 +152,10 @@ export class MockPositions {
     const home = Object.values(OFFICES).find((x) => x.agents.includes(agentId));
     if (!home) fail(404, "not_found");
     this.ctx = home!.id;
+    if (positionId) {
+      const p = this.list().find((x) => x.id === positionId) ?? fail(404, "not_found");
+      if (p.capacity && p.capacity > 0 && p.occupants.filter((a) => a !== agentId).length >= p.capacity) fail(409, "position_full");
+    }
     for (const p of this.list()) p.occupants = p.occupants.filter((a) => a !== agentId);
     if (positionId) { const p = this.list().find((x) => x.id === positionId) ?? fail(404, "not_found"); p.occupants.push(agentId); }
   }
@@ -175,9 +206,22 @@ export class MockPositions {
       return { position: b.dry_run ? cur : next, impact };
     }
     if (method === "DELETE") {
+      const moveTo = String(b.move_to ?? "");
+      const dry = b.dry_run === "1" || b.dry_run === "true";
+      const dest = moveTo && moveTo !== "none" ? this.list().find((p) => p.id === moveTo && p.id !== cur.id) : undefined;
+      if (cur.occupants.length && !moveTo) fail(400, "destination_required");
+      if (moveTo && moveTo !== "none" && !dest) fail(400, "destination_invalid");
+      const x = exceeds(dest ?? { skills: [], library: [] }, cur, this.bounds);
+      const impact = {
+        occupants: cur.occupants, move_to: moveTo, move_to_name: dest?.name ?? "", skills_removed: cur.occupants.length ? x.skills : [],
+        folders: cur.occupants.length ? x.folders.map((f) => ({ path: f.path, from: f.level, to: levelOf(dest?.library ?? [], f.path, this.bounds) })) : [],
+        reparented: this.list().filter((p) => p.reports_to === cur.id).map((p) => p.name),
+      };
+      if (dry) return { ok: true, impact, dry_run: true };
+      if (dest) dest.occupants.push(...cur.occupants);
       for (const p of this.list()) if (p.reports_to === cur.id) p.reports_to = cur.reports_to;
       this.byOffice[this.ctx] = this.list().filter((p) => p.id !== cur.id);
-      return { ok: true };
+      return { ok: true, impact, dry_run: false };
     }
     return cur;
   }

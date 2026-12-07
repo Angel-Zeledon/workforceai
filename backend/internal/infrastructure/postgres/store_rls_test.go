@@ -266,7 +266,7 @@ func TestStoreIsolatesTwoOrganizations(t *testing.T) {
 		_, err := tx.Exec(ctx, `INSERT INTO activity (id, org_id, kind, text) VALUES ('evil','org-b','k','t')`)
 		return err
 	})
-	if err == nil || !strings.Contains(err.Error(), "row-level security") {
+	if err == nil || !strings.Contains(err.Error(), "SQLSTATE 42501") {
 		t.Errorf("cross-tenant insert: %v", err)
 	}
 	err = st.WithOrgTx(ctx, "org-a", func(tx pgx.Tx) error {

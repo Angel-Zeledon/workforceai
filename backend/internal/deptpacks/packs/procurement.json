@@ -1,0 +1,216 @@
+{
+  "schema": "aiw.department_pack/1",
+  "profession": "procurement",
+  "requests": [
+    {
+      "agent_role": "procurement",
+      "i18n": {
+        "es": {
+          "title": "Comparar cotizaciones de proveedores",
+          "text": "Compara las cotizaciones del archivo {{archivo}} para {{producto}} con los mismos criterios: precio total, plazo de entrega, condiciones de pago, garantía y riesgo. Recomienda una con sus razones; la decisión es de quien aprueba."
+        },
+        "en": {
+          "title": "Compare supplier quotes",
+          "text": "Compare the quotes in the file {{archivo}} for {{producto}} on the same criteria: total price, lead time, payment terms, warranty and risk. Recommend one with the reasons; the decision belongs to the approver."
+        },
+        "pt": {
+          "title": "Comparar cotações de fornecedores",
+          "text": "Compare as cotações do arquivo {{archivo}} para {{producto}} com os mesmos critérios: preço total, prazo de entrega, condições de pagamento, garantia e risco. Recomende uma com os motivos; a decisão é de quem aprova."
+        }
+      }
+    },
+    {
+      "agent_role": "procurement",
+      "i18n": {
+        "es": {
+          "title": "Cruce de orden, entrega y factura",
+          "text": "Cruza la orden de compra {{orden}} con la nota de entrega y la factura de la carpeta {{carpeta}}: cantidades, precios y condiciones. Lista las diferencias y marca la orden como coincide, coincide con diferencias o no coincide."
+        },
+        "en": {
+          "title": "Match order, delivery and invoice",
+          "text": "Match purchase order {{orden}} with the delivery note and the invoice in the folder {{carpeta}}: quantities, prices and terms. List the differences and mark the order as matches, matches with differences or does not match."
+        },
+        "pt": {
+          "title": "Cruzamento de pedido, entrega e fatura",
+          "text": "Cruze a ordem de compra {{orden}} com a nota de entrega e a fatura da pasta {{carpeta}}: quantidades, preços e condições. Liste as diferenças e marque a ordem como confere, confere com diferenças ou não confere."
+        }
+      }
+    },
+    {
+      "agent_role": "procurement",
+      "i18n": {
+        "es": {
+          "title": "Solicitud de cotización",
+          "text": "Redacta la solicitud de cotización para {{producto}}: especificaciones, cantidad {{cantidad}}, fecha de entrega, criterios de evaluación y fecha límite para responder. Queda como borrador."
+        },
+        "en": {
+          "title": "Request for quotation",
+          "text": "Write the request for quotation for {{producto}}: specifications, quantity {{cantidad}}, delivery date, evaluation criteria and deadline to answer. It stays as a draft."
+        },
+        "pt": {
+          "title": "Solicitação de cotação",
+          "text": "Redija a solicitação de cotação para {{producto}}: especificações, quantidade {{cantidad}}, data de entrega, critérios de avaliação e prazo para resposta. Fica como rascunho."
+        }
+      }
+    },
+    {
+      "agent_role": "procurement",
+      "i18n": {
+        "es": {
+          "title": "Borrador de orden de compra",
+          "text": "Prepara el borrador de la orden de compra para {{proveedor}} con lo aprobado en la cotización {{cotizacion}}, y la solicitud de aprobación con monto, centro de costo y justificación."
+        },
+        "en": {
+          "title": "Purchase order draft",
+          "text": "Prepare the purchase order draft for {{proveedor}} with what was approved in quote {{cotizacion}}, and the approval request with amount, cost center and justification."
+        },
+        "pt": {
+          "title": "Rascunho de ordem de compra",
+          "text": "Prepare o rascunho da ordem de compra para {{proveedor}} com o que foi aprovado na cotação {{cotizacion}}, e a solicitação de aprovação com valor, centro de custo e justificativa."
+        }
+      }
+    },
+    {
+      "agent_role": "procurement",
+      "i18n": {
+        "es": {
+          "title": "Alta de un proveedor nuevo",
+          "text": "Revisa los documentos de {{proveedor}} para darlo de alta: datos fiscales, referencias, certificados y riesgos. Lista lo que falta y qué debe revisar Legal o Contabilidad."
+        },
+        "en": {
+          "title": "Onboard a new supplier",
+          "text": "Review {{proveedor}}'s documents to onboard them: tax details, references, certificates and risks. List what is missing and what Legal or Accounting must review."
+        },
+        "pt": {
+          "title": "Cadastro de um fornecedor novo",
+          "text": "Revise os documentos de {{proveedor}} para cadastrá-lo: dados fiscais, referências, certificados e riscos. Liste o que falta e o que o Jurídico ou a Contabilidade devem revisar."
+        }
+      }
+    },
+    {
+      "agent_role": "procurement",
+      "i18n": {
+        "es": {
+          "title": "Entregas atrasadas de proveedores",
+          "text": "Con el archivo de órdenes abiertas {{archivo}}, lista las entregas atrasadas o en riesgo, el efecto en operaciones y un mensaje sugerido al proveedor para cada una."
+        },
+        "en": {
+          "title": "Late supplier deliveries",
+          "text": "From the open orders file {{archivo}}, list the late or at-risk deliveries, the effect on operations and a suggested message to the supplier for each."
+        },
+        "pt": {
+          "title": "Entregas atrasadas de fornecedores",
+          "text": "Com o arquivo de ordens abertas {{archivo}}, liste as entregas atrasadas ou em risco, o efeito nas operações e uma mensagem sugerida ao fornecedor para cada uma."
+        }
+      }
+    },
+    {
+      "agent_role": "procurement",
+      "i18n": {
+        "es": {
+          "title": "Revisión de un contrato con proveedor",
+          "text": "Revisa el contrato {{archivo}} con {{proveedor}}: precio, ajustes, plazos de pago, penalidades, renovación automática y terminación. Marca lo que Legal debe ver antes de firmar."
+        },
+        "en": {
+          "title": "Supplier contract review",
+          "text": "Review the contract {{archivo}} with {{proveedor}}: price, adjustments, payment terms, penalties, automatic renewal and termination. Mark what Legal must see before signing."
+        },
+        "pt": {
+          "title": "Revisão de um contrato com fornecedor",
+          "text": "Revise o contrato {{archivo}} com {{proveedor}}: preço, reajustes, prazos de pagamento, penalidades, renovação automática e rescisão. Marque o que o Jurídico deve ver antes de assinar."
+        }
+      }
+    },
+    {
+      "agent_role": "procurement",
+      "i18n": {
+        "es": {
+          "title": "Plan de ahorro de una categoría",
+          "text": "Con el gasto del archivo {{archivo}}, propone un plan de ahorro para la categoría {{categoria}}: dónde está el gasto, qué proveedores concentrar y qué negociar, con el ahorro estimado y los supuestos."
+        },
+        "en": {
+          "title": "Savings plan for a category",
+          "text": "From the spend in the file {{archivo}}, propose a savings plan for the {{categoria}} category: where the spend is, which suppliers to consolidate and what to negotiate, with the estimated savings and assumptions."
+        },
+        "pt": {
+          "title": "Plano de economia de uma categoria",
+          "text": "Com o gasto do arquivo {{archivo}}, proponha um plano de economia para a categoria {{categoria}}: onde está o gasto, quais fornecedores concentrar e o que negociar, com a economia estimada e as premissas."
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "agent_role": "procurement",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Cruce de tres vías de la semana",
+          "text": "Cada viernes, cruza las facturas recibidas en la semana con sus órdenes y notas de entrega y lista las diferencias."
+        },
+        "en": {
+          "title": "Weekly three-way match",
+          "text": "Every Friday, match the invoices received during the week with their orders and delivery notes and list the differences."
+        },
+        "pt": {
+          "title": "Cruzamento de três vias da semana",
+          "text": "Toda sexta-feira, cruze as faturas recebidas na semana com suas ordens e notas de entrega e liste as diferenças."
+        }
+      }
+    },
+    {
+      "agent_role": "procurement",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Entregas atrasadas",
+          "text": "Cada lunes, lista las órdenes abiertas con entrega atrasada o en riesgo y el mensaje sugerido a cada proveedor."
+        },
+        "en": {
+          "title": "Late deliveries",
+          "text": "Every Monday, list the open orders with late or at-risk delivery and the suggested message to each supplier."
+        },
+        "pt": {
+          "title": "Entregas atrasadas",
+          "text": "Toda segunda-feira, liste as ordens abertas com entrega atrasada ou em risco e a mensagem sugerida a cada fornecedor."
+        }
+      }
+    },
+    {
+      "agent_role": "procurement",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Evaluación mensual de proveedores",
+          "text": "El primer día hábil, evalúa a los proveedores principales del mes anterior por puntualidad, calidad y precio."
+        },
+        "en": {
+          "title": "Monthly supplier scorecard",
+          "text": "On the first business day, assess the main suppliers of the previous month on punctuality, quality and price."
+        },
+        "pt": {
+          "title": "Avaliação mensal de fornecedores",
+          "text": "No primeiro dia útil, avalie os principais fornecedores do mês anterior por pontualidade, qualidade e preço."
+        }
+      }
+    },
+    {
+      "agent_role": "procurement",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Gasto contra presupuesto de compras",
+          "text": "El día 5, compara el gasto de compras del mes anterior con el presupuesto y señala las categorías que se desviaron."
+        },
+        "en": {
+          "title": "Spend against purchasing budget",
+          "text": "On the 5th, compare last month's purchasing spend with the budget and flag the categories that deviated."
+        },
+        "pt": {
+          "title": "Gasto contra orçamento de compras",
+          "text": "No dia 5, compare o gasto de compras do mês anterior com o orçamento e aponte as categorias que se desviaram."
+        }
+      }
+    }
+  ]
+}

@@ -67,7 +67,7 @@ func HelperLimits(t Tier, maxParallelPerOrg int) (parallel, parts int) {
 // the full office (20, the system-wide maximum). Plans differ in what costs money: AI, parallel work, storage, people.
 var Catalog = []Tier{
 	{ID: PlanFree, AIAllowanceUSD: 1,
-		MaxAgents: 20, MaxActiveProjects: 1, MaxSchedules: 2, MaxSeats: 2, StorageBytes: 500 << 20, MaxBatchCustomers: 10, BatchParallel: 2, HelpersParallel: 3, HelperParts: 6},
+		MaxAgents: 20, MaxActiveProjects: 1, MaxSchedules: 2, MaxSeats: 10, StorageBytes: 500 << 20, MaxBatchCustomers: 10, BatchParallel: 2, HelpersParallel: 3, HelperParts: 6},
 	{ID: PlanPro, PriceMonthlyUSD: 29, PriceYearlyUSD: 290, AIAllowanceUSD: 12,
 		MaxAgents: 20, MaxActiveProjects: 5, MaxSchedules: 10, MaxSeats: 10, StorageBytes: 10 << 30, MaxBatchCustomers: 100, BatchParallel: 3, HelpersParallel: 6, HelperParts: 20},
 	{ID: PlanMax, PriceMonthlyUSD: 99, PriceYearlyUSD: 990, AIAllowanceUSD: 45,
