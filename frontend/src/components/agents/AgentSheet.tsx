@@ -11,6 +11,8 @@ import { agentOfficesApi } from "@/lib/agentOfficesApi";
 import type { DirectoryEntry, OfficesResponse, PersonRef } from "@/lib/officesLogic";
 import { askers, baseOffice, invitableOffices, officesSummary, type AgentOfficesView } from "@/lib/agentOfficesLogic";
 import { SHEET_TABS, resolveSheetTab, type SheetTab } from "@/lib/agentSheetLogic";
+import { agentConfigApi, type AgentConfig } from "@/lib/agentConfigApi";
+import { statusOf } from "@/lib/permissionsApi";
 import { Avatar } from "../chat/ChatThread";
 import { ProfileSheet } from "../agent/ProfileSheet";
 import { PositionSection } from "../agent/PositionSection";
@@ -18,11 +20,15 @@ import { PermissionsSection } from "../agent/PermissionsSection";
 import { FolderAccessSection } from "../agent/FolderAccessSection";
 import { AgentSkillsCard } from "../skills/AgentSkillsCard";
 import { AgentAccessDialog } from "../org/AgentAccessDialog";
+import { HistorySection } from "../agent/HistorySection";
+import { AgentPauseToggle } from "../agent/AgentPauseToggle";
+import { ConfigRows, SpendCapEditor } from "./AgentConfigRows";
 import { btnGhost, btnPrimary, inputCls } from "../org/shared";
 
-/** The agent's sheet (`/agents/<id>`): four tabs that do not mix. Quién es (the profile), Dónde y para quién trabaja (base
- *  office, the others it also works in, who may ask, its position), Qué sabe hacer (skills and where each comes from) and
- *  Permisos. Each tab reuses the existing section; nothing is duplicated here. */
+/** "Configurar agente" (`/agents/<id>`): one sheet in seven groups, each one a question: Quién es, Dónde trabaja, Qué sabe hacer,
+ *  Hasta dónde decide, Responsable, Historial and Ciclo de vida. Every setting says where it comes from («Heredado de la
+ *  especialidad Abogado · Cambiar solo para este agente» / «Propio de este agente»), read from GET /agents/{id}/config; the
+ *  editing keeps living in the existing sections, which are reused here and not rewritten. */
 /** "su oficina" / "toda la empresa" start with a capital when they stand alone in the ficha (not after a "+ ..." list). */
 function askText(text: string, kind: string, hasExtra: boolean): string {
   if (hasExtra || (kind !== "office" && kind !== "company")) return text;
@@ -51,6 +57,20 @@ function Sheet({ id }: { id: string }) {
     if (to >= 0) { e.preventDefault(); pick(SHEET_TABS[to], true); }
   };
   const meta = agent?.state ? stateMeta(agent.state) : null;
+  const [config, setConfig] = useState<AgentConfig | null>(null);
+  const [denied, setDenied] = useState(false);
+  const loadConfig = useCallback(() => {
+    agentConfigApi.get(id).then((c) => { setConfig(c); setDenied(false); }).catch((e) => { setConfig(null); setDenied(statusOf(e) === 403); });
+  }, [id]);
+  useEffect(() => { loadConfig(); }, [loadConfig]);
+  /** «Cambiar solo para este agente»: takes the person to the section that edits that setting. */
+  const goEdit = (setting: string) => {
+    if (setting === "responsible") { pick("where"); return; }
+    const el = document.getElementById(setting === "spend_cap" ? "agentcfg-edit-spend" : "agentcfg-edit");
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+    el?.focus({ preventScroll: true });
+  };
+  const rows = (g: SheetTab) => (config ? <ConfigRows group={g} config={config} onChange={goEdit} /> : null);
 
   return (
     <div className="flex h-full flex-col overflow-y-auto" data-testid="agent-sheet">
@@ -73,26 +93,54 @@ function Sheet({ id }: { id: string }) {
           {SHEET_TABS.map((k) => (
             <button key={k} type="button" role="tab" id={`sheet-tab-${k}`} data-tab={k} data-testid={`sheet-tab-${k}`} aria-selected={tab === k} aria-controls={`sheet-panel-${k}`} tabIndex={tab === k ? 0 : -1}
               onClick={() => pick(k)}
-              className={`min-h-10 shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-[13px] font-semibold ${tab === k ? "border-accent text-accent" : "border-transparent text-mute hover:text-ink"}`}>{t(`ag.sheet.tab.${k}`)}</button>
+              className={`min-h-10 shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-[13px] font-semibold ${tab === k ? "border-accent text-accent" : "border-transparent text-mute hover:text-ink"}`}>{t(`agentcfg.tab.${k}`)}</button>
           ))}
         </div>
       </div>
       <div role="tabpanel" id={`sheet-panel-${tab}`} aria-labelledby={`sheet-tab-${tab}`} className="mx-auto w-full max-w-4xl flex-1 px-4 py-4 sm:px-6 sm:py-5">
-        {tab === "who" && (
+        {denied ? <p role="alert" className="text-[13px] font-semibold text-ink2" data-testid="sheet-denied">{t("agentcfg.denied")}</p> : <>
+        {tab === "identity" && (
           <div className="grid gap-4" data-testid="sheet-who">
             {agent?.description && <p className="text-[13px] leading-snug text-ink2">{agent.description}</p>}
-            <ProfileSheet id={id} part="who" />
+            {config && <p className="text-[12.5px] text-mute" data-testid="cfg-specialty">{t("agentcfg.specialty", { name: config.specialty })}</p>}
+            {rows("identity")}
+            <div id="agentcfg-edit" tabIndex={-1} className="grid gap-4 outline-none"><ProfileSheet id={id} part="who" /></div>
           </div>
         )}
-        {tab === "where" && <WhereTab id={id} />}
-        {tab === "skills" && <div className="grid gap-4" data-testid="sheet-skills"><ProfileSheet id={id} part="tags" /><AgentSkillsCard id={id} /></div>}
-        {tab === "perms" && (
+        {tab === "where" && <div className="grid gap-4">{rows("where")}<div id="agentcfg-edit" tabIndex={-1} className="outline-none"><WhereTab id={id} /></div></div>}
+        {tab === "knows" && (
+          <div className="grid gap-4" data-testid="sheet-skills">
+            {rows("knows")}
+            <div id="agentcfg-edit" tabIndex={-1} className="grid gap-4 outline-none">
+              <ProfileSheet id={id} part="tags" />
+              <AgentSkillsCard id={id} />
+              <FolderAccessSection id={id} />
+              <PositionSection id={id} parts={["folders"]} />
+            </div>
+          </div>
+        )}
+        {tab === "decides" && (
           <div className="grid gap-4" data-testid="sheet-perms">
-            <PermissionsSection id={id} />
-            <FolderAccessSection id={id} />
-            <PositionSection id={id} parts={["folders"]} />
+            {rows("decides")}
+            <div id="agentcfg-edit" tabIndex={-1} className="grid gap-4 outline-none"><PermissionsSection id={id} /></div>
+            {config && <SpendCapEditor id={id} config={config} onSaved={loadConfig} />}
           </div>
         )}
+        {tab === "responsible" && (
+          <div className="grid gap-4" data-testid="sheet-responsible">
+            {rows("responsible")}
+            <p className="text-[12.5px] text-mute">{t("agentcfg.responsible.help")}</p>
+            <div><button type="button" data-testid="sheet-responsible-go" onClick={() => pick("where")} className={btnGhost}>{t("agentcfg.responsible.go")}</button></div>
+          </div>
+        )}
+        {tab === "history" && <div className="grid gap-4" data-testid="sheet-history"><HistorySection id={id} /></div>}
+        {tab === "lifecycle" && (
+          <div className="grid gap-3" data-testid="sheet-lifecycle">
+            <p className="text-[13px] text-ink2">{t("agentcfg.lifecycle.help")}</p>
+            <AgentPauseToggle id={id} />
+          </div>
+        )}
+        </>}
       </div>
     </div>
   );

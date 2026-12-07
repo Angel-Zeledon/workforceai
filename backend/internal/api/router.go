@@ -369,6 +369,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountOffices(r)  // E2 offices, agent owners and visibility, team memory
 			s.mountDirection(r) // panel of direction (direction.go)
 			s.mountPositions(r) // positions inside a department: skills and library per position (positions.go)
+			s.mountAgentConfig(r) // one screen "Configurar agente": every setting with its origin (agent_config.go)
 			s.mountSkills(r)
 			s.mountMemory(r)
 			s.mountRewards(r)
