@@ -155,7 +155,7 @@ func TestJoinByDomainFallsBackToOwnOfficeWhenTheCompanyNoLongerLetsIn(t *testing
 	}
 	st, _ := e.svc.OrgSetup(bg, sess.OrgID)
 	p, _ := e.svc.MemberProfile(bg, sess.OrgID, sess.User.ID)
-	if st.Audience != AudienceSolo || p.Profession != "hr" || p.Via != ViaSignup {
+	if st.Audience != AudienceCompany || p.Profession != "hr" || p.Via != ViaSignup {
 		t.Fatalf("setup %+v profile %+v", st, p)
 	}
 }
@@ -271,12 +271,81 @@ func TestTeamSignupOverHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p, _ := h.svc.MemberProfile(bg, sess.OrgID, sess.User.ID); p.Profession != "accounting" || p.TeamName != "Números" {
+	// A cached client that still sends "team" is registered as a company, not rejected: no team name is kept.
+	if st, _ := h.svc.OrgSetup(bg, sess.OrgID); st.Audience != AudienceCompany {
+		t.Fatalf("setup: %+v", st)
+	}
+	if p, _ := h.svc.MemberProfile(bg, sess.OrgID, sess.User.ID); p.Profession != "accounting" || p.TeamName != "" || !p.Lead {
 		t.Fatalf("profile: %+v", p)
 	}
 	depts[sess.OrgID+"/dept_n"] = true
 	w = h.do("POST", "/invitations", sess.AccessToken, map[string]any{"email": "leo@nowhere.com", "role": "member", "department_id": "dept_n", "profession": "accounting", "lead": false})
 	if w.Code != http.StatusCreated || !jsonHas(w.Body.String(), `"department_id":"dept_n"`) || !jsonHas(w.Body.String(), `"profession":"accounting"`) {
 		t.Fatalf("invite: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestNewSignUpsAreAlwaysCompanies(t *testing.T) {
+	for name, body := range map[string]map[string]any{
+		"no audience": {"org_name": "Acme Co"},
+		"solo":        {"org_name": "Acme Co", "audience": "solo"},
+		"team":        {"org_name": "Acme Co", "audience": "team", "team_name": "Ventas"},
+		"company":     {"org_name": "Acme Co", "audience": "company"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHTTPEnv(t, HandlerConfig{})
+			body["email"], body["password"], body["name"] = "ana@acme-co.com", goodPW, "Ana Ruiz"
+			w := h.do("POST", "/auth/register", "", body)
+			if w.Code != http.StatusCreated {
+				t.Fatalf("register: %d %s", w.Code, w.Body)
+			}
+			u, _ := h.store.UserByEmail(bg, "ana@acme-co.com")
+			ms, _ := h.store.MembershipsOf(bg, u.ID)
+			st, err := h.svc.OrgSetup(bg, ms[0].OrgID)
+			if err != nil || st.Audience != AudienceCompany {
+				t.Fatalf("setup: %+v %v", st, err)
+			}
+			if n, _ := h.store.OrgName(bg, ms[0].OrgID); n != "Acme Co" {
+				t.Fatalf("org name = %q", n)
+			}
+		})
+	}
+}
+
+func TestOldSoloFormWithoutCompanyNameIsNamedAfterThePerson(t *testing.T) {
+	h := newHTTPEnv(t, HandlerConfig{})
+	w := h.do("POST", "/auth/register", "", map[string]any{"email": "luis@x.com", "password": goodPW, "name": "Luis Mora", "audience": "solo"})
+	if w.Code != http.StatusCreated {
+		t.Fatalf("register: %d %s", w.Code, w.Body)
+	}
+	u, _ := h.store.UserByEmail(bg, "luis@x.com")
+	ms, _ := h.store.MembershipsOf(bg, u.ID)
+	st, _ := h.svc.OrgSetup(bg, ms[0].OrgID)
+	if n, _ := h.store.OrgName(bg, ms[0].OrgID); n != "Luis Mora" || st.Audience != AudienceCompany {
+		t.Fatalf("name %q setup %+v", n, st)
+	}
+}
+
+func TestSignUpWithoutAudienceAndWithoutCompanyNameIsRejected(t *testing.T) {
+	h := newHTTPEnv(t, HandlerConfig{})
+	w := h.do("POST", "/auth/register", "", map[string]any{"email": "z@x.com", "password": goodPW, "name": "Zoe Pino"})
+	if w.Code != http.StatusUnprocessableEntity && w.Code != http.StatusBadRequest {
+		t.Fatalf("a company needs its name: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestJoinThatFailsCreatesACompanyNotAPersonalOffice(t *testing.T) {
+	mm := &captureMailer{}
+	fj := &fakeJoiner{org: "org-acme", role: RoleMember, on: true}
+	e := autoJoinEnv(t, fj, mm)
+	acmeOrg(t, e)
+	_, _ = e.svc.Register(bg, RegisterInput{Email: "bea@acme.io", Password: goodPW, Name: "Bea", Join: true, Profession: "hr"}, ClientMeta{})
+	fj.on = false
+	sess, err := e.svc.Verify(bg, tokenIn(t, mm.last(t)), ClientMeta{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := e.svc.OrgSetup(bg, sess.OrgID); st.Audience != AudienceCompany {
+		t.Fatalf("setup %+v", st)
 	}
 }

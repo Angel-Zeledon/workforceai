@@ -3,8 +3,13 @@
  * case and the team set-up. Contract: backend/internal/auth/teams.go and backend/internal/api/teams.go.
  */
 
+/**
+ * Every account that exists. "solo" and "team" are only read (organizations created before 2026-12-06); a new sign-up is
+ * always a company with several departments, so the form has no selector and sends SIGNUP_AUDIENCE.
+ */
 export const AUDIENCES = ["solo", "team", "company"] as const;
 export type Audience = (typeof AUDIENCES)[number];
+export const SIGNUP_AUDIENCE: Audience = "company";
 
 /** Same keys and order as backend/internal/roles/professions.go. */
 export const PROFESSIONS = ["legal", "sales", "accounting", "marketing", "operations", "hr", "direction", "education", "other"] as const;
@@ -13,8 +18,8 @@ export type Profession = (typeof PROFESSIONS)[number];
 export const isProfession = (v: string): v is Profession => (PROFESSIONS as readonly string[]).includes(v);
 
 export interface SignupForm {
-  email: string; password: string; name: string; org: string; team: string;
-  audience: Audience | ""; profession: Profession | "";
+  email: string; password: string; name: string; org: string;
+  profession: Profession | "";
   /** The address can enter its company (verified domain) and the person chose to. */
   join: boolean;
   locale?: string;
@@ -22,33 +27,28 @@ export interface SignupForm {
 
 export interface RegisterBody {
   email: string; password: string; name: string; org_name: string; locale?: string;
-  audience: Audience; profession: Profession; team_name?: string; join?: boolean;
+  audience: Audience; profession: Profession; join?: boolean;
 }
 
-/** Fields still missing before the form can be sent (keys of the inputs). */
+/** Fields still missing before the form can be sent (keys of the inputs). The company name is always asked, except when joining one. */
 export function signupMissing(f: SignupForm): string[] {
   const out: string[] = [];
   if (!f.email.includes("@")) out.push("email");
   if (!f.name.trim()) out.push("name");
   if (!f.password) out.push("password");
   if (!f.profession) out.push("profession");
-  if (!f.join) {
-    if (!f.audience) out.push("audience");
-    if ((f.audience === "team" || f.audience === "company") && f.org.trim().length < 2) out.push("org");
-  }
+  if (!f.join && f.org.trim().length < 2) out.push("org");
   return out;
 }
 
-/** The body of POST /auth/register. A personal office (and a join) needs no organization name: it takes the person's. */
+/** The body of POST /auth/register: always a company. Joining an existing company needs no name of its own. */
 export function registerBody(f: SignupForm): RegisterBody {
-  const audience: Audience = f.join ? "solo" : (f.audience || "solo");
   const body: RegisterBody = {
     email: f.email.trim(), password: f.password, name: f.name.trim(),
-    org_name: f.join || audience === "solo" ? "" : f.org.trim(),
-    audience, profession: f.profession || "other",
+    org_name: f.join ? "" : f.org.trim(),
+    audience: SIGNUP_AUDIENCE, profession: f.profession || "other",
   };
   if (f.locale) body.locale = f.locale;
-  if (!f.join && audience === "team" && f.team.trim()) body.team_name = f.team.trim();
   if (f.join) body.join = true;
   return body;
 }

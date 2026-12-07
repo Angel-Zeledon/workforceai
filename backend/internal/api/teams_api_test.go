@@ -56,7 +56,7 @@ func newTeamsEnv(t *testing.T, mods ...func(*api.Deps)) *teamsEnv {
 			return out, err
 		}}
 	svc, err := auth.NewService(auth.Config{
-		Store: authStore, Secret: []byte("0123456789abcdef0123456789abcdef-test"),
+		Store: authStore, Secret: []byte("0123456789abcdef0123456789abcdef-test"), TrialEnabled: true,
 		PasswordParams: auth.PasswordParams{Memory: 8, Time: 1, Threads: 1, SaltLen: 16, KeyLen: 32},
 		DepartmentExists: func(c context.Context, org, id string) bool {
 			ds, _ := chart.Store.ListDepartments(c, org)

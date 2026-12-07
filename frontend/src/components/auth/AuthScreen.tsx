@@ -9,7 +9,7 @@ import { Brand } from "../landing/Brand";
 import { MfaEnroll } from "./MfaEnroll";
 import { SsoSignIn, ssoErrorKey, useSsoAvailable } from "./SsoSignIn";
 import { SignupTeamFields } from "./SignupTeamFields";
-import { registerBody, signupMissing, type Audience, type Profession } from "@/lib/teamsLogic";
+import { registerBody, signupMissing, type Profession } from "@/lib/teamsLogic";
 import { teamsApi } from "@/lib/teamsApi";
 import { LANDING_URL } from "@/lib/config";
 
@@ -56,10 +56,8 @@ export function AuthScreen({ mode }: { mode: Mode }) {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [org, setOrg] = useState("");
-  // E1: who the account is for, what the person does, the team name, and joining the company of a verified domain.
-  const [audience, setAudience] = useState<Audience | "">("");
+  // E1: what the person does, and joining the company of a verified domain. A new account is always a company.
   const [profession, setProfession] = useState<Profession | "">("");
-  const [team, setTeam] = useState("");
   const [joinOrg, setJoinOrg] = useState("");
   const [join, setJoin] = useState(false);
   const [token, setToken] = useState("");
@@ -133,7 +131,7 @@ export function AuthScreen({ mode }: { mode: Mode }) {
         if (r.mfaRequired) { setMfa({ token: r.token }); setPassword(""); setBusy(false); return; }
         if (r.enrollToken) { setEnroll({ token: r.enrollToken }); setPassword(""); setBusy(false); return; }
       } else if (mode === "register") {
-        const r = await register(registerBody({ email, password, name, org, team, audience, profession, join: join && !!joinOrg, locale }));
+        const r = await register(registerBody({ email, password, name, org, profession, join: join && !!joinOrg, locale }));
         if (r.verificationRequired) { setSent({ email: r.email, emailSent: r.emailSent }); setCooldown(60); setBusy(false); return; }
       } else {
         const r = await acceptInvitation({ token, password, ...(name.trim() ? { name } : {}) });
@@ -237,8 +235,8 @@ export function AuthScreen({ mode }: { mode: Mode }) {
           </Field>
         )}
         {mode === "register" && (
-          <SignupTeamFields audience={audience} setAudience={setAudience} profession={profession} setProfession={setProfession}
-            org={org} setOrg={setOrg} team={team} setTeam={setTeam} joinOrg={joinOrg} join={join} setJoin={setJoin} />
+          <SignupTeamFields profession={profession} setProfession={setProfession}
+            org={org} setOrg={setOrg} joinOrg={joinOrg} join={join} setJoin={setJoin} />
         )}
         <Field label={t("auth.password")}>
           <input data-testid="auth-password" type="password" required autoComplete={mode === "login" ? "current-password" : "new-password"}
@@ -258,7 +256,7 @@ export function AuthScreen({ mode }: { mode: Mode }) {
           </div>
         )}
         <Btn type="submit" kind="primary" className="w-full min-h-10 py-2" data-testid="auth-submit"
-          disabled={busy || (mode === "invite" && !token) || (mode === "register" && signupMissing({ email, password, name, org, team, audience, profession, join: join && !!joinOrg }).length > 0)}>
+          disabled={busy || (mode === "invite" && !token) || (mode === "register" && signupMissing({ email, password, name, org, profession, join: join && !!joinOrg }).length > 0)}>
           {t(`auth.${mode}.submit`)}
         </Btn>
         <div className="flex flex-wrap justify-between gap-x-4 text-xs">

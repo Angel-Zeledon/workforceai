@@ -95,6 +95,9 @@ func (s *server) provisionMember(ctx context.Context, p auth.MemberProfile) erro
 	if err != nil {
 		return err
 	}
+	if s.Auth.IsTrialUser(ctx, p.UserID) {
+		s.provisionTrialCompany(ctx, org, p.UserID, loc)
+	}
 	if p.DepartmentID != "" && s.OrgChart != nil {
 		s.placeInTeam(ctx, p.UserID, p.DepartmentID, p.Lead)
 		for _, id := range created {
@@ -110,6 +113,11 @@ func (s *server) provisionMember(ctx context.Context, p auth.MemberProfile) erro
 // hireForProfession adds the suggested agents of a profession that the organization lacks (one per role), within the
 // office cap and the plan's agents. It returns the ids it created.
 func (s *server) hireForProfession(ctx context.Context, org, profession, loc string) ([]string, error) {
+	return s.hireRoles(ctx, org, roles.SuggestedRoles(profession), loc)
+}
+
+// hireRoles adds an agent for each of the roles the organization lacks (see hireForProfession).
+func (s *server) hireRoles(ctx context.Context, org string, wanted []string, loc string) ([]string, error) {
 	if s.Orch == nil {
 		return nil, nil
 	}
@@ -122,7 +130,7 @@ func (s *server) hireForProfession(ctx context.Context, org, profession, loc str
 		limit = t.MaxAgents
 	}
 	var created []string
-	for _, role := range roles.SuggestedRoles(profession) {
+	for _, role := range wanted {
 		if slices.ContainsFunc(agents, func(a domain.Agent) bool { return a.Role == role }) {
 			continue
 		}
@@ -443,30 +451,10 @@ func (s *server) createTeam(w http.ResponseWriter, r *http.Request) {
 	if body.HeadMe {
 		in.Head = orgchart.Ref{Kind: orgchart.KindPerson, ID: p.UserID}
 	}
-	d, err := s.OrgChart.CreateDepartment(ctx, in)
+	d, created, folderPath, err := s.buildTeam(ctx, org, s.viewer(r), prof, name, in.Head)
 	if err != nil {
 		s.fail(w, err)
 		return
-	}
-	// A company's department is born a private office with its profession's folders; a failed folder is only logged.
-	folderPath := ""
-	if st, err := s.Auth.OrgSetup(ctx, org); err == nil && st.Audience == auth.AudienceCompany && s.Offices != nil {
-		if o, err := s.Offices.Enable(ctx, org, s.viewer(r), d.ID, offices.Private); err != nil {
-			s.Log.Warn("teams: the department was not made an office", "department", d.ID, "err", err)
-		} else {
-			s.ensureOfficeFolder(ctx, o, prof.Key)
-			folderPath = s.officeFolderPath(ctx, o.ID)
-		}
-	}
-	created, err := s.hireForProfession(ctx, org, prof.Key, s.teamLocale(ctx, org))
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	for _, id := range created {
-		if err := s.OrgChart.AssignAgent(ctx, id, d.ID); err != nil {
-			s.Log.Warn("teams: agent not placed in the team", "agent", id, "err", err)
-		}
 	}
 	if body.HeadMe {
 		if mp, err := s.Auth.MemberProfile(ctx, org, p.UserID); err == nil && mp.DepartmentID == "" {
@@ -477,6 +465,70 @@ func (s *server) createTeam(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"team": teamRef{ID: d.ID, Name: d.Name}, "profession": prof.Key, "agents": list(created), "folder_path": folderPath})
+}
+
+// buildTeam is the one way a department is born: the department itself, its private office with the folders of its
+// profession (company organizations only; a failed office or folder is only logged) and the agents of its work, placed
+// in it. The sign-up of a company and the sample company of the free trial both go through here.
+func (s *server) buildTeam(ctx context.Context, org string, v offices.Viewer, prof roles.Profession, name string, head orgchart.Ref) (orgchart.Department, []string, string, error) {
+	d, err := s.OrgChart.CreateDepartment(ctx, orgchart.DepartmentInput{Name: name, Head: head})
+	if err != nil {
+		return d, nil, "", err
+	}
+	folderPath := ""
+	if st, err := s.Auth.OrgSetup(ctx, org); err == nil && st.Audience == auth.AudienceCompany && s.Offices != nil {
+		if o, err := s.Offices.Enable(ctx, org, v, d.ID, offices.Private); err != nil {
+			s.Log.Warn("teams: the department was not made an office", "department", d.ID, "err", err)
+		} else {
+			s.ensureOfficeFolder(ctx, o, prof.Key)
+			folderPath = s.officeFolderPath(ctx, o.ID)
+		}
+	}
+	created, err := s.hireForProfession(ctx, org, prof.Key, s.teamLocale(ctx, org))
+	if err != nil {
+		return d, nil, folderPath, err
+	}
+	for _, id := range created {
+		if err := s.OrgChart.AssignAgent(ctx, id, d.ID); err != nil {
+			s.Log.Warn("teams: agent not placed in the team", "agent", id, "err", err)
+		}
+	}
+	return d, created, folderPath, nil
+}
+
+// trialDepartments are the departments of the sample company of the free trial; NameEs overrides the Spanish name.
+var trialDepartments = []struct{ Profession, NameEs string }{
+	{"hr", "RR. HH."}, {"sales", ""}, {"accounting", ""}, {"legal", ""},
+}
+
+// provisionTrialCompany turns a trial account into a sample company: the central office (General) keeps the analyst,
+// operations and the assistant, and each other agent works in its department. Best-effort, like all provisioning.
+func (s *server) provisionTrialCompany(ctx context.Context, org, userID, loc string) {
+	if s.OrgChart == nil {
+		return
+	}
+	if _, err := s.hireRoles(ctx, org, []string{"analyst", "operations", roles.AssistantRole}, loc); err != nil {
+		s.Log.Warn("teams: trial central agents not hired", "err", err)
+		return
+	}
+	existing, _ := s.OrgChart.Departments(ctx)
+	v := offices.Viewer{UserID: userID, Admin: true}
+	for _, td := range trialDepartments {
+		prof, ok := roles.ProfessionOf(td.Profession)
+		if !ok {
+			continue
+		}
+		name := prof.TeamName(loc)
+		if td.NameEs != "" && (loc == "" || roles.Locale(loc) == "es") && !strings.HasPrefix(loc, "pt") {
+			name = td.NameEs
+		}
+		if slices.ContainsFunc(existing, func(d orgchart.Department) bool { return d.Name == name }) {
+			continue
+		}
+		if _, _, _, err := s.buildTeam(ctx, org, v, prof, name, orgchart.Ref{}); err != nil {
+			s.Log.Warn("teams: trial department not created", "department", name, "err", err)
+		}
+	}
 }
 
 func (s *server) teamSetupDone(w http.ResponseWriter, r *http.Request) {

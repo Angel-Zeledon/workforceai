@@ -8,7 +8,15 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"aiworkforce/backend/internal/roles"
 )
+
+// IsTrialUser reports whether the user is a trial account (the sample company's owner).
+func (s *Service) IsTrialUser(ctx context.Context, userID string) bool {
+	u, err := s.store.UserByID(ctx, userID)
+	return err == nil && !u.TrialExpiresAt.IsZero()
+}
 
 // Trial accounts: "try it without signing up". The server mints a throwaway account (its own organization, so it is as
 // isolated as any other), returns the generated user and password ONCE, and the account stops working after TrialTTL.
@@ -78,9 +86,9 @@ func (s *Service) CreateTrial(ctx context.Context, locale string) (*TrialAccount
 	}
 	now := s.now()
 	exp := now.Add(s.cfg.TrialTTL)
-	orgName, userName := "Oficina de prueba", "Invitado"
+	orgName, userName := "Empresa de prueba", "Invitado"
 	if normLocale(locale) == "en" {
-		orgName, userName = "Trial office", "Guest"
+		orgName, userName = "Sample company", "Guest"
 	}
 	for attempt := 0; ; attempt++ {
 		email := "prueba-" + randomHex(4) + "@" + s.cfg.TrialEmailDomain
@@ -96,6 +104,11 @@ func (s *Service) CreateTrial(ctx context.Context, locale string) (*TrialAccount
 		}
 		if s.cfg.Audit != nil {
 			s.cfg.Audit(ctx, AuditEvent{OrgID: o.ID, Actor: u.ID, Action: "trial.created", Entity: "user", EntityID: u.ID, Details: map[string]any{"expires_at": exp}})
+		}
+		// The trial is a sample company: the API gives it its departments on the first request (see IsTrialUser).
+		s.writeSignupProfile(ctx, o.ID, u.ID, AudienceCompany, roles.ProfessionOther, "", locale)
+		if err := s.store.MarkOrgSetupDone(ctx, o.ID, now); err != nil {
+			s.cfg.Logf("auth: trial setup not marked done: %v", err)
 		}
 		return &TrialAccount{Email: email, Password: pw, ExpiresAt: exp}, nil
 	}

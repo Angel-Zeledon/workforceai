@@ -226,6 +226,7 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
+	in = companySignup(in)
 	s, err := h.svc.Register(r.Context(), in, h.meta(r))
 	var vr *VerificationRequiredError
 	if errors.As(err, &vr) {
@@ -238,6 +239,19 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.writeSession(w, http.StatusCreated, s)
+}
+
+// companySignup makes every new sign-up the company's: the product is for companies with several departments, so a
+// request without audience, or from a cached client that still sends "solo" or "team", is registered as "company"
+// (never rejected). A legacy "solo" form has no company name: it keeps being named after the person.
+func companySignup(in RegisterInput) RegisterInput {
+	if in.Audience == AudienceSolo && strings.TrimSpace(in.OrgName) == "" {
+		in.OrgName = strings.TrimSpace(in.Name)
+	}
+	if in.Audience == "" || in.Audience == AudienceSolo || in.Audience == AudienceTeam {
+		in.Audience = AudienceCompany
+	}
+	return in
 }
 
 func (h *Handler) signupCheck(w http.ResponseWriter, r *http.Request) {
