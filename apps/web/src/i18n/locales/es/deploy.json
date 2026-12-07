@@ -15,7 +15,8 @@
     "tabs": {
       "label": "Vistas de despliegues",
       "endpoints": "Endpoints",
-      "health": "Salud"
+      "health": "Salud",
+      "recommender": "Recomendador"
     },
     "breadcrumbWorkspaces": "Espacios de trabajo",
     "title": "Despliegues",
@@ -804,5 +805,87 @@
     "publish": "Publicar",
     "choicesShown": "Opciones que verá la gente: {{list}}",
     "defaultNamesNote": "Los nombres de las preguntas parten de los nombres de tus columnas. Cambia los que no quieras mostrar."
+  },
+  "recsys": {
+    "title": "Recomendador de productos",
+    "intro": "Aprende de quién compró qué y sugiere productos a cada cliente. Parte de una tabla con una fila por compra.",
+    "build": "Crear un recomendador",
+    "emptyTitle": "Todavía no hay recomendadores",
+    "emptyBody": "Sube una tabla con una fila por compra (cliente, producto y, si quieres, cantidad y fecha). En cerca de un minuto tienes sugerencias para cada cliente y una prueba de lo buenas que son.",
+    "emptyAction": "Crear un recomendador",
+    "noTables": "Primero sube una tabla de pedidos (página Datos) y vuelve aquí.",
+    "loadError": "No pudimos cargar los recomendadores.",
+    "form": {
+      "title": "Crear un recomendador",
+      "name": "Nombre",
+      "namePlaceholder": "Sugerencias de la tienda",
+      "source": "Tabla de compras",
+      "choose": "Elige…",
+      "customer": "Columna del cliente",
+      "product": "Columna del producto",
+      "quantity": "Cantidad o valoración (opcional)",
+      "date": "Fecha (opcional)",
+      "none": "Ninguna",
+      "more": "Más opciones",
+      "method": "Método",
+      "methodAuto": "Automático (prueba los dos y se queda con el mejor)",
+      "methodAls": "Patrones de compra (ALS)",
+      "methodSvd": "Grupos de gustos (SVD)",
+      "k": "Sugerencias a evaluar",
+      "submit": "Crear",
+      "building": "Creando. Puede tardar hasta un minuto.",
+      "dateHint": "Con una fecha, se ocultan las últimas compras de cada cliente para probar las sugerencias."
+    },
+    "card": {
+      "summary": "{{users}} clientes, {{products}} productos, {{rows}} pares cliente-producto",
+      "columns": "Cliente: {{user}}. Producto: {{item}}.",
+      "method": "Método: {{method}}",
+      "methodAls": "patrones de compra (ALS)",
+      "methodSvd": "grupos de gustos (SVD)"
+    },
+    "eval": {
+      "title": "¿Qué tan buenas son las sugerencias?",
+      "model": "Recomendador",
+      "popular": "Más vendidos",
+      "precision": "Sugerencias acertadas (precisión@{{k}})",
+      "recall": "Compras encontradas (exhaustividad@{{k}})",
+      "hit": "Clientes con al menos un acierto",
+      "coverage": "Catálogo sugerido",
+      "good": "Mejor que ofrecer a todos los más vendidos: {{model}} de las sugerencias se compraron, frente a {{base}}.",
+      "bad": "No mejora a ofrecer los más vendidos. Puede que la tabla tenga pocas compras repetidas por cliente. Puedes usarlo igual, pero revisa las cifras.",
+      "none": "No hay suficientes clientes con varias compras para probar las sugerencias.",
+      "testedTime": "Probado con {{n}} clientes: se ocultaron sus compras más recientes y el recomendador tuvo que encontrarlas.",
+      "testedRandom": "Probado con {{n}} clientes: se ocultó una quinta parte al azar de sus compras y el recomendador tuvo que encontrarlas."
+    },
+    "notes": {
+      "sampled": "La tabla superaba el límite, así que se usó una muestra: de {{usersBefore}} a {{usersAfter}} clientes y de {{itemsBefore}} a {{itemsAfter}} productos.",
+      "time_ignored": "La columna de fecha no se pudo leer como fechas, así que se ignoró.",
+      "items_sampled": "Solo se conservaron los productos más comprados.",
+      "users_sampled": "Se conservó una muestra al azar de los clientes más activos.",
+      "interactions_sampled": "Se conservó una muestra al azar de las compras."
+    },
+    "try": {
+      "title": "Pruébalo",
+      "customer": "Cliente",
+      "customerPlaceholder": "Un cliente de tu tabla",
+      "suggest": "Sugerir",
+      "product": "Producto",
+      "productPlaceholder": "Un producto de tu tabla",
+      "similar": "También compraron",
+      "known": "Sugerencias para {{user}}",
+      "cold": "Cliente nuevo: se muestran los más vendidos.",
+      "similarTo": "Quien compró {{item}} también compró",
+      "none": "No hay nada que mostrar.",
+      "score": "Puntaje {{score}}"
+    },
+    "endpoint": {
+      "title": "Úsalo desde tu aplicación",
+      "body": "Envía un cliente y recibe los productos a sugerir. Un cliente nuevo recibe los más vendidos. Usa una clave de API con permiso de predicción."
+    },
+    "delete": {
+      "action": "Borrar recomendador",
+      "title": "¿Borrar este recomendador?",
+      "body": "{{name}} deja de responder. Tu tabla no se toca."
+    }
   }
 }

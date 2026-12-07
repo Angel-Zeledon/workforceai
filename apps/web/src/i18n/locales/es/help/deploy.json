@@ -218,5 +218,26 @@
     "title": "Formulario público",
     "body": "Una página web sencilla para este modelo. Cualquiera con el enlace responde sus preguntas y ve la predicción en palabras claras y qué la empujó, sin cuenta. Puedes renombrar u ocultar preguntas, y desactivar o cambiar el enlace cuando quieras.",
     "example": "Útil para que clientes o compañeros prueben el modelo desde el móvil."
+  },
+  "recsysPrecision": {
+    "title": "Precisión@k",
+    "body": "De los k productos sugeridos a un cliente, la parte que de verdad compró después. Más alto es mejor. Se mide con compras que el recomendador no vio.",
+    "example": "Una precisión@10 de 0,2 significa que 2 de cada 10 sugerencias se compraron."
+  },
+  "recsysRecall": {
+    "title": "Exhaustividad@k",
+    "body": "De todo lo que un cliente compró en la parte oculta, la parte que apareció entre las k sugerencias. Más alto es mejor."
+  },
+  "recsysCoverage": {
+    "title": "Cobertura del catálogo",
+    "body": "La parte de tus productos que el recomendador llega a sugerir. Una cobertura baja significa que ofrece siempre los mismos pocos artículos."
+  },
+  "recsysColdStart": {
+    "title": "Clientes nuevos",
+    "body": "Un cliente que el recomendador no ha visto no tiene historial del que aprender, así que se le ofrecen los más vendidos hasta que compre algo y vuelvas a crearlo."
+  },
+  "recsysBestSellers": {
+    "title": "Referencia: los más vendidos",
+    "body": "La sugerencia más simple posible: ofrecer a todos los productos que compró el mayor número de clientes. Un recomendador solo vale la pena si la supera."
   }
 }

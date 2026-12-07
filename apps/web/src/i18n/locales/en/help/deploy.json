@@ -218,5 +218,26 @@
     "title": "Public form",
     "body": "A simple web page for this model. Anyone with the link answers its questions and sees the prediction in plain words and what pushed it, without an account. You can rename or hide questions, and turn the link off or replace it at any time.",
     "example": "Handy to let customers or colleagues try the model from their phone."
+  },
+  "recsysPrecision": {
+    "title": "Precision@k",
+    "body": "Of the k products suggested to a customer, the share they really went on to buy. Higher is better. It is measured on purchases the recommender did not see.",
+    "example": "Precision@10 of 0.2 means 2 of every 10 suggestions were bought."
+  },
+  "recsysRecall": {
+    "title": "Recall@k",
+    "body": "Of everything a customer bought in the hidden part, the share that appeared in the k suggestions. Higher is better."
+  },
+  "recsysCoverage": {
+    "title": "Catalogue coverage",
+    "body": "The share of your products that the recommender ever suggests. Low coverage means it keeps offering the same few items."
+  },
+  "recsysColdStart": {
+    "title": "New customers",
+    "body": "A customer the recommender has never seen has no history to learn from, so it offers the best sellers until they buy something and you rebuild it."
+  },
+  "recsysBestSellers": {
+    "title": "Best sellers baseline",
+    "body": "The simplest possible suggestion: offer everybody the products bought by the most customers. A recommender is only worth using if it beats this."
   }
 }

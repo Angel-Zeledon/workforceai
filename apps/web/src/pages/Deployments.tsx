@@ -18,6 +18,7 @@ import { useUrlTab } from '@/nav/useUrlTab';
 import { Tabs } from '@/components/ui/Tabs';
 import { DriftBody } from '@/components/monitoring/DriftBody';
 import { MonitoringBody } from '@/components/monitoring/MonitoringBody';
+import { RecommendersBody } from '@/components/recsys/RecommendersBody';
 import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
 import type { ModelIdentity } from '@/api/types';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
@@ -46,6 +47,7 @@ export function Deployments() {
     tabs: [
       { value: 'endpoints', label: t('deployments.tabs.endpoints') },
       { value: 'health', label: t('deployments.tabs.health') },
+      { value: 'recommender', label: t('deployments.tabs.recommender') },
     ],
     'aria-label': t('deployments.tabs.label'),
   });
@@ -96,7 +98,9 @@ export function Deployments() {
       />
 
       <div {...tab.panelProps}>
-        {tab.value === 'health' ? (
+        {tab.value === 'recommender' ? (
+          <RecommendersBody wsId={wsId} />
+        ) : tab.value === 'health' ? (
           <div className="space-y-8">
             <MonitoringBody wsId={wsId} />
             <DriftBody wsId={wsId} />
