@@ -444,8 +444,7 @@ def clean_text(value: Any, max_chars: int) -> tuple[str, bool]:
         if cat in ("Cf", "Cs", "Co", "Cn", "Zl", "Zp"):
             continue
         if cat == "Cc":
-            out.append(" " if ch in "	
-" else "")
+            out.append(" " if ch in "\t\n\r\x0b\x0c" else "")
             continue
         out.append(" " if cat == "Zs" else ch)
     text = " ".join("".join(out).split())
