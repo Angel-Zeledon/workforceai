@@ -97,6 +97,7 @@ def idp(monkeypatch):
 @pytest.fixture
 def world(client, monkeypatch):  # noqa: F811
     monkeypatch.setenv("PYCARET_PUBLIC_BASE_URL", BASE)
+    monkeypatch.setenv("PYCARET_SSO_ALLOWED_DOMAINS", "acme.io")
     from pycaret_server.config import get_settings
 
     get_settings.cache_clear()
@@ -484,6 +485,77 @@ def test_login_events_are_recorded(world, idp):
     (bad,) = events("auth.login.failure")
     assert bad.payload["email"] == "plain@acme.io" and bad.status_code == 401
     assert "bad" not in json.dumps(bad.payload)
+
+
+def test_invited_outside_domain_member_is_never_locked_out(world, idp):
+    add_user(world.ws, "guest@elsewhere.com", "member")
+    put(world, enforce_sso=True)
+    assert _password_login(world, "guest@elsewhere.com").status_code == 200
+    assert _password_login(world, "plain@acme.io").status_code == 403
+
+
+def test_unverified_domain_cannot_be_claimed(world, idp, monkeypatch):
+    monkeypatch.setenv("PYCARET_SSO_ALLOWED_DOMAINS", "")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    r = put(world)
+    assert r.status_code == 422 and r.json()["code"] == "sso_domain_unverified"
+    r = put(world, enabled=False)  # saving it disabled is harmless
+    assert r.status_code == 200
+    assert world.c.post(f"{API}/auth/sso/discover", json={"email": "ada@acme.io"}).json()["sso"] is False
+
+
+def test_domain_dropped_from_operator_list_stops_sso(world, idp, monkeypatch):
+    put(world, enforce_sso=True)
+    monkeypatch.setenv("PYCARET_SSO_ALLOWED_DOMAINS", "other-corp.com")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    assert error_of(sign_in(world, idp)) == "sso_not_configured"
+    assert _password_login(world, "plain@acme.io").status_code == 200
+
+
+def test_non_ascii_state_and_undecryptable_secret_are_coded(world, idp, monkeypatch):
+    put(world)
+    r, q = begin(world, idp)
+    bad = world.c.get(f"{API}/auth/sso/callback", params={"code": "x", "state": "ñ"}, follow_redirects=False)
+    assert error_of(bad) == "sso_state_invalid"
+    from pycaret_server import crypto
+
+    def boom(_):
+        raise RuntimeError("key changed")
+
+    monkeypatch.setattr(crypto, "decrypt", boom)
+    r, q = begin(world, idp)
+    idp["nonce"] = q["nonce"][0]
+    r = world.c.get(f"{API}/auth/sso/callback", params={"code": "c", "state": q["state"][0]}, follow_redirects=False)
+    assert error_of(r) == "sso_exchange_failed"
+    assert events("auth.sso.login.failure")
+
+
+def test_identity_is_refused_once_the_account_has_a_password(world, idp):
+    put(world)
+    sign_in(world, idp)
+    from pycaret_server.db import User
+
+    with _db() as db:
+        db.scalar(select(User).where(User.email == "ada@acme.io")).password_hash = "x"
+        db.commit()
+    assert error_of(sign_in(world, idp)) == "sso_account_exists"
+
+
+def test_changing_the_issuer_drops_identities_and_project_admin_cannot_edit(world, idp):
+    put(world)
+    sign_in(world, idp)
+    from pycaret_server.db import UserIdentity
+
+    put(world, client_id="client-2")
+    with _db() as db:
+        assert db.scalar(select(UserIdentity)) is None
+    _, pa = add_user(world.ws, "pa@acme.io", "project_admin")
+    r = world.c.put(f"{API}/workspaces/{world.ws}/sso", json=body(), headers=pa)
+    assert r.status_code == 403
 
 
 def test_migration_is_reversible_with_a_single_head(tmp_path, monkeypatch):

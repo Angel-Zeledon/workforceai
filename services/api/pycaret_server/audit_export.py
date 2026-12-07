@@ -14,7 +14,7 @@ import logging
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import and_, delete, func, or_, select
+from sqlalchemy import and_, delete, exists, func, or_, select
 
 from pycaret_server import audit
 from pycaret_server.db import AuditLog, User, Workspace, WorkspaceMember
@@ -44,15 +44,27 @@ COLUMNS = (
 )
 
 
+#: Sign-in events (no workspace) a workspace admin may see for its members.
+SIGNIN_ACTIONS = ("auth.login.success", "auth.login.failure", "auth.sso.login.success", "auth.sso.login.failure")
+
+
 def workspace_scope(workspace_id: str):
-    """Rows a workspace admin may read: its own, and its members' sign-in events."""
-    members = select(WorkspaceMember.user_id).where(WorkspaceMember.workspace_id == workspace_id)
+    """Rows a workspace admin may read: its own, and its members' sign-in events since they joined.
+
+    Never other ``auth.*`` rows (password changes, key management, request bodies) and
+    never anything from before the user became a member of this workspace.
+    """
+    joined = (
+        select(WorkspaceMember.user_id, WorkspaceMember.created_at)
+        .where(WorkspaceMember.workspace_id == workspace_id)
+        .subquery()
+    )
     return or_(
         AuditLog.workspace_id == workspace_id,
         and_(
             AuditLog.workspace_id.is_(None),
-            AuditLog.action.like("auth.%"),
-            AuditLog.user_id.in_(members),
+            AuditLog.action.in_(SIGNIN_ACTIONS),
+            exists().where(joined.c.user_id == AuditLog.user_id, AuditLog.created_at >= joined.c.created_at),
         ),
     )
 

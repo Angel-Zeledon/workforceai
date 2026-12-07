@@ -101,6 +101,9 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("DELETE", "/api/v1/workspaces/{workspace_id}/sso"): frozenset({SESSION_ONLY}),
     ("POST", "/api/v1/workspaces/{workspace_id}/sso/test"): frozenset({SESSION_ONLY}),
     ("PUT", "/api/v1/workspaces/{workspace_id}/audit-retention"): frozenset({SESSION_ONLY}),
+    # Reading everyone's sign-in trail and revoking other people's keys: a person, not a key.
+    ("GET", "/api/v1/workspaces/{workspace_id}/audit-logs/export"): frozenset({SESSION_ONLY}),
+    ("DELETE", "/api/v1/workspaces/{workspace_id}/api-keys/{key_id}"): frozenset({SESSION_ONLY}),
     ("DELETE", "/api/v1/auth/me"): frozenset({SESSION_ONLY}),
     # Full personal-data export: an account action, not a data API.
     ("GET", "/api/v1/auth/me/export"): frozenset({SESSION_ONLY}),

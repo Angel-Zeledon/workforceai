@@ -227,3 +227,14 @@ def _require_admin(user, db: Session, workspace_id: str) -> None:
         raise ApiError(
             status.HTTP_403_FORBIDDEN, "workspace_admin_required", "workspace admin required"
         )
+
+
+def _require_owner_or_admin(user, db: Session, workspace_id: str) -> None:
+    """Like ``_require_admin`` but a project-scoped admin does not pass (sign-in policy, retention)."""
+    if user.is_superuser:
+        return
+    m = _require_access(user, db, workspace_id)
+    if m is None or m.role not in ("owner", "admin"):
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN, "workspace_admin_required", "workspace admin required"
+        )

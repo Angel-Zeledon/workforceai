@@ -778,6 +778,11 @@ class Settings(BaseSettings):
     # Off unless both are set (``MLFLOW_GOOGLE_CLIENT_ID`` /
     # ``MLFLOW_GOOGLE_CLIENT_SECRET``) and ``public_base_url`` is set: the
     # redirect URI is ``<public_base_url>/api/v1/auth/google/callback``.
+    # Email domains workspaces may claim for single sign-on (comma-separated,
+    # ``PYCARET_SSO_ALLOWED_DOMAINS``). A domain nobody proved ownership of
+    # would let any admin sign in as anyone at it, so none is usable until the
+    # operator lists it here. Empty (default) = SSO claims are refused.
+    sso_allowed_domains: str = ""
     google_client_id: str | None = None
     google_client_secret: str | None = None
     demo_ttl_hours: int = Field(24, ge=1, le=168)

@@ -23,11 +23,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server import audit, crypto, sso
-from pycaret_server.api.workspaces import _require_admin
+from pycaret_server.api.workspaces import _require_owner_or_admin as _require_admin
 from pycaret_server.auth import CurrentUser, create_refresh_token
 from pycaret_server.billing.plans import require_team_feature
 from pycaret_server.db import Session as UserSession
 from pycaret_server.db import (
+    UserIdentity,
     Workspace,
     WorkspaceMember,
     WorkspaceSsoConfig,
@@ -197,6 +198,15 @@ def put_sso(
     except sso.SsoError as e:
         raise _sso_error(e) from e
     if payload.enabled:
+        unverified = [d for d in domains if d not in sso.operator_domains()]
+        if unverified:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "sso_domain_unverified",
+                f"The domain {unverified[0]} is not verified for single sign-on on this "
+                "installation. Ask the operator to approve it.",
+                domain=unverified[0],
+            )
         taken = sso.domain_claimed_elsewhere(db, domains, workspace_id)
         if taken:
             raise ApiError(
@@ -223,6 +233,12 @@ def put_sso(
         cfg = WorkspaceSsoConfig(workspace_id=workspace_id, client_secret_enc="")
         db.add(cfg)
     before_enforce = cfg.enforce_sso
+    if not created and (cfg.issuer != issuer or cfg.client_id != payload.client_id.strip()):
+        # Subjects are only meaningful to the IdP that issued them.
+        for ident in db.scalars(
+            select(UserIdentity).where(UserIdentity.provider == sso.provider_key(workspace_id))
+        ):
+            db.delete(ident)
     cfg.issuer = issuer
     cfg.client_id = payload.client_id.strip()
     if payload.client_secret:
@@ -410,8 +426,13 @@ def callback(
             target_id=user.id,
         )
         db.commit()
-    except sso.SsoError as e:
+    except (sso.SsoError, TypeError, ValueError, RuntimeError, KeyError) as exc:
         db.rollback()
+        e = (
+            exc
+            if isinstance(exc, sso.SsoError)
+            else sso.SsoError("sso_exchange_failed", f"unexpected {type(exc).__name__}")
+        )
         _log.info("sso sign-in refused: %s (%s)", e.code, e.detail)
         audit.record_event_detached(
             "auth.sso.login.failure",

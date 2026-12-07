@@ -144,10 +144,22 @@ def normalise_domains(raw: list[str]) -> list[str]:
     return out
 
 
+def operator_domains() -> frozenset[str]:
+    """Domains the operator verified (``PYCARET_SSO_ALLOWED_DOMAINS``); the only ones SSO may use."""
+    raw = get_settings().sso_allowed_domains or ""
+    return frozenset(d.strip().lower().lstrip("@").rstrip(".") for d in raw.split(",") if d.strip())
+
+
+def effective_domains(cfg: WorkspaceSsoConfig) -> list[str]:
+    """The config's domains that are also operator-verified."""
+    ok = operator_domains()
+    return [d for d in (cfg.allowed_domains or []) if d in ok]
+
+
 def find_config_for_domain(db: Session, domain: str) -> WorkspaceSsoConfig | None:
-    """The enabled config that claims ``domain``."""
+    """The enabled config that claims ``domain`` (and whose claim the operator verified)."""
     for cfg in db.scalars(select(WorkspaceSsoConfig).where(WorkspaceSsoConfig.enabled.is_(True))):
-        if domain in (cfg.allowed_domains or []):
+        if domain in effective_domains(cfg):
             return cfg
     return None
 
@@ -308,14 +320,17 @@ def verify_id_token(
     aud = claims.get("aud")
     if isinstance(aud, list) and len(aud) > 1 and claims.get("azp") != audience:
         raise SsoError("sso_token_invalid", "azp does not match the client id")
-    if not secrets.compare_digest(str(claims.get("nonce", "")), nonce):
+    if not secrets.compare_digest(str(claims.get("nonce", "")).encode(), nonce.encode()):
         raise SsoError("sso_state_invalid", "nonce mismatch")
     return claims
 
 
 def exchange_code(cfg: WorkspaceSsoConfig, code: str, flow: Flow) -> Identity:
     doc = discover(cfg.issuer)
-    secret = crypto.decrypt(cfg.client_secret_enc)
+    try:
+        secret = crypto.decrypt(cfg.client_secret_enc)
+    except Exception as e:  # key rotated / corrupt value: a coded refusal, not a 500
+        raise SsoError("sso_exchange_failed", "client secret cannot be decrypted") from e
     data = {
         "grant_type": "authorization_code",
         "code": code,
@@ -406,7 +421,7 @@ def decode_flow(cookie: str | None, state: str | None) -> Flow:
         c = jwt.decode(cookie, s.jwt_secret, algorithms=[s.jwt_algorithm])
     except jwt.InvalidTokenError as e:
         raise bad from e
-    if c.get("typ") != "sso_oauth" or not secrets.compare_digest(str(c.get("st", "")), state):
+    if c.get("typ") != "sso_oauth" or not secrets.compare_digest(str(c.get("st", "")).encode(), state.encode()):
         raise bad
     return Flow(c["ws"], c["st"], c["nonce"], c["cv"])
 
@@ -445,7 +460,7 @@ def resolve_user(db: Session, cfg: WorkspaceSsoConfig, identity: Identity) -> Us
     if not identity.email_verified:
         raise SsoError("sso_email_unverified", "the IdP has not verified this email")
     domain = email_domain(identity.email)
-    if domain is None or domain not in (cfg.allowed_domains or []):
+    if domain is None or domain not in effective_domains(cfg):
         raise SsoError("sso_domain_not_allowed", f"domain {domain!r}")
     email = identity.email
 
@@ -453,6 +468,15 @@ def resolve_user(db: Session, cfg: WorkspaceSsoConfig, identity: Identity) -> Us
         user = db.get(User, linked.user_id)
         if user is None or not user.is_active or user.is_demo:
             raise SsoError("sso_account_inactive", "user inactive")
+        # An account that later got its own credentials (password, Google) is no
+        # longer one this IdP may sign in as: the IdP could be a squatter's.
+        other = db.scalar(
+            select(UserIdentity.id).where(
+                UserIdentity.user_id == user.id, UserIdentity.provider != provider
+            )
+        )
+        if user.password_hash is not None or other is not None:
+            raise SsoError("sso_account_exists", "account has other credentials")
         member = db.scalar(
             select(WorkspaceMember.id).where(
                 WorkspaceMember.workspace_id == cfg.workspace_id,
@@ -491,14 +515,17 @@ def resolve_user(db: Session, cfg: WorkspaceSsoConfig, identity: Identity) -> Us
 
 
 def password_login_blocked(db: Session, user: User) -> bool:
-    """True when ``user`` sits in a workspace that enforces SSO and is not its break-glass owner.
+    """True when ``user`` belongs to a workspace's SSO scope that enforces SSO and is not its owner.
 
-    Platform superusers are exempt: they are the installation's own break-glass accounts.
+    The scope is the workspace's verified SSO domains (or an identity created by that
+    workspace's IdP): a member merely invited from elsewhere is never locked out, and
+    nothing here depends on other workspaces. Platform superusers are exempt.
     """
     if user.is_superuser:
         return False
+    domain = email_domain(user.email or "")
     rows = db.execute(
-        select(WorkspaceMember.role)
+        select(WorkspaceMember.role, WorkspaceSsoConfig, WorkspaceMember.workspace_id)
         .join(
             WorkspaceSsoConfig,
             WorkspaceSsoConfig.workspace_id == WorkspaceMember.workspace_id,
@@ -509,4 +536,15 @@ def password_login_blocked(db: Session, user: User) -> bool:
             WorkspaceSsoConfig.enforce_sso.is_(True),
         )
     ).all()
-    return any(role != "owner" for (role,) in rows)
+    for role, cfg, ws_id in rows:
+        if role == "owner":
+            continue
+        if domain is not None and domain in effective_domains(cfg):
+            return True
+        if db.scalar(
+            select(UserIdentity.id).where(
+                UserIdentity.user_id == user.id, UserIdentity.provider == provider_key(ws_id)
+            )
+        ):
+            return True
+    return False

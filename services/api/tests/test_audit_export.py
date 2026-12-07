@@ -207,6 +207,39 @@ def test_other_workspaces_signins_stay_out(world):
     assert "far@other.io" not in export(world, format="jsonl").text
 
 
+def test_only_signin_events_since_joining_are_visible(world):
+    from pycaret_server.db import AuditLog
+
+    uid, _ = add_user(world.ws, "late@elsewhere.com", "member")
+    with _db() as db:
+        old = datetime.now(UTC) - timedelta(days=30)
+        db.add(AuditLog(user_id=uid, action="auth.login.success", method="POST", path="/p", status_code=200, created_at=old))
+        db.add(AuditLog(user_id=uid, action="auth.change-password", method="POST", path="/secret-path", status_code=200, payload={"k": "v"}))
+        db.commit()
+    world.c.post(f"{API}/auth/login", json={"email": "late@elsewhere.com", "password": "supersecret"})
+    out = export(world, format="jsonl").text
+    assert "/secret-path" not in out and "auth.change-password" not in out
+    rows = [json.loads(line) for line in out.splitlines() if line]
+    mine = [r for r in rows if r["user_email"] == "late@elsewhere.com"]
+    assert len(mine) == 1 and mine[0]["action"] == "auth.login.success"
+    listing = world.c.get(f"{API}/workspaces/{world.ws}/audit-logs", params={"limit": 500}, headers=world.boss).json()
+    assert not any(r["action"] == "auth.change-password" for r in listing)
+
+
+def test_api_keys_cannot_export_or_revoke_workspace_keys(world):
+    k = world.c.post(
+        f"{API}/auth/api-keys",
+        headers=world.boss,
+        json={"name": "k", "scopes": ["read", "write"], "workspace_id": world.ws},
+    )
+    assert k.status_code == 201, k.text
+    key = {"X-API-Key": k.json()["token"]}
+    r = world.c.get(f"{API}/workspaces/{world.ws}/audit-logs/export", headers=key)
+    assert r.status_code == 403
+    r = world.c.delete(f"{API}/workspaces/{world.ws}/api-keys/{k.json()['id']}", headers=key)
+    assert r.status_code == 403
+
+
 # ------------------------------------------------------------------ retention
 
 

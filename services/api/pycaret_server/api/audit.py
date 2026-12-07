@@ -28,7 +28,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from pycaret_server import audit, audit_export
-from pycaret_server.api.workspaces import _require_admin
+from pycaret_server.api.workspaces import _require_admin, _require_owner_or_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.auth.deps import require_admin as superuser_required
 from pycaret_server.db import AuditLog, User, Workspace, get_db
@@ -295,7 +295,7 @@ def put_audit_retention(
     ws = db.get(Workspace, workspace_id)
     if ws is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
-    _require_admin(user, db, workspace_id)
+    _require_owner_or_admin(user, db, workspace_id)
     require_team_feature(db, workspace_id, "Audit retention")
     config = dict(ws.config or {})
     before = config.get(audit_export.RETENTION_KEY)
