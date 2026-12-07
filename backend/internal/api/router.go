@@ -398,6 +398,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountRequestLibrary(r) // library of ready-to-use requests (request_library.go)
 			s.mountPermissions(r) // approval permissions per agent (permissions.go)
 			s.mountAgentHistory(r) // F4: configuration history of each agent, "go back to how it was" (agent_history.go)
+			s.mountAgentBulk(r)    // P7: change several agents at once and clone an agent (agent_bulk.go, agent_clone.go)
 			s.mountRituals(r)
 			s.mountAway(r)
 			s.mountAbsences(r)
