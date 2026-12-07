@@ -89,4 +89,11 @@ puede iniciar sesión con contraseña en producción (otra persona de la empresa
 - **El navegador rellenaba tu correo y contraseña en el formulario de MCP** → arreglado (7ac875f).
 - **Primera carga de 12-16 s** → 4,8 s (three.js fuera de la vista de lista, arranque sin cargas duplicadas).
 - **Una consulta entre agentes falló 3 veces** con respuesta vacía del modelo (model_bad_output); la pantalla lo dijo
-  en lenguaje claro y el agente siguió. Pendiente de revisar.
+  en lenguaje claro y el agente siguió. Revisado el 2026-12-06: 6 de 7 consultas fallaban así. Una consulta usa
+  600-750 de sus 800 tokens; al pasarse, gpt-5-mini devuelve vacío y CrewAI 1.15.50 (sin versión fija en
+  `requirements.txt`, entró con la última imagen) lanza un error en vez de devolver "", así que no corría el reintento
+  con el doble de tope. Ahora una respuesta vacía se reintenta una vez con el doble (c4c2fe0). Pendiente: fijar las
+  versiones del runtime (`crewai`, `openai`, `anthropic`) a las de producción.
+- **Búsqueda por significado apagada en silencio**: `EMBEDDINGS_API_KEY` había caducado (OpenAI `expired_secret_key`)
+  y cada indexación caía a búsqueda por palabras (1.358 avisos en 3 h; el log no dice el motivo). Ahora usa la misma
+  clave que `OPENAI_API_KEY`, como pide `deploy/vps/docker-compose.yml` (.env respaldado en el VPS).
