@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  actionCount, applyPreset, changedTools, MCP_PRESETS, MCP_PRESET_NAMES, needsConfirm, presetLabel, readOnlyDiff, readOnlyNames, discoverErrorKey, draftToMcpSource, emptyMcpDraft, hasMcpErrors, mcpCapabilities, mcpUrlError, mergeDiscovered, readOnlyCount, setReadOnly, validateMcp,
+  actionCount, changedTools, needsConfirm, readOnlyDiff, readOnlyNames, discoverErrorKey, draftToMcpSource, emptyMcpDraft, hasMcpErrors, mcpCapabilities, mcpUrlError, mergeDiscovered, readOnlyCount, setReadOnly, validateMcp,
 } from "./mcpSource.ts";
+import { pickedFromGrant, scopeTools, toolsForCaps, togglePicked } from "./mcpSource.ts";
 
 const draft = (over = {}) => ({ ...emptyMcpDraft(), base_url: "https://mcp.example.com/mcp", ...over });
 
@@ -52,7 +53,10 @@ test("the wizard creates a read connection and/or an action connection", () => {
 
 test("discovery errors map to a plain message key", () => {
   assert.equal(discoverErrorKey("reauth_required"), "keyRejected");
-  assert.equal(discoverErrorKey("insufficient_scope"), "keyRejected");
+  assert.equal(discoverErrorKey("insufficient_scope"), "keyNoAccess");
+  assert.equal(discoverErrorKey("connection_unavailable"), "unreachable");
+  assert.equal(discoverErrorKey("mcp_protocol_error"), "notMcp");
+  assert.equal(discoverErrorKey("not_found"), "notFound");
   assert.equal(discoverErrorKey("address_not_allowed"), "addressBlocked");
   assert.equal(discoverErrorKey("whatever"), "failed");
 });
@@ -67,17 +71,6 @@ test("the hash of a tool travels back untouched, never invented", () => {
   assert.equal("hash" in src.tools[1], false);
 });
 
-test("presets pre-fill the description and the label but never an address", () => {
-  assert.deepEqual([...MCP_PRESETS], ["hubspot", "stripe", "notion", "linear", "github"]);
-  const d = applyPreset(emptyMcpDraft(), "CRM de HubSpot");
-  assert.equal(d.description, "CRM de HubSpot");
-  assert.equal(d.base_url, "");
-  assert.equal(applyPreset(draft({ description: "Mio" }), "otro").description, "Mio");
-  assert.equal(presetLabel("", "stripe"), MCP_PRESET_NAMES.stripe);
-  assert.equal(presetLabel("  ", "notion"), "Notion");
-  assert.equal(presetLabel("Mi CRM", "hubspot"), "Mi CRM");
-});
-
 test("the drawer asks to confirm when a mark moved, a tool changed, appeared or vanished", () => {
   const saved = [{ name: "a", read_only: true }, { name: "b" }];
   assert.equal(needsConfirm(saved, saved, []), false);
@@ -88,4 +81,20 @@ test("the drawer asks to confirm when a mark moved, a tool changed, appeared or 
   assert.equal(needsConfirm(saved, saved, ["gone"]), true);
   assert.deepEqual(changedTools([{ name: "a", changed: true }, { name: "b" }]).map((t) => t.name), ["a"]);
   assert.deepEqual(readOnlyNames([{ name: "z", read_only: true }, { name: "a", read_only: true }, { name: "m" }]), ["a", "z"]);
+});
+
+test("a grant can keep a subset of the tools; all of them (or none picked) means no subset", () => {
+  const tools = [{ name: "a", read_only: true }, { name: "b", read_only: true }, { name: "c" }];
+  assert.deepEqual(toolsForCaps(tools, ["mcp.read"]).map((x) => x.name), ["a", "b"]);
+  assert.deepEqual(toolsForCaps(tools, ["mcp.act"]).map((x) => x.name), ["c"]);
+  const reads = toolsForCaps(tools, ["mcp.read"]);
+  assert.deepEqual(scopeTools(null, reads), []);
+  assert.deepEqual(scopeTools(["b", "a"], reads), []); // every tool picked: no restriction
+  assert.deepEqual(scopeTools(["b"], reads), ["b"]);
+  assert.deepEqual(scopeTools(["b", "gone"], reads), ["b"]); // a name the server no longer lists is dropped
+  assert.equal(pickedFromGrant(undefined), null);
+  assert.equal(pickedFromGrant([]), null);
+  assert.deepEqual(pickedFromGrant(["a"]), ["a"]);
+  assert.deepEqual(togglePicked(null, reads, "a"), ["b"]); // from "all", unticking one leaves the rest
+  assert.deepEqual(togglePicked(["b"], reads, "a"), ["b", "a"]);
 });

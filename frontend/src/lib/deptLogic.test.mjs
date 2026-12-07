@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { myDepartments, pendingByPath, filterRows, proposedRows, defaultAgent, crumbs, pathKey, pendingUnder, findDepartment, deptView, lastChange,
-  folderFromParam, folderParam, usableAgents, sendErrorKey, msUntilMidnight, deptHref, needsReview, agentUnreviewed, withReviewed, TAG_REVIEWED, personNames, landOnDepartment, landingPath,
+  folderFromParam, folderParam, usableAgents, sendErrorKey, msUntilMidnight, deptHref, needsReview, agentUnreviewed, withReviewed, TAG_REVIEWED, personNames, landOnDepartment, landingPath, landOnDirection, DIRECTION_PATH,
   fileStatus, withStatus, rowMenuItems, splitRequests, shareTargets, sharedRoot, shareFromParam, sharedHref, onlySharedFile, shareErrorKey } from "./deptLogic.ts";
 
 const off = (o) => ({ id: "x", name: "x", general: false, is_member: true, folder_path: "/Offices/X", agents: [], ...o });
@@ -305,4 +305,15 @@ test("shareErrorKey maps the backend codes", () => {
   assert.equal(shareErrorKey({ code: "not_decider", status: 403 }), "dept.share.err.notDecider");
   assert.equal(shareErrorKey({ code: "404", status: 404 }), "dept.share.err.notFound");
   assert.equal(shareErrorKey(new Error("x")), "dept.share.err.generic");
+});
+
+test("landOnDirection: owners and admins land on the panel of every department, once per tab", () => {
+  const v = { firstEntry: true, path: "/", level: "direction" };
+  assert.equal(landOnDirection(v), true);
+  assert.equal(DIRECTION_PATH, "/direccion");
+  assert.equal(landOnDirection({ ...v, firstEntry: false }), false); // back at / later: the office
+  assert.equal(landOnDirection({ ...v, path: "/agents" }), false);
+  assert.equal(landOnDirection({ ...v, level: "department" }), false);
+  assert.equal(landOnDirection({ ...v, level: "person" }), false);
+  assert.equal(landOnDirection({ ...v, level: undefined }), false);
 });

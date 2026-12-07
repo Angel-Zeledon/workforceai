@@ -106,6 +106,9 @@ type ResourceScope struct {
 	Folders   []string `json:"folders,omitempty"`   // Google Drive folder ids
 	Repos     []string `json:"repos,omitempty"`     // GitHub "owner/name"
 	Channels  []string `json:"channels,omitempty"`  // Slack channel ids
+	// Tools narrows an MCP connection to these tool names for one agent (grant only; empty = every tool the
+	// connection offers). The gateway refuses any other tool.
+	Tools []string `json:"tools,omitempty"`
 }
 
 // Constraints are extra rules of a grant.

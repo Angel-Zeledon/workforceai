@@ -371,7 +371,7 @@ func (o *Orchestrator) announceExceeded(ctx context.Context, rs *run, ex *Exceed
 		if ex.TaskID != "" {
 			tid = &ex.TaskID
 		}
-		o.setState(ctx, ex.AgentID, domain.StateBlocked, "Pausado: límite mensual de la oficina "+ex.ScopeID, tid, 0)
+		o.setState(ctx, ex.AgentID, domain.StateBlocked, "Pausado: presupuesto mensual del departamento "+ex.ScopeID, tid, 0)
 	}
 	o.sendMessage(ctx, rs, "system", "user", "chat", msg, nil)
 	o.emitMetrics(ctx)
@@ -386,8 +386,8 @@ func (o *Orchestrator) exceededMessage(ex *Exceeded) string {
 		return fmt.Sprintf("Agente %s en pausa: gastó $%.2f de su tope mensual de $%.2f y la siguiente llamada necesita llegar a $%.2f. Sube el tope para continuar.",
 			ex.AgentID, ex.SpentUSD, ex.CapUSD, ex.NeededUSD)
 	case domain.ScopeDepartment:
-		return fmt.Sprintf("Oficina %s en pausa: gastó $%.2f de su límite mensual de $%.2f y la siguiente llamada necesita llegar a $%.2f. Sube el límite de la oficina para continuar.",
-			ex.ScopeID, ex.SpentUSD, ex.CapUSD, ex.NeededUSD)
+		return fmt.Sprintf("El departamento %s alcanzó su presupuesto del mes ($%.2f de $%.2f); la dirección puede subirlo.",
+			ex.ScopeID, ex.SpentUSD, ex.CapUSD)
 	}
 	return fmt.Sprintf("Presupuesto de la organización agotado: gastado $%.2f de $%.2f. No se inician más llamadas.", ex.SpentUSD, ex.CapUSD)
 }

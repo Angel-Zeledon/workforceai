@@ -418,7 +418,7 @@ func run(log *slog.Logger) error {
 	startMemoryBackfill(ctx, log, memorySvc, store, orgIDs, cfg.App.OrgID) // after the office scope: see startMemoryBackfill
 	deps.TenantData = wireTenantData(ctx, cfg, log, pg, authStore, limiter, ws.objects)
 	// Governance: API tokens, reports, retention job, webhooks (internal/governance, internal/webhooks).
-	wireGovernance(ctx, log, pg, store, rec, auditSvc, orch, cw.vault, whSvc, &deps)
+	wireGovernance(ctx, log, pg, store, rec, auditSvc, orch, cw.vault, whSvc, officesSvc, &deps)
 	if cfg.AuthEnabled {
 		if strings.HasPrefix(cfg.JWTSecret, "dev-only-insecure") {
 			log.Warn("JWT_SECRET is the local development default from docker-compose.yml: set your own secret before exposing this server")
@@ -465,6 +465,10 @@ func run(log *slog.Logger) error {
 				}
 				ds, derr := orgChartSvc.Store.ListDepartments(dctx, org)
 				return derr == nil && slices.ContainsFunc(ds, func(d orgchart.Department) bool { return d.ID == id })
+			},
+			// The direction may let the responsibles invite people to their own department (Ajustes).
+			LeadMayInvite: func(lctx context.Context, org, user, dept string) bool {
+				return officesSvc != nil && officesSvc.LeadMayInvite(lctx, org, user, dept)
 			},
 			SeatLimit: func(sctx context.Context, org string) (int, string) {
 				t := planLimits(sctx, org)

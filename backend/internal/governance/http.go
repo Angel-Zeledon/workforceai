@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -51,6 +52,19 @@ type Handler struct {
 	Now      func() time.Time
 	// OnLimitChange (optional) is called after a department limit changed (wakes the calls paused on it).
 	OnLimitChange func()
+	// Directory (optional) resolves the real departments (offices) and where each agent works. Without it the
+	// console falls back to the old free-text tag.
+	Directory Directory
+	// Leads (optional) lists the departments the caller leads (the leader sees the budget of their office).
+	Leads func(r *http.Request) []string
+}
+
+// reports is the ledger the console reads: by department it follows the real office of each agent.
+func (h *Handler) reports() ReportStore {
+	if h.Directory != nil {
+		return DeptReports{Inner: h.Reports, Dir: h.Directory}
+	}
+	return h.Reports
 }
 
 func (h *Handler) now() time.Time {
@@ -99,7 +113,7 @@ func (h *Handler) Mount(r chi.Router) {
 	r.Route("/governance", func(r chi.Router) {
 		r.With(e.Admin).Get("/overview", h.overview)
 		r.With(e.Admin).Get("/policies", h.policies)
-		r.With(e.Admin).Put("/agents/{id}/department", h.putDepartment)
+		r.Get("/departments/mine", h.myDepartments)
 		r.With(e.Admin).Put("/departments/limit", h.putDepartmentLimit)
 		r.With(e.Metrics).Get("/reports/usage", h.usageReport)
 		if h.Audit != nil {
@@ -136,7 +150,7 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	limits, err := h.Admin.DepartmentLimits(r.Context(), org)
+	depts, err := h.departments(r.Context(), org, agents)
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -164,7 +178,7 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, 200, map[string]any{
-		"month_start": monthStart(h.now()), "agents": agents, "departments": Overview(agents, limits), "retention": pol,
+		"month_start": monthStart(h.now()), "agents": agents, "departments": depts, "retention": pol,
 		"tokens_active": active, "webhooks": hooks,
 	})
 }
@@ -193,26 +207,60 @@ func (h *Handler) policies(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
-func (h *Handler) putDepartment(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Department string `json:"department"`
+// departments builds the department table: every office with its spend of the month, its budget and its agents.
+// agents come straight from the store; their Department is rewritten to the id of their real department.
+func (h *Handler) departments(ctx context.Context, org string, agents []AgentSpend) ([]DepartmentSpend, error) {
+	limits, err := h.Admin.DepartmentLimits(ctx, org)
+	if err != nil {
+		return nil, err
 	}
-	if err := h.Env.Decode(w, r, &body); err != nil {
-		h.fail(w, err)
+	if h.Directory == nil {
+		return Overview(agents, limits), nil
+	}
+	depts, err := h.Directory.Departments(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	placed := make([]AgentSpend, 0, len(agents))
+	for _, a := range agents {
+		if d, ok := h.Directory.DepartmentOf(ctx, org, a.ID, a.Department); ok {
+			a.Department = d.ID
+			placed = append(placed, a)
+		}
+	}
+	return OverviewOffices(depts, placed, limits), nil
+}
+
+// myDepartments is what a department leader sees: the budget of the offices they lead (the direction sees all).
+// Read only: the budget is edited by owner and admins.
+func (h *Handler) myDepartments(w http.ResponseWriter, r *http.Request) {
+	org := h.Env.Org(r)
+	all := h.Env.SeesAllPeople == nil || h.Env.SeesAllPeople(r)
+	var mine []string
+	if !all && h.Leads != nil {
+		mine = h.Leads(r)
+	}
+	if !all && len(mine) == 0 {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden"})
 		return
 	}
-	d, err := NormalizeDepartment(body.Department)
+	agents, err := h.Admin.AgentSpend(r.Context(), org, monthStart(h.now()))
 	if err != nil {
 		h.fail(w, err)
 		return
 	}
-	id := chi.URLParam(r, "id")
-	if err := h.Admin.SetDepartment(r.Context(), h.Env.Org(r), id, d); err != nil {
+	all2, err := h.departments(r.Context(), org, agents)
+	if err != nil {
 		h.fail(w, err)
 		return
 	}
-	h.audit(r, "governance.department_set", "agent", id, map[string]any{"department": d})
-	writeJSON(w, 200, map[string]any{"agent_id": id, "department": d})
+	out := []DepartmentSpend{}
+	for _, d := range all2 {
+		if all || slices.Contains(mine, d.ID) {
+			out = append(out, d)
+		}
+	}
+	writeJSON(w, 200, map[string]any{"month_start": monthStart(h.now()), "departments": out, "can_edit": all})
 }
 
 func (h *Handler) putDepartmentLimit(w http.ResponseWriter, r *http.Request) {
@@ -228,6 +276,17 @@ func (h *Handler) putDepartmentLimit(w http.ResponseWriter, r *http.Request) {
 	if err != nil || d == "" {
 		h.fail(w, fmt.Errorf("%w: office is required", ErrInvalid))
 		return
+	}
+	if h.Directory != nil { // the budget belongs to a real office, identified by its id
+		known, err := h.Directory.Departments(r.Context(), h.Env.Org(r))
+		if err != nil {
+			h.fail(w, err)
+			return
+		}
+		if !slices.ContainsFunc(known, func(x DeptRef) bool { return x.ID == d }) {
+			h.fail(w, fmt.Errorf("%w: office does not exist", ErrNotFound))
+			return
+		}
 	}
 	if body.MonthlyUSD < 0 || body.MonthlyUSD > 1e9 || body.MonthlyUSD != body.MonthlyUSD {
 		h.fail(w, fmt.Errorf("%w: monthly_usd must be between 0 and 1e9", ErrInvalid))
@@ -278,7 +337,7 @@ func (h *Handler) buildUsage(r *http.Request) (UsageReport, error) {
 	if by == "" {
 		by = ByAgent
 	}
-	return BuildUsageReport(r.Context(), h.Reports, h.Env.Org(r), by, from, to, h.now())
+	return BuildUsageReport(r.Context(), h.reports(), h.Env.Org(r), by, from, to, h.now())
 }
 
 func (h *Handler) usageReport(w http.ResponseWriter, r *http.Request) {
