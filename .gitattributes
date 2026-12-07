@@ -3,3 +3,4 @@
 backend/internal/projects/giant_i18n.json text eol=lf
 agent-runtime/app/model_prices.json text eol=lf
 backend/internal/application/model_prices.json text eol=lf
+backend/internal/academy/units.json text eol=lf
