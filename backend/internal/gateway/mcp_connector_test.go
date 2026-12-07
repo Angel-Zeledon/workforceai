@@ -142,6 +142,20 @@ func TestMCPCannotUseAnotherOrganizationsConnector(t *testing.T) {
 	}
 }
 
+func TestMCPOAuthLoginIsNotOfferedThroughAConnector(t *testing.T) {
+	c := newMCPEnv(t)
+	f := newFakeMCP(t)
+	c.cs.Connectors = &fakeRelay{owner: map[string]string{"cn_a": org}}
+	src := mcpSource(f.srv.URL)
+	src.ConnectorID = "cn_a"
+	src.Auth = connections.SourceAuth{Style: connections.AuthOAuth}
+	_, err := c.cs.Create(context.Background(), org, connections.CreateInput{Provider: connections.MCPProvider, Kind: "oauth2",
+		Label: "login", Capabilities: []string{"mcp.read"}, Source: &src, Actor: "u1"})
+	if !errors.Is(err, connections.ErrInvalid) || !strings.Contains(err.Error(), "connector_oauth_unsupported") {
+		t.Fatalf("an OAuth login through a connector must be refused clearly: %v", err)
+	}
+}
+
 func TestMCPWithoutConnectorsServiceAnswersOffline(t *testing.T) {
 	c := newMCPEnv(t)
 	f := newFakeMCP(t)

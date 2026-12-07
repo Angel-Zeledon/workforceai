@@ -25,7 +25,7 @@ export function McpRoute({ draft, setDraft, errors }: { draft: McpDraft; setDraf
   const usable = usableConnectors(list ?? []);
   const via = draft.connector_id !== "";
   const chosen = usable.find((c) => c.id === draft.connector_id);
-  const go = (connector_id: string) => setDraft((d) => ({ ...d, connector_id, tools: [] }));
+  const go = (connector_id: string) => setDraft((d) => ({ ...d, connector_id, tools: [], ...(connector_id ? { login: "key" as const, probe: null } : {}) }));
   return (
     <div data-testid="conn-mcp-route" className="space-y-2 rounded-xl border border-line bg-panel2 p-3">
       <span className="block text-[11px] font-semibold uppercase tracking-wide text-mute">{t("mcpnet.route.title")}</span>

@@ -21,6 +21,7 @@ import { TeamMemory } from "../org/TeamMemory";
 import { PositionsScreen } from "../positions/PositionsScreen";
 import { btnDanger, btnGhost, btnPrimary } from "../org/shared";
 import { SaveTemplatePanel } from "../teams/SaveTemplatePanel";
+import { TemporaryLine } from "../agents/TenureBits";
 
 const menuItem = "block w-full rounded-md px-3 py-2 text-left text-[13px] font-semibold text-ink2 hover:bg-panel2 hover:text-ink";
 
@@ -171,6 +172,7 @@ function OfficeAgents({ id, canHire, onHire }: { id: string; canHire: boolean; o
         <span className="min-w-0"><span className="block truncate text-[13.5px] font-semibold">{e.name}</span><span className="block truncate text-[12px] text-mute">{e.title}</span></span>
       </Link>
       {note && <span className="text-[12px] text-mute">{note}</span>}
+      {e.temporary && <span className="text-[12px]"><TemporaryLine id={e.id} temporary={e.temporary} /></span>}
       {e.rights.use && <Link href={`/chats/${encodeURIComponent(e.id)}`} prefetch={false} className="text-[12px] font-semibold text-accent hover:underline">{t("ag.row.talk")}</Link>}
     </li>
   );

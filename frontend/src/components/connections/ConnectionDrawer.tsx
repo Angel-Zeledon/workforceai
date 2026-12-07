@@ -9,8 +9,9 @@ import { useStore } from "@/lib/store";
 import { Btn } from "../ui";
 import { ApiSourceSection } from "./ApiSourceForm";
 import { DatabaseSection } from "./DatabaseForm";
-import { McpDrawerSection } from "./McpForm";
+import { McpDrawerSection, McpLoginSection } from "./McpForm";
 import { MCP } from "@/lib/connections/mcpSource";
+import { isOAuthMcp } from "@/lib/connections/mcpOauth";
 import { DATABASE } from "@/lib/connections/dbSource";
 import { CapChip, ErrorLine, errText, inputCls, Modal, StatusBadge, useViewer } from "./shared";
 import { OfficeField } from "./OfficeField";
@@ -124,6 +125,12 @@ export function ConnectionDrawer({ id, onClose }: { id: string; onClose: () => v
           </section>
           {c.provider === CUSTOM_API && <ApiSourceSection key={c.id} c={c} canEdit={isAdmin && live} />}
           {c.provider === DATABASE && <DatabaseSection key={c.id} c={c} canEdit={isAdmin && live} />}
+          {isOAuthMcp(c) && (
+            <section data-testid="conn-mcp-login">
+              <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-mute">{t("mcpoauth.drawer.title")}</h3>
+              <McpLoginSection c={c} canEdit={isAdmin && live} />
+            </section>
+          )}
           {c.provider === MCP && (
             <section data-testid="conn-mcp-section">
               <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-mute">{t("conn.drawer.source")}</h3>

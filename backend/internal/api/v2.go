@@ -20,9 +20,9 @@ import (
 func (s *server) mountV2(r chi.Router) {
 	if s.Profiles != nil {
 		r.With(s.can(auth.PermAgentsRead)).Get("/agents/{id}/profile", s.getProfile)
-		r.With(s.can(auth.PermAgentsWrite)).Put("/agents/{id}/profile", s.putProfile)
+		r.With(s.can(auth.PermAgentsRead)).Put("/agents/{id}/profile", s.putProfile)
 		r.With(s.can(auth.PermAgentsRead)).Get("/agents/{id}/profile/versions", s.profileVersions)
-		r.With(s.can(auth.PermAgentsWrite)).Post("/agents/{id}/profile/restore", s.restoreProfile)
+		r.With(s.can(auth.PermAgentsRead)).Post("/agents/{id}/profile/restore", s.restoreProfile)
 	}
 	if s.V2 != nil && s.Tracer != nil {
 		// Thought audit: admins and owners only (audit:read).
@@ -52,6 +52,9 @@ func (s *server) putProfile(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	if _, ok := s.agentRights(w, r, chi.URLParam(r, "id"), setInstructions); !ok {
+		return
+	}
 	v, err := s.Profiles.Update(r.Context(), chi.URLParam(r, "id"), body)
 	if err != nil {
 		s.fail(w, err)
@@ -75,6 +78,9 @@ func (s *server) restoreProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.decode(w, r, &body); err != nil {
 		s.fail(w, err)
+		return
+	}
+	if _, ok := s.agentRights(w, r, chi.URLParam(r, "id"), setInstructions); !ok {
 		return
 	}
 	v, err := s.Profiles.Restore(r.Context(), chi.URLParam(r, "id"), body.Version)

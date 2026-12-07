@@ -4,6 +4,7 @@ import { useT, fmtDateTime, trOrKey } from "@/lib/i18n";
 import { useConnections } from "@/lib/connections/store";
 import { DATABASE } from "@/lib/connections/dbSource";
 import { CONN_PAGE_TABS, accessViewOf, resolveConnTab, type ConnPageTab, type ConnSection, type ConnTarget } from "@/lib/connections/tabs";
+import { isOAuthMcp, loginReturn, reasonKey } from "@/lib/connections/mcpOauth";
 import type { Connection } from "@/lib/connections/types";
 import { Btn, Card, Empty } from "../ui";
 import { CapabilitiesTab } from "./CapabilitiesTab";
@@ -53,7 +54,9 @@ function ConnectionCard({ c, onOpen }: { c: Connection; onOpen: () => void }) {
         {c.last_used_at && <span>{t("conn.lastUsed")} {fmtDateTime(c.last_used_at)}</span>}
       </div>
       {c.grants_count === 0 && c.status === "active" && <p className="mt-2 text-[11px] font-semibold text-amber-700">{t("conn.not_granted_note")}</p>}
-      {c.status_reason && c.status !== "active" && <p className="mt-1 text-[11px] text-mute">{trOrKey(`conn.reason.${c.status_reason}`, "err.c.internal")}</p>}
+      {c.status_reason && c.status !== "active" && <p className="mt-1 text-[11px] text-mute">{isOAuthMcp(c) ? t(reasonKey(c.status_reason)) : trOrKey(`conn.reason.${c.status_reason}`, "err.c.internal")}</p>}
+      {isOAuthMcp(c) && c.status === "needs_reauth" && <p data-testid="conn-card-reauth" className="mt-1 text-[11px] font-semibold text-amber-700">{t("mcpoauth.card.reauth")}</p>}
+      {isOAuthMcp(c) && c.status === "pending" && <p data-testid="conn-card-pending-login" className="mt-1 text-[11px] font-semibold text-amber-700">{t("mcpoauth.card.pending")}</p>}
       {ageDays > AGE_WARNING_DAYS && <p data-testid="conn-age-warning" className="mt-1 text-[11px] font-semibold text-amber-700">{t("conn.ageWarning", { days: Math.floor(ageDays) })}</p>}
     </button>
   );
@@ -107,6 +110,20 @@ export function ConnectionsView() {
     setTarget(next);
     setAccess(accessViewOf(next.section));
   }, []);
+  // an address that names a connection (the return from a company login, or the "Te necesitan" list) opens it; the return
+  // also says how the login went
+  const [loginNote, setLoginNote] = useState<{ ok: boolean; label: string; reason: string } | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const id = q.get("connection");
+    if (!id) return;
+    setOpenId(id);
+    const ret = loginReturn(window.location.search);
+    if (ret) setLoginNote({ ok: ret.ok, label: useConnections.getState().connections[id]?.label ?? "", reason: ret.reason });
+    const url = new URL(window.location.href);
+    for (const k of ["connection", "connected", "error"]) url.searchParams.delete(k);
+    window.history.replaceState(window.history.state, "", url.toString());
+  }, []);
   // a section asked for (inboxes, databases, limits…) scrolls into view once its tab is on screen
   useEffect(() => {
     const sec = target.section;
@@ -134,6 +151,13 @@ export function ConnectionsView() {
         </div>
         <Btn data-testid="conn-add" kind="primary" disabled={!canAdd} onClick={() => setWizard(true)}>{t("conn.add")}</Btn>
       </div>
+      {loginNote && (
+        <div role={loginNote.ok ? "status" : "alert"} data-testid="conn-login-note" data-ok={loginNote.ok}
+          className={`mb-3 flex items-start justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${loginNote.ok ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-red-300 bg-red-50 text-red-700"}`}>
+          <span>{loginNote.ok ? t("mcpoauth.return.ok") : `${t("mcpoauth.return.failed")} ${t(reasonKey(loginNote.reason))}`}</span>
+          <button type="button" className="shrink-0 underline" onClick={() => setLoginNote(null)}>{t("common.close")}</button>
+        </div>
+      )}
       <div role="tablist" className="mb-4 flex flex-wrap gap-1 border-b border-line pb-2 wf-tabs">
         {CONN_PAGE_TABS.map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} data-testid={`conn-tab-${k}`} onClick={() => choose(k)}

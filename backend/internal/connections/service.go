@@ -77,6 +77,7 @@ type Service struct {
 
 	tokMu  sync.Mutex
 	tokens map[string]AccessToken
+	force  map[string]bool // MCP OAuth connections whose access token the server rejected: renew before the next use
 	locks  map[string]*sync.Mutex
 	wlocks map[string]*sync.Mutex // writeLock
 
@@ -429,9 +430,16 @@ func (s *Service) Create(ctx context.Context, org string, in CreateInput) (Conne
 		if _, ok := m.AuthMethodFor("oauth2_pkce"); !ok {
 			in.Kind = "api_key"
 		}
+		if in.Provider == MCPProvider && src != nil && src.Auth.Style == AuthOAuth {
+			in.Kind = "oauth2"
+		}
 	}
 	if !secretlessKinds[in.Kind] {
 		return Connection{}, invalid("kind must be oauth2 or api_key")
+	}
+	mcpLogin := in.Provider == MCPProvider && src != nil && src.Auth.Style == AuthOAuth && in.Mode == ModeLive
+	if in.Provider == MCPProvider && in.Mode == ModeLive && (in.Kind == "oauth2") != mcpLogin {
+		return Connection{}, invalid("an MCP server that logs in with OAuth takes kind oauth2 and source.auth.style oauth (and the other way round)")
 	}
 	now := s.Now().UTC()
 	c := Connection{ID: newID(), OrgID: org, Provider: in.Provider, Kind: in.Kind, Label: label, Mode: in.Mode,
@@ -443,6 +451,14 @@ func (s *Service) Create(ctx context.Context, org string, in CreateInput) (Conne
 	}
 
 	switch {
+	case mcpLogin:
+		// An MCP server with an OAuth login: discovery and the client now; the admin logs in afterwards (OAuthStart).
+		if in.Secret != nil {
+			return Connection{}, invalid("OAuth connections take no secret")
+		}
+		if err := s.mcpOAuthSetup(ctx, &c, in); err != nil {
+			return Connection{}, err
+		}
 	case in.Mode == ModeSimulated:
 		// D12: simulated connections store no secret and use the fake adapter.
 		c.Status, c.AccountLabel, c.GrantedCapabilities = StatusActive, "simulated@example.test", in.Capabilities
@@ -690,6 +706,16 @@ func (s *Service) Patch(ctx context.Context, org, id string, in PatchInput) (Con
 		if err := s.checkConnector(ctx, org, *src); err != nil {
 			return Connection{}, err
 		}
+		if c.Provider == MCPProvider && c.IsMCPOAuth() {
+			// the login belongs to the server it was made for: the address, the way of logging in and what was
+			// discovered stay; to point elsewhere, connect a new server
+			if src.BaseURL != c.Source.BaseURL || src.Auth.Style != AuthOAuth {
+				return Connection{}, invalid("an MCP server with an OAuth login keeps its address and login: connect a new one instead")
+			}
+			src.OAuth = c.Source.OAuth
+		} else if src.Auth.Style == AuthOAuth {
+			return Connection{}, invalid("an existing connection cannot switch to an OAuth login: connect it again")
+		}
 		if c.Provider == MCPProvider && c.Source != nil {
 			// fingerprints and the changed flag are the server's: a patch never writes them
 			for i, t := range src.Tools {
@@ -809,8 +835,12 @@ func (s *Service) OAuthStart(ctx context.Context, org, id, userID string) (strin
 	if c.Mode != ModeLive || c.Kind != "oauth2" {
 		return "", time.Time{}, invalid("connection does not use OAuth")
 	}
-	if c.Status != StatusPending && c.Status != StatusNeedsReauth && c.Status != StatusActive {
+	// an MCP login that failed (error) can be tried again: nothing else would ever fix it
+	if c.Status != StatusPending && c.Status != StatusNeedsReauth && c.Status != StatusActive && !(c.Status == StatusError && c.IsMCPOAuth()) {
 		return "", time.Time{}, fmt.Errorf("%w: connection is %s", ErrConflict, c.Status)
+	}
+	if c.IsMCPOAuth() {
+		return s.mcpOAuthStart(ctx, c, userID)
 	}
 	p, ok := s.Providers[c.Provider]
 	app := s.appFor(ctx, c)
@@ -861,6 +891,9 @@ func (s *Service) OAuthCallback(ctx context.Context, code, state, providerErr st
 	}
 	if s.usable(c) != nil {
 		return fail(CodeProviderDisabled)
+	}
+	if c.IsMCPOAuth() {
+		return s.mcpOAuthFinish(ctx, c, st, code, fail)
 	}
 	p, ok := s.Providers[c.Provider]
 	app := s.appFor(ctx, c)
@@ -1010,6 +1043,9 @@ func (s *Service) accessToken(ctx context.Context, c Connection) (string, error)
 	l := s.lockFor(c.ID)
 	l.Lock()
 	defer l.Unlock()
+	if c.IsMCPOAuth() { // keeps its own cache: a token the server rejected is renewed before it expires
+		return s.mcpAccessToken(ctx, c)
+	}
 	s.tokMu.Lock()
 	t, ok := s.tokens[c.ID]
 	s.tokMu.Unlock()
@@ -1044,6 +1080,21 @@ type authTransport struct {
 	token func(ctx context.Context) (string, error)
 	// auth says where the token goes (zero value: Authorization: Bearer).
 	auth SourceAuth
+	// on401, when set, is called once when the server rejects the token: it makes token() renew it, and the request
+	// is repeated once with the new one (an OAuth access token that expired or was revoked early).
+	on401 func()
+}
+
+// fail classifies a transport error without leaking addresses or headers.
+func (t authTransport) fail(err error) error {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+	var pe *ProviderError
+	if errors.As(err, &pe) {
+		return &ProviderError{Code: pe.Code} // a classified dial refusal (address_not_allowed); never the address
+	}
+	return &ProviderError{Code: CodeProviderError}
 }
 
 func (t authTransport) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -1069,14 +1120,32 @@ func (t authTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	resp, err := base.RoundTrip(r2)
 	if err != nil {
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-			return nil, err
+		return nil, t.fail(err)
+	}
+	if resp.StatusCode == http.StatusUnauthorized && t.on401 != nil && tok != "" && (r.Body == nil || r.Body == http.NoBody || r.GetBody != nil) {
+		t.on401()
+		tok2, terr := t.token(r.Context())
+		if terr != nil {
+			_ = resp.Body.Close()
+			return nil, terr // the login is gone: the caller sees reauth_required
 		}
-		var pe *ProviderError
-		if errors.As(err, &pe) {
-			return nil, &ProviderError{Code: pe.Code} // a classified dial refusal (address_not_allowed); never the address
+		if tok2 != "" && tok2 != tok {
+			r3 := r.Clone(r.Context())
+			if r.GetBody != nil {
+				b, berr := r.GetBody()
+				if berr != nil {
+					return resp, nil
+				}
+				r3.Body = b
+			}
+			r3.Header.Set("Authorization", "Bearer "+tok2)
+			_ = resp.Body.Close()
+			resp2, err := base.RoundTrip(r3)
+			if err != nil {
+				return nil, t.fail(err)
+			}
+			return resp2, nil
 		}
-		return nil, &ProviderError{Code: CodeProviderError}
 	}
 	return resp, nil
 }
@@ -1114,6 +1183,10 @@ func (s *Service) Handle(c Connection) Handle {
 		} else {
 			h.HTTP = s.clientFor(c.Source != nil, auth, token)
 		}
+		if c.IsMCPOAuth() {
+			id := c.ID
+			h.HTTP.Transport = authTransport{base: s.directBase(), auth: auth, token: token, on401: func() { s.mcpForceRefresh(id) }}
+		}
 	}
 	return h
 }
@@ -1122,6 +1195,14 @@ func (s *Service) Handle(c Connection) Handle {
 // transport (never visible to the caller) and no redirects (a key must never follow a 3xx to another host).
 func (s *Service) sourceClient(auth SourceAuth, token func(ctx context.Context) (string, error)) *http.Client {
 	return s.clientFor(true, auth, token)
+}
+
+// directBase is the base transport of direct (non-connector) generic sources (the network guard in production).
+func (s *Service) directBase() http.RoundTripper {
+	if s.SourceTransport != nil {
+		return s.SourceTransport
+	}
+	return s.Transport
 }
 
 func (s *Service) clientFor(isSource bool, auth SourceAuth, token func(ctx context.Context) (string, error)) *http.Client {
@@ -1205,6 +1286,11 @@ func (s *Service) Test(ctx context.Context, org, id, actor string) (TestResult, 
 // MarkNeedsReauth is called by the gateway when the provider rejects the token.
 func (s *Service) MarkNeedsReauth(ctx context.Context, org, id string) {
 	defer s.writeLock(id)()
+	s.markNeedsReauthLocked(ctx, org, id)
+}
+
+// markNeedsReauthLocked is MarkNeedsReauth for a caller that already holds the connection's write lock.
+func (s *Service) markNeedsReauthLocked(ctx context.Context, org, id string) {
 	c, err := s.Store.GetConnection(ctx, org, id)
 	if err != nil || c.Status != StatusActive {
 		return
@@ -1307,6 +1393,9 @@ func (s *Service) Revoke(ctx context.Context, org, id, confirmName, actor string
 func (s *Service) revokeAtProvider(ctx context.Context, c Connection) bool {
 	if c.Mode != ModeLive || c.Kind != "oauth2" {
 		return true
+	}
+	if c.IsMCPOAuth() {
+		return s.mcpOAuthRevoke(ctx, c)
 	}
 	p, ok := s.Providers[c.Provider]
 	if !ok {

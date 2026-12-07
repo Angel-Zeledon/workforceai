@@ -355,7 +355,8 @@ type JobInput struct {
 	Responsibilities []string `json:"responsibilities"`
 	AllowedTools     []string `json:"allowed_tools"`
 	Schedule         Schedule `json:"schedule"`
-	BudgetUSD        *float64 `json:"budget_usd"`
+	// BudgetUSD is ignored: the spend cap is not edited from the job description (see savedBudget).
+	BudgetUSD *float64 `json:"budget_usd"`
 }
 
 // Limits of a job description.
@@ -430,7 +431,7 @@ func (s *Service) Jobs(ctx context.Context) ([]Job, error) {
 
 // PutJob validates and saves the job description of an agent, and applies what the rest of the
 // system already enforces: the department tag, the narrowed tools, the responsibilities the planner
-// reads and the monthly budget cap.
+// reads. It never touches the monthly budget cap (see savedBudget).
 func (s *Service) PutJob(ctx context.Context, agentID string, in JobInput) (Job, error) {
 	org := s.org(ctx)
 	w, err := s.writer()
@@ -481,9 +482,6 @@ func (s *Service) PutJob(ctx context.Context, agentID string, in JobInput) (Job,
 	if err := sched.Validate(); err != nil {
 		return Job{}, invalid("schedule: %v", err)
 	}
-	if in.BudgetUSD != nil && (*in.BudgetUSD < 0 || *in.BudgetUSD > MaxBudgetUSD) {
-		return Job{}, invalid("budget must be between 0 and %d", MaxBudgetUSD)
-	}
 	self := Ref{Kind: KindAgent, ID: agentID}
 	for _, r := range []struct {
 		ref  Ref
@@ -500,7 +498,7 @@ func (s *Service) PutJob(ctx context.Context, agentID string, in JobInput) (Job,
 		return Job{}, invalid("the reporting lines form a cycle: %s", strings.Join(c, " -> "))
 	}
 	j := Job{AgentID: agentID, DepartmentID: in.DepartmentID, ReportsTo: in.ReportsTo, Escalation: in.Escalation, Responsibilities: resp,
-		AllowedTools: tools, Schedule: sched, BudgetUSD: in.BudgetUSD, UpdatedBy: s.actor(ctx), UpdatedAt: s.now()}
+		AllowedTools: tools, Schedule: sched, BudgetUSD: s.savedBudget(ctx, org, agentID), UpdatedBy: s.actor(ctx), UpdatedAt: s.now()}
 	if err := s.Store.PutJob(ctx, org, j); err != nil {
 		return Job{}, err
 	}
@@ -523,18 +521,23 @@ func (s *Service) PutJob(ctx context.Context, agentID string, in JobInput) (Job,
 			return Job{}, err
 		}
 	}
-	if s.Caps != nil {
-		capUSD := 0.0 // <= 0 removes the cap: the organization default applies
-		if j.BudgetUSD != nil {
-			capUSD = *j.BudgetUSD
-		}
-		if err := s.Caps.SetBudgetCap(ctx, org, domain.ScopeAgent, agentID, capUSD); err != nil {
-			return Job{}, err
+	s.audit(ctx, "agent.job_updated", "agent", agentID, map[string]any{"department_id": j.DepartmentID, "tools": tools,
+		"schedule_enabled": sched.Enabled, "reports_to": in.ReportsTo.Key(), "escalation": in.Escalation.Key()})
+	return j, nil
+}
+
+// savedBudget is the cap the job description already carried. The monthly spend cap of an agent is edited in ONE
+// place (the agent configuration screen, which also applies who may change it and in which direction): saving a job
+// description neither writes nor deletes it.
+func (s *Service) savedBudget(ctx context.Context, org, agentID string) *float64 {
+	if jobs, err := s.Store.ListJobs(ctx, org); err == nil {
+		for _, j := range jobs {
+			if j.AgentID == agentID {
+				return j.BudgetUSD
+			}
 		}
 	}
-	s.audit(ctx, "agent.job_updated", "agent", agentID, map[string]any{"department_id": j.DepartmentID, "tools": tools,
-		"schedule_enabled": sched.Enabled, "budget_usd": j.BudgetUSD, "reports_to": in.ReportsTo.Key(), "escalation": in.Escalation.Key()})
-	return j, nil
+	return nil
 }
 
 // reportingCycleWith checks every reporting line (agents and people) with the new boss of agentID.

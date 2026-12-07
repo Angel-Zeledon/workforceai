@@ -36,7 +36,7 @@ export interface ProviderDef {
 }
 
 /** How the API key of a custom_api source travels: Authorization: Bearer, a named header, or a named query parameter. */
-export type ApiAuthStyle = "bearer" | "header" | "query";
+export type ApiAuthStyle = "bearer" | "header" | "query" | "oauth";
 export interface ApiSourceAuth {
   style: ApiAuthStyle;
   /** header or query parameter name; required for header/query, ignored for bearer. */
@@ -66,6 +66,20 @@ export interface ApiSource {
   no_key?: boolean;
   /** mcp only: the id of the company connector (a program inside its network) that carries the calls; base_url is then an internal address. */
   connector_id?: string;
+  /** mcp only, auth style "oauth": the company login. The server fills the addresses by discovering them; the browser only says the scopes. */
+  oauth?: McpOAuthInfo;
+}
+/** The login of an MCP server (no secret: tokens live in the server's vault). */
+export interface McpOAuthInfo {
+  /** Host-bearing address of the authorization server and of the resource (read-only on screen). */
+  issuer?: string;
+  authorization_endpoint?: string;
+  token_endpoint?: string;
+  revocation_endpoint?: string;
+  resource?: string;
+  registered?: "dynamic" | "manual";
+  /** What the admin accepted to ask for; shown before the login. */
+  scopes?: string[];
 }
 /** A tool of an MCP server. `description` is the server's own text: shown to the admin only. */
 export interface McpToolDef {
