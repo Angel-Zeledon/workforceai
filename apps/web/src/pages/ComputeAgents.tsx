@@ -2,7 +2,7 @@
  * Workspace settings > Compute: machines of the workspace that train for it.
  *
  * Add an agent (a name), copy the one Docker line it shows once, and the machine
- * connects out to mlflow: nothing has to be opened on its network. The list shows
+ * connects out to mymlflow: nothing has to be opened on its network. The list shows
  * whether each agent is online and what hardware it reported. Revoke removes it;
  * "New token" replaces its token (the old one stops working at once).
  */

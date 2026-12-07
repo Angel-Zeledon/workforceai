@@ -708,7 +708,7 @@
     "xl": {
       "title": "3. Excel",
       "step1": "En Excel ve a Insertar > Complementos > Mis complementos > Cargar mi complemento (o añade una carpeta de catálogo compartido).",
-      "step2": "Sube este archivo de manifiesto. El complemento se sirve desde tu dirección de mlflow.",
+      "step2": "Sube este archivo de manifiesto. El complemento se sirve desde tu dirección de mymlflow.",
       "step3": "Abre el panel de mymlflow en la pestaña Inicio y pega tu clave de API. Se queda en este equipo, no en el libro.",
       "step4": "Escribe la fórmula junto a tus datos:",
       "manifest": "Dirección del manifiesto",

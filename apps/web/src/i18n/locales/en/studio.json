@@ -1066,7 +1066,7 @@
   },
   "compute": {
     "legend": "Where to train",
-    "server": "mlflow server",
+    "server": "mymlflow server",
     "serverHint": "No setup. CPU only.",
     "none": "Want to train on your own computer or a GPU?",
     "add": "Add a machine",

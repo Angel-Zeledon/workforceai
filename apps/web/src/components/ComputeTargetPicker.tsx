@@ -1,5 +1,5 @@
 /**
- * "Where to train" in the Train step: the mlflow server, or one of the workspace's
+ * "Where to train" in the Train step: the mymlflow server, or one of the workspace's
  * compute agents (its status and the CPU / GPU / RAM it reported). An offline agent
  * cannot be chosen. When a GPU agent is online a line says GPU training is available.
  * Rendered only when the workspace has at least one agent; otherwise a quiet link
@@ -16,7 +16,7 @@ import { SERVER_TARGET, hardwareLine, usableAgents } from './computeAgents.helpe
 
 export interface ComputeTargetPickerProps {
   wsId: string;
-  /** Agent id, or '' for the mlflow server. */
+  /** Agent id, or '' for the mymlflow server. */
   value: string;
   onChange: (agentId: string) => void;
   disabled?: boolean;

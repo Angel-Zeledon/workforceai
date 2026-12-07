@@ -383,7 +383,7 @@
   },
   "compute": {
     "title": "Compute",
-    "subtitle": "Connect your own machine (a laptop, a server or a cloud GPU) so it trains your models. It connects out to mlflow, so you do not open any port.",
+    "subtitle": "Connect your own machine (a laptop, a server or a cloud GPU) so it trains your models. It connects out to mymlflow, so you do not open any port.",
     "nameLabel": "Name of the machine",
     "namePlaceholder": "For example: GPU box",
     "add": "Add machine",

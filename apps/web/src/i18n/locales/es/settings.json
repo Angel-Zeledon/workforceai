@@ -383,7 +383,7 @@
   },
   "compute": {
     "title": "Cómputo",
-    "subtitle": "Conecta tu propia máquina (un portátil, un servidor o una GPU en la nube) para que entrene tus modelos. Se conecta hacia mlflow, así que no abres ningún puerto.",
+    "subtitle": "Conecta tu propia máquina (un portátil, un servidor o una GPU en la nube) para que entrene tus modelos. Se conecta hacia mymlflow, así que no abres ningún puerto.",
     "nameLabel": "Nombre de la máquina",
     "namePlaceholder": "Por ejemplo: Equipo con GPU",
     "add": "Añadir máquina",

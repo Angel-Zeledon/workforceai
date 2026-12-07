@@ -116,7 +116,7 @@ describe('<ComputeTargetPicker>', () => {
     const user = userEvent.setup();
     render(wrap(<ComputeTargetPicker wsId="ws-1" value="" onChange={onChange} />));
     const group = await screen.findByTestId('compute-target');
-    expect(within(group).getByLabelText(/mlflow server/i)).toBeChecked();
+    expect(within(group).getByLabelText(/mymlflow server/i)).toBeChecked();
     expect(within(group).getByLabelText(/Sleeping/)).toBeDisabled();
     expect(within(group).getByText(/GPU models/)).toBeInTheDocument(); // a GPU agent is online
     await user.click(within(group).getByLabelText(/GPU box/));

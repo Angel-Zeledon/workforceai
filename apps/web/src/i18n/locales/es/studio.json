@@ -1066,7 +1066,7 @@
   },
   "compute": {
     "legend": "Dónde entrenar",
-    "server": "Servidor de mlflow",
+    "server": "Servidor de mymlflow",
     "serverHint": "Sin configuración. Solo CPU.",
     "none": "¿Quieres entrenar en tu propio equipo o con una GPU?",
     "add": "Añadir una máquina",

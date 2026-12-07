@@ -51,7 +51,7 @@ describe('buildSnippets for a photo classifier', () => {
   const img = (over: Partial<DeploymentEndpoint> = {}) =>
     info({
       input_kind: 'image',
-      url: 'https://app.mlflow.es/api/v1/deployments/shoes/predict-image',
+      url: 'https://app.mymlflow.com/api/v1/deployments/shoes/predict-image',
       columns: [],
       example_request: { images: [{ name: 'photo.jpg', base64: '<b64>' }] },
       ...over,

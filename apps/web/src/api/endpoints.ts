@@ -1387,7 +1387,7 @@ export const pipelineSpecsApi = {
       data_source_id?: string | null;
       /** Cost the user confirmed for the pipeline's LLM candidates (USD). */
       llm_confirm_usd?: number | null;
-      /** Train on this compute agent of the workspace instead of the mlflow server. */
+      /** Train on this compute agent of the workspace instead of the mymlflow server. */
       compute_agent_id?: string | null;
     },
   ) => api.post<Run>(`/pipeline-specs/${spec_id}/execute`, body).then((r) => r.data),

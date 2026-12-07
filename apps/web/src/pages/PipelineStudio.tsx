@@ -880,7 +880,7 @@ export function PipelineStudio() {
     onSuccess: setValidation,
   });
 
-  // Where the next training runs: '' = the mlflow server, else a compute agent id.
+  // Where the next training runs: '' = the mymlflow server, else a compute agent id.
   const [computeAgentId, setComputeAgentId] = useState('');
   const trainAction = useMutation({
     mutationFn: async () => {

@@ -12,7 +12,7 @@ export function hardwareLine(a: ComputeAgent, t: T): string {
   return parts.join(' · ');
 }
 
-/** The mlflow server as a training target ('' is its value in the picker). */
+/** The mymlflow server as a training target ('' is its value in the picker). */
 export const SERVER_TARGET = '';
 
 /** Agents that can take work now. */
