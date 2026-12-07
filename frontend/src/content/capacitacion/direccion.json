@@ -1272,7 +1272,7 @@
             },
             {
               "tipo": "nota",
-              "texto": "Gestionar conexiones es cosa de administradores y dueño. Las conexiones genéricas (servidor MCP, otra plataforma por API, base de datos de solo lectura) sirven para cualquier sistema; el catálogo también incluye algunas conexiones concretas."
+              "texto": "Gestionar conexiones es cosa de administradores y dueño. Las conexiones genéricas (servidor MCP, otra plataforma por API, base de datos de solo lectura) sirven para cualquier sistema; en esta versión no se ofrecen conexiones de un proveedor concreto (correo, calendario, mensajería…): para traer datos usa una forma genérica. Si tu empresa ya tenía alguna creada, sigue en «Tus conexiones» y puedes quitarla."
             }
           ],
           "en_la_app": {
