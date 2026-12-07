@@ -10,6 +10,7 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/feedback"
 	"aiworkforce/backend/internal/offices"
 )
 
@@ -39,6 +40,8 @@ type directionRow struct {
 	Certified       *int        `json:"certified"` // nil when the training centre is not there
 	FolderPath      string      `json:"folder_path"`
 	NeedsAttention  bool        `json:"needs_attention"`
+	// Utility is the thumbs of the last 30 days (nil when feedback is not there); without votes useful_pct is null.
+	Utility *feedback.Utility `json:"utility,omitempty"`
 }
 
 func (s *server) directionDepartments(w http.ResponseWriter, r *http.Request) {
@@ -140,6 +143,20 @@ func (s *server) directionDepartments(w http.ResponseWriter, r *http.Request) {
 					*row.Certified++
 				}
 			}
+		}
+	}
+	if s.Feedback != nil {
+		by, err := s.feedbackByOffice(r)
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		for _, row := range out {
+			u, ok := by[row.ID]
+			if !ok {
+				u = feedback.Aggregate(nil)
+			}
+			row.Utility = &u
 		}
 	}
 	for _, row := range out {
