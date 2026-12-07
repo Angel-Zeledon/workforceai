@@ -10,6 +10,7 @@ import { useStore } from "@/lib/store";
 import { useNeedsYou } from "@/lib/needsYou";
 import { actionsOf, filterKind, kindKey, kindTabs, titleRef, type NeedsYouAction, type NeedsYouItem } from "@/lib/needsYouLogic";
 import { QuotaDecision } from "../admin/AdminQuota";
+import { AgentChangeDecision } from "../simple/AgentChange";
 import { PageHeader } from "../nav/ui2";
 import { useCurrentOffice } from "@/lib/currentOffice";
 import { filterByOffice } from "@/lib/currentOfficeLogic";
@@ -138,7 +139,9 @@ function Row({ it, busy, onAct, onOpen }: { it: NeedsYouItem; busy: boolean; onA
         {actions.map((a, i) => (
           <Btn key={a} kind={i === 0 && (a === "approve" || a === "accept") ? "primary" : "ghost"} disabled={busy} data-testid={`needs-you-${a}-${it.id}`} onClick={() => onAct(a)}>{label[a]}</Btn>
         ))}
-        {it.kind !== "quota" && <Btn disabled={busy} data-testid={`needs-you-open-${it.id}`} onClick={onOpen}>{t(`needsYou.open.${it.kind === "approval" || it.kind === "question" || it.kind === "trust" || it.kind === "suggestion" ? it.kind : "other"}`)}</Btn>}
+        {it.kind === "agent_change" && it.agent_id && <AgentChangeDecision id={it.id} agentId={it.agent_id} onOpenAgent={(a) => go(`/agents/${encodeURIComponent(a)}`)}
+          onAnswered={() => { useNeedsYou.getState().drop("agent_change", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
+        {it.kind !== "quota" && it.kind !== "agent_change" && <Btn disabled={busy} data-testid={`needs-you-open-${it.id}`} onClick={onOpen}>{t(`needsYou.open.${it.kind === "approval" || it.kind === "question" || it.kind === "trust" || it.kind === "suggestion" ? it.kind : "other"}`)}</Btn>}
       </div>
     </li>
   );

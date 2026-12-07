@@ -123,12 +123,11 @@
   ],
   "recommended_connections": [
     {
-      "provider": "github",
+      "provider": "mcp",
       "capabilities": [
-        "repo.read",
-        "repo.issue_write"
+        "mcp.read"
       ],
-      "why": "read code; issues and comments need approval"
+      "why": "the company's own engineering tools exposed through its own MCP server, read-only"
     }
   ],
   "starter_files": [

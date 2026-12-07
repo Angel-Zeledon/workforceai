@@ -34,6 +34,10 @@ var professions = []Profession{
 	// No marketing template yet: the sales role writes the commercial communication, the analyst measures it.
 	{Key: "marketing", Roles: []string{"sales", "analyst"}, teams: map[string]string{"es": "Marketing", "en": "Marketing", "pt": "Marketing"}},
 	{Key: "operations", Roles: []string{"operations", "project_manager"}, teams: map[string]string{"es": "Operaciones", "en": "Operations", "pt": "Operações"}},
+	// Procurement and customer support are departments of their own in a company (docs/superpowers/specs/
+	// 2026-12-07-uso-corporativo-de-la-ia.md sec. 5 and 6): each has its own specialty (role template).
+	{Key: "procurement", Roles: []string{"procurement"}, teams: map[string]string{"es": "Compras", "en": "Procurement", "pt": "Compras"}},
+	{Key: "support", Roles: []string{"support"}, teams: map[string]string{"es": "Atención al cliente", "en": "Customer support", "pt": "Atendimento ao cliente"}},
 	{Key: "hr", Roles: []string{"hr"}, teams: map[string]string{"es": "Recursos Humanos", "en": "People", "pt": "Recursos Humanos"}},
 	{Key: "direction", Roles: []string{"analyst", "project_manager"}, teams: map[string]string{"es": "Dirección", "en": "Management", "pt": "Direção"}},
 	{Key: "education", Roles: nil, teams: map[string]string{"es": "Educación", "en": "Education", "pt": "Educação"}},
@@ -85,6 +89,26 @@ var officeFolders = map[string]map[string][]string{
 		"es": {"Colaboradores", "Reclutamiento", "Planillas", "Políticas", "Capacitación"},
 		"en": {"People", "Recruiting", "Payroll", "Policies", "Training"},
 		"pt": {"Colaboradores", "Recrutamento", "Folha de pagamento", "Políticas", "Treinamento"},
+	},
+	"sales": {
+		"es": {"Clientes", "Propuestas", "Cotizaciones", "Seguimiento comercial", "Políticas"},
+		"en": {"Clients", "Proposals", "Quotes", "Sales follow-up", "Policies"},
+		"pt": {"Clientes", "Propostas", "Cotações", "Acompanhamento comercial", "Políticas"},
+	},
+	"operations": {
+		"es": {"Procedimientos", "Inventario", "Entregas", "Riesgos", "Políticas"},
+		"en": {"Procedures", "Inventory", "Deliveries", "Risks", "Policies"},
+		"pt": {"Procedimentos", "Estoque", "Entregas", "Riscos", "Políticas"},
+	},
+	"procurement": {
+		"es": {"Proveedores", "Cotizaciones", "Órdenes de compra", "Facturas y recepciones", "Contratos", "Políticas"},
+		"en": {"Suppliers", "Quotes", "Purchase orders", "Invoices and receipts", "Contracts", "Policies"},
+		"pt": {"Fornecedores", "Cotações", "Ordens de compra", "Faturas e recebimentos", "Contratos", "Políticas"},
+	},
+	"support": {
+		"es": {"Casos", "Base de conocimiento", "Plantillas de respuesta", "Escalamientos", "Políticas"},
+		"en": {"Cases", "Knowledge base", "Reply templates", "Escalations", "Policies"},
+		"pt": {"Casos", "Base de conhecimento", "Modelos de resposta", "Escalonamentos", "Políticas"},
 	},
 	"education": {
 		"es": {"Cursos", "Exámenes", "Rúbricas", "Calificaciones"},
