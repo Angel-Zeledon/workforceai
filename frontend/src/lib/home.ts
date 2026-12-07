@@ -1,10 +1,11 @@
 import { create } from "zustand";
 import { MOCK } from "./config";
 import { call } from "./api";
+import { FULL_HOME, normalizeHome, type HomeView } from "./homeLogic";
 
-/** GET /me/home: the simple home (one agent, ChatGPT-like) or the full office
- *  (docs/superpowers/specs/2026-12-06-vista-simple-y-ensenale-una-vez-design.md). */
-export interface HomeView { view: "simple" | "full"; agent_id: string }
+/** GET /me/home: three levels (docs/superpowers/specs/2026-12-06-vista-simple-y-ensenale-una-vez-design.md): the person
+ *  chats with their agents, a department lead lands on their department, direction gets the full office. */
+export type { HomeView };
 
 const FULL_KEY = "wf.home.full"; // a simple person who chose "Ver la app completa" on this device
 
@@ -25,12 +26,12 @@ export const useHome = create<HomeState>((set, get) => ({
     if (get().loaded) return;
     let preferFull = false;
     try { preferFull = localStorage.getItem(FULL_KEY) === "1"; } catch { /* private mode */ }
-    if (MOCK) { set({ home: { view: "full", agent_id: "" }, loaded: true, preferFull }); return; }
+    if (MOCK) { set({ home: { ...FULL_HOME }, loaded: true, preferFull }); return; }
     try {
       const h = await call<HomeView>("GET", "/me/home");
-      set({ home: h?.view === "simple" && h.agent_id ? h : { view: "full", agent_id: "" }, loaded: true, preferFull });
+      set({ home: normalizeHome(h), loaded: true, preferFull });
     } catch {
-      set({ home: { view: "full", agent_id: "" }, loaded: true, preferFull }); // an older backend: the office as before
+      set({ home: { ...FULL_HOME }, loaded: true, preferFull }); // an older backend: the office as before
     }
   },
   setPreferFull: (on) => {

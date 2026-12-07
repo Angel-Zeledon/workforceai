@@ -8,22 +8,30 @@ import (
 	"aiworkforce/backend/internal/offices"
 )
 
-// GET /me/home: which home a person gets (docs/superpowers/specs/2026-12-06-vista-simple-y-ensenale-una-vez-design.md).
-// "simple" is a ChatGPT-like page with one agent for whoever is not an admin and works with one agent: their own
-// personal agent, or the only agent (besides the assistant) they may use. Everyone else keeps the full office. It is
-// presentation only: what each person may see and use is enforced where it always was.
+// GET /me/home: which home a person gets (docs/superpowers/specs/2026-12-06-vista-simple-y-ensenale-una-vez-design.md,
+// "Tres niveles"). It is presentation only: what each person may see and use is enforced where it always was.
+//
+//	level "person"     an employee: a ChatGPT-like chat with their agent, or their agents (a list to switch between).
+//	level "department" the lead of a department: lands on their department (office_ids).
+//	level "direction"  owners and admins: the whole office, every department.
+//
+// view keeps the old contract so a frontend that predates levels still works: "simple" exactly when level is "person"
+// and there is an agent to talk to, "full" otherwise (the old frontend sends leads to the office, as before).
 type homeView struct {
-	View    string `json:"view"`     // simple | full
-	AgentID string `json:"agent_id"` // the agent of the simple home ("" in full)
+	View      string   `json:"view"`       // simple | full (legacy; derived from level)
+	Level     string   `json:"level"`      // person | department | direction
+	AgentID   string   `json:"agent_id"`   // the first of agent_ids ("" without one)
+	AgentIDs  []string `json:"agent_ids"`  // person: own agents first, then the department's they may use
+	OfficeIDs []string `json:"office_ids"` // department: the offices they lead
 }
 
 func (s *server) mountHome(r chi.Router) { r.Get("/me/home", s.getHome) }
 
 func (s *server) getHome(w http.ResponseWriter, r *http.Request) {
-	full := homeView{View: "full"}
+	direction := homeView{View: "full", Level: "direction", AgentIDs: []string{}, OfficeIDs: []string{}}
 	v := s.viewer(r)
-	if v.Admin || v.UserID == "" {
-		writeJSON(w, http.StatusOK, full)
+	if v.Admin || v.UserID == "" { // an admin who also leads a department is direction: they see all of them
+		writeJSON(w, http.StatusOK, direction)
 		return
 	}
 	agents, err := s.Store.ListAgents(r.Context(), s.org(r))
@@ -36,32 +44,44 @@ func (s *server) getHome(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	assistant, own, usable := "", []string{}, []string{}
+	if m != nil {
+		leads := []string{}
+		for _, o := range m.Offices() {
+			if o.ID != offices.GeneralID && m.IsLead(v.UserID, o.ID) {
+				leads = append(leads, o.ID)
+			}
+		}
+		if len(leads) > 0 {
+			writeJSON(w, http.StatusOK, homeView{View: "full", Level: "department", AgentIDs: []string{}, OfficeIDs: leads})
+			return
+		}
+	}
+	assistant, own, others := "", []string{}, []string{}
 	for _, a := range agents {
 		if a.Role == "assistant" {
 			assistant = a.ID
 			continue
 		}
 		if m == nil { // an open organization: every agent is everyone's
-			usable = append(usable, a.ID)
+			others = append(others, a.ID)
 			continue
 		}
 		if !m.Rights(v, a.ID).Use {
 			continue
 		}
-		usable = append(usable, a.ID)
 		if ea := m.Agent(a.ID); ea.OwnerKind == offices.OwnerPerson && ea.OwnerID == v.UserID {
 			own = append(own, a.ID)
+		} else {
+			others = append(others, a.ID)
 		}
 	}
-	switch {
-	case len(own) == 1:
-		writeJSON(w, http.StatusOK, homeView{View: "simple", AgentID: own[0]})
-	case len(own) == 0 && len(usable) == 1:
-		writeJSON(w, http.StatusOK, homeView{View: "simple", AgentID: usable[0]})
-	case len(own) == 0 && len(usable) == 0 && assistant != "":
-		writeJSON(w, http.StatusOK, homeView{View: "simple", AgentID: assistant})
-	default:
-		writeJSON(w, http.StatusOK, full)
+	ids := append(own, others...)
+	if len(ids) == 0 && assistant != "" { // the assistant only when there is nobody else to talk to
+		ids = []string{assistant}
 	}
+	h := homeView{View: "full", Level: "person", AgentIDs: ids, OfficeIDs: []string{}}
+	if len(ids) > 0 {
+		h.View, h.AgentID = "simple", ids[0]
+	}
+	writeJSON(w, http.StatusOK, h)
 }
