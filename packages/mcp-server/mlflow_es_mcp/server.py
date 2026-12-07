@@ -98,6 +98,7 @@ TOOL_SCOPES = {
     "deploy_best": "write",
     "explain_run": "read",
     "check_fairness": "write",
+    "get_uplift_options": "read",
 }
 
 # Parameter types with JSON-schema descriptions, shared across tools. Ids end up
@@ -1240,6 +1241,36 @@ def build_server(
                     "suggestions": [m.get("kind") for m in a.get("mitigations", [])],
                 }
             )
+        return out
+
+    @tool(title="Check if a run's data could measure who an action helps", annotations=read_only)
+    def get_uplift_options(ctx: Context, run_id: RunId) -> dict[str, Any]:
+        """Read-only. Lists the two-valued columns of the run's dataset that could say who
+        got an action (a discount, a call, a message) in an experiment, the suggested
+        'treated' value of each, and the limits the uplift analysis enforces (minimum rows
+        per group, minimum outcomes). Nothing is computed or stored; the analysis itself
+        is run from the web app."""
+        with sdk(ctx) as c:
+            res = c.request("GET", f"/runs/{run_id}/uplift")
+        out: dict[str, Any] = {
+            "run_id": run_id,
+            "task": res.get("task"),
+            "outcome_column": res.get("target"),
+            "candidates": [
+                {
+                    "column": k.get("column"),
+                    "values": k.get("values"),
+                    "suggested_treated": k.get("suggested_treated"),
+                }
+                for k in (res.get("candidates") or [])[:50]
+            ],
+            "limits": res.get("limits"),
+        }
+        if res.get("classes") is not None:
+            out["classes"] = res["classes"][:50]
+            out["default_positive_class"] = res.get("default_positive_class")
+        if not out["candidates"]:
+            out["note"] = "No two-valued column: this data cannot show who an action helps."
         return out
 
     devpath.register(
