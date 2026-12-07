@@ -20,6 +20,7 @@ import { HouseRulesPanel } from "../rules/HouseRulesPanel";
 import { TeamMemory } from "../org/TeamMemory";
 import { PositionsScreen } from "../positions/PositionsScreen";
 import { btnDanger, btnGhost, btnPrimary } from "../org/shared";
+import { DeskTab } from "../desk/DeskTab";
 import { SaveTemplatePanel } from "../teams/SaveTemplatePanel";
 
 const menuItem = "block w-full rounded-md px-3 py-2 text-left text-[13px] font-semibold text-ink2 hover:bg-panel2 hover:text-ink";
@@ -132,6 +133,7 @@ function Page({ id }: { id: string }) {
               </div>
             )}
             {tab === "rules" && <HouseRulesPanel scope={o.general ? "company" : "office"} refId={o.general ? "" : id} title={name} />}
+            {tab === "desk" && <DeskTab officeId={id} officeName={name} />}
             {tab === "memory" && (
               <div className="grid gap-2" data-testid="office-memory">
                 <p className="text-[13px] text-mute">{t("ofp.memory.hint")}</p>

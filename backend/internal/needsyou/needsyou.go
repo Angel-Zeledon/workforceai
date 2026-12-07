@@ -24,6 +24,9 @@ const (
 	KindQuota = "quota"
 	// KindUnowned: an agent whose responsible left or lost the office (for the direction and the office's leader).
 	KindUnowned = "unowned"
+	// KindDesk: a question a person asked the department's help desk («Ventanilla») that the agent could not answer
+	// and was passed to a person of the department (the leader, or the direction when it has none).
+	KindDesk = "desk"
 )
 
 // Urgency of an item: high first, then normal, then low.
@@ -100,7 +103,7 @@ type Result struct {
 // approval or has waited StaleAfter; otherwise normal. Suggestions and trust proposals block nothing: low.
 func Urgency(it Item, now time.Time) string {
 	switch it.Kind {
-	case KindApproval, KindQuestion, KindHelpers, KindQuota:
+	case KindApproval, KindQuestion, KindHelpers, KindQuota, KindDesk:
 		if strings.EqualFold(it.Risk, "high") || it.Double || !it.CreatedAt.IsZero() && now.Sub(it.CreatedAt) >= StaleAfter {
 			return UrgencyHigh
 		}

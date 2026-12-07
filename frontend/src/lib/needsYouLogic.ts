@@ -3,7 +3,7 @@
  * The server decides what each person sees and may resolve; this file only shows it.
  */
 
-export type NeedsYouKind = "approval" | "question" | "suggestion" | "trust" | "quota";
+export type NeedsYouKind = "approval" | "question" | "suggestion" | "trust" | "quota" | "desk";
 
 export interface NeedsYouItem {
   /** approval | question | suggestion | trust, or a newer kind (shown with a generic label and its link). */
@@ -41,7 +41,7 @@ export interface NeedsYouResult {
   unavailable?: string[];
 }
 
-export const KIND_ORDER: NeedsYouKind[] = ["approval", "question", "suggestion", "trust", "quota"];
+export const KIND_ORDER: NeedsYouKind[] = ["approval", "question", "suggestion", "trust", "quota", "desk"];
 
 /** The existing live events that change what waits for a person (no channel of its own). */
 const FRAMES = new Set([
@@ -49,6 +49,7 @@ const FRAMES = new Set([
   "question.asked", "question.resolved", "task.needs_input",
   "trust.proposal", "agent.autonomy_changed",
   "initiative.raised", "initiative.resolved",
+  "desk.escalated", "desk.answered",
 ]);
 export const isNeedsYouFrame = (type: string) => FRAMES.has(type);
 

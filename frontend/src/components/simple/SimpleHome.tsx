@@ -24,6 +24,7 @@ import { AccountMenu } from "../admin/AdminMenu";
 import { useAgentName } from "../ui";
 import { Icon } from "../icons";
 import { RequestLibraryButton } from "./RequestLibrary";
+import { DeskAsk } from "../desk/DeskAsk";
 import { HouseRulesEmployee } from "../rules/HouseRulesEmployee";
 
 // ---------------------------------------------------------------------------------------------
@@ -170,6 +171,7 @@ export function SimpleHome() {
   const [works, setWorks] = useState<ConvRow[]>([]);
   const [pedido, setPedido] = useState<string | null>(null);
   const [teach, setTeach] = useState<ConvRow | null>(null);
+  const [deskOpen, setDeskOpen] = useState(false); // «Preguntar a un departamento»
   const [memOpen, setMemOpen] = useState(false); // «Lo que recuerda tu agente»
   const [menu, setMenu] = useState(false); // phones: the left column as a drawer
   const [fresh, setFresh] = useState(0);
@@ -263,6 +265,8 @@ export function SimpleHome() {
         <button type="button" data-testid="simple-memory" onClick={() => { setMenu(false); setMemOpen(true); }}
           className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-[13px] text-ink2 hover:bg-panel2"><Icon name="user" size={14} />{t("pmem.menu")}</button>
         <Link href="/capacitacion" data-testid="simple-learn" className="flex items-center gap-2 rounded-md px-1.5 py-1.5 text-[13px] text-ink2 hover:bg-panel2"><Icon name="doc" size={14} />{t("learn.menu")}</Link>
+        <button type="button" data-testid="simple-desk" onClick={() => { setMenu(false); setDeskOpen(true); }}
+          className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-[13px] text-ink2 hover:bg-panel2"><Icon name="office" size={14} />{t("desk.entry")}</button>
         <HouseRulesEmployee />
         <button type="button" data-testid="simple-full"
           onClick={() => { setPreferFull(true); router.push("/"); }}
@@ -310,6 +314,7 @@ export function SimpleHome() {
       {viewerOpen && (
         <div className="pointer-events-none absolute bottom-0 right-0 top-0 z-30 max-w-full"><FileViewerPanel /></div>
       )}
+      {deskOpen && <DeskAsk onClose={() => setDeskOpen(false)} />}
       {memOpen && <PersonMemory agentId={agentId} onClose={() => setMemOpen(false)} />}
       {teach && <TeachOnce row={teach} agentId={agentId} onClose={() => setTeach(null)} />}
     </div>
