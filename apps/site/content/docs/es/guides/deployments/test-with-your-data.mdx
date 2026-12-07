@@ -1,0 +1,35 @@
+---
+sourceHash: "8cbc5d5c1d72"
+title: "Prueba con tus propios datos"
+description: "Calcula un archivo de casos pasados con un modelo en marcha y compara sus respuestas con los resultados reales."
+status: complete
+updated: "2026-12-07"
+lessons:
+  - "mlops/deployment"
+---
+
+Antes de confiar en un modelo con los clientes de este mes, compruébalo con casos en los que ya sabes qué pasó. **Prueba con tus propios datos** calcula un archivo con el modelo en marcha, sin dejarle ver el resultado real, y compara.
+
+## Haz una evaluación
+
+1. Abre un despliegue activo y la pestaña **Probar**, y busca **Prueba con tus propios datos**.
+2. Sube un archivo CSV, Excel o Parquet con las columnas que usa el modelo **y** una columna con el resultado real (por ejemplo `churned`).
+3. Si la columna del resultado real no es la que el modelo aprendió a predecir, escribe su nombre. Si lo es, déjalo vacío.
+4. Pulsa **Evaluar**.
+
+Obtienes un veredicto claro (mejor, más o menos igual o peor que adivinar), las cifras que lo sostienen y, en clasificación, cómo se repartieron las respuestas. Al lado se muestran los resultados del propio entrenamiento del modelo para comparar. Las filas sin resultado real se dejan fuera y las filas repetidas se avisan, porque las filas repetidas hacen que un modelo parezca mejor de lo que es.
+
+El archivo no se guarda. Solo se guardan las cifras, así que puedes ver el historial de evaluaciones de un endpoint y borrar cualquiera.
+
+## Límites
+
+Hasta 10 MB y 50.000 filas por archivo, y 10 evaluaciones por minuto. El endpoint debe estar activo.
+
+## Desde la API
+
+`POST /deployments/{id}/evaluations` (multipart: `file`, `target` opcional), `GET /deployments/{id}/evaluations`, `GET /evaluations/{id}`, `DELETE /evaluations/{id}`.
+
+<CardGrid>
+<Card title="Aprobación de modelos" href="/docs/guides/deployments/model-approvals/">Adjunta la evidencia a una solicitud.</Card>
+<Card title="Predicciones por lotes" href="/docs/guides/deployments/batch-predictions/">Calcula un archivo cuando no conoces los resultados.</Card>
+</CardGrid>
