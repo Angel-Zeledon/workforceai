@@ -1,7 +1,7 @@
 // Unit tests of "Te necesitan" (run: npm run test:unit). Contract: backend/internal/api/needs_you.go.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { actionsOf, badgeText, filterKind, isNeedsYouFrame, kindTabs, titleRef, withoutItem } from "./needsYouLogic.ts";
+import { actionsOf, badgeText, filterKind, isNeedsYouFrame, kindKey, kindTabs, titleRef, withoutItem } from "./needsYouLogic.ts";
 
 const res = (items) => ({ items, total: items.length, counts: items.reduce((c, it) => ({ ...c, [it.kind]: (c[it.kind] || 0) + 1 }), {}) });
 
@@ -68,4 +68,13 @@ test("the badge", () => {
   assert.equal(badgeText(0), "");
   assert.equal(badgeText(7), "7");
   assert.equal(badgeText(120), "99+");
+});
+
+test("a change request for an agent is a kind of its own: its own tab, label and no one-step action in the list", () => {
+  const it = { kind: "agent_change", id: "ac1", direct: false, title: "Marta pide un cambio en Sofía" };
+  assert.equal(kindKey("agent_change"), "empchg.kind");
+  assert.equal(kindKey("quota"), "needsYou.kind.quota");
+  assert.deepEqual(kindTabs(res([it])).map((x) => x.kind), ["", "agent_change"]);
+  assert.deepEqual(actionsOf(it), []);
+  assert.equal(withoutItem(res([it]), "agent_change", "ac1").total, 0);
 });

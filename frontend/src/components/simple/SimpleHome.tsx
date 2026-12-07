@@ -24,6 +24,7 @@ import { AccountMenu } from "../admin/AdminMenu";
 import { useAgentName } from "../ui";
 import { Icon } from "../icons";
 import { RequestLibraryButton } from "./RequestLibrary";
+import { AgentChangeButton } from "./AgentChange";
 import { HouseRulesEmployee } from "../rules/HouseRulesEmployee";
 
 // ---------------------------------------------------------------------------------------------
@@ -293,7 +294,10 @@ export function SimpleHome() {
             </div>
             <div className="mx-auto w-full max-w-3xl px-3 pb-4">
               <QuotaLine />
-              <div className="mb-1.5 flex"><RequestLibraryButton agentId={agentId} agentIds={ids} onPickAgent={pickAgentRow} /></div>
+              <div className="mb-1.5 flex flex-wrap gap-2">
+                <RequestLibraryButton agentId={agentId} agentIds={ids} onPickAgent={pickAgentRow} />
+                <AgentChangeButton agentId={agentId} agentName={name} />
+              </div>
               <ChatInput key={agentId} conv={convForThread(agentId)} testId="simple-input" submitTestId="simple-send"
                 placeholder={t("chat.placeholder.agent", { name: first })} />
               <p className="mt-1.5 text-center text-[11px] text-mute">{t("simple.footer", { name: first })}</p>
