@@ -125,6 +125,9 @@ export function AccountMenu() {
             </div>
           )}
           <div className="py-1">
+            <Item icon="doc" testid="learn-open" label={t("learn.menu")} onClick={run(() => go("/capacitacion"))} />
+          </div>
+          <div className="py-1">
             <Item icon="power" testid="ctl-killswitch" danger level={level} disabled={level === "none" && !isAdmin}
               label={level === "none" ? t("ctl.killswitch.title") : t(`ctl.level.${level}`)}
               trailing={level !== "none" ? badge(t("admin.active"), "bg-err text-white") : readOnly ? badge(t("ctl.state.readonly"), "bg-warn/15 text-warn") : undefined}
