@@ -19,6 +19,7 @@ import { BodyWear, Buddy, HeadWear, OutfitWear, suppressesAccessory, useOutfit, 
 import { AISLE_Z, deskOf, feetPos, headPos, seatOf, standOf, visitorOf } from "./registry";
 import { effective, getOfficeStyle, useOfficeLayout, useOfficeStyle } from "@/lib/officeLayout";
 import { bodySquash, lookOf, stopMotionTick, stylePose } from "./officeTheme";
+import { sceneAgentIds } from "@/lib/currentOffice";
 
 const SEATED = new Set<AgentState>(["thinking", "working", "waiting", "reviewing", "blocked", "awaiting_approval"]);
 const ACTIVE_TASK = new Set(["pending", "running", "awaiting_approval"]);
@@ -206,7 +207,7 @@ export function Character({ id, index }: { id: string; index: number }) {
     let meetSit = true; // false: no seat left in the meeting room for this agent (it stands around the table)
     if (visit) {
       place = `visit:${visit}`;
-      const td = deskOf(S.agents[visit], Math.max(0, S.agentOrder.indexOf(visit)));
+      const td = deskOf(S.agents[visit], Math.max(0, sceneAgentIds().indexOf(visit)));
       dest = visitorOf(td);
       const tgt = standOf(td);
       face = Math.atan2(tgt[0] - dest[0], tgt[1] - dest[1]);

@@ -14,6 +14,7 @@ import { beginDrag, dragEnd, dragMove, editorKey, placeAt, placingGhost, selecti
 import { deskOf } from "../registry";
 import { drawPiece } from "./draw";
 import { iso, pointInBox, unIso, S } from "./isoMath";
+import { sceneAgentIds } from "@/lib/currentOffice";
 
 const SEL = 0x0a66c2, OK = 0x3fae7d, BAD = 0xe0524a;
 
@@ -46,7 +47,7 @@ export function createFlatEditor(host: FlatEditorHost): FlatEditor {
   let down: { x: number; y: number } | null = null;
   const rot = { current: 0 };
 
-  const ctx = (): EditCtx => { const S0 = useStore.getState(); return { catalog: useRewards.getState().catalog, order: S0.agentOrder, agents: S0.agents }; };
+  const ctx = (): EditCtx => { const S0 = useStore.getState(); return { catalog: useRewards.getState().catalog, order: sceneAgentIds(), agents: S0.agents }; };
   const editing = () => useOfficeLayout.getState().editing;
   /** the floor point under a pointer event, taking the thing to be at height `h` */
   const floorAt = (ev: { clientX: number; clientY: number }, h = 0) => {

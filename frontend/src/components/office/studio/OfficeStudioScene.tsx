@@ -38,6 +38,7 @@ import { PeopleLayer } from "../../presence/PeopleLayer";
 import { connectedBody } from "./StudioConnected";
 import { HelperLayer } from "../HelperLayer";
 import { helperBody } from "./StudioHelpers";
+import { sceneAgentIds, useSceneKey } from "@/lib/currentOffice";
 
 const OfficeScene = dynamic(() => import("../OfficeScene"), { ssr: false });
 
@@ -170,7 +171,7 @@ function World({ a }: { a: Assets }) {
   // a room being dragged shows where it would land: its furniture follows
   const layout = useMemo(() => (zoneGhost ? { ...base, zones: { ...base.zones, [zoneGhost.id]: { x: zoneGhost.x, z: zoneGhost.z } } } : base), [base, zoneGhost]);
   const catalog = useRewards((s) => s.catalog);
-  const key = useStore((s) => s.agentOrder.map((id) => `${id}:${s.agents[id]?.role ?? ""}`).join(","));
+  const key = useSceneKey();
   const { mix, night } = useMix();
   const ground = useMemo(() => "#" + new THREE.Color(mix.bg).lerp(new THREE.Color("#e9ecf0"), night ? 0 : 0.85).getHexString(), [mix.bg, night]);
   // the workstations as the layout puts them (desks the organization moved, the desk and chair it picked)
@@ -179,7 +180,7 @@ function World({ a }: { a: Assets }) {
     const byId = new Map(catalog.map((i) => [i.id, i] as const));
     const list: Desk[] = [];
     const map = new Map<string, DeskInfo>();
-    S.agentOrder.forEach((id, i) => {
+    sceneAgentIds().forEach((id, i) => {
       const ag = S.agents[id];
       if (!ag) return;
       const pos: [number, number] = deskGhost?.id === id ? [deskGhost.x, deskGhost.z] : deskOf({ id, role: ag.role }, i);

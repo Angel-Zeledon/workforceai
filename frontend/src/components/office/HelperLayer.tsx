@@ -18,6 +18,7 @@ import { LOWEST_TIER } from "./officeQuality";
 import { useQualityTier } from "./FrameDriver";
 import { deskOf } from "./registry";
 import { FAIL_RED, HELPER_GREY, HELPER_HAIRS, HELPER_SKINS, LEAVE_S, hashKey, planHelpers, presence, type Fig, type FigState, type Plan } from "./helperFigures";
+import { sceneAgentIds, useSceneKey } from "@/lib/currentOffice";
 
 /** What draws the body of a helper (feet at the origin, facing +z). The default is the light capsule figure; Estudio supplies its glTF people. */
 export type HelperBody = (o: { id: string; state: FigState; seed: number }) => ReactNode;
@@ -101,12 +102,12 @@ function Inner({ body }: { body: HelperBody }) {
   const tier = useQualityTier();
   const reduce = usePreferences((s) => s.prefs.reduceMotion);
   const labelOnly = reduce || tier >= LOWEST_TIER;
-  const key = useStore((s) => s.agentOrder.map((id) => `${id}:${s.agents[id]?.role ?? ""}`).join(","));
+  const key = useSceneKey();
   const layout = useOfficeLayout((s) => effective(s));
   const desks = useMemo(() => {
     const S = useStore.getState();
     const m: Record<string, [number, number]> = {};
-    S.agentOrder.forEach((id, i) => { const ag = S.agents[id]; if (ag) m[id] = deskOf({ id, role: ag.role }, i); });
+    sceneAgentIds().forEach((id, i) => { const ag = S.agents[id]; if (ag) m[id] = deskOf({ id, role: ag.role }, i); });
     return m;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for the team, `layout` for where its desks are
   }, [key, layout]);

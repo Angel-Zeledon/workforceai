@@ -11,6 +11,7 @@ import { corners, type Box } from "@/lib/officeGeometry";
 import { ItemMesh } from "./OfficeItems";
 import { pieceInfo } from "./pieceInfo";
 import { beginDrag, dragEnd, dragMove, editorKey, placeAt, placingGhost, selectionBox, type Drag, type Ghost } from "./editorActions";
+import { useSceneAgentIds } from "@/lib/currentOffice";
 
 const OK = "#3fae7d", BAD = "#e0524a", SEL = "#4f7fe0";
 
@@ -53,7 +54,7 @@ function Inner() {
   const deskGhost = useOfficeLayout((s) => s.deskGhost);
   const zoneGhost = useOfficeLayout((s) => s.zoneGhost);
   const catalog = useRewards((s) => s.catalog);
-  const order = useStore((s) => s.agentOrder);
+  const order = useSceneAgentIds();
   const agents = useStore((s) => s.agents);
   const [ghost, setGhost] = useState<Ghost | null>(null);
   const [selValid, setSelValid] = useState(true);
