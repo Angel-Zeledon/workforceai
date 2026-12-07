@@ -127,11 +127,11 @@
   ],
   "recommended_connections": [
     {
-      "provider": "google_drive",
+      "provider": "database",
       "capabilities": [
-        "drive.read"
+        "db.read"
       ],
-      "why": "bank statements in chosen folders"
+      "why": "the company's own bank-movement database, read-only"
     }
   ],
   "starter_files": [

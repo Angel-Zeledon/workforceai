@@ -8492,5 +8492,20 @@
   "legal.deleg.title": "Administrators with this permission",
   "legal.deleg.body": "By default only you can search and export. Tick the administrators you want to give this permission to.",
   "legal.deleg.none": "There are no administrators yet.",
-  "adm.ret.onHold": "A legal hold kept what it covers (and the whole audit trail) out of this run."
+  "adm.ret.onHold": "A legal hold kept what it covers (and the whole audit trail) out of this run.",
+  "e1.profession.procurement": "Procurement",
+  "e1.team.procurement": "Procurement",
+  "e1.agentsHint.procurement": "You start with procurement and the assistant.",
+  "e1.profession.support": "Customer support",
+  "e1.team.support": "Customer support",
+  "e1.agentsHint.support": "You start with customer support and the assistant.",
+  "deptpack.sug.operations.1": "Write the step-by-step procedure for a process in my area",
+  "deptpack.sug.operations.2": "Tell me what to reorder from the stock file",
+  "deptpack.sug.operations.3": "Notify a customer about the delay of their delivery",
+  "deptpack.sug.support.1": "Triage these customer emails by priority and propose the replies",
+  "deptpack.sug.support.2": "Write the reply to a customer's complaint",
+  "deptpack.sug.support.3": "Summarize this case to escalate it to another department",
+  "deptpack.sug.procurement.1": "Compare these supplier quotes and recommend one",
+  "deptpack.sug.procurement.2": "Match this purchase order with the delivery note and the invoice",
+  "deptpack.sug.procurement.3": "Prepare the request for quotation for a product"
 }

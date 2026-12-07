@@ -1,0 +1,199 @@
+{
+  "schema": "aiw.department_pack/1",
+  "profession": "support",
+  "requests": [
+    {
+      "agent_role": "support",
+      "i18n": {
+        "es": {
+          "title": "Clasificar los correos reenviados",
+          "text": "Clasifica los correos del archivo {{archivo}}: tema, prioridad (urgente, alta, normal o baja), si hay que escalarlos y a quién. Para cada uno deja una respuesta propuesta; ninguna se envía sin aprobación."
+        },
+        "en": {
+          "title": "Triage forwarded emails",
+          "text": "Triage the emails in the file {{archivo}}: topic, priority (urgent, high, normal or low), whether to escalate and to whom. Leave a proposed reply for each; none is sent without approval."
+        },
+        "pt": {
+          "title": "Classificar os e-mails encaminhados",
+          "text": "Classifique os e-mails do arquivo {{archivo}}: tema, prioridade (urgente, alta, normal ou baixa), se deve escalar e para quem. Deixe uma resposta proposta para cada um; nenhuma é enviada sem aprovação."
+        }
+      }
+    },
+    {
+      "agent_role": "support",
+      "i18n": {
+        "es": {
+          "title": "Responder el caso de un cliente",
+          "text": "Redacta la respuesta al caso {{caso}} de {{cliente}} usando la base de conocimiento. Reconoce el problema, da la solución o el estado real y el siguiente paso. Si falta información, dilo en vez de inventarla."
+        },
+        "en": {
+          "title": "Reply to a customer case",
+          "text": "Write the reply to case {{caso}} from {{cliente}} using the knowledge base. Acknowledge the problem, give the solution or the real status and the next step. If information is missing, say so instead of inventing it."
+        },
+        "pt": {
+          "title": "Responder ao caso de um cliente",
+          "text": "Redija a resposta ao caso {{caso}} de {{cliente}} usando a base de conhecimento. Reconheça o problema, dê a solução ou o status real e o próximo passo. Se faltar informação, diga isso em vez de inventar."
+        }
+      }
+    },
+    {
+      "agent_role": "support",
+      "i18n": {
+        "es": {
+          "title": "Atender una queja",
+          "text": "Prepara la respuesta a esta queja: {{queja}}. Aplica la política de compensaciones vigente y propón la compensación que corresponde; la aprueba una persona antes de ofrecerla."
+        },
+        "en": {
+          "title": "Handle a complaint",
+          "text": "Prepare the reply to this complaint: {{queja}}. Apply the current compensation policy and propose the matching compensation; a person approves it before it is offered."
+        },
+        "pt": {
+          "title": "Atender uma reclamação",
+          "text": "Prepare a resposta a esta reclamação: {{queja}}. Aplique a política de compensações vigente e proponha a compensação correspondente; uma pessoa aprova antes de oferecer."
+        }
+      }
+    },
+    {
+      "agent_role": "support",
+      "i18n": {
+        "es": {
+          "title": "Resumen para escalar un caso",
+          "text": "Resume el caso {{caso}} para escalarlo a {{departamento}}: qué pasó, qué se intentó, qué se pide, cuánto urge y qué datos del cliente hacen falta. Máximo una página."
+        },
+        "en": {
+          "title": "Summary to escalate a case",
+          "text": "Summarize case {{caso}} to escalate it to {{departamento}}: what happened, what was tried, what is requested, how urgent it is and which customer details are needed. One page at most."
+        },
+        "pt": {
+          "title": "Resumo para escalar um caso",
+          "text": "Resuma o caso {{caso}} para escalar a {{departamento}}: o que aconteceu, o que foi tentado, o que se pede, a urgência e quais dados do cliente são necessários. No máximo uma página."
+        }
+      }
+    },
+    {
+      "agent_role": "support",
+      "i18n": {
+        "es": {
+          "title": "Revisar una solicitud de reembolso",
+          "text": "Revisa esta solicitud de reembolso contra la política: {{solicitud}}. Indica si procede, por qué y qué evidencia falta. La decisión final es de una persona."
+        },
+        "en": {
+          "title": "Review a refund request",
+          "text": "Review this refund request against the policy: {{solicitud}}. Say whether it applies, why and what evidence is missing. The final decision belongs to a person."
+        },
+        "pt": {
+          "title": "Revisar uma solicitação de reembolso",
+          "text": "Revise esta solicitação de reembolso contra a política: {{solicitud}}. Indique se procede, por quê e qual evidência falta. A decisão final é de uma pessoa."
+        }
+      }
+    },
+    {
+      "agent_role": "support",
+      "i18n": {
+        "es": {
+          "title": "Artículos de ayuda con los casos resueltos",
+          "text": "Con los casos resueltos de {{periodo}} del archivo {{archivo}}, redacta los artículos de ayuda para las tres preguntas más repetidas, con pasos claros y sin datos de clientes."
+        },
+        "en": {
+          "title": "Help articles from resolved cases",
+          "text": "From the cases resolved in {{periodo}} in the file {{archivo}}, write help articles for the three most repeated questions, with clear steps and no customer data."
+        },
+        "pt": {
+          "title": "Artigos de ajuda com os casos resolvidos",
+          "text": "Com os casos resolvidos de {{periodo}} do arquivo {{archivo}}, redija artigos de ajuda para as três perguntas mais repetidas, com passos claros e sem dados de clientes."
+        }
+      }
+    },
+    {
+      "agent_role": "support",
+      "i18n": {
+        "es": {
+          "title": "Análisis de encuestas de satisfacción",
+          "text": "Analiza las encuestas de satisfacción de {{periodo}} del archivo {{archivo}}: puntaje, temas que más se repiten, alertas y tres mejoras sugeridas."
+        },
+        "en": {
+          "title": "Satisfaction survey analysis",
+          "text": "Analyze the satisfaction surveys of {{periodo}} from the file {{archivo}}: score, most repeated topics, alerts and three suggested improvements."
+        },
+        "pt": {
+          "title": "Análise das pesquisas de satisfação",
+          "text": "Analise as pesquisas de satisfação de {{periodo}} do arquivo {{archivo}}: pontuação, temas mais repetidos, alertas e três melhorias sugeridas."
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "agent_role": "support",
+      "cadence": "daily",
+      "i18n": {
+        "es": {
+          "title": "Casos del día",
+          "text": "Cada mañana, clasifica los correos y casos nuevos que llegaron al buzón de datos, con prioridad y respuesta propuesta."
+        },
+        "en": {
+          "title": "The day's cases",
+          "text": "Every morning, triage the new emails and cases that arrived in the data inbox, with priority and a proposed reply."
+        },
+        "pt": {
+          "title": "Casos do dia",
+          "text": "Toda manhã, classifique os e-mails e casos novos que chegaram à caixa de dados, com prioridade e resposta proposta."
+        }
+      }
+    },
+    {
+      "agent_role": "support",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Casos abiertos por prioridad",
+          "text": "Cada lunes, resume los casos abiertos por prioridad, los más antiguos y los que esperan una decisión."
+        },
+        "en": {
+          "title": "Open cases by priority",
+          "text": "Every Monday, summarize the open cases by priority, the oldest ones and those waiting for a decision."
+        },
+        "pt": {
+          "title": "Casos abertos por prioridade",
+          "text": "Toda segunda-feira, resuma os casos abertos por prioridade, os mais antigos e os que aguardam uma decisão."
+        }
+      }
+    },
+    {
+      "agent_role": "support",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Artículos de ayuda nuevos",
+          "text": "Cada viernes, propone artículos de ayuda a partir de los casos que se repitieron esta semana."
+        },
+        "en": {
+          "title": "New help articles",
+          "text": "Every Friday, suggest help articles from the cases that repeated this week."
+        },
+        "pt": {
+          "title": "Novos artigos de ajuda",
+          "text": "Toda sexta-feira, proponha artigos de ajuda a partir dos casos que se repetiram nesta semana."
+        }
+      }
+    },
+    {
+      "agent_role": "support",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Satisfacción del mes",
+          "text": "El primer día hábil, analiza las encuestas de satisfacción del mes anterior y deja las alertas para el líder."
+        },
+        "en": {
+          "title": "Monthly satisfaction",
+          "text": "On the first business day, analyze last month's satisfaction surveys and leave the alerts for the lead."
+        },
+        "pt": {
+          "title": "Satisfação do mês",
+          "text": "No primeiro dia útil, analise as pesquisas de satisfação do mês anterior e deixe os alertas para o líder."
+        }
+      }
+    }
+  ]
+}

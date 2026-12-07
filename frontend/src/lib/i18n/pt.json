@@ -8493,5 +8493,20 @@
   "legal.deleg.title": "Administradores com esta permissão",
   "legal.deleg.body": "Por padrão somente você pode buscar e exportar. Marque os administradores a quem quer dar esta permissão.",
   "legal.deleg.none": "Ainda não há administradores.",
-  "adm.ret.onHold": "Uma conservação legal deixou de fora desta execução o que ela cobre (e toda a auditoria)."
+  "adm.ret.onHold": "Uma conservação legal deixou de fora desta execução o que ela cobre (e toda a auditoria).",
+  "e1.profession.procurement": "Compras",
+  "e1.team.procurement": "Compras",
+  "e1.agentsHint.procurement": "Você começa com compras e a assistente.",
+  "e1.profession.support": "Atendimento ao cliente",
+  "e1.team.support": "Atendimento ao cliente",
+  "e1.agentsHint.support": "Você começa com atendimento ao cliente e a assistente.",
+  "deptpack.sug.operations.1": "Escreva o procedimento passo a passo de um processo da minha área",
+  "deptpack.sug.operations.2": "Diga o que repor com base no arquivo de estoque",
+  "deptpack.sug.operations.3": "Avise um cliente do atraso da entrega dele",
+  "deptpack.sug.support.1": "Classifique estes e-mails de clientes por prioridade e proponha as respostas",
+  "deptpack.sug.support.2": "Redija a resposta à reclamação de um cliente",
+  "deptpack.sug.support.3": "Resuma este caso para escalá-lo a outro departamento",
+  "deptpack.sug.procurement.1": "Compare estas cotações de fornecedores e recomende uma",
+  "deptpack.sug.procurement.2": "Cruze esta ordem de compra com a nota de entrega e a fatura",
+  "deptpack.sug.procurement.3": "Prepare a solicitação de cotação de um produto"
 }

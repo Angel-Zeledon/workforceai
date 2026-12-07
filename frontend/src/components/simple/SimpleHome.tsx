@@ -8,7 +8,7 @@ import { startRealtime } from "@/lib/ws";
 import { useChats, chatsApi, type ConvRow } from "@/lib/chats";
 import { convForThread } from "@/lib/chatsLogic";
 import { useHome } from "@/lib/home";
-import { pickAgent } from "@/lib/homeLogic";
+import { pickAgent, suggestionKeys } from "@/lib/homeLogic";
 import { useSession } from "@/lib/session";
 import { usePreferences } from "@/lib/preferences";
 import { useFileViewer } from "@/lib/fileView";
@@ -31,8 +31,6 @@ import { HouseRulesEmployee } from "../rules/HouseRulesEmployee";
 // a conversation like ChatGPT or Claude. The pieces are the ones of Chats (messages, work cards, the work panel), so it
 // behaves the same; only what is around them is gone (no office, no other agents, no metrics).
 // ---------------------------------------------------------------------------------------------
-
-const ROLE_SUGGESTIONS = ["hr", "sales", "accounting", "legal"];
 
 /** The agents this person talks to (more than one: they switch like conversations) and the one on screen. */
 function useSimpleAgent(picked: string): { agentId: string; ids: string[] } {
@@ -197,8 +195,7 @@ export function SimpleHome() {
   }, [agentId, loadHist]);
 
   const suggestions = useMemo(() => {
-    const r = ROLE_SUGGESTIONS.includes(agent?.role ?? "") ? agent!.role : "generic";
-    return [1, 2, 3].map((i) => t(`simple.sug.${r}.${i}`));
+    return suggestionKeys(agent?.role ?? "").map((k) => t(k));
   }, [agent, t]);
   const fill = (text: string) => {
     const box = document.querySelector<HTMLTextAreaElement>('[data-testid="simple-input"]');

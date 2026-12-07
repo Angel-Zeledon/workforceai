@@ -107,21 +107,11 @@
   ],
   "recommended_connections": [
     {
-      "provider": "google_gmail",
+      "provider": "custom_api",
       "capabilities": [
-        "mail.read",
-        "mail.draft",
-        "mail.send"
+        "api.read"
       ],
-      "why": "candidates; sending always needs approval"
-    },
-    {
-      "provider": "google_calendar",
-      "capabilities": [
-        "calendar.read",
-        "calendar.create_event"
-      ],
-      "why": "interviews; new events need approval"
+      "why": "the company's own employee directory or HR system, read-only"
     }
   ],
   "starter_files": [
@@ -136,5 +126,5 @@
       "en": "name,role,stage,next_interview,notes\n"
     }
   ],
-  "default_skills": ["job-description", "onboarding-checklist", "hr-policy-draft", "training-plan", "exit-interview-summary", "payroll-checklist"]
+  "default_skills": ["job-description", "candidate-screening", "interview-questions", "onboarding-checklist", "hr-policy-draft", "faq-builder", "training-plan", "performance-review-draft", "exit-interview-summary", "payroll-checklist"]
 }
