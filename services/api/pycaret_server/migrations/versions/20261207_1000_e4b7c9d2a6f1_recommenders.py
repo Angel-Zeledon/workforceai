@@ -44,7 +44,7 @@ def upgrade() -> None:
         sa.Column("n_items", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("n_interactions", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("metrics", sa.JSON(), nullable=False),
-        sa.Column("model_blob", sa.LargeBinary()),
+        sa.Column("model_b64", sa.Text()),
         sa.Column(
             "created_by",
             sa.String(length=36),

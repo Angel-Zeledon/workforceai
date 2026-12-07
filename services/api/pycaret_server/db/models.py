@@ -2640,8 +2640,8 @@ class Recommender(UUIDMixin, TimestampMixin, Base):
 
     ``metrics`` holds the offline evaluation (precision@k and recall@k of the
     model against the "most popular" baseline), notes and sampling counts;
-    ``model_blob`` is the compressed factor matrices (``recsys/engine.py``,
-    ``npz`` without pickle), deferred so list pages never read it.
+    ``model_b64`` is the compressed factor matrices (``recsys/engine.py``,
+    ``npz`` without pickle, base64), deferred so list pages never read it.
     """
 
     __tablename__ = "recommenders"
@@ -2666,7 +2666,8 @@ class Recommender(UUIDMixin, TimestampMixin, Base):
         Integer, nullable=False, default=0, server_default="0"
     )
     metrics: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
-    model_blob: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    # Base64 of the compressed factors: text, so the JSON backup round-trips it.
+    model_b64: Mapped[str | None] = mapped_column(Text, deferred=True)
     created_by: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )

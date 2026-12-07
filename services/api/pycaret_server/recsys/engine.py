@@ -73,8 +73,15 @@ class Prepared:
 
 
 def _clean_ids(s: Any) -> Any:
+    import pandas as pd
+
+    if pd.api.types.is_float_dtype(s):
+        # ids read as floats because of blanks: 12.0 -> "12", not "12.0"
+        whole = s.dropna()
+        if len(whole) and bool((whole == whole.round()).all()):
+            s = s.astype("Int64")
     out = s.astype("string").str.strip().str.slice(0, MAX_ID_CHARS)
-    return out.where(out.notna() & (out != ""))
+    return out.where(out.fillna("") != "")
 
 
 def prepare(
@@ -97,7 +104,7 @@ def prepare(
     if time_col:
         t = pd.to_datetime(df[time_col], errors="coerce", utc=True, format="mixed")
         if t.notna().mean() >= 0.5:
-            work["t"] = t.astype("int64").where(t.notna()).astype("float64")
+            work["t"] = (t - pd.Timestamp("1970-01-01", tz="UTC")).dt.total_seconds()
         else:
             notes.append("time_ignored")
     work = work.dropna(subset=["u", "i"])

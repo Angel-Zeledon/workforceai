@@ -15,6 +15,7 @@ as one compressed blob on the row; a small in-process cache serves
 
 from __future__ import annotations
 
+import base64
 import io
 import threading
 from collections import OrderedDict
@@ -38,7 +39,7 @@ from pycaret_server.recsys import engine
 
 router = APIRouter(tags=["recommenders"])
 
-MAX_BLOB_BYTES = 24 * 1024 * 1024
+MAX_BLOB_BYTES = 16 * 1024 * 1024
 READ_ROWS = 1_500_000  # rows read from the table before aggregating into pairs
 CACHE_SIZE = 8
 
@@ -117,10 +118,10 @@ def _model(db: Session, r: Recommender) -> engine.Model:
         if hit is not None:
             _cache.move_to_end(key)
             return hit
-    blob = db.scalar(select(Recommender.model_blob).where(Recommender.id == r.id))
-    if not blob:
+    encoded = db.scalar(select(Recommender.model_b64).where(Recommender.id == r.id))
+    if not encoded:
         raise ApiError(status.HTTP_404_NOT_FOUND, "recsys_not_found", "recommender not found")
-    model = engine.Model.from_bytes(blob)
+    model = engine.Model.from_bytes(base64.b64decode(encoded))
     with _lock:
         for old in [k for k in _cache if k[0] == r.id]:
             _cache.pop(old, None)
@@ -308,7 +309,7 @@ def create_recommender(
         n_items=len(model.items),
         n_interactions=int(model.seen.nnz),
         metrics=metrics,
-        model_blob=blob,
+        model_b64=base64.b64encode(blob).decode("ascii"),
         created_by=user.id,
     )
     db.add(row)
