@@ -1,9 +1,11 @@
 "use client";
 import { useT } from "@/lib/i18n";
+import { MOCK } from "@/lib/config";
 import { go } from "@/lib/navBridge";
 import { Btn } from "../ui";
 import { gov, type RetentionPolicy } from "./governanceApi";
 import { Notice, Panel, useLoad } from "./AdminParts";
+import { AdminPolicyRules } from "./AdminPolicyRules";
 
 /** Flat key/value rendering of a policy object: primitives and short lists only (nothing is edited here). */
 function Facts({ value }: { value: unknown }) {
@@ -23,7 +25,7 @@ function Facts({ value }: { value: unknown }) {
   );
 }
 
-/** Read-only summary of the policies in force. */
+/** The policies in force: approval rules (the owner edits them), model policy and retention (summaries). */
 export function AdminPolicies() {
   const { t } = useT();
   const { data, err } = useLoad(() => gov.policies());
@@ -31,11 +33,11 @@ export function AdminPolicies() {
   const days = (n: number) => (n > 0 ? t("adm.pol.days", { n }) : t("adm.pol.keep"));
   return (
     <div className="space-y-5" data-testid="adm-policies">
-      {err && <Notice kind="err">{err}</Notice>}
+      {err && !MOCK && <Notice kind="err">{err}</Notice>}
       <Panel title={t("adm.pol.title")} body={t("adm.pol.body")}>
         <div><Btn onClick={() => go("/settings?s=security")}>{t("adm.pol.security")}</Btn></div>
       </Panel>
-      <Panel title={t("adm.pol.approvals")}><Facts value={data?.approval_rules} /></Panel>
+      <AdminPolicyRules />
       <Panel title={t("adm.pol.model")}><Facts value={data?.model_policy} /></Panel>
       <Panel title={t("adm.pol.retention")}>
         {ret ? (
