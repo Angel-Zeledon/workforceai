@@ -510,7 +510,7 @@ class PipelineSpecExecuteRequest(BaseModel):
     #: Cost (USD) the user confirmed for the pipeline's LLM candidates; required when it has
     #: any, and at least the server's own estimate (``POST .../llm-vs/preview`` shows it).
     llm_confirm_usd: float | None = Field(default=None, ge=0, le=1_000_000)
-    #: Train on this compute agent of the workspace instead of the mlflow server.
+    #: Train on this compute agent of the workspace instead of the mymlflow server.
     compute_agent_id: str | None = Field(default=None, max_length=36)
 
 
@@ -740,7 +740,7 @@ class RunCreate(BaseModel):
         default=None,
         max_length=36,
         description=(
-            "Train on this compute agent of the workspace instead of the mlflow server "
+            "Train on this compute agent of the workspace instead of the mymlflow server "
             "(see GET /workspaces/{id}/compute-agents). 409 compute_agent_offline when it is not online."
         ),
     )

@@ -102,7 +102,7 @@ def send_results(
     link = app_url(sched)
     if csv_bytes is not None and not attach and (run.rows_out or 0) > 0:
         mb = len(csv_bytes) / (1024 * 1024)
-        lines.append(f"The file ({mb:.1f} MB) is too big to attach: download it from mlflow.")
+        lines.append(f"The file ({mb:.1f} MB) is too big to attach: download it from mymlflow.")
     subject = f"{sched.name}: {s.get('rows_out', 0):,} rows"
     if s.get("filtered"):
         subject = f"{sched.name}: {s.get('rows_matched', 0):,} matching rows"

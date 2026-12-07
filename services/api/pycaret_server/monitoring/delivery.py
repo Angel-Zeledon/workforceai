@@ -48,9 +48,9 @@ def _format_message(fired: dict[str, Any]) -> str:
     comp = fired.get("comparator")
     thr = fired.get("threshold")
     return (
-        f":rotating_light: mlflow alert *{name}* fired — `{metric}` {val:.4g} {comp} {thr}"
+        f":rotating_light: mymlflow alert *{name}* fired — `{metric}` {val:.4g} {comp} {thr}"
         if isinstance(val, (int, float))
-        else f":rotating_light: mlflow alert *{name}* fired — {metric} {comp} {thr}"
+        else f":rotating_light: mymlflow alert *{name}* fired — {metric} {comp} {thr}"
     )
 
 
@@ -92,7 +92,7 @@ def _send_email(
         if not to_list:
             return False, "email recipients must be members of the workspace"
     msg = EmailMessage()
-    msg["Subject"] = " ".join(f"mlflow alert: {fired.get('name', 'fired')}".split())[:200]
+    msg["Subject"] = " ".join(f"mymlflow alert: {fired.get('name', 'fired')}".split())[:200]
     msg["From"] = settings.smtp_from or settings.smtp_username or "pycaret@localhost"
     msg["To"] = ", ".join(map(str, to_list))
     msg.set_content(text + "\n\n" + json.dumps(fired, indent=2, default=str))

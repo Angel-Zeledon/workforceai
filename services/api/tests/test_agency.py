@@ -574,12 +574,12 @@ def test_share_page_is_white_labelled(world: World) -> None:
     _api(world, "PUT", "/agency", json={"name": "Studio Sur", "show_prepared_by": True})
     token = _share(world)
     plain = world.client.get(f"/s/{token}")
-    assert "Made with mlflow" in plain.text and "Acme" not in plain.text
+    assert "Made with mymlflow" in plain.text and "Acme" not in plain.text
     assert _assign(world, world.project, a).status_code == 200
     r = world.client.get(f"/s/{token}")
     assert r.status_code == 200
     assert "Acme" in r.text and "#aa00bb" in r.text and "Prepared by Studio Sur" in r.text
-    assert "Made with mlflow" not in r.text
+    assert "Made with mymlflow" not in r.text
     assert f"/s/{token}/brand/logo?v=" in r.text
     # the policy carries the hash of the stylesheet that is actually served
     css = re.search(r"<style>(.*?)</style>", r.text, re.S).group(1)
@@ -601,7 +601,7 @@ def test_share_branding_follows_plan(world: World, plan) -> None:
     assert "Acme" in world.client.get(f"/s/{token}").text
     plan["v"] = "free"
     after = world.client.get(f"/s/{token}")
-    assert "Acme" not in after.text and "Made with mlflow" in after.text
+    assert "Acme" not in after.text and "Made with mymlflow" in after.text
     assert "brand" not in world.client.get(f"/api/v1/public/shares/{token}").json()
 
 
@@ -625,7 +625,7 @@ def test_form_page_takes_the_client_look() -> None:
     html2 = page.render_page(own, lang="en", token="t" * 43, base_url=BASE, brand=brand)
     assert "/logo?v=own1" in html2 and "/brand/logo" not in html2  # the form's own logo wins
     plain = page.render_page(form, lang="en", token="t" * 43, base_url=BASE)
-    assert "Made with mlflow" in plain and "#aa00bb" not in plain
+    assert "Made with mymlflow" in plain and "#aa00bb" not in plain
 
 
 def test_pdf_with_logo_and_colour() -> None:

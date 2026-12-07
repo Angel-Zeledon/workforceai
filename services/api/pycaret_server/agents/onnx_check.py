@@ -62,7 +62,7 @@ def verify_mode() -> str:
 #: Fixed sentences the UI shows; nothing from the child's own text is ever passed on.
 DETAILS = {
     "verified": "",
-    "rejected": "This file is not a model graph mlflow accepts.",
+    "rejected": "This file is not a model graph mymlflow accepts.",
     "unverified": "This server could not check the file.",
     "skipped": "Too many files were waiting to be checked, so this one was not checked.",
 }

@@ -266,7 +266,7 @@ def account_exists_message(base_url: str) -> tuple[str, str, str]:
     """
     subject = "Sign-up attempt for your mymlflow account"
     intro = (
-        "Someone tried to create an mymlflow account with this email address, "
+        "Someone tried to create a mymlflow account with this email address, "
         "but an account already exists for it."
     )
     sign_in = f"{base_url}/login"
@@ -291,9 +291,9 @@ def password_changed_message(base_url: str, *, how: str, when: str) -> tuple[str
     """
     subject = "Your mymlflow password was changed"
     if how == "reset":
-        intro = f"The password for your mlflow account was reset with an email link on {when}."
+        intro = f"The password for your mymlflow account was reset with an email link on {when}."
     else:
-        intro = f"The password for your mlflow account was changed on {when}."
+        intro = f"The password for your mymlflow account was changed on {when}."
     sessions = "Other signed-in sessions were signed out. API keys keep working."
     reset = f"{base_url}/forgot-password"
     warn = f"If you did not do this, reset your password now and review your API keys: {reset}"

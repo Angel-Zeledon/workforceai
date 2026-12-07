@@ -203,7 +203,7 @@ def test_model_card_pdf_text_is_in_the_language(world: World):
     dep = _deployment(world)
     for lang, needle in (("en", "Model card"), ("es", "Ficha del modelo")):
         card = world.client.get(f"/api/v1/deployments/{dep}/model-card?lang={lang}", headers=world.h("admin")).json()
-        doc = card_pdf.build(card, "mlflow")
+        doc = card_pdf.build(card, "mymlflow")
         assert needle in doc.title
 
 

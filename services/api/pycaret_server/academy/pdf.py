@@ -353,7 +353,7 @@ def render_certificate_pdf(t: CertificateText) -> bytes:
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
         f"<< /Length {len(content)} >>\nstream\n".encode() + content + b"endstream",
-        f"<< /Title {info_title} /Producer (mlflow) >>".encode(),
+        f"<< /Title {info_title} /Producer (mymlflow) >>".encode(),
     ]
     out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
     offsets = []

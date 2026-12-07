@@ -330,7 +330,7 @@ def create_app(cfg: SandboxConfig) -> FastAPI:
     # Bodies are only read by requests holding a ticket: bounds buffered bytes and blocked threads.
     tickets = threading.BoundedSemaphore(max(1, cfg.concurrency) + max(0, cfg.queue_depth))
     token = cfg.token.encode()
-    app = FastAPI(title="mlflow ONNX sandbox", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="mymlflow ONNX sandbox", docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.exception_handler(_Reply)
     async def _reply(_request: Request, exc: _Reply) -> JSONResponse:

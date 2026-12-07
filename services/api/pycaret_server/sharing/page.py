@@ -334,7 +334,7 @@ def render_page(
             brand, t["prepared"].format(agency=brand.agency_name or ""), agency_logo_url
         )
     else:
-        top = f'<a class="brand" href="{escape(signup_url)}" rel="noopener noreferrer nofollow">mlflow</a>'
+        top = f'<a class="brand" href="{escape(signup_url)}" rel="noopener noreferrer nofollow">mymlflow</a>'
         cta = (
             f'<section class="cta"><div><b>{escape(t["made"])}</b><div>{escape(t["madesub"])}</div></div>'
             f'<a href="{escape(signup_url)}" rel="noopener noreferrer nofollow">{escape(t["signup"])}</a></section>'

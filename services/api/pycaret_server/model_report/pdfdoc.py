@@ -359,7 +359,7 @@ class Document:
         if self.logo is not None:
             objects += self.logo.objects(mask_ref=image_ref + 1)
         title = _pdf_string(_encode(self.title))
-        objects.append(f"<< /Title {title} /Producer (mlflow) >>".encode())
+        objects.append(f"<< /Title {title} /Producer (mymlflow) >>".encode())
         out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
         offsets = []
         for num, body in enumerate(objects, start=1):

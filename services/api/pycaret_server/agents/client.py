@@ -2,7 +2,7 @@
 
 Outbound HTTPS only. Configuration comes from the environment:
 
-* ``MLFLOW_AGENT_URL``    the mlflow address, e.g. ``https://mlflow.es``
+* ``MLFLOW_AGENT_URL``    the mymlflow address, e.g. ``https://mymlflow.com``
 * ``MLFLOW_AGENT_TOKEN``  the agent token shown when the agent was added
 * ``MLFLOW_AGENT_UPLOAD_MODEL``  ``0`` to keep the trained model on this machine only
 * ``MLFLOW_AGENT_MODEL_DIR``     keep a copy of every trained model in this folder

@@ -269,7 +269,7 @@ def dispatch_run(
         if recipe_source.get("recipe_variants"):
             snapshot["recipe_variants"] = list(recipe_source["recipe_variants"])
 
-    # Where to train: the mlflow server (default) or a compute agent of the workspace.
+    # Where to train: the mymlflow server (default) or a compute agent of the workspace.
     project = db.get(Project, experiment.project_id)
     agent = None
     if payload.compute_agent_id:
@@ -279,7 +279,7 @@ def dispatch_run(
             raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
                 "agent_plan_not_supported",
-                "a setup check runs on the mlflow server, not on a compute agent",
+                "a setup check runs on the mymlflow server, not on a compute agent",
             )
         agent = resolve_agent_for_dispatch(
             db, project.workspace_id if project else "", payload.compute_agent_id

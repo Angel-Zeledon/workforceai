@@ -131,7 +131,7 @@ def resolve_agent_for_dispatch(db: Session, workspace_id: str, agent_id: str) ->
         raise ApiError(
             status.HTTP_409_CONFLICT,
             "compute_agent_offline",
-            "that compute agent is offline; start it or train on the mlflow server",
+            "that compute agent is offline; start it or train on the mymlflow server",
             agent=agent.name,
         )
     return agent

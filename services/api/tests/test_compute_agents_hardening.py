@@ -422,7 +422,7 @@ def test_onnx_external_data_is_refused_anywhere_in_the_model(tmp_path) -> None:
     f = tmp_path / "m.onnx"
     f.write_bytes(model(top))
     v = verify_onnx_file(str(f))
-    assert v.status == "rejected" and v.detail == "This file is not a model graph mlflow accepts."
+    assert v.status == "rejected" and v.detail == "This file is not a model graph mymlflow accepts."
     # a constant node carrying an external tensor
     const = helper.make_node("Constant", [], ["k"], value=external_tensor("k"))
     g2 = helper.make_graph([const, helper.make_node("Add", ["x", "k"], ["y"])], "g2", [x], [y])
