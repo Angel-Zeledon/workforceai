@@ -56,6 +56,7 @@ type Store struct {
 	hist          chatHistState                            // chat history: archive, custom titles, read markers (chat_history.go)
 	questions     map[string][]application.Question        // org -> "needs your help" questions, creation order (questions.go)
 	helperGroups  map[string][]domain.HelperGroup          // org -> temporary helper groups (helpers.go)
+	retirements   map[string]application.Retirement        // retired agents (agent_retire.go)
 }
 
 func New() *Store {
@@ -108,6 +109,9 @@ func (s *Store) Reset(_ context.Context, _ string) error {
 	defer s.mu.Unlock()
 	s.clear()
 	for id, a := range s.agents {
+		if a.State == domain.StateRetired {
+			continue
+		}
 		a.State, a.Activity, a.CurrentTaskID, a.Progress = domain.StateIdle, "Disponible", nil, 0
 		s.agents[id] = a
 	}
@@ -119,7 +123,9 @@ func (s *Store) ListAgents(_ context.Context, _ string) ([]domain.Agent, error) 
 	defer s.mu.Unlock()
 	out := make([]domain.Agent, 0, len(s.agentOrder))
 	for _, id := range s.agentOrder {
-		out = append(out, s.agents[id])
+		if a := s.agents[id]; a.State != domain.StateRetired { // retired agents are gone (agent_retire.go)
+			out = append(out, a)
+		}
 	}
 	return out, nil
 }
@@ -143,8 +149,8 @@ func (s *Store) GetAgent(_ context.Context, _, id string) (domain.Agent, error) 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a, ok := s.agents[id]
-	if !ok {
-		return a, domain.ErrNotFound
+	if !ok || a.State == domain.StateRetired {
+		return domain.Agent{}, domain.ErrNotFound
 	}
 	return a, nil
 }
@@ -155,6 +161,9 @@ func (s *Store) UpdateAgentState(_ context.Context, _, id string, st domain.Agen
 	a, ok := s.agents[id]
 	if !ok {
 		return domain.ErrNotFound
+	}
+	if a.State == domain.StateRetired { // a retired agent never changes state
+		return nil
 	}
 	a.State, a.Activity, a.CurrentTaskID, a.Progress = st, activity, taskID, progress
 	s.agents[id] = a

@@ -19,12 +19,12 @@ type PositionsStore struct{ S *Store }
 
 var _ positions.Store = (*PositionsStore)(nil)
 
-const positionCols = `id, office_id, name, reports_to, skills, library, template, created_by, created_at, updated_by, updated_at`
+const positionCols = `id, office_id, name, reports_to, skills, library, template, capacity, suggested_specialty, autonomy_ceiling, spend_cap_usd, default_level, default_tone, created_by, created_at, updated_by, updated_at`
 
 func scanPosition(r scanner) (positions.Position, error) {
 	var p positions.Position
 	var skills, library []byte
-	if err := r.Scan(&p.ID, &p.OfficeID, &p.Name, &p.ReportsTo, &skills, &library, &p.Template, &p.CreatedBy, &p.CreatedAt, &p.UpdatedBy, &p.UpdatedAt); err != nil {
+	if err := r.Scan(&p.ID, &p.OfficeID, &p.Name, &p.ReportsTo, &skills, &library, &p.Template, &p.Capacity, &p.SuggestedSpecialty, &p.AutonomyCeiling, &p.SpendCapUSD, &p.DefaultLevel, &p.DefaultTone, &p.CreatedBy, &p.CreatedAt, &p.UpdatedBy, &p.UpdatedAt); err != nil {
 		return p, err
 	}
 	if err := json.Unmarshal(skills, &p.Skills); err != nil {
@@ -71,11 +71,13 @@ func (s *PositionsStore) SavePositions(ctx context.Context, org string, ps []pos
 			if err != nil {
 				return err
 			}
-			_, err = tx.Exec(ctx, `INSERT INTO office_positions (org_id, id, office_id, name, reports_to, skills, library, template, created_by, created_at, updated_by, updated_at)
-				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+			_, err = tx.Exec(ctx, `INSERT INTO office_positions (org_id, id, office_id, name, reports_to, skills, library, template, capacity, suggested_specialty, autonomy_ceiling, spend_cap_usd, default_level, default_tone, created_by, created_at, updated_by, updated_at)
+				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
 				ON CONFLICT (org_id, id) DO UPDATE SET name=EXCLUDED.name, reports_to=EXCLUDED.reports_to, skills=EXCLUDED.skills,
-					library=EXCLUDED.library, template=EXCLUDED.template, updated_by=EXCLUDED.updated_by, updated_at=EXCLUDED.updated_at`,
-				org, p.ID, p.OfficeID, p.Name, p.ReportsTo, skills, library, p.Template, p.CreatedBy, p.CreatedAt, p.UpdatedBy, p.UpdatedAt)
+					library=EXCLUDED.library, template=EXCLUDED.template, capacity=EXCLUDED.capacity, suggested_specialty=EXCLUDED.suggested_specialty,
+					autonomy_ceiling=EXCLUDED.autonomy_ceiling, spend_cap_usd=EXCLUDED.spend_cap_usd, default_level=EXCLUDED.default_level,
+					default_tone=EXCLUDED.default_tone, updated_by=EXCLUDED.updated_by, updated_at=EXCLUDED.updated_at`,
+				org, p.ID, p.OfficeID, p.Name, p.ReportsTo, skills, library, p.Template, p.Capacity, p.SuggestedSpecialty, p.AutonomyCeiling, p.SpendCapUSD, p.DefaultLevel, p.DefaultTone, p.CreatedBy, p.CreatedAt, p.UpdatedBy, p.UpdatedAt)
 			if isUnique(err) {
 				return fmt.Errorf("%w: the department already has a position with that name", domain.ErrConflict)
 			}

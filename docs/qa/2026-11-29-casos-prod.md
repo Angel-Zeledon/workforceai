@@ -123,3 +123,15 @@ Empresa de prueba nueva (`/auth/trial`), con líder de RR. HH. y empleado de Ven
 - Tope por departamento: el dueño fija 50 USD a RR. HH. (200), la líder no puede cambiarlo (403) y lo ve en `/governance/departments/mine`; el empleado recibe 403.
 - Catálogo de conexiones: solo `custom_api`, `database` y `mcp`.
 - Reglas de aprobación `/policy/rules`: 200 para el dueño.
+
+## 2026-12-07 — Lote empleado y conservación legal (a62a1e07, d5bebd3f)
+
+Empresa de prueba nueva, líder de RR. HH. y empleado de Ventas:
+
+- Biblioteca de pedidos: el empleado la lee (200) y guarda un pedido propio (201; el campo es `text`).
+- Memoria personal: con el interruptor apagado no guarda nada (409 «the person switched their memory off»); al encenderlo guarda (201).
+- Cupo por persona: el empleado ve el suyo; `/quota/people` 200 para la líder y 403 para el empleado.
+- «Cómo trabajamos»: dueño escribe la empresa (200); la líder no la empresa (403) pero sí su departamento (200); el empleado recibe 404.
+- Responsable por agente: `/agents/unowned` vacío en una empresa recién creada.
+- Pulgar: la dirección ve utilidad por departamento; el empleado recibe una lista vacía.
+- Conservación legal: lista 200 para el dueño y 403 para la líder; se abre con `scope: org|department|person` y se cierra (200); búsqueda de cumplimiento 200 para el dueño y 403 para la líder; exportación 200.

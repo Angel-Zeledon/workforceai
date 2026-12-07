@@ -1,5 +1,6 @@
 import { call } from "./api";
 import { errorText } from "./errors";
+import type { DeleteImpact } from "./openPositionsLogic";
 import { errorKey, type Bounds, type Impact, type LibraryEntry, type Position, type Template } from "./positionsLogic";
 
 export type { Bounds, Change, FolderLoss, Impact, Level, LibraryEntry, Position, Template } from "./positionsLogic";
@@ -18,7 +19,11 @@ export interface PositionsView {
   bounds: Bounds;
 }
 export interface TemplateProposal { key: Exclude<Template, "">; proposal: { reports_to: string; skills: string[]; library: LibraryEntry[] } }
-export interface PositionBody { name: string; reports_to?: string; skills?: string[]; library?: LibraryEntry[]; template?: Template }
+/** What a person sets on a position. The limits are optional on the wire (omitted = keep); the editor always sends them. */
+export interface PositionLimitsBody {
+  capacity?: number; suggested_specialty?: string; autonomy_ceiling?: string; spend_cap_usd?: number; default_level?: string; default_tone?: string;
+}
+export interface PositionBody extends PositionLimitsBody { name: string; reports_to?: string; skills?: string[]; library?: LibraryEntry[]; template?: Template }
 export interface AgentPosition {
   position: Position | null; office_id: string; office_name: string; can_manage: boolean;
   positions: { id: string; name: string; reports_to: string }[];
@@ -35,9 +40,16 @@ export const positionsApi = {
   },
   create: (office: string, b: PositionBody) => call<Position>("POST", base(office), b),
   /** `dry_run: true` saves nothing: it only says what the subordinates would lose. */
-  update: (office: string, id: string, b: { name: string; reports_to: string; skills: string[]; library: LibraryEntry[]; dry_run?: boolean }) =>
+  update: (office: string, id: string, b: { name: string; reports_to: string; skills: string[]; library: LibraryEntry[]; dry_run?: boolean } & PositionLimitsBody) =>
     call<{ position: Position; impact: Impact }>("PUT", `${base(office)}/${enc(id)}`, b),
-  remove: (office: string, id: string) => call<{ ok: boolean }>("DELETE", `${base(office)}/${enc(id)}`),
+  /** A position with holders needs `moveTo` (another position of the department or "none"); `dryRun` only says what they lose. */
+  remove: (office: string, id: string, o: { moveTo?: string; dryRun?: boolean } = {}) => {
+    const q = new URLSearchParams();
+    if (o.moveTo) q.set("move_to", o.moveTo);
+    if (o.dryRun) q.set("dry_run", "1");
+    const qs = q.toString();
+    return call<{ ok: boolean; impact: DeleteImpact; dry_run: boolean }>("DELETE", `${base(office)}/${enc(id)}${qs ? "?" + qs : ""}`);
+  },
 };
 
 export const agentPositionApi = {
