@@ -1,5 +1,6 @@
 import { call } from "./api";
 import { errorText } from "./errors";
+import type { DeleteImpact } from "./openPositionsLogic";
 import { errorKey, type Bounds, type Impact, type LibraryEntry, type Position, type Template } from "./positionsLogic";
 
 export type { Bounds, Change, FolderLoss, Impact, Level, LibraryEntry, Position, Template } from "./positionsLogic";
@@ -37,7 +38,14 @@ export const positionsApi = {
   /** `dry_run: true` saves nothing: it only says what the subordinates would lose. */
   update: (office: string, id: string, b: { name: string; reports_to: string; skills: string[]; library: LibraryEntry[]; dry_run?: boolean }) =>
     call<{ position: Position; impact: Impact }>("PUT", `${base(office)}/${enc(id)}`, b),
-  remove: (office: string, id: string) => call<{ ok: boolean }>("DELETE", `${base(office)}/${enc(id)}`),
+  /** A position with holders needs `moveTo` (another position of the department or "none"); `dryRun` only says what they lose. */
+  remove: (office: string, id: string, o: { moveTo?: string; dryRun?: boolean } = {}) => {
+    const q = new URLSearchParams();
+    if (o.moveTo) q.set("move_to", o.moveTo);
+    if (o.dryRun) q.set("dry_run", "1");
+    const qs = q.toString();
+    return call<{ ok: boolean; impact: DeleteImpact; dry_run: boolean }>("DELETE", `${base(office)}/${enc(id)}${qs ? "?" + qs : ""}`);
+  },
 };
 
 export const agentPositionApi = {

@@ -543,31 +543,91 @@ func (s *Service) Update(ctx context.Context, a Actor, officeID, id string, in I
 	return p, imp, nil
 }
 
+// MoveNone is the destination "no position" of the holders of a deleted position.
+const MoveNone = "none"
+
+// DeleteOptions says where the holders of a deleted position go: MoveTo is another position of the same department
+// or MoveNone ("sin puesto"); "" means nobody chose yet (refused when the position has holders). DryRun only reports.
+type DeleteOptions struct {
+	MoveTo string
+	DryRun bool
+}
+
+// DeleteImpact is what deleting a position does to its holders: where they go and what they stop having (the skills
+// and folders that came from the position and the destination does not give).
+type DeleteImpact struct {
+	Occupants     []string     `json:"occupants"`
+	MoveTo        string       `json:"move_to"`
+	MoveToName    string       `json:"move_to_name"`
+	SkillsRemoved []string     `json:"skills_removed"`
+	Folders       []FolderLoss `json:"folders"`
+	// Reparented are the positions that reported to the deleted one and now report to its superior.
+	Reparented []string `json:"reparented"`
+}
+
 // Delete removes a position: its subordinates report to its superior (they already fit inside it) and the agents
-// that held it hold nothing.
-func (s *Service) Delete(ctx context.Context, a Actor, officeID, id string) error {
+// that held it go to the chosen position of the department or to none (a position with holders cannot be deleted
+// without choosing). It returns what the holders lose; with DryRun nothing changes.
+func (s *Service) Delete(ctx context.Context, a Actor, officeID, id string, opt DeleteOptions) (DeleteImpact, error) {
 	org := s.org(ctx)
 	defer s.lock(org)()
 	m, _, err := s.manage(ctx, org, a, officeID)
 	if err != nil {
-		return err
+		return DeleteImpact{}, err
 	}
 	all, _, err := s.positionsOf(ctx, org, m, officeID)
 	if err != nil {
-		return err
+		return DeleteImpact{}, err
 	}
 	p := find(all, id)
 	if p.ID == "" {
-		return notFound("position not found")
+		return DeleteImpact{}, notFound("position not found")
+	}
+	imp := DeleteImpact{Occupants: p.Occupants, MoveTo: strings.TrimSpace(opt.MoveTo), SkillsRemoved: []string{}, Folders: []FolderLoss{}, Reparented: []string{}}
+	for _, c := range all {
+		if c.ReportsTo == id {
+			imp.Reparented = append(imp.Reparented, c.Name)
+		}
+	}
+	var dest Package
+	if len(p.Occupants) > 0 {
+		switch imp.MoveTo {
+		case "":
+			return imp, &Error{Code: "destination_required", Kind: domain.ErrInvalid, Msg: "choose where the holders go", Details: imp}
+		case MoveNone:
+		default:
+			d := find(all, imp.MoveTo)
+			if d.ID == "" || d.ID == id {
+				return imp, invalid("destination_invalid", "the destination must be another position of the same department")
+			}
+			dest, imp.MoveToName = d.Package(), d.Name
+		}
+		b, err := s.bounds(ctx, org, officeID)
+		if err != nil {
+			return imp, err
+		}
+		_, removed, losses := Clamp(dest, p.Package(), b)
+		imp.SkillsRemoved, imp.Folders = removed, losses
+	}
+	if opt.DryRun {
+		return imp, nil
+	}
+	if len(p.Occupants) > 0 && imp.MoveTo != MoveNone {
+		for _, agent := range p.Occupants {
+			if err := s.cfg.Store.SetAssignment(ctx, org, Assignment{AgentID: agent, PositionID: imp.MoveTo, OfficeID: officeID, AssignedBy: a.ID, AssignedAt: s.now()}); err != nil {
+				return imp, err
+			}
+		}
 	}
 	if err := s.cfg.Store.DeletePosition(ctx, org, id); err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			return notFound("position not found")
+			return imp, notFound("position not found")
 		}
-		return err
+		return imp, err
 	}
-	s.audit(ctx, org, a, "position.deleted", id, map[string]any{"office_id": officeID, "name": p.Name, "occupants": p.Occupants})
-	return nil
+	s.audit(ctx, org, a, "position.deleted", id, map[string]any{"office_id": officeID, "name": p.Name, "occupants": p.Occupants,
+		"move_to": imp.MoveTo, "skills_removed": imp.SkillsRemoved, "folders": imp.Folders})
+	return imp, nil
 }
 
 // Templates proposes the starter positions of a department; the subordinates' proposal is already cut to the

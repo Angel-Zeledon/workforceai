@@ -6,6 +6,7 @@ import {
   clampToSuperior, exceeds, impactLines, isDirty, levelLabelKey, proposeFromSuperior, relativePath, superiorChoices, toggleSkill,
   type Change, type LibraryEntry, type Package, type Position,
 } from "@/lib/positionsLogic";
+import { MOVE_NONE, deleteNeedsDestination, destinationChosen, losesSomething, moveChoices, type DeleteImpact } from "@/lib/openPositionsLogic";
 import { Btn, Card } from "../ui";
 import { FolderTreePicker } from "./FolderTreePicker";
 
@@ -32,6 +33,8 @@ export function PositionEditor({ view, position, seed, onSaved, onClose }: {
   const [impact, setImpact] = useState<Change[] | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pickAgent, setPickAgent] = useState("");
+  const [moveTo, setMoveTo] = useState("");
+  const [loss, setLoss] = useState<DeleteImpact | null>(null);
 
   const bounds = view.bounds;
   const sup = view.positions.find((p) => p.id === reportsTo) ?? null;
@@ -82,9 +85,18 @@ export function PositionEditor({ view, position, seed, onSaved, onClose }: {
   });
   const remove = () => run(async () => {
     if (!position) return;
-    await positionsApi.remove(view.office.id, position.id);
+    await positionsApi.remove(view.office.id, position.id, { moveTo });
     await onSaved(null); onClose();
   });
+  // choosing where the holders go: the server says what they would stop having before anything is deleted
+  const chooseDestination = (v: string) => {
+    setMoveTo(v); setLoss(null);
+    if (!position || !destinationChosen(v)) return;
+    void (async () => {
+      try { setLoss((await positionsApi.remove(view.office.id, position.id, { moveTo: v, dryRun: true })).impact); }
+      catch (e) { setError(positionError(e, t)); }
+    })();
+  };
   const assign = () => run(async () => { await agentPositionApi.set(pickAgent, position!.id); setPickAgent(""); await onSaved(position!.id); });
   const unseat = (agentId: string) => run(async () => { await agentPositionApi.clear(agentId); await onSaved(position!.id); });
 
@@ -193,9 +205,37 @@ export function PositionEditor({ view, position, seed, onSaved, onClose }: {
           </div>
         )}
         {confirmDelete && position && (
-          <div role="alert" className="rounded-[10px] border border-line px-3 py-2.5 text-[12px] text-ink">
-            <p>{t("pos.delete.ask", { name: position.name })}</p>
-            <div className="mt-2 flex gap-2"><Btn kind="danger" data-testid="pos-delete-yes" disabled={busy} onClick={remove}>{t("pos.delete.yes")}</Btn><Btn onClick={() => setConfirmDelete(false)}>{t("pos.cancel")}</Btn></div>
+          <div role="alert" data-testid="pos-delete-box" className="rounded-[10px] border border-line px-3 py-2.5 text-[12px] text-ink">
+            {deleteNeedsDestination(position) ? (
+              <div className="space-y-2">
+                <p>{t("posopen.delete.holders", { name: position.name, names: occupants.map((a) => a.name).join(", ") })}</p>
+                <label className="grid gap-1 font-medium">
+                  {t("posopen.delete.where")}
+                  <select data-testid="pos-delete-move" value={moveTo} onChange={(e) => chooseDestination(e.target.value)} className="rounded-[10px] border border-line bg-panel px-2 py-1.5 text-[12.5px] font-normal">
+                    <option value="" disabled>{t("posopen.delete.choose")}</option>
+                    <option value={MOVE_NONE}>{t("posopen.delete.none")}</option>
+                    {moveChoices(view.positions, position.id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                </label>
+                {loss && (
+                  <div data-testid="pos-delete-loss" className="rounded-[10px] bg-panel2 px-2.5 py-2">
+                    {losesSomething(loss) ? (
+                      <>
+                        <p className="font-medium">{t("posopen.delete.lose")}</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-ink2">
+                          {loss.skills_removed.length > 0 && <li>{t("pos.impact.skills", { list: loss.skills_removed.map(skillName).join(", ") })}</li>}
+                          {loss.folders.map((f) => <li key={f.path}>{t("pos.impact.folder", { path: folderLabel(f.path), from: lossLevel(f.from), to: lossLevel(f.to) })}</li>)}
+                        </ul>
+                      </>
+                    ) : <p>{t("posopen.delete.loseNothing")}</p>}
+                  </div>
+                )}
+              </div>
+            ) : <p>{t("pos.delete.ask", { name: position.name })}</p>}
+            <div className="mt-2 flex gap-2">
+              <Btn kind="danger" data-testid="pos-delete-yes" disabled={busy || (deleteNeedsDestination(position) && (!destinationChosen(moveTo) || !loss))} onClick={remove}>{t("pos.delete.yes")}</Btn>
+              <Btn onClick={() => { setConfirmDelete(false); setMoveTo(""); setLoss(null); }}>{t("pos.cancel")}</Btn>
+            </div>
           </div>
         )}
 
