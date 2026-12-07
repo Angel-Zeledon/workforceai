@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { formatNumber } from '@/i18n/format';
 import type { UpliftResult } from './upliftTypes';
 
-const W = 640;
-const H = 240;
+const W = 480;
+const H = 200;
 const PAD = { l: 8, r: 8, t: 14, b: 28 };
 
 export function UpliftChart({ curves, coefficient }: { curves: UpliftResult['curves']; coefficient: number }) {
@@ -37,7 +37,7 @@ export function UpliftChart({ curves, coefficient }: { curves: UpliftResult['cur
         <path d={path(curves.qini)} fill="none" strokeWidth="2.25" className="stroke-accent-600 dark:stroke-accent-400" />
         <circle cx={x(curves.fraction[peak])} cy={y(curves.qini[peak])} r="5" strokeWidth="2" className="fill-white stroke-accent-700 dark:fill-ink-900 dark:stroke-accent-300" />
         {[0, 0.25, 0.5, 0.75, 1].map((v) => (
-          <text key={v} x={x(v)} y={H - 8} fontSize="10.5" fill="currentColor" textAnchor={v === 0 ? 'start' : v === 1 ? 'end' : 'middle'}>
+          <text key={v} x={x(v)} y={H - 8} fontSize="13" fill="currentColor" textAnchor={v === 0 ? 'start' : v === 1 ? 'end' : 'middle'}>
             {formatNumber(v * 100, { maximumFractionDigits: 0 })}%
           </text>
         ))}

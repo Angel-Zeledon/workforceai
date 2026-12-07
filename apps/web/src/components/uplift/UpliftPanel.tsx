@@ -162,12 +162,12 @@ export function UpliftPanel({ runId }: { runId: string }) {
           </div>
         )}
         {data.candidates.length > 0 && (
-          <div className="mt-3 flex items-center gap-3">
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
             <Button variant="primary" disabled={!treatment || run.isPending} onClick={() => run.mutate()}>
               {run.isPending ? t('uplift.running') : res ? t('uplift.rerun') : t('uplift.run')}
             </Button>
             {run.error && (
-              <span role="alert" className="text-sm text-red-600 dark:text-red-400">
+              <span role="alert" className="min-w-0 text-sm text-red-600 dark:text-red-400">
                 {errorMessage(run.error)}
               </span>
             )}
