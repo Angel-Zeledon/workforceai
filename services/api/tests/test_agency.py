@@ -175,6 +175,7 @@ def test_only_workspace_admins_write(world: World) -> None:
 
 def test_team_plan_gates_writes(world: World, plan) -> None:
     cid = _mk(world).json()["id"]
+    other = _mk(world, "Second").json()["id"]
     assert _assign(world, world.project, cid).status_code == 200
     plan["v"] = "free"
     r = _mk(world, "Other")
@@ -182,7 +183,7 @@ def test_team_plan_gates_writes(world: World, plan) -> None:
     assert _api(world, "PATCH", f"/clients/{cid}", json={"name": "Q"}).status_code == 402
     assert _api(world, "POST", f"/clients/{cid}/links", json={}).status_code == 402
     assert _api(world, "PUT", "/agency", json={"name": "A"}).status_code == 402
-    assert _assign(world, world.project, cid).status_code == 402
+    assert _assign(world, world.project, other).status_code == 402
     assert _assign(world, world.project, None).status_code == 200  # removing is always allowed
     assert _api(world, "GET", "/clients").json()["enabled"] is False
     plan["v"] = "team"

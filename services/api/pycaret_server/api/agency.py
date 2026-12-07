@@ -34,8 +34,6 @@ from pycaret_server.ratelimit import enforce_limit
 
 router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["agency"])
 
-NAME_TAKEN = "client_name_exists"
-
 
 # ----------------------------------------------------------------- schemas
 
@@ -154,7 +152,7 @@ def _commit_unique(db: Session, name: str) -> None:
         db.rollback()
         raise ApiError(
             status.HTTP_409_CONFLICT,
-            NAME_TAKEN,
+            "client_name_exists",
             f"a client named {name!r} already exists",
             name=name,
         ) from None
@@ -167,7 +165,7 @@ def _name_free(db: Session, workspace_id: str, name: str, *, except_id: str | No
     if db.scalar(q) is not None:
         raise ApiError(
             status.HTTP_409_CONFLICT,
-            NAME_TAKEN,
+            "client_name_exists",
             f"a client named {name!r} already exists",
             name=name,
         )
