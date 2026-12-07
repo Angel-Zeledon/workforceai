@@ -52,6 +52,7 @@ import (
 	"aiworkforce/backend/internal/memory"
 	"aiworkforce/backend/internal/notify"
 	"aiworkforce/backend/internal/offices"
+	"aiworkforce/backend/internal/agentchange"
 	"aiworkforce/backend/internal/personquota"
 	"aiworkforce/backend/internal/xreq"
 	"aiworkforce/backend/internal/positions"
@@ -243,6 +244,8 @@ type Deps struct {
 	PersonQuota *personquota.Service
 	// Xreq (optional) is "Pedir a otro departamento" (xreq.go); nil leaves the routes off.
 	Xreq *xreq.Service
+	// AgentChange (optional) is "Pedir un cambio a mi agente" (agent_change.go); nil leaves the routes off. Needs Offices.
+	AgentChange *agentchange.Service
 	// --- governance (END) ---
 	// >>> human presence (docs/architecture/presence.md); both optional, nil leaves the routes and the ws hooks off.
 	Presence   *presence.Hub
@@ -388,6 +391,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountOffices(r)  // E2 offices, agent owners and visibility, team memory
 			s.mountDirection(r) // panel of direction (direction.go)
 			s.mountPositions(r) // positions inside a department: skills and library per position (positions.go)
+			s.mountAgentConfig(r) // one screen "Configurar agente": every setting with its origin (agent_config.go)
 			s.mountSkills(r)
 			s.mountMemory(r)
 			s.mountRewards(r)
@@ -400,6 +404,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountRequestLibrary(r) // library of ready-to-use requests (request_library.go)
 			s.mountPermissions(r) // approval permissions per agent (permissions.go)
 			s.mountAgentHistory(r) // F4: configuration history of each agent, "go back to how it was" (agent_history.go)
+			s.mountAgentBulk(r)    // P7: change several agents at once and clone an agent (agent_bulk.go, agent_clone.go)
 			s.mountRituals(r)
 			s.mountAway(r)
 			s.mountAbsences(r)
@@ -415,6 +420,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountQuestions(r) // needs your help: the questions agents ask people (questions.go)
 			s.mountPersonQuota(r) // monthly quota per person (person_quota.go)
 			s.mountXreq(r) // requests to another department (xreq.go)
+			s.mountAgentChange(r) // "Pedir un cambio a mi agente" (agent_change.go)
 			s.mountNeedsYou(r)  // "Te necesitan": one list of what waits for the person (needs_you.go)
 			s.mountCommands(r)
 			s.mountTenantData(r)

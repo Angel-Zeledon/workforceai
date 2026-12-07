@@ -2,7 +2,8 @@
 import { useRef, useState } from "react";
 import { MOCK } from "@/lib/config";
 import { useT } from "@/lib/i18n";
-import { connApi, dbApi, type CreateConnectionInput, type TestResult } from "@/lib/connections/api";
+import { connApi, dbApi, errCode, type CreateConnectionInput, type TestResult } from "@/lib/connections/api";
+import { oauthDraftError, oauthErrorKey } from "@/lib/connections/mcpOauth";
 import { DATABASE, draftToDatabase, emptyDbDraft, hasDbErrors, looksLikeConnString, validateDb, type DbDraft } from "@/lib/connections/dbSource";
 import { CUSTOM_API, draftToSource, emptySourceDraft, hasErrors, validateSource, type SourceDraft } from "@/lib/connections/apiSource";
 import { draftToMcpSource, emptyMcpDraft, hasMcpErrors, MCP, mcpCapabilities, scopeTools, toolsForCaps, validateMcp, type McpDraft } from "@/lib/connections/mcpSource";
@@ -131,9 +132,46 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
     setStep(5);
   };
 
+  /** MCP server with a company login (OAuth): the connection is created without a key, then the admin is sent to the
+   *  company's login and comes back to the connection (the tools are listed there). One login per connection: when both
+   *  modes are ticked the second one waits, as a connection that still has to be connected. */
+  const authorizeMcpLogin = async () => {
+    if (!prov || !mcp.probe) return;
+    const e = validateMcp(mcp);
+    const drafted = oauthDraftError(mcp.probe, mcp.oauth_scopes, mcp.oauth_client_id);
+    if (hasMcpErrors(e) || drafted) {
+      setMcpShowErrors(true);
+      setErr(t(drafted === "client_required" ? "mcpoauth.err.clientRequired" : drafted === "no_scopes" ? "mcpoauth.err.noScopes" : "conn.mcp.fix"));
+      return;
+    }
+    const groups = mcpCapabilities(mcpRead, mcpAct);
+    if (groups.length === 0) { setErr(t("conn.mcp.pickMode")); return; }
+    setBusy(true); setErr(null);
+    const clientSecret = secretRef.current?.value ?? "";
+    if (secretRef.current) secretRef.current.value = ""; // wiped before the network; kept only in this call's local
+    try {
+      let first: Connection | null = null;
+      for (const caps of groups) {
+        const act = caps[0] === "mcp.act";
+        const base: CreateConnectionInput = {
+          provider: prov.id, kind: "oauth2", capabilities: caps, resource_scope: {}, source: draftToMcpSource(mcp), mode: "live",
+          label: (label.trim() || t("conn.provider.mcp")) + (groups.length > 1 && act ? ` (${t("conn.mcp.actSuffix")})` : ""),
+        };
+        if (office) base.office_id = office;
+        if (mcp.oauth_client_id.trim()) { base.oauth_client_id = mcp.oauth_client_id.trim(); if (clientSecret) base.oauth_client_secret = clientSecret; }
+        const created = await connApi.create(base);
+        first = first ?? created;
+        if (act) setMcpAct(false); else setMcpRead(false); // already created: a retry must not duplicate it
+      }
+      await useConnections.getState().loadConnections();
+      if (first) window.location.href = (await connApi.oauthStart(first.id)).auth_url;
+    } catch (x) { setErr(t(`mcpoauth.err.${oauthErrorKey(errCode(x))}`)); setBusy(false); }
+  };
+
   /** MCP server: one connection to read (the tools marked read-only) and/or one for actions (every call approved). */
   const authorizeMcp = async () => {
     if (!prov) return;
+    if (mcp.login === "oauth" && mcp.probe) return authorizeMcpLogin();
     const e = validateMcp(mcp, { needTools: true });
     if (hasMcpErrors(e)) { setMcpShowErrors(true); setErr(t(e.tools && !e.base_url && !e.auth_name && !e.description ? "conn.mcp.discoverFirst" : "conn.mcp.fix")); return; }
     const groups = mcpCapabilities(mcpRead, mcpAct);
@@ -282,8 +320,9 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
                 </label>
               </div>
               <p className="mt-1 text-[11px] text-mute">{t("conn.mcp.modeNote")}</p>
+              {mcp.login === "oauth" && mcp.probe && mcpRead && mcpAct && <p data-testid="conn-mcp-login-modes-note" className="mt-1 text-[11px] text-mute">{t("mcpoauth.modesNote")}</p>}
             </div>
-            <Btn data-testid="conn-secret-submit" kind="primary" disabled={busy} onClick={authorize}>{busy ? t("conn.working") : t("conn.mcp.save")}</Btn>
+            <Btn data-testid="conn-secret-submit" kind="primary" disabled={busy} onClick={authorize}>{busy ? t("conn.working") : t(mcp.login === "oauth" && mcp.probe ? "mcpoauth.connect" : "conn.mcp.save")}</Btn>
           </div>
         )}
 

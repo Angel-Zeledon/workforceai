@@ -34,3 +34,18 @@ export function pickAgent(ids: string[], picked: string): string {
 export function leadOffice(h: Pick<HomeView, "level" | "office_ids"> | null | undefined): string {
   return h?.level === "department" ? h.office_ids[0] ?? "" : "";
 }
+
+/** The roles the simple employee view has its own example requests for, and the key prefix of each group. */
+export const SUGGESTION_ROLES = {
+  /** The first four specialties (older keys). */
+  simple: ["hr", "sales", "accounting", "legal"],
+  /** The specialties of the department packs: operations, customer support and procurement. */
+  deptpack: ["operations", "support", "procurement"],
+} as const;
+
+/** The three i18n keys of the example requests shown to an employee whose agent has this role (generic for any other). */
+export function suggestionKeys(role: string): string[] {
+  const group = (SUGGESTION_ROLES.simple as readonly string[]).includes(role) ? "simple" : (SUGGESTION_ROLES.deptpack as readonly string[]).includes(role) ? "deptpack" : "";
+  const prefix = group ? `${group}.sug.${role}` : "simple.sug.generic";
+  return [1, 2, 3].map((i) => `${prefix}.${i}`);
+}

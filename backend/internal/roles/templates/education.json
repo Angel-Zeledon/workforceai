@@ -123,15 +123,6 @@
     "table",
     "pdf"
   ],
-  "recommended_connections": [
-    {
-      "provider": "google_drive",
-      "capabilities": [
-        "drive.read"
-      ],
-      "why": "course material in chosen folders"
-    }
-  ],
   "starter_files": [
     {
       "name": "plan-de-curso.md",

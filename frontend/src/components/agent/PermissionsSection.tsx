@@ -53,7 +53,7 @@ export function PermissionsSection({ id }: { id: string }) {
                 <span className="min-w-0">
                   <span className="block text-[12.5px] font-semibold text-ink">{t(`perm.level.${l}`)}</span>
                   <span className="block text-[11.5px] leading-snug text-mute">{t(`perm.level.${l}.desc`)}</span>
-                  {disabled && o?.reason && <span className="mt-0.5 block text-[11px] text-warn">{t(`perm.reason.${["role_ceiling", "kill_switch_active", "read_only_mode", "agent_paused"].includes(o.reason) ? o.reason : "other"}`)}</span>}
+                  {disabled && o?.reason && <span className="mt-0.5 block text-[11px] text-warn">{o.reason === "position_ceiling" ? t("poslim.reason.position_ceiling") : t(`perm.reason.${["role_ceiling", "kill_switch_active", "read_only_mode", "agent_paused"].includes(o.reason) ? o.reason : "other"}`)}</span>}
                 </span>
               </label>
             );

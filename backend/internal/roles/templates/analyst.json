@@ -106,11 +106,11 @@
   ],
   "recommended_connections": [
     {
-      "provider": "google_drive",
+      "provider": "database",
       "capabilities": [
-        "drive.read"
+        "db.read"
       ],
-      "why": "datasets and reports in chosen folders"
+      "why": "the company's own reporting database, read-only"
     }
   ],
   "starter_files": [

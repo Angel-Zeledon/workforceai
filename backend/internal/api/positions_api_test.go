@@ -209,6 +209,21 @@ func TestPositionsOverHTTP(t *testing.T) {
 			t.Fatalf("the assistant was cut: %v", m)
 		}
 	}
+	// deleting a position with a holder asks where the holder goes, and says what it loses
+	if c := p.e.status("DELETE", base+"/"+asst["id"].(string), p.ana, nil); c != 400 {
+		t.Fatalf("holder without destination = %d", c)
+	}
+	if c := p.e.status("DELETE", base+"/"+asst["id"].(string)+"?move_to="+finanzas, p.ana, nil); c != 400 {
+		t.Fatalf("destination in another department = %d", c)
+	}
+	dry := p.e.json("DELETE", base+"/"+asst["id"].(string)+"?move_to=none&dry_run=1", p.ana, nil, 200)
+	if dry["dry_run"] != true || len(dry["impact"].(map[string]any)["occupants"].([]any)) != 1 {
+		t.Fatalf("dry run: %v", dry)
+	}
+	if r := p.e.json("GET", api1+"/agents/legal/position", p.ana, nil, 200); r["position"] == nil {
+		t.Fatal("a dry run keeps the holder")
+	}
+	p.e.json("PUT", api1+"/agents/legal/position", p.ana, map[string]any{"position_id": bossID}, 200)
 	// an unassign and a delete
 	if r := p.e.json("DELETE", api1+"/agents/legal/position", p.ana, nil, 200); r["position"] != nil {
 		t.Fatalf("unassigned: %v", r)

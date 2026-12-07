@@ -77,6 +77,8 @@ export const CODE_PHRASE: Record<string, string> = {
   skill_md_missing: "skill_package", frontmatter_invalid: "skill_package", frontmatter_missing: "skill_package", frontmatter_unclosed: "skill_package", zip_bomb: "skill_package", too_many_allowed_tools: "skill_package",
   tests_unavailable: "skill_tests", too_many_cases: "skill_tests", case_prompt_required: "skill_tests", case_prompt_too_long: "skill_tests", case_title_too_long: "skill_tests", case_expect_too_long: "skill_tests",
   template_invalid: "template_invalid",
+  // positions: a full position and the limits of a position
+  position_full: "position_full", capacity_below_occupants: "capacity_below", limits_only_down: "limits_only_down",
   // offices and people
   agent_other_office: "other_office", office_forbidden: "office_forbidden", not_in_office: "other_office", office_unavailable: "office_unavailable", same_office: "other_office", office_immutable: "other_office",
   admin_required: "forbidden_admin", humans_only: "forbidden_admin", person_denied: "forbidden_admin", person_no_access: "forbidden_admin", no_access: "forbidden_admin",

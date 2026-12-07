@@ -91,7 +91,7 @@ func (s *server) collectNeedsYou(r *http.Request, o needsyou.Options) needsyou.R
 		return needsyou.Collect(r.Context(), o)
 	}
 	res := needsyou.Collect(r.Context(), o,
-		s.nyApprovals(r, v), s.nyQuestions(r, v), s.nySuggestions(r, v), s.nyTrust(r, v), s.nyHelpers(r, v), s.nyQuota(r), s.nyXreq(r), s.nyUnowned(r, v))
+		s.nyApprovals(r, v), s.nyQuestions(r, v), s.nySuggestions(r, v), s.nyTrust(r, v), s.nyHelpers(r, v), s.nyQuota(r), s.nyXreq(r), s.nyUnowned(r, v), s.nyAgentChange(r), s.nyConnections(r, v))
 	if len(res.Unavailable) > 0 && s.Log != nil {
 		s.Log.Warn("needs-you: a source could not be read", "sources", res.Unavailable)
 	}
