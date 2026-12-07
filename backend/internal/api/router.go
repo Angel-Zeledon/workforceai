@@ -367,6 +367,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountWeb(r)
 			s.mountOrgChart(r) // corporate organization model
 			s.mountOffices(r)  // E2 offices, agent owners and visibility, team memory
+			s.mountDirection(r) // panel of direction (direction.go)
 			s.mountPositions(r) // positions inside a department: skills and library per position (positions.go)
 			s.mountSkills(r)
 			s.mountMemory(r)

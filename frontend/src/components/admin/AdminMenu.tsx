@@ -121,6 +121,7 @@ export function AccountMenu() {
               {teamSetup.pending && (
                 <Item icon="users" testid="team-setup-open" label={t("e1.setup.menu")} trailing={badge(t("admin.pending"), "bg-accent-soft text-accent")} onClick={run(teamSetup.open)} />
               )}
+              {isAdmin && <Item icon="layers" testid="direction-open" label={t("dir.menu")} onClick={run(() => go("/direccion"))} />}
               {isAdmin && <Item icon="grid" testid="admin-console-open" label={t("adm.title")} onClick={run(() => go("/admin"))} />}
             </div>
           )}
