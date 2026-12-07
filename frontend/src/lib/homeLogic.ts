@@ -1,0 +1,36 @@
+// Pure logic of the three levels of home (GET /me/home): person (chat with their agents), department (lead), direction.
+
+export type HomeLevel = "person" | "department" | "direction";
+export interface HomeView {
+  view: "simple" | "full";
+  level: HomeLevel;
+  agent_id: string;
+  agent_ids: string[];
+  office_ids: string[];
+}
+
+export const FULL_HOME: HomeView = { view: "full", level: "direction", agent_id: "", agent_ids: [], office_ids: [] };
+
+const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((s): s is string => typeof s === "string" && s !== "") : []);
+
+/** Reads the answer of /me/home, also from a backend that predates levels (only view + agent_id). Anything odd is the full office. */
+export function normalizeHome(raw: unknown): HomeView {
+  const h = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const one = typeof h.agent_id === "string" ? h.agent_id : "";
+  const ids = strings(h.agent_ids);
+  const agent_ids = ids.length ? ids : one ? [one] : [];
+  const office_ids = strings(h.office_ids);
+  if (h.level === "department" && office_ids.length) return { view: "full", level: "department", agent_id: "", agent_ids: [], office_ids };
+  if (h.view === "simple" && agent_ids.length && h.level !== "direction") return { view: "simple", level: "person", agent_id: agent_ids[0], agent_ids, office_ids: [] };
+  return { ...FULL_HOME };
+}
+
+/** The agent to talk to: the one picked if it is still theirs, else the first. */
+export function pickAgent(ids: string[], picked: string): string {
+  return picked && ids.includes(picked) ? picked : ids[0] ?? "";
+}
+
+/** The department a lead lands on at "/" ("" when the person is not a lead). */
+export function leadOffice(h: Pick<HomeView, "level" | "office_ids"> | null | undefined): string {
+  return h?.level === "department" ? h.office_ids[0] ?? "" : "";
+}

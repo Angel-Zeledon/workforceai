@@ -79,3 +79,20 @@ agentes, KPIs ni menú de 12 secciones. El admin (o quien usa varios agentes) si
 
 Textos exactos (es/en/pt), sugerencias por rol, estilos dentro de la guía (blanco, azul #0A66C2, IBM Plex Sans,
 esquinas ~10px), y la prueba en producción con una cuenta de miembro (crear esa cuenta necesita el permiso del dueño).
+
+## Tres niveles
+
+`GET /me/home` decide la portada según quién entra. Solo es presentación: lo que cada quien puede ver y usar lo
+siguen decidiendo los permisos de siempre.
+
+| Nivel (`level`) | Quién | Qué ve al entrar por «/» |
+|---|---|---|
+| `person` | empleado | chat tipo ChatGPT (`/asistente`) con su agente; con varios, los cambia en la columna izquierda, cada uno con su hilo `agent:<id>` y sus trabajos |
+| `department` | responsable de una oficina (`IsLead`, no General) | su departamento: `/d/<oficina>` (archivos, lo que espera revisión, agentes, selector de oficina ya puesto en la suya) |
+| `direction` | dueño y administradores (también si lideran un departamento) | la oficina completa, todos los departamentos |
+
+Respuesta: `{view, level, agent_id, agent_ids, office_ids}`. Se añade `level` y se conserva `view` (`simple` solo para
+`person` con al menos un agente; `full` en el resto), así un frontend anterior sigue funcionando: ve `simple` + `agent_id`
+(el primer agente) y a los líderes les muestra la oficina como antes. `agent_ids`: primero los agentes personales, luego los
+del departamento que puede usar; la asistente solo si no hay otro. «Ver la app completa» sigue en la columna del empleado.
+Se eligió `/d/<oficina>` para el líder porque ya reúne gente, archivos y aprobaciones de su departamento sin pantallas nuevas.

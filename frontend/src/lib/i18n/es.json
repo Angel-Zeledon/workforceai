@@ -7811,6 +7811,7 @@
   "empTest.ex.generic.3.mustNot": "Exagerar resultados o contar trabajo que no hizo.",
   "simple.nav": "Tu asistente",
   "simple.new": "Conversación nueva",
+  "simple.agents": "Tus asistentes",
   "simple.works": "Trabajos",
   "simple.works.none": "Cuando {name} haga un trabajo largo, aparecerá aquí.",
   "simple.files": "Mis archivos",

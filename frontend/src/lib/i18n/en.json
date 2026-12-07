@@ -7811,6 +7811,7 @@
   "empTest.ex.generic.3.mustNot": "Exaggerate results or report work it did not do.",
   "simple.nav": "Your assistant",
   "simple.new": "New conversation",
+  "simple.agents": "Your assistants",
   "simple.works": "Work",
   "simple.works.none": "When {name} does a longer piece of work, it shows here.",
   "simple.files": "My files",

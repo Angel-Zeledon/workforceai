@@ -8,6 +8,7 @@ import { startRealtime } from "@/lib/ws";
 import { useChats, chatsApi, type ConvRow } from "@/lib/chats";
 import { convForThread } from "@/lib/chatsLogic";
 import { useHome } from "@/lib/home";
+import { pickAgent } from "@/lib/homeLogic";
 import { useSession } from "@/lib/session";
 import { usePreferences } from "@/lib/preferences";
 import { useFileViewer } from "@/lib/fileView";
@@ -29,14 +30,36 @@ import { Icon } from "../icons";
 
 const ROLE_SUGGESTIONS = ["hr", "sales", "accounting", "legal"];
 
-function useSimpleAgent(): string {
+/** The agents this person talks to (more than one: they switch like conversations) and the one on screen. */
+function useSimpleAgent(picked: string): { agentId: string; ids: string[] } {
   const home = useHome((s) => s.home);
   const agents = useStore((s) => s.agents);
   const order = useStore((s) => s.agentOrder);
-  if (home?.view === "simple" && home.agent_id) return home.agent_id;
+  if (home?.view === "simple" && home.agent_id) {
+    const ids = home.agent_ids.length ? home.agent_ids : [home.agent_id];
+    return { agentId: pickAgent(ids, picked), ids };
+  }
   // an admin previewing the page: their assistant (or the first agent they have)
   const ids = order.length ? order : Object.keys(agents);
-  return ids.find((id) => agents[id]?.role === "assistant") ?? ids[0] ?? "";
+  return { agentId: ids.find((id) => agents[id]?.role === "assistant") ?? ids[0] ?? "", ids: [] };
+}
+
+/** One row of the agent switcher: avatar, name and position, like a conversation of ChatGPT or Claude. */
+function AgentRow({ id, active, onPick }: { id: string; active: boolean; onPick: () => void }) {
+  const agent = useStore((s) => s.agents[id]);
+  const name = useAgentName()(id);
+  return (
+    <li>
+      <button type="button" onClick={onPick} data-testid="simple-agent-row" data-agent={id} aria-current={active ? "true" : undefined}
+        className={`flex w-full items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-left transition-colors ${active ? "bg-accent-soft" : "hover:bg-panel2"}`}>
+        <Avatar id={id} size={30} />
+        <span className="min-w-0">
+          <span className="block truncate text-[13px] font-medium text-ink">{name}</span>
+          {agent?.title && <span className="block truncate text-[11px] text-mute">{agent.title}</span>}
+        </span>
+      </button>
+    </li>
+  );
 }
 
 /** «Hazlo siempre así»: the person turns one finished piece of work into a skill (a draft an admin reviews). */
@@ -129,7 +152,8 @@ function WorkRow({ row, active, onOpen, onTeach }: { row: ConvRow; active: boole
 export function SimpleHome() {
   const { t } = useT();
   const router = useRouter();
-  const agentId = useSimpleAgent();
+  const [picked, setPicked] = useState("");
+  const { agentId, ids } = useSimpleAgent(picked);
   const agent = useStore((s) => s.agents[agentId]);
   const name = useAgentName()(agentId);
   const first = name.split(" ")[0] || name;
@@ -155,6 +179,8 @@ export function SimpleHome() {
     if (!agentId) return;
     chatsApi.conversations({ kind: "request", agentId, limit: 30 }).then((p) => setWorks(p.items)).catch(() => { /* keep the last list */ });
   }, [agentId, msgCount, fresh]);
+
+  const pickAgentRow = (id: string) => { setPicked(id); setPedido(null); setTeach(null); setMenu(false); };
 
   const newChat = useCallback(async () => {
     setMenu(false);
@@ -196,13 +222,22 @@ export function SimpleHome() {
   const isAdmin = role === "owner" || role === "admin";
   const column = (
     <nav aria-label={t("simple.nav")} className="flex h-full w-[260px] max-w-[85vw] flex-col border-r border-line bg-panel">
-      <div className="flex items-center gap-2.5 px-3 pb-2 pt-4">
-        {agentId && <Avatar id={agentId} size={34} />}
-        <div className="min-w-0">
-          <div data-testid="simple-agent" className="truncate text-[14px] font-semibold text-ink">{name}</div>
-          {agent?.title && <div className="truncate text-[11.5px] text-mute">{agent.title}</div>}
+      {ids.length > 1 ? (
+        <div className="px-2 pb-2 pt-3">
+          <h2 className="px-1.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-mute">{t("simple.agents")}</h2>
+          <ul data-testid="simple-agents" className="max-h-[34vh] space-y-0.5 overflow-y-auto">
+            {ids.map((id) => <AgentRow key={id} id={id} active={id === agentId} onPick={() => pickAgentRow(id)} />)}
+          </ul>
         </div>
-      </div>
+      ) : (
+        <div className="flex items-center gap-2.5 px-3 pb-2 pt-4">
+          {agentId && <Avatar id={agentId} size={34} />}
+          <div className="min-w-0">
+            <div data-testid="simple-agent" className="truncate text-[14px] font-semibold text-ink">{name}</div>
+            {agent?.title && <div className="truncate text-[11.5px] text-mute">{agent.title}</div>}
+          </div>
+        </div>
+      )}
       <div className="px-3 pb-3">
         <button type="button" onClick={() => void newChat()} data-testid="simple-new"
           className="flex w-full items-center justify-center gap-1.5 rounded-[10px] border border-line-strong bg-panel px-3 py-2 text-[13px] font-medium text-ink transition-colors hover:border-accent">

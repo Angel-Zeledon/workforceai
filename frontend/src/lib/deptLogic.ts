@@ -207,11 +207,18 @@ export function deptHref(officeId: string, carpeta: string): string {
 export const LANDED_KEY = "wf.dept.landed";
 
 /**
- * Company accounts land on their department's Drive: only when the tab enters the app at "/" (not when the person comes
- * back to "/" later, from "Más" for instance), the organization is a company and the person has a department.
+ * A tab enters the app at "/" and lands on a department, once (not when the person comes back to "/" later, from "Más"
+ * for instance): a department lead (`leadOffice`, from /me/home) lands on THEIR department whatever the kind of account;
+ * a company account with a department lands on its Drive.
  */
-export function landOnDepartment(v: { firstEntry: boolean; path: string; audience: string | null; departments: number }): boolean {
-  return v.firstEntry && v.path === "/" && v.audience === "company" && v.departments > 0;
+export function landOnDepartment(v: { firstEntry: boolean; path: string; audience: string | null; departments: number; leadOffice?: string }): boolean {
+  if (!v.firstEntry || v.path !== "/") return false;
+  return !!v.leadOffice || v.audience === "company" && v.departments > 0;
+}
+
+/** Where the landing goes: the lead's own department, else the first department of the person ("/d" picks it). */
+export function landingPath(leadOffice?: string): string {
+  return leadOffice ? `/d/${encodeURIComponent(leadOffice)}` : "/d";
 }
 
 // ---------------------------------------------------------------------------------------------------------------

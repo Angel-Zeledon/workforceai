@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { myDepartments, pendingByPath, filterRows, proposedRows, defaultAgent, crumbs, pathKey, pendingUnder, findDepartment, deptView, lastChange,
-  folderFromParam, folderParam, usableAgents, sendErrorKey, msUntilMidnight, deptHref, needsReview, agentUnreviewed, withReviewed, TAG_REVIEWED, personNames, landOnDepartment,
+  folderFromParam, folderParam, usableAgents, sendErrorKey, msUntilMidnight, deptHref, needsReview, agentUnreviewed, withReviewed, TAG_REVIEWED, personNames, landOnDepartment, landingPath,
   fileStatus, withStatus, rowMenuItems, splitRequests, shareTargets, sharedRoot, shareFromParam, sharedHref, onlySharedFile, shareErrorKey } from "./deptLogic.ts";
 
 const off = (o) => ({ id: "x", name: "x", general: false, is_member: true, folder_path: "/Offices/X", agents: [], ...o });
@@ -229,6 +229,16 @@ test("landOnDepartment: a company account entering the tab at / with a departmen
   assert.equal(landOnDepartment({ ...v, audience: "team" }), false);
   assert.equal(landOnDepartment({ ...v, audience: null }), false);
   assert.equal(landOnDepartment({ ...v, departments: 0 }), false);
+});
+
+test("landOnDepartment: a department lead lands on their department, whatever the account", () => {
+  const v = { firstEntry: true, path: "/", audience: "team", departments: 0, leadOffice: "o1" };
+  assert.equal(landOnDepartment(v), true);
+  assert.equal(landOnDepartment({ ...v, audience: null }), true);
+  assert.equal(landOnDepartment({ ...v, firstEntry: false }), false);
+  assert.equal(landOnDepartment({ ...v, path: "/files" }), false);
+  assert.equal(landingPath("o 1"), "/d/o%201");
+  assert.equal(landingPath(""), "/d");
 });
 
 // ---- D4: Estado, menu, shares ----
