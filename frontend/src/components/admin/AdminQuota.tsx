@@ -1,0 +1,112 @@
+"use client";
+import { useState } from "react";
+import { useT } from "@/lib/i18n";
+import { personQuotaApi } from "@/lib/personQuotaApi";
+import { fieldOf, isDirty, money, parseAmount, quotaBar, toneOf, type QuotaPerson } from "@/lib/personQuotaLogic";
+import { useNeedsYou } from "@/lib/needsYou";
+import { Btn } from "../ui";
+import { inputCls, Notice, Panel, tdCls, thCls, useErrText, useLoad } from "./AdminParts";
+
+const TONE = { mute: "text-mute", ok: "text-ok", warn: "text-warn font-semibold", err: "text-err font-semibold" } as const;
+const BAR = { mute: "bg-line", ok: "bg-accent", warn: "bg-warn", err: "bg-err" } as const;
+
+function PersonRow({ p, onDone, onError }: { p: QuotaPerson; onDone: () => void; onError: (e: unknown) => void }) {
+  const { t } = useT();
+  const [v, setV] = useState(fieldOf(p));
+  const parsed = parseAmount(v, true);
+  const dirty = isDirty(p, v);
+  const tone = toneOf(p.state);
+  const save = async () => {
+    if (!parsed.ok) return;
+    try { await personQuotaApi.setPerson(p.user_id, parsed.value); onDone(); } catch (e) { onError(e); }
+  };
+  return (
+    <tr data-testid="quota-person" data-state={p.state} className="border-t border-line align-top">
+      <td className={tdCls}><b>{p.name || p.user_id}</b>{p.office_name && <span className="block text-[11px] text-mute">{p.office_name}</span>}</td>
+      <td className={`${tdCls} whitespace-nowrap`}>{money(p.spent_usd)}</td>
+      <td className={tdCls}>
+        {p.state === "none" ? <span className="text-mute">{t("quota.none")}</span> : (
+          <div className="w-28">
+            <span className={`text-[12px] ${TONE[tone]}`}>{money(p.limit_usd)} · {p.used_pct}%</span>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden><div className={`h-full ${BAR[tone]}`} style={{ width: `${quotaBar(p.used_pct)}%` }} /></div>
+          </div>
+        )}
+      </td>
+      <td className={tdCls}>
+        {p.editable ? (
+          <input aria-label={t("quota.fieldOf", { name: p.name || p.user_id })} className={inputCls} type="number" min={0} step="1"
+            placeholder={t("quota.byDefault")} value={v} onChange={(e) => setV(e.target.value)} />
+        ) : <span className="text-mute">{p.custom ? money(p.base_usd) : t("quota.byDefault")}</span>}
+      </td>
+      <td className={tdCls}>{p.editable && <Btn kind="primary" disabled={!dirty} onClick={save}>{t("adm.spend.save")}</Btn>}</td>
+    </tr>
+  );
+}
+
+/** Use per person against their monthly quota. The direction sees everybody and sets the default and the leaders' maximum;
+ * a leader sees (and sets, within that maximum) the people of their departments. Renders nothing for anybody else. */
+export function PersonQuotaPanel({ officeId }: { officeId?: string }) {
+  const { t } = useT();
+  const errText = useErrText();
+  const { data, err, reload } = useLoad(() => personQuotaApi.people().catch(() => null));
+  const [bad, setBad] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [def, setDef] = useState<string | null>(null);
+  const [max, setMax] = useState<string | null>(null);
+  if (!data) return err ? <Notice kind="err">{err}</Notice> : null;
+  const fail = (e: unknown) => { setMsg(null); setBad(errText(e)); };
+  const done = () => { setBad(null); setMsg(t("adm.saved")); reload(); };
+  const people = officeId ? data.people.filter((p) => p.office_id === officeId) : data.people;
+  const dv = def ?? (data.config.default_usd > 0 ? String(data.config.default_usd) : "");
+  const mv = max ?? (data.config.leader_max_usd > 0 ? String(data.config.leader_max_usd) : "");
+  const dp = parseAmount(dv), mp = parseAmount(mv);
+  const saveCfg = async () => {
+    if (!dp.ok || !mp.ok) return;
+    try { await personQuotaApi.setConfig({ default_usd: dp.value ?? 0, leader_max_usd: mp.value ?? 0 }); setDef(null); setMax(null); done(); } catch (e) { fail(e); }
+  };
+  const refreshNeeds = () => { void useNeedsYou.getState().loadCount(); };
+  return (
+    <Panel title={t("quota.title")} body={t(data.can_edit_config ? "quota.body.direction" : "quota.body.leader", { max: money(data.ceiling_usd) })}>
+      {bad && <Notice kind="err">{bad}</Notice>}
+      {msg && <Notice kind="ok">{msg}</Notice>}
+      {data.can_edit_config && !officeId && (
+        <div data-testid="quota-config" className="mb-3 flex flex-wrap items-end gap-3">
+          <label className="text-[12px] text-ink2">{t("quota.default")}
+            <input className={`${inputCls} mt-1 block w-36`} type="number" min={0} step="1" placeholder={t("quota.none")} value={dv} onChange={(e) => setDef(e.target.value)} /></label>
+          <label className="text-[12px] text-ink2">{t("quota.leaderMax")}
+            <input className={`${inputCls} mt-1 block w-36`} type="number" min={0} step="1" placeholder={t("quota.sameAsDefault")} value={mv} onChange={(e) => setMax(e.target.value)} /></label>
+          <Btn kind="primary" disabled={!dp.ok || !mp.ok || (def === null && max === null)} onClick={saveCfg}>{t("adm.spend.save")}</Btn>
+        </div>
+      )}
+      {people.length === 0 ? <p className="text-[12.5px] text-mute">{t("quota.noPeople")}</p> : (
+        <div className="overflow-x-auto rounded-lg border border-line wf-scroll-x">
+          <table data-testid="quota-people" className="w-full min-w-[640px] border-collapse">
+            <thead className="bg-panel2"><tr>
+              <th className={thCls}>{t("quota.person")}</th><th className={thCls}>{t("adm.spend.spent")}</th>
+              <th className={thCls}>{t("quota.month")}</th><th className={thCls}>{t("quota.exception")}</th><th className={thCls} />
+            </tr></thead>
+            <tbody>{people.map((p) => <PersonRow key={`${p.user_id}:${p.base_usd}:${p.custom}`} p={p} onDone={() => { done(); refreshNeeds(); }} onError={fail} />)}</tbody>
+          </table>
+        </div>
+      )}
+      <p className="text-[11.5px] text-mute">{t("quota.note")}</p>
+    </Panel>
+  );
+}
+
+/** In "Te necesitan": the leader answers a request for more quota by adding to this month. */
+export function QuotaDecision({ id, onAnswered, onError }: { id: string; onAnswered: () => void; onError: (e: unknown) => void }) {
+  const { t } = useT();
+  const [extra, setExtra] = useState("5");
+  const [busy, setBusy] = useState(false);
+  const p = parseAmount(extra);
+  const run = async (f: () => Promise<void>) => { setBusy(true); try { await f(); onAnswered(); } catch (e) { onError(e); } setBusy(false); };
+  return (
+    <div data-testid={`quota-decision-${id}`} className="flex flex-wrap items-end gap-2">
+      <label className="text-[12px] text-ink2">{t("quota.addUsd")}
+        <input className={`${inputCls} mt-1 block w-24`} type="number" min={1} step="1" value={extra} onChange={(e) => setExtra(e.target.value)} /></label>
+      <Btn kind="primary" disabled={busy || !p.ok || !p.value} data-testid={`quota-approve-${id}`} onClick={() => run(() => personQuotaApi.approve(id, p.ok ? p.value ?? 0 : 0))}>{t("quota.approve")}</Btn>
+      <Btn kind="ghost" disabled={busy} data-testid={`quota-deny-${id}`} onClick={() => run(() => personQuotaApi.deny(id))}>{t("quota.deny")}</Btn>
+    </div>
+  );
+}

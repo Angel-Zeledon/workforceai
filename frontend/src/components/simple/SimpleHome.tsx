@@ -14,6 +14,7 @@ import { usePreferences } from "@/lib/preferences";
 import { useFileViewer } from "@/lib/fileView";
 import { commandsApi } from "@/lib/commands/client";
 import { reasonText } from "@/lib/errors";
+import { QuotaLine } from "./QuotaLine";
 import { Avatar, ChatInput } from "../chat/ChatThread";
 import { Messages, TypingNow } from "../chats/ChatsView";
 import { PedidoPanel } from "../chats/PedidoPanel";
@@ -292,6 +293,7 @@ export function SimpleHome() {
               <TypingNow thread={agentId} />
             </div>
             <div className="mx-auto w-full max-w-3xl px-3 pb-4">
+              <QuotaLine />
               <div className="mb-1.5 flex"><RequestLibraryButton agentId={agentId} agentIds={ids} onPickAgent={pickAgentRow} /></div>
               <ChatInput key={agentId} conv={convForThread(agentId)} testId="simple-input" submitTestId="simple-send"
                 placeholder={t("chat.placeholder.agent", { name: first })} />
