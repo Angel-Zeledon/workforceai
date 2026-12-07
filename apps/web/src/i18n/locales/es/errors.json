@@ -19,6 +19,17 @@
     "503": "El servicio no está disponible por ahora. Inténtalo de nuevo en un momento."
   },
   "codes": {
+    "autofe_already_running": "Ya hay una búsqueda de columnas nuevas en marcha en este espacio de trabajo. Espera a que termine o detenla.",
+    "autofe_job_not_found": "No se encontró esta búsqueda de columnas nuevas.",
+    "autofe_not_finished": "La búsqueda de columnas nuevas aún no ha terminado. Espera a que se complete.",
+    "autofe_unknown_candidate": "Esta búsqueda no tiene ninguna sugerencia llamada '{{candidate}}'.",
+    "autofe_task_unsupported": "Sugerir columnas nuevas funciona para clasificación y regresión, no para '{{task}}'.",
+    "autofe_target_missing": "La columna a predecir, '{{target}}', no esta en este conjunto de datos.",
+    "autofe_too_few_rows": "Se necesitan al menos {{min_rows}} filas con un valor a predecir para medir columnas nuevas; este conjunto tiene {{rows}}.",
+    "autofe_too_big": "Este conjunto de datos tiene demasiadas columnas ({{columns}}, el límite es {{max_columns}}) para buscar columnas nuevas dentro del límite de memoria. Quita algunas columnas primero.",
+    "autofe_baseline_failed": "No se pudo entrenar el modelo de partida con estos datos: {{reason}}",
+    "autofe_failed": "La búsqueda de columnas nuevas ha fallado: {{reason}}",
+    "step_new_column_collision": "Paso {{step_id}}: añadiría una segunda columna llamada '{{name}}'.",
     "a_decision_was_already_recorded_for_this": "Ya se registró una decisión para esta sugerencia.",
     "a_forecast_horizon_of_setup_with_setup2": "Un horizonte de {{setup}} con {{setup2}} pliegues necesita al menos {{needed}} filas y este conjunto de datos tiene {{rows}}. Reduce el horizonte o el número de pliegues.",
     "a_pipeline_named_name_already_exists": "Ya existe un pipeline llamado «{{name}}».",

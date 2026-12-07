@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn() }));
 const state = vi.hoisted(() => ({ list: vi.fn(), put: vi.fn(), remove: vi.fn(), get: vi.fn() }));
 vi.mock('@/api/projectState', () => ({ projectStateApi: state }));
 vi.mock('@/api/endpoints', () => ({
+  autofeApi: {},
   pipelineSpecsApi: {
     get: api.get,
     update: api.update,

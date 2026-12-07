@@ -159,6 +159,11 @@ import type {
   PredRun,
   PredSchedule,
   PredScheduleInput,
+  AutoFeJob,
+  AutoFeKept,
+  PipelineSpecStep,
+  AutoFeLimitsRead,
+  AutoFeStart,
 } from './types';
 
 // ───────────────────────────── setup
@@ -2734,4 +2739,20 @@ export const agencyApi = {
   /** Save the month's usage as a CSV file. */
   usageCsv: (ws: string, month: string) =>
     downloadBlob(`/workspaces/${ws}/clients/usage.csv?month=${encodeURIComponent(month)}`, `usage-${month}.csv`),
+};
+
+/** Automatic feature engineering: a background search for new columns that help. */
+export const autofeApi = {
+  limits: () => api.get<AutoFeLimitsRead>('/autofe/limits').then((r) => r.data),
+  start: (project_id: string, body: AutoFeStart) =>
+    api.post<AutoFeJob>(`/projects/${project_id}/autofe-jobs`, body).then((r) => r.data),
+  list: (project_id: string) =>
+    api.get<AutoFeJob[]>(`/projects/${project_id}/autofe-jobs`).then((r) => r.data),
+  get: (job_id: string) => api.get<AutoFeJob>(`/autofe-jobs/${job_id}`).then((r) => r.data),
+  cancel: (job_id: string) =>
+    api.post<AutoFeJob>(`/autofe-jobs/${job_id}/cancel`).then((r) => r.data),
+  keep: (job_id: string, candidate_ids: string[], existing_steps: PipelineSpecStep[]) =>
+    api
+      .post<AutoFeKept>(`/autofe-jobs/${job_id}/keep`, { candidate_ids, existing_steps })
+      .then((r) => r.data),
 };

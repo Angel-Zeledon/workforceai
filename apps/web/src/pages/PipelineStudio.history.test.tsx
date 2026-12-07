@@ -15,6 +15,7 @@ vi.setConfig({ testTimeout: 30_000 });
 
 const api = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn(), validate: vi.fn(), profile: vi.fn() }));
 vi.mock('@/api/endpoints', () => ({
+  autofeApi: {},
   pipelineSpecsApi: {
     get: api.get,
     update: api.update,

@@ -112,5 +112,18 @@
     "title": "Copilot",
     "body": "Escribe con tus palabras lo que quieres saber, por ejemplo qué clientes se van a ir. Mira tus columnas y propone la respuesta a predecir, el tipo de problema y las columnas que dejar fuera. Solo sugiere: no se crea nada hasta que pulses Crear pipeline.",
     "example": "¿Qué clientes se van a ir el mes que viene?"
+  },
+  "autofe": {
+    "title": "Columnas nuevas a partir de tus datos",
+    "body": "El sistema construye columnas extra a partir de las que ya tienes, como el mes de una fecha o un número dividido entre otro. Una prueba rápida muestra si cada una mejora las predicciones. Solo las que conservas entran en tu pipeline.",
+    "example": "Ejemplo: el precio dividido entre la superficie puede predecir mejor que cualquiera de los dos por separado."
+  },
+  "autofeGain": {
+    "title": "Puntuación y mejora",
+    "body": "La puntuación sale de una prueba rápida con parte de tus filas: se dividen en tres, el modelo aprende con dos partes y se evalúa con la tercera, tres veces. La mejora es lo que cambia la puntuación al añadir la columna. La columna solo aprende de las partes de aprendizaje, así que la nota es honesta."
+  },
+  "autofeOnnx": {
+    "title": "ONNX",
+    "body": "ONNX es un formato de archivo portátil para un modelo entrenado. Algunas columnas nuevas, como la longitud del texto o los días desde la última fecha, no se pueden escribir en él. El modelo sigue funcionando en la app y a través de la API."
   }
 }

@@ -57,6 +57,19 @@ class TransformStep(ABC):
     requires_target: ClassVar[bool] = False
     #: Name of the optional ``pycaret[<extra>]`` this step needs, or ``None``.
     requires_extra: ClassVar[str | None] = None
+    #: Reads missing values itself (a missing-value indicator), so the input
+    #: guard must not fill the step's columns before it runs.
+    needs_raw_missing: ClassVar[bool] = False
+
+    @classmethod
+    def added_columns(cls, columns: list[str], params: dict[str, Any]) -> list[str] | None:
+        """Names of the columns the step adds, for ``simulate_schema``.
+
+        ``None`` (the default) means the step adds none or cannot say. A step
+        with ``changes_columns`` removes its inputs and adds these; one
+        without keeps its inputs and adds these after them.
+        """
+        return None
 
     @classmethod
     def is_available(cls) -> bool:

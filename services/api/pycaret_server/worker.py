@@ -464,6 +464,16 @@ def _handle_dataset_refresh(job: Job, session) -> None:
 register_handler("dataset_refresh", _handle_dataset_refresh)
 
 
+def _handle_autofe(job: Job, session) -> None:
+    """Automatic feature engineering search (``pycaret_server.autofe``)."""
+    from pycaret_server.autofe.service import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("autofe", _handle_autofe)
+
+
 def _handle_git_publish(job: Job, session) -> None:
     """Phase 5: publish a project's experiments/trials/runs to a Git repo.
 

@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   profile: vi.fn(),
 }));
 vi.mock('@/api/endpoints', () => ({
+  autofeApi: {},
   pipelineSpecsApi: {
     get: api.get,
     update: api.update,

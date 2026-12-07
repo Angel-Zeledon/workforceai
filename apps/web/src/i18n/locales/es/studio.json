@@ -532,6 +532,26 @@
     "feature_selection": {
       "name": "Conservar las columnas más útiles",
       "what": "Conserva las columnas que más ayudan a predecir."
+    },
+    "date_features": {
+      "name": "Rasgos de fecha",
+      "what": "Año, mes, día de la semana, fin de semana y versiones cíclicas, a partir de una fecha."
+    },
+    "numeric_combination": {
+      "name": "Combinar números",
+      "what": "Una columna nueva a partir de dos de números: dividida, restada o multiplicada."
+    },
+    "group_statistics": {
+      "name": "Estadísticas por grupo",
+      "what": "La media de un número dentro de cada categoría, y lo frecuente que es la categoría."
+    },
+    "missing_indicator": {
+      "name": "Marcar valores que faltan",
+      "what": "Una columna 0/1 que indica si el valor faltaba."
+    },
+    "text_statistics": {
+      "name": "Longitud del texto",
+      "what": "El número de caracteres y de palabras de un texto."
     }
   },
   "stages": {
@@ -1092,5 +1112,73 @@
       "class_imbalance": "Una respuesta es mucho más rara que las demás.",
       "other": "Nota: {{flag}}"
     }
+  },
+  "autofe": {
+    "title": "Sugerir columnas nuevas",
+    "lead": "El sistema prueba columnas nuevas hechas con las que ya tienes (partes de fechas, cocientes, medias por grupo, longitud de texto y más), mide con una prueba rápida si cada una ayuda y tú conservas las que sí.",
+    "noTarget": "Elige primero la columna a predecir; las columnas nuevas se miden contra ella.",
+    "readOnly": "Aquí puedes ver los resultados de una búsqueda. Iniciarla requiere el rol de editor y no está disponible en la demo.",
+    "limitsHint": "filas, columnas a probar, tiempo",
+    "rows": "Filas para probar",
+    "candidates": "Columnas a probar",
+    "seconds": "Segundos a dedicar",
+    "look": "Buscar columnas nuevas",
+    "lookAgain": "Buscar de nuevo",
+    "looking": "Buscando...",
+    "stop": "Detener",
+    "progressAria": "Progreso de la búsqueda de columnas nuevas",
+    "phase": {
+      "loading": "Leyendo el conjunto de datos...",
+      "preparing": "Preparando los datos...",
+      "baseline": "Midiendo la puntuación de partida...",
+      "candidates": "Probando la columna {{done}} de {{total}}...",
+      "combined": "Probando juntas las que ayudan...",
+      "done": "Hecho.",
+      "cancelled": "Detenida."
+    },
+    "failed": "La búsqueda ha fallado.",
+    "cancelled": "Se detuvo la búsqueda.",
+    "baseline": "Puntuación de partida sin columnas nuevas: {{score}} ({{metric}}).",
+    "metric": {
+      "roc_auc": "área bajo la curva, más alto es mejor",
+      "f1_macro": "F1 promediado entre las clases, más alto es mejor",
+      "r2": "R cuadrado, más alto es mejor"
+    },
+    "measuredOn": "Medido con {{rows}} de {{total}} filas.",
+    "stoppedEarly": "Se acabó el tiempo antes de probar todas las columnas.",
+    "none": "No hay columnas nuevas que sugerir para este conjunto de datos.",
+    "combined": "Las {{count}} columnas que ayudan, juntas, cambian la puntuación en {{gain}}.",
+    "onnxWarning_one": "Una columna elegida no puede ir en un modelo ONNX descargado. Sigue funcionando en la app y en la API.",
+    "onnxWarning_other": "{{count}} columnas elegidas no pueden ir en un modelo ONNX descargado. Siguen funcionando en la app y en la API.",
+    "keep_one": "Añadir {{count}} al pipeline",
+    "keep_other": "Añadir {{count}} al pipeline",
+    "keepOne": "Conservar {{title}}",
+    "notOnnx": "Funciona en la app y en la API, no en un modelo ONNX descargado.",
+    "verdict": {
+      "helps": "Ayuda",
+      "neutral": "Sin cambio claro",
+      "hurts": "Empeora",
+      "skipped": "Sin probar",
+      "failed": "No se pudo probar"
+    },
+    "kind": {
+      "date_parts": "Partes y ciclos de la fecha {{column}}",
+      "days_since": "Días desde la última fecha de {{column}}",
+      "group_stats": "Media de {{values}} dentro de cada {{by}}",
+      "ratio": "{{a}} dividido entre {{b}}",
+      "difference": "{{a}} menos {{b}}",
+      "missing_flag": "Si {{column}} faltaba",
+      "frequency": "Lo frecuente que es cada valor de {{column}}",
+      "text_length": "Longitud de {{column}}"
+    },
+    "explain": {
+      "gain_helps": "La puntuación pasó de {{before}} a {{after}} ({{gain}}), mejor en {{better}} de {{folds}} divisiones de prueba. Merece la pena conservarla.",
+      "gain_neutral": "La puntuación pasó de {{before}} a {{after}} ({{gain}}), mejor en {{better}} de {{folds}} divisiones de prueba. El cambio está dentro del ruido, así que aporta poco.",
+      "gain_hurts": "La puntuación pasó de {{before}} a {{after}} ({{gain}}), mejor en {{better}} de {{folds}} divisiones de prueba. Empeoró el modelo, mejor déjala fuera.",
+      "skipped_budget": "Sin probar: se acabó el tiempo antes de esta.",
+      "failed": "No se pudo probar con estos datos."
+    },
+    "kept_one": "{{count}} columna nueva añadida al pipeline.",
+    "kept_other": "{{count}} columnas nuevas añadidas al pipeline."
   }
 }

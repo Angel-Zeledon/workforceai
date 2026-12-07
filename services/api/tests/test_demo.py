@@ -386,6 +386,7 @@ def _restricted(r) -> None:
 
 _RESTRICTED_CALLS = [
     ("POST", "/auth/api-keys", {"name": "ci", "scopes": ["read"]}),
+    ("POST", "/projects/{project}/autofe-jobs", {"data_source_id": "x", "target": "y"}),
     ("PUT", "/auth/me/notifications", {"run_finished": True}),
     ("POST", "/workspaces", {"name": "another"}),
     ("POST", "/workspaces/{ws}/members", {"email": "x@example.com", "role": "member"}),

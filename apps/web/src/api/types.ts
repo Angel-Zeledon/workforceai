@@ -2844,3 +2844,100 @@ export interface ClientUsage {
   month: string;
   clients: ClientUsageGroup[];
 }
+
+// ─── Automatic feature engineering ────────────────────────────────────────
+
+export type AutoFeStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+export type AutoFeVerdict = 'helps' | 'neutral' | 'hurts' | 'skipped' | 'failed';
+
+export interface AutoFeLimits {
+  sample_rows: number;
+  max_sample_rows: number;
+  max_candidates: number;
+  max_candidates_hard: number;
+  time_budget_seconds: number;
+  max_time_budget_seconds: number;
+  max_cells: number;
+  max_columns: number;
+  min_rows: number;
+}
+
+export interface AutoFeLimitsRead {
+  limits: AutoFeLimits;
+  kinds: { id: string; onnx_supported: boolean }[];
+  tasks: string[];
+}
+
+export interface AutoFeCandidate {
+  id: string;
+  kind: string;
+  title: string;
+  columns: string[];
+  steps: PipelineSpecStep[];
+  new_columns: string[];
+  onnx_supported: boolean;
+  onnx_reason: string | null;
+  params: Record<string, string>;
+}
+
+export interface AutoFeCandidateResult {
+  candidate: AutoFeCandidate;
+  status: AutoFeVerdict;
+  gain: number | null;
+  score: number | null;
+  fold_gains: number[];
+  better_folds: number;
+  explanation_code: string;
+  explanation: string;
+  error: string | null;
+}
+
+export interface AutoFeResult {
+  task: string;
+  metric: 'roc_auc' | 'f1_macro' | 'r2';
+  baseline_score: number;
+  baseline_std: number;
+  candidates: AutoFeCandidateResult[];
+  combined_ids: string[];
+  combined_gain: number | null;
+  rows_used: number;
+  rows_total: number;
+  elapsed_seconds: number;
+  stopped_early: boolean;
+  notes: { code: string; [k: string]: unknown }[];
+  feature_columns: string[];
+}
+
+export interface AutoFeJob {
+  id: string;
+  project_id: string | null;
+  data_source_id: string | null;
+  target: string | null;
+  task: string | null;
+  status: AutoFeStatus;
+  progress: { done: number; total: number; phase: string };
+  limits: Record<string, number> | null;
+  error: { code: string; message: string; params: Record<string, unknown> } | null;
+  created_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  result?: AutoFeResult | null;
+  summary?: { baseline_score: number | null; combined_gain: number | null; helpful: number };
+}
+
+export interface AutoFeStart {
+  data_source_id: string;
+  target: string;
+  task?: string | null;
+  existing_steps?: PipelineSpecStep[];
+  sample_rows?: number;
+  max_candidates?: number;
+  time_budget_seconds?: number;
+}
+
+export interface AutoFeKept {
+  steps: PipelineSpecStep[];
+  candidates: string[];
+  new_columns: string[];
+  onnx: { id: string; reason: string | null }[];
+}

@@ -19,6 +19,17 @@
     "503": "The service is temporarily unavailable. Try again in a moment."
   },
   "codes": {
+    "autofe_already_running": "A feature search is already running in this workspace. Wait for it to finish or stop it.",
+    "autofe_job_not_found": "This feature search was not found.",
+    "autofe_not_finished": "The feature search has not finished yet. Wait for it to complete.",
+    "autofe_unknown_candidate": "This search has no suggestion called '{{candidate}}'.",
+    "autofe_task_unsupported": "Suggesting new columns works for classification and regression, not for '{{task}}'.",
+    "autofe_target_missing": "The column to predict, '{{target}}', is not in this dataset.",
+    "autofe_too_few_rows": "At least {{min_rows}} rows with a value to predict are needed to measure new columns; this dataset has {{rows}}.",
+    "autofe_too_big": "This dataset has too many columns ({{columns}}, the limit is {{max_columns}}) to search for new columns within the memory cap. Remove some columns first.",
+    "autofe_baseline_failed": "The starting model could not be trained on this data: {{reason}}",
+    "autofe_failed": "The search for new columns failed: {{reason}}",
+    "step_new_column_collision": "Step {{step_id}}: it would add a second column named '{{name}}'.",
     "a_decision_was_already_recorded_for_this": "A decision was already recorded for this suggestion.",
     "a_forecast_horizon_of_setup_with_setup2": "A forecast horizon of {{setup}} with {{setup2}} folds needs at least {{needed}} rows; this dataset has {{rows}}. Lower the horizon or the number of folds.",
     "a_pipeline_named_name_already_exists": "A pipeline named '{{name}}' already exists.",

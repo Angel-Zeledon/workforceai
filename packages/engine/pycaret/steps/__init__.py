@@ -10,6 +10,7 @@ them directly; use ``pycaret.steps.base.get_step`` /
 from __future__ import annotations
 
 from pycaret.steps import (  # noqa: F401
+    autofe,
     datetime_features,
     dimensionality,
     encoding,

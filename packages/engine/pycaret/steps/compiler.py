@@ -133,6 +133,23 @@ def simulate_schema(
                     if dtype is not None and dtype != EMPTY and dtype not in accepted:
                         raise StepDtypeError(step_id, step_type, c, dtype, sorted(accepted))
 
+        added = step_cls.added_columns(columns, dict(step.get("params") or {}))
+        if added is not None:
+            # A step that builds new columns: it names them, so a later step can use them.
+            if step_cls.changes_columns:
+                schema = [c for c in schema if c not in columns]
+            for name in dict.fromkeys(added):
+                if name in schema:
+                    raise StepValidationError(
+                        step_id,
+                        f"the step would add a second column named {name!r}",
+                        code="step_new_column_collision",
+                        step_type=canonical_step_type(step_type),
+                        name=name,
+                    )
+                schema.append(name)
+            continue
+
         if not step_cls.changes_columns:
             continue  # values change, column set doesn't
 
@@ -251,7 +268,7 @@ def _input_guard(steps: list[dict[str, Any]], *, time_ordered: bool) -> AutoImpu
             continue
         step_cls = get_step(step["type"])
         columns = [c for c in (step.get("columns") or []) if isinstance(c, str)]
-        if step_cls.category in ("imputation", "datetime"):
+        if step_cls.category in ("imputation", "datetime") or step_cls.needs_raw_missing:
             exclude += [c for c in columns if c not in exclude]
         elif step_cls.category == "text":
             text += [c for c in columns if c not in text]

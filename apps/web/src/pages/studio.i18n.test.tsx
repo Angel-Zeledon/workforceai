@@ -46,6 +46,7 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock('@/api/endpoints', () => ({
+  autofeApi: {},
   pipelineSpecsApi: {
     get: api.getSpec,
     listForProject: api.listSpecs,

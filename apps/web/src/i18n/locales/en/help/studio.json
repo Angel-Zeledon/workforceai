@@ -112,5 +112,18 @@
     "title": "Copilot",
     "body": "Write in your own words what you want to know, for example which customers will leave. It looks at your columns and proposes the answer to predict, the type of problem and the columns to leave out. It only suggests: nothing is created until you press Create pipeline.",
     "example": "Which customers will leave next month?"
+  },
+  "autofe": {
+    "title": "New columns from your data",
+    "body": "The system builds extra columns from the ones you already have, such as the month of a date or one number divided by another. A quick test then shows whether each one makes predictions better. Only the ones you keep join your pipeline.",
+    "example": "Example: price divided by area can predict better than either one alone."
+  },
+  "autofeGain": {
+    "title": "Score and gain",
+    "body": "The score comes from a quick test on part of your rows: the data is split in three, the model learns from two parts and is graded on the third, three times. The gain is how much the score moves when the column is added. Everything the column learns comes only from the learning parts, so the grade is honest."
+  },
+  "autofeOnnx": {
+    "title": "ONNX",
+    "body": "ONNX is a portable file format for a trained model. A few new columns, such as text length or days since the latest date, cannot be written into it. The model still runs in the app and through the API."
   }
 }

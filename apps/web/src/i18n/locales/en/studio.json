@@ -532,6 +532,26 @@
     "feature_selection": {
       "name": "Keep the most useful columns",
       "what": "Keeps the columns that help the most to predict."
+    },
+    "date_features": {
+      "name": "Date features",
+      "what": "Year, month, weekday, weekend flag and repeating versions, from a date."
+    },
+    "numeric_combination": {
+      "name": "Combine numbers",
+      "what": "A new column from two number columns: divided, subtracted or multiplied."
+    },
+    "group_statistics": {
+      "name": "Group statistics",
+      "what": "The average of a number within each category, and how common the category is."
+    },
+    "missing_indicator": {
+      "name": "Flag missing values",
+      "what": "A 0/1 column that says whether the value was missing."
+    },
+    "text_statistics": {
+      "name": "Text length",
+      "what": "The number of characters and of words of a text."
     }
   },
   "stages": {
@@ -1092,5 +1112,73 @@
       "class_imbalance": "One answer is much rarer than the others.",
       "other": "Note: {{flag}}"
     }
+  },
+  "autofe": {
+    "title": "Suggest new columns",
+    "lead": "The system tries new columns built from the ones you have (date parts, ratios, group averages, text length and more), measures with a quick test whether each one helps, and you keep the ones that do.",
+    "noTarget": "Choose the column to predict first; new columns are measured against it.",
+    "readOnly": "You can see the results of a search here. Starting one needs the editor role, and it is not available in the demo.",
+    "limitsHint": "rows, columns to try, time",
+    "rows": "Rows to test on",
+    "candidates": "Columns to try",
+    "seconds": "Seconds to spend",
+    "look": "Look for new columns",
+    "lookAgain": "Look again",
+    "looking": "Looking...",
+    "stop": "Stop",
+    "progressAria": "Progress of the search for new columns",
+    "phase": {
+      "loading": "Reading the dataset...",
+      "preparing": "Getting the data ready...",
+      "baseline": "Measuring the starting score...",
+      "candidates": "Testing column {{done}} of {{total}}...",
+      "combined": "Testing the helpful ones together...",
+      "done": "Done.",
+      "cancelled": "Stopped."
+    },
+    "failed": "The search failed.",
+    "cancelled": "The search was stopped.",
+    "baseline": "Starting score without new columns: {{score}} ({{metric}}).",
+    "metric": {
+      "roc_auc": "area under the curve, higher is better",
+      "f1_macro": "F1 averaged over the classes, higher is better",
+      "r2": "R squared, higher is better"
+    },
+    "measuredOn": "Measured on {{rows}} of {{total}} rows.",
+    "stoppedEarly": "The time ran out before every column was tested.",
+    "none": "No new columns to suggest for this dataset.",
+    "combined": "The {{count}} helpful columns together change the score by {{gain}}.",
+    "onnxWarning_one": "One chosen column cannot go into a downloaded ONNX model. It still works in the app and the API.",
+    "onnxWarning_other": "{{count}} chosen columns cannot go into a downloaded ONNX model. They still work in the app and the API.",
+    "keep_one": "Add {{count}} to the pipeline",
+    "keep_other": "Add {{count}} to the pipeline",
+    "keepOne": "Keep {{title}}",
+    "notOnnx": "Works in the app and the API, not in a downloaded ONNX model.",
+    "verdict": {
+      "helps": "Helps",
+      "neutral": "No clear change",
+      "hurts": "Makes it worse",
+      "skipped": "Not tested",
+      "failed": "Could not test"
+    },
+    "kind": {
+      "date_parts": "Date parts and cycles of {{column}}",
+      "days_since": "Days since the latest date in {{column}}",
+      "group_stats": "Average of {{values}} within each {{by}}",
+      "ratio": "{{a}} divided by {{b}}",
+      "difference": "{{a}} minus {{b}}",
+      "missing_flag": "Whether {{column}} was missing",
+      "frequency": "How common each {{column}} value is",
+      "text_length": "Length of {{column}}"
+    },
+    "explain": {
+      "gain_helps": "The score went from {{before}} to {{after}} ({{gain}}), better in {{better}} of {{folds}} test splits. Worth keeping.",
+      "gain_neutral": "The score went from {{before}} to {{after}} ({{gain}}), better in {{better}} of {{folds}} test splits. The change is within noise, so it adds little.",
+      "gain_hurts": "The score went from {{before}} to {{after}} ({{gain}}), better in {{better}} of {{folds}} test splits. It made the model worse, so leave it out.",
+      "skipped_budget": "Not tested: the time ran out before this one.",
+      "failed": "It could not be tested on this data."
+    },
+    "kept_one": "{{count}} new column added to the pipeline.",
+    "kept_other": "{{count}} new columns added to the pipeline."
   }
 }

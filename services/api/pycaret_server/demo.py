@@ -140,11 +140,13 @@ _AGENT = "Demo accounts cannot connect their own compute."
 _CHALLENGER = "Challenger models are not available in the demo."
 _FORM = "Demo accounts cannot create public forms."
 _AGENCY = "Agency mode is not available in the demo."
+_AUTOFE = "Automatic feature search is not available in the demo."
 _BILLING = "Demo workspaces cannot be upgraded. Contact sales to keep your work."
 
 #: ``(method, route path) -> reason``; paths are route templates under ``/api/v1``.
 RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/auth/api-keys"): _KEYS,
+    ("POST", "/projects/{project_id}/autofe-jobs"): _AUTOFE,
     ("POST", "/runs/{run_id}/shares"): _SHARE,
     ("POST", "/deployments/{deployment_id}/form"): _FORM,
     ("PATCH", "/deployments/{deployment_id}/form"): _FORM,

@@ -23,6 +23,7 @@ const removeTemplateMock = vi.fn();
 const listRunsMock = vi.fn();
 
 vi.mock('@/api/endpoints', () => ({
+  autofeApi: {},
   workspacesApi: { get: (id: string) => getWsMock(id) },
   projectsApi: { get: (ws: string, id: string) => getProjectMock(ws, id) },
   pipelineSpecsApi: {
