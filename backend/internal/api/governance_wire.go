@@ -28,13 +28,15 @@ type GovernanceDeps struct {
 	Audit     governance.AuditSource // nil when the audit trail is not configured
 	// OnLimitChange (optional) runs after a department limit changed.
 	OnLimitChange func()
+	// Directory (optional) resolves the real departments (offices): spend, reports and budgets group by them.
+	Directory governance.Directory
 }
 
 // governanceHandler adapts the router to the governance package (tenancy, permissions, audit).
 func (s *server) governanceHandler() *governance.Handler {
 	g := s.Governance
 	h := &governance.Handler{
-		Tokens: g.Tokens, Admin: g.Admin, Reports: g.Reports, Retention: g.Retention, Purger: g.Purger, Webhooks: g.Webhooks, Audit: g.Audit, OnLimitChange: g.OnLimitChange,
+		Tokens: g.Tokens, Admin: g.Admin, Reports: g.Reports, Retention: g.Retention, Purger: g.Purger, Webhooks: g.Webhooks, Audit: g.Audit, OnLimitChange: g.OnLimitChange, Directory: g.Directory,
 		Env: governance.Env{
 			Org:    s.org,
 			Actor:  func(r *http.Request) string { return application.ActorFrom(r.Context(), "user") },
@@ -60,6 +62,12 @@ func (s *server) governanceHandler() *governance.Handler {
 				return ok && p.Role.Rank() >= auth.RoleAdmin.Rank()
 			},
 			Person: func(r *http.Request) string { return application.PersonFrom(r.Context()) },
+		},
+		Leads: func(r *http.Request) []string {
+			if g.Directory == nil {
+				return nil
+			}
+			return g.Directory.LeadOf(r.Context(), s.org(r), s.viewer(r).UserID)
 		},
 		Policies: func(ctx context.Context, org string) (map[string]any, error) {
 			out := map[string]any{}

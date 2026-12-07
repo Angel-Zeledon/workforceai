@@ -1,4 +1,5 @@
 "use client";
+import { OfficeBudget } from "../admin/AdminSpend";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -109,7 +110,7 @@ function Page({ id }: { id: string }) {
         {data && o && o.can_enter && (
           <>
             {tab === "people" && <OfficesPanel officeId={id} people={people} onChanged={load} />}
-            {tab === "agents" && <OfficeAgents id={id} canHire={!!canHire} onHire={() => setHire(true)} />}
+            {tab === "agents" && <><OfficeBudget officeId={id} /><OfficeAgents id={id} canHire={!!canHire} onHire={() => setHire(true)} /></>}
             {tab === "positions" && (o.general ? <p className="text-[13px] text-mute" data-testid="office-no-positions">{t("ofp.positions.general")}</p> : <PositionsScreen officeId={id} />)}
             {tab === "skills" && <OfficeSkills id={id} />}
             {tab === "files" && (

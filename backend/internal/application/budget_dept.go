@@ -46,12 +46,23 @@ func (b *Budget) deptLimits(ctx context.Context, org string) map[string]float64 
 	return b.DepartmentLimitsFor(ctx, org)
 }
 
-// agentsOfDept lists the ids of the agents tagged with dept.
-func agentsOfDept(agents []domain.Agent, dept string) map[string]bool {
+// deptOf is the department of an agent: its real office when the wiring provides one, else its tag ("" = none).
+func (b *Budget) deptOf(ctx context.Context, org string, a domain.Agent) string {
+	if b.DepartmentOf != nil {
+		return strings.TrimSpace(b.DepartmentOf(ctx, org, a))
+	}
+	if a.Department != nil {
+		return strings.TrimSpace(*a.Department)
+	}
+	return ""
+}
+
+// agentsOfDept lists the ids of the agents that work in dept.
+func (b *Budget) agentsOfDept(ctx context.Context, org string, agents []domain.Agent, dept string) map[string]bool {
 	k := deptKey(dept)
 	out := map[string]bool{}
 	for _, a := range agents {
-		if a.Department != nil && deptKey(*a.Department) == k {
+		if d := b.deptOf(ctx, org, a); d != "" && deptKey(d) == k {
 			out[a.ID] = true
 		}
 	}
@@ -76,10 +87,14 @@ func (b *Budget) departmentCheck(ctx context.Context, org, agentID string) (dept
 		return deptCheck{}, false, nil
 	}
 	a, err := b.store.GetAgent(ctx, org, agentID)
-	if err != nil || a.Department == nil || strings.TrimSpace(*a.Department) == "" {
-		return deptCheck{}, false, nil // unknown agent (the assistant) or no department: no department limit
+	if err != nil {
+		return deptCheck{}, false, nil // unknown agent (the assistant): no department limit
 	}
-	name, limit := deptLimitOf(limits, *a.Department)
+	dept := b.deptOf(ctx, org, a)
+	if dept == "" {
+		return deptCheck{}, false, nil // no department: no department limit
+	}
+	name, limit := deptLimitOf(limits, dept)
 	if limit <= 0 {
 		return deptCheck{}, false, nil
 	}
@@ -91,7 +106,7 @@ func (b *Budget) departmentCheck(ctx context.Context, org, agentID string) (dept
 	if err != nil {
 		return deptCheck{}, false, err
 	}
-	return deptCheck{name: name, limit: limit, spent: deptSpend(usage, agentsOfDept(agents, name), PeriodStart(time.Now()))}, true, nil
+	return deptCheck{name: name, limit: limit, spent: deptSpend(usage, b.agentsOfDept(ctx, org, agents, name), PeriodStart(time.Now()))}, true, nil
 }
 
 // AgentCeiling is the lowest positive limit above an agent's own cap: its department's monthly limit or the
@@ -101,8 +116,8 @@ func (b *Budget) AgentCeiling(ctx context.Context, agentID string) float64 {
 	org := b.org(ctx)
 	c := b.orgCap(ctx, org)
 	if limits := b.deptLimits(ctx, org); len(limits) > 0 {
-		if a, err := b.store.GetAgent(ctx, org, agentID); err == nil && a.Department != nil && strings.TrimSpace(*a.Department) != "" {
-			if _, l := deptLimitOf(limits, *a.Department); l > 0 && (c <= 0 || l < c) {
+		if a, err := b.store.GetAgent(ctx, org, agentID); err == nil && b.deptOf(ctx, org, a) != "" {
+			if _, l := deptLimitOf(limits, b.deptOf(ctx, org, a)); l > 0 && (c <= 0 || l < c) {
 				c = l
 			}
 		}
@@ -139,15 +154,15 @@ func (b *Budget) departmentStatus(ctx context.Context, org string, agents []doma
 		names[deptKey(n)] = n
 	}
 	for _, a := range agents {
-		if a.Department != nil && strings.TrimSpace(*a.Department) != "" {
-			if _, ok := names[deptKey(*a.Department)]; !ok {
-				names[deptKey(*a.Department)] = *a.Department
+		if d := b.deptOf(ctx, org, a); d != "" {
+			if _, ok := names[deptKey(d)]; !ok {
+				names[deptKey(d)] = d
 			}
 		}
 	}
 	out := make([]DepartmentBudget, 0, len(names))
 	for _, n := range names {
-		members := agentsOfDept(agents, n)
+		members := b.agentsOfDept(ctx, org, agents, n)
 		_, limit := deptLimitOf(limits, n)
 		d := DepartmentBudget{Department: n, LimitUSD: limit, Agents: len(members), SpentUSD: deptSpend(usage, members, since),
 			ReservedUSD: b.reserved[bkey(org, domain.ScopeDepartment, n)]}

@@ -188,43 +188,89 @@ type AgentSpend struct {
 	CapUSD        float64 `json:"cap_usd"` // 0 = no explicit cap
 }
 
-// DepartmentSpend is one department (tag) with its limit.
+// Department status in the spend table.
+const (
+	StatusNoLimit = "no_limit"
+	StatusOK      = "ok"
+	StatusWarning = "warning" // 80% of the monthly budget or more
+	StatusOver    = "over"    // budget reached: the new work of its agents is paused
+)
+
+// WarnPct is the share of the monthly budget at which the department is warned.
+const WarnPct = 80
+
+// DepartmentSpend is one department (a real office) with its monthly budget and the breakdown by agent.
 type DepartmentSpend struct {
-	Name          string  `json:"name"` // "" = agents without a department
-	Agents        int     `json:"agents"`
-	MonthSpendUSD float64 `json:"month_spend_usd"`
-	LimitUSD      float64 `json:"limit_usd"` // 0 = no limit
-	UsedPct       float64 `json:"used_pct"`
-	Over          bool    `json:"over"`
+	ID            string       `json:"id"`
+	Name          string       `json:"name"`
+	Agents        int          `json:"agents"`
+	MonthSpendUSD float64      `json:"month_spend_usd"`
+	LimitUSD      float64      `json:"limit_usd"` // 0 = no limit
+	UsedPct       float64      `json:"used_pct"`
+	Over          bool         `json:"over"`
+	Status        string       `json:"status"`
+	Members       []AgentSpend `json:"members"` // the agents of the department, most expensive first
 }
 
-// Overview groups agents by department and attaches limits.
-func Overview(agents []AgentSpend, limits map[string]float64) []DepartmentSpend {
-	by := map[string]*DepartmentSpend{}
-	get := func(n string) *DepartmentSpend {
-		if d, ok := by[n]; ok {
-			return d
+func (d *DepartmentSpend) finish() {
+	d.Status = StatusNoLimit
+	if d.LimitUSD > 0 {
+		d.UsedPct = round2(d.MonthSpendUSD / d.LimitUSD * 100)
+		d.Over = d.MonthSpendUSD >= d.LimitUSD
+		switch {
+		case d.Over:
+			d.Status = StatusOver
+		case d.MonthSpendUSD/d.LimitUSD*100 >= WarnPct:
+			d.Status = StatusWarning
+		default:
+			d.Status = StatusOK
 		}
-		d := &DepartmentSpend{Name: n, LimitUSD: limits[n]}
-		by[n] = d
-		return d
+	}
+	sort.SliceStable(d.Members, func(i, j int) bool { return d.Members[i].MonthSpendUSD > d.Members[j].MonthSpendUSD })
+	if d.Members == nil {
+		d.Members = []AgentSpend{}
+	}
+}
+
+// OverviewOffices groups agents (AgentSpend.Department = the id of their department) by the real departments, one
+// row per department in the given order (even when it has no agents or no budget). limits is keyed by department id.
+func OverviewOffices(depts []DeptRef, agents []AgentSpend, limits map[string]float64) []DepartmentSpend {
+	out := make([]DepartmentSpend, len(depts))
+	idx := map[string]int{}
+	for i, d := range depts {
+		out[i] = DepartmentSpend{ID: d.ID, Name: d.Name, LimitUSD: limits[d.ID]}
+		idx[d.ID] = i
 	}
 	for _, a := range agents {
-		d := get(a.Department)
-		d.Agents++
-		d.MonthSpendUSD += a.MonthSpendUSD
+		if i, ok := idx[a.Department]; ok {
+			out[i].Agents++
+			out[i].MonthSpendUSD += a.MonthSpendUSD
+			out[i].Members = append(out[i].Members, a)
+		}
+	}
+	for i := range out {
+		out[i].finish()
+	}
+	return out
+}
+
+// Overview groups agents by their free-text tag. Only used when the organization has no offices model (tests,
+// installs without one); with a Directory the console uses OverviewOffices.
+func Overview(agents []AgentSpend, limits map[string]float64) []DepartmentSpend {
+	seen := map[string]bool{}
+	var depts []DeptRef
+	add := func(n string) {
+		if !seen[n] {
+			seen[n] = true
+			depts = append(depts, DeptRef{ID: n, Name: n})
+		}
+	}
+	for _, a := range agents {
+		add(a.Department)
 	}
 	for n := range limits {
-		get(n) // a limit on a department with no agents still shows
+		add(n) // a limit on a department with no agents still shows
 	}
-	out := make([]DepartmentSpend, 0, len(by))
-	for _, d := range by {
-		if d.LimitUSD > 0 {
-			d.UsedPct = round2(d.MonthSpendUSD / d.LimitUSD * 100)
-			d.Over = d.MonthSpendUSD >= d.LimitUSD
-		}
-		out = append(out, *d)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out
+	sort.Slice(depts, func(i, j int) bool { return depts[i].Name < depts[j].Name })
+	return OverviewOffices(depts, agents, limits)
 }
