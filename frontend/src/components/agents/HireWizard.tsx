@@ -10,7 +10,8 @@ import { officesApi } from "@/lib/officesApi";
 import { orgChartApi } from "@/lib/orgChartApi";
 import { positionsApi, type PositionsView } from "@/lib/positions";
 import { officeLabel } from "@/lib/agentOfficesLogic";
-import type { OfficeView, PersonRef } from "@/lib/officesLogic";
+import { NO_DELEGATION, type OfficeView, type PersonRef } from "@/lib/officesLogic";
+import { freePlaces, hasFreePlace, mayHireHere, suggestedSpecialty } from "@/lib/openPositionsLogic";
 import {
   HIRE_STEPS, NAME_MAX, emptyDraft, firstIssueStep, hireBody, hireError, isGeneralOffice, keptSkills, pickOffice, pickPosition, pickTemplate,
   stepIssue, togglePerson, toggleRemoved, visibilityChoices, type HireDraft, type HireStep, type HireVisibility,
@@ -21,13 +22,14 @@ import { btnGhost, btnPrimary, inputCls } from "../org/shared";
 
 const row = "flex cursor-pointer items-start gap-2.5 rounded-[10px] border px-3 py-2.5 text-left";
 
-/** "Contratar agente" in three steps: for which office, which position (the office's or the catalog's, with suggested skills
- *  that can be taken out), and the name with who may ask. Back never loses what was typed; a summary comes before
- *  "Contratar"; each refusal is shown in the step it belongs to. `officeId` opens it with step 1 already answered. */
-export function HireWizard({ onClose, officeId }: { onClose: () => void; officeId?: string }) {
+/** "Contratar agente" in three steps: 1 which department, 2 which position (one with free places, or none), 3 the
+ *  specialty (the position may suggest one; its skills can be taken out), the name and who may ask. Back never loses
+ *  what was typed; a summary comes before "Contratar"; each refusal is shown in the step it belongs to. `officeId`
+ *  opens it with step 1 answered; `positionId` (an open position of that office) answers step 2 too. */
+export function HireWizard({ onClose, officeId, positionId }: { onClose: () => void; officeId?: string; positionId?: string }) {
   const { t, locale } = useT();
-  const [step, setStep] = useState<HireStep>(officeId ? 2 : 1);
-  const [draft, setDraft] = useState<HireDraft>(emptyDraft(officeId ?? ""));
+  const [step, setStep] = useState<HireStep>(officeId ? (positionId ? 3 : 2) : 1);
+  const [draft, setDraft] = useState<HireDraft>({ ...emptyDraft(officeId ?? ""), position: officeId ? positionId ?? "" : "" });
   const [offices, setOffices] = useState<OfficeView[] | null>(null);
   const [catalog, setCatalog] = useState<RoleTemplate[] | null>(null);
   const [positions, setPositions] = useState<PositionsView | null>(null);
@@ -46,7 +48,7 @@ export function HireWizard({ onClose, officeId }: { onClose: () => void; officeI
     Promise.all([officesApi.list(), api.roleTemplates(locale)]).then(([o, c]) => {
       if (!live) return;
       registerRoleTemplates(c);
-      const ok = hireable(o.offices, o.me.admin);
+      const ok = hireable(o.offices, o.me.admin, (o.delegation ?? NO_DELEGATION).leads_hire);
       setOffices(ok); setCatalog(c);
       setDraft((d) => (d.office || !ok.length ? d : pickOffice(d, ok.find((x) => x.general)?.id ?? ok[0].id)));
     }).catch(() => { if (live) setLoadError(true); });
@@ -68,6 +70,15 @@ export function HireWizard({ onClose, officeId }: { onClose: () => void; officeI
     return () => { live = false; };
   }, [draft.office]);
 
+  // an open position that was asked for must still have room; one that suggests a specialty preselects it
+  useEffect(() => {
+    if (!positions || !catalog || !draft.position) return;
+    const p = positions.positions.find((x) => x.id === draft.position);
+    if (!p || !hasFreePlace(p)) { setDraft((d) => (d.position === draft.position ? { ...d, position: "" } : d)); return; }
+    const sp = suggestedSpecialty(p);
+    if (sp && !draft.template && catalog.some((c) => c.id === sp)) setDraft((d) => (d.template ? d : { ...d, template: sp }));
+  }, [positions, catalog, draft.position, draft.template]);
+
   // what the position (first) and the profession suggest, for this office
   useEffect(() => {
     let live = true;
@@ -83,6 +94,8 @@ export function HireWizard({ onClose, officeId }: { onClose: () => void; officeI
   const office = offices?.find((o) => o.id === draft.office);
   const officeName = officeLabel(office ? { id: office.id, name: office.name } : { id: draft.office, name: "" }, general);
   const position = positions?.positions.find((p) => p.id === draft.position);
+  const suggestedId = suggestedSpecialty(position);
+  const sortedCatalog = (catalog ?? []).slice().sort((a, b) => Number(b.id === suggestedId) - Number(a.id === suggestedId));
   const kept = keptSkills(suggested ?? [], draft);
   const issue = stepIssue(draft, step);
   const stepTitle = t(`hire.step.${step}`);
@@ -108,7 +121,8 @@ export function HireWizard({ onClose, officeId }: { onClose: () => void; officeI
   };
 
   const reset = () => { setDone(null); setStep(1); setDraft((d) => ({ ...emptyDraft(d.office), office: d.office })); setErrors({}); };
-  const shownCatalog = (catalog ?? []).filter((c) => !filter.trim() || `${c.title} ${c.description}`.toLowerCase().includes(filter.trim().toLowerCase()));
+  const noPositions = !isGeneralOffice(draft.office) && positions !== null && positions.positions.length === 0;
+  const shownCatalog = sortedCatalog.filter((c) => !filter.trim() || `${c.title} ${c.description}`.toLowerCase().includes(filter.trim().toLowerCase()));
 
   const asking = draft.visibility === "people" ? t("hire.asks.people", { count: draft.people.length })
     : draft.visibility === "directory" || isGeneralOffice(draft.office) && draft.visibility === "office" ? t("hire.asks.company") : t("hire.asks.office", { name: officeName });
@@ -157,32 +171,62 @@ export function HireWizard({ onClose, officeId }: { onClose: () => void; officeI
           )}
 
           {offices && catalog && step === 2 && (
-            <div className="grid gap-4" data-testid="hire-step-position">
-              <section>
+            <fieldset className="grid gap-2" data-testid="hire-step-position">
+              <legend className="mb-1 text-[13px] font-semibold">{t("hire2.position.title", { office: officeName })}</legend>
+              {isGeneralOffice(draft.office) ? (
+                <p className="text-[12.5px] text-mute" data-testid="hire-position-general">{t("hire2.position.general")}</p>
+              ) : positions === null ? (
+                <p className="text-[12.5px] text-mute">{t("hire.loading")}</p>
+              ) : (
+                <>
+                  <label className={`${row} ${draft.position === "" ? "border-accent bg-accent-soft" : "border-line hover:border-accent/50"}`}>
+                    <input type="radio" name="hire-position" className="mt-0.5 accent-[#0A66C2]" checked={draft.position === ""} onChange={() => set((d) => pickPosition(d, ""))} data-testid="hire-position-none" />
+                    <span className="min-w-0"><span className="block text-[13px] font-semibold">{t("hire.position.none")}</span>
+                      <span className="block text-[12px] text-mute">{t("hire2.position.none.hint")}</span></span>
+                  </label>
+                  {positions.positions.map((p) => {
+                    const free = freePlaces(p), open = hasFreePlace(p), sp = suggestedSpecialty(p);
+                    const spName = sp ? catalog.find((c) => c.id === sp)?.title : "";
+                    return (
+                      <label key={p.id} className={`${row} ${!open ? "cursor-not-allowed opacity-60" : ""} ${draft.position === p.id ? "border-accent bg-accent-soft" : "border-line hover:border-accent/50"}`}>
+                        <input type="radio" name="hire-position" className="mt-0.5 accent-[#0A66C2]" disabled={!open} checked={draft.position === p.id}
+                          onChange={() => set((d) => pickPosition(d, p.id, sp, catalog.map((c) => c.id)))} data-testid={`hire-position-${p.id}`} />
+                        <span className="min-w-0">
+                          <span className="block text-[13px] font-semibold">{p.name}</span>
+                          <span className="block text-[12px] text-mute">
+                            {free === null ? t("hire2.position.unlimited") : open ? t("posopen.free", { count: free }) : t("posopen.full")}
+                            {spName ? ` · ${t("hire2.position.suggests", { name: spName })}` : ""}
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                  {noPositions && <p className="text-[12px] text-mute" data-testid="hire-no-positions">{t("hire2.position.empty")}</p>}
+                </>
+              )}
+              <p className="text-[12px] text-mute">{t("hire.position.hint")}</p>
+            </fieldset>
+          )}
+
+          {offices && catalog && step === 3 && (
+            <div className="grid gap-4" data-testid="hire-step-name">
+              <section data-testid="hire-step-specialty">
                 <h3 className="mb-1 text-[13px] font-semibold">{t("hire.profession")}</h3>
+                {suggestedId && catalog.some((c) => c.id === suggestedId) && <p className="mb-1 text-[12px] text-mute">{t("hire2.specialty.fromPosition", { position: position?.name ?? "" })}</p>}
                 <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label={t("hire.profession.search")} placeholder={t("hire.profession.search")} className={`${inputCls} mb-2 max-w-sm`} />
-                <ul className="grid max-h-64 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2" role="radiogroup" aria-label={t("hire.profession")}>
+                <ul className="grid max-h-56 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2" role="radiogroup" aria-label={t("hire.profession")}>
                   {shownCatalog.map((c) => (
                     <li key={c.id}>
                       <label className={`${row} ${draft.template === c.id ? "border-accent bg-accent-soft" : "border-line hover:border-accent/50"}`}>
                         <input type="radio" name="hire-template" className="mt-0.5 accent-[#0A66C2]" checked={draft.template === c.id} onChange={() => set((d) => pickTemplate(d, c.id))} data-testid={`hire-template-${c.id}`} />
-                        <span className="min-w-0"><span className="block text-[13px] font-semibold">{c.title}</span><span className="block text-[12px] leading-snug text-mute">{c.description}</span></span>
+                        <span className="min-w-0"><span className="block text-[13px] font-semibold">{c.title}{c.id === suggestedId && <span className="ml-1.5 text-[11px] font-normal text-accent">{t("hire2.specialty.suggested")}</span>}</span><span className="block text-[12px] leading-snug text-mute">{c.description}</span></span>
                       </label>
                     </li>
                   ))}
                   {shownCatalog.length === 0 && <li className="text-[13px] text-mute">{t("hire.empty")}</li>}
                 </ul>
+                {showIssue && issue === "template" && <p role="alert" className="mt-1 text-[12px] font-semibold text-red-600">{t("hire.issue.template")}</p>}
               </section>
-              {!isGeneralOffice(draft.office) && (
-                <label className="grid gap-1 text-[12px] font-semibold">
-                  {t("hire.position.label", { office: officeName })}
-                  <select data-testid="hire-position" value={draft.position} onChange={(e) => set((d) => pickPosition(d, e.target.value))} className={inputCls}>
-                    <option value="">{t("hire.position.none")}</option>
-                    {(positions?.positions ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </select>
-                  <span className="text-[11px] font-normal text-mute">{t("hire.position.hint")}</span>
-                </label>
-              )}
               {draft.template && (
                 <section data-testid="hire-skills" aria-labelledby="hire-skills-h">
                   <h3 id="hire-skills-h" className="text-[13px] font-semibold">{t("hire.skills.title")}</h3>
@@ -202,12 +246,6 @@ export function HireWizard({ onClose, officeId }: { onClose: () => void; officeI
                   )}
                 </section>
               )}
-              {showIssue && issue === "template" && <p role="alert" className="text-[12px] font-semibold text-red-600">{t("hire.issue.template")}</p>}
-            </div>
-          )}
-
-          {offices && catalog && step === 3 && (
-            <div className="grid gap-4" data-testid="hire-step-name">
               <label className="grid gap-1 text-[12px] font-semibold">
                 {t("hire.name.label")}
                 <input type="text" value={draft.name} maxLength={NAME_MAX} placeholder={t("hire.namePlaceholder")} data-testid="hire-name" onChange={(e) => set((d) => ({ ...d, name: e.target.value }))} className={inputCls} />
@@ -259,7 +297,8 @@ export function HireWizard({ onClose, officeId }: { onClose: () => void; officeI
   );
 }
 
-/** Offices where this person may hire: an admin in any open one, a responsible in the ones they lead. */
-function hireable(all: OfficeView[], admin: boolean): OfficeView[] {
-  return all.filter((o) => o.can_enter && (admin || o.can_manage)).sort((a, b) => Number(b.general) - Number(a.general) || a.name.localeCompare(b.name));
+/** Offices where this person may hire: an admin in any open one, a responsible only in the ones they lead and only
+ *  when the direction delegated hiring (the server refuses otherwise, so it is not offered). */
+function hireable(all: OfficeView[], admin: boolean, delegated: boolean): OfficeView[] {
+  return all.filter((o) => mayHireHere(o, admin, delegated)).sort((a, b) => Number(b.general) - Number(a.general) || a.name.localeCompare(b.name));
 }

@@ -316,7 +316,20 @@ func TestAssignMoveAndRuntime(t *testing.T) {
 	if err := e.svc.Assign(e.ctx, lead, "pedro", mid.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.svc.Delete(e.ctx, lead, "d-acct", mid.ID); err != nil {
+	// the holder must be sent somewhere first
+	if _, err := e.svc.Delete(e.ctx, lead, "d-acct", mid.ID, DeleteOptions{}); CodeOf(err) != "destination_required" {
+		t.Fatalf("holders need a destination: %v", err)
+	}
+	if _, err := e.svc.Delete(e.ctx, lead, "d-acct", mid.ID, DeleteOptions{MoveTo: mid.ID}); CodeOf(err) != "destination_invalid" {
+		t.Fatalf("itself is no destination: %v", err)
+	}
+	if _, err := e.svc.Delete(e.ctx, lead, "d-acct", mid.ID, DeleteOptions{MoveTo: MoveNone, DryRun: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.cfg.Store.GetPosition(e.ctx, org, mid.ID); err != nil {
+		t.Fatal("a dry run deletes nothing")
+	}
+	if _, err := e.svc.Delete(e.ctx, lead, "d-acct", mid.ID, DeleteOptions{MoveTo: MoveNone}); err != nil {
 		t.Fatal(err)
 	}
 	if p, _ := e.svc.cfg.Store.GetPosition(e.ctx, org, low.ID); p.ReportsTo != boss.ID {
@@ -324,6 +337,51 @@ func TestAssignMoveAndRuntime(t *testing.T) {
 	}
 	if _, ok, _ := e.svc.PositionOf(e.ctx, org, "pedro"); ok {
 		t.Fatal("the holder of a deleted position holds nothing")
+	}
+}
+
+func TestDeleteMovesHoldersAndSaysWhatTheyLose(t *testing.T) {
+	e := newEnv(t)
+	boss, _ := e.svc.Create(e.ctx, lead, "d-acct", manager())
+	rich, err := e.svc.Create(e.ctx, lead, "d-acct", Input{Name: "Con banco", ReportsTo: boss.ID, Skills: []string{"s-bank"}, Library: manager().Library})
+	if err != nil {
+		t.Fatal(err)
+	}
+	poor, err := e.svc.Create(e.ctx, lead, "d-acct", Input{Name: "Sin banco", ReportsTo: boss.ID, Skills: []string{"s-exec"}, Library: []Folder{{Path: "/Shared", Level: LevelRead}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.Assign(e.ctx, lead, "pedro", rich.ID); err != nil {
+		t.Fatal(err)
+	}
+	imp, err := e.svc.Delete(e.ctx, lead, "d-acct", rich.ID, DeleteOptions{MoveTo: poor.ID, DryRun: true})
+	if err != nil || !slices.Contains(imp.SkillsRemoved, "s-bank") || len(imp.Folders) == 0 || imp.MoveToName != "Sin banco" {
+		t.Fatalf("what they lose: %+v %v", imp, err)
+	}
+	other, err := e.svc.Create(e.ctx, legal, "d-legal", Input{Name: "Legal"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Delete(e.ctx, lead, "d-acct", rich.ID, DeleteOptions{MoveTo: other.ID}); CodeOf(err) != "destination_invalid" {
+		t.Fatalf("other department: %v", err)
+	}
+	if _, err := e.svc.Delete(e.ctx, mem, "d-acct", rich.ID, DeleteOptions{MoveTo: poor.ID}); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("member: %v", err)
+	}
+	if _, err := e.svc.Delete(e.ctx, lead, "d-acct", rich.ID, DeleteOptions{MoveTo: poor.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if p, ok, _ := e.svc.PositionOf(e.ctx, org, "pedro"); !ok || p.ID != poor.ID {
+		t.Fatalf("the holder moved: %+v %v", p, ok)
+	}
+	if _, err := e.svc.Delete(e.ctx, lead, "d-acct", poor.ID, DeleteOptions{MoveTo: MoveNone}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := e.svc.PositionOf(e.ctx, org, "pedro"); ok {
+		t.Fatal("sin puesto")
+	}
+	if _, err := e.svc.Delete(e.ctx, lead, "d-acct", boss.ID, DeleteOptions{}); err != nil {
+		t.Fatalf("no holders, no destination needed: %v", err)
 	}
 }
 

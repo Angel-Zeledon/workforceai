@@ -7,10 +7,11 @@ test("each step says what is missing; going back needs nothing", () => {
   const d = emptyDraft();
   assert.equal(stepIssue(d, 1), "office");
   assert.equal(stepIssue({ ...d, office: "general" }, 1), null);
-  assert.equal(stepIssue(d, 2), "template");
-  assert.equal(stepIssue({ ...d, visibility: "people" }, 3), "people");
-  assert.equal(stepIssue({ ...d, name: "x".repeat(41) }, 3), "name");
-  assert.equal(firstIssueStep({ ...d, office: "legal" }), 2);
+  assert.equal(stepIssue(d, 2), null, "«Sin puesto» is a valid answer");
+  assert.equal(stepIssue(d, 3), "template");
+  assert.equal(stepIssue({ ...d, template: "t", visibility: "people" }, 3), "people");
+  assert.equal(stepIssue({ ...d, template: "t", name: "x".repeat(41) }, 3), "name");
+  assert.equal(firstIssueStep({ ...d, office: "legal" }), 3);
   assert.equal(firstIssueStep({ ...d, office: "legal", template: "t" }), null);
 });
 
@@ -45,4 +46,12 @@ test("a refused hire points at its step", () => {
   assert.equal(hireError(404, undefined, d).step, 1);
   assert.equal(hireError(409, undefined, d).step, 3);
   assert.equal(hireError(500, undefined, d).key, "hire.error");
+});
+
+test("a position that suggests a specialty preselects it only when none was chosen and the catalog has it", () => {
+  const d = emptyDraft("legal");
+  assert.equal(pickPosition(d, "p", "lawyer", ["lawyer", "x"]).template, "lawyer");
+  assert.equal(pickPosition(d, "p", "ghost", ["lawyer"]).template, "");
+  assert.equal(pickPosition(d, "p").template, "");
+  assert.equal(pickPosition({ ...d, template: "x" }, "p", "lawyer", ["lawyer", "x"]).template, "x");
 });

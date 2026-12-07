@@ -1466,13 +1466,13 @@ departamento privado, o un agente suyo, responde `404` a quien no es miembro (ad
 
 | Método y ruta | Qué hace |
 |---|---|
-| `GET /offices/{id}/positions` | `{office{id, name, folder_path}, can_manage, positions[], agents[{id, name, position_id}], skills[{id, name, description, office_id}], bounds{office_folder, shared, shared_in[]}}`. Un puesto: `{id, office_id, name, reports_to, skills[], library[{path, level: read\|edit\|none}], template, occupants[], created_by, created_at, updated_by, updated_at}` |
+| `GET /offices/{id}/positions` | `{office{id, name, folder_path}, can_manage, positions[], agents[{id, name, position_id}], skills[{id, name, description, office_id}], bounds{office_folder, shared, shared_in[]}}`. Un puesto: `{id, office_id, name, reports_to, skills[], library[{path, level: read\|edit\|none}], template, capacity, suggested_specialty, autonomy_ceiling, spend_cap_usd, default_level, default_tone, occupants[], created_by, created_at, updated_by, updated_at}` (ver `positions.md`, «Lugares y límites») |
 | `GET /offices/{id}/positions/templates` | `{templates[{key: manager\|assistant\|specialist, reports_to, proposal{skills, library}}]}` (las de subordinado ya recortadas al gerente) |
-| `POST /offices/{id}/positions` | `{name, reports_to?, skills?, library?, template?}` → `201` puesto |
+| `POST /offices/{id}/positions` | `{name, reports_to?, skills?, library?, template?, capacity?, suggested_specialty?, autonomy_ceiling?, spend_cap_usd?, default_level?, default_tone?}` → `201` puesto. Errores propios: `capacity_invalid`, `specialty_invalid`, `ceiling_invalid`, `spend_cap_invalid`, `default_level_invalid`, `default_level_above_ceiling`, `tone_invalid` (`400`) |
 | `PUT /offices/{id}/positions/{pid}` | `{name, reports_to, skills, library, dry_run?}` → `{position, impact{changed[{position_id, name, skills_removed[], folders[{path, from, to}]}]}, dry_run}`. Sin `dry_run` aplica el recorte a los subordinados en la misma transacción |
 | `DELETE /offices/{id}/positions/{pid}` | `{ok: true}`; los subordinados pasan a reportar a su superior, quien lo ocupaba queda sin puesto |
 | `GET /agents/{id}/position` | `{position \| null, office_id, office_name, can_manage, positions[]}` |
-| `PUT /agents/{id}/position` | `{position_id}` (vacío = quitar) → igual que `GET`. `400 position_other_office` |
+| `PUT /agents/{id}/position` | `{position_id}` (vacío = quitar) → igual que `GET`. `400 position_other_office`; `409 position_full` si el puesto no tiene lugar libre |
 | `DELETE /agents/{id}/position` | Quita el puesto → igual que `GET` |
 
 Códigos `400`: `name_required`, `name_too_long`, `template_invalid`, `too_many` (30 por departamento), `too_many_skills`,

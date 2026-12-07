@@ -770,7 +770,7 @@ export class MockBackend {
     }
     if (this.cmds.matches(seg)) return this.cmds.handle(method, seg, q, body);
     if (this.rituals.matches(seg)) return this.rituals.handle(method, seg, body, q);
-    if (this.positions.matches(seg)) return this.positions.handle(method, seg, body, this.agents);
+    if (this.positions.matches(seg)) return this.positions.handle(method, seg, method === "DELETE" ? Object.fromEntries(q) : body, this.agents);
     if (this.requestLib.matches(seg)) return this.requestLib.handle(method, seg, body, q);
     if (this.agentHist.matches(seg)) return this.agentHist.handle(method, seg, this.agents, (id, lvl) => {
       const ag = this.agents.find((x) => x.id === id);

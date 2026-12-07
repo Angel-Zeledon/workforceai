@@ -73,7 +73,10 @@ type PermissionsService struct {
 	// ProjectScope tells the batch of a project and whether the project still runs. Optional (nil = no project or
 	// batch scopes).
 	ProjectScope func(ctx context.Context, org, projectID string) (batchID string, active bool)
-	Rec          *Recorder
+	// PositionLimits gives the limits of the position an agent holds; its autonomy ceiling joins the specialty's and the
+	// strictest wins. Optional (nil = only the specialty's ceiling).
+	PositionLimits PositionLimitsFunc
+	Rec            *Recorder
 	OrgID        string
 	Now          func() time.Time
 	Log          *slog.Logger
@@ -256,7 +259,8 @@ func effective(a domain.Agent, ap policy.AgentPermissions, factory bool, cat str
 
 func (s *PermissionsService) view(ctx context.Context, org string, a domain.Agent, p *policy.Permissions) AgentPermissionsView {
 	ap, factory := p.For(a.ID)
-	ceiling := roles.AutonomyCeiling(a.Role)
+	roleCeiling := roles.AutonomyCeiling(a.Role)
+	ceiling, _ := s.PositionLimits.EffectiveCeiling(ctx, org, a) // the view shows the strictest; an unreadable position shows the lowest
 	v := AgentPermissionsView{AgentID: a.ID, Name: a.Name, Autonomy: a.Autonomy, Level: PlainLevel(a.Autonomy), Factory: factory, Ceiling: ceiling,
 		CanEdit: s.editable(ctx, org, a.ID), CanLiftFloor: s.ownerActing(ctx, a.ID)}
 	blocked := ""
@@ -269,6 +273,9 @@ func (s *PermissionsService) view(ctx context.Context, org string, a domain.Agen
 		switch {
 		case autonomyOrder[au] > autonomyOrder[ceiling]:
 			o.Allowed, o.Reason = false, "role_ceiling"
+			if autonomyOrder[au] <= autonomyOrder[roleCeiling] {
+				o.Reason = "position_ceiling" // the specialty allows it, the position does not
+			}
 		case autonomyOrder[au] > autonomyOrder[a.Autonomy] && blocked != "":
 			o.Allowed, o.Reason = false, blocked
 		}
@@ -365,8 +372,11 @@ func (s *PermissionsService) ChooseLevel(ctx context.Context, agentID, plain str
 	if err != nil {
 		return AgentPermissionsView{}, err
 	}
-	if c := roles.AutonomyCeiling(a.Role); autonomyOrder[to] > autonomyOrder[c] {
-		return AgentPermissionsView{}, fmt.Errorf("%w: %s is above the %s ceiling of this role", domain.ErrForbidden, to, c)
+	if c, err := s.PositionLimits.EffectiveCeiling(ctx, org, a); autonomyOrder[to] > autonomyOrder[c] {
+		if err != nil {
+			return AgentPermissionsView{}, fmt.Errorf("%w: the position of the agent cannot be read now; try again", domain.ErrConflict)
+		}
+		return AgentPermissionsView{}, fmt.Errorf("%w: %s is above the %s ceiling of this role or position", domain.ErrForbidden, to, c)
 	}
 	actor := ActorFrom(ctx, "user")
 	if a.Autonomy != to {
@@ -555,9 +565,15 @@ func (s *PermissionsService) AdoptNew(ctx context.Context, agentID string) error
 	if err != nil {
 		return err
 	}
-	if p != nil && p.DefaultLevel != "" && s.SetLevel != nil {
+	posLevel := false // a level of the position (the more specific one) was already given when the agent sat down
+	if s.PositionLimits != nil {
+		if l, err := s.PositionLimits(ctx, org, agentID); err == nil && l.DefaultLevel != "" {
+			posLevel = true
+		}
+	}
+	if p != nil && p.DefaultLevel != "" && s.SetLevel != nil && !posLevel {
 		to := p.DefaultLevel
-		if c := roles.AutonomyCeiling(a.Role); autonomyOrder[to] > autonomyOrder[c] {
+		if c, _ := s.PositionLimits.EffectiveCeiling(ctx, org, a); autonomyOrder[to] > autonomyOrder[c] {
 			to = c
 		}
 		if to != a.Autonomy {

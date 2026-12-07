@@ -349,7 +349,7 @@ func (p *PgStore) AgentSpend(ctx context.Context, org string, monthStart time.Ti
 		rows, err := tx.Query(ctx, `SELECT a.id, a.name, a.role, COALESCE(a.department,''),
 				COALESCE((SELECT sum(u.cost_usd) FROM usage_entries u WHERE u.org_id=a.org_id AND u.agent_id=a.id AND u.ts >= $2),0),
 				COALESCE((SELECT c.cap_usd FROM budget_caps c WHERE c.org_id=a.org_id AND c.scope='agent' AND c.scope_id=a.id),0)
-			FROM agents a WHERE a.org_id=$1 ORDER BY a.name`, org, monthStart)
+			FROM agents a WHERE a.org_id=$1 AND a.state<>'retired' ORDER BY a.name`, org, monthStart)
 		if err != nil {
 			return err
 		}
