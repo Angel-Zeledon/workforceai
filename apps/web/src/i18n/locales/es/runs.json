@@ -792,6 +792,7 @@
       "modelCard": "Ficha del modelo",
       "impact": "Impacto",
       "fairness": "Equidad",
+      "uplift": "A quién le sirve",
       "whatif": "Y si"
     },
     "rankBest": "{{rank}} · Mejor",
@@ -1398,6 +1399,90 @@
       "compareHint": "Elige de 2 a 6 ejecuciones desde código",
       "pickMore": "Elige al menos 2"
     }
+  },
+  "uplift": {
+    "loading": "Cargando...",
+    "lead": "¿A qué clientes les cambia algo una acción (un descuento, un correo, una llamada) y cuáles habrían comprado igual? Elige la columna que dice quién recibió la acción; los datos deben venir de un experimento real donde unas personas la recibieron y un grupo parecido no. Todo se mide con filas que cada modelo no vio.",
+    "setup": "Quién recibió la acción",
+    "noCandidates": "Ninguna columna tiene exactamente dos valores (recibió la acción / no), así que no hay nada que comparar. El uplift necesita un experimento: haz la acción a la mitad de tus personas elegida al azar, deja la otra mitad como control y añade una columna sí/no junto al resultado ({{target}}).",
+    "treatment": "Columna: recibió la acción",
+    "treatedValue": "Valor que significa 'la recibió'",
+    "outcome": "Resultado que quieres más ({{target}})",
+    "method": "Método",
+    "methods": {
+      "t_learner": "Dos modelos (uno por grupo)",
+      "s_learner": "Un modelo con la acción como entrada"
+    },
+    "model": "Modelo",
+    "models": {
+      "gradient_boosting": "Gradient boosting",
+      "random_forest": "Bosque aleatorio",
+      "linear": "Línea recta (solo método de dos modelos)"
+    },
+    "top": "Porcentaje a quien actuar primero (%)",
+    "value": "Dinero por cada buen resultado extra (opcional)",
+    "cost": "Dinero por persona a la que actúas (opcional)",
+    "run": "Encontrar a quién le sirve",
+    "rerun": "Repetir",
+    "running": "Trabajando...",
+    "none": "Todavía no se ha estimado nada.",
+    "pts": "pts",
+    "average": "Lo que hizo la acción de media",
+    "treated": "La recibieron ({{n}} personas)",
+    "control": "No la recibieron ({{n}} personas)",
+    "effect": "Efecto medio",
+    "interval": "Rango probable (95%)",
+    "rowsUsed": "{{rows}} filas usadas, puntuadas fuera de muestra con {{folds}} rondas.",
+    "warnings": "Avisos",
+    "warn": {
+      "rows_dropped": "Se dejaron fuera {{rows}} filas con un valor vacío en la acción o en el resultado.",
+      "rows_sampled": "Se usaron solo {{rows}} filas al azar para que el análisis sea rápido.",
+      "columns_capped": "Solo se usaron las primeras {{columns}} columnas.",
+      "small_groups": "Uno de los grupos tiene menos de {{rows}} filas: los números son ruidosos, tómalos como una pista.",
+      "treatment_not_random": "Quién recibió la acción se puede adivinar en parte con las otras columnas (puntuación {{auc}}). Puede que no fuera al azar, así que parte de la diferencia puede venir de a quién se eligió y no de la acción.",
+      "no_average_effect": "De media la acción no cambió el resultado de una forma que se distinga del azar. Algunos grupos aún pueden responder, pero con cuidado.",
+      "negative_top": "Las personas del principio de la lista lo hicieron peor con la acción que sin ella. El orden no es fiable."
+    },
+    "verdict": {
+      "clear": {
+        "title": "Segmentar compensa.",
+        "body": "El {{top}}% de arriba responde claramente más que la persona media ({{top_effect}} frente a {{avg_effect}}). Actúa primero sobre ellas."
+      },
+      "weak": {
+        "title": "Una pista, no una prueba.",
+        "body": "El {{top}}% de arriba responde algo más ({{top_effect}} frente a {{avg_effect}}), pero la diferencia está dentro del ruido. Confírmalo con un test nuevo antes de cambiar tus planes."
+      },
+      "none": {
+        "title": "Aquí segmentar no ayuda.",
+        "body": "Las personas del principio no responden más que el resto ({{top_effect}} frente a {{avg_effect}}). Trata a todos igual o reúne más datos."
+      }
+    },
+    "qini": "Curva de ganancia (Qini)",
+    "qiniHint": "Si actúas sobre las personas de la más a la menos receptiva, la línea muestra los buenos resultados extra que ganas. La línea discontinua es lo que da actuar al azar. Cuanto más sube la línea continua por encima, mejor es el orden.",
+    "chart": {
+      "title": "Resultados extra al actuar sobre el porcentaje de arriba",
+      "summary": "La ganancia es máxima al actuar sobre el {{share}}% de arriba. Área entre la curva y el azar: {{coefficient}}.",
+      "model": "Este orden",
+      "random": "Al azar",
+      "x": "Porcentaje de personas a las que se actúa, las más receptivas primero"
+    },
+    "deciles": "Diez grupos iguales, los más receptivos primero",
+    "tbl": {
+      "group": "Grupo",
+      "people": "Personas",
+      "predicted": "Efecto previsto",
+      "observed": "Lo que pasó de verdad",
+      "tooFew": "muy pocas para decir",
+      "row": "Fila",
+      "uplift": "Efecto previsto"
+    },
+    "segments": "Persuadibles {{persuadables}}, sin cambio real {{neutral}}, mejor no molestar {{dogs}}.",
+    "econ": "Dinero",
+    "econBody": "Actuar sobre el {{share}} de arriba da el mejor resultado: {{best}} por cada 1.000 personas, frente a {{all}} al actuar sobre todas.",
+    "targets": "A quién actuar primero (el {{top}}% de arriba)",
+    "targetsBody": "{{n}} personas. Entre ellas la acción cambió de verdad el resultado en {{observed}}, frente a {{avg}} de la persona media.",
+    "download": "Descargar la lista ({{count}} filas, CSV)",
+    "caveat": "Esto solo dice quién respondió en tu experimento. No es una prueba para otros periodos, productos o clientes: compruébalo con un test nuevo antes de gastar mucho."
   },
   "fairness": {
     "loading": "Cargando...",

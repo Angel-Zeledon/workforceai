@@ -242,6 +242,31 @@
     "title": "Top % acted on",
     "body": "The same profit curve, but along the share of cases you act on, best cases first. Handy when you can only handle a fixed number of cases."
   },
+  "upliftTreatment": {
+    "title": "Treatment (got the action)",
+    "body": "The column that says who received the action you want to judge, such as a discount or a campaign email. Control means the similar group that did not receive it. The comparison is only fair when who got it was decided at random."
+  },
+  "upliftMethod": {
+    "title": "Two-model and one-model methods",
+    "body": "Two-model: one model learns how the treated group behaves and another how the control group does; the difference between their predictions is the effect for each person. One-model: a single model gets the action as an input and we compare its answer with and without it.",
+    "example": "Start with two models; it is the easiest to read."
+  },
+  "upliftEffect": {
+    "title": "Uplift (effect of the action)",
+    "body": "How much the action changes the result for a person or group: the result with the action minus the result without it. A discount for someone who would have bought anyway has an uplift of zero."
+  },
+  "upliftQini": {
+    "title": "Qini curve",
+    "body": "Sort people from the most to the least responsive and act on them in that order. The curve shows the extra good outcomes you gain after each share. The dashed line is acting at random. A curve far above it means the ranking works."
+  },
+  "upliftDecile": {
+    "title": "Groups of ten",
+    "body": "People are sorted by predicted effect and cut into ten equal groups. The last column is what really happened in each group (treated minus control), so you can check that the first groups truly respond more than the last."
+  },
+  "upliftPersuadable": {
+    "title": "Persuadables and do-not-disturb",
+    "body": "Persuadables only act if they get the action. Do-not-disturb people react worse with the action than without it. The rest would behave the same either way, so acting on them only costs money."
+  },
   "fairnessProtected": {
     "title": "Protected attribute",
     "body": "A characteristic that should not decide how a person is treated, such as sex, age, origin or religion. The column does not have to be something the model uses: it can be unused and still be copied by other columns."

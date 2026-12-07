@@ -11,6 +11,7 @@ import type {
   FairnessRequest,
   FairnessState,
 } from '@/components/fairness/fairnessTypes';
+import type { UpliftOptions, UpliftRequest, UpliftResult } from '@/components/uplift/upliftTypes';
 import { api } from './client';
 import type {
   AgencyClient,
@@ -685,6 +686,10 @@ export const runsApi = {
         >;
       }>(`/runs/${run_id}/trials/${trial_id}/cv`, { params: { folds } })
       .then((r) => r.data),
+  upliftOptions: (run_id: string) =>
+    api.get<UpliftOptions>(`/runs/${run_id}/uplift`).then((r) => r.data),
+  runUplift: (run_id: string, body: UpliftRequest) =>
+    api.post<UpliftResult>(`/runs/${run_id}/uplift`, body).then((r) => r.data),
   trialFairness: (run_id: string, trial_id: string) =>
     api.get<FairnessState>(`/runs/${run_id}/trials/${trial_id}/fairness`).then((r) => r.data),
   runFairness: (run_id: string, trial_id: string, body: FairnessRequest) =>

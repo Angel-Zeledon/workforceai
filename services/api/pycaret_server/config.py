@@ -1052,6 +1052,9 @@ class Settings(BaseSettings):
     rate_limit_record_export_window_seconds: int = Field(600, ge=1)
     record_export_max_rows: int = Field(100_000, ge=1, le=1_000_000)
     record_retention_max_days: int = Field(3650, ge=1)
+    # Uplift analysis (fits several models per request): per user.
+    rate_limit_uplift: int = Field(10, ge=0)
+    rate_limit_uplift_window_seconds: int = Field(600, ge=1)
     rate_limit_academy_write_window_seconds: int = Field(3600, ge=1)
 
     # --- Plans, quotas and billing (Studio v2, Task 28) ---

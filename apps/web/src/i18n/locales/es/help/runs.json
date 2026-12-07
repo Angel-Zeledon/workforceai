@@ -242,6 +242,31 @@
     "title": "% superior atendido",
     "body": "La misma curva de beneficio, pero según el porcentaje de casos que atiendes, empezando por los mejores. Útil si solo puedes atender un número fijo."
   },
+  "upliftTreatment": {
+    "title": "Tratamiento (recibió la acción)",
+    "body": "La columna que dice quién recibió la acción que quieres juzgar, como un descuento o un correo de campaña. Control es el grupo parecido que no la recibió. La comparación solo es justa si quién la recibió se decidió al azar."
+  },
+  "upliftMethod": {
+    "title": "Métodos de dos modelos y de un modelo",
+    "body": "Dos modelos: uno aprende cómo se comporta el grupo que recibió la acción y otro el de control; la diferencia entre sus previsiones es el efecto en cada persona. Un modelo: un solo modelo recibe la acción como entrada y se compara su respuesta con y sin ella.",
+    "example": "Empieza con dos modelos; es el más fácil de leer."
+  },
+  "upliftEffect": {
+    "title": "Uplift (efecto de la acción)",
+    "body": "Cuánto cambia la acción el resultado de una persona o grupo: el resultado con la acción menos el resultado sin ella. Un descuento a alguien que habría comprado igual tiene uplift cero."
+  },
+  "upliftQini": {
+    "title": "Curva Qini",
+    "body": "Ordena a las personas de la más a la menos receptiva y actúa sobre ellas en ese orden. La curva muestra los buenos resultados extra que ganas tras cada porcentaje. La línea discontinua es actuar al azar. Una curva muy por encima significa que el orden funciona."
+  },
+  "upliftDecile": {
+    "title": "Grupos de diez",
+    "body": "Las personas se ordenan por efecto previsto y se cortan en diez grupos iguales. La última columna es lo que pasó de verdad en cada grupo (con la acción menos control), para comprobar que los primeros grupos responden más que los últimos."
+  },
+  "upliftPersuadable": {
+    "title": "Persuadibles y mejor no molestar",
+    "body": "Los persuadibles solo actúan si reciben la acción. Los de mejor no molestar reaccionan peor con la acción que sin ella. El resto se comportaría igual en ambos casos, así que actuar sobre ellos solo cuesta dinero."
+  },
   "fairnessProtected": {
     "title": "Atributo protegido",
     "body": "Una característica que no debería decidir cómo se trata a una persona, como sexo, edad, origen o religión. La columna no tiene que ser algo que use el modelo: puede no usarse y aun así ser copiada por otras columnas."

@@ -792,6 +792,7 @@
       "modelCard": "Model card",
       "impact": "Impact",
       "fairness": "Fairness",
+      "uplift": "Who it helps",
       "whatif": "What if"
     },
     "rankBest": "{{rank}} · Best",
@@ -1398,6 +1399,90 @@
       "compareHint": "Pick 2 to 6 runs from code",
       "pickMore": "Pick at least 2"
     }
+  },
+  "uplift": {
+    "loading": "Loading...",
+    "lead": "Which customers does an action (a discount, an email, a call) actually change, and which would have bought anyway? Pick the column that says who got the action; the data must come from a real experiment where some people got it and a similar group did not. Everything is measured on rows each model never saw.",
+    "setup": "Who got the action",
+    "noCandidates": "No column has exactly two values (got the action / did not), so there is nothing to compare. Uplift needs an experiment: run the action on a random half of your people, keep the other half as a control, and add a yes/no column for it next to the result ({{target}}).",
+    "treatment": "Column: got the action",
+    "treatedValue": "Value that means 'got it'",
+    "outcome": "Outcome you want more of ({{target}})",
+    "method": "Method",
+    "methods": {
+      "t_learner": "Two models (one per group)",
+      "s_learner": "One model with the action as an input"
+    },
+    "model": "Model",
+    "models": {
+      "gradient_boosting": "Gradient boosting",
+      "random_forest": "Random forest",
+      "linear": "Straight line (two-model method only)"
+    },
+    "top": "Share to act on first (%)",
+    "value": "Money per extra good outcome (optional)",
+    "cost": "Money per person you act on (optional)",
+    "run": "Find who it helps",
+    "rerun": "Run again",
+    "running": "Working...",
+    "none": "Nothing estimated yet.",
+    "pts": "pts",
+    "average": "What the action did on average",
+    "treated": "Got it ({{n}} people)",
+    "control": "Did not ({{n}} people)",
+    "effect": "Average effect",
+    "interval": "Likely range (95%)",
+    "rowsUsed": "{{rows}} rows used, scored out of sample with {{folds}} rounds.",
+    "warnings": "Warnings",
+    "warn": {
+      "rows_dropped": "{{rows}} rows with a missing value in the treatment or the outcome were left out.",
+      "rows_sampled": "Only a random {{rows}} rows were used to keep the analysis fast.",
+      "columns_capped": "Only the first {{columns}} columns were used.",
+      "small_groups": "One of the groups has fewer than {{rows}} rows: the numbers are noisy, treat them as a hint.",
+      "treatment_not_random": "Who got the action can be partly guessed from the other columns (score {{auc}}). It may not have been random, so part of the difference may come from who was chosen, not from the action.",
+      "no_average_effect": "On average the action did not change the result in a way we can tell apart from chance. Some groups may still respond, but be careful.",
+      "negative_top": "The people ranked first did worse with the action than without it. The ranking is not reliable."
+    },
+    "verdict": {
+      "clear": {
+        "title": "Targeting pays.",
+        "body": "The top {{top}}% respond clearly more than the average person ({{top_effect}} against {{avg_effect}}). Act on them first."
+      },
+      "weak": {
+        "title": "A hint, not proof.",
+        "body": "The top {{top}}% respond a bit more ({{top_effect}} against {{avg_effect}}), but the gap is within the noise. Confirm it with a new test before changing your plans."
+      },
+      "none": {
+        "title": "Targeting does not help here.",
+        "body": "The people ranked first do not respond more than the rest ({{top_effect}} against {{avg_effect}}). Treat everyone the same, or collect more data."
+      }
+    },
+    "qini": "Gain curve (Qini)",
+    "qiniHint": "If you act on people from the most to the least responsive, the line shows the extra good outcomes you gain. The dashed line is what acting at random gives. The more the solid line rises above it, the better the ranking.",
+    "chart": {
+      "title": "Extra outcomes gained by acting on the top share",
+      "summary": "The gain peaks when acting on the top {{share}}%. Area between the curve and random: {{coefficient}}.",
+      "model": "This ranking",
+      "random": "At random",
+      "x": "Share of people acted on, most responsive first"
+    },
+    "deciles": "Ten equal groups, most responsive first",
+    "tbl": {
+      "group": "Group",
+      "people": "People",
+      "predicted": "Predicted effect",
+      "observed": "What really happened",
+      "tooFew": "too few to say",
+      "row": "Row",
+      "uplift": "Predicted effect"
+    },
+    "segments": "Persuadables {{persuadables}}, no real change {{neutral}}, do-not-disturb {{dogs}}.",
+    "econ": "Money",
+    "econBody": "Acting on the top {{share}} gives the best result: {{best}} per 1,000 people, against {{all}} for acting on everyone.",
+    "targets": "Who to act on first (top {{top}}%)",
+    "targetsBody": "{{n}} people. Among them the action really changed the result by {{observed}}, against {{avg}} for the average person.",
+    "download": "Download the list ({{count}} rows, CSV)",
+    "caveat": "This only tells you who responded in your experiment. It is not proof for other periods, products or customers: check it with a new test before spending a lot."
   },
   "fairness": {
     "loading": "Loading...",
