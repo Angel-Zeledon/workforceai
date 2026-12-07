@@ -20,16 +20,9 @@ import { HelpTip } from '@/components/ui/HelpTip';
 import { HelpLabel } from '@/components/workspace/HelpLabel';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { formatDate } from '@/i18n/format';
+import { parseDomains } from './workspaceSecurityDomains';
 
 const ROLES: SsoRole[] = ['viewer', 'member', 'data_scientist', 'ml_engineer'];
-
-/** "acme.com, acme.es" -> ['acme.com', 'acme.es'] */
-export function parseDomains(raw: string): string[] {
-  return raw
-    .split(/[\s,;]+/)
-    .map((d) => d.trim().toLowerCase().replace(/^@/, ''))
-    .filter(Boolean);
-}
 
 function SsoCard({ wsId }: { wsId: string }) {
   const { t } = useTranslation('settings');

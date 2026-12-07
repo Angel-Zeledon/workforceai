@@ -24,7 +24,8 @@ vi.mock('@/api/endpoints', () => ({
 }));
 vi.mock('@/api/downloads', () => ({ saveBlob: m.saveBlob }));
 
-import { WorkspaceSecurity, parseDomains } from './WorkspaceSecurity';
+import { WorkspaceSecurity } from './WorkspaceSecurity';
+import { parseDomains } from './workspaceSecurityDomains';
 
 const EMPTY = {
   configured: false,
@@ -132,7 +133,7 @@ describe('WorkspaceSecurity', () => {
     });
     renderIt();
     const enforce = await screen.findByRole('switch', { name: 'Require single sign-on' });
-    expect(enforce).toHaveAttribute('aria-checked', 'true');
+    await waitFor(() => expect(enforce).toHaveAttribute('aria-checked', 'true'));
     await userEvent.click(screen.getByRole('switch', { name: 'Single sign-on is on' }));
     expect(enforce).toBeDisabled();
     expect(enforce).toHaveAttribute('aria-checked', 'false');
