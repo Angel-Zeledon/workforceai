@@ -23,6 +23,7 @@ import type { ModelIdentity } from '@/api/types';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { ChevronRight, Rocket, Search } from 'lucide-react';
 import { authLabel, formatLatency, statusLabel, statusTone } from '@/components/deploy/deploymentStatus';
+import { PendingApprovalsCard } from '@/components/deploy/ApprovalsPanel';
 import { StatusChip } from '@/components/deploy/StatusChip';
 import { modelSummary } from '@/components/deploy/modelIdentity';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -103,6 +104,7 @@ export function Deployments() {
           </div>
         ) : (
           <>
+            <PendingApprovalsCard workspaceId={wsId} />
 
       {deployments.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}
       {deployments.error && !deployments.data && (

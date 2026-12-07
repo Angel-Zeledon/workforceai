@@ -10,6 +10,8 @@ export const DEPLOYMENT_STATUS_TONE: Record<Deployment['status'], ChipTone> = {
   active: 'success',
   paused: 'warn',
   archived: 'neutral',
+  pending_approval: 'warn',
+  rejected: 'danger',
 };
 
 /** Catalogue keys (ns `deploy`) for each status; translate at render time. */
@@ -17,6 +19,8 @@ export const DEPLOYMENT_STATUS_LABEL = {
   active: 'status.active',
   paused: 'status.paused',
   archived: 'status.archived',
+  pending_approval: 'status.pendingApproval',
+  rejected: 'status.rejected',
 } as const satisfies Record<Deployment['status'], string>;
 
 /** Catalogue keys (ns `deploy`) for each auth mode. */

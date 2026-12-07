@@ -218,5 +218,26 @@
     "title": "Formulario público",
     "body": "Una página web sencilla para este modelo. Cualquiera con el enlace responde sus preguntas y ve la predicción en palabras claras y qué la empujó, sin cuenta. Puedes renombrar u ocultar preguntas, y desactivar o cambiar el enlace cuando quieras.",
     "example": "Útil para que clientes o compañeros prueben el modelo desde el móvil."
+  },
+  "approval": {
+    "title": "Aprobación",
+    "body": "Una segunda persona revisa un modelo antes de que se ponga en marcha. Mientras no lo apruebe, el endpoint rechaza las predicciones."
+  },
+  "approver": {
+    "title": "Aprobador",
+    "body": "Un administrador del espacio, o una persona que un administrador eligió, que puede aprobar o rechazar una solicitud. Nadie aprueba su propia solicitud salvo que sea el único aprobador."
+  },
+  "holdout": {
+    "title": "Prueba con tus propios datos",
+    "body": "Un archivo de casos pasados cuyo resultado real ya conoces. El modelo lo calcula sin ver el resultado y comparamos sus respuestas con la realidad.",
+    "example": "Los pedidos del mes pasado con una columna que dice quién canceló de verdad."
+  },
+  "uptime": {
+    "title": "Disponibilidad",
+    "body": "El porcentaje de nuestras comprobaciones que salieron bien. 99,9% en 90 días son unas 2 horas sin servicio en ese tiempo."
+  },
+  "savedBatch": {
+    "title": "Trabajo por lotes guardado",
+    "body": "Un nombre para una forma de calcular archivos que repites. Cada vez que lo ejecutas con un archivo nuevo obtienes un archivo de resultados y una línea en el historial."
   }
 }

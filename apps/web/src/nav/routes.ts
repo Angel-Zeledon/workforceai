@@ -139,6 +139,7 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'public.terms', path: '/legal/terms', level: 'public', section: null, title: 'app.pageTitles.terms', crumb: 'account' },
   { id: 'public.privacy', path: '/legal/privacy', level: 'public', section: null, title: 'app.pageTitles.privacy', crumb: 'account' },
   { id: 'public.cookies', path: '/legal/cookies', level: 'public', section: null, title: 'app.pageTitles.cookies', crumb: 'account' },
+  { id: 'public.status', path: '/status', level: 'public', section: null, title: 'app.pageTitles.status', crumb: 'account' },
 
   // â”€â”€ global
   { id: 'global.workspaces', path: '/', level: 'global', section: null, title: 'app.pageTitles.workspaces', crumb: 'workspaces' },

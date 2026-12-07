@@ -379,5 +379,23 @@
     "adminOnly": "Only workspace admins can change this.",
     "loadFailed": "Could not load the public links.",
     "unnamed": "Untitled pipeline"
+  },
+  "approvals": {
+    "title": "Model approvals",
+    "subtitle": "Make sure a second person looks at a model before it answers real requests.",
+    "switch": "Require approval before a model goes live",
+    "switchNote": "New endpoints and model changes wait for an approver. Everything already live keeps running.",
+    "planNote": "Requiring approval is part of the Team plan.",
+    "approversTitle": "Approvers",
+    "approversNote": "Workspace admins can always approve. Add other people who may approve too.",
+    "admin": "Admin",
+    "designated": "Approver",
+    "add": "Add an approver",
+    "pick": "Choose a person",
+    "remove": "Remove {{name}}",
+    "adminOnly": "Only workspace admins change this setting.",
+    "loadFailed": "We could not load the approval settings.",
+    "saved": "Saved",
+    "upgrade": "See plans"
   }
 }

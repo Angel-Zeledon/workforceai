@@ -23,6 +23,7 @@ import { FullPageLoader } from '@/components/FullPageState';
 
 // Route-level code splitting: auth pages, the shell and 404 stay eager so
 // the first paint of /login and /setup needs no extra round trip.
+const StatusPage = lazy(() => import('@/pages/StatusPage').then((m) => ({ default: m.StatusPage })));
 const Terms = lazy(() => import('@/legal/Terms').then((m) => ({ default: m.Terms })));
 const Privacy = lazy(() => import('@/legal/Privacy').then((m) => ({ default: m.Privacy })));
 const Cookies = lazy(() => import('@/legal/Cookies').then((m) => ({ default: m.Cookies })));
@@ -117,6 +118,7 @@ function AppRoutes() {
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/auth/google/callback" element={<GoogleCallback />} />
       <Route path="/verify-email" element={<AuthGate><VerifyEmail /></AuthGate>} />
+      <Route path="/status" element={<StatusPage />} />
       <Route path="/legal/terms" element={<Terms />} />
       <Route path="/legal/privacy" element={<Privacy />} />
       <Route path="/legal/cookies" element={<Cookies />} />
