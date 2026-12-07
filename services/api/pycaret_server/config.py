@@ -858,6 +858,9 @@ class Settings(BaseSettings):
     # Fairness analysis (scores the holdout once per request): per user.
     rate_limit_fairness: int = Field(20, ge=0)
     rate_limit_fairness_window_seconds: int = Field(600, ge=1)
+    # Uplift analysis (fits several models per request): per user.
+    rate_limit_uplift: int = Field(10, ge=0)
+    rate_limit_uplift_window_seconds: int = Field(600, ge=1)
     rate_limit_academy_write_window_seconds: int = Field(3600, ge=1)
 
     # --- Plans, quotas and billing (Studio v2, Task 28) ---
