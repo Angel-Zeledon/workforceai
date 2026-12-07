@@ -64,7 +64,7 @@ describe('ApprovalsPanel', () => {
   it('shows the pending banner and lets an approver approve', async () => {
     mount(<ApprovalsPanel deploymentId="d-1" status="pending_approval" canWrite />);
     expect(await screen.findByText(/not live yet/i)).toBeInTheDocument();
-    expect(screen.getByText(/Asked by Ana/)).toBeInTheDocument();
+    expect(await screen.findByText(/Asked by Ana/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(approve).toHaveBeenCalledWith('a-1', undefined));

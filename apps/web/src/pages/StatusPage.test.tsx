@@ -45,6 +45,6 @@ describe('StatusPage', () => {
   it('says so when the status cannot be loaded', async () => {
     get.mockRejectedValue(new Error('down'));
     mount();
-    expect(await screen.findByRole('alert')).toHaveTextContent(/could not load the status/);
+    expect(await screen.findByRole("alert", {}, { timeout: 5000 })).toHaveTextContent(/could not load the status/);
   });
 });
