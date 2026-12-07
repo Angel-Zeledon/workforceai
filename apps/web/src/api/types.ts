@@ -2713,3 +2713,140 @@ export interface PublicFormPatch {
   }[];
   decision?: PublicFormDecision | null;
 }
+
+// ─── Key drivers ("why did it change") and saved summaries ───────────────
+
+export type DriversAgg = 'sum' | 'count';
+export type DriversUnit = 'week' | 'month' | 'quarter';
+
+export interface DriversSideInput {
+  date_from?: string;
+  date_to?: string;
+  equals?: Record<string, string>;
+}
+
+export type DriversCompare =
+  | { mode: 'last_period'; unit: DriversUnit }
+  | { mode: 'trailing'; days: number }
+  | { mode: 'custom'; baseline: DriversSideInput; current: DriversSideInput };
+
+export interface DriversConfig {
+  metric: { column: string | null; agg: DriversAgg; label?: string | null };
+  date_column: string | null;
+  compare: DriversCompare;
+  dimensions: string[] | null;
+  max_depth: number;
+  min_support: number;
+  top: number;
+}
+
+export interface DriversColumn {
+  name: string;
+  kind: 'numeric' | 'categorical' | 'datetime' | 'boolean';
+  unique: number;
+  values?: string[];
+}
+
+export interface DriversSchema {
+  columns: DriversColumn[];
+  metrics: string[];
+  date_columns: string[];
+  dimensions: string[];
+  rows: number;
+  llm_available: boolean;
+  limits: { max_depth: number; max_dimensions: number; max_top: number; aggs: string[]; units: string[] };
+}
+
+export interface DriversSegment {
+  conditions: { column: string; value: string }[];
+  baseline: number;
+  current: number;
+  change: number;
+  pct_change: number | null;
+  share_of_change: number | null;
+  support: number;
+  kind: 'new' | 'gone' | 'moved';
+}
+
+export interface DriversWaterfallItem {
+  kind: 'start' | 'delta' | 'other' | 'end';
+  label: string;
+  value: number;
+  segment?: number;
+}
+
+export interface DriversAnalysis {
+  version: number;
+  metric: { label: string; agg: DriversAgg; column: string | null };
+  date_column: string | null;
+  baseline: { label: string; rows: number; equals: Record<string, string> };
+  current: { label: string; rows: number; equals: Record<string, string> };
+  totals: { baseline: number; current: number; change: number; pct_change: number | null };
+  dimensions_used: string[];
+  segments: DriversSegment[];
+  waterfall: DriversWaterfallItem[];
+  rows_considered: number;
+  truncated: boolean;
+  warnings: string[];
+}
+
+export interface DriversSentence {
+  text: string;
+  /** `totals` or `segment:<index>` into `analysis.segments`. */
+  refs: string[];
+}
+
+export interface DriversNarrative {
+  source: 'template' | 'llm';
+  language: string;
+  sentences: DriversSentence[];
+}
+
+export interface DriversResult {
+  config?: DriversConfig;
+  analysis: DriversAnalysis;
+  narrative: DriversNarrative;
+  llm_fallback: 'no_llm' | 'llm_failed' | 'numbers_unverified' | null;
+}
+
+export interface DriverDigestLatest extends DriversResult {
+  generated_at: string;
+  trigger: 'schedule' | 'manual';
+  delivery?: { email?: { status: string; sent: number } };
+}
+
+export interface DriverDigest {
+  id: string;
+  workspace_id: string;
+  data_source_id: string;
+  data_source_name: string | null;
+  name: string;
+  enabled: boolean;
+  config: DriversConfig;
+  timetable: PredTimetable;
+  timezone: string;
+  language: string;
+  use_llm: boolean;
+  delivery: { email?: { enabled: boolean; user_ids: string[] } };
+  latest: DriverDigestLatest | null;
+  next_run_at: string | null;
+  last_run_at: string | null;
+  last_status: string | null;
+  last_error_code: string | null;
+  last_error_params: Record<string, unknown>;
+  consecutive_failures: number;
+  created_at: string | null;
+  created_by: string | null;
+}
+
+export interface DriverDigestInput {
+  name: string;
+  data_source_id: string;
+  config: DriversConfig;
+  timetable: PredTimetable;
+  timezone: string;
+  language: string;
+  use_llm: boolean;
+  delivery: { email: { enabled: boolean; user_ids: string[] } };
+  enabled?: boolean;
+}

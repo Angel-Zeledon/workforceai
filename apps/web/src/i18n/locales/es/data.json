@@ -453,7 +453,8 @@
       "correlations": "Correlaciones",
       "missing": "Faltantes",
       "quality": "Calidad",
-      "sample": "Muestra"
+      "sample": "Muestra",
+      "why": "Por qué cambió"
     },
     "kpi": {
       "quality": "Calidad",
@@ -650,6 +651,111 @@
       "source_empty": "El origen no devolvió columnas.",
       "link_not_stored": "Ya no se guarda el enlace de este origen. Agrégalo de nuevo desde el enlace.",
       "upload_not_refreshable": "Archivo subido."
+    }
+  },
+  "drivers": {
+    "loading": "Cargando las columnas...",
+    "title": "¿Por qué cambió?",
+    "intro": "Elige un número y dos periodos (o dos grupos) de esta tabla. mlflow busca las partes de tus datos que más movieron el número. Muestra dónde ocurrió el cambio, no la prueba de por qué.",
+    "metric": "Qué medir",
+    "countRows": "Número de filas",
+    "sumOf": "Suma de {{column}}",
+    "dateColumn": "Columna de fecha",
+    "compare": "Comparar",
+    "mode": {
+      "last_period": "Último periodo",
+      "trailing": "Últimos días",
+      "dates": "Dos rangos de fechas",
+      "segments": "Dos grupos"
+    },
+    "unit": "Periodo",
+    "units": {
+      "week": "Semana",
+      "month": "Mes",
+      "quarter": "Trimestre"
+    },
+    "unitHint": "El último periodo completo frente al anterior.",
+    "days": "Ventana",
+    "lastDays": "Últimos {{count}} días",
+    "daysHint": "Los últimos días de los datos frente al mismo número de días anteriores.",
+    "baseline": "Antes",
+    "current": "Ahora",
+    "change": "Cambio",
+    "from": "Desde",
+    "to": "Hasta",
+    "segmentColumn": "Columna que define los grupos",
+    "dimensions": "Desglosar por",
+    "dimensionsHint": "Si no marcas ninguna, mlflow elige las columnas con pocos valores distintos.",
+    "depth": "Combinar hasta",
+    "depthOption_one": "{{count}} columna",
+    "depthOption_other": "{{count}} columnas",
+    "support": "Parte mínima a mostrar",
+    "explain": "Explicar el cambio",
+    "issue": {
+      "date": "Elige una columna de fecha.",
+      "dates": "Rellena las cuatro fechas.",
+      "segments": "Elige dos grupos distintos."
+    },
+    "rewriteWithAi": "Reescribir con mi IA",
+    "aiOff": "Conecta una clave de IA en los ajustes del espacio de trabajo para que escriba el resumen. Los números siempre salen de la tabla.",
+    "save": "Guardar como resumen periódico",
+    "summary": "Resumen",
+    "summaryAria": "Resumen escrito",
+    "byAi": "Escrito por tu IA",
+    "byTemplate": "Texto automático",
+    "sourceRow": "Origen: fila {{row}} de la tabla",
+    "sourceTotals": "Origen: los totales",
+    "fallback": {
+      "no_llm": "No hay una clave de IA conectada, así que este es el texto automático.",
+      "llm_failed": "Tu IA no respondió, así que este es el texto automático.",
+      "numbers_unverified": "La IA usó un número que no está en la tabla, así que este es el texto automático."
+    },
+    "cascade": "De antes a ahora",
+    "cascadeAria": "Cascada del cambio por segmento",
+    "others": "Todo lo demás",
+    "segments": "Partes que lo movieron",
+    "segmentsHint": "Combinaciones de hasta {{count}} columnas, sobre {{rows}} filas.",
+    "noSegments": "Ninguna parte es lo bastante grande para mostrarse. Prueba un tamaño de parte menor en las opciones avanzadas.",
+    "segment": "Parte",
+    "share": "Parte del cambio",
+    "kind": {
+      "new": "nuevo",
+      "gone": "desaparecido"
+    },
+    "warning": {
+      "metric_missing_values": "Algunas filas no tienen valor para el número; se contaron como cero.",
+      "dimension_skipped_many_values": "Se dejó fuera una columna con demasiados valores distintos.",
+      "time_limit": "El análisis se detuvo antes de tiempo; la tabla puede estar incompleta.",
+      "baseline_is_zero": "El valor inicial es cero, así que no hay cambio porcentual.",
+      "few_rows": "Un lado tiene muy pocas filas: toma el resultado con cuidado."
+    },
+    "notCause": "Esto muestra dónde ocurrió el cambio, no por qué. Revisa qué cambió en esas partes antes de actuar.",
+    "digest": {
+      "title": "Guardar como resumen periódico",
+      "intro": "Vuelve a leer estos datos según un horario, reescribe el resumen y puede enviarlo por correo a tu equipo.",
+      "create": "Guardar resumen",
+      "namePlaceholder": "Resumen semanal de ventas",
+      "language": "Idioma del texto",
+      "languages": {
+        "en": "Inglés",
+        "es": "Español"
+      },
+      "useAi": "Que lo escriba mi IA",
+      "useAiHint": "Usa la clave de IA de tu espacio de trabajo. Si falla o usa un número que no está en la tabla, se usa el texto automático.",
+      "listTitle": "Resúmenes guardados",
+      "paused": "En pausa",
+      "failed": "Falló",
+      "active": "Activo",
+      "lastRun": "Última ejecución {{when}}",
+      "neverRun": "Aún sin ejecutar",
+      "runNow": "Ejecutar ahora",
+      "pause": "Pausar",
+      "resume": "Reanudar",
+      "delete": "Eliminar",
+      "deleteTitle": "¿Eliminar este resumen?",
+      "deleteBody": "Deja de actualizarse y se borra su último resultado. Los datos no se tocan.",
+      "failedGeneric": "La última ejecución falló.",
+      "noResult": "Aún no hay resultado."
     }
   }
 }

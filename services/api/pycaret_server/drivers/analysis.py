@@ -117,7 +117,10 @@ def describe_columns(df: pd.DataFrame) -> dict[str, Any]:
                 kind = "categorical"
                 if 2 <= nun <= MAX_CARDINALITY:
                     dims.append(str(name))
-        cols.append({"name": str(name), "kind": kind, "unique": nun})
+        entry: dict[str, Any] = {"name": str(name), "kind": kind, "unique": nun}
+        if str(name) in dims:
+            entry["values"] = sorted(_text(s).unique().tolist())[:MAX_CARDINALITY]
+        cols.append(entry)
     return {"columns": cols, "metrics": metrics, "date_columns": dates, "dimensions": dims}
 
 

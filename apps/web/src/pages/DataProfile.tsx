@@ -35,6 +35,8 @@ import { WithHelp } from '@/components/ui/HelpTip';
 import type { HelpId } from '@/components/ui/HelpTip';
 
 import { CreateExperimentCta } from '@/components/CreateExperimentCta';
+import { DriversPanel } from '@/components/drivers/DriversPanel';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { DataQualityPanel } from '@/components/DataQualityPanel';
 import { warningKindLabel, warningText } from '@/components/dataQuality.helpers';
 import {
@@ -51,7 +53,7 @@ import type {
   DatasetProfile,
 } from '@/api/endpoints';
 
-type Tab = 'overview' | 'columns' | 'correlations' | 'missing' | 'quality' | 'sample';
+type Tab = 'overview' | 'columns' | 'correlations' | 'missing' | 'quality' | 'sample' | 'why';
 
 // ─── Helpers ────────────────────────────────────────────────────
 
@@ -107,6 +109,7 @@ export function DataProfile() {
     dataSourceId: string;
   }>();
   const { t } = useTranslation('data');
+  const access = useWorkspaceAccess(wsId);
 
   const ds = useQuery({
     queryKey: ['data-source', dataSourceId],
@@ -134,6 +137,7 @@ export function DataProfile() {
       { value: 'missing', label: t('profile.tabs.missing') },
       { value: 'quality', label: t('profile.tabs.quality'), badge: profile.data?.warnings.length },
       { value: 'sample', label: t('profile.tabs.sample') },
+      { value: 'why', label: t('profile.tabs.why') },
     ],
     'aria-label': t('profile.sectionsAria'),
   });
@@ -174,6 +178,7 @@ export function DataProfile() {
             {tab === 'missing' && <MissingTab profile={profile.data} />}
             {tab === 'quality' && <QualityTab profile={profile.data} />}
             {tab === 'sample' && <SampleTab profile={profile.data} />}
+            {tab === 'why' && <DriversPanel wsId={wsId} dataSourceId={dataSourceId} canWrite={access.canWrite} />}
             </div>
           </section>
         </>

@@ -121,5 +121,43 @@
   "schemaChanges": {
     "title": "Column changes",
     "body": "What is different in the columns of this version compared with the one before: added, removed, renamed or a different kind of value (number, text, yes/no, date). Added columns are harmless; the others can break a pipeline."
+  },
+  "driversMetric": {
+    "title": "What to measure",
+    "body": "The number you want to explain: the sum of a numeric column (sales, tickets) or the number of rows.",
+    "example": "Example: the sum of amount."
+  },
+  "driversBaseline": {
+    "title": "Before",
+    "body": "The starting side of the comparison: the earlier period, or the first group."
+  },
+  "driversCurrent": {
+    "title": "Now",
+    "body": "The side you want to explain: the later period, or the second group."
+  },
+  "driversSegment": {
+    "title": "Part",
+    "body": "A slice of your data defined by one to three columns, such as region = North and channel = Web. Only slices with enough rows are shown.",
+    "example": "Example: region = North · channel = Web."
+  },
+  "driversShare": {
+    "title": "Share of the change",
+    "body": "How much of the total change this part carries. Parts overlap (North, and North on the web), so shares can add up to more than 100%. A negative share means it moved the other way."
+  },
+  "driversDimensions": {
+    "title": "Break it down by",
+    "body": "The columns used to cut the data into parts. Columns with a few distinct values work best, like region, channel or product type."
+  },
+  "driversDepth": {
+    "title": "Combine up to",
+    "body": "How many columns can be joined to describe one part. More columns find sharper parts but need more rows to be reliable."
+  },
+  "driversSupport": {
+    "title": "Smallest part to show",
+    "body": "A part must hold at least this share of the rows of both sides. It keeps tiny groups, which swing by chance, out of the list."
+  },
+  "driversNarrated": {
+    "title": "Written by your AI",
+    "body": "Your workspace AI rewrites the table as a few plain sentences. It only sees the computed numbers, and any sentence with a number that is not in the table is thrown away. It is a draft: you decide."
   }
 }

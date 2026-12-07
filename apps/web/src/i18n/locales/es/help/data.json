@@ -121,5 +121,43 @@
   "schemaChanges": {
     "title": "Cambios de columnas",
     "body": "Qué es distinto en las columnas de esta versión respecto a la anterior: nuevas, quitadas, renombradas o con otro tipo de valor (número, texto, sí/no, fecha). Las columnas nuevas no hacen daño; el resto puede romper un pipeline."
+  },
+  "driversMetric": {
+    "title": "Qué medir",
+    "body": "El número que quieres explicar: la suma de una columna numérica (ventas, tickets) o el número de filas.",
+    "example": "Ejemplo: la suma de importe."
+  },
+  "driversBaseline": {
+    "title": "Antes",
+    "body": "El lado de partida de la comparación: el periodo anterior o el primer grupo."
+  },
+  "driversCurrent": {
+    "title": "Ahora",
+    "body": "El lado que quieres explicar: el periodo posterior o el segundo grupo."
+  },
+  "driversSegment": {
+    "title": "Parte",
+    "body": "Un trozo de tus datos definido por una a tres columnas, como región = Norte y canal = Web. Solo se muestran trozos con suficientes filas.",
+    "example": "Ejemplo: región = Norte · canal = Web."
+  },
+  "driversShare": {
+    "title": "Parte del cambio",
+    "body": "Cuánto del cambio total explica esta parte. Las partes se solapan (Norte, y Norte en la web), así que las cuotas pueden sumar más de 100%. Una cuota negativa significa que se movió en sentido contrario."
+  },
+  "driversDimensions": {
+    "title": "Desglosar por",
+    "body": "Las columnas con las que se corta la tabla en partes. Funcionan mejor las de pocos valores distintos, como región, canal o tipo de producto."
+  },
+  "driversDepth": {
+    "title": "Combinar hasta",
+    "body": "Cuántas columnas se pueden unir para describir una parte. Más columnas encuentran partes más precisas, pero necesitan más filas para ser fiables."
+  },
+  "driversSupport": {
+    "title": "Parte mínima a mostrar",
+    "body": "Una parte debe reunir al menos esta proporción de las filas de ambos lados. Deja fuera los grupos diminutos, que oscilan por azar."
+  },
+  "driversNarrated": {
+    "title": "Escrito por tu IA",
+    "body": "La IA de tu espacio de trabajo reescribe la tabla en unas frases sencillas. Solo ve los números ya calculados, y se descarta toda frase con un número que no esté en la tabla. Es un borrador: decides tú."
   }
 }
