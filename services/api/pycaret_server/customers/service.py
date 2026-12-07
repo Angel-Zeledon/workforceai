@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 from dataclasses import dataclass
 from typing import Any
 
@@ -10,6 +11,7 @@ import pandas as pd
 from pycaret_server.customers import analysis, features
 from pycaret_server.customers.mapping import ROLES, check_mapping, detect_mapping
 from pycaret_server.customers.orders import OrdersError, clean_orders
+from pycaret_server.pred_schedules.output import safe_frame
 
 DEFAULT_CHURN_DAYS = 90
 DEFAULT_VALUE_DAYS = 365
@@ -121,13 +123,17 @@ def analyse(
 def segments_csv(summary: pd.DataFrame, watch_only: bool = False) -> str:
     cols = ["recency_days", "frequency", "monetary", "avg_gap_days", "r_score", "f_score", "m_score", "segment", "abc"]
     out = summary[cols].copy()
-    out.index.name = "customer_id"
     if watch_only:
         w = analysis.watch_list(summary, limit=10**9)
         out = out.loc[w.index]
         out["lapse_ratio"] = w["lapse_ratio"]
     out["monetary"] = out["monetary"].round(2)
-    return out.sort_values("monetary", ascending=False).to_csv()
+    out = out.sort_values("monetary", ascending=False)
+    out.insert(0, "customer_id", out.index.astype(str))
+    # Customer ids come from the user's file: no cell may run as a spreadsheet formula.
+    buf = io.StringIO()
+    safe_frame(out).to_csv(buf, index=False, lineterminator="\n")
+    return buf.getvalue()
 
 
 def training_tables(a: Analysis) -> dict[str, Any]:

@@ -273,7 +273,9 @@ def demo_owner(db: Session, workspace_id: str) -> User | None:
     return owner if is_demo(owner) else None
 
 
-def check_dataset_quota(db: Session, workspace_id: str, size_bytes: int | None = None) -> None:
+def check_dataset_quota(
+    db: Session, workspace_id: str, size_bytes: int | None = None, adding: int = 1
+) -> None:
     """Refuse a data source over the demo's size cap or dataset count."""
     if demo_owner(db, workspace_id) is None:
         return
@@ -283,7 +285,7 @@ def check_dataset_quota(db: Session, workspace_id: str, size_bytes: int | None =
     count = db.scalar(
         select(func.count()).select_from(DataSource).where(DataSource.workspace_id == workspace_id)
     )
-    if size_bytes is None and int(count or 0) >= settings.demo_max_datasets:
+    if size_bytes is None and int(count or 0) + adding > settings.demo_max_datasets:
         raise restricted(f"A demo workspace holds at most {settings.demo_max_datasets} datasets.")
 
 

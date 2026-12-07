@@ -9,6 +9,9 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+#: Channels kept as they are; every other one becomes "other" (bounds one-hot columns).
+MAX_CHANNELS = 20
+
 FEATURES = (
     "recency_days",
     "orders",
@@ -57,11 +60,13 @@ def customer_table(orders: pd.DataFrame, cutoff: pd.Timestamp) -> pd.DataFrame:
     else:
         t["distinct_products"] = 0
     if "channel" in o and o["channel"].notna().any():
-        main = (
-            o.dropna(subset=["channel"])
-            .groupby("customer")["channel"]
-            .agg(lambda x: x.value_counts().index[0])
-        )
+        ch = o.dropna(subset=["channel"])[["customer", "channel"]]
+        top = ch["channel"].value_counts().head(MAX_CHANNELS).index
+        ch = ch.assign(channel=ch["channel"].where(ch["channel"].isin(top), "other"))
+        # Most frequent channel per customer (ties: alphabetical), without a Python loop.
+        counts = ch.groupby(["customer", "channel"]).size().rename("n").reset_index()
+        counts = counts.sort_values(["customer", "n", "channel"], ascending=[True, False, True])
+        main = counts.drop_duplicates("customer").set_index("customer")["channel"]
         t["main_channel"] = main.reindex(t.index).fillna("unknown")
     else:
         t["main_channel"] = "unknown"

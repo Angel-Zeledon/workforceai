@@ -264,3 +264,82 @@ def test_coded_errors_over_http(env):
     assert bad.status_code == 422 and bad.json()["code"] == "customers_mapping_invalid"
     win = c.post(f"/api/v1/data-sources/{src['id']}/customers/analyze", json={"churn_days": 3}, headers=h)
     assert win.status_code == 422 and win.json()["code"] == "customers_window_invalid"
+
+
+# ------------------------------------------------- review fixes (security)
+
+
+def test_exports_neutralise_formulas_in_every_text_cell():
+    orders = pd.DataFrame(
+        {
+            "customer": ["=cmd|' /C calc'!A0", "+1", "@x", "-2", "ok"] * 3,
+            "date": pd.to_datetime(["2026-01-01", "2026-02-01", "2026-03-01"]).repeat(5),
+            "amount": 10.0,
+        }
+    )
+    a = service.analyse(orders.assign(date=orders["date"].astype(str)), None, **CAPS)
+    for watch in (False, True):
+        text = service.segments_csv(a.summary, watch_only=watch)
+        for line in text.splitlines()[1:]:
+            first = line.split(",")[0]
+            assert not first.startswith(("=", "+", "-", "@")), line
+    assert "'=cmd" in service.segments_csv(a.summary)
+
+
+def test_channels_are_capped_and_the_main_one_is_the_most_frequent():
+    rows = []
+    for i in range(40):
+        rows.append(("a", f"2026-01-{i % 28 + 1:02d}", 5.0, f"ch{i}"))
+    rows += [("b", "2026-01-02", 5.0, "email"), ("b", "2026-01-03", 5.0, "email"), ("b", "2026-01-04", 5.0, "ads")]
+    df = pd.DataFrame(rows, columns=["customer", "date", "amount", "channel"])
+    df["date"] = pd.to_datetime(df["date"])
+    t = features.customer_table(df, pd.Timestamp("2026-02-01"))
+    assert t.loc["b", "main_channel"] == "email"
+    assert t["main_channel"].nunique() <= features.MAX_CHANNELS + 1
+    assert t.loc["a", "main_channel"] in {"other"} | {f"ch{i}" for i in range(40)}
+
+
+def _csv_count(c, h, ws) -> int:
+    return len(c.get(f"/api/v1/workspaces/{ws}/data-sources", headers=h).json())
+
+
+def test_build_checks_room_for_three_datasets_upfront(env, monkeypatch):
+    from pycaret_server.api import customers as api_customers
+
+    c, h, ws = env
+    src = c.post(f"/api/v1/workspaces/{ws}/customers/example", headers=h).json()
+    before = _csv_count(c, h, ws)
+    seen = {}
+
+    def refuse(db, ws_id, adding=1):
+        seen["adding"] = adding
+        raise ApiError(402, "plan_limit", "full")
+
+    from pycaret_server.errors import ApiError
+
+    monkeypatch.setattr(api_customers, "check_dataset_count", refuse)
+    r = c.post(f"/api/v1/data-sources/{src['id']}/customers/build", json={}, headers=h)
+    assert r.status_code == 402 and seen["adding"] == 3
+    assert _csv_count(c, h, ws) == before
+
+
+def test_build_removes_what_it_created_when_it_fails_midway(env, monkeypatch):
+    from pycaret_server.api import customers as api_customers
+    from pycaret_server.errors import ApiError
+
+    c, h, ws = env
+    src = c.post(f"/api/v1/workspaces/{ws}/customers/example", headers=h).json()
+    before = _csv_count(c, h, ws)
+    real = api_customers.register_received
+    calls = {"n": 0}
+
+    async def flaky(**kw):
+        calls["n"] += 1
+        if calls["n"] == 3:
+            raise ApiError(402, "plan_limit", "full")
+        return await real(**kw)
+
+    monkeypatch.setattr(api_customers, "register_received", flaky)
+    r = c.post(f"/api/v1/data-sources/{src['id']}/customers/build", json={}, headers=h)
+    assert r.status_code == 402 and calls["n"] == 3
+    assert _csv_count(c, h, ws) == before

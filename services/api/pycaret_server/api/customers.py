@@ -40,7 +40,12 @@ from pycaret_server.customers import service
 from pycaret_server.customers.example import example_orders
 from pycaret_server.customers.features import FEATURES
 from pycaret_server.customers.orders import OrdersError
-from pycaret_server.datasources.uploads import read_upload_bytes
+from pycaret_server.datasources.uploads import (
+    delete_upload,
+    read_upload_bytes,
+    upload_is_shared,
+    upload_uri,
+)
 from pycaret_server.db import (
     Dataset,
     DataSource,
@@ -271,7 +276,13 @@ def _steps() -> list[dict[str, Any]]:
 
 
 async def _register(
-    db: Session, user: Any, ws_id: str, frame: pd.DataFrame, name: str, description: str
+    db: Session,
+    user: Any,
+    ws_id: str,
+    frame: pd.DataFrame,
+    name: str,
+    description: str,
+    created_ids: list[str],
 ) -> DataSource:
     file_id = str(uuid.uuid4())
     with _staging_dir() as staging:
@@ -298,7 +309,25 @@ async def _register(
             convert=csv_convert,
             extra_config={"source": "customers_pack"},
         )
+    created_ids.append(created["id"])
     return db.get(DataSource, created["id"])  # type: ignore[return-value]
+
+
+def _discard(db: Session, ids: list[str]) -> None:
+    """Remove datasets created by a build that failed midway (row and stored file)."""
+    for ds_id in ids:
+        try:
+            row = db.get(DataSource, ds_id)
+            if row is None:
+                continue
+            if not upload_is_shared(
+                db, upload_uri(row.config), workspace_id=row.workspace_id, exclude_data_source_ids=[row.id]
+            ):
+                delete_upload(row.config, workspace_id=row.workspace_id, db=db)
+            db.delete(row)
+            db.commit()
+        except Exception:  # noqa: BLE001
+            db.rollback()
 
 
 @router.post(
@@ -327,6 +356,8 @@ async def build(
     from pycaret_server.billing.account_limits import check_project_create
 
     check_project_create(db, ds.workspace_id)
+    # Three datasets and a project or nothing: refuse before creating the first one.
+    check_dataset_count(db, ds.workspace_id, adding=3)
 
     def compute() -> dict[str, Any]:
         a = _analyse(db, ds, body)
@@ -336,71 +367,77 @@ async def build(
             raise _err(exc) from exc
 
     tables = await run_in_threadpool(compute)
-    text = _TEXT[body.lang]
-    desc = text["desc"].format(name=ds.name, cutoff=tables["cutoff"])
-    churn_ds = await _register(db, user, ds.workspace_id, tables["churn"], text["churn_ds"].format(name=ds.name), desc)
-    value_ds = await _register(db, user, ds.workspace_id, tables["value"], text["value_ds"].format(name=ds.name), desc)
-    now_ds = await _register(db, user, ds.workspace_id, tables["scoring"], text["now_ds"].format(name=ds.name), desc)
+    created_ids: list[str] = []
+    try:
+        text = _TEXT[body.lang]
+        desc = text["desc"].format(name=ds.name, cutoff=tables["cutoff"])
+        churn_ds = await _register(db, user, ds.workspace_id, tables["churn"], text["churn_ds"].format(name=ds.name), desc, created_ids)
+        value_ds = await _register(db, user, ds.workspace_id, tables["value"], text["value_ds"].format(name=ds.name), desc, created_ids)
+        now_ds = await _register(db, user, ds.workspace_id, tables["scoring"], text["now_ds"].format(name=ds.name), desc, created_ids)
 
-    def dataset_row(src: DataSource) -> Dataset:
-        cfg = src.config or {}
-        row = Dataset(
-            workspace_id=src.workspace_id,
-            data_source_id=src.id,
-            version=1,
-            name=src.name,
-            schema_json={"columns": [{"name": c} for c in cfg.get("columns") or []], "sample_rows": []},
-            row_count=cfg.get("rows"),
-            byte_count=cfg.get("size_bytes"),
-            created_by=user.id,
-        )
-        db.add(row)
-        return row
+        def dataset_row(src: DataSource) -> Dataset:
+            cfg = src.config or {}
+            row = Dataset(
+                workspace_id=src.workspace_id,
+                data_source_id=src.id,
+                version=1,
+                name=src.name,
+                schema_json={"columns": [{"name": c} for c in cfg.get("columns") or []], "sample_rows": []},
+                row_count=cfg.get("rows"),
+                byte_count=cfg.get("size_bytes"),
+                created_by=user.id,
+            )
+            db.add(row)
+            return row
 
-    churn_row, value_row, _now_row = dataset_row(churn_ds), dataset_row(value_ds), dataset_row(now_ds)
-    project = Project(
-        workspace_id=ds.workspace_id,
-        name=_unique_project_name(db, ds.workspace_id, text["project"].format(name=ds.name)[:180]),
-        description=desc,
-        created_by=user.id,
-    )
-    db.add(project)
-    db.flush()
-    db.add(ProjectMember(project_id=project.id, user_id=user.id, role="owner"))
-    specs: dict[str, str] = {}
-    for key, row, task, target, algos, metric in (
-        ("churn", churn_row, "classification", "churned", ("lr", "rf", "gbc"), "AUC"),
-        ("value", value_row, "regression", "value_next", ("lr", "rf", "gbr"), "MAE"),
-    ):
-        name = text[key].format(days=tables["value_days"])
-        exp = Experiment(
-            project_id=project.id,
-            name=f"pipeline-studio:{name}",
-            task=task,
-            target=target,
-            setup_params={},
+        churn_row, value_row, _now_row = dataset_row(churn_ds), dataset_row(value_ds), dataset_row(now_ds)
+        project = Project(
+            workspace_id=ds.workspace_id,
+            name=_unique_project_name(db, ds.workspace_id, text["project"].format(name=ds.name)[:180]),
+            description=desc,
             created_by=user.id,
         )
-        db.add(exp)
+        db.add(project)
         db.flush()
-        spec = PipelineSpec(
-            experiment_id=exp.id,
-            dataset_id=row.id,
-            name=name,
-            family_id=str(uuid.uuid4()),
-            version=1,
-            steps_json=_steps(),
-            model_selection_json={
-                "models": [{"id": m, "mode": "auto", "params": {}} for m in algos],
-                "validation": {"fold": 5},
-                "sort": metric,
-            },
-            created_by=user.id,
-        )
-        db.add(spec)
-        db.flush()
-        specs[key] = spec.id
-    db.commit()
+        db.add(ProjectMember(project_id=project.id, user_id=user.id, role="owner"))
+        specs: dict[str, str] = {}
+        for key, row, task, target, algos, metric in (
+            ("churn", churn_row, "classification", "churned", ("lr", "rf", "gbc"), "AUC"),
+            ("value", value_row, "regression", "value_next", ("lr", "rf", "gbr"), "MAE"),
+        ):
+            name = text[key].format(days=tables["value_days"])
+            exp = Experiment(
+                project_id=project.id,
+                name=f"pipeline-studio:{name}",
+                task=task,
+                target=target,
+                setup_params={},
+                created_by=user.id,
+            )
+            db.add(exp)
+            db.flush()
+            spec = PipelineSpec(
+                experiment_id=exp.id,
+                dataset_id=row.id,
+                name=name,
+                family_id=str(uuid.uuid4()),
+                version=1,
+                steps_json=_steps(),
+                model_selection_json={
+                    "models": [{"id": m, "mode": "auto", "params": {}} for m in algos],
+                    "validation": {"fold": 5},
+                    "sort": metric,
+                },
+                created_by=user.id,
+            )
+            db.add(spec)
+            db.flush()
+            specs[key] = spec.id
+        db.commit()
+    except BaseException:
+        db.rollback()
+        _discard(db, created_ids)
+        raise
     return {
         "project_id": project.id,
         "churn_pipeline_spec_id": specs["churn"],
