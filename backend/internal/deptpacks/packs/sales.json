@@ -1,0 +1,216 @@
+{
+  "schema": "aiw.department_pack/1",
+  "profession": "sales",
+  "requests": [
+    {
+      "agent_role": "sales",
+      "i18n": {
+        "es": {
+          "title": "Correo de seguimiento a un cliente",
+          "text": "Escribe una secuencia de seguimiento de tres correos para {{cliente}} después de {{evento}}. Cada correo con un asunto claro, un solo pedido y un tono cercano. Déjalos como borrador para que una persona los envíe."
+        },
+        "en": {
+          "title": "Follow-up email to a customer",
+          "text": "Write a three-email follow-up sequence for {{cliente}} after {{evento}}. Each email with a clear subject, a single ask and a friendly tone. Leave them as drafts for a person to send."
+        },
+        "pt": {
+          "title": "E-mail de acompanhamento a um cliente",
+          "text": "Escreva uma sequência de acompanhamento de três e-mails para {{cliente}} depois de {{evento}}. Cada e-mail com assunto claro, um único pedido e tom próximo. Deixe como rascunho para uma pessoa enviar."
+        }
+      }
+    },
+    {
+      "agent_role": "sales",
+      "i18n": {
+        "es": {
+          "title": "Propuesta comercial",
+          "text": "Prepara una propuesta comercial para {{cliente}} con este alcance: {{alcance}} y este precio de referencia: {{precio}}. Incluye resumen ejecutivo, entregables, calendario, condiciones y siguientes pasos."
+        },
+        "en": {
+          "title": "Commercial proposal",
+          "text": "Prepare a commercial proposal for {{cliente}} with this scope: {{alcance}} and this reference price: {{precio}}. Include executive summary, deliverables, schedule, terms and next steps."
+        },
+        "pt": {
+          "title": "Proposta comercial",
+          "text": "Prepare uma proposta comercial para {{cliente}} com este escopo: {{alcance}} e este preço de referência: {{precio}}. Inclua resumo executivo, entregáveis, cronograma, condições e próximos passos."
+        }
+      }
+    },
+    {
+      "agent_role": "sales",
+      "i18n": {
+        "es": {
+          "title": "Cotización con los productos pedidos",
+          "text": "Arma la cotización para {{cliente}} con los productos del archivo {{archivo}}, aplicando la lista de precios y los descuentos de la política. Marca cualquier descuento que requiera aprobación."
+        },
+        "en": {
+          "title": "Quote with the requested items",
+          "text": "Build the quote for {{cliente}} with the items in the file {{archivo}}, applying the price list and the discounts of the policy. Flag any discount that needs approval."
+        },
+        "pt": {
+          "title": "Cotação com os itens pedidos",
+          "text": "Monte a cotação para {{cliente}} com os itens do arquivo {{archivo}}, aplicando a lista de preços e os descontos da política. Aponte qualquer desconto que exija aprovação."
+        }
+      }
+    },
+    {
+      "agent_role": "sales",
+      "i18n": {
+        "es": {
+          "title": "Calificar los contactos nuevos",
+          "text": "Califica los contactos del archivo importado {{archivo}} según estos criterios: {{criterios}}. Devuelve una tabla ordenada por probabilidad, con el motivo y el siguiente paso sugerido para cada uno."
+        },
+        "en": {
+          "title": "Qualify new leads",
+          "text": "Qualify the contacts in the imported file {{archivo}} against these criteria: {{criterios}}. Return a table sorted by likelihood, with the reason and the suggested next step for each."
+        },
+        "pt": {
+          "title": "Qualificar os contatos novos",
+          "text": "Qualifique os contatos do arquivo importado {{archivo}} segundo estes critérios: {{criterios}}. Devolva uma tabela ordenada por probabilidade, com o motivo e o próximo passo sugerido para cada um."
+        }
+      }
+    },
+    {
+      "agent_role": "sales",
+      "i18n": {
+        "es": {
+          "title": "Preparar una llamada con un cliente",
+          "text": "Prepara la llamada del {{fecha}} con {{cliente}}: resumen de la relación, qué necesitan, preguntas para hacer, posibles objeciones y el objetivo de la llamada."
+        },
+        "en": {
+          "title": "Prepare a customer call",
+          "text": "Prepare the {{fecha}} call with {{cliente}}: summary of the relationship, what they need, questions to ask, likely objections and the goal of the call."
+        },
+        "pt": {
+          "title": "Preparar uma ligação com um cliente",
+          "text": "Prepare a ligação de {{fecha}} com {{cliente}}: resumo do relacionamento, o que precisam, perguntas a fazer, possíveis objeções e o objetivo da ligação."
+        }
+      }
+    },
+    {
+      "agent_role": "sales",
+      "i18n": {
+        "es": {
+          "title": "Responder una objeción",
+          "text": "El cliente {{cliente}} dice: «{{objecion}}». Propón tres respuestas posibles, con el argumento y la evidencia que podemos mostrar, sin prometer nada que no esté en nuestras condiciones."
+        },
+        "en": {
+          "title": "Handle an objection",
+          "text": "The customer {{cliente}} says: \"{{objecion}}\". Suggest three possible answers, with the argument and the evidence we can show, without promising anything outside our terms."
+        },
+        "pt": {
+          "title": "Responder a uma objeção",
+          "text": "O cliente {{cliente}} diz: \"{{objecion}}\". Sugira três respostas possíveis, com o argumento e a evidência que podemos mostrar, sem prometer nada fora das nossas condições."
+        }
+      }
+    },
+    {
+      "agent_role": "sales",
+      "i18n": {
+        "es": {
+          "title": "Oportunidades en riesgo",
+          "text": "Con el archivo de oportunidades {{archivo}}, lista las que llevan más de {{dias}} días sin movimiento, el riesgo de cada una y qué haría falta para avanzarla esta semana."
+        },
+        "en": {
+          "title": "Opportunities at risk",
+          "text": "Using the opportunities file {{archivo}}, list those with no movement for more than {{dias}} days, the risk of each and what it would take to move it forward this week."
+        },
+        "pt": {
+          "title": "Oportunidades em risco",
+          "text": "Com o arquivo de oportunidades {{archivo}}, liste as que estão há mais de {{dias}} dias sem movimento, o risco de cada uma e o que seria preciso para avançá-la esta semana."
+        }
+      }
+    },
+    {
+      "agent_role": "sales",
+      "i18n": {
+        "es": {
+          "title": "Análisis de ganadas y perdidas",
+          "text": "Analiza las oportunidades ganadas y perdidas de {{periodo}} del archivo {{archivo}}: motivos, qué se repite y qué cambiaríamos en el proceso."
+        },
+        "en": {
+          "title": "Win/loss analysis",
+          "text": "Analyze the opportunities won and lost in {{periodo}} from the file {{archivo}}: reasons, what repeats and what we would change in the process."
+        },
+        "pt": {
+          "title": "Análise de ganhas e perdidas",
+          "text": "Analise as oportunidades ganhas e perdidas de {{periodo}} do arquivo {{archivo}}: motivos, o que se repete e o que mudaríamos no processo."
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "agent_role": "sales",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Revisión semanal del embudo",
+          "text": "Cada lunes, resume el embudo del archivo de oportunidades: movimientos de la semana, oportunidades en riesgo y las tres prioridades."
+        },
+        "en": {
+          "title": "Weekly pipeline review",
+          "text": "Every Monday, summarize the pipeline from the opportunities file: moves of the week, opportunities at risk and the three priorities."
+        },
+        "pt": {
+          "title": "Revisão semanal do funil",
+          "text": "Toda segunda-feira, resuma o funil do arquivo de oportunidades: movimentos da semana, oportunidades em risco e as três prioridades."
+        }
+      }
+    },
+    {
+      "agent_role": "sales",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Seguimientos pendientes",
+          "text": "Cada miércoles, lista los clientes que esperan una respuesta desde hace más de 5 días y deja un borrador de correo para cada uno."
+        },
+        "en": {
+          "title": "Pending follow-ups",
+          "text": "Every Wednesday, list the customers waiting for an answer for more than 5 days and leave an email draft for each."
+        },
+        "pt": {
+          "title": "Acompanhamentos pendentes",
+          "text": "Toda quarta-feira, liste os clientes que aguardam resposta há mais de 5 dias e deixe um rascunho de e-mail para cada um."
+        }
+      }
+    },
+    {
+      "agent_role": "sales",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Ganadas y perdidas del mes",
+          "text": "El primer día hábil del mes, analiza las oportunidades ganadas y perdidas del mes anterior y los motivos."
+        },
+        "en": {
+          "title": "Month's wins and losses",
+          "text": "On the first business day of the month, analyze last month's won and lost opportunities and the reasons."
+        },
+        "pt": {
+          "title": "Ganhas e perdidas do mês",
+          "text": "No primeiro dia útil do mês, analise as oportunidades ganhas e perdidas do mês anterior e os motivos."
+        }
+      }
+    },
+    {
+      "agent_role": "sales",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Clientes con riesgo de irse",
+          "text": "A mitad de mes, revisa las cuentas con señales de riesgo (menos compras, quejas, retrasos de pago) y propone una acción para cada una."
+        },
+        "en": {
+          "title": "Customers at risk of leaving",
+          "text": "Mid-month, review the accounts with risk signals (fewer purchases, complaints, late payments) and suggest an action for each."
+        },
+        "pt": {
+          "title": "Clientes em risco de sair",
+          "text": "No meio do mês, revise as contas com sinais de risco (menos compras, reclamações, atrasos de pagamento) e proponha uma ação para cada uma."
+        }
+      }
+    }
+  ]
+}

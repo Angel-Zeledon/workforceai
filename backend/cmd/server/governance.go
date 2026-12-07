@@ -13,6 +13,7 @@ import (
 	"aiworkforce/backend/internal/desk"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/governance"
+	"aiworkforce/backend/internal/agentchange"
 	"aiworkforce/backend/internal/infrastructure/postgres"
 	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/offices"
@@ -29,8 +30,10 @@ func wireGovernance(ctx context.Context, log *slog.Logger, pg *postgres.Store, s
 	if pg == nil {
 		deps.PersonQuota = &personquota.Service{Store: personquota.NewMemStore()} // demo: quotas live in memory
 		wireDesk(deps, orch, rec, desk.NewMemStore())                                // demo: the help desk lives in memory
+		deps.AgentChange = &agentchange.Service{Store: agentchange.NewMemStore()} // demo: requests live in memory
 		return
 	}
+	deps.AgentChange = &agentchange.Service{Store: &agentchange.PgStore{DB: pg}} // change requests for an agent (migration 990)
 	deps.PersonQuota = &personquota.Service{Store: &personquota.PgStore{DB: pg}} // monthly quota per person (migration 930)
 	wireDesk(deps, orch, rec, &desk.PgStore{DB: pg})                               // department help desk (migrations 975, 976)
 	lister, _ := store.(application.OrgLister)

@@ -8,7 +8,7 @@ import { startRealtime } from "@/lib/ws";
 import { useChats, chatsApi, type ConvRow } from "@/lib/chats";
 import { convForThread } from "@/lib/chatsLogic";
 import { useHome } from "@/lib/home";
-import { pickAgent } from "@/lib/homeLogic";
+import { pickAgent, suggestionKeys } from "@/lib/homeLogic";
 import { useSession } from "@/lib/session";
 import { usePreferences } from "@/lib/preferences";
 import { useFileViewer } from "@/lib/fileView";
@@ -25,6 +25,7 @@ import { useAgentName } from "../ui";
 import { Icon } from "../icons";
 import { RequestLibraryButton } from "./RequestLibrary";
 import { DeskAsk } from "../desk/DeskAsk";
+import { AgentChangeButton } from "./AgentChange";
 import { HouseRulesEmployee } from "../rules/HouseRulesEmployee";
 
 // ---------------------------------------------------------------------------------------------
@@ -32,8 +33,6 @@ import { HouseRulesEmployee } from "../rules/HouseRulesEmployee";
 // a conversation like ChatGPT or Claude. The pieces are the ones of Chats (messages, work cards, the work panel), so it
 // behaves the same; only what is around them is gone (no office, no other agents, no metrics).
 // ---------------------------------------------------------------------------------------------
-
-const ROLE_SUGGESTIONS = ["hr", "sales", "accounting", "legal"];
 
 /** The agents this person talks to (more than one: they switch like conversations) and the one on screen. */
 function useSimpleAgent(picked: string): { agentId: string; ids: string[] } {
@@ -199,8 +198,7 @@ export function SimpleHome() {
   }, [agentId, loadHist]);
 
   const suggestions = useMemo(() => {
-    const r = ROLE_SUGGESTIONS.includes(agent?.role ?? "") ? agent!.role : "generic";
-    return [1, 2, 3].map((i) => t(`simple.sug.${r}.${i}`));
+    return suggestionKeys(agent?.role ?? "").map((k) => t(k));
   }, [agent, t]);
   const fill = (text: string) => {
     const box = document.querySelector<HTMLTextAreaElement>('[data-testid="simple-input"]');
@@ -300,7 +298,10 @@ export function SimpleHome() {
             </div>
             <div className="mx-auto w-full max-w-3xl px-3 pb-4">
               <QuotaLine />
-              <div className="mb-1.5 flex"><RequestLibraryButton agentId={agentId} agentIds={ids} onPickAgent={pickAgentRow} /></div>
+              <div className="mb-1.5 flex flex-wrap gap-2">
+                <RequestLibraryButton agentId={agentId} agentIds={ids} onPickAgent={pickAgentRow} />
+                <AgentChangeButton agentId={agentId} agentName={name} />
+              </div>
               <ChatInput key={agentId} conv={convForThread(agentId)} testId="simple-input" submitTestId="simple-send"
                 placeholder={t("chat.placeholder.agent", { name: first })} />
               <p className="mt-1.5 text-center text-[11px] text-mute">{t("simple.footer", { name: first })}</p>

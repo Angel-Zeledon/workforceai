@@ -4,6 +4,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"aiworkforce/backend/internal/roles"
 )
 
 // The rules of a library are pure and mirror the drive (internal/drive/access.go): an entry applies to its folder and
@@ -124,9 +126,24 @@ func checkPoints(a, b []Folder) []string {
 	return out
 }
 
-// Exceeds lists what sub has beyond sup: the skills sup does not have and the folders where sub's level is higher.
+// ceilingExceeds: both ceilings are set and sub's is higher. A subordinate without a ceiling of its own is not "more":
+// it inherits its superior's (positions.Service.limitsOf walks the chain, the strictest wins).
+func ceilingExceeds(sup, sub string) bool {
+	return sup != "" && sub != "" && roles.AutonomyRank(sub) > roles.AutonomyRank(sup)
+}
+
+func spendExceeds(sup, sub float64) bool { return sup > 0 && sub > 0 && sub > sup }
+
+// Exceeds lists what sub has beyond sup: the skills sup does not have, the folders where sub's level is higher, and
+// an autonomy ceiling or spend cap above its superior's.
 func Exceeds(sup, sub Package, b Bounds) Excess {
 	ex := Excess{Skills: []string{}, Folders: []Folder{}}
+	if ceilingExceeds(sup.AutonomyCeiling, sub.AutonomyCeiling) {
+		ex.AutonomyCeiling = sub.AutonomyCeiling
+	}
+	if spendExceeds(sup.SpendCapUSD, sub.SpendCapUSD) {
+		ex.SpendCapUSD = sub.SpendCapUSD
+	}
 	for _, s := range sub.Skills {
 		if !slices.Contains(sup.Skills, s) && !slices.Contains(ex.Skills, s) {
 			ex.Skills = append(ex.Skills, s)
@@ -145,7 +162,13 @@ func Exceeds(sup, sub Package, b Bounds) Excess {
 // returns the new package, the skills removed and the folders lost or lowered. A library cut to nothing stays
 // explicit (an exclusion of /Shared), never "no library" (which would be the defaults: more, not less).
 func Clamp(sup, sub Package, b Bounds) (Package, []string, []FolderLoss) {
-	out := Package{Skills: []string{}}
+	out := Package{Skills: []string{}, AutonomyCeiling: sub.AutonomyCeiling, SpendCapUSD: sub.SpendCapUSD}
+	if ceilingExceeds(sup.AutonomyCeiling, sub.AutonomyCeiling) {
+		out.AutonomyCeiling = sup.AutonomyCeiling
+	}
+	if spendExceeds(sup.SpendCapUSD, sub.SpendCapUSD) {
+		out.SpendCapUSD = sup.SpendCapUSD
+	}
 	removed := []string{}
 	for _, s := range sub.Skills {
 		if slices.Contains(sup.Skills, s) {

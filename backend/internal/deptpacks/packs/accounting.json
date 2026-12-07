@@ -1,0 +1,216 @@
+{
+  "schema": "aiw.department_pack/1",
+  "profession": "accounting",
+  "requests": [
+    {
+      "agent_role": "accounting",
+      "i18n": {
+        "es": {
+          "title": "Conciliación bancaria del mes",
+          "text": "Concilia el extracto bancario de {{mes}} (archivo {{archivo}}) con el mayor. Lista las partidas que no cuadran, la diferencia total y qué documento falta para cerrarlas."
+        },
+        "en": {
+          "title": "Monthly bank reconciliation",
+          "text": "Reconcile the {{mes}} bank statement (file {{archivo}}) with the ledger. List the items that do not match, the total difference and which document is missing to close them."
+        },
+        "pt": {
+          "title": "Conciliação bancária do mês",
+          "text": "Concilie o extrato bancário de {{mes}} (arquivo {{archivo}}) com o razão. Liste os itens que não conferem, a diferença total e qual documento falta para fechá-los."
+        }
+      }
+    },
+    {
+      "agent_role": "accounting",
+      "i18n": {
+        "es": {
+          "title": "Cierre de mes",
+          "text": "Prepara el cierre contable de {{mes}}: lista de verificación con responsable y estado de cada paso, asientos pendientes y diferencias que una persona debe revisar antes de cerrar."
+        },
+        "en": {
+          "title": "Month-end close",
+          "text": "Prepare the accounting close for {{mes}}: a checklist with the owner and status of each step, pending entries and differences a person must review before closing."
+        },
+        "pt": {
+          "title": "Fechamento do mês",
+          "text": "Prepare o fechamento contábil de {{mes}}: lista de verificação com responsável e status de cada etapa, lançamentos pendentes e diferenças que uma pessoa deve revisar antes de fechar."
+        }
+      }
+    },
+    {
+      "agent_role": "accounting",
+      "i18n": {
+        "es": {
+          "title": "Revisión de gastos de empleados",
+          "text": "Revisa los reportes de gastos del archivo {{archivo}} contra la política de gastos. Marca los que no tienen comprobante, superan el tope o parecen duplicados, y deja el resto como aprobable."
+        },
+        "en": {
+          "title": "Employee expense review",
+          "text": "Review the expense reports in the file {{archivo}} against the expense policy. Flag those without a receipt, over the limit or that look duplicated, and leave the rest as approvable."
+        },
+        "pt": {
+          "title": "Revisão de despesas de colaboradores",
+          "text": "Revise os relatórios de despesas do arquivo {{archivo}} contra a política de despesas. Aponte os sem comprovante, acima do limite ou que pareçam duplicados, e deixe o restante como aprovável."
+        }
+      }
+    },
+    {
+      "agent_role": "accounting",
+      "i18n": {
+        "es": {
+          "title": "Cuentas por cobrar vencidas",
+          "text": "Con el archivo de cuentas por cobrar {{archivo}}, arma la antigüedad de saldos y redacta un recordatorio de pago cordial para cada cliente vencido. Quedan como borrador para aprobación."
+        },
+        "en": {
+          "title": "Overdue receivables",
+          "text": "Using the receivables file {{archivo}}, build the aging and write a courteous payment reminder for each overdue customer. They stay as drafts for approval."
+        },
+        "pt": {
+          "title": "Contas a receber vencidas",
+          "text": "Com o arquivo de contas a receber {{archivo}}, monte o aging e redija um lembrete de pagamento cordial para cada cliente vencido. Ficam como rascunho para aprovação."
+        }
+      }
+    },
+    {
+      "agent_role": "accounting",
+      "i18n": {
+        "es": {
+          "title": "Propuesta de pagos a proveedores",
+          "text": "Con las facturas por pagar del archivo {{archivo}}, propón qué pagar en la semana {{semana}} según vencimiento y flujo de caja. Es una lista para aprobación: nada se paga desde aquí."
+        },
+        "en": {
+          "title": "Supplier payment proposal",
+          "text": "From the payables in the file {{archivo}}, propose what to pay in week {{semana}} by due date and cash flow. It is a list for approval: nothing is paid from here."
+        },
+        "pt": {
+          "title": "Proposta de pagamentos a fornecedores",
+          "text": "Com as contas a pagar do arquivo {{archivo}}, proponha o que pagar na semana {{semana}} por vencimento e fluxo de caixa. É uma lista para aprovação: nada é pago daqui."
+        }
+      }
+    },
+    {
+      "agent_role": "accounting",
+      "i18n": {
+        "es": {
+          "title": "Variaciones contra el presupuesto",
+          "text": "Compara lo real de {{mes}} con el presupuesto del archivo {{archivo}} y explica las tres variaciones más grandes, con la hipótesis y la evidencia de cada una."
+        },
+        "en": {
+          "title": "Variances against budget",
+          "text": "Compare actuals for {{mes}} with the budget in the file {{archivo}} and explain the three biggest variances, with the hypothesis and evidence for each."
+        },
+        "pt": {
+          "title": "Variações contra o orçamento",
+          "text": "Compare o realizado de {{mes}} com o orçamento do arquivo {{archivo}} e explique as três maiores variações, com a hipótese e a evidência de cada uma."
+        }
+      }
+    },
+    {
+      "agent_role": "accounting",
+      "i18n": {
+        "es": {
+          "title": "Borrador de factura",
+          "text": "Prepara el borrador de la factura para {{cliente}} por {{concepto}} con los datos del pedido {{pedido}}. Revisa que los datos fiscales estén completos antes de emitirla."
+        },
+        "en": {
+          "title": "Invoice draft",
+          "text": "Prepare the invoice draft for {{cliente}} for {{concepto}} with the data from order {{pedido}}. Check that the tax details are complete before issuing it."
+        },
+        "pt": {
+          "title": "Rascunho de fatura",
+          "text": "Prepare o rascunho da fatura para {{cliente}} por {{concepto}} com os dados do pedido {{pedido}}. Verifique se os dados fiscais estão completos antes de emitir."
+        }
+      }
+    },
+    {
+      "agent_role": "accounting",
+      "i18n": {
+        "es": {
+          "title": "Lista de impuestos del periodo",
+          "text": "Prepara la lista de verificación de impuestos de {{periodo}}: qué declarar, qué documentos reunir, fechas límite y responsables. Marca lo que no se pudo verificar."
+        },
+        "en": {
+          "title": "Tax checklist for the period",
+          "text": "Prepare the tax checklist for {{periodo}}: what to file, which documents to gather, deadlines and owners. Mark what could not be verified."
+        },
+        "pt": {
+          "title": "Lista de impostos do período",
+          "text": "Prepare a lista de verificação de impostos de {{periodo}}: o que declarar, quais documentos reunir, prazos e responsáveis. Marque o que não foi possível verificar."
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "agent_role": "accounting",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Cierre de mes",
+          "text": "El primer día hábil, arma la lista del cierre del mes anterior y los asientos pendientes."
+        },
+        "en": {
+          "title": "Month-end close",
+          "text": "On the first business day, build the close checklist for the previous month and the pending entries."
+        },
+        "pt": {
+          "title": "Fechamento do mês",
+          "text": "No primeiro dia útil, monte a lista do fechamento do mês anterior e os lançamentos pendentes."
+        }
+      }
+    },
+    {
+      "agent_role": "accounting",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Antigüedad de cuentas por cobrar",
+          "text": "Cada lunes, actualiza la antigüedad de cuentas por cobrar y deja los recordatorios de pago como borrador."
+        },
+        "en": {
+          "title": "Receivables aging",
+          "text": "Every Monday, update the receivables aging and leave the payment reminders as drafts."
+        },
+        "pt": {
+          "title": "Aging de contas a receber",
+          "text": "Toda segunda-feira, atualize o aging de contas a receber e deixe os lembretes de pagamento como rascunho."
+        }
+      }
+    },
+    {
+      "agent_role": "accounting",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Propuesta de pagos de la semana",
+          "text": "Cada jueves, propón los pagos a proveedores de la semana siguiente para aprobación."
+        },
+        "en": {
+          "title": "Weekly payment proposal",
+          "text": "Every Thursday, propose next week's supplier payments for approval."
+        },
+        "pt": {
+          "title": "Proposta de pagamentos da semana",
+          "text": "Toda quinta-feira, proponha os pagamentos a fornecedores da semana seguinte para aprovação."
+        }
+      }
+    },
+    {
+      "agent_role": "accounting",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Real contra presupuesto",
+          "text": "El día 5, compara lo real del mes anterior con el presupuesto y explica las variaciones principales."
+        },
+        "en": {
+          "title": "Actual vs budget",
+          "text": "On the 5th, compare last month's actuals with the budget and explain the main variances."
+        },
+        "pt": {
+          "title": "Realizado contra orçamento",
+          "text": "No dia 5, compare o realizado do mês anterior com o orçamento e explique as principais variações."
+        }
+      }
+    }
+  ]
+}

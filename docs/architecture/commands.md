@@ -167,7 +167,7 @@ Aliases are unique across the two languages (a unit test enforces it). The regis
 | search | buscar | search | office | conversations:read | no | files, chats, reports, memory |
 | file, open | archivo, abrir | file, open | office | files:read | no | navigate to the file |
 | email, linkedin | correo, linkedin | email, linkedin | office | requests:create | yes | draft + approval, never sends |
-| remember | recordar | remember | office | memories:write | no | stores a fact in the agent memory |
+| remember | recordar | remember | office | memories:write | no | stores a fact in the person's OWN memory ("Lo que recuerda tu agente"), refused with a plain notice when their switch is off; `/recordar departamento ...` stores it in the agent memory of the department, only for its leader or the direction |
 | tone, language | tono, idioma | tone, language | office | agents:write (org: org:manage) | no | profile quick settings |
 | save-template | plantilla | template | office | requests:create | no | last request or project into a template |
 | skill, learn | skill, aprender | skill, learn | office | skills:read / skills:write | no | assign a skill / save the last task as a skill draft |

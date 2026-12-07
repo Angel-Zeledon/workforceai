@@ -3,7 +3,7 @@
  * The server decides what each person sees and may resolve; this file only shows it.
  */
 
-export type NeedsYouKind = "approval" | "question" | "suggestion" | "trust" | "quota" | "desk";
+export type NeedsYouKind = "approval" | "question" | "suggestion" | "trust" | "quota" | "agent_change" | "desk";
 
 export interface NeedsYouItem {
   /** approval | question | suggestion | trust, or a newer kind (shown with a generic label and its link). */
@@ -41,7 +41,7 @@ export interface NeedsYouResult {
   unavailable?: string[];
 }
 
-export const KIND_ORDER: NeedsYouKind[] = ["approval", "question", "suggestion", "trust", "quota", "desk"];
+export const KIND_ORDER: NeedsYouKind[] = ["approval", "question", "suggestion", "trust", "quota", "agent_change", "desk"];
 
 /** The existing live events that change what waits for a person (no channel of its own). */
 const FRAMES = new Set([
@@ -76,7 +76,7 @@ export function titleRef(it: Pick<NeedsYouItem, "kind" | "title" | "proposal_kin
 }
 
 /** The label key of a kind (unknown kinds share one). */
-export const kindKey = (kind: string) => (KIND_ORDER.includes(kind as NeedsYouKind) ? `needsYou.kind.${kind}` : "needsYou.kind.other");
+export const kindKey = (kind: string) => (kind === "agent_change" ? "empchg.kind" : KIND_ORDER.includes(kind as NeedsYouKind) ? `needsYou.kind.${kind}` : "needsYou.kind.other");
 
 /** The tabs: everything, then each kind with something waiting (fixed order; newer kinds after). */
 export function kindTabs(r: Pick<NeedsYouResult, "total" | "counts">): { kind: string; count: number }[] {

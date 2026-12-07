@@ -1,0 +1,216 @@
+{
+  "schema": "aiw.department_pack/1",
+  "profession": "operations",
+  "requests": [
+    {
+      "agent_role": "operations",
+      "i18n": {
+        "es": {
+          "title": "Procedimiento operativo paso a paso",
+          "text": "Redacta el procedimiento operativo del proceso {{proceso}}: objetivo, quién participa, pasos numerados, controles y qué hacer si algo falla. Usa un lenguaje que entienda una persona nueva."
+        },
+        "en": {
+          "title": "Step-by-step operating procedure",
+          "text": "Write the operating procedure for the {{proceso}} process: goal, who takes part, numbered steps, controls and what to do if something fails. Use language a new person can follow."
+        },
+        "pt": {
+          "title": "Procedimento operacional passo a passo",
+          "text": "Redija o procedimento operacional do processo {{proceso}}: objetivo, quem participa, passos numerados, controles e o que fazer se algo falhar. Use linguagem que uma pessoa nova entenda."
+        }
+      }
+    },
+    {
+      "agent_role": "operations",
+      "i18n": {
+        "es": {
+          "title": "Plan de reabastecimiento",
+          "text": "Con el archivo de existencias {{archivo}}, calcula qué reponer, cuánto y para cuándo según el consumo de los últimos {{dias}} días. Marca los artículos sin datos suficientes."
+        },
+        "en": {
+          "title": "Reorder plan",
+          "text": "From the stock file {{archivo}}, work out what to reorder, how much and by when based on the last {{dias}} days of consumption. Flag items without enough data."
+        },
+        "pt": {
+          "title": "Plano de reposição",
+          "text": "Com o arquivo de estoque {{archivo}}, calcule o que repor, quanto e para quando, com base no consumo dos últimos {{dias}} dias. Marque os itens sem dados suficientes."
+        }
+      }
+    },
+    {
+      "agent_role": "operations",
+      "i18n": {
+        "es": {
+          "title": "Registro de riesgos de un proyecto",
+          "text": "Arma el registro de riesgos del proyecto {{proyecto}}: riesgo, probabilidad, impacto, quién lo vigila y la acción de mitigación. Ordénalos del más al menos grave."
+        },
+        "en": {
+          "title": "Project risk register",
+          "text": "Build the risk register for the {{proyecto}} project: risk, likelihood, impact, who watches it and the mitigation action. Sort from most to least serious."
+        },
+        "pt": {
+          "title": "Registro de riscos de um projeto",
+          "text": "Monte o registro de riscos do projeto {{proyecto}}: risco, probabilidade, impacto, quem acompanha e a ação de mitigação. Ordene do mais ao menos grave."
+        }
+      }
+    },
+    {
+      "agent_role": "operations",
+      "i18n": {
+        "es": {
+          "title": "Aviso de retraso de una entrega",
+          "text": "Redacta el aviso a {{cliente}} sobre el retraso de la entrega {{pedido}}: qué pasó, nueva fecha estimada, qué hacemos para recuperar tiempo y a quién contactar. Queda como borrador."
+        },
+        "en": {
+          "title": "Delivery delay notice",
+          "text": "Write the notice to {{cliente}} about the delay of delivery {{pedido}}: what happened, the new estimated date, what we are doing to recover time and whom to contact. It stays as a draft."
+        },
+        "pt": {
+          "title": "Aviso de atraso de uma entrega",
+          "text": "Redija o aviso a {{cliente}} sobre o atraso da entrega {{pedido}}: o que aconteceu, nova data estimada, o que fazemos para recuperar tempo e a quem contatar. Fica como rascunho."
+        }
+      }
+    },
+    {
+      "agent_role": "operations",
+      "i18n": {
+        "es": {
+          "title": "Plan de un proyecto operativo",
+          "text": "Arma el plan del proyecto {{proyecto}} con fecha final {{fecha}}: hitos, tareas, responsables, dependencias y riesgos principales."
+        },
+        "en": {
+          "title": "Operations project plan",
+          "text": "Build the plan for the {{proyecto}} project ending on {{fecha}}: milestones, tasks, owners, dependencies and main risks."
+        },
+        "pt": {
+          "title": "Plano de um projeto operacional",
+          "text": "Monte o plano do projeto {{proyecto}} com data final {{fecha}}: marcos, tarefas, responsáveis, dependências e principais riscos."
+        }
+      }
+    },
+    {
+      "agent_role": "operations",
+      "i18n": {
+        "es": {
+          "title": "Evaluación de un proveedor",
+          "text": "Evalúa al proveedor {{proveedor}} con los archivos de entregas y reclamos de {{periodo}}: puntualidad, calidad, precio y riesgo. Concluye si seguimos, vigilamos o buscamos alternativa."
+        },
+        "en": {
+          "title": "Supplier assessment",
+          "text": "Assess the supplier {{proveedor}} with the delivery and claims files of {{periodo}}: punctuality, quality, price and risk. Conclude whether to continue, watch or look for an alternative."
+        },
+        "pt": {
+          "title": "Avaliação de um fornecedor",
+          "text": "Avalie o fornecedor {{proveedor}} com os arquivos de entregas e reclamações de {{periodo}}: pontualidade, qualidade, preço e risco. Conclua se continuamos, acompanhamos ou buscamos alternativa."
+        }
+      }
+    },
+    {
+      "agent_role": "operations",
+      "i18n": {
+        "es": {
+          "title": "Solicitud de cambio de un proceso",
+          "text": "Redacta la solicitud de cambio para {{cambio}}: motivo, qué cambia, quién se ve afectado, riesgos, plan de vuelta atrás y quién debe aprobarla."
+        },
+        "en": {
+          "title": "Process change request",
+          "text": "Write the change request for {{cambio}}: reason, what changes, who is affected, risks, rollback plan and who must approve it."
+        },
+        "pt": {
+          "title": "Solicitação de mudança de um processo",
+          "text": "Redija a solicitação de mudança para {{cambio}}: motivo, o que muda, quem é afetado, riscos, plano de retorno e quem deve aprová-la."
+        }
+      }
+    },
+    {
+      "agent_role": "operations",
+      "i18n": {
+        "es": {
+          "title": "Plan de continuidad de un servicio",
+          "text": "Prepara el plan de continuidad del servicio {{servicio}}: qué puede fallar, impacto, plan alterno, responsables y cada cuánto se prueba."
+        },
+        "en": {
+          "title": "Service continuity plan",
+          "text": "Prepare the continuity plan for the {{servicio}} service: what can fail, impact, backup plan, owners and how often it is tested."
+        },
+        "pt": {
+          "title": "Plano de continuidade de um serviço",
+          "text": "Prepare o plano de continuidade do serviço {{servicio}}: o que pode falhar, impacto, plano alternativo, responsáveis e com que frequência é testado."
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "agent_role": "operations",
+      "cadence": "daily",
+      "i18n": {
+        "es": {
+          "title": "Seguimiento de entregas",
+          "text": "Cada mañana, revisa el archivo de entregas y lista las que están atrasadas o en riesgo, con el aviso sugerido para cada cliente."
+        },
+        "en": {
+          "title": "Delivery tracking",
+          "text": "Every morning, review the deliveries file and list those that are late or at risk, with the suggested notice for each customer."
+        },
+        "pt": {
+          "title": "Acompanhamento de entregas",
+          "text": "Toda manhã, revise o arquivo de entregas e liste as atrasadas ou em risco, com o aviso sugerido para cada cliente."
+        }
+      }
+    },
+    {
+      "agent_role": "operations",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Plan de reposición de la semana",
+          "text": "Cada lunes, calcula qué reponer según las existencias y el consumo reciente."
+        },
+        "en": {
+          "title": "Weekly reorder plan",
+          "text": "Every Monday, work out what to reorder from the stock and recent consumption."
+        },
+        "pt": {
+          "title": "Plano de reposição da semana",
+          "text": "Toda segunda-feira, calcule o que repor com base no estoque e no consumo recente."
+        }
+      }
+    },
+    {
+      "agent_role": "operations",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Riesgos abiertos",
+          "text": "Cada viernes, revisa el registro de riesgos y señala los que subieron de nivel o no tienen responsable."
+        },
+        "en": {
+          "title": "Open risks",
+          "text": "Every Friday, review the risk register and flag those that went up in level or have no owner."
+        },
+        "pt": {
+          "title": "Riscos abertos",
+          "text": "Toda sexta-feira, revise o registro de riscos e aponte os que subiram de nível ou não têm responsável."
+        }
+      }
+    },
+    {
+      "agent_role": "operations",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Revisión de procedimientos",
+          "text": "El último día hábil del mes, lista los procedimientos operativos que llevan más de seis meses sin revisarse."
+        },
+        "en": {
+          "title": "Procedure review",
+          "text": "On the last business day of the month, list the operating procedures that have gone over six months without a review."
+        },
+        "pt": {
+          "title": "Revisão de procedimentos",
+          "text": "No último dia útil do mês, liste os procedimentos operacionais que estão há mais de seis meses sem revisão."
+        }
+      }
+    }
+  ]
+}

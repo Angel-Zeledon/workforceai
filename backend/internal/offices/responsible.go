@@ -33,6 +33,9 @@ type ResponsibleState struct {
 	Missing  bool   `json:"missing"`  // it has none
 	Previous string `json:"previous"` // who it had (when Missing)
 	Implicit bool   `json:"implicit"` // never set: the leader of the office answers by default
+	// Deputy (P8): the person it had left the company or the office, so the leader of the office answers meanwhile
+	// (UserID is the leader, Previous who it had). The direction is told until somebody confirms or picks another.
+	Deputy bool `json:"deputy"`
 }
 
 func (m *Model) setResponsible(rows []Responsible) {
@@ -74,6 +77,15 @@ func (m *Model) ResponsibleOf(agentID string) ResponsibleState {
 	if m.validResponsible(r, office) {
 		return ResponsibleState{UserID: r.UserID}
 	}
+	// the deputy: a real leader of the office takes over (never in General, never the person who just left, never
+	// the admins an office without a leader falls back to: then it stays "without a responsible")
+	if _, ok := m.byID[office]; ok && office != GeneralID {
+		for _, l := range keys(m.lead[office]) {
+			if _, known := m.people[l]; known && l != r.UserID {
+				return ResponsibleState{UserID: l, Deputy: true, Previous: r.UserID}
+			}
+		}
+	}
 	return ResponsibleState{Missing: true, Previous: r.UserID}
 }
 
@@ -83,21 +95,26 @@ type UnownedAgent struct {
 	Name     string `json:"name"`
 	OfficeID string `json:"office_id"`
 	Previous string `json:"previous"`
+	// Deputy: the leader of the office answers for it meanwhile (P8); only the direction is told about these.
+	Deputy bool `json:"deputy"`
+	// Now is who answers for it at this moment (the deputy), "" when nobody.
+	Now string `json:"now"`
 }
 
-// Unowned lists the agents without a responsible that the viewer manages (the direction: all; a leader: their offices).
+// Unowned lists the agents without a responsible that the viewer manages (the direction: all; a leader: their offices),
+// and, for the direction, the ones a deputy answers for until somebody confirms them.
 func (m *Model) Unowned(v Viewer) []UnownedAgent {
 	out := []UnownedAgent{}
 	for _, a := range m.agents {
 		st := m.ResponsibleOf(a.ID)
-		if !st.Missing {
+		if !st.Missing && !(st.Deputy && v.Admin) {
 			continue
 		}
 		office := m.Agent(a.ID).OfficeID
 		if !m.CanManage(v, office) {
 			continue
 		}
-		out = append(out, UnownedAgent{AgentID: a.ID, Name: a.Name, OfficeID: office, Previous: st.Previous})
+		out = append(out, UnownedAgent{AgentID: a.ID, Name: a.Name, OfficeID: office, Previous: st.Previous, Deputy: st.Deputy, Now: st.UserID})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].AgentID < out[j].AgentID })
 	return out
