@@ -71,6 +71,7 @@ from pycaret_server.api import (
     project_state,
     projects,
     public_contact,
+    public_status,
     queue_admin,
     recommendations,
     registry,
@@ -117,6 +118,7 @@ from pycaret_server.scheduler import (
     schedule_llm_maintenance,
     schedule_onvo_sync,
     schedule_share_purge,
+    schedule_status_probe,
     shutdown_scheduler,
 )
 from pycaret_server.serving import reset_registry
@@ -209,6 +211,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("share purge scheduling failed")
+    try:
+        schedule_status_probe()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("status probe scheduling failed")
 
     if settings.smtp_host and not settings.public_base_url:
         import logging
@@ -457,6 +465,7 @@ def create_app() -> FastAPI:
         billing.router,
         # Public (unauthenticated) sales contact form for the landing page.
         public_contact.router,
+        public_status.router,
         # Public read-only share links of a run's results (JSON + authed side).
         shares.router,
         # Scheduled predictions: a deployment scores a data source on a timetable.

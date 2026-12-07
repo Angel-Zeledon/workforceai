@@ -593,3 +593,28 @@ def schedule_onvo_sync() -> None:
         max_instances=1,
         coalesce=True,
     )
+
+
+#: APScheduler id of the public status probe.
+STATUS_PROBE_JOB_ID = "system:status-probe"
+
+
+def run_status_probe() -> None:
+    from pycaret_server import status_page
+
+    try:
+        status_page.run_probe()
+    except Exception:  # noqa: BLE001 - the next tick retries
+        _log.exception("status probe failed")
+
+
+def schedule_status_probe() -> None:
+    """Probe the public status components every 5 minutes."""
+    get_scheduler().add_job(
+        run_status_probe,
+        IntervalTrigger(minutes=5),
+        id=STATUS_PROBE_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
