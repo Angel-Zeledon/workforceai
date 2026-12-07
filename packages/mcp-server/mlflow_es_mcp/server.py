@@ -599,6 +599,52 @@ def build_server(
             prof = c.datasets.profile(dataset_id, target_column=target_column)
             return _profile_summary(prof.raw)
 
+    @tool(title="Analyse customers", annotations=read_only)
+    def analyze_customers(
+        ctx: Context,
+        dataset_id: DatasetId,
+        customer_column: Annotated[
+            str | None, Field(description="Column with the customer id (default: detected by name).", max_length=200)
+        ] = None,
+        date_column: Annotated[
+            str | None, Field(description="Column with the order date (default: detected).", max_length=200)
+        ] = None,
+        amount_column: Annotated[
+            str | None, Field(description="Column with the order amount (default: detected).", max_length=200)
+        ] = None,
+    ) -> dict[str, Any]:
+        """Customer analytics from an orders table (one row per order), no model
+        trained: key numbers (customers, orders, revenue, repeat rate), RFM
+        segments with customers and revenue share, ABC classes, retention by
+        first-order month, how many repeat customers are overdue, and findings
+        about the data (short history, few repeat buyers). Columns are detected
+        by name unless given. Only uploaded or imported files are supported."""
+        mapping = {
+            k: v
+            for k, v in (("customer", customer_column), ("date", date_column), ("amount", amount_column))
+            if v
+        }
+        body: dict[str, Any] = {"mapping": mapping} if mapping else {}
+        with sdk(ctx) as c:
+            res = c.request("POST", f"/data-sources/{dataset_id}/customers/analyze", json=body)
+        return {
+            "dataset_id": dataset_id,
+            "mapping": res.get("mapping"),
+            "kpis": res.get("kpis"),
+            "findings": [
+                {"code": f.get("code"), "severity": f.get("severity"), "params": f.get("params")}
+                for f in res.get("findings", [])
+            ],
+            "segments": res.get("segments"),
+            "abc_customers": (res.get("abc") or {}).get("customers", {}).get("classes"),
+            "cohorts": [
+                {"cohort": r.get("cohort"), "customers": r.get("customers"), "retention": r.get("retention")}
+                for r in (res.get("cohorts") or {}).get("rows", [])
+            ],
+            "overdue_customers": res.get("watch_total"),
+            "overdue_top": (res.get("watch_list") or [])[:10],
+        }
+
     # ------------------------------------------------------------ data in
 
     @tool(

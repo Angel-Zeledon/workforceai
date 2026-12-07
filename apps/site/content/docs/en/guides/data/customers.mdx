@@ -1,0 +1,60 @@
+---
+title: "My customers"
+description: "From a table of orders to your best customers, who is drifting away and ready churn and value pipelines, without writing code."
+status: complete
+updated: "2026-12-07"
+---
+
+**My customers** turns a table with one row per order into answers a shop owner can use: who your best customers are, who has gone quiet, how many come back after their first order, and a ready-made way to predict who will leave and what each customer will be worth.
+
+The first part is plain arithmetic on your orders. No model is trained, the same file always gives the same numbers and you see results in seconds. The second part creates the tables and pipelines for the predictions.
+
+## What your file needs
+
+One row per order, with three columns:
+
+| Column | What it holds |
+|---|---|
+| Customer | An id, email or name that is the same for every order of that person |
+| Order date | The day of the order |
+| Order amount | What the order was worth. Text such as `1,234.56` or `1.234,56 EUR` is read correctly |
+
+Optional columns make the results richer: an **order number** (several lines of the same order are merged into one), a **product** (adds the product ABC list) and a **channel** (used by the prediction models). Columns are found by name in English and Spanish; you can change any of them.
+
+Rows with no customer, an unreadable date or amount, or a zero or negative amount (refunds) are left out and counted in the notes. Only uploaded or imported files are supported: import a database table as a file first. No orders file at hand? Use **Try with an example shop**.
+
+<Steps>
+
+1. Open **Datasets** and choose **My customers** (or go to `/workspaces/<id>/customers`).
+2. Pick the orders dataset and select **Analyse my customers**. Check the column choice and change it if needed.
+3. Read the tabs: **Overview**, **Segments**, **Best customers**, **Cohorts** and **Overdue**.
+4. To predict, select **Build prediction models**. Nothing needs configuring.
+
+</Steps>
+
+## What you get
+
+- **Overview**: customers, orders, revenue, average order, share who bought again and how much the top 10% bring, plus notes such as a short history or few repeat buyers.
+- **Segments (RFM)**: each customer gets a score from 1 to 5 for how recently they bought, how often and how much, and is placed in a group such as best customers, loyal, at risk, can't lose or lost. Each group says what to do. Download every customer with their group as a CSV.
+- **Best customers (ABC)**: customers (and products) sorted by revenue. A brings the first 80%, B the next 15% and C the last 5%.
+- **Cohorts**: customers grouped by the month of their first order, with the share who ordered again after 1, 2, 3 months and so on.
+- **Overdue**: repeat customers who have waited more than twice as long as they usually do between orders, biggest spenders first. A quick list to contact, with no model involved.
+
+## Predict churn and value
+
+**Build prediction models** creates, in one step:
+
+- a **churn training** dataset: one row per customer with features computed up to a cut-off date and a `churned` column (no order in the following days, 90 by default);
+- a **value training** dataset with `value_next`, what the customer spent in the following days (365 by default, shortened when your history is short);
+- a **customers today** dataset with the same features at the last day of your data, ready to score;
+- a project with two pipelines, **Churn risk** and the value one, with sensible steps and models already chosen.
+
+Features only use orders up to the cut-off date and the labels only the days after it, so a model never learns from the future. Train a pipeline, deploy the best model and run it on the "customers today" dataset (with [batch](/docs/guides/deployments/batch-predictions/) or scheduled predictions) to get a scored list. The windows are under **Advanced**.
+
+<Warning title="Short history">
+Building prediction tables needs at least 60 days of orders and 50 customers before the cut-off. Predictions get better with six months or more. The analysis tabs work with any amount of data, and the notes tell you when a result is weak. Values are model estimates of spending in the period, not a promise in money.
+</Warning>
+
+## From the API and MCP
+
+The same analysis is in the API: `POST /api/v1/data-sources/{id}/customers/analyze` (scope `read`), `.../export` (CSV of customers or the overdue list) and `.../build` (scope `write`); `POST /api/v1/workspaces/{id}/customers/example` creates the example. The [MCP server](/docs/mcp/server/) has the read-only tool `analyze_customers`.

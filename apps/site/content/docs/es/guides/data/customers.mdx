@@ -1,0 +1,60 @@
+---
+title: "Mis clientes"
+description: "De una tabla de pedidos a tus mejores clientes, quién se está alejando y pipelines de abandono y valor ya listos, sin escribir código."
+status: complete
+updated: "2026-12-07"
+---
+
+**Mis clientes** convierte una tabla con una fila por pedido en respuestas útiles para el dueño de una tienda: quiénes son tus mejores clientes, quiénes se han callado, cuántos vuelven tras su primer pedido y una forma ya preparada de predecir quién se irá y cuánto valdrá cada cliente.
+
+La primera parte es aritmética sencilla sobre tus pedidos. No se entrena ningún modelo, el mismo archivo da siempre los mismos números y ves resultados en segundos. La segunda parte crea las tablas y los pipelines para las predicciones.
+
+## Qué necesita tu archivo
+
+Una fila por pedido, con tres columnas:
+
+| Columna | Qué contiene |
+|---|---|
+| Cliente | Un id, correo o nombre igual en todos los pedidos de esa persona |
+| Fecha del pedido | El día del pedido |
+| Importe del pedido | Lo que valió el pedido. Textos como `1,234.56` o `1.234,56 EUR` se leen bien |
+
+Las columnas opcionales enriquecen los resultados: un **número de pedido** (varias líneas del mismo pedido se unen en una), un **producto** (añade la lista ABC de productos) y un **canal** (lo usan los modelos de predicción). Las columnas se detectan por nombre en inglés y español; puedes cambiar cualquiera.
+
+Las filas sin cliente, con fecha o importe ilegibles, o con importe cero o negativo (devoluciones) se dejan fuera y se cuentan en las notas. Solo se admiten archivos subidos o importados: importa antes una tabla de base de datos como archivo. ¿No tienes un archivo de pedidos? Usa **Probar con una tienda de ejemplo**.
+
+<Steps>
+
+1. Abre **Datos** y elige **Mis clientes** (o ve a `/workspaces/<id>/customers`).
+2. Elige los datos de pedidos y pulsa **Analizar mis clientes**. Revisa las columnas y cámbialas si hace falta.
+3. Lee las pestañas: **Resumen**, **Segmentos**, **Mejores clientes**, **Cohortes** y **Atrasados**.
+4. Para predecir, pulsa **Crear modelos de predicción**. No hay nada que configurar.
+
+</Steps>
+
+## Qué obtienes
+
+- **Resumen**: clientes, pedidos, ingresos, pedido medio, cuántos volvieron a comprar y cuánto aporta el 10% mejor, más notas como un historial corto o pocos compradores recurrentes.
+- **Segmentos (RFM)**: cada cliente recibe una nota de 1 a 5 por lo reciente, lo frecuente y lo mucho que compró, y se coloca en un grupo como mejores clientes, fieles, en riesgo, no podemos perderlos o perdidos. Cada grupo dice qué hacer. Descarga todos los clientes con su grupo en CSV.
+- **Mejores clientes (ABC)**: clientes (y productos) ordenados por ingresos. A aporta el primer 80%, B el siguiente 15% y C el último 5%.
+- **Cohortes**: clientes agrupados por el mes de su primer pedido, con la parte que volvió a pedir al cabo de 1, 2, 3 meses y así.
+- **Atrasados**: clientes recurrentes que llevan más del doble de lo habitual entre pedidos, primero los que más gastan. Una lista rápida para contactar, sin ningún modelo.
+
+## Predice abandono y valor
+
+**Crear modelos de predicción** crea, de una vez:
+
+- un conjunto de **entrenamiento de abandono**: una fila por cliente con datos calculados hasta una fecha de corte y una columna `churned` (sin pedidos en los días siguientes, 90 por defecto);
+- un conjunto de **entrenamiento de valor** con `value_next`, lo que gastó el cliente en los días siguientes (365 por defecto, menos si tu historial es corto);
+- un conjunto **clientes hoy** con los mismos datos al último día de tu historial, listo para puntuar;
+- un proyecto con dos pipelines, **Riesgo de abandono** y el de valor, con pasos y modelos razonables ya elegidos.
+
+Los datos solo usan pedidos hasta la fecha de corte y el resultado solo los días posteriores, así que un modelo nunca aprende del futuro. Entrena un pipeline, despliega el mejor modelo y ejecútalo sobre "clientes hoy" (con [predicciones por lotes](/docs/guides/deployments/batch-predictions/) o programadas) para obtener una lista puntuada. Las ventanas están en **Avanzado**.
+
+<Warning title="Historial corto">
+Crear las tablas de predicción necesita al menos 60 días de pedidos y 50 clientes antes de la fecha de corte. Las predicciones mejoran con seis meses o más. Las pestañas de análisis funcionan con cualquier cantidad de datos y las notas avisan cuando un resultado es débil. Los valores son estimaciones de un modelo sobre el gasto del periodo, no una promesa en dinero.
+</Warning>
+
+## Desde la API y MCP
+
+El mismo análisis está en la API: `POST /api/v1/data-sources/{id}/customers/analyze` (ámbito `read`), `.../export` (CSV de clientes o de atrasados) y `.../build` (ámbito `write`); `POST /api/v1/workspaces/{id}/customers/example` crea el ejemplo. El [servidor MCP](/docs/mcp/server/) tiene la herramienta de solo lectura `analyze_customers`.

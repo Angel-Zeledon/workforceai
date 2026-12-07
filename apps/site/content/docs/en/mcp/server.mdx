@@ -35,6 +35,7 @@ Every tool call is an ordinary REST call made with **your API key**, so everythi
 | `list_prediction_schedules` | Lists the [scheduled predictions](/docs/guides/deployments/scheduled-predictions/) of a deployment with their last result | `read` |
 | `create_prediction_schedule` | Schedules predictions of a dataset on a timetable (the preview needs no confirmation) | `write` |
 | `run_prediction_schedule` | Runs a scheduled prediction now | `write` |
+| `analyze_customers` | Customer analytics from an orders table: key numbers, RFM segments, ABC, cohorts and overdue customers (no model is trained; [guide](/docs/guides/data/customers/)) | `read` |
 
 There are no tools that delete anything.
 

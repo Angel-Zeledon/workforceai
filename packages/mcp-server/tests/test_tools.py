@@ -32,6 +32,7 @@ READ_ONLY = {
     "get_drift_report",
     "explain_run",
     "list_prediction_schedules",
+    "analyze_customers",
 }
 PREDICT_LOOKUPS = {"list_deployments", "describe_deployment"}
 REQUIRES_CONFIRM = {
@@ -642,3 +643,26 @@ def test_check_fairness_posts_columns_and_summarises():
     assert a["overall"] == "review" and a["proxy_columns"] == ["job"]
     assert a["measures"]["demographic_parity_difference"]["verdict"] == "review"
     assert "AI Act" in out["note"]
+
+
+@respx.mock
+def test_analyze_customers_is_a_read_only_summary():
+    route = respx.post(f"{API}/data-sources/d1/customers/analyze").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "mapping": {"customer": "cid"},
+                "kpis": {"customers": 3},
+                "findings": [{"code": "few_customers", "severity": "warning", "params": {"customers": 3}}],
+                "segments": [{"segment": "champions", "customers": 1}],
+                "abc": {"customers": {"classes": [{"class": "A"}]}, "products": None},
+                "cohorts": {"rows": [{"cohort": "2026-01", "customers": 3, "retention": [1.0]}]},
+                "watch_list": [{"customer": "x"}] * 12,
+                "watch_total": 12,
+            },
+        )
+    )
+    out = payload(call(build_server(CFG), "analyze_customers", {"dataset_id": "d1", "date_column": "day"}))
+    assert json.loads(route.calls.last.request.content) == {"mapping": {"date": "day"}}
+    assert out["kpis"]["customers"] == 3 and out["overdue_customers"] == 12
+    assert len(out["overdue_top"]) == 10 and out["abc_customers"] == [{"class": "A"}]
