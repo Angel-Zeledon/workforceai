@@ -237,7 +237,7 @@ _TEXT: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (
         re.compile(
-            r"ssl|tls|certificate verify failed|server does not support ssl|"
+            r"\bssl\b|\btls\b|certificate verify failed|server does not support ssl|"
             r"self[- ]signed certificate|sslv3 alert|handshake failure|no encryption",
             re.I,
         ),
