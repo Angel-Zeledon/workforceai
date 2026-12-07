@@ -563,11 +563,10 @@ def _check_text_formats(ctx: _Ctx) -> list[Finding]:
                 "bad_dates",
                 "warning",
                 cols,
-                {"examples": {c: bad_dates[c][:3] for c in cols[:5]}},
+                {"examples": {c: [v[:40] for v in bad_dates[c][:3]] for c in cols[:5]}},
                 _one_or_many(
                     cols,
-                    "{cols} looks like dates but some values cannot be read as one"
-                    + _example(bad_dates[cols[0]]) + ".",
+                    "{cols} looks like dates but some values cannot be read as one.",
                     "{cols} look like dates but some values cannot be read as one.",
                 ),
                 "A date that cannot be read becomes an empty value. If many are lost, the "
@@ -637,10 +636,6 @@ def _check_text_formats(ctx: _Ctx) -> list[Finding]:
             )
         )
     return out
-
-
-def _example(items: list[str]) -> str:
-    return f" (for example '{items[0]}')" if items else ""
 
 
 def _plain_float(s: pd.Series) -> bool:

@@ -663,6 +663,7 @@ def test_check_dataset_returns_findings_with_fixes_and_passes_the_target():
                         "code": "target_leak",
                         "severity": "blocker",
                         "columns": ["leak"],
+                        "params": {"examples": {"leak": ["secret-cell-value"]}},
                         "message": "'leak' gives away the answer in 'y'.",
                         "why": "It was probably made from the answer.",
                         "fixes": [{"action": "drop_columns", "params": {"columns": ["leak"]}}],
@@ -677,3 +678,4 @@ def test_check_dataset_returns_findings_with_fixes_and_passes_the_target():
     assert out["counts"]["blocker"] == 1
     (finding,) = out["findings"]
     assert finding["severity"] == "blocker" and finding["fixes"][0]["action"] == "drop_columns"
+    assert "secret-cell-value" not in json.dumps(out)

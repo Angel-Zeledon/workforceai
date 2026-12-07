@@ -189,6 +189,12 @@ def dataset_doctor(
         base = data_doctor.diagnose(df, target, task)
         cache.put(data_source_id, key, base)
     out = _merge(base, _dismissals(db, user.id, data_source_id))
+    try:
+        require_workspace_writer(user, db, ds.workspace_id)
+    except ApiError:
+        # Raw cell values are shown to writers only.
+        for f in out["findings"]:
+            f["params"] = {k: v for k, v in (f.get("params") or {}).items() if k != "examples"}
     return {**out, "data_source_id": data_source_id, "cached": cached}
 
 
