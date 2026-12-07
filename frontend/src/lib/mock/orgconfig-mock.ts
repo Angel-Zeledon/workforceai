@@ -32,7 +32,7 @@ const TEMPLATES: WorkflowTemplate[] = [
 ];
 
 const PACKS = ["professional_services", "agency", "commerce", "general"].map((key, i) => ({
-  key, version: 1, name_key: `pack.${key}.pack.name`, name: ["Despacho o consultoría", "Agencia creativa o de marketing", "Comercio o distribución", "Otro tipo de negocio"][i],
+  key, version: 1, name_key: `pack.${key}.pack.name`, name: ["Servicios profesionales", "Agencia o marketing", "Comercio o distribución", "Otro sector"][i],
   description_key: `pack.${key}.pack.description`, description: "Agentes, memoria inicial y reglas de aprobación sembradas.",
   agents: ["assistant", "sales", "legal", "accounting", "analyst", "operations", "hr"].map((id) => ({ id, autonomy: "approve_each" })),
   memory: [{ agent_id: "assistant", scope: "org", key: "business_type", value_key: "x", value: "Negocio de ejemplo" }],

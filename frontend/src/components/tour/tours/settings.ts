@@ -1,6 +1,6 @@
 import type { TourDefinition } from "../types";
 
-/** Settings hub: your business, appearance, approvals, safety and account, one click each. */
+/** Settings hub: your company, appearance, approvals, safety and account, one click each. */
 export const settingsTour: TourDefinition = {
   id: "settings-v2",
   section: "settings",
@@ -19,8 +19,8 @@ export const settingsTour: TourDefinition = {
       "tour.name": "Recorrido de ajustes",
       "intro.title": "Lo que configuras una vez",
       "intro.body": "Aquí está todo lo que se configura una vez, en tres grupos: tu empresa, la seguridad y tu cuenta. Si no encuentras algo, escríbelo en el buscador de arriba: encuentra también lo que vive en otras pantallas.",
-      "business.title": "Tu negocio",
-      "business.body": "Tipo de negocio, tono e idioma de tus agentes. Hazlo primero: así trabajan con tu contexto.",
+      "business.title": "Tu empresa",
+      "business.body": "Sector, tono e idioma de tus agentes. Hazlo primero: así trabajan con tu contexto.",
       "office.title": "Apariencia e idioma",
       "office.body": "Cambia el idioma, las etiquetas, el movimiento y cómo se ve cada agente.",
       "approvals.title": "Qué pueden hacer sin preguntarte",
@@ -36,8 +36,8 @@ export const settingsTour: TourDefinition = {
       "tour.name": "Settings tour",
       "intro.title": "What you set up once",
       "intro.body": "Everything you set up once is here, in three groups: your company, safety and your account. If you cannot find something, type it in the search box above: it also finds what lives in other screens.",
-      "business.title": "Your business",
-      "business.body": "Business type, tone and language of your agents. Do this first so they work with your context.",
+      "business.title": "Your company",
+      "business.body": "Industry, tone and language of your agents. Do this first so they work with your context.",
       "office.title": "Appearance and language",
       "office.body": "Change the language, labels, motion and how each agent looks.",
       "approvals.title": "What they can do without asking you",
