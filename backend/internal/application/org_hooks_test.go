@@ -168,3 +168,54 @@ func TestHeldTaskIsRecordedAndWakeHeldReleasesIt(t *testing.T) {
 		return h.request(id).Status == domain.RequestDone && len(h.orch.Holds(ctx)) == 0
 	})
 }
+
+// The department of an agent is its real office (DepartmentOf), not the tag; the 80% warning of the department
+// reaches only the people named by DepartmentAudience, and the pause message says what to do.
+func TestDepartmentBudgetUsesTheRealOfficeAndWarnsItsLeaders(t *testing.T) {
+	h := newHarness(t, &fakeRuntime{plan: proposalPlan()}, nil)
+	ctx := context.Background()
+	stale := "algo suelto"
+	if err := h.store.SetAgentDepartment(ctx, domain.DemoOrgID, "sales", &stale); err != nil {
+		t.Fatal(err)
+	}
+	b := h.orch.Budget()
+	b.DepartmentLimitsFor = func(context.Context, string) map[string]float64 { return map[string]float64{"Ventas": 10} }
+	b.DepartmentOf = func(_ context.Context, _ string, a domain.Agent) string {
+		if a.ID == "sales" {
+			return "Ventas"
+		}
+		return ""
+	}
+	b.DepartmentAudience = func(_ context.Context, _ string, dept string) []string {
+		if dept != "Ventas" {
+			t.Errorf("audience asked for %q", dept)
+		}
+		return []string{"lead-1", "admin-1"}
+	}
+	if got := b.AgentCeiling(ctx, "sales"); !near(got, 10) {
+		t.Fatalf("ceiling follows the real office: %v", got)
+	}
+	if got := b.AgentCeiling(ctx, "legal"); near(got, 10) {
+		t.Fatalf("another office is not limited: %v", got)
+	}
+	if _, err := b.Record(ctx, "r1", domain.UsageEntry{AgentID: "sales", Kind: domain.UsageRunTask, Model: "x", InputTokens: 10}, 8.5); err != nil {
+		t.Fatal(err)
+	}
+	var warn *domain.Event
+	for _, e := range h.eventsOf(domain.EvBudgetWarning) {
+		if p, ok := e.Payload.(map[string]any); ok && p["scope"] == domain.ScopeDepartment {
+			e := e
+			warn = &e
+		}
+	}
+	if warn == nil || len(warn.Audience) != 2 || warn.Audience[0] != "lead-1" {
+		t.Fatalf("the warning must reach the leaders and the direction only: %+v", warn)
+	}
+	if _, err := b.Record(ctx, "r1", domain.UsageEntry{AgentID: "sales", Kind: domain.UsageRunTask, Model: "x", InputTokens: 10}, 1.6); err != nil {
+		t.Fatal(err)
+	}
+	_, ex, _ := b.Reserve(ctx, "r1", "sales", 1)
+	if ex == nil || ex.Scope != domain.ScopeDepartment || ex.ScopeID != "Ventas" {
+		t.Fatalf("the department budget must pause its agents: %+v", ex)
+	}
+}
