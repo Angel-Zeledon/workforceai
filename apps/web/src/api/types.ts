@@ -2879,6 +2879,8 @@ export interface AutoFeCandidate {
   onnx_supported: boolean;
   onnx_reason: string | null;
   params: Record<string, string>;
+  /** One English sentence on why this kind of column can help (the panel localises by kind). */
+  why?: string;
 }
 
 export interface AutoFeCandidateResult {

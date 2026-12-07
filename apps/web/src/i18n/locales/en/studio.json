@@ -1170,7 +1170,25 @@
       "difference": "{{a}} minus {{b}}",
       "missing_flag": "Whether {{column}} was missing",
       "frequency": "How common each {{column}} value is",
-      "text_length": "Length of {{column}}"
+      "text_length": "Length of {{column}}",
+      "product": "{{a}} times {{b}}",
+      "log_scale": "Log and square root of {{column}}",
+      "binning": "{{column}} grouped into bins",
+      "target_encoding": "Average outcome for each {{column}} value"
+    },
+    "why": {
+      "date_parts": "Results often follow the calendar; month, weekday and hour make that visible.",
+      "days_since": "How old a row is can matter more than its exact date.",
+      "group_stats": "Compares a row with the typical value of its group, which one row cannot show.",
+      "ratio": "A rate (one number per another) often explains the result better than either number.",
+      "difference": "The gap between two numbers can matter more than each number.",
+      "product": "Two numbers can matter together: the effect of one depends on the other.",
+      "log_scale": "A long tail of very large values hides differences among most rows; a log or square root spreads them out.",
+      "binning": "Steps capture thresholds and effects that are not a straight line.",
+      "missing_flag": "Whether a value is missing can itself carry information.",
+      "frequency": "How common a category is often says more than its label.",
+      "target_encoding": "Replaces a category with the average result seen for it, worked out on other rows only so it cannot leak the answer.",
+      "text_length": "The length of a text is a cheap sign of detail, effort or type."
     },
     "explain": {
       "gain_helps": "The score went from {{before}} to {{after}} ({{gain}}), better in {{better}} of {{folds}} test splits. Worth keeping.",
