@@ -170,12 +170,68 @@ def _save(session: Session, job: Job, **changes: Any) -> None:
     session.commit()
 
 
-def load_frame(session: Session, ds: DataSource) -> Any:
+CHUNK_ROWS = 50_000
+
+
+def reservoir_sample(chunks: Any, keep: int, seed: int) -> tuple[Any, int]:
+    """A uniform random sample of ``keep`` rows from an iterable of frames.
+
+    Returns ``(sample, total_rows)``. Only one chunk and the sample are in
+    memory at a time. Every row gets a seeded random key and the ``keep``
+    smallest keys survive, so the result is deterministic and uniform.
+    """
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(seed)
+    kept: pd.DataFrame | None = None
+    keys = np.empty(0)
+    total = 0
+    for chunk in chunks:
+        total += len(chunk)
+        k = rng.random(len(chunk))
+        pool = chunk if kept is None else pd.concat([kept, chunk], ignore_index=True)
+        allk = np.concatenate([keys, k])
+        if len(pool) > keep:
+            idx = np.argpartition(allk, keep - 1)[:keep]
+            idx.sort()
+            pool, allk = pool.iloc[idx].reset_index(drop=True), allk[idx]
+        kept, keys = pool.reset_index(drop=True), allk
+    return (kept if kept is not None else pd.DataFrame()), total
+
+
+def load_frame(session: Session, ds: DataSource, keep_rows: int, seed: int = 0) -> tuple[Any, int]:
+    """``(sample, total_rows)``: at most ``keep_rows`` rows, read without loading the table.
+
+    CSV and Parquet uploads are streamed in chunks and reservoir-sampled, so a
+    large file never sits in memory whole. Other sources are read by their
+    driver, which already caps the rows it returns (database queries are
+    limited to ``sql_query_max_rows``, uploads to the cell cap).
+    """
+    import io
+
     from pycaret_server.api.connections import resolve_datasource_read
     from pycaret_server.datasources import get_driver
 
     config, secret = resolve_datasource_read(session, ds)
-    return get_driver(ds.kind).read_full(config=config, secret_value=secret)
+    driver = get_driver(ds.kind)
+    if ds.kind in ("csv_upload", "parquet_upload"):
+        import pandas as pd
+
+        blob = driver._read_bytes(config)  # noqa: SLF001
+        if ds.kind == "csv_upload":
+            chunks = pd.read_csv(io.BytesIO(blob), chunksize=CHUNK_ROWS)
+        else:
+            import pyarrow.parquet as pq
+
+            pf = pq.ParquetFile(io.BytesIO(blob))
+            chunks = (b.to_pandas() for b in pf.iter_batches(batch_size=CHUNK_ROWS))
+        return reservoir_sample(chunks, keep_rows, seed)
+    df = driver.read_full(config=config, secret_value=secret)
+    total = len(df)
+    if total > keep_rows:
+        df = df.sample(n=keep_rows, random_state=seed).reset_index(drop=True)
+    return df, total
 
 
 def handle_job(job: Job, session: Session) -> None:
@@ -214,8 +270,8 @@ def handle_job(job: Job, session: Session) -> None:
                 reason="data source not found",
             )
         progress(0, 1, "loading")
-        df = load_frame(session, ds)
         lim = AutoFeLimits(**p["limits"])
+        df, total_rows = load_frame(session, ds, lim.sample_rows, lim.seed)
         result = search(
             df,
             p["target"],
@@ -225,6 +281,7 @@ def handle_job(job: Job, session: Session) -> None:
             kinds=p.get("kinds") or None,
             checkpoint=checkpoint,
             progress=progress,
+            rows_total=total_rows,
         )
         out = _clean(result.to_dict())
         out["feature_columns"] = [c for c in df.columns if c != p["target"]]

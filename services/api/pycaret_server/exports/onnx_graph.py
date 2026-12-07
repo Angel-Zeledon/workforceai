@@ -451,6 +451,10 @@ class Compiler:
             return self.group_statistics
         if t is afe._MissingIndicatorTransformer:  # noqa: SLF001
             return self.missing_indicator
+        if t is afe._NumericTransformTransformer:  # noqa: SLF001
+            return self.numeric_transform
+        if t is afe._QuantileBinningTransformer:  # noqa: SLF001
+            return self.quantile_binning
         if t is encoding._FrequencyEncodingTransformer:  # noqa: SLF001
             return self.frequency
         if t is encoding._TargetEncodingTransformer:  # noqa: SLF001
@@ -898,6 +902,35 @@ class Compiler:
         if "count" in stats:
             t = self._value_lookup(by, trans.counts_, 0.0, "Group statistics")
             out.append(Col(f"{trans.by_}_count", t, "num"))
+        return out
+
+    def numeric_transform(self, trans: Any, cols: list[Col]) -> list[Col]:
+        self._need_num(trans, cols)
+        b = self.b
+        out = list(cols)
+        for c in cols:
+            mag = b.op("Abs", [c.t])
+            neg = b.op("Less", [c.t, b.f(0.0)])
+            for op in trans._ops():  # noqa: SLF001
+                v = (
+                    b.op("Log", [b.op("Add", [mag, b.f(1.0)])])
+                    if op == "log"
+                    else b.op("Sqrt", [mag])
+                )
+                out.append(Col(f"{c.name}_{op}", b.where(neg, b.op("Neg", [v]), v), "num"))
+        return out
+
+    def quantile_binning(self, trans: Any, cols: list[Col]) -> list[Col]:
+        self._need_num(trans, cols)
+        b = self.b
+        out = list(cols)
+        for c in cols:
+            total = b.f(0.0)
+            for edge in trans.edges_.get(c.name, []):
+                # bin = number of edges <= value  (np.searchsorted side="right")
+                below = b.op("Less", [c.t, b.f(float(edge))])
+                total = b.op("Add", [total, b.cast(b.op("Not", [below]), TP.DOUBLE)])
+            out.append(Col(f"{c.name}_bin", b.keep_nan(c.t, total), "num"))
         return out
 
     def missing_indicator(self, trans: Any, cols: list[Col]) -> list[Col]:

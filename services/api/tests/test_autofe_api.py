@@ -257,3 +257,40 @@ def test_starting_is_rate_limited(world: World, monkeypatch) -> None:
     second = _start(world, ds)
     assert second.status_code == 429
     _wait(world, first.json()["id"])
+
+
+def test_limits_list_the_newer_kinds(world: World) -> None:
+    r = world.client.get("/api/v1/autofe/limits", headers=world.h("viewer")).json()
+    kinds = {k["id"]: k["onnx_supported"] for k in r["kinds"]}
+    for k in ("product", "log_scale", "binning", "target_encoding"):
+        assert kinds[k] is True, k
+
+
+def test_reservoir_sample_is_uniform_sized_and_deterministic() -> None:
+    from pycaret_server.autofe.service import reservoir_sample
+
+    df = pd.DataFrame({"i": range(1000)})
+    chunks = [df.iloc[i : i + 130] for i in range(0, 1000, 130)]
+    one, total = reservoir_sample(iter(chunks), 200, seed=3)
+    two, _ = reservoir_sample(iter(chunks), 200, seed=3)
+    assert total == 1000 and len(one) == 200 and one["i"].is_unique
+    assert one["i"].tolist() == two["i"].tolist()
+    # Rows come from the whole table, not only its head.
+    assert one["i"].max() > 800 and one["i"].min() < 200
+    small, total = reservoir_sample(iter(chunks[:1]), 500, seed=3)
+    assert total == 130 and len(small) == 130
+
+
+def test_a_big_csv_is_sampled_without_reading_it_whole(world: World, monkeypatch) -> None:
+    from pycaret_server.datasources.csv_driver import CsvUploadDriver
+
+    def boom(*a, **k):
+        raise AssertionError("the whole table must not be loaded")
+
+    monkeypatch.setattr(CsvUploadDriver, "read_full", boom)
+    ds = _upload(world, _frame(1500), "bigish")
+    job = _wait(world, _start(world, ds, sample_rows=400, max_candidates=2).json()["id"])
+    assert job["status"] == "succeeded", job
+    res = job["result"]
+    assert res["rows_total"] == 1500 and res["rows_used"] <= 400
+    assert any(n["code"] == "sampled" for n in res["notes"])
