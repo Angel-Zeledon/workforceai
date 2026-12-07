@@ -65,6 +65,9 @@ type Config struct {
 	// only the agents of that office: when this is nil or fails, the office cannot be told and such a connection
 	// serves nobody (fail closed). Connections without an office never ask.
 	AgentOffice func(ctx context.Context, org, agentID string) (string, error)
+	// Connectors carries MCP requests through a company's network connector (sources with connector_id). nil: such
+	// sources cannot be created and existing ones answer "connector offline".
+	Connectors ConnectorRelay
 }
 
 // Service implements the connection use cases.
@@ -342,7 +345,7 @@ func normSource(provider string, src *Source) (*Source, error) {
 	if provider != SourceProvider {
 		return nil, invalid("only %s and %s connections take a source", SourceProvider, MCPProvider)
 	}
-	if len(src.Tools) > 0 || src.NoKey {
+	if len(src.Tools) > 0 || src.NoKey || src.ConnectorID != "" {
 		return nil, invalid("tools and no_key belong to %s sources", MCPProvider)
 	}
 	n, err := src.Normalize()
@@ -401,6 +404,11 @@ func (s *Service) Create(ctx context.Context, org string, in CreateInput) (Conne
 	src, err := normSource(in.Provider, in.Source)
 	if err != nil {
 		return Connection{}, err
+	}
+	if src != nil {
+		if err := s.checkConnector(ctx, org, *src); err != nil {
+			return Connection{}, err
+		}
 	}
 	dbc, err := normDatabase(in.Provider, in.Database)
 	if err != nil {
@@ -621,6 +629,8 @@ type PatchInput struct {
 // provider).
 func credentialTarget(c Connection) string {
 	switch {
+	case c.Source != nil && c.Source.ConnectorID != "":
+		return c.Source.BaseURL + "|connector:" + c.Source.ConnectorID
 	case c.Source != nil:
 		return c.Source.BaseURL
 	case c.Database != nil:
@@ -675,6 +685,9 @@ func (s *Service) Patch(ctx context.Context, org, id string, in PatchInput) (Con
 	if in.Source != nil {
 		src, err := normSource(c.Provider, in.Source)
 		if err != nil {
+			return Connection{}, err
+		}
+		if err := s.checkConnector(ctx, org, *src); err != nil {
 			return Connection{}, err
 		}
 		if c.Provider == MCPProvider && c.Source != nil {
@@ -1096,7 +1109,11 @@ func (s *Service) Handle(c Connection) Handle {
 		if c.Source != nil {
 			auth = c.Source.Auth
 		}
-		h.HTTP = s.clientFor(c.Source != nil, auth, token)
+		if c.Source != nil && c.Source.ConnectorID != "" {
+			h.HTTP = s.clientVia(s.sourceBase(c.OrgID, *c.Source), auth, token)
+		} else {
+			h.HTTP = s.clientFor(c.Source != nil, auth, token)
+		}
 	}
 	return h
 }
@@ -1112,6 +1129,11 @@ func (s *Service) clientFor(isSource bool, auth SourceAuth, token func(ctx conte
 	if isSource && s.SourceTransport != nil {
 		base = s.SourceTransport
 	}
+	return s.clientVia(base, auth, token)
+}
+
+// clientVia is the HTTP client over base: key injected by the transport, no redirects, 20 s.
+func (s *Service) clientVia(base http.RoundTripper, auth SourceAuth, token func(ctx context.Context) (string, error)) *http.Client {
 	return &http.Client{Timeout: 20 * time.Second, Transport: authTransport{base: base, auth: auth, token: token},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }

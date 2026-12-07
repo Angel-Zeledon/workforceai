@@ -21,6 +21,10 @@ type Source struct {
 	Tools []MCPTool `json:"tools,omitempty"`
 	// NoKey: the MCP server takes no key (provider mcp only); nothing is stored in the vault.
 	NoKey bool `json:"no_key,omitempty"`
+	// ConnectorID: the server is reached through a company connector (a program the company's IT runs inside its network,
+	// see internal/connectors) and BaseURL is its INTERNAL address (provider mcp only). Empty: direct over the internet,
+	// behind the network guard.
+	ConnectorID string `json:"connector_id,omitempty"`
 }
 
 // MCPTool is one tool of an MCP server. Name, Params and ReadOnly are what the system relies on; Description is

@@ -44,6 +44,7 @@ import (
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/events"
 	"aiworkforce/backend/internal/gateway"
+	"aiworkforce/backend/internal/connectors"
 	"aiworkforce/backend/internal/inboxes"
 	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/integrations"
@@ -217,6 +218,12 @@ type Deps struct {
 	Inboxes      *inboxes.Service
 	InboxLimiter auth.Limiter
 	InboxBaseURL string
+	// Connectors serves the network connectors (connectors.go): admin routes under /connectors and, through
+	// ConnectorHandler, the public routes the connector program calls (/connector/enrol, /link, /download).
+	// ConnectorLimiter throttles those per client address (nil = an in-process limiter). Optional.
+	Connectors       *connectors.Service
+	ConnectorHandler *connectors.Handler
+	ConnectorLimiter auth.Limiter
 	// Chats serves the chat history (chat_history.go): the enriched GET /conversations,
 	// rename/archive/delete and /chats/*. Optional: nil keeps the plain list.
 	Chats *application.ChatHistory
@@ -329,6 +336,7 @@ func NewRouter(d Deps) http.Handler {
 		s.mountMeetingsPublic(r) // meetings: public ICS feed (secret token in the URL)
 		s.mountPortalPublic(r)   // client portal: the read-only page of a share link (token in the body)
 		s.mountInboxesPublic(r)  // data inboxes: POST /inbox/{id}, Authorization: Bearer <inbox token>
+		s.mountConnectorPublic(r) // network connectors: enrol, link, download (each authenticated by its own token)
 		s.mountAcademyPublic(r)  // training centre: the catalogue and the public verification of a certificate
 		r.Group(func(r chi.Router) {
 			r.Use(s.authenticate, s.tenant, s.historyHook) // F4: every change of an agent leaves a version (agent_history.go)
@@ -405,6 +413,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountLinkImports(r) // import from a link (single line)
 			s.mountPortal(r)
 			s.mountInboxes(r) // data inboxes: admin routes
+			s.mountConnectors(r) // network connectors: create, list, rotate, revoke
 			s.mountPush(r)
 			s.mountNotify(r) // approvals-notify: channel settings, plan usage, daily goal
 			s.mountSlack(r)  // Slack channel: settings card and account link

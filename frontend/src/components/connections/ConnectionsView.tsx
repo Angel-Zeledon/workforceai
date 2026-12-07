@@ -9,6 +9,7 @@ import { Btn, Card, Empty } from "../ui";
 import { CapabilitiesTab } from "./CapabilitiesTab";
 import { DataInboxesTab } from "./DataInboxesTab";
 import { ConnectionDrawer } from "./ConnectionDrawer";
+import { ConnectorsSection } from "./ConnectorsSection";
 import { ConnectWizard } from "./ConnectWizard";
 import { GrantMatrix } from "./GrantMatrix";
 import { LimitsTab } from "./LimitsTab";
@@ -60,8 +61,8 @@ function ConnectionCard({ c, onOpen }: { c: Connection; onOpen: () => void }) {
 
 const TAB_LABEL: Record<ConnPageTab, string> = { connections: "conn.tab.connections", access: "conn.tab.access", usage: "conn.tab.usageLimits" };
 /** sections of the Conexiones tab, in the order of the proposal (5.2 #5): accounts, inboxes, link imports, databases */
-const SECTIONS = ["accounts", "inboxes", "links", "databases"] as const;
-const SECTION_LABEL: Record<(typeof SECTIONS)[number], string> = { accounts: "conn.section.accounts", inboxes: "dataInbox.tab", links: "conn.section.links", databases: "conn.section.databases" };
+const SECTIONS = ["accounts", "inboxes", "links", "databases", "connectors"] as const;
+const SECTION_LABEL: Record<(typeof SECTIONS)[number], string> = { accounts: "conn.section.accounts", inboxes: "dataInbox.tab", links: "conn.section.links", databases: "conn.section.databases", connectors: "mcpnet.nav" };
 
 function SectionHead({ title, help, right }: { title: string; help?: string; right?: ReactNode }) {
   return (
@@ -171,6 +172,9 @@ export function ConnectionsView() {
                   {databases.map((c) => <ConnectionCard key={c.id} c={c} onOpen={() => setOpenId(c.id)} />)}
                 </div>
               )}
+            </section>
+            <section data-section="connectors" data-testid="conn-section-connectors" className="scroll-mt-2">
+              <ConnectorsSection isAdmin={isAdmin} />
             </section>
           </div>
         )}

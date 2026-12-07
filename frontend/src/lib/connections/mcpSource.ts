@@ -13,16 +13,28 @@ export interface McpDraft {
   auth_name: string;
   description: string;
   no_key: boolean;
+  /** "": the server is reached over the internet (https). Otherwise the id of the company connector that carries the calls to its INTERNAL address. */
+  connector_id: string;
   /** what discovery found, with the admin's read-only marks; empty until "Discover tools" ran. */
   tools: McpToolDef[];
 }
 export type McpErrCode = "base_url_required" | "base_url_scheme" | "base_url_invalid" | "auth_name_required" | "auth_name_invalid" | "description_too_long" | "no_tools";
-export interface McpErrors { base_url?: McpErrCode; auth_name?: McpErrCode; description?: McpErrCode; tools?: McpErrCode }
+/** connector_id while the person chose "through a connector" but has not picked one yet. */
+export const PENDING_CONNECTOR = "pending";
+export interface McpErrors { connector?: "connector_required"; base_url?: McpErrCode; auth_name?: McpErrCode; description?: McpErrCode; tools?: McpErrCode }
 
-export const emptyMcpDraft = (): McpDraft => ({ base_url: "", auth_style: "bearer", auth_name: "", description: "", no_key: false, tools: [] });
+export const emptyMcpDraft = (): McpDraft => ({ base_url: "", auth_style: "bearer", auth_name: "", description: "", no_key: false, connector_id: "", tools: [] });
 
-export function mcpUrlError(raw: string): McpErrCode | undefined {
+export function mcpUrlError(raw: string, viaConnector = false): McpErrCode | undefined {
   const v = raw.trim();
+  if (viaConnector) { // an internal address: plain http and any host are normal, the connector's own list decides
+    if (!v) return "base_url_required";
+    if (/\s/.test(v)) return "base_url_invalid";
+    let u: URL;
+    try { u = new URL(v); } catch { return /^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? "base_url_invalid" : "base_url_scheme"; }
+    if (u.protocol !== "https:" && u.protocol !== "http:") return "base_url_scheme";
+    return u.username || u.password || u.search || u.hash ? "base_url_invalid" : undefined;
+  }
   if (!v) return "base_url_required";
   if (/\s/.test(v)) return "base_url_invalid";
   let u: URL;
@@ -34,7 +46,8 @@ export function mcpUrlError(raw: string): McpErrCode | undefined {
 
 export function validateMcp(d: McpDraft, opts: { needTools?: boolean } = {}): McpErrors {
   const e: McpErrors = {};
-  const url = mcpUrlError(d.base_url);
+  if (d.connector_id === PENDING_CONNECTOR) e.connector = "connector_required";
+  const url = mcpUrlError(d.base_url, !!d.connector_id);
   if (url) e.base_url = url;
   if (d.auth_style === "header") {
     const n = d.auth_name.trim();
@@ -53,6 +66,7 @@ export function draftToMcpSource(d: McpDraft): ApiSource {
   const src: ApiSource = { base_url: d.base_url.trim(), auth, tools: d.tools.map((t) => ({ name: t.name, description: t.description ?? "", params: t.params ?? [], read_only: !!t.read_only, ...(t.hash ? { hash: t.hash } : {}) })) };
   if (d.description.trim()) src.description = d.description.trim();
   if (d.no_key) src.no_key = true;
+  if (d.connector_id && d.connector_id !== PENDING_CONNECTOR) src.connector_id = d.connector_id;
   return src;
 }
 

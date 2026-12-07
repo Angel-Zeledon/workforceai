@@ -6,7 +6,8 @@
   },
   "related": [
     "security-model",
-    "configuration"
+    "configuration",
+    "mcp-connector"
   ],
   "es": {
     "title": "Requisitos del servidor MCP de tu empresa",
@@ -41,7 +42,7 @@
         "h": "Accesibilidad de red",
         "paras": [
           "Las peticiones salen de los servidores de la plataforma, no del navegador de quien conecta. Por eso el servidor debe ser accesible desde internet por https.",
-          "La plataforma rechaza direcciones privadas o reservadas (redes internas, `127.0.0.1`, rangos privados). Si tu servidor vive en una red interna, publícalo detrás de un proxy inverso con https y limita el acceso a la clave y, si puedes, a las direcciones de salida de la plataforma."
+          "La plataforma rechaza direcciones privadas o reservadas (redes internas, `127.0.0.1`, rangos privados). Si tu servidor vive en una red interna, instala el conector de tu red (ver la guía «Instalar el conector para un servidor MCP de tu red interna»): abre una conexión de salida y no necesita puertos de entrada. Si prefieres publicarlo, ponlo detrás de un proxy inverso con https y limita el acceso a la clave y, si puedes, a las direcciones de salida de la plataforma."
         ]
       },
       {
@@ -129,7 +130,7 @@
         "h": "Network reachability",
         "paras": [
           "Requests leave from the platform's servers, not from the browser of the person connecting. The server must therefore be reachable from the internet over https.",
-          "The platform refuses private or reserved addresses (internal networks, `127.0.0.1`, private ranges). If your server lives on an internal network, publish it behind a reverse proxy with https and restrict access to the key and, if you can, to the platform's outbound addresses."
+          "The platform refuses private or reserved addresses (internal networks, `127.0.0.1`, private ranges). If your server lives on an internal network, install the connector on your network (see the guide \"Install the connector for an MCP server on your internal network\"): it opens an outbound connection and needs no inbound ports. If you prefer to publish it, put it behind a reverse proxy with https and restrict access to the key and, if you can, to the platform's outbound addresses."
         ]
       },
       {

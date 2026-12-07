@@ -11,6 +11,8 @@ import { useConnections } from "@/lib/connections/store";
 import type { ApiSource, Connection, McpToolDef } from "@/lib/connections/types";
 import { Btn } from "../ui";
 import { Field, inputCls } from "./shared";
+import { connectorErrKey } from "@/lib/connectorsLogic";
+import { McpRoute, McpRouteLine } from "./McpRoute";
 
 /** Forms of the mcp provider ("Servidor MCP"). The key lives in the uncontrolled input given by the wizard (keyRef):
  *  it is read from the DOM when "Discover tools" or "Save" is pressed and is never kept in React state. */
@@ -94,23 +96,24 @@ export function McpFields({ draft, setDraft, errors, keyRef, office }: {
 
   const discover = async () => {
     const e = validateMcp(draft);
-    if (e.base_url || e.auth_name) { setErr(t("conn.mcp.fix")); return; }
+    if (e.base_url || e.auth_name || e.connector) { setErr(t("conn.mcp.fix")); return; }
     const key = draft.no_key ? "" : (keyRef.current?.value ?? "");
     if (!draft.no_key && !key) { setErr(t("conn.mcp.keyMissing")); return; }
     setBusy(true); setErr(null);
     try {
       const found = await mcpApi.discover(draftToMcpSource({ ...draft, tools: [] }), key, office);
       setDraft((d) => ({ ...d, tools: mergeDiscovered(found, d.tools) }));
-    } catch (x) { setErr(t(`conn.mcp.discoverErr.${discoverErrorKey(errCode(x))}`)); }
+    } catch (x) { setErr(t(connectorErrKey(errCode(x)) ?? `conn.mcp.discoverErr.${discoverErrorKey(errCode(x))}`)); }
     finally { setBusy(false); }
   };
 
   return (
     <div className="space-y-3">
       <StepTitle n={1} k="conn.mcp.step1" />
-      <Field label={t("conn.mcp.url")} hint={t("conn.mcp.urlHint")}>
+      <McpRoute draft={draft} setDraft={setDraft} errors={errors} />
+      <Field label={t("conn.mcp.url")} hint={t(draft.connector_id ? "mcpnet.route.urlHint" : "conn.mcp.urlHint")}>
         <input data-testid="conn-mcp-url" className={inputCls} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false}
-          placeholder="https://mcp.example.com/mcp" value={draft.base_url} onChange={(e) => setDraft((d) => ({ ...d, base_url: e.target.value, tools: [] }))} />
+          placeholder={draft.connector_id ? "http://erp.interno:8080/mcp" : "https://mcp.example.com/mcp"} value={draft.base_url} onChange={(e) => setDraft((d) => ({ ...d, base_url: e.target.value, tools: [] }))} />
         <FieldErr code={errors?.base_url} testId="conn-mcp-err-url" />
       </Field>
       <StepTitle n={2} k="conn.mcp.step2" />
@@ -177,6 +180,7 @@ export function McpSummary({ source, hasKey }: { source?: ApiSource; hasKey: boo
   return (
     <div data-testid="conn-mcp-summary" className="space-y-2">
       <p className="break-all font-mono text-[12px]">{source.base_url}</p>
+      <McpRouteLine connectorId={source.connector_id} />
       <p className="text-mute">{t(source.no_key || !hasKey ? "conn.mcp.summaryNoKey" : "conn.mcp.summaryKey")}</p>
       {source.description && <p className="whitespace-pre-wrap">{source.description}</p>}
       {tools.length === 0 ? <p className="text-mute">{t("conn.mcp.none")}</p> : (
@@ -208,7 +212,7 @@ export function McpDrawerSection({ c, canEdit }: { c: Connection; canEdit: boole
     try {
       const r = await mcpApi.tools(c.id);
       setTools(r.tools); setMissing(r.missing);
-    } catch (x) { setErr(t(`conn.mcp.discoverErr.${discoverErrorKey(errCode(x))}`)); }
+    } catch (x) { setErr(t(connectorErrKey(errCode(x)) ?? `conn.mcp.discoverErr.${discoverErrorKey(errCode(x))}`)); }
     finally { setBusy(false); }
   };
   const save = async () => {
@@ -217,13 +221,14 @@ export function McpDrawerSection({ c, canEdit }: { c: Connection; canEdit: boole
       const next = await mcpApi.save(c.id, readOnlyNames(tools));
       setTools(next.source?.tools ?? []); setMissing([]); setDone(true);
       await useConnections.getState().loadConnections();
-    } catch (x) { setErr(t(`conn.mcp.discoverErr.${discoverErrorKey(errCode(x))}`)); }
+    } catch (x) { setErr(t(connectorErrKey(errCode(x)) ?? `conn.mcp.discoverErr.${discoverErrorKey(errCode(x))}`)); }
     finally { setBusy(false); }
   };
 
   return (
     <div data-testid="conn-mcp-summary" className="space-y-2">
       <p className="break-all font-mono text-[12px]">{c.source?.base_url}</p>
+      <McpRouteLine connectorId={c.source?.connector_id} />
       <p className="text-mute">{t(c.source?.no_key || !c.credential ? "conn.mcp.summaryNoKey" : "conn.mcp.summaryKey")}</p>
       {c.source?.description && <p className="whitespace-pre-wrap">{c.source.description}</p>}
       {hasChanged && <p data-testid="conn-mcp-changed-banner" className="rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] font-medium text-amber-800">{t("conn.mcp.changedBanner")}</p>}
