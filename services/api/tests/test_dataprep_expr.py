@@ -315,3 +315,22 @@ def test_a_result_cell_over_the_character_cap_is_refused_at_run_time(df):
 @pytest.mark.parametrize("text", ["1 + \u00b2", "\u2460 + 1", "\u0663", "a \u00b2"])
 def test_odd_digit_characters_are_a_syntax_error_not_a_crash(text):
     assert code_of(text) == "dataprep_expr_syntax"
+
+
+def test_replace_needs_literal_text_so_growth_is_known_before_running():
+    lit = "'" + "b" * 60 + "'"
+    computed = f"concat({lit}, {lit}, {lit}, {lit}, {lit}, {lit}, {lit}, {lit})"
+    for text in (
+        f"replace(name, 'a', {computed})",  # computed replacement: ~480x growth hidden
+        "replace(name, name, 'x')",
+        "replace(name, 'a', name)",
+        "replace(name, '', 'x')",
+    ):
+        assert code_of(text) == "dataprep_expr_type", text
+
+
+def test_replace_and_concat_check_the_size_before_building_the_result():
+    wide = pd.DataFrame({"t": ["a" * 50_000, "a"]})
+    assert code_of("replace(t, 'a', 'bbb')", wide) == "dataprep_text_too_long"  # 150 000 > cap
+    assert code_of("concat(t, t, t)", wide) == "dataprep_text_too_long"
+    assert ev("replace(t, 'a', 'b')", wide)[1] == "b"

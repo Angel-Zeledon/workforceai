@@ -855,7 +855,7 @@
     "dataprep_recipe_invalid": "The recipe is not valid: {{reason}}.",
     "dataprep_rows_over_cap": "This step would produce {{rows}} rows; the limit is {{cap}}. Filter or sample first.",
     "dataprep_step_failed": "This step could not run on this data. Check the column types.",
-    "dataprep_text_too_long": "A text value in the result would be longer than {{cap}} characters.",
+    "dataprep_text_too_long": "A text value is or would become longer than {{cap}} characters.",
     "dataprep_timeout": "This recipe took too long to run. Filter or sample the data first, or split it in two.",
     "dataprep_too_many_inputs": "A recipe can use at most {{cap}} datasets.",
     "dataprep_too_many_steps": "A recipe can have at most {{cap}} steps.",

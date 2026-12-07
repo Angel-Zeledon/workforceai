@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from pycaret_server.config import get_settings
 from pycaret_server.dataprep import engine
+from pycaret_server.dataprep import expr as expr_mod
 from pycaret_server.dataprep.errors import DataPrepError
 from pycaret_server.dataprep.recipe import validate_recipe
 from pycaret_server.datasources.base import DatasourceDriverError
@@ -150,6 +151,15 @@ def read_input(db: Session, ds: DataSource, limits: engine.Limits) -> tuple[pd.D
     finally:
         fh.close()
     df.columns = [str(c) for c in df.columns]
+    for c in df.select_dtypes(include=["object", "string"]).columns:  # one huge cell would defeat every growth bound
+        widest = df[c].str.len().max()
+        if pd.notna(widest) and widest > expr_mod.MAX_CELL_CHARS:
+            raise DataPrepError(
+                "dataprep_text_too_long",
+                "A text value is or would become longer than {cap} characters.",
+                status=413,
+                cap=expr_mod.MAX_CELL_CHARS,
+            )
     return df, bool(nrows and total > nrows)
 
 

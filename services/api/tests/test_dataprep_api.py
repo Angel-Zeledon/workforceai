@@ -1097,3 +1097,18 @@ def test_the_billing_flag_alone_turns_the_child_plan_caps_on(monkeypatch):
     assert Settings(**base).billing_enabled is False
     assert Settings(**base, dataprep_child_billing=True).billing_enabled is True
     assert Settings(**base, dataprep_child_billing=False).billing_enabled is False
+
+
+def test_an_input_with_a_giant_text_cell_is_refused(env):
+    client, headers, ws = env
+    cell = b"x" * 150_000
+    big = upload(env, "wide", b"a,b" + bytes([10]) + b"1," + cell + bytes([10]) + b"2,y" + bytes([10]))
+    rec = {
+        "version": 1,
+        "inputs": [{"alias": "wide", "data_source_id": big["id"]}],
+        "steps": [{"op": "sort", "by": [{"column": "a"}]}],
+    }
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/data-prep/preview", headers=headers, json={"recipe": rec}
+    )
+    assert r.status_code == 413 and r.json()["code"] == "dataprep_text_too_long"

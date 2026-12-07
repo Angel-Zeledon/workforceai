@@ -855,7 +855,7 @@
     "dataprep_recipe_invalid": "La receta no es válida: {{reason}}.",
     "dataprep_rows_over_cap": "Este paso produciría {{rows}} filas; el límite es {{cap}}. Filtra o toma una muestra antes.",
     "dataprep_step_failed": "Este paso no pudo ejecutarse con estos datos. Revisa los tipos de las columnas.",
-    "dataprep_text_too_long": "Un valor de texto del resultado superaría los {{cap}} caracteres.",
+    "dataprep_text_too_long": "Un valor de texto supera o superaría los {{cap}} caracteres.",
     "dataprep_timeout": "La receta tardó demasiado. Filtra o toma una muestra de los datos antes, o divídela en dos.",
     "dataprep_too_many_inputs": "Una receta puede usar como máximo {{cap}} datasets.",
     "dataprep_too_many_steps": "Una receta puede tener como máximo {{cap}} pasos.",

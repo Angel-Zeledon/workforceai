@@ -489,11 +489,12 @@ def _text_bound(node: Any) -> tuple[int, int]:
             out = _add(out, b)
     elif fn == "replace":
         old, new = node.args[1], node.args[2]
-        if isinstance(new, Str) and len(new.value) > MAX_TEXT_LITERAL:
+        # Both must be written in the formula: a computed `new` has no static length.
+        if not (isinstance(old, Str) and isinstance(new, Str) and old.value):
+            raise _type_error("replace() needs fixed, non-empty text values")
+        if len(new.value) > MAX_TEXT_LITERAL:
             raise _too_complex(MAX_TEXT_LITERAL)
-        r = 1
-        if isinstance(old, Str) and isinstance(new, Str) and old.value:
-            r = max(1, -(-len(new.value) // len(old.value)))
+        r = max(1, -(-len(new.value) // len(old.value)))
         out = (bounds[0][0] * r, bounds[0][1] * r)
     elif fn in ("lower", "upper", "trim"):
         out = bounds[0]
@@ -851,6 +852,14 @@ class Evaluator:
                 if out is None:
                     out = part
                     continue
+                widths = out.str.len().max(), part.str.len().max()
+                if pd.notna(widths[0]) and pd.notna(widths[1]) and sum(widths) > MAX_CELL_CHARS:
+                    raise DataPrepError(
+                        "dataprep_text_too_long",
+                        "A text value is or would become longer than {cap} characters.",
+                        status=413,
+                        cap=MAX_CELL_CHARS,
+                    )
                 both = out.notna() & part.notna()
                 joined = pd.Series([None] * len(part), index=part.index, dtype="object")
                 joined[both] = out[both] + part[both]
@@ -861,6 +870,8 @@ class Evaluator:
             old, new = args[1], args[2]
             if not isinstance(old, str) or not isinstance(new, str) or not old:
                 raise _type_error("replace() needs fixed, non-empty text values")
+            # Before allocating: no cell can end up longer than its length x ceil(new / old).
+            _cap_text(s, factor=max(1, -(-len(new) // len(old))))
             return _cap_text(s.str.replace(old, new, regex=False))
         if fn == "to_number":
             return pd.to_numeric(self._series(args[0]), errors="coerce").astype("float64")
@@ -871,14 +882,14 @@ class Evaluator:
         raise _syntax(f"unsupported function {fn}", 0)  # pragma: no cover
 
 
-def _cap_text(s: pd.Series) -> pd.Series:
-    """Refuse a text result with a cell over ``MAX_CELL_CHARS`` characters."""
+def _cap_text(s: pd.Series, factor: int = 1) -> pd.Series:
+    """Refuse text with a cell over ``MAX_CELL_CHARS`` characters (after ``factor`` growth)."""
     if len(s):
         longest = s.str.len().max()
-        if pd.notna(longest) and longest > MAX_CELL_CHARS:
+        if pd.notna(longest) and longest * factor > MAX_CELL_CHARS:
             raise DataPrepError(
                 "dataprep_text_too_long",
-                "A text value in the result would be longer than {cap} characters.",
+                "A text value is or would become longer than {cap} characters.",
                 status=413,
                 cap=MAX_CELL_CHARS,
             )
