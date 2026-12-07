@@ -1,0 +1,917 @@
+{
+  "cert": "direccion",
+  "questions": [
+    {
+      "id": "d-001",
+      "module": "la-empresa",
+      "q": "¿Quién puede abrir o cerrar la puerta de una oficina (cambiar su visibilidad)?",
+      "options": [
+        "Su responsable o un administrador.",
+        "Cualquier miembro de la oficina.",
+        "Solo el dueño de la empresa.",
+        "Cualquier persona de la empresa."
+      ],
+      "why": "Cambiar la visibilidad lo hacen el responsable de la oficina o un administrador."
+    },
+    {
+      "id": "d-002",
+      "module": "la-empresa",
+      "q": "Un departamento está en el grupo «Sin espacio todavía». ¿Dónde trabajan sus agentes?",
+      "options": [
+        "En la oficina General.",
+        "En una oficina propia que se crea sola.",
+        "En ninguna: están apagados.",
+        "En la oficina del dueño."
+      ],
+      "why": "Esos departamentos están en el organigrama, pero trabajan en General hasta que se les da espacio propio."
+    },
+    {
+      "id": "d-003",
+      "module": "la-empresa",
+      "q": "Una oficina no tiene ningún responsable. ¿Quién ocupa su lugar para sus aprobaciones?",
+      "options": [
+        "Los administradores que ven ese trabajo.",
+        "El último miembro que entró.",
+        "Nadie: las aprobaciones se pierden.",
+        "Los agentes de la oficina."
+      ],
+      "why": "Sin responsables valen las reglas de siempre: los administradores."
+    },
+    {
+      "id": "d-004",
+      "module": "la-empresa",
+      "q": "Al darle su espacio propio a una oficina, ¿quién entra y quién queda de responsable?",
+      "options": [
+        "Entran las personas ubicadas en ese departamento y su jefe queda como responsable.",
+        "Entra toda la empresa y el dueño queda de responsable.",
+        "No entra nadie hasta que se añaden a mano.",
+        "Entran solo los administradores."
+      ],
+      "why": "Así lo explica la pantalla: entran las personas de esa oficina y su jefe queda como responsable."
+    },
+    {
+      "id": "d-005",
+      "module": "la-empresa",
+      "q": "No eliges visibilidad al darle espacio a una oficina. ¿Cómo nace?",
+      "options": [
+        "Abierta.",
+        "Privada.",
+        "Cerrada con candado.",
+        "Sin visibilidad, hasta que el dueño elija."
+      ],
+      "why": "Por defecto una oficina nace abierta."
+    },
+    {
+      "id": "d-006",
+      "module": "la-empresa",
+      "q": "Intentas eliminar una oficina que tiene oficinas que dependen de ella. ¿Qué haces?",
+      "options": [
+        "Primero mueves o eliminas las oficinas que dependen de ella.",
+        "La eliminas igual: las demás se borran.",
+        "La conviertes en privada.",
+        "Esperas 30 días."
+      ],
+      "why": "El aviso dice que no se puede eliminar hasta mover las oficinas que dependen de ella."
+    },
+    {
+      "id": "d-007",
+      "module": "la-empresa",
+      "q": "¿Cuál es el máximo de caracteres de una nota en la memoria de una oficina?",
+      "options": [
+        "1000.",
+        "100.",
+        "5000.",
+        "No hay máximo."
+      ],
+      "why": "La pantalla indica «Máximo 1000 caracteres»."
+    },
+    {
+      "id": "d-008",
+      "module": "la-empresa",
+      "q": "Intentas guardar en la memoria de la oficina un texto que parece una contraseña. ¿Qué pasa?",
+      "options": [
+        "No se guarda.",
+        "Se guarda cifrado.",
+        "Se guarda y se avisa al dueño.",
+        "Se guarda solo para el responsable."
+      ],
+      "why": "El texto que parece una contraseña, una clave o una instrucción para los agentes no se guarda."
+    },
+    {
+      "id": "d-009",
+      "module": "la-empresa",
+      "q": "¿Quién ve las aprobaciones de un agente de una oficina privada?",
+      "options": [
+        "Quienes ven el trabajo de esa oficina: sus miembros.",
+        "Toda la empresa.",
+        "Solo el dueño.",
+        "Solo los agentes de la oficina."
+      ],
+      "why": "Quien no ve el trabajo de un agente tampoco ve sus aprobaciones."
+    },
+    {
+      "id": "d-010",
+      "module": "la-empresa",
+      "q": "¿Quién decide de verdad lo que una persona puede ver y hacer?",
+      "options": [
+        "El servidor, según su rol y sus oficinas.",
+        "La vista de la pantalla.",
+        "El navegador de cada persona.",
+        "El agente con el que trabaja."
+      ],
+      "why": "La vista solo presenta; el servidor decide lo que cada persona puede ver y usar."
+    },
+    {
+      "id": "d-011",
+      "module": "la-empresa",
+      "q": "¿Puede una persona salir de una oficina por sí misma?",
+      "options": [
+        "Sí, con «Salir de la oficina» (excepto de General).",
+        "No, solo el responsable puede sacarla.",
+        "No, solo el dueño.",
+        "Sí, pero también sale de la empresa."
+      ],
+      "why": "Cualquier persona puede salir de una oficina; en General todos son miembros."
+    },
+    {
+      "id": "d-012",
+      "module": "la-empresa",
+      "q": "La empresa solo tiene la oficina General. ¿Aparece el selector «Oficina»?",
+      "options": [
+        "No: con una sola oficina el selector no aparece.",
+        "Sí, siempre.",
+        "Solo para el dueño.",
+        "Solo en el móvil."
+      ],
+      "why": "El selector está ausente con una única oficina."
+    },
+    {
+      "id": "d-013",
+      "module": "personas-y-acceso",
+      "q": "¿Cuántos días tiene de vida un enlace de invitación?",
+      "options": [
+        "7.",
+        "1.",
+        "30.",
+        "No caduca."
+      ],
+      "why": "El enlace de invitación caduca en 7 días."
+    },
+    {
+      "id": "d-014",
+      "module": "personas-y-acceso",
+      "q": "Hay 3 invitaciones pendientes. ¿Cómo afectan al plan?",
+      "options": [
+        "Cada una ocupa un asiento hasta que se acepta o caduca.",
+        "No cuentan hasta que se aceptan.",
+        "Solo cuentan las de administradores.",
+        "Cuentan doble."
+      ],
+      "why": "Cada invitación pendiente ocupa un asiento del plan."
+    },
+    {
+      "id": "d-015",
+      "module": "personas-y-acceso",
+      "q": "¿Quién puede eliminar la organización?",
+      "options": [
+        "Solo el dueño.",
+        "Cualquier administrador.",
+        "El responsable de General.",
+        "Cualquier miembro."
+      ],
+      "why": "Eliminar la organización es del dueño."
+    },
+    {
+      "id": "d-016",
+      "module": "personas-y-acceso",
+      "q": "¿Qué puede hacer una persona con rol «Solo lectura»?",
+      "options": [
+        "Ver, pero no hacer pedidos ni cambiar nada.",
+        "Hacer pedidos y escribir en la memoria.",
+        "Aprobar acciones.",
+        "Invitar a otras personas."
+      ],
+      "why": "Solo lectura ve lo de la empresa; pedir y escribir son del rol miembro en adelante."
+    },
+    {
+      "id": "d-017",
+      "module": "personas-y-acceso",
+      "q": "¿Se puede quitar al último dueño de la empresa?",
+      "options": [
+        "No: la empresa siempre conserva al menos un dueño.",
+        "Sí, el sistema nombra a otro.",
+        "Sí, si lo hace un administrador.",
+        "Sí, tras 24 horas."
+      ],
+      "why": "La organización debe conservar al menos un dueño."
+    },
+    {
+      "id": "d-018",
+      "module": "personas-y-acceso",
+      "q": "Un administrador quiere cambiar el rol de otro administrador. ¿Puede?",
+      "options": [
+        "No: solo el dueño gestiona a un administrador.",
+        "Sí, siempre.",
+        "Sí, si hay otro administrador de acuerdo.",
+        "Sí, pero solo a miembro."
+      ],
+      "why": "Un administrador solo gestiona a personas por debajo de administrador."
+    },
+    {
+      "id": "d-019",
+      "module": "personas-y-acceso",
+      "q": "Quieres verificar el dominio gmail.com. ¿Qué pasa?",
+      "options": [
+        "No se puede: los correos públicos no se verifican.",
+        "Se verifica tras 24 horas.",
+        "Se verifica con el registro TXT.",
+        "Se verifica si eres dueño."
+      ],
+      "why": "La app dice que los correos públicos (Gmail, Outlook, iCloud…) no se pueden verificar."
+    },
+    {
+      "id": "d-020",
+      "module": "personas-y-acceso",
+      "q": "¿Qué hace falta para poder activar «Exigir inicio de sesión único»?",
+      "options": [
+        "Un SSO activo y al menos un dominio verificado.",
+        "Solo un dominio verificado.",
+        "Solo tener el plan más alto.",
+        "Que todos los miembros tengan MFA."
+      ],
+      "why": "El aviso lo explica: hace falta un SSO activo y al menos un dominio verificado."
+    },
+    {
+      "id": "d-021",
+      "module": "personas-y-acceso",
+      "q": "¿Para qué sirve la opción «Aceptar tokens sin la marca de correo verificado»?",
+      "options": [
+        "Para proveedores como Microsoft Entra ID, que no la envían; un token que diga «no verificado» siempre se rechaza.",
+        "Para aceptar cualquier correo sin comprobarlo.",
+        "Para que los dueños entren sin contraseña.",
+        "Para crear cuentas de invitados."
+      ],
+      "why": "Entra ID no envía esa marca, pero un token que diga explícitamente «no verificado» se rechaza siempre."
+    },
+    {
+      "id": "d-022",
+      "module": "personas-y-acceso",
+      "q": "Entras con SSO y la empresa exige verificación en dos pasos. ¿Quién la gestiona?",
+      "options": [
+        "Tu proveedor de identidad.",
+        "El agente.",
+        "El responsable de tu oficina.",
+        "No se pide."
+      ],
+      "why": "Con SSO, la MFA la gestiona el proveedor de identidad."
+    },
+    {
+      "id": "d-023",
+      "module": "personas-y-acceso",
+      "q": "En SCIM quitas a una persona de un grupo. ¿Qué rol pasa a tener?",
+      "options": [
+        "«viewer» (solo lectura).",
+        "«member».",
+        "«admin».",
+        "Se elimina su cuenta."
+      ],
+      "why": "Quitar a alguien de un grupo SCIM lo pasa a «viewer»."
+    },
+    {
+      "id": "d-024",
+      "module": "personas-y-acceso",
+      "q": "Generas un token de SCIM nuevo. ¿Qué pasa con el anterior?",
+      "options": [
+        "Deja de funcionar de inmediato.",
+        "Funciona 24 horas más.",
+        "Sigue funcionando.",
+        "Se vuelve de solo lectura."
+      ],
+      "why": "La app avisa: el token actual dejará de funcionar de inmediato."
+    },
+    {
+      "id": "d-025",
+      "module": "personas-y-acceso",
+      "q": "Activas «Crear la cuenta en el primer inicio de sesión». ¿Para quién vale?",
+      "options": [
+        "Solo para direcciones de un dominio verificado.",
+        "Para cualquier correo.",
+        "Solo para administradores.",
+        "Solo para invitados."
+      ],
+      "why": "La creación automática de cuentas solo vale para dominios verificados."
+    },
+    {
+      "id": "d-026",
+      "module": "permisos-y-aprobaciones",
+      "q": "¿Qué hace un agente en el nivel «Solo lo importante»?",
+      "options": [
+        "Solo lo interno; pregunta antes de lo que sale de la empresa o no tiene vuelta.",
+        "Pregunta todo.",
+        "No pregunta nada.",
+        "No hace nada por su cuenta."
+      ],
+      "why": "Ese nivel hace lo interno y pregunta antes de lo que sale de la empresa o no tiene vuelta."
+    },
+    {
+      "id": "d-027",
+      "module": "permisos-y-aprobaciones",
+      "q": "¿Qué hace un agente en el nivel «Me pregunta todo»?",
+      "options": [
+        "Pide aprobación antes de cada acción que no sea leer o buscar.",
+        "Solo pregunta por pagos.",
+        "No pregunta nada.",
+        "Pregunta cada hora."
+      ],
+      "why": "Pide aprobación antes de toda acción que no sea leer o buscar."
+    },
+    {
+      "id": "d-028",
+      "module": "permisos-y-aprobaciones",
+      "q": "Cambias el «Nivel de los agentes nuevos». ¿Qué pasa con los que ya trabajan?",
+      "options": [
+        "No cambian.",
+        "Cambian todos al nuevo nivel.",
+        "Se pausan.",
+        "Cambian solo los de General."
+      ],
+      "why": "La pantalla aclara que los agentes que ya trabajan no cambian."
+    },
+    {
+      "id": "d-029",
+      "module": "permisos-y-aprobaciones",
+      "q": "¿Quién puede cambiar los permisos de un agente?",
+      "options": [
+        "Los administradores, el dueño o el responsable de su oficina.",
+        "Cualquier miembro.",
+        "Solo el dueño.",
+        "El propio agente."
+      ],
+      "why": "La pantalla lo indica: administradores, dueño o responsable de su oficina."
+    },
+    {
+      "id": "d-030",
+      "module": "permisos-y-aprobaciones",
+      "q": "El freno de emergencia está activo. ¿Se puede subir el nivel de un agente?",
+      "options": [
+        "No: no se puede subir mientras el freno está activo.",
+        "Sí, si eres dueño.",
+        "Sí, a «Solo lo importante».",
+        "Sí, pero queda en pausa."
+      ],
+      "why": "El motivo mostrado es «No se puede subir mientras el freno de emergencia está activo»."
+    },
+    {
+      "id": "d-031",
+      "module": "permisos-y-aprobaciones",
+      "q": "¿Quién edita las reglas de aprobación de la empresa (montos, doble aprobación…)?",
+      "options": [
+        "El dueño.",
+        "Cualquier administrador.",
+        "El responsable de General.",
+        "Cualquier miembro."
+      ],
+      "why": "Editar estas reglas es solo del dueño."
+    },
+    {
+      "id": "d-032",
+      "module": "permisos-y-aprobaciones",
+      "q": "¿Qué pueden hacer las reglas de aprobación de la empresa?",
+      "options": [
+        "Añadir supervisión: pedir aprobación, subir el rol de quien aprueba, pedir dos aprobadores o prohibir.",
+        "Saltarse el piso de seguridad.",
+        "Aprobar acciones por su cuenta.",
+        "Dar permisos nuevos a los agentes."
+      ],
+      "why": "Solo pueden añadir supervisión; nunca hacen una acción más fácil que las reglas básicas."
+    },
+    {
+      "id": "d-033",
+      "module": "permisos-y-aprobaciones",
+      "q": "Una aprobación de una solicitud interactiva caduca sin que nadie la atienda. ¿Cómo cuenta?",
+      "options": [
+        "Como un rechazo.",
+        "Como una aprobación.",
+        "Como una pausa sin efecto.",
+        "Pasa al dueño."
+      ],
+      "why": "Según la documentación de seguridad, la caducidad cuenta como rechazo."
+    },
+    {
+      "id": "d-034",
+      "module": "permisos-y-aprobaciones",
+      "q": "Una persona con rol miembro es responsable de una oficina. ¿Puede decidir las aprobaciones de esa oficina?",
+      "options": [
+        "Sí, como responsable de la oficina.",
+        "No, hace falta ser administrador.",
+        "Solo si el dueño lo autoriza cada vez.",
+        "Solo las de bajo monto."
+      ],
+      "why": "Los responsables de una oficina pueden decidir sin tener el permiso general de aprobar."
+    },
+    {
+      "id": "d-035",
+      "module": "permisos-y-aprobaciones",
+      "q": "Una aprobación exige el rol «admin» como mínimo. El responsable de la oficina es solo miembro. ¿Qué pasa?",
+      "options": [
+        "Esa persona no puede decidirla; la decide quien alcance el rol.",
+        "La decide igual.",
+        "Se rechaza sola.",
+        "Se aprueba sola."
+      ],
+      "why": "Un responsable por debajo del rol mínimo no cuenta para esa aprobación."
+    },
+    {
+      "id": "d-036",
+      "module": "permisos-y-aprobaciones",
+      "q": "Quieres que otra persona apruebe mientras estás de vacaciones. ¿Qué condición debe cumplir?",
+      "options": [
+        "Poder ver el trabajo de tus oficinas.",
+        "Ser dueña de la empresa.",
+        "Tener MFA.",
+        "Estar en General."
+      ],
+      "why": "La app no guarda la ausencia si la persona elegida no puede ver el trabajo de tus oficinas."
+    },
+    {
+      "id": "d-037",
+      "module": "permisos-y-aprobaciones",
+      "q": "¿Qué hace un agente en el nivel «Solo sugiere»?",
+      "options": [
+        "No hace nada por su cuenta: propone y una persona decide.",
+        "Hace todo menos pagar.",
+        "Hace solo tareas internas.",
+        "Ejecuta y avisa después."
+      ],
+      "why": "Es el nivel avanzado: propone y una persona decide."
+    },
+    {
+      "id": "d-038",
+      "module": "permisos-y-aprobaciones",
+      "q": "En Pendientes ves «Necesita dos personas distintas». ¿Qué significa?",
+      "options": [
+        "Hacen falta dos aprobadores diferentes.",
+        "Debes aprobarla dos veces.",
+        "Hay dos agentes involucrados.",
+        "Está duplicada."
+      ],
+      "why": "La doble aprobación exige dos personas distintas."
+    },
+    {
+      "id": "d-039",
+      "module": "costo-y-control",
+      "q": "¿Cuándo se reinicia el cupo mensual de IA?",
+      "options": [
+        "El día 1 de cada mes (UTC).",
+        "A los 30 días de contratar.",
+        "Cada lunes.",
+        "Nunca: se acumula."
+      ],
+      "why": "La pantalla indica que el cupo se reinicia el día 1 de cada mes (UTC)."
+    },
+    {
+      "id": "d-040",
+      "module": "costo-y-control",
+      "q": "Superas un límite del plan, por ejemplo el de personas. ¿Qué pasa?",
+      "options": [
+        "No se borra nada: solo no se puede crear lo siguiente.",
+        "Se borran las invitaciones.",
+        "Se elimina al último miembro.",
+        "El plan sube solo."
+      ],
+      "why": "Pasar un límite nunca borra nada: solo impide crear lo siguiente."
+    },
+    {
+      "id": "d-041",
+      "module": "costo-y-control",
+      "q": "¿Quién puede cambiar el plan de la organización?",
+      "options": [
+        "Solo el dueño.",
+        "Cualquier administrador.",
+        "Cualquier miembro.",
+        "El responsable de General."
+      ],
+      "why": "La pantalla dice que solo la persona dueña puede cambiar el plan."
+    },
+    {
+      "id": "d-042",
+      "module": "costo-y-control",
+      "q": "Guardas la clave de tu propio proveedor de IA. ¿Qué ves después?",
+      "options": [
+        "Solo los últimos cuatro caracteres.",
+        "La clave completa.",
+        "Nada de la clave.",
+        "La clave cifrada."
+      ],
+      "why": "La clave nunca se vuelve a mostrar; ves «····» y los últimos cuatro caracteres."
+    },
+    {
+      "id": "d-043",
+      "module": "costo-y-control",
+      "q": "¿Qué te avisa «Probar conexión» en el modelo de IA propio?",
+      "options": [
+        "Si el proveedor rechaza la clave, si no hay saldo o si el modelo no existe.",
+        "Cuánto costará el mes.",
+        "Qué datos se enviarán.",
+        "Quién usó la clave."
+      ],
+      "why": "La prueba distingue clave rechazada, falta de saldo, modelo inexistente y fallos de red."
+    },
+    {
+      "id": "d-044",
+      "module": "costo-y-control",
+      "q": "¿Qué opciones hay cuando un tope de gasto llega al límite?",
+      "options": [
+        "Avisar, pausar y preguntar, o bloquear.",
+        "Solo avisar.",
+        "Solo borrar.",
+        "Subir solo."
+      ],
+      "why": "El «Al llegar» de los topes ofrece: Avisar, Pausar y preguntar, o Bloquear."
+    },
+    {
+      "id": "d-045",
+      "module": "costo-y-control",
+      "q": "¿Qué diferencia hay entre «Todo detenido» y «Bloqueo total»?",
+      "options": [
+        "El bloqueo total además suspende todas las conexiones y cancela los envíos en espera.",
+        "No hay diferencia.",
+        "Todo detenido borra los datos.",
+        "El bloqueo total solo afecta a General."
+      ],
+      "why": "«Todo detenido» no inicia nada nuevo y bloquea el uso de conexiones; el bloqueo total las suspende y cancela envíos."
+    },
+    {
+      "id": "d-046",
+      "module": "costo-y-control",
+      "q": "Limitas el horario de operación. ¿Qué pasa con el trabajo que ya está en curso?",
+      "options": [
+        "No se interrumpe.",
+        "Se cancela.",
+        "Se pausa hasta el día siguiente.",
+        "Se borra."
+      ],
+      "why": "El trabajo que ya está en curso no se interrumpe."
+    },
+    {
+      "id": "d-047",
+      "module": "costo-y-control",
+      "q": "¿Qué hacen las alertas de actividad inusual?",
+      "options": [
+        "Lanzan una alerta; nunca bloquean por sí solas.",
+        "Bloquean a los agentes.",
+        "Borran el gasto.",
+        "Cierran las sesiones."
+      ],
+      "why": "Son reglas simples que lanzan una alerta y nunca bloquean por sí solas."
+    },
+    {
+      "id": "d-048",
+      "module": "costo-y-control",
+      "q": "Detienes una herramienta para todos. ¿Quién puede reactivarla?",
+      "options": [
+        "Solo el dueño.",
+        "Cualquier administrador.",
+        "Cualquier miembro.",
+        "Se reactiva sola."
+      ],
+      "why": "Cualquier administrador la detiene; solo el dueño la reactiva."
+    },
+    {
+      "id": "d-049",
+      "module": "costo-y-control",
+      "q": "Un agente está en pausa. ¿Qué pasa cuando lo reanudas?",
+      "options": [
+        "Sigue donde se quedó.",
+        "Empieza de cero.",
+        "Pierde su memoria.",
+        "Pasa a otra oficina."
+      ],
+      "why": "Un agente en pausa se reanuda donde se quedó."
+    },
+    {
+      "id": "d-050",
+      "module": "costo-y-control",
+      "q": "En «Informes», ¿por cuál criterio NO puedes agrupar?",
+      "options": [
+        "Por conexión.",
+        "Por agente.",
+        "Por oficina.",
+        "Por persona."
+      ],
+      "why": "El informe agrupa por agente, proyecto, oficina o persona."
+    },
+    {
+      "id": "d-051",
+      "module": "costo-y-control",
+      "q": "¿Qué ve un miembro en «Mis costos»?",
+      "options": [
+        "Solo el costo de IA de lo que pidió él.",
+        "El costo de toda la empresa.",
+        "El de su oficina.",
+        "Nada."
+      ],
+      "why": "Cada persona ve solo los suyos; los administradores ven los de todos."
+    },
+    {
+      "id": "d-052",
+      "module": "datos-y-conexiones",
+      "q": "Un proveedor de modelo recibe prompts. ¿Quién verifica sus políticas de retención?",
+      "options": [
+        "Tú, por contrato: la plataforma no las verifica.",
+        "La plataforma, siempre.",
+        "Nadie, no hay políticas.",
+        "El agente."
+      ],
+      "why": "La documentación aclara que no se verifican las políticas de retención de ningún proveedor."
+    },
+    {
+      "id": "d-053",
+      "module": "datos-y-conexiones",
+      "q": "Usas una clave propia de IA. ¿Por dónde pasa esa clave al ejecutar a los agentes?",
+      "options": [
+        "Viaja al ejecutor de los agentes en cada llamada, porque es quien llama al proveedor.",
+        "Nunca sale de la base de datos.",
+        "Se envía a los agentes en el chat.",
+        "Se comparte con otras organizaciones."
+      ],
+      "why": "La documentación de seguridad indica que la clave propia sí viaja al ejecutor en cada llamada."
+    },
+    {
+      "id": "d-054",
+      "module": "datos-y-conexiones",
+      "q": "¿Cuáles son los tres filtros de una acción hacia un sistema externo?",
+      "options": [
+        "Lo que permite la conexión, lo que se concede al agente y la política y aprobación de la acción.",
+        "Solo la aprobación.",
+        "La hora, el día y el monto.",
+        "El rol, el plan y el idioma."
+      ],
+      "why": "Capacidad de la conexión, concesión al agente y política/aprobación de la acción."
+    },
+    {
+      "id": "d-055",
+      "module": "datos-y-conexiones",
+      "q": "¿Qué patrón se recomienda al conectar un sistema?",
+      "options": [
+        "Una conexión de solo lectura y otra de escritura, por separado.",
+        "Una sola con todos los permisos.",
+        "Dar escritura a todos.",
+        "Compartir una cuenta personal."
+      ],
+      "why": "Así se puede dar a un agente solo la lectura."
+    },
+    {
+      "id": "d-056",
+      "module": "datos-y-conexiones",
+      "q": "¿Cómo debe empezar un enlace de importación?",
+      "options": [
+        "Con https://.",
+        "Con http://.",
+        "Con ftp://.",
+        "Con cualquier dirección."
+      ],
+      "why": "El enlace debe empezar con https://."
+    },
+    {
+      "id": "d-057",
+      "module": "datos-y-conexiones",
+      "q": "¿Qué tipos de archivo importa «Importar desde un enlace»?",
+      "options": [
+        "CSV, TSV, JSON, XLSX, TXT o PDF.",
+        "Solo CSV.",
+        "Cualquier archivo ejecutable.",
+        "Solo páginas web."
+      ],
+      "why": "Solo se importan esos tipos; un .xls antiguo hay que exportarlo como XLSX o CSV."
+    },
+    {
+      "id": "d-058",
+      "module": "datos-y-conexiones",
+      "q": "Una importación programada y el modo solo lectura está activo. ¿Qué pasa?",
+      "options": [
+        "Se pausa sola y el historial dice por qué.",
+        "Se ejecuta igual.",
+        "Se elimina.",
+        "Se duplica."
+      ],
+      "why": "Se pausa sola en modo solo lectura o con el interruptor de emergencia."
+    },
+    {
+      "id": "d-059",
+      "module": "datos-y-conexiones",
+      "q": "Un sistema envía más envíos por minuto a un buzón que los permitidos. ¿Qué ocurre?",
+      "options": [
+        "Los que sobran reciben un aviso de límite y deben reintentar.",
+        "Todos se aceptan.",
+        "Se borra el buzón.",
+        "Se bloquea la empresa."
+      ],
+      "why": "El buzón tiene un límite de envíos por minuto y los que sobran deben reintentar."
+    },
+    {
+      "id": "d-060",
+      "module": "datos-y-conexiones",
+      "q": "Un servidor MCP cambia una herramienta después de que la aprobaste. ¿Qué pasa?",
+      "options": [
+        "Los agentes no la usan hasta que la revises y confirmes.",
+        "Se usa con el permiso anterior.",
+        "Se borra el servidor.",
+        "Se aprueba sola."
+      ],
+      "why": "El aviso dice que no se usarán hasta que las revises y confirmes."
+    },
+    {
+      "id": "d-061",
+      "module": "datos-y-conexiones",
+      "q": "Conectas una base de datos. ¿Qué pueden hacer los agentes con ella?",
+      "options": [
+        "Consultar con SELECT; nunca escribir, aunque el usuario tenga permisos.",
+        "Leer y escribir.",
+        "Solo borrar.",
+        "Nada: no está permitido."
+      ],
+      "why": "La plataforma bloquea cualquier escritura en las bases conectadas."
+    },
+    {
+      "id": "d-062",
+      "module": "datos-y-conexiones",
+      "q": "¿Quién gestiona los buzones de datos?",
+      "options": [
+        "Propietarios y administradores.",
+        "Cualquier miembro.",
+        "Cualquier persona de solo lectura.",
+        "Solo los agentes."
+      ],
+      "why": "La pantalla dice que solo propietarios y administradores los gestionan."
+    },
+    {
+      "id": "d-063",
+      "module": "datos-y-conexiones",
+      "q": "Quieres que los correos de pedidos@tuempresa.com lleguen a un buzón. ¿Dónde se configura esa dirección?",
+      "options": [
+        "En tu proveedor de correo, que reenvía cada mensaje al buzón.",
+        "En la plataforma, que tiene su servidor de correo.",
+        "En el chat.",
+        "En Ajustes → Aprobaciones."
+      ],
+      "why": "La plataforma no tiene servidor de correo: la dirección se configura en tu proveedor."
+    },
+    {
+      "id": "d-064",
+      "module": "datos-y-conexiones",
+      "q": "Un enlace de importación pide una clave. ¿Cómo se guarda?",
+      "options": [
+        "Como encabezado cifrado que solo se envía al mismo sitio del enlace.",
+        "En texto visible en la lista.",
+        "En la memoria de la oficina.",
+        "Se pide cada vez."
+      ],
+      "why": "El valor del encabezado se guarda cifrado, nunca se vuelve a mostrar y solo va al mismo sitio."
+    },
+    {
+      "id": "d-065",
+      "module": "auditoria-y-capacitacion",
+      "q": "¿En qué formatos se exporta la auditoría?",
+      "options": [
+        "CSV, JSON con verificación y ZIP.",
+        "Solo PDF.",
+        "Solo imagen.",
+        "No se exporta."
+      ],
+      "why": "La consola ofrece CSV, JSON con verificación y ZIP (CSV más verificación)."
+    },
+    {
+      "id": "d-066",
+      "module": "auditoria-y-capacitacion",
+      "q": "La retención de archivos vence un archivo. ¿Adónde va?",
+      "options": [
+        "A la papelera, desde donde se puede restaurar.",
+        "Se elimina para siempre al instante.",
+        "Pasa a General.",
+        "Se envía al dueño."
+      ],
+      "why": "Los archivos vencidos van a la papelera y se pueden restaurar."
+    },
+    {
+      "id": "d-067",
+      "module": "auditoria-y-capacitacion",
+      "q": "¿Quién puede cambiar la política de retención o ejecutarla?",
+      "options": [
+        "Solo el dueño.",
+        "Cualquier administrador.",
+        "Cualquier miembro.",
+        "Los responsables."
+      ],
+      "why": "La pantalla indica que solo el dueño puede cambiar la política o ejecutarla."
+    },
+    {
+      "id": "d-068",
+      "module": "auditoria-y-capacitacion",
+      "q": "¿Cada cuánto se puede generar la exportación de los datos de la organización?",
+      "options": [
+        "Una vez por hora.",
+        "Una vez al año.",
+        "Sin límite.",
+        "Una vez al día."
+      ],
+      "why": "La app avisa: puedes generar una exportación por hora."
+    },
+    {
+      "id": "d-069",
+      "module": "auditoria-y-capacitacion",
+      "q": "Confirmas la eliminación de la organización. ¿Qué pasa durante el plazo de espera?",
+      "options": [
+        "Todo sigue funcionando y puedes cancelar la eliminación.",
+        "Todo se bloquea.",
+        "Se borra al instante.",
+        "Solo se borra la auditoría."
+      ],
+      "why": "Durante el plazo todo sigue funcionando y se puede cancelar."
+    },
+    {
+      "id": "d-070",
+      "module": "auditoria-y-capacitacion",
+      "q": "¿Cómo se firman los eventos que se envían por webhook?",
+      "options": [
+        "Con HMAC-SHA256, a una URL HTTPS pública.",
+        "Sin firma.",
+        "Con la contraseña del dueño.",
+        "Con el correo del administrador."
+      ],
+      "why": "La consola explica que se envían firmados con HMAC-SHA256."
+    },
+    {
+      "id": "d-071",
+      "module": "auditoria-y-capacitacion",
+      "q": "Creas un token de API. ¿Cuántas veces se muestra?",
+      "options": [
+        "Una sola vez.",
+        "Siempre.",
+        "Dos veces.",
+        "Hasta que caduca."
+      ],
+      "why": "Los tokens se guardan como hash y se muestran una sola vez."
+    },
+    {
+      "id": "d-072",
+      "module": "auditoria-y-capacitacion",
+      "q": "¿Cómo es el examen de certificación?",
+      "options": [
+        "30 preguntas al azar, 60 minutos, aprobado con 24 aciertos.",
+        "10 preguntas, sin límite de tiempo.",
+        "100 preguntas, 3 horas.",
+        "Una entrevista."
+      ],
+      "why": "El examen tiene 30 preguntas, 60 minutos y aprueba con 24 (80 %)."
+    },
+    {
+      "id": "d-073",
+      "module": "auditoria-y-capacitacion",
+      "q": "Suspendes el examen. ¿Cuándo puedes volver a intentarlo?",
+      "options": [
+        "A las 24 horas.",
+        "Inmediatamente.",
+        "A los 30 días.",
+        "Nunca."
+      ],
+      "why": "El reintento es a las 24 horas de un suspenso."
+    },
+    {
+      "id": "d-074",
+      "module": "auditoria-y-capacitacion",
+      "q": "¿Qué ve el dueño en «Mi equipo»?",
+      "options": [
+        "A toda la empresa, con el avance por ruta y las certificaciones.",
+        "Solo a sí mismo.",
+        "Solo a su oficina.",
+        "Solo las contraseñas."
+      ],
+      "why": "Dueño y administradores ven a toda la empresa."
+    },
+    {
+      "id": "d-075",
+      "module": "auditoria-y-capacitacion",
+      "q": "Purgas la auditoría antigua. ¿Qué mantiene verificable el resto?",
+      "options": [
+        "Un punto de control.",
+        "Una copia en papel.",
+        "El dueño.",
+        "Nada."
+      ],
+      "why": "La pantalla explica que un punto de control mantiene verificable el resto."
+    },
+    {
+      "id": "d-076",
+      "module": "auditoria-y-capacitacion",
+      "q": "En la puesta en marcha de una empresa, ¿qué conviene hacer antes de invitar a todo el mundo?",
+      "options": [
+        "Dejar lista la entrada segura: dominio, SSO y verificación en dos pasos.",
+        "Subir los topes de gasto al máximo.",
+        "Dar rol de administrador a todos.",
+        "Desactivar la auditoría."
+      ],
+      "why": "La seguridad de acceso va primero; luego se invita con el rol mínimo."
+    }
+  ]
+}
