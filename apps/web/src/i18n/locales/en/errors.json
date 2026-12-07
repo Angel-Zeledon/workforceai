@@ -948,6 +948,8 @@
     "action_already_sent": "This message was already delivered.",
     "action_schedule_missing": "That scheduled prediction is not on this deployment.",
     "action_destination_gone": "The destination of this rule no longer exists.",
+    "action_destination_disabled": "This destination is turned off. Turn it on to send.",
+    "action_retry_capped": "A message stopped by a limit is not sent again.",
     "action_retry_impossible": "This message cannot be sent again (the rule or its destination is gone).",
     "action_column_missing": "The result has no column called {{column}}, so the rule did not run.",
     "action_condition_needs_number": "The condition compares {{column}} with a number, but the column holds text.",

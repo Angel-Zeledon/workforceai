@@ -87,7 +87,6 @@ def error_data(
         title=f"{rule.name}: a deployment error",
         matched_rows=None,
         error_code=error_code,
-        error=(error or "")[:300] or None,
         **(extra or {}),
     )
     return data
@@ -133,7 +132,7 @@ def summary_text(trigger: str, data: dict[str, Any]) -> str:
         return f"drift alert: {n} features moved{tail}"
     if trigger == "retrain.finished":
         return f"retraining finished ({data.get('status')})"
-    err = data.get("error_code") or data.get("error") or "unknown error"
+    err = data.get("error_code") or "unknown error"
     return f"error: {err}"
 
 

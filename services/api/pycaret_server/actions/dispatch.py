@@ -126,6 +126,23 @@ def _send(
     return row
 
 
+def _gate(db: Session, rule: ActionRule, dest: ActionDestination) -> None:
+    """Refuse a manual send (test / retry) that an automatic one would not get.
+
+    A disabled destination is a kill switch; the hourly caps and the daily
+    email cap count manual sends too, so the buttons cannot be used to get
+    around them.
+    """
+    if not dest.enabled:
+        raise ActionError("this destination is turned off", code="action_destination_disabled")
+    if limits.workspace_hour_exhausted(db, rule.workspace_id, include_tests=True) or limits.rule_hour_exhausted(
+        db, rule.id, include_tests=True
+    ):
+        raise ActionError("too many messages in the last hour", code="action_rate_limited")
+    if dest.kind == "email" and limits.emails_exhausted(db, rule.workspace_id, include_tests=True):
+        raise ActionError("the daily email limit of this workspace is reached", code="action_email_limit")
+
+
 def _fire(
     db: Session,
     rule: ActionRule,
@@ -264,6 +281,7 @@ def send_test(db: Session, rule: ActionRule) -> ActionDelivery:
     dep = db.get(Deployment, rule.deployment_id)
     if dest is None or dep is None:
         raise ActionError("the destination of this rule is gone", code="action_destination_gone")
+    _gate(db, rule, dest)
     data = catalog.sample_data(
         rule.trigger, rule_name=rule.name, deployment_id=dep.id, slug=dep.endpoint_slug
     )
@@ -285,6 +303,9 @@ def retry(db: Session, row: ActionDelivery) -> ActionDelivery:
     dest = db.get(ActionDestination, rule.destination_id) if rule else None
     if rule is None or dest is None or not row.payload:
         raise ActionError("this delivery cannot be sent again", code="action_retry_impossible")
+    if row.status == "skipped" and row.error_code in ("action_rate_limited", "action_email_limit"):
+        raise ActionError("a message stopped by a limit is not sent again", code="action_retry_capped")
+    _gate(db, rule, dest)
     stored = dict(row.payload)
     if not stored.get("text"):
         raise ActionError("this delivery has no message to send", code="action_retry_impossible")

@@ -103,7 +103,7 @@ class RuleCreate(BaseModel):
         default=None,
         description="Message text with {{rule}} {{deployment}} {{count}} {{threshold}} {{event}} {{link}} {{summary}}.",
     )
-    sample_rows: int = Field(default=5, ge=0, le=catalog.MAX_SAMPLE_ROWS, description="Rows shown in webhook payloads.")
+    sample_rows: int = Field(default=0, ge=0, le=catalog.MAX_SAMPLE_ROWS, description="Rows shown in webhook payloads.")
     cooldown_minutes: int = Field(default=0, ge=0, le=10080, description="Minimum minutes between two messages.")
     enabled: bool = True
 
@@ -209,7 +209,9 @@ def _serialise_delivery(db: Session, x: ActionDelivery) -> dict[str, Any]:
         "message": (stored.get("text") or "")[:1500] or None,
         "created_at": _iso(x.created_at),
         "finished_at": _iso(x.finished_at),
-        "retryable": x.status != "sent" and bool(stored.get("text")),
+        "retryable": x.status != "sent"
+        and bool(stored.get("text"))
+        and not (x.status == "skipped" and x.error_code in ("action_rate_limited", "action_email_limit")),
     }
 
 
@@ -550,6 +552,33 @@ def delete_rule(rule_id: str, user: CurrentUser, db: Annotated[Session, Depends(
     db.commit()
 
 
+def _manual_send_error(exc: ActionError, fallback: str) -> ApiError:
+    """The coded HTTP error of a refused test / retry (turned off -> 409, a limit -> 429)."""
+    if exc.code == "action_destination_disabled":
+        return ApiError(status.HTTP_409_CONFLICT, "action_destination_disabled", "this destination is turned off")
+    if exc.code == "action_rate_limited":
+        return ApiError(
+            status.HTTP_429_TOO_MANY_REQUESTS, "action_rate_limited", "too many messages in the last hour"
+        )
+    if exc.code == "action_email_limit":
+        return ApiError(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "action_email_limit",
+            "the daily email limit of this workspace is reached",
+        )
+    if exc.code == "action_retry_capped":
+        return ApiError(
+            status.HTTP_409_CONFLICT, "action_retry_capped", "a message stopped by a limit is not sent again"
+        )
+    if fallback == "action_destination_gone":
+        return ApiError(status.HTTP_409_CONFLICT, fallback, "the destination of this rule is gone")
+    return ApiError(
+        status.HTTP_409_CONFLICT,
+        fallback,
+        "this message cannot be sent again (the rule or its destination is gone)",
+    )
+
+
 @router.post("/action-rules/{rule_id}/test", summary="Send a test event through a rule (editors)")
 def test_rule(
     rule_id: str,
@@ -566,9 +595,7 @@ def test_rule(
     try:
         row = dispatch.send_test(db, r)
     except ActionError as exc:
-        raise ApiError(
-            status.HTTP_409_CONFLICT, "action_destination_gone", "the destination of this rule is gone"
-        ) from exc
+        raise _manual_send_error(exc, "action_destination_gone") from exc
     return _serialise_delivery(db, row)
 
 
@@ -632,9 +659,5 @@ def retry_delivery(
     try:
         out = dispatch.retry(db, row)
     except ActionError as exc:
-        raise ApiError(
-            status.HTTP_409_CONFLICT,
-            "action_retry_impossible",
-            "this message cannot be sent again (the rule or its destination is gone)",
-        ) from exc
+        raise _manual_send_error(exc, "action_retry_impossible") from exc
     return _serialise_delivery(db, out)

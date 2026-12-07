@@ -948,6 +948,8 @@
     "action_already_sent": "Este mensaje ya se entregó.",
     "action_schedule_missing": "Esa predicción programada no está en este despliegue.",
     "action_destination_gone": "El destino de esta regla ya no existe.",
+    "action_destination_disabled": "Este destino esta desactivado. Activalo para enviar.",
+    "action_retry_capped": "Un mensaje detenido por un limite no se vuelve a enviar.",
     "action_retry_impossible": "Este mensaje no se puede reenviar (la regla o su destino ya no existen).",
     "action_column_missing": "El resultado no tiene la columna {{column}}, así que la regla no se ejecutó.",
     "action_condition_needs_number": "La condición compara {{column}} con un número, pero la columna contiene texto.",

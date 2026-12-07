@@ -64,14 +64,15 @@ def check_destination_count(db: Session, workspace_id: str) -> None:
         )
 
 
-def _since(db: Session, since: datetime, *where) -> int:
+def _since(db: Session, since: datetime, *where, include_tests: bool = False) -> int:
+    test_filter = () if include_tests else (ActionDelivery.is_test.is_(False),)
     return int(
         db.scalar(
             select(func.count())
             .select_from(ActionDelivery)
             .where(
                 ActionDelivery.created_at >= since,
-                ActionDelivery.is_test.is_(False),
+                *test_filter,
                 ActionDelivery.status != "skipped",
                 *where,
             )
@@ -84,17 +85,19 @@ def hour_ago() -> datetime:
     return datetime.now(UTC) - timedelta(hours=1)
 
 
-def workspace_hour_exhausted(db: Session, workspace_id: str) -> bool:
+def workspace_hour_exhausted(db: Session, workspace_id: str, *, include_tests: bool = False) -> bool:
     cap = get_settings().actions_max_deliveries_per_hour
-    return bool(cap) and _since(db, hour_ago(), ActionDelivery.workspace_id == workspace_id) >= cap
+    return bool(cap) and (
+        _since(db, hour_ago(), ActionDelivery.workspace_id == workspace_id, include_tests=include_tests) >= cap
+    )
 
 
-def rule_hour_exhausted(db: Session, rule_id: str) -> bool:
+def rule_hour_exhausted(db: Session, rule_id: str, *, include_tests: bool = False) -> bool:
     cap = get_settings().actions_max_deliveries_per_hour_per_rule
-    return bool(cap) and _since(db, hour_ago(), ActionDelivery.rule_id == rule_id) >= cap
+    return bool(cap) and _since(db, hour_ago(), ActionDelivery.rule_id == rule_id, include_tests=include_tests) >= cap
 
 
-def emails_exhausted(db: Session, workspace_id: str) -> bool:
+def emails_exhausted(db: Session, workspace_id: str, *, include_tests: bool = False) -> bool:
     """Mail deliveries (each goes to all recipients of the destination) sent today."""
     cap = get_settings().actions_max_emails_per_day_per_workspace
     if not cap:
@@ -106,5 +109,6 @@ def emails_exhausted(db: Session, workspace_id: str) -> bool:
         ActionDelivery.workspace_id == workspace_id,
         ActionDelivery.destination_kind == "email",
         ActionDelivery.status == "sent",
+        include_tests=include_tests,
     )
     return sent >= cap

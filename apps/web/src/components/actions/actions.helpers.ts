@@ -49,7 +49,7 @@ export function emptyDraft(): Draft {
     outcomes: [],
     destinationId: '',
     template: '',
-    sampleRows: '5',
+    sampleRows: '0',
     cooldown: '0',
   };
 }
@@ -103,7 +103,7 @@ export function buildInput(d: Draft): ActionRuleInput {
     condition: buildCondition(d),
     destination_id: d.destinationId,
     template: d.template.trim() || null,
-    sample_rows: wholeNumber(d.sampleRows) ?? 5,
+    sample_rows: wholeNumber(d.sampleRows) ?? 0,
     cooldown_minutes: wholeNumber(d.cooldown) ?? 0,
   };
 }

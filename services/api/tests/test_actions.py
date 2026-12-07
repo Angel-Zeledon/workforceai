@@ -408,7 +408,7 @@ def test_slack_message_is_escaped_and_has_no_rows(setup, net):
     _run(w, sid)
     sent = net.json()
     assert sent["link_names"] == 0
-    assert sent["text"].startswith("&lt;!channel&gt; VIP &amp; co -> ")
+    assert sent["text"].startswith("&lt;!channel&gt; VIP &amp; co -&gt; ")
     assert "c1" not in sent["text"], "customer data never goes into a chat message"
     assert net.calls[0]["url"] == SLACK
 
@@ -554,7 +554,11 @@ def test_hourly_caps_log_a_skipped_delivery(setup, net, monkeypatch):
         ("skipped", "action_rate_limited"),
         ("sent", None),
     ]
-    assert _deliveries(w, dep, status="skipped")[0]["retryable"] is True
+    skipped = _deliveries(w, dep, status="skipped")[0]
+    assert skipped["retryable"] is False
+    r = w.client.post(f"/api/v1/action-deliveries/{skipped['id']}/retry", headers=w.h("editor"))
+    assert r.status_code == 409 and r.json()["code"] == "action_retry_capped"
+    assert len(net.calls) == 1
 
 
 def test_cooldown_between_messages(setup, net):
@@ -708,3 +712,87 @@ def test_migration_is_reversible_and_the_single_head(tmp_path, monkeypatch):
     assert not mine & set(sa.inspect(engine).get_table_names())
     command.upgrade(cfg, "e4b8d2f6a1c7")
     _ = (_frame, World, client, make_world, env)
+
+
+# ------------------------------------------------- review: manual sends obey the same gate
+
+
+def test_test_and_retry_refuse_a_disabled_destination(setup, net):
+    w, dep, ds = setup
+    d = _dest(w).json()["id"]
+    rid = _rule(w, dep, d).json()["id"]
+    net.answers = [500, 500, 500]
+    _run(w, _create(w, dep, ds).json()["id"])
+    failed = _deliveries(w, dep)[0]
+    n = len(net.calls)
+    assert w.client.patch(f"/api/v1/action-destinations/{d}", headers=w.h("admin"), json={"enabled": False}).status_code == 200
+    t = w.client.post(f"/api/v1/action-rules/{rid}/test", headers=w.h("editor"))
+    assert t.status_code == 409 and t.json()["code"] == "action_destination_disabled"
+    r = w.client.post(f"/api/v1/action-deliveries/{failed['id']}/retry", headers=w.h("editor"))
+    assert r.status_code == 409 and r.json()["code"] == "action_destination_disabled"
+    assert len(net.calls) == n
+
+
+def test_test_and_retry_obey_the_hourly_cap(setup, net, monkeypatch):
+    w, dep, ds = setup
+    monkeypatch.setenv("PYCARET_ACTIONS_MAX_DELIVERIES_PER_HOUR_PER_RULE", "2")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    d = _dest(w).json()["id"]
+    rid = _rule(w, dep, d).json()["id"]
+    url = f"/api/v1/action-rules/{rid}/test"
+    assert w.client.post(url, headers=w.h("editor")).status_code == 200
+    assert w.client.post(url, headers=w.h("editor")).status_code == 200
+    over = w.client.post(url, headers=w.h("editor"))
+    assert over.status_code == 429 and over.json()["code"] == "action_rate_limited"
+    assert len(net.calls) == 2
+
+
+def test_email_tests_count_toward_the_daily_cap(setup, net, monkeypatch):
+    w, dep, _ds = setup
+    monkeypatch.setenv("PYCARET_ACTIONS_MAX_EMAILS_PER_DAY_PER_WORKSPACE", "1")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    d = _dest(w, name="mail", kind="email", url=None, user_ids=[w.ids["editor"]]).json()["id"]
+    rid = _rule(w, dep, d).json()["id"]
+    SENT.clear()
+    url = f"/api/v1/action-rules/{rid}/test"
+    assert w.client.post(url, headers=w.h("editor")).json()["status"] == "sent"
+    again = w.client.post(url, headers=w.h("editor"))
+    assert again.status_code == 429 and again.json()["code"] == "action_email_limit"
+    assert len(SENT) == 1
+
+
+def test_sample_rows_are_opt_in(setup, net):
+    w, dep, _ds = setup
+    d = _dest(w).json()["id"]
+    assert _rule(w, dep, d).json()["sample_rows"] == 0
+
+
+def test_slack_template_text_cannot_ping_a_channel():
+    out = templating.render("<!channel> <!here> <@U1> {{rule}}", {"rule": "<!everyone>"}, kind="slack")
+    assert "<" not in out and ">" not in out
+    assert out == "&lt;!channel&gt; &lt;!here&gt; &lt;@U1&gt; &lt;!everyone&gt;"
+
+
+def test_error_text_is_not_sent_outward(setup, net):
+    from pycaret_server.actions import payload
+
+    data = payload.error_data(
+        type("R", (), {"name": "r", "id": "1", "deployment_id": "d", "workspace_id": "w", "sample_rows": 0})(),
+        type("D", (), {"id": "d", "endpoint_slug": "s", "name": "n", "workspace_id": "w"})(),
+        error_code="run_failed",
+        error="connect to db.internal.corp:5432 failed",
+    )
+    assert "error" not in data and data["error_code"] == "run_failed"
+    assert "internal" not in json.dumps(data)
+
+
+def test_an_api_key_cannot_add_or_change_a_destination():
+    from pycaret_server.auth.scopes import ROUTE_SCOPE_OVERRIDES, SESSION_ONLY
+
+    only = frozenset({SESSION_ONLY})
+    assert ROUTE_SCOPE_OVERRIDES[("POST", "/api/v1/workspaces/{workspace_id}/action-destinations")] == only
+    assert ROUTE_SCOPE_OVERRIDES[("PATCH", "/api/v1/action-destinations/{destination_id}")] == only

@@ -52,12 +52,23 @@ def escape_slack(text: str) -> str:
 
 
 def render(template: str, values: dict[str, Any], *, kind: str) -> str:
-    """Fill the template. Values are cleaned and escaped for ``kind``; the template text is not."""
+    """Fill the template. Values are cleaned and escaped for ``kind``; for Slack the template text is escaped too."""
 
     def sub(m: re.Match[str]) -> str:
         v = clean(values.get(m.group(1)))
         return escape_slack(v) if kind == "slack" else v
 
-    text = _FIELD.sub(sub, template)
+    if kind == "slack":
+        # The literal text of the template is escaped too: no <!channel>, <!here> or <@U1> from an editor.
+        parts = _FIELD.split(template)  # text, name, text, name, ...
+        out: list[str] = []
+        for i, part in enumerate(parts):
+            if i % 2 == 0:
+                out.append(escape_slack(part))
+            else:
+                out.append(escape_slack(clean(values.get(part))))
+        text = "".join(out)
+    else:
+        text = _FIELD.sub(sub, template)
     text = _CONTROL.sub(" ", text.replace("\r\n", "\n")).strip()
     return text[:MESSAGE_CHARS]
