@@ -690,6 +690,10 @@ def test_connection(
     }
 
 
+# Write-back may only touch fields we own: never HubSpot core properties or foreign meta keys.
+PUSH_FIELD_PREFIX = "mymlflow_"
+
+
 class PushRecord(BaseModel):
     id: str = Field(min_length=1, max_length=128, description="Id of the customer or contact.")
     value: str | int | float = Field(description="The value to write (text or number).")
@@ -770,6 +774,13 @@ def push_to_connection(
             "connector_push_invalid_field",
             "the field name must start with a letter and use only letters, digits and _",
         ) from exc
+    if not field_name.startswith(PUSH_FIELD_PREFIX):
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "connector_push_field_not_allowed",
+            f"the field name must start with {PUSH_FIELD_PREFIX!r} so core properties stay untouched",
+            prefix=PUSH_FIELD_PREFIX,
+        )
     records = [{"id": r.id, "value": r.value} for r in payload.records]
     if payload.dry_run:
         errors: list[dict[str, str]] = []

@@ -86,6 +86,7 @@
     "connector_push_no_records": "Send at least one record to write.",
     "connector_push_too_many_records": "Send at most {{max}} records per call.",
     "connector_push_invalid_field": "The field name must start with a letter and use only letters, digits and underscores.",
+    "connector_push_field_not_allowed": "The field name must start with mymlflow_ so your own properties are never overwritten.",
     "consultation_not_found": "Consultation not found.",
     "content_must_be_a_json_object": "Content must be a JSON object.",
     "content_must_be_an_ipynb_nbformat_cells": "Content must be an .ipynb (nbformat + cells required)",

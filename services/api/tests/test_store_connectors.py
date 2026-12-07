@@ -460,7 +460,7 @@ def test_push_route_dry_run_real_run_and_refusals(client: TestClient):
     url = f"/api/v1/workspaces/{ws}/connections/{cid}/push"
     body = {
         "target": "contacts",
-        "field": "ltv_score",
+        "field": "mymlflow_ltv_score",
         "records": [{"id": "1", "value": "0.9"}, {"id": "2", "value": ""}],
     }
     route = respx.post(f"{HS}/contacts/batch/update").mock(
@@ -479,6 +479,7 @@ def test_push_route_dry_run_real_run_and_refusals(client: TestClient):
         "connector_push_unsupported": {**body, "target": "deals"},
         "connector_push_no_records": {**body, "records": []},
         "connector_push_invalid_field": {**body, "field": "bad name!"},
+        "connector_push_field_not_allowed": {**body, "field": "email"},
     }
     for code, payload in codes.items():
         r = client.post(url, headers=h, json=payload)
