@@ -21,6 +21,7 @@ import {
   readOnlyLoginHint,
   secretIsOptional,
   secretLabel,
+  storeKeyHint,
 } from './connectionForm.helpers';
 
 /** Pill shown next to connector kinds that have not been proven against the
@@ -80,6 +81,7 @@ export function ConnectionFields({
   );
   const schema = KIND_SCHEMAS[kind] ?? [];
   const loginHint = readOnlyLoginHint(kind);
+  const keyHint = storeKeyHint(kind);
 
   return (
     <div className="space-y-3">
@@ -117,6 +119,11 @@ export function ConnectionFields({
           {t(loginHint)}
         </p>
       )}
+      {keyHint && (
+        <p className="text-xs text-ink-500" data-testid="store-key-hint">
+          {t(keyHint)}
+        </p>
+      )}
       {kindUsesSecret(kind) && (
         <>
           <AdvancedSection
@@ -139,9 +146,13 @@ export function ConnectionFields({
           {!secretId && (
             <div>
               <label className="field" htmlFor="connection-password">
-                {secretIsOptional(kind)
-                  ? t('connectionForm.secretOptional', { label: t(secretLabel(kind)) })
-                  : t(secretLabel(kind))}
+                {keyHint ? (
+                  <WithHelp id="data.storeKey">{t(secretLabel(kind))}</WithHelp>
+                ) : secretIsOptional(kind) ? (
+                  t('connectionForm.secretOptional', { label: t(secretLabel(kind)) })
+                ) : (
+                  t(secretLabel(kind))
+                )}
               </label>
               {kind === 'bigquery' ? (
                 <textarea

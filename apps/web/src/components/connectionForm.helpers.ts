@@ -14,6 +14,14 @@ export type ConfigField = {
   type?: 'text' | 'number' | 'select';
 };
 
+/** Store and CRM connectors: read with the customer's own key, no data science needed. */
+export const STORE_KINDS = ['shopify', 'woocommerce', 'hubspot'] as const;
+export type StoreKind = (typeof STORE_KINDS)[number];
+
+export function isStoreKind(kind: string): kind is StoreKind {
+  return (STORE_KINDS as readonly string[]).includes(kind);
+}
+
 /** The SSL choices of a database connection (values of `ssl_mode`). */
 export const SSL_MODES = ['', 'require', 'verify'] as const;
 
@@ -65,6 +73,15 @@ export const KIND_SCHEMAS: Record<string, ConfigField[]> = {
     { key: 'project_id', label: 'projectId', placeholder: 'my-project' },
     { key: 'dataset', label: 'dataset' },
   ],
+  shopify: [
+    { key: 'shop', label: 'shop', placeholder: 'my-store.myshopify.com' },
+    { key: 'since', label: 'since', placeholder: '2026-01-01' },
+  ],
+  woocommerce: [
+    { key: 'site_url', label: 'siteUrl', placeholder: 'https://shop.example.com' },
+    { key: 'since', label: 'since', placeholder: '2026-01-01' },
+  ],
+  hubspot: [],
   http: [
     { key: 'url', label: 'url', placeholder: 'https://api.example.com/items' },
     { key: 'records_path', label: 'recordsPath', placeholder: 'data.items' },
@@ -81,6 +98,9 @@ const KIND_LABELS: Record<string, string> = {
   redshift: 'Amazon Redshift',
   snowflake: 'Snowflake',
   bigquery: 'BigQuery',
+  shopify: 'Shopify',
+  woocommerce: 'WooCommerce',
+  hubspot: 'HubSpot',
   http: 'HTTP JSON API',
   csv_upload: 'CSV file (URI)',
 };
@@ -120,7 +140,15 @@ export function secretIsOptional(kind: string): boolean {
 
 /** Catalogue key (ns `settings`) of the credential field label. */
 export function secretLabel(kind: string) {
+  if (kind === 'shopify') return 'connectionForm.secretLabels.shopify' as const;
+  if (kind === 'woocommerce') return 'connectionForm.secretLabels.woocommerce' as const;
+  if (kind === 'hubspot') return 'connectionForm.secretLabels.hubspot' as const;
   return kind === 'bigquery' ? ('connectionForm.serviceAccountKey' as const) : ('connectionForm.password' as const);
+}
+
+/** Catalogue key of the "how to get the key" hint of a store or CRM connector. */
+export function storeKeyHint(kind: string) {
+  return isStoreKind(kind) ? (`connectionForm.storeHints.${kind}` as const) : undefined;
 }
 
 /** Least-privilege advice for connectors whose sessions the server cannot
@@ -142,6 +170,7 @@ export function readOnlyLoginHint(kind: string) {
 
 /** Secret `kind` stored for a new credential of this connector. */
 export function secretKindFor(kind: string): string {
+  if (isStoreKind(kind)) return 'api_key';
   return kind === 'bigquery' ? 'opaque' : 'db_password';
 }
 
@@ -164,6 +193,8 @@ const REQUIRED_KEYS: Record<string, string[]> = {
   oracle: ['host', 'service_name'],
   snowflake: ['account', 'database'],
   bigquery: ['project_id'],
+  shopify: ['shop'],
+  woocommerce: ['site_url'],
   http: ['url'],
   csv_upload: ['path'],
 };

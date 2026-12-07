@@ -449,6 +449,9 @@ const NEW_CONNECTION_KINDS = [
   'redshift',
   'snowflake',
   'bigquery',
+  'shopify',
+  'woocommerce',
+  'hubspot',
   'http',
   'csv_upload',
 ];

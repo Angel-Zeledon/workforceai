@@ -91,7 +91,20 @@
       "url": "URL",
       "recordsPath": "Records path",
       "uri": "URI",
-      "sslMode": "Secure connection (SSL)"
+      "sslMode": "Secure connection (SSL)",
+      "shop": "Shop (name or name.myshopify.com)",
+      "siteUrl": "Shop address (https)",
+      "since": "Only changes since (optional)"
+    },
+    "secretLabels": {
+      "shopify": "Admin API access token",
+      "woocommerce": "REST API keys (consumer key:consumer secret)",
+      "hubspot": "Private app token"
+    },
+    "storeHints": {
+      "shopify": "Create a custom app in your Shopify admin, give it read access to orders, customers and products, and paste its Admin API access token. Your keys stay with you: nothing is installed in the Shopify store.",
+      "woocommerce": "In WooCommerce go to Settings, Advanced, REST API and create a key with Read access. Paste it as consumer key, a colon, then consumer secret. The address must start with https.",
+      "hubspot": "In HubSpot create a private app with read access to contacts, companies and deals, and paste its token. To write scores back, also give it write access to contacts."
     },
     "readOnlyHint": {
       "sqlserver": "Use a login that can only read (for example db_datareader). SQL Server has no read-only session the server can enforce.",

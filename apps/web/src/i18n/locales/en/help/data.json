@@ -33,6 +33,10 @@
     "title": "Credentials",
     "body": "The password or key used to log in. It is stored encrypted as a secret and is never shown again. Pick an existing secret to reuse it, or type a new one."
   },
+  "storeKey": {
+    "title": "Store or CRM key",
+    "body": "The key that lets mlflow read your orders, customers or contacts. It comes from your own shop or HubSpot account, is stored encrypted and is never shown again. Give it read access only unless you want to write results back."
+  },
   "sqlQuery": {
     "title": "SQL query",
     "body": "Instead of a whole table, import the result of a SELECT. Only reading is allowed: statements that change data are refused. The query runs again each time you refresh.",

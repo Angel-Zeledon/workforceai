@@ -33,6 +33,10 @@
     "title": "Credenciales",
     "body": "La contraseña o clave para entrar. Se guarda cifrada como secreto y no se vuelve a mostrar. Elige un secreto existente para reutilizarlo, o escribe uno nuevo."
   },
+  "storeKey": {
+    "title": "Clave de la tienda o del CRM",
+    "body": "La clave que permite a mlflow leer tus pedidos, clientes o contactos. Sale de tu propia tienda o cuenta de HubSpot, se guarda cifrada y no se vuelve a mostrar. Dale solo permiso de lectura salvo que quieras escribir resultados de vuelta."
+  },
   "sqlQuery": {
     "title": "Consulta SQL",
     "body": "En lugar de una tabla completa, importa el resultado de un SELECT. Solo se permite leer: las instrucciones que modifican datos se rechazan. La consulta se ejecuta de nuevo en cada actualización.",
