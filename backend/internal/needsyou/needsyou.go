@@ -24,6 +24,8 @@ const (
 	KindQuota = "quota"
 	// KindUnowned: an agent whose responsible left or lost the office (for the direction and the office's leader).
 	KindUnowned = "unowned"
+	// KindHelperEnding: a temporary helper is about to end (or just ended) and the responsible or the leader may extend it.
+	KindHelperEnding = "helper_ending"
 )
 
 // Urgency of an item: high first, then normal, then low.
@@ -105,7 +107,7 @@ func Urgency(it Item, now time.Time) string {
 			return UrgencyHigh
 		}
 		return UrgencyNormal
-	case KindUnowned:
+	case KindUnowned, KindHelperEnding: // a helper about to end: someone should extend it or let it go
 		return UrgencyNormal // an agent nobody answers for: the direction should assign someone
 	default:
 		return UrgencyLow

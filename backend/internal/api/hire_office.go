@@ -35,10 +35,28 @@ type hireBody struct {
 	// ResponsibleID is the person who answers for the new agent ("" = whoever hires it when they lead the office,
 	// else the leader of the office; in General, the direction). The server always fixes one.
 	ResponsibleID string `json:"responsible_id"`
+	// A temporary helper: "por X días" (TemporaryDays) or "hasta la fecha" (TemporaryUntil, YYYY-MM-DD), never both.
+	// Checked before anything is created; the end date is recorded as the last step of the hire (agent_tenure.go).
+	TemporaryDays  int    `json:"temporary_days"`
+	TemporaryUntil string `json:"temporary_until"`
+
+	// last is the last step of the hire (set by the server, never by the client): when it fails the hire is undone.
+	last func(ctx context.Context, a domain.Agent) error
 }
+
+// temporary says whether the hire asks for an end date.
+func (b hireBody) temporary() bool { return b.TemporaryDays != 0 || strings.TrimSpace(b.TemporaryUntil) != "" }
 
 func (b hireBody) plain() bool {
 	return strings.TrimSpace(b.OfficeID) == "" && strings.TrimSpace(b.PositionID) == "" && len(b.Skills) == 0 && b.Visibility == "" && b.Shares == nil
+}
+
+// finish runs the last step of the hire, if any.
+func (b hireBody) finish(ctx context.Context, a domain.Agent) error {
+	if b.last == nil {
+		return nil
+	}
+	return b.last(ctx, a)
 }
 
 // mayHire: who holds agents:write may hire; a member (never a viewer) may hire for a department they lead when the
@@ -70,7 +88,7 @@ func (s *server) hireWithOffice(w http.ResponseWriter, r *http.Request, b hireBo
 	}
 	if b.plain() {
 		if s.Offices == nil {
-			a, err := s.Orch.HireFromTemplate(ctx, b.HireInput)
+			a, err := s.Orch.HireWithSetup(ctx, b.HireInput, b.finish)
 			if err != nil {
 				s.fail(w, err)
 			}
@@ -81,8 +99,10 @@ func (s *server) hireWithOffice(w http.ResponseWriter, r *http.Request, b hireBo
 			return domain.Agent{}, false
 		}
 		a, err := s.Orch.HireWithSetup(ctx, b.HireInput, func(ctx context.Context, ag domain.Agent) error {
-			_, err := s.Offices.AssignOnHire(ctx, org, s.viewer(r), ag.ID, offices.GeneralID, strings.TrimSpace(b.ResponsibleID))
-			return err
+			if _, err := s.Offices.AssignOnHire(ctx, org, s.viewer(r), ag.ID, offices.GeneralID, strings.TrimSpace(b.ResponsibleID)); err != nil {
+				return err
+			}
+			return b.finish(ctx, ag)
 		})
 		if err != nil {
 			s.fail(w, err)
@@ -204,6 +224,9 @@ func (s *server) hireWithOffice(w http.ResponseWriter, r *http.Request, b hireBo
 				return fail(err)
 			}
 			undo = append(undo, func() { _ = s.Offices.ForgetAgent(ctx, org, ag.ID) })
+		}
+		if err := b.finish(ctx, ag); err != nil { // the end date or the origin: last, so nothing after it can fail
+			return fail(err)
 		}
 		return nil
 	})

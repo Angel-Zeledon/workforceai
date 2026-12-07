@@ -18,6 +18,7 @@ import { PermissionsSection } from "../agent/PermissionsSection";
 import { FolderAccessSection } from "../agent/FolderAccessSection";
 import { AgentSkillsCard } from "../skills/AgentSkillsCard";
 import { ResponsibleSection } from "./ResponsibleBits";
+import { TenureSection } from "./TenureBits";
 import { AgentAccessDialog } from "../org/AgentAccessDialog";
 import { btnGhost, btnPrimary, inputCls } from "../org/shared";
 
@@ -193,6 +194,7 @@ function WhereTab({ id }: { id: string }) {
       </section>
 
       <ResponsibleSection entry={entry} office={baseView} people={people} onChanged={load} />
+      <TenureSection entry={entry} onChanged={load} />
 
       <PositionSection id={id} parts={["position"]} />
       {access && <AgentAccessDialog entry={entry} offices={offices} people={people} onClose={() => setAccess(false)} onSaved={() => { setAccess(false); load(); }} />}

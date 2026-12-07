@@ -37,6 +37,7 @@ import (
 	"aiworkforce/backend/internal/academy"
 	"aiworkforce/backend/internal/requestlib"
 	"aiworkforce/backend/internal/agentcatalog"
+	"aiworkforce/backend/internal/tenure"
 	"aiworkforce/backend/internal/employeetest"
 	"aiworkforce/backend/internal/feedback"
 	"aiworkforce/backend/internal/filecomments"
@@ -179,6 +180,8 @@ type Deps struct {
 	Feedback feedback.Store
 	// AgentCatalog serves /agent-catalog/* (agent_catalog.go): agents shared with the other departments after a review. Optional.
 	AgentCatalog *agentcatalog.Service
+	// Tenure keeps the end dates of temporary helpers and where a catalog copy came from (agent_tenure.go). Optional.
+	Tenure *tenure.Service
 	// Academy serves /academy/* (academy.go): the training centre, the certification exams and Mi equipo. Optional.
 	Academy *academy.Service
 	// RequestLibrary serves /request-library (request_library.go): ready-to-use requests with blanks per department. Optional.
@@ -393,6 +396,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountEmployeeTests(r)
 			s.mountFeedback(r) // thumb of usefulness per answer, utility per agent and department (feedback.go)
 			s.mountAgentCatalog(r) // company catalog of agents with a quality gate (agent_catalog.go)
+			s.mountAgentTenure(r) // temporary helpers: end date, extend, let it end (agent_tenure.go)
 			s.mountAcademy(r) // training centre: progress, exams and Mi equipo (academy.go)
 			s.mountRequestLibrary(r) // library of ready-to-use requests (request_library.go)
 			s.mountPermissions(r) // approval permissions per agent (permissions.go)

@@ -75,7 +75,7 @@ export function titleRef(it: Pick<NeedsYouItem, "kind" | "title" | "proposal_kin
 }
 
 /** The label key of a kind (unknown kinds share one). */
-export const kindKey = (kind: string) => (KIND_ORDER.includes(kind as NeedsYouKind) ? `needsYou.kind.${kind}` : "needsYou.kind.other");
+export const kindKey = (kind: string) => (KIND_ORDER.includes(kind as NeedsYouKind) ? `needsYou.kind.${kind}` : kind === "helper_ending" ? "helper2.kind.ending" : "needsYou.kind.other");
 
 /** The tabs: everything, then each kind with something waiting (fixed order; newer kinds after). */
 export function kindTabs(r: Pick<NeedsYouResult, "total" | "counts">): { kind: string; count: number }[] {
