@@ -24,6 +24,7 @@ import {
   TEMPLATE_FIELDS,
   WIZARD_STEPS,
   buildInput,
+  dyn,
   draftFromRule,
   emptyDraft,
   stepIssue,
@@ -109,7 +110,7 @@ export function ActionRuleWizard({ open, onClose, workspaceId, deploymentId, isA
         {t('actions.back')}
       </Button>
       <div className="flex items-center gap-2">
-        {issue && <span className="text-[12px] text-warn-700 dark:text-warn-500">{t(`actions.issue.${issue}`)}</span>}
+        {issue && <span className="text-[12px] text-warn-700 dark:text-warn-500">{dyn(t, `actions.issue.${issue}`)}</span>}
         {last ? (
           <Button variant="primary" disabled={!!issue || save.isPending} onClick={() => save.mutate()}>
             {rule ? t('actions.saveChanges') : t('actions.saveRule')}
@@ -129,7 +130,7 @@ export function ActionRuleWizard({ open, onClose, workspaceId, deploymentId, isA
       onClose={onClose}
       size="lg"
       title={rule ? t('actions.wizard.editTitle') : t('actions.wizard.title')}
-      description={saved ? undefined : t('actions.wizard.step', { n: idx + 1, total: WIZARD_STEPS.length, name: t(`actions.wizard.steps.${step}`) })}
+      description={saved ? undefined : t('actions.wizard.step', { n: idx + 1, total: WIZARD_STEPS.length, name: dyn(t, `actions.wizard.steps.${step}`) })}
       footer={footer}
     >
       {saved ? (
@@ -192,8 +193,8 @@ export function ActionRuleWizard({ open, onClose, workspaceId, deploymentId, isA
                     onChange={() => set('trigger', tr)}
                   />
                   <span>
-                    <span className="block font-medium">{t(`actions.trigger.${tr}.title`)}</span>
-                    <span className="block text-[12px] text-ink-500">{t(`actions.trigger.${tr}.body`)}</span>
+                    <span className="block font-medium">{dyn(t, `actions.trigger.${tr}.title`)}</span>
+                    <span className="block text-[12px] text-ink-500">{dyn(t, `actions.trigger.${tr}.body`)}</span>
                   </span>
                 </label>
               ))}
@@ -218,7 +219,7 @@ export function ActionRuleWizard({ open, onClose, workspaceId, deploymentId, isA
                       { value: '', label: t('actions.wizard.pickDestination') },
                       ...(dests.data ?? []).map((d) => ({
                         value: d.id,
-                        label: `${d.name} (${t(`actions.kind.${d.kind}`)})`,
+                        label: `${d.name} (${dyn(t, `actions.kind.${d.kind}`)})`,
                         disabled: !d.enabled,
                       })),
                     ]}
@@ -380,7 +381,7 @@ function ConditionStep({
             <label htmlFor="cond-op" className={LABEL}>
               {t('actions.condition.op')}
             </label>
-            <Select id="cond-op" value={draft.op} onChange={(v) => set('op', v)} options={OPS.map((o) => ({ value: o, label: t(`actions.op.${o}`) }))} />
+            <Select id="cond-op" value={draft.op} onChange={(v) => set('op', v)} options={OPS.map((o) => ({ value: o, label: dyn(t, `actions.op.${o}`) }))} />
           </div>
           {!OPS_NO_VALUE.includes(draft.op) && (
             <div>
@@ -424,7 +425,7 @@ function ConditionStep({
               checked={draft.outcomes.includes(o)}
               onChange={(e) => set('outcomes', e.target.checked ? [...draft.outcomes, o] : draft.outcomes.filter((x) => x !== o))}
             />
-            {t(`actions.outcome.${o}`)}
+            {dyn(t, `actions.outcome.${o}`)}
           </label>
         ))}
         <p className="text-[12px] text-ink-500">{t('actions.condition.outcomesHint')}</p>

@@ -10,7 +10,7 @@ import { CopyField } from '@/components/deploy/CopyField';
 import { Button } from '@/components/ui/Button';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { Select } from '@/components/ui/Select';
-import { destinationValid, kindFields } from './actions.helpers';
+import { destinationValid, dyn, kindFields } from './actions.helpers';
 import { RecipePanel } from './RecipePanel';
 
 const FIELD =
@@ -94,7 +94,7 @@ export function DestinationForm({
             id="dest-kind"
             value={kind}
             onChange={(v) => setKind(v as ActionKind)}
-            options={KINDS.map((k) => ({ value: k, label: t(`actions.kind.${k}`) }))}
+            options={KINDS.map((k) => ({ value: k, label: dyn(t, `actions.kind.${k}`) }))}
           />
         </div>
         <div>
@@ -107,7 +107,7 @@ export function DestinationForm({
       {fields.includes('url') && (
         <div>
           <label htmlFor="dest-url" className={LABEL}>
-            {t(`actions.destination.url.${kind}`)}
+            {dyn(t, `actions.destination.url.${kind}`)}
           </label>
           <input
             id="dest-url"

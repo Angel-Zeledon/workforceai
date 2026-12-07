@@ -20,7 +20,7 @@ import { HelpTip } from '@/components/ui/HelpTip';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { Switch } from '@/components/ui/Switch';
 import { formatDateTime } from '@/i18n/format';
-import { deliveryTone } from './actions.helpers';
+import { deliveryTone, dyn } from './actions.helpers';
 import { ActionRuleWizard } from './ActionRuleWizard';
 import { DestinationForm } from './DestinationForm';
 
@@ -113,7 +113,7 @@ export function ActionsTab({ deploymentId, workspaceId, canWrite, isAdmin }: Act
               {!r.enabled && <StatusChip tone="neutral">{t('actions.off')}</StatusChip>}
               {r.last_status && (
                 <StatusChip tone={r.last_status === 'sent' ? 'success' : 'danger'}>
-                  {t(`actions.status.${r.last_status}`, { defaultValue: r.last_status })}
+                  {dyn(t, `actions.status.${r.last_status}`, { defaultValue: r.last_status })}
                 </StatusChip>
               )}
             </>
@@ -122,7 +122,7 @@ export function ActionsTab({ deploymentId, workspaceId, canWrite, isAdmin }: Act
           <div className="space-y-2">
             <p className="text-[13px] text-ink-700 dark:text-ink-200">{ruleSentence(t, r)}</p>
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-500">
-              <span>{r.destination ? `${r.destination.name} (${t(`actions.kind.${r.destination.kind}`)})` : t('actions.noDestination')}</span>
+              <span>{r.destination ? `${r.destination.name} (${dyn(t, `actions.kind.${r.destination.kind}`)})` : t('actions.noDestination')}</span>
               <span>{r.last_fired_at ? t('actions.lastSent', { when: formatDateTime(r.last_fired_at) }) : t('actions.neverSent')}</span>
             </p>
             {canWrite && (
@@ -186,7 +186,7 @@ function ruleSentence(t: (k: string, o?: Record<string, unknown>) => string, r: 
   }
   if (r.trigger === 'retrain.finished') {
     return c.outcomes?.length
-      ? t('actions.sentence.retrainSome', { outcomes: c.outcomes.map((o) => t(`actions.outcome.${o}`)).join(', ') })
+      ? t('actions.sentence.retrainSome', { outcomes: c.outcomes.map((o) => dyn(t, `actions.outcome.${o}`)).join(', ') })
       : t('actions.sentence.retrain');
   }
   return t('actions.sentence.error');
@@ -260,7 +260,7 @@ function DestinationsCard({ workspaceId, isAdmin }: { workspaceId: string; isAdm
             <span className="min-w-0 flex-1 truncate">
               <span className="font-medium">{d.name}</span>{' '}
               <span className="text-ink-500">
-                {t(`actions.kind.${d.kind}`)}
+                {dyn(t, `actions.kind.${d.kind}`)}
                 {d.hint ? ` - ${d.kind === 'email' ? t('actions.destinations.people', { count: Number(d.hint) }) : d.hint}` : ''}
               </span>
             </span>
@@ -320,7 +320,7 @@ function DeliveryLog({ deploymentId, canWrite }: { deploymentId: string; canWrit
       <ul className="divide-y divide-ink-100 dark:divide-ink-800">
         {(list.data ?? []).map((d) => (
           <li key={d.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 py-2 text-[13px]">
-            <StatusChip tone={deliveryTone(d.status)}>{t(`actions.log.status.${d.status}`)}</StatusChip>
+            <StatusChip tone={deliveryTone(d.status)}>{dyn(t, `actions.log.status.${d.status}`)}</StatusChip>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">
                 {d.rule_name ?? '-'} {d.is_test && <span className="text-ink-500">({t('actions.log.test')})</span>}
@@ -332,7 +332,7 @@ function DeliveryLog({ deploymentId, canWrite }: { deploymentId: string; canWrit
                 </span>
               )}
               <span className="block text-[11px] text-ink-500">
-                {d.created_at ? formatDateTime(d.created_at) : ''} - {t(`actions.kind.${d.destination_kind}`)} - {t('actions.log.attempts', { count: d.attempts })}
+                {d.created_at ? formatDateTime(d.created_at) : ''} - {dyn(t, `actions.kind.${d.destination_kind}`)} - {t('actions.log.attempts', { count: d.attempts })}
               </span>
             </span>
             {canWrite && d.retryable && (

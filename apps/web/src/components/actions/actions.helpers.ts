@@ -160,3 +160,11 @@ const ok = crypto.timingSafeEqual(
   Buffer.from(expected),
   Buffer.from(req.headers['x-mlflow-signature'] || ''),
 );`;
+
+/**
+ * Translate a key built at run time (kind, status, trigger names from the
+ * server). The typed `t` cannot check a template key, so it is called loosely.
+ */
+export function dyn(t: unknown, key: string, options?: Record<string, unknown>): string {
+  return (t as (k: string, o?: Record<string, unknown>) => string)(key, options);
+}
