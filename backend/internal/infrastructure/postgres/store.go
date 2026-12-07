@@ -264,7 +264,7 @@ func (s *Store) Reset(ctx context.Context, orgID string) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM budget_caps WHERE org_id=$1 AND scope='request'`, orgID); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `UPDATE agents SET state='idle', activity='Disponible', current_task_id=NULL, progress=0 WHERE org_id=$1`, orgID)
+		_, err := tx.Exec(ctx, `UPDATE agents SET state='idle', activity='Disponible', current_task_id=NULL, progress=0 WHERE org_id=$1 AND state<>'retired'`, orgID)
 		return err
 	})
 }
@@ -287,7 +287,7 @@ func scanAgent(r scanner) (domain.Agent, error) {
 }
 
 func (s *Store) ListAgents(ctx context.Context, orgID string) ([]domain.Agent, error) {
-	return many(ctx, s, orgID, scanAgent, `SELECT `+agentCols+` FROM agents WHERE org_id=$1 ORDER BY position, id`, orgID)
+	return many(ctx, s, orgID, scanAgent, `SELECT `+agentCols+` FROM agents WHERE org_id=$1 AND state<>'retired' ORDER BY position, id`, orgID)
 }
 
 // CreateAgent adds an agent at the end of the office (hiring from a role template).
@@ -303,12 +303,12 @@ func (s *Store) CreateAgent(ctx context.Context, orgID string, a domain.Agent) e
 }
 
 func (s *Store) GetAgent(ctx context.Context, orgID, id string) (domain.Agent, error) {
-	a, err := one(ctx, s, orgID, scanAgent, `SELECT `+agentCols+` FROM agents WHERE org_id=$1 AND id=$2`, orgID, id)
+	a, err := one(ctx, s, orgID, scanAgent, `SELECT `+agentCols+` FROM agents WHERE org_id=$1 AND id=$2 AND state<>'retired'`, orgID, id)
 	return a, mapErr(err)
 }
 
 func (s *Store) UpdateAgentState(ctx context.Context, orgID, id string, st domain.AgentState, activity string, taskID *string, progress int) error {
-	return s.exec(ctx, orgID, `UPDATE agents SET state=$3, activity=$4, current_task_id=$5, progress=$6 WHERE org_id=$1 AND id=$2`,
+	return s.exec(ctx, orgID, `UPDATE agents SET state=$3, activity=$4, current_task_id=$5, progress=$6 WHERE org_id=$1 AND id=$2 AND state<>'retired'`,
 		orgID, id, string(st), activity, taskID, progress)
 }
 
