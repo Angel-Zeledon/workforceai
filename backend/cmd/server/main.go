@@ -389,6 +389,7 @@ func run(log *slog.Logger) error {
 	deps.Slack = slackSvc
 	deps.Goals = goalsSvc
 	deps.Academy = wireAcademy(log, pg, authStore) // training centre and certifications (internal/academy)
+	deps.RequestLibrary = wireRequestLibrary(pg) // library of requests with blanks (internal/requestlib)
 	deps.FileComments = wireFileComments(pg, rec, ws.drive, cfg.App.OrgID) // F7: comments anchored to a passage of a file
 	deps.OfficeTemplates = wireOfficeTemplates(pg) // F3: a department saved as a template and installed elsewhere
 	deps.AgentFolders = agentFolders(ws) // folder access per agent (folder_access.go)

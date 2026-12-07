@@ -5,6 +5,7 @@ import { MOCK } from "@/lib/config";
 import { useT } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { go } from "@/lib/navBridge";
+import { useHome } from "@/lib/home";
 import { useConnections } from "@/lib/connections/store";
 import { Icon, type IconName } from "../icons";
 import { useViewer } from "../connections/shared";
@@ -47,6 +48,7 @@ export function AccountMenu() {
   const menu = useRef<HTMLDivElement>(null);
   const controls = useConnections((s) => s.controls);
   const { isAdmin } = useViewer();
+  const isLead = useHome((h) => h.home?.level === "department");
   const onboarding = useOnboardingEntry();
   const teamSetup = useTeamSetupEntry(); // E1: the responsible's team set-up, until it is done
   const level = controls?.kill_switch_level ?? "none";
@@ -127,6 +129,7 @@ export function AccountMenu() {
           )}
           <div className="py-1">
             <Item icon="doc" testid="learn-open" label={t("learn.menu")} onClick={run(() => go("/capacitacion"))} />
+            {(isAdmin || isLead) && <Item icon="clipboard" testid="library-menu-open" label={t("biblio.menu")} onClick={run(() => go("/biblioteca"))} />}
           </div>
           <div className="py-1">
             <Item icon="power" testid="ctl-killswitch" danger level={level} disabled={level === "none" && !isAdmin}

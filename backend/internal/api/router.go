@@ -34,6 +34,7 @@ import (
 	"aiworkforce/backend/internal/docindex"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/academy"
+	"aiworkforce/backend/internal/requestlib"
 	"aiworkforce/backend/internal/employeetest"
 	"aiworkforce/backend/internal/filecomments"
 	"aiworkforce/backend/internal/goals"
@@ -171,6 +172,8 @@ type Deps struct {
 	EmployeeTests *employeetest.Service
 	// Academy serves /academy/* (academy.go): the training centre, the certification exams and Mi equipo. Optional.
 	Academy *academy.Service
+	// RequestLibrary serves /request-library (request_library.go): ready-to-use requests with blanks per department. Optional.
+	RequestLibrary requestlib.Store
 	// Permissions serves /permissions and /agents/{id}/permissions/* (permissions.go): approval permissions per agent. Optional.
 	Permissions *application.PermissionsService
 	// Rituals serves /rituals/* and /settings/rituals (rituals.go): the daily stand-up and the weekly retro. Optional.
@@ -376,6 +379,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountTrust(r)
 			s.mountEmployeeTests(r)
 			s.mountAcademy(r) // training centre: progress, exams and Mi equipo (academy.go)
+			s.mountRequestLibrary(r) // library of ready-to-use requests (request_library.go)
 			s.mountPermissions(r) // approval permissions per agent (permissions.go)
 			s.mountAgentHistory(r) // F4: configuration history of each agent, "go back to how it was" (agent_history.go)
 			s.mountRituals(r)
