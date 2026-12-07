@@ -150,7 +150,7 @@ describe('CompliancePanel', () => {
 
   it('lets an admin save record keeping and export', async () => {
     mount();
-    const masked = await screen.findByLabelText(/Mask these columns/);
+    const masked = await screen.findByRole('textbox', { name: /Mask these columns/ });
     await userEvent.type(masked, 'email, phone');
     await userEvent.click(screen.getByRole('switch', { name: 'Keep the answers' }));
     const save = screen.getAllByRole('button', { name: 'Save' }).at(-1)!;

@@ -331,6 +331,7 @@ def test_export_cap_range_and_errors(world: World, monkeypatch):
     from pycaret_server.config import get_settings
 
     monkeypatch.setenv("PYCARET_RECORD_EXPORT_MAX_ROWS", "3")
+    monkeypatch.setenv("PYCARET_RATE_LIMIT_RECORD_EXPORT", "50")
     get_settings.cache_clear()
     dep = _deployment(world)
     _seed_logs(world, dep, 6)
