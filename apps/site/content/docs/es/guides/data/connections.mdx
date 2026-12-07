@@ -27,10 +27,53 @@ Dos cosas hacen esto posible:
 | Snowflake | Experimental |
 | BigQuery | Experimental |
 | API HTTP JSON | Experimental |
+| Shopify | Experimental |
+| WooCommerce | Experimental |
+| HubSpot | Experimental |
 
 **Estable** significa que el conector se prueba contra una base de datos real. Los conectores **Experimental** están construidos según la interfaz documentada del proveedor, pero todavía no se verificaron contra el servicio real. La aplicación muestra una insignia **Experimental** junto a ellos. Pruébalos primero con datos no críticos.
 
 Una conexión a una API HTTP JSON lee registros de una URL (indicas la **URL** y la **Ruta de los registros**, por ejemplo `data.items`). Lee tablas, no consultas SQL.
+
+## Tiendas y CRM: Shopify, WooCommerce, HubSpot
+
+Lee tus pedidos, clientes, productos, contactos y negocios como una tabla, sin exportar un archivo. Usas **tu propia clave**: no se instala nada en tu tienda ni hace falta una app de marketplace. Elige el conector en **Añadir datos**, pega la clave, pruébala y elige qué leer.
+
+| Conector | Qué puedes leer | La clave que pegas |
+|---|---|---|
+| Shopify | Pedidos, clientes, productos | Un **token de acceso de la API Admin** de una app personalizada con acceso de lectura. Escribe la tienda como `mi-tienda` o `mi-tienda.myshopify.com`. |
+| WooCommerce | Pedidos, clientes, productos | **Clave de cliente y secreto de cliente** unidos por dos puntos (`ck_...:cs_...`), creados en **Ajustes, Avanzado, API REST** con permiso de lectura. La dirección debe empezar por `https`. |
+| HubSpot | Contactos, empresas, negocios | Un **token de app privada** con acceso de lectura a esos objetos. |
+
+- **Solo cambios desde** (Shopify y WooCommerce, opcional): una fecha de inicio como `2026-01-01`, para leer menos.
+- Las tablas se aplanan: los detalles anidados pasan a ser columnas y las listas, como las líneas de un pedido, pasan a ser un recuento (`line_items_count`).
+- La vista previa muestra las primeras 100 filas. **Actualizar** y la actualización programada leen todo de nuevo, así puedes reentrenar cada semana con los pedidos nuevos.
+- Los conectores son **Experimentales**: siguen la documentación pública de cada proveedor y aún no se han verificado contra una tienda real.
+
+### Límites y seguridad
+
+- La lectura respeta los límites de peticiones de cada proveedor: mlflow espacia las llamadas y espera cuando el servicio se lo pide. Si el servicio sigue rechazando, recibes un mensaje claro y no se guarda nada.
+- Una lectura se detiene con un error, nunca con un corte silencioso, cuando supera lo que permite el servidor (filas, páginas o tiempo). Redúcela con una fecha de inicio.
+- Las claves se guardan cifradas como secretos. Solo se usan direcciones públicas y nunca se sigue una redirección, así que una clave no puede enviarse a otra dirección.
+- Solo editores y roles superiores pueden probar, previsualizar o actualizar estas conexiones, porque leen datos de clientes y gastan tu cuota del proveedor.
+
+### Escribir un resultado de vuelta
+
+Puedes escribir un valor por cliente, por ejemplo una puntuación de abandono. Con la API, envía `POST /api/v1/workspaces/{workspace}/connections/{connection}/push`:
+
+```json
+{
+  "target": "contacts",
+  "field": "churn_score",
+  "records": [{ "id": "ana@ejemplo.com", "value": "0.82" }],
+  "id_property": "email",
+  "dry_run": true
+}
+```
+
+- `target` es `contacts` en HubSpot (escribe esa propiedad, que creas antes en HubSpot; `id_property: "email"` permite que `id` sea un email) y `customers` en Shopify (añade la etiqueta `field:value`, sustituyendo una anterior con el mismo `field:`) y WooCommerce (escribe un campo meta del cliente).
+- `dry_run` está activo por defecto: comprueba los valores y cuenta lo que se enviaría. Ponlo en `false` para escribir. La clave necesita permiso de escritura.
+- Como máximo 200 registros por llamada y 10 ejecuciones reales por persona y hora. Los fallos sueltos aparecen en `errors`.
 
 ## Crea una conexión
 

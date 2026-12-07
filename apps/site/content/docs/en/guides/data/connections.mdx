@@ -26,10 +26,53 @@ Two things make this possible:
 | Snowflake | Experimental |
 | BigQuery | Experimental |
 | HTTP JSON API | Experimental |
+| Shopify | Experimental |
+| WooCommerce | Experimental |
+| HubSpot | Experimental |
 
 **Stable** means the connector is tested against a real database. **Experimental** connectors are built against the vendor's documented interface but are not yet verified against the real service. The app shows an **Experimental** badge next to them. Try them on non-critical data first.
 
 An HTTP JSON API connection reads records from a URL (you give the **URL** and a **Records path**, for example `data.items`). It reads tables, not SQL queries.
+
+## Stores and CRM: Shopify, WooCommerce, HubSpot
+
+Read your orders, customers, products, contacts and deals as a table, without exporting a file. You use **your own key**: nothing is installed in your shop and no marketplace app is needed. Pick the connector in **Add data**, paste the key, test it and choose what to read.
+
+| Connector | What you can read | The key you paste |
+|---|---|---|
+| Shopify | Orders, customers, products | An **Admin API access token** from a custom app with read access. Type the shop as `my-store` or `my-store.myshopify.com`. |
+| WooCommerce | Orders, customers, products | **Consumer key and consumer secret** joined by a colon (`ck_...:cs_...`), made in **Settings, Advanced, REST API** with Read access. The address must start with `https`. |
+| HubSpot | Contacts, companies, deals | A **private app token** with read access to those objects. |
+
+- **Only changes since** (Shopify and WooCommerce, optional): a start date like `2026-01-01`, to read less.
+- The tables are flattened: nested details become columns, and lists such as order lines become a count (`line_items_count`).
+- The preview shows the first 100 rows. **Refresh** and the scheduled refresh read everything again, so you can retrain every week on new orders.
+- The connectors are **Experimental**: they follow each provider's public documentation and are not yet verified against a live shop.
+
+### Limits and safety
+
+- Reading respects each provider's request limits: mlflow spaces its calls and waits when the service asks it to. If the service keeps refusing, you get a clear message and nothing is saved.
+- A read stops with an error, never a silent cut, when it is larger than the server allows (rows, pages or time). Narrow it with a start date.
+- Keys are saved encrypted as secrets. Only public addresses are used, and a redirect is never followed, so a key cannot be sent to another address.
+- Only editors and above can test, preview or refresh these connections, because they read customer data and use your provider quota.
+
+### Write a result back
+
+You can write one value per customer back, for example a churn score. With the API, send `POST /api/v1/workspaces/{workspace}/connections/{connection}/push`:
+
+```json
+{
+  "target": "contacts",
+  "field": "churn_score",
+  "records": [{ "id": "jane@example.com", "value": "0.82" }],
+  "id_property": "email",
+  "dry_run": true
+}
+```
+
+- `target` is `contacts` for HubSpot (sets that property, which you create in HubSpot first; `id_property: "email"` lets `id` be an email) and `customers` for Shopify (adds the tag `field:value`, replacing an older tag with the same `field:`) and WooCommerce (sets a customer meta field).
+- `dry_run` is on by default: it checks the values and counts what would be sent. Set it to `false` to write. The key needs write access.
+- At most 200 records per call and 10 real runs per person per hour. Single failures are listed in `errors`.
 
 ## Create a connection
 
