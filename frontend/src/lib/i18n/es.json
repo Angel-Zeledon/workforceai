@@ -8759,5 +8759,7 @@
   "poslim.reason.position_ceiling": "Su puesto no permite este nivel.",
   "err.c.position_full": "Ese puesto ya no tiene lugar libre. Elige otro puesto o pide ampliar sus lugares.",
   "err.c.capacity_below": "Hay más agentes en este puesto que los lugares indicados. Mueve a alguno primero.",
-  "err.c.limits_only_down": "Solo la dirección puede subir o quitar un límite; quien responde por la oficina solo puede bajarlo."
+  "err.c.limits_only_down": "Solo la dirección puede subir o quitar un límite; quien responde por la oficina solo puede bajarlo.",
+  "err.c.lower_only": "Quien responde por el departamento solo puede bajar el nivel de autonomía y el gasto mensual de un agente, no subirlos ni quitarlos. Pide a la dirección que lo cambie.",
+  "err.c.agent_edit_forbidden": "Solo la dirección y quien responde del departamento del agente pueden cambiar esto."
 }

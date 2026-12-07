@@ -8760,5 +8760,7 @@
   "poslim.reason.position_ceiling": "O cargo dele não permite este nível.",
   "err.c.position_full": "Esse cargo não tem vaga livre. Escolha outro cargo ou peça para ampliar as vagas.",
   "err.c.capacity_below": "Há mais agentes neste cargo do que as vagas indicadas. Mova alguns primeiro.",
-  "err.c.limits_only_down": "Só a direção pode aumentar ou remover um limite; quem responde pelo escritório só pode baixá-lo."
+  "err.c.limits_only_down": "Só a direção pode aumentar ou remover um limite; quem responde pelo escritório só pode baixá-lo.",
+  "err.c.lower_only": "Quem responde pelo departamento só pode baixar o nível de autonomia e o gasto mensal de um agente, não aumentá-los nem removê-los. Peça à direção que altere.",
+  "err.c.agent_edit_forbidden": "Só a direção e quem responde pelo departamento do agente podem alterar isto."
 }

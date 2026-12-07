@@ -8759,5 +8759,7 @@
   "poslim.reason.position_ceiling": "Their position does not allow this level.",
   "err.c.position_full": "That position has no free place. Pick another position or ask to add places.",
   "err.c.capacity_below": "There are more agents in this position than the places given. Move some first.",
-  "err.c.limits_only_down": "Only the direction can raise or remove a limit; whoever is responsible for the office can only lower it."
+  "err.c.limits_only_down": "Only the direction can raise or remove a limit; whoever is responsible for the office can only lower it.",
+  "err.c.lower_only": "A department leader can only lower an agent's autonomy level and monthly spend, not raise or remove them. Ask the direction to change it.",
+  "err.c.agent_edit_forbidden": "Only the direction and the leader of the agent's department can change this."
 }
