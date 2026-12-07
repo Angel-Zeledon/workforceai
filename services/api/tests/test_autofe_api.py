@@ -87,7 +87,8 @@ def test_search_runs_to_a_result_and_keep_returns_valid_steps(world: World) -> N
     ratio = next((c for c in ratios if c["status"] == "helps"), ratios[0])
     assert ratio["status"] == "helps", [(c["candidate"]["id"], c["status"]) for c in ratios]
     # A viewer can read it, not keep from it.
-    assert world.client.get(f"/api/v1/autofe-jobs/{job['id']}", headers=world.h("viewer")).ok
+    seen = world.client.get(f"/api/v1/autofe-jobs/{job['id']}", headers=world.h("viewer"))
+    assert seen.status_code == 200
     body = {"candidate_ids": [ratio["candidate"]["id"]], "existing_steps": []}
     assert (
         world.client.post(
