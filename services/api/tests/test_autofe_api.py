@@ -12,7 +12,7 @@ from _project_world import World, client, make_world  # noqa: F401
 from _timeouts import scaled
 
 
-def _frame(n: int = 300, seed: int = 0) -> pd.DataFrame:
+def _frame(n: int = 600, seed: int = 0) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
     a, b = rng.uniform(1, 10, n), rng.uniform(1, 10, n)
     return pd.DataFrame(
@@ -79,10 +79,13 @@ def test_search_runs_to_a_result_and_keep_returns_valid_steps(world: World) -> N
     job = _wait(world, r.json()["id"])
     assert job["status"] == "succeeded", job
     res = job["result"]
-    assert res["metric"] == "roc_auc" and res["rows_used"] == 300
+    assert res["metric"] == "roc_auc" and res["rows_used"] == 600
     statuses = {c["candidate"]["id"]: c for c in res["candidates"]}
-    ratio = next(c for k, c in statuses.items() if k.startswith("ratio:"))
-    assert ratio["status"] == "helps" and ratio["explanation"]
+    ratios = [c for k, c in statuses.items() if k.startswith("ratio:")]
+    assert ratios and all(c["explanation"] for c in ratios)
+    # Which pair is ranked first is not fixed (a/b or b/a); the one that helps is kept.
+    ratio = next((c for c in ratios if c["status"] == "helps"), ratios[0])
+    assert ratio["status"] == "helps", [(c["candidate"]["id"], c["status"]) for c in ratios]
     # A viewer can read it, not keep from it.
     assert world.client.get(f"/api/v1/autofe-jobs/{job['id']}", headers=world.h("viewer")).ok
     body = {"candidate_ids": [ratio["candidate"]["id"]], "existing_steps": []}
@@ -97,11 +100,11 @@ def test_search_runs_to_a_result_and_keep_returns_valid_steps(world: World) -> N
     )
     assert kept.status_code == 200, kept.text
     steps = kept.json()["steps"]
-    assert steps[0]["type"] == "numeric_combination" and kept.json()["new_columns"] == ["a_div_b"]
+    assert steps[0]["type"] == "numeric_combination" and kept.json()["new_columns"] == ratio["candidate"]["new_columns"]
     # The steps compile on the dataset columns, and a second keep gets fresh ids.
     from pycaret.steps.compiler import simulate_schema
 
-    assert "a_div_b" in simulate_schema(steps, res["feature_columns"])
+    assert ratio["candidate"]["new_columns"][0] in simulate_schema(steps, res["feature_columns"])
     again = world.client.post(
         f"/api/v1/autofe-jobs/{job['id']}/keep",
         json={**body, "existing_steps": steps},

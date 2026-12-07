@@ -151,6 +151,7 @@ import type {
   PredScheduleInput,
   AutoFeJob,
   AutoFeKept,
+  PipelineSpecStep,
   AutoFeLimitsRead,
   AutoFeStart,
 } from './types';
