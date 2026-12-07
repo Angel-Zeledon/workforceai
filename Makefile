@@ -1,4 +1,4 @@
-.PHONY: up-sandbox sandbox-image up demo down logs test test-backend test-runtime test-e2e test-e2e-auth smoke reset \
+.PHONY: connector-dist up-sandbox sandbox-image up demo down logs test test-backend test-runtime test-e2e test-e2e-auth smoke reset \
         dev-backend dev-runtime dev-frontend dev-infra
 
 # Accounts on: sign up / log in at http://localhost:3000.
@@ -65,3 +65,7 @@ dev-runtime:
 
 dev-frontend:
 	cd frontend && NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1 NEXT_PUBLIC_WS_URL=ws://localhost:8080/ws npm run dev
+
+# The network connector (connector/): one static binary per system in connector/dist/.
+connector-dist:
+	sh connector/build.sh

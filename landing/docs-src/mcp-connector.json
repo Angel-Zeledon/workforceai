@@ -1,0 +1,269 @@
+{
+  "id": "mcp-connector",
+  "slug": {
+    "es": "conector-red-interna",
+    "en": "internal-network-connector"
+  },
+  "related": [
+    "mcp-server",
+    "security-model"
+  ],
+  "es": {
+    "title": "Instalar el conector para un servidor MCP de tu red interna",
+    "metaTitle": "Conector para servidores MCP de la red interna",
+    "description": "Guía para el equipo de TI: instala el conector en tu red para que los agentes usen un servidor MCP interno sin abrir puertos de entrada.",
+    "intro": "Si el servidor MCP de tu empresa vive en la red interna y no debe publicarse en internet, el conector hace de puente: es un programa pequeño que tu equipo de TI ejecuta dentro de la red y que abre una conexión de salida hacia la plataforma. Los agentes envían sus peticiones por esa conexión y el conector las reenvía solo a las direcciones que tú le permitas. No se abre ningún puerto de entrada.",
+    "sections": [
+      {
+        "h": "Cómo funciona",
+        "list": [
+          "El conector abre una conexión de salida por https (puerto 443) hacia la plataforma y la mantiene abierta. Tu cortafuegos solo debe dejar salir ese tráfico.",
+          "Las direcciones MCP internas a las que puede llegar se guardan en el propio conector (en su archivo `connector.json`), no en la plataforma. Una dirección que no esté en esa lista se rechaza en tu red, aunque alguien la pida desde la plataforma.",
+          "Cada conector pertenece a una sola empresa y solo atiende las conexiones MCP de esa empresa.",
+          "Las aprobaciones, las herramientas permitidas a cada agente y la marca de «Solo lectura» funcionan igual que con un servidor accesible desde internet."
+        ],
+        "note": "El conector solo reenvía peticiones MCP. No abre otras rutas hacia tu red y no sigue redirecciones."
+      },
+      {
+        "h": "Antes de empezar",
+        "list": [
+          "Una persona administradora de la empresa en la plataforma.",
+          "Un equipo o servidor dentro de la red que alcance el servidor MCP interno y pueda salir a internet por el puerto 443. Sirve Linux, Windows o macOS.",
+          "Si tu red sale a internet por un proxy, define `HTTPS_PROXY` en el entorno del servicio. La conexión con tu servidor MCP interno nunca pasa por el proxy."
+        ]
+      },
+      {
+        "h": "Crear el conector y obtener el código",
+        "steps": [
+          "En la plataforma abre Administración, Conexiones y la sección «Conectores de tu red».",
+          "Pulsa para crear un conector y ponle un nombre que lo identifique, por ejemplo «Oficina central».",
+          "La plataforma muestra una sola vez un código de alta y los comandos de instalación para Windows y Linux. Cópialos: el código no se vuelve a mostrar y caduca a las 24 horas.",
+          "Si lo pierdes o caduca, genera un código nuevo desde la misma lista. El conector queda pendiente hasta que se vuelva a dar de alta."
+        ],
+        "warning": "El código de alta equivale a una contraseña de un solo uso. No lo compartas por correo ni lo guardes en un lugar abierto."
+      },
+      {
+        "h": "Instalar y dar de alta",
+        "paras": [
+          "Descarga el programa para tu sistema (hay versiones para Linux, Windows y macOS, con su archivo `SHA256SUMS` para comprobarlas). Luego, en el equipo de tu red, ejecuta estos comandos con el código que copiaste:"
+        ],
+        "code": [
+          {
+            "lang": "bash",
+            "title": "Linux o macOS",
+            "text": "./connector enrol --server \"https://TU-PLATAFORMA/api/v1\" --token \"wfc_enrol_...\"\n./connector allow add \"http://erp.interno:8080/mcp\"\n./connector check\n./connector run"
+          },
+          {
+            "lang": "text",
+            "title": "Windows (PowerShell)",
+            "text": ".\\connector.exe enrol --server \"https://TU-PLATAFORMA/api/v1\" --token \"wfc_enrol_...\"\n.\\connector.exe allow add \"http://erp.interno:8080/mcp\"\n.\\connector.exe check\n.\\connector.exe run"
+          }
+        ],
+        "note": "`enrol` cambia el código de un solo uso por una credencial de larga duración, que se guarda en `connector.json` (solo legible por su dueño). `allow add` añade una dirección permitida; repítelo por cada servidor MCP interno. `connector allow list` muestra la lista y `connector allow remove` quita una."
+      },
+      {
+        "h": "Dejarlo funcionando como servicio",
+        "list": [
+          "Linux: `./connector systemd` escribe un archivo de servicio para systemd. Cópialo a `/etc/systemd/system/` y activa el servicio con `systemctl enable --now`.",
+          "Windows: registra `connector.exe run` como servicio (por ejemplo con NSSM) o como tarea programada que arranque con el equipo.",
+          "El conector se reconecta solo si se corta la red o si la plataforma se reinicia."
+        ],
+        "tip": "Ejecuta `connector check` después de cada cambio: comprueba desde este equipo que cada dirección permitida responde."
+      },
+      {
+        "h": "Conectar el servidor MCP a un agente",
+        "steps": [
+          "En Conexiones, añade un servidor MCP y elige la opción de conectarlo a través de un conector de tu red.",
+          "Selecciona el conector y escribe la dirección interna, por ejemplo `http://erp.interno:8080/mcp`. Puede ser `http` o `https`, y debe coincidir con una dirección permitida en el conector.",
+          "Descubre las herramientas, marca las de solo lectura y da acceso a los agentes igual que con cualquier servidor MCP."
+        ],
+        "note": "Si el conector está desconectado o la dirección no está permitida, la plataforma lo dice con un mensaje claro y la acción no se ejecuta."
+      },
+      {
+        "h": "Estado, rotación y baja",
+        "list": [
+          "La lista muestra para cada conector si está en línea, desconectado o pendiente de alta, cuándo se vio por última vez y qué versión usa.",
+          "Rotar la credencial la cambia mientras el conector está en línea, sin reinstalar nada.",
+          "Revocar corta el acceso de inmediato. El conector deja de poder conectarse, y las conexiones MCP que lo usan dejan de funcionar hasta que las muevas a otro conector.",
+          "La plataforma guarda un registro de cuándo se crea, se da de alta, se conecta, se rota o se revoca un conector, y del nombre de la herramienta de cada llamada. Nunca guarda el contenido de las llamadas."
+        ]
+      },
+      {
+        "h": "Límites",
+        "table": {
+          "head": [
+            "Límite",
+            "Valor"
+          ],
+          "rows": [
+            [
+              "Conectores por empresa",
+              "20"
+            ],
+            [
+              "Validez del código de alta",
+              "24 horas"
+            ],
+            [
+              "Tamaño de cada petición",
+              "256 KiB"
+            ],
+            [
+              "Tamaño de cada respuesta",
+              "1 MiB"
+            ],
+            [
+              "Peticiones a la vez por conector",
+              "16"
+            ],
+            [
+              "Peticiones por minuto y conector",
+              "300"
+            ],
+            [
+              "Tiempo máximo de cada petición",
+              "30 segundos"
+            ]
+          ]
+        }
+      },
+      {
+        "h": "Qué no está incluido",
+        "list": [
+          "Un conector no sirve para otro tipo de tráfico: solo reenvía peticiones MCP.",
+          "Cada instalación del programa corresponde a un conector creado en la plataforma. Para otro equipo, crea otro conector.",
+          "El inicio de sesión con OAuth de un servidor MCP se configura aparte, en la conexión."
+        ]
+      }
+    ]
+  },
+  "en": {
+    "title": "Install the connector for an MCP server on your internal network",
+    "metaTitle": "Connector for MCP servers on an internal network",
+    "description": "Guide for IT teams: install the connector on your network so agents can use an internal MCP server without opening any inbound port.",
+    "intro": "If your company's MCP server lives on the internal network and must not be published on the internet, the connector acts as a bridge: a small program your IT team runs inside the network that opens an outbound connection to the platform. Agents send their requests over that connection and the connector forwards them only to the addresses you allow. No inbound port is opened.",
+    "sections": [
+      {
+        "h": "How it works",
+        "list": [
+          "The connector opens an outbound https connection (port 443) to the platform and keeps it open. Your firewall only needs to let that traffic out.",
+          "The internal MCP addresses it may reach are stored on the connector itself (in its `connector.json` file), not on the platform. An address that is not on that list is refused inside your network, even if someone requests it from the platform.",
+          "Each connector belongs to a single company and only serves that company's MCP connections.",
+          "Approvals, the tools allowed to each agent and the read-only mark work the same as with a server reachable from the internet."
+        ],
+        "note": "The connector only relays MCP requests. It opens no other route into your network and does not follow redirects."
+      },
+      {
+        "h": "Before you start",
+        "list": [
+          "A company administrator on the platform.",
+          "A machine or server inside the network that can reach the internal MCP server and can go out to the internet on port 443. Linux, Windows and macOS are supported.",
+          "If your network reaches the internet through a proxy, set `HTTPS_PROXY` in the service environment. The connection to your internal MCP server never goes through the proxy."
+        ]
+      },
+      {
+        "h": "Create the connector and get the code",
+        "steps": [
+          "On the platform open Administración, Conexiones and the \"Conectores de tu red\" section.",
+          "Choose to create a connector and give it a name that identifies it, for example \"Head office\".",
+          "The platform shows a one-time enrolment code and the install commands for Windows and Linux, once. Copy them: the code is not shown again and expires after 24 hours.",
+          "If you lose it or it expires, generate a new code from the same list. The connector stays pending until it is enrolled again."
+        ],
+        "warning": "The enrolment code is the equivalent of a one-time password. Do not share it by email or keep it somewhere open."
+      },
+      {
+        "h": "Install and enrol",
+        "paras": [
+          "Download the program for your system (there are builds for Linux, Windows and macOS, with a `SHA256SUMS` file to check them). Then, on a machine in your network, run these commands with the code you copied:"
+        ],
+        "code": [
+          {
+            "lang": "bash",
+            "title": "Linux or macOS",
+            "text": "./connector enrol --server \"https://YOUR-PLATFORM/api/v1\" --token \"wfc_enrol_...\"\n./connector allow add \"http://erp.interno:8080/mcp\"\n./connector check\n./connector run"
+          },
+          {
+            "lang": "text",
+            "title": "Windows (PowerShell)",
+            "text": ".\\connector.exe enrol --server \"https://YOUR-PLATFORM/api/v1\" --token \"wfc_enrol_...\"\n.\\connector.exe allow add \"http://erp.interno:8080/mcp\"\n.\\connector.exe check\n.\\connector.exe run"
+          }
+        ],
+        "note": "`enrol` exchanges the one-time code for a long-lived credential, saved in `connector.json` (readable only by its owner). `allow add` adds an allowed address; repeat it for each internal MCP server. `connector allow list` shows the list and `connector allow remove` removes one."
+      },
+      {
+        "h": "Keep it running as a service",
+        "list": [
+          "Linux: `./connector systemd` writes a systemd service file. Copy it to `/etc/systemd/system/` and enable the service with `systemctl enable --now`.",
+          "Windows: register `connector.exe run` as a service (for example with NSSM) or as a scheduled task that starts with the machine.",
+          "The connector reconnects by itself if the network drops or the platform restarts."
+        ],
+        "tip": "Run `connector check` after every change: it checks from this machine that each allowed address answers."
+      },
+      {
+        "h": "Connect the MCP server to an agent",
+        "steps": [
+          "In Conexiones, add an MCP server and choose the option to connect it through a connector on your network.",
+          "Select the connector and type the internal address, for example `http://erp.internal:8080/mcp`. It can be `http` or `https`, and must match an address allowed on the connector.",
+          "Discover the tools, mark the read-only ones and give agents access exactly as with any MCP server."
+        ],
+        "note": "If the connector is offline or the address is not allowed, the platform says so with a clear message and the action does not run."
+      },
+      {
+        "h": "Status, rotation and removal",
+        "list": [
+          "The list shows for each connector whether it is online, offline or waiting to be enrolled, when it was last seen and which version it runs.",
+          "Rotating the credential changes it while the connector is online, with no reinstall.",
+          "Revoking cuts access immediately. The connector can no longer connect, and the MCP connections that use it stop working until you move them to another connector.",
+          "The platform keeps a log of when a connector is created, enrolled, connected, rotated or revoked, and of each call's tool name. It never stores the content of calls."
+        ]
+      },
+      {
+        "h": "Limits",
+        "table": {
+          "head": [
+            "Limit",
+            "Value"
+          ],
+          "rows": [
+            [
+              "Connectors per company",
+              "20"
+            ],
+            [
+              "Enrolment code validity",
+              "24 hours"
+            ],
+            [
+              "Size of each request",
+              "256 KiB"
+            ],
+            [
+              "Size of each response",
+              "1 MiB"
+            ],
+            [
+              "Simultaneous requests per connector",
+              "16"
+            ],
+            [
+              "Requests per minute per connector",
+              "300"
+            ],
+            [
+              "Maximum time per request",
+              "30 seconds"
+            ]
+          ]
+        }
+      },
+      {
+        "h": "What is not included",
+        "list": [
+          "A connector is not for other kinds of traffic: it only relays MCP requests.",
+          "Each installation of the program matches one connector created on the platform. For another machine, create another connector.",
+          "OAuth sign-in for an MCP server is configured separately, on the connection."
+        ]
+      }
+    ]
+  }
+}

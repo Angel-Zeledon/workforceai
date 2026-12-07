@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connector for MCP servers on an internal network</title>
+  <meta name="description" content="Guide for IT teams: install the connector on your network so agents can use an internal MCP server without opening any inbound port.">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="any">
+  <link rel="icon" href="/favicon-32.png?v=3" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+  <link rel="manifest" href="/manifest.webmanifest?v=3">
+  <meta name="apple-mobile-web-app-title" content="Workforce">
+  <link rel="canonical" href="https://workforceai.es/en/docs/internal-network-connector/">
+  <link rel="alternate" hreflang="es" href="https://workforceai.es/docs/conector-red-interna/">
+  <link rel="alternate" hreflang="en" href="https://workforceai.es/en/docs/internal-network-connector/">
+  <link rel="alternate" hreflang="x-default" href="https://workforceai.es/docs/conector-red-interna/">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="AI Workforce OS">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="es_ES">
+  <meta property="og:title" content="Connector for MCP servers on an internal network">
+  <meta property="og:description" content="Guide for IT teams: install the connector on your network so agents can use an internal MCP server without opening any inbound port.">
+  <meta property="og:url" content="https://workforceai.es/en/docs/internal-network-connector/">
+  <meta property="og:image" content="https://workforceai.es/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Connector for MCP servers on an internal network">
+  <meta name="twitter:description" content="Guide for IT teams: install the connector on your network so agents can use an internal MCP server without opening any inbound port.">
+  <meta name="twitter:image" content="https://workforceai.es/img/og.png">
+  <link rel="preload" href="/fonts/plex-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/guide.css?v=36b099f680">
+  <script src="/docs.js?v=9ad8ec065d" defer></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://workforceai.es/en/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://workforceai.es/en/docs/"},{"@type":"ListItem","position":3,"name":"Install the connector for an MCP server on your internal network","item":"https://workforceai.es/en/docs/internal-network-connector/"}]},{"@type":"TechArticle","headline":"Install the connector for an MCP server on your internal network","description":"Guide for IT teams: install the connector on your network so agents can use an internal MCP server without opening any inbound port.","inLanguage":"en","mainEntityOfPage":"https://workforceai.es/en/docs/internal-network-connector/","url":"https://workforceai.es/en/docs/internal-network-connector/","dateModified":"2026-12-07","publisher":{"@type":"Organization","@id":"https://workforceai.es/#org","name":"AI Workforce OS","url":"https://workforceai.es/","logo":"https://workforceai.es/icon-512.png"}}]}</script>
+</head>
+<body class="dx dx-docs" id="top">
+  <a class="dx-skip" href="#main">Skip to content</a>
+  <header class="dx-top">
+    <div class="dx-top-in">
+      <a class="dx-menu" href="#docs-nav" aria-controls="docs-nav" aria-label="Menu"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg></a>
+      <a class="dx-brand" href="/en/" aria-label="AI Workforce OS">
+        <svg class="brand-mark" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0A66C2"/><line x1="16" y1="6.4" x2="16" y2="9.5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="5.4" r="2" fill="#FFFFFF"/><rect x="4.6" y="14" width="2.6" height="5.6" rx="1.3" fill="#fff"/><rect x="24.8" y="14" width="2.6" height="5.6" rx="1.3" fill="#fff"/><rect x="7.5" y="9.5" width="17" height="15" rx="6" fill="#fff"/><rect x="10.2" y="13.2" width="11.6" height="6.4" rx="3.2" fill="#0A66C2"/><circle cx="13.6" cy="16.4" r="1.45" fill="#FFFFFF"/><circle cx="18.4" cy="16.4" r="1.45" fill="#FFFFFF"/><path d="M13.4 21.9q2.6 1.5 5.2 0" fill="none" stroke="#0A66C2" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span>AI Workforce OS</span>
+      </a>
+      <nav class="dx-tabs" aria-label="Site sections"><a href="/en/docs/" aria-current="true"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14H6.5A2.5 2.5 0 0 0 4 19.5v-14Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M8.5 7.5h7"/></svg><span>Documentation</span></a><a href="/en/guide/"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.3 5.3-5.3 2.3 2.3-5.3 5.3-2.3Z"/></svg><span>User guide</span></a><a href="/en/trust/"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.1 7.5 9.5 4.3-1.4 7.5-4.9 7.5-9.5V6L12 3Z"/></svg><span>Trust</span></a></nav>
+      <div class="dx-top-end">
+        <button class="dx-search-btn" type="button" data-search hidden aria-label="Search the docs…" aria-keyshortcuts="Control+K Meta+K /">
+          <svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span class="dx-search-ph">Search the docs…</span><kbd class="dx-kbd" data-kbd>Ctrl K</kbd>
+        </button>
+        <div class="dx-lang dx-lang-top" role="group" aria-label="Language">
+          <a href="/docs/conector-red-interna/" hreflang="es" lang="es">ES</a>
+          <a href="/en/docs/internal-network-connector/" hreflang="en" lang="en" aria-current="true">EN</a>
+        </div>
+        <a class="dx-btn dx-btn-primary dx-top-cta" href="https://app.workforceai.es/register" rel="noopener">Create account</a>
+      </div>
+    </div>
+  </header>
+  <div class="dx-shell">
+    <aside class="dx-side" id="docs-nav" aria-label="Documentation">
+      <div class="dx-side-head">
+        <span>Menu</span>
+        <a class="dx-side-close" href="#top" aria-label="Close menu"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+      </div>
+      <nav class="dx-colls" aria-label="Site sections"><a href="/en/docs/" aria-current="true"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14H6.5A2.5 2.5 0 0 0 4 19.5v-14Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M8.5 7.5h7"/></svg><span>Documentation</span></a><a href="/en/guide/"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.3 5.3-5.3 2.3 2.3-5.3 5.3-2.3Z"/></svg><span>User guide</span></a><a href="/en/trust/"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.1 7.5 9.5 4.3-1.4 7.5-4.9 7.5-9.5V6L12 3Z"/></svg><span>Trust</span></a></nav>
+      <nav class="dx-pages" aria-label="Documentation">
+        <ul class="dx-list">
+          <li><a href="/en/docs/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14H6.5A2.5 2.5 0 0 0 4 19.5v-14Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M8.5 7.5h7"/></svg><span>Overview</span></a></li>
+        </ul>
+        <p class="dx-group" id="g-docs-concepts">Concepts</p>
+        <ul class="dx-list" aria-labelledby="g-docs-concepts">
+          <li><a href="/en/docs/architecture/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 7.5l9 4.5 9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg><span>Architecture</span></a></li>
+          <li><a href="/en/docs/agent-runtime/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/></svg><span>Agent runtime</span></a></li>
+        </ul>
+        <p class="dx-group" id="g-docs-integrate">Integrate</p>
+        <ul class="dx-list" aria-labelledby="g-docs-integrate">
+          <li><a href="/en/docs/api-reference/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15"/></svg><span>API Reference</span></a></li>
+          <li><a href="/en/docs/auth-and-tenancy/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="15.5" r="4"/><path d="m10.9 12.6 8.6-8.6M16.5 7l2.5 2.5M14 9.5l2 2"/></svg><span>Auth and tenancy</span></a></li>
+          <li><a href="/en/docs/skills-format/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><path d="M17.25 13.5v7.5M13.5 17.25H21"/></svg><span>Skills format</span></a></li>
+        </ul>
+        <p class="dx-group" id="g-docs-operate">Operate</p>
+        <ul class="dx-list" aria-labelledby="g-docs-operate">
+          <li><a href="/en/docs/deployment/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></svg><span>Deployment</span></a></li>
+          <li><a href="/en/docs/configuration/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><span>Configuration</span></a></li>
+          <li><a href="/en/docs/security-model/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.1 7.5 9.5 4.3-1.4 7.5-4.9 7.5-9.5V6L12 3Z"/></svg><span>Security model</span></a></li>
+        </ul>
+      </nav>
+      <div class="dx-side-foot">
+        <div class="dx-lang" role="group" aria-label="Language">
+          <a href="/docs/conector-red-interna/" hreflang="es" lang="es">ES</a>
+          <a href="/en/docs/internal-network-connector/" hreflang="en" lang="en" aria-current="true">EN</a>
+        </div>
+        <a class="dx-btn dx-btn-primary" href="https://app.workforceai.es/register" rel="noopener">Create account</a>
+      </div>
+    </aside>
+    <a class="dx-scrim" href="#top" tabindex="-1" aria-hidden="true"></a>
+    <main id="main" class="dx-main" tabindex="-1">
+    <article class="dx-article">
+      <header class="dx-head">
+        <nav class="dx-crumbs" aria-label="Breadcrumb"><ol><li><span aria-current="page">Documentation</span></li></ol></nav>
+        <h1>Install the connector for an MCP server on your internal network</h1>
+        <p class="dx-lead">If your company's MCP server lives on the internal network and must not be published on the internet, the connector acts as a bridge: a small program your IT team runs inside the network that opens an outbound connection to the platform. Agents send their requests over that connection and the connector forwards them only to the addresses you allow. No inbound port is opened.</p>
+        <p class="dx-meta"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>4 min read</span></p>
+      </header>
+      <details class="dx-toc" open>
+        <summary id="toc-h">On this page</summary>
+        <ol><li><a href="#how-it-works">How it works</a></li><li><a href="#before-you-start">Before you start</a></li><li><a href="#create-the-connector-and-get-the-code">Create the connector and get the code</a></li><li><a href="#install-and-enrol">Install and enrol</a></li><li><a href="#keep-it-running-as-a-service">Keep it running as a service</a></li><li><a href="#connect-the-mcp-server-to-an-agent">Connect the MCP server to an agent</a></li><li><a href="#status-rotation-and-removal">Status, rotation and removal</a></li><li><a href="#limits">Limits</a></li><li><a href="#what-is-not-included">What is not included</a></li></ol>
+        <a class="dx-toc-top" href="#top">Back to top</a>
+      </details>
+      <div class="dx-body">
+        
+        <section class="dx-sec" aria-labelledby="how-it-works">
+        <h2 id="how-it-works">How it works<a class="dx-anchor" href="#how-it-works" aria-label="Link to the “How it works” section">#</a></h2>
+        <ul class="dx-ul"><li>The connector opens an outbound https connection (port 443) to the platform and keeps it open. Your firewall only needs to let that traffic out.</li><li>The internal MCP addresses it may reach are stored on the connector itself (in its <code>connector.json</code> file), not on the platform. An address that is not on that list is refused inside your network, even if someone requests it from the platform.</li><li>Each connector belongs to a single company and only serves that company's MCP connections.</li><li>Approvals, the tools allowed to each agent and the read-only mark work the same as with a server reachable from the internet.</li></ul>
+        <div class="dx-callout is-note" role="note"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8h.01"/></svg><div><p class="dx-callout-t">Note</p><p>The connector only relays MCP requests. It opens no other route into your network and does not follow redirects.</p></div></div>
+      </section>
+        <section class="dx-sec" aria-labelledby="before-you-start">
+        <h2 id="before-you-start">Before you start<a class="dx-anchor" href="#before-you-start" aria-label="Link to the “Before you start” section">#</a></h2>
+        <ul class="dx-ul"><li>A company administrator on the platform.</li><li>A machine or server inside the network that can reach the internal MCP server and can go out to the internet on port 443. Linux, Windows and macOS are supported.</li><li>If your network reaches the internet through a proxy, set <code>HTTPS_PROXY</code> in the service environment. The connection to your internal MCP server never goes through the proxy.</li></ul>
+      </section>
+        <section class="dx-sec" aria-labelledby="create-the-connector-and-get-the-code">
+        <h2 id="create-the-connector-and-get-the-code">Create the connector and get the code<a class="dx-anchor" href="#create-the-connector-and-get-the-code" aria-label="Link to the “Create the connector and get the code” section">#</a></h2>
+        <ol class="dx-steps" aria-label="Steps"><li>On the platform open Administración, Conexiones and the &quot;Conectores de tu red&quot; section.</li><li>Choose to create a connector and give it a name that identifies it, for example &quot;Head office&quot;.</li><li>The platform shows a one-time enrolment code and the install commands for Windows and Linux, once. Copy them: the code is not shown again and expires after 24 hours.</li><li>If you lose it or it expires, generate a new code from the same list. The connector stays pending until it is enrolled again.</li></ol>
+        <div class="dx-callout is-warning" role="note"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10.3 4.2 2.7 17.4a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z"/><path d="M12 9.5v4.2M12 17h.01"/></svg><div><p class="dx-callout-t">Warning</p><p>The enrolment code is the equivalent of a one-time password. Do not share it by email or keep it somewhere open.</p></div></div>
+      </section>
+        <section class="dx-sec" aria-labelledby="install-and-enrol">
+        <h2 id="install-and-enrol">Install and enrol<a class="dx-anchor" href="#install-and-enrol" aria-label="Link to the “Install and enrol” section">#</a></h2>
+        <p>Download the program for your system (there are builds for Linux, Windows and macOS, with a <code>SHA256SUMS</code> file to check them). Then, on a machine in your network, run these commands with the code you copied:</p>
+        <figure class="dx-code" data-lang="bash">
+          <figcaption class="dx-code-bar"><span class="dx-code-title">Linux or macOS</span><span class="dx-code-lang">Bash</span></figcaption>
+          <pre tabindex="0" aria-label="Bash code"><code><span class="tk-fn">./connector</span> enrol <span class="tk-flag">--server</span> <span class="tk-str">&quot;https://YOUR-PLATFORM/api/v1&quot;</span> <span class="tk-flag">--token</span> <span class="tk-str">&quot;wfc_enrol_...&quot;</span>
+<span class="tk-fn">./connector</span> allow add <span class="tk-str">&quot;http://erp.interno:8080/mcp&quot;</span>
+<span class="tk-fn">./connector</span> check
+<span class="tk-fn">./connector</span> run</code></pre>
+        </figure>
+        <figure class="dx-code" data-lang="text">
+          <figcaption class="dx-code-bar"><span class="dx-code-title">Windows (PowerShell)</span><span class="dx-code-lang">Text</span></figcaption>
+          <pre tabindex="0" aria-label="Text code"><code>.\connector.exe enrol --server &quot;https://YOUR-PLATFORM/api/v1&quot; --token &quot;wfc_enrol_...&quot;
+.\connector.exe allow add &quot;http://erp.interno:8080/mcp&quot;
+.\connector.exe check
+.\connector.exe run</code></pre>
+        </figure>
+        <div class="dx-callout is-note" role="note"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8h.01"/></svg><div><p class="dx-callout-t">Note</p><p><code>enrol</code> exchanges the one-time code for a long-lived credential, saved in <code>connector.json</code> (readable only by its owner). <code>allow add</code> adds an allowed address; repeat it for each internal MCP server. <code>connector allow list</code> shows the list and <code>connector allow remove</code> removes one.</p></div></div>
+      </section>
+        <section class="dx-sec" aria-labelledby="keep-it-running-as-a-service">
+        <h2 id="keep-it-running-as-a-service">Keep it running as a service<a class="dx-anchor" href="#keep-it-running-as-a-service" aria-label="Link to the “Keep it running as a service” section">#</a></h2>
+        <ul class="dx-ul"><li>Linux: <code>./connector systemd</code> writes a systemd service file. Copy it to <code>/etc/systemd/system/</code> and enable the service with <code>systemctl enable --now</code>.</li><li>Windows: register <code>connector.exe run</code> as a service (for example with NSSM) or as a scheduled task that starts with the machine.</li><li>The connector reconnects by itself if the network drops or the platform restarts.</li></ul>
+        <div class="dx-callout is-tip" role="note"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1v.1h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3Z"/></svg><div><p class="dx-callout-t">Tip</p><p>Run <code>connector check</code> after every change: it checks from this machine that each allowed address answers.</p></div></div>
+      </section>
+        <section class="dx-sec" aria-labelledby="connect-the-mcp-server-to-an-agent">
+        <h2 id="connect-the-mcp-server-to-an-agent">Connect the MCP server to an agent<a class="dx-anchor" href="#connect-the-mcp-server-to-an-agent" aria-label="Link to the “Connect the MCP server to an agent” section">#</a></h2>
+        <ol class="dx-steps" aria-label="Steps"><li>In Conexiones, add an MCP server and choose the option to connect it through a connector on your network.</li><li>Select the connector and type the internal address, for example <code>http://erp.internal:8080/mcp</code>. It can be <code>http</code> or <code>https</code>, and must match an address allowed on the connector.</li><li>Discover the tools, mark the read-only ones and give agents access exactly as with any MCP server.</li></ol>
+        <div class="dx-callout is-note" role="note"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8h.01"/></svg><div><p class="dx-callout-t">Note</p><p>If the connector is offline or the address is not allowed, the platform says so with a clear message and the action does not run.</p></div></div>
+      </section>
+        <section class="dx-sec" aria-labelledby="status-rotation-and-removal">
+        <h2 id="status-rotation-and-removal">Status, rotation and removal<a class="dx-anchor" href="#status-rotation-and-removal" aria-label="Link to the “Status, rotation and removal” section">#</a></h2>
+        <ul class="dx-ul"><li>The list shows for each connector whether it is online, offline or waiting to be enrolled, when it was last seen and which version it runs.</li><li>Rotating the credential changes it while the connector is online, with no reinstall.</li><li>Revoking cuts access immediately. The connector can no longer connect, and the MCP connections that use it stop working until you move them to another connector.</li><li>The platform keeps a log of when a connector is created, enrolled, connected, rotated or revoked, and of each call's tool name. It never stores the content of calls.</li></ul>
+      </section>
+        <section class="dx-sec" aria-labelledby="limits">
+        <h2 id="limits">Limits<a class="dx-anchor" href="#limits" aria-label="Link to the “Limits” section">#</a></h2>
+        <div class="dx-table" role="region" tabindex="0" aria-label="Table: Limits"><table><thead><tr><th scope="col">Limit</th><th scope="col">Value</th></tr></thead><tbody><tr><th scope="row">Connectors per company</th><td>20</td></tr><tr><th scope="row">Enrolment code validity</th><td>24 hours</td></tr><tr><th scope="row">Size of each request</th><td>256 KiB</td></tr><tr><th scope="row">Size of each response</th><td>1 MiB</td></tr><tr><th scope="row">Simultaneous requests per connector</th><td>16</td></tr><tr><th scope="row">Requests per minute per connector</th><td>300</td></tr><tr><th scope="row">Maximum time per request</th><td>30 seconds</td></tr></tbody></table></div>
+      </section>
+        <section class="dx-sec" aria-labelledby="what-is-not-included">
+        <h2 id="what-is-not-included">What is not included<a class="dx-anchor" href="#what-is-not-included" aria-label="Link to the “What is not included” section">#</a></h2>
+        <ul class="dx-ul"><li>A connector is not for other kinds of traffic: it only relays MCP requests.</li><li>Each installation of the program matches one connector created on the platform. For another machine, create another connector.</li><li>OAuth sign-in for an MCP server is configured separately, on the connection.</li></ul>
+      </section>
+        <section class="dx-related" aria-labelledby="rel-h"><h2 id="rel-h">Keep reading</h2><ul class="dx-cards dx-cards-sm"><li><a href="/en/docs/mcp-server/"><svg class="dx-i dx-card-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14H6.5A2.5 2.5 0 0 0 4 19.5v-14Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M8.5 7.5h7"/></svg><b>Requirements for your company's MCP server</b><span>What your company's MCP server needs to connect to the agents: https, a key in a header, internet access, limits and approval of actions.</span></a></li><li><a href="/en/docs/security-model/"><svg class="dx-i dx-card-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.1 7.5 9.5 4.3-1.4 7.5-4.9 7.5-9.5V6L12 3Z"/></svg><b>Security model</b><span>How the damage an agent can do is bounded: credential vault, approvals, caps, kill switch, audit log, RLS and sandbox, with the current limits.</span></a></li></ul></section>
+      </div>
+      <div class="dx-end">
+      <nav class="dx-pager" aria-label="Pagination">
+        <a class="dx-prev" href="/en/docs/security-model/" rel="prev"><span><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Previous</span><b>Security model</b></a>
+        <a class="dx-next" href="/en/docs/mcp-server/" rel="next"><span>Next<svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><b>Requirements for your company's MCP server</b></a>
+      </nav>
+      
+      <footer class="dx-foot">
+        <p>AI Workforce OS is a project in development. This documentation describes its state to date; capabilities listed as simulation use scripted responses, with no real AI.</p>
+        <div class="dx-foot-links">
+          <a href="/en/">AI Workforce OS</a>
+          <a href="/en/docs/">Documentation</a>
+          <a href="/en/guide/">User guide</a>
+          <a href="/en/trust/">Trust</a>
+          <a href="#top">Back to top</a>
+        </div>
+      </footer>
+      </div>
+    </article>
+    </main>
+  </div>
+  <div class="dx-live" aria-live="polite" data-live></div>
+</body>
+</html>

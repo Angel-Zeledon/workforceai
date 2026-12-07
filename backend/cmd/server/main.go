@@ -409,6 +409,13 @@ func run(log *slog.Logger) error {
 		deps.Inboxes.SetRequests(ir, ir)
 		deps.Inboxes.SetSealer(cw.vault) // Mailgun signing keys of email inboxes are stored encrypted
 	}
+	// Network connectors: a program inside the company's network opens an outbound link; MCP servers on the internal network go through it.
+	if csvc, chand, err := wireConnectors(pg, rec, log, cfg.UIBaseURL); err != nil {
+		return err
+	} else {
+		deps.Connectors, deps.ConnectorHandler, deps.ConnectorLimiter = csvc, chand, limiter
+		cw.conns.Connectors = csvc
+	}
 	deps.Presence, deps.PeopleChat = wirePeople(ctx, pg, pub, queries, orch) // human presence + people chat
 	if meetingsSvc != nil && deps.PeopleChat != nil {
 		meetingsSvc.People = meetingPeople{dir: deps.PeopleChat.Store} // attendee picker: the same directory as the people chat
