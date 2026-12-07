@@ -161,6 +161,11 @@ func (s *Service) build(ctx context.Context, org string) (*Model, error) {
 		return nil, err
 	}
 	m.setExtras(extras, s.cfg.MultiOffice)
+	resp, err := s.cfg.Store.ListResponsible(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	m.setResponsible(resp)
 	return m, nil
 }
 

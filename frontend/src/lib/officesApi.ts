@@ -1,6 +1,6 @@
 import { call } from "./api";
 import { MOCK } from "./config";
-import { NO_DELEGATION, type LeadDelegation, type AccessInput, type AccessView, type DirectoryEntry, type NoteScope, type OfficeView, type OfficeVisibility, type OfficesResponse, type TeamNote } from "./officesLogic";
+import { NO_DELEGATION, type LeadDelegation, type AccessInput, type AccessView, type DirectoryEntry, type UnownedAgent, type NoteScope, type OfficeView, type OfficeVisibility, type OfficesResponse, type TeamNote } from "./officesLogic";
 
 /** Contract: backend/internal/api/offices.go, offices_agents.go and offices_notes.go (E2 "Oficinas", /api/v1). */
 
@@ -11,7 +11,7 @@ async function mockList(): Promise<OfficesResponse> {
 }
 async function mockDirectory(): Promise<DirectoryEntry[]> {
   const [{ mockBackend }, { mockOfficeWorld }] = await Promise.all([import("./mock/engine"), import("./mock/agent-offices-mock")]);
-  return mockOfficeWorld.directory(mockBackend.agentList());
+  return mockOfficeWorld.directory(mockBackend.agentList()).map(withResp);
 }
 
 async function mockAccess(agent: string): Promise<AccessView> {
@@ -27,6 +27,16 @@ async function mockSetAccess(agent: string, b: AccessInput): Promise<AccessView>
   return mockAccess(agent);
 }
 
+const mockResp: Record<string, string> = {};
+function withResp<T extends { id: string }>(e: T): T & Pick<AccessView, "responsible_id" | "responsible_name" | "responsible_missing" | "can_set_responsible"> {
+  const id = mockResp[e.id] ?? "u_marta";
+  const name = id === "u_marta" ? "Marta Soto" : id === "u_legal" ? "Rodrigo Pineda" : id === "demo" ? "Tú" : id;
+  return { ...e, responsible_id: id, responsible_name: name, responsible_missing: false, can_set_responsible: true };
+}
+async function mockSetResponsible(agent: string, user: string): Promise<AccessView> {
+  mockResp[agent] = user;
+  return mockAccess(agent);
+}
 // Demo: what the direction delegated lives in memory for the session.
 let mockDelegation: LeadDelegation = { ...NO_DELEGATION };
 
@@ -47,6 +57,10 @@ export const officesApi = {
     (MOCK ? mockDirectory().then((agents) => ({ agents, restricted: false })) : call("GET", "/agents/directory")),
   access: (agent: string) => (MOCK ? mockAccess(agent) : call<AccessView>("GET", `/agents/${encodeURIComponent(agent)}/access`)),
   setAccess: (agent: string, b: AccessInput) => (MOCK ? mockSetAccess(agent, b) : call<AccessView>("PUT", `/agents/${encodeURIComponent(agent)}/access`, b)),
+
+  /** Who answers for an agent: only the direction and the leader of its office (the server decides). */
+  setResponsible: (agent: string, user_id: string) => (MOCK ? mockSetResponsible(agent, user_id) : call<AccessView>("PUT", `/agents/${encodeURIComponent(agent)}/responsible`, { user_id })),
+  unowned: (): Promise<UnownedAgent[]> => (MOCK ? Promise.resolve([]) : call<{ agents: UnownedAgent[] }>("GET", "/agents/unowned").then((r) => r.agents)),
 
   notes: (scope: NoteScope, ref = ""): Promise<{ notes: TeamNote[]; can_write: boolean; can_promote: boolean }> =>
     (MOCK ? Promise.resolve({ notes: [], can_write: true, can_promote: false })

@@ -21,6 +21,7 @@ type MemStore struct {
 	notes   map[string][]Note
 	deleted map[string]map[string]bool
 	memOff  map[string]map[string]bool // org -> user -> memory switched off
+	resp    map[string]map[string]Responsible
 	dmu     sync.Mutex
 	deleg   map[string]Delegation
 }

@@ -55,6 +55,12 @@ func (s *Service) ForgetAgent(ctx context.Context, org, agentID string) error {
 	if err := s.cfg.Store.DeleteAgentAccess(ctx, org, agentID); err != nil {
 		return err
 	}
+	if err := s.cfg.Store.DeleteResponsible(ctx, org, agentID); err != nil {
+		return err
+	}
+	if err := s.cfg.Store.DeleteResponsible(ctx, org, agentID); err != nil {
+		return err
+	}
 	rows, err := s.cfg.Store.ListAgentOffices(ctx, org)
 	if err != nil {
 		return err

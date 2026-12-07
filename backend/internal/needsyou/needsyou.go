@@ -22,6 +22,8 @@ const (
 	KindHelpers = "helpers"
 	// KindQuota: a person asked for more of their monthly quota and the viewer (their leader, or the direction) decides.
 	KindQuota = "quota"
+	// KindUnowned: an agent whose responsible left or lost the office (for the direction and the office's leader).
+	KindUnowned = "unowned"
 )
 
 // Urgency of an item: high first, then normal, then low.
@@ -103,6 +105,8 @@ func Urgency(it Item, now time.Time) string {
 			return UrgencyHigh
 		}
 		return UrgencyNormal
+	case KindUnowned:
+		return UrgencyNormal // an agent nobody answers for: the direction should assign someone
 	default:
 		return UrgencyLow
 	}
