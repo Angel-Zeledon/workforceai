@@ -47,13 +47,10 @@ func (s *server) retirer() application.AgentRetirer {
 	return rt
 }
 
-// memoryDeletionBlocked says whether a legal hold covers the memory of the agent, so deleting it must be skipped (the
-// memory is archived instead and the answer says so).
-//
-// TODO(legalhold): the legal-hold package is not in main yet. When it lands, ask it here whether a hold covers the
-// agent (or its department) and return true; this is the only place that has to change.
-func (s *server) memoryDeletionBlocked(_ context.Context, _, _ string) (bool, error) {
-	return false, nil
+// memoryDeletionBlocked says whether a legal hold covers the memory of the agent (or its department), so deleting it
+// must be skipped: the memory is archived instead and the answer says so. It fails closed (see legalhold.Covers).
+func (s *server) memoryDeletionBlocked(ctx context.Context, org, agentID, office string) bool {
+	return s.Memory != nil && s.Memory.HeldFor(ctx, org, agentID, office)
 }
 
 // retireTarget is "who may do this to this agent" for the three routes: the agent's office, 404 for whoever may not
@@ -230,15 +227,10 @@ func (s *server) retireAgent(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	case application.RetireMemoryDelete:
-		blocked, err := s.memoryDeletionBlocked(ctx, org, id)
-		if err != nil {
-			s.fail(w, err)
-			return
-		}
-		if blocked { // a legal hold covers it: nothing is deleted, the memory is archived
+		if s.memoryDeletionBlocked(ctx, org, id, office) { // a legal hold covers it: nothing is deleted, the memory is archived
 			rec.Memory, rec.MemorySkipped = application.RetireMemoryArchive, true
 		} else if s.Memory != nil {
-			if notes, err = s.Memory.ForgetNotes(ctx, org, id, actor); err != nil {
+			if notes, err = s.Memory.ForgetNotes(ctx, org, id, actor, office); err != nil {
 				s.fail(w, err)
 				return
 			}

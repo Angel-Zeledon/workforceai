@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/legalhold"
 	longmem "aiworkforce/backend/internal/memory"
 )
 
@@ -17,12 +19,14 @@ import (
 // disappears and is given no work, and that the rehire brings it back.
 func TestAgentRetireAndRehire(t *testing.T) {
 	docs := longmem.NewMemStore()
+	var mem *longmem.Service
 	p := &posEnv{}
 	p.officeApprovals = newOfficeApprovals(t, func(o *opts) {
 		o.v2 = true // the audit recorder
 		o.deps = func(d *api.Deps) {
 			withPositions(d)
 			d.Memory = longmem.New(longmem.Config{Docs: docs, Retriever: &longmem.FTS{Docs: docs}})
+			mem = d.Memory
 		}
 	})
 	e, tok := p.e, p.owner.AccessToken
@@ -178,6 +182,24 @@ func TestAgentRetireAndRehire(t *testing.T) {
 	if r := e.json("POST", api1+"/agents/legal/rehire", p.ana, nil, 200); r["memory_kept"] != false {
 		t.Fatalf("rehire after delete = %v", r)
 	}
+
+	// a legal hold covers the agent: deleting its memory is skipped, it is archived instead and the answer says so
+	note("held", "legal", "nota bajo conservación legal")
+	holds := &legalhold.Service{Store: legalhold.NewMemoryStore()}
+	mem.SetLegalHolds(holds)
+	if _, err := holds.Open(ctx, p.org, "owner", legalhold.OpenInput{Scope: legalhold.ScopePerson, Target: "legal", Reason: "investigación"}); err != nil {
+		t.Fatal(err)
+	}
+	if out := retire(p.ana, "legal", map[string]any{"memory": map[string]any{"choice": "delete"}}, 200); out["memory_skipped"] != true || out["memory"] != "archive" {
+		t.Fatalf("retired under a hold = %v", out)
+	}
+	if notesOf("legal") != 1 {
+		t.Fatalf("a held memory was deleted: %d notes", notesOf("legal"))
+	}
+	if _, err := mem.ForgetNotes(ctx, p.org, "legal", "ana"); !errors.Is(err, legalhold.ErrHeld) {
+		t.Fatalf("ForgetNotes under a hold = %v", err)
+	}
+	e.json("POST", api1+"/agents/legal/rehire", p.ana, nil, 200)
 
 	// its position: freed on retirement, given back on rehire
 	pos := e.json("POST", api1+"/offices/"+legal+"/positions", p.ana, map[string]any{"name": "Analista de Legal", "template": "assistant"}, 201)["id"].(string)

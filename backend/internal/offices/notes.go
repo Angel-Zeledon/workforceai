@@ -206,6 +206,11 @@ func (s *Service) DeleteNote(ctx context.Context, org string, v Viewer, id strin
 	if !CanDeleteNote(m, v, n) {
 		return forbidden("only its author, the office's responsible or an admin removes a note")
 	}
+	if s.holds.Covers(ctx, org, n.OwnerRef, n.CreatedBy) {
+		// Legal hold: the note stays; the person who asked is not told.
+		s.audit(ctx, org, v, "legal_hold.deletion_blocked", id, map[string]any{"what": "note", "scope": n.Scope})
+		return nil
+	}
 	if err := s.cfg.Store.DeleteNote(ctx, org, id, v.UserID); err != nil {
 		return err
 	}
@@ -245,6 +250,10 @@ func (s *Service) EditNote(ctx context.Context, org string, v Viewer, id, text s
 func (s *Service) ClearPersonNotes(ctx context.Context, org string, v Viewer) (int, error) {
 	if v.UserID == "" {
 		return 0, forbidden("you cannot write in this memory")
+	}
+	if s.holds.Covers(ctx, org, v.UserID) {
+		s.audit(ctx, org, v, "legal_hold.deletion_blocked", v.UserID, map[string]any{"what": "person_notes"})
+		return 0, nil // Legal hold: nothing is removed and the person is not told
 	}
 	c, err := s.cfg.Store.DeletePersonNotes(ctx, org, v.UserID, v.UserID)
 	if err != nil {

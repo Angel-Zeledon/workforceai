@@ -15,7 +15,10 @@ export type Template = "" | "manager" | "assistant" | "specialist";
 
 export interface Position {
   id: string; office_id: string; name: string; reports_to: string; skills: string[]; library: LibraryEntry[];
-  template: Template; occupants: string[]; created_by: string; created_at: string; updated_by: string; updated_at: string;
+  template: Template; occupants: string[];
+  /** Optional (they arrive when the server has them): places of the position (missing = unlimited) and the specialty it suggests. */
+  capacity?: number | null; suggested_template?: string | null; suggested_specialty?: string | null;
+  created_by: string; created_at: string; updated_by: string; updated_at: string;
 }
 export interface Bounds { office_folder: string; shared: string; shared_in: string[] }
 

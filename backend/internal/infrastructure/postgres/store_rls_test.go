@@ -305,7 +305,7 @@ func TestAuditLogsAreAppendOnlyForTheApp(t *testing.T) {
 	}
 	for _, q := range []string{`UPDATE audit_logs SET actor='evil'`, `DELETE FROM audit_logs`} {
 		err := st.WithOrgTx(ctx, "org-a", func(tx pgx.Tx) error { _, e := tx.Exec(ctx, q); return e })
-		if err == nil || !strings.Contains(err.Error(), "permission denied") {
+		if err == nil || !strings.Contains(err.Error(), "SQLSTATE 42501") {
 			t.Errorf("%s must be denied, got %v", q, err)
 		}
 	}

@@ -45,6 +45,7 @@ import (
 	"aiworkforce/backend/internal/events"
 	"aiworkforce/backend/internal/gateway"
 	"aiworkforce/backend/internal/inboxes"
+	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/integrations"
 	"aiworkforce/backend/internal/linkimports"
 	"aiworkforce/backend/internal/meetings" // meetings-block
@@ -384,6 +385,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountOffices(r)  // E2 offices, agent owners and visibility, team memory
 			s.mountDirection(r) // panel of direction (direction.go)
 			s.mountPositions(r) // positions inside a department: skills and library per position (positions.go)
+			s.mountAgentConfig(r) // one screen "Configurar agente": every setting with its origin (agent_config.go)
 			s.mountSkills(r)
 			s.mountMemory(r)
 			s.mountRewards(r)
@@ -396,6 +398,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountRequestLibrary(r) // library of ready-to-use requests (request_library.go)
 			s.mountPermissions(r) // approval permissions per agent (permissions.go)
 			s.mountAgentHistory(r) // F4: configuration history of each agent, "go back to how it was" (agent_history.go)
+			s.mountAgentBulk(r)    // P7: change several agents at once and clone an agent (agent_bulk.go, agent_clone.go)
 			s.mountRituals(r)
 			s.mountAway(r)
 			s.mountAbsences(r)
@@ -449,6 +452,10 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 		status = http.StatusForbidden
 	case errors.Is(err, errTooLarge):
 		status = http.StatusRequestEntityTooLarge
+	case errors.Is(err, legalhold.ErrHeld):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "legal_hold", "code": "legal_hold",
+			"message": "La empresa tiene una conservación legal abierta: esta acción borraría datos y no está permitida hasta que se cierre."})
+		return
 	}
 	if status == http.StatusInternalServerError {
 		s.internalFail(w, err)
