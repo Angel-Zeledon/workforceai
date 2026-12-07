@@ -8760,5 +8760,7 @@
   "poslim.reason.position_ceiling": "O cargo dele não permite este nível.",
   "err.c.position_full": "Esse cargo não tem vaga livre. Escolha outro cargo ou peça para ampliar as vagas.",
   "err.c.capacity_below": "Há mais agentes neste cargo do que as vagas indicadas. Mova alguns primeiro.",
-  "err.c.limits_only_down": "Só a direção pode aumentar ou remover um limite; quem responde pelo escritório só pode baixá-lo."
+  "err.c.limits_only_down": "Só a direção pode aumentar ou remover um limite; quem responde pelo escritório só pode baixá-lo.",
+  "dirmanage.sealed": "Conteúdo privado do departamento",
+  "dirmanage.sealed.help": "Você vê e altera como este agente está configurado, mas o que ele lembra e conversa é só das pessoas do seu departamento."
 }

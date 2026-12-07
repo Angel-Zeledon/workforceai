@@ -28,9 +28,9 @@ func (s *server) mountPositions(r chi.Router) {
 	r.With(read).Post("/offices/{id}/positions", s.createPosition)
 	r.With(read).Put("/offices/{id}/positions/{pid}", s.updatePosition)
 	r.With(read).Delete("/offices/{id}/positions/{pid}", s.deletePosition)
-	r.With(read, s.workAgent).Get("/agents/{id}/position", s.agentPosition)
-	r.With(read, s.workAgent).Put("/agents/{id}/position", s.putAgentPosition)
-	r.With(read, s.workAgent).Delete("/agents/{id}/position", s.deleteAgentPosition)
+	r.With(read, s.structAgent).Get("/agents/{id}/position", s.agentPosition)
+	r.With(read, s.structAgent).Put("/agents/{id}/position", s.putAgentPosition)
+	r.With(read, s.structAgent).Delete("/agents/{id}/position", s.deleteAgentPosition)
 }
 
 // positionActor is the person behind the request (the open demo: everybody manages).

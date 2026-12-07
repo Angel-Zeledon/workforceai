@@ -8759,5 +8759,7 @@
   "poslim.reason.position_ceiling": "Su puesto no permite este nivel.",
   "err.c.position_full": "Ese puesto ya no tiene lugar libre. Elige otro puesto o pide ampliar sus lugares.",
   "err.c.capacity_below": "Hay más agentes en este puesto que los lugares indicados. Mueve a alguno primero.",
-  "err.c.limits_only_down": "Solo la dirección puede subir o quitar un límite; quien responde por la oficina solo puede bajarlo."
+  "err.c.limits_only_down": "Solo la dirección puede subir o quitar un límite; quien responde por la oficina solo puede bajarlo.",
+  "dirmanage.sealed": "Contenido privado del departamento",
+  "dirmanage.sealed.help": "Ves y cambias cómo está configurado este agente, pero lo que recuerda y lo que habla es solo de la gente de su departamento."
 }

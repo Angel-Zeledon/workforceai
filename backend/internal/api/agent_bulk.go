@@ -121,7 +121,7 @@ type bulkSummary struct {
 func (s *server) mountAgentBulk(r chi.Router) {
 	read := s.can(auth.PermAgentsRead)
 	r.With(read).Post("/agents/bulk", s.bulkAgents)
-	r.With(read, s.workAgent).Post("/agents/{id}/clone", s.cloneAgent)
+	r.With(read, s.structAgent).Post("/agents/{id}/clone", s.cloneAgent)
 }
 
 var bulkOrder = map[string]int{"suggest": 1, "approve_each": 2, "rules": 3, "autonomous": 4}
@@ -345,7 +345,7 @@ func (b *bulkRun) sees(id string) bool {
 	if !b.s.AuthEnabled || b.model == nil {
 		return true
 	}
-	return b.model.CanSeeWork(b.viewer, id)
+	return b.model.CanSeeAgent(b.viewer, id)
 }
 
 // audit leaves the one entry of the agent: what was asked and what became of it.

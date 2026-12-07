@@ -55,10 +55,10 @@ func (s *server) mountAgentHistory(r chi.Router) {
 		return
 	}
 	read, write := s.can(auth.PermAgentsRead), s.can(auth.PermAgentsWrite)
-	r.With(read, s.workAgent).Get("/agents/{id}/versions", s.listAgentVersions)
-	r.With(read, s.workAgent).Get("/agents/{id}/versions/{v}", s.getAgentVersion)
-	r.With(read, s.workAgent).Get("/agents/{id}/versions/{v}/restore", s.previewAgentRestore)
-	r.With(write, s.workAgent).Post("/agents/{id}/versions/{v}/restore", s.restoreAgentVersion)
+	r.With(read, s.structAgent).Get("/agents/{id}/versions", s.listAgentVersions)
+	r.With(read, s.structAgent).Get("/agents/{id}/versions/{v}", s.getAgentVersion)
+	r.With(read, s.structAgent).Get("/agents/{id}/versions/{v}/restore", s.previewAgentRestore)
+	r.With(write, s.structAgent).Post("/agents/{id}/versions/{v}/restore", s.restoreAgentVersion)
 }
 
 // ---- the common hook: every change of an agent leaves a version ----

@@ -53,9 +53,10 @@ func TestAgentConfigWhoSeesIt(t *testing.T) {
 	if c := p.e.status("GET", cfg("accounting"), p.ana, nil); c != 403 {
 		t.Fatalf("leader of another department = %d, want 403", c)
 	}
-	// a private department answers 404 to an administrator who is not in it, and shows itself to its leader
-	if c := p.e.status("GET", cfg("hr"), p.beto, nil); c != 404 {
-		t.Fatalf("private department to an outsider = %d, want 404", c)
+	// a private department shows its configuration to the direction (an administrator who is not in it, content
+	// sealed) and to its leader
+	if c := p.e.status("GET", cfg("hr"), p.beto, nil); c != 200 {
+		t.Fatalf("private department to the direction = %d, want 200", c)
 	}
 	if c := p.e.status("GET", cfg("hr"), p.carla, nil); c != 200 {
 		t.Fatalf("private department to its leader = %d, want 200", c)

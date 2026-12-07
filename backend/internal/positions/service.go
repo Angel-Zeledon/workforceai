@@ -142,7 +142,9 @@ func (s *Service) office(ctx context.Context, org string, a Actor, officeID stri
 	if !ok || o.General {
 		return nil, offices.Office{}, notFound("department not found")
 	}
-	if !a.Open && o.Visibility == offices.Private && !m.IsMember(a.ID, officeID) {
+	// the structure of a private department (its positions) is managed by the direction and its leaders; its content
+	// stays sealed (D3)
+	if !a.Open && o.Visibility == offices.Private && !m.IsMember(a.ID, officeID) && !m.CanAdminister(offices.Viewer{UserID: a.ID, Admin: a.Admin}, officeID) {
 		return nil, offices.Office{}, notFound("department not found")
 	}
 	return m, o, nil
@@ -772,7 +774,7 @@ func (s *Service) agent(ctx context.Context, org string, a Actor, agentID string
 	if !slices.ContainsFunc(m.Agents(), func(x offices.AgentRef) bool { return x.ID == agentID }) {
 		return nil, "", notFound("agent not found")
 	}
-	if !a.Open && !m.CanSeeWork(offices.Viewer{UserID: a.ID, Admin: a.Admin}, agentID) {
+	if !a.Open && !m.CanSeeAgent(offices.Viewer{UserID: a.ID, Admin: a.Admin}, agentID) {
 		return nil, "", notFound("agent not found")
 	}
 	return m, m.Agent(agentID).OfficeID, nil
