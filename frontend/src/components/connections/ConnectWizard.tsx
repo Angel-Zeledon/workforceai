@@ -5,14 +5,14 @@ import { useT } from "@/lib/i18n";
 import { connApi, dbApi, type CreateConnectionInput, type TestResult } from "@/lib/connections/api";
 import { DATABASE, draftToDatabase, emptyDbDraft, hasDbErrors, looksLikeConnString, validateDb, type DbDraft } from "@/lib/connections/dbSource";
 import { CUSTOM_API, draftToSource, emptySourceDraft, hasErrors, validateSource, type SourceDraft } from "@/lib/connections/apiSource";
-import { draftToMcpSource, emptyMcpDraft, hasMcpErrors, MCP, mcpCapabilities, presetLabel, validateMcp, type McpDraft } from "@/lib/connections/mcpSource";
+import { draftToMcpSource, emptyMcpDraft, hasMcpErrors, MCP, mcpCapabilities, scopeTools, toolsForCaps, validateMcp, type McpDraft } from "@/lib/connections/mcpSource";
 import { useConnections } from "@/lib/connections/store";
 import type { CapabilityDef, Connection, ProviderDef } from "@/lib/connections/types";
 import { useStore } from "@/lib/store";
 import { Btn } from "../ui";
 import { AuthStyleFields, SourceFields } from "./ApiSourceForm";
 import { DbFields, DbReadOnlyNote, dbErrText, dbTestText } from "./DatabaseForm";
-import { McpFields } from "./McpForm";
+import { McpFields, ToolPicker } from "./McpForm";
 import { ErrorLine, errText, Field, inputCls, Modal, useViewer } from "./shared";
 import { OfficeField } from "./OfficeField";
 import { useConnOffices } from "./useConnOffices";
@@ -41,6 +41,8 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
   const [conn, setConn] = useState<Connection | null>(null);
   const [test, setTest] = useState<TestResult | null>(null);
   const [assign, setAssign] = useState<string[]>([]);
+  // MCP: the tools each assigned agent may use (null = all of them)
+  const [assignTools, setAssignTools] = useState<Record<string, string[] | null>>({});
   // custom_api ("Other platform (API)"): the read-only HTTP source. Never holds the API key.
   const [src, setSrc] = useState<SourceDraft>(emptySourceDraft);
   const [srcShowErrors, setSrcShowErrors] = useState(false);
@@ -208,7 +210,11 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
       setBusy(true);
       try {
         // Optional assignment, only for read-only capabilities. Write access is granted from the permissions matrix (with confirmation).
-        for (const a of assign) await connApi.putGrant(conn.id, a, { capabilities: conn.granted_capabilities.filter((c) => !prov?.capabilities.find((d) => d.id === c)?.side_effects) });
+        const grantCaps = conn.granted_capabilities.filter((c) => !prov?.capabilities.find((d) => d.id === c)?.side_effects);
+        for (const a of assign) {
+          const tools = isMcp ? scopeTools(assignTools[a] ?? null, toolsForCaps(conn.source?.tools ?? [], grantCaps)) : [];
+          await connApi.putGrant(conn.id, a, tools.length ? { capabilities: grantCaps, resource_scope: { tools } } : { capabilities: grantCaps });
+        }
       } catch (e) { setErr(errText(e)); setBusy(false); return; }
       await useConnections.getState().loadConnections();
     }
@@ -227,11 +233,13 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
 
         {step === 1 && (
           <div className="grid gap-2 sm:grid-cols-2">
-            {providers.map((p) => (
+            {/* the company's own MCP server is the main way to connect internal systems: it comes first and stands out */}
+            {[...providers].sort((a, b) => Number(b.id === MCP) - Number(a.id === MCP)).map((p) => (
               <button key={p.id} type="button" disabled={!p.available} data-testid={`conn-catalog-card-${p.id}`} onClick={() => chooseProvider(p)}
-                className="rounded-xl border border-line bg-panel2 p-3 text-left transition hover:border-accent disabled:cursor-not-allowed disabled:opacity-50">
+                className={`rounded-xl border p-3 text-left transition hover:border-accent disabled:cursor-not-allowed disabled:opacity-50 ${p.id === MCP ? "border-accent bg-accent/5 sm:col-span-2" : "border-line bg-panel2"}`}>
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold">{t(`conn.provider.${p.id}`)}</span>
+                  {p.id === MCP && <span data-testid="conn-mcp-featured" className="rounded-full bg-accent px-2 text-[10px] font-semibold text-white">{t("conn.mcp.featured")}</span>}
                   {!p.available && <span className="rounded-full bg-line px-2 text-[10px] font-semibold text-mute">{t("conn.comingSoon", { phase: p.phase })}</span>}
                 </div>
                 <p className="mt-1 text-[11px] text-mute">{t(`conn.provider.${p.id}.desc`)}</p>
@@ -260,7 +268,7 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
               <input data-testid="conn-label-input" className={inputCls} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder={t("conn.mcp.labelPlaceholder")} />
             </Field>
             {officeField}
-            <McpFields draft={mcp} setDraft={(fn) => setMcp(fn)} errors={mcpErrors} keyRef={secretRef} office={office} onPreset={(id) => setLabel((l) => presetLabel(l, id))} />
+            <McpFields draft={mcp} setDraft={(fn) => setMcp(fn)} errors={mcpErrors} keyRef={secretRef} office={office} />
             <div>
               <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-mute">{t("conn.mcp.modes")}</div>
               <div className="space-y-1.5">
@@ -441,6 +449,18 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
                   </label>
                 ))}
               </div>
+              {isMcp && assign.length > 0 && (
+                <div data-testid="conn-assign-tools" className="mt-3 space-y-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-mute">{t("conn.mcp.assignTools")}</div>
+                  {assign.map((a) => (
+                    <div key={a} className="rounded-xl border border-line bg-panel2 px-3 py-2">
+                      <b className="mb-1 block text-xs">{agents[a]?.name ?? a}</b>
+                      <ToolPicker testId={`conn-assign-tools-${a}`} picked={assignTools[a] ?? null} onChange={(p) => setAssignTools((s) => ({ ...s, [a]: p }))}
+                        tools={toolsForCaps(conn.source?.tools ?? [], conn.granted_capabilities.filter((c) => !prov.capabilities.find((d) => d.id === c)?.side_effects))} />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
             <ErrorLine msg={err} />
           </div>
@@ -450,7 +470,7 @@ export function ConnectWizard({ onClose }: { onClose: () => void }) {
         <div className="mt-5 flex items-center justify-between">
           <Btn onClick={step === 1 || step === 5 ? onClose : back} disabled={busy}>{step === 1 || step === 5 ? t("common.close") : t("common.back")}</Btn>
           {step >= 2 && step <= 3 && !(isMcp && step === 2) && <Btn data-testid="conn-wizard-next" kind="primary" disabled={!canNext} onClick={next}>{t("conn.wizard.next")}</Btn>}
-          {step === 5 && <Btn data-testid="conn-wizard-done" kind="primary" disabled={busy} onClick={done}>{t("conn.wizard.done")}</Btn>}
+          {step === 5 && <Btn data-testid="conn-wizard-done" kind="primary" disabled={busy || (isMcp && assign.some((a) => assignTools[a]?.length === 0))} onClick={done}>{t("conn.wizard.done")}</Btn>}
         </div>
       </div>
     </Modal>

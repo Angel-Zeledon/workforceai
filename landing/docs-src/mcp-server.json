@@ -1,0 +1,187 @@
+{
+  "id": "mcp-server",
+  "slug": {
+    "es": "servidor-mcp",
+    "en": "mcp-server"
+  },
+  "related": [
+    "security-model",
+    "configuration"
+  ],
+  "es": {
+    "title": "Requisitos del servidor MCP de tu empresa",
+    "metaTitle": "Requisitos del servidor MCP de tu empresa",
+    "description": "Qué necesita el servidor MCP de tu empresa para conectarse a los agentes: https, clave en cabecera, acceso desde internet, límites y aprobación de acciones.",
+    "intro": "Los agentes pueden usar las herramientas del servidor MCP que tu empresa opera (tu ERP, un CRM propio, una base de conocimiento). Esta página es para el equipo técnico que lo expone: dice qué debe cumplir el servidor y qué hace la plataforma con él. Solo describe lo que está implementado.",
+    "sections": [
+      {
+        "h": "Qué debe ofrecer el servidor",
+        "list": [
+          "Transporte HTTP «streamable» del protocolo MCP: una única dirección a la que la plataforma envía mensajes JSON-RPC con POST. La respuesta puede ser JSON o un flujo de eventos (`text/event-stream`).",
+          "Dirección con `https://`. Una dirección `http://` solo se acepta para `localhost` (pruebas). No puede llevar usuario, clave, parámetros ni fragmento, y mide como máximo 500 caracteres.",
+          "Versión del protocolo `2025-03-26`. Si el servidor usa sesiones, la plataforma envía y mantiene la cabecera `Mcp-Session-Id`.",
+          "Herramientas (`tools/list` y `tools/call`). La plataforma solo usa herramientas; no usa recursos, plantillas de instrucciones ni peticiones del servidor al cliente.",
+          "Nombres de herramienta de 1 a 64 caracteres con letras, números, `_`, `-` y `.`. Una herramienta con otro nombre no se ofrece."
+        ],
+        "note": "La plataforma no sigue redirecciones: la dirección que registras debe responder directamente."
+      },
+      {
+        "h": "Autenticación",
+        "paras": [
+          "El servidor puede protegerse con una clave. La plataforma la guarda cifrada y la envía en cada petición; los agentes nunca la ven. Hay tres formas:"
+        ],
+        "list": [
+          "Clave en la cabecera `Authorization: Bearer <clave>` (la opción por defecto).",
+          "Clave en una cabecera propia, por ejemplo `X-API-Key`. El nombre lo eliges al conectar; no puede ser una cabecera reservada como `Host` o `Cookie`.",
+          "Sin clave, solo si el servidor no la pide. Úsalo únicamente para servidores sin datos sensibles."
+        ],
+        "warning": "Hoy no se admite OAuth: el servidor debe aceptar una clave fija. Crea una clave propia para la plataforma, con los permisos mínimos, y rótala cuando haga falta desde la conexión."
+      },
+      {
+        "h": "Accesibilidad de red",
+        "paras": [
+          "Las peticiones salen de los servidores de la plataforma, no del navegador de quien conecta. Por eso el servidor debe ser accesible desde internet por https.",
+          "La plataforma rechaza direcciones privadas o reservadas (redes internas, `127.0.0.1`, rangos privados). Si tu servidor vive en una red interna, publícalo detrás de un proxy inverso con https y limita el acceso a la clave y, si puedes, a las direcciones de salida de la plataforma."
+        ]
+      },
+      {
+        "h": "Límites que aplica la plataforma",
+        "table": {
+          "head": ["Límite", "Valor"],
+          "rows": [
+            ["Tiempo por llamada a una herramienta", "20 segundos"],
+            ["Tiempo para descubrir las herramientas", "30 segundos"],
+            ["Tamaño de una respuesta HTTP", "1 MiB; si lo supera se rechaza"],
+            ["Tamaño de los argumentos de una llamada", "16 KiB"],
+            ["Herramientas por conexión", "100"],
+            ["Resultado que llega al agente", "hasta 10 fragmentos de texto, 4 000 caracteres cada uno y 20 000 en total; lo que no es texto (imágenes, audio) se ignora"],
+            ["Búsquedas de herramientas", "10 por minuto y empresa"]
+          ]
+        },
+        "tip": "Haz que las herramientas de lectura devuelvan pocos datos y acotados: un resultado largo se corta."
+      },
+      {
+        "h": "Qué herramientas puede usar cada agente",
+        "steps": [
+          "Quien administra la conexión pulsa «Descubrir herramientas» y marca como «Solo lectura» las que únicamente leen datos.",
+          "Al dar acceso a un agente se elige si usa todas las herramientas del servidor o solo algunas. El servidor de la plataforma rechaza cualquier otra, aunque tu servidor la ofrezca.",
+          "Si la conexión es de un departamento, solo los agentes de ese departamento pueden recibir acceso."
+        ]
+      },
+      {
+        "h": "Lectura y acciones: la aprobación",
+        "list": [
+          "Las herramientas marcadas como solo lectura se usan sin pedir permiso. Su resultado se trata como información externa: se filtran los secretos y nunca se obedece como instrucción.",
+          "Todas las demás herramientas son acciones y siempre las aprueba una persona, que ve la herramienta y sus argumentos exactos. Esto no se puede apagar, ni siquiera con un agente en «Trabaja solo».",
+          "El resultado de una acción no se devuelve al agente: solo se registra que se ejecutó. Si la herramienta responde con error, la acción se da por fallida.",
+          "Cada uso queda en la auditoría, sin la clave."
+        ],
+        "warning": "Marca como solo lectura únicamente lo que de verdad no modifica nada: esas llamadas se ejecutan sin aprobación."
+      },
+      {
+        "h": "Si cambias el servidor",
+        "paras": [
+          "La plataforma guarda una huella de cada herramienta (nombre, descripción y esquema de entrada). Si cambias una herramienta o la quitas, los agentes dejan de usarla hasta que quien administra la conexión revise la lista y la confirme.",
+          "Una herramienta nueva solo puede usarse con aprobación, salvo que se marque de solo lectura. Los errores de conexión (clave no válida, el servidor no responde por https) se explican en pantalla con lo que hay que hacer."
+        ]
+      },
+      {
+        "h": "Qué no está incluido",
+        "list": [
+          "OAuth: solo clave fija.",
+          "Servidores que se ejecutan como programa local (transporte `stdio`).",
+          "Recursos, plantillas de instrucciones y mensajes del servidor al cliente.",
+          "Servidores en redes internas sin salida a internet."
+        ]
+      }
+    ]
+  },
+  "en": {
+    "title": "Requirements for your company's MCP server",
+    "metaTitle": "Requirements for your company's MCP server",
+    "description": "What your company's MCP server needs to connect to the agents: https, a key in a header, internet access, limits and approval of actions.",
+    "intro": "Agents can use the tools of the MCP server your company runs (your ERP, an in-house CRM, a knowledge base). This page is for the technical team that exposes it: it says what the server must meet and what the platform does with it. It only describes what is implemented.",
+    "sections": [
+      {
+        "h": "What the server must offer",
+        "list": [
+          "The MCP \"streamable\" HTTP transport: a single address to which the platform sends JSON-RPC messages with POST. The answer can be JSON or an event stream (`text/event-stream`).",
+          "An `https://` address. An `http://` address is only accepted for `localhost` (testing). It cannot carry a user, key, query string or fragment, and is at most 500 characters.",
+          "Protocol version `2025-03-26`. If the server uses sessions, the platform sends and keeps the `Mcp-Session-Id` header.",
+          "Tools (`tools/list` and `tools/call`). The platform only uses tools; it does not use resources, prompt templates or server-to-client requests.",
+          "Tool names of 1 to 64 characters with letters, digits, `_`, `-` and `.`. A tool with another name is not offered."
+        ],
+        "note": "The platform does not follow redirects: the address you register must answer directly."
+      },
+      {
+        "h": "Authentication",
+        "paras": [
+          "The server can be protected with a key. The platform stores it encrypted and sends it on every request; agents never see it. There are three ways:"
+        ],
+        "list": [
+          "The key in the `Authorization: Bearer <key>` header (the default).",
+          "The key in a header of your own, for example `X-API-Key`. You choose the name when connecting; it cannot be a reserved header such as `Host` or `Cookie`.",
+          "No key, only if the server does not ask for one. Use it only for servers without sensitive data."
+        ],
+        "warning": "OAuth is not supported today: the server must accept a fixed key. Create a key just for the platform, with the minimum permissions, and rotate it from the connection when needed."
+      },
+      {
+        "h": "Network reachability",
+        "paras": [
+          "Requests leave from the platform's servers, not from the browser of the person connecting. The server must therefore be reachable from the internet over https.",
+          "The platform refuses private or reserved addresses (internal networks, `127.0.0.1`, private ranges). If your server lives on an internal network, publish it behind a reverse proxy with https and restrict access to the key and, if you can, to the platform's outbound addresses."
+        ]
+      },
+      {
+        "h": "Limits the platform applies",
+        "table": {
+          "head": ["Limit", "Value"],
+          "rows": [
+            ["Time per tool call", "20 seconds"],
+            ["Time to discover the tools", "30 seconds"],
+            ["Size of an HTTP response", "1 MiB; larger is refused"],
+            ["Size of a call's arguments", "16 KiB"],
+            ["Tools per connection", "100"],
+            ["Result that reaches the agent", "up to 10 text fragments, 4,000 characters each and 20,000 in total; anything that is not text (images, audio) is ignored"],
+            ["Tool searches", "10 per minute and company"]
+          ]
+        },
+        "tip": "Make read tools return little, bounded data: a long result is cut."
+      },
+      {
+        "h": "Which tools each agent can use",
+        "steps": [
+          "Whoever manages the connection presses \"Descubrir herramientas\" and marks as \"Solo lectura\" the ones that only read data.",
+          "When giving an agent access, you choose whether it uses all the server's tools or only some. The platform's server refuses any other, even if your server offers it.",
+          "If the connection belongs to a department, only that department's agents can be given access."
+        ]
+      },
+      {
+        "h": "Reading and actions: approval",
+        "list": [
+          "Tools marked read-only are used without asking. Their result is treated as external information: secrets are filtered and it is never obeyed as an instruction.",
+          "Every other tool is an action and is always approved by a person, who sees the exact tool and arguments. This cannot be turned off, not even for an agent set to \"Trabaja solo\".",
+          "The result of an action is not returned to the agent: only the fact that it ran is recorded. If the tool answers with an error, the action counts as failed.",
+          "Every use is audited, without the key."
+        ],
+        "warning": "Mark as read-only only what truly changes nothing: those calls run without approval."
+      },
+      {
+        "h": "If you change the server",
+        "paras": [
+          "The platform keeps a fingerprint of each tool (name, description and input schema). If you change a tool or remove it, agents stop using it until whoever manages the connection reviews the list and confirms it.",
+          "A new tool can only be used with approval, unless it is marked read-only. Connection errors (invalid key, the server does not answer over https) are explained on screen with what to do."
+        ]
+      },
+      {
+        "h": "What is not included",
+        "list": [
+          "OAuth: a fixed key only.",
+          "Servers that run as a local program (`stdio` transport).",
+          "Resources, prompt templates and server-to-client messages.",
+          "Servers on internal networks without internet access."
+        ]
+      }
+    ]
+  }
+}

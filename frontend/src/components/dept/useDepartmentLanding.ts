@@ -5,7 +5,7 @@ import { useAudience } from "@/lib/audience";
 import { useHome } from "@/lib/home";
 import { leadOffice } from "@/lib/homeLogic";
 import { officesApi } from "@/lib/officesApi";
-import { LANDED_KEY, landOnDepartment, landingPath, myDepartments } from "@/lib/deptLogic";
+import { DIRECTION_PATH, LANDED_KEY, landOnDepartment, landOnDirection, landingPath, myDepartments } from "@/lib/deptLogic";
 
 /**
  * D2: whoever enters the app at "/" lands on their department instead of the 3D office, once per tab (the first entry
@@ -14,7 +14,7 @@ import { LANDED_KEY, landOnDepartment, landingPath, myDepartments } from "@/lib/
  *  - a department lead (/me/home level "department") lands on THEIR department's Drive, /d/<office>: files, the work
  *    waiting for review, the composer for their agents, and the office picker already on their department;
  *  - a company account with a department lands on the Drive of its first one (/d);
- *  - direction (owners, admins) and plain team accounts keep the office.
+ *  - direction (owners, admins) lands on the panel of every department, /direccion (owner's decision 2026-12-07).
  */
 export function useDepartmentLanding(pathname: string) {
   const router = useRouter();
@@ -31,6 +31,7 @@ export function useDepartmentLanding(pathname: string) {
     if (!entry) return;
     if (pathname !== "/") { setEntry(false); return; } // went elsewhere
     if (!home) return; // /me/home has not answered yet
+    if (landOnDirection({ firstEntry: true, path: pathname, level: home.level })) { setEntry(false); router.replace(DIRECTION_PATH); return; }
     const lead = leadOffice(home);
     if (lead) { // the lead needs no other answer
       setEntry(false);

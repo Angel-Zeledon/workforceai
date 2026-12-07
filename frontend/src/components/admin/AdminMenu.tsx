@@ -9,6 +9,7 @@ import { useHome } from "@/lib/home";
 import { useConnections } from "@/lib/connections/store";
 import { Icon, type IconName } from "../icons";
 import { useViewer } from "../connections/shared";
+import { useCurrentOfficeStore } from "@/lib/currentOffice";
 import { useOnboardingEntry } from "../onboarding/OnboardingEntry";
 import { useTeamSetupEntry } from "../onboarding/TeamSetupEntry";
 import { useBootConnections } from "../security/ControlsChrome";
@@ -49,6 +50,7 @@ export function AccountMenu() {
   const controls = useConnections((s) => s.controls);
   const { isAdmin } = useViewer();
   const isLead = useHome((h) => h.home?.level === "department");
+  const leadsDept = useCurrentOfficeStore((st) => !!st.offices?.some((o) => o.is_lead && o.id !== "general")); // a lead sees the adoption of their departments
   const onboarding = useOnboardingEntry();
   const teamSetup = useTeamSetupEntry(); // E1: the responsible's team set-up, until it is done
   const level = controls?.kill_switch_level ?? "none";
@@ -115,7 +117,7 @@ export function AccountMenu() {
               ))}
             </div>
           )}
-          {((onboarding.supported && onboarding.pending) || teamSetup.pending || isAdmin) && (
+          {((onboarding.supported && onboarding.pending) || teamSetup.pending || isAdmin || leadsDept) && (
             <div className="py-1">
               {onboarding.supported && onboarding.pending && (
                 <Item icon="flag" testid="onboarding-open" label={t("onb.prompt.title")} trailing={badge(t("admin.pending"), "bg-accent-soft text-accent")} onClick={run(onboarding.open)} />
@@ -124,6 +126,7 @@ export function AccountMenu() {
                 <Item icon="users" testid="team-setup-open" label={t("e1.setup.menu")} trailing={badge(t("admin.pending"), "bg-accent-soft text-accent")} onClick={run(teamSetup.open)} />
               )}
               {isAdmin && <Item icon="layers" testid="direction-open" label={t("dir.menu")} onClick={run(() => go("/direccion"))} />}
+              {!isAdmin && leadsDept && <Item icon="layers" testid="adoption-open" label={t("adop.menu")} onClick={run(() => go("/direccion?tab=adopcion"))} />}
               {isAdmin && <Item icon="grid" testid="admin-console-open" label={t("adm.title")} onClick={run(() => go("/admin"))} />}
             </div>
           )}

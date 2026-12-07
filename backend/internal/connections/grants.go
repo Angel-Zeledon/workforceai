@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -128,6 +129,9 @@ func (s *Service) PutGrant(ctx context.Context, org, connID, agentID string, in 
 	}
 	scope, err := narrowScope(c.ResourceScope, in.ResourceScope)
 	if err != nil {
+		return Grant{}, err
+	}
+	if scope.Tools, err = grantTools(c, scope.Tools); err != nil {
 		return Grant{}, err
 	}
 	lim, err := narrowLimits(c.Limits, in.Limits)
@@ -270,6 +274,29 @@ func liveGrants(gs []Grant) []Grant {
 		}
 	}
 	return out
+}
+
+// grantTools validates the tool subset of a grant: only MCP connections have tools, and each name must be on the
+// admin's list (the server decides; an unknown name is never stored). The subset is deduplicated and sorted; empty
+// means every tool of the connection. A tool that later disappears from the server is refused anyway.
+func grantTools(c Connection, tools []string) ([]string, error) {
+	tools = dedupe(tools)
+	if len(tools) == 0 {
+		return nil, nil
+	}
+	if c.Provider != MCPProvider || c.Source == nil {
+		return nil, invalid("tools can only narrow an MCP connection")
+	}
+	for _, name := range tools {
+		if !ValidMCPToolName(name) {
+			return nil, invalid("tool name %q is not valid", Truncate(name, 40))
+		}
+		if _, ok := c.Source.Tool(name); !ok {
+			return nil, invalid("tool %q is not on the connection's list", name)
+		}
+	}
+	sort.Strings(tools)
+	return tools, nil
 }
 
 // narrowScope returns the grant scope, which may only NARROW the connection's.

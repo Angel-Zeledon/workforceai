@@ -77,28 +77,42 @@ export function mcpCapabilities(wantRead: boolean, wantAct: boolean): string[][]
 /** Stable error code of a failed discovery -> the i18n key suffix shown to the admin. */
 export function discoverErrorKey(code: string): string {
   switch (code) {
-    case "reauth_required": case "insufficient_scope": return "keyRejected";
+    case "reauth_required": return "keyRejected";
+    case "insufficient_scope": return "keyNoAccess";
     case "address_not_allowed": return "addressBlocked";
     case "response_too_large": return "tooLarge";
     case "invalid": case "invalid_args": return "badUrl";
     case "discover_rate_limited": return "rateLimited";
+    case "connection_unavailable": return "unreachable";
+    case "mcp_protocol_error": return "notMcp";
+    case "not_found": return "notFound";
     default: return "failed";
   }
 }
 
-/** Well-known MCP servers the form can pre-fill (name and "what lives there"). The address is never pre-filled: an
- *  admin pastes the one the vendor documents. */
-export const MCP_PRESETS = ["hubspot", "stripe", "notion", "linear", "github"] as const;
-export type McpPresetId = (typeof MCP_PRESETS)[number];
-export const MCP_PRESET_NAMES: Record<McpPresetId, string> = { hubspot: "HubSpot", stripe: "Stripe", notion: "Notion", linear: "Linear", github: "GitHub" };
-
-/** Fills the description with the preset's text; it never overwrites one the admin wrote, and it never sets an address. */
-export function applyPreset(d: McpDraft, description: string): McpDraft {
-  return d.description.trim() ? d : { ...d, description };
+/** Tools of a connection that its capabilities can reach: the read-only ones for mcp.read, the others for mcp.act. */
+export function toolsForCaps(tools: McpToolDef[], caps: string[]): McpToolDef[] {
+  const read = caps.includes("mcp.read"), act = caps.includes("mcp.act");
+  return tools.filter((t) => (t.read_only ? read : act));
 }
 
-/** The label a preset suggests: only when the admin has not written one yet. */
-export const presetLabel = (current: string, id: McpPresetId): string => (current.trim() ? current : MCP_PRESET_NAMES[id]);
+/** What a grant keeps in resource_scope.tools: nothing (all the tools) when the pick is "all" or covers every available
+ *  tool, otherwise the picked names that are still available. null = "all". */
+export function scopeTools(picked: string[] | null, available: McpToolDef[]): string[] {
+  if (picked === null) return [];
+  const names = new Set(available.map((t) => t.name));
+  const keep = picked.filter((n) => names.has(n));
+  return keep.length >= names.size ? [] : keep.sort();
+}
+
+/** The pick shown for a saved grant: its subset, or null (all) when it has none. */
+export const pickedFromGrant = (tools: unknown): string[] | null => (Array.isArray(tools) && tools.length > 0 ? tools.map(String) : null);
+
+/** Toggles one tool of the pick (from "all" it becomes every other tool). */
+export function togglePicked(picked: string[] | null, available: McpToolDef[], name: string): string[] {
+  const cur = picked ?? available.map((t) => t.name);
+  return cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name];
+}
 
 /** What re-discovering a connection's server gives the drawer: the live tools with the saved marks and flags, and the saved
  *  tools the server no longer lists. */
