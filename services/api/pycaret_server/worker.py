@@ -388,6 +388,16 @@ def _handle_batch_predict_file(job: Job, session) -> None:
 register_handler("batch_predict_file", _handle_batch_predict_file)
 
 
+def _handle_llm_extract(job: Job, session) -> None:
+    """Zero-shot labeling / extraction of a text column (``pycaret_server.llm_extract``)."""
+    from pycaret_server.llm_extract.runner import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("llm_extract", _handle_llm_extract)
+
+
 def _handle_share_render(job: Job, session) -> None:
     """Draw the charts of a public share link in a child process (killed at a deadline)."""
     from pycaret_server.sharing.jobs import handle_job

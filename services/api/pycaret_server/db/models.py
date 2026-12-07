@@ -2583,6 +2583,51 @@ class DataChatTurn(UUIDMixin, TimestampMixin, Base):
     error_code: Mapped[str | None] = mapped_column(String(64))
 
 
+class LLMExtractJob(UUIDMixin, TimestampMixin, Base):
+    """Zero-shot labeling / extraction on a text column (package ``llm_extract``).
+
+    Created by a preview (status ``previewed``), started by the user's approval, run by a
+    worker thread or the queue. ``results`` is the checkpoint (row index -> validated
+    result) written after every model batch, which is what makes a job resumable. The cell
+    text itself is never stored; ``preview`` keeps a 120 character snippet per previewed row.
+    """
+
+    __tablename__ = "llm_extract_jobs"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    data_source_id: Mapped[str] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    job_id: Mapped[str | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
+    # previewed | queued | running | paused | succeeded | failed | cancelled
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="previewed")
+    stop_reason: Mapped[str | None] = mapped_column(String(24))
+    mode: Mapped[str] = mapped_column(String(10), nullable=False)
+    text_column: Mapped[str] = mapped_column(String(256), nullable=False)
+    spec: Mapped[dict] = mapped_column(JSON, nullable=False)
+    source_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    total_rows: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    done_rows: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    undetermined_rows: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    tokens_used: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    budget_tokens: Mapped[int | None] = mapped_column(Integer)
+    provider: Mapped[str | None] = mapped_column(String(32))
+    preview: Mapped[dict | None] = mapped_column(JSON)
+    results: Mapped[dict | None] = mapped_column(JSON)
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    output_dataset_id: Mapped[str | None] = mapped_column(
+        ForeignKey("datasets.id", ondelete="SET NULL")
+    )
+    output_columns: Mapped[list | None] = mapped_column(JSON)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class RunShareImage(UUIDMixin, Base):
     """One rendered chart (PNG) frozen with a share."""
 

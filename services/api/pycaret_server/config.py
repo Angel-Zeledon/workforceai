@@ -763,6 +763,20 @@ class Settings(BaseSettings):
     ask_concurrency: int = Field(2, ge=1, le=32)
     ask_wait_seconds: float = Field(3.0, ge=0)
     ask_schema_cache_seconds: int = Field(60, ge=0)
+    # Zero-shot labeling / extraction (package ``llm_extract``): rows per job, rows and
+    # characters per model call, the size of the source file, jobs running at once per
+    # process, estimated tokens a workspace may spend per day (the router reports no
+    # provider usage, so tokens are estimated at 4 characters), previews per user and
+    # window and per workspace and day.
+    extract_max_rows: int = Field(5000, ge=10, le=100_000)
+    extract_batch_rows: int = Field(10, ge=1, le=50)
+    extract_cell_chars: int = Field(1000, ge=50, le=10_000)
+    extract_max_bytes: int = Field(50_000_000, ge=100_000)
+    extract_workers: int = Field(2, ge=1, le=16)
+    extract_daily_tokens_workspace: int = Field(2_000_000, ge=0)
+    rate_limit_extract_preview: int = Field(10, ge=0)
+    rate_limit_extract_window_seconds: int = Field(300, ge=1)
+    extract_preview_daily_workspace: int = Field(100, ge=0)
     # --- LLM endpoints (gateway at /llm/v1, package ``llm_endpoints``) ---
     # Kill switch: off unless the operator turns it on (PYCARET_LLM_ENDPOINTS_ENABLED).
     llm_endpoints_enabled: bool = False

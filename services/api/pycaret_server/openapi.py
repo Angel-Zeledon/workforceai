@@ -171,6 +171,10 @@ TAGS: list[dict[str, str]] = [
         "description": "Plain-language questions about a data source, answered by validated query plans.",
     },
     {
+        "name": "llm-extract",
+        "description": "Label or extract fields from a text column with the workspace's AI provider: preview, approve, batch run, new dataset version.",
+    },
+    {
         "name": "llm-vs",
         "description": "LLM candidates scored on the same holdout rows as the classic models.",
     },

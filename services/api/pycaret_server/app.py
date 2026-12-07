@@ -501,6 +501,10 @@ def create_app() -> FastAPI:
     from pycaret_server.api import ask_data as ask_data_api
 
     app.include_router(ask_data_api.router, prefix="/api/v1")
+    # Zero-shot labeling and field extraction on a text column.
+    from pycaret_server.api import llm_extract as llm_extract_api
+
+    app.include_router(llm_extract_api.router, prefix="/api/v1")
     # Public share pages and images at /s/<token> (no auth, no prefix).
     app.include_router(shares.pages_router)
     # Private CSV link of a scheduled prediction at /p/<token>.csv (no auth, no prefix).
