@@ -153,6 +153,8 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.11.7,source=/uv,target=/usr/local/bin/uv
 COPY --chmod=0644 --from=models /dinov2-small.onnx /opt/models/dinov2-small.onnx
 COPY --chmod=0644 --from=models /manifest.json /opt/models/manifest.json
 COPY --chmod=0644 --from=models /LICENSE-dinov2.txt /opt/models/LICENSE-dinov2.txt
+# COPY --chmod also applies to the parent directory it creates (0644, not traversable): open it up.
+RUN chmod 0755 /opt/models
 RUN /app/.venv/bin/python -c "import hashlib, json; m = json.load(open('/opt/models/manifest.json')); \
     h = hashlib.sha256(open('/opt/models/dinov2-small.onnx', 'rb').read()).hexdigest(); \
     assert h == m['sha256'], h"
