@@ -115,7 +115,7 @@
   },
   "autofeGain": {
     "title": "Puntuación y mejora",
-    "body": "La puntuación sale de una prueba rápida con parte de tus filas: los datos se dividen en tres, el modelo aprende con dos partes y se evalúa con la tercera, tres veces. La mejora es cuánto se mueve la puntuación al añadir la columna. Todo lo que aprende la columna viene solo de las partes de aprendizaje, así que la nota es honesta."
+    "body": "La puntuación sale de una prueba rápida con parte de tus filas: se dividen en tres, el modelo aprende con dos partes y se evalúa con la tercera, tres veces. La mejora es lo que cambia la puntuación al añadir la columna. La columna solo aprende de las partes de aprendizaje, así que la nota es honesta."
   },
   "autofeOnnx": {
     "title": "ONNX",

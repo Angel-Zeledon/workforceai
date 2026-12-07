@@ -35,6 +35,7 @@ const previewStepMock = vi.fn();
 const accessMock = vi.fn();
 
 vi.mock('@/api/endpoints', () => ({
+  autofeApi: {},
   pipelineSpecsApi: {
     get: (id: string) => getSpecMock(id),
     update: (id: string, body: unknown) => updateSpecMock(id, body),

@@ -14,6 +14,7 @@ const getRunMock = vi.fn();
 const trialsMock = vi.fn();
 
 vi.mock('@/api/endpoints', () => ({
+  autofeApi: {},
   runsApi: {
     get: (id: string) => getRunMock(id),
     trials: (id: string) => trialsMock(id),

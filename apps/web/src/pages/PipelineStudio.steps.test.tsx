@@ -23,6 +23,7 @@ vi.mock('@/api/projectState', () => ({
   projectStateApi: { list: async () => [], get: async () => ({ value: null }), put: async () => ({}), remove: async () => undefined },
 }));
 vi.mock('@/api/endpoints', () => ({
+  autofeApi: {},
   pipelineSpecsApi: {
     get: () => Promise.resolve(SPEC),
     versions: () => Promise.resolve([SPEC]),

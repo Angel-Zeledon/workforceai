@@ -263,8 +263,12 @@ def _mk(
 
 
 def _slug(*names: str) -> str:
-    out = "__".join(names)
-    return "".join(ch if ch.isalnum() else "_" for ch in out)[:40]
+    out = "_".join(names)
+    flat = "".join(ch if ch.isalnum() else "_" for ch in out)
+    # sklearn rejects step names that contain a double underscore.
+    while "__" in flat:
+        flat = flat.replace("__", "_")
+    return flat[:40]
 
 
 def propose_candidates(
