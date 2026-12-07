@@ -1,7 +1,7 @@
 """EU compliance pack: per-deployment model card text, risk self-assessment, record keeping.
 
 Revision ID: e8b2d4f6a1c3
-Revises: c5f1a8d3e7b9
+Revises: e4b7a2c9d1f6
 Create Date: 2026-12-06 10:00:00.000000+00:00
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "e8b2d4f6a1c3"
-down_revision = "c5f1a8d3e7b9"
+down_revision = "e4b7a2c9d1f6"
 branch_labels = None
 depends_on = None
 
