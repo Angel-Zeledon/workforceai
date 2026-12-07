@@ -741,7 +741,7 @@ def test_migration_chain_and_round_trip(tmp_path, monkeypatch) -> None:
     cfg.set_main_option("script_location", str(root / "pycaret_server" / "migrations"))
     script = ScriptDirectory.from_config(cfg)
     assert len(script.get_heads()) == 1
-    assert script.get_revision("e4b7a2c9d1f6").down_revision == "c5f1a8d3e7b9"
+    assert script.get_revision("e4b7a2c9d1f6").down_revision == "c5a1d7e3b902"
     url = f"sqlite:///{tmp_path / 'mig.db'}"
     monkeypatch.setenv("ALEMBIC_URL", url)
     _run_alembic("upgrade", "head", url=url)
