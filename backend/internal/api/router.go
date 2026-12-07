@@ -53,6 +53,7 @@ import (
 	"aiworkforce/backend/internal/notify"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/personquota"
+	"aiworkforce/backend/internal/xreq"
 	"aiworkforce/backend/internal/positions"
 	"aiworkforce/backend/internal/officetemplates"
 	"aiworkforce/backend/internal/orgchart"
@@ -240,6 +241,8 @@ type Deps struct {
 	Governance *GovernanceDeps
 	// PersonQuota (optional) is the monthly quota per person (person_quota.go); nil leaves the routes and the gate off.
 	PersonQuota *personquota.Service
+	// Xreq (optional) is "Pedir a otro departamento" (xreq.go); nil leaves the routes off.
+	Xreq *xreq.Service
 	// --- governance (END) ---
 	// >>> human presence (docs/architecture/presence.md); both optional, nil leaves the routes and the ws hooks off.
 	Presence   *presence.Hub
@@ -411,6 +414,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountV2(r)
 			s.mountQuestions(r) // needs your help: the questions agents ask people (questions.go)
 			s.mountPersonQuota(r) // monthly quota per person (person_quota.go)
+			s.mountXreq(r) // requests to another department (xreq.go)
 			s.mountNeedsYou(r)  // "Te necesitan": one list of what waits for the person (needs_you.go)
 			s.mountCommands(r)
 			s.mountTenantData(r)

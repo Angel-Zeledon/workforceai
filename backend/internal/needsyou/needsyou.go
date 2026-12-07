@@ -22,6 +22,8 @@ const (
 	KindHelpers = "helpers"
 	// KindQuota: a person asked for more of their monthly quota and the viewer (their leader, or the direction) decides.
 	KindQuota = "quota"
+	// KindXreq: another department asked this one for something and its leader (or the direction) answers.
+	KindXreq = "xreq"
 	// KindUnowned: an agent whose responsible left or lost the office (for the direction and the office's leader).
 	KindUnowned = "unowned"
 )
@@ -100,7 +102,7 @@ type Result struct {
 // approval or has waited StaleAfter; otherwise normal. Suggestions and trust proposals block nothing: low.
 func Urgency(it Item, now time.Time) string {
 	switch it.Kind {
-	case KindApproval, KindQuestion, KindHelpers, KindQuota:
+	case KindApproval, KindQuestion, KindHelpers, KindQuota, KindXreq:
 		if strings.EqualFold(it.Risk, "high") || it.Double || !it.CreatedAt.IsZero() && now.Sub(it.CreatedAt) >= StaleAfter {
 			return UrgencyHigh
 		}
