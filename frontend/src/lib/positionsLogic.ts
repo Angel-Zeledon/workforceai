@@ -16,8 +16,11 @@ export type Template = "" | "manager" | "assistant" | "specialist";
 export interface Position {
   id: string; office_id: string; name: string; reports_to: string; skills: string[]; library: LibraryEntry[];
   template: Template; occupants: string[];
-  /** Optional (they arrive when the server has them): places of the position (missing = unlimited) and the specialty it suggests. */
-  capacity?: number | null; suggested_template?: string | null; suggested_specialty?: string | null;
+  /** Places of the position (missing, null or 0 = unlimited) and the specialty (role template id) a hire starts from. */
+  capacity?: number | null; suggested_specialty?: string | null;
+  /** Limits of its occupants: highest autonomy ("" = none of its own) and monthly spend per occupant (0 = none), and
+   *  what a newly hired occupant starts with ("" = what the specialty / the company gives). Optional: older answers lack them. */
+  autonomy_ceiling?: string | null; spend_cap_usd?: number | null; default_level?: string | null; default_tone?: string | null;
   created_by: string; created_at: string; updated_by: string; updated_at: string;
 }
 export interface Bounds { office_folder: string; shared: string; shared_in: string[] }
@@ -26,7 +29,11 @@ export interface Bounds { office_folder: string; shared: string; shared_in: stri
 export interface Package { skills: string[]; library: LibraryEntry[] }
 
 export interface FolderLoss { path: string; from: Level | "default"; to: Level }
-export interface Change { position_id: string; name: string; skills_removed: string[]; folders: FolderLoss[] }
+export interface Change {
+  position_id: string; name: string; skills_removed: string[]; folders: FolderLoss[];
+  /** its autonomy ceiling or spend cap was lowered to its superior's */
+  ceiling_from?: string; ceiling_to?: string; spend_from?: number; spend_to?: number;
+}
 export interface Impact { changed: Change[] }
 
 const RANK: Record<Level, number> = { none: 0, read: 1, edit: 2 };
@@ -86,6 +93,72 @@ export function exceeds(sup: Package, sub: Package, b: Bounds): { skills: string
   }
   folders.sort((x, y) => x.path.localeCompare(y.path));
   return { skills, folders };
+}
+
+// ---- limits: autonomy ceiling, spend cap, capacity ---------------------------------------------------------------
+
+/** Autonomy levels from the strictest to the freest (the server's names). */
+export const AUTONOMY_LEVELS = ["suggest", "approve_each", "rules", "autonomous"] as const;
+export const TONES = ["neutral", "mx", "co", "ar", "cl", "es"] as const;
+
+/** 0 = no level (empty); 1..4 from "suggest" to "autonomous"; an unknown value ranks 0. */
+export const autonomyRank = (a: string | null | undefined): number => (AUTONOMY_LEVELS as readonly string[]).indexOf(a ?? "") + 1;
+
+/** i18n key of a level, in the words the permissions screen uses ("Me pregunta todo", "Solo lo importante"...). */
+export const autonomyLabelKey = (a: string): string =>
+  `perm.level.${({ suggest: "suggest", approve_each: "ask_all", rules: "important", autonomous: "alone" } as Record<string, string>)[a] ?? "ask_all"}`;
+
+export interface Limits { autonomy_ceiling?: string | null; spend_cap_usd?: number | null }
+
+/** What the draft has above its superior's limits. Same rule as the server (positions/rules.go): both set and the
+ * subordinate's higher. A limit left empty is inherited, never "more". */
+export function limitsOver(sup: Limits | null, sub: Limits): { ceiling: boolean; spend: boolean } {
+  if (!sup) return { ceiling: false, spend: false };
+  const sc = sup.autonomy_ceiling ?? "", bc = sub.autonomy_ceiling ?? "";
+  const ss = sup.spend_cap_usd ?? 0, bs = sub.spend_cap_usd ?? 0;
+  return { ceiling: !!sc && !!bc && autonomyRank(bc) > autonomyRank(sc), spend: ss > 0 && bs > 0 && bs > ss };
+}
+
+/** Lowers the draft's limits to its superior's. */
+export function clampLimits(sup: Limits | null, sub: Limits): { autonomy_ceiling: string; spend_cap_usd: number } {
+  const o = limitsOver(sup, sub);
+  return {
+    autonomy_ceiling: o.ceiling ? sup!.autonomy_ceiling ?? "" : sub.autonomy_ceiling ?? "",
+    spend_cap_usd: o.spend ? sup!.spend_cap_usd ?? 0 : sub.spend_cap_usd ?? 0,
+  };
+}
+
+/** Whether the starting level is within the ceiling (an empty one is always within). */
+export const levelWithinCeiling = (level: string, ceiling: string): boolean => !level || !ceiling || autonomyRank(level) <= autonomyRank(ceiling);
+
+/** The levels a position may offer as ceiling or start: all of them, or only those up to `max` (its superior's ceiling). */
+export const levelsUpTo = (max: string | null | undefined): string[] => AUTONOMY_LEVELS.filter((l) => !max || autonomyRank(l) <= autonomyRank(max));
+
+/** Reads a whole number of places: "" = unlimited (0); anything else that is not a whole number from 1 to 500 is null (invalid). */
+export function parseCapacity(text: string): number | null {
+  const t = text.trim();
+  if (!t) return 0;
+  if (!/^\d+$/.test(t)) return null;
+  const n = parseInt(t, 10);
+  return n >= 1 && n <= 500 ? n : null;
+}
+
+/** Reads a monthly amount in dollars: "" = no cap (0); a positive amount with up to two decimals; otherwise null. */
+export function parseSpend(text: string): number | null {
+  const t = text.trim().replace(",", ".");
+  if (!t) return 0;
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+  const n = parseFloat(t);
+  return n > 0 && n <= 1_000_000 ? n : null;
+}
+
+export interface LimitsDraft { capacity: number; suggested_specialty: string; autonomy_ceiling: string; spend_cap_usd: number; default_level: string; default_tone: string }
+
+/** Have the limits and the starting values changed against what is saved? */
+export function limitsDirty(p: Position | null, d: LimitsDraft): boolean {
+  if (!p) return true;
+  return (p.capacity ?? 0) !== d.capacity || (p.suggested_specialty ?? "") !== d.suggested_specialty || (p.autonomy_ceiling ?? "") !== d.autonomy_ceiling
+    || (p.spend_cap_usd ?? 0) !== d.spend_cap_usd || (p.default_level ?? "") !== d.default_level || (p.default_tone ?? "") !== d.default_tone;
 }
 
 export const exceedsAnything = (e: ReturnType<typeof exceeds>) => e.skills.length > 0 || e.folders.length > 0;
@@ -221,6 +294,11 @@ const KNOWN_ERRORS = new Set([
   "skill_other_department", "folder_invalid", "folder_outside", "folder_level_invalid", "too_many_folders",
   "exceeds_superior", "position_other_office", "not_found", "forbidden", "office_unavailable",
 ]);
+/** The refusals of the limits (capacity, ceiling, spend cap, starting values): their sentences are `poslim.err.<code>`. */
+const LIMIT_ERRORS = new Set([
+  "position_full", "capacity_below_occupants", "limits_only_down", "capacity_invalid", "specialty_invalid", "ceiling_invalid",
+  "spend_cap_invalid", "default_level_invalid", "default_level_above_ceiling", "tone_invalid",
+]);
 
 /** i18n key of what to tell the person for a refused call. Never the raw code or message. */
 export function errorKey(code?: string | null, status?: number): string {
@@ -228,6 +306,7 @@ export function errorKey(code?: string | null, status?: number): string {
   if (code === "humans_only") return "pos.err.forbidden";
   if (code === "too_many_skills") return "pos.err.too_many_skills";
   if (code && KNOWN_ERRORS.has(code)) return `pos.err.${code}`;
+  if (code && LIMIT_ERRORS.has(code)) return `poslim.err.${code}`;
   return "pos.err.generic";
 }
 
@@ -250,7 +329,7 @@ export const templateNameKey = (k: string) => `pos.template.${k}`;
 
 /** Flattens an impact into one line per subordinate (who, what skills, what folders), for the confirmation. */
 export function impactLines(impact: Impact | null | undefined): Change[] {
-  return (impact?.changed ?? []).filter((c) => c.skills_removed.length || c.folders.length);
+  return (impact?.changed ?? []).filter((c) => c.skills_removed.length || c.folders.length || !!c.ceiling_to || (c.ceiling_from && !c.ceiling_to) || !!c.spend_to);
 }
 
 /** Reads the `details` of an exceeds_superior error without trusting its shape. */

@@ -81,6 +81,7 @@ export function hireBody(d: HireDraft, suggested: { id: string }[], locale: stri
 
 /** Which step a refused hire belongs to, and the i18n key of its sentence. */
 export function hireError(status: number, code: string | undefined, d: HireDraft): { step: HireStep; key: string } {
+  if (code === "position_full") return { step: 2, key: "poslim.hire.full" };
   if (code === "position_other_office" || code === "other_department") return { step: 2, key: "hire.err.position" };
   if (status === 403) return { step: 1, key: "hire.err.office" };
   if (status === 404) return d.position || d.template ? { step: d.position ? 2 : 1, key: d.position ? "hire.err.position" : "hire.err.office" } : { step: 1, key: "hire.err.office" };

@@ -1,7 +1,8 @@
 /** Open positions ("lugares libres") and the deletion of a position with holders. No imports: node --test runs it.
  *
- *  A position may carry a `capacity` (how many agents it holds) and a suggested specialty; both are optional and
- *  arrive from the server when they exist. Without a capacity the position is unlimited and always has room. */
+ *  A position may carry a `capacity` (how many agents it holds) and a suggested specialty (`suggested_specialty`, a role
+ *  template id); both come from the server (backend/internal/positions). Without a capacity (0) the position is
+ *  unlimited and always has room. */
 
 export interface SeatPosition {
   id: string;
@@ -9,8 +10,7 @@ export interface SeatPosition {
   occupants: string[];
   /** places of the position; missing, null or 0 = unlimited */
   capacity?: number | null;
-  /** specialty (role template id) the position suggests; either field name is read */
-  suggested_template?: string | null;
+  /** specialty (role template id) the position suggests */
   suggested_specialty?: string | null;
 }
 
@@ -28,8 +28,8 @@ export const hasFreePlace = (p: Pick<SeatPosition, "occupants" | "capacity">): b
 };
 
 /** The specialty a position suggests ("" when it suggests none). */
-export const suggestedSpecialty = (p: Pick<SeatPosition, "suggested_template" | "suggested_specialty"> | undefined | null): string =>
-  (p?.suggested_template || p?.suggested_specialty || "").trim();
+export const suggestedSpecialty = (p: Pick<SeatPosition, "suggested_specialty"> | undefined | null): string =>
+  (p?.suggested_specialty ?? "").trim();
 
 /** Positions where a hire may go. */
 export const openPositions = <P extends SeatPosition>(ps: P[]): P[] => ps.filter(hasFreePlace);

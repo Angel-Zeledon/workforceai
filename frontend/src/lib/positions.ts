@@ -19,7 +19,11 @@ export interface PositionsView {
   bounds: Bounds;
 }
 export interface TemplateProposal { key: Exclude<Template, "">; proposal: { reports_to: string; skills: string[]; library: LibraryEntry[] } }
-export interface PositionBody { name: string; reports_to?: string; skills?: string[]; library?: LibraryEntry[]; template?: Template }
+/** What a person sets on a position. The limits are optional on the wire (omitted = keep); the editor always sends them. */
+export interface PositionLimitsBody {
+  capacity?: number; suggested_specialty?: string; autonomy_ceiling?: string; spend_cap_usd?: number; default_level?: string; default_tone?: string;
+}
+export interface PositionBody extends PositionLimitsBody { name: string; reports_to?: string; skills?: string[]; library?: LibraryEntry[]; template?: Template }
 export interface AgentPosition {
   position: Position | null; office_id: string; office_name: string; can_manage: boolean;
   positions: { id: string; name: string; reports_to: string }[];
@@ -36,7 +40,7 @@ export const positionsApi = {
   },
   create: (office: string, b: PositionBody) => call<Position>("POST", base(office), b),
   /** `dry_run: true` saves nothing: it only says what the subordinates would lose. */
-  update: (office: string, id: string, b: { name: string; reports_to: string; skills: string[]; library: LibraryEntry[]; dry_run?: boolean }) =>
+  update: (office: string, id: string, b: { name: string; reports_to: string; skills: string[]; library: LibraryEntry[]; dry_run?: boolean } & PositionLimitsBody) =>
     call<{ position: Position; impact: Impact }>("PUT", `${base(office)}/${enc(id)}`, b),
   /** A position with holders needs `moveTo` (another position of the department or "none"); `dryRun` only says what they lose. */
   remove: (office: string, id: string, o: { moveTo?: string; dryRun?: boolean } = {}) => {

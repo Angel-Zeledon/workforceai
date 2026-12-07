@@ -56,6 +56,8 @@ func (s *server) positionFail(w http.ResponseWriter, err error) {
 		status = http.StatusNotFound
 	case errors.Is(err, domain.ErrForbidden):
 		status = http.StatusForbidden
+	case errors.Is(err, domain.ErrConflict):
+		status = http.StatusConflict
 	}
 	body := map[string]any{"code": pe.Code, "error": pe.Msg}
 	if pe.Details != nil {

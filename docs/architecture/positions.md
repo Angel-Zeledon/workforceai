@@ -78,6 +78,30 @@ gerente con biblioteca **sí** lo supera).
 - Las reglas a mano de un agente son una excepción explícita de una persona: se muestran como "Manual" y no cuentan
   para la regla (que es entre puestos).
 
+## Lugares y límites del puesto (migración 970)
+
+Además del paquete (habilidades y biblioteca), un puesto lleva (`positions/limits.go`):
+
+- `capacity`: cuántos agentes lo ocupan (0 = sin límite). Con el puesto lleno el **servidor** rechaza (`409 position_full`)
+  contratar en él (`POST /agents/from-template` con `position_id`), asignarle un agente (`PUT /agents/{id}/position`) y mover
+  a él a los ocupantes de un puesto que se borra. No se puede bajar por debajo de los ocupantes (`409 capacity_below_occupants`).
+- `suggested_specialty`: id de la especialidad (plantilla de rol) con la que arranca una contratación en el puesto (si la
+  petición no trae `template_id`, se usa).
+- `autonomy_ceiling`: nivel máximo de autonomía de sus ocupantes ("" = ninguno propio). El techo efectivo de un agente es el **más
+  estricto** entre el de su especialidad (`roles.AutonomyCeiling`), el de su puesto y el de los puestos por encima
+  (`application.PositionLimitsFunc`, usado por `permissions.go`, `trust/service.go` y `trust/manual.go`).
+- `spend_cap_usd`: tope mensual por ocupante (0 = ninguno propio). El tope efectivo es el menor positivo entre el del agente y el
+  del puesto y los superiores (`application/budget.go`, ámbito `agent`; también `AgentCeiling` y el estado del presupuesto).
+- `default_level` y `default_tone`: con lo que empieza quien se **contrata** para el puesto (nunca por encima del techo; el nivel
+  del puesto va antes que el predeterminado de la empresa). Mover a un agente que ya existe no sube nada, pero un techo más bajo
+  sí lo baja (y bajar el techo de un puesto baja a quienes ya lo ocupan; todo auditado: `position.level_applied`).
+
+La regla de subordinación se extiende al techo y al tope: un subordinado con un valor propio mayor que el de su superior es
+`exceeds_superior` (`details.autonomy_ceiling` / `details.spend_cap_usd`) y al recortar al superior se recorta (`Change.ceiling_*`,
+`spend_*`). Un valor vacío se **hereda**: el runtime recorre la cadena de superiores y aplica el más estricto.
+En `PUT` los campos nuevos son opcionales (omitidos = se conservan). Quien responde por el departamento solo puede **bajar**
+un techo o un tope que ya existe (`403 limits_only_down`); subirlos o quitarlos es de la dirección.
+
 ## Plantillas de arranque
 
 Gerente (todo el departamento en Editar, `/Shared` en Leer, habilidades de gestión de la biblioteca de arranque si

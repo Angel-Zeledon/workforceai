@@ -17,10 +17,10 @@ test("with a capacity the free places are counted and never negative", () => {
   assert.deepEqual(openPositions(ps).map((p) => p.id), ["2", "3"]);
 });
 
-test("the suggested specialty is read from either field and is empty when missing", () => {
+test("the suggested specialty is trimmed and is empty when missing", () => {
   assert.equal(suggestedSpecialty({}), "");
   assert.equal(suggestedSpecialty(undefined), "");
-  assert.equal(suggestedSpecialty({ suggested_template: "accountant" }), "accountant");
+  assert.equal(suggestedSpecialty({ suggested_specialty: null }), "");
   assert.equal(suggestedSpecialty({ suggested_specialty: " lawyer " }), "lawyer");
 });
 
