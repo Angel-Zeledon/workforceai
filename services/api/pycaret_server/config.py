@@ -605,7 +605,7 @@ class Settings(BaseSettings):
     images_max_ratio: int = Field(default=200, ge=2)
     images_max_classes: int = Field(default=200, ge=2)
     images_ingest_per_workspace: int = Field(default=2, ge=1)
-    images_ingest_global: int = Field(default=3, ge=1)
+    images_ingest_global: int = Field(default=2, ge=1)
     # Directory of the pinned ONNX embedding model (model.onnx + manifest.json).
     images_model_path: str = "/opt/models/dinov2-small.onnx"
     images_model_manifest_path: str | None = None
