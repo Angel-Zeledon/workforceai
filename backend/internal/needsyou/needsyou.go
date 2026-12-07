@@ -27,6 +27,8 @@ const (
 	// KindAgentChange: an employee asked for a change in their agent and the viewer (its responsible, else the leader of
 	// its department, else the direction) answers it.
 	KindAgentChange = "agent_change"
+	// KindConnection: a connection whose login or key stopped working (needs_reauth) and the viewer manages it.
+	KindConnection = "connection"
 )
 
 // Urgency of an item: high first, then normal, then low.
@@ -103,7 +105,7 @@ type Result struct {
 // approval or has waited StaleAfter; otherwise normal. Suggestions and trust proposals block nothing: low.
 func Urgency(it Item, now time.Time) string {
 	switch it.Kind {
-	case KindApproval, KindQuestion, KindHelpers, KindQuota, KindAgentChange:
+	case KindApproval, KindQuestion, KindHelpers, KindQuota, KindAgentChange, KindConnection:
 		if strings.EqualFold(it.Risk, "high") || it.Double || !it.CreatedAt.IsZero() && now.Sub(it.CreatedAt) >= StaleAfter {
 			return UrgencyHigh
 		}
