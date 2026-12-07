@@ -283,3 +283,54 @@ func TestOfficeLeadCoSignsAWriteGrant(t *testing.T) {
 		t.Fatalf("co-signed grant: %v", g)
 	}
 }
+
+// An MCP server connected for a department: only that office's agents may hold a grant on it (with a subset of its
+// tools if wished), its responsible manages it without admin permissions, nobody outside the office sees it, and the
+// server never accepts a tool the connection does not list.
+func TestOfficeMCPConnectionBelongsToItsDepartment(t *testing.T) {
+	o := newOfficeConns(t)
+	owner := o.owner.AccessToken
+	mcpBody := func(label, office string) map[string]any {
+		b := map[string]any{"provider": connections.MCPProvider, "kind": "api_key", "label": label, "mode": "simulated",
+			"capabilities": []string{"mcp.read"}, "source": map[string]any{"base_url": "https://mcp.example.test/mcp", "tools": []map[string]any{
+				{"name": "list_orders", "read_only": true}, {"name": "get_order", "read_only": true}}}}
+		if office != "" {
+			b["office_id"] = office
+		}
+		return b
+	}
+	// the responsible connects her department's server; a plain member or the General office is not hers to connect
+	m := o.e.json("POST", api1+"/connections", o.carla, mcpBody("ERP de Legal", o.office), 201)
+	id := m["id"].(string)
+	o.e.json("POST", api1+"/connections", o.dora, mcpBody("De Dora", o.office), 403)
+	o.e.json("POST", api1+"/connections", o.carla, mcpBody("General", ""), 403)
+	// the discovery follows the same rule as creating
+	disc := map[string]any{"source": map[string]any{"base_url": "https://mcp.example.test/mcp"}, "office_id": o.office}
+	if c, raw := o.code("POST", "/connections/mcp/discover", o.dora, disc); c != 403 {
+		t.Fatalf("discover by a non-responsible = %d %s", c, raw)
+	}
+	if c, raw := o.code("POST", "/connections/mcp/discover", o.carla, disc); c == 403 {
+		t.Fatalf("the responsible cannot discover for her office: %s", raw)
+	}
+	// outside the office it does not exist
+	for _, tok := range []string{o.beto, owner, o.dora} {
+		o.body("GET", "/connections/"+id, tok, 404)
+		if c, raw := o.code("PUT", "/connections/"+id+"/mcp/tools", tok, map[string]any{"read_only": []string{}}); c != 404 {
+			t.Fatalf("tools by a non member = %d %s", c, raw)
+		}
+	}
+	// the responsible grants her office's agent a subset; the grant is kept, an unknown tool is refused, another office's agent too
+	g := o.e.json("PUT", api1+"/connections/"+id+"/grants/legal", o.carla, map[string]any{"capabilities": []string{"mcp.read"},
+		"resource_scope": map[string]any{"tools": []string{"get_order"}}}, 200)
+	if rs, _ := g["resource_scope"].(map[string]any); rs == nil || len(rs["tools"].([]any)) != 1 || rs["tools"].([]any)[0] != "get_order" {
+		t.Fatalf("the subset was not kept: %v", g)
+	}
+	if c, raw := o.code("PUT", "/connections/"+id+"/grants/legal", o.carla, map[string]any{"capabilities": []string{"mcp.read"},
+		"resource_scope": map[string]any{"tools": []string{"drop_everything"}}}); c != 400 {
+		t.Fatalf("an unknown tool = %d %s", c, raw)
+	}
+	if c, raw := o.code("PUT", "/connections/"+id+"/grants/sales", o.carla, map[string]any{"capabilities": []string{"mcp.read"}}); c != 400 ||
+		!strings.Contains(raw, connections.CodeAgentOtherOffice) {
+		t.Fatalf("grant to another office's agent = %d %s", c, raw)
+	}
+}

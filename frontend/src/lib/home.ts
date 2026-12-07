@@ -4,7 +4,7 @@ import { call } from "./api";
 import { FULL_HOME, normalizeHome, type HomeView } from "./homeLogic";
 
 /** GET /me/home: three levels (docs/superpowers/specs/2026-12-06-vista-simple-y-ensenale-una-vez-design.md): the person
- *  chats with their agents, a department lead lands on their department, direction gets the full office. */
+ *  chats with their agents, a department lead lands on their department, direction lands on the panel of every department (/direccion). */
 export type { HomeView };
 
 const FULL_KEY = "wf.home.full"; // a simple person who chose "Ver la app completa" on this device

@@ -19,7 +19,6 @@ type OrgTx interface {
 type AdminStore interface {
 	AgentSpend(ctx context.Context, org string, monthStart time.Time) ([]AgentSpend, error)
 	DepartmentLimits(ctx context.Context, org string) (map[string]float64, error)
-	SetDepartment(ctx context.Context, org, agentID, department string) error
 	SetDepartmentLimit(ctx context.Context, org, department string, usd float64, actor string) error
 }
 
@@ -386,16 +385,6 @@ func (p *PgStore) DepartmentLimits(ctx context.Context, org string) (map[string]
 		return rows.Err()
 	})
 	return out, err
-}
-
-func (p *PgStore) SetDepartment(ctx context.Context, org, agentID, department string) error {
-	return p.DB.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE agents SET department = NULLIF($3,'') WHERE org_id=$1 AND id=$2`, org, agentID, department)
-		if err == nil && tag.RowsAffected() == 0 {
-			return ErrNotFound
-		}
-		return err
-	})
 }
 
 func (p *PgStore) SetDepartmentLimit(ctx context.Context, org, department string, usd float64, actor string) error {

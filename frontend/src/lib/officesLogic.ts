@@ -14,16 +14,36 @@ export interface OfficeView {
   /** Drive folder of the office ("/Offices/<name>"); empty or missing when it has none. */
   folder_path?: string;
 }
+/** What the direction lets the responsible of a department do on their own (off until an owner or admin turns it on). */
+export interface LeadDelegation { leads_invite: boolean; leads_hire: boolean }
+export const NO_DELEGATION: LeadDelegation = { leads_invite: false, leads_hire: false };
+
 export interface OfficesResponse {
   offices: OfficeView[]; departments: { id: string; name: string; office: boolean }[]; restricted: boolean;
   me: { user_id: string; admin: boolean; offices: string[] };
+  /** Missing in older answers and in the demo: nothing is delegated. */
+  delegation?: LeadDelegation;
+}
+
+/** What the person can do about the people and agents of one office. The server decides; this only decides which
+ *  button to draw: the action when they can, «Lo hace la dirección» when they lead the office but cannot yet, nothing
+ *  when it is not theirs to manage. Admins always can (their own screens), so they never see the line. */
+export type OfficeAction = "can" | "byDirection" | "none";
+export function leadAction(o: Pick<OfficeView, "can_enter" | "can_manage" | "general">, admin: boolean, delegated: boolean): OfficeAction {
+  if (!o.can_enter) return "none";
+  if (admin) return "can";
+  if (!o.can_manage || o.general) return "none";
+  return delegated ? "can" : "byDirection";
 }
 export interface Rights { see: boolean; use: boolean; edit: boolean }
 export interface Share { user_id: string; name?: string; level: ShareLevel }
 export interface AccessView {
   owner_kind: "person" | "office"; owner_id: string; owner_name: string; office_id: string; office_name: string;
   visibility: AgentVisibility; shares: Share[]; explicit: boolean; departed?: boolean; previous_owner_name?: string; rights: Rights;
+  /** Who answers for the agent (not the owner: the owner decides who uses it). Optional: older servers do not send it. */
+  responsible_id?: string; responsible_name?: string; responsible_missing?: boolean; previous_responsible_name?: string; can_set_responsible?: boolean;
 }
+export interface UnownedAgent { agent_id: string; name: string; office_id: string; office_name: string; previous: string; previous_name: string }
 export interface DirectoryEntry extends AccessView { id: string; name: string; role: string; title: string }
 export interface AccessInput { owner_kind?: "person" | "office"; owner_id?: string; visibility?: AgentVisibility; shares?: Share[] }
 export interface TeamNote { id: string; scope: NoteScope; owner_ref: string; text: string; promoted_from?: string; created_by: string; created_at: string; author_name?: string; can_delete?: boolean; promoted?: boolean }

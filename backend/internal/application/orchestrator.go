@@ -66,6 +66,7 @@ type Orchestrator struct {
 	customers CustomerScope
 	// goals (optional) validates the company goal a request points to and hands it to the agents (goal.go, F1).
 	goals GoalSource
+	houseRules HouseRulesSource // "Cómo trabajamos": the instructions of the company and of the office (house_rules.go)
 
 	initiative InitiativeRaiser  // optional: failed tasks become suggestions (initiative.go)
 	rehearsal  *RehearsalService // optional: per-agent rehearsal switch and the "would have done" log (rehearsal.go)
@@ -203,6 +204,9 @@ func (o *Orchestrator) submit(ctx context.Context, text string, preset *PlanResp
 		return "", err
 	}
 	o.initRequestCap(ctx, req.ID)
+	// who asked and from which office, for the adoption report (metadata only, never the text)
+	o.rec.Audit(ctx, domain.AuditLog{Actor: ActorFrom(ctx, "user"), Action: "request.created", Entity: "request", EntityID: req.ID, RequestID: req.ID,
+		Details: map[string]any{"office": office}})
 	conv := domain.Conversation{ID: newID(), Title: truncate(text, 80), Participants: []string{"user", assistantID}, RequestID: &req.ID, LastMessageAt: now}
 	if err := o.store.CreateConversation(ctx, o.org(ctx), conv); err != nil {
 		return "", err
@@ -865,6 +869,7 @@ func (o *Orchestrator) buildRunRequest(ctx context.Context, rs *run, t domain.Ta
 	}
 	return RunTaskRequest{
 		Company:     o.companyName(ctx),
+		HouseRules:  o.houseRulesFor(ctx, agent.ID),
 		CodeAutoRun: o.codeAutoRunHint(ctx, agent),
 		Recalled:    recalled,
 		Task:        RunTaskInfo{ID: t.ID, Title: t.Title, Description: t.Description, AgentID: t.AgentID},

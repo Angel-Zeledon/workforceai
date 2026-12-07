@@ -52,6 +52,11 @@ type Budget struct {
 	// department_limits). Like an agent cap, a department over its limit pauses its agents' calls until the
 	// limit is raised; when an agent has both caps the strictest one wins (budget_dept.go).
 	DepartmentLimitsFor func(ctx context.Context, org string) map[string]float64
+	// DepartmentOf (optional) is the real department (office) name of an agent. nil = its department tag.
+	DepartmentOf func(ctx context.Context, org string, a domain.Agent) string
+	// DepartmentAudience (optional) lists the people to warn about a department budget (its leads and the
+	// direction); the warning then reaches only them. nil = the event goes to the whole organization.
+	DepartmentAudience func(ctx context.Context, org, dept string) []string
 }
 
 // NewBudget builds the manager. Config zero values disable the optional caps.
@@ -348,10 +353,17 @@ func (b *Budget) checkWarnings(ctx context.Context, org, requestID, agentID stri
 		if seen {
 			continue
 		}
-		b.rec.Emit(ctx, Action{Type: domain.EvBudgetWarning, AgentID: agentID, Entity: "budget", EntityID: x.id,
+		act := Action{Type: domain.EvBudgetWarning, AgentID: agentID, Entity: "budget", EntityID: x.id,
 			Payload: map[string]any{"scope": x.scope, "scope_id": x.id, "request_id": requestID, "agent_id": agentID,
 				"spent_usd": x.spent, "cap_usd": x.cap, "pct": math.Round(pct*10) / 10},
-			Text: fmt.Sprintf("Aviso de presupuesto: %.0f%% del tope (%s)", pct, x.scope)})
+			Text: fmt.Sprintf("Aviso de presupuesto: %.0f%% del tope (%s)", pct, x.scope)}
+		if x.scope == domain.ScopeDepartment {
+			act.Text = fmt.Sprintf("El departamento %s va en el %.0f%% de su presupuesto del mes ($%.2f de $%.2f).", x.id, pct, x.spent, x.cap)
+			if b.DepartmentAudience != nil {
+				act.Audience = b.DepartmentAudience(ctx, org, x.id)
+			}
+		}
+		b.rec.Emit(ctx, act)
 	}
 }
 
@@ -589,7 +601,7 @@ func (b *Budget) Status(ctx context.Context) (BudgetStatus, error) {
 			case domain.ScopeAgent:
 				spent = agentSpend(usage, p.ScopeID, since)
 			case domain.ScopeDepartment:
-				spent = deptSpend(usage, agentsOfDept(agents, p.ScopeID), since)
+				spent = deptSpend(usage, b.agentsOfDept(ctx, org, agents, p.ScopeID), since)
 			}
 			if spent > 0 {
 				cur.NeededUSD += spent - cur.SpentUSD

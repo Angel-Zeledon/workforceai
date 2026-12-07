@@ -16,6 +16,8 @@ export interface DirectionRow {
   certified: number | null;
   folder_path: string;
   needs_attention: boolean;
+  /** Thumbs of the last 30 days; useful_pct is null while nobody has voted. */
+  utility?: { votes: number; useful_pct: number | null } | null;
 }
 
 export type DirectionSort = "attention" | "name";

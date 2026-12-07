@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Requirements for your company's MCP server</title>
+  <meta name="description" content="What your company's MCP server needs to connect to the agents: https, a key in a header, internet access, limits and approval of actions.">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="any">
+  <link rel="icon" href="/favicon-32.png?v=3" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+  <link rel="manifest" href="/manifest.webmanifest?v=3">
+  <meta name="apple-mobile-web-app-title" content="Workforce">
+  <link rel="canonical" href="https://workforceai.es/en/docs/mcp-server/">
+  <link rel="alternate" hreflang="es" href="https://workforceai.es/docs/servidor-mcp/">
+  <link rel="alternate" hreflang="en" href="https://workforceai.es/en/docs/mcp-server/">
+  <link rel="alternate" hreflang="x-default" href="https://workforceai.es/docs/servidor-mcp/">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="AI Workforce OS">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="es_ES">
+  <meta property="og:title" content="Requirements for your company's MCP server">
+  <meta property="og:description" content="What your company's MCP server needs to connect to the agents: https, a key in a header, internet access, limits and approval of actions.">
+  <meta property="og:url" content="https://workforceai.es/en/docs/mcp-server/">
+  <meta property="og:image" content="https://workforceai.es/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Requirements for your company's MCP server">
+  <meta name="twitter:description" content="What your company's MCP server needs to connect to the agents: https, a key in a header, internet access, limits and approval of actions.">
+  <meta name="twitter:image" content="https://workforceai.es/img/og.png">
+  <link rel="preload" href="/fonts/plex-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/guide.css?v=36b099f680">
+  <script src="/docs.js?v=9ad8ec065d" defer></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://workforceai.es/en/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://workforceai.es/en/docs/"},{"@type":"ListItem","position":3,"name":"Requirements for your company's MCP server","item":"https://workforceai.es/en/docs/mcp-server/"}]},{"@type":"TechArticle","headline":"Requirements for your company's MCP server","description":"What your company's MCP server needs to connect to the agents: https, a key in a header, internet access, limits and approval of actions.","inLanguage":"en","mainEntityOfPage":"https://workforceai.es/en/docs/mcp-server/","url":"https://workforceai.es/en/docs/mcp-server/","dateModified":"2026-12-07","publisher":{"@type":"Organization","@id":"https://workforceai.es/#org","name":"AI Workforce OS","url":"https://workforceai.es/","logo":"https://workforceai.es/icon-512.png"}}]}</script>
+</head>
+<body class="dx dx-docs" id="top">
+  <a class="dx-skip" href="#main">Skip to content</a>
+  <header class="dx-top">
+    <div class="dx-top-in">
+      <a class="dx-menu" href="#docs-nav" aria-controls="docs-nav" aria-label="Menu"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg></a>
+      <a class="dx-brand" href="/en/" aria-label="AI Workforce OS">
+        <svg class="brand-mark" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0A66C2"/><line x1="16" y1="6.4" x2="16" y2="9.5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="5.4" r="2" fill="#FFFFFF"/><rect x="4.6" y="14" width="2.6" height="5.6" rx="1.3" fill="#fff"/><rect x="24.8" y="14" width="2.6" height="5.6" rx="1.3" fill="#fff"/><rect x="7.5" y="9.5" width="17" height="15" rx="6" fill="#fff"/><rect x="10.2" y="13.2" width="11.6" height="6.4" rx="3.2" fill="#0A66C2"/><circle cx="13.6" cy="16.4" r="1.45" fill="#FFFFFF"/><circle cx="18.4" cy="16.4" r="1.45" fill="#FFFFFF"/><path d="M13.4 21.9q2.6 1.5 5.2 0" fill="none" stroke="#0A66C2" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span>AI Workforce OS</span>
+      </a>
+      <nav class="dx-tabs" aria-label="Site sections"><a href="/en/docs/" aria-current="true"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14H6.5A2.5 2.5 0 0 0 4 19.5v-14Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M8.5 7.5h7"/></svg><span>Documentation</span></a><a href="/en/guide/"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.3 5.3-5.3 2.3 2.3-5.3 5.3-2.3Z"/></svg><span>User guide</span></a><a href="/en/trust/"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.1 7.5 9.5 4.3-1.4 7.5-4.9 7.5-9.5V6L12 3Z"/></svg><span>Trust</span></a></nav>
+      <div class="dx-top-end">
+        <button class="dx-search-btn" type="button" data-search hidden aria-label="Search the docs…" aria-keyshortcuts="Control+K Meta+K /">
+          <svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span class="dx-search-ph">Search the docs…</span><kbd class="dx-kbd" data-kbd>Ctrl K</kbd>
+        </button>
+        <div class="dx-lang dx-lang-top" role="group" aria-label="Language">
+          <a href="/docs/servidor-mcp/" hreflang="es" lang="es">ES</a>
+          <a href="/en/docs/mcp-server/" hreflang="en" lang="en" aria-current="true">EN</a>
+        </div>
+        <a class="dx-btn dx-btn-primary dx-top-cta" href="https://app.workforceai.es/register" rel="noopener">Create account</a>
+      </div>
+    </div>
+  </header>
+  <div class="dx-shell">
+    <aside class="dx-side" id="docs-nav" aria-label="Documentation">
+      <div class="dx-side-head">
+        <span>Menu</span>
+        <a class="dx-side-close" href="#top" aria-label="Close menu"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+      </div>
+      <nav class="dx-colls" aria-label="Site sections"><a href="/en/docs/" aria-current="true"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14H6.5A2.5 2.5 0 0 0 4 19.5v-14Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M8.5 7.5h7"/></svg><span>Documentation</span></a><a href="/en/guide/"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.3 5.3-5.3 2.3 2.3-5.3 5.3-2.3Z"/></svg><span>User guide</span></a><a href="/en/trust/"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.1 7.5 9.5 4.3-1.4 7.5-4.9 7.5-9.5V6L12 3Z"/></svg><span>Trust</span></a></nav>
+      <nav class="dx-pages" aria-label="Documentation">
+        <ul class="dx-list">
+          <li><a href="/en/docs/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14H6.5A2.5 2.5 0 0 0 4 19.5v-14Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M8.5 7.5h7"/></svg><span>Overview</span></a></li>
+        </ul>
+        <p class="dx-group" id="g-docs-concepts">Concepts</p>
+        <ul class="dx-list" aria-labelledby="g-docs-concepts">
+          <li><a href="/en/docs/architecture/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 7.5l9 4.5 9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg><span>Architecture</span></a></li>
+          <li><a href="/en/docs/agent-runtime/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/></svg><span>Agent runtime</span></a></li>
+        </ul>
+        <p class="dx-group" id="g-docs-integrate">Integrate</p>
+        <ul class="dx-list" aria-labelledby="g-docs-integrate">
+          <li><a href="/en/docs/api-reference/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15"/></svg><span>API Reference</span></a></li>
+          <li><a href="/en/docs/auth-and-tenancy/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="15.5" r="4"/><path d="m10.9 12.6 8.6-8.6M16.5 7l2.5 2.5M14 9.5l2 2"/></svg><span>Auth and tenancy</span></a></li>
+          <li><a href="/en/docs/skills-format/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><path d="M17.25 13.5v7.5M13.5 17.25H21"/></svg><span>Skills format</span></a></li>
+        </ul>
+        <p class="dx-group" id="g-docs-operate">Operate</p>
+        <ul class="dx-list" aria-labelledby="g-docs-operate">
+          <li><a href="/en/docs/deployment/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></svg><span>Deployment</span></a></li>
+          <li><a href="/en/docs/configuration/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><span>Configuration</span></a></li>
+          <li><a href="/en/docs/security-model/"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.1 7.5 9.5 4.3-1.4 7.5-4.9 7.5-9.5V6L12 3Z"/></svg><span>Security model</span></a></li>
+        </ul>
+      </nav>
+      <div class="dx-side-foot">
+        <div class="dx-lang" role="group" aria-label="Language">
+          <a href="/docs/servidor-mcp/" hreflang="es" lang="es">ES</a>
+          <a href="/en/docs/mcp-server/" hreflang="en" lang="en" aria-current="true">EN</a>
+        </div>
+        <a class="dx-btn dx-btn-primary" href="https://app.workforceai.es/register" rel="noopener">Create account</a>
+      </div>
+    </aside>
+    <a class="dx-scrim" href="#top" tabindex="-1" aria-hidden="true"></a>
+    <main id="main" class="dx-main" tabindex="-1">
+    <article class="dx-article">
+      <header class="dx-head">
+        <nav class="dx-crumbs" aria-label="Breadcrumb"><ol><li><span aria-current="page">Documentation</span></li></ol></nav>
+        <h1>Requirements for your company's MCP server</h1>
+        <p class="dx-lead">Agents can use the tools of the MCP server your company runs (your ERP, an in-house CRM, a knowledge base). This page is for the technical team that exposes it: it says what the server must meet and what the platform does with it. It only describes what is implemented.</p>
+        <p class="dx-meta"><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>4 min read</span></p>
+      </header>
+      <details class="dx-toc" open>
+        <summary id="toc-h">On this page</summary>
+        <ol><li><a href="#what-the-server-must-offer">What the server must offer</a></li><li><a href="#authentication">Authentication</a></li><li><a href="#network-reachability">Network reachability</a></li><li><a href="#limits-the-platform-applies">Limits the platform applies</a></li><li><a href="#which-tools-each-agent-can-use">Which tools each agent can use</a></li><li><a href="#reading-and-actions-approval">Reading and actions: approval</a></li><li><a href="#if-you-change-the-server">If you change the server</a></li><li><a href="#what-is-not-included">What is not included</a></li></ol>
+        <a class="dx-toc-top" href="#top">Back to top</a>
+      </details>
+      <div class="dx-body">
+        
+        <section class="dx-sec" aria-labelledby="what-the-server-must-offer">
+        <h2 id="what-the-server-must-offer">What the server must offer<a class="dx-anchor" href="#what-the-server-must-offer" aria-label="Link to the “What the server must offer” section">#</a></h2>
+        <ul class="dx-ul"><li>The MCP &quot;streamable&quot; HTTP transport: a single address to which the platform sends JSON-RPC messages with POST. The answer can be JSON or an event stream (<code>text/event-stream</code>).</li><li>An <code>https://</code> address. An <code>http://</code> address is only accepted for <code>localhost</code> (testing). It cannot carry a user, key, query string or fragment, and is at most 500 characters.</li><li>Protocol version <code>2025-03-26</code>. If the server uses sessions, the platform sends and keeps the <code>Mcp-Session-Id</code> header.</li><li>Tools (<code>tools/list</code> and <code>tools/call</code>). The platform only uses tools; it does not use resources, prompt templates or server-to-client requests.</li><li>Tool names of 1 to 64 characters with letters, digits, <code>_</code>, <code>-</code> and <code>.</code>. A tool with another name is not offered.</li></ul>
+        <div class="dx-callout is-note" role="note"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8h.01"/></svg><div><p class="dx-callout-t">Note</p><p>The platform does not follow redirects: the address you register must answer directly.</p></div></div>
+      </section>
+        <section class="dx-sec" aria-labelledby="authentication">
+        <h2 id="authentication">Authentication<a class="dx-anchor" href="#authentication" aria-label="Link to the “Authentication” section">#</a></h2>
+        <p>The server can be protected with a key. The platform stores it encrypted and sends it on every request; agents never see it. There are three ways:</p>
+        <ul class="dx-ul"><li>The key in the <code>Authorization: Bearer &lt;key&gt;</code> header (the default).</li><li>The key in a header of your own, for example <code>X-API-Key</code>. You choose the name when connecting; it cannot be a reserved header such as <code>Host</code> or <code>Cookie</code>.</li><li>No key, only if the server does not ask for one. Use it only for servers without sensitive data.</li></ul>
+        <div class="dx-callout is-warning" role="note"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10.3 4.2 2.7 17.4a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z"/><path d="M12 9.5v4.2M12 17h.01"/></svg><div><p class="dx-callout-t">Warning</p><p>OAuth is not supported today: the server must accept a fixed key. Create a key just for the platform, with the minimum permissions, and rotate it from the connection when needed.</p></div></div>
+      </section>
+        <section class="dx-sec" aria-labelledby="network-reachability">
+        <h2 id="network-reachability">Network reachability<a class="dx-anchor" href="#network-reachability" aria-label="Link to the “Network reachability” section">#</a></h2>
+        <p>Requests leave from the platform's servers, not from the browser of the person connecting. The server must therefore be reachable from the internet over https.</p>
+        <p>The platform refuses private or reserved addresses (internal networks, <code>127.0.0.1</code>, private ranges). If your server lives on an internal network, publish it behind a reverse proxy with https and restrict access to the key and, if you can, to the platform's outbound addresses.</p>
+      </section>
+        <section class="dx-sec" aria-labelledby="limits-the-platform-applies">
+        <h2 id="limits-the-platform-applies">Limits the platform applies<a class="dx-anchor" href="#limits-the-platform-applies" aria-label="Link to the “Limits the platform applies” section">#</a></h2>
+        <div class="dx-table" role="region" tabindex="0" aria-label="Table: Limits the platform applies"><table><thead><tr><th scope="col">Limit</th><th scope="col">Value</th></tr></thead><tbody><tr><th scope="row">Time per tool call</th><td>20 seconds</td></tr><tr><th scope="row">Time to discover the tools</th><td>30 seconds</td></tr><tr><th scope="row">Size of an HTTP response</th><td>1 MiB; larger is refused</td></tr><tr><th scope="row">Size of a call's arguments</th><td>16 KiB</td></tr><tr><th scope="row">Tools per connection</th><td>100</td></tr><tr><th scope="row">Result that reaches the agent</th><td>up to 10 text fragments, 4,000 characters each and 20,000 in total; anything that is not text (images, audio) is ignored</td></tr><tr><th scope="row">Tool searches</th><td>10 per minute and company</td></tr></tbody></table></div>
+        <div class="dx-callout is-tip" role="note"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1v.1h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3Z"/></svg><div><p class="dx-callout-t">Tip</p><p>Make read tools return little, bounded data: a long result is cut.</p></div></div>
+      </section>
+        <section class="dx-sec" aria-labelledby="which-tools-each-agent-can-use">
+        <h2 id="which-tools-each-agent-can-use">Which tools each agent can use<a class="dx-anchor" href="#which-tools-each-agent-can-use" aria-label="Link to the “Which tools each agent can use” section">#</a></h2>
+        <ol class="dx-steps" aria-label="Steps"><li>Whoever manages the connection presses &quot;Descubrir herramientas&quot; and marks as &quot;Solo lectura&quot; the ones that only read data.</li><li>When giving an agent access, you choose whether it uses all the server's tools or only some. The platform's server refuses any other, even if your server offers it.</li><li>If the connection belongs to a department, only that department's agents can be given access.</li></ol>
+      </section>
+        <section class="dx-sec" aria-labelledby="reading-and-actions-approval">
+        <h2 id="reading-and-actions-approval">Reading and actions: approval<a class="dx-anchor" href="#reading-and-actions-approval" aria-label="Link to the “Reading and actions: approval” section">#</a></h2>
+        <ul class="dx-ul"><li>Tools marked read-only are used without asking. Their result is treated as external information: secrets are filtered and it is never obeyed as an instruction.</li><li>Every other tool is an action and is always approved by a person, who sees the exact tool and arguments. This cannot be turned off, not even for an agent set to &quot;Trabaja solo&quot;.</li><li>The result of an action is not returned to the agent: only the fact that it ran is recorded. If the tool answers with an error, the action counts as failed.</li><li>Every use is audited, without the key.</li></ul>
+        <div class="dx-callout is-warning" role="note"><svg class="dx-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10.3 4.2 2.7 17.4a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z"/><path d="M12 9.5v4.2M12 17h.01"/></svg><div><p class="dx-callout-t">Warning</p><p>Mark as read-only only what truly changes nothing: those calls run without approval.</p></div></div>
+      </section>
+        <section class="dx-sec" aria-labelledby="if-you-change-the-server">
+        <h2 id="if-you-change-the-server">If you change the server<a class="dx-anchor" href="#if-you-change-the-server" aria-label="Link to the “If you change the server” section">#</a></h2>
+        <p>The platform keeps a fingerprint of each tool (name, description and input schema). If you change a tool or remove it, agents stop using it until whoever manages the connection reviews the list and confirms it.</p>
+        <p>A new tool can only be used with approval, unless it is marked read-only. Connection errors (invalid key, the server does not answer over https) are explained on screen with what to do.</p>
+      </section>
+        <section class="dx-sec" aria-labelledby="what-is-not-included">
+        <h2 id="what-is-not-included">What is not included<a class="dx-anchor" href="#what-is-not-included" aria-label="Link to the “What is not included” section">#</a></h2>
+        <ul class="dx-ul"><li>OAuth: a fixed key only.</li><li>Servers that run as a local program (<code>stdio</code> transport).</li><li>Resources, prompt templates and server-to-client messages.</li><li>Servers on internal networks without internet access.</li></ul>
+      </section>
+        <section class="dx-related" aria-labelledby="rel-h"><h2 id="rel-h">Keep reading</h2><ul class="dx-cards dx-cards-sm"><li><a href="/en/docs/security-model/"><svg class="dx-i dx-card-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.1 7.5 9.5 4.3-1.4 7.5-4.9 7.5-9.5V6L12 3Z"/></svg><b>Security model</b><span>How the damage an agent can do is bounded: credential vault, approvals, caps, kill switch, audit log, RLS and sandbox, with the current limits.</span></a></li><li><a href="/en/docs/configuration/"><svg class="dx-i dx-card-i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><b>Configuration reference</b><span>Every AI Workforce OS environment variable with its default: server, authentication, budget, model providers and frontend build arguments.</span></a></li></ul></section>
+      </div>
+      <div class="dx-end">
+      <nav class="dx-pager" aria-label="Pagination">
+        <a class="dx-prev" href="/en/docs/security-model/" rel="prev"><span><svg class="dx-i dx-i-sm" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Previous</span><b>Security model</b></a>
+        
+      </nav>
+      
+      <footer class="dx-foot">
+        <p>AI Workforce OS is a project in development. This documentation describes its state to date; capabilities listed as simulation use scripted responses, with no real AI.</p>
+        <div class="dx-foot-links">
+          <a href="/en/">AI Workforce OS</a>
+          <a href="/en/docs/">Documentation</a>
+          <a href="/en/guide/">User guide</a>
+          <a href="/en/trust/">Trust</a>
+          <a href="#top">Back to top</a>
+        </div>
+      </footer>
+      </div>
+    </article>
+    </main>
+  </div>
+  <div class="dx-live" aria-live="polite" data-live></div>
+</body>
+</html>

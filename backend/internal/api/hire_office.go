@@ -32,10 +32,30 @@ type hireBody struct {
 	Skills     []string        `json:"skills"`
 	Visibility string          `json:"visibility"`
 	Shares     []offices.Share `json:"shares"`
+	// ResponsibleID is the person who answers for the new agent ("" = whoever hires it when they lead the office,
+	// else the leader of the office; in General, the direction). The server always fixes one.
+	ResponsibleID string `json:"responsible_id"`
 }
 
 func (b hireBody) plain() bool {
 	return strings.TrimSpace(b.OfficeID) == "" && strings.TrimSpace(b.PositionID) == "" && len(b.Skills) == 0 && b.Visibility == "" && b.Shares == nil
+}
+
+// mayHire: who holds agents:write may hire; a member (never a viewer) may hire for a department they lead when the
+// direction delegated hiring to the responsibles. The delegated hire must name its office: never General, never
+// another department.
+func (s *server) mayHire(r *http.Request, b hireBody) bool {
+	if !s.AuthEnabled {
+		return true
+	}
+	p, ok := auth.PrincipalFrom(r.Context())
+	if !ok {
+		return false
+	}
+	if p.Role.Has(auth.PermAgentsWrite) {
+		return true
+	}
+	return p.Role == auth.RoleMember && s.Offices != nil && s.Offices.LeadMayHire(r.Context(), s.org(r), p.UserID, strings.TrimSpace(b.OfficeID))
 }
 
 func (s *server) mountHireSuggestions(r chi.Router) {
@@ -49,7 +69,21 @@ func (s *server) hireWithOffice(w http.ResponseWriter, r *http.Request, b hireBo
 		defer s.Offices.Invalidate(org) // the new agent (or its absence, if the hire was undone) is visible at once
 	}
 	if b.plain() {
-		a, err := s.Orch.HireFromTemplate(ctx, b.HireInput)
+		if s.Offices == nil {
+			a, err := s.Orch.HireFromTemplate(ctx, b.HireInput)
+			if err != nil {
+				s.fail(w, err)
+			}
+			return a, err == nil
+		}
+		if err := s.Offices.CheckResponsibleFor(ctx, org, offices.GeneralID, strings.TrimSpace(b.ResponsibleID)); err != nil {
+			s.fail(w, err)
+			return domain.Agent{}, false
+		}
+		a, err := s.Orch.HireWithSetup(ctx, b.HireInput, func(ctx context.Context, ag domain.Agent) error {
+			_, err := s.Offices.AssignOnHire(ctx, org, s.viewer(r), ag.ID, offices.GeneralID, strings.TrimSpace(b.ResponsibleID))
+			return err
+		})
 		if err != nil {
 			s.fail(w, err)
 		}
@@ -73,6 +107,10 @@ func (s *server) hireWithOffice(w http.ResponseWriter, r *http.Request, b hireBo
 				return domain.Agent{}, false
 			}
 			office = o
+			if err := s.Offices.CheckResponsibleFor(ctx, org, office, strings.TrimSpace(b.ResponsibleID)); err != nil {
+				s.fail(w, err)
+				return domain.Agent{}, false
+			}
 		}
 	}
 	access := explicit && s.Offices != nil && (b.Visibility != "" || b.Shares != nil)
@@ -157,6 +195,12 @@ func (s *server) hireWithOffice(w http.ResponseWriter, r *http.Request, b hireBo
 		}
 		if access {
 			if _, err := s.Offices.PlaceNewAgent(ctx, org, s.viewer(r), ag.ID, office, offices.AccessInput{Visibility: b.Visibility, Shares: b.Shares}); err != nil {
+				return fail(err)
+			}
+			undo = append(undo, func() { _ = s.Offices.ForgetAgent(ctx, org, ag.ID) })
+		}
+		if s.Offices != nil {
+			if _, err := s.Offices.AssignOnHire(ctx, org, s.viewer(r), ag.ID, office, strings.TrimSpace(b.ResponsibleID)); err != nil {
 				return fail(err)
 			}
 			undo = append(undo, func() { _ = s.Offices.ForgetAgent(ctx, org, ag.ID) })

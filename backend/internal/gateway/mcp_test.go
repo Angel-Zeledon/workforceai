@@ -695,3 +695,55 @@ func TestMCPKeylessConnectionCanGetAKeyLater(t *testing.T) {
 		t.Fatalf("the transport must inject the new key: %q", f.auth[0])
 	}
 }
+
+// A grant can narrow an MCP connection to a subset of its tools: whatever is outside the subset is refused by the
+// gateway before any approval card or request, and SourcesFor lists only the subset.
+func TestMCPGrantToolSubsetIsEnforcedByTheGateway(t *testing.T) {
+	c := newMCPEnv(t)
+	f := newFakeMCP(t)
+	sec := vault.SecretFromString(mcpKey)
+	src := mcpSource(f.srv.URL)
+	conn, err := c.cs.Create(context.Background(), org, connections.CreateInput{Provider: connections.MCPProvider, Kind: "api_key",
+		Label: "CRM", Capabilities: []string{"mcp.read"}, Secret: &sec, Source: &src, Actor: "u1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.grant(conn.ID, "assistant", connections.GrantInput{Capabilities: []string{"mcp.read"},
+		ResourceScope: connections.ResourceScope{Tools: []string{"get_deal"}}})
+
+	if o := c.exec(call("mcp", "read", map[string]any{"tool": "search_contacts", "arguments": map[string]any{"query": "a"}})); o.Decision != "denied" || o.DenyReason != connections.CodeOutOfScope {
+		t.Fatalf("a tool outside the agent's subset ran: %+v", o)
+	}
+	if len(f.toolCalls()) != 0 {
+		t.Fatal("a refused tool reached the server")
+	}
+	if o := c.exec(call("mcp", "read", map[string]any{"tool": "get_deal", "arguments": map[string]any{"id": "7"}})); o.Decision == "denied" {
+		t.Fatalf("a tool inside the subset was refused: %+v", o)
+	}
+	refs := c.g.SourcesFor(context.Background(), org, "assistant")
+	if len(refs) != 1 || len(refs[0].McpTools) != 1 || refs[0].McpTools[0].Name != "get_deal" {
+		t.Fatalf("sources must list only the subset: %+v", refs)
+	}
+}
+
+func TestMCPGrantToolSubsetAppliesToActionsAndValidates(t *testing.T) {
+	c := newMCPEnv(t)
+	f := newFakeMCP(t)
+	conn := c.mcpConn("CRM acciones", "mcp.act", mcpSource(f.srv.URL))
+	c.grant(conn.ID, "assistant", connections.GrantInput{Capabilities: []string{"mcp.act"},
+		ResourceScope: connections.ResourceScope{Tools: []string{"create_deal"}}})
+	if o := c.exec(call("mcp", "act", map[string]any{"tool": "delete_contact", "arguments": map[string]any{"id": "1"}})); o.Decision != "denied" || o.DenyReason != connections.CodeOutOfScope {
+		t.Fatalf("an action outside the subset must be denied without an approval card: %+v", o)
+	}
+	if o := c.exec(call("mcp", "act", map[string]any{"tool": "create_deal", "arguments": map[string]any{"name": "x"}})); o.Decision == "denied" {
+		t.Fatalf("an action inside the subset must reach the approval: %+v", o)
+	}
+	// a tool the server does not have, or an invalid name, is rejected when granting
+	for _, tools := range [][]string{{"nope"}, {"bad name!"}} {
+		_, err := c.cs.PutGrant(context.Background(), org, conn.ID, "assistant", connections.GrantInput{Capabilities: []string{"mcp.act"},
+			ResourceScope: connections.ResourceScope{Tools: tools}}, "u1")
+		if err == nil {
+			t.Fatalf("subset %v accepted", tools)
+		}
+	}
+}

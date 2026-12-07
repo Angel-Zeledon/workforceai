@@ -206,6 +206,15 @@
       "why": "Allí cada tarea muestra su estado, incluida la que falló." },
     { "id": "e-067", "module": "comandos-y-problemas", "q": "¿Cuál es un buen hábito al recibir un informe del agente?",
       "options": ["Revisarlo antes de usarlo fuera de la empresa.", "Reenviarlo sin leer.", "Borrarlo siempre.", "Aprobarlo sin abrir."],
-      "why": "El agente ayuda, pero tú respondes del resultado." }
+      "why": "El agente ayuda, pero tú respondes del resultado." },
+    { "id": "e-068", "module": "memoria-y-departamentos", "q": "Quieres ver y corregir lo que tus agentes recuerdan de ti. ¿Dónde lo haces?",
+      "options": ["En «Lo que recuerda tu agente», en la columna de tu chat.", "En el 3D de la oficina.", "En el menú de Clientes.", "No se puede."],
+      "why": "Esa pantalla lista lo que recuerdan de ti, quién lo guardó y cuándo, y permite corregirlo o borrarlo." },
+    { "id": "e-069", "module": "memoria-y-departamentos", "q": "Apagas «Que mis agentes recuerden cosas de mí». ¿Qué pasa?",
+      "options": ["No se guarda nada nuevo sobre ti y tus agentes no usan lo que ya había.", "Se borra todo al instante.", "Tu administrador sigue guardando datos tuyos.", "Nada cambia."],
+      "why": "Apagada, la memoria personal ni se escribe ni se usa; lo que había sigue visible hasta que lo borres." },
+    { "id": "e-070", "module": "memoria-y-departamentos", "q": "En «Lo que sabe tu departamento» ves una nota de tu oficina. ¿Qué puedes hacer con ella ahí?",
+      "options": ["Leerla: esa sección es solo de lectura.", "Corregirla.", "Borrarla.", "Pasarla a tu memoria personal sin avisar."],
+      "why": "Lo de tu departamento y de la empresa se muestra aparte y solo para leer; lo tuyo es lo que puedes corregir o borrar." }
   ]
 }

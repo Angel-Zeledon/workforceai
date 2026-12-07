@@ -6,7 +6,7 @@ import { SIMPLE_ORG_TABS, splitTabs } from "./viewModeLogic.ts";
 
 test("the page has 4 tabs, Agentes first: Agentes, Oficinas, Organigrama, Reglas de delegación", () => {
   assert.deepEqual([...ORG_TABS], ["agents", "offices", "chart", "delegation"]);
-  assert.deepEqual([...AGENT_SECTIONS], ["directory", "roles"]);
+  assert.deepEqual([...AGENT_SECTIONS], ["directory", "roles", "catalog"]);
 });
 
 test("every old link opens the new tab that holds it", () => {

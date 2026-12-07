@@ -11,6 +11,8 @@ import { PageHeader } from "../nav/ui2";
 import { Icon } from "../icons";
 import { Btn, Loading } from "../ui";
 import { ErrorNote } from "../ui/ErrorNote";
+import { useViewer } from "../connections/shared";
+import { AdoptionTab } from "./AdoptionTab";
 
 /**
  * Panel de dirección: every department (General included) on one screen so the owner and the admins know where to look
@@ -24,10 +26,14 @@ export function DirectionPanel() {
   const [err, setErr] = useState<unknown>(null);
   const [sort, setSort] = useState<DirectionSort>("attention");
   const [now, setNow] = useState(() => Date.now());
+  const { isAdmin } = useViewer();
+  const [tab, setTab] = useState<"today" | "adoption">("today");
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("tab") === "adopcion") setTab("adoption"); }, []);
 
   const load = useCallback(async () => {
+    if (!isAdmin) return; // a department lead only has the adoption of their departments (the server decides what is theirs)
     try { setRows((await directionApi.list()).departments); setErr(null); setNow(Date.now()); } catch (e) { setErr(e); }
-  }, []);
+  }, [isAdmin]);
   useEffect(() => { void load(); }, [load]);
 
   const sorted = useMemo(() => (rows ? sortRows(rows, sort, now) : []), [rows, sort, now]);
@@ -36,10 +42,19 @@ export function DirectionPanel() {
   const enter = (r: DirectionRow) => { choose(r.general ? ALL_OFFICES : r.id); go(enterHref(r)); };
   const approvals = (r: DirectionRow) => { choose(r.general ? ALL_OFFICES : r.id); go("/needs-you"); };
 
+  if (!isAdmin) {
+    return (
+      <div data-testid="direction-panel" className="h-full overflow-y-auto bg-bg">
+        <PageHeader testid="direction-header" title={t("adop.title.lead")} description={t("adop.description.lead")} />
+        <AdoptionTab />
+      </div>
+    );
+  }
+
   return (
     <div data-testid="direction-panel" className="h-full overflow-y-auto bg-bg">
       <PageHeader testid="direction-header" title={t("dir.title")} description={t("dir.description")}
-        actions={rows && rows.length > 1 ? (
+        actions={tab === "today" && rows && rows.length > 1 ? (
           <div role="group" aria-label={t("dir.sort.label")} className="flex rounded-[10px] border border-line bg-panel p-0.5 text-[12.5px] font-medium">
             {(["attention", "name"] as const).map((s) => (
               <button key={s} type="button" data-testid={`direction-sort-${s}`} aria-pressed={sort === s} onClick={() => setSort(s)}
@@ -47,7 +62,14 @@ export function DirectionPanel() {
             ))}
           </div>
         ) : undefined} />
-      <div className="mx-auto max-w-5xl space-y-3 px-4 py-4 sm:px-6">
+      <div role="tablist" aria-label={t("dir.tabs.label")} className="flex gap-1 border-b border-line bg-panel px-4 sm:px-6">
+        {(["today", "adoption"] as const).map((k) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`direction-tab-${k}`} onClick={() => setTab(k)}
+            className={`min-h-11 border-b-2 px-3 text-[13.5px] font-medium transition ${tab === k ? "border-accent text-accent" : "border-transparent text-ink2 hover:text-ink"}`}>{t(`dir.tab.${k}`)}</button>
+        ))}
+      </div>
+      {tab === "adoption" && <AdoptionTab />}
+      {tab === "today" && <div className="mx-auto max-w-5xl space-y-3 px-4 py-4 sm:px-6">
         {err != null && <ErrorNote err={err} onRetry={() => void load()} context={{ fallbackKey: "dir.err.load" }} />}
         {!rows && err == null && <Loading rows={4} />}
         {rows && (
@@ -58,7 +80,7 @@ export function DirectionPanel() {
         <ul className="grid gap-3 lg:grid-cols-2" data-testid="direction-list">
           {sorted.map((r) => <Card key={r.id} r={r} now={now} onEnter={() => enter(r)} onApprovals={() => approvals(r)} />)}
         </ul>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -101,6 +123,7 @@ function Card({ r, now, onEnter, onApprovals }: { r: DirectionRow; now: number; 
         <Stat label={t("dir.stat.work")} value={String(r.work_in_progress)} />
         <Stat label={t("dir.stat.spent")} value={fmtUsd(r.spent_month_usd)} />
         {r.certified != null && <Stat label={t("dir.stat.certified")} value={String(r.certified)} />}
+        {r.utility && r.utility.useful_pct != null && <Stat label={t("dir.stat.useful")} value={`${r.utility.useful_pct} %`} />}
       </dl>
 
       <div className="mt-auto flex flex-wrap gap-2">

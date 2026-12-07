@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sort"
 	"sync"
+	"time"
 
 	"aiworkforce/backend/internal/domain"
 )
@@ -19,12 +20,16 @@ type MemStore struct {
 	agentOf map[string]map[string]AgentOffice // key agent|office
 	notes   map[string][]Note
 	deleted map[string]map[string]bool
+	memOff  map[string]map[string]bool // org -> user -> memory switched off
+	resp    map[string]map[string]Responsible
+	dmu     sync.Mutex
+	deleg   map[string]Delegation
 }
 
 // NewMemStore returns an empty MemStore.
 func NewMemStore() *MemStore {
 	return &MemStore{offices: map[string]map[string]OfficeRow{}, members: map[string]map[string]MemberRow{},
-		access: map[string]map[string]AgentAccess{}, agentOf: map[string]map[string]AgentOffice{}, notes: map[string][]Note{}, deleted: map[string]map[string]bool{}}
+		access: map[string]map[string]AgentAccess{}, agentOf: map[string]map[string]AgentOffice{}, notes: map[string][]Note{}, deleted: map[string]map[string]bool{}, memOff: map[string]map[string]bool{}}
 }
 
 func sub[T any](m map[string]map[string]T, org string) map[string]T {
@@ -167,4 +172,43 @@ func (m *MemStore) DeleteNote(_ context.Context, org, id, _ string) error {
 		}
 	}
 	return fmt.Errorf("%w: note %s", domain.ErrNotFound, id)
+}
+
+func (m *MemStore) UpdateNote(_ context.Context, org, id, text string, at time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i, n := range m.notes[org] {
+		if n.ID == id && !sub(m.deleted, org)[id] {
+			t := at
+			m.notes[org][i].Text, m.notes[org][i].EditedAt = text, &t
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: note %s", domain.ErrNotFound, id)
+}
+
+func (m *MemStore) DeletePersonNotes(_ context.Context, org, user, _ string) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c := 0
+	for _, n := range m.notes[org] {
+		if n.Scope == ScopePerson && n.OwnerRef == user && !sub(m.deleted, org)[n.ID] {
+			sub(m.deleted, org)[n.ID] = true
+			c++
+		}
+	}
+	return c, nil
+}
+
+func (m *MemStore) PersonMemoryOn(_ context.Context, org, user string) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return !sub(m.memOff, org)[user], nil
+}
+
+func (m *MemStore) SetPersonMemory(_ context.Context, org, user string, on bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	sub(m.memOff, org)[user] = !on
+	return nil
 }

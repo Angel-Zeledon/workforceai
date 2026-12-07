@@ -216,6 +216,14 @@ export function landOnDepartment(v: { firstEntry: boolean; path: string; audienc
   return !!v.leadOffice || v.audience === "company" && v.departments > 0;
 }
 
+/** Where direction (owners and admins) lands when the tab enters the app: the panel of every department. */
+export const DIRECTION_PATH = "/direccion";
+
+/** Direction lands on its panel once per tab, like a lead on their department (the 3D office stays one click away). */
+export function landOnDirection(v: { firstEntry: boolean; path: string; level: string | undefined }): boolean {
+  return v.firstEntry && v.path === "/" && v.level === "direction";
+}
+
 /** Where the landing goes: the lead's own department, else the first department of the person ("/d" picks it). */
 export function landingPath(leadOffice?: string): string {
   return leadOffice ? `/d/${encodeURIComponent(leadOffice)}` : "/d";
