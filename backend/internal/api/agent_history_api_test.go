@@ -193,6 +193,7 @@ func TestEveryAgentChangeRouteLeavesAVersion(t *testing.T) {
 		"PUT /agents/{id}/job":                        "covered above",
 		"PUT /agents/{id}/position":                   "covered by TestAgentPositionLeavesAVersion",
 		"DELETE /agents/{id}/position":                "covered by TestAgentPositionLeavesAVersion",
+		"POST /agents/{id}/clone":                     "creates a NEW agent (its first version is recorded with it); the original is untouched (TestCloneAgent)",
 	}
 	routes, ok := h.router.(chi.Routes)
 	if !ok {
