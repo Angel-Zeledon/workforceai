@@ -912,6 +912,18 @@
         "Desactivar la auditoría."
       ],
       "why": "La seguridad de acceso va primero; luego se invita con el rol mínimo."
+    },
+    {
+      "id": "d-077",
+      "module": "datos-y-conexiones",
+      "q": "Das acceso a un agente al servidor MCP de tu empresa, pero solo necesita consultar pedidos. ¿Qué haces?",
+      "options": [
+        "Eliges solo las herramientas que necesita; cualquier otra se rechaza.",
+        "Le das todas las herramientas por si acaso.",
+        "Marcas todas como de solo lectura.",
+        "Desactivas la aprobación de las acciones."
+      ],
+      "why": "Al dar acceso eliges si el agente usa todas las herramientas del servidor o solo algunas; las demás se rechazan."
     }
   ]
 }

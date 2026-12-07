@@ -3,9 +3,9 @@ import { useState, type RefObject } from "react";
 import { useT } from "@/lib/i18n";
 import { mcpApi, errCode } from "@/lib/connections/api";
 import {
-  actionCount, applyPreset, discoverErrorKey, draftToMcpSource, MCP_PRESETS, MCP_PRESET_NAMES, mergeDiscovered, needsConfirm, presetLabel,
-  readOnlyCount, readOnlyDiff, readOnlyNames, setReadOnly, validateMcp,
-  type McpDraft, type McpErrCode, type McpErrors, type McpPresetId,
+  actionCount, discoverErrorKey, draftToMcpSource, mergeDiscovered, needsConfirm,
+  readOnlyCount, readOnlyDiff, readOnlyNames, setReadOnly, togglePicked, validateMcp,
+  type McpDraft, type McpErrCode, type McpErrors,
 } from "@/lib/connections/mcpSource";
 import { useConnections } from "@/lib/connections/store";
 import type { ApiSource, Connection, McpToolDef } from "@/lib/connections/types";
@@ -48,10 +48,45 @@ function ToolRow({ tool, onToggle }: { tool: McpToolDef; onToggle?: (on: boolean
   );
 }
 
-export function McpFields({ draft, setDraft, errors, keyRef, office, onPreset }: {
+/** Which of the server's tools an agent may use: all of them (the default) or only the ticked ones. `picked` null = all.
+ *  The server enforces it: a tool outside the pick is refused before anything is asked or sent. */
+export function ToolPicker({ tools, picked, onChange, testId }: { tools: McpToolDef[]; picked: string[] | null; onChange: (p: string[] | null) => void; testId: string }) {
+  const { t } = useT();
+  if (tools.length === 0) return null;
+  return (
+    <div data-testid={testId} className="space-y-1.5">
+      <div className="flex flex-wrap gap-3 text-xs">
+        <label className="flex cursor-pointer items-center gap-1.5">
+          <input type="radio" data-testid={`${testId}-all`} checked={picked === null} onChange={() => onChange(null)} />{t("conn.mcp.pickAll")}
+        </label>
+        <label className="flex cursor-pointer items-center gap-1.5">
+          <input type="radio" data-testid={`${testId}-some`} checked={picked !== null} onChange={() => onChange(picked ?? tools.map((x) => x.name))} />{t("conn.mcp.pickSome")}
+        </label>
+      </div>
+      {picked !== null && (
+        <ul className="space-y-1 pl-1">
+          {tools.map((tool) => (
+            <li key={tool.name}>
+              <label className="flex cursor-pointer items-center gap-2 text-xs">
+                <input type="checkbox" data-testid={`${testId}-${tool.name}`} checked={picked.includes(tool.name)} onChange={() => onChange(togglePicked(picked, tools, tool.name))} />
+                <span className="break-all font-mono text-[12px]">{tool.name}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      {picked !== null && picked.length === 0 && <p className="text-[11px] font-medium text-err">{t("conn.mcp.pickNone")}</p>}
+    </div>
+  );
+}
+
+function StepTitle({ n, k }: { n: number; k: string }) {
+  const { t } = useT();
+  return <h3 className="flex items-center gap-2 text-xs font-semibold"><span className="grid h-5 w-5 place-items-center rounded-full bg-accent/10 text-[11px] text-accent">{n}</span>{t(k)}</h3>;
+}
+
+export function McpFields({ draft, setDraft, errors, keyRef, office }: {
   draft: McpDraft; setDraft: SetDraft; errors: McpErrors | null; keyRef: RefObject<HTMLInputElement | null>; office?: string;
-  /** a preset was picked: the wizard suggests its name as the label when none is written yet */
-  onPreset?: (id: McpPresetId) => void;
 }) {
   const { t } = useT();
   const [busy, setBusy] = useState(false);
@@ -72,23 +107,13 @@ export function McpFields({ draft, setDraft, errors, keyRef, office, onPreset }:
 
   return (
     <div className="space-y-3">
-      <div>
-        <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-mute">{t("conn.mcp.presets")}</span>
-        <div className="flex flex-wrap gap-1.5">
-          {MCP_PRESETS.map((id) => (
-            <button key={id} type="button" data-testid={`conn-mcp-preset-${id}`} className="rounded-full border border-line bg-panel2 px-2.5 py-1 text-xs font-semibold hover:border-brand"
-              onClick={() => { setDraft((d) => applyPreset(d, t(`conn.mcp.preset.${id}`))); onPreset?.(id); }}>
-              {MCP_PRESET_NAMES[id]}
-            </button>
-          ))}
-        </div>
-        <p className="mt-1 text-[11px] text-mute">{t("conn.mcp.presetsHint")}</p>
-      </div>
+      <StepTitle n={1} k="conn.mcp.step1" />
       <Field label={t("conn.mcp.url")} hint={t("conn.mcp.urlHint")}>
         <input data-testid="conn-mcp-url" className={inputCls} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false}
           placeholder="https://mcp.example.com/mcp" value={draft.base_url} onChange={(e) => setDraft((d) => ({ ...d, base_url: e.target.value, tools: [] }))} />
         <FieldErr code={errors?.base_url} testId="conn-mcp-err-url" />
       </Field>
+      <StepTitle n={2} k="conn.mcp.step2" />
       <label className="flex items-start gap-2 text-xs">
         <input type="checkbox" className="mt-0.5" data-testid="conn-mcp-nokey" checked={draft.no_key} onChange={(e) => setDraft((d) => ({ ...d, no_key: e.target.checked }))} />
         <span>{t("conn.mcp.noKey")}</span>
@@ -118,6 +143,7 @@ export function McpFields({ draft, setDraft, errors, keyRef, office, onPreset }:
         <FieldErr code={errors?.description} />
       </Field>
 
+      <StepTitle n={3} k="conn.mcp.step3" />
       <div>
         <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-mute">{t("conn.mcp.toolsTitle")}</span>
