@@ -1,6 +1,6 @@
 /**
- * Mock of the customer district (B12, NEXT_PUBLIC_MOCK=true): four fictional Spanish-speaking small businesses of an
- * accounting firm, a few per-customer clones and seeded projects so every building status shows up. Same shapes as
+ * Mock of the customer district (B12, NEXT_PUBLIC_MOCK=true): four fictional client companies of a corporate
+ * Sales division, a few per-customer clones and seeded projects so every building status shows up. Same shapes as
  * backend/internal/api/customers.go. Mutations live in memory until the page reloads.
  */
 import type { Agent, Request } from "../types";
@@ -10,10 +10,10 @@ import { defaultCloneName, normalizeStatus, worstStatus, type CustomerStatus } f
 const iso = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
 
 const SEED: Customer[] = [
-  { id: "cus_lopez", name: "Ferretería López", tax_id: "LOFE800101AB1", color: "#b7791f", notes: "Cierre mensual el día 5. Contacto: Don Ramón.", folder_path: "/Clients/Ferretería López", archived: false, created_at: iso(60 * 24 * 40), updated_at: iso(60 * 24 * 2) },
-  { id: "cus_sanjose", name: "Panadería San José", tax_id: "", color: "#c05621", notes: "Dos sucursales; ventas en efectivo.", folder_path: "/Clients/Panadería San José", archived: false, created_at: iso(60 * 24 * 30), updated_at: iso(60 * 24 * 3) },
-  { id: "cus_sonrisa", name: "Clínica Dental Sonrisa", tax_id: "CDS120304XY9", color: "#2c7a7b", notes: "", folder_path: "/Clients/Clínica Dental Sonrisa", archived: false, created_at: iso(60 * 24 * 20), updated_at: iso(60 * 24) },
-  { id: "cus_ruiz", name: "Transportes Ruiz", tax_id: "", color: "#4c51bf", notes: "Flota de 6 camiones.", folder_path: "/Clients/Transportes Ruiz", archived: false, created_at: iso(60 * 24 * 10), updated_at: iso(60 * 24 * 10) },
+  { id: "cus_lopez", name: "Grupo Andino", tax_id: "LOFE800101AB1", color: "#b7791f", notes: "Cuenta estratégica. Contacto: dirección de compras.", folder_path: "/Clients/Grupo Andino", archived: false, created_at: iso(60 * 24 * 40), updated_at: iso(60 * 24 * 2) },
+  { id: "cus_sanjose", name: "Distribuidora Norte", tax_id: "", color: "#c05621", notes: "Cuatro centros de distribución; contrato anual.", folder_path: "/Clients/Distribuidora Norte", archived: false, created_at: iso(60 * 24 * 30), updated_at: iso(60 * 24 * 3) },
+  { id: "cus_sonrisa", name: "Red de Clínicas Vital", tax_id: "CDS120304XY9", color: "#2c7a7b", notes: "", folder_path: "/Clients/Red de Clínicas Vital", archived: false, created_at: iso(60 * 24 * 20), updated_at: iso(60 * 24) },
+  { id: "cus_ruiz", name: "Logística Continental", tax_id: "", color: "#4c51bf", notes: "Flota de 120 unidades; renovación en el segundo semestre.", folder_path: "/Clients/Logística Continental", archived: false, created_at: iso(60 * 24 * 10), updated_at: iso(60 * 24 * 10) },
 ];
 
 /** Seeded demo projects (fictional): one per status so the district shows every light. */
@@ -25,18 +25,18 @@ const PROJECTS: Record<string, CustomerProject[]> = {
 };
 
 const ASSIGN: Assignment[] = [
-  { id: "asg_lopez_acc", customer_id: "cus_lopez", agent_id: "accounting", display_name: "Contador · Ferretería López", created_at: iso(60 * 24 * 39) },
-  { id: "asg_lopez_an", customer_id: "cus_lopez", agent_id: "analyst", display_name: "Analista · Ferretería López", created_at: iso(60 * 24 * 39) },
-  { id: "asg_sanjose_acc", customer_id: "cus_sanjose", agent_id: "accounting", display_name: "Contador · Panadería San José", created_at: iso(60 * 24 * 29) },
-  { id: "asg_sonrisa_acc", customer_id: "cus_sonrisa", agent_id: "accounting", display_name: "Contador · Clínica Dental Sonrisa", created_at: iso(60 * 24 * 19) },
-  { id: "asg_sonrisa_legal", customer_id: "cus_sonrisa", agent_id: "legal", display_name: "Abogada · Clínica Dental Sonrisa", created_at: iso(60 * 24 * 19) },
+  { id: "asg_lopez_acc", customer_id: "cus_lopez", agent_id: "accounting", display_name: "Contador · Grupo Andino", created_at: iso(60 * 24 * 39) },
+  { id: "asg_lopez_an", customer_id: "cus_lopez", agent_id: "analyst", display_name: "Analista · Grupo Andino", created_at: iso(60 * 24 * 39) },
+  { id: "asg_sanjose_acc", customer_id: "cus_sanjose", agent_id: "accounting", display_name: "Contador · Distribuidora Norte", created_at: iso(60 * 24 * 29) },
+  { id: "asg_sonrisa_acc", customer_id: "cus_sonrisa", agent_id: "accounting", display_name: "Contador · Red de Clínicas Vital", created_at: iso(60 * 24 * 19) },
+  { id: "asg_sonrisa_legal", customer_id: "cus_sonrisa", agent_id: "legal", display_name: "Abogada · Red de Clínicas Vital", created_at: iso(60 * 24 * 19) },
 ];
 
 const SEED_REQUESTS: Record<string, CustomerRequest[]> = {
-  cus_lopez: [{ id: "req-lopez-1", text: "Concilia el banco de septiembre de la ferretería", status: "running", created_at: iso(90) }],
-  cus_sanjose: [{ id: "req-sanjose-1", text: "Prepara la declaración mensual de la panadería", status: "awaiting_approval", created_at: iso(240) }],
-  cus_sonrisa: [{ id: "req-sonrisa-1", text: "Revisa las facturas de proveedores de agosto", status: "failed", created_at: iso(60 * 20) }],
-  cus_ruiz: [{ id: "req-ruiz-1", text: "Resumen de gastos de combustible del trimestre", status: "done", created_at: iso(60 * 24 * 6) }],
+  cus_lopez: [{ id: "req-lopez-1", text: "Concilia los pedidos de septiembre de Grupo Andino", status: "running", created_at: iso(90) }],
+  cus_sanjose: [{ id: "req-sanjose-1", text: "Prepara la propuesta de renovación de Distribuidora Norte", status: "awaiting_approval", created_at: iso(240) }],
+  cus_sonrisa: [{ id: "req-sonrisa-1", text: "Revisa las facturas pendientes de agosto", status: "failed", created_at: iso(60 * 20) }],
+  cus_ruiz: [{ id: "req-ruiz-1", text: "Resumen de pedidos y entregas del trimestre", status: "done", created_at: iso(60 * 24 * 6) }],
 };
 
 const PROJECT_STATUS: Record<string, CustomerStatus> = { waiting_human: "waiting_approval", failed: "blocked", paused: "blocked", running: "on_track" };

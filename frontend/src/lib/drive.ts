@@ -239,7 +239,7 @@ function mockDrive() {
   put(`${C}/Adjuntos/${day(45)}/factura-alquiler-octubre.md`, "# Factura de alquiler — octubre\n\nMonto: 1.200.\n", laura, "", ago(24 * 45));
   put("/Projects/Lanzamiento tienda online/plan-de-lanzamiento.md", "# Plan de lanzamiento\n\n1. Catálogo listo\n2. Pasarela de pago\n3. Campaña de apertura\n", val, "plan inicial", ago(30));
   put("/Projects/Lanzamiento tienda online/presupuesto.xlsx", "partida,monto\nDiseño,1800\nPublicidad,1200\nFotografía,600\n", acc, "presupuesto", ago(20));
-  put("/Clients/Ferretería López/propuesta-de-servicios.docx", "# Propuesta para Ferretería López\n\nCierre contable mensual y declaración de impuestos.\n", val, "propuesta", ago(24 * 6));
+  put("/Clients/Grupo Andino/propuesta-de-servicios.docx", "# Propuesta para Grupo Andino\n\nCierre contable mensual y declaración de impuestos.\n", val, "propuesta", ago(24 * 6));
   put("/Agents/sales/borrador-seguimiento-grupo-alfa.md", "# Seguimiento Grupo Alfa\n\nLlamar el jueves para revisar el presupuesto.\n", val, "borrador", ago(5));
   put("/Agents/accounting/notas-de-conciliacion.md", "# Notas de conciliación\n\nRevisar el depósito sin referencia del 21 de octubre.\n", acc, "notas", ago(8));
   put("/Shared/Skills/conciliar-bancos/v1/SKILL.md", "# Conciliar bancos\n", human, "", ago(24 * 9));
