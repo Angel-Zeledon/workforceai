@@ -1,5 +1,5 @@
 ---
-sourceHash: "dd898e6cd376"
+sourceHash: "498cd7e82ab6"
 title: "Crear un pipeline en Pipeline Studio"
 description: "Crea un pipeline, decide qué pasa con cada columna, elige algoritmos y entrena."
 status: complete
@@ -109,6 +109,21 @@ Para las ideas detrás de los pasos más comunes, lee las lecciones de [imputaci
 ### Pipelines de series temporales
 
 En un pipeline de series temporales, un paso sobre la serie a pronosticar cambia la serie en sí, y mlflow deshace el cambio en los pronósticos. Solo se permiten allí los escaladores, las transformaciones de potencia y las transformaciones logarítmicas. Los pasos sobre otras columnas preparan las entradas adicionales. El índice de fecha ordena la serie, así que ningún paso puede usarlo.
+
+## Sugerir columnas nuevas
+
+Bajo el tablero de columnas, **Sugerir columnas nuevas** busca columnas extra construidas con las que ya tienes y prueba si cada una mejora las predicciones. Pulsa **Buscar columnas nuevas** y la búsqueda corre en segundo plano; **Detener** la cancela. Solo corre una búsqueda a la vez por espacio de trabajo, y necesita una columna a predecir y un problema de clasificación o regresión.
+
+La búsqueda prueba, dentro de los límites que puedes abrir en **Avanzado** (filas usadas, número de columnas probadas, segundos):
+
+- Partes de fecha (año, mes, día de la semana, hora), sus versiones cíclicas sin/cos y los días desde la última fecha.
+- Un número dividido, restado o multiplicado por otro, solo para los pares más relevantes.
+- Versiones logaritmo y raíz cuadrada de columnas con cola larga, y tramos de un número.
+- La media de un número dentro de cada categoría y lo frecuente que es cada categoría.
+- El resultado medio de cada categoría (codificación por objetivo), siempre calculado con otras filas para que no filtre la respuesta.
+- La longitud de un texto y si un valor faltaba.
+
+Cada candidata se mide con una división rápida en tres partes sobre una muestra de tus filas, frente al mismo modelo sin ella. La lista muestra la puntuación antes y después, la mejora, una frase sencilla sobre por qué ese tipo de columna puede ayudar y un veredicto: ayuda, neutra, empeora o no medida si se acabó el tiempo. Todo lo que aprende una columna sale solo de la parte de aprendizaje de cada división. La búsqueda nunca lee más filas que el límite de muestra, ni siquiera de un archivo grande. Marca las que quieras y pulsa **Añadir al pipeline**: entran en tu pipeline como pasos normales que puedes editar, deshacer y guardar, y se aplican a los datos nuevos cuando el modelo predice. Algunas columnas, como la longitud del texto y los días desde la última fecha, no se pueden escribir en un modelo ONNX descargado; la lista las marca. Quien solo ve puede leer resultados pero no iniciar una búsqueda.
 
 ## El asistente de pipeline
 
