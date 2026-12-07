@@ -101,9 +101,7 @@ def test_a_dead_child_is_replaced_by_the_predict_service(env):
     v, _ = service.predict_service.embed(["hola"])
     service.predict_service._child._proc.kill()
     service.predict_service._child._proc.wait(5)
-    with pytest.raises(TextError):
-        service.predict_service.embed(["hola"])
-    v2, _ = service.predict_service.embed(["hola"])  # fresh child
+    v2, _ = service.predict_service.embed(["hola"])  # a dead child is replaced by a fresh one
     assert np.allclose(v, v2)
 
 

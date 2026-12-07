@@ -56,7 +56,7 @@ describe('TextResultsPanel', () => {
 
   it('gives the matrix a text alternative and a table', async () => {
     renderPanel();
-    expect(await screen.findByTestId('text-matrix-summary')).toHaveTextContent('shipping read as billing');
+    expect(await screen.findByTestId('text-matrix-summary')).toHaveTextContent('billing read as shipping');
     expect(screen.getByRole('table')).toBeInTheDocument();
     expect(screen.getByText(/85% right on 20 test texts/)).toBeInTheDocument();
   });

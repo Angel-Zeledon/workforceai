@@ -4,7 +4,7 @@ Run as a SCRIPT by ``python -I embed_child.py ...``: it imports nothing of the
 server (no settings, no database, no secrets) and only the standard library,
 numpy, onnxruntime and tokenizers. It talks to its parent through ONE channel:
 length-prefixed JSON frames on stdin/stdout (``>I`` size + UTF-8 JSON). No
-pickle, no ``multiprocessing`` connection.
+object serialisation, no ``multiprocessing`` connection.
 
 This is containment, not a privilege boundary: it runs as the same user. What it
 buys is a bounded process (address space, CPU seconds, no file writes, a parent

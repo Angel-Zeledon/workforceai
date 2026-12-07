@@ -443,7 +443,11 @@ def clean_text(value: Any, max_chars: int) -> tuple[str, bool]:
         cat = unicodedata.category(ch)
         if cat in ("Cf", "Cs", "Co", "Cn", "Zl", "Zp"):
             continue
-        out.append(" " if cat in ("Cc", "Zs") else ch)
+        if cat == "Cc":
+            out.append(" " if ch in "	
+" else "")
+            continue
+        out.append(" " if cat == "Zs" else ch)
     text = " ".join("".join(out).split())
     return text[:max_chars], len(text) > max_chars
 

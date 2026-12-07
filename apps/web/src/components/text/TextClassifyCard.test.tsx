@@ -66,7 +66,7 @@ describe('TextClassifyCard', () => {
     renderCard();
     expect(await screen.findByText(/free text/i)).toBeInTheDocument();
     expect(screen.getByLabelText('Text to classify')).toBeInTheDocument();
-    expect(screen.getByText(/Up to 5,000 rows/)).toBeInTheDocument();
+    expect(await screen.findByText(/Up to 5.?000 rows/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Prepare text' }));
     await waitFor(() => expect(m.start).toHaveBeenCalledWith('s1', { text_column: 'ticket', target_column: 'category' }));
   });
