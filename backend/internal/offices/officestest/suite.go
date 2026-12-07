@@ -62,6 +62,29 @@ func Run(t *testing.T, st offices.Store, orgA, orgB string) {
 	if as, _ := st.ListAgentAccess(ctx, orgA); len(as) != 0 {
 		t.Fatal("access not deleted")
 	}
+	// who answers for each agent (migration 920): upsert, per organization, deletable, a missing row is not an error
+	if err := st.PutResponsible(ctx, orgA, offices.Responsible{AgentID: "a1", UserID: "u1", Lead: true, AssignedBy: "u9", AssignedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.PutResponsible(ctx, orgA, offices.Responsible{AgentID: "a1", UserID: "u2", AssignedBy: "u1", AssignedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	rs, _ := st.ListResponsible(ctx, orgA)
+	if len(rs) != 1 || rs[0].UserID != "u2" || rs[0].Lead || rs[0].AssignedBy != "u1" || !rs[0].AssignedAt.Equal(now) {
+		t.Fatalf("responsible = %+v", rs)
+	}
+	if rs, _ := st.ListResponsible(ctx, orgB); len(rs) != 0 {
+		t.Fatal("other org sees the responsible")
+	}
+	if err := st.DeleteResponsible(ctx, orgA, "a1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.DeleteResponsible(ctx, orgA, "a1"); err != nil {
+		t.Fatalf("delete of a missing row: %v", err)
+	}
+	if rs, _ := st.ListResponsible(ctx, orgA); len(rs) != 0 {
+		t.Fatal("responsible not deleted")
+	}
 	ao := offices.AgentOffice{AgentID: "a1", OfficeID: "d1", GrantedBy: "u1", CreatedAt: now}
 	if err := st.PutAgentOffice(ctx, orgA, ao); err != nil {
 		t.Fatal(err)

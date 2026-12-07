@@ -8103,5 +8103,20 @@
   "dir.stat.certified": "Certificadas",
   "dir.enter": "Entrar",
   "dir.approvals": "Ver aprobaciones",
-  "dir.err.load": "No pudimos cargar el panel de dirección"
+  "dir.err.load": "No pudimos cargar el panel de dirección",
+  "resp.label": "Responsable",
+  "resp.none": "Sin responsable",
+  "resp.was": "Era {name}",
+  "resp.hint": "La persona que responde por este agente. No es lo mismo que quién puede pedirle cosas.",
+  "resp.change": "Cambiar responsable",
+  "resp.save": "Asignar",
+  "resp.pick": "Elige a una persona",
+  "resp.filter.all": "Todos los responsables",
+  "resp.filter.none": "Sin responsable",
+  "resp.filter.label": "Filtrar por responsable",
+  "resp.unowned.title": "Agentes sin responsable",
+  "resp.unowned.hint": "Su responsable dejó la empresa o ya no lidera la oficina. Asigna a otra persona.",
+  "resp.err.forbidden": "Solo la dirección y el líder de la oficina del agente pueden cambiar el responsable.",
+  "resp.err.invalid": "Esa persona no pertenece a la oficina del agente. Elige a un miembro de la oficina o a la dirección.",
+  "resp.err.generic": "No se pudo cambiar el responsable. Prueba de nuevo."
 }

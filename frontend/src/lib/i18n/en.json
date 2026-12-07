@@ -8103,5 +8103,20 @@
   "dir.stat.certified": "Certified",
   "dir.enter": "Enter",
   "dir.approvals": "See approvals",
-  "dir.err.load": "We could not load the direction panel"
+  "dir.err.load": "We could not load the direction panel",
+  "resp.label": "Responsible",
+  "resp.none": "No one responsible",
+  "resp.was": "Was {name}",
+  "resp.hint": "The person who answers for this agent. It is not the same as who may ask it things.",
+  "resp.change": "Change responsible",
+  "resp.save": "Assign",
+  "resp.pick": "Pick a person",
+  "resp.filter.all": "All responsibles",
+  "resp.filter.none": "No one responsible",
+  "resp.filter.label": "Filter by responsible",
+  "resp.unowned.title": "Agents without a responsible",
+  "resp.unowned.hint": "Their responsible left the company or no longer leads the office. Assign someone else.",
+  "resp.err.forbidden": "Only the direction and the leader of the agent's office can change the responsible.",
+  "resp.err.invalid": "That person is not in the agent's office. Pick an office member or someone from the direction.",
+  "resp.err.generic": "The responsible could not be changed. Try again."
 }

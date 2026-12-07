@@ -19,6 +19,7 @@ type MemStore struct {
 	agentOf map[string]map[string]AgentOffice // key agent|office
 	notes   map[string][]Note
 	deleted map[string]map[string]bool
+	resp    map[string]map[string]Responsible
 }
 
 // NewMemStore returns an empty MemStore.

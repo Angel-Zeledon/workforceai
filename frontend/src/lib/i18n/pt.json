@@ -8104,5 +8104,20 @@
   "dir.stat.certified": "Certificadas",
   "dir.enter": "Entrar",
   "dir.approvals": "Ver aprovações",
-  "dir.err.load": "Não foi possível carregar o painel de direção"
+  "dir.err.load": "Não foi possível carregar o painel de direção",
+  "resp.label": "Responsável",
+  "resp.none": "Sem responsável",
+  "resp.was": "Era {name}",
+  "resp.hint": "A pessoa que responde por este agente. Não é o mesmo que quem pode pedir coisas a ele.",
+  "resp.change": "Alterar responsável",
+  "resp.save": "Atribuir",
+  "resp.pick": "Escolha uma pessoa",
+  "resp.filter.all": "Todos os responsáveis",
+  "resp.filter.none": "Sem responsável",
+  "resp.filter.label": "Filtrar por responsável",
+  "resp.unowned.title": "Agentes sem responsável",
+  "resp.unowned.hint": "O responsável saiu da empresa ou não lidera mais o escritório. Atribua outra pessoa.",
+  "resp.err.forbidden": "Somente a direção e o líder do escritório do agente podem alterar o responsável.",
+  "resp.err.invalid": "Essa pessoa não pertence ao escritório do agente. Escolha um membro do escritório ou da direção.",
+  "resp.err.generic": "Não foi possível alterar o responsável. Tente novamente."
 }

@@ -23,7 +23,10 @@ export interface Share { user_id: string; name?: string; level: ShareLevel }
 export interface AccessView {
   owner_kind: "person" | "office"; owner_id: string; owner_name: string; office_id: string; office_name: string;
   visibility: AgentVisibility; shares: Share[]; explicit: boolean; departed?: boolean; previous_owner_name?: string; rights: Rights;
+  /** Who answers for the agent (not the owner: the owner decides who uses it). Optional: older servers do not send it. */
+  responsible_id?: string; responsible_name?: string; responsible_missing?: boolean; previous_responsible_name?: string; can_set_responsible?: boolean;
 }
+export interface UnownedAgent { agent_id: string; name: string; office_id: string; office_name: string; previous: string; previous_name: string }
 export interface DirectoryEntry extends AccessView { id: string; name: string; role: string; title: string }
 export interface AccessInput { owner_kind?: "person" | "office"; owner_id?: string; visibility?: AgentVisibility; shares?: Share[] }
 export interface TeamNote { id: string; scope: NoteScope; owner_ref: string; text: string; promoted_from?: string; created_by: string; created_at: string; author_name?: string; can_delete?: boolean; promoted?: boolean }

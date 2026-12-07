@@ -22,6 +22,11 @@ type Store interface {
 	PutAgentOffice(ctx context.Context, org string, a AgentOffice) error
 	DeleteAgentOffice(ctx context.Context, org, agentID, officeID string) error
 
+	// Who answers for each agent (migration 920). Put is an upsert; Delete of a missing row is not an error.
+	ListResponsible(ctx context.Context, org string) ([]Responsible, error)
+	PutResponsible(ctx context.Context, org string, r Responsible) error
+	DeleteResponsible(ctx context.Context, org, agentID string) error
+
 	ListNotes(ctx context.Context, org, scope, ref string) ([]Note, error) // scope "" = every scope; ref "" = every owner
 	PutNote(ctx context.Context, org string, n Note) error
 	DeleteNote(ctx context.Context, org, id, by string) error // soft: hidden from every list
