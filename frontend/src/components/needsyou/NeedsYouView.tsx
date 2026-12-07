@@ -110,6 +110,8 @@ function Row({ it, busy, onAct, onOpen }: { it: NeedsYouItem; busy: boolean; onA
       const ref = signalText(it.signal || "", it.params);
       if (ref) return t(ref.title.key, ref.title.vars);
     }
+    // a connection whose login or key stopped working: said in plain words, with the name of the connection
+    if (it.kind === "connection") return t(it.signal === "oauth" ? "mcpoauth.needs.titleLogin" : "mcpoauth.needs.titleKey", { name: it.title });
     const r = titleRef(it);
     if ("text" in r) return r.text;
     return t(r.key, { ...r.vars, level: r.vars.level ? t(r.vars.level) : "" });
@@ -138,7 +140,7 @@ function Row({ it, busy, onAct, onOpen }: { it: NeedsYouItem; busy: boolean; onA
         {actions.map((a, i) => (
           <Btn key={a} kind={i === 0 && (a === "approve" || a === "accept") ? "primary" : "ghost"} disabled={busy} data-testid={`needs-you-${a}-${it.id}`} onClick={() => onAct(a)}>{label[a]}</Btn>
         ))}
-        {it.kind !== "quota" && <Btn disabled={busy} data-testid={`needs-you-open-${it.id}`} onClick={onOpen}>{t(`needsYou.open.${it.kind === "approval" || it.kind === "question" || it.kind === "trust" || it.kind === "suggestion" ? it.kind : "other"}`)}</Btn>}
+        {it.kind !== "quota" && <Btn disabled={busy} data-testid={`needs-you-open-${it.id}`} onClick={onOpen}>{it.kind === "connection" ? t("mcpoauth.needs.open") : t(`needsYou.open.${it.kind === "approval" || it.kind === "question" || it.kind === "trust" || it.kind === "suggestion" ? it.kind : "other"}`)}</Btn>}
       </div>
     </li>
   );

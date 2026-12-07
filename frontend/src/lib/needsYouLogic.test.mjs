@@ -7,7 +7,7 @@ const res = (items) => ({ items, total: items.length, counts: items.reduce((c, i
 
 test("the live events that change what waits for a person refresh the list", () => {
   for (const ty of ["approval.requested", "approval.resolved", "approval.progress", "question.asked", "question.resolved", "task.needs_input",
-    "trust.proposal", "agent.autonomy_changed", "initiative.raised", "initiative.resolved"]) assert.equal(isNeedsYouFrame(ty), true, ty);
+    "trust.proposal", "agent.autonomy_changed", "initiative.raised", "initiative.resolved", "connection.status_changed"]) assert.equal(isNeedsYouFrame(ty), true, ty);
   for (const ty of ["chat.message", "agent.state_changed", "task.started", "metrics.updated", ""]) assert.equal(isNeedsYouFrame(ty), false, ty);
 });
 

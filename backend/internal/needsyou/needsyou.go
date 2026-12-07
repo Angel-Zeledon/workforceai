@@ -24,6 +24,8 @@ const (
 	KindQuota = "quota"
 	// KindUnowned: an agent whose responsible left or lost the office (for the direction and the office's leader).
 	KindUnowned = "unowned"
+	// KindConnection: a connection whose login or key stopped working (needs_reauth) and the viewer manages it.
+	KindConnection = "connection"
 )
 
 // Urgency of an item: high first, then normal, then low.
@@ -100,7 +102,7 @@ type Result struct {
 // approval or has waited StaleAfter; otherwise normal. Suggestions and trust proposals block nothing: low.
 func Urgency(it Item, now time.Time) string {
 	switch it.Kind {
-	case KindApproval, KindQuestion, KindHelpers, KindQuota:
+	case KindApproval, KindQuestion, KindHelpers, KindQuota, KindConnection:
 		if strings.EqualFold(it.Risk, "high") || it.Double || !it.CreatedAt.IsZero() && now.Sub(it.CreatedAt) >= StaleAfter {
 			return UrgencyHigh
 		}

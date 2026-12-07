@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"aiworkforce/backend/internal/connections/mcpoauth"
 	"aiworkforce/backend/internal/vault"
 )
 
@@ -68,8 +69,21 @@ func (s Source) NormalizeMCP() (Source, error) {
 		if !authNameRe.MatchString(s.Auth.Name) || reservedHeaders[strings.ToLower(s.Auth.Name)] {
 			return Source{}, invalid("source.auth.name must be a valid header name")
 		}
+	case AuthOAuth:
+		if s.NoKey {
+			return Source{}, invalid("an OAuth source takes no_key=false")
+		}
+		s.Auth = SourceAuth{Style: AuthOAuth}
+		o, err := normMCPOAuth(s.OAuth)
+		if err != nil {
+			return Source{}, err
+		}
+		s.OAuth = &o
 	default:
-		return Source{}, invalid("source.auth.style must be bearer or header")
+		return Source{}, invalid("source.auth.style must be bearer, header or oauth")
+	}
+	if s.Auth.Style != AuthOAuth {
+		s.OAuth = nil
 	}
 	s.Description = strings.TrimSpace(s.Description)
 	if len([]rune(s.Description)) > maxSourceDescription {
@@ -108,6 +122,40 @@ func (s Source) NormalizeMCP() (Source, error) {
 		s.Tools[i] = t
 	}
 	return s, nil
+}
+
+const maxOAuthScopes = 40
+
+// normMCPOAuth validates the OAuth part of a source: addresses must pass the same rules as the MCP URL (https), the
+// auth method must be one we speak and every scope must be a legal token.
+func normMCPOAuth(o *MCPOAuth) (MCPOAuth, error) {
+	if o == nil {
+		return MCPOAuth{}, nil
+	}
+	n := *o
+	for _, u := range []string{n.Issuer, n.AuthorizationEndpoint, n.TokenEndpoint, n.RevocationEndpoint, n.Resource} {
+		if u != "" && mcpoauth.CheckURL(u) != nil {
+			return MCPOAuth{}, invalid("source.oauth has an address that is not https")
+		}
+	}
+	switch n.AuthMethod {
+	case "", "none", "client_secret_post", "client_secret_basic":
+	default:
+		return MCPOAuth{}, invalid("source.oauth.auth_method is not supported")
+	}
+	if n.Registered != "" && n.Registered != "dynamic" && n.Registered != "manual" {
+		return MCPOAuth{}, invalid("source.oauth.registered is not valid")
+	}
+	n.Scopes = dedupe(n.Scopes)
+	if len(n.Scopes) > maxOAuthScopes {
+		return MCPOAuth{}, invalid("source.oauth.scopes has too many scopes")
+	}
+	for _, sc := range n.Scopes {
+		if !mcpoauth.ValidScope(sc) {
+			return MCPOAuth{}, invalid("source.oauth.scopes has an invalid scope")
+		}
+	}
+	return n, nil
 }
 
 func isLocalHost(h string) bool {
@@ -222,6 +270,9 @@ func (s *Service) MCPDiscoverConnection(ctx context.Context, org, id, actor stri
 	live, err := s.liveMCP(ctx, c)
 	s.Audit(ctx, org, actor, "connection.mcp_discovered", "connection", id, map[string]any{"tools": len(live), "code": errCode(err)})
 	if err != nil {
+		if needsReauthCode(err) && c.IsMCPOAuth() {
+			s.MarkNeedsReauth(ctx, org, id) // the login is gone: say so on the connection, not only in this answer
+		}
 		return MCPDiscovery{}, err
 	}
 	out := MCPDiscovery{Tools: []MCPToolStatus{}, Missing: []string{}}
@@ -259,6 +310,9 @@ func (s *Service) MCPSaveTools(ctx context.Context, org, id, actor string, readO
 	}
 	live, err := s.liveMCP(ctx, c)
 	if err != nil {
+		if needsReauthCode(err) && c.IsMCPOAuth() {
+			s.markNeedsReauthLocked(ctx, org, id)
+		}
 		return Connection{}, err
 	}
 	want := map[string]bool{}
