@@ -17,7 +17,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -63,6 +63,7 @@ from pycaret_server.db import (
     get_db,
 )
 from pycaret_server.errors import ApiError, from_exception
+from pycaret_server.ratelimit import enforce_limit
 
 _log = logging.getLogger(__name__)
 
@@ -229,7 +230,9 @@ _ERROR_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 
-_SERVER_WRITTEN = re.compile(r"^(?:EgressBlockedError|BigQueryCredentialError): (.+)$", re.S)
+_SERVER_WRITTEN = re.compile(
+    r"^(?:EgressBlockedError|BigQueryCredentialError|StoreApiError): (.+)$", re.S
+)
 
 
 def safe_driver_error(exc: BaseException | str, action: str) -> str:
@@ -259,7 +262,20 @@ _safe_error = safe_driver_error
 
 # Connector kinds whose sources run SQL against a customer database.
 SQL_SOURCE_KINDS = frozenset(
-    {"postgres", "redshift", "mysql", "sqlserver", "oracle", "snowflake", "bigquery"}
+    {
+        "postgres",
+        "redshift",
+        "mysql",
+        "sqlserver",
+        "oracle",
+        "snowflake",
+        "bigquery",
+        # Store / CRM connectors read customer data with the workspace's own API keys and
+        # spend its API quota, so they need the same role as running SQL.
+        "shopify",
+        "woocommerce",
+        "hubspot",
+    }
 )
 
 
@@ -671,6 +687,136 @@ def test_connection(
         "ok": ok,
         "error": None if failure is None else failure.message,
         "error_code": None if failure is None else failure.code,
+    }
+
+
+class PushRecord(BaseModel):
+    id: str = Field(min_length=1, max_length=128, description="Id of the customer or contact.")
+    value: str | int | float = Field(description="The value to write (text or number).")
+
+
+class PushPayload(BaseModel):
+    """Write one value per customer back to a store or CRM (for example a score)."""
+
+    target: str = Field(max_length=32, description="What to update: contacts or customers.")
+    field: str = Field(
+        max_length=64,
+        description="HubSpot property, WooCommerce meta key or Shopify tag prefix to write.",
+    )
+    records: list[PushRecord] = Field(max_length=5000)
+    id_property: str | None = Field(
+        default=None, max_length=32, description='HubSpot only: "email" to identify by email.'
+    )
+    dry_run: bool = Field(
+        default=True,
+        description="Only check the values and count what would be sent; nothing is written.",
+    )
+
+
+@router.post("/workspaces/{workspace_id}/connections/{connection_id}/push")
+def push_to_connection(
+    workspace_id: str,
+    connection_id: str,
+    payload: PushPayload,
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Write one value per record back to a store or CRM connection.
+
+    Supported: HubSpot ``contacts`` (sets a property), Shopify ``customers`` (adds the tag
+    ``field:value``), WooCommerce ``customers`` (sets a meta field). ``dry_run`` is on by default:
+    it validates every value and counts what would be sent without touching the service.
+    A real run needs write access on the saved key, is capped per call
+    (``PYCARET_STORE_CONNECTOR_PUSH_MAX_RECORDS``) and rate limited per person. Failures of single
+    records are listed (up to 20); a rejected key or a rate limit stops the run with an error.
+    """
+    from pycaret_server.config import get_settings
+    from pycaret_server.datasources.sql_guard import InvalidNameError
+    from pycaret_server.datasources.store_common import check_field, clean_value
+
+    require_workspace_writer(user, db, workspace_id)
+    _require_sql_role(user, db, workspace_id)
+    c = _get_connection(db, workspace_id, connection_id)
+    driver = get_driver(c.kind)
+    targets = tuple(getattr(driver, "push_tables", ()))
+    if payload.target not in targets:
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "connector_push_unsupported",
+            f"{c.kind} cannot write {payload.target!r} back; allowed: {list(targets)}",
+            kind=c.kind,
+            target=payload.target,
+        )
+    s = get_settings()
+    if not payload.records:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "connector_push_no_records",
+            "send at least one record to write",
+        )
+    if len(payload.records) > s.store_connector_push_max_records:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "connector_push_too_many_records",
+            f"at most {s.store_connector_push_max_records} records per call",
+            max=s.store_connector_push_max_records,
+        )
+    try:
+        field_name = check_field(payload.field)
+    except InvalidNameError as exc:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "connector_push_invalid_field",
+            "the field name must start with a letter and use only letters, digits and _",
+        ) from exc
+    records = [{"id": r.id, "value": r.value} for r in payload.records]
+    if payload.dry_run:
+        errors: list[dict[str, str]] = []
+        for rec in records:
+            try:
+                clean_value(rec["value"])
+            except InvalidNameError as exc:
+                errors.append({"id": rec["id"], "error": str(exc)})
+        return {
+            "dry_run": True,
+            "total": len(records),
+            "valid": len(records) - len(errors),
+            "updated": 0,
+            "failed": len(errors),
+            "errors": errors[:20],
+        }
+    enforce_limit(
+        request,
+        "connector-push:user",
+        str(user.id),
+        s.rate_limit_connector_push_user,
+        s.rate_limit_connector_push_window_seconds,
+    )
+    try:
+        result = driver.push(
+            config=strip_server_only_keys(c.config),
+            secret_value=_resolve_secret(db, c),
+            table=payload.target,
+            field_name=field_name,
+            records=[{"id": r["id"], "value": str(r["value"])} for r in records],
+            id_property=payload.id_property,
+        )
+    except InvalidNameError as exc:
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)
+        ) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "bad_request", _safe_error(exc, "write back")
+        ) from exc
+    return {
+        "dry_run": False,
+        "total": result.total,
+        "valid": result.total - result.failed,
+        "updated": result.updated,
+        "failed": result.failed,
+        "errors": result.errors,
     }
 
 

@@ -802,6 +802,14 @@ class Settings(BaseSettings):
     # Sample datasets and synthetic copies, per signed-in user.
     rate_limit_data_create_user: int = Field(30, ge=0)
     rate_limit_data_create_window_seconds: int = Field(600, ge=1)
+    # Shopify / WooCommerce / HubSpot connectors: one read walks at most this many pages
+    # for at most this long (a cap is an error, never a silent cut), and a write-back
+    # call updates at most this many records, a few calls per person per window.
+    store_connector_max_pages: int = Field(400, ge=1)
+    store_connector_max_total_seconds: float = Field(300.0, gt=0, le=3600)
+    store_connector_push_max_records: int = Field(200, ge=1, le=5000)
+    rate_limit_connector_push_user: int = Field(10, ge=0)
+    rate_limit_connector_push_window_seconds: int = Field(3600, ge=1)
     # Rows a synthetic copy may have; the source is sampled to this many rows to learn from.
     synthetic_max_rows: int = Field(100_000, ge=10)
     synthetic_max_columns: int = Field(500, ge=2)

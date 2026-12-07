@@ -338,4 +338,8 @@ def classify_connect_error(exc: BaseException, user_values: Iterable[Any] = ()) 
         code = classify_text(f"{type(e).__name__}: {e}", values)
         if code != UNKNOWN:
             return failure(code)
+    # A store / CRM API answer worded by this server (rate limit, bad reply, redirect).
+    for e in _chain(exc):
+        if type(e).__name__ == "StoreApiError":
+            return ConnectFailure(INVALID_CONFIG, str(e))
     return failure(UNKNOWN)

@@ -183,6 +183,7 @@ def _send_capped(
     headers: dict[str, str],
     params: dict[str, Any] | None,
     max_bytes: int,
+    json_body: Any = None,
 ) -> Any:
     """Send one request and read at most ``max_bytes`` of (decoded) body.
 
@@ -192,7 +193,9 @@ def _send_capped(
     """
     import httpx
 
-    request = client.build_request(method, url, headers=headers, params=params)
+    request = client.build_request(
+        method, url, headers=headers, params=params, json=json_body
+    )
     response = client.send(request, stream=True)
     try:
         declared = response.headers.get("content-length")
