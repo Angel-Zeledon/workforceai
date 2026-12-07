@@ -32,7 +32,7 @@
           "bloques": [
             { "tipo": "texto", "texto": "Si trabajas en un corporativo, entras directamente a un chat parecido a ChatGPT o Claude. Es la pantalla de tu asistente y está en la dirección /asistente. Aquí no hay oficina, ni métricas, ni el trabajo de otras personas: solo tú y tu agente." },
             { "tipo": "texto", "texto": "La conversación ocupa el centro. Abajo está la caja para escribir, con el texto «Escríbele a» y el nombre de tu agente. A la izquierda hay una columna con tu agente, el botón «Conversación nueva», la lista «Trabajos» y, al fondo, «Mis archivos», «Ver la app completa» y el menú de tu cuenta." },
-            { "tipo": "texto", "texto": "Cuando la conversación está vacía, tu agente te saluda con «Hola, soy» y su nombre, y te muestra tres sugerencias según su puesto: Recursos Humanos, Ventas, Contabilidad, Legal u otras generales como «Resume este documento». Al pulsar una sugerencia, el texto aparece en la caja, pero no se envía hasta que tú lo decidas." },
+            { "tipo": "texto", "texto": "Cuando la conversación está vacía, tu agente te saluda con «Hola, soy» y su nombre, y te muestra tres sugerencias según su especialidad: Recursos Humanos, Ventas, Contabilidad, Legal u otras generales como «Resume este documento». Al pulsar una sugerencia, el texto aparece en la caja, pero no se envía hasta que tú lo decidas." },
             { "tipo": "nota", "texto": "Debajo de la caja siempre ves una frase fija: tu agente te pide permiso antes de enviar nada fuera de la empresa. Es una regla de la app, no una cortesía." }
           ],
           "en_la_app": {
