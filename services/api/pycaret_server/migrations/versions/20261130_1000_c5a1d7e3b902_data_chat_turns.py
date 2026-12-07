@@ -1,7 +1,7 @@
 """Ask your data: one row per question and answer, per user and data source.
 
 Revision ID: c5a1d7e3b902
-Revises: c5f1a8d3e7b2
+Revises: c5a9e2d7b1f3
 Create Date: 2026-11-30 10:00:00.000000+00:00
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 revision = "c5a1d7e3b902"
-down_revision = "c5f1a8d3e7b2"
+down_revision = "c5a9e2d7b1f3"
 branch_labels = None
 depends_on = None
 
