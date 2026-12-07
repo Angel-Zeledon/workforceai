@@ -692,3 +692,351 @@ def test_a_killed_build_is_a_failed_dataset_with_a_timeout_code(env, monkeypatch
     assert service.execute(ds["id"]) is False
     d = client.get(f"/api/v1/data-sources/{ds['id']}", headers=headers).json()
     assert d["config"]["error"]["code"] == "dataprep_step_failed"
+
+
+# ------------------------------------- review fixes: preview, quotas, demo, inputs
+
+
+def _set_env(monkeypatch, **kv):
+    for k, v in kv.items():
+        monkeypatch.setenv(k, v)
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+
+
+def _session():
+    from pycaret_server.db import session as sess_mod
+
+    return sess_mod.session_factory()
+
+
+def test_preview_streams_the_head_and_never_reads_the_whole_file(env, monkeypatch):
+    client, headers, ws = env
+    _set_env(monkeypatch, PYCARET_DATAPREP_PREVIEW_INPUT_ROWS="100")
+    rows = "".join(f"{i},{'x' * 40}\n" for i in range(150_000))
+    big = upload(env, "big", ("a,b\n" + rows).encode())
+    from pycaret_server.dataprep import service
+    from pycaret_server.datasources import uploads
+
+    def whole_file(*a, **k):
+        raise AssertionError("a preview must not load the whole file")
+
+    monkeypatch.setattr(uploads, "read_upload_bytes", whole_file)
+    seen = {"bytes": 0}
+    real_open = service.open_upload
+
+    class Counting:
+        def __init__(self, fh):
+            self.fh = fh
+
+        def read(self, *a):
+            data = self.fh.read(*a)
+            seen["bytes"] += len(data)
+            return data
+
+        def __getattr__(self, name):
+            return getattr(self.fh, name)
+
+    monkeypatch.setattr(service, "open_upload", lambda *a, **k: Counting(real_open(*a, **k)))
+    rec = {
+        "version": 1,
+        "inputs": [{"alias": "big", "data_source_id": big["id"]}],
+        "steps": [{"op": "sort", "by": [{"column": "a"}]}],
+    }
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/data-prep/preview", headers=headers, json={"recipe": rec}
+    )
+    assert r.status_code == 200 and r.json()["rows"] == 100
+    assert 0 < seen["bytes"] < len(rows) / 4
+
+
+def test_preview_gives_back_the_database_connection_before_computing(env, monkeypatch):
+    _client, _headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    from pycaret_server.dataprep import engine, service
+
+    state = {}
+    real_run = engine.run
+    with _session() as db:
+
+        def run(*a, **k):
+            state["open_transaction"] = db.in_transaction()
+            return real_run(*a, **k)
+
+        monkeypatch.setattr(service.engine, "run", run)
+        body = service.preview(db, ws, recipe_for(orders, custs))
+    assert body["error"] is None and state == {"open_transaction": False}
+
+
+def test_preview_has_its_own_short_time_budget():
+    from pycaret_server.dataprep import service
+
+    assert service.limits_for(preview=True).timeout_seconds == 15.0
+    assert service.limits_for(preview=False).timeout_seconds == 120.0
+
+
+def test_ten_concurrent_previews_run_two_at_a_time_and_the_rest_get_429(env, monkeypatch):
+    import threading
+
+    from pycaret_server.dataprep import engine, service
+    from pycaret_server.errors import ApiError
+
+    _client, _headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    rec = recipe_for(orders, custs)
+    gate = threading.Event()
+    lock = threading.Lock()
+    live = {"now": 0, "peak": 0}
+    real_run = engine.run
+
+    def slow_run(*a, **k):
+        with lock:
+            live["now"] += 1
+            live["peak"] = max(live["peak"], live["now"])
+        gate.wait(10)
+        with lock:
+            live["now"] -= 1
+        return real_run(*a, **k)
+
+    monkeypatch.setattr(service.engine, "run", slow_run)
+    results: list[str] = []
+
+    def one():
+        with _session() as db:
+            try:
+                service.preview(db, ws, rec)
+                results.append("ok")
+            except ApiError as exc:
+                results.append(f"{exc.status_code}:{exc.code}")
+
+    threads = [threading.Thread(target=one) for _ in range(10)]
+    for t in threads:
+        t.start()
+    end = time.time() + 15
+    while time.time() < end and results.count("429:dataprep_busy") < 8:
+        time.sleep(0.02)
+    gate.set()
+    for t in threads:
+        t.join(20)
+    assert results.count("429:dataprep_busy") == 8 and results.count("ok") == 2
+    assert live["peak"] == 2
+
+
+def test_demo_accounts_may_preview_but_not_build(env):
+    from _project_world import add_user
+
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    ds = wait_built(env, create(env, "mine", recipe_for(orders, custs))["id"])
+    uid, dh = add_user(ws, "demo@demo.invalid", "editor")
+    from datetime import UTC, datetime, timedelta
+
+    from pycaret_server.db import User
+
+    with _session() as db:
+        u = db.get(User, uid)
+        u.is_demo = True
+        u.demo_expires_at = datetime.now(UTC) + timedelta(hours=1)
+        db.commit()
+    rec = recipe_for(orders, custs)
+    base = f"/api/v1/workspaces/{ws}/data-prep"
+    assert client.post(f"{base}/preview", headers=dh, json={"recipe": rec}).status_code == 200
+    calls = [
+        client.post(base, headers=dh, json={"name": "d", "recipe": rec}),
+        client.put(f"/api/v1/data-sources/{ds['id']}/recipe", headers=dh, json={"recipe": rec}),
+        client.post(f"/api/v1/data-sources/{ds['id']}/recompute", headers=dh),
+    ]
+    for r in calls:
+        assert r.status_code == 403 and r.json()["detail"]["code"] == "demo_restricted"
+    assert client.get(f"/api/v1/data-sources/{ds['id']}/derivation", headers=dh).status_code == 200
+
+
+def test_a_build_in_a_demo_workspace_stays_under_the_demo_size_cap(env, monkeypatch):
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    from _project_world import add_user
+
+    from pycaret_server.db import User, Workspace
+
+    uid, _ = add_user(None, "owner@demo.invalid", None)
+    with _session() as db:
+        u = db.get(User, uid)
+        u.is_demo = True
+        db.get(Workspace, ws).created_by = uid
+        db.commit()
+    _set_env(monkeypatch, PYCARET_DEMO_MAX_UPLOAD_BYTES="20")
+    done = wait_built(env, create(env, "toobig", recipe_for(orders, custs))["id"])
+    assert done["config"]["status"] == "failed"
+    assert done["config"]["error"]["code"] == "demo_restricted"
+
+
+def test_a_build_counts_against_the_storage_cap_by_the_bytes_it_adds(env, monkeypatch):
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    from pycaret_server.billing import plans
+
+    asked: list[int] = []
+    mode = {"full": True}
+
+    def storage(db, workspace_id, adding=0):  # noqa: ARG001
+        asked.append(adding)
+        if mode["full"]:
+            raise plans.PlanLimitExceeded(limit="storage", current=10, max_=5, plan="free")
+
+    monkeypatch.setattr(plans, "check_storage_left", storage)
+    done = wait_built(env, create(env, "nospace", recipe_for(orders, custs))["id"])
+    assert done["config"]["status"] == "failed" and done["config"]["error"]["code"] == "plan_limit"
+    assert asked and asked[0] > 0
+    # a rebuild only needs the growth over the file it replaces
+    mode["full"] = False
+    ok = wait_built(env, create(env, "fine", recipe_for(orders, custs))["id"])
+    asked.clear()
+    client.post(f"/api/v1/data-sources/{ok['id']}/recompute", headers=headers)
+    time.sleep(0.5)
+    wait_built(env, ok["id"])
+    assert asked == [0]
+
+
+def test_inputs_moved_or_deleted_after_the_recipe_was_saved_fail_the_build(env):
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    ds = wait_built(env, create(env, "mine", recipe_for(orders, custs))["id"])
+    from pycaret_server.db import DataSource, Workspace
+
+    with _session() as db:
+        other = Workspace(name="Other", created_by=db.get(DataSource, orders["id"]).created_by)
+        db.add(other)
+        db.flush()
+        db.get(DataSource, orders["id"]).workspace_id = other.id
+        db.commit()
+    assert client.post(f"/api/v1/data-sources/{ds['id']}/recompute", headers=headers).status_code == 202
+    done = wait_built(env, ds["id"])
+    assert done["config"]["status"] == "failed"
+    assert done["config"]["error"]["code"] == "dataprep_input_not_found"
+
+
+def test_excel_and_parquet_inputs_are_refused_with_a_code(env):
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    from pycaret_server.db import DataSource
+
+    with _session() as db:
+        db.get(DataSource, custs["id"]).kind = "excel_upload"
+        db.commit()
+    url = f"/api/v1/workspaces/{ws}/data-prep"
+    r = client.post(f"{url}/preview", headers=headers, json={"recipe": recipe_for(orders, custs)})
+    assert r.status_code == 422 and r.json()["code"] == "dataprep_input_format"
+    r = client.post(
+        url, headers=headers, json={"name": "x", "recipe": recipe_for(orders, custs)}
+    )
+    assert r.status_code == 422 and r.json()["code"] == "dataprep_input_format"
+
+
+def test_an_edit_refused_because_the_dataset_is_building_changes_nothing(env, monkeypatch):
+    client, headers, _ = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    from pycaret_server.dataprep import service
+
+    monkeypatch.setattr(service, "submit", lambda ds_id, job_id: None)
+    ds = create(env, "busy", recipe_for(orders, custs))
+    other = recipe_for(orders, custs)
+    other["steps"] = other["steps"][:1]
+    r = client.put(
+        f"/api/v1/data-sources/{ds['id']}/recipe", headers=headers, json={"recipe": other}
+    )
+    assert r.status_code == 409 and r.json()["code"] == "dataprep_already_building"
+    after = client.get(f"/api/v1/data-sources/{ds['id']}", headers=headers).json()
+    assert len(after["config"]["recipe"]["steps"]) == 2
+
+
+def test_dependents_follow_the_workspace_cap_and_the_rest_wait_their_turn(env, monkeypatch):
+    client, headers, _ = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    names = ["d1", "d2", "d3"]
+    ids = [
+        wait_built(env, create(env, n, recipe_for(orders, custs), auto_recompute=True)["id"])["id"]
+        for n in names
+    ]
+    from pycaret_server.dataprep import service
+    from pycaret_server.db import DataSource
+
+    _set_env(monkeypatch, PYCARET_DATAPREP_MAX_CONCURRENT_PER_WORKSPACE="1")
+    queued: list[str] = []
+    monkeypatch.setattr(service, "submit", lambda ds_id, job_id: queued.append(ds_id))
+    with _session() as db:
+        src = db.get(DataSource, orders["id"])
+        src.config = {**src.config, "sha256": "changed"}
+        db.commit()
+        assert service.queue_dependents(db, orders["id"], only_auto=True) == 1
+        assert len(queued) == 1
+        waiting = [i for i in ids if (db.get(DataSource, i).config or {}).get("deferred")]
+        assert len(waiting) == 2
+        # the running one finishes: the next held-back rebuild is queued, one at a time
+        first = db.get(DataSource, queued[0])
+        first.config = {**first.config, "status": "ready"}
+        db.commit()
+        assert service.drain_deferred(db, first.workspace_id) == 1
+        assert len(queued) == 2
+
+
+def test_the_child_gets_a_trimmed_environment_and_no_preexec_fn(monkeypatch):
+    import subprocess
+    import sys
+
+    from pycaret_server.dataprep import service
+
+    monkeypatch.setenv("PYCARET_SMTP_PASSWORD", "hunter2")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "leak")
+    monkeypatch.setenv("SOME_OTHER_TOKEN", "leak")
+    monkeypatch.setenv("PYCARET_DATABASE_URL", "sqlite:///x.db")
+    env_seen = {}
+    kwargs_seen = {}
+    real = subprocess.Popen
+
+    def spy(cmd, **kw):
+        env_seen.update(kw["env"])
+        kwargs_seen.update(kw)
+        return real([sys.executable, "-c", "pass"], **{**kw, "env": kw["env"]})
+
+    monkeypatch.setattr(service.subprocess, "Popen", spy)
+    assert service.run_isolated("x", 20, memory_mb=512)[0] is True
+    assert "preexec_fn" not in kwargs_seen
+    assert "PYCARET_SMTP_PASSWORD" not in env_seen and "SOME_OTHER_TOKEN" not in env_seen
+    assert "AWS_SECRET_ACCESS_KEY" not in env_seen
+    assert env_seen["PYCARET_DATABASE_URL"] == "sqlite:///x.db"
+    assert env_seen["DATAPREP_CHILD_MEMORY_MB"] == "512"
+    assert env_seen["OMP_NUM_THREADS"] == "1"
+    assert int(env_seen["DATAPREP_CHILD_FILE_MB"]) > 0 and int(env_seen["DATAPREP_CHILD_CPU_SECONDS"]) > 0
+
+
+@pytest.mark.skipif(__import__("os").name != "posix", reason="resource limits are POSIX only")
+def test_the_child_limits_itself_at_start_up():
+    import subprocess
+    import sys
+
+    code = (
+        "import resource\n"
+        "from pycaret_server.dataprep.build_main import apply_limits\n"
+        "apply_limits()\n"
+        "print(resource.getrlimit(resource.RLIMIT_FSIZE)[0], resource.getrlimit(resource.RLIMIT_CPU)[0])\n"
+    )
+    out = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", code],
+        env={**__import__("os").environ, "DATAPREP_CHILD_FILE_MB": "7", "DATAPREP_CHILD_CPU_SECONDS": "99"},
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    assert out == [str(7 * 1024 * 1024), "99"]
+
+
+def test_derivation_of_a_dataset_is_closed_to_non_members(env):
+    from _project_world import add_user
+
+    client, headers, ws = env
+    orders, custs = upload(env, "orders", ORDERS), upload(env, "custs", CUSTS)
+    ds = wait_built(env, create(env, "mine", recipe_for(orders, custs))["id"])
+    _uid, outsider = add_user(None, "out2@example.com", None)
+    r = client.get(f"/api/v1/data-sources/{ds['id']}/derivation", headers=outsider)
+    assert r.status_code == 403 and "orders" not in r.text

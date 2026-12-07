@@ -1128,3 +1128,124 @@ def test_unknown_fields_are_dropped():
 )
 def test_invalid_recipes(recipe, code):
     assert err(recipe) == code
+
+
+# ------------------------------------------- shape pre-checks (review M3, M4)
+
+
+def _pivot(df, **lim):
+    return run(
+        [
+            {
+                "id": "p",
+                "op": "pivot",
+                "source": "df",
+                "index": ["a", "b", "c"],
+                "columns": "m",
+                "values": "v",
+            }
+        ],
+        {"df": df},
+        **lim,
+    )
+
+
+def test_pivot_with_several_index_columns_never_builds_the_cartesian_product():
+    n = 400  # 400 x 400 x 400 = 64 million index rows if the product were built
+    df = pd.DataFrame(
+        {
+            "a": range(n),
+            "b": range(n),
+            "c": range(n),
+            "m": ["x", "y"] * (n // 2),
+            "v": 1.0,
+        }
+    )
+    t0 = time.monotonic()
+    res = _pivot(df)
+    assert res.error is None and len(res.frame) == n
+    assert time.monotonic() - t0 < 20
+    assert res.frame.columns.tolist() == ["a", "b", "c", "x", "y"]
+
+
+def test_pivot_is_refused_from_its_predicted_size():
+    n = 150
+    df = pd.DataFrame(
+        {"a": range(n), "b": range(n), "c": range(n), "m": [f"k{i % 40}" for i in range(n)], "v": 1.0}
+    )
+    res = _pivot(df, max_cells=1000)
+    assert res.error["code"] == "dataprep_cells_over_cap" and res.error["step"] == "p"
+
+
+def test_a_wide_join_is_refused_before_pandas_merges(monkeypatch):
+    def boom(*a, **k):
+        raise AssertionError("merge must not run")
+
+    monkeypatch.setattr(pd.DataFrame, "merge", boom)
+    left = pd.DataFrame({f"l{i}": 1 for i in range(30)} | {"k": 1}, index=range(50))
+    right = pd.DataFrame({f"r{i}": 1 for i in range(30)} | {"k": 1}, index=range(50))
+    res = run(
+        [
+            {
+                "id": "j",
+                "op": "join",
+                "source": "left",
+                "with": "right",
+                "how": "inner",
+                "keys": [{"left": "k", "right": "k"}],
+            }
+        ],
+        {"left": left, "right": right},
+        max_cells=100_000,
+    )
+    assert res.error["code"] == "dataprep_cells_over_cap" and res.error["step"] == "j"
+
+
+def test_unpivot_is_refused_from_rows_times_columns():
+    n = 100
+    df = pd.DataFrame({f"i{k}": range(n) for k in range(60)} | {f"v{k}": 1.0 for k in range(40)})
+    res = run(
+        [
+            {
+                "id": "u",
+                "op": "unpivot",
+                "source": "df",
+                "id_columns": [f"i{k}" for k in range(60)],
+                "value_columns": [f"v{k}" for k in range(40)],
+                "name_column": "name",
+                "value_column": "value",
+            }
+        ],
+        {"df": df},
+        max_cells=20_000,
+    )
+    assert res.error["code"] == "dataprep_cells_over_cap" and res.error["step"] == "u"
+
+
+def test_union_is_refused_from_rows_times_columns():
+    a = pd.DataFrame({f"c{k}": range(100) for k in range(30)})
+    res = run(
+        [{"id": "s", "op": "union", "source": "a", "with": "b"}],
+        {"a": a, "b": a.copy()},
+        max_cells=5000,
+    )
+    assert res.error["code"] == "dataprep_cells_over_cap" and res.error["step"] == "s"
+
+
+def test_memory_estimate_looks_beyond_the_first_rows():
+    short = ["a"] * 500
+    long = ["x" * 1000] * 1000
+    df = pd.DataFrame({"t": short + long})
+    head_only = len(df) * (49 + 1) / (1024 * 1024)
+    assert engine.estimate_mb(df) > 10 * head_only
+
+
+def test_any_pandas_failure_is_a_coded_step_error(monkeypatch):
+    def boom(df, p, ctx):
+        raise OverflowError("x")
+
+    monkeypatch.setitem(engine._OPS, "sort", boom)
+    df = pd.DataFrame({"a": [1, 2]})
+    res = run([{"id": "s", "op": "sort", "source": "df", "by": [{"column": "a"}]}], {"df": df})
+    assert res.error["code"] == "dataprep_step_failed"
+    assert res.error["params"]["reason"] == "OverflowError"

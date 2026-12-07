@@ -275,3 +275,43 @@ def test_error_messages_are_formatted():
     with pytest.raises(DataPrepError) as e:
         expr.parse("foo(1)")
     assert "foo" in e.value.message and "{" not in e.value.message
+
+
+# ------------------------------------------- growth bounds and the tokenizer
+
+
+def test_nested_replace_cannot_multiply_a_cell_without_bound():
+    big = "'" + "b" * 60 + "'"
+    one = f"replace(name, 'a', {big})"  # x60: allowed
+    assert expr.parse(one)
+    three = f"replace(replace(replace(name, 'a', {big}), 'a', {big}), 'a', {big})"
+    with pytest.raises(DataPrepError) as e:
+        expr.parse(three)
+    assert e.value.code == "dataprep_expr_too_complex"
+    eight = "'" + "c" * 8 + "'"
+    nest = f"replace(replace(replace(name, 'a', {eight}), 'a', {eight}), 'a', {eight})"
+    assert code_of(nest) == "dataprep_expr_too_complex"  # 8 x 8 x 8 = 512 > 64
+
+
+def test_nested_concat_grows_too_and_long_literals_are_refused():
+    inner = "concat(a, a, a, a)"
+    assert expr.parse(f"concat({inner}, {inner})")  # x8
+    c16 = f"concat({inner}, {inner}, {inner}, {inner})"
+    assert expr.parse(f"concat({c16}, {c16}, {c16}, {c16})")  # x64
+    assert code_of(f"concat({c16}, {c16}, {c16}, {c16}, {c16})") == "dataprep_expr_too_complex"
+    assert code_of(f"concat(name, '{'z' * 65}')") == "dataprep_expr_too_complex"
+    assert code_of(f"replace(name, 'a', '{'z' * 65}')") == "dataprep_expr_too_complex"
+
+
+def test_a_result_cell_over_the_character_cap_is_refused_at_run_time(df):
+    frame = pd.DataFrame({"t": ["a" * 2000, "short"]})
+    new = "'" + "b" * 64 + "'"
+    assert code_of(f"replace(t, 'a', {new})", frame) == "dataprep_text_too_long"
+    assert ev("replace(t, 'a', 'bb')", frame)[1] == "short"
+    wide = pd.DataFrame({"t": ["a" * 60_000]})
+    assert code_of("concat(t, t)", wide) == "dataprep_text_too_long"
+
+
+@pytest.mark.parametrize("text", ["1 + \u00b2", "\u2460 + 1", "\u0663", "a \u00b2"])
+def test_odd_digit_characters_are_a_syntax_error_not_a_crash(text):
+    assert code_of(text) == "dataprep_expr_syntax"
