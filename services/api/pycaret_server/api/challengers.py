@@ -183,6 +183,7 @@ def add_challenger(
     champion = db.get(Pipeline, d.pipeline_id) if d.pipeline_id else None
     challengers.check_can_add(db, d)
     if mode == "split":
+        model_approvals.require_approved_for_traffic(db, d, pipe.id)
         challengers.check_split(db, d, percent)
     if champion is not None:
         challengers.check_same_schema(champion, pipe, d.endpoint_slug)
@@ -238,6 +239,8 @@ def update_challenger(
                 "split_percent_must_be_a_whole_number_0_100",
                 "split_percent must be a whole number from 1 to 100",
             )
+        if not c.former_champion:
+            model_approvals.require_approved_for_traffic(db, d, c.pipeline_id)
         challengers.check_split(db, d, percent, excluding=c.id)
     c.mode = mode
     c.split_percent = percent if mode == "split" else 0

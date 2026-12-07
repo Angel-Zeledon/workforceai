@@ -187,6 +187,35 @@ def _mail(db: Session, user_ids: set[str], subject: str, lines: list[str], row: 
             _log.exception("approval email failed")
 
 
+def model_is_approved(db: Session, workspace_id: str, pipeline_id: str | None) -> bool:
+    """True when an approver already signed a request for this exact model."""
+    if not pipeline_id:
+        return False
+    return (
+        db.scalar(
+            select(ModelApproval.id)
+            .where(
+                ModelApproval.workspace_id == workspace_id,
+                ModelApproval.pipeline_id == pipeline_id,
+                ModelApproval.state == "approved",
+            )
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def require_approved_for_traffic(db: Session, d: Deployment, pipeline_id: str | None) -> None:
+    """While approvals are required, a challenger may answer live requests only if approved."""
+    if is_required(db, d.workspace_id) and not model_is_approved(db, d.workspace_id, pipeline_id):
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "challenger_not_approved",
+            "this workspace requires approval: ask for approval before this model answers requests",
+        )
+
+
+
 # ---------------------------------------------------------------- requests
 
 

@@ -1057,5 +1057,7 @@
     "tooBig": "{{field}} debe ser {{max}} o menos.",
     "notNumber": "{{field}} debe ser un número entero.",
     "email": "{{field}} no parece una dirección de correo. Revisa que no tenga erratas, por ejemplo nombre@empresa.com."
-  }
+  },
+  "evaluation_too_many_classes": "La columna del resultado tiene más de {{max}} valores distintos, demasiados para evaluarla como categorías.",
+  "challenger_not_approved": "Este espacio exige aprobación. Pide aprobación antes de que este modelo responda peticiones reales."
 }

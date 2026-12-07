@@ -1057,5 +1057,7 @@
     "tooBig": "{{field}} must be {{max}} or less.",
     "notNumber": "{{field}} must be a whole number.",
     "email": "{{field}} doesn't look like an email address. Check for typos, for example name@company.com."
-  }
+  },
+  "evaluation_too_many_classes": "The result column has more than {{max}} different values, which is too many to evaluate as categories.",
+  "challenger_not_approved": "This workspace requires approval. Ask for approval before this model answers real requests."
 }

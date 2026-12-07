@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 from test_batch_predictions import (  # noqa: F401
     _auth,
     _bootstrap,
@@ -95,3 +96,16 @@ def test_holdout_metric_helpers():
     assert m["accuracy"] == 0.75 and sorted(d["classes"]) == ["0", "1"]
     m, _ = holdout.regression_metrics(pd.Series([1.0, 2.0, 3.0]), pd.Series([1.0, 2.0, 4.0]))
     assert abs(m["mae"] - 1 / 3) < 1e-5 and np.isfinite(m["r2"])
+
+
+def test_holdout_too_many_classes_is_refused_and_metrics_match() -> None:
+    from pycaret_server import holdout
+    from pycaret_server.errors import ApiError
+
+    y = pd.Series(range(150))
+    with pytest.raises(ApiError) as exc:
+        holdout.classification_metrics(y, y)
+    assert exc.value.code == "evaluation_too_many_classes"
+    m, d = holdout.classification_metrics(pd.Series(["a", "a", "b", "b"]), pd.Series(["a", "b", "b", "b"]))
+    assert m["accuracy"] == 0.75 and m["balanced_accuracy"] == 0.75
+    assert d["per_class"]["b"]["precision"] == round(2 / 3, 6) and d["per_class"]["a"]["recall"] == 0.5

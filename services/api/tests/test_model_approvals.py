@@ -169,3 +169,26 @@ def test_rollback_is_admin_only_while_required(world: World, fake: FakeModels) -
         f"/api/v1/deployments/{dep}/rollback", json={"pipeline_id": "x"}, headers=world.h("editor")
     )
     assert r.status_code == 403
+
+
+def test_unapproved_challenger_cannot_take_live_traffic(world: World, fake: FakeModels) -> None:
+    dep, _ = _deployment(world)
+    r, _chall = _add(world, dep, CHALL)
+    cid = r.json()["id"]
+    _require(world)
+    url = f"/api/v1/deployments/{dep}/challengers/{cid}"
+    # shadow is harmless, a share of live traffic is not
+    r = world.client.patch(url, json={"mode": "split", "split_percent": 20}, headers=world.h("editor"))
+    assert r.status_code == 409 and r.json()["code"] == "challenger_not_approved"
+    r = world.client.patch(url, json={"mode": "paused"}, headers=world.h("editor"))
+    assert r.status_code == 200
+    # a new challenger added straight into a split is refused too
+    other = _pipeline(world, "other-model", CHALL)
+    r = world.client.post(
+        f"/api/v1/deployments/{dep}/challengers",
+        json={"pipeline_id": other, "mode": "split", "split_percent": 10},
+        headers=world.h("editor"),
+    )
+    assert r.status_code in (409, 422)
+    if r.status_code == 409:
+        assert r.json()["code"] in ("challenger_not_approved", "challenger_schema_mismatch")

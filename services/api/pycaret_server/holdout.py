@@ -8,10 +8,14 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from fastapi import status
+
+from pycaret_server.errors import ApiError
 
 MAX_ROWS = 50_000
 MAX_BYTES = 10 * 1024 * 1024
 MAX_CLASSES = 12
+MAX_DISTINCT_CLASSES = 100
 
 
 def infer_task(task: str | None, y: pd.Series) -> str:
@@ -36,36 +40,51 @@ def _num(x: float) -> float | None:
 
 
 def classification_metrics(y_true: pd.Series, y_pred: pd.Series) -> tuple[dict, dict]:
-    t = [_label(v) for v in y_true]
-    p = [_label(v) for v in y_pred]
+    t = pd.Series([_label(v) for v in y_true])
+    p = pd.Series([_label(v) for v in y_pred])
     n = len(t)
     classes = sorted(set(t) | set(p))
-    correct = sum(a == b for a, b in zip(t, p, strict=True))
-    per = {}
-    recalls, f1s = [], []
-    for c in classes:
-        tp = sum(a == c and b == c for a, b in zip(t, p, strict=True))
-        fp = sum(a != c and b == c for a, b in zip(t, p, strict=True))
-        fn = sum(a == c and b != c for a, b in zip(t, p, strict=True))
-        prec = tp / (tp + fp) if tp + fp else 0.0
-        rec = tp / (tp + fn) if tp + fn else 0.0
-        f1 = 2 * prec * rec / (prec + rec) if prec + rec else 0.0
-        per[c] = {"precision": _num(prec), "recall": _num(rec), "f1": _num(f1), "support": tp + fn}
-        if tp + fn:
-            recalls.append(rec)
-            f1s.append(f1)
-    majority = Counter(t).most_common(1)[0][1] / n
+    if len(classes) > MAX_DISTINCT_CLASSES:
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "evaluation_too_many_classes",
+            f"the result column has more than {MAX_DISTINCT_CLASSES} different values",
+            max=MAX_DISTINCT_CLASSES,
+        )
+    index = {c: i for i, c in enumerate(classes)}
+    ti = t.map(index).to_numpy()
+    pi = p.map(index).to_numpy()
+    k = len(classes)
+    cmat = np.bincount(ti * k + pi, minlength=k * k).reshape(k, k)
+    tp = np.diag(cmat).astype(float)
+    support = cmat.sum(axis=1).astype(float)
+    predicted = cmat.sum(axis=0).astype(float)
+    prec = np.divide(tp, predicted, out=np.zeros(k), where=predicted > 0)
+    rec = np.divide(tp, support, out=np.zeros(k), where=support > 0)
+    denom = prec + rec
+    f1 = np.divide(2 * prec * rec, denom, out=np.zeros(k), where=denom > 0)
+    seen = support > 0
+    per = {
+        c: {
+            "precision": _num(float(prec[i])),
+            "recall": _num(float(rec[i])),
+            "f1": _num(float(f1[i])),
+            "support": int(support[i]),
+        }
+        for c, i in index.items()
+    }
+    majority = float(support.max()) / n
     metrics = {
-        "accuracy": _num(correct / n),
-        "balanced_accuracy": _num(sum(recalls) / len(recalls)) if recalls else None,
-        "macro_f1": _num(sum(f1s) / len(f1s)) if f1s else None,
+        "accuracy": _num(float(tp.sum()) / n),
+        "balanced_accuracy": _num(float(rec[seen].mean())) if seen.any() else None,
+        "macro_f1": _num(float(f1[seen].mean())) if seen.any() else None,
         "baseline_accuracy": _num(majority),
     }
     top = [c for c, _ in Counter(t).most_common(MAX_CLASSES)]
-    cm = Counter((a, b) for a, b in zip(t, p, strict=True) if a in top and b in top)
+    sel = [index[c] for c in top]
     details = {
         "classes": top,
-        "confusion": [[cm.get((a, b), 0) for b in top] for a in top],
+        "confusion": [[int(cmat[a, b]) for b in sel] for a in sel],
         "per_class": {c: per[c] for c in top},
     }
     return metrics, details
