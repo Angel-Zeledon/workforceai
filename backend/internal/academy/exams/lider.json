@@ -172,14 +172,14 @@
     {
       "id": "l-015",
       "module": "gente-y-agentes",
-      "q": "¿Quién puede invitar por correo a alguien que aún no tiene cuenta?",
+      "q": "¿Quién puede invitar por correo a alguien que aún no tiene cuenta a tu departamento?",
       "options": [
-        "Una persona con rol de administrador",
-        "Cualquier responsable de oficina, sea cual sea su rol",
-        "Cualquier miembro",
-        "Un agente"
+        "La dirección; y tú también si la dirección activó «Los líderes pueden invitar personas a su departamento»",
+        "Cualquier miembro de la oficina",
+        "Un agente de la oficina",
+        "Nadie: solo se añade a quien ya está en la empresa"
       ],
-      "why": "Invitar es un permiso del rol de administrador. Un responsable sin ese rol pide la invitación a un administrador."
+      "why": "Por defecto invita la dirección; puede delegarlo en los líderes, que invitan solo como miembro y solo a sus departamentos."
     },
     {
       "id": "l-016",
@@ -220,14 +220,14 @@
     {
       "id": "l-019",
       "module": "gente-y-agentes",
-      "q": "Eres responsable de la oficina con rol de miembro y pulsas «Contratar». ¿Qué ocurre?",
+      "q": "Eres responsable de tu oficina y la dirección no ha activado «Los líderes pueden contratar agentes en su departamento». ¿Qué ves?",
       "options": [
-        "El servidor lo rechaza: «Solo un administrador puede contratar agentes.»",
-        "Se contrata sin más trámite",
-        "Queda pendiente de que otro agente lo apruebe",
-        "Se contrata, pero sin puesto"
+        "«Lo hace la dirección», en lugar del botón de contratar",
+        "El botón «Contratar agente», que contrata sin más trámite",
+        "Un formulario para contratar en cualquier departamento",
+        "Nada: los agentes no se pueden contratar"
       ],
-      "why": "Hace falta ser responsable y también tener rol de administrador."
+      "why": "Contratar lo hace la dirección salvo que lo delegue; entonces el líder contrata solo en su departamento."
     },
     {
       "id": "l-020",
