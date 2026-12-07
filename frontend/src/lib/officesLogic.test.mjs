@@ -1,7 +1,7 @@
 // Unit tests of the E2 offices logic (run: node --test src/lib/officesLogic.test.mjs).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accessIssue, addableMembers, visibilityKey, convertibleDepartments, directoryGroups, layoutChoices, noteIssue, officeBadge, sortOffices, upsertShare } from "./officesLogic.ts";
+import { leadAction, accessIssue, addableMembers, visibilityKey, convertibleDepartments, directoryGroups, layoutChoices, noteIssue, officeBadge, sortOffices, upsertShare } from "./officesLogic.ts";
 
 const office = (o) => ({ visibility: "open", general: false, leads: [], members: [], member_count: 0, agents: [], can_enter: true, can_manage: false, is_member: false, is_lead: false, ...o });
 const entry = (e) => ({ role: "", title: "", owner_kind: "office", owner_id: "general", owner_name: "General", office_id: "general", office_name: "General",
@@ -79,4 +79,14 @@ test("layoutChoices: no picker with only General; private offices I am not in ar
   assert.equal(layoutChoices([office({ id: "general", name: "General", general: true })]), null);
   const got = layoutChoices([office({ id: "general", name: "General", general: true }), office({ id: "d", name: "Legal", visibility: "private", can_enter: false })]);
   assert.deepEqual(got, [{ id: "general", name: "General", locked: false }, { id: "d", name: "Legal", locked: true }]);
+});
+
+test("leadAction: the lead's button appears only when the direction delegated it", () => {
+  const mine = { can_enter: true, can_manage: true, general: false };
+  assert.equal(leadAction(mine, false, false), "byDirection");
+  assert.equal(leadAction(mine, false, true), "can");
+  assert.equal(leadAction(mine, true, false), "can"); // an admin never needs the delegation
+  assert.equal(leadAction({ ...mine, can_manage: false }, false, true), "none"); // not theirs to manage
+  assert.equal(leadAction({ ...mine, general: true }, false, true), "none"); // General is the direction's
+  assert.equal(leadAction({ ...mine, can_enter: false }, true, true), "none");
 });

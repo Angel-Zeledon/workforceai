@@ -467,6 +467,10 @@ func run(log *slog.Logger) error {
 				ds, derr := orgChartSvc.Store.ListDepartments(dctx, org)
 				return derr == nil && slices.ContainsFunc(ds, func(d orgchart.Department) bool { return d.ID == id })
 			},
+			// The direction may let the responsibles invite people to their own department (Ajustes).
+			LeadMayInvite: func(lctx context.Context, org, user, dept string) bool {
+				return officesSvc != nil && officesSvc.LeadMayInvite(lctx, org, user, dept)
+			},
 			SeatLimit: func(sctx context.Context, org string) (int, string) {
 				t := planLimits(sctx, org)
 				return t.MaxSeats, t.ID

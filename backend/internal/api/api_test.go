@@ -326,12 +326,18 @@ func newEnv(t *testing.T, o opts) *env {
 			Store:          auth.NewMemoryStore(),
 			Secret:         []byte("0123456789abcdef0123456789abcdef-test"),
 			PasswordParams: auth.PasswordParams{Memory: 8, Time: 1, Threads: 1, SaltLen: 16, KeyLen: 32},
+			// invitations to a department and the delegated ones of its responsible (delegation_api_test.go)
+			DepartmentExists: func(c context.Context, org, id string) bool { return testDepartmentExists(&d, c, org, id) },
+			LeadMayInvite: func(c context.Context, org, user, dept string) bool {
+				return d.Offices != nil && d.Offices.LeadMayInvite(c, org, user, dept)
+			},
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 		d.Auth = svc
-		d.AuthRoutes = auth.NewHandler(svc, auth.HandlerConfig{}).Routes()
+		h := auth.NewHandler(svc, auth.HandlerConfig{})
+		d.AuthRoutes, d.InvitationRoutes = h.Routes(), h.InvitationRoutes()
 	}
 	ts := httptest.NewUnstartedServer(api.NewRouter(d))
 	if o.timeouts != (api.Timeouts{}) {
