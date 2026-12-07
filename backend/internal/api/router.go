@@ -33,6 +33,7 @@ import (
 	"aiworkforce/backend/internal/customers"
 	"aiworkforce/backend/internal/docindex"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/academy"
 	"aiworkforce/backend/internal/employeetest"
 	"aiworkforce/backend/internal/filecomments"
 	"aiworkforce/backend/internal/goals"
@@ -168,6 +169,8 @@ type Deps struct {
 	Trust *trust.Service
 	// EmployeeTests serves /agents/{id}/employee-test/* (employee_test.go): the owner's cases run in rehearsal. Optional.
 	EmployeeTests *employeetest.Service
+	// Academy serves /academy/* (academy.go): the training centre, the certification exams and Mi equipo. Optional.
+	Academy *academy.Service
 	// Permissions serves /permissions and /agents/{id}/permissions/* (permissions.go): approval permissions per agent. Optional.
 	Permissions *application.PermissionsService
 	// Rituals serves /rituals/* and /settings/rituals (rituals.go): the daily stand-up and the weekly retro. Optional.
@@ -310,6 +313,7 @@ func NewRouter(d Deps) http.Handler {
 		s.mountMeetingsPublic(r) // meetings: public ICS feed (secret token in the URL)
 		s.mountPortalPublic(r)   // client portal: the read-only page of a share link (token in the body)
 		s.mountInboxesPublic(r)  // data inboxes: POST /inbox/{id}, Authorization: Bearer <inbox token>
+		s.mountAcademyPublic(r)  // training centre: the catalogue and the public verification of a certificate
 		r.Group(func(r chi.Router) {
 			r.Use(s.authenticate, s.tenant, s.historyHook) // F4: every change of an agent leaves a version (agent_history.go)
 			r.With(s.can(auth.PermAgentsRead)).Get("/agents", s.listAgents)
@@ -370,6 +374,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountQuality(r)
 			s.mountTrust(r)
 			s.mountEmployeeTests(r)
+			s.mountAcademy(r) // training centre: progress, exams and Mi equipo (academy.go)
 			s.mountPermissions(r) // approval permissions per agent (permissions.go)
 			s.mountAgentHistory(r) // F4: configuration history of each agent, "go back to how it was" (agent_history.go)
 			s.mountRituals(r)
