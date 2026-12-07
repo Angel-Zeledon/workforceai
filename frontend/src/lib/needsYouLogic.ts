@@ -3,7 +3,7 @@
  * The server decides what each person sees and may resolve; this file only shows it.
  */
 
-export type NeedsYouKind = "approval" | "question" | "suggestion" | "trust" | "quota" | "agent_change" | "desk" | "connection";
+export type NeedsYouKind = "approval" | "question" | "suggestion" | "trust" | "quota" | "agent_change" | "desk" | "connection" | "xreq";
 
 export interface NeedsYouItem {
   /** approval | question | suggestion | trust, or a newer kind (shown with a generic label and its link). */
@@ -41,7 +41,7 @@ export interface NeedsYouResult {
   unavailable?: string[];
 }
 
-export const KIND_ORDER: NeedsYouKind[] = ["approval", "question", "suggestion", "trust", "quota", "agent_change", "desk", "connection"];
+export const KIND_ORDER: NeedsYouKind[] = ["approval", "question", "suggestion", "trust", "quota", "agent_change", "desk", "connection", "xreq"];
 
 /** The existing live events that change what waits for a person (no channel of its own). */
 const FRAMES = new Set([

@@ -56,6 +56,7 @@ import (
 	"aiworkforce/backend/internal/desk"
 	"aiworkforce/backend/internal/agentchange"
 	"aiworkforce/backend/internal/personquota"
+	"aiworkforce/backend/internal/xreq"
 	"aiworkforce/backend/internal/positions"
 	"aiworkforce/backend/internal/officetemplates"
 	"aiworkforce/backend/internal/orgchart"
@@ -249,6 +250,8 @@ type Deps struct {
 	// the door to the published documents (used here only to name the folder).
 	Desk        *desk.Service
 	DeskLibrary desk.Library
+	// Xreq (optional) is "Pedir a otro departamento" (xreq.go); nil leaves the routes off.
+	Xreq *xreq.Service
 	// AgentChange (optional) is "Pedir un cambio a mi agente" (agent_change.go); nil leaves the routes off. Needs Offices.
 	AgentChange *agentchange.Service
 	// --- governance (END) ---
@@ -426,6 +429,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountQuestions(r) // needs your help: the questions agents ask people (questions.go)
 			s.mountPersonQuota(r) // monthly quota per person (person_quota.go)
 			s.mountDesk(r)        // department help desk, «Ventanilla» (desk.go)
+			s.mountXreq(r)        // requests to another department (xreq.go)
 			s.mountAgentChange(r) // "Pedir un cambio a mi agente" (agent_change.go)
 			s.mountNeedsYou(r)  // "Te necesitan": one list of what waits for the person (needs_you.go)
 			s.mountCommands(r)
