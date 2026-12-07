@@ -1040,3 +1040,53 @@ def test_derivation_of_a_dataset_is_closed_to_non_members(env):
     _uid, outsider = add_user(None, "out2@example.com", None)
     r = client.get(f"/api/v1/data-sources/{ds['id']}/derivation", headers=outsider)
     assert r.status_code == 403 and "orders" not in r.text
+
+
+def test_the_child_env_holds_no_secret_and_carries_the_billing_flag(monkeypatch):
+    from pycaret_server.dataprep import service
+
+    secrets = {
+        "PYCARET_STRIPE_SECRET_KEY": "sk_x",
+        "PYCARET_STRIPE_WEBHOOK_SECRET": "whsec_x",
+        "PYCARET_ONVO_SECRET_KEY": "onvo_x",
+        "PYCARET_ONVO_WEBHOOK_SECRET": "w",
+        "PYCARET_JWT_SECRET": "j" * 40,
+        "PYCARET_SECRETS_KEY": "fernet",
+        "PYCARET_SMTP_PASSWORD": "p",
+        "PYCARET_GOOGLE_CLIENT_SECRET": "g",
+        "PYCARET_LLM_OPENAI_API_KEY": "k",
+        "PYCARET_STORAGE_ACCESS_KEY": "a",
+        "PYCARET_STORAGE_SECRET_KEY": "s",
+        "AWS_SECRET_ACCESS_KEY": "aws",
+    }
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    for k, v in secrets.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setenv("PYCARET_DATABASE_URL", "sqlite:///x.db")
+    monkeypatch.setattr(
+        type(service.get_settings()), "billing_enabled", property(lambda self: True)
+    )
+    env = service._child_env("/tmp/x", 512)
+    for name in secrets:
+        assert name not in env
+    assert env["PYCARET_ENVIRONMENT"] == "dev"
+    assert env["PYCARET_DATAPREP_CHILD_BILLING"] == "1"
+    assert env["PYCARET_DATABASE_URL"] == "sqlite:///x.db"  # the child reads the data source row
+    # a remote object store is the one case where its keys must reach the child
+    monkeypatch.setenv("PYCARET_STORAGE_BACKEND", "s3")
+    get_settings.cache_clear()
+    try:
+        assert service._child_env("/tmp/x", 0)["PYCARET_STORAGE_SECRET_KEY"] == "s"
+    finally:
+        get_settings.cache_clear()
+
+
+def test_the_billing_flag_alone_turns_the_child_plan_caps_on(monkeypatch):
+    from pycaret_server.config import Settings
+
+    base = {"environment": "dev"}
+    assert Settings(**base).billing_enabled is False
+    assert Settings(**base, dataprep_child_billing=True).billing_enabled is True
+    assert Settings(**base, dataprep_child_billing=False).billing_enabled is False

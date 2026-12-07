@@ -359,6 +359,9 @@ class Settings(BaseSettings):
     # Largest file (MB) and CPU seconds slack a build child may use (0 = no limit).
     dataprep_process_file_mb: int = Field(2048, ge=0)
     dataprep_process_cpu_slack_seconds: float = Field(30.0, ge=0)
+    # Set only by the parent for a build child: whether billing (plan caps) is on, so the
+    # child needs none of the payment secrets. ``None`` = derive it from the keys.
+    dataprep_child_billing: bool | None = None
     # --- Scheduled predictions (pycaret_server/pred_schedules) ---
     # Safety nets that also apply to self-hosted installs (plan limits are
     # off there): schedules per workspace, runs (scheduled + manual) per
@@ -1016,6 +1019,8 @@ class Settings(BaseSettings):
     @property
     def billing_enabled(self) -> bool:
         """True when a payment provider (Stripe or ONVO) is configured."""
+        if self.dataprep_child_billing is not None:
+            return self.dataprep_child_billing
         return self.stripe_enabled or self.onvo_enabled
 
     @model_validator(mode="after")

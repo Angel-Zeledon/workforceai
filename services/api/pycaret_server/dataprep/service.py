@@ -645,10 +645,10 @@ def enqueue_build(db: Session, ds: DataSource) -> Job:
     return job
 
 
-#: Environment the build child needs. Anything else of the parent's is left out
-#: (no shell secrets, cloud credentials, tokens of other tools). Every ``PYCARET_*``
-#: setting is kept except the ones a build can never use. Stripe and ONVO keys are
-#: kept on purpose: the child enforces the plan caps, which depend on them.
+#: Environment the build child gets. Anything not listed is left out (no shell
+#: secrets, cloud credentials, tokens of other tools). ``PYCARET_*`` settings are
+#: kept except every secret-bearing one: the child never signs tokens, decrypts
+#: stored credentials, sends mail or talks to a payment provider.
 _CHILD_ENV_KEEP = (
     "PATH",
     "HOME",
@@ -667,17 +667,45 @@ _CHILD_ENV_KEEP = (
     "REQUESTS_CA_BUNDLE",
     "PYCARET_",
 )
-_CHILD_ENV_DROP = ("PYCARET_SMTP_PASSWORD", "PYCARET_GOOGLE_CLIENT_SECRET")
+#: Names the child never receives (exact names, plus the markers below).
+_CHILD_ENV_DROP = frozenset(
+    {
+        "PYCARET_JWT_SECRET",
+        "PYCARET_SECRETS_KEY",
+        "PYCARET_SMTP_PASSWORD",
+        "PYCARET_GOOGLE_CLIENT_SECRET",
+        "PYCARET_STRIPE_SECRET_KEY",
+        "PYCARET_STRIPE_WEBHOOK_SECRET",
+        "PYCARET_ONVO_SECRET_KEY",
+        "PYCARET_ONVO_WEBHOOK_SECRET",
+        "PYCARET_REDIS_URL",
+    }
+)
+_CHILD_ENV_MARKERS = ("SECRET", "PASSWORD", "TOKEN", "API_KEY", "PRIVATE", "STRIPE", "ONVO")
+#: Object-store credentials: sent only when the store is remote (the child must read
+#: and write the derived file there); a local store needs none.
+_STORAGE_KEYS = frozenset({"PYCARET_STORAGE_ACCESS_KEY", "PYCARET_STORAGE_SECRET_KEY"})
 
 
 def _child_env(tmp: str, memory_mb: int) -> dict[str, str]:
     s = get_settings()
-    env = {
-        k: v
-        for k, v in os.environ.items()
-        if k.startswith(_CHILD_ENV_KEEP) and k not in _CHILD_ENV_DROP
-    }
+    remote = s.storage_backend != "local"
+    env: dict[str, str] = {}
+    for k, v in os.environ.items():
+        if not k.startswith(_CHILD_ENV_KEEP) or k in _CHILD_ENV_DROP:
+            continue
+        if k in _STORAGE_KEYS:
+            if remote:
+                env[k] = v
+            continue
+        if any(m in k for m in _CHILD_ENV_MARKERS):
+            continue
+        env[k] = v
     env.update(
+        # The prod start-up guard demands a real JWT secret and encryption key; the child
+        # has neither, so it starts in dev mode. Plan caps travel as an explicit flag.
+        PYCARET_ENVIRONMENT="dev",
+        PYCARET_DATAPREP_CHILD_BILLING="1" if s.billing_enabled else "0",
         TMPDIR=tmp,
         TEMP=tmp,
         TMP=tmp,
