@@ -1,0 +1,428 @@
+"""EU compliance pack of a deployment: model card, AI risk self-assessment, record keeping.
+
+Documentation support for the customer. Nothing here is legal advice, a
+conformity assessment or a certification, and every answer says so.
+
+  GET  /compliance/risk-questionnaire             the guided questionnaire (en/es)
+  GET  /deployments/{id}/compliance               written fields, risk result, record keeping
+  PUT  /deployments/{id}/compliance               intended use, limits, oversight, contact (editor)
+  PUT  /deployments/{id}/compliance/risk          answers -> category and obligations (editor)
+  GET  /deployments/{id}/model-card               the card as JSON
+  GET  /deployments/{id}/model-card.pdf           the card as a PDF
+  PUT  /deployments/{id}/record-keeping           what a prediction record keeps (admin)
+  GET  /deployments/{id}/records/export           the records, streamed and capped (admin)
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi.responses import Response, StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from pycaret_server.api.project_access import require_workspace_writer
+from pycaret_server.api.workspaces import _require_access, _require_admin
+from pycaret_server.auth import CurrentUser
+from pycaret_server.compliance import card as card_mod
+from pycaret_server.compliance import card_pdf, questionnaire
+from pycaret_server.compliance import records as record_keeping
+from pycaret_server.config import get_settings
+from pycaret_server.db import Deployment, DeploymentCompliance, PredictionLog, get_db
+from pycaret_server.errors import ApiError
+from pycaret_server.ratelimit import enforce_limit
+
+router = APIRouter(tags=["compliance"])
+
+MAX_TEXT = 4000
+MAX_CONTACT = 300
+MAX_PDF_BYTES = 2_000_000
+Lang = Annotated[str, Query(pattern="^(es|en)$", description="Language of the texts: `en` or `es`.")]
+
+
+class ComplianceText(BaseModel):
+    """The fields of the model card that the owner writes. Omitted fields stay as they are."""
+
+    intended_use: str | None = Field(None, description="What the model is for, and for whom.")
+    out_of_scope: str | None = Field(None, description="Uses it is not meant for.")
+    limitations: str | None = Field(None, description="Known limits and weak spots.")
+    human_oversight: str | None = Field(None, description="Who reviews the outputs and how.")
+    contact: str | None = Field(None, description="Who to contact about this model.")
+
+
+class RiskAnswers(BaseModel):
+    answers: dict[str, str] = Field(
+        description="`{question_id: yes | no | unsure}`; ids come from the questionnaire. "
+        "Questions left out count as `no`."
+    )
+
+
+class RecordKeepingUpdate(BaseModel):
+    log_inputs: bool = Field(True, description="Keep the request rows in the prediction records.")
+    log_outputs: bool = Field(True, description="Keep the answers in the prediction records.")
+    retention_days: int | None = Field(
+        None, description="Delete records older than this many days; null keeps them."
+    )
+    masked_columns: list[str] = Field(
+        default_factory=list,
+        description="Input columns whose values are replaced by `***` before storing (up to 50).",
+    )
+
+
+def _deployment(db: Session, deployment_id: str) -> Deployment:
+    d = db.get(Deployment, deployment_id)
+    if d is None or d.status == "external":
+        raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
+    return d
+
+
+def _cfg(db: Session, d: Deployment) -> DeploymentCompliance:
+    """The deployment's compliance row, created (not committed) when missing."""
+    cfg = record_keeping.settings_for(db, d.id)
+    if cfg is None:
+        cfg = DeploymentCompliance(
+            deployment_id=d.id,
+            workspace_id=d.workspace_id,
+            rk_inputs=True,
+            rk_outputs=True,
+        )
+        db.add(cfg)
+    return cfg
+
+
+def _payload(db: Session, d: Deployment, lang: str, can_edit: bool, is_admin: bool) -> dict[str, Any]:
+    cfg = record_keeping.settings_for(db, d.id)
+    return {
+        "deployment_id": d.id,
+        "disclaimer": questionnaire.DISCLAIMER[lang],
+        "text": {
+            k: getattr(cfg, k) if cfg else None
+            for k in ("intended_use", "out_of_scope", "limitations", "human_oversight", "contact")
+        },
+        "risk": card_mod.risk_summary(d, cfg, lang),
+        "risk_answers": dict(cfg.risk_answers or {}) if cfg else {},
+        "has_decision_rule": bool(d.decision_rule),
+        "record_keeping": {
+            **card_mod.record_keeping_summary(cfg),
+            "max_retention_days": record_keeping.retention_cap(db, d.workspace_id),
+            "export_max_rows": get_settings().record_export_max_rows,
+        },
+        "can_edit": can_edit,
+        "can_admin": is_admin,
+    }
+
+
+def _roles(user: Any, db: Session, workspace_id: str) -> tuple[bool, bool]:
+    """``(may edit the documentation, is workspace admin)`` of a member."""
+    from pycaret_server.api.project_access import READ_ONLY_WORKSPACE_ROLES
+    from pycaret_server.api.workspaces import ADMIN_ROLES
+
+    m = _require_access(user, db, workspace_id)
+    if m is None:  # superuser
+        return True, True
+    return m.role not in READ_ONLY_WORKSPACE_ROLES, m.role in ADMIN_ROLES
+
+
+@router.get(
+    "/compliance/risk-questionnaire",
+    summary="AI risk self-assessment questionnaire",
+)
+def risk_questionnaire(user: CurrentUser, lang: Lang = "en") -> dict[str, Any]:  # noqa: ARG001
+    """The guided questions (prohibited, high-risk areas, transparency), with the official links.
+
+    Self-assessment only: not legal advice. Answer each question `yes`, `no` or `unsure`.
+    """
+    return questionnaire.definition(lang)
+
+
+@router.get(
+    "/deployments/{deployment_id}/compliance",
+    summary="Compliance data of a deployment",
+)
+def get_compliance(
+    deployment_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    lang: Lang = "en",
+) -> dict[str, Any]:
+    """Written model-card fields, the risk self-assessment result and the record-keeping choices.
+
+    Any workspace member may read it. `can_edit` and `can_admin` say what the caller may change.
+    """
+    d = _deployment(db, deployment_id)
+    can_edit, is_admin = _roles(user, db, d.workspace_id)
+    return _payload(db, d, lang, can_edit, is_admin)
+
+
+@router.put("/deployments/{deployment_id}/compliance", summary="Write the model card fields")
+def put_compliance(
+    deployment_id: str,
+    payload: ComplianceText,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    lang: Lang = "en",
+) -> dict[str, Any]:
+    """Save intended use, out of scope, limitations, human oversight and contact.
+
+    Needs a writing workspace role (editor or above). An empty string clears a field;
+    a field left out is not changed. Errors: 422 `compliance_text_too_long`.
+    """
+    d = _deployment(db, deployment_id)
+    require_workspace_writer(user, db, d.workspace_id)
+    changes = payload.model_dump(exclude_unset=True)
+    for field, value in changes.items():
+        limit = MAX_CONTACT if field == "contact" else MAX_TEXT
+        if value is not None and len(value) > limit:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "compliance_text_too_long",
+                f"{field} is too long (up to {limit} characters)",
+                field=field,
+                limit=limit,
+            )
+    cfg = _cfg(db, d)
+    for key, value in changes.items():
+        setattr(cfg, key, (value or "").strip() or None)
+    db.commit()
+    can_edit, is_admin = _roles(user, db, d.workspace_id)
+    return _payload(db, d, lang, can_edit, is_admin)
+
+
+@router.put("/deployments/{deployment_id}/compliance/risk", summary="Save the AI risk self-assessment")
+def put_risk(
+    deployment_id: str,
+    payload: RiskAnswers,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    lang: Lang = "en",
+) -> dict[str, Any]:
+    """Store the answers and return the category with its obligations.
+
+    Self-assessment, not legal advice. `unsure` is counted as `yes`. Needs a writing
+    workspace role. Errors: 422 `compliance_unknown_question`, `compliance_bad_answer`.
+    """
+    d = _deployment(db, deployment_id)
+    require_workspace_writer(user, db, d.workspace_id)
+    answers, error = questionnaire.validate_answers(payload.answers)
+    if error == "compliance_unknown_question":
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "compliance_unknown_question",
+            "that question is not part of the questionnaire",
+        )
+    if error:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "compliance_bad_answer",
+            "each answer must be yes, no or unsure",
+        )
+    result = questionnaire.classify(answers)
+    cfg = _cfg(db, d)
+    cfg.risk_answers = answers
+    cfg.risk_category = result["category"]
+    cfg.risk_version = questionnaire.VERSION
+    cfg.risk_assessed_at = datetime.now(UTC)
+    cfg.risk_assessed_by = getattr(user, "id", None)
+    db.commit()
+    info = questionnaire.describe(
+        result["category"], lang, unsure=bool(result["unsure"]), decision=bool(d.decision_rule)
+    )
+    return {**info, **{k: result[k] for k in ("triggers", "unsure", "answered", "total")}}
+
+
+def _limit(request: Request, user: Any) -> None:
+    s = get_settings()
+    enforce_limit(
+        request,
+        "model-card",
+        str(getattr(user, "id", "anon")),
+        s.rate_limit_model_card,
+        s.rate_limit_model_card_window_seconds,
+    )
+
+
+@router.get("/deployments/{deployment_id}/model-card", summary="Model card (JSON)")
+def get_model_card(
+    deployment_id: str,
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    lang: Lang = "en",
+) -> dict[str, Any]:
+    """The model card built from stored data: model, training, data, metrics, fairness,
+    explainability, monitoring, approvals, record keeping and the risk self-assessment.
+
+    Parts without stored data are `null` and named in `missing`. Documentation support,
+    not legal advice. Any workspace member may read it. Rate limited per user.
+    """
+    d = _deployment(db, deployment_id)
+    _require_access(user, db, d.workspace_id)
+    _limit(request, user)
+    return card_mod.build(db, d, lang, timeout=get_settings().model_report_timeout_seconds)
+
+
+@router.get(
+    "/deployments/{deployment_id}/model-card.pdf",
+    summary="Model card (PDF)",
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def get_model_card_pdf(
+    deployment_id: str,
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    lang: Lang = "en",
+) -> Response:
+    """The same card as a PDF of a few pages. Rate limited per user. 413 `report_too_large`."""
+    d = _deployment(db, deployment_id)
+    _require_access(user, db, d.workspace_id)
+    _limit(request, user)
+    card = card_mod.build(db, d, lang, timeout=get_settings().model_report_timeout_seconds)
+    slug = d.endpoint_slug
+    db.close()
+    pdf = card_pdf.build(card, get_settings().app_name).render()
+    if len(pdf) > MAX_PDF_BYTES:
+        raise ApiError(413, "report_too_large", "the report is too large")
+    stem = "".join(c if c.isalnum() or c in "-_" else "_" for c in slug) or "model"
+    return Response(
+        pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{stem}_model_card_{lang}.pdf"'},
+    )
+
+
+@router.put("/deployments/{deployment_id}/record-keeping", summary="Set what predictions keep")
+def put_record_keeping(
+    deployment_id: str,
+    payload: RecordKeepingUpdate,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    lang: Lang = "en",
+) -> dict[str, Any]:
+    """Choose whether inputs and outputs are stored, mask personal-data columns and set a
+    retention. Workspace admins only. Applies to new predictions (masking, switches) and to
+    the daily clean-up (retention); older rows are not rewritten, but exports mask them.
+
+    Errors: 422 `record_retention_invalid`, `record_masked_columns_invalid`;
+    402 `record_retention_over_plan`.
+    """
+    d = _deployment(db, deployment_id)
+    _require_admin(user, db, d.workspace_id)
+    days = payload.retention_days
+    if days is not None and days < 1:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "record_retention_invalid",
+            "retention must be at least 1 day",
+        )
+    cap = record_keeping.retention_cap(db, d.workspace_id)
+    if days is not None and days > cap:
+        raise ApiError(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            "record_retention_over_plan",
+            f"this plan keeps records up to {cap} days",
+            cap=cap,
+        )
+    columns = record_keeping.clean_columns(payload.masked_columns)
+    if columns is None:
+        limit = record_keeping.MAX_MASKED_COLUMNS
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "record_masked_columns_invalid",
+            f"give up to {limit} column names of at most 128 characters",
+            limit=limit,
+        )
+    cfg = _cfg(db, d)
+    cfg.rk_inputs = payload.log_inputs
+    cfg.rk_outputs = payload.log_outputs
+    cfg.rk_retention_days = days
+    cfg.rk_masked_columns = columns
+    db.commit()
+    return _payload(db, d, lang, True, True)
+
+
+def _parse_instant(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "record_export_bad_range",
+            "dates must look like 2026-01-31 or 2026-01-31T10:00:00Z",
+        ) from None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+@router.get(
+    "/deployments/{deployment_id}/records/export",
+    summary="Export the prediction records",
+    responses={200: {"content": {"text/csv": {}, "application/x-ndjson": {}}}},
+)
+def export_records(
+    deployment_id: str,
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    format: Annotated[str, Query(description="`csv` or `jsonl`.")] = "csv",  # noqa: A002
+    since: Annotated[str | None, Query(description="Only records at or after this instant.")] = None,
+    until: Annotated[str | None, Query(description="Only records before this instant.")] = None,
+    limit: Annotated[int | None, Query(ge=1, description="Most rows to export.")] = None,
+) -> StreamingResponse:
+    """The deployment's prediction records, oldest first, streamed.
+
+    At most `export_max_rows` rows (see the compliance settings); `X-Export-Truncated: true`
+    says the range held more. Columns masked in the record-keeping settings are masked here
+    too. Workspace admins only, rate limited per user. Errors: 422 `record_export_format_invalid`,
+    `record_export_bad_range`.
+    """
+    d = _deployment(db, deployment_id)
+    _require_admin(user, db, d.workspace_id)
+    s = get_settings()
+    enforce_limit(
+        request,
+        "record-export",
+        str(getattr(user, "id", "anon")),
+        s.rate_limit_record_export,
+        s.rate_limit_record_export_window_seconds,
+    )
+    if format not in record_keeping.EXPORT_FORMATS:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "record_export_format_invalid",
+            "format must be csv or jsonl",
+        )
+    t0, t1 = _parse_instant(since), _parse_instant(until)
+    if t0 is not None and t1 is not None and t1 <= t0:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "record_export_bad_range",
+            "the end of the range must be after its start",
+        )
+    cap = min(limit or s.record_export_max_rows, s.record_export_max_rows)
+    count_stmt = select(func.count()).select_from(PredictionLog).where(
+        PredictionLog.deployment_id == d.id
+    )
+    if t0 is not None:
+        count_stmt = count_stmt.where(PredictionLog.created_at >= t0)
+    if t1 is not None:
+        count_stmt = count_stmt.where(PredictionLog.created_at < t1)
+    total = db.scalar(count_stmt) or 0
+    dep_id, slug = d.id, d.endpoint_slug
+    db.close()  # the stream opens its own session
+    stem = "".join(c if c.isalnum() or c in "-_" else "_" for c in slug) or "deployment"
+    media = "text/csv; charset=utf-8" if format == "csv" else "application/x-ndjson"
+    return StreamingResponse(
+        record_keeping.export_stream(dep_id, format, since=t0, until=t1, limit=cap),
+        media_type=media,
+        headers={
+            "Content-Disposition": f'attachment; filename="{stem}_records.{format}"',
+            "X-Export-Truncated": "true" if total > cap else "false",
+            "X-Export-Rows": str(min(total, cap)),
+            "Cache-Control": "no-store",
+        },
+    )

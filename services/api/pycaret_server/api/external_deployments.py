@@ -43,6 +43,7 @@ from pycaret_server.api.project_access import require_trial_role, require_worksp
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.billing.account_limits import require_log_bytes
+from pycaret_server.compliance import records as record_keeping
 from pycaret_server.config import get_settings
 from pycaret_server.db import (
     Deployment,
@@ -539,6 +540,7 @@ def ingest_predictions(
         )
     duplicates = 0
     accepted = 0
+    keep = record_keeping.settings_for(db, ext.deployment_id)
     for c in clean:
         if c["request_id"] in seen:
             duplicates += 1
@@ -557,8 +559,16 @@ def ingest_predictions(
                 n_rows=1,
                 latency_ms=None,
                 status="ok",
-                request_sample=[c["features"]],
-                response_sample=[c["prediction"]],
+                request_sample=(
+                    None
+                    if keep is not None and not keep.rk_inputs
+                    else record_keeping.mask_rows(
+                        [c["features"]], keep.rk_masked_columns if keep else None
+                    )
+                ),
+                response_sample=(
+                    None if keep is not None and not keep.rk_outputs else [c["prediction"]]
+                ),
                 meta=meta,
                 user_id=None,
                 created_at=c["timestamp"],

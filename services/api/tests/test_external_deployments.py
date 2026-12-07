@@ -492,8 +492,12 @@ def test_non_finite_values_reject_only_that_record(env):
     )
     assert r.status_code == 200, r.text
     out = r.json()
-    assert out["accepted"] == 1 and out["rejected"] == 3
-    assert "non-finite" in out["errors"][0]["errors"][0]
+    # RequestHygieneMiddleware turns NaN/Infinity into null before the route
+    # runs: a null feature or probability is a missing value (kept), a null
+    # prediction is rejected, and only that record is.
+    assert out["accepted"] == 3 and out["rejected"] == 1
+    assert out["errors"][0]["index"] == 1
+    assert "prediction is required" in out["errors"][0]["errors"][0]
     r = client.post(
         f"/api/v1/external-deployments/{ext['id']}/actuals",
         headers={KEY_HEADER: ext["key"], "content-type": "application/json"},

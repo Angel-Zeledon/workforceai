@@ -1003,7 +1003,15 @@
     "client_link_not_found": "No se encontró ese enlace.",
     "client_name_exists": "Ya existe un cliente llamado '{{name}}'.",
     "client_not_found": "No se encontró ese cliente.",
-    "usage_month_invalid": "El mes debe tener el formato 2026-12."
+    "usage_month_invalid": "El mes debe tener el formato 2026-12.",
+    "compliance_text_too_long": "El texto es demasiado largo: {{limit}} caracteres como máximo. Acórtalo e inténtalo de nuevo.",
+    "compliance_unknown_question": "Esa pregunta no forma parte del cuestionario de riesgo. Recarga la página e inténtalo de nuevo.",
+    "compliance_bad_answer": "Cada respuesta debe ser sí, no o no estoy seguro.",
+    "record_retention_invalid": "La conservación debe ser de al menos 1 día.",
+    "record_retention_over_plan": "Tu plan conserva los registros de predicciones {{cap}} días como máximo. Elige un periodo más corto o mejora el plan.",
+    "record_masked_columns_invalid": "Indica hasta {{limit}} nombres de columna, de 128 caracteres como máximo.",
+    "record_export_bad_range": "Las fechas no son válidas. Usa un formato como 2026-01-31 y que el final sea posterior al inicio.",
+    "record_export_format_invalid": "Elige CSV o JSON Lines como formato de exportación."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

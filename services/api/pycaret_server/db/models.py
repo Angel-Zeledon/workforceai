@@ -2818,3 +2818,43 @@ class ClientLink(UUIDMixin, TimestampMixin, Base):
     )
 
     client: Mapped[Client] = relationship(back_populates="links")
+
+
+class DeploymentCompliance(UUIDMixin, TimestampMixin, Base):
+    """EU compliance pack data of one deployment (documentation support only).
+
+    One row per deployment, created on the first save. No row means today's
+    behaviour: inputs and outputs are logged and kept, nothing is masked.
+    """
+
+    __tablename__ = "deployment_compliance"
+
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # Model card fields the owner writes.
+    intended_use: Mapped[str | None] = mapped_column(Text)
+    out_of_scope: Mapped[str | None] = mapped_column(Text)
+    limitations: Mapped[str | None] = mapped_column(Text)
+    human_oversight: Mapped[str | None] = mapped_column(Text)
+    contact: Mapped[str | None] = mapped_column(String(300))
+    # AI risk self-assessment: ``{question_id: yes|no|unsure}`` and its outcome.
+    risk_answers: Mapped[dict | None] = mapped_column(JSON)
+    risk_category: Mapped[str | None] = mapped_column(String(16))
+    risk_version: Mapped[str | None] = mapped_column(String(16))
+    risk_assessed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    risk_assessed_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    # Record keeping (what a prediction log keeps about the people in the data).
+    rk_inputs: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    rk_outputs: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    rk_retention_days: Mapped[int | None] = mapped_column(Integer)
+    rk_masked_columns: Mapped[list | None] = mapped_column(JSON)

@@ -1,0 +1,74 @@
+---
+sourceHash: "b9e9dc54eeb8"
+title: "Confianza y protección de datos"
+description: "Dónde funciona el servicio, quién trata datos, las medidas de seguridad que existen, una plantilla de DPA y cómo se ejecutan sin internet los modelos exportados."
+status: complete
+updated: "2026-12-06"
+---
+
+Esta página reúne lo que suele pedir quien revisa seguridad o protección de datos. Describe el servicio alojado. Si ejecutas mlflow en tus propios servidores, la ubicación, los proveedores y el contrato los decides tú.
+
+<Warning title="Apoyo a la documentación, no asesoramiento jurídico">
+Nada de esta página es asesoramiento jurídico ni una certificación. El DPA de abajo es una plantilla. Revísala con tu propio asesor antes de apoyarte en ella.
+</Warning>
+
+## Dónde se guardan tus datos
+
+<Warning title="Pendiente de completar por el titular del servicio">
+[A COMPLETAR POR EL TITULAR] Proveedor de alojamiento: ____. País y región del centro de datos: ____. Región de las copias de seguridad: ____. No publiques esta página hasta rellenar y comprobar estas tres líneas.
+</Warning>
+
+La aplicación guarda tus conjuntos de datos, modelos, registros de predicciones y datos de cuenta en una base de datos y un almacén de archivos del mismo entorno de alojamiento. Puedes exportar tus datos y borrar tu cuenta. Consulta [Tu cuenta](/docs/guides/account/).
+
+## Quién trata datos por nuestra cuenta (subencargados)
+
+<Warning title="Pendiente de completar por el titular del servicio">
+[A COMPLETAR POR EL TITULAR] Lista todos los proveedores que pueden tocar datos de clientes en producción. La tabla de abajo es un marcador, no una afirmación.
+</Warning>
+
+| Finalidad | Proveedor | País | Datos implicados |
+|---|---|---|---|
+| Alojamiento del servicio | [A COMPLETAR] | [A COMPLETAR] | Todos los datos del cliente |
+| Correo transaccional (verificación, restablecimientos, alertas) | [A COMPLETAR] | [A COMPLETAR] | Direcciones de correo, texto de los mensajes |
+| Pagos (solo planes de pago) | [A COMPLETAR] | [A COMPLETAR] | Contacto de facturación; ningún dato de modelos ni de conjuntos de datos |
+
+Dos funciones envían datos a un tercero solo si las configuras: el asesor de IA (al proveedor de IA cuya clave introduces) y tus propias conexiones a bases de datos y webhooks (a las direcciones que indiques). Esos proveedores son tus subencargados, no los nuestros.
+
+## Medidas de seguridad
+
+Solo se listan medidas que existen en el producto. El [Resumen de seguridad](/docs/security/overview/) explica cada una.
+
+- **Contraseñas** guardadas como hashes bcrypt con sal, nunca en claro.
+- **Sesiones y claves de API.** Tokens de acceso de vida corta; los tokens de refresco y las claves de API se guardan solo como huellas. Las claves tienen alcances, pueden caducar y se pueden revocar.
+- **Roles.** Los roles de espacio de trabajo y de proyecto limitan quién puede leer, cambiar, desplegar y exportar. Los espacios de trabajo están aislados entre sí.
+- **Secretos en reposo.** Las credenciales que guardas (contraseñas de bases de datos, tokens, claves de proveedores) se cifran antes de guardarse.
+- **Conexiones salientes** pasan por una única comprobación que bloquea por defecto las direcciones privadas y de metadatos.
+- **SQL de solo lectura.** Las consultas que defines para los conjuntos de datos se ejecutan como una sola sentencia de lectura, con límite de filas y de tiempo.
+- **Límites de uso** en el inicio de sesión, las llamadas a la API y las operaciones costosas.
+- **Registro de auditoría** de cada cambio, sin secretos. Los administradores del espacio de trabajo pueden leerlo.
+- **Controles del registro de predicciones.** En cada despliegue eliges si se guardan las entradas y las respuestas, qué columnas se enmascaran y cuánto tiempo se conservan los registros, y puedes exportarlos. Consulta [Despliegues y seguimiento](/docs/concepts/deployments-and-monitoring/).
+
+## Contrato de encargado del tratamiento (DPA)
+
+Si eres responsable del tratamiento según el RGPD y usas el servicio alojado, necesitas un contrato con nosotros como encargado (artículo 28). Descarga la plantilla y pásasela a tu asesor.
+
+- [DPA template, English](/docs/downloads/dpa-template-en.md)
+- [Plantilla de DPA, español](/docs/downloads/dpa-template-es.md)
+
+<Warning title="Plantilla: revísala con un asesor">
+Las plantillas son un punto de partida escrito por el equipo del producto. No las ha revisado un abogado y contienen campos por completar. No las firmes tal cual.
+</Warning>
+
+## Modelos que funcionan sin internet
+
+Un modelo que descargas de mlflow es un archivo que contiene toda la tubería ajustada. El `predict.py` ejecutable del paquete solo lee archivos locales y no contacta con ningún servidor. La aplicación de servicio del kit de despliegue tampoco hace llamadas salientes mientras predice. La única excepción es el envío opcional de seguimiento: manda registros de predicciones a tu servidor mlflow, y solo si indicas la dirección y la clave de seguimiento. Si las dejas sin definir, nada sale de tu red.
+
+Necesitas internet una vez, para instalar las bibliotecas fijadas en `requirements.txt` (o copiarlas de tu propio espejo de paquetes). Después, las predicciones funcionan sin conexión. Consulta [Descargar el modelo](/docs/deploy/download-model/).
+
+## Reglamento de IA de la UE y documentación del modelo
+
+Cada despliegue tiene una pestaña **Cumplimiento** con una ficha del modelo (PDF y JSON), una autoevaluación guiada de riesgo de IA alineada con las categorías del Reglamento de IA de la UE y los controles de registro de arriba. Te ayudan a preparar tu propia documentación. No sustituyen una evaluación jurídica. Textos oficiales: [Reglamento de IA en EUR-Lex](https://eur-lex.europa.eu/eli/reg/2024/1689/oj) y [RGPD en EUR-Lex](https://eur-lex.europa.eu/eli/reg/2016/679/oj).
+
+## Preguntas
+
+Para dudas de privacidad o de contrato escribe a sales@mlflow.es. Para comunicar una vulnerabilidad, consulta el [Resumen de seguridad](/docs/security/overview/#informar-de-una-vulnerabilidad).

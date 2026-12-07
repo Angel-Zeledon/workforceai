@@ -2941,3 +2941,87 @@ export interface AutoFeKept {
   new_columns: string[];
   onnx: { id: string; reason: string | null }[];
 }
+
+// ---------------------------------------------------------------------------
+// EU compliance pack (documentation support, not legal advice)
+// ---------------------------------------------------------------------------
+
+export type RiskCategory = 'prohibited' | 'high' | 'limited' | 'minimal';
+export type RiskAnswer = 'yes' | 'no' | 'unsure';
+
+export interface RiskQuestionnaire {
+  version: string;
+  answers: RiskAnswer[];
+  disclaimer: string;
+  scope_note: string;
+  links: { id: 'ai_act' | 'gdpr' | 'commission'; url: string }[];
+  stages: { id: string; title: string; questions: { id: string; text: string }[] }[];
+}
+
+export interface RiskResult {
+  category: RiskCategory;
+  name: string;
+  obligations: string[];
+  notes: string[];
+  disclaimer: string;
+  links: { id: string; url: string }[];
+  assessed_at?: string | null;
+  version?: string | null;
+}
+
+export interface ComplianceText {
+  intended_use: string | null;
+  out_of_scope: string | null;
+  limitations: string | null;
+  human_oversight: string | null;
+  contact: string | null;
+}
+
+export interface RecordKeepingSettings {
+  log_inputs: boolean;
+  log_outputs: boolean;
+  retention_days: number | null;
+  masked_columns: string[];
+}
+
+export interface ComplianceState {
+  deployment_id: string;
+  disclaimer: string;
+  text: ComplianceText;
+  risk: RiskResult | null;
+  risk_answers: Record<string, RiskAnswer>;
+  has_decision_rule: boolean;
+  record_keeping: RecordKeepingSettings & { max_retention_days: number; export_max_rows: number };
+  can_edit: boolean;
+  can_admin: boolean;
+}
+
+export interface ComplianceCard {
+  schema_version: number;
+  generated_at: string;
+  lang: 'en' | 'es';
+  disclaimer: string;
+  deployment: { id: string; slug: string; status: string; live_since: string | null };
+  model: { name: string | null; version: number | null; algorithm: string | null; task: string | null };
+  intended_use: ComplianceText;
+  training: {
+    trained_by: string | null;
+    trained_at: string | null;
+    pipeline_steps: string[];
+    validation: { folds: number | null; strategy: string | null; train_size: number | null };
+  } | null;
+  data: { target?: string | null; n_rows?: number | null; n_features?: number | null; source?: { name: string } } | null;
+  performance: { metrics: Record<string, number>; baseline: Record<string, number> | null } | null;
+  explainability: { top_features: { column: string; importance: number }[] } | null;
+  fairness: { attributes: { column: string; overall: string }[] } | null;
+  monitoring: {
+    drift_monitoring: boolean;
+    open_drift_alerts: number;
+    predictions_served: number;
+    last_drift_check: string | null;
+  };
+  approvals: { promoted_by: string | null; promoted_at: string | null; approvers: { name: string | null }[] };
+  record_keeping: RecordKeepingSettings;
+  risk: RiskResult | null;
+  missing: string[];
+}

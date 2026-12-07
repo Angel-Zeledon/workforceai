@@ -141,6 +141,7 @@ _CHALLENGER = "Challenger models are not available in the demo."
 _FORM = "Demo accounts cannot create public forms."
 _AGENCY = "Agency mode is not available in the demo."
 _AUTOFE = "Automatic feature search is not available in the demo."
+_RECORDS = "Changing record keeping and exporting prediction records are not available in the demo."
 _BILLING = "Demo workspaces cannot be upgraded. Contact sales to keep your work."
 
 #: ``(method, route path) -> reason``; paths are route templates under ``/api/v1``.
@@ -209,6 +210,8 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/schedules/{job_id}/run-now"): _SCHEDULE,
     ("PUT", "/deployments/{deployment_id}/retrain-settings"): _SCHEDULE,
     ("PUT", "/deployments/{deployment_id}/drift-settings"): _SCHEDULE,
+    ("PUT", "/deployments/{deployment_id}/record-keeping"): _RECORDS,
+    ("GET", "/deployments/{deployment_id}/records/export"): _RECORDS,
     ("POST", "/deployments/{deployment_id}/challengers"): _CHALLENGER,
     ("PATCH", "/deployments/{deployment_id}/challengers/{challenger_id}"): _CHALLENGER,
     ("POST", "/deployments/{deployment_id}/challengers/{challenger_id}/promote"): _CHALLENGER,

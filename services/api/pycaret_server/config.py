@@ -116,6 +116,8 @@ class PlanLimits(BaseModel):
     max_split_percent: int | None = Field(default=None, ge=0, le=100)
     # Agency mode (clients, white-label reports, client view links, usage export).
     agency: bool = True
+    # Longest time (days) a deployment may keep its prediction records.
+    max_record_retention_days: int | None = Field(default=None, ge=1)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -148,6 +150,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_runs_per_day": 10,
         "max_challengers": 1,
         "max_split_percent": 20,
+        "max_record_retention_days": 30,
         "max_form_predictions_per_month": 300,
         "agency": False,
     },
@@ -175,6 +178,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_runs_per_day": 200,
         "max_challengers": 3,
         "max_split_percent": 50,
+        "max_record_retention_days": 365,
         "max_form_predictions_per_month": 10_000,
         "agency": False,
     },
@@ -202,6 +206,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_runs_per_day": 1_000,
         "max_challengers": 10,
         "max_split_percent": 100,
+        "max_record_retention_days": 1095,
         "max_form_predictions_per_month": 100_000,
         "agency": True,
     },
@@ -1036,6 +1041,17 @@ class Settings(BaseSettings):
     # Fairness analysis (scores the holdout once per request): per user.
     rate_limit_fairness: int = Field(20, ge=0)
     rate_limit_fairness_window_seconds: int = Field(600, ge=1)
+
+    # --- EU compliance pack (model card, record keeping) ---
+    # Model card JSON / PDF per user; the PDF is built from stored data only.
+    rate_limit_model_card: int = Field(20, ge=0)
+    rate_limit_model_card_window_seconds: int = Field(600, ge=1)
+    # Prediction record export per user, rows per export (hard cap) and the
+    # longest retention a deployment may ask for where billing has no plan cap.
+    rate_limit_record_export: int = Field(5, ge=0)
+    rate_limit_record_export_window_seconds: int = Field(600, ge=1)
+    record_export_max_rows: int = Field(100_000, ge=1, le=1_000_000)
+    record_retention_max_days: int = Field(3650, ge=1)
     rate_limit_academy_write_window_seconds: int = Field(3600, ge=1)
 
     # --- Plans, quotas and billing (Studio v2, Task 28) ---
