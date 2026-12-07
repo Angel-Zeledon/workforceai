@@ -611,19 +611,21 @@ def test_a_viewer_never_sees_a_copilot_prompt_or_sample_cell(client: TestClient)
     mine = client.get(f"/api/v1/llm/consultations/{cid}", headers=headers).json()
     assert "secret plan" in mine["prompt"]
 
+    # Non-admins only ever see their own consultations: another person's row is a 404
+    # and is left out of the list, so neither the prompt nor a sample cell can leak.
     viewer = _member(ws, "viewer", "viewer@example.com")
     got = client.get(f"/api/v1/llm/consultations/{cid}", headers=viewer)
-    assert got.status_code == 200
-    assert got.json()["prompt"] == ""
+    assert got.status_code == 404
     assert "C1000" not in got.text and "secret plan" not in got.text
     listed = client.get(f"/api/v1/workspaces/{ws}/llm/consultations", headers=viewer)
     assert listed.status_code == 200
-    assert [r["prompt"] for r in listed.json() if r["id"] == cid] == [""]
+    assert [r for r in listed.json() if r["id"] == cid] == []
     assert "C1000" not in listed.text and "secret plan" not in listed.text
 
     # another writer who is not an admin: hidden too; an admin: visible
     writer = _member(ws, "member", "w2@example.com")
-    assert client.get(f"/api/v1/llm/consultations/{cid}", headers=writer).json()["prompt"] == ""
+    hidden = client.get(f"/api/v1/llm/consultations/{cid}", headers=writer)
+    assert hidden.status_code == 404 and "secret plan" not in hidden.text
     admin2 = _member(ws, "admin", "admin2@example.com")
     assert "secret plan" in client.get(f"/api/v1/llm/consultations/{cid}", headers=admin2).json()["prompt"]
 
@@ -635,7 +637,8 @@ def test_rules_row_prompt_has_the_same_visibility(client: TestClient) -> None:
     got = client.get(f"/api/v1/llm/consultations/{rid}", headers=other).json()
     assert got["provider"] == "rules" and "mine only" in got["prompt"]
     writer = _member(ws, "member", "w5@example.com")
-    assert client.get(f"/api/v1/llm/consultations/{rid}", headers=writer).json()["prompt"] == ""
+    hidden = client.get(f"/api/v1/llm/consultations/{rid}", headers=writer)
+    assert hidden.status_code == 404 and "mine only" not in hidden.text
 
 
 def test_decision_response_hides_the_prompt_from_a_non_author(client: TestClient) -> None:
