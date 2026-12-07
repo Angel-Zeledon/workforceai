@@ -29,7 +29,7 @@ function Check({ checked, onChange, disabled, label, id }: { checked: boolean; o
 
 /** The company's approval rules: the owner edits them (the server decides who can), everyone else reads. */
 export function AdminPolicyRules() {
-  const { t } = useT();
+  const { t, locale } = useT();
   const errText = useErrText();
   const canEdit = useCan("policy:manage");
   const { data, err, reload } = useLoad(() => policyRules.get());
@@ -41,7 +41,7 @@ export function AdminPolicyRules() {
   useEffect(() => { if (data) { setBase(data); setDraft(toDraft(data)); } }, [data]);
 
   const issues = useMemo(() => (draft && base ? validate(draft, base) : []), [draft, base]);
-  const lines = useMemo(() => (draft ? preview(draft, base ?? undefined) : []), [draft, base]);
+  const lines = useMemo(() => (draft ? preview(draft, base ?? undefined, locale) : []), [draft, base, locale]);
   const dirty = !!(draft && base && isDirty(draft, toDraft(base)));
   if (!draft || !base) return err ? <Notice kind="err">{err}</Notice> : <p className="text-[12.5px] text-mute">{t("adm.rules.loading")}</p>;
 

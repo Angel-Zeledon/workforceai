@@ -92,10 +92,13 @@ export function toBody(d: RulesDraft, base: RulesView): { approval_amount_usd: n
 
 export interface PreviewLine { key: string; vars?: Record<string, string | number> }
 
-function fmt(n: number): string { return n.toLocaleString("en-US", { maximumFractionDigits: 2 }); }
+const LOCALE_TAG: Record<string, string> = { es: "es-ES", en: "en-US", pt: "pt-BR" };
+/** An amount as the person reads numbers in their language («5.000» in Spanish, «5,000» in English). */
+export function fmtAmount(n: number, locale = "es"): string { return n.toLocaleString(LOCALE_TAG[locale] ?? "es-ES", { maximumFractionDigits: 2, useGrouping: "always" } as Intl.NumberFormatOptions); }
 
 /** The resulting rules as sentences (keys + variables; the screen translates). Only valid parts are described. */
-export function preview(d: RulesDraft, base?: RulesView): PreviewLine[] {
+export function preview(d: RulesDraft, base?: RulesView, locale = "es"): PreviewLine[] {
+  const fmt = (n: number) => fmtAmount(n, locale);
   const out: PreviewLine[] = [];
   const th = optAmount(d.threshold);
   if (th > 0) out.push({ key: "adm.rules.pv.threshold", vars: { amount: fmt(th) } });

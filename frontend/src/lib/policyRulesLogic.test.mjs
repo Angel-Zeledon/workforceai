@@ -1,7 +1,7 @@
 // Unit tests of the company-rules form logic (run: npm run test:unit).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { toDraft, toBody, validate, preview, parseAmount, nextTier, isDirty } from "./policyRulesLogic.ts";
+import { toDraft, toBody, validate, preview, parseAmount, nextTier, isDirty, fmtAmount } from "./policyRulesLogic.ts";
 
 const view = (o = {}) => ({ approval_amount_usd: 500, always_approve: ["send_email"], enforced: true, baseline: [], governance: {
   amount_tiers: [{ amount_above: 1000, role: "admin" }, { amount_above: 50, role: "owner", action: "pay_*" }], limits: [{ id: "a" }], deny_actions: ["delete_*"], ...o } });
@@ -69,4 +69,10 @@ test("nextTier and isDirty", () => {
   assert.equal(nextTier(d).amount, "2000");
   assert.equal(isDirty(d, toDraft(view())), false);
   assert.equal(isDirty({ ...d, newRecipient: true }, d), true);
+});
+
+test("amounts read as the person writes numbers", () => {
+  assert.equal(fmtAmount(5000, "es"), "5.000");
+  assert.equal(fmtAmount(5000, "en"), "5,000");
+  assert.equal(fmtAmount(20000.5, "pt"), "20.000,5");
 });

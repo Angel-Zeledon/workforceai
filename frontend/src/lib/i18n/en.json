@@ -3782,7 +3782,7 @@
   "adm.wh.col.attempts": "Attempts",
   "adm.wh.col.when": "Time",
   "adm.pol.title": "Policy overview",
-  "adm.pol.body": "What applies in your organization today. Read-only: edit it in Security and Settings.",
+  "adm.pol.body": "What applies in your organization today. The approval rules are edited below (owner only); the rest in Security and Settings.",
   "adm.pol.approvals": "Approval rules",
   "adm.pol.model": "Model policy",
   "adm.pol.retention": "Data retention",

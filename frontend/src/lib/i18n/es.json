@@ -3782,7 +3782,7 @@
   "adm.wh.col.attempts": "Intentos",
   "adm.wh.col.when": "Fecha",
   "adm.pol.title": "Resumen de políticas",
-  "adm.pol.body": "Lo que rige hoy en tu organización. Solo lectura: se edita en Seguridad y Ajustes.",
+  "adm.pol.body": "Lo que rige hoy en tu organización. Las reglas de aprobación se editan abajo (solo el dueño); lo demás, en Seguridad y Ajustes.",
   "adm.pol.approvals": "Reglas de aprobación",
   "adm.pol.model": "Política de modelos",
   "adm.pol.retention": "Retención de datos",
