@@ -4,12 +4,13 @@
 
 **Solo corporativos con varios departamentos.** Cada departamento es una oficina (la Central y RR. HH., Ventas, Contabilidad, Legal…), con sus agentes, archivos, memoria y conversación propios, que no se cruzan con los de otra oficina. El comprador es la empresa y la administran sus responsables.
 
-No es un producto para autónomos, freelancers ni negocios pequeños, y no hay una opción «solo yo» al registrarse. Lo que sí hay:
+No es un producto para una persona sola sin empresa (autónomos, freelancers, negocios pequeños) y no hay una opción «solo yo» al registrarse. Dentro del corporativo hay tres niveles de vista:
 
-- **Vista simple** (`/asistente`): un empleado que tiene un solo agente ve un chat tipo ChatGPT. Los administradores ven la oficina completa.
-- Agentes personales de un empleado dentro de su departamento.
+1. **Empleado**: un chat tipo ChatGPT o Claude (`/asistente`) con su agente, o con sus agentes si tiene varios.
+2. **Líder de departamento**: ve y gestiona su departamento (gente, agentes, archivos, aprobaciones).
+3. **Dirección** (dueño y administradores): ve todos los departamentos y la Central.
 
-Ante una duda de alcance: «¿sirve a un corporativo con departamentos?». Si solo tiene sentido para una persona sola, no va.
+Ante una duda de alcance: «¿sirve a un corporativo con departamentos?».
 
 Oficina virtual 3D donde los empleados son agentes de IA persistentes. Le dices a tu empresa qué necesitas ("prepara una propuesta de $50,000") y ves a Ventas, Legal, Contabilidad, Análisis, Operaciones y la Asistente colaborar en tiempo real, pedir tu aprobación en acciones sensibles y entregar un reporte consolidado.
 
