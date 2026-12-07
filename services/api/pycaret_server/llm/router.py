@@ -56,6 +56,11 @@ class ConsultationContext:
     postprocess: Callable[[LLMAdvice], LLMAdvice] | None = None
     # UI language of the caller (``en`` / ``es``); appended to the system prompt.
     language: str | None = None
+    # Output-token cap handed to the provider; ``None`` keeps the provider default.
+    max_tokens: int | None = None
+    # What to keep in the audit row instead of ``user`` (e.g. the prompt without
+    # example rows, which must never be stored). ``None`` stores ``user``.
+    stored_prompt: str | None = None
 
 
 def _egress_error(exc: BaseException) -> BaseException | None:
@@ -192,10 +197,12 @@ class LLMRouter:
         raw: dict[str, Any] | None = None
         error: str | None = None
         try:
+            extra = {"max_tokens": ctx.max_tokens} if ctx.max_tokens else {}
             raw = provider.complete(
                 system=ctx.system + language_directive(ctx.language),
                 user=ctx.user,
                 output_schema=ctx.output_schema,
+                **extra,
             )
         except Exception as exc:  # noqa: BLE001
             error = safe_provider_error(exc)
@@ -235,7 +242,7 @@ class LLMRouter:
             type=ctx.consultation_type,
             provider=setting.provider,
             model_name=setting.model_name,
-            prompt=_truncate(ctx.user, 20_000),
+            prompt=_truncate(ctx.stored_prompt if ctx.stored_prompt is not None else ctx.user, 20_000),
             response_json=advice.model_dump(),
             generated_config_json=advice.suggested_config_json or None,
             latency_ms=latency_ms,

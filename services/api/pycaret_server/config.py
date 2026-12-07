@@ -723,6 +723,9 @@ class Settings(BaseSettings):
     # /llm routes (audit LL-3). 0 disables.
     rate_limit_llm_user: int = Field(30, ge=0)
     rate_limit_llm_window_seconds: int = Field(300, ge=1)
+    # Copilot proposals per workspace (all members together, same window), so
+    # many members cannot multiply the workspace's provider bill. 0 disables.
+    rate_limit_llm_workspace: int = Field(120, ge=0)
     # --- LLM endpoints (gateway at /llm/v1, package ``llm_endpoints``) ---
     # Kill switch: off unless the operator turns it on (PYCARET_LLM_ENDPOINTS_ENABLED).
     llm_endpoints_enabled: bool = False
