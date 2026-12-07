@@ -2,8 +2,8 @@
 
 ## Para quién es el producto (decisión del dueño, 2026-12-06)
 
-**Solo corporativos con varios departamentos.** Cada departamento es una oficina (la Central y RR. HH., Ventas,
-Contabilidad, Legal…), con sus agentes, archivos, memoria y conversación propios, que no se cruzan con los de otra
+**Solo corporativos con varios departamentos.** Cada departamento es una oficina (la General, que es la de toda la
+empresa, y RR. HH., Ventas, Contabilidad, Legal…), con sus agentes, archivos, memoria y conversación propios, que no se cruzan con los de otra
 oficina. El comprador es la empresa y la administran sus responsables.
 
 **Se abandona el producto para una persona sola sin empresa**: nada de autónomos, freelancers, negocio pequeño ni la
@@ -14,10 +14,12 @@ Dentro del corporativo hay **tres niveles de vista**, de abajo arriba:
    elige como quien cambia de conversación). Sin oficina, sin métricas, sin el trabajo de otros.
 2. **Líder de departamento** (responsable de una oficina): ve y gestiona su departamento: su gente, sus agentes, sus
    archivos y lo que espera su aprobación.
-3. **Dirección** (dueño y administradores, por encima de los líderes): ve todos los departamentos y la Central.
+3. **Dirección** (dueño y administradores, por encima de los líderes): ve todos los departamentos y la oficina General.
 
 Cada persona entra directamente en su nivel; lo que puede ver y usar lo sigue decidiendo el servidor, la vista solo lo
 presenta. Ante una duda de alcance, la pregunta es: «¿sirve a un corporativo con departamentos?».
+
+Nombre en pantalla: la oficina de toda la empresa se llama «General» en la app (en documentos a veces «la Central»).
 
 ## Cómo trabajar con el dueño
 
