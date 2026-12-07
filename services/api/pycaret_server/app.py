@@ -64,6 +64,7 @@ from pycaret_server.api import (
     pipeline_templates,
     plots,
     project_members,
+    drivers,
     prediction_schedules,
     project_state,
     projects,
@@ -455,6 +456,8 @@ def create_app() -> FastAPI:
         shares.router,
         # Scheduled predictions: a deployment scores a data source on a timetable.
         prediction_schedules.router,
+        # Key drivers ("why did it change") and saved narrated summaries.
+        drivers.router,
         # Public prediction forms of a deployment (authed side + public JSON).
         public_forms.router,
         # learning.mlflow.es: learner accounts, progress, exams, certificates.
