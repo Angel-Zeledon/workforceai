@@ -1,0 +1,929 @@
+{
+  "cert": "lider",
+  "questions": [
+    {
+      "id": "l-001",
+      "module": "tu-departamento",
+      "q": "¿Cuándo te lleva la app automáticamente a tu departamento al abrirla?",
+      "options": [
+        "La primera vez que entras en cada pestaña del navegador",
+        "Cada vez que pulsas el logotipo",
+        "Solo después de aprobar algo",
+        "Solo si eres administrador"
+      ],
+      "why": "El salto ocurre una vez por pestaña; después puedes ir a otras pantallas y volver."
+    },
+    {
+      "id": "l-002",
+      "module": "tu-departamento",
+      "q": "¿Cuál es la dirección de la pantalla de archivos de una oficina?",
+      "options": [
+        "/d/<oficina>",
+        "/needs-you",
+        "/settings",
+        "/meetings"
+      ],
+      "why": "/d/<oficina> abre los archivos del departamento; la ficha de la oficina vive en /offices/<oficina>."
+    },
+    {
+      "id": "l-003",
+      "module": "tu-departamento",
+      "q": "¿Qué tres columnas tiene la lista de archivos de un departamento?",
+      "options": [
+        "Nombre, Último cambio y Estado",
+        "Nombre, Tamaño y Dueño",
+        "Nombre, Cliente y Precio",
+        "Nombre, Versión y Costo"
+      ],
+      "why": "La lista muestra Nombre, Último cambio y Estado."
+    },
+    {
+      "id": "l-004",
+      "module": "tu-departamento",
+      "q": "¿Qué enseña el filtro «Cambiado hoy»?",
+      "options": [
+        "Los archivos tocados desde la medianoche de hoy",
+        "Los archivos tocados en las últimas 24 horas",
+        "Los archivos que borraste hoy",
+        "Los archivos escritos por agentes"
+      ],
+      "why": "«Cambiado hoy» sigue el calendario: cuenta desde la medianoche."
+    },
+    {
+      "id": "l-005",
+      "module": "tu-departamento",
+      "q": "¿Qué hay en «Otras oficinas», en el lateral de los archivos?",
+      "options": [
+        "Las oficinas abiertas que no son tuyas, en solo lectura",
+        "Las oficinas privadas de la empresa",
+        "Las oficinas de otras empresas",
+        "Las oficinas cerradas con sus archivos"
+      ],
+      "why": "Solo se listan las abiertas que puedes leer; las privadas ajenas no aparecen."
+    },
+    {
+      "id": "l-006",
+      "module": "tu-departamento",
+      "q": "¿Qué indica la línea «3 agentes pueden consultar esto»?",
+      "options": [
+        "Cuántos agentes pueden leer esa carpeta",
+        "Cuántos agentes la escribieron",
+        "Cuántos agentes la tienen abierta ahora",
+        "Cuántas personas la ven"
+      ],
+      "why": "Cuenta los agentes con permiso de consulta sobre esa carpeta."
+    },
+    {
+      "id": "l-007",
+      "module": "tu-departamento",
+      "q": "Escribes un pedido en «Pedir algo sobre esta carpeta…» y pulsas «Pedir». ¿Qué pasa?",
+      "options": [
+        "El pedido llega al agente elegido sabiendo de qué carpeta hablas",
+        "Se crea una carpeta nueva con tu texto",
+        "Se manda a un administrador para que lo apruebe",
+        "Se comparte la carpeta con otra oficina"
+      ],
+      "why": "Es el modo de pedir trabajo a un agente con el contexto de la carpeta abierta."
+    },
+    {
+      "id": "l-008",
+      "module": "tu-departamento",
+      "q": "¿Qué agentes aparecen en el selector «Agente» de ese cuadro?",
+      "options": [
+        "Los agentes de tu oficina que puedes usar",
+        "Todos los agentes de la empresa",
+        "Solo la asistente general",
+        "Los agentes de las oficinas abiertas de otros"
+      ],
+      "why": "La lista se limita a los agentes de la oficina que tienes permiso de usar."
+    },
+    {
+      "id": "l-009",
+      "module": "tu-departamento",
+      "q": "Una oficina no tiene ningún responsable marcado. ¿Quién ocupa ese cargo?",
+      "options": [
+        "Sus administradores",
+        "Nadie: queda sin gestión",
+        "El miembro más antiguo",
+        "Sus agentes"
+      ],
+      "why": "Una oficina nunca queda sin responsable: los administradores ocupan ese lugar."
+    },
+    {
+      "id": "l-010",
+      "module": "tu-departamento",
+      "q": "¿Qué puede hacer con los archivos de una oficina abierta una persona que no es de ella?",
+      "options": [
+        "Leerlos, sin cambiarlos",
+        "Editarlos igual que sus miembros",
+        "Nada, ni verlos",
+        "Aprobar lo que sus agentes escriban"
+      ],
+      "why": "Abierta quiere decir que se puede mirar desde fuera, no cambiar."
+    },
+    {
+      "id": "l-011",
+      "module": "tu-departamento",
+      "q": "Eres administrador pero no miembro de una oficina privada. ¿Qué acceso tienes a sus archivos?",
+      "options": [
+        "Ninguno",
+        "Total, como cualquier administrador",
+        "Solo de lectura",
+        "Solo a los nombres de las carpetas"
+      ],
+      "why": "Los archivos de una oficina privada solo los ven sus miembros, administradores incluidos."
+    },
+    {
+      "id": "l-012",
+      "module": "tu-departamento",
+      "q": "¿Qué es «General»?",
+      "options": [
+        "La oficina de toda la empresa, sin puestos y sin archivos compartidos recibidos",
+        "La oficina de Dirección, privada",
+        "Una oficina por cliente",
+        "La papelera de las demás oficinas"
+      ],
+      "why": "General incluye a todas las personas; no tiene puestos y no recibe archivos compartidos."
+    },
+    {
+      "id": "l-013",
+      "module": "gente-y-agentes",
+      "q": "¿Qué pestañas tiene la ficha de una oficina?",
+      "options": [
+        "Personas, Agentes, Puestos, Habilidades, Archivos y Memoria",
+        "Personas, Facturas, Clientes, Tienda y Ajustes",
+        "Resumen, Costos, Auditoría y Permisos",
+        "Chat, Voz, Correo y Calendario"
+      ],
+      "why": "La ficha en /offices/<oficina> reúne esas seis pestañas."
+    },
+    {
+      "id": "l-014",
+      "module": "gente-y-agentes",
+      "q": "¿Qué hace la acción «hacer responsable» sobre una persona de la oficina?",
+      "options": [
+        "Le da el cargo de responsable de esa oficina",
+        "La convierte en administradora de la empresa",
+        "La saca de la oficina",
+        "Le da un agente personal"
+      ],
+      "why": "El cargo de responsable es de la oficina; no cambia el rol en la empresa."
+    },
+    {
+      "id": "l-015",
+      "module": "gente-y-agentes",
+      "q": "¿Quién puede invitar por correo a alguien que aún no tiene cuenta?",
+      "options": [
+        "Una persona con rol de administrador",
+        "Cualquier responsable de oficina, sea cual sea su rol",
+        "Cualquier miembro",
+        "Un agente"
+      ],
+      "why": "Invitar es un permiso del rol de administrador. Un responsable sin ese rol pide la invitación a un administrador."
+    },
+    {
+      "id": "l-016",
+      "module": "gente-y-agentes",
+      "q": "¿Cómo es el enlace de una invitación?",
+      "options": [
+        "Se muestra una sola vez y caduca en 7 días",
+        "Se manda por correo y nunca caduca",
+        "Caduca a las 24 horas",
+        "Se puede ver siempre en la lista"
+      ],
+      "why": "La app avisa: solo se muestra una vez y caduca en 7 días."
+    },
+    {
+      "id": "l-017",
+      "module": "gente-y-agentes",
+      "q": "¿Cuáles son los tres pasos de «Contratar agente»?",
+      "options": [
+        "¿Para qué oficina?, ¿Qué puesto?, Nombre y quién le puede pedir",
+        "Nombre, precio y pago",
+        "Idioma, voz y avatar",
+        "Cliente, proyecto y presupuesto"
+      ],
+      "why": "El asistente pregunta oficina, puesto y, por último, nombre y acceso."
+    },
+    {
+      "id": "l-018",
+      "module": "gente-y-agentes",
+      "q": "¿En qué nivel empieza un agente recién contratado?",
+      "options": [
+        "«Me pregunta todo»",
+        "«Hace todo sin preguntar»",
+        "«Solo lectura»",
+        "«Aprueba lo de bajo riesgo»"
+      ],
+      "why": "Empieza en «Me pregunta todo» y nunca puede aprobar por su cuenta."
+    },
+    {
+      "id": "l-019",
+      "module": "gente-y-agentes",
+      "q": "Eres responsable de la oficina con rol de miembro y pulsas «Contratar». ¿Qué ocurre?",
+      "options": [
+        "El servidor lo rechaza: «Solo un administrador puede contratar agentes.»",
+        "Se contrata sin más trámite",
+        "Queda pendiente de que otro agente lo apruebe",
+        "Se contrata, pero sin puesto"
+      ],
+      "why": "Hace falta ser responsable y también tener rol de administrador."
+    },
+    {
+      "id": "l-020",
+      "module": "gente-y-agentes",
+      "q": "¿Quién puede usar un agente con visibilidad «Su oficina»?",
+      "options": [
+        "Los miembros de la oficina del agente",
+        "Solo su dueño",
+        "Cualquiera de la empresa",
+        "Solo las personas que elija el dueño"
+      ],
+      "why": "«Su oficina» lo abre a los miembros de su oficina."
+    },
+    {
+      "id": "l-021",
+      "module": "gente-y-agentes",
+      "q": "A una persona con acceso a un agente le das el nivel «Puede editar». ¿Qué puede hacer además de pedirle trabajo?",
+      "options": [
+        "Cambiar al agente",
+        "Aprobar sus acciones",
+        "Borrar la oficina",
+        "Contratar otros agentes"
+      ],
+      "why": "«Puede chatear» solo pide trabajo; «Puede editar» también cambia al agente."
+    },
+    {
+      "id": "l-022",
+      "module": "gente-y-agentes",
+      "q": "¿Dónde se cambia quién puede pedirle trabajo a un agente?",
+      "options": [
+        "En su ficha, «Dónde y para quién trabaja», con «Cambiar quién le puede pedir»",
+        "En Ajustes, «Seguridad y límites»",
+        "En la pantalla de «Reuniones»",
+        "En la «Tienda»"
+      ],
+      "why": "Ese botón abre el cuadro «Quién usa a {nombre}»."
+    },
+    {
+      "id": "l-023",
+      "module": "gente-y-agentes",
+      "q": "Una persona de tu oficina tiene un agente personal con visibilidad «Privado». ¿Puedes usarlo por ser responsable?",
+      "options": [
+        "No, a menos que su dueño lo comparta",
+        "Sí, los responsables ven todos los agentes",
+        "Sí, pero solo para leer",
+        "Sí, si hay una aprobación pendiente"
+      ],
+      "why": "Un agente personal privado es solo de su dueño."
+    },
+    {
+      "id": "l-024",
+      "module": "gente-y-agentes",
+      "q": "¿Qué hay en la pantalla «Puestos» de una oficina?",
+      "options": [
+        "Quién es quién: qué sabe hacer cada puesto y qué carpetas puede consultar",
+        "Los horarios de las personas",
+        "La lista de clientes de la oficina",
+        "Los precios de cada agente"
+      ],
+      "why": "Los puestos organizan a los agentes de una oficina; en General no existen."
+    },
+    {
+      "id": "l-025",
+      "module": "aprobaciones",
+      "q": "¿Qué hace «Reintentar» sobre una aprobación que venció sin respuesta?",
+      "options": [
+        "Vuelve a pedir la aprobación",
+        "La aprueba tal cual",
+        "Borra el trabajo",
+        "La manda a otro agente"
+      ],
+      "why": "Al vencer se rechaza por falta de respuesta; reintentar la pide de nuevo."
+    },
+    {
+      "id": "l-026",
+      "module": "aprobaciones",
+      "q": "¿Qué tipos de elemento reúne «Te necesitan»?",
+      "options": [
+        "Aprobación, Pregunta, Sugerencia, Confianza y Pendiente",
+        "Factura, Pedido, Cliente y Proyecto",
+        "Chat, Voz y Correo",
+        "Alerta, Error y Aviso"
+      ],
+      "why": "Son los cinco tipos del filtro «Filtrar por tipo»."
+    },
+    {
+      "id": "l-027",
+      "module": "aprobaciones",
+      "q": "Un agente se detuvo con una pregunta. ¿Quién la contesta?",
+      "options": [
+        "Quien hizo el pedido (o un administrador)",
+        "Cualquier miembro de la oficina",
+        "Siempre el responsable de la oficina",
+        "Otro agente"
+      ],
+      "why": "La app lo dice: «Esta pregunta es para quien hizo el pedido (o un administrador).»"
+    },
+    {
+      "id": "l-028",
+      "module": "aprobaciones",
+      "q": "Un agente de Contabilidad pide aprobar una acción. ¿A quién va?",
+      "options": [
+        "A los responsables de Contabilidad que ven ese trabajo",
+        "A todas las personas de la empresa",
+        "Al propio agente",
+        "Al primer administrador conectado"
+      ],
+      "why": "Las aprobaciones de un agente de una oficina las deciden los responsables de esa oficina."
+    },
+    {
+      "id": "l-029",
+      "module": "aprobaciones",
+      "q": "¿Quién ve la aprobación de un agente de una oficina privada?",
+      "options": [
+        "Las personas que pueden ver el trabajo de esa oficina y quien pidió la acción",
+        "Todos los administradores",
+        "Toda la empresa",
+        "Solo el dueño de la empresa"
+      ],
+      "why": "Quien no ve el trabajo del agente tampoco ve su aprobación; quien pidió la acción sí la ve."
+    },
+    {
+      "id": "l-030",
+      "module": "aprobaciones",
+      "q": "¿Qué significa «Tu rol puede ver esta aprobación, pero no decidirla»?",
+      "options": [
+        "Que la ves, pero la regla de su oficina o tu rol no te deja decidir",
+        "Que la aprobación es falsa",
+        "Que ya se aprobó",
+        "Que debes esperar 24 horas"
+      ],
+      "why": "Ver y decidir son cosas distintas: la decisión exige las reglas de la oficina y del rol."
+    },
+    {
+      "id": "l-031",
+      "module": "aprobaciones",
+      "q": "¿Para qué acciones es válido «No volver a preguntar por esta clase de acción»?",
+      "options": [
+        "Solo cambios internos que se pueden deshacer",
+        "Cualquier acción",
+        "Pagos pequeños",
+        "Envíos a clientes de confianza"
+      ],
+      "why": "Enviar, publicar, pagar, borrar y ejecutar código siempre piden aprobación."
+    },
+    {
+      "id": "l-032",
+      "module": "aprobaciones",
+      "q": "¿Cuánto dura aproximadamente «Aprobar para esta sesión»?",
+      "options": [
+        "Unas 8 horas",
+        "Una semana",
+        "Hasta que se cierre el proyecto",
+        "Un mes"
+      ],
+      "why": "La opción de sesión aprueba esa clase de acción interna y reversible durante unas 8 horas."
+    },
+    {
+      "id": "l-033",
+      "module": "aprobaciones",
+      "q": "Intentas aprobar con el teclado una acción de riesgo alto. ¿Qué hace la app?",
+      "options": [
+        "Te pide una confirmación explícita",
+        "La aprueba al instante",
+        "La rechaza",
+        "La manda a otro responsable"
+      ],
+      "why": "Una acción de riesgo alto nunca se aprueba con un atajo sin confirmación."
+    },
+    {
+      "id": "l-034",
+      "module": "aprobaciones",
+      "q": "¿Cuál es la duración máxima de una ausencia en «Cuando no estoy»?",
+      "options": [
+        "180 días",
+        "7 días",
+        "30 días",
+        "Sin límite"
+      ],
+      "why": "Una delegación más larga ya es un cambio de responsable, no una ausencia."
+    },
+    {
+      "id": "l-035",
+      "module": "aprobaciones",
+      "q": "¿Qué condición debe cumplir tu suplente?",
+      "options": [
+        "Poder decidir aprobaciones y ver el trabajo de tus oficinas",
+        "Ser administrador",
+        "Ser un agente",
+        "Pertenecer a otra empresa"
+      ],
+      "why": "Si no, la app responde que la persona elegida debe poder ver el trabajo de tus oficinas."
+    },
+    {
+      "id": "l-036",
+      "module": "aprobaciones",
+      "q": "¿Qué pasa con una aprobación de un pedido normal si nadie responde antes de que venza?",
+      "options": [
+        "El sistema la rechaza con la nota «sin respuesta: tiempo de espera agotado»",
+        "Se aprueba sola",
+        "Se queda esperando para siempre",
+        "Se pasa al dueño de la empresa"
+      ],
+      "why": "No es una decisión de una persona: lo hace el sistema por falta de respuesta."
+    },
+    {
+      "id": "l-037",
+      "module": "aprobaciones",
+      "q": "¿Cómo calcula «Mientras no estabas» lo que te cuenta?",
+      "options": [
+        "Con datos registrados, sin llamar a ningún modelo de IA",
+        "Con un resumen escrito por un agente",
+        "Preguntando a cada persona",
+        "Con una estimación aleatoria"
+      ],
+      "why": "Cuenta eventos, aprobaciones y gastos que la plataforma ya guarda."
+    },
+    {
+      "id": "l-038",
+      "module": "habilidades",
+      "q": "¿Qué recibe un agente en cada tarea de sus habilidades?",
+      "options": [
+        "El nombre y la descripción; pide el texto completo cuando le sirve",
+        "Todo el texto, siempre",
+        "Nada hasta que se lo pides",
+        "Solo los archivos adjuntos"
+      ],
+      "why": "Así las tareas no cargan texto que no usan."
+    },
+    {
+      "id": "l-039",
+      "module": "habilidades",
+      "q": "Una habilidad pertenece a una oficina privada. ¿Quién sabe que existe?",
+      "options": [
+        "Solo sus miembros",
+        "Toda la empresa",
+        "Todos los administradores",
+        "Los agentes de otras oficinas"
+      ],
+      "why": "Quien no puede ver el trabajo de esa oficina no ve ni su existencia."
+    },
+    {
+      "id": "l-040",
+      "module": "habilidades",
+      "q": "¿Cuáles son los estados de una habilidad?",
+      "options": [
+        "Borrador, En revisión, Activa y Desactivada",
+        "Nueva, Vieja y Borrada",
+        "Abierta, Cerrada y Privada",
+        "Pendiente, Hecha y Cancelada"
+      ],
+      "why": "Son los cuatro estados del filtro «Filtrar por estado»."
+    },
+    {
+      "id": "l-041",
+      "module": "habilidades",
+      "q": "Guardas cambios en una habilidad. ¿Qué ocurre con las versiones anteriores?",
+      "options": [
+        "Se conservan y se pueden restaurar",
+        "Se borran",
+        "Se envían a Dirección",
+        "Se activan todas a la vez"
+      ],
+      "why": "Cada guardado crea una versión nueva y nada se pierde."
+    },
+    {
+      "id": "l-042",
+      "module": "habilidades",
+      "q": "¿Qué efecto tiene asignar una habilidad a un agente?",
+      "options": [
+        "Le enseña cómo hacer algo; no le da herramientas ni permisos",
+        "Le da herramientas nuevas",
+        "Le permite aprobar",
+        "Sube su nivel de confianza"
+      ],
+      "why": "La ayuda de la propia pantalla lo dice: asignarla no da más herramientas ni permisos."
+    },
+    {
+      "id": "l-043",
+      "module": "habilidades",
+      "q": "En una tarea terminada pulsas «Guardar como habilidad». ¿Qué ocurre?",
+      "options": [
+        "Se abre el editor ya relleno y no se guarda nada hasta que pulses crear",
+        "La habilidad queda activa para todos",
+        "Se borra la tarea",
+        "Se envía al responsable de otra oficina"
+      ],
+      "why": "Es un atajo para empezar la habilidad con el trabajo como ejemplo."
+    },
+    {
+      "id": "l-044",
+      "module": "habilidades",
+      "q": "«Hazlo siempre así» sobre el trabajo de un agente de Ventas. ¿Dónde queda el resultado?",
+      "options": [
+        "Como borrador de la oficina de Ventas",
+        "Como habilidad activa de toda la empresa",
+        "Solo en el chat",
+        "En la Tienda"
+      ],
+      "why": "Lo que aprende el agente de un departamento se queda en ese departamento."
+    },
+    {
+      "id": "l-045",
+      "module": "habilidades",
+      "q": "En el borrador creado desde «Hazlo siempre así», ¿qué texto va primero?",
+      "options": [
+        "Lo que enseñó la persona",
+        "El resumen del trabajo",
+        "Las recomendaciones",
+        "Una lista de errores"
+      ],
+      "why": "Lo que pidió quien lo enseñó va antes que el resumen, los pasos y las recomendaciones."
+    },
+    {
+      "id": "l-046",
+      "module": "habilidades",
+      "q": "¿Quién puede pulsar «Aprobar y activar» en una habilidad?",
+      "options": [
+        "Un administrador",
+        "Cualquier miembro de la oficina",
+        "El agente que la usará",
+        "Quien la creó, siempre"
+      ],
+      "why": "Aprobar, desactivar y eliminar habilidades es de administradores."
+    },
+    {
+      "id": "l-047",
+      "module": "habilidades",
+      "q": "Eres responsable con rol de miembro y abres «Probar» en una habilidad. ¿Qué pasa?",
+      "options": [
+        "No puedes lanzarla: gasta presupuesto y solo quien puede activar habilidades la lanza",
+        "Se lanza gratis",
+        "Se lanza y se activa la habilidad",
+        "Se envía a un cliente"
+      ],
+      "why": "Puedes escribir casos, pero ejecutar la prueba pide el permiso de revisar."
+    },
+    {
+      "id": "l-048",
+      "module": "habilidades",
+      "q": "¿Cuántos casos admite la «Prueba de empleado» de un agente?",
+      "options": [
+        "Entre 3 y 10",
+        "Entre 1 y 2",
+        "Hasta 100",
+        "Exactamente 3"
+      ],
+      "why": "Menos de 3 dice poco del empleado; más de 10 no se permite."
+    },
+    {
+      "id": "l-049",
+      "module": "habilidades",
+      "q": "En la «Prueba de empleado», ¿qué se hace con los correos o pagos que el agente intentaría?",
+      "options": [
+        "Nada: es un ensayo y solo se muestra lo que habría hecho",
+        "Se envían de verdad",
+        "Se guardan para enviarlos mañana",
+        "Se aprueban solos"
+      ],
+      "why": "El ensayo no envía, no paga ni escribe nada fuera."
+    },
+    {
+      "id": "l-050",
+      "module": "habilidades",
+      "q": "Cambias una habilidad activa sin ser administrador. ¿Qué ocurre?",
+      "options": [
+        "Pasa a «En revisión» y la versión aprobada sigue funcionando",
+        "Se activa la nueva versión",
+        "Se desactiva la habilidad",
+        "Se borran las versiones"
+      ],
+      "why": "La nueva versión espera aprobación; la anterior sigue sirviendo."
+    },
+    {
+      "id": "l-051",
+      "module": "trabajo-del-departamento",
+      "q": "Lanzas un proyecto desde la oficina de Legal. ¿Quién lo ve?",
+      "options": [
+        "Quienes pueden ver la oficina de Legal",
+        "Toda la empresa siempre",
+        "Solo el agente que lo ejecuta",
+        "Solo Dirección"
+      ],
+      "why": "El proyecto es de la oficina desde la que se creó."
+    },
+    {
+      "id": "l-052",
+      "module": "trabajo-del-departamento",
+      "q": "¿Dónde dejan los agentes los entregables de un proyecto lanzado?",
+      "options": [
+        "En su carpeta, dentro de «Proyectos» de los archivos",
+        "En el escritorio de Dirección",
+        "En la papelera",
+        "En «Compartido con todos», siempre"
+      ],
+      "why": "Cada proyecto lanzado tiene su carpeta en «Proyectos»."
+    },
+    {
+      "id": "l-053",
+      "module": "trabajo-del-departamento",
+      "q": "Una aprobación de un proyecto queda sin respuesta una noche. ¿Qué pasa?",
+      "options": [
+        "Espera y avisa cada hora hasta que alguien decida",
+        "Se rechaza a los 5 minutos",
+        "Se aprueba sola",
+        "Se cancela el proyecto"
+      ],
+      "why": "Los proyectos no pierden el trabajo nocturno por una respuesta tardía."
+    },
+    {
+      "id": "l-054",
+      "module": "trabajo-del-departamento",
+      "q": "¿Qué pestañas tiene «Reuniones»?",
+      "options": [
+        "Reuniones, Salas, Reuniones fijas, Calendario y Debates",
+        "Agenda, Correo y Chat",
+        "Resumen, Costos y Auditoría",
+        "Hoy, Mañana y Semana"
+      ],
+      "why": "Son las cinco pestañas de la pantalla de reuniones."
+    },
+    {
+      "id": "l-055",
+      "module": "trabajo-del-departamento",
+      "q": "¿Para qué sirve «Preparar a los agentes invitados»?",
+      "options": [
+        "Para pedir a los agentes invitados que preparen la reunión al iniciarla",
+        "Para enviar la invitación por correo",
+        "Para cerrar la reunión",
+        "Para crear el acta"
+      ],
+      "why": "Es una casilla junto a «Iniciar reunión» que pide a los agentes invitados que preparen la reunión."
+    },
+    {
+      "id": "l-056",
+      "module": "trabajo-del-departamento",
+      "q": "¿Qué salas ofrece «Salas»?",
+      "options": [
+        "Sala de juntas, Sala pequeña y Cabina",
+        "Aula, Auditorio y Terraza",
+        "Sala 1, Sala 2 y Sala 3, siempre",
+        "Solo una sala virtual"
+      ],
+      "why": "Cada una indica si está libre o en uso."
+    },
+    {
+      "id": "l-057",
+      "module": "trabajo-del-departamento",
+      "q": "¿Cuáles son las dos reuniones fijas de la oficina?",
+      "options": [
+        "Stand-up diario y retrospectiva semanal",
+        "Cierre mensual y balance anual",
+        "Comité y asamblea",
+        "Lunes y viernes"
+      ],
+      "why": "El stand-up es diario y la retro es semanal."
+    },
+    {
+      "id": "l-058",
+      "module": "trabajo-del-departamento",
+      "q": "¿Cómo se construyen el stand-up y la retrospectiva?",
+      "options": [
+        "Con datos reales de tareas y aprobaciones, sin llamar a un modelo",
+        "Preguntando a un modelo cada vez",
+        "Con lo que cada agente imagina",
+        "Con encuestas a las personas"
+      ],
+      "why": "No gastan nada si el resumen del modelo está apagado."
+    },
+    {
+      "id": "l-059",
+      "module": "trabajo-del-departamento",
+      "q": "¿Cuál es el máximo de caracteres de una nota de memoria de la oficina?",
+      "options": [
+        "1000",
+        "100",
+        "5000",
+        "Sin máximo"
+      ],
+      "why": "Más de 1000 caracteres no se guarda."
+    },
+    {
+      "id": "l-060",
+      "module": "trabajo-del-departamento",
+      "q": "¿Quién puede quitar una nota de la memoria de una oficina?",
+      "options": [
+        "Su autor, el responsable o un administrador",
+        "Cualquier persona de la empresa",
+        "Solo el agente",
+        "Solo el dueño"
+      ],
+      "why": "Esas tres personas pueden quitar una nota de oficina."
+    },
+    {
+      "id": "l-061",
+      "module": "trabajo-del-departamento",
+      "q": "¿Qué pasa al usar «Pasar a toda la empresa» sobre una nota de la oficina?",
+      "options": [
+        "Se copia una vez al conocimiento de la empresa y queda registrado",
+        "Se mueve y desaparece de la oficina",
+        "Se envía por correo a todos",
+        "Se aprueba sola cada semana"
+      ],
+      "why": "Nada se promueve solo: lo decide el responsable."
+    },
+    {
+      "id": "l-062",
+      "module": "trabajo-del-departamento",
+      "q": "Un agente de Ventas trabaja para Ventas. ¿Usa la memoria de Compras?",
+      "options": [
+        "No: la memoria de una oficina no la usan los agentes de otra",
+        "Sí, cuando es relevante",
+        "Sí, siempre",
+        "Solo de lectura"
+      ],
+      "why": "La memoria no cruza entre oficinas; solo el conocimiento de toda la empresa es común."
+    },
+    {
+      "id": "l-063",
+      "module": "trabajo-del-departamento",
+      "q": "Un pedido para el cliente A. ¿Qué material puede leer?",
+      "options": [
+        "El de ese cliente: su carpeta, la de sus proyectos y lo enlazado a él",
+        "Todo lo de todos los clientes",
+        "Solo lo de Dirección",
+        "Nada"
+      ],
+      "why": "El aislamiento por cliente impide leer o escribir material de otro cliente."
+    },
+    {
+      "id": "l-064",
+      "module": "entre-departamentos-y-equipo",
+      "q": "¿Cómo se inicia el compartir un archivo con otra oficina?",
+      "options": [
+        "Menú «⋯» de la fila y «Compartir con otra oficina…»",
+        "Arrastrándolo a la papelera",
+        "Desde «Reuniones»",
+        "Con un comando del chat solamente"
+      ],
+      "why": "Esa es la acción de la fila; abre el cuadro «Compartir «{nombre}»»."
+    },
+    {
+      "id": "l-065",
+      "module": "entre-departamentos-y-equipo",
+      "q": "Eres responsable de la oficina dueña y compartes un archivo. ¿Qué ocurre?",
+      "options": [
+        "Queda compartido al instante",
+        "Queda pendiente 24 horas",
+        "Lo debe aprobar un agente",
+        "Se rechaza"
+      ],
+      "why": "Un responsable de la oficina dueña comparte sin pedido."
+    },
+    {
+      "id": "l-066",
+      "module": "entre-departamentos-y-equipo",
+      "q": "¿Con cuál oficina no se puede compartir un archivo?",
+      "options": [
+        "General",
+        "Una oficina abierta",
+        "Una oficina privada",
+        "Cualquier oficina con agentes"
+      ],
+      "why": "General es toda la empresa y no recibe archivos compartidos."
+    },
+    {
+      "id": "l-067",
+      "module": "entre-departamentos-y-equipo",
+      "q": "¿Dónde ve la oficina que recibe lo compartido?",
+      "options": [
+        "En «Compartido conmigo», con el aviso «Compartido por {oficina} · solo lectura»",
+        "En la papelera",
+        "En «Mi memoria»",
+        "En «Te necesitan»"
+      ],
+      "why": "Se ve en su propia pantalla de archivos, como solo lectura."
+    },
+    {
+      "id": "l-068",
+      "module": "entre-departamentos-y-equipo",
+      "q": "¿Quién puede dejar de compartir?",
+      "options": [
+        "Quien lo pidió o un responsable de la oficina dueña",
+        "Cualquier miembro de la otra oficina",
+        "Solo el dueño de la empresa",
+        "Cualquier agente"
+      ],
+      "why": "Los dos pueden cancelar un pedido o dejar de compartir."
+    },
+    {
+      "id": "l-069",
+      "module": "entre-departamentos-y-equipo",
+      "q": "¿En qué orden manda la etiqueta de «Estado»?",
+      "options": [
+        "Para revisar, Enviado y Borrador",
+        "Borrador, Enviado y Para revisar",
+        "Enviado, Para revisar y Borrador",
+        "Todas a la vez"
+      ],
+      "why": "«Para revisar» gana a «Enviado» y este a «Borrador»."
+    },
+    {
+      "id": "l-070",
+      "module": "entre-departamentos-y-equipo",
+      "q": "¿Cuándo se considera «Para revisar» un archivo?",
+      "options": [
+        "Cuando tiene una aprobación pendiente o lo escribió un agente y nadie lo marcó como revisado",
+        "Cuando tiene más de un mes",
+        "Cuando lo abrió otra persona",
+        "Cuando pesa mucho"
+      ],
+      "why": "Son las dos condiciones que usa la lista."
+    },
+    {
+      "id": "l-071",
+      "module": "entre-departamentos-y-equipo",
+      "q": "Un agente escribe una nueva versión de un archivo marcado como «Enviado». ¿Qué pasa con esa marca?",
+      "options": [
+        "Se quita sola",
+        "Se queda igual",
+        "Se vuelve «Borrador»",
+        "Se duplica"
+      ],
+      "why": "Lo que enviaste ya no es lo que hay."
+    },
+    {
+      "id": "l-072",
+      "module": "entre-departamentos-y-equipo",
+      "q": "¿Qué necesitas para cambiar el estado de un archivo?",
+      "options": [
+        "Permiso de edición sobre esa carpeta",
+        "Ser administrador de la empresa",
+        "Que un agente lo pida",
+        "Nada"
+      ],
+      "why": "Si no, la app avisa que necesitas permiso para editar la carpeta."
+    },
+    {
+      "id": "l-073",
+      "module": "entre-departamentos-y-equipo",
+      "q": "¿Qué ve un líder en «Mi equipo»?",
+      "options": [
+        "A las personas de sus departamentos, con progreso, certificaciones y último intento",
+        "A toda la empresa",
+        "Solo sus propios avances",
+        "A las personas de otras empresas"
+      ],
+      "why": "Dueño y administradores ven toda la empresa; el líder, la gente de sus departamentos."
+    },
+    {
+      "id": "l-074",
+      "module": "entre-departamentos-y-equipo",
+      "q": "¿Cómo es el examen de la certificación?",
+      "options": [
+        "30 preguntas al azar, 60 minutos, aprobado con 24",
+        "10 preguntas, sin límite de tiempo",
+        "60 preguntas, 30 minutos",
+        "30 preguntas, aprobado con 15"
+      ],
+      "why": "Es el mismo formato en las tres certificaciones."
+    },
+    {
+      "id": "l-075",
+      "module": "entre-departamentos-y-equipo",
+      "q": "No apruebas el examen. ¿Cuándo puedes reintentar?",
+      "options": [
+        "Pasadas 24 horas",
+        "De inmediato",
+        "Al mes siguiente",
+        "Nunca"
+      ],
+      "why": "El reintento se habilita 24 horas después de un suspenso."
+    },
+    {
+      "id": "l-076",
+      "module": "entre-departamentos-y-equipo",
+      "q": "¿Qué se ve al verificar un certificado en /capacitacion/verificar?",
+      "options": [
+        "Nombre, certificación, nivel, fecha y si es válido",
+        "Correo y empresa de la persona",
+        "Las respuestas del examen",
+        "El historial de intentos"
+      ],
+      "why": "No muestra el correo ni la empresa."
+    },
+    {
+      "id": "l-077",
+      "module": "entre-departamentos-y-equipo",
+      "q": "¿Qué forma tiene el código de un certificado?",
+      "options": [
+        "WFA-XXXX-XXXX",
+        "123456",
+        "CERT-2026",
+        "Un código QR solamente"
+      ],
+      "why": "Es un código con tres bloques que empieza por WFA."
+    }
+  ]
+}

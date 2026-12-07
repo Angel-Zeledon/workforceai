@@ -1,0 +1,1487 @@
+{
+  "id": "lider",
+  "nivel": "asociado",
+  "horas": 3,
+  "titulo": "Líder de departamento",
+  "resumen": "Gestiona tu departamento con tu gente, tus agentes, tus aprobaciones y tus archivos, sin mezclarlos con los de otras oficinas.",
+  "para_quien": "Responsables de una oficina (un departamento) de un corporativo: quienes aprueban, enseñan a sus agentes y cuidan lo que su departamento comparte.",
+  "objetivos": [
+    "Moverte con soltura por la pantalla de tu departamento y sus archivos",
+    "Gestionar las personas y los agentes de tu oficina y decidir quién puede usarlos",
+    "Decidir aprobaciones con criterio, dejar suplente cuando te ausentas y reintentar lo que venció",
+    "Revisar los borradores de «Hazlo siempre así» y probar antes de dar más libertad",
+    "Compartir con otras oficinas, cuidar la memoria de la tuya y acompañar a tu equipo en la capacitación"
+  ],
+  "certificacion": {
+    "id": "lider",
+    "titulo": "Líder de departamento certificado"
+  },
+  "modulos": [
+    {
+      "id": "tu-departamento",
+      "titulo": "Tu departamento: dónde entras y qué ves",
+      "descripcion": "Qué es ser responsable de una oficina, cómo llegas a los archivos de tu departamento y qué puedes pedir desde ahí.",
+      "unidades": [
+        {
+          "id": "como-entras",
+          "titulo": "Cómo entras a tu departamento",
+          "minutos": 6,
+          "tipo": "app",
+          "aprenderas": [
+            "Entender qué es un líder de departamento en AI Workforce",
+            "Llegar a los archivos de tu oficina desde el menú o con su dirección",
+            "Cambiar de oficina con el selector si llevas más de una"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "Eres líder de departamento cuando figuras como responsable de una oficina. Una oficina es un departamento de tu empresa (Ventas, Contabilidad, Legal…) con sus personas, sus agentes, sus archivos y su memoria. Lo de una oficina no se mezcla con lo de otra."
+            },
+            {
+              "tipo": "texto",
+              "texto": "La primera vez que abres la app en una pestaña, entras directamente en tu departamento, en la dirección /d/<oficina>. No aterrizas en la oficina 3D de Dirección: esa vista es para el dueño y los administradores."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Después puedes ir a otras pantallas y volver. El salto automático solo ocurre en la primera entrada de cada pestaña. Si llevas varias oficinas, entras en la primera de ellas y cambias con el selector."
+            },
+            {
+              "tipo": "texto",
+              "texto": "En la parte de arriba hay un selector llamado «Oficina». Muestra «Todas mis oficinas» y cada una de las oficinas que puedes ver. Las oficinas cerradas a las que no perteneces aparecen con candado y no se pueden abrir."
+            },
+            {
+              "tipo": "nota",
+              "texto": "Que veas una pantalla no significa que puedas cambiarlo todo en ella. Lo que puedes ver y usar lo decide siempre el servidor; la pantalla solo lo presenta."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/d",
+            "pasos": [
+              "Abre la app. Debes entrar directo en los archivos de tu oficina.",
+              "En el menú lateral busca «Archivos de la oficina»: te lleva a /d y de ahí a tu primera oficina.",
+              "Abre el selector «Oficina» de la barra superior y elige otra oficina si llevas más de una."
+            ]
+          },
+          "errores": [
+            "Buscar la oficina 3D como pantalla de trabajo: tu pantalla de trabajo es /d/<oficina>.",
+            "Pensar que «Todas mis oficinas» te da permisos sobre todas: solo cambia lo que se muestra."
+          ]
+        },
+        {
+          "id": "archivos-del-departamento",
+          "titulo": "Los archivos de tu departamento",
+          "minutos": 8,
+          "tipo": "app",
+          "aprenderas": [
+            "Leer la lista de archivos: Nombre, Último cambio y Estado",
+            "Usar los filtros «Todo», «Para revisar» y «Cambiado hoy»",
+            "Buscar por nombre o «Por significado» dentro de la oficina"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "La pantalla de tu departamento es el sitio de trabajo del líder. A la izquierda están las carpetas: primero «Mis oficinas» y debajo «Otras oficinas» (las abiertas, en solo lectura). En el centro está la lista con tres columnas: Nombre, Último cambio y Estado."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Arriba tienes los filtros. «Todo» lista todo. «Para revisar» deja lo que espera tu mirada, con un contador. «Cambiado hoy» deja solo lo tocado desde la medianoche."
+            },
+            {
+              "tipo": "texto",
+              "texto": "El cuadro de búsqueda mira dentro de la oficina. El botón «Por significado» busca pasajes dentro de los archivos (también PDF y documentos largos) y te enseña la página y el fragmento, en vez de buscar solo palabras del nombre."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Los botones «Subir» y «Nueva carpeta» están a la derecha, y la papelera guarda lo que quitas para poder restaurarlo. Debajo del título verás una línea como «3 agentes pueden consultar esto»: te dice cuántos agentes leen esa carpeta."
+            },
+            {
+              "tipo": "nota",
+              "texto": "Si ves «Solo lectura: pide acceso a quien lleva {oficina}», estás mirando una oficina que no es la tuya. Lo tuyo se puede cambiar; lo de otras oficinas, solo se lee."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/d",
+            "pasos": [
+              "Abre tu oficina en «Archivos de la oficina».",
+              "Pulsa el filtro «Para revisar» y mira cuántos archivos esperan.",
+              "Escribe una palabra en «Buscar en la oficina» y pulsa Intro; activa «Por significado» para buscar dentro del contenido.",
+              "Pulsa «Papelera» para ver lo que quitaste y «Restaurar» lo que quieras recuperar."
+            ]
+          },
+          "errores": [
+            "Creer que «Cambiado hoy» cuenta las últimas 24 horas: cuenta desde la medianoche.",
+            "Subir material de otra oficina a la tuya: lo verían sus personas y sus agentes."
+          ]
+        },
+        {
+          "id": "pedir-a-un-agente",
+          "titulo": "Pedir trabajo a un agente desde una carpeta",
+          "minutos": 6,
+          "tipo": "app",
+          "aprenderas": [
+            "Pedir algo a un agente de tu oficina sobre una carpeta o un archivo",
+            "Saber qué agentes puedes elegir y por qué algunos no aparecen",
+            "Entender los avisos cuando un pedido no se puede enviar"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "En la parte de abajo de la pantalla hay un cuadro con el texto «Pedir algo sobre esta carpeta…». Escribes lo que necesitas, eliges el agente en «Agente» y pulsas «Pedir». El pedido llega al agente sabiendo de qué carpeta hablas."
+            },
+            {
+              "tipo": "texto",
+              "texto": "También puedes pedir sobre un archivo concreto: abre el menú «⋯» de la fila y elige «Pedir a un agente…». El pedido empieza con «Sobre «{nombre}»:» y puedes quitar el archivo adjunto antes de enviar."
+            },
+            {
+              "tipo": "texto",
+              "texto": "La lista de agentes solo incluye los de tu oficina que puedes usar. Si la oficina no tiene agentes verás «Esta oficina todavía no tiene agentes.» Contratar agentes se explica en el módulo siguiente."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Cuando el agente termina, su trabajo aparece en la carpeta. Si lo que escribió es nuevo y nadie lo ha mirado, el archivo lleva la etiqueta «Para revisar»."
+            },
+            {
+              "tipo": "nota",
+              "texto": "Un agente nunca decide por ti lo delicado: enviar, pagar o publicar pasan por una aprobación. De eso trata el módulo de aprobaciones."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/d",
+            "pasos": [
+              "Abre una carpeta de tu oficina.",
+              "Escribe en «Pedir algo sobre esta carpeta…» lo que necesitas.",
+              "Elige el agente en «Agente» y pulsa «Pedir». Verás «Enviado a {agente}»."
+            ]
+          },
+          "errores": [
+            "Pedir algo a un agente que no puedes usar: verás «No puedes pedirle trabajo a este agente. Elige otro o pide acceso.»",
+            "Escribir un pedido sin decir qué carpeta o archivo importa: usa la carpeta abierta o el menú «⋯» para dar contexto."
+          ]
+        },
+        {
+          "id": "responsables-y-puertas",
+          "titulo": "Responsables, oficina abierta y oficina privada",
+          "minutos": 7,
+          "tipo": "concepto",
+          "aprenderas": [
+            "Distinguir responsable, miembro y administrador",
+            "Saber qué es una oficina abierta y una privada",
+            "Entender por qué «General» es distinta de tu oficina"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "Una oficina tiene miembros y, entre ellos, uno o más responsables. El responsable gestiona la oficina: sus personas, su visibilidad, sus agentes y su memoria. Un administrador también puede hacerlo en todas las oficinas."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Una oficina sin responsable nunca queda sin nadie a cargo: sus administradores ocupan ese lugar. Si además eres administrador, la app te trata como Dirección y ves todos los departamentos, aunque lideres uno."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Cada oficina es abierta o privada. En una oficina abierta, el resto de la empresa puede mirar sus archivos y su trabajo, sin cambiarlos. En una privada solo entran sus miembros: no la ven ni los administradores que no pertenecen a ella. En la lista de oficinas se ve con la etiqueta «Abierta» o «Privada»."
+            },
+            {
+              "tipo": "texto",
+              "texto": "«General» es la oficina de toda la empresa: todas las personas están dentro. No tiene puestos y no recibe archivos compartidos de otra oficina."
+            },
+            {
+              "tipo": "nota",
+              "texto": "Ser responsable no te da todos los permisos de la empresa. Por ejemplo, contratar agentes o activar habilidades pide además un rol de administrador. Los verás en su módulo."
+            }
+          ],
+          "errores": [
+            "Suponer que un administrador ve siempre todo: una oficina privada también le queda cerrada si no es miembro.",
+            "Confundir oficina abierta con oficina editable por todos: abierta significa que otros pueden leer, no cambiar."
+          ]
+        }
+      ],
+      "practica": [
+        {
+          "q": "¿Qué pantalla es el sitio de trabajo de un líder de departamento al entrar?",
+          "options": [
+            "Los archivos de su oficina, en /d/<oficina>",
+            "La oficina 3D con todos los departamentos",
+            "El panel de facturación de la empresa",
+            "El chat sencillo con un solo agente"
+          ],
+          "why": "El líder entra en su departamento: archivos, lo que espera revisión y los agentes. La oficina completa es la vista de Dirección."
+        },
+        {
+          "q": "¿Qué hace el filtro «Para revisar» en los archivos del departamento?",
+          "options": [
+            "Muestra lo que espera revisión: archivos con aprobación pendiente o escritos por un agente sin revisar",
+            "Muestra los archivos borrados esta semana",
+            "Muestra los archivos compartidos con otras oficinas",
+            "Muestra solo los archivos que tú subiste"
+          ],
+          "why": "«Para revisar» agrupa lo que tiene una aprobación pendiente o fue escrito por un agente y nadie ha marcado como revisado."
+        },
+        {
+          "q": "¿Qué hace el botón «Por significado»?",
+          "options": [
+            "Busca pasajes dentro de los archivos y muestra la página y el fragmento",
+            "Traduce los archivos a otro idioma",
+            "Ordena la lista por importancia",
+            "Agrupa los archivos por cliente"
+          ],
+          "why": "La búsqueda por significado mira el contenido, también de PDF y documentos largos, no solo el nombre."
+        },
+        {
+          "q": "Una oficina es privada. ¿Quién ve lo que hay dentro?",
+          "options": [
+            "Solo sus miembros",
+            "Toda la empresa, solo para leer",
+            "Solo los administradores",
+            "Cualquiera que tenga el enlace"
+          ],
+          "why": "La puerta de una oficina privada está cerrada: solo la ven sus miembros, incluso para los administradores que no pertenecen a ella."
+        },
+        {
+          "q": "Entras a la app por primera vez en una pestaña siendo responsable de Ventas. ¿Adónde llegas?",
+          "options": [
+            "Directamente a los archivos de Ventas",
+            "A la oficina 3D de toda la empresa",
+            "A Ajustes",
+            "A la pantalla de Reuniones"
+          ],
+          "why": "Los responsables aterrizan en su departamento, una vez por pestaña."
+        }
+      ]
+    },
+    {
+      "id": "gente-y-agentes",
+      "titulo": "Tu gente y tus agentes",
+      "descripcion": "Quién forma tu oficina, cómo se suma alguien, cómo se contrata un agente y quién puede usar cada uno.",
+      "unidades": [
+        {
+          "id": "personas-de-la-oficina",
+          "titulo": "Las personas de tu oficina",
+          "minutos": 7,
+          "tipo": "app",
+          "aprenderas": [
+            "Abrir la ficha de tu oficina y su pestaña «Personas»",
+            "Añadir a alguien que ya está en la empresa, y quitarlo",
+            "Saber quién puede invitar a una persona nueva y cómo"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "Cada oficina tiene su ficha en /offices/<oficina>, con pestañas: Personas, Agentes, Puestos, Habilidades, Archivos y Memoria. La pestaña «Personas» lista a los miembros y marca quién es responsable."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Como responsable puedes añadir a una persona que ya forma parte de la empresa con «Añadir persona» y «Añadir». También puedes marcar a alguien como responsable con «hacer responsable», o quitarle ese cargo con «quitar responsable». Para sacar a alguien usas «Quitar a {nombre}». Una persona también puede irse sola con «Salir de la oficina»."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Invitar a alguien que todavía no tiene cuenta es otra cosa. Se hace en Ajustes, en «Miembros e invitaciones», y requiere rol de administrador. La invitación puede llevar la oficina a la que entra la persona. El enlace se muestra una sola vez y caduca en 7 días. Si tu rol no lo permite, pide a un administrador que invite a tus compañeros a tu oficina."
+            },
+            {
+              "tipo": "nota",
+              "texto": "Cada invitación ocupa un asiento del plan hasta que se acepta o caduca."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/offices",
+            "pasos": [
+              "Abre «Oficinas» en el menú y entra en tu oficina.",
+              "En la pestaña «Personas» pulsa «Añadir persona», elige a alguien y pulsa «Añadir».",
+              "Para dar o quitar el cargo de responsable usa «hacer responsable» o «quitar responsable» en su fila."
+            ]
+          },
+          "errores": [
+            "Intentar invitar por correo a una persona nueva sin ser administrador: pide la invitación a un administrador.",
+            "Dar el cargo de responsable sin pensar: el responsable decide aprobaciones y cambia el acceso de los agentes de la oficina."
+          ]
+        },
+        {
+          "id": "contratar-un-agente",
+          "titulo": "Contratar un agente en tu oficina",
+          "minutos": 8,
+          "tipo": "app",
+          "aprenderas": [
+            "Seguir los tres pasos de «Contratar agente»",
+            "Elegir quién le puede pedir trabajo",
+            "Saber qué te falta si el servidor rechaza la contratación"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "En la ficha de tu oficina verás el botón «Contratar agente». Se abre un asistente de tres pasos: «¿Para qué oficina?», «¿Qué puesto?» y «Nombre y quién le puede pedir»."
+            },
+            {
+              "tipo": "texto",
+              "texto": "En el segundo paso eliges un puesto del catálogo o, si la oficina tiene puestos propios, uno de ellos. Un puesto trae habilidades sugeridas que vienen marcadas y puedes quitar. En el tercero pones un nombre (si no, tendrá uno por defecto) y eliges quién le puede pedir trabajo: los miembros de la oficina, las personas que elijas o toda la empresa."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Un agente nuevo empieza en «Me pregunta todo» y nunca puede aprobar por su cuenta. Antes de contratar ves un resumen con oficina, puesto, habilidades, nombre y quién le puede pedir."
+            },
+            {
+              "tipo": "texto",
+              "texto": "El servidor exige dos cosas a la vez: ser responsable de esa oficina (o administrador) y tener un rol de administrador. Si tu rol es de miembro, el botón aparece pero la contratación se rechaza con «Solo un administrador puede contratar agentes.» En ese caso pide la contratación a un administrador."
+            },
+            {
+              "tipo": "nota",
+              "texto": "Una oficina privada responde como si no existiera a quien no es de ella; por eso solo se contrata desde dentro."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/offices",
+            "pasos": [
+              "Abre tu oficina en «Oficinas» y pulsa «Contratar agente».",
+              "Paso 1: confirma la oficina. Paso 2: elige el puesto y revisa las habilidades sugeridas.",
+              "Paso 3: escribe el nombre, elige «¿Quién le puede pedir trabajo?» y pulsa «Siguiente».",
+              "Revisa el «Resumen antes de contratar» y pulsa «Contratar»."
+            ]
+          },
+          "errores": [
+            "Dejar «Toda la empresa» sin pensar: cualquiera podría pedirle trabajo.",
+            "Pensar que un agente nuevo puede aprobar cosas: nunca puede."
+          ]
+        },
+        {
+          "id": "quien-puede-usar-cada-agente",
+          "titulo": "Quién puede usar cada agente",
+          "minutos": 7,
+          "tipo": "app",
+          "aprenderas": [
+            "Conocer las cuatro visibilidades de un agente",
+            "Cambiar quién le puede pedir desde su ficha",
+            "Entender los niveles «Puede chatear» y «Puede editar»"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "Cada agente tiene un dueño y una visibilidad. El dueño es una oficina o una persona. La visibilidad es una de cuatro: «Privado» (solo su dueño o, si es de una oficina, el responsable), «Su oficina» (los miembros de su oficina), «Compartido con personas» (su dueño y las que elijas) o «Directorio de la empresa» (cualquiera de la empresa)."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Para un agente que pertenece a tu oficina, tú puedes cambiarlo: abre su ficha en «Agentes», entra en la pestaña «Dónde y para quién trabaja» y pulsa «Cambiar quién le puede pedir». Se abre «Quién usa a {nombre}», donde cambias el dueño, la visibilidad y las personas con acceso. Termina con «Guardar»."
+            },
+            {
+              "tipo": "texto",
+              "texto": "A cada persona con acceso le das un nivel: «Puede chatear» (le pide trabajo) o «Puede editar» (además cambia al agente)."
+            },
+            {
+              "tipo": "texto",
+              "texto": "La lista de «Agentes» agrupa lo que ves: «Mis agentes», «De mis oficinas», «Compartidos conmigo», «De toda la empresa» y «De otras oficinas». Cada fila dice de quién es el agente y quién lo usa."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/agents",
+            "pasos": [
+              "Abre «Agentes» y busca el agente por nombre.",
+              "Abre su ficha y entra en «Dónde y para quién trabaja».",
+              "Pulsa «Cambiar quién le puede pedir», elige la visibilidad y pulsa «Guardar»."
+            ]
+          },
+          "errores": [
+            "Compartir con personas y no añadir a ninguna: la app lo marca con «Añade al menos una persona.»",
+            "Dar «Puede editar» a quien solo necesita pedir trabajo."
+          ]
+        },
+        {
+          "id": "agentes-personales",
+          "titulo": "Agentes personales de un empleado",
+          "minutos": 6,
+          "tipo": "concepto",
+          "aprenderas": [
+            "Distinguir un agente de la oficina de uno personal",
+            "Saber qué ve un líder de los agentes personales de su gente",
+            "Saber qué pasa con un agente cuando su dueño se va"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "Un agente puede ser de una persona. Entonces es «suyo»: lo usa su dueño, y su dueño decide con quién lo comparte. En el Directorio aparece en «Mis agentes» para esa persona."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Que seas responsable de la oficina no te abre los agentes personales de tu gente. Si el agente es privado, no lo ves ni lo usas. Si su dueño lo comparte con la oficina o contigo, entonces sí."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Sí puedes dar un agente de la oficina a un miembro de tu oficina, para que sea suyo: desde «Quién usa a {nombre}» eliges a la persona como dueño."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Cuando la persona dueña deja la empresa, su agente no queda huérfano: pasa al responsable de su oficina. En el directorio se ve como «Su dueño ya no está: lo lleva el responsable»."
+            },
+            {
+              "tipo": "nota",
+              "texto": "Cada persona tiene su propio hilo de conversación con cada agente, y es privado."
+            }
+          ],
+          "errores": [
+            "Esperar ver los chats de una persona con su agente personal por ser su responsable.",
+            "Olvidar revisar los agentes que heredas cuando alguien se va."
+          ]
+        },
+        {
+          "id": "puestos-de-la-oficina",
+          "titulo": "Puestos: quién es quién",
+          "minutos": 6,
+          "tipo": "app",
+          "aprenderas": [
+            "Abrir los puestos de tu oficina",
+            "Entender qué define un puesto",
+            "Ver el puesto de un agente"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "Los puestos organizan a los agentes de una oficina. La pantalla «Puestos» define quién es quién en tu departamento: qué sabe hacer cada puesto y qué carpetas puede consultar. Cada agente de la oficina puede ocupar un puesto."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Desde la pantalla de archivos de tu oficina tienes el enlace «Puestos» debajo del título. El botón «Nuevo puesto» crea uno desde una plantilla o desde cero. Un puesto sin agente dice «Nadie lo ocupa todavía»."
+            },
+            {
+              "tipo": "texto",
+              "texto": "En la ficha de un agente, «Su puesto» muestra a quién reporta, «Sus habilidades» y «Lo que puede consultar»: las carpetas que busca y lee, con su nivel y de dónde viene cada regla. En General no hay puestos: son de cada oficina."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/d",
+            "pasos": [
+              "Abre los archivos de tu oficina y pulsa «Puestos» bajo el título.",
+              "Pulsa «Nuevo puesto» o abre uno existente.",
+              "En la ficha de un agente, mira «Su puesto» y «Lo que puede consultar»."
+            ]
+          },
+          "errores": [
+            "Buscar puestos en General: no los tiene.",
+            "Pensar que el puesto da permisos de aprobación: los agentes nunca aprueban."
+          ]
+        }
+      ],
+      "practica": [
+        {
+          "q": "¿Dónde se añade a una persona que ya es de la empresa a tu oficina?",
+          "options": [
+            "En la pestaña «Personas» de la ficha de la oficina, con «Añadir persona»",
+            "En el chat con el agente de Recursos Humanos",
+            "En «Conexiones»",
+            "En «Tienda»"
+          ],
+          "why": "La ficha de la oficina tiene la pestaña «Personas», con «Añadir persona» y «Añadir»."
+        },
+        {
+          "q": "¿Qué hace falta para contratar un agente en tu oficina?",
+          "options": [
+            "Ser responsable de la oficina y tener rol de administrador",
+            "Solo ser miembro de la oficina",
+            "Que el agente lo pida a otro agente",
+            "Nada: cualquier persona puede contratar"
+          ],
+          "why": "El servidor pide las dos cosas: el cargo de responsable de esa oficina y el rol de administrador."
+        },
+        {
+          "q": "¿Qué visibilidad deja que cualquier persona de la empresa use el agente?",
+          "options": [
+            "«Directorio de la empresa»",
+            "«Privado»",
+            "«Su oficina»",
+            "«Compartido con personas»"
+          ],
+          "why": "«Directorio de la empresa» lo abre a toda la empresa. «Su oficina» solo a los miembros de su oficina."
+        },
+        {
+          "q": "Una persona de tu oficina tiene un agente privado. ¿Puedes usarlo por ser su responsable?",
+          "options": [
+            "No, salvo que su dueño lo comparta contigo o con la oficina",
+            "Sí, los responsables ven todos los agentes",
+            "Sí, pero solo para leer",
+            "Sí, si eres administrador"
+          ],
+          "why": "Un agente personal privado es de su dueño. El cargo de responsable no lo abre."
+        },
+        {
+          "q": "El dueño de un agente personal deja la empresa. ¿Qué pasa con el agente?",
+          "options": [
+            "Pasa al responsable de su oficina",
+            "Se borra con todo su historial",
+            "Queda sin dueño y sin uso",
+            "Pasa a cualquier miembro al azar"
+          ],
+          "why": "El agente no queda huérfano: lo lleva el responsable de su oficina."
+        },
+        {
+          "q": "¿Qué puede hacer un agente nuevo por su cuenta respecto a aprobaciones?",
+          "options": [
+            "Nada: nunca puede aprobar",
+            "Aprobar lo de bajo riesgo",
+            "Aprobar si el responsable está ausente",
+            "Aprobar lo de su propia oficina"
+          ],
+          "why": "Un agente empieza en «Me pregunta todo» y los agentes nunca aprueban, sea cual sea su puesto."
+        }
+      ]
+    },
+    {
+      "id": "aprobaciones",
+      "titulo": "Aprobaciones de tu departamento",
+      "descripcion": "Qué espera tu decisión, quién puede decidir, cómo dejar a un suplente cuando te ausentas y qué pasa si nadie responde.",
+      "unidades": [
+        {
+          "id": "te-necesitan",
+          "titulo": "La pantalla «Te necesitan»",
+          "minutos": 7,
+          "tipo": "app",
+          "aprenderas": [
+            "Abrir «Te necesitan» y entender sus tipos de elemento",
+            "Aprobar o rechazar desde la lista",
+            "Saber quién puede contestar una pregunta de un agente"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "«Te necesitan» reúne todo lo que espera tu decisión o tu respuesta, lo más urgente primero. Está en el menú. Los elementos son de cinco tipos: «Aprobación», «Pregunta», «Sugerencia», «Confianza» y «Pendiente». Puedes filtrar por tipo."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Lo urgente lleva una etiqueta: «Riesgo alto» o «Espera desde hace más de un día». Cada tarjeta tiene sus botones: «Aprobar», «Rechazar», «Responder», «Aceptar», «Reintentar» o «Descartar», según el tipo."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Una aprobación es la petición de un agente antes de hacer algo delicado. Una pregunta aparece cuando un agente se detuvo porque le falta algo que no puede conseguir ni decidir solo. La pregunta es para quien hizo el pedido (o un administrador). Si no eres tú, verás «Esta pregunta es para quien hizo el pedido (o un administrador).»"
+            },
+            {
+              "tipo": "texto",
+              "texto": "El botón «Aprobar en modo rápido» te lleva a una vista de una en una. Con el teclado: A aprueba, R rechaza, J y K pasan a la siguiente o anterior, E abre el detalle. En el móvil, deslizar a la derecha aprueba y a la izquierda rechaza."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/needs-you",
+            "pasos": [
+              "Abre «Te necesitan» en el menú.",
+              "Filtra por «Aprobación» para ver solo eso.",
+              "Abre «Ver detalle» de una tarjeta, lee qué quiere hacer el agente y pulsa «Aprobar» o «Rechazar»."
+            ]
+          },
+          "errores": [
+            "Aprobar en bloque sin abrir el detalle: la app avisa de las de riesgo alto, pero lo importante es leer.",
+            "Confundir una pregunta con una aprobación: una pregunta pide un dato o una respuesta, no un permiso."
+          ]
+        },
+        {
+          "id": "quien-aprueba",
+          "titulo": "Quién decide cada aprobación",
+          "minutos": 8,
+          "tipo": "concepto",
+          "aprenderas": [
+            "Saber a quién llega la aprobación de un agente de tu oficina",
+            "Conocer las reglas que se suman: rol mínimo, doble aprobación y no aprobar lo propio",
+            "Entender por qué a veces ves una aprobación y no puedes decidirla"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "La aprobación de un agente de una oficina va a los responsables de esa oficina. Si la oficina no tiene responsables que puedan decidirla, vale la regla general: los administradores que ven ese trabajo. Los agentes nunca aprueban."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Quien no ve el trabajo del agente tampoco ve su aprobación. En una oficina privada, solo la ven sus miembros. Quien pidió la acción siempre puede ver su aprobación, aunque no la decida."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Sobre esa regla se suman otras. Una aprobación puede pedir un rol mínimo («Requiere el rol: …»), una doble aprobación («Necesita dos personas distintas») o que quien pidió la acción no la apruebe. Con doble aprobación, la tarjeta muestra «Aprobaciones recibidas: 1 de 2»."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Si tu rol te deja verla pero no decidirla, la app dice «Tu rol puede ver esta aprobación, pero no decidirla.» Cuando una aprobación espera a otra persona, el resumen «Mientras no estabas» lo dice: «espera a otra persona (rol, autoaprobación o ya la aprobaste)»."
+            },
+            {
+              "tipo": "nota",
+              "texto": "Un agente de General que trabaja para una oficina privada genera aprobaciones de esa oficina, no de General."
+            }
+          ],
+          "errores": [
+            "Pensar que un administrador decide siempre: si la oficina tiene responsables que pueden decidir, ellos (y sus suplentes) deciden.",
+            "Aprobar tus propios pedidos cuando la regla lo prohíbe: la app lo impide."
+          ]
+        },
+        {
+          "id": "decidir-bien",
+          "titulo": "Decidir con criterio",
+          "minutos": 8,
+          "tipo": "app",
+          "aprenderas": [
+            "Aprobar «solo esta vez» o recordar la decisión",
+            "Usar la «Segunda opinión» como ayuda, no como decisión",
+            "Saber qué nunca se aprueba solo"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "Al aprobar puedes elegir el alcance: «Aprobar solo esta vez», «Aprobar para esta sesión» (unas 8 horas) o «Aprobar para este proyecto». La opción «No volver a preguntar por esta clase de acción» es solo para cambios internos que se pueden deshacer."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Enviar, publicar, pagar, borrar y ejecutar código siempre piden aprobación. Una acción de riesgo alto nunca se aprueba con un deslizamiento o una tecla sin una confirmación: la app te pregunta «¿Aprobar una acción de riesgo alto?» y tú confirmas con «Sí, aprobar»."
+            },
+            {
+              "tipo": "texto",
+              "texto": "La «Segunda opinión» argumenta la postura contraria: qué podría salir mal y qué verificar antes de decidir. Es solo consultiva: no aprueba ni rechaza nada. Si no está disponible, puedes decidir sin ella."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Al decidir con la lista rápida tienes unos segundos para «Deshacer»; una vez enviada, la decisión es definitiva. «Aprobar las N iguales de bajo riesgo» agrupa las parecidas de un mismo proyecto y pide confirmación antes de enviarlas."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/needs-you",
+            "pasos": [
+              "Abre una aprobación con «Ver detalle».",
+              "Lee qué quiere hacer el agente y mira la «Segunda opinión» si te hace falta.",
+              "Elige el alcance («Aprobar solo esta vez» es el más prudente) y confirma.",
+              "Si te equivocas con el modo rápido, pulsa «Deshacer» antes de que se envíe."
+            ]
+          },
+          "errores": [
+            "Marcar «No volver a preguntar» en acciones que no se pueden deshacer: la app no lo permite para lo externo.",
+            "Tomar la «Segunda opinión» como una orden: solo argumenta lo contrario."
+          ]
+        },
+        {
+          "id": "ausencias-y-suplentes",
+          "titulo": "Cuando te ausentas: suplentes",
+          "minutos": 7,
+          "tipo": "app",
+          "aprenderas": [
+            "Dejar a otra persona aprobando en tu lugar mientras no estás",
+            "Saber quién puede ser tu suplente",
+            "Saber qué se registra cuando un suplente decide"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "En Ajustes, dentro de «Seguridad y límites», hay una tarjeta llamada «Cuando no estoy». Pones las fechas «Desde» y «Hasta (incluido)», eliges a «Quién aprueba por ti» y pulsas «Guardar». Mientras estás fuera, esa persona también recibe los avisos y aprueba lo que te tocaría a ti. Al terminar la fecha, todo vuelve a ti solo. Si regresas antes, pulsa «Ya volví»."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Tu suplente debe poder decidir aprobaciones y ver el trabajo de las oficinas que lideras. Si no, verás «No se pudo guardar. La persona elegida debe poder ver el trabajo de tus oficinas.» Una ausencia dura como máximo 180 días, y la fecha de regreso no puede ser anterior a la de salida."
+            },
+            {
+              "tipo": "texto",
+              "texto": "El suplente decide solo lo que él mismo podría decidir: debe ver ese trabajo y alcanzar el rol mínimo que pida la aprobación. Si la regla impide que quien pidió la acción la apruebe, tampoco puede ser el suplente que la apruebe."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Cuando un suplente decide, la decisión y el registro llevan los dos nombres. Los administradores ven «Ausencias del equipo» (las activas y las próximas) y pueden poner una ausencia a alguien."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/settings?s=security",
+            "pasos": [
+              "Abre Ajustes y entra en «Seguridad y límites».",
+              "Busca la tarjeta «Cuando no estoy».",
+              "Elige «Desde», «Hasta (incluido)» y «Quién aprueba por ti», y pulsa «Guardar».",
+              "Al volver, pulsa «Ya volví» si quieres cerrar la ausencia antes de la fecha."
+            ]
+          },
+          "errores": [
+            "Dejar de poner un suplente y marcharte: las aprobaciones esperan, y pueden vencer.",
+            "Elegir como suplente a una persona que no ve el trabajo de tu oficina."
+          ]
+        },
+        {
+          "id": "caducidad-y-reintento",
+          "titulo": "Si nadie responde: caducidad y reintento",
+          "minutos": 7,
+          "tipo": "concepto",
+          "aprenderas": [
+            "Entender qué pasa con una aprobación que nadie atiende",
+            "Reintentar el trabajo que se bloqueó",
+            "Usar «Mientras no estabas» y los avisos para no perder nada"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "Una aprobación de un pedido normal tiene un tiempo de espera que fija la plataforma. Si nadie responde, se rechaza sola con la nota «sin respuesta: tiempo de espera agotado», y el trabajo queda bloqueado. En el resumen aparece como «venció sin respuesta». Las aprobaciones de un proyecto no se rechazan por esperar: avisan cada hora hasta que alguien decida."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Que venza no es una decisión de una persona. Por eso la app crea una sugerencia: «Nadie respondió a la aprobación a tiempo. Al reintentar se vuelve a pedir.» En «Te necesitan», su botón «Reintentar» vuelve a pedir la aprobación. Un rechazo hecho por una persona no genera ese aviso."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Para no llegar a eso, usa «Mientras no estabas». Al volver tras un tiempo fuera, te cuenta aprobaciones que esperan, alertas, fallos, tareas bloqueadas y lo terminado. Está calculado con datos registrados, sin IA. Puedes elegir «Abrir solo al volver tras» cierto número de horas, o «nunca»."
+            },
+            {
+              "tipo": "texto",
+              "texto": "También puedes activar «Avisos de aprobación» en Seguridad y límites: un correo o un aviso a un canal por webhook cuando un agente espera tu decisión. Los enlaces para decidir funcionan una sola vez, caducan y nunca deciden acciones de riesgo alto: esas piden tu sesión."
+            }
+          ],
+          "errores": [
+            "Dar por hecho que una aprobación vencida fue rechazada por alguien: la rechazó el sistema por falta de respuesta.",
+            "Volver a pedir el trabajo desde cero cuando basta «Reintentar» en «Te necesitan»."
+          ]
+        }
+      ],
+      "practica": [
+        {
+          "q": "Un agente de tu oficina pide aprobación para enviar un correo a un cliente. ¿A quién va?",
+          "options": [
+            "A los responsables de tu oficina que ven ese trabajo",
+            "A cualquier persona de la empresa",
+            "Al propio agente",
+            "A quien esté conectado en ese momento"
+          ],
+          "why": "La aprobación de un agente de una oficina va a los responsables de esa oficina; los agentes nunca aprueban."
+        },
+        {
+          "q": "¿Dónde configuras que otra persona apruebe en tu lugar mientras estás de vacaciones?",
+          "options": [
+            "En Ajustes, «Seguridad y límites», tarjeta «Cuando no estoy»",
+            "En el chat con el agente",
+            "En la ficha de la oficina",
+            "En «Reuniones»"
+          ],
+          "why": "La tarjeta «Cuando no estoy» tiene «Desde», «Hasta (incluido)» y «Quién aprueba por ti»."
+        },
+        {
+          "q": "Una aprobación pendiente no se atendió a tiempo y venció. ¿Qué puedes hacer?",
+          "options": [
+            "Usar «Reintentar» en «Te necesitan» para que se vuelva a pedir",
+            "Nada: se pierde el trabajo para siempre",
+            "Aprobarla tal cual, aunque haya vencido",
+            "Borrar al agente"
+          ],
+          "why": "El vencimiento rechaza la aprobación por falta de respuesta y la app ofrece reintentar, que la vuelve a pedir."
+        },
+        {
+          "q": "¿Qué acciones piden aprobación siempre, aunque marques «No volver a preguntar»?",
+          "options": [
+            "Enviar, publicar, pagar, borrar y ejecutar código",
+            "Renombrar una carpeta interna",
+            "Mover un archivo dentro de la oficina",
+            "Leer un archivo"
+          ],
+          "why": "La opción de no volver a preguntar es solo para cambios internos reversibles."
+        },
+        {
+          "q": "¿Qué es la «Segunda opinión» de una aprobación?",
+          "options": [
+            "Una ayuda que argumenta lo contrario; no aprueba ni rechaza",
+            "Un voto automático del agente",
+            "La decisión de otro administrador",
+            "Una copia de la aprobación para el archivo"
+          ],
+          "why": "Es solo consultiva: dice qué podría salir mal y qué verificar. Decides tú."
+        },
+        {
+          "q": "Una aprobación exige dos personas distintas. ¿Qué muestra la tarjeta?",
+          "options": [
+            "«Necesita dos personas distintas» y las aprobaciones recibidas, por ejemplo 1 de 2",
+            "Un botón de aprobar doble",
+            "Nada: lo decide el sistema",
+            "Un aviso de que no se puede aprobar"
+          ],
+          "why": "La doble aprobación pide dos personas distintas y muestra el avance."
+        }
+      ]
+    },
+    {
+      "id": "habilidades",
+      "titulo": "Habilidades de tu oficina",
+      "descripcion": "Cómo enseñar a los agentes la forma de trabajar de tu departamento, cómo revisar un borrador y cómo probar antes de dar más libertad.",
+      "unidades": [
+        {
+          "id": "que-es-una-habilidad",
+          "titulo": "Qué es una habilidad y de quién es",
+          "minutos": 6,
+          "tipo": "concepto",
+          "aprenderas": [
+            "Entender qué es una habilidad y qué recibe el agente",
+            "Distinguir habilidad de una oficina y habilidad de toda la empresa",
+            "Conocer los cuatro estados de una habilidad"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "Una habilidad es la forma en que tu empresa hace algo, escrita para que los agentes la repitan igual: instrucciones y, si hace falta, archivos de apoyo. En cada tarea el agente recibe el nombre y la descripción de las habilidades que tiene, y pide el texto completo cuando le sirve."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Una habilidad puede ser de toda la empresa o de una oficina («Para: …»). La de una oficina solo la ven y la usan los agentes y las personas de esa oficina. Si la oficina es privada, quien no es de ella ni sabe que existe. Una habilidad no cambia de oficina: si hace falta en otra, se crea otra."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Solo el responsable de la oficina o un administrador puede crear, cambiar o borrar las habilidades de esa oficina."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Toda habilidad tiene un estado: «Borrador», «En revisión», «Activa» o «Desactivada». Un borrador no llega a ningún agente hasta que un administrador la aprueba. Cada guardado crea una versión nueva; las anteriores se conservan y se pueden restaurar."
+            },
+            {
+              "tipo": "nota",
+              "texto": "Asignar una habilidad a un agente no le da más herramientas ni permisos. Solo le enseña cómo hacer el trabajo."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/skills",
+            "pasos": [
+              "Abre «Habilidades» en el menú.",
+              "Usa «Filtrar por estado» para ver «Borradores», «En revisión», «Activas» o «Desactivadas».",
+              "En la ficha de tu oficina, la pestaña «Habilidades» separa «Habilidades de esta oficina» de «Habilidades de toda la empresa»."
+            ]
+          },
+          "errores": [
+            "Crear una habilidad para toda la empresa cuando solo sirve a tu oficina: elige «Para: tu oficina».",
+            "Pensar que una habilidad da permisos: nunca lo hace."
+          ]
+        },
+        {
+          "id": "hazlo-siempre-asi",
+          "titulo": "De un trabajo bien hecho a una habilidad",
+          "minutos": 7,
+          "tipo": "app",
+          "aprenderas": [
+            "Entender «Hazlo siempre así» y «Guardar como habilidad»",
+            "Saber dónde queda el borrador que se crea",
+            "Saber qué ocurre con él antes de que el agente lo use"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "Cuando un agente termina un trabajo bien, puedes convertirlo en habilidad. En la vista sencilla de una persona, cada trabajo terminado trae el botón «Hazlo siempre así»: abre «Enséñale a hacerlo siempre así», con un nombre y un campo «¿Algo que deba recordar? (opcional)». En la app completa, la tarea terminada trae «Guardar como habilidad», que abre el editor ya relleno; nada se guarda hasta que pulsas crear."
+            },
+            {
+              "tipo": "texto",
+              "texto": "En los dos casos nace un borrador de la oficina del agente, con lo que enseñaste primero y después el resumen, los pasos y las recomendaciones del trabajo. El texto avisa: «revísalo antes de usarlo»."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Mensaje al guardar: «Guardado. Un responsable lo revisa antes de que {agente} lo use.» Hasta que alguien lo apruebe, ningún agente lo recibe."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Si el agente es de una oficina privada y la persona no es miembro, la app no lo permite: solo sus miembros pueden guardar habilidades de su trabajo."
+            },
+            {
+              "tipo": "nota",
+              "texto": "Una habilidad de una oficina solo la puede crear su responsable o un administrador. Si una persona sin ese cargo no logra guardarla, tu papel es hacerlo tú o pedírselo a un administrador."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/skills",
+            "pasos": [
+              "Abre «Habilidades» y filtra por «Borradores».",
+              "Abre el borrador nuevo; su estado dice «Borrador» y el aviso explica que ningún agente lo recibe aún.",
+              "Lee la pestaña «Contenido» entera antes de seguir."
+            ]
+          },
+          "errores": [
+            "Guardar un trabajo con datos de un cliente concreto: la habilidad debe servir para el próximo caso, no repetir el anterior.",
+            "Dejar el borrador sin leer: lo que enseñó la persona queda al principio y conviene verificarlo."
+          ]
+        },
+        {
+          "id": "revisar-un-borrador",
+          "titulo": "Revisar un borrador antes de activarlo",
+          "minutos": 8,
+          "tipo": "app",
+          "aprenderas": [
+            "Leer un borrador con los ojos de quien lo aprueba",
+            "Corregirlo y enviarlo a revisión",
+            "Saber quién activa y quién prueba"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "Cada habilidad tiene cuatro pestañas: «Contenido», «Revisión», «Versiones» y «Agentes». En «Contenido» lees las instrucciones y cada archivo, y puedes editar. Cada guardado con «Guardar nueva versión» crea una versión más."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Mira estas cosas antes de dar por buena una habilidad: que diga cuándo usarla; que los pasos sean los de tu oficina; que no lleve datos de un cliente, claves ni contraseñas; que no pida enviar, pagar o publicar sin aprobación; y los «Avisos del análisis» de la pestaña «Revisión». Aunque no haya avisos, léela igual."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Cuando esté lista, «Enviar a revisión» la pasa a «En revisión». Aprobar y activar es cosa de administradores: «Aprobar y activar» deja la versión activa para los agentes que la tengan asignada, y «Rechazar» la devuelve a borrador con tu nota. Verás «Solo un administrador puede aprobar, desactivar o eliminar habilidades.» si no lo eres."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Asignarla a un agente (pestaña «Agentes») también pide rol de administrador. Un script dentro de una habilidad nunca se ejecuta solo: hacerlo requiere aprobación humana."
+            },
+            {
+              "tipo": "nota",
+              "texto": "Si cambias una habilidad que ya está activa y no eres administrador, la nueva versión vuelve a «En revisión»: la versión anterior sigue activa hasta que se apruebe."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/skills",
+            "pasos": [
+              "Abre el borrador y recorre «Contenido», «Revisión» y «Versiones».",
+              "Corrige lo que haga falta y pulsa «Guardar nueva versión».",
+              "Pulsa «Enviar a revisión» y avisa a un administrador para que la apruebe."
+            ]
+          },
+          "errores": [
+            "Enviar a revisión un borrador con datos de un cliente.",
+            "Esperar que se active sola: sin aprobación de un administrador sigue sin llegar a los agentes."
+          ]
+        },
+        {
+          "id": "probar-antes-de-dar-libertad",
+          "titulo": "Probar: casos de la habilidad y Prueba de empleado",
+          "minutos": 9,
+          "tipo": "app",
+          "aprenderas": [
+            "Distinguir «Probar con un caso» de la «Prueba de empleado»",
+            "Escribir casos útiles",
+            "Saber quién puede ejecutar cada prueba y qué cuesta"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "Hay dos pruebas distintas. La primera es de una habilidad: «Probar con un caso». Antes de activarla, pide a un agente que resuelva un caso de ejemplo con esa versión. No envía, paga ni cambia nada: solo ves qué respondería. Puedes compararla con la versión activa."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Escribir casos («Nuevo caso», «Pedido de ejemplo», «Qué esperas ver», «Guardar caso») lo puede hacer quien edita habilidades. Lanzar la prueba («Probar») gasta presupuesto y solo la lanza quien puede activar habilidades: «Solo quien puede activar habilidades puede lanzar pruebas, porque gastan presupuesto.»"
+            },
+            {
+              "tipo": "texto",
+              "texto": "La segunda prueba es de un agente: la «Prueba de empleado», en el panel del agente. Escribes entre 3 y 10 casos reales: lo que le pedirías y cómo debe quedar («¿Qué debe tener un buen resultado?» y «¿Qué no debe hacer nunca?»). «Ejecutar prueba» lo ensaya: no envía correos, no paga ni escribe nada fuera. Te enseña «Lo que habría hecho (no se hizo)»."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Antes de ejecutar ves el costo máximo: «Costará como máximo …». La prueba se detiene sola si llegara al tope. El resultado dice «N de M casos bien». Si quedan casos sin terminar, esa prueba no cuenta como evidencia."
+            },
+            {
+              "tipo": "texto",
+              "texto": "La pueden hacer administradores, el dueño y el responsable de la oficina del agente. Si sale bien, la ficha de confianza la cita como una señal para sugerir más autonomía; si sale mal, puede sugerir menos. Nunca cambia nada sola: decide una persona."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/skills",
+            "pasos": [
+              "En una habilidad, abre «Probar con un caso» y crea un «Nuevo caso» con un pedido real de tu oficina.",
+              "En «Agentes», abre el panel de un agente y busca la tarjeta «Prueba de empleado».",
+              "Escribe al menos 3 casos y pulsa «Ejecutar prueba». Mira «Ver detalle» de cada caso."
+            ]
+          },
+          "errores": [
+            "Escribir casos tan fáciles que cualquiera aprueba: usa pedidos reales y criterios claros.",
+            "Creer que la prueba envía correos de verdad: es un ensayo."
+          ]
+        }
+      ],
+      "practica": [
+        {
+          "q": "¿Qué pasa con una habilidad en estado «Borrador»?",
+          "options": [
+            "Ningún agente la recibe hasta que un administrador la apruebe",
+            "Se activa sola a los 7 días",
+            "La usan los agentes de la oficina enseguida",
+            "Solo la usan los administradores"
+          ],
+          "why": "Un borrador no llega a los agentes: antes hay que revisarla y que un administrador la apruebe."
+        },
+        {
+          "q": "¿Quién puede crear o cambiar las habilidades de una oficina?",
+          "options": [
+            "Su responsable o un administrador",
+            "Cualquier miembro de la oficina",
+            "Cualquier persona de la empresa",
+            "Solo el agente que la usará"
+          ],
+          "why": "Es una regla del servidor: solo el responsable de la oficina o un administrador cambian sus habilidades."
+        },
+        {
+          "q": "¿Qué hace el botón «Probar con un caso» de una habilidad?",
+          "options": [
+            "Pide a un agente resolver un caso de ejemplo sin enviar ni cambiar nada",
+            "Activa la habilidad para todos",
+            "Borra las versiones anteriores",
+            "Envía el caso a un cliente"
+          ],
+          "why": "Es un ensayo: ves qué respondería el agente con esa versión, y no se envía ni se modifica nada."
+        },
+        {
+          "q": "¿Cuántos casos hacen falta para ejecutar la «Prueba de empleado»?",
+          "options": [
+            "Entre 3 y 10",
+            "Uno",
+            "Exactamente 5",
+            "Ninguno"
+          ],
+          "why": "La prueba pide al menos 3 casos y admite hasta 10 por agente."
+        },
+        {
+          "q": "¿Qué efecto tiene un buen resultado en la «Prueba de empleado»?",
+          "options": [
+            "Sirve de señal para sugerir más autonomía, pero no cambia nada sola",
+            "Sube al agente de nivel automáticamente",
+            "Activa todas las habilidades pendientes",
+            "Borra el historial de errores"
+          ],
+          "why": "La ficha de confianza la cita como señal. Un ascenso siempre lo decide una persona."
+        }
+      ]
+    },
+    {
+      "id": "trabajo-del-departamento",
+      "titulo": "Proyectos, reuniones y memoria de tu oficina",
+      "descripcion": "Cómo se reparte el trabajo grande, cómo se reúnen las personas y los agentes y qué recuerda tu oficina sin mezclarse con otra.",
+      "unidades": [
+        {
+          "id": "proyectos-de-tu-oficina",
+          "titulo": "Proyectos de tu departamento",
+          "minutos": 7,
+          "tipo": "app",
+          "aprenderas": [
+            "Crear un proyecto desde tu oficina",
+            "Entender por qué un proyecto pertenece a una oficina",
+            "Seguir un proyecto: salud, tablero y aprobaciones"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "Un proyecto es trabajo grande con objetivos, flujos en paralelo, aprobaciones y presupuesto. Se crea con «Nuevo proyecto» en «Proyectos». El selector «Oficina» de arriba decide desde qué oficina lo creas."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Un proyecto creado desde una oficina es de esa oficina. El pedido que lanza se hace desde ella, de modo que memoria, archivos, habilidades y visibilidad son los de esa oficina. Quien no ve esa oficina, no ve el proyecto."
+            },
+            {
+              "tipo": "texto",
+              "texto": "En un proyecto lanzado, la carpeta del proyecto está en «Proyectos» de los archivos, y los agentes dejan allí los entregables. Para seguirlo tienes pestañas como «Salud», «Mapa», «Tablero», «Por agente», «Costos» y «Permisos»."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Las aprobaciones de un proyecto esperan a una persona y recuerdan cada hora: no se pierde el trabajo de una noche por una respuesta tardía. Sigue las reglas de quién decide del módulo anterior."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/projects",
+            "pasos": [
+              "Elige tu oficina en el selector «Oficina».",
+              "Abre «Proyectos» y pulsa «Nuevo proyecto».",
+              "Cuando esté lanzado, abre «Salud» para ver cómo va y «Tablero» para ver las tareas."
+            ]
+          },
+          "errores": [
+            "Crear un proyecto con «Todas mis oficinas» elegido sin pensar a cuál pertenece.",
+            "Dar por perdido un proyecto detenido por una aprobación: sigue esperando a una persona."
+          ]
+        },
+        {
+          "id": "reuniones-del-departamento",
+          "titulo": "Reuniones de tu departamento",
+          "minutos": 7,
+          "tipo": "app",
+          "aprenderas": [
+            "Agendar una reunión con personas y agentes",
+            "Conocer las pestañas de «Reuniones»",
+            "Usar el acta y las acciones"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "En «Reuniones» hay cinco pestañas: «Reuniones», «Salas», «Reuniones fijas», «Calendario» y «Debates». Arriba tienes «Abrir sala ahora» y «Agendar reunión»."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Una reunión puede incluir agentes. Si hay agentes invitados, junto a «Iniciar reunión» aparece la casilla «Preparar a los agentes invitados», que les pide que preparen la reunión. «Iniciar reunión» y «Terminar reunión» marcan su vida. Al final hay un acta con las «Acciones» acordadas."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Las salas son «Sala de juntas», «Sala pequeña» y «Cabina»; cada una dice si está libre o en uso. Si una oficina no tiene salas, se agregan en la pestaña «Calendario»."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Una reunión creada desde una oficina pertenece a esa oficina: lo que sus agentes preparan se pide desde ella."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/meetings",
+            "pasos": [
+              "Abre «Reuniones» y pulsa «Agendar reunión».",
+              "Pon título, invita a personas y agentes y elige una sala.",
+              "Al empezar, pulsa «Iniciar reunión»; al acabar, «Terminar reunión» y revisa las «Acciones»."
+            ]
+          },
+          "errores": [
+            "Invitar a un agente y no prepararlo: usa «Preparar a los agentes invitados».",
+            "Esperar acta de una reunión que no se inició desde la app."
+          ]
+        },
+        {
+          "id": "reuniones-fijas",
+          "titulo": "Stand-up diario y retrospectiva semanal",
+          "minutos": 7,
+          "tipo": "app",
+          "aprenderas": [
+            "Entender qué cuentan el stand-up y la retrospectiva",
+            "Activarlos o lanzarlos a mano",
+            "Decidir las propuestas de mejora"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "En la pestaña «Reuniones fijas» hay dos rutinas de la oficina. El «Stand-up diario»: cada agente dice qué hizo, qué hará y qué lo bloquea. La «Retrospectiva semanal»: cada agente propone hasta dos mejoras a su propio trabajo."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Se construyen con datos reales de tareas y aprobaciones, sin llamar a un modelo. Vienen apagadas por defecto. En «Horario de las reuniones fijas» eliges el horario y la zona horaria. Respetan el interruptor de emergencia, el horario de operación y la pausa de cada agente."
+            },
+            {
+              "tipo": "texto",
+              "texto": "También puedes lanzarlas con «Hacer stand-up ahora» y «Hacer retrospectiva ahora»."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Las propuestas de mejora son sugerencias. «Aceptar» añade una nota a las instrucciones del agente como nueva versión de su perfil, que se puede restaurar; «Descartar» la deja. Nunca da herramientas ni permisos. Una sugerencia de habilidad te lleva a crearla en «Habilidades». Decide quien puede editar agentes."
+            },
+            {
+              "tipo": "nota",
+              "texto": "Las tareas que un agente de General hizo para una oficina privada se dejan fuera de estas reuniones, porque son de esa oficina."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/meetings",
+            "pasos": [
+              "Abre «Reuniones» y entra en «Reuniones fijas».",
+              "Pulsa «Hacer stand-up ahora» y lee lo que cuenta cada agente.",
+              "En «Propuestas de mejora pendientes», pulsa «Aceptar» o «Descartar»."
+            ]
+          },
+          "errores": [
+            "Esperar que las reuniones fijas se hagan solas sin activarlas: vienen apagadas.",
+            "Aceptar propuestas sin leerlas: se añaden a las instrucciones del agente."
+          ]
+        },
+        {
+          "id": "memoria-y-clientes",
+          "titulo": "Memoria de la oficina y clientes",
+          "minutos": 8,
+          "tipo": "app",
+          "aprenderas": [
+            "Escribir en la memoria de tu oficina y quitar lo que sobra",
+            "Pasar una nota a toda la empresa",
+            "Entender qué no se cruza entre oficinas y entre clientes"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "La memoria de la oficina es lo que quieres que sus agentes tengan presente: cómo trabaja, plantillas, acuerdos. Está en la pestaña «Memoria» de la ficha de la oficina. Los miembros escriben con «Guardar en la memoria» (máximo 1000 caracteres). Un texto que parece contraseña, clave o instrucción para los agentes no se guarda."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Quitar una nota lo puede hacer su autor, el responsable o un administrador. El responsable puede «Pasar a toda la empresa» una nota de su oficina: se copia una vez al conocimiento de la empresa, queda registrado y nada se pasa solo."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Cuando un agente trabaja, recuerda la memoria de la oficina para la que trabaja y la de la empresa, y lo que cada persona escribió en «Mi memoria». La memoria de una oficina no la usan los agentes de otra. Si la oficina es privada y quien pide no es miembro, esa memoria no se usa."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Los clientes tienen otro tipo de separación. Un pedido para un cliente solo lee el material de ese cliente: su carpeta, la de sus proyectos y lo que una persona enlazó a él. Lo de otro cliente no se lee ni se escribe."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/offices",
+            "pasos": [
+              "Abre tu oficina y entra en la pestaña «Memoria».",
+              "Escribe una nota corta y pulsa «Guardar en la memoria».",
+              "Si sirve a toda la empresa, pulsa «Pasar a toda la empresa»."
+            ]
+          },
+          "errores": [
+            "Guardar contraseñas o datos de un cliente en la memoria: se rechazan o se cruzarían con otros trabajos.",
+            "Pasar a toda la empresa una nota que solo vale para tu oficina."
+          ]
+        }
+      ],
+      "practica": [
+        {
+          "q": "Creas un proyecto estando en la oficina de Ventas. ¿De quién es?",
+          "options": [
+            "De Ventas: quien no ve esa oficina no ve el proyecto",
+            "De toda la empresa",
+            "Del agente que lo crea",
+            "De Dirección"
+          ],
+          "why": "Un proyecto creado desde una oficina pertenece a ella: memoria, archivos, habilidades y visibilidad son los suyos."
+        },
+        {
+          "q": "¿Cómo vienen configuradas por defecto las reuniones fijas (stand-up y retrospectiva)?",
+          "options": [
+            "Apagadas hasta que una persona las activa",
+            "Encendidas todos los días",
+            "Solo la retrospectiva",
+            "Solo en oficinas privadas"
+          ],
+          "why": "Vienen apagadas por defecto: no empiezan a publicar en la oficina sin que alguien las encienda."
+        },
+        {
+          "q": "¿Qué pasa al «Aceptar» una propuesta de mejora de la retrospectiva?",
+          "options": [
+            "Se añade una nota a las instrucciones del agente, como nueva versión de su perfil",
+            "El agente recibe nuevas herramientas",
+            "Se aprueba un pago pendiente",
+            "Se borra la memoria de la oficina"
+          ],
+          "why": "Aceptar una nota la añade al perfil del agente, que se puede restaurar. Nunca da herramientas ni permisos."
+        },
+        {
+          "q": "¿Quién puede pasar una nota de la memoria de la oficina a toda la empresa?",
+          "options": [
+            "Su responsable o un administrador",
+            "Cualquier miembro",
+            "El agente que la escribió",
+            "Cualquier persona de la empresa"
+          ],
+          "why": "El responsable (o un administrador) la copia una vez al conocimiento de la empresa, y queda registrado."
+        },
+        {
+          "q": "¿Por qué un pedido para el cliente A no puede leer el material del cliente B?",
+          "options": [
+            "Porque un pedido para un cliente solo lee lo de ese cliente",
+            "Porque los clientes no tienen carpetas",
+            "Porque el agente no sabe leer",
+            "Porque solo Dirección lo puede leer"
+          ],
+          "why": "El aislamiento por cliente impide leer o escribir material de otro cliente."
+        }
+      ]
+    },
+    {
+      "id": "entre-departamentos-y-equipo",
+      "titulo": "Entre departamentos y tu equipo",
+      "descripcion": "Cómo compartir un archivo con otra oficina, qué dicen los estados de un archivo, cómo acompañar la capacitación de tu equipo y cómo se obtiene la certificación.",
+      "unidades": [
+        {
+          "id": "compartir-un-archivo",
+          "titulo": "Compartir con otra oficina",
+          "minutos": 8,
+          "tipo": "app",
+          "aprenderas": [
+            "Compartir un archivo o una carpeta con otra oficina",
+            "Decidir los pedidos de tu gente",
+            "Dejar de compartir y ver qué ve la otra oficina"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "Un archivo o carpeta de tu oficina se comparte con otra oficina en solo lectura. En la fila, abre «⋯» y elige «Compartir con otra oficina…». El cuadro «Compartir «{nombre}»» te pide la oficina y se confirma con «Compartir»."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Si eres responsable de la oficina dueña, queda compartido al instante: «Listo: {oficina} ya puede leer «{nombre}».» Si no, sale como pedido: «Pedido enviado. Un responsable de {oficina} debe aprobarlo.» El responsable lo ve en «Pedidos para compartir» y pulsa «Aprobar» o «Rechazar». Quien lo pidió ve «Pendiente de aprobación»."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Reglas: solo se comparte lo que está dentro de la carpeta de la oficina; no se comparte con «General» ni con la misma oficina; y no se repite algo ya compartido o en espera. Tampoco puedes compartir lo que solo puedes leer."
+            },
+            {
+              "tipo": "texto",
+              "texto": "La otra oficina lo ve en «Compartido conmigo», con el aviso «Compartido por {oficina} · solo lectura». Sus agentes también lo leen, limitados siempre por la persona para la que trabajan. Solo se comparte esa carpeta o ese archivo, no el resto."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Para cortar, abre «Quién puede verlo» y usa «Dejar de compartir» (o «Cancelar el pedido» si aún no estaba aprobado). Lo puede hacer quien lo pidió o un responsable de la oficina dueña."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/d",
+            "pasos": [
+              "Abre la fila de un archivo, pulsa «⋯» y elige «Compartir con otra oficina…».",
+              "Elige la oficina y pulsa «Compartir».",
+              "Mira «Pedidos para compartir» para decidir los de tu gente con «Aprobar» o «Rechazar»."
+            ]
+          },
+          "errores": [
+            "Compartir un archivo con material de clientes sin pensar quién lo leerá en la otra oficina.",
+            "Esperar que la otra oficina pueda editar: es solo lectura."
+          ]
+        },
+        {
+          "id": "estados-de-un-archivo",
+          "titulo": "Estados: Para revisar, Enviado y Borrador",
+          "minutos": 6,
+          "tipo": "app",
+          "aprenderas": [
+            "Leer la columna «Estado»",
+            "Marcar un archivo como revisado, enviado o borrador",
+            "Entender cuándo un estado se quita solo"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "La columna «Estado» muestra una sola etiqueta, con este orden de prioridad: «Para revisar», después «Enviado» y después «Borrador». Para revisar gana a las otras."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Un archivo está «Para revisar» cuando tiene una aprobación pendiente o cuando lo escribió un agente en la oficina y nadie lo marcó como revisado. Al abrirlo, «Marcar como revisado» quita esa etiqueta."
+            },
+            {
+              "tipo": "texto",
+              "texto": "«Enviado» y «Borrador» los pones tú, en el menú «⋯»: «Marcar como enviado», «Marcar como borrador» y «Quitar estado»."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Si un agente escribe una nueva versión de un archivo marcado como «Enviado» o «revisado», esas marcas se quitan solas: lo que enviaste ya no es lo que hay. Un agente nunca marca su propio trabajo como revisado."
+            },
+            {
+              "tipo": "nota",
+              "texto": "Para marcar estados necesitas permiso de edición en la carpeta. Si no, verás «No se pudo cambiar el estado: necesitas permiso para editar esta carpeta.»"
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/d",
+            "pasos": [
+              "Abre un archivo que escribió un agente y pulsa «Marcar como revisado».",
+              "En el menú «⋯» de otro archivo elige «Marcar como enviado».",
+              "Pulsa el filtro «Para revisar» y comprueba que bajó el contador."
+            ]
+          },
+          "errores": [
+            "Marcar como revisado un archivo que no leíste.",
+            "Creer que «Enviado» manda el archivo: solo lo anota; enviar de verdad pasa por una aprobación."
+          ]
+        },
+        {
+          "id": "mi-equipo",
+          "titulo": "Mi equipo: acompañar la capacitación",
+          "minutos": 6,
+          "tipo": "app",
+          "aprenderas": [
+            "Abrir «Mi equipo» en la Capacitación",
+            "Leer el progreso y las certificaciones de tu gente",
+            "Descargar la tabla en CSV"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "La Capacitación tiene tres rutas: Usuario (empleados), Líder de departamento (tú) y Administrador (dirección). «Mi equipo» te deja acompañar a tu gente. Está en /capacitacion/equipo."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Como líder ves a las personas de tus departamentos. Los dueños y los administradores ven a toda la empresa. Quien no tiene esas responsabilidades no tiene la pantalla."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Por persona ves su departamento, las unidades completadas en cada ruta, sus certificaciones con la fecha y su último intento de examen. La descarga en CSV te da la misma tabla en un archivo, con cabeceras en español."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Úsala para conversar, no para vigilar: una persona sin avances quizá no sabe por dónde empezar. Recomienda la ruta de Usuario a quien se suma al equipo."
+            }
+          ],
+          "en_la_app": {
+            "ruta": "/capacitacion/equipo",
+            "pasos": [
+              "Abre «Capacitación» desde el menú de tu cuenta.",
+              "Entra en «Mi equipo».",
+              "Pulsa la descarga en CSV si quieres llevar la tabla a tu reunión de equipo."
+            ]
+          },
+          "errores": [
+            "Esperar ver a personas de otro departamento: solo ves las de los tuyos.",
+            "Usar la tabla como evaluación de desempeño: mide estudio, no trabajo."
+          ]
+        },
+        {
+          "id": "el-examen-del-lider",
+          "titulo": "El examen y el certificado",
+          "minutos": 6,
+          "tipo": "concepto",
+          "aprenderas": [
+            "Conocer las reglas del examen de «Líder de departamento certificado»",
+            "Saber qué pasa si no apruebas",
+            "Saber cómo se verifica un certificado"
+          ],
+          "bloques": [
+            {
+              "tipo": "texto",
+              "texto": "El examen tiene 30 preguntas al azar de un banco más amplio y dura 60 minutos, con el reloj del servidor. Se aprueba con 24 aciertos (80 %). Tus respuestas se guardan según las marcas; si se acaba el tiempo, se corrige con lo guardado."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Si no apruebas, puedes reintentar pasadas 24 horas. Al aprobar se emite un certificado a tu nombre con un código del tipo WFA-XXXX-XXXX."
+            },
+            {
+              "tipo": "texto",
+              "texto": "Cualquier persona puede verificar un certificado en /capacitacion/verificar. Ve el nombre, la certificación, el nivel, la fecha y si es válido; no ve el correo ni la empresa."
+            },
+            {
+              "tipo": "texto",
+              "texto": "El examen cubre todos los módulos de esta ruta. No hace falta tener antes el de Usuario, aunque se recomienda."
+            }
+          ],
+          "errores": [
+            "Presentar el examen sin repasar los módulos: tienes un solo intento cada 24 horas.",
+            "Compartir el código en redes sin querer: cualquiera puede ver tu nombre con él."
+          ]
+        }
+      ],
+      "practica": [
+        {
+          "q": "Compartes un archivo de tu oficina con otra y no eres responsable de ella. ¿Qué ocurre?",
+          "options": [
+            "Queda como pedido pendiente hasta que un responsable de tu oficina lo apruebe",
+            "Se comparte al instante",
+            "Se rechaza siempre",
+            "Se envía por correo"
+          ],
+          "why": "Solo un responsable de la oficina dueña comparte al instante; en otro caso es un pedido que debe aprobar."
+        },
+        {
+          "q": "¿Qué puede hacer la otra oficina con lo que compartiste?",
+          "options": [
+            "Leerlo, sin cambiarlo",
+            "Editarlo y borrarlo",
+            "Moverlo a su carpeta",
+            "Compartirlo con toda la empresa"
+          ],
+          "why": "Lo compartido es de solo lectura y solo abarca esa carpeta o ese archivo."
+        },
+        {
+          "q": "Un archivo tiene una aprobación pendiente y además lo marcaste como «Enviado». ¿Qué etiqueta muestra la columna «Estado»?",
+          "options": [
+            "«Para revisar»",
+            "«Enviado»",
+            "«Borrador»",
+            "Ninguna"
+          ],
+          "why": "La prioridad es «Para revisar», luego «Enviado» y luego «Borrador»."
+        },
+        {
+          "q": "Un agente escribe una nueva versión de un archivo que habías marcado como «Enviado». ¿Qué pasa con la marca?",
+          "options": [
+            "Se quita sola",
+            "Se mantiene",
+            "Pasa a «Borrador»",
+            "El archivo se borra"
+          ],
+          "why": "La nueva versión de un agente quita las marcas de enviado y revisado: ya no es lo que enviaste."
+        },
+        {
+          "q": "¿Quién ve «Mi equipo» con las personas de varios departamentos?",
+          "options": [
+            "Un líder ve las de sus departamentos; dueño y administradores ven toda la empresa",
+            "Cualquier empleado",
+            "Solo el dueño",
+            "Los agentes"
+          ],
+          "why": "Mi equipo muestra a cada líder su gente y a la dirección toda la empresa."
+        },
+        {
+          "q": "¿Cuántos aciertos hacen falta para aprobar el examen?",
+          "options": [
+            "24 de 30",
+            "30 de 30",
+            "15 de 30",
+            "20 de 30"
+          ],
+          "why": "Se aprueba con 24 de 30 (80 %), y se reintenta a las 24 horas si no se aprueba."
+        }
+      ]
+    }
+  ]
+}
