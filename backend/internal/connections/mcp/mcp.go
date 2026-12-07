@@ -1,5 +1,5 @@
 // Package mcp is the MCP connector (provider mcp): agents use the tools of a remote Model Context Protocol server
-// (HubSpot, Stripe, Notion...) through the same connection architecture as every other source. An admin gives the
+// (the company's own systems: ERP, in-house CRM, knowledge bases...) through the same connection architecture as every other source. An admin gives the
 // server URL, an optional key and decides which discovered tools are READ-ONLY.
 //
 //   - mcp.list_tools and mcp.read serve only the tools the admin marked read-only. Their results are untrusted data:

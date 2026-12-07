@@ -8,6 +8,8 @@ import { useConnections } from "@/lib/connections/store";
 import type { Connection, Grant } from "@/lib/connections/types";
 import { useStore } from "@/lib/store";
 import { Btn, Empty } from "../ui";
+import { ToolPicker } from "./McpForm";
+import { MCP, pickedFromGrant, scopeTools, toolsForCaps } from "@/lib/connections/mcpSource";
 import { CapChip, ErrorLine, errText, Field, inputCls, useViewer } from "./shared";
 import { agentFitsConn, canCoSignWrite, canManageConn, connOffice } from "@/lib/connections/officeLogic";
 import { OfficeTag } from "./OfficeField";
@@ -50,6 +52,10 @@ function GrantDrawer({ conn, agentId, onClose }: { conn: Connection; agentId: st
   const [domains, setDomains] = useState((grant?.constraints.allowed_recipient_domains ?? []).join(", "));
   const [until, setUntil] = useState(grant?.valid_until?.slice(0, 10) ?? "");
   const [confirm, setConfirm] = useState("");
+  // MCP: the tools of the server this agent may use (null = all of them)
+  const [pickedTools, setPickedTools] = useState<string[] | null>(pickedFromGrant(grant?.resource_scope?.tools));
+  const isMcp = conn.provider === MCP;
+  const reachable = toolsForCaps(conn.source?.tools ?? [], caps);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -66,6 +72,7 @@ function GrantDrawer({ conn, agentId, onClose }: { conn: Connection; agentId: st
     try {
       await connApi.putGrant(conn.id, agentId, {
         capabilities: caps,
+        ...(isMcp ? { resource_scope: scopeTools(pickedTools, reachable).length ? { tools: scopeTools(pickedTools, reachable) } : {} } : {}),
         constraints: domains.trim() ? { allowed_recipient_domains: domains.split(",").map((x) => x.trim()).filter(Boolean) } : {},
         valid_until: until ? new Date(`${until}T23:59:59`).toISOString() : null,
         confirm_name: addsWrite || anyWrite ? confirm : undefined,
@@ -111,6 +118,13 @@ function GrantDrawer({ conn, agentId, onClose }: { conn: Connection; agentId: st
           </div>
           {!isOwner && <p className="mt-1 text-[11px] text-mute">{t("conn.grant.ownerOnlyWrite")}</p>}
         </div>
+        {isMcp && reachable.length > 0 && (
+          <div data-testid="conn-grant-tools">
+            <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-mute">{t("conn.mcp.grantTools")}</div>
+            <p className="mb-2 text-[11px] text-mute">{t("conn.mcp.grantToolsHelp")}</p>
+            <ToolPicker testId="conn-grant-tools-picker" tools={reachable} picked={pickedTools} onChange={setPickedTools} />
+          </div>
+        )}
         {caps.includes("mail.send") && (
           <Field label={t("conn.grant.recipients")} hint={t("conn.grant.recipientsHint")}>
             <input data-testid="conn-grant-constraint-recipients" className={inputCls} value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="acme.com, cliente.mx" />
@@ -135,7 +149,7 @@ function GrantDrawer({ conn, agentId, onClose }: { conn: Connection; agentId: st
           {grant && <Btn data-testid="conn-grant-remove" kind="danger" disabled={busy || !isAdmin} onClick={() => act(() => connApi.deleteGrant(conn.id, agentId))}>{t("conn.grant.remove")}</Btn>}
           {canApproveSecond && <Btn data-testid="conn-grant-approve" kind="ok" disabled={busy} onClick={() => act(() => connApi.approveGrant(conn.id, agentId))}>{t("conn.grant.approveSecond")}</Btn>}
         </div>
-        <Btn data-testid="conn-grant-save" kind="primary" disabled={busy || !isAdmin || !fits || caps.length === 0 || (anyWrite && confirm !== conn.label)} onClick={save}>{t("conn.grant.save")}</Btn>
+        <Btn data-testid="conn-grant-save" kind="primary" disabled={busy || !isAdmin || !fits || caps.length === 0 || (isMcp && pickedTools !== null && pickedTools.length === 0) || (anyWrite && confirm !== conn.label)} onClick={save}>{t("conn.grant.save")}</Btn>
       </footer>
     </aside>
   );

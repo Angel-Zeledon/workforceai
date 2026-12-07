@@ -1383,11 +1383,11 @@
           "bloques": [
             {
               "tipo": "texto",
-              "texto": "MCP es una forma estándar de que un sistema (un CRM, una pasarela de pagos, un gestor de tareas) ofrezca sus herramientas a los agentes. Pegas la dirección del servidor (https://) y, si la pide, su clave, que se guarda cifrada y nunca la ven los agentes. Después pulsas «Descubrir herramientas»."
+              "texto": "MCP es una forma estándar de que un sistema propio de tu empresa (el ERP, un CRM interno, una base de conocimiento) ofrezca sus herramientas a los agentes: es la manera principal de conectar tus sistemas. Tu equipo técnico te da la dirección del servidor (https://) y su clave; la clave se guarda cifrada y nunca la ven los agentes. Después pulsas «Descubrir herramientas». Si lo conectas desde una oficina, solo los agentes de esa oficina podrán usarlo."
             },
             {
               "tipo": "texto",
-              "texto": "Marca como «Solo lectura» únicamente las que solo leen datos: esas se usan sin pedir permiso. Todas las demás quedan disponibles solo con la aprobación de una persona en cada uso. Se crean como conexiones separadas, una para leer y otra para actuar."
+              "texto": "Marca como «Solo lectura» únicamente las que solo leen datos: esas se usan sin pedir permiso. Todas las demás quedan disponibles solo con la aprobación de una persona en cada uso. Se crean como conexiones separadas, una para leer y otra para actuar. Al dar acceso a un agente eliges si usa todas las herramientas del servidor o solo algunas; cualquier otra se rechaza."
             },
             {
               "tipo": "texto",
@@ -1401,14 +1401,16 @@
           "en_la_app": {
             "ruta": "/connections",
             "pasos": [
-              "En Conexiones, elige «Servidor MCP».",
+              "En Conexiones, elige «Servidor MCP de tu empresa».",
               "Escribe la dirección, pega la clave y pulsa «Descubrir herramientas».",
-              "Marca solo las de lectura y pulsa «Guardar y probar»."
+              "Marca solo las de lectura y pulsa «Guardar y probar».",
+              "En el último paso elige qué agentes lo usan y con qué herramientas."
             ]
           },
           "errores": [
             "Marcar como solo lectura una herramienta que en realidad escribe: se usaría sin pedir permiso.",
-            "Ignorar el aviso de herramientas cambiadas: no se usarán hasta confirmarlas."
+            "Ignorar el aviso de herramientas cambiadas: no se usarán hasta confirmarlas.",
+            "Dar a un agente todas las herramientas del servidor cuando solo necesita una o dos."
           ]
         }
       ],
