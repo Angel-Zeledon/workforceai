@@ -117,6 +117,7 @@
     "auditLog": "Audit log",
     "queues": "Queues & workers",
     "trackingCompare": "Compare",
-    "compute": "Compute"
+    "compute": "Compute",
+    "clients": "Clients"
   }
 }

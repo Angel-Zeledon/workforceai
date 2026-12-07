@@ -109,6 +109,8 @@ class PlanLimits(BaseModel):
     # traffic (percent) challengers may serve in total. ``None`` = unlimited.
     max_challengers: int | None = Field(default=None, ge=0)
     max_split_percent: int | None = Field(default=None, ge=0, le=100)
+    # Agency mode (clients, white-label reports, client view links, usage export).
+    agency: bool = True
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -139,6 +141,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_challengers": 1,
         "max_split_percent": 20,
         "max_form_predictions_per_month": 300,
+        "agency": False,
     },
     "pro": {
         "max_dataset_bytes": 250 * _MB,
@@ -162,6 +165,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_challengers": 3,
         "max_split_percent": 50,
         "max_form_predictions_per_month": 10_000,
+        "agency": False,
     },
     "team": {
         "max_dataset_bytes": 1 * _GB,
@@ -185,6 +189,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_challengers": 10,
         "max_split_percent": 100,
         "max_form_predictions_per_month": 100_000,
+        "agency": True,
     },
 }
 
@@ -452,6 +457,17 @@ class Settings(BaseSettings):
     rate_limit_form_view_window_seconds: int = Field(60, ge=1)
     rate_limit_form_miss_ip: int = Field(20, ge=0)
     rate_limit_form_miss_window_seconds: int = Field(600, ge=1)
+    # --- agency mode (clients, white label, client view links) ---
+    agency_max_clients: int = Field(200, ge=1)
+    agency_max_links_per_client: int = Field(20, ge=1)
+    agency_link_default_days: int = Field(30, ge=1)
+    agency_link_max_days: int = Field(365, ge=1)
+    # Writes (clients, logos, links) per user per hour; usage exports per user per hour.
+    rate_limit_agency_manage: int = Field(120, ge=0)
+    rate_limit_agency_manage_window_seconds: int = Field(3600, ge=1)
+    rate_limit_agency_usage: int = Field(30, ge=0)
+    rate_limit_agency_usage_window_seconds: int = Field(3600, ge=1)
+
     # Editors creating or rotating links: per user per hour.
     rate_limit_form_manage: int = Field(20, ge=0)
     rate_limit_form_manage_window_seconds: int = Field(3600, ge=1)

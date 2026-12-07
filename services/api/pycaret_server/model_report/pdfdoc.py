@@ -7,6 +7,7 @@ key/value rows, horizontal bar charts, page footers and page breaks.
 
 from __future__ import annotations
 
+import zlib
 from dataclasses import dataclass, field
 
 from pycaret_server.academy.pdf import _Canvas, _encode, _f, _pdf_string, text_width
@@ -17,6 +18,48 @@ CONTENT_W = PAGE_W - 2 * MARGIN
 MAX_PAGES = 6
 
 INK9, INK6, INK4, ACCENT, RULE = "#09090b", "#52525b", "#a1a1aa", "#1d4ed8", "#e4e4e7"
+
+
+@dataclass
+class _Logo:
+    """A client's logo for the PDF: raw RGB pixels plus a soft mask (the alpha channel)."""
+
+    width: int
+    height: int
+    rgb: bytes
+    alpha: bytes
+
+    @classmethod
+    def from_png(cls, png: bytes, max_side: int = 240) -> _Logo | None:
+        """The stored PNG, shrunk to ``max_side`` px; ``None`` when it cannot be read."""
+        try:
+            from io import BytesIO
+
+            from PIL import Image
+
+            img = Image.open(BytesIO(png), formats=["PNG"])
+            img.load()
+            img = img.convert("RGBA")
+            img.thumbnail((max_side, max_side))
+            return cls(
+                img.width, img.height, img.convert("RGB").tobytes(), img.getchannel("A").tobytes()
+            )
+        except Exception:  # noqa: BLE001 - a bad logo just means a report without one
+            return None
+
+    def objects(self, *, mask_ref: int) -> list[bytes]:
+        rgb, alpha = zlib.compress(self.rgb), zlib.compress(self.alpha)
+        image = (
+            f"<< /Type /XObject /Subtype /Image /Width {self.width} /Height {self.height} "
+            f"/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode "
+            f"/SMask {mask_ref} 0 R /Length {len(rgb)} >>\nstream\n"
+        ).encode() + rgb + b"\nendstream"
+        mask = (
+            f"<< /Type /XObject /Subtype /Image /Width {self.width} /Height {self.height} "
+            f"/ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode "
+            f"/Length {len(alpha)} >>\nstream\n"
+        ).encode() + alpha + b"\nendstream"
+        return [image, mask]
 
 
 @dataclass
@@ -52,9 +95,22 @@ class Document:
     """Collects blocks top to bottom and starts a new page when one is full."""
 
     def __init__(
-        self, *, title: str, brand: str, footer_note: str, page_label: str, compact: bool = False
+        self,
+        *,
+        title: str,
+        brand: str,
+        footer_note: str,
+        page_label: str,
+        compact: bool = False,
+        accent: str | None = None,
+        logo: _Logo | None = None,
+        white_label: bool = False,
     ) -> None:
         self.k = 0.93 if compact else 1.0
+        # White label (agency mode): the client's colour and logo replace the product's.
+        self.accent = accent or ACCENT
+        self.logo = logo
+        self.white_label = white_label
         self.title = title
         self.brand = brand
         self.footer_note = footer_note
@@ -97,9 +153,23 @@ class Document:
     # ---------------------------------------------------------------- blocks
     def title_block(self, title: str, subtitle: str) -> None:
         c = self._c
-        c.gradient_bar(0, PAGE_H - 10, PAGE_W, 10, "#2563eb", "#06b6d4")
-        c.tile(MARGIN, PAGE_H - MARGIN - 34, 34)
-        c.text(MARGIN + 46, PAGE_H - MARGIN - 8, self.brand.upper(), "F2", 9, INK4)
+        if self.white_label:
+            c.fill_color(self.accent)
+            c.rect(0, PAGE_H - 10, PAGE_W, 10)
+        else:
+            c.gradient_bar(0, PAGE_H - 10, PAGE_W, 10, "#2563eb", "#06b6d4")
+        text_x = MARGIN + 46
+        if self.logo is not None:
+            box_w, box_h = 120.0, 34.0
+            scale = min(box_w / self.logo.width, box_h / self.logo.height)
+            w, h = self.logo.width * scale, self.logo.height * scale
+            c.ops.append(f"q {_f(w)} 0 0 {_f(h)} {_f(MARGIN)} {_f(PAGE_H - MARGIN - 34)} cm /Im1 Do Q")
+            text_x = MARGIN + w + 12
+        elif not self.white_label:
+            c.tile(MARGIN, PAGE_H - MARGIN - 34, 34)
+        else:
+            text_x = MARGIN
+        c.text(text_x, PAGE_H - MARGIN - 8, self.brand.upper(), "F2", 9, INK4)
         self.y = PAGE_H - MARGIN - 52
         for line in wrap(title, "F2", 22, CONTENT_W):
             c.text(MARGIN, self.y - 16, line, "F2", 22, INK9)
@@ -113,7 +183,7 @@ class Document:
         if not self._room(70):
             return
         self.y -= 10 * self.k
-        self._c.text(MARGIN, self.y - 12, text, "F2", 13.5, ACCENT)
+        self._c.text(MARGIN, self.y - 12, text, "F2", 13.5, self.accent)
         self._c.stroke_color(RULE)
         self._c.line(MARGIN, self.y - 18, PAGE_W - MARGIN, self.y - 18, 0.8)
         self.y -= 28 * self.k
@@ -139,7 +209,7 @@ class Document:
                 if not self._room(size + 5):
                     return
                 if i == 0:
-                    self._c.fill_color(ACCENT)
+                    self._c.fill_color(self.accent)
                     self._c.rect(MARGIN + 3, self.y - size + 2.5, 3.2, 3.2)
                 self._c.text(MARGIN + indent, self.y - size, line, "F1", size, INK9)
                 self.y -= size + 4.5
@@ -259,6 +329,7 @@ class Document:
             c.text(PAGE_W - MARGIN - text_width(label, "F1", 8), MARGIN + 6, label, "F1", 8, INK4)
             streams.append(("\n".join(c.ops) + "\n").encode("ascii"))
         objects: list[bytes] = [b"", b"", b"", b""]  # catalog, pages, F1, F2
+        image_ref = 5 + 2 * n  # the logo (and its soft mask) follow the pages
         kids = []
         page_objs: list[bytes] = []
         for i, content in enumerate(streams):
@@ -267,7 +338,8 @@ class Document:
             page_objs.append(
                 (
                     f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {_f(PAGE_W)} {_f(PAGE_H)}] "
-                    f"/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> "
+                    f"/Resources << /Font << /F1 3 0 R /F2 4 0 R >>"
+                    f"{f' /XObject << /Im1 {image_ref} 0 R >>' if self.logo else ''} >> "
                     f"/Contents {page_id + 1} 0 R >>"
                 ).encode()
             )
@@ -284,6 +356,8 @@ class Document:
             b"/Encoding /WinAnsiEncoding >>"
         )
         objects += page_objs
+        if self.logo is not None:
+            objects += self.logo.objects(mask_ref=image_ref + 1)
         title = _pdf_string(_encode(self.title))
         objects.append(f"<< /Title {title} /Producer (mlflow) >>".encode())
         out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")

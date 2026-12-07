@@ -232,6 +232,9 @@ class ProjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=128)
     description: str | None = None
     tags: list[str] = Field(default_factory=list)
+    client_id: str | None = Field(
+        default=None, description="Agency mode (Team): the client this project is done for."
+    )
 
 
 class ProjectUpdate(BaseModel):
@@ -241,6 +244,10 @@ class ProjectUpdate(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=128)
     description: str | None = None
+    client_id: str | None = Field(
+        default=None,
+        description="Agency mode (Team): set a client, or null to remove the project's client.",
+    )
 
 
 class ProjectResponse(BaseModel):
@@ -253,6 +260,8 @@ class ProjectResponse(BaseModel):
     created_by: str
     # The caller's effective project role (viewer | editor | owner).
     my_role: str | None = None
+    # Agency mode: the client of the project (``null`` = none).
+    client_id: str | None = None
 
 
 # ---------------------------------------------------------------- experiments

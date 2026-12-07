@@ -553,7 +553,7 @@ def test_backfill_makes_only_editing_creators_owners(tmp_path, monkeypatch) -> N
     from sqlalchemy import create_engine, text
     from sqlalchemy.orm import Session
 
-    from pycaret_server.db import Project, WorkspaceMember
+    from pycaret_server.db import WorkspaceMember
     from pycaret_server.db.bootstrap import _run_alembic
 
     url = f"sqlite:///{tmp_path / 'mig.db'}"
@@ -586,13 +586,19 @@ def test_backfill_makes_only_editing_creators_owners(tmp_path, monkeypatch) -> N
         )
         for role in ("member", "viewer", "service_account"):
             db.add(WorkspaceMember(workspace_id=ws_id, user_id=users[role].id, role=role))
-        projects = {
-            role: Project(workspace_id=ws_id, name=f"P-{role}", created_by=u.id, tags=[])
-            for role, u in users.items()
-        }
-        db.add_all(projects.values())
+        ids = {}
+        for role, u in users.items():
+            pid = str(uuid.uuid4())
+            # Raw SQL: the ORM Project has columns (client_id) added by later revisions.
+            db.execute(
+                text(
+                    "INSERT INTO projects (id, created_at, updated_at, workspace_id, name, tags, created_by) "
+                    "VALUES (:id, :now, :now, :ws, :name, '[]', :by)"
+                ),
+                {"id": pid, "now": datetime.now(UTC), "ws": ws_id, "name": f"P-{role}", "by": u.id},
+            )
+            ids[role] = (pid, u.id)
         db.commit()
-        ids = {role: (p.id, users[role].id) for role, p in projects.items()}
     engine.dispose()
 
     _run_alembic("upgrade", "head", url=url)

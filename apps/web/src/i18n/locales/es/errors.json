@@ -942,7 +942,16 @@
     "onnx_model_failed": "El modelo falló al ejecutarse.",
     "onnx_io_too_big": "El modelo tiene demasiadas entradas o salidas, o sus nombres son demasiado largos.",
     "onnx_user_busy": "Ya tienes un modelo en ejecución. Espera a que termine.",
-    "onnx_model_limit": "Puedes guardar como máximo {{max}} modelos propios. Elimina uno primero."
+    "onnx_model_limit": "Puedes guardar como máximo {{max}} modelos propios. Elimina uno primero.",
+    "agency_requires_team": "El modo agencia (clientes, informes con tu marca y enlaces para clientes) forma parte del plan Team. Mejora tu plan en la página Uso y plan.",
+    "client_color_invalid": "El color de marca debe tener el formato #1d4ed8.",
+    "client_email_invalid": "El correo de contacto no parece una dirección de correo.",
+    "client_limit_reached": "Este espacio ya tiene {{max}} clientes, el máximo.",
+    "client_link_limit_reached": "Este cliente ya tiene {{max}} enlaces activos. Revoca uno para crear otro.",
+    "client_link_not_found": "No se encontró ese enlace.",
+    "client_name_exists": "Ya existe un cliente llamado '{{name}}'.",
+    "client_not_found": "No se encontró ese cliente.",
+    "usage_month_invalid": "El mes debe tener el formato 2026-12."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

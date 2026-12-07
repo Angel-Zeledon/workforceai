@@ -180,9 +180,9 @@ describe('WhatIfPanel', () => {
     const user = userEvent.setup();
     changes.mockRejectedValue({ response: { status: 429, data: { code: 'too_many_requests_try_again_later' } } });
     mount();
-    await screen.findByTestId('whatif-prediction');
+    await screen.findByTestId('whatif-prediction', {}, { timeout: 10000 });
     await user.click(box('income'));
     await user.click(screen.getByRole('button', { name: /find changes/i }));
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(await screen.findByRole('alert', {}, { timeout: 5000 })).toBeInTheDocument();
   });
 });

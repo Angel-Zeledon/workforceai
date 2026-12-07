@@ -117,6 +117,7 @@
     "auditLog": "Registro de auditoría",
     "queues": "Colas y workers",
     "trackingCompare": "Comparar",
-    "compute": "Cómputo"
+    "compute": "Cómputo",
+    "clients": "Clientes"
   }
 }

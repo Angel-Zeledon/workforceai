@@ -24,11 +24,13 @@ from pycaret_server.api import (
     academy,
     admin,
     agent_protocol,
+    agency,
     agent_tools,
     analyses,
     api_keys,
     audit,
     auth,
+    client_portal,
     backup,
     batch_predictions,
     billing,
@@ -468,6 +470,10 @@ def create_app() -> FastAPI:
         prediction_schedules.router,
         # Public prediction forms of a deployment (authed side + public JSON).
         public_forms.router,
+        # Agency mode: clients, white-label profile, client view links, usage export.
+        agency.router,
+        # Public JSON of a client view link.
+        client_portal.router,
         # learning.mlflow.es: learner accounts, progress, exams, certificates.
         academy.router,
         # Bring-your-own compute: agent management (users) and protocol (agents).
@@ -501,6 +507,8 @@ def create_app() -> FastAPI:
     app.include_router(prediction_schedules.pages_router)
     # Public prediction form pages at /f/<token> (no auth, no prefix).
     app.include_router(public_forms.pages_router)
+    # Client view pages at /c/<token> (no auth, no prefix).
+    app.include_router(client_portal.pages_router)
 
     # Optional remote MCP endpoint (PYCARET_MCP_ENABLED); off by default. A
     # plain route rather than Mount, so the exact URL /mcp answers instead of

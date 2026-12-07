@@ -524,16 +524,41 @@ def _validation(t: _Tr, f: dict[str, Any]) -> list[str]:
     return valid
 
 
-def _compose(facts: dict[str, Any], lang: str, app_name: str, compact: bool) -> Document:
+PREPARED_BY = {"en": "Prepared by {agency}", "es": "Preparado por {agency}"}
+
+
+def _compose(
+    facts: dict[str, Any],
+    lang: str,
+    app_name: str,
+    compact: bool,
+    white_label: dict[str, Any] | None = None,
+) -> Document:
     t = _Tr(lang)
     brand = app_name[:1].upper() + app_name[1:]
+    footer_app = brand
+    extra: dict[str, Any] = {}
+    if white_label:
+        # Agency mode: the client's name, colour and logo replace the product's.
+        brand = str(white_label["client_name"])[:60]
+        footer_app = (
+            PREPARED_BY[lang].format(agency=str(white_label["agency_name"])[:60])
+            if white_label.get("agency_name")
+            else brand
+        )
+        extra = {
+            "accent": white_label.get("color"),
+            "logo": white_label.get("logo"),
+            "white_label": True,
+        }
     name = _display_name(t, facts)
     doc = Document(
         title=t("title", name=name),
         brand=brand,
-        footer_note=t("footer", app=brand),
+        footer_note=t("footer", app=footer_app),
         page_label=t("page"),
         compact=compact,
+        **extra,
     )
     doc.title_block(t("title", name=name), t("subtitle"))
     missing: list[str] = []
@@ -663,15 +688,20 @@ def _compose(facts: dict[str, Any], lang: str, app_name: str, compact: bool) -> 
     return doc
 
 
-def build(facts: dict[str, Any], lang: str, app_name: str) -> Document:
+def build(
+    facts: dict[str, Any],
+    lang: str,
+    app_name: str,
+    white_label: dict[str, Any] | None = None,
+) -> Document:
     """Lay out the report for ``facts`` in ``lang`` (``es`` or ``en``).
 
     A second page that is nearly empty is avoided by laying the report out
     again a little tighter.
     """
-    doc = _compose(facts, lang, app_name, compact=False)
+    doc = _compose(facts, lang, app_name, compact=False, white_label=white_label)
     if len(doc.pages) > 1 and doc.fill_of_last_page() < 0.3:
-        tight = _compose(facts, lang, app_name, compact=True)
+        tight = _compose(facts, lang, app_name, compact=True, white_label=white_label)
         if len(tight.pages) < len(doc.pages):
             return tight
     return doc

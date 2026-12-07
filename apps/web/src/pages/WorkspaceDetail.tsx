@@ -8,9 +8,9 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, Eye, FolderKanban, Plus, Settings, Sparkles } from 'lucide-react';
-import { experimentsApi, projectsApi, workspacesApi } from '@/api/endpoints';
-import type { Experiment, Project } from '@/api/types';
+import { ArrowRight, Building2, Eye, FolderKanban, Plus, Settings, Sparkles } from 'lucide-react';
+import { agencyApi, experimentsApi, projectsApi, workspacesApi } from '@/api/endpoints';
+import type { AgencyClient, Experiment, Project } from '@/api/types';
 import { errorMessage } from '@/api/client';
 import { Dialog } from '@/components/Dialog';
 import { ResourceLoadError } from '@/components/ResourceLoadError';
@@ -56,9 +56,20 @@ export function WorkspaceDetail() {
     queryFn: () => workspacesApi.get(id),
     enabled: !!id,
   });
+  // Agency mode: the client filter only exists once the workspace has clients.
+  const agency = useQuery({
+    queryKey: ['agency', id],
+    queryFn: () => agencyApi.overview(id),
+    enabled: !!id,
+    retry: false,
+  });
+  const clients = agency.data?.enabled ? agency.data.clients : [];
+  const [clientFilter, setClientFilter] = useState('');
+  const activeFilter = clients.length > 0 ? clientFilter : '';
+  const clientName = new Map(clients.map((c) => [c.id, c.name]));
   const projects = useQuery({
-    queryKey: ['projects', id],
-    queryFn: () => projectsApi.list(id),
+    queryKey: activeFilter ? ['projects', id, 'client', activeFilter] : ['projects', id],
+    queryFn: () => (activeFilter ? projectsApi.list(id, activeFilter) : projectsApi.list(id)),
     enabled: !!id,
   });
   const { canWrite, isAdmin } = useWorkspaceAccess(id);
@@ -135,6 +146,34 @@ export function WorkspaceDetail() {
       <section>
         <h2 className="sr-only">{t('detail.tabProjects')}</h2>
 
+        {clients.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <label htmlFor="client-filter" className="text-[12.5px] font-medium text-ink-600 dark:text-ink-300">
+              <span className="inline-flex items-center gap-1">
+                {t('clients.filterLabel')}
+                <HelpTip id="workspace.client" />
+              </span>
+            </label>
+            <select
+              id="client-filter"
+              className="input w-full max-w-[16rem] py-1"
+              value={clientFilter}
+              onChange={(e) => {
+                setClientFilter(e.target.value);
+                setPage(0);
+              }}
+            >
+              <option value="">{t('clients.filterAll')}</option>
+              <option value="none">{t('clients.filterNone')}</option>
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         {projects.isLoading && (
           <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
         )}
@@ -142,7 +181,7 @@ export function WorkspaceDetail() {
           <div className="card text-sm text-danger-600">{errorMessage(projects.error)}</div>
         )}
 
-        {projects.data && projectCount === 0 && (
+        {projects.data && projectCount === 0 && activeFilter === '' && (
           <EmptyState
             icon={canWrite ? FolderKanban : Eye}
             title={canWrite ? t('detail.emptyTitle') : t('detail.readOnlyEmptyTitle')}
@@ -159,7 +198,12 @@ export function WorkspaceDetail() {
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 auto-rows-fr">
             {visible.map((p, i) => (
               <li key={p.id} className="h-full">
-                <ProjectCard project={p} wsId={id} next={nextStepFor(experiments[i]?.data)} />
+                <ProjectCard
+                  project={p}
+                  wsId={id}
+                  next={nextStepFor(experiments[i]?.data)}
+                  clientName={p.client_id ? clientName.get(p.client_id) : undefined}
+                />
               </li>
             ))}
           </ul>
@@ -169,6 +213,7 @@ export function WorkspaceDetail() {
 
       <NewProjectDialog
         workspaceId={id}
+        clients={clients}
         open={newProjectOpen}
         onClose={() => setNewProjectOpen(false)}
       />
@@ -180,10 +225,12 @@ function ProjectCard({
   project: p,
   wsId,
   next,
+  clientName,
 }: {
   project: Project;
   wsId: string;
   next: NextStepKind | undefined;
+  clientName?: string;
 }) {
   const { t } = useTranslation('workspaces');
   return (
@@ -199,6 +246,12 @@ function ProjectCard({
           <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50 truncate group-hover:text-accent-700 dark:group-hover:text-accent-400 transition-colors">
             {p.name}
           </h3>
+          {clientName ? (
+            <p className="mt-0.5 flex items-center gap-1 text-[11px] text-ink-500 dark:text-ink-400">
+              <Building2 className="h-3 w-3 shrink-0" aria-hidden />
+              <span className="truncate">{clientName}</span>
+            </p>
+          ) : null}
           {p.description ? (
             <p className="mt-1 text-xs text-ink-500 line-clamp-2">{p.description}</p>
           ) : (
@@ -242,10 +295,12 @@ function ProjectCard({
 
 function NewProjectDialog({
   workspaceId,
+  clients,
   open,
   onClose,
 }: {
   workspaceId: string;
+  clients: AgencyClient[];
   open: boolean;
   onClose: () => void;
 }) {
@@ -255,6 +310,7 @@ function NewProjectDialog({
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [tagsInput, setTagsInput] = useState('');
+  const [clientId, setClientId] = useState('');
 
   const create = useMutation({
     mutationFn: () =>
@@ -265,6 +321,7 @@ function NewProjectDialog({
           .split(',')
           .map((tag) => tag.trim())
           .filter(Boolean),
+        ...(clientId ? { client_id: clientId } : {}),
       }),
     onSuccess: (project) => {
       qc.invalidateQueries({ queryKey: ['projects', workspaceId] });
@@ -281,6 +338,7 @@ function NewProjectDialog({
       setName('');
       setDescription('');
       setTagsInput('');
+      setClientId('');
       reset();
     }
   }, [open, reset]);
@@ -339,6 +397,22 @@ function NewProjectDialog({
             placeholder={t('newProject.tagsPlaceholder')}
           />
         </div>
+        {clients.length > 0 && (
+          <div>
+            <HelpLabel htmlFor="p-client" help="workspace.client">
+              {t('clients.field')}
+            </HelpLabel>
+            <select id="p-client" className="input" value={clientId} onChange={(e) => setClientId(e.target.value)}>
+              <option value="">{t('clients.fieldNone')}</option>
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-[12px] text-ink-500 dark:text-ink-400">{t('clients.fieldNote')}</p>
+          </div>
+        )}
         {create.error && <p className="error">{errorMessage(create.error)}</p>}
         <div className="flex items-center justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="btn-ghost">

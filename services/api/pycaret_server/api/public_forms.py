@@ -33,6 +33,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from pycaret_server.agency import core, logos
+from pycaret_server.agency.core import Brand
 from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.shares import (
     TOKEN_RE,
@@ -47,8 +49,10 @@ from pycaret_server.auth import CurrentUser
 from pycaret_server.billing import plans
 from pycaret_server.config import get_settings
 from pycaret_server.db import (
+    Client,
     Deployment,
     Pipeline,
+    Project,
     PublicForm,
     PublicFormUsage,
     Run,
@@ -726,7 +730,15 @@ def _lookup(request: Request, db: Session, token: str) -> PublicForm | None:
     form = find_live_form(db, token)
     if form is None:
         _miss(request, ip)
+    else:  # agency mode: the client's colour and logo, resolved now (Team plan)
+        form.agency_brand = _brand_of(db, form)  # type: ignore[attr-defined]
     return form
+
+
+def _brand_of(db: Session, form: PublicForm) -> Brand | None:
+    dep = db.get(Deployment, form.deployment_id)
+    pid = core.project_id_of_deployment(db, dep) if dep is not None else None
+    return core.brand_for_project(db, db.get(Project, pid) if pid else None)
 
 
 def _not_found_json() -> JSONResponse:
@@ -824,6 +836,9 @@ def public_form_json(
         return _not_found_json()
     public = _public_form(form)
     public.pop("id")
+    brand = getattr(form, "agency_brand", None)
+    if brand is not None:
+        public["brand"] = brand.public()
     return JSONResponse(public, headers=public_headers())
 
 
@@ -931,10 +946,17 @@ def _page_values(data: bytes) -> dict[str, str]:
 def _html(form: PublicForm, lang: str, token: str, **kw: Any) -> HTMLResponse:
     status_code = kw.pop("status_code", 200)
     headers = kw.pop("headers", None) or {}
+    brand = getattr(form, "agency_brand", None)
     body = page.render_page(
-        _public_form(form), lang=lang, token=token, base_url=public_base_url() or "", **kw
+        _public_form(form),
+        lang=lang,
+        token=token,
+        base_url=public_base_url() or "",
+        brand=brand,
+        **kw,
     )
-    return HTMLResponse(body, status_code=status_code, headers={**public_headers(), **headers})
+    base = {**public_headers(), "Content-Security-Policy": page.csp_of(brand)}
+    return HTMLResponse(body, status_code=status_code, headers={**base, **headers})
 
 
 def _gone(lang: str) -> HTMLResponse:
@@ -1018,3 +1040,19 @@ def public_form_logo(
     if blob is None:
         return Response(status_code=404, headers=public_headers())
     return Response(blob, media_type=form.logo_type or "image/png", headers=headers)
+
+
+@pages_router.get("/f/{token}/brand/logo")
+def public_form_brand_logo(
+    token: str,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    v: str | None = None,
+) -> Response:
+    """The client's logo on a branded form page (cached by version)."""
+    form = _lookup(request, db, token)
+    brand = getattr(form, "agency_brand", None) if form is not None else None
+    if brand is None or brand.logo_version is None:
+        return Response(status_code=404, headers=public_headers())
+    blob = db.scalar(select(Client.logo).where(Client.id == brand.client_id))
+    return logos.logo_response(request, blob, brand.logo_version, "image/png", v, public_headers())
