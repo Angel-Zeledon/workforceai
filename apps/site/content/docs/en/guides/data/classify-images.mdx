@@ -6,7 +6,7 @@ updated: "2026-11-29"
 lessons: []
 ---
 
-Give mlflow a ZIP of photos, one folder per class, and it trains a classifier for you: pictures of cats and dogs, defective and good parts, ripe and unripe fruit. You read the results like any other model, deploy it as an endpoint and send it photos over HTTP. You do not need to know anything about neural networks. Everything runs on the server's processor, with no graphics card.
+Give mymlflow a ZIP of photos, one folder per class, and it trains a classifier for you: pictures of cats and dogs, defective and good parts, ripe and unripe fruit. You read the results like any other model, deploy it as an endpoint and send it photos over HTTP. You do not need to know anything about neural networks. Everything runs on the server's processor, with no graphics card.
 
 To upload, train and deploy you need an editor role or higher in the workspace. See [Roles and permissions](/docs/concepts/roles-and-permissions/).
 
@@ -24,11 +24,11 @@ When the upload finishes, the image set opens with a grid of photos per class an
 
 ### Prepare the images
 
-Select **Prepare images**. mlflow turns every photo into a list of numbers that describes what it shows, and a progress bar tells you how many are done. This step is needed once per image set. If it stops because it reached the time limit of your plan, run it again: it continues where it stopped.
+Select **Prepare images**. mymlflow turns every photo into a list of numbers that describes what it shows, and a progress bar tells you how many are done. This step is needed once per image set. If it stops because it reached the time limit of your plan, run it again: it continues where it stopped.
 
 ### Train the classifier
 
-Select **Train classifier**. mlflow creates a project and starts a run that compares several algorithms, as it does for a table of data. When the run finishes you land on the normal results page. See [Read a run](/docs/guides/runs/read-a-run/).
+Select **Train classifier**. mymlflow creates a project and starts a run that compares several algorithms, as it does for a table of data. When the run finishes you land on the normal results page. See [Read a run](/docs/guides/runs/read-a-run/).
 
 ### Read the results
 
@@ -43,7 +43,7 @@ Select **Deploy best model**, exactly as for any other model. See [Deploy and te
 Send photos to `POST /api/v1/deployments/<slug>/predict-image`:
 
 ```bash
-curl -s https://app.mlflow.es/api/v1/deployments/fabric-classifier/predict-image \
+curl -s https://app.mymlflow.com/api/v1/deployments/fabric-classifier/predict-image \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -F "file=@sample.jpg"
 ```
@@ -115,7 +115,7 @@ On a self-hosted server the administrator can change all three. These are the sa
 | One photo | up to 8 MB and 12 megapixels |
 | Classes | at least 2, at most 200 |
 
-What mlflow does to each photo when you upload it:
+What mymlflow does to each photo when you upload it:
 
 - It removes the metadata (EXIF), such as camera data and GPS position, after applying the rotation the camera recorded.
 - It scales photos larger than 1024 px on the long side down to 1024 px.
@@ -150,7 +150,7 @@ A warning does not stop the upload. It tells you what may hurt the result:
 You do not need this to use the feature, but it helps to know what you are getting.
 
 1. A small pretrained model looks at each photo and writes down a list of numbers that describes it. Photos that look alike get similar lists. This list is called an **embedding**. The model is DINOv2 small, released under the Apache-2.0 licence, and it runs on the server: your photos are not sent to another company.
-2. The classifier is trained on those lists, not on pixels. mlflow runs its usual ranking over a short list of algorithms that suit this kind of input: logistic regression, a linear support vector machine, k nearest neighbours, a small neural network and LightGBM. The best one is the classifier you deploy.
+2. The classifier is trained on those lists, not on pixels. mymlflow runs its usual ranking over a short list of algorithms that suit this kind of input: logistic regression, a linear support vector machine, k nearest neighbours, a small neural network and LightGBM. The best one is the classifier you deploy.
 3. When you send a photo to the endpoint, the same pretrained model turns it into a list, and the classifier answers with a class and a probability for each class.
 
 | Word | Meaning |
@@ -170,7 +170,7 @@ You do not need this to use the feature, but it helps to know what you are getti
 
 ## Privacy
 
-Your images stay in your workspace, stored by your mlflow installation. Thumbnails and full-size views are available only to signed-in members of the workspace: there is no public address for them. Delete the image set from the **Data** page to remove its photos. See [Add data](/docs/guides/data/add-data/).
+Your images stay in your workspace, stored by your mymlflow installation. Thumbnails and full-size views are available only to signed-in members of the workspace: there is no public address for them. Delete the image set from the **Data** page to remove its photos. See [Add data](/docs/guides/data/add-data/).
 
 ## Next steps
 

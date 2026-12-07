@@ -7,7 +7,7 @@ updated: "2026-11-29"
 lessons: []
 ---
 
-Dale a mlflow un ZIP con fotos, una carpeta por clase, y entrena un clasificador por ti: fotos de gatos y perros, piezas defectuosas y buenas, fruta madura y verde. Lees los resultados como los de cualquier otro modelo, lo despliegas como un endpoint y le envías fotos por HTTP. No necesitas saber nada de redes neuronales. Todo se ejecuta en el procesador del servidor, sin tarjeta gráfica.
+Dale a mymlflow un ZIP con fotos, una carpeta por clase, y entrena un clasificador por ti: fotos de gatos y perros, piezas defectuosas y buenas, fruta madura y verde. Lees los resultados como los de cualquier otro modelo, lo despliegas como un endpoint y le envías fotos por HTTP. No necesitas saber nada de redes neuronales. Todo se ejecuta en el procesador del servidor, sin tarjeta gráfica.
 
 Para subir, entrenar y desplegar necesitas el rol de editor o superior en el espacio de trabajo. Consulta [Roles y permisos](/docs/concepts/roles-and-permissions/).
 
@@ -25,11 +25,11 @@ Cuando termina la subida, el conjunto de imágenes se abre con una cuadrícula d
 
 ### Prepara las imágenes
 
-Selecciona **Preparar imágenes**. mlflow convierte cada foto en una lista de números que describe lo que muestra, y una barra de progreso indica cuántas van. Este paso se hace una vez por conjunto de imágenes. Si se detiene porque llegó al límite de tiempo de tu plan, vuelve a lanzarlo: continúa donde se quedó.
+Selecciona **Preparar imágenes**. mymlflow convierte cada foto en una lista de números que describe lo que muestra, y una barra de progreso indica cuántas van. Este paso se hace una vez por conjunto de imágenes. Si se detiene porque llegó al límite de tiempo de tu plan, vuelve a lanzarlo: continúa donde se quedó.
 
 ### Entrena el clasificador
 
-Selecciona **Entrenar clasificador**. mlflow crea un proyecto y lanza una ejecución que compara varios algoritmos, igual que con una tabla de datos. Cuando la ejecución termina, llegas a la página de resultados de siempre. Consulta [Leer una ejecución](/docs/guides/runs/read-a-run/).
+Selecciona **Entrenar clasificador**. mymlflow crea un proyecto y lanza una ejecución que compara varios algoritmos, igual que con una tabla de datos. Cuando la ejecución termina, llegas a la página de resultados de siempre. Consulta [Leer una ejecución](/docs/guides/runs/read-a-run/).
 
 ### Lee los resultados
 
@@ -44,7 +44,7 @@ Selecciona **Desplegar el mejor modelo**, igual que con cualquier otro modelo. C
 Envía fotos a `POST /api/v1/deployments/<slug>/predict-image`:
 
 ```bash
-curl -s https://app.mlflow.es/api/v1/deployments/fabric-classifier/predict-image \
+curl -s https://app.mymlflow.com/api/v1/deployments/fabric-classifier/predict-image \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -F "file=@sample.jpg"
 ```
@@ -116,7 +116,7 @@ En un servidor autoalojado, el administrador puede cambiar los tres. Estos son i
 | Una foto | hasta 8 MB y 12 megapíxeles |
 | Clases | al menos 2, como máximo 200 |
 
-Lo que hace mlflow con cada foto al subirla:
+Lo que hace mymlflow con cada foto al subirla:
 
 - Elimina los metadatos (EXIF), como los datos de la cámara y la posición GPS, después de aplicar la rotación que registró la cámara.
 - Reduce a 1024 px las fotos cuyo lado largo es mayor que 1024 px.
@@ -151,7 +151,7 @@ Un aviso no detiene la subida. Te indica qué puede perjudicar el resultado:
 No necesitas esto para usar la función, pero ayuda saber qué obtienes.
 
 1. Un modelo pequeño preentrenado mira cada foto y anota una lista de números que la describe. Las fotos parecidas obtienen listas parecidas. Esa lista se llama **embedding**. El modelo es DINOv2 small, publicado con licencia Apache-2.0, y se ejecuta en el servidor: tus fotos no se envían a otra empresa.
-2. El clasificador se entrena con esas listas, no con píxeles. mlflow aplica su ranking habitual a una lista corta de algoritmos adecuados para este tipo de entrada: regresión logística, una máquina de vectores de soporte lineal, k vecinos más cercanos, una red neuronal pequeña y LightGBM. El mejor es el clasificador que despliegas.
+2. El clasificador se entrena con esas listas, no con píxeles. mymlflow aplica su ranking habitual a una lista corta de algoritmos adecuados para este tipo de entrada: regresión logística, una máquina de vectores de soporte lineal, k vecinos más cercanos, una red neuronal pequeña y LightGBM. El mejor es el clasificador que despliegas.
 3. Cuando envías una foto al endpoint, el mismo modelo preentrenado la convierte en una lista, y el clasificador responde con una clase y una probabilidad para cada clase.
 
 | Palabra | Significado |
@@ -171,7 +171,7 @@ No necesitas esto para usar la función, pero ayuda saber qué obtienes.
 
 ## Privacidad
 
-Tus imágenes se quedan en tu espacio de trabajo, guardadas por tu instalación de mlflow. Las miniaturas y las vistas a tamaño completo solo están disponibles para los miembros del espacio de trabajo con sesión iniciada: no existe una dirección pública para ellas. Elimina el conjunto de imágenes desde la página **Datos** para borrar sus fotos. Consulta [Agregar datos](/docs/guides/data/add-data/).
+Tus imágenes se quedan en tu espacio de trabajo, guardadas por tu instalación de mymlflow. Las miniaturas y las vistas a tamaño completo solo están disponibles para los miembros del espacio de trabajo con sesión iniciada: no existe una dirección pública para ellas. Elimina el conjunto de imágenes desde la página **Datos** para borrar sus fotos. Consulta [Agregar datos](/docs/guides/data/add-data/).
 
 ## Siguientes pasos
 

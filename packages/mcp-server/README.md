@@ -8,7 +8,7 @@
 > running code on that person's machine.
 
 Lets any [Model Context Protocol](https://modelcontextprotocol.io) client work
-with an mymlflow.com workspace: find data and models, train, register, deploy and
+with a mymlflow.com workspace: find data and models, train, register, deploy and
 predict. Every tool call is an ordinary REST call made with the caller's own
 API key, so scopes, workspace roles and plan quotas apply exactly as in the
 app. The server holds no credentials.

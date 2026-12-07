@@ -591,7 +591,7 @@ def register(h: Helpers) -> None:
                 "endpoint_slug": slug,
                 "deployment_id": dep.id,
                 "auth_mode": dep.auth_mode or auth_mode,
-                "auth": "send an mymlflow.com API key with the 'predict' scope in the X-API-Key "
+                "auth": "send a mymlflow.com API key with the 'predict' scope in the X-API-Key "
                 "header (the snippets use YOUR_API_KEY)",
                 "model": (dep.raw or {}).get("model")
                 or slug_hint.get("model")

@@ -86,7 +86,7 @@ const en = {
     'You can take it whenever you want: the modules are only for studying.',
     'If you do not pass, you can try again after {hours} hours.',
     'When you pass you get a certificate in your name, as a PDF by email, with an ID anyone can verify on this site.',
-    'It is free and you do not need an mymlflow account: just your name and your email.',
+    'It is free and you do not need a mymlflow account: just your name and your email.',
   ],
   returnHint: 'Already took the exam? Use the same email to see your result or your certificate.',
   rulesTitle: 'Before you start',
@@ -200,7 +200,7 @@ const en = {
   // verify
   verifyTitle: 'Verify a certificate',
   verifyLead: 'Enter the ID printed on the certificate (for example, MLF-7K2Q-9XPD).',
-  verifyMetaDescription: 'Check that an mymlflow training certificate is genuine with its verification code.',
+  verifyMetaDescription: 'Check that a mymlflow training certificate is genuine with its verification code.',
   verifyAnother: 'Verify another certificate',
   lookupError: 'The certificate could not be checked right now. Try again.',
   codeLabel: 'Certificate ID',

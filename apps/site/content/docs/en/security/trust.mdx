@@ -5,7 +5,7 @@ status: complete
 updated: "2026-12-06"
 ---
 
-This page gathers what a security or data protection reviewer usually asks for. It describes the hosted service. If you run mlflow on your own servers, you decide the location, the providers and the contract yourself.
+This page gathers what a security or data protection reviewer usually asks for. It describes the hosted service. If you run mymlflow on your own servers, you decide the location, the providers and the contract yourself.
 
 <Warning title="Documentation support, not legal advice">
 Nothing on this page is legal advice or a certification. The DPA below is a template. Review it with your own counsel before you rely on it.
@@ -60,7 +60,7 @@ The templates are a starting point written by the product team. They are not rev
 
 ## Models that run without internet
 
-A model you download from mlflow is a file that holds the whole fitted pipeline. The runnable `predict.py` in the bundle only reads local files and does not contact any server. The serving app in the deployment kit also makes no outgoing call while it predicts. The only exception is the optional monitoring feed: it posts prediction records to your mlflow server, and only when you set the monitoring address and key. Leave them unset and nothing leaves your network.
+A model you download from mymlflow is a file that holds the whole fitted pipeline. The runnable `predict.py` in the bundle only reads local files and does not contact any server. The serving app in the deployment kit also makes no outgoing call while it predicts. The only exception is the optional monitoring feed: it posts prediction records to your mymlflow server, and only when you set the monitoring address and key. Leave them unset and nothing leaves your network.
 
 You need internet once, to install the pinned libraries listed in `requirements.txt` (or to copy them from your own package mirror). After that, predictions run offline. See [Download the model](/docs/deploy/download-model/).
 

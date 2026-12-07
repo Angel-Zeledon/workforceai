@@ -6,7 +6,7 @@ status: complete
 updated: "2026-12-06"
 ---
 
-Esta página reúne lo que suele pedir quien revisa seguridad o protección de datos. Describe el servicio alojado. Si ejecutas mlflow en tus propios servidores, la ubicación, los proveedores y el contrato los decides tú.
+Esta página reúne lo que suele pedir quien revisa seguridad o protección de datos. Describe el servicio alojado. Si ejecutas mymlflow en tus propios servidores, la ubicación, los proveedores y el contrato los decides tú.
 
 <Warning title="Apoyo a la documentación, no asesoramiento jurídico">
 Nada de esta página es asesoramiento jurídico ni una certificación. El DPA de abajo es una plantilla. Revísala con tu propio asesor antes de apoyarte en ella.
@@ -61,7 +61,7 @@ Las plantillas son un punto de partida escrito por el equipo del producto. No la
 
 ## Modelos que funcionan sin internet
 
-Un modelo que descargas de mlflow es un archivo que contiene toda la tubería ajustada. El `predict.py` ejecutable del paquete solo lee archivos locales y no contacta con ningún servidor. La aplicación de servicio del kit de despliegue tampoco hace llamadas salientes mientras predice. La única excepción es el envío opcional de seguimiento: manda registros de predicciones a tu servidor mlflow, y solo si indicas la dirección y la clave de seguimiento. Si las dejas sin definir, nada sale de tu red.
+Un modelo que descargas de mymlflow es un archivo que contiene toda la tubería ajustada. El `predict.py` ejecutable del paquete solo lee archivos locales y no contacta con ningún servidor. La aplicación de servicio del kit de despliegue tampoco hace llamadas salientes mientras predice. La única excepción es el envío opcional de seguimiento: manda registros de predicciones a tu servidor mymlflow, y solo si indicas la dirección y la clave de seguimiento. Si las dejas sin definir, nada sale de tu red.
 
 Necesitas internet una vez, para instalar las bibliotecas fijadas en `requirements.txt` (o copiarlas de tu propio espejo de paquetes). Después, las predicciones funcionan sin conexión. Consulta [Descargar el modelo](/docs/deploy/download-model/).
 

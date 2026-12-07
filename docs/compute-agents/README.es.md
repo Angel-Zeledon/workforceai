@@ -22,7 +22,7 @@ cualquier otra: ranking, tabla de resultados y gráficos.
    EOF
    docker run -d --name mlflow-agent --restart unless-stopped --no-healthcheck \
      --cap-drop ALL --security-opt no-new-privileges --env-file mlflow-agent.env \
-     <la imagen de mlflow, fijada a una versión> agent
+     <la imagen de mymlflow, fijada a una versión> agent
    ```
 
    En Windows (PowerShell) se escribe el mismo archivo y se restringe a tu usuario con
@@ -34,7 +34,7 @@ cualquier otra: ranking, tabla de resultados y gráficos.
    el archivo con un editor de texto. Borra el archivo cuando el contenedor esté en marcha, o
    déjalo legible solo para tu usuario. El contenedor es de solo lectura (`--read-only`, 2 GB de
    `/tmp`) y está limitado a 8 GB de memoria y 4 CPU: cambia `--memory` y `--cpus` según la máquina.
-3. En el paso **Entrenar** elige **Dónde entrenar**: el servidor de mlflow o la máquina
+3. En el paso **Entrenar** elige **Dónde entrenar**: el servidor de mymlflow o la máquina
    (se muestran su estado, CPU, GPU y RAM; una máquina desconectada no se puede elegir).
 
 Variables del contenedor: `MLFLOW_AGENT_URL`, `MLFLOW_AGENT_TOKEN`, y opcionales
@@ -49,12 +49,12 @@ en curso o en espera fallan).
 ## Qué recibes y qué se queda en tu máquina
 
 Métricas, ranking, tabla de resultados, gráficos construidos con ellos, explicaciones y el
-registro del entrenamiento aparecen en mlflow. **El modelo entrenado se queda en tu
+registro del entrenamiento aparecen en mymlflow. **El modelo entrenado se queda en tu
 máquina** (y, salvo que pongas `MLFLOW_AGENT_UPLOAD_MODEL=0`, una copia queda en una zona de
-cuarentena de mlflow que el servidor nunca abre). Predecir, los gráficos que necesitan el
-modelo, informes, ajuste, mezcla y despliegue desde mlflow no están disponibles para estos
+cuarentena de mymlflow que el servidor nunca abre). Predecir, los gráficos que necesitan el
+modelo, informes, ajuste, mezcla y despliegue desde mymlflow no están disponibles para estos
 modelos: responden `agent_model_not_loadable` (409). Si el modelo se puede convertir, el
-agente envía también un archivo ONNX **solo cuando el servidor lo permite** (`PYCARET_AGENT_ONNX_VERIFY`: `off` es el valor por defecto en producción, donde una subida ONNX se rechaza con 409 `agent_onnx_not_available` y la API no analiza nada; `local` es el valor por defecto en autoalojado y desarrollo). La forma segura de activarlo en producción es un contenedor de aislamiento aparte, sin secretos ni red (trabajo futuro). Cuando se permite, mlflow lo revisa en segundo plano (uno a la vez; como máximo 3 en espera por espacio y 20 en el servidor, los demás se guardan como `skipped`;
+agente envía también un archivo ONNX **solo cuando el servidor lo permite** (`PYCARET_AGENT_ONNX_VERIFY`: `off` es el valor por defecto en producción, donde una subida ONNX se rechaza con 409 `agent_onnx_not_available` y la API no analiza nada; `local` es el valor por defecto en autoalojado y desarrollo). La forma segura de activarlo en producción es un contenedor de aislamiento aparte, sin secretos ni red (trabajo futuro). Cuando se permite, mymlflow lo revisa en segundo plano (uno a la vez; como máximo 3 en espera por espacio y 20 en el servidor, los demás se guardan como `skipped`;
 estado `pending` y luego `verified` / `rejected` / `unverified`, visible en el entrenamiento)
 en un proceso aislado y, si es válido, puedes descargarlo desde el entrenamiento.
 

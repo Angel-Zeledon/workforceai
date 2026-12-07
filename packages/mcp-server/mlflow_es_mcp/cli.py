@@ -36,7 +36,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.transport == "stdio":
         if not config.api_key:
             # stderr: stdout is the MCP channel in stdio mode.
-            print(f"mlflow-es-mcp: set {ENV_API_KEY} to an mymlflow.com API key", file=sys.stderr)
+            print(f"mlflow-es-mcp: set {ENV_API_KEY} to a mymlflow.com API key", file=sys.stderr)
             return 2
         build_server(config, mode="stdio").run("stdio")
         return 0

@@ -148,7 +148,7 @@ The same analysis is available over HTTP. Use an API key or a session token (see
 <Endpoint method="POST" path="/api/v1/runs/{run_id}/uplift" />
 
 ```bash
-curl -s -X POST "https://app.mlflow.es/api/v1/runs/RUN_ID/uplift" \
+curl -s -X POST "https://app.mymlflow.com/api/v1/runs/RUN_ID/uplift" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{

@@ -21,7 +21,7 @@ engine as the server, so the run shows up like any other: ranking, leaderboard, 
    EOF
    docker run -d --name mlflow-agent --restart unless-stopped --no-healthcheck \
      --cap-drop ALL --security-opt no-new-privileges --env-file mlflow-agent.env \
-     <the mlflow image, pinned to a version> agent
+     <the mymlflow image, pinned to a version> agent
    ```
 
    Windows (PowerShell) writes the same file and restricts it to your user with `icacls`
@@ -32,7 +32,7 @@ engine as the server, so the run shows up like any other: ranking, leaderboard, 
    file in a text editor instead. Delete the file once the container runs, or keep it readable
    by your user only. The container is read-only (`--read-only`, 2 GB `/tmp`) and limited to
    8 GB of memory and 4 CPUs: change `--memory` and `--cpus` to fit the machine.
-3. In the **Train** step choose **Where to train**: the mlflow server, or the machine
+3. In the **Train** step choose **Where to train**: the mymlflow server, or the machine
    (its status, CPU, GPU and RAM are shown; an offline machine cannot be chosen).
 
 Environment of the container: `MLFLOW_AGENT_URL`, `MLFLOW_AGENT_TOKEN`, optional
@@ -47,12 +47,12 @@ working at once; restart the container with the new one) and **Remove** revokes 
 ## What you get and what stays on your machine
 
 Metrics, ranking, the leaderboard, charts built from them, explanations and the training
-log appear in mlflow. **The trained model stays on your machine** (and, unless you set
-`MLFLOW_AGENT_UPLOAD_MODEL=0`, a copy sits in a quarantine area of mlflow that the server
+log appear in mymlflow. **The trained model stays on your machine** (and, unless you set
+`MLFLOW_AGENT_UPLOAD_MODEL=0`, a copy sits in a quarantine area of mymlflow that the server
 never opens). Predicting, plots that need the model, reports, tuning, blending and
-deploying from mlflow are not available for these models: they answer
+deploying from mymlflow are not available for these models: they answer
 `agent_model_not_loadable` (409). If the model can be converted, the agent also sends an
-ONNX file **only when the server allows it** (`PYCARET_AGENT_ONNX_VERIFY`: `off` is the default in production, where an ONNX upload is refused with 409 `agent_onnx_not_available` and nothing is parsed by the API; `local` is the default for self-hosted and development). The safe way to enable it in production is a separate sandbox container with no secrets and no network (future work). When allowed, mlflow checks it in the background (one at a time; at most 3 waiting per workspace and 20 on the server, further files are stored as `skipped`; status `pending` then
+ONNX file **only when the server allows it** (`PYCARET_AGENT_ONNX_VERIFY`: `off` is the default in production, where an ONNX upload is refused with 409 `agent_onnx_not_available` and nothing is parsed by the API; `local` is the default for self-hosted and development). The safe way to enable it in production is a separate sandbox container with no secrets and no network (future work). When allowed, mymlflow checks it in the background (one at a time; at most 3 waiting per workspace and 20 on the server, further files are stored as `skipped`; status `pending` then
 `verified` / `rejected` / `unverified`, shown on the trial) in an isolated process and, if it
 is valid, you can download it from the trial.
 

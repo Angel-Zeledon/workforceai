@@ -399,7 +399,7 @@ def build_server(
         else:
             credential = cfg.api_key
             if not credential:
-                raise ToolError(f"set {ENV_API_KEY} to an mymlflow.com API key")
+                raise ToolError(f"set {ENV_API_KEY} to a mymlflow.com API key")
         http_client = (
             httpx.Client(transport=cfg.transport_factory(ctx), timeout=cfg.timeout)
             if cfg.transport_factory is not None
