@@ -7,7 +7,7 @@ import { assignable, responsibleErrorKey } from "@/lib/responsibleLogic";
 import { btnGhost, btnPrimary, inputCls } from "../org/shared";
 
 /** The line "Responsable: X" of a row (amber "Sin responsable" when the person left or lost the office). */
-export function ResponsibleLine({ e }: { e: Pick<DirectoryEntry, "id" | "responsible_id" | "responsible_name" | "responsible_missing" | "previous_responsible_name"> }) {
+export function ResponsibleLine({ e }: { e: Pick<DirectoryEntry, "id" | "responsible_id" | "responsible_name" | "responsible_missing" | "responsible_deputy" | "previous_responsible_name"> }) {
   const { t } = useT();
   if (e.responsible_missing) {
     return (
@@ -17,7 +17,11 @@ export function ResponsibleLine({ e }: { e: Pick<DirectoryEntry, "id" | "respons
     );
   }
   if (!e.responsible_id) return null;
-  return <span data-testid={`resp-${e.id}`}>{t("resp.label")}: <span className="text-ink2">{e.responsible_name || e.responsible_id}</span></span>;
+  return (
+    <span data-testid={`resp-${e.id}`}>{t("resp.label")}: <span className="text-ink2">{e.responsible_name || e.responsible_id}</span>
+      {e.responsible_deputy && <span className="ml-1 font-semibold text-amber-700">({t("agretire.deputy.tag")})</span>}
+    </span>
+  );
 }
 
 /** Picks a person and assigns them; the server decides who may and who is valid. */
@@ -75,7 +79,7 @@ export function UnownedPanel({ items, offices, onChanged }: { items: UnownedAgen
           const o = offices.find((x) => x.id === u.office_id);
           return (
             <li key={u.agent_id} data-testid={`unowned-${u.agent_id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-amber-200 py-2">
-              <span className="min-w-0 flex-1 basis-48 text-[13px]"><span className="font-semibold">{u.name}</span><span className="block text-[12px] text-mute">{u.office_name}{u.previous_name ? ` · ${t("resp.was", { name: u.previous_name })}` : ""}</span></span>
+              <span className="min-w-0 flex-1 basis-48 text-[13px]"><span className="font-semibold">{u.name}</span><span className="block text-[12px] text-mute">{u.office_name}{u.previous_name ? ` · ${t("resp.was", { name: u.previous_name })}` : ""}</span>{u.deputy && u.now_name && <span data-testid={`unowned-deputy-${u.agent_id}`} className="block text-[12px] text-ink2">{t("agretire.deputy.line", { name: u.now_name })}</span>}</span>
               <Picker agent={u.agent_id} candidates={assignable(o)} onDone={onChanged} compact />
             </li>
           );

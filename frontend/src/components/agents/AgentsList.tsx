@@ -18,6 +18,7 @@ import { ResponsibleLine, UnownedPanel } from "./ResponsibleBits";
 import { NO_RESPONSIBLE, filterByResponsible, responsibleChoices } from "@/lib/responsibleLogic";
 import type { UnownedAgent } from "@/lib/officesLogic";
 import { ControlPlaneHeader, ControlPlaneRow, useControlPlane } from "./ControlPlane";
+import { RetireAgentButton, RetiredAgentsList } from "./AgentLifecycle";
 
 /** "Agentes": every agent you can see in rows grouped by base office, with a search and an office filter. Each row says
  *  who the agent is, its office (and the others it also works in, pending ones marked), who may ask it, its state, and
@@ -31,6 +32,7 @@ export function AgentsList() {
   const [officeLocal, setOffice] = useState("");
   const [resp, setResp] = useState("");
   const [unowned, setUnowned] = useState<UnownedAgent[]>([]);
+  const [tick, setTick] = useState(0); // reloads of the list: «Dados de baja» follows them
   // the office in the header wins over this screen's own filter
   const { current, hasSelector } = useCurrentOffice();
   const office = hasSelector && current !== "all" ? current : officeLocal;
@@ -46,6 +48,7 @@ export function AgentsList() {
 
   const load = useCallback(() => {
     setError(false);
+    setTick((n) => n + 1);
     Promise.all([officesApi.directory(), officesApi.list()]).then(([d, o]) => { setEntries(d.agents); setOffices(o); }).catch(() => setError(true));
     officesApi.unowned().then(setUnowned).catch(() => setUnowned([])); // the list is an extra: never blocks the screen
   }, []);
@@ -144,6 +147,7 @@ export function AgentsList() {
                     <Link href={`/agents/${encodeURIComponent(e.id)}`} prefetch={false} data-testid={`agent-dir-sheet-${e.id}`} className="min-h-9 content-center text-ink2 hover:text-accent hover:underline sm:min-h-0">{t("ag.row.sheet")}</Link>
                     {!MOCK && e.rights.edit && <button type="button" data-testid={`agent-dir-clone-${e.id}`} aria-expanded={cloneFor === e.id} onClick={() => setCloneFor(cloneFor === e.id ? null : e.id)} className="min-h-9 content-center text-ink2 hover:text-accent hover:underline sm:min-h-0">{t("agbulk.clone")}</button>}
                   </span>
+                  {e.can_set_responsible && <RetireAgentButton id={e.id} name={e.name} onDone={load} />}
                   <ControlPlaneRow id={e.id} autonomy={agents[e.id]?.autonomy} last={plane.last[e.id]} spend={plane.spend[e.id]} />
                   {cloneFor === e.id && <CloneBox entry={e} offices={offices.offices} admin={offices.me.admin} onClose={() => setCloneFor(null)} onDone={() => { setCloneFor(null); load(); }} />}
                 </li>
@@ -152,6 +156,7 @@ export function AgentsList() {
           </ul>
         </section>
       ))}
+      <RetiredAgentsList refreshKey={tick} onChanged={load} />
     </div>
   );
 }
