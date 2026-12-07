@@ -2633,3 +2633,41 @@ class PublicFormUsage(Base):
     )
     month: Mapped[str] = mapped_column(String(7), primary_key=True)
     count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class Recommender(UUIDMixin, TimestampMixin, Base):
+    """A product recommender trained from an interactions table.
+
+    ``metrics`` holds the offline evaluation (precision@k and recall@k of the
+    model against the "most popular" baseline), notes and sampling counts;
+    ``model_blob`` is the compressed factor matrices (``recsys/engine.py``,
+    ``npz`` without pickle), deferred so list pages never read it.
+    """
+
+    __tablename__ = "recommenders"
+    __table_args__ = (UniqueConstraint("workspace_id", "name", name="uq_recommender_name"),)
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    data_source_id: Mapped[str | None] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="SET NULL"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    user_column: Mapped[str] = mapped_column(String(200), nullable=False)
+    item_column: Mapped[str] = mapped_column(String(200), nullable=False)
+    value_column: Mapped[str | None] = mapped_column(String(200))
+    time_column: Mapped[str | None] = mapped_column(String(200))
+    method: Mapped[str] = mapped_column(String(8), nullable=False)
+    k: Mapped[int] = mapped_column(Integer, nullable=False, default=10, server_default="10")
+    n_users: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    n_items: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    n_interactions: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    metrics: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    model_blob: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    created_by: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    calls_total: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
