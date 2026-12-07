@@ -14,13 +14,17 @@ import { usePreferences } from "@/lib/preferences";
 import { useFileViewer } from "@/lib/fileView";
 import { commandsApi } from "@/lib/commands/client";
 import { reasonText } from "@/lib/errors";
+import { QuotaLine } from "./QuotaLine";
 import { Avatar, ChatInput } from "../chat/ChatThread";
 import { Messages, TypingNow } from "../chats/ChatsView";
 import { PedidoPanel } from "../chats/PedidoPanel";
+import { PersonMemory } from "./PersonMemory";
 import { FileViewerPanel } from "../files/FileViewerPanel";
 import { AccountMenu } from "../admin/AdminMenu";
 import { useAgentName } from "../ui";
 import { Icon } from "../icons";
+import { RequestLibraryButton } from "./RequestLibrary";
+import { HouseRulesEmployee } from "../rules/HouseRulesEmployee";
 
 // ---------------------------------------------------------------------------------------------
 // The simple home (docs/superpowers/specs/2026-12-06-vista-simple-y-ensenale-una-vez-design.md): one person, one agent,
@@ -166,6 +170,7 @@ export function SimpleHome() {
   const [works, setWorks] = useState<ConvRow[]>([]);
   const [pedido, setPedido] = useState<string | null>(null);
   const [teach, setTeach] = useState<ConvRow | null>(null);
+  const [memOpen, setMemOpen] = useState(false); // «Lo que recuerda tu agente»
   const [menu, setMenu] = useState(false); // phones: the left column as a drawer
   const [fresh, setFresh] = useState(0);
   const msgCount = useStore((s) => (s.chat[convForThread(agentId)] ?? []).length);
@@ -255,7 +260,10 @@ export function SimpleHome() {
       </div>
       <div className="space-y-1 border-t border-line px-3 py-3">
         <Link href="/files" data-testid="simple-files" className="flex items-center gap-2 rounded-md px-1.5 py-1.5 text-[13px] text-ink2 hover:bg-panel2"><Icon name="folder" size={14} />{t("simple.files")}</Link>
+        <button type="button" data-testid="simple-memory" onClick={() => { setMenu(false); setMemOpen(true); }}
+          className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-[13px] text-ink2 hover:bg-panel2"><Icon name="user" size={14} />{t("pmem.menu")}</button>
         <Link href="/capacitacion" data-testid="simple-learn" className="flex items-center gap-2 rounded-md px-1.5 py-1.5 text-[13px] text-ink2 hover:bg-panel2"><Icon name="doc" size={14} />{t("learn.menu")}</Link>
+        <HouseRulesEmployee />
         <button type="button" data-testid="simple-full"
           onClick={() => { setPreferFull(true); router.push("/"); }}
           className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-[13px] text-ink2 hover:bg-panel2">
@@ -287,6 +295,8 @@ export function SimpleHome() {
               <TypingNow thread={agentId} />
             </div>
             <div className="mx-auto w-full max-w-3xl px-3 pb-4">
+              <QuotaLine />
+              <div className="mb-1.5 flex"><RequestLibraryButton agentId={agentId} agentIds={ids} onPickAgent={pickAgentRow} /></div>
               <ChatInput key={agentId} conv={convForThread(agentId)} testId="simple-input" submitTestId="simple-send"
                 placeholder={t("chat.placeholder.agent", { name: first })} />
               <p className="mt-1.5 text-center text-[11px] text-mute">{t("simple.footer", { name: first })}</p>
@@ -300,6 +310,7 @@ export function SimpleHome() {
       {viewerOpen && (
         <div className="pointer-events-none absolute bottom-0 right-0 top-0 z-30 max-w-full"><FileViewerPanel /></div>
       )}
+      {memOpen && <PersonMemory agentId={agentId} onClose={() => setMemOpen(false)} />}
       {teach && <TeachOnce row={teach} agentId={agentId} onClose={() => setTeach(null)} />}
     </div>
   );

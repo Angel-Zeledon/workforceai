@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
+
+	"aiworkforce/backend/internal/legalhold"
 )
 
 // Retention floors and ceiling (days). 0 means "keep for ever".
@@ -58,6 +60,9 @@ type PurgeResult struct {
 	AuditSkipped bool `json:"audit_skipped"`
 	// Capped is true when a batch limit stopped the run: the rest follows in the next run.
 	Capped bool `json:"capped"`
+	// OnHold is true when a legal hold kept something out of the run (all of it, for a hold on the whole company;
+	// the audit trail, for any hold). Only the administrators see it.
+	OnHold bool `json:"on_hold"`
 }
 
 // RetentionStore is the persistence of the policy and of the purge. Everything is scoped to one organization.
@@ -68,13 +73,16 @@ type RetentionStore interface {
 	// next_run_at forward, so concurrent replicas never purge the same organization twice.
 	ClaimDue(ctx context.Context, org string, now time.Time, every time.Duration) (RetentionPolicy, bool, error)
 	// CountChats / CountFiles report what a cutoff would remove (preview).
-	CountChats(ctx context.Context, org string, cutoff time.Time) (messages, conversations int, err error)
-	CountFiles(ctx context.Context, org string, cutoff time.Time) (int, error)
+	//
+	// keep (legal hold) lists the person, agent and department ids whose data is held: a message, a
+	// conversation or a file that belongs to any of them is never counted nor removed.
+	CountChats(ctx context.Context, org string, cutoff time.Time, keep []string) (messages, conversations int, err error)
+	CountFiles(ctx context.Context, org string, cutoff time.Time, keep []string) (int, error)
 	// PurgeChats deletes at most limit messages older than cutoff, then the conversations that are older than
 	// cutoff and have no messages left.
-	PurgeChats(ctx context.Context, org string, cutoff time.Time, limit int) (messages, conversations int, err error)
+	PurgeChats(ctx context.Context, org string, cutoff time.Time, limit int, keep []string) (messages, conversations int, err error)
 	// TrashFiles moves at most limit live files not updated since cutoff to the trash (recoverable).
-	TrashFiles(ctx context.Context, org string, cutoff time.Time, limit int) (int, error)
+	TrashFiles(ctx context.Context, org string, cutoff time.Time, limit int, keep []string) (int, error)
 	SaveResult(ctx context.Context, org string, at time.Time, r PurgeResult) error
 }
 
@@ -104,6 +112,8 @@ type Purger struct {
 	Every time.Duration
 	// Protected organizations are never purged (the shared demo organization).
 	Protected map[string]bool
+	// Holds (legal hold) keeps the held data out of every run. nil = nothing is held.
+	Holds *legalhold.Service
 	// Audit records what was removed (counts only).
 	Audit func(ctx context.Context, org, action string, details map[string]any)
 	Log   *slog.Logger
@@ -161,17 +171,28 @@ func (p *Purger) run(ctx context.Context, org string, pol RetentionPolicy, dry, 
 	if !pol.Enabled && !ignoreEnabled {
 		return res, nil
 	}
+	// Legal hold: what is held is never removed. When the holds cannot be read nothing is removed either.
+	held, err := p.Holds.Scope(ctx, org)
+	if err != nil {
+		return res, fmt.Errorf("retention: legal holds unreadable, nothing removed: %w", err)
+	}
+	if held.All {
+		res.OnHold = true
+		return res, nil
+	}
+	keep := held.IDs
+	res.OnHold = len(keep) > 0
 	limit := p.batch()
 	if pol.ChatsDays > 0 {
 		c := cutoff(now, pol.ChatsDays)
 		if dry {
-			m, cv, err := p.Store.CountChats(ctx, org, c)
+			m, cv, err := p.Store.CountChats(ctx, org, c, keep)
 			if err != nil {
 				return res, err
 			}
 			res.Messages, res.Conversations = m, cv
 		} else {
-			m, cv, err := p.Store.PurgeChats(ctx, org, c, limit)
+			m, cv, err := p.Store.PurgeChats(ctx, org, c, limit, keep)
 			if err != nil {
 				return res, err
 			}
@@ -182,13 +203,13 @@ func (p *Purger) run(ctx context.Context, org string, pol RetentionPolicy, dry, 
 	if pol.FilesDays > 0 {
 		c := cutoff(now, pol.FilesDays)
 		if dry {
-			n, err := p.Store.CountFiles(ctx, org, c)
+			n, err := p.Store.CountFiles(ctx, org, c, keep)
 			if err != nil {
 				return res, err
 			}
 			res.FilesTrashed = n
 		} else {
-			n, err := p.Store.TrashFiles(ctx, org, c, limit)
+			n, err := p.Store.TrashFiles(ctx, org, c, limit, keep)
 			if err != nil {
 				return res, err
 			}
@@ -196,7 +217,11 @@ func (p *Purger) run(ctx context.Context, org string, pol RetentionPolicy, dry, 
 			res.Capped = res.Capped || n >= limit
 		}
 	}
-	if pol.AuditDays > 0 && canAudit {
+	// The audit trail is a hash chain that shrinks from its oldest end only: any hold keeps all of it.
+	if held.Any && pol.AuditDays > 0 {
+		res.OnHold = true
+	}
+	if pol.AuditDays > 0 && canAudit && !held.Any {
 		c := cutoff(now, pol.AuditDays)
 		if dry {
 			n, err := ar.CountAudit(ctx, org, c)

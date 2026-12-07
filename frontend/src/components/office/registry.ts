@@ -4,6 +4,7 @@ import { assignDesks, roleMeta } from "@/lib/meta";
 import { useStore } from "@/lib/store";
 import { effective, useOfficeLayout } from "@/lib/officeLayout";
 import { visitDeskOf } from "@/lib/visitDesks";
+import { sceneAgentIds } from "@/lib/currentOffice";
 
 /** Live world positions of each character's head, written by <Character/> every frame and read by links/bubbles. */
 export const headPos = new Map<string, THREE.Vector3>();
@@ -16,7 +17,7 @@ export function deskOf(agent: Pick<Agent, "role" | "id">, index: number): [numbe
   const visit = visitDeskOf(agent.id);
   if (visit) return visit;
   const S = useStore.getState();
-  const list = S.agentOrder.map((id) => S.agents[id]).filter(Boolean).map((a) => ({ id: a.id, role: a.role }));
+  const list = sceneAgentIds().map((id) => S.agents[id]).filter(Boolean).map((a) => ({ id: a.id, role: a.role }));
   if (!list.some((a) => a.id === agent.id)) list.push({ id: agent.id, role: agent.role });
   const home = assignDesks(list)[agent.id] ?? roleMeta(agent.role).desk;
   // a desk the organization moved in the office editor (draft while editing, saved otherwise)

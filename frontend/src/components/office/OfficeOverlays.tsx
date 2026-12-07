@@ -15,6 +15,7 @@ import { getSignals } from "./officeSignals";
 import {
   BUBBLE_GAP_MS, BUBBLE_SHOW_MS, approvalsSpot, phaseFor, pickBubble, stepBubbles, truncateText, type Bubble, type BubbleState,
 } from "./officeState";
+import { sceneAgentIds } from "@/lib/currentOffice";
 
 // ---------------------------------------------------------------------------------------------
 // Approvals desk card: the agent waits at the CEO desk, this is its approval with the SAME actions as the tray.
@@ -148,7 +149,7 @@ export function SpeechLayer() {
       for (const l of S.links) if (now - l.ts < 7000) talking.add(l.from);
       const cands: { id: string; bubble: Bubble | null }[] = [];
       const meeting: typeof cands = [], rest: typeof cands = [];
-      for (const id of S.agentOrder) {
+      for (const id of sceneAgentIds()) {
         const ag = S.agents[id];
         if (!ag) continue;
         // team debate (B5): the speaker says the current turn, the rest of the table listens (no other bubble)

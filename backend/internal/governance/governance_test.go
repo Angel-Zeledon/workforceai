@@ -330,10 +330,10 @@ func countBefore(ts []time.Time, c time.Time) (n int) {
 	}
 	return
 }
-func (m *memRet) CountChats(_ context.Context, org string, c time.Time) (int, int, error) {
+func (m *memRet) CountChats(_ context.Context, org string, c time.Time, _ []string) (int, int, error) {
 	return countBefore(m.msgs[org], c), 0, nil
 }
-func (m *memRet) CountFiles(_ context.Context, org string, c time.Time) (int, error) {
+func (m *memRet) CountFiles(_ context.Context, org string, c time.Time, _ []string) (int, error) {
 	return countBefore(m.files[org], c), nil
 }
 func dropBefore(ts []time.Time, c time.Time, limit int) ([]time.Time, int) {
@@ -348,12 +348,12 @@ func dropBefore(ts []time.Time, c time.Time, limit int) ([]time.Time, int) {
 	}
 	return keep, n
 }
-func (m *memRet) PurgeChats(_ context.Context, org string, c time.Time, limit int) (int, int, error) {
+func (m *memRet) PurgeChats(_ context.Context, org string, c time.Time, limit int, _ []string) (int, int, error) {
 	var n int
 	m.msgs[org], n = dropBefore(m.msgs[org], c, limit)
 	return n, 0, nil
 }
-func (m *memRet) TrashFiles(_ context.Context, org string, c time.Time, limit int) (int, error) {
+func (m *memRet) TrashFiles(_ context.Context, org string, c time.Time, limit int, _ []string) (int, error) {
 	var n int
 	m.files[org], n = dropBefore(m.files[org], c, limit)
 	m.trashed += n

@@ -829,7 +829,7 @@ class CrewAIEngine(AgentEngine):
             if order:
                 res, usage = await asyncio.to_thread(
                     self._kickoff, order=order, once=self._vision_once,
-                    system=build_system_prompt(req.agent, req.locale, req.tone), user=description, images=images,
+                    system=build_system_prompt(req.agent, req.locale, req.tone, req.house_rules), user=description, images=images,
                     schema=TaskResultHelp if req.help_allowed else TaskResult, creativity=req.agent.creativity, locale=req.locale, kind="run_task",
                     max_cost_usd=req.max_cost_usd)
                 out = StructuredOutput.model_validate(res.output.model_dump())
@@ -843,7 +843,7 @@ class CrewAIEngine(AgentEngine):
         res, usage = await self._run(
             role=req.agent.title or req.agent.role,
             goal=f"Completar la tarea asignada como {req.agent.title or req.agent.role}",
-            backstory=build_system_prompt(req.agent, req.locale, req.tone),
+            backstory=build_system_prompt(req.agent, req.locale, req.tone, req.house_rules),
             description=description,
             expected="JSON con output (StructuredOutput), consults y tool_requests"
                      + (" (y help_request solo si necesitas a una persona)" if req.help_allowed else ""),
@@ -1017,7 +1017,7 @@ class CrewAIEngine(AgentEngine):
                 model="scripted", input_tokens=0, output_tokens=0, cost_usd=0.0, duration_ms=0))
         res, usage = await self._run(
             role=req.agent.title or req.agent.role, goal="Responder en el chat de la oficina como una persona",
-            backstory=build_chat_system_prompt(req.agent, detect_locale(req.text, req.locale), req.tone),
+            backstory=build_chat_system_prompt(req.agent, detect_locale(req.text, req.locale), req.tone, req.house_rules),
             description=build_chat_prompt(req), expected="JSON con text y, si aplica, consult",
             schema=_ChatLLM, policy=policy_from_request(req, req.agent.role), kind="chat", max_cost_usd=req.max_cost_usd)
         text = (res.text or "").strip()

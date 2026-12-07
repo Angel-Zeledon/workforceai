@@ -7,6 +7,7 @@ import { usePreferences } from "@/lib/preferences";
 import { deskOf } from "./registry";
 import { FolderPool } from "./officeState";
 import { watchHandoffs } from "./handoffWatch";
+import { sceneAgentIds } from "@/lib/currentOffice";
 
 /** Max folders flying at once (performance cap) and the flight time of one hand-off. */
 const MAX_FOLDERS = 4;
@@ -47,7 +48,7 @@ export function Folders() {
         started.current[i] = sl.t0;
         const fa = S.agents[sl.from], ta = S.agents[sl.to];
         if (!fa || !ta) { sl.busy = false; g.visible = false; continue; }
-        const a = deskOf(fa, Math.max(0, S.agentOrder.indexOf(sl.from))), b = deskOf(ta, Math.max(0, S.agentOrder.indexOf(sl.to)));
+        const a = deskOf(fa, Math.max(0, sceneAgentIds().indexOf(sl.from))), b = deskOf(ta, Math.max(0, sceneAgentIds().indexOf(sl.to)));
         const e = ends.current; e[i * 4] = a[0]; e[i * 4 + 1] = a[1] + 0.2; e[i * 4 + 2] = b[0]; e[i * 4 + 3] = b[1] + 0.2;
       }
       const u = Math.min(1, (now - sl.t0) / sl.dur);

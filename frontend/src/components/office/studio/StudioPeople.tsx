@@ -13,6 +13,7 @@ import { makeSim, stepAgent, type Own, type Sim } from "../flat/agentSim";
 import type { Assets } from "./studioAssets";
 import { buildRig, type Rig } from "./rig";
 import { addWeights, nextBase, outfitFor, startBase, type BaseState } from "./studioLogic";
+import { useSceneAgentIds } from "@/lib/currentOffice";
 
 export interface DeskInfo { pos: [number, number]; own: Own }
 
@@ -85,6 +86,6 @@ function Person({ id, a, desks }: { id: string; a: Assets; desks: React.RefObjec
 }
 
 export function People({ a, desks }: { a: Assets; desks: React.RefObject<Map<string, DeskInfo>> }) {
-  const order = useStore((s) => s.agentOrder);
+  const order = useSceneAgentIds();
   return <>{order.map((id) => <Person key={id} id={id} a={a} desks={desks} />)}</>;
 }

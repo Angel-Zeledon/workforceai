@@ -12,6 +12,7 @@ import { Btn, useAgentName } from "../../ui";
 import { Icon } from "../../icons";
 import { ItemThumb } from "../../shop/ItemThumb";
 import { EmptyArt, FOCUS, Tile } from "./parts";
+import { useSceneAgentIds } from "@/lib/currentOffice";
 
 /** The pieces to pick from (the original first), as little windows. */
 /** The original desk and chair of the office, as stand-in pieces so the "Clásico" window shows a picture too. */
@@ -42,7 +43,7 @@ export function DesksTab() {
   const layout = useOfficeLayout((s) => s.draft) as Layout;
   const sel = useOfficeLayout((s) => s.selection);
   const mutate = useOfficeLayout((s) => s.mutate);
-  const order = useStore((s) => s.agentOrder);
+  const order = useSceneAgentIds();
   const agents = useStore((s) => s.agents);
   const catalog = useRewards((s) => s.catalog);
   const owned = useRewards((s) => s.owned);

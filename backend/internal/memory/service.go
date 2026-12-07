@@ -13,6 +13,7 @@ import (
 
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/sanitize"
 	"aiworkforce/backend/internal/textfold"
 )
@@ -50,6 +51,9 @@ type Config struct {
 	OfficeMember func(ctx context.Context, org, office, userID string) (bool, error)
 	// Audit records a memory change by a person (optional).
 	Audit func(ctx context.Context, org, actor, action, id string, details map[string]any)
+	// Holds (legal hold) keeps the memory of held agents and departments from being deleted: a deletion asked by
+	// a person is then a silent no-op (recorded in the audit trail). nil = nothing is held.
+	Holds *legalhold.Service
 	Now   func() time.Time
 	Log   *slog.Logger
 }
@@ -661,6 +665,12 @@ func (s *Service) Delete(ctx context.Context, org, agentID, id, actor string) er
 	if err != nil || d.Suppressed || d.AgentID != agentID || officeHidden(ctx, d.OfficeID) {
 		return ErrNotFound
 	}
+	if s.legalHolds().Covers(ctx, org, d.AgentID, agentID, d.OfficeID) {
+		if s.cfg.Audit != nil {
+			s.cfg.Audit(ctx, org, actor, "legal_hold.deletion_blocked", id, map[string]any{"what": "memory", "agent_id": agentID, "ref": d.Ref})
+		}
+		return nil
+	}
 	if err := s.cfg.Docs.Suppress(ctx, org, id, actor, s.cfg.Now().UTC()); err != nil {
 		return err
 	}
@@ -691,7 +701,12 @@ func (s *Service) RetagCustomer(ctx context.Context, org string, sel RetagSelect
 
 // Reset forgets everything of an organization (the demo reset: the tasks the
 // memories point to are gone too).
-func (s *Service) Reset(ctx context.Context, org string) error { return s.cfg.Docs.Clear(ctx, org) }
+func (s *Service) Reset(ctx context.Context, org string) error {
+	if s.legalHolds().AnyActive(ctx, org) {
+		return legalhold.ErrHeld
+	}
+	return s.cfg.Docs.Clear(ctx, org)
+}
 
 // RememberNote stores a fact a person told the agent to keep (/recordar). It
 // goes through the same cleaning as the agent's own notes: a text with a secret
@@ -755,6 +770,19 @@ func (s *Service) SetOfficeScope(agentOffice func(ctx context.Context, org, agen
 	s.offMu.Lock()
 	defer s.offMu.Unlock()
 	s.cfg.AgentOffice, s.cfg.OfficeSealed = agentOffice, sealed
+}
+
+// SetLegalHolds installs Config.Holds after construction (the holds are wired after the memory). Safe at any time.
+func (s *Service) SetLegalHolds(h *legalhold.Service) {
+	s.offMu.Lock()
+	s.cfg.Holds = h
+	s.offMu.Unlock()
+}
+
+func (s *Service) legalHolds() *legalhold.Service {
+	s.offMu.RLock()
+	defer s.offMu.RUnlock()
+	return s.cfg.Holds
 }
 
 // SetOfficeMembers installs Config.OfficeMember after construction (safe at any time).

@@ -21,6 +21,7 @@ type Model struct {
 	depts      []Dept
 	multi      bool                     // MULTI_OFFICE_AGENTS (agent_offices.go)
 	extras     map[string][]AgentOffice // agent -> the other offices it works for
+	resp       map[string]Responsible   // agent -> who answers for it (responsible.go)
 }
 
 func buildModel(depts []Dept, agentDept map[string]string, people []Person, agents []AgentRef,

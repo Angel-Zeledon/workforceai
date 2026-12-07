@@ -13,6 +13,7 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/tenantdata"
 )
 
@@ -50,6 +51,8 @@ func (s *server) tenantDataFail(w http.ResponseWriter, err error) {
 		codeErr(w, http.StatusTooManyRequests, code, err.Error())
 	case errors.Is(err, tenantdata.ErrProtected):
 		codeErr(w, http.StatusConflict, "protected", "the demo organization cannot be deleted")
+	case errors.Is(err, legalhold.ErrHeld):
+		codeErr(w, http.StatusConflict, "legal_hold", "the organization is under a legal hold and cannot be deleted until it is closed")
 	case errors.Is(err, tenantdata.ErrNameMismatch):
 		codeErr(w, http.StatusBadRequest, "name_mismatch", "the confirmation does not match the organization name")
 	case errors.Is(err, tenantdata.ErrBadPassword):

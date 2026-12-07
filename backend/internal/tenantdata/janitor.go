@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/legalhold"
 )
 
 // janitorLockKey is the advisory lock that makes the janitor run on one replica at a time.
@@ -95,6 +96,8 @@ func (j *Janitor) RunOnce(ctx context.Context) (RunResult, error) {
 			res.PurgedOrgs = append(res.PurgedOrgs, r.OrgHash)
 		case errors.Is(err, ErrNotDue):
 			// cancelled meanwhile
+		case errors.Is(err, legalhold.ErrHeld):
+			j.log().Warn("tenantdata: purge of a due organization waits for its legal hold to be closed", "org_hash", OrgHash(org))
 		default:
 			res.Errors++
 			j.log().Error("tenantdata: purge of a due organization failed (rolled back)", "org_hash", OrgHash(org), "err", err)
@@ -123,6 +126,10 @@ func (j *Janitor) RunOnce(ctx context.Context) (RunResult, error) {
 		failed := false
 		for _, org := range orgs {
 			r, err := j.Purger.PurgeOrg(ctx, org, PurgeOptions{Reason: ReasonTrialExpired})
+			if errors.Is(err, legalhold.ErrHeld) {
+				failed = true // the trial account stays while its organization is held
+				continue
+			}
 			if err != nil {
 				failed = true
 				res.Errors++

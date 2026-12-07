@@ -123,11 +123,15 @@ func (s *server) updatePosition(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) deletePosition(w http.ResponseWriter, r *http.Request) {
-	if err := s.Positions.Delete(r.Context(), s.positionActor(r), chi.URLParam(r, "id"), chi.URLParam(r, "pid")); err != nil {
+	q := r.URL.Query()
+	dry := q.Get("dry_run") == "1" || q.Get("dry_run") == "true"
+	imp, err := s.Positions.Delete(r.Context(), s.positionActor(r), chi.URLParam(r, "id"), chi.URLParam(r, "pid"),
+		positions.DeleteOptions{MoveTo: q.Get("move_to"), DryRun: dry})
+	if err != nil {
 		s.positionFail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "impact": imp, "dry_run": dry})
 }
 
 func (s *server) writeAgentPosition(w http.ResponseWriter, r *http.Request) {

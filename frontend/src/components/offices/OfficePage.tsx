@@ -16,6 +16,7 @@ import { useAgentOffices } from "@/lib/useAgentOffices";
 import { Avatar } from "../chat/ChatThread";
 import { HireWizard } from "../agents/HireWizard";
 import { OfficesPanel } from "../org/OfficesPanel";
+import { HouseRulesPanel } from "../rules/HouseRulesPanel";
 import { TeamMemory } from "../org/TeamMemory";
 import { PositionsScreen } from "../positions/PositionsScreen";
 import { btnDanger, btnGhost, btnPrimary } from "../org/shared";
@@ -130,6 +131,7 @@ function Page({ id }: { id: string }) {
                 <div><Link href={`/d/${encodeURIComponent(id)}`} prefetch={false} data-testid="office-files-open" className={btnGhost}>{t("ofp.files.open")}</Link></div>
               </div>
             )}
+            {tab === "rules" && <HouseRulesPanel scope={o.general ? "company" : "office"} refId={o.general ? "" : id} title={name} />}
             {tab === "memory" && (
               <div className="grid gap-2" data-testid="office-memory">
                 <p className="text-[13px] text-mute">{t("ofp.memory.hint")}</p>

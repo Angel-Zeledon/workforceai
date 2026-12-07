@@ -1,7 +1,7 @@
 import { assignDesks } from "./meta";
 import { useStore } from "./store";
 import { effective, useOfficeLayout } from "./officeLayout";
-import { useCurrentOfficeStore } from "./currentOffice";
+import { useCurrentOfficeStore, sceneAgentIds } from "./currentOffice";
 import { ALL_OFFICES, resolveCurrent, visitorIds, visitSpots } from "./currentOfficeLogic";
 
 /** Visiting desks (spec §5): an agent whose base is another office and who works for the one on screen sits at a free
@@ -20,12 +20,13 @@ function spotsNow(): Map<string, [number, number]> | null {
   if (current === ALL_OFFICES) return null;
   const S = useStore.getState();
   const layout = effective(useOfficeLayout.getState());
-  const key = [current, cs.alsoIn, cs.bases, S.agentOrder, layout];
+  const scene = sceneAgentIds();
+  const key = [current, cs.alsoIn, cs.bases, S.agentOrder, scene.join(","), layout];
   if (memo && memo.key.every((k, i) => k === key[i])) return memo.spots;
   const visitors = visitorIds(S.agentOrder, current, (id) => cs.bases[id], cs.alsoIn);
   const spots = new Map<string, [number, number]>();
   if (visitors.length) {
-    const own = S.agentOrder.filter((id) => !visitors.includes(id) && S.agents[id]);
+    const own = scene.filter((id) => !visitors.includes(id) && S.agents[id]);
     const home = assignDesks(own.map((id) => ({ id, role: S.agents[id].role })));
     const used = own.map((id) => { const m = layout.desks[id]; return m && m.x !== undefined && m.z !== undefined ? { x: m.x, z: m.z } : { x: home[id][0], z: home[id][1] }; })
       .concat(layout.pieces.map((p) => ({ x: p.x, z: p.z })));

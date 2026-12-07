@@ -175,9 +175,22 @@ export class MockPositions {
       return { position: b.dry_run ? cur : next, impact };
     }
     if (method === "DELETE") {
+      const moveTo = String(b.move_to ?? "");
+      const dry = b.dry_run === "1" || b.dry_run === "true";
+      const dest = moveTo && moveTo !== "none" ? this.list().find((p) => p.id === moveTo && p.id !== cur.id) : undefined;
+      if (cur.occupants.length && !moveTo) fail(400, "destination_required");
+      if (moveTo && moveTo !== "none" && !dest) fail(400, "destination_invalid");
+      const x = exceeds(dest ?? { skills: [], library: [] }, cur, this.bounds);
+      const impact = {
+        occupants: cur.occupants, move_to: moveTo, move_to_name: dest?.name ?? "", skills_removed: cur.occupants.length ? x.skills : [],
+        folders: cur.occupants.length ? x.folders.map((f) => ({ path: f.path, from: f.level, to: levelOf(dest?.library ?? [], f.path, this.bounds) })) : [],
+        reparented: this.list().filter((p) => p.reports_to === cur.id).map((p) => p.name),
+      };
+      if (dry) return { ok: true, impact, dry_run: true };
+      if (dest) dest.occupants.push(...cur.occupants);
       for (const p of this.list()) if (p.reports_to === cur.id) p.reports_to = cur.reports_to;
       this.byOffice[this.ctx] = this.list().filter((p) => p.id !== cur.id);
-      return { ok: true };
+      return { ok: true, impact, dry_run: false };
     }
     return cur;
   }

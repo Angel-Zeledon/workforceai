@@ -5,6 +5,7 @@ import { useSession } from "@/lib/session";
 import { Btn } from "../ui";
 import { download, gov, type PurgeResult } from "./governanceApi";
 import { Field, inputCls, Notice, Panel, useErrText, useLoad, when } from "./AdminParts";
+import { AdminLegal } from "./AdminLegal";
 
 /** Data retention policy (owner), preview and manual run, plus the full organization export. */
 export function AdminRetention() {
@@ -65,6 +66,7 @@ export function AdminRetention() {
             <p className="mt-1 text-[12.5px]">{t("adm.ret.result", { messages: res.r.messages, conversations: res.r.conversations, files: res.r.files_trashed })}</p>
             {res.r.audit_entries !== undefined && <p data-testid="adm-ret-audit" className="mt-1 text-[12.5px]">{t("adm.ret.auditResult", { n: res.r.audit_entries })}</p>}
             {res.r.audit_skipped && <p className="mt-1 text-[12px] text-warn">{t("adm.ret.auditSkipped")}</p>}
+            {res.r.on_hold && <p data-testid="adm-ret-hold" className="mt-1 text-[12px] text-warn">{t("adm.ret.onHold")}</p>}
             {res.r.capped && <p className="mt-1 text-[12px] text-warn">{t("adm.ret.capped")}</p>}
           </div>
         )}
@@ -72,6 +74,7 @@ export function AdminRetention() {
       <Panel title={t("adm.ret.exportTitle")} body={t("adm.ret.exportBody")}>
         <div><Btn onClick={exportAll}>{t("adm.ret.exportBtn")}</Btn></div>
       </Panel>
+      <AdminLegal />
     </div>
   );
 }
