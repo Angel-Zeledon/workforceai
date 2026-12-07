@@ -365,6 +365,7 @@ class _PredictService:
         self._child: EmbedChild | None = None
         self._timer: threading.Timer | None = None
         self._slots: threading.BoundedSemaphore | None = None
+        self._held: dict[str, int] = {}
 
     def _slots_sem(self) -> threading.BoundedSemaphore:
         with self._guard:
@@ -373,18 +374,43 @@ class _PredictService:
             return self._slots
 
     @contextmanager
-    def admission(self) -> Iterator[None]:
+    def admission(self, workspace_id: str | None = None) -> Iterator[None]:
+        """One of the shared slots; one workspace may hold at most ``texts_predict_workspace_slots``."""
         sem = self._slots_sem()
+        cap = get_settings().texts_predict_workspace_slots
+        if workspace_id is not None:
+            with self._guard:
+                if self._held.get(workspace_id, 0) >= cap:
+                    raise TextError(
+                        "text_predict_workspace_busy",
+                        "this workspace already has its share of the text classifier busy; try again in a moment",
+                        status=429,
+                        retry_after=2,
+                    )
+                self._held[workspace_id] = self._held.get(workspace_id, 0) + 1
         if not sem.acquire(blocking=False):
+            self._release_ws(workspace_id)
             raise TextError(
                 "text_predict_busy",
                 "the server is busy classifying other texts; try again in a moment",
                 status=429,
+                retry_after=2,
             )
         try:
             yield
         finally:
             sem.release()
+            self._release_ws(workspace_id)
+
+    def _release_ws(self, workspace_id: str | None) -> None:
+        if workspace_id is None:
+            return
+        with self._guard:
+            n = self._held.get(workspace_id, 0) - 1
+            if n > 0:
+                self._held[workspace_id] = n
+            else:
+                self._held.pop(workspace_id, None)
 
     def _reap(self) -> None:
         with self._lock:
@@ -425,6 +451,7 @@ class _PredictService:
         self._reap()
         with self._guard:
             self._slots = None
+            self._held = {}
 
 
 predict_service = _PredictService()

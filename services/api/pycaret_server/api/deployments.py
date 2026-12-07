@@ -1199,8 +1199,47 @@ def apply_decision_rule(d: Deployment, preds: list[dict]) -> dict | None:
     return apply_rule(d, preds)
 
 
+def _charge_text_units(
+    request: Request, d: Deployment, user: User | None, rows: list[Any], info: dict[str, Any]
+) -> None:
+    """Weighted budgets (500-character units): per deployment, and per IP for strangers.
+
+    The request counts as a whole or not at all: a 429 with ``Retry-After`` leaves the
+    budget untouched, so one caller cannot starve the others by hammering.
+    """
+    from pycaret_server.ratelimit import peek_limit, record_hit
+    from pycaret_server.texts import predict as text_predict
+
+    s = get_settings()
+    if not s.rate_limit_enabled:
+        return
+    units = text_predict.request_units(rows, info)
+    window = s.rate_limit_text_units_window_seconds
+    budgets = [(f"text-units-dep:{d.id}", s.rate_limit_text_units_deployment)]
+    if user is None:  # a stranger on a public deployment
+        budgets.append(("text-units-ip", s.rate_limit_text_units_ip))
+    subjects = [(scope, str(d.id) if scope.startswith("text-units-dep") else client_ip(request, s), lim)
+                for scope, lim in budgets]
+    for scope, subject, lim in subjects:
+        if lim <= 0:
+            continue
+        cost = min(units, lim)
+        retry = peek_limit(request, scope, subject, lim - cost + 1, window)
+        if retry:
+            raise ApiError(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "text_predict_budget_exceeded",
+                "too much text sent for now; try again later or send fewer, shorter texts",
+                headers={"Retry-After": str(retry)},
+            )
+    for scope, subject, lim in subjects:
+        if lim > 0:
+            for _ in range(min(units, lim)):
+                record_hit(request, scope, subject, lim, window)
+
+
 def _embed_text_rows(
-    request: Request, user: User | None, rows: list[Any], info: dict[str, Any]
+    request: Request, user: User | None, rows: list[Any], info: dict[str, Any], d: Deployment
 ) -> tuple[list[dict[str, Any]], list[bool]]:
     """Raw text rows of a text classifier -> feature rows (bounded child, coded errors)."""
     from pycaret_server.texts import predict as text_predict
@@ -1215,11 +1254,15 @@ def _embed_text_rows(
             s.rate_limit_text_predict_user,
             s.rate_limit_text_predict_window_seconds,
         )
+    _charge_text_units(request, d, user, rows, info)
     try:
-        return text_predict.embed_rows(rows, info)
+        return text_predict.embed_rows(rows, info, d.workspace_id)
     except TextError as exc:
+        params = dict(exc.params)
+        retry = params.pop("retry_after", None)
+        headers = {"Retry-After": str(retry)} if retry else None
         code = exc.code
-        raise ApiError(exc.status, code, exc.message, **exc.params) from exc
+        raise ApiError(exc.status, code, exc.message, headers=headers, **params) from exc
 
 
 def _execute_prediction(
@@ -1288,7 +1331,7 @@ def _execute_prediction(
 
     text_truncated: list[bool] | None = None
     if authorised is None and (text_info := text_features_of(db, d)) is not None:
-        rows, text_truncated = _embed_text_rows(request, user, rows, text_info)
+        rows, text_truncated = _embed_text_rows(request, user, rows, text_info, d)
 
     if not d.pipeline_id:
         raise ApiError(

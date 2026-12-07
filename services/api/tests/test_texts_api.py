@@ -388,6 +388,63 @@ def test_members_are_rate_limited_on_text_predict(world: World, monkeypatch) -> 
     assert codes.count(429) >= 1 and codes[0] == 200
 
 
+def test_one_ip_cannot_exhaust_the_text_budget_of_a_public_deployment(world: World, monkeypatch) -> None:
+    f = run_flow(world)
+    deploy(world, f, "tickets-budget", auth_mode="public")
+    monkeypatch.setenv("PYCARET_RATE_LIMIT_ENABLED", "true")
+    monkeypatch.setenv("PYCARET_RATE_LIMIT_TEXT_UNITS_IP", "4")
+    monkeypatch.setenv("PYCARET_RATE_LIMIT_TEXT_UNITS_DEPLOYMENT", "1000")
+    from fastapi.testclient import TestClient
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    anon = TestClient(world.client.app)
+    # 3 long texts = 3 units per call: the 4-unit IP budget lasts one call, far below the 60/min count
+    heavy = [{"ticket": "factura " * 400}] * 3
+    first = anon.post(f"{API}/deployments/tickets-budget/predict", json={"rows": heavy})
+    assert first.status_code == 200, first.text
+    codes = [anon.post(f"{API}/deployments/tickets-budget/predict", json={"rows": heavy}) for _ in range(3)]
+    refused = [r for r in codes if r.status_code == 429]
+    assert refused, [r.status_code for r in codes]
+    assert refused[0].json()["code"] == "text_predict_budget_exceeded"
+    assert int(refused[0].headers["Retry-After"]) >= 1
+
+
+def test_the_deployment_budget_is_shared_by_every_caller(world: World, monkeypatch) -> None:
+    f = run_flow(world)
+    deploy(world, f, "tickets-depbudget", auth_mode="public")
+    monkeypatch.setenv("PYCARET_RATE_LIMIT_ENABLED", "true")
+    monkeypatch.setenv("PYCARET_RATE_LIMIT_TEXT_UNITS_IP", "0")  # no per-IP cap
+    monkeypatch.setenv("PYCARET_RATE_LIMIT_TEXT_UNITS_DEPLOYMENT", "6")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    one = [{"ticket": "login"}] * 3
+    ok = predict(world, "tickets-depbudget", one, f["h"])
+    assert ok.status_code == 200, ok.text
+    ok2 = predict(world, "tickets-depbudget", one, f["h"])
+    assert ok2.status_code == 200
+    r = predict(world, "tickets-depbudget", one, f["h"])
+    assert (r.status_code, r.json()["code"]) == (429, "text_predict_budget_exceeded")
+
+
+def test_one_workspace_cannot_hold_every_slot(world: World, monkeypatch) -> None:
+    f = run_flow(world)
+    deploy(world, f, "tickets-fair")
+    monkeypatch.setenv("PYCARET_TEXTS_PREDICT_WORKSPACE_SLOTS", "1")
+    from pycaret_server.config import get_settings
+    from pycaret_server.texts import service
+
+    get_settings.cache_clear()
+    service.predict_service.reset()
+    with service.predict_service.admission(world.ws):  # the workspace's only slot is taken
+        r = predict(world, "tickets-fair", [{"ticket": "login"}], f["h"])
+        assert (r.status_code, r.json()["code"]) == (429, "text_predict_workspace_busy")
+        assert int(r.headers["Retry-After"]) >= 1
+    again = predict(world, "tickets-fair", [{"ticket": "login"}], f["h"])
+    assert again.status_code == 200
+
+
 def test_busy_child_line_answers_429(world: World, monkeypatch) -> None:
     f = run_flow(world)
     deploy(world, f, "tickets-busy")
@@ -401,7 +458,7 @@ def test_busy_child_line_answers_429(world: World, monkeypatch) -> None:
         def __exit__(self, *a):
             return False
 
-    monkeypatch.setattr(service.predict_service, "admission", lambda: Full())
+    monkeypatch.setattr(service.predict_service, "admission", lambda *_a, **_k: Full())
     r = predict(world, "tickets-busy", [{"ticket": "login"}], f["h"])
     assert (r.status_code, r.json()["code"]) == (429, "text_predict_busy")
 

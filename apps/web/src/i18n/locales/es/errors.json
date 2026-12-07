@@ -926,6 +926,8 @@
     "text_model_unavailable": "El modelo de texto no está instalado en este servidor.",
     "text_need_two_classes": "La columna de etiqueta necesita al menos dos clases con {{min_per_class}} textos o más cada una.",
     "text_predict_busy": "El servidor está ocupado clasificando otros textos. Inténtalo de nuevo en un momento.",
+    "text_predict_workspace_busy": "Tu espacio de trabajo ya usa su parte del clasificador de textos. Inténtalo de nuevo en un momento.",
+    "text_predict_budget_exceeded": "Se ha enviado demasiado texto por ahora. Inténtalo más tarde o envía menos textos, más cortos.",
     "text_predict_no_text": "Cada fila necesita el texto a clasificar en su campo, y no puede estar vacío.",
     "text_predict_over_limit": "Demasiados textos en una petición. El máximo es {{cap}}.",
     "text_run_not_text": "Esta ejecución no se entrenó con texto.",

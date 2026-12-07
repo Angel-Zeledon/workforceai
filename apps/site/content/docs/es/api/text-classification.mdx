@@ -66,6 +66,7 @@ Los registros de peticiones guardan los valores numéricos, nunca las palabras. 
 | `text_embed_time_budget`, `text_embed_timeout` | 408 | Se alcanzó el presupuesto de tiempo del plan. |
 | `text_embed_failed`, `text_embed_too_heavy` | 500 / 422 | Falló la lectura o la entrada era demasiado pesada. |
 | `text_predict_busy` | 429 | La cola de predicciones está llena. |
+| `text_predict_workspace_busy`, `text_predict_budget_exceeded` | 429 | Tu espacio de trabajo usa su parte de los turnos, o se envió demasiado texto por ahora. Espera los segundos de `Retry-After`. |
 | `text_predict_over_limit` | 413 | Más de 32 filas en una petición. |
 | `text_predict_no_text` | 422 | Una fila no tiene texto en la columna de texto. |
 | `text_model_mismatch` | 409 | El modelo de texto del servidor no es el que se usó para entrenar el clasificador. |

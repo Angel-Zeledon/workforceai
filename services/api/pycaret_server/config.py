@@ -637,6 +637,12 @@ class Settings(BaseSettings):
     texts_predict_max_rows: int = Field(default=32, ge=1)
     texts_predict_seconds: int = Field(default=30, ge=1)
     texts_predict_queue: int = Field(default=6, ge=0)
+    # Fairness: slots one workspace may hold at once (of 1 + texts_predict_queue).
+    texts_predict_workspace_slots: int = Field(default=2, ge=1)
+    # Text-weighted budgets: one unit is 500 characters (min 1 per text), per window.
+    rate_limit_text_units_ip: int = Field(default=600, ge=0)
+    rate_limit_text_units_deployment: int = Field(default=3000, ge=0)
+    rate_limit_text_units_window_seconds: int = Field(default=60, ge=1)
     texts_child_idle_seconds: int = Field(default=300, ge=1)
     rate_limit_text_predict_user: int = Field(120, ge=0)
     rate_limit_text_predict_window_seconds: int = Field(60, ge=1)

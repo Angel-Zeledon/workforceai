@@ -117,6 +117,48 @@ def test_predict_admission_is_bounded(env, monkeypatch):
     assert (e.value.code, e.value.status) == ("text_predict_busy", 429)
 
 
+def test_a_workspace_holds_at_most_its_share_of_the_slots(env, monkeypatch):
+    monkeypatch.setenv("PYCARET_TEXTS_PREDICT_QUEUE", "6")
+    monkeypatch.setenv("PYCARET_TEXTS_PREDICT_WORKSPACE_SLOTS", "2")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    svc = service._PredictService()
+    with svc.admission("ws-a"), svc.admission("ws-a"):
+        with pytest.raises(TextError) as e, svc.admission("ws-a"):
+            pass
+        assert (e.value.code, e.value.status) == ("text_predict_workspace_busy", 429)
+        with svc.admission("ws-b"):  # another tenant is not starved
+            pass
+    with svc.admission("ws-a"):  # slots come back
+        pass
+    assert svc._held == {}
+
+
+def test_a_full_pool_does_not_leak_a_workspace_count(env, monkeypatch):
+    monkeypatch.setenv("PYCARET_TEXTS_PREDICT_QUEUE", "0")
+    monkeypatch.setenv("PYCARET_TEXTS_PREDICT_WORKSPACE_SLOTS", "2")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    svc = service._PredictService()
+    with svc.admission("ws-a"):
+        with pytest.raises(TextError) as e, svc.admission("ws-b"):
+            pass
+        assert e.value.code == "text_predict_busy"
+        assert "ws-b" not in svc._held
+
+
+def test_request_units_weigh_the_characters(env):
+    from pycaret_server.texts.predict import request_units
+
+    info = {"text_column": "t", "max_chars": 2000}
+    assert request_units([{"t": "hola"}], info) == 1
+    assert request_units([{"t": "x" * 1200}], info) == 3
+    assert request_units([{"t": "x" * 9999}], info) == 4  # cut at the cap first
+    assert request_units([{"t": "a"}, {"t": "b"}], info) == 2
+
+
 # ---- strict validation of the child's reply (vision review 3, MUST 3) ------------------
 
 

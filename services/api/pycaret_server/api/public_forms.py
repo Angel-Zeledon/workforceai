@@ -802,7 +802,7 @@ def predict_for_form(
         if text_info is not None:
             from pycaret_server.texts import predict as text_predict
 
-            feat_rows, _cut = text_predict.embed_rows([row], text_info)
+            feat_rows, _cut = text_predict.embed_rows([row], text_info, d.workspace_id)
             # No per-field explanation for a text: the prediction and its sureness only.
             result = explain.predict_with_reasons(pipe, [], feat_rows[0], form.decision)
         else:

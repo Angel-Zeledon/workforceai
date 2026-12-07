@@ -38,7 +38,25 @@ def texts_from_rows(rows: list[Any], info: dict[str, Any]) -> list[str]:
     return out
 
 
-def embed_rows(rows: list[Any], info: dict[str, Any]) -> tuple[list[dict[str, Any]], list[bool]]:
+UNIT_CHARS = 500
+
+
+def request_units(rows: list[Any], info: dict[str, Any]) -> int:
+    """Cost of a request against the text budgets: 1 unit per 500 characters (cut at the cap), >= 1 per text."""
+    s = get_settings()
+    col = str(info.get("text_column"))
+    cap = int(info.get("max_chars") or s.texts_max_chars)
+    units = 0
+    for r in rows[: s.texts_predict_max_rows]:
+        v = r.get(col) if isinstance(r, dict) else None
+        n = min(len(v), cap) if isinstance(v, str) else 0
+        units += max(1, -(-n // UNIT_CHARS))
+    return max(1, units)
+
+
+def embed_rows(
+    rows: list[Any], info: dict[str, Any], workspace_id: str | None = None
+) -> tuple[list[dict[str, Any]], list[bool]]:
     """Feature rows (``source_row`` + ``emb_*``) for raw text rows, and a truncated flag per row."""
     s = get_settings()
     texts = texts_from_rows(rows, info)
@@ -54,7 +72,7 @@ def embed_rows(rows: list[Any], info: dict[str, Any]) -> tuple[list[dict[str, An
             "this classifier was trained with a different text model than the one installed",
             status=409,
         )
-    with service.predict_service.admission():
+    with service.predict_service.admission(workspace_id):
         vecs, _cut = service.predict_service.embed([t for t, _c in cleaned])
     cols = feature_columns_for(mi.dim)
     feat_rows = []

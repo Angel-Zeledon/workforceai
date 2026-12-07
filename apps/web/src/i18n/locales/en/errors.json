@@ -926,6 +926,8 @@
     "text_model_unavailable": "The text model is not installed on this server.",
     "text_need_two_classes": "The label column needs at least two classes with {{min_per_class}} or more texts each.",
     "text_predict_busy": "The server is busy classifying other texts. Try again in a moment.",
+    "text_predict_workspace_busy": "Your workspace already has its share of the text classifier busy. Try again in a moment.",
+    "text_predict_budget_exceeded": "Too much text sent for now. Try again later or send fewer, shorter texts.",
     "text_predict_no_text": "Every row needs the text to classify in its own field, and it cannot be empty.",
     "text_predict_over_limit": "Too many texts in one request. The most allowed is {{cap}}.",
     "text_run_not_text": "This run was not trained on text.",
