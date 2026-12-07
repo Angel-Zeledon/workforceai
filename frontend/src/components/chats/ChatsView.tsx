@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useStore, typingIn } from "@/lib/store";
 import { useChats, type ConvRow, type ChatThreadInfo } from "@/lib/chats";
 import {
-  GENERAL, agentBadges, convForThread, dayKey, highlightParts, isChatConv, mergeById, preview, threadFromPath, threadOf, threadPath, turnAgents,
+  GENERAL, agentBadges, convForThread, dayKey, highlightParts, isChatConv, mergeById, preview, simpleAuthor, threadFromPath, threadOf, threadPath, turnAgents,
   type ThreadMsg,
 } from "@/lib/chatsLogic";
 import { needsAttention, pedidoCardAnchors, pedidoFromSearch, pedidoHref, pedidoInfo, pedidoRows, searchGroups, type PedidoRow } from "@/lib/pedidosLogic";
@@ -302,7 +302,9 @@ export function TypingNow({ thread }: { thread: string }) {
   );
 }
 
-export function Messages({ sel, onOpenPedido, empty }: { sel: Sel; onOpenPedido: (id: string) => void; empty: ReactNode }) {
+/** simple: the agent of the simple home. There, how a turn was routed is not shown (one agent answers everything)
+ *  and the assistant's notices read as that agent (chatsLogic.simpleAuthor). */
+export function Messages({ sel, onOpenPedido, empty, simple = "" }: { sel: Sel; onOpenPedido: (id: string) => void; empty: ReactNode; simple?: string }) {
   const { t } = useT();
   const { msgs, hist } = useLiveMessages(sel);
   const loadOlder = useChats((s) => s.loadOlder);
@@ -315,6 +317,7 @@ export function Messages({ sel, onOpenPedido, empty }: { sel: Sel; onOpenPedido:
   const turns = useMemo(() => turnAgents(msgs as ThreadMsg[]), [msgs]);
   const anchors = useMemo(() => pedidoCardAnchors(msgs), [msgs]); // one card per pedido, on its latest message
   const me = useSession((s) => s.user?.id);
+  const assistant = useStore((s) => (simple ? Object.values(s.agents).find((a) => a.role === "assistant")?.id ?? "" : ""));
 
   // keep the reader where they were when older messages are prepended; stay at the bottom for new ones
   useLayoutEffect(() => {
@@ -378,8 +381,8 @@ export function Messages({ sel, onOpenPedido, empty }: { sel: Sel; onOpenPedido:
             {/* "The whole office" mixes the office with every 1:1 chat: only the start of the earlier shared history is marked there */}
             {(edge === "start" || (edge === "end" && sel.key !== GENERAL)) && <LegacyDivider start={edge === "start"} />}
             <div className="chats-in" data-testid="chats-msg" data-id={m.id} data-from={m.from} data-conv={m.conversation} data-badges={badges.join(",")}>
-              <Bubble m={m} grouped={grouped} showRoute />
-              {mine && !(m.turn_id && routes[m.turn_id]) && <div className="pr-1"><RoutedTo ids={badges} /></div>}
+              <Bubble m={m} grouped={grouped} showRoute={!simple} asAgent={simple ? simpleAuthor(m, simple, assistant) : undefined} />
+              {mine && !simple && !(m.turn_id && routes[m.turn_id]) && <div className="pr-1"><RoutedTo ids={badges} /></div>}
               {m.request_id && anchors.has(m.id) && <div className={mine ? "flex justify-end" : "pl-8"}><PedidoCard requestId={m.request_id} onOpen={onOpenPedido} /></div>}
             </div>
           </div>

@@ -129,3 +129,11 @@ export function threadFromPath(pathname: string): string {
 }
 /** Conversation id a composer writes to for a thread. */
 export const convForThread = (thread: string) => (thread === GENERAL ? OFFICE : AGENT_PREFIX + thread);
+
+/** The simple home (one person, one agent): who a message is shown as. The assistant's notices about the person's
+ *  own work ("the report is ready") read as their agent, the only one that page shows; team traffic (assignments,
+ *  questions between agents and their answers) keeps its real author, and so does any other agent. */
+export function simpleAuthor(m: { from: string; kind?: string }, simpleAgent: string, assistant: string): string {
+  if (!simpleAgent || !assistant || m.from !== assistant || simpleAgent === assistant) return m.from;
+  return m.kind === "delegation" || m.kind === "consult" || m.kind === "answer" ? m.from : simpleAgent;
+}

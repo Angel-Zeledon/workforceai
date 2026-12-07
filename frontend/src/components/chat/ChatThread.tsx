@@ -144,7 +144,8 @@ export function legacyEdge(msgs: ChatMessage[], i: number): "start" | "end" | ""
   return "";
 }
 
-export function Bubble({ m, grouped, showRoute }: { m: ChatMessage; grouped: boolean; showRoute: boolean }) {
+/** asAgent: show an agent's message under another agent (the simple home, chatsLogic.simpleAuthor). */
+export function Bubble({ m, grouped, showRoute, asAgent }: { m: ChatMessage; grouped: boolean; showRoute: boolean; asAgent?: string }) {
   const { t } = useT();
   const name = useAgentName();
   const color = useAgentColor();
@@ -184,17 +185,18 @@ export function Bubble({ m, grouped, showRoute }: { m: ChatMessage; grouped: boo
       </div>
     );
   }
+  const who = asAgent || m.from;
   const toAgent = m.to && !["user", "all", "system", ""].includes(m.to) && !mine ? name(m.to).split(" ")[0] : "";
   // kind tag only for team traffic (assignments, questions between agents); plain replies to you need no label
   const tag = !mine && (m.kind === "delegation" || m.kind === "consult" || (m.kind === "answer" && toAgent)) ? t(`chat.kind.${m.kind}`) : "";
   return (
     <>
     <div data-testid="chat-msg" data-from={m.from} data-kind={m.kind} className={`flex gap-2 ${mine ? "flex-row-reverse" : ""} ${grouped ? "" : "pt-1"}`}>
-      {!mine && (grouped ? <span className="w-6 shrink-0" /> : <Avatar id={m.from} />)}
+      {!mine && (grouped ? <span className="w-6 shrink-0" /> : <Avatar id={who} />)}
       <div className={`flex min-w-0 max-w-[86%] flex-col ${mine ? "items-end" : "items-start"}`}>
         {!mine && !grouped && (
           <div className="mb-0.5 flex items-center gap-1.5 text-[10.5px] text-mute">
-            <span className="font-semibold" style={{ color: readable(color(m.from)) }}>{name(m.from)}</span>
+            <span className="font-semibold" style={{ color: readable(color(who)) }}>{name(who)}</span>
             {toAgent && <span>{t("chat.to", { name: toAgent })}</span>}
             {tag && <span className="rounded bg-mute/10 px-1 text-[9.5px] font-semibold uppercase tracking-wide">{tag}</span>}
             <span className="font-mono text-[10px]">{fmtTime(m.ts)}</span>

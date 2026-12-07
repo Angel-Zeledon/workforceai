@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  agentBadges, convForThread, dayKey, highlightParts, matches, mergeById, pastConversations, preview, threadFromPath, threadOf, threadPath, turnAgents,
+  agentBadges, convForThread, dayKey, highlightParts, matches, mergeById, pastConversations, preview, simpleAuthor, threadFromPath, threadOf, threadPath, turnAgents,
 } from "./chatsLogic.ts";
 
 let n = 0;
@@ -95,4 +95,16 @@ test("thread paths round-trip", () => {
   assert.equal(convForThread("general"), "office");
   assert.equal(convForThread("sales"), "agent:sales");
   assert.equal(dayKey("2026-03-01T12:00:00"), "2026-03-01");
+});
+
+test("simple home: the assistant's notices read as the person's agent, team traffic keeps its author", () => {
+  assert.equal(simpleAuthor({ from: "assistant", kind: "message" }, "hr", "assistant"), "hr");
+  assert.equal(simpleAuthor({ from: "assistant" }, "hr", "assistant"), "hr");
+  assert.equal(simpleAuthor({ from: "assistant", kind: "consult" }, "hr", "assistant"), "assistant");
+  assert.equal(simpleAuthor({ from: "assistant", kind: "delegation" }, "hr", "assistant"), "assistant");
+  assert.equal(simpleAuthor({ from: "legal", kind: "answer" }, "hr", "assistant"), "legal");
+  assert.equal(simpleAuthor({ from: "legal", kind: "message" }, "hr", "assistant"), "legal");
+  assert.equal(simpleAuthor({ from: "user" }, "hr", "assistant"), "user");
+  assert.equal(simpleAuthor({ from: "assistant" }, "assistant", "assistant"), "assistant"); // the assistant is theirs
+  assert.equal(simpleAuthor({ from: "assistant" }, "", "assistant"), "assistant"); // not the simple home
 });

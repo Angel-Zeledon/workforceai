@@ -12,6 +12,7 @@ import { useSession } from "@/lib/session";
 import { usePreferences } from "@/lib/preferences";
 import { useFileViewer } from "@/lib/fileView";
 import { commandsApi } from "@/lib/commands/client";
+import { reasonText } from "@/lib/errors";
 import { Avatar, ChatInput } from "../chat/ChatThread";
 import { Messages, TypingNow } from "../chats/ChatsView";
 import { PedidoPanel } from "../chats/PedidoPanel";
@@ -54,11 +55,17 @@ function TeachOnce({ row, agentId, onClose }: { row: ConvRow; agentId: string; o
         args: { name: skill, agent: agentId, request: row.request_id ?? "", notes },
         context: { surface: "agent", agent_id: agentId, conversation_id: convForThread(agentId) },
       });
-      if (r.status === "error") { setState("error"); setMsg(r.error?.message ?? ""); return; }
+      // the command's message is checked by reasonText: a plain sentence shows, a code becomes one
+      if (r.status === "error") {
+        const why = r.error ? reasonText({ code: r.error.code, text: r.error.message }) : "";
+        setState("error");
+        setMsg(why);
+        return;
+      }
       setState("done");
-    } catch (e) {
-      setState("error");
-      setMsg(e instanceof Error && e.message.length < 200 ? "" : "");
+    } catch {
+      setState("error"); // the generic «could not save» line
+      setMsg("");
     }
   };
   return (
@@ -240,7 +247,7 @@ export function SimpleHome() {
         {agentId ? (
           <>
             <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
-              <Messages sel={{ kind: "thread", key: agentId }} onOpenPedido={setPedido} empty={empty} />
+              <Messages sel={{ kind: "thread", key: agentId }} onOpenPedido={setPedido} empty={empty} simple={agentId} />
               <TypingNow thread={agentId} />
             </div>
             <div className="mx-auto w-full max-w-3xl px-3 pb-4">
