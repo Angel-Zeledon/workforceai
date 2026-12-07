@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UpliftPanel } from './UpliftPanel';
+import { csv, csvCell } from './upliftCsv';
 import type { UpliftOptions, UpliftResult } from './upliftTypes';
 
 const getOptions = vi.fn();
@@ -134,5 +135,22 @@ describe('<UpliftPanel>', () => {
     mount();
     await userEvent.click(await screen.findByRole('button', { name: /find who it helps/i }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+});
+
+describe('targeting CSV', () => {
+  it('neutralises cells a spreadsheet would run as formulas', () => {
+    expect(csvCell('=HYPERLINK("x")')).toBe(`"'=HYPERLINK(""x"")"`);
+    for (const bad of ['+1', '-2+3', '@SUM(A1)', '\tcmd', '\rcmd']) {
+      expect(csvCell(bad).startsWith(`"'`)).toBe(true);
+    }
+    expect(csvCell('plain')).toBe('"plain"');
+    expect(csvCell(null)).toBe('""');
+    expect(csvCell(-0.05)).toBe('"-0.05"');
+    const res = {
+      ...RESULT,
+      targeting: { ...RESULT.targeting, rows: [{ row: 1, uplift: 0.3, values: { x1: '=1+1' } }] },
+    };
+    expect(csv(res).split('\n')[1]).toBe(`"1","0.3","'=1+1"`);
   });
 });

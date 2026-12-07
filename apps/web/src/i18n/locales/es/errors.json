@@ -837,6 +837,7 @@
     "uplift_unknown_class": "{{positive_class}} no es un valor de la columna de resultado.",
     "uplift_method_needs_another_model": "Un modelo de línea recta no distingue a las personas con el método de un solo modelo. Usa el método de dos modelos u otro modelo.",
     "uplift_no_features": "No hay otras columnas para distinguir a las personas. Añade columnas del cliente o del caso.",
+    "uplift_busy": "Otro análisis de uplift de este espacio de trabajo sigue en marcha. Inténtalo de nuevo en un minuto.",
     "whatif_not_available_for_task": "El explorador de escenarios no cubre los modelos de tipo {{task}}.",
     "whatif_needs_training_data": "Los datos con los que se entrenó este modelo ya no están disponibles, así que el explorador de escenarios no puede partir de ellos.",
     "whatif_unknown_feature": "Esa columna no es una entrada de este modelo.",

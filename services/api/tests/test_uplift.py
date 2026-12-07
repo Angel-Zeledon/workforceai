@@ -198,3 +198,26 @@ def test_permissions_and_rate_limit(world: World, monkeypatch) -> None:
     codes = [_post(world, body).status_code for _ in range(3)]
     get_settings.cache_clear()
     assert codes[0] == 200 and 429 in codes
+
+
+def test_one_fit_at_a_time_per_workspace(world: World) -> None:
+    from pycaret_server.api import uplift as U
+
+    _setup(world, _frame(800))
+    U._busy.add("busy-ws")
+    try:
+        with pytest.raises(Exception) as e:
+            U._enter("busy-ws")
+        assert getattr(e.value, "code", None) == "uplift_busy"
+    finally:
+        U._busy.discard("busy-ws")
+    from pycaret_server.runs.orchestrator import _run_workspace_id
+
+    ws = str(_run_workspace_id(world.run))
+    U._busy.add(ws)
+    try:
+        r = _post(world, {"treatment": "discount", "positive_class": "yes"})
+        assert r.status_code == 429 and r.json()["code"] == "uplift_busy"
+    finally:
+        U._busy.discard(ws)
+    assert _post(world, {"treatment": "discount", "positive_class": "yes"}).status_code == 200

@@ -11,6 +11,7 @@ experiment the endpoint refuses with a coded error instead of guessing.
 
 from __future__ import annotations
 
+import threading
 from typing import Annotated, Any, Literal
 
 import numpy as np
@@ -39,6 +40,27 @@ AUC_REVIEW, AUC_RISK, AUC_REFUSE = 0.60, 0.70, 0.85
 MAX_TARGET_ROWS = 200
 SHOWN_COLUMNS = 6
 TREATED_WORDS = {"1", "true", "yes", "y", "si", "sí", "treated", "treatment", "t", "tratado", "1.0"}
+
+
+_busy: set[str] = set()
+_busy_lock = threading.Lock()
+
+
+def _enter(workspace: str) -> None:
+    """One uplift fit at a time per workspace (it fits several models); others wait their turn."""
+    with _busy_lock:
+        if workspace in _busy:
+            raise ApiError(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "uplift_busy",
+                "another uplift analysis of this workspace is still running; try again in a minute",
+            )
+        _busy.add(workspace)
+
+
+def _leave(workspace: str) -> None:
+    with _busy_lock:
+        _busy.discard(workspace)
 
 
 class UpliftRequest(BaseModel):
@@ -447,4 +469,11 @@ def run_uplift(
                 "cost_per_contact": payload.cost_per_contact or 0.0,
             }
         )
-    return analyze(df, target, task, gone, payload)
+    from pycaret_server.runs.orchestrator import _run_workspace_id
+
+    ws = str(_run_workspace_id(run.id) or run.id)
+    _enter(ws)
+    try:
+        return analyze(df, target, task, gone, payload)
+    finally:
+        _leave(ws)

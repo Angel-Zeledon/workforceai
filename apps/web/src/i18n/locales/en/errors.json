@@ -837,6 +837,7 @@
     "uplift_unknown_class": "{{positive_class}} is not a value of the outcome column.",
     "uplift_method_needs_another_model": "A straight-line model cannot tell people apart with the single-model method. Use the two-model method or another model.",
     "uplift_no_features": "There are no other columns to tell people apart. Add some customer or case columns.",
+    "uplift_busy": "Another uplift analysis of this workspace is still running. Try again in a minute.",
     "whatif_not_available_for_task": "The what-if explorer does not cover {{task}} models.",
     "whatif_needs_training_data": "The data this model was trained on is no longer available, so the what-if explorer cannot start from it.",
     "whatif_unknown_feature": "That column is not an input of this model.",

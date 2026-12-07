@@ -15,19 +15,10 @@ import { Card } from '@/components/ui/Card';
 import { HelpTip } from '@/components/ui/HelpTip';
 import { formatInteger, formatNumber, formatPercent } from '@/i18n/format';
 import { UpliftChart } from './UpliftChart';
+import { csv } from './upliftCsv';
 import type { UpliftMethod, UpliftModel, UpliftResult } from './upliftTypes';
 
 const SHOWN_ROWS = 20;
-
-function csv(res: UpliftResult): string {
-  const cols = res.targeting.shown_columns;
-  const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const lines = [['row', 'uplift', ...cols].map(esc).join(',')];
-  for (const r of res.targeting.rows) {
-    lines.push([r.row, r.uplift, ...cols.map((c) => r.values[c])].map(esc).join(','));
-  }
-  return lines.join('\n');
-}
 
 export function UpliftPanel({ runId }: { runId: string }) {
   const { t } = useTranslation('runs');
