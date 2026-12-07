@@ -17,6 +17,7 @@ import (
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/orgchart"
+	"aiworkforce/backend/internal/overrides"
 	"aiworkforce/backend/internal/skills"
 )
 
@@ -470,6 +471,13 @@ func (s *server) historySources() []agenthistory.Source {
 			}
 			c.Position = name
 			return nil
+		})
+	}
+	if s.Overrides != nil {
+		src = append(src, func(ctx context.Context, org, id string, c *agenthistory.Config) error {
+			set, err := s.Overrides.Of(ctx, org, id)
+			c.Overrides = overrides.Names(set)
+			return err
 		})
 	}
 	if s.Drive != nil {

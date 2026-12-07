@@ -1,15 +1,12 @@
 package api_test
 
 import (
-	"context"
-	"io"
-	"log/slog"
 	"testing"
 
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/auth"
-	"aiworkforce/backend/internal/infrastructure/memory"
+	"aiworkforce/backend/internal/overrides"
 )
 
 // GET /agents/{id}/config: who sees the screen, who edits what, and where each setting comes from.
@@ -19,13 +16,17 @@ func newConfigEnv(t *testing.T) *posEnv {
 	pe := &posEnv{}
 	pe.officeApprovals = newOfficeApprovals(t, func(o *opts) {
 		o.skills = true
+		o.v2, o.trust = true, true
 		o.deps = func(d *api.Deps) {
 			withPositions(d)
 			d.Drive.SetAgentOffices(testAgentOffices{svc: d.Offices})
 			pe.drv = d.Drive
-			d.Permissions = &application.PermissionsService{Store: memory.New(), Agents: d.Store, OrgID: d.Cfg.OrgID,
-				Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
-				SetLevel: func(context.Context, string, string, string) error { return nil }}
+			cs := d.Profiles.Tones
+			d.OrgConfig = &application.OrgConfig{Cfg: d.Cfg, Store: cs, Core: d.Store, Orch: d.Orch, Rec: d.Rec, Log: d.Log}
+			ovr := overrides.NewMemStore()
+			d.Overrides, d.OrgConfig.Overrides = ovr, ovr
+			d.Permissions = &application.PermissionsService{Store: cs, Agents: d.Store, OrgID: d.Cfg.OrgID, Overrides: ovr,
+				Rec: d.Rec, Log: d.Log, SetLevel: d.Trust.ChooseLevel}
 		}
 	})
 	return pe
@@ -153,5 +154,59 @@ func TestAgentConfigSources(t *testing.T) {
 	}
 	if pst := cfg("legal")["position"]; pst["value"] == nil {
 		t.Fatalf("position: %v", pst)
+	}
+}
+
+// «Valores propios»: a value is "agente" only when it is really the agent's own; a position that hands a value down shows
+// as the source; «Volver al valor del puesto» removes the own value and goes back to it.
+func TestAgentConfigOwnValuesAndGoingBack(t *testing.T) {
+	p := newConfigEnv(t)
+	owner := p.owner.AccessToken
+	cfg := func() map[string]map[string]any {
+		return cfgSettings(t, p.e.json("GET", api1+"/agents/legal/config", owner, nil, 200))
+	}
+	legal := p.office("Legal")
+	pos := p.e.json("POST", api1+"/offices/"+legal+"/positions", owner, map[string]any{"name": "Asistente", "default_level": "approve_each", "default_tone": "co"}, 201)
+	p.e.json("PUT", api1+"/agents/legal/position", owner, map[string]any{"position_id": pos["id"]}, 200)
+
+	// the position hands them down: not the agent's own
+	c := cfg()
+	if s := c["tone"]; s["source"] != "puesto" || s["inherited"] != true || s["can_reset"] == true {
+		t.Fatalf("tone from the position: %v", s)
+	}
+	if s := c["autonomy_level"]; s["source"] != "puesto" || s["inherited"] != true {
+		t.Fatalf("level from the position: %v", s)
+	}
+	// a person sets them just for this agent: now they are its own and can go back
+	p.e.json("PUT", api1+"/agents/legal/tone", owner, map[string]any{"tone": "mx"}, 200)
+	p.e.json("PUT", api1+"/agents/legal/permissions/level", owner, map[string]any{"level": "ask_all"}, 200)
+	c = cfg()
+	for _, k := range []string{"tone", "autonomy_level"} {
+		if s := c[k]; s["source"] != "agente" || s["inherited"] != false || s["can_reset"] != true || s["reset_to"] != "puesto" {
+			t.Fatalf("%s own: %v", k, s)
+		}
+	}
+	// the position changes its tone: the own value stays
+	p.e.json("PUT", api1+"/offices/"+legal+"/positions/"+pos["id"].(string), owner, map[string]any{"name": "Asistente", "default_tone": "ar"}, 200)
+	if s := cfg()["tone"]; s["source"] != "agente" || s["value"] != "mx" {
+		t.Fatalf("the own tone survives: %v", s)
+	}
+	// «Volver al valor del puesto»
+	p.e.json("DELETE", api1+"/agents/legal/overrides/tone", owner, nil, 200)
+	p.e.json("DELETE", api1+"/agents/legal/overrides/autonomy_level", owner, nil, 200)
+	c = cfg()
+	if s := c["tone"]; s["source"] != "puesto" || s["value"] != "ar" || s["inherited"] != true {
+		t.Fatalf("tone back to the position: %v", s)
+	}
+	if s := c["autonomy_level"]; s["source"] != "puesto" || s["inherited"] != true || s["can_reset"] == true {
+		t.Fatalf("level back to the position: %v", s)
+	}
+	if c := p.e.status("DELETE", api1+"/agents/legal/overrides/creativity", owner, nil); c != 400 {
+		t.Fatalf("a setting without own value = %d", c)
+	}
+	// an employee cannot
+	employee := p.e.member(p.owner, "emp-ovr@example.com", auth.RoleMember)
+	if c := p.e.status("DELETE", api1+"/agents/legal/overrides/tone", employee, nil); c != 403 && c != 404 {
+		t.Fatalf("employee = %d", c)
 	}
 }

@@ -11,7 +11,9 @@ import { agentOfficesApi } from "@/lib/agentOfficesApi";
 import type { DirectoryEntry, OfficesResponse, PersonRef } from "@/lib/officesLogic";
 import { askers, baseOffice, invitableOffices, officesSummary, type AgentOfficesView } from "@/lib/agentOfficesLogic";
 import { SHEET_TABS, resolveSheetTab, type SheetTab } from "@/lib/agentSheetLogic";
-import { agentConfigApi, type AgentConfig } from "@/lib/agentConfigApi";
+import { agentConfigApi, type AgentConfig, type OverrideSetting } from "@/lib/agentConfigApi";
+import { ruleErrorKey } from "@/lib/overridesLogic";
+import { errorText } from "@/lib/errors";
 import { statusOf } from "@/lib/permissionsApi";
 import { Avatar } from "../chat/ChatThread";
 import { ProfileSheet } from "../agent/ProfileSheet";
@@ -71,7 +73,18 @@ function Sheet({ id }: { id: string }) {
     el?.scrollIntoView({ behavior: "smooth", block: "start" });
     el?.focus({ preventScroll: true });
   };
-  const rows = (g: SheetTab) => (config ? <ConfigRows group={g} config={config} onChange={goEdit} /> : null);
+  const [resetMsg, setResetMsg] = useState("");
+  /** «Volver al valor del puesto»: the own value goes away and the agent gets what it inherits. */
+  const goBack = (setting: OverrideSetting) => {
+    setResetMsg("");
+    agentConfigApi.resetOverride(id, setting)
+      .then(() => { loadConfig(); setResetMsg(t("override.reset.done")); })
+      .catch((e) => { const k = ruleErrorKey((e as { code?: string } | null)?.code); setResetMsg(k ? t(k) : errorText(e)); });
+  };
+  const rows = (g: SheetTab) => (config ? <>
+    <ConfigRows group={g} config={config} onChange={goEdit} onReset={goBack} />
+    {resetMsg && <p role="status" data-testid="override-reset-msg" className="mt-1 text-[12px] text-mute">{resetMsg}</p>}
+  </> : null);
 
   return (
     <div className="flex h-full flex-col overflow-y-auto" data-testid="agent-sheet">

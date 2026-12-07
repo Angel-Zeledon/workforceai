@@ -9,6 +9,7 @@ import {
   type Change, type LibraryEntry, type Package, type Position,
 } from "@/lib/positionsLogic";
 import { MOVE_NONE, deleteNeedsDestination, destinationChosen, freePlaces, losesSomething, moveChoices, type DeleteImpact } from "@/lib/openPositionsLogic";
+import { EMPTY_IMPACT, hasAgentImpact, impactSentence, readImpact, settingLabelKey, type AgentImpact } from "@/lib/overridesLogic";
 import { Btn, Card } from "../ui";
 import { FolderTreePicker } from "./FolderTreePicker";
 
@@ -33,6 +34,8 @@ export function PositionEditor({ view, position, seed, onSaved, onClose }: {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [impact, setImpact] = useState<Change[] | null>(null);
+  // who follows the change and who keeps an own value (spec P6): shown before saving, together with what the subordinates lose
+  const [agentImpact, setAgentImpact] = useState<AgentImpact>(EMPTY_IMPACT);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pickAgent, setPickAgent] = useState("");
   const [moveTo, setMoveTo] = useState("");
@@ -98,7 +101,8 @@ export function PositionEditor({ view, position, seed, onSaved, onClose }: {
     }
     const dry = await positionsApi.update(view.office.id, position.id, { ...body(), dry_run: true });
     const lines = impactLines(dry.impact);
-    if (lines.length) { setImpact(lines); return; }
+    const ai = readImpact(dry.agent_impact);
+    if (lines.length || hasAgentImpact(ai)) { setImpact(lines); setAgentImpact(ai); return; }
     await positionsApi.update(view.office.id, position.id, body());
     await onSaved(position.id); setSaved(true);
   });
@@ -264,7 +268,17 @@ export function PositionEditor({ view, position, seed, onSaved, onClose }: {
 
         {impact && (
           <div role="alert" data-testid="pos-impact" className="rounded-[10px] border border-warn/40 bg-warn/10 px-3 py-2.5 text-[12px] text-ink">
-            <p className="font-medium">{t("pos.impact.title")}</p>
+            {hasAgentImpact(agentImpact) && (
+              <div data-testid="pos-agent-impact">
+                <p className="font-medium">{t("override.impact.title")}</p>
+                <p className="mt-1" data-testid="pos-agent-impact-sentence">{impactSentence(agentImpact, t)}</p>
+                <ul className="mt-1 list-disc pl-4 text-ink2">
+                  {agentImpact.changing.slice(0, 8).map((c, i) => <li key={`c${i}${c.agent_id}`}>{t(c.reason === "limit" ? "override.impact.line.limit" : "override.impact.line.changing", { name: c.name, setting: t(settingLabelKey(c.setting)) })}</li>)}
+                  {agentImpact.kept.slice(0, 8).map((k, i) => <li key={`k${i}${k.agent_id}`}>{t("override.impact.line.own", { name: k.name })}</li>)}
+                </ul>
+              </div>
+            )}
+            {impact.length > 0 && <p className={`font-medium ${hasAgentImpact(agentImpact) ? "mt-2" : ""}`}>{t("pos.impact.title")}</p>}
             <ul className="mt-1.5 space-y-1.5">
               {impact.map((c) => (
                 <li key={c.position_id}>
