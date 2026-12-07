@@ -25,6 +25,9 @@ func mcpPrecheck(c application.GatewayCall, t target, cd candidate) string {
 	if !ok || (strings.ToLower(c.Action) == "read") != mt.ReadOnly {
 		return connections.CodeOutOfScope
 	}
+	if sub := cd.grant.ResourceScope.Tools; len(sub) > 0 && !slices.Contains(sub, mt.Name) {
+		return connections.CodeOutOfScope // the grant gives this agent only some of the server's tools
+	}
 	if mt.Changed && strings.ToLower(c.Action) == "read" {
 		return connections.CodeMCPToolChanged // the server changed it: an admin confirms the list again
 	}
@@ -73,6 +76,9 @@ func (g *Gateway) SourcesFor(ctx context.Context, org, agentID string) []applica
 				// An MCP connection lists its tools: reads for the read capability, actions (each one approved by a
 				// person) for the action capability.
 				for _, mt := range cn.Source.Tools {
+					if sub := gr.ResourceScope.Tools; len(sub) > 0 && !slices.Contains(sub, mt.Name) {
+						continue
+					}
 					if mt.ReadOnly == !spec.SideEffects && !(mt.Changed && mt.ReadOnly) {
 						mode := "read"
 						if spec.SideEffects {

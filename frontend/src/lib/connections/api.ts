@@ -63,7 +63,7 @@ export const connApi = {
   resume: (id: string) => call<Connection>("POST", `/connections/${id}/resume`),
   revoke: (id: string, confirmName: string) => call<Connection>("POST", `/connections/${id}/revoke`, { confirm_name: confirmName }),
   grants: async (id: string) => items<Grant>(await call("GET", `/connections/${id}/grants`)),
-  putGrant: (id: string, agentId: string, b: { capabilities: string[]; constraints?: Grant["constraints"]; valid_until?: string | null; confirm_name?: string }) =>
+  putGrant: (id: string, agentId: string, b: { capabilities: string[]; resource_scope?: Grant["resource_scope"]; constraints?: Grant["constraints"]; valid_until?: string | null; confirm_name?: string }) =>
     call<Grant>("PUT", `/connections/${id}/grants/${agentId}`, b),
   approveGrant: (id: string, agentId: string) => call<Grant>("POST", `/connections/${id}/grants/${agentId}`, { approve: true }),
   deleteGrant: (id: string, agentId: string) => call<unknown>("DELETE", `/connections/${id}/grants/${agentId}`),

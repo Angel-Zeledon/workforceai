@@ -275,7 +275,7 @@
             },
             {
               "tipo": "texto",
-              "texto": "Invitar a alguien que todavía no tiene cuenta es otra cosa. Se hace en Ajustes, en «Miembros e invitaciones», y requiere rol de administrador. La invitación puede llevar la oficina a la que entra la persona. El enlace se muestra una sola vez y caduca en 7 días. Si tu rol no lo permite, pide a un administrador que invite a tus compañeros a tu oficina."
+              "texto": "Invitar a alguien que todavía no tiene cuenta depende de lo que decida la dirección. Por defecto lo hace la dirección (Ajustes, «Miembros e invitaciones»), y en tu pestaña «Personas» verás «Invitar personas a este departamento lo hace la dirección.». Si la dirección activa «Los líderes pueden invitar personas a su departamento», en esa misma pestaña aparece «Invitar a una persona a este departamento»: invitas solo como miembro y solo a los departamentos que lideras. El enlace se muestra una sola vez y caduca en 7 días."
             },
             {
               "tipo": "nota",
@@ -291,7 +291,7 @@
             ]
           },
           "errores": [
-            "Intentar invitar por correo a una persona nueva sin ser administrador: pide la invitación a un administrador.",
+            "Buscar cómo invitar cuando la dirección no lo ha delegado: en ese caso pide la invitación a la dirección.",
             "Dar el cargo de responsable sin pensar: el responsable decide aprobaciones y cambia el acceso de los agentes de la oficina."
           ]
         },
@@ -320,7 +320,7 @@
             },
             {
               "tipo": "texto",
-              "texto": "El servidor exige dos cosas a la vez: ser responsable de esa oficina (o administrador) y tener un rol de administrador. Si tu rol es de miembro, el botón aparece pero la contratación se rechaza con «Solo un administrador puede contratar agentes.» En ese caso pide la contratación a un administrador."
+              "texto": "Por defecto, contratar agentes lo hace la dirección: si no puedes, en lugar del botón verás «Lo hace la dirección». Si la dirección activa «Los líderes pueden contratar agentes en su departamento», el botón «Contratar agente» aparece en tu oficina y el agente queda en tu departamento (nunca en General ni en otro), dentro de los límites del plan."
             },
             {
               "tipo": "nota",

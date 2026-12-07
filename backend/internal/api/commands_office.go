@@ -608,7 +608,8 @@ func cmdLearn(c *cmdCall) (*cmdResult, *cmdFail) {
 	if oerr != nil {
 		return nil, c.serviceFail(oerr)
 	}
-	d, err := c.s.Skills.Create(c.ctx, c.s.skillActor(c.r), skills.Input{Name: name, Description: trunc(c.t("Cómo hacer: ", "How to: ")+last.Title, 300), Instructions: b.String(), Source: skills.SourceFromWork, OfficeID: office})
+	// «Hazlo siempre así»: the draft is created by the server for whoever taught it; reviewing it is up to the responsible
+	d, err := c.s.Skills.ProposeFromWork(c.ctx, c.s.skillActor(c.r), skills.Input{Name: name, Description: trunc(c.t("Cómo hacer: ", "How to: ")+last.Title, 300), Instructions: b.String(), Source: skills.SourceFromWork, OfficeID: office})
 	if err != nil {
 		return nil, c.skillErr(err)
 	}
