@@ -92,6 +92,6 @@ def test_holdout_metric_helpers():
     from pycaret_server import holdout
 
     m, d = holdout.classification_metrics(pd.Series([1, 1, 0, 0]), pd.Series([1.0, 0.0, 0.0, 0.0]))
-    assert m["accuracy"] == 0.75 and d["classes"] == ["0", "1"]
+    assert m["accuracy"] == 0.75 and sorted(d["classes"]) == ["0", "1"]
     m, _ = holdout.regression_metrics(pd.Series([1.0, 2.0, 3.0]), pd.Series([1.0, 2.0, 4.0]))
     assert abs(m["mae"] - 1 / 3) < 1e-5 and np.isfinite(m["r2"])

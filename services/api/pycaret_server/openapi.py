@@ -121,6 +121,7 @@ TAGS: list[dict[str, str]] = [
     {"name": "sample-datasets", "description": "Bundled sample datasets and quickstart."},
     {"name": "deployments", "description": "Serve models and get real-time predictions."},
     {"name": "challengers", "description": "Try a second model next to a deployment's live one: shadow or split traffic and compare."},
+    {"name": "model-approvals", "description": "Ask for a second person to approve a model before it goes live, and decide those requests."},
     {"name": "prediction-schedules", "description": "Score a data source on a timetable and deliver the result by email, webhook or link."},
     {
         "name": "project-state",
@@ -131,6 +132,7 @@ TAGS: list[dict[str, str]] = [
         "description": "Deployed models an agent may call, with their columns.",
     },
     {"name": "batch-predictions", "description": "Score whole files against a deployment."},
+    {"name": "evaluations", "description": "Check a live model against a file of cases whose real results you already know."},
     {"name": "external-deployments", "description": "Monitor models served outside mlflow."},
     {"name": "registry", "description": "Registered models and their versions."},
     {"name": "monitoring", "description": "Deployment metrics and alert rules."},
