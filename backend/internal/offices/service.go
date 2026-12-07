@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/legalhold"
 )
 
 // Config wires the service. The functions read the rest of the organization (org chart, members, agents).
@@ -39,7 +40,12 @@ type Service struct {
 	// onRemoved runs after an agent was taken out of an office it worked for besides its base one (the work of that
 	// office that has not started is blocked: cmd/server wires it to the orchestrator).
 	onRemoved func(ctx context.Context, org, agentID, officeID string)
+	// holds (legal hold) keeps the notes of held people and offices from being deleted (SetLegalHolds).
+	holds *legalhold.Service
 }
+
+// SetLegalHolds installs the legal holds. Call it before serving.
+func (s *Service) SetLegalHolds(h *legalhold.Service) { s.holds = h }
 
 // SetOnOfficeRemoved installs the hook run after RemoveOffice. Call it before serving.
 func (s *Service) SetOnOfficeRemoved(fn func(ctx context.Context, org, agentID, officeID string)) { s.onRemoved = fn }

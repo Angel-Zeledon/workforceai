@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/roles"
 )
 
@@ -38,8 +39,9 @@ type Orchestrator struct {
 	approvals *Approvals
 	q         *Queries
 	log       *slog.Logger
+	holds     *legalhold.Service // legal hold: nothing held is deleted (SetLegalHolds); nil = nothing is held
 
-	style  StyleProvider  // optional: locale/regional tone per organization and agent
+	style  StyleProvider // optional: locale/regional tone per organization and agent
 	budget *Budget        // hard caps: reserve before each runtime call, reconcile after
 	conn   connState      // optional: controls guard, Tool Gateway, plan review (connections_flow.go)
 	policy *PolicyService // optional: organization rules and the policy engine (policyflow.go)
@@ -1548,6 +1550,10 @@ func (o *Orchestrator) PostUserMessage(ctx context.Context, convID, text string)
 
 // Reset cancels running work, clears execution data and reseeds.
 func (o *Orchestrator) Reset(ctx context.Context) error {
+	// Legal hold: resetting wipes the requests, approvals, conversations and memory of the organization.
+	if o.holds.AnyActive(ctx, o.org(ctx)) {
+		return legalhold.ErrHeld
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.cancel()

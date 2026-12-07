@@ -45,6 +45,7 @@ import (
 	"aiworkforce/backend/internal/events"
 	"aiworkforce/backend/internal/gateway"
 	"aiworkforce/backend/internal/inboxes"
+	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/integrations"
 	"aiworkforce/backend/internal/linkimports"
 	"aiworkforce/backend/internal/meetings" // meetings-block
@@ -449,6 +450,10 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 		status = http.StatusForbidden
 	case errors.Is(err, errTooLarge):
 		status = http.StatusRequestEntityTooLarge
+	case errors.Is(err, legalhold.ErrHeld):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "legal_hold", "code": "legal_hold",
+			"message": "La empresa tiene una conservación legal abierta: esta acción borraría datos y no está permitida hasta que se cierre."})
+		return
 	}
 	if status == http.StatusInternalServerError {
 		s.internalFail(w, err)

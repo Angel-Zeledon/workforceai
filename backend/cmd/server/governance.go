@@ -9,9 +9,11 @@ import (
 
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/compliance"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/governance"
 	"aiworkforce/backend/internal/infrastructure/postgres"
+	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/personquota"
 	"aiworkforce/backend/internal/webhooks"
@@ -46,7 +48,28 @@ func wireGovernance(ctx context.Context, log *slog.Logger, pg *postgres.Store, s
 		purger.Start(ctx, time.Hour)
 	}
 
-	g := &api.GovernanceDeps{Tokens: &governance.TokenService{Store: gs}, Admin: gs, Reports: gs, Retention: gs, Purger: purger, Webhooks: wh}
+	// Legal holds (migration 880): every place that deletes asks them first.
+	lh := &legalhold.PgStore{DB: pg}
+	holds := &legalhold.Service{Store: lh, Expand: lh, Resolver: lh}
+	purger.Holds = holds
+	if orch != nil {
+		orch.SetLegalHolds(holds)
+	}
+	if deps.Chats != nil {
+		deps.Chats.Holds = holds
+	}
+	if deps.Memory != nil {
+		deps.Memory.SetLegalHolds(holds)
+	}
+	if deps.Tracer != nil {
+		deps.Tracer.Holds = holds
+	}
+	if officesSvc != nil {
+		officesSvc.SetLegalHolds(holds)
+	}
+
+	g := &api.GovernanceDeps{Tokens: &governance.TokenService{Store: gs}, Admin: gs, Reports: gs, Retention: gs, Purger: purger, Webhooks: wh,
+		Holds: holds, Delegates: lh, Compliance: &compliance.Service{Source: &compliance.PgSource{DB: pg}, Expand: lh}}
 	if auditSvc != nil { // avoid a non-nil interface holding a nil pointer
 		g.Audit = auditSvc
 	}
