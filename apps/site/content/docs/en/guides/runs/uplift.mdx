@@ -1,0 +1,185 @@
+---
+title: "Who it helps"
+description: "Find the customers a discount, email or call really changes, using data from a real test, and see who would have bought anyway."
+status: complete
+updated: "2026-12-07"
+lessons: []
+---
+
+A normal model answers "who will buy?". That is not the same as "who will buy **because of** my action?". Someone who was going to buy anyway does not need the discount, and someone who would be annoyed by a call may buy less after it. The **Who it helps** tab answers the second question. It estimates, person by person, how much your action changed the result.
+
+Use it when you have already tested an action on some of your people and kept others as a control group. The tab reads that test and tells you where the action pays and where it does not.
+
+<Note>
+The tab appears on the candidate page of a **classification** or **regression** run. You need the Editor role in the project to start an analysis. Nothing is saved: the results stay on the page while you look at them, and you can download the targeting list as CSV.
+</Note>
+
+## What you need in your data
+
+The tab needs an experiment. Some of your people got the action and a similar group did not, chosen at random. Your table needs:
+
+| Column | Required | What it holds | Example |
+|---|---|---|---|
+| Who got the action | Yes | Exactly two values: got the action, or did not | `got_discount` with `yes` and `no` |
+| Outcome | Yes | The column the run predicts (its target), for example a yes/no for buying or an amount spent | `bought` |
+| Other columns | Recommended | Customer or case details, used to tell people apart | `age`, `visits_last_month`, `city` |
+
+If the action was not handed out at random, the result can mislead even when the numbers look good. Ask yourself how the discount was handed out. If it went to the customers you already expected to buy, the tab will warn you, or refuse the analysis when the pattern is very strong.
+
+<Tip>
+A simple way to run an experiment: pick a random half of your customers, send them the discount, and keep the other half as a control. Record the result of everyone in the same table, with a yes/no column for "got the discount".
+</Tip>
+
+## Find who it helps
+
+<Steps>
+
+### Open the candidate
+
+Open a finished classification or regression run and select **View details** on a candidate in the leaderboard. Open the **Who it helps** tab.
+
+### Pick the column that says who got the action
+
+Under **Who got the action**, choose the column in **Column: got the action**. Only columns with exactly two values are offered. If none is, the tab explains what an experiment needs.
+
+Then check **Value that means 'got it'**. The tab guesses it from the values (for example `yes`, `1` or `true`). Change it if the guess is wrong.
+
+### Choose the outcome and the method
+
+The outcome is the target of the run, shown as **Outcome you want more of**. Then choose a **Method**:
+
+- **Two models (one per group)**: one model learns from the people who got the action and one from those who did not. Easy to read.
+- **One model with the action as an input**: a single model that uses the action as one of its inputs. It can find differences between people more finely, and it cannot be used with the straight line model.
+
+### Choose the model
+
+**Model** sets the kind of model used for each group: **Gradient boosting** (default), **Random forest**, or **Straight line** (only with the two-model method).
+
+### Set the share and, optionally, the money
+
+**Share to act on first (%)** is the size of the list you will act on first. The default is 10%, and you can choose from 1% to 50%.
+
+Money is optional and fills in the **Money** section:
+
+- **Money per extra good outcome**: what one extra sale, or one extra good result, is worth to you.
+- **Money per person you act on**: what the discount, email or call costs per person.
+
+Fill in both to get the money section.
+
+### Find who it helps
+
+Select **Find who it helps**. The tab shows **Working...** while it runs. When it finishes, the results appear. To change any setting, select **Run again**.
+
+</Steps>
+
+## Read the results
+
+The page starts with a verdict in a coloured banner. It is based on the numbers below it.
+
+| Verdict | What it means | What to do |
+|---|---|---|
+| **Targeting pays** | The top share responds clearly more than the average person | Act on the top share first |
+| **A hint, not proof** | The top share responds a bit more, but the gap could be chance | Confirm with a new test before you change your plans |
+| **Targeting does not help here** | The first-ranked people do not respond more than the rest | Treat everyone the same, or collect more data |
+
+Then the page shows these parts.
+
+**What the action did on average.** The **Average effect** is the difference in outcome between the people who got the action and the control group, measured on people the model did not see while learning. The **Likely range (95%)** is the span where the true average effect probably lies. If the range includes zero, the action may not have changed anything on average.
+
+**Gain curve (Qini).** If you act on people from the most to the least responsive, the solid line shows the extra good outcomes you gain. The dashed line is what acting at random gives. The higher the solid line rises above the dashed one, the better the ranking. The coefficient in the summary is the area between the two lines.
+
+**Ten equal groups, most responsive first.** Each row is a tenth of your people, sorted by the predicted effect. **Predicted effect** is what the model expected, and **What really happened** is the difference you observed in your test for that group. When a group has too few people to say, the row says **too few to say**. The two columns should agree roughly. If they do not, do not trust the ranking.
+
+**Persuadables, no real change, do-not-disturb.** The share of people in each of three kinds:
+
+- **Persuadables** respond to the action: they buy because they were contacted.
+- **No real change** would do the same with or without the action.
+- **Do-not-disturb** do worse with the action. Leave them alone.
+
+**Money.** If you filled in the money fields, this section says which share gives the best result, for example "Acting on the top 20% gives the best result: 1,200 per 1,000 people, against 300 for acting on everyone." Acting on fewer people can be worth more than acting on everyone, because the cost of contacting the rest is larger than what they add.
+
+**Who to act on first.** The list of the people in the top share, with the effect you observed for them against the average. Select **Download the list** to get the CSV file (for your spreadsheet or your CRM). The list shows at most 200 people. Cells that begin with `=`, `+`, `-` or `@` are written with a leading apostrophe, so a spreadsheet will not run them as formulas.
+
+<Note>
+The tab only tells you who responded in your experiment. It is not proof for other periods, products or customers. Check it with a new test before you spend a lot.
+</Note>
+
+### Warnings
+
+Under **Warnings** the tab may say:
+
+- Some rows were left out because a value was missing in the treatment or the outcome column.
+- Only a random sample of rows, or only the first columns, were used to keep the analysis fast. The limits are below.
+- One group is small, so the numbers are noisy.
+- Who got the action can be partly guessed from the other columns. The action may not have been random, so part of the difference may come from who was chosen.
+- On average the action made no difference that can be told apart from chance.
+- The people ranked first did worse with the action. The ranking is not reliable.
+
+## Errors and refusals
+
+When the data does not look like an experiment, the analysis stops and says why. Most refusals come back as a clear message in the tab and as HTTP status 422 from the API.
+
+| Code | What it means and what to do |
+|---|---|
+| `uplift_treatment_not_two_groups` | The column does not have exactly two values. Choose a yes/no column that says who got the action. |
+| `uplift_treated_value_needed` | Say which value means "got it". The message lists the values the column has. |
+| `uplift_unknown_treated_value` | The value you typed is not in the column. |
+| `uplift_group_too_small` | One of the two groups has fewer than 100 rows. Collect more rows for that group. |
+| `uplift_groups_unbalanced` | The smaller group is less than 10% of the rows. Balance the test. |
+| `uplift_outcome_too_rare` | One group has fewer than 20 yes or 20 no outcomes. Wait for more results. |
+| `uplift_treatment_not_random` | The other columns predict who got the action almost perfectly (score 0.85 or more). It does not look like a random test. |
+| `uplift_unknown_class` | The positive outcome you chose is not a value of the outcome column. |
+| `uplift_method_needs_another_model` | The straight line model cannot separate people with the one-model method. Use the two-model method or another model. |
+| `uplift_no_features` | The table has no other columns to tell people apart. Add customer or case columns. |
+| `uplift_not_available_for_task` | Uplift works with yes/no or numeric outcomes only. |
+| `uplift_treatment_cannot_be_the_target` | The column that says who got the action cannot also be the outcome. This one returns HTTP 400. |
+| `uplift_busy` | Another uplift analysis of this workspace is running. Try again in a minute (HTTP 429). |
+
+The thresholds above (100 rows per group, 10% for the smaller group, 20 outcomes, 0.85 for the random check) are starting defaults. Borderline cases get a softer warning instead of a refusal, for example when the other columns predict the treatment with a score between 0.60 and 0.85.
+
+Limits: the analysis uses at most 50,000 rows (a random sample, reported in the warnings) and the first 100 columns. Each user can start 10 analyses every 10 minutes, and a workspace runs one analysis at a time.
+
+## Use it from the API
+
+The same analysis is available over HTTP. Use an API key or a session token (see [Authentication](/docs/api/authentication/)). Reading the columns and limits needs the Viewer role; starting an analysis needs the Editor role.
+
+<Endpoint method="GET" path="/api/v1/runs/{run_id}/uplift" />
+
+<Endpoint method="POST" path="/api/v1/runs/{run_id}/uplift" />
+
+```bash
+curl -s -X POST "https://app.mlflow.es/api/v1/runs/RUN_ID/uplift" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "treatment": "got_discount",
+    "treated_value": "yes",
+    "method": "t_learner",
+    "model": "gradient_boosting",
+    "top_percent": 10,
+    "value_per_outcome": 40,
+    "cost_per_contact": 2
+  }'
+```
+
+Replace `RUN_ID` with the run's id and `$MLFLOW_API_KEY` with your key. The body fields are:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `treatment` | Yes | The column that says who got the action |
+| `treated_value` | When the column has no obvious "yes" | The value that means "got it" |
+| `positive_class` | For classification, optional | The outcome value you want more of |
+| `method` | No | `t_learner` (default) or `s_learner` |
+| `model` | No | `gradient_boosting` (default), `random_forest` or `linear` |
+| `top_percent` | No | Share of people for the targeting list, from 1 to 50 (default 10) |
+| `value_per_outcome` and `cost_per_contact` | No | Send both to get the money section. If you send only one, the other counts as 0 |
+
+The response contains the average effect, the verdict, the curves, the groups and the targeting list. Nothing is stored on the server, so save the response yourself if you need it.
+
+## Next steps
+
+<CardGrid>
+<Card title="Read a run" href="/docs/guides/runs/read-a-run/">Go back to the leaderboard and the candidates.</Card>
+<Card title="Improve a model" href="/docs/guides/runs/improve-a-model/">Tune or combine the candidates before you test an action.</Card>
+<Card title="Batch predictions" href="/docs/guides/deployments/batch-predictions/">Score a whole customer file with a deployed model.</Card>
+</CardGrid>
