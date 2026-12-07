@@ -131,5 +131,31 @@
     "title": "Agrupar por",
     "body": "Divide las filas en grupos y calcula una vez por grupo. Las fechas se agrupan por año, mes o día de la semana; los números, por rangos iguales.",
     "example": "Ejemplo: total de unidades por región."
+  },
+  "extractLabels": {
+    "title": "Categorías",
+    "body": "La lista de respuestas entre las que la IA puede elegir. Cada fila recibe exactamente una de ellas, o se marca como no determinada. Escríbelas como palabras cortas y claras.",
+    "example": "Ejemplo: positivo, negativo, neutro."
+  },
+  "extractFields": {
+    "title": "Campos",
+    "body": "Datos que se sacan de cada texto. Cada campo se convierte en una columna nueva. Un campo número da un número simple, uno fecha da AAAA-MM-DD y uno de lista solo acepta las opciones que escribas.",
+    "example": "Ejemplo: importe (número), vencimiento (fecha), tipo (uno de: factura, recibo)."
+  },
+  "extractPreview": {
+    "title": "Vista previa",
+    "body": "La tarea se ejecuta primero en 20 filas, para que veas los resultados y el coste estimado antes de gastar en toda la columna. No se cambia nada de tus datos."
+  },
+  "extractBudget": {
+    "title": "Presupuesto",
+    "body": "Un tope de tokens que puede usar la ejecución. Los tokens son los trozos de texto que el modelo de IA lee y escribe, y lo que cobra tu proveedor. La ejecución se pausa si fuera a superarlo y puedes continuar con más presupuesto."
+  },
+  "extractConfidence": {
+    "title": "Confianza",
+    "body": "Lo segura que dice estar la IA, de 0 a 1. Las filas por debajo de 0,5 se marcan como no determinadas para que las revises."
+  },
+  "extractPrivacy": {
+    "title": "Datos enviados al proveedor de IA",
+    "body": "Para leer una fila, su texto se envía al proveedor de IA configurado en este espacio, con tu propia clave. Ocultar correos y teléfonos quita primero los datos personales más comunes. No proceses texto que no puedas compartir con ese proveedor."
   }
 }
