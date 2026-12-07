@@ -9,11 +9,12 @@ import { go, openInOffice } from "@/lib/navBridge";
 import { useStore } from "@/lib/store";
 import { useNeedsYou } from "@/lib/needsYou";
 import { actionsOf, filterKind, kindKey, kindTabs, titleRef, type NeedsYouAction, type NeedsYouItem } from "@/lib/needsYouLogic";
+import { QuotaDecision } from "../admin/AdminQuota";
 import { PageHeader } from "../nav/ui2";
 import { useCurrentOffice } from "@/lib/currentOffice";
 import { filterByOffice } from "@/lib/currentOfficeLogic";
 import { Btn, Empty, Loading, timeAgo } from "../ui";
-import { reasonText } from "@/lib/errors";
+import { reasonText, toastError } from "@/lib/errors";
 import { usePreferences, resolveAgent } from "@/lib/preferences";
 
 /**
@@ -133,10 +134,11 @@ function Row({ it, busy, onAct, onOpen }: { it: NeedsYouItem; busy: boolean; onA
       {it.detail && <p className="mt-0.5 line-clamp-2 break-words text-[12.5px] leading-snug text-ink2 [overflow-wrap:anywhere]">{it.kind === "suggestion" ? reasonText(it.detail) : it.detail}</p>}
       {meta && <p className="mt-0.5 truncate text-[12px] text-mute">{meta}</p>}
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        {it.kind === "quota" && <QuotaDecision id={it.id} onAnswered={() => { useNeedsYou.getState().drop("quota", it.id); void useNeedsYou.getState().load(); }} onError={(e) => toastError(e)} />}
         {actions.map((a, i) => (
           <Btn key={a} kind={i === 0 && (a === "approve" || a === "accept") ? "primary" : "ghost"} disabled={busy} data-testid={`needs-you-${a}-${it.id}`} onClick={() => onAct(a)}>{label[a]}</Btn>
         ))}
-        <Btn disabled={busy} data-testid={`needs-you-open-${it.id}`} onClick={onOpen}>{t(`needsYou.open.${it.kind === "approval" || it.kind === "question" || it.kind === "trust" || it.kind === "suggestion" ? it.kind : "other"}`)}</Btn>
+        {it.kind !== "quota" && <Btn disabled={busy} data-testid={`needs-you-open-${it.id}`} onClick={onOpen}>{t(`needsYou.open.${it.kind === "approval" || it.kind === "question" || it.kind === "trust" || it.kind === "suggestion" ? it.kind : "other"}`)}</Btn>}
       </div>
     </li>
   );

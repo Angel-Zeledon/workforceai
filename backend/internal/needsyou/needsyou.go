@@ -20,6 +20,8 @@ const (
 	KindTrust      = "trust"
 	// KindHelpers: a split into temporary helpers was proposed to the person who asked and waits for their answer.
 	KindHelpers = "helpers"
+	// KindQuota: a person asked for more of their monthly quota and the viewer (their leader, or the direction) decides.
+	KindQuota = "quota"
 )
 
 // Urgency of an item: high first, then normal, then low.
@@ -96,7 +98,7 @@ type Result struct {
 // approval or has waited StaleAfter; otherwise normal. Suggestions and trust proposals block nothing: low.
 func Urgency(it Item, now time.Time) string {
 	switch it.Kind {
-	case KindApproval, KindQuestion, KindHelpers:
+	case KindApproval, KindQuestion, KindHelpers, KindQuota:
 		if strings.EqualFold(it.Risk, "high") || it.Double || !it.CreatedAt.IsZero() && now.Sub(it.CreatedAt) >= StaleAfter {
 			return UrgencyHigh
 		}

@@ -47,6 +47,7 @@ import (
 	"aiworkforce/backend/internal/memory"
 	"aiworkforce/backend/internal/notify"
 	"aiworkforce/backend/internal/offices"
+	"aiworkforce/backend/internal/personquota"
 	"aiworkforce/backend/internal/positions"
 	"aiworkforce/backend/internal/officetemplates"
 	"aiworkforce/backend/internal/orgchart"
@@ -224,6 +225,8 @@ type Deps struct {
 	TenantData *tenantdata.Service
 	// --- governance (BEGIN): admin console, reports, retention, API tokens, webhooks (governance_wire.go) ---
 	Governance *GovernanceDeps
+	// PersonQuota (optional) is the monthly quota per person (person_quota.go); nil leaves the routes and the gate off.
+	PersonQuota *personquota.Service
 	// --- governance (END) ---
 	// >>> human presence (docs/architecture/presence.md); both optional, nil leaves the routes and the ws hooks off.
 	Presence   *presence.Hub
@@ -390,6 +393,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountSlack(r)  // Slack channel: settings card and account link
 			s.mountV2(r)
 			s.mountQuestions(r) // needs your help: the questions agents ask people (questions.go)
+			s.mountPersonQuota(r) // monthly quota per person (person_quota.go)
 			s.mountNeedsYou(r)  // "Te necesitan": one list of what waits for the person (needs_you.go)
 			s.mountCommands(r)
 			s.mountTenantData(r)
@@ -628,6 +632,9 @@ func (s *server) createRequest(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	if !s.quotaGate(w, r) { // the person's monthly quota is used: nothing new starts
+		return
+	}
 	office, err := s.enterOffice(r, strings.TrimSpace(body.OfficeID))
 	if err != nil {
 		s.fail(w, err)
@@ -725,6 +732,9 @@ func (s *server) postMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.decode(w, r, &body); err != nil {
 		s.fail(w, err)
+		return
+	}
+	if !s.quotaGate(w, r) {
 		return
 	}
 	id := chi.URLParam(r, "id")
