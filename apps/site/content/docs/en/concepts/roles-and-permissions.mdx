@@ -7,7 +7,7 @@ lessons:
   - "responsible-ml/privacy"
 ---
 
-Access in mlflow has two layers. A **workspace role** says what you can do across a workspace. A **project role** says what you can do inside one project. Your effective role on a project is decided from both, and it is always the same in the web app, the REST API and the MCP server.
+Access in mymlflow has two layers. A **workspace role** says what you can do across a workspace. A **project role** says what you can do inside one project. Your effective role on a project is decided from both, and it is always the same in the web app, the REST API and the MCP server.
 
 ## Workspace roles
 
@@ -48,7 +48,7 @@ A project owner opens **Members and access** in the project header to give someo
 
 ## How your effective role is decided
 
-mlflow looks at the first rule that applies:
+mymlflow looks at the first rule that applies:
 
 1. **Administrators** (workspace Owner, Admin or Project admin, and platform administrators) are **Owner** on every project.
 2. **Not a member of the workspace**: no access. The project does not appear for you at all.
@@ -57,7 +57,7 @@ mlflow looks at the first rule that applies:
 
 Workspace **Viewer** and **Service account** members are capped at **Viewer** on every project, whatever role a project owner gives them. A workspace administrator makes someone read-only; a project owner cannot undo that, and trying to grant more is refused.
 
-Reading needs Viewer, changing needs Editor, and managing roles needs Owner. Some things sit at the workspace level rather than in a project, such as datasets, secrets, deployments and the registry. For those, mlflow checks only your workspace role: anyone who is not read-only can create them.
+Reading needs Viewer, changing needs Editor, and managing roles needs Owner. Some things sit at the workspace level rather than in a project, such as datasets, secrets, deployments and the registry. For those, mymlflow checks only your workspace role: anyone who is not read-only can create them.
 
 ## Private projects
 

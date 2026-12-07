@@ -24,7 +24,7 @@ from mlflow_es.resources import (
     Workspaces,
 )
 
-DEFAULT_BASE_URL = "https://app.mlflow.es"
+DEFAULT_BASE_URL = "https://app.mymlflow.com"
 DEFAULT_API_PREFIX = "/api/v1"
 #: Header the API reads programmatic keys from. ``X-PyCaret-Key`` is the
 #: legacy name, still accepted by the API and selectable via ``api_key_header``.
@@ -57,12 +57,12 @@ def auth_headers(*, api_key: str | None, token: str | None, api_key_header: str)
 
 
 class Client:
-    """Synchronous client for the mlflow.es REST API.
+    """Synchronous client for the mymlflow.com REST API.
 
     Parameters
     ----------
     base_url
-        Server origin. Defaults to ``$MLFLOW_ES_URL`` or ``https://app.mlflow.es``.
+        Server origin. Defaults to ``$MLFLOW_ES_URL`` or ``https://app.mymlflow.com``.
     api_key
         Personal API key (``pck_...``), created under *Settings -> API keys*.
         Defaults to ``$MLFLOW_ES_API_KEY``.

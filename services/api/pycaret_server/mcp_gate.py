@@ -43,7 +43,7 @@ KEY_PREFIX = "pck_"
 #: A key is 47 characters; anything much longer is not worth hashing.
 _MAX_KEY_LEN = 256
 
-_CHALLENGE = (b"www-authenticate", b'Bearer realm="mlflow.es"')
+_CHALLENGE = (b"www-authenticate", b'Bearer realm="mymlflow.com"')
 
 
 @dataclass
@@ -110,7 +110,7 @@ def _admit(scope: Scope) -> str | _Refusal:
 
     credential = _bearer(scope)
     if credential is None:
-        return _unauthorized("missing_credentials", "send 'Authorization: Bearer <mlflow API key>'")
+        return _unauthorized("missing_credentials", "send 'Authorization: Bearer <mymlflow API key>'")
 
     fail_key, fails = f"mcp:fail:{ip}", settings.rate_limit_mcp_failures
     fail_window = settings.rate_limit_mcp_failures_window_seconds

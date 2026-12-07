@@ -6,18 +6,18 @@ updated: "2026-11-22"
 lessons: []
 ---
 
-Everything you can do in the mlflow app is also available over HTTPS. You can upload data, train and compare models, deploy them and request predictions from your own code, from a CI job or from another service, without opening the app. This page gives you the addresses, the rules that apply to every endpoint and a first request you can run in a minute.
+Everything you can do in the mymlflow app is also available over HTTPS. You can upload data, train and compare models, deploy them and request predictions from your own code, from a CI job or from another service, without opening the app. This page gives you the addresses, the rules that apply to every endpoint and a first request you can run in a minute.
 
 ## Base URL and versions
 
 | What | Address |
 |---|---|
-| Base URL | `https://app.mlflow.es/api/v1` |
-| Interactive reference | `https://app.mlflow.es/api/docs` |
-| Alternative reference view | `https://app.mlflow.es/api/redoc` |
-| OpenAPI 3.1 schema | `https://app.mlflow.es/api/v1/openapi.json` |
+| Base URL | `https://app.mymlflow.com/api/v1` |
+| Interactive reference | `https://app.mymlflow.com/api/docs` |
+| Alternative reference view | `https://app.mymlflow.com/api/redoc` |
+| OpenAPI 3.1 schema | `https://app.mymlflow.com/api/v1/openapi.json` |
 
-On a self-hosted server, replace `https://app.mlflow.es` with your server's address. Every path in this documentation is relative to the base URL, so `GET /auth/me` means `GET https://app.mlflow.es/api/v1/auth/me`.
+On a self-hosted server, replace `https://app.mymlflow.com` with your server's address. Every path in this documentation is relative to the base URL, so `GET /auth/me` means `GET https://app.mymlflow.com/api/v1/auth/me`.
 
 All endpoints live under `/api/v1`. Inside version 1 the API changes only by adding things:
 
@@ -48,7 +48,7 @@ Send the key in the `X-API-Key` header. This request asks the API who you are:
 
 ```bash
 export MLFLOW_API_KEY=pck_...
-export BASE=https://app.mlflow.es/api/v1
+export BASE=https://app.mymlflow.com/api/v1
 curl -s "$BASE/auth/me" -H "X-API-Key: $MLFLOW_API_KEY"
 ```
 
@@ -56,7 +56,7 @@ curl -s "$BASE/auth/me" -H "X-API-Key: $MLFLOW_API_KEY"
 <Tab label="MCP">
 
 ```bash
-claude mcp add --transport http mlflow https://app.mlflow.es/mcp 
+claude mcp add --transport http mlflow https://app.mymlflow.com/mcp 
   --header "Authorization: Bearer pck_..."
 ```
 
@@ -120,9 +120,9 @@ For whole files, `POST /deployments/{endpoint_slug}/batch` queues a batch job. A
 - **Rate limits.** Requests made with an API key are limited per key, and responses carry headers that show your remaining budget.
 - **Audit.** Every request that changes data (`POST`, `PATCH`, `PUT`, `DELETE`) is recorded in the audit log with the user it was made for. Reads are not recorded.
 
-## Three ways to use mlflow
+## Three ways to use mymlflow
 
-mlflow is available in exactly three ways: the web app, this REST API and the MCP server. They share one account, the same roles and the same API keys.
+mymlflow is available in exactly three ways: the web app, this REST API and the MCP server. They share one account, the same roles and the same API keys.
 
 <CardGrid>
 <Card title="MCP server" href="/docs/mcp/server/">Let an AI assistant such as Claude work with your workspace through your API key.</Card>

@@ -112,7 +112,7 @@ Real data has correlated features, so the results are less tidy. If two features
 
 The conventions for alpha differ between algorithms (the lasso and ridge loss may be scaled differently), so the same alpha does not give the same strength in the two. Compare models by their validation scores, not by their alphas.
 
-## How mlflow does it
+## How mymlflow does it
 
 The model catalog includes the penalised linear models directly:
 
@@ -121,7 +121,7 @@ The model catalog includes the penalised linear models directly:
 - **Elastic Net** (regression), with **alpha** and **l1_ratio**.
 - **Logistic Regression** (classification), with **C**, plus **penalty** and **l1_ratio** for the type of penalty.
 
-Add several of them in the Models part and let the leaderboard show which strength of penalty works for your data. In Manual mode you can set the values yourself. Other algorithms are regularized in their own ways, with depth limits, minimum leaf sizes or learning rates, as covered in the [algorithms](https://mlflow.es/docs/modeling/algorithms/) and [hyperparameters](https://mlflow.es/docs/modeling/hyperparameters/) references.
+Add several of them in the Models part and let the leaderboard show which strength of penalty works for your data. In Manual mode you can set the values yourself. Other algorithms are regularized in their own ways, with depth limits, minimum leaf sizes or learning rates, as covered in the [algorithms](https://mymlflow.com/docs/modeling/algorithms/) and [hyperparameters](https://mymlflow.com/docs/modeling/hyperparameters/) references.
 
 ## Common mistakes
 

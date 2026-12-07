@@ -1,5 +1,5 @@
 /**
- * Next.js config for the mlflow public site.
+ * Next.js config for the mymlflow public site.
  *
  * - Static export so deployment to any CDN (Vercel, Cloudflare Pages,
  *   static hosting) is trivial.

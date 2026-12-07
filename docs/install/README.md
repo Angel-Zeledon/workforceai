@@ -1,6 +1,6 @@
-# Installing mlflow on your own server
+# Installing mymlflow on your own server
 
-mlflow runs entirely on a server you control. One command installs the
+mymlflow runs entirely on a server you control. One command installs the
 database, the job queue, the application, and automatic HTTPS. Your data never
 leaves your infrastructure.
 
@@ -39,7 +39,7 @@ sudo ./install.sh \
 
 > **TODO (vendor):** the registry address, namespace and your credentials are
 > supplied with your license. Until the final registry is published, the
-> installer default (`registry.mlflow.es/mlflow`) is a placeholder. If the
+> installer default (`registry.mymlflow.com/mlflow`) is a placeholder. If the
 > registry needs a login, run `docker login <REGISTRY-HOST>` first.
 
 The installer:
@@ -75,7 +75,7 @@ it keeps your secrets and data and never creates a second administrator.
 ## DNS and TLS
 
 Create an `A` (and, if you use IPv6, `AAAA`) record for your host name that
-points to the server's public address **before** installing. mlflow obtains
+points to the server's public address **before** installing. mymlflow obtains
 and renews a free Let's Encrypt certificate automatically; this needs ports 80
 and 443 open from the internet. Certificates are kept in a Docker volume, so
 restarts do not request new ones.

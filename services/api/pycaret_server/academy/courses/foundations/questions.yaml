@@ -8,18 +8,18 @@
   kind: "app"
   type: "single"
   prompt:
-    en: "You want to try mlflow for the first time without setting anything up. Which address starts the free demo?"
-    es: "Quieres probar mlflow por primera vez sin configurar nada. ¿Qué dirección inicia la demo gratuita?"
+    en: "You want to try mymlflow for the first time without setting anything up. Which address starts the free demo?"
+    es: "Quieres probar mymlflow por primera vez sin configurar nada. ¿Qué dirección inicia la demo gratuita?"
   options:
-    - en: "https://app.mlflow.es/login, then Create your first workspace"
-      es: "https://app.mlflow.es/login y luego Crear tu primer espacio de trabajo"
-    - en: "https://app.mlflow.es/api/v1/deployments, using an API key"
-      es: "https://app.mlflow.es/api/v1/deployments, con una clave de API"
+    - en: "https://app.mymlflow.com/login, then Create your first workspace"
+      es: "https://app.mymlflow.com/login y luego Crear tu primer espacio de trabajo"
+    - en: "https://app.mymlflow.com/api/v1/deployments, using an API key"
+      es: "https://app.mymlflow.com/api/v1/deployments, con una clave de API"
     - correct: true
-      en: "https://app.mlflow.es/login?demo=1"
-      es: "https://app.mlflow.es/login?demo=1"
-    - en: "https://app.mlflow.es/setup, after installing your own server"
-      es: "https://app.mlflow.es/setup, tras instalar tu propio servidor"
+      en: "https://app.mymlflow.com/login?demo=1"
+      es: "https://app.mymlflow.com/login?demo=1"
+    - en: "https://app.mymlflow.com/setup, after installing your own server"
+      es: "https://app.mymlflow.com/setup, tras instalar tu propio servidor"
   review:
     steps: ["navigation/open-the-demo"]
 
@@ -160,15 +160,15 @@
     en: "A newer export of customers.csv arrives next week and your pipelines still use the current data source. What is the recommended way to add it?"
     es: "La semana próxima llega una exportación más reciente de customers.csv y tus pipelines siguen usando la fuente de datos actual. ¿Cuál es la forma recomendada de agregarla?"
   options:
-    - en: "Upload it with the same name so that mlflow replaces the old data"
-      es: "Subirla con el mismo nombre para que mlflow reemplace los datos antiguos"
+    - en: "Upload it with the same name so that mymlflow replaces the old data"
+      es: "Subirla con el mismo nombre para que mymlflow reemplace los datos antiguos"
     - en: "Edit the rows of the old data source directly in its Sample tab"
       es: "Editar directamente las filas de la fuente de datos antigua en su pestaña Muestra"
     - correct: true
       en: "Upload it under a new name, such as customers-v2, keeping the old one"
       es: "Subirla con un nombre nuevo, como customers-v2, y conservar la antigua"
-    - en: "Rename the file to .xlsx so that mlflow stores both of the versions"
-      es: "Cambiar la extensión del archivo a .xlsx para que mlflow guarde las dos versiones"
+    - en: "Rename the file to .xlsx so that mymlflow stores both of the versions"
+      es: "Cambiar la extensión del archivo a .xlsx para que mymlflow guarde las dos versiones"
   review:
     steps: ["data/add-a-dataset"]
 
@@ -329,15 +329,15 @@
     en: "In the Models part of the editor, a selected algorithm card is set to Automatic. What does that mean?"
     es: "En la parte Modelos del editor, la tarjeta de un algoritmo seleccionado está en Automático. ¿Qué significa?"
   options:
-    - en: "mlflow searches for its best hyperparameters while it trains"
-      es: "mlflow busca sus mejores hiperparámetros mientras entrena"
-    - en: "mlflow chooses on its own which algorithm to use for your data"
-      es: "mlflow elige por sí solo qué algoritmo usar para tus datos"
+    - en: "mymlflow searches for its best hyperparameters while it trains"
+      es: "mymlflow busca sus mejores hiperparámetros mientras entrena"
+    - en: "mymlflow chooses on its own which algorithm to use for your data"
+      es: "mymlflow elige por sí solo qué algoritmo usar para tus datos"
     - correct: true
       en: "It trains with default parameters; you can switch to Manual later"
       es: "Entrena con parámetros por defecto; puedes pasar a Manual después"
-    - en: "mlflow adds the preprocessing steps the algorithm needs"
-      es: "mlflow añade los pasos de preprocesamiento que el algoritmo necesita"
+    - en: "mymlflow adds the preprocessing steps the algorithm needs"
+      es: "mymlflow añade los pasos de preprocesamiento que el algoritmo necesita"
   review:
     steps: ["pipelines/choose-algorithms"]
 
@@ -784,8 +784,8 @@
     - correct: true
       en: "A new model replaces the deployed one only if it wins by at least the margin"
       es: "Un modelo nuevo sustituye al desplegado solo si gana al menos por el margen"
-    - en: "It also works for models that are deployed outside mlflow"
-      es: "También funciona con modelos desplegados fuera de mlflow"
+    - en: "It also works for models that are deployed outside mymlflow"
+      es: "También funciona con modelos desplegados fuera de mymlflow"
     - correct: true
       en: "The previous model is never changed, so you can roll back to it"
       es: "El modelo anterior nunca se modifica, así que puedes volver a él"
@@ -898,8 +898,8 @@
     - en: "It is uploaded, but only the first 5 MB of rows are kept"
       es: "Se sube, pero solo se conservan las primeras filas hasta 5 MB"
     - correct: true
-      en: "mlflow refuses it, because uploads in the demo are limited to 5 MB"
-      es: "mlflow lo rechaza, porque las cargas en la demo están limitadas a 5 MB"
+      en: "mymlflow refuses it, because uploads in the demo are limited to 5 MB"
+      es: "mymlflow lo rechaza, porque las cargas en la demo están limitadas a 5 MB"
     - en: "It is uploaded normally, because the 64 MB limit applies to every account"
       es: "Se sube con normalidad, porque el límite de 64 MB se aplica a todas las cuentas"
     - en: "It waits in a queue until the demo account is upgraded"
@@ -939,12 +939,12 @@
     es: "Abres Explorar en una fuente de datos que ningún pipeline usa todavía y las tarjetas del perfil que dependen del objetivo están vacías. ¿Por qué?"
   options:
     - correct: true
-      en: "mlflow never guesses the target; it takes it from a pipeline that uses the data source"
-      es: "mlflow nunca adivina el objetivo; lo toma de un pipeline que use la fuente de datos"
+      en: "mymlflow never guesses the target; it takes it from a pipeline that uses the data source"
+      es: "mymlflow nunca adivina el objetivo; lo toma de un pipeline que use la fuente de datos"
     - en: "Those cards are only calculated in a full account, not in the free demo account"
       es: "Esas tarjetas solo se calculan en una cuenta completa, no en la cuenta de demo gratuita"
-    - en: "mlflow assumes the last column is the target, and in this dataset it holds a single value"
-      es: "mlflow supone que la última columna es el objetivo y en este conjunto contiene un solo valor"
+    - en: "mymlflow assumes the last column is the target, and in this dataset it holds a single value"
+      es: "mymlflow supone que la última columna es el objetivo y en este conjunto contiene un solo valor"
     - en: "The profile needs a second data source of the same size to compare against"
       es: "El perfil necesita una segunda fuente de datos del mismo tamaño con la que comparar"
   review:
@@ -1073,8 +1073,8 @@
     - correct: true
       en: "By fixed rules on the data profile, each showing the figures behind it"
       es: "Mediante reglas fijas sobre el perfil de datos, y cada una muestra sus cifras"
-    - en: "mlflow trains a small model on your dataset each time you open the page"
-      es: "mlflow entrena un modelo pequeño con tu conjunto de datos cada vez que abres la página"
+    - en: "mymlflow trains a small model on your dataset each time you open the page"
+      es: "mymlflow entrena un modelo pequeño con tu conjunto de datos cada vez que abres la página"
   review:
     steps: ["pipelines/preprocessing-steps"]
 
@@ -1191,8 +1191,8 @@
   kind: "app"
   type: "single"
   prompt:
-    en: "Which Endpoint slug will mlflow accept for a new deployment, assuming nobody has used it?"
-    es: "¿Qué Endpoint slug aceptará mlflow para un nuevo despliegue, suponiendo que nadie lo ha usado?"
+    en: "Which Endpoint slug will mymlflow accept for a new deployment, assuming nobody has used it?"
+    es: "¿Qué Endpoint slug aceptará mymlflow para un nuevo despliegue, suponiendo que nadie lo ha usado?"
   options:
     - en: "Churn_v2"
       es: "Churn_v2"
@@ -1286,8 +1286,8 @@
       es: "En Umbrales de deriva, agrega un umbral por variable con un PSI más alto"
     - en: "Raise the PSI threshold for all features, which also relaxes every other one"
       es: "Subir el umbral de PSI de todas las variables, lo que también relaja a todas las demás"
-    - en: "Wait, because mlflow learns which features are volatile and relaxes them itself"
-      es: "Esperar, porque mlflow aprende qué variables son volátiles y las relaja por sí mismo"
+    - en: "Wait, because mymlflow learns which features are volatile and relaxes them itself"
+      es: "Esperar, porque mymlflow aprende qué variables son volátiles y las relaja por sí mismo"
     - en: "Choose a slower check frequency, which gives that feature its own threshold"
       es: "Elegir una frecuencia de revisión más lenta, lo que da a esa variable su propio umbral"
   review:
@@ -1299,8 +1299,8 @@
   kind: "app"
   type: "single"
   prompt:
-    en: "On the Monitor tab of a deployment, which data does mlflow use as the reference for its drift checks?"
-    es: "En la pestaña Monitorizar de un despliegue, ¿qué datos usa mlflow como referencia para sus revisiones de deriva?"
+    en: "On the Monitor tab of a deployment, which data does mymlflow use as the reference for its drift checks?"
+    es: "En la pestaña Monitorizar de un despliegue, ¿qué datos usa mymlflow como referencia para sus revisiones de deriva?"
   options:
     - en: "The most recent predictions, so the reference slides forward with the traffic"
       es: "Las predicciones más recientes, de modo que la referencia avanza con el tráfico"
@@ -1320,8 +1320,8 @@
   kind: "concept"
   type: "single"
   prompt:
-    en: "Why does mlflow refuse to score a feature's PSI until each window holds several hundred values?"
-    es: "¿Por qué mlflow se niega a calcular el PSI de una característica hasta que cada ventana tiene varios cientos de valores?"
+    en: "Why does mymlflow refuse to score a feature's PSI until each window holds several hundred values?"
+    es: "¿Por qué mymlflow se niega a calcular el PSI de una característica hasta que cada ventana tiene varios cientos de valores?"
   options:
     - en: "PSI cannot be calculated mathematically with fewer than 500 numbers, so it errors"
       es: "El PSI no se puede calcular matemáticamente con menos de 500 números, y da error"

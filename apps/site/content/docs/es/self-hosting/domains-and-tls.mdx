@@ -7,7 +7,7 @@ updated: "2026-11-22"
 lessons: []
 ---
 
-Esta página explica cómo llegan las personas a tu servidor mlflow: el nombre de host, el certificado HTTPS y qué hacer si otro servidor web ya ocupa los puertos 80 y 443.
+Esta página explica cómo llegan las personas a tu servidor mymlflow: el nombre de host, el certificado HTTPS y qué hacer si otro servidor web ya ocupa los puertos 80 y 443.
 
 ## Dos hosts
 
@@ -19,7 +19,7 @@ Un servidor creado por el [instalador](/docs/self-hosting/install/) usa **un sol
 
 No necesitas un host de API separado.
 
-La pila de producción completa que usa mlflow para sus propios sitios públicos puede servir **tres nombres de host** desde el mismo Caddy: la aplicación (por ejemplo `app.example.com`), un sitio de presentación en el dominio principal y un sitio de aprendizaje. Estos se configuran con tres variables, `PYCARET_APP_DOMAIN`, `PYCARET_SITE_DOMAIN` y `PYCARET_LEARN_DOMAIN`. Los hosts del sitio y del aprendizaje son opcionales: si no se definen, no se enruta nada para ellos y no se solicita ningún certificado. Las instalaciones de clientes no incluyen los sitios de presentación y de aprendizaje, así que para ti la respuesta es un solo host.
+La pila de producción completa que usa mymlflow para sus propios sitios públicos puede servir **tres nombres de host** desde el mismo Caddy: la aplicación (por ejemplo `app.example.com`), un sitio de presentación en el dominio principal y un sitio de aprendizaje. Estos se configuran con tres variables, `PYCARET_APP_DOMAIN`, `PYCARET_SITE_DOMAIN` y `PYCARET_LEARN_DOMAIN`. Los hosts del sitio y del aprendizaje son opcionales: si no se definen, no se enruta nada para ellos y no se solicita ningún certificado. Las instalaciones de clientes no incluyen los sitios de presentación y de aprendizaje, así que para ti la respuesta es un solo host.
 
 ## TLS automático con Caddy
 
@@ -42,7 +42,7 @@ Dos ajustes de `/opt/mlflow/.env` pueden cambiar los puertos publicados: `MLFLOW
 
 ## Detrás de un proxy existente
 
-Si otro servidor web de la máquina ya usa los puertos 80 y 443 (Caddy, nginx, Traefik y otros), el instalador se detiene con "el puerto 80 ya está en uso" en lugar de competir con él. Tienes dos opciones. Ejecutar mlflow en su propia máquina, o pedir a tu contacto de mlflow la configuración que deja fuera el Caddy integrado y conecta la aplicación a la red Docker de tu proxy.
+Si otro servidor web de la máquina ya usa los puertos 80 y 443 (Caddy, nginx, Traefik y otros), el instalador se detiene con "el puerto 80 ya está en uso" en lugar de competir con él. Tienes dos opciones. Ejecutar mymlflow en su propia máquina, o pedir a tu contacto de mymlflow la configuración que deja fuera el Caddy integrado y conecta la aplicación a la red Docker de tu proxy.
 
 En esa configuración, tu proxy es lo único que termina TLS. Debe reenviar todo el nombre de host a un único destino, el servicio `web` en el puerto 8080. No necesitas enrutar `/api` por separado: el servicio `web` ya lo hace. El proxy tiene que cumplir tres cosas:
 
@@ -129,5 +129,5 @@ Si cambias el dominio más adelante, vuelve a ejecutar el instalador con el nuev
 <CardGrid>
 <Card title="Instalar con Docker Compose" href="/docs/self-hosting/install/">Instala la plataforma y obtén tu primer certificado.</Card>
 <Card title="Referencia de configuración" href="/docs/self-hosting/configuration/">Correo, almacenamiento, límites y acceso de red.</Card>
-<Card title="Alojamiento propio en Kubernetes" href="/docs/self-hosting/kubernetes/">Ejecuta mlflow detrás del ingress de tu clúster.</Card>
+<Card title="Alojamiento propio en Kubernetes" href="/docs/self-hosting/kubernetes/">Ejecuta mymlflow detrás del ingress de tu clúster.</Card>
 </CardGrid>

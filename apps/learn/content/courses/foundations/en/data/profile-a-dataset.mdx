@@ -35,7 +35,7 @@ The profile also feeds the next module. What you spot here (a column with many g
 </Steps>
 
 <Note title="Why the target cards may be empty">
-Target leakage and class balance need the target. mlflow does not guess it; it takes the target of a pipeline that already uses the data source. The demo's churn pipeline uses this sample, so those cards have content. On a data source no pipeline uses yet they stay empty, and those checks are left out of the score rather than counted as clean.
+Target leakage and class balance need the target. mymlflow does not guess it; it takes the target of a pipeline that already uses the data source. The demo's churn pipeline uses this sample, so those cards have content. On a data source no pipeline uses yet they stay empty, and those checks are left out of the score rather than counted as clean.
 </Note>
 
 ## Common mistakes
@@ -47,4 +47,4 @@ Target leakage and class balance need the target. mlflow does not guess it; it t
 
 ## As a data scientist
 
-Exploratory analysis is a habit: look at every dataset before you model it and keep a short list of hypotheses to test. Treat every flag as a question, not a verdict. In mlflow the profile is cheap and repeatable, so reopen it whenever a new version of the data arrives and see what changed.
+Exploratory analysis is a habit: look at every dataset before you model it and keep a short list of hypotheses to test. Treat every flag as a question, not a verdict. In mymlflow the profile is cheap and repeatable, so reopen it whenever a new version of the data arrives and see what changed.

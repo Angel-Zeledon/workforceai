@@ -1,14 +1,14 @@
 ---
 sourceHash: "7323d19c8e19"
 title: "Resumen de seguridad"
-description: "Cómo mlflow autentica a los usuarios, protege los secretos, limita el acceso de red y registra una pista de auditoría."
+description: "Cómo mymlflow autentica a los usuarios, protege los secretos, limita el acceso de red y registra una pista de auditoría."
 status: complete
 updated: "2026-11-22"
 lessons:
   - "responsible-ml/privacy"
 ---
 
-Esta página describe las protecciones que mlflow trae de serie. Explica lo que se hace por ti y lo que todavía decides tú. Cuando un valor es predeterminado, un administrador de un servidor propio puede cambiarlo.
+Esta página describe las protecciones que mymlflow trae de serie. Explica lo que se hace por ti y lo que todavía decides tú. Cuando un valor es predeterminado, un administrador de un servidor propio puede cambiarlo.
 
 ## Autenticación
 
@@ -16,7 +16,7 @@ Las personas inician sesión con una dirección de correo electrónico y una con
 
 - **Sesiones.** Tras iniciar sesión, la app recibe un token de acceso de corta duración (60 minutos por defecto) y un token de renovación (30 días por defecto). En el servidor solo se guarda una huella digital del token de renovación, así que una base de datos robada no revela sesiones utilizables. Cambiar tu contraseña cierra tus otras sesiones.
 - **Las cuentas las crea un administrador.** El registro público está desactivado por defecto. Un administrador de la plataforma crea las cuentas, y un administrador del espacio de trabajo añade a usuarios existentes a un espacio de trabajo.
-- **Comprobaciones por correo.** Cuando el servidor puede enviar correos, las cuentas se verifican por correo, y los enlaces para restablecer la contraseña caducan. mlflow te envía un aviso cuando cambia tu contraseña.
+- **Comprobaciones por correo.** Cuando el servidor puede enviar correos, las cuentas se verifican por correo, y los enlaces para restablecer la contraseña caducan. mymlflow te envía un aviso cuando cambia tu contraseña.
 - **Claves de API.** El código usa claves de API personales en lugar de una contraseña. Una clave se muestra una sola vez, se guarda solo como huella SHA-256, puede caducar y puede revocarse. Consulta [Claves de API y alcances](/docs/api/api-keys/).
 - **Protección del inicio de sesión.** Los intentos fallidos repetidos desde la misma dirección o contra la misma cuenta se ralentizan y luego se rechazan con una respuesta `429`. La respuesta nunca indica si una cuenta existe.
 
@@ -32,7 +32,7 @@ Cada solicitud se comprueba dos veces: por quién eres y por lo que intentas hac
 
 ## Secretos en reposo
 
-Las credenciales que entregas a mlflow se cifran antes de guardarse: contraseñas de bases de datos y claves guardadas en **Conexiones y secretos**, tokens de acceso a repositorios de Git, la clave de API de tu proveedor de IA y los secretos de firma de los webhooks. En las listas solo se muestran los últimos cuatro caracteres de un secreto guardado, y el valor nunca se devuelve de nuevo.
+Las credenciales que entregas a mymlflow se cifran antes de guardarse: contraseñas de bases de datos y claves guardadas en **Conexiones y secretos**, tokens de acceso a repositorios de Git, la clave de API de tu proveedor de IA y los secretos de firma de los webhooks. En las listas solo se muestran los últimos cuatro caracteres de un secreto guardado, y el valor nunca se devuelve de nuevo.
 
 El cifrado usa una clave que pertenece a tu instalación. Un servidor de producción se niega a arrancar sin ella, así que las credenciales nunca se guardan sin protección. Las claves específicas de un despliegue, como las de los [despliegues externos](/docs/monitoring/external-models/), se guardan como huellas digitales, no como valores legibles.
 
@@ -40,7 +40,7 @@ Usa inicios de sesión de solo lectura para las bases de datos que conectes, y d
 
 ## Salida de red
 
-mlflow se conecta a los sistemas que tú indicas: bases de datos, APIs HTTP y tu proveedor de IA. Para evitar que esto se use para llegar a sistemas internos, toda conexión saliente pasa por una misma comprobación:
+mymlflow se conecta a los sistemas que tú indicas: bases de datos, APIs HTTP y tu proveedor de IA. Para evitar que esto se use para llegar a sistemas internos, toda conexión saliente pasa por una misma comprobación:
 
 - Las direcciones de internet público están permitidas.
 - Las direcciones dentro de una red privada, en la misma máquina o en el servicio de metadatos interno de una nube se rechazan por defecto. En un servidor propio, un administrador puede permitir redes privadas, por ejemplo para una base de datos del mismo centro de datos. Las direcciones de enlace local y de metadatos siguen bloqueadas incluso entonces.
@@ -51,7 +51,7 @@ Si una conexión a tu base de datos falla con "No se pudo conectar con el servid
 
 ## SQL de solo lectura
 
-Puedes definir un conjunto de datos con tu propia consulta SQL. mlflow trata ese texto como no confiable:
+Puedes definir un conjunto de datos con tu propia consulta SQL. mymlflow trata ese texto como no confiable:
 
 - Solo se acepta un único `SELECT` de solo lectura. Se rechazan los comentarios, las varias sentencias y las sentencias que cambian datos, ejecutan comandos o llaman a funciones con efectos secundarios.
 - La consulta se envuelve en un límite de filas y se ejecuta en una transacción de solo lectura y con tiempo limitado, que siempre se revierte. Al driver de la base de datos también se le indica que rechace una segunda sentencia.
@@ -59,7 +59,7 @@ Puedes definir un conjunto de datos con tu propia consulta SQL. mlflow trata ese
 
 ## Límites de frecuencia
 
-mlflow limita la frecuencia de las solicitudes para proteger el servicio y tus cuentas. Los límites siguientes son predeterminados:
+mymlflow limita la frecuencia de las solicitudes para proteger el servicio y tus cuentas. Los límites siguientes son predeterminados:
 
 | Qué | Límite predeterminado |
 |---|---|
@@ -73,7 +73,7 @@ Una solicitud limitada recibe `429` con un encabezado `Retry-After`. Consulta [E
 
 ## Registro de auditoría
 
-mlflow registra cada solicitud que cambia algo: crear, actualizar o eliminar. Cada entrada guarda quién lo hizo, cuándo, qué fue y el resultado. La lectura de datos no se registra.
+mymlflow registra cada solicitud que cambia algo: crear, actualizar o eliminar. Cada entrada guarda quién lo hizo, cuándo, qué fue y el resultado. La lectura de datos no se registra.
 
 - Los administradores del espacio de trabajo ven el registro de auditoría de su espacio: selecciona **Registro de auditoría** en **Ajustes** > **General**.
 - Los administradores de la plataforma pueden ver el registro de toda la instalación.
@@ -89,7 +89,7 @@ Los secretos nunca llegan al registro. Los valores de secretos, contraseñas, to
 
 ## Informar de una vulnerabilidad
 
-Si crees que encontraste un problema de seguridad en mlflow, avísanos antes de compartirlo con cualquier otra persona. Envía un correo a sales@mlflow.es con el asunto "Reporte de seguridad". Incluye lo que encontraste, los pasos para reproducirlo y la dirección del servidor. No incluyas datos reales de clientes. Confirmaremos que recibimos tu reporte y te mantendremos informado.
+Si crees que encontraste un problema de seguridad en mymlflow, avísanos antes de compartirlo con cualquier otra persona. Envía un correo a sales@mlflow.es con el asunto "Reporte de seguridad". Incluye lo que encontraste, los pasos para reproducirlo y la dirección del servidor. No incluyas datos reales de clientes. Confirmaremos que recibimos tu reporte y te mantendremos informado.
 
 En una instalación propia, avisa también a tu propio administrador.
 

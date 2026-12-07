@@ -183,7 +183,7 @@ def test_pass_issues_one_certificate_and_blocks_more_attempts(client, session) -
     assert res["passed"] is True and res["score"] == 0.8
     cert = res["certificate"]
     assert re.fullmatch(r"MLF-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}", cert["code"])
-    assert cert["name"] == "Ada Lovelace" and cert["course_title"]["en"].startswith("Mlflow")
+    assert cert["name"] == "Ada Lovelace" and cert["course_title"]["en"].startswith("Mymlflow")
     blocked = _start(client, session)
     assert blocked.status_code == 409 and blocked.json()["detail"]["code"] == "already_certified"
     mine = client.get(f"{BASE}/me/certificates", headers=auth(session)).json()
@@ -327,7 +327,7 @@ def test_a_brand_new_learner_certifies_without_opening_one_lesson(client, outbox
     public = client.get(f"{BASE}/certificates/{cert['code']}").json()
     assert public["name"] == "Grace Hopper" and public["email"] == "grace@example.com"
     assert public["status"] == "valid" and public["score"] == 0.8
-    (mail,) = [m for m in outbox if m["Subject"] == "Tu certificado de usuario de Mlflow"]
+    (mail,) = [m for m in outbox if m["Subject"] == "Tu certificado de usuario de Mymlflow"]
     text = body_text(mail)
     assert "¡Felicidades, Grace!" in text and "80 %" in text
     assert f"/capacitacion/certificado/{cert['code']}" in text
@@ -548,8 +548,8 @@ def test_public_lookup_is_rate_limited(tmp_path, monkeypatch, outbox) -> None:
 @pytest.mark.parametrize(
     "locale, words",
     [
-        ("en", b"passed the Mlflow user certification exam"),
-        ("es", b"aprob\\363 el examen de certificaci\\363n de usuario de Mlflow"),
+        ("en", b"passed the Mymlflow user certification exam"),
+        ("es", b"aprob\\363 el examen de certificaci\\363n de usuario de Mymlflow"),
     ],
 )
 def test_public_pdf_in_the_asked_language(client, session, locale, words) -> None:
@@ -560,8 +560,8 @@ def test_public_pdf_in_the_asked_language(client, session, locale, words) -> Non
     pdf = r.content
     assert pdf.startswith(b"%PDF-1.4") and pdf.rstrip().endswith(b"%%EOF")
     assert words in pdf and cert["code"].encode() in pdf and b"Ada Lovelace" in pdf
-    assert b"ada@example.com" in pdf and b"learning.mlflow.es/" in pdf
-    assert b"/S /URI /URI (https://learning.mlflow.es/" in pdf  # the line is a link
+    assert b"ada@example.com" in pdf and b"learning.mymlflow.com/" in pdf
+    assert b"/S /URI /URI (https://learning.mymlflow.com/" in pdf  # the line is a link
     # The certificate is for the exam; it says nothing about finishing a course.
     assert b"complet" not in pdf and b"finaliza" not in pdf
     assert client.get(f"{BASE}/certificates/MLF-0000-0000/pdf").status_code == 404
@@ -581,7 +581,7 @@ def test_passing_emails_the_pdf_with_the_verification_link(client, session, outb
     assert pdf.get_filename() == f"mlflow-certificate-{code}.pdf"
     assert pdf.get_content().startswith(b"%PDF")
     text = body_text(msg)
-    assert f"https://learning.mlflow.es/capacitacion/certificado/{code}" in text and code in text
+    assert f"https://learning.mymlflow.com/capacitacion/certificado/{code}" in text and code in text
 
 
 def test_a_failed_mail_never_takes_the_certificate_away(
@@ -618,11 +618,11 @@ def test_pdf_writer_handles_unicode_and_long_names() -> None:
     t = certificate_text(
         locale="en",
         name="Zoë 李 " + "Bartholomew-Featherstonehaugh " * 4,
-        course_title="Mlflow Foundations",
+        course_title="Mymlflow Foundations",
         score=1.0,
         issued_at=datetime(2026, 11, 22, tzinfo=UTC),
         code="MLF-AAAA-BBBB",
-        verify_url="https://learning.mlflow.es/training/certificate/MLF-AAAA-BBBB",
+        verify_url="https://learning.mymlflow.com/training/certificate/MLF-AAAA-BBBB",
     )
     pdf = render_certificate_pdf(t)
     assert pdf.startswith(b"%PDF") and b"Zo\\353 ?" in pdf  # ë in WinAnsi, CJK as '?'

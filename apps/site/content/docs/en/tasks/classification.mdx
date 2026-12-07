@@ -10,7 +10,7 @@ lessons:
   - "data/imbalanced-data"
 ---
 
-Classification predicts which category a row belongs to. The target column holds a small set of labels, for example `left` (0 or 1) or a customer segment such as `basic`, `plus`, `premium`. With two labels the task is **binary**; with three or more it is **multiclass**. mlflow handles both with the same screens.
+Classification predicts which category a row belongs to. The target column holds a small set of labels, for example `left` (0 or 1) or a customer segment such as `basic`, `plus`, `premium`. With two labels the task is **binary**; with three or more it is **multiclass**. mymlflow handles both with the same screens.
 
 ## When to use it
 
@@ -78,7 +78,7 @@ Every run also trains a **Baseline** reference model. It is shown on the leaderb
 
 When one class is much rarer than the others, accuracy can look high for a model that never predicts the rare class. When the target is imbalanced, the data profile warns you: a warning at a majority-to-minority ratio of 3 or more, and an error level at 10 or more. The warning text suggests judging the run with F1, balanced accuracy or AUC and keeping the split stratified. The default **Stratified k-fold** strategy already does that for the folds.
 
-In mlflow you can address imbalance in three places: choose a metric that respects the minority class, set a class-weight parameter on algorithms that offer one (switch the algorithm to **Manual** and look for **class_weight**), and inspect the **Threshold sweep** plot to move the decision threshold.
+In mymlflow you can address imbalance in three places: choose a metric that respects the minority class, set a class-weight parameter on algorithms that offer one (switch the algorithm to **Manual** and look for **class_weight**), and inspect the **Threshold sweep** plot to move the decision threshold.
 
 ## Probabilities and thresholds
 

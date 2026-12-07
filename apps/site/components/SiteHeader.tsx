@@ -32,7 +32,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-ink-100 bg-surface/80 backdrop-blur supports-[backdrop-filter]:bg-surface/60">
       <div className={`mx-auto flex h-16 items-center justify-between gap-3 px-4 sm:px-6 ${inDocs ? 'max-w-[90rem]' : 'max-w-6xl'}`}>
         <div className="flex min-w-0 items-center gap-8">
-          <Link href={home} aria-label="mlflow home" className="shrink-0">
+          <Link href={home} aria-label="mymlflow home" className="shrink-0">
             <Wordmark size={32} />
           </Link>
           <nav className="hidden items-center gap-6 text-sm md:flex">

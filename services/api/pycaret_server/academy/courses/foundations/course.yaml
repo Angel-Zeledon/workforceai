@@ -4,8 +4,8 @@
 id: foundations
 version: 1
 title:
-  en: "Mlflow Foundations: from data to a deployed model"
-  es: "Fundamentos de Mlflow: de los datos a un modelo desplegado"
+  en: "Mymlflow Foundations: from data to a deployed model"
+  es: "Fundamentos de Mymlflow: de los datos a un modelo desplegado"
 modules:
   - id: navigation
     steps: [open-the-demo, tour-the-app, workspaces-and-projects, frame-the-problem]

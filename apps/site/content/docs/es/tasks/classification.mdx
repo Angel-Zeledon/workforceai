@@ -11,7 +11,7 @@ lessons:
   - "data/imbalanced-data"
 ---
 
-La clasificación predice a qué categoría pertenece cada fila. La columna objetivo contiene un conjunto pequeño de etiquetas, por ejemplo `left` (0 o 1) o un segmento de clientes como `basic`, `plus`, `premium`. Con dos etiquetas la tarea es **binaria**; con tres o más es **multiclase**. mlflow maneja ambas con las mismas pantallas.
+La clasificación predice a qué categoría pertenece cada fila. La columna objetivo contiene un conjunto pequeño de etiquetas, por ejemplo `left` (0 o 1) o un segmento de clientes como `basic`, `plus`, `premium`. Con dos etiquetas la tarea es **binaria**; con tres o más es **multiclase**. mymlflow maneja ambas con las mismas pantallas.
 
 ## Cuándo usarla
 
@@ -79,7 +79,7 @@ Cada ejecución también entrena un modelo de referencia **Línea base**. Aparec
 
 Cuando una clase es mucho más rara que las demás, la accuracy puede parecer alta aunque el modelo nunca prediga la clase rara. Si el objetivo está desbalanceado, el perfil de datos te avisa: una advertencia con una razón mayoría-minoría de 3 o más, y un nivel de error con 10 o más. El texto de la advertencia sugiere evaluar la ejecución con F1, accuracy balanceada o AUC, y mantener la división estratificada. La estrategia predeterminada **Estratificada** ya hace eso con los folds.
 
-En mlflow puedes atender el desbalance en tres lugares: elegir una métrica que respete la clase minoritaria, definir un parámetro de peso por clase en los algoritmos que lo ofrezcan (cambia el algoritmo a **Manual** y busca **class_weight**), y revisar la gráfica **Barrido de umbral** para mover el umbral de decisión.
+En mymlflow puedes atender el desbalance en tres lugares: elegir una métrica que respete la clase minoritaria, definir un parámetro de peso por clase en los algoritmos que lo ofrezcan (cambia el algoritmo a **Manual** y busca **class_weight**), y revisar la gráfica **Barrido de umbral** para mover el umbral de decisión.
 
 ## Probabilidades y umbrales
 

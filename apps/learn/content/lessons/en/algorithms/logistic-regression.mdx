@@ -98,7 +98,7 @@ Log loss shows why the model punishes confidence. If the customer with x = 4 act
 
 Now a computed reference. On a sample dataset with 768 rows (35% positive), always predicting the majority class gives an accuracy of 0.65. Logistic regression with a standard scaler, scored with 5-fold stratified cross-validation in scikit-learn (seed 42), reaches an accuracy of 0.775. It is a strong baseline for very little work, and nearly the same without scaling (0.771) because the default penalty is mild; scaling matters more as you raise the penalty or add many columns.
 
-## How mlflow does it
+## How mymlflow does it
 
 The classification algorithm is **Logistic Regression** (`lr`). It trains with up to 1,000 iterations, and the parameters you can tune are `C` (searched between 0.001 and 10) and `class_weight` (balanced or none). The Ridge Classifier (`ridge`) is a related linear model with an L2 penalty that does not produce probabilities directly. The other metrics, such as the ROC curve and calibration, work on the probabilities. Put a scaler step before logistic regression and encode categorical columns first.
 

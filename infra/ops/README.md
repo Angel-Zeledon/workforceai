@@ -9,14 +9,14 @@ compose project (through `/opt/mlflow-es/dc.sh`); other tenants are never touche
 - all mlflow-es containers running and healthy (cleanly exited one-shots like migrate are ignored)
 - disk usage of `/` and the docker data dir (warn 80%, crit 90%)
 - newest `backups/db-*.dump` younger than 26h and non-empty
-- TLS cert expiry > 14 days for `app.mlflow.es` and `mlflow.es`
+- TLS cert expiry > 14 days for `app.mymlflow.com` and `mymlflow.com`
 - postgres `pg_isready`, redis `PING`, worker container healthy
 
 ## Alerting
 - A check must fail 2 runs in a row (about 10 min) before the first email.
 - Then one reminder every 6h while it keeps failing, and a `RECOVERED` email when it passes.
 - One email per run covers all changes. If SMTP fails, state is not updated and the next run retries.
-- Daily summary ("mlflow daily health: all OK" / "N issues") on the first run at or after
+- Daily summary ("mymlflow daily health: all OK" / "N issues") on the first run at or after
   14:00 UTC (08:00 America/Costa_Rica).
 - Mail is sent by a small `smtplib` snippet run inside `dc.sh exec -T api`, reusing the app's
   `PYCARET_SMTP_*` env. No secret is read or printed by the script.

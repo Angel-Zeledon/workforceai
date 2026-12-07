@@ -8,7 +8,7 @@ lessons:
   - "data/train-test-split"
 ---
 
-Every project starts with data. In mlflow, a dataset is a **data source** that belongs to a workspace. Every project in the workspace can use it, so you upload a file once and reuse it in many pipelines.
+Every project starts with data. In mymlflow, a dataset is a **data source** that belongs to a workspace. Every project in the workspace can use it, so you upload a file once and reuse it in many pipelines.
 
 You can add data in three ways: upload a file, [connect a database](/docs/guides/data/connections/), or add one of the bundled sample datasets. This page covers files and samples. To upload photos for an image classifier, see [Classify images](/docs/guides/data/classify-images/).
 
@@ -32,11 +32,11 @@ Select **Add data**. The **Add data** dialog opens on the **Upload a file** tab.
 
 Drag a file onto the drop zone, or select **Choose file** and pick one from your computer. After you pick a file, the button changes to **Choose a different file**.
 
-mlflow checks the file type and size in your browser before it uploads anything. If the type is not supported or the file is too large, you see a message under the drop zone and nothing is sent.
+mymlflow checks the file type and size in your browser before it uploads anything. If the type is not supported or the file is too large, you see a message under the drop zone and nothing is sent.
 
 ### Pick a sheet (Excel only)
 
-When you choose an `.xlsx` workbook, mlflow reads its sheets and shows a **Sheet** list with the number of rows and columns of each one. The first sheet that has data is selected. Pick another one if you need it. To use two sheets, upload the workbook twice and choose a different sheet each time.
+When you choose an `.xlsx` workbook, mymlflow reads its sheets and shows a **Sheet** list with the number of rows and columns of each one. The first sheet that has data is selected. Pick another one if you need it. To use two sheets, upload the workbook twice and choose a different sheet each time.
 
 ### Name the data source
 
@@ -61,7 +61,7 @@ After the upload, select **Explore** on the data source to read its profile. See
 | Parquet | `.parquet` | Column types are kept as stored in the file. |
 | JSON | `.json`, `.jsonl` | A list of records (objects), or JSON Lines with one record per line. Nested objects become columns such as `address.city`. |
 
-Whatever the format, mlflow converts the data to a table when you upload it. Excel, Parquet and JSON data sources therefore behave exactly like a CSV one: you can explore them, see their versions, and use them in the quick wizard, in Pipeline Studio, in training, in batch predictions and as a drift reference. The original format is only recorded as information on the data source.
+Whatever the format, mymlflow converts the data to a table when you upload it. Excel, Parquet and JSON data sources therefore behave exactly like a CSV one: you can explore them, see their versions, and use them in the quick wizard, in Pipeline Studio, in training, in batch predictions and as a drift reference. The original format is only recorded as information on the data source.
 Limits to keep in mind:
 
 - **File size.** The server accepts files up to 64 MB.
@@ -75,7 +75,7 @@ If your data is larger than 64 MB, keep it in a database and [connect it](/docs/
 
 ## Add a sample dataset
 
-Sample datasets are small public datasets that are bundled with mlflow. They are a quick way to try the product or to practise a technique.
+Sample datasets are small public datasets that are bundled with mymlflow. They are a quick way to try the product or to practise a technique.
 
 <Steps>
 

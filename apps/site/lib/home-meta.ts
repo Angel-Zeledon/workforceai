@@ -19,7 +19,7 @@ export function homeMetadata(locale: Locale): Metadata {
       type: 'website',
       locale: OG_LOCALE[locale],
       url: `${SITE_URL}${path}`,
-      siteName: 'Mlflow',
+      siteName: 'Mymlflow',
       title: c.title,
       description: c.ogDescription,
     },

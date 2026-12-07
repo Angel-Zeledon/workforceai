@@ -300,7 +300,7 @@
     "trustWarning": "Los archivos de modelo ejecutan código al cargarse: carga solo archivos de confianza."
   },
   "anywhere": {
-    "inHouseTitle": "Desplegar en mlflow",
+    "inHouseTitle": "Desplegar en mymlflow",
     "inHouseBody": "Sirve este modelo desde este servidor con un endpoint de predicción, versiones y monitoreo.",
     "inHousePromoteNote": "Sirve este modelo desde este servidor con un endpoint de predicción, versiones y monitoreo. Al desplegarlo, primero se promueve el modelo a un pipeline.",
     "promoting": "Promoviendo...",
@@ -687,7 +687,7 @@
     "noColumns": "Este modelo no guarda sus columnas de entrada, así que las fórmulas usan un rango de ejemplo.",
     "key": {
       "title": "1. Una clave de API",
-      "body": "Crea una clave que solo pueda predecir y pégala en el panel de mlflow de la hoja. Se guarda en los ajustes de tu propia cuenta, nunca dentro del archivo.",
+      "body": "Crea una clave que solo pueda predecir y pégala en el panel de mymlflow de la hoja. Se guarda en los ajustes de tu propia cuenta, nunca dentro del archivo.",
       "create": "Crear clave de API con permiso predict",
       "creating": "Creando...",
       "once": "Solo se muestra una vez: cópiala ahora.",
@@ -699,7 +699,7 @@
       "title": "2. Google Sheets",
       "step1": "Abre la hoja y ve a Extensiones > Apps Script.",
       "step2": "Borra el código que haya, pega este script (ya lleva tu endpoint y tus columnas) y guarda.",
-      "step3": "Recarga la hoja. En el nuevo menú mlflow elige Clave de API y pega tu clave.",
+      "step3": "Recarga la hoja. En el nuevo menú mymlflow elige Clave de API y pega tu clave.",
       "step4": "Escribe la fórmula junto a tus datos:",
       "script": "Script de Apps Script",
       "formula": "Fórmula",
@@ -709,7 +709,7 @@
       "title": "3. Excel",
       "step1": "En Excel ve a Insertar > Complementos > Mis complementos > Cargar mi complemento (o añade una carpeta de catálogo compartido).",
       "step2": "Sube este archivo de manifiesto. El complemento se sirve desde tu dirección de mlflow.",
-      "step3": "Abre el panel de mlflow en la pestaña Inicio y pega tu clave de API. Se queda en este equipo, no en el libro.",
+      "step3": "Abre el panel de mymlflow en la pestaña Inicio y pega tu clave de API. Se queda en este equipo, no en el libro.",
       "step4": "Escribe la fórmula junto a tus datos:",
       "manifest": "Dirección del manifiesto",
       "download": "Abrir manifiesto",

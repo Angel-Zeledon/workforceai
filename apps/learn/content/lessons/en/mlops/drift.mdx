@@ -38,7 +38,7 @@ quiz:
       - "The current window has the same number of rows as the reference"
     answer: 1
     explain: "PSI adds a term for each bucket, and each term is zero only when that bucket's share is unchanged. Matching averages or row counts do not guarantee matching bucket shares."
-  - q: "Why does mlflow need hundreds of values per side before it scores a feature?"
+  - q: "Why does mymlflow need hundreds of values per side before it scores a feature?"
     options:
       - "Because small samples cannot be stored"
       - "Because PSI is only defined above 500 rows"
@@ -77,7 +77,7 @@ Every term is zero or positive: when <M tex="c_i > r_i" /> both factors are posi
 
 Common reading guidance: below 0.1 is stable, 0.1 to 0.2 is a moderate shift, and above 0.2 is a significant shift. Treat these as conventions, not laws.
 
-**Categories.** For a categorical feature, mlflow also reports **Cramer's V**, a number between 0 and 1 that measures how strongly the category frequencies in two windows are associated: 0 means the same mix, and values near 1 mean very different mixes.
+**Categories.** For a categorical feature, mymlflow also reports **Cramer's V**, a number between 0 and 1 that measures how strongly the category frequencies in two windows are associated: 0 means the same mix, and values near 1 mean very different mixes.
 
 **Noise and sample size.** If nothing changed, PSI is still not exactly 0, because samples are random. With <M tex="n_{\mathrm{ref}}" /> and <M tex="n_{\mathrm{cur}}" /> rows, the PSI of unchanged data is approximately
 
@@ -109,9 +109,9 @@ The current shares add up to 1.00. The term of each bucket is <M tex="(c_i - r_i
 
 The sum is **PSI = 0.146**, a moderate shift. The largest contributions come from the ends: the lowest bucket lost more than half its share, and the highest gained 60%. With the default threshold of 0.2 this feature would not raise an alert yet, but it is worth watching. If it stays at 0.146 for weeks, that is a stable new normal. If it grows, it is a trend.
 
-A feature-by-feature check matters. A model with 30 features can look calm on average while two key features drift strongly, which is why mlflow lets you set the threshold per feature.
+A feature-by-feature check matters. A model with 30 features can look calm on average while two key features drift strongly, which is why mymlflow lets you set the threshold per feature.
 
-## How mlflow does it
+## How mymlflow does it
 
 - **Reference.** The first predictions logged after the current model went live (500 by default). The reference does not slide, so a long, slow shift keeps showing as drift instead of becoming the new normal. While there are too few logs, the training data of the model is used. After a rollback or a retrain promotion the reference restarts.
 - **Current window.** The latest predictions (500 by default).

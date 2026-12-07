@@ -105,7 +105,7 @@ Pasar de 1 a 2 clústeres elimina 96 de los 105; pasar de 2 a 3 elimina solo 4. 
 
 La silueta media es 0.743. El valor más bajo, 0.605, corresponde a 4, el punto más cercano al otro clúster. Eso es lo que esperas: es el punto de frontera.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - Las ejecuciones de clustering reportan **Silueta**, **Calinski-Harabasz** y **Davies-Bouldin** (para este último, más bajo es mejor). Homogeneity, Rand index y Completeness también están en el catálogo de métricas; comparan contra etiquetas conocidas, así que solo tienen sentido si tienes etiquetas para verificar.
 - Gráficos de un candidato de modelo: **Curva del codo**, **Puntaje de silueta** (el puntaje a través de distintas cantidades de clústeres), **Silueta por clúster**, **Tamaño de los clústeres** y una **Proyección 2D** coloreada por clúster.

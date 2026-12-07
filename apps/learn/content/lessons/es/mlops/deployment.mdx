@@ -32,7 +32,7 @@ quiz:
       - "Sin servicio: copiar el modelo a mano en una hoja de cálculo"
     answer: 2
     explain: "Nadie espera la respuesta, y todas las filas se conocen de antemano. Puntuar todo el archivo en un solo trabajo es más simple y más barato que mantener un endpoint siempre activo."
-  - q: "¿Por qué un despliegue de mlflow apunta a una versión concreta del modelo en lugar de a 'el último modelo'?"
+  - q: "¿Por qué un despliegue de mymlflow apunta a una versión concreta del modelo en lugar de a 'el último modelo'?"
     options:
       - "Para que las predicciones sean más lentas y más seguras"
       - "Porque no se pueden crear versiones nuevas"
@@ -98,7 +98,7 @@ Ahora cambia el caso: la misma empresa quiere mostrar una oferta de retención a
 
 Por último, planifica la vuelta atrás. El equipo despliega la versión 3 un martes. Para el miércoles, la tasa de errores pasó de casi 0% a 4%. Como la versión 2 sigue guardada sin cambios, la reversión es una sola acción: apuntar el endpoint de nuevo a la versión 2. Sin reentrenar, sin esperar. Luego el equipo investiga la versión 3 con calma.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - **Endpoints y slugs.** Un despliegue tiene un slug de endpoint: entre 3 y 64 caracteres, letras minúsculas, dígitos y guiones. Los slugs deben ser únicos en la instalación.
 - **Modos de acceso.** Elige quién puede llamarlo: Miembros del espacio de trabajo, Clave de API o Público (cualquier usuario con sesión iniciada). Solo un administrador del espacio de trabajo puede elegir Público.

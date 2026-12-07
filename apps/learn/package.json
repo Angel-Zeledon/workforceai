@@ -1,7 +1,7 @@
 {
   "name": "@mlflow/learn",
   "version": "0.1.0",
-  "description": "learning.mlflow.es: machine learning theory and the data-science craft. Next.js static export.",
+  "description": "learning.mymlflow.com: machine learning theory and the data-science craft. Next.js static export.",
   "private": true,
   "scripts": {
     "dev": "node scripts/gen-diagrams.mjs && next dev --port 3022",

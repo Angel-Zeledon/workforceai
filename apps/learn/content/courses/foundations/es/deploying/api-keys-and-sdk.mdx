@@ -18,7 +18,7 @@ En este paso verás cómo llama a tu modelo el código, no una persona: con una 
 
 Una persona inicia sesión; un script, un trabajo de CI o un servicio usa una clave de API. La clave actúa como tú, con tus roles, y un alcance puede hacer que pueda menos. El alcance **predict (llamar a modelos desplegados)** solo puede llamar a endpoints y trabajos por lotes, y nada más: es la elección correcta para cualquier servicio que solo consume un modelo. Las claves empiezan por `pck_`, se muestran una sola vez al crearlas (solo se guarda un hash), pueden vencer y se pueden revocar en cualquier momento.
 
-mlflow ofrece tres vías de entrada: la aplicación web (la que has usado hasta ahora), la API REST y el servidor MCP, que permite que un asistente de IA como Claude trabaje con tu espacio de trabajo. La API y el servidor MCP se autentican con una clave de API.
+mymlflow ofrece tres vías de entrada: la aplicación web (la que has usado hasta ahora), la API REST y el servidor MCP, que permite que un asistente de IA como Claude trabaje con tu espacio de trabajo. La API y el servidor MCP se autentican con una clave de API.
 
 La tarjeta **Usar este endpoint**, en la pestaña **Resumen** de un despliegue, muestra el método, la URL, cómo autenticarse según el modo de acceso y fragmentos en curl, Python y JavaScript construidos con las columnas reales de tu modelo.
 
@@ -36,7 +36,7 @@ Las cuentas demo no pueden crear claves de API. Lee los pasos en la demo y hazlo
 4. En **Tus claves**, comprueba el **Prefijo**, el estado y **Último uso**. Selecciona **Revocar** para desactivar una clave que ya no necesitas; no se puede deshacer.
 5. Abre tu despliegue, luego **Resumen** y **Usar este endpoint**. La tarjeta también ofrece **Crear clave de API con permiso predict**, que crea una y la incluye en los fragmentos.
 6. Elige **curl**, **Python** o **JavaScript** y lee el fragmento. La clave viaja en la cabecera `X-API-Key` y el cuerpo es `{"rows": [{...}]}`.
-7. Para que un asistente de IA use mlflow, dale una clave al servidor MCP (el alcance **predict** basta si solo va a puntuar), como se explica en la página del servidor MCP de la documentación.
+7. Para que un asistente de IA use mymlflow, dale una clave al servidor MCP (el alcance **predict** basta si solo va a puntuar), como se explica en la página del servidor MCP de la documentación.
 
 </Steps>
 

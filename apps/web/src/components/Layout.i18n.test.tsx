@@ -56,7 +56,7 @@ describe('<Layout> i18n', () => {
     fireEvent.click(sidebar.getByRole('button', { name: /Juice/ }));
     fireEvent.click(screen.getByRole('button', { name: pseudo('More') }));
     expectNoRawLiterals(document.body, {
-      allow: [USER.email, USER.display_name, 'A', 'J', 'Acme Lab', 'Juice', 'mlflow'],
+      allow: [USER.email, USER.display_name, 'A', 'J', 'Acme Lab', 'Juice', 'mymlflow'],
     });
   });
 

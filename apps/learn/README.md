@@ -1,7 +1,7 @@
-# `apps/learn` — learning.mlflow.es
+# `apps/learn` — learning.mymlflow.com
 
 Lessons on machine-learning theory and the craft of data science, in English
-and Spanish, each linked to the screen in mlflow where it can be practised.
+and Spanish, each linked to the screen in mymlflow where it can be practised.
 
 ```bash
 cd apps/learn

@@ -17,9 +17,9 @@ CSV, Excel (`.xlsx`) y Parquet. También puedes conectar una base de datos y lee
 
 No siempre. Abre el perfil del conjunto de datos para ver una puntuación de calidad, los valores faltantes y las advertencias sobre los datos. Después añade pasos de preprocesamiento en tu pipeline, como rellenar valores faltantes, codificar categorías y escalar números. Consulta [Explorar un conjunto de datos](/docs/guides/data/explore/) y [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/).
 
-### ¿Puede mlflow leer mi base de datos directamente?
+### ¿Puede mymlflow leer mi base de datos directamente?
 
-Sí. Creas una conexión con una credencial guardada y registras una tabla o una consulta. mlflow solo lee: las consultas deben ser un único `SELECT` de solo lectura. Usa un inicio de sesión de la base de datos que solo pueda leer. Consulta [Resumen de seguridad](/docs/security/overview/).
+Sí. Creas una conexión con una credencial guardada y registras una tabla o una consulta. mymlflow solo lee: las consultas deben ser un único `SELECT` de solo lectura. Usa un inicio de sesión de la base de datos que solo pueda leer. Consulta [Resumen de seguridad](/docs/security/overview/).
 
 ### ¿Dónde se guardan mis datos?
 
@@ -31,7 +31,7 @@ En tu propio servidor, en tu base de datos y en tu almacenamiento de objetos. Co
 
 No. Construyes y entrenas pipelines en la app. Si quieres código, puedes exportar un modelo entrenado como script de Python o cuaderno, y la [API REST](/docs/api/overview/) y el [servidor MCP](/docs/mcp/server/) están disponibles cuando quieras automatizar.
 
-### ¿Qué tipos de problemas puede resolver mlflow?
+### ¿Qué tipos de problemas puede resolver mymlflow?
 
 Cinco tareas: clasificación, regresión, agrupamiento, detección de anomalías y pronóstico de series temporales. Consulta las páginas de **Tareas de aprendizaje automático** en la barra lateral, empezando por [Clasificación](/docs/tasks/classification/).
 
@@ -39,7 +39,7 @@ Cinco tareas: clasificación, regresión, agrupamiento, detección de anomalías
 
 Todos los algoritmos que el motor instalado en tu servidor ofrece para cada tarea. La lista está en **Ajustes** > **General** > **Biblioteca de modelos**, y en [Algoritmos](/docs/modeling/algorithms/).
 
-### ¿Cómo elige mlflow el mejor modelo?
+### ¿Cómo elige mymlflow el mejor modelo?
 
 Una ejecución entrena muchos candidatos con los mismos datos y los valida con validación cruzada. El ranking los ordena, y su leyenda indica la métrica usada para la clasificación. El mejor modelo es un buen punto de partida, no una garantía: revisa las métricas y las gráficas antes de desplegar. Consulta [Leer una ejecución](/docs/guides/runs/read-a-run/) y [Validación cruzada](/docs/modeling/cross-validation/).
 
@@ -53,7 +53,7 @@ Revisa los datos, sugiere un pipeline y explica las ejecuciones. Solo sugiere: a
 
 ### Quiero aprender la teoría detrás de estos pasos. ¿Por dónde empiezo?
 
-El sitio de aprendizaje, [learning.mlflow.es](https://learning.mlflow.es), enseña los conceptos en lecciones cortas. La mayoría de las páginas de la documentación enlazan con las lecciones que importan para la tarea que tienes entre manos.
+El sitio de aprendizaje, [learning.mymlflow.com](https://learning.mymlflow.com), enseña los conceptos en lecciones cortas. La mayoría de las páginas de la documentación enlazan con las lecciones que importan para la tarea que tienes entre manos.
 
 ## Despliegue
 
@@ -73,7 +73,7 @@ Sí. Descarga el modelo como archivo (`joblib`, `pickle`, `onnx` cuando el model
 
 Las comprobaciones de deriva comparan los datos que recibe tu endpoint con una referencia y abren una alerta cuando una característica se aleja demasiado. También puedes crear reglas de alerta para la latencia, los errores y el volumen de solicitudes. Consulta [Deriva y alertas](/docs/monitoring/drift-and-alerts/).
 
-### ¿Puede mlflow reentrenar un modelo por sí solo?
+### ¿Puede mymlflow reentrenar un modelo por sí solo?
 
 Sí, con el reentrenamiento con guardas. Reentrena con datos nuevos y reemplaza el modelo desplegado solo si el nuevo lo supera por un margen que tú defines. La versión anterior sigue disponible para revertir. Consulta [Reentrenamiento](/docs/monitoring/retraining/).
 
@@ -91,7 +91,7 @@ El registro público está desactivado por defecto. Un administrador de la plata
 
 Usa el enlace "¿Olvidaste tu contraseña?" de la página de inicio de sesión. Si el correo no está configurado en tu servidor, pide a tu administrador del espacio de trabajo que la restablezca. Consulta [Tu cuenta](/docs/guides/account/).
 
-### ¿Cómo permito que mis scripts o mi CI llamen a mlflow?
+### ¿Cómo permito que mis scripts o mi CI llamen a mymlflow?
 
 Crea una clave de API personal en **Cuenta** > **Claves de API**. Limítala al alcance que necesite, por ejemplo `predict` para un servicio que solo llama a un modelo. Consulta [Claves de API y alcances](/docs/api/api-keys/).
 
@@ -101,7 +101,7 @@ Depende del rol. Consulta [Roles y permisos](/docs/concepts/roles-and-permission
 
 ## Autoalojamiento
 
-### ¿Puedo instalar mlflow en mi propia infraestructura?
+### ¿Puedo instalar mymlflow en mi propia infraestructura?
 
 Sí. Consulta [Instalación](/docs/self-hosting/install/), [Configuración](/docs/self-hosting/configuration/) y [Dominios y TLS](/docs/self-hosting/domains-and-tls/).
 
@@ -115,4 +115,4 @@ Consulta [Copias de seguridad y actualizaciones](/docs/self-hosting/backups-and-
 
 ### ¿Se envían mis datos a ustedes?
 
-No. mlflow se ejecuta en tu propio servidor. Las únicas conexiones salientes son las que configuras, como una base de datos, un webhook o un proveedor de IA. Sin un proveedor de IA, ningún dato va a uno. Consulta [Resumen de seguridad](/docs/security/overview/).
+No. mymlflow se ejecuta en tu propio servidor. Las únicas conexiones salientes son las que configuras, como una base de datos, un webhook o un proveedor de IA. Sin un proveedor de IA, ningún dato va a uno. Consulta [Resumen de seguridad](/docs/security/overview/).

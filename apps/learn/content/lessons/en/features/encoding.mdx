@@ -91,7 +91,7 @@ Now see the leak. A column holds a near-unique identifier, so each category has 
 
 Choosing, in short: low cardinality and no order, use one-hot; a true order, ordinal; very many categories, frequency or binary, or target encoding inside the folds; and a tree-based model forgives most choices.
 
-## How mlflow does it
+## How mymlflow does it
 
 In Pipeline Studio, the **Turn categories into numbers** group of the **Choose...** list on a category column has **One-hot**, **Number the categories**, **Label encoding**, **How common it is**, **Average result per category** (setting **smoothing**, default 10) and **Binary code**. A category column that no step encodes does not stop a run: the engine ordinal-encodes it automatically, and unseen or missing categories map to -1, so choose an encoding yourself when the order of those codes would mislead the model.
 

@@ -35,7 +35,7 @@ Borra el código que haya y pega el script de la pestaña (es un único archivo)
 
 ### Guarda tu clave
 
-Recarga la hoja. Aparece un menú **mlflow**; elige **Clave de API** y pega la clave. Se guarda en las propiedades de usuario de tu script. Nunca se escribe en la hoja, así que compartir la hoja no comparte la clave.
+Recarga la hoja. Aparece un menú **mymlflow**; elige **Clave de API** y pega la clave. Se guarda en las propiedades de usuario de tu script. Nunca se escribe en la hoja, así que compartir la hoja no comparte la clave.
 
 ### Escribe la fórmula
 
@@ -51,11 +51,11 @@ La respuesta tiene la misma altura que el rango: la primera celda es la etiqueta
 
 ### Añade el complemento
 
-En Excel elige **Insertar**, después **Complementos**, **Mis complementos** y **Cargar mi complemento**, y sube el archivo de manifiesto de la pestaña. Los archivos del complemento se sirven desde tu dirección de mlflow, así que esa dirección debe ser accesible por https. Las organizaciones también pueden distribuir el manifiesto desde el centro de administración de Microsoft 365.
+En Excel elige **Insertar**, después **Complementos**, **Mis complementos** y **Cargar mi complemento**, y sube el archivo de manifiesto de la pestaña. Los archivos del complemento se sirven desde tu dirección de mymlflow, así que esa dirección debe ser accesible por https. Las organizaciones también pueden distribuir el manifiesto desde el centro de administración de Microsoft 365.
 
 ### Guarda tu clave
 
-Abre el panel **mlflow** en la pestaña **Inicio** y pega la clave. Se guarda en el almacén del complemento de ese equipo, no en el libro.
+Abre el panel **mymlflow** en la pestaña **Inicio** y pega la clave. Se guarda en el almacén del complemento de ese equipo, no en el libro.
 
 ### Escribe la fórmula
 
@@ -65,7 +65,7 @@ Por ejemplo `=MLFLOW.PREDECIR("mi-modelo", A1:D100)`. El resultado se extiende h
 
 ## Columnas en cualquier orden
 
-Tu hoja no necesita tener las columnas en el orden en que se entrenó el modelo. mlflow empareja cada cabecera con la columna del modelo por nombre, sin distinguir mayúsculas, acentos, espacios ni guiones: `Total Charges`, `total_charges` y `TotalCharges` son la misma columna. Las cabeceras que el modelo no usa se ignoran. Si dos de tus cabeceras corresponden a la misma columna del modelo, la celda muestra un error con los dos nombres. Una celda en blanco cuenta como valor ausente.
+Tu hoja no necesita tener las columnas en el orden en que se entrenó el modelo. mymlflow empareja cada cabecera con la columna del modelo por nombre, sin distinguir mayúsculas, acentos, espacios ni guiones: `Total Charges`, `total_charges` y `TotalCharges` son la misma columna. Las cabeceras que el modelo no usa se ignoran. Si dos de tus cabeceras corresponden a la misma columna del modelo, la celda muestra un error con los dos nombres. Una celda en blanco cuenta como valor ausente.
 
 El mismo emparejamiento está disponible para cualquier programa: envía `{"columns": [...], "values": [[...], ...]}` al [endpoint de predicción](/docs/guides/deployments/deploy-and-test/) en lugar de `rows`. La respuesta lista las coincidencias en `column_mapping`.
 

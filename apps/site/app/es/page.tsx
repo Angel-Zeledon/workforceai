@@ -1,4 +1,4 @@
-/** Spanish landing page: mlflow.es/es/. */
+/** Spanish landing page: mymlflow.com/es/. */
 import { HomePage } from '@/components/HomePage';
 import { homeMetadata } from '@/lib/home-meta';
 

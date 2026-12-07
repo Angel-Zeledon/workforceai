@@ -1,4 +1,4 @@
-# CLAUDE.md — `apps/learn/` (learning.mlflow.es)
+# CLAUDE.md — `apps/learn/` (learning.mymlflow.com)
 
 @AGENTS.md
 

@@ -104,7 +104,7 @@ After one round, the single hard row carries half of the total weight. The next 
 
 The squared error is 16 + 4 + 36 = 56 at stage 0, then 4 + 1 + 9 = 14, then 1 + 0.25 + 2.25 = 3.5. Each stage multiplies the error by <M tex="(1-\nu)^2 = 0.25" />. A smaller <M tex="\nu" /> would shrink it more slowly: that is the slow, careful learning that protects against overfitting.
 
-## How mlflow does it
+## How mymlflow does it
 
 - On a model candidate, **Improve** then **Ensemble** with **Boosting** wraps that model as the base estimator and starts a new model in the same run. You can set the number of base estimators; **Start boosting** runs it.
 - The catalog also contains boosting algorithms as models in their own right: AdaBoost (`ada`) and gradient boosting for classification (`gbc`) and regression (`gbr`). Their key settings appear in the hyperparameter panel: the number of estimators, the learning rate and the tree depth. The help text for AdaBoost notes a trade-off between learning rate and number of estimators.

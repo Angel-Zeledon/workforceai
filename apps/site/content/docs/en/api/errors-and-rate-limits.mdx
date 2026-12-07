@@ -28,7 +28,7 @@ Messages are written for people and can change. Do not match on message text. Wh
 | `401` | The credential is missing, invalid, expired or revoked. | Sign in again or create a new key. See [Authentication](/docs/api/authentication/). |
 | `402` | A plan limit was reached (see [Structured errors](#structured-errors)). | Free up space or upgrade the plan. |
 | `403` | The credential is valid but not allowed: the key lacks a scope, your role is too low, the action needs a session, or the email is not verified. | Use a key with the right scope or a user with the right role. |
-| `404` | Not found, or not visible to you. mlflow never confirms that another organisation's id exists. | Check the id and your access. |
+| `404` | Not found, or not visible to you. mymlflow never confirms that another organisation's id exists. | Check the id and your access. |
 | `409` | The request conflicts with the current state. Examples: the deployment is not active, or an `Idempotency-Key` is still being processed. | Change the state, or wait and retry. |
 | `413` | An uploaded file is too large. | Send a smaller file. |
 | `415` | The file type is not supported (for batch predictions, use `.csv`, `.xlsx` or `.parquet`). | Convert the file. |
@@ -63,7 +63,7 @@ Two errors carry an object in `detail` so that a client can react to them.
 
 ## Rate limits
 
-mlflow limits how fast a client can send requests. All limits use a sliding window. The operator of a self-hosted server can change them; the values below are the defaults.
+mymlflow limits how fast a client can send requests. All limits use a sliding window. The operator of a self-hosted server can change them; the values below are the defaults.
 
 ### API keys
 

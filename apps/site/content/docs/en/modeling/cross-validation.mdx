@@ -13,7 +13,7 @@ Cross-validation gives a more honest score than a single split. The training row
 
 ## Hold-out and folds
 
-mlflow uses two kinds of evaluation together:
+mymlflow uses two kinds of evaluation together:
 
 - **Cross-validation** on the training rows. It produces the leaderboard metrics.
 - **A hold-out set**: rows kept aside and never used for training or fold scoring. By default the engine keeps 30 percent of the rows (70 percent for training). Evaluation plots such as the confusion matrix or the residual plots use these rows.

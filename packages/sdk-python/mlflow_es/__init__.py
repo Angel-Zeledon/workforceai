@@ -1,4 +1,4 @@
-"""Python SDK for the mlflow.es platform.
+"""Python SDK for the mymlflow.com platform.
 
 Drive the hosted (or self-hosted) platform from code: upload datasets, train
 and compare models, register and deploy the winner, predict, and read drift.

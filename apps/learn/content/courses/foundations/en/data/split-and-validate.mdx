@@ -1,6 +1,6 @@
 ---
 title: "Split and validate"
-description: "Why you keep data aside, how cross-validation gives a steadier score, and where to set it in mlflow."
+description: "Why you keep data aside, how cross-validation gives a steadier score, and where to set it in mymlflow."
 kind: concept
 minutes: 8
 app:
@@ -39,7 +39,7 @@ Preprocessing steps from the **Columns** part are fitted on training rows only, 
 
 ## Common mistakes
 
-- Preparing the whole dataset (scaling, imputing, encoding) before splitting. In mlflow let the steps in **Columns** do it, so they are fitted on training rows only.
+- Preparing the whole dataset (scaling, imputing, encoding) before splitting. In mymlflow let the steps in **Columns** do it, so they are fitted on training rows only.
 - Reporting the training score as if it were performance on new data.
 - Splitting related rows, such as visits of one patient, across training and test. Use a **Group column**.
 - Using random folds on a time series.
@@ -48,4 +48,4 @@ Preprocessing steps from the **Columns** part are fitted on training rows only, 
 
 ## As a data scientist
 
-Decide the validation scheme before you look at results and match it to how the model will be used: new customers need group folds, tomorrow's forecasts need time order. Quote the cross-validated score, not one lucky split. In mlflow each run keeps its cross-validation settings, so you can always say how a score was produced. For depth, read [Train and test split](/data/train-test-split/), [Cross-validation](/evaluation/cross-validation/) and [Data leakage](/data/data-leakage/).
+Decide the validation scheme before you look at results and match it to how the model will be used: new customers need group folds, tomorrow's forecasts need time order. Quote the cross-validated score, not one lucky split. In mymlflow each run keeps its cross-validation settings, so you can always say how a score was produced. For depth, read [Train and test split](/data/train-test-split/), [Cross-validation](/evaluation/cross-validation/) and [Data leakage](/data/data-leakage/).

@@ -103,7 +103,7 @@ Fíjate cómo el valor atípico afecta a cada uno. Con min-máx, los cuatro ingr
 
 Ahora el efecto sobre la distancia. Toma dos personas: (edad 30, ingreso 50,000) y (edad 40, ingreso 52,000). Sin escalar, su distancia es <M tex="\sqrt{10^2 + 2000^2} \approx 2000.02" />: la diferencia de 10 años de edad es invisible. Escala cada columna a 0-1 con rangos razonables (edad de 20 a 60, ingreso de 20,000 a 100,000): la diferencia de edad se vuelve 10/40 = 0.25 y la de ingreso 2000/80000 = 0.025, así que la distancia es de unos 0.25. Ahora la edad impulsa el resultado, como esperaría una persona.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 En Pipeline Studio, el grupo **Escalar números** de la lista **Elegir...** incluye **Estandarizar**, **Escalar de 0 a 1**, **Escalar sin extremos** y **Escalar por el máximo**; **Escalar cada fila** (cada fila a norma unitaria) está en **Entre varias columnas**; **Repartir valores por igual**, **Dar forma de campana** y **Logaritmo** están en **Cambiar la forma de los valores** (ver la siguiente lección).
 
@@ -118,4 +118,4 @@ En Pipeline Studio, el grupo **Escalar números** de la lista **Elegir...** incl
 - **Escalar modelos de árboles esperando una mejora.** No cuesta nada, pero casi no cambia nada. Invierte el esfuerzo en otra parte.
 - **Escalar columnas one-hot.** Ya valen 0 o 1. Escalarlas rara vez ayuda y puede dificultar leer los coeficientes.
 - **Usar min-máx con valores atípicos.** Un solo valor extremo aprieta todo lo demás en una banda estrecha. Usa el escalador robusto, o trata primero el valor atípico (ver [Valores atípicos](/data/outliers/)).
-- **Aplicar un escalador distinto a datos nuevos.** Las predicciones deben usar los números aprendidos al entrenar. Nunca vuelvas a ajustar el escalador con los datos que vas a predecir; mlflow guarda el paso ajustado dentro del modelo, así que esto es automático.
+- **Aplicar un escalador distinto a datos nuevos.** Las predicciones deben usar los números aprendidos al entrenar. Nunca vuelvas a ajustar el escalador con los datos que vas a predecir; mymlflow guarda el paso ajustado dentro del modelo, así que esto es automático.

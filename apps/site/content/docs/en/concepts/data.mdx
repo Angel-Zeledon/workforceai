@@ -9,7 +9,7 @@ lessons:
   - "data/data-leakage"
 ---
 
-Every model starts with data. In mlflow, data enters a workspace as a **data source**, and a project's pipelines read from it. This page explains the words you meet on the **Data** pages. For step-by-step instructions, see [Add data](/docs/guides/data/add-data/).
+Every model starts with data. In mymlflow, data enters a workspace as a **data source**, and a project's pipelines read from it. This page explains the words you meet on the **Data** pages. For step-by-step instructions, see [Add data](/docs/guides/data/add-data/).
 
 ## Datasets and sources
 
@@ -27,7 +27,7 @@ You can bring data in three ways:
 | Way | Details |
 |---|---|
 | **Upload a file** | CSV, Excel (.xlsx, .xls) or Parquet. Excel workbooks are read from their first sheet. By default a single upload can be up to 64 MB, and a file can have up to 10 million rows. |
-| **Connect a database** | Pick a **Connector** and a **Connection**, then import a **Table** or an **SQL query**. mlflow only runs read-only `SELECT` queries, with a time limit and, by default, a limit of 1,000,000 rows. |
+| **Connect a database** | Pick a **Connector** and a **Connection**, then import a **Table** or an **SQL query**. mymlflow only runs read-only `SELECT` queries, with a time limit and, by default, a limit of 1,000,000 rows. |
 | **Browse samples** | Bundled public datasets that you add to the workspace. See [Sample datasets](#sample-datasets). |
 
 The connectors include PostgreSQL, MySQL, SQL Server, Oracle, Redshift, BigQuery, Snowflake and HTTP APIs. File uploads, PostgreSQL and MySQL are tested against real files and services. The other connectors are marked experimental, so test them with your own database before you rely on them.
@@ -35,14 +35,14 @@ The connectors include PostgreSQL, MySQL, SQL Server, Oracle, Redshift, BigQuery
 A **connection** stores the credentials once, encrypted, so several data sources can reuse it. Select **Test connection** to check it before you import. Connections and secrets are managed under **Settings** > **Connections & secrets**; see [Connect a database](/docs/guides/data/connections/).
 
 <Warning title="Use a read-only database user">
-mlflow limits queries to read-only `SELECT` statements, but for some databases, such as Snowflake and BigQuery, the server cannot force a read-only session. Give the connection a user that can only read.
+mymlflow limits queries to read-only `SELECT` statements, but for some databases, such as Snowflake and BigQuery, the server cannot force a read-only session. Give the connection a user that can only read.
 </Warning>
 
 Read-only workspace roles cannot upload data or add connectors. They cannot run queries against connections either.
 
 ## Versions
 
-A data source keeps a history of **versions**. Open a data source's **Versions** page and select **Refresh now** to capture a new one: mlflow reads the source again and records version 1, 2, 3 and so on. Each version records:
+A data source keeps a history of **versions**. Open a data source's **Versions** page and select **Refresh now** to capture a new one: mymlflow reads the source again and records version 1, 2, 3 and so on. Each version records:
 
 - the **schema**: every column with its **Dtype**, whether it is **Nullable**, and a **Sample** value;
 - the number of rows and the size;
@@ -76,7 +76,7 @@ The **Quality** tab turns the profile into signals. They come from fixed rules a
 
 If the dataset has no target recorded, leakage and class balance are not assessed. They are left out of the score rather than counted as clean.
 
-The lessons [Data types](https://learning.mlflow.es/data/data-types/), [Exploratory data analysis](https://learning.mlflow.es/data/exploratory-data-analysis/) and [Data leakage](https://learning.mlflow.es/data/data-leakage/) explain why each of these checks matters.
+The lessons [Data types](https://learning.mymlflow.com/data/data-types/), [Exploratory data analysis](https://learning.mymlflow.com/data/exploratory-data-analysis/) and [Data leakage](https://learning.mymlflow.com/data/data-leakage/) explain why each of these checks matters.
 
 <Screenshot src="/docs/img/data-profile-quality.png" alt="The Quality tab of the data profile with the score, warnings and suggested task" />
 

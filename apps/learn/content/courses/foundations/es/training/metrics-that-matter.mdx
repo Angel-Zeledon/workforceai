@@ -8,7 +8,7 @@ theory: ["evaluation/classification-metrics", "evaluation/precision-recall-curve
 docs: ["modeling/metrics", "guides/runs/read-a-run"]
 ---
 
-En este paso aprenderás qué métrica responde a qué pregunta y dónde muestra mlflow cada una: las columnas del ranking, el título de ordenación y la pestaña **Gráficos**. Importa porque el modelo que gana en una métrica puede perder en otra, y elegir la métrica después de ver los resultados es la forma más fácil de engañarte.
+En este paso aprenderás qué métrica responde a qué pregunta y dónde muestra mymlflow cada una: las columnas del ranking, el título de ordenación y la pestaña **Gráficos**. Importa porque el modelo que gana en una métrica puede perder en otra, y elegir la métrica después de ver los resultados es la forma más fácil de engañarte.
 
 ## La idea
 
@@ -28,7 +28,7 @@ En regresión, **MAE** es el error medio en las unidades de la variable objetivo
 <Steps>
 
 1. Abre una ejecución terminada y ve a la pestaña **Ranking**. En **Todos los modelos** encontrarás una columna por métrica y el título que indica la métrica de ordenación, por ejemplo `ordenados por Exactitud`.
-2. Cuando no se eligió métrica, mlflow ordena las ejecuciones de clasificación por **Exactitud**, las de regresión por **R2** y las de series temporales por **MASE**. Haz clic en un encabezado para reordenar; mlflow conoce el sentido de cada métrica.
+2. Cuando no se eligió métrica, mymlflow ordena las ejecuciones de clasificación por **Exactitud**, las de regresión por **R2** y las de series temporales por **MASE**. Haz clic en un encabezado para reordenar; mymlflow conoce el sentido de cada métrica.
 3. Lee la fila **Línea base** como la puntuación que hay que superar.
 4. Selecciona **Ver detalles** de un candidato. En su pestaña **Resumen** la métrica principal aparece marcada y dice si menor o mayor es mejor.
 5. Abre la pestaña **Gráficos**. En **Diagnósticos** y **Curvas**, lee la **Matriz de confusión**, la **Curva ROC**, **Precisión–Exhaustividad** y el **Barrido de umbral**: muestran lo que un solo número esconde.
@@ -46,6 +46,6 @@ En regresión, **MAE** es el error medio en las unidades de la variable objetivo
 
 ## Como científico de datos
 
-Escribe la métrica y el coste de cada tipo de error antes de la primera ejecución, y da siempre la métrica junto a la línea base. Cuando compartas un resultado de mlflow, deja visible el título de ordenación: quien lee "mejor modelo" sin "ordenados por" no puede juzgarlo.
+Escribe la métrica y el coste de cada tipo de error antes de la primera ejecución, y da siempre la métrica junto a la línea base. Cuando compartas un resultado de mymlflow, deja visible el título de ordenación: quien lee "mejor modelo" sin "ordenados por" no puede juzgarlo.
 
 Para profundizar, lee [Métricas de clasificación](/evaluation/classification-metrics/), [Curvas de precisión-exhaustividad](/evaluation/precision-recall-curves/) y [ROC y AUC](/evaluation/roc-auc/).

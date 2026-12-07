@@ -111,7 +111,7 @@ def _sales_message(lead: SalesLead) -> tuple[str, str, str]:
 
 
 def _ack_message(name: str) -> tuple[str, str, str]:
-    subject = "We received your message to mlflow"
+    subject = "We received your message to mymlflow"
     first = name.split(" ")[0]
     line = "Thanks - our sales team will reply within one business day."
     text = f"Hi {first},\n\n{line}\n\nmlflow\n"

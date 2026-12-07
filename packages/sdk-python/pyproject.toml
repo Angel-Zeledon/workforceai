@@ -1,7 +1,7 @@
 [project]
 name = "mlflow-es"
 version = "0.1.0a0"
-description = "Python SDK for the mlflow.es platform API (datasets, training runs, registry, deployments, predictions, drift)."
+description = "Python SDK for the mymlflow.com platform API (datasets, training runs, registry, deployments, predictions, drift)."
 readme = "README.md"
 license = "MIT"
 authors = [{ name = "PyCaret developers" }]
@@ -28,7 +28,7 @@ dependencies = [
 test = ["pytest>=8.3", "respx>=0.21"]
 
 [project.urls]
-Homepage = "https://app.mlflow.es"
+Homepage = "https://app.mymlflow.com"
 Repository = "https://github.com/pycaret/pycaret"
 
 [build-system]

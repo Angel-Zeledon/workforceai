@@ -16,9 +16,9 @@ CSV, Excel (`.xlsx`) and Parquet. You can also connect a database and read a tab
 
 Not always. Open the dataset profile to see a quality score, missing values and warnings about the data. Then add preprocessing steps in your pipeline, such as filling missing values, encoding categories and scaling numbers. See [Explore a dataset](/docs/guides/data/explore/) and [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/).
 
-### Can mlflow read my database directly?
+### Can mymlflow read my database directly?
 
-Yes. You create a connection with a stored credential and register a table or a query. mlflow only reads: queries must be a single read-only `SELECT`. Use a database login that can only read. See [Security overview](/docs/security/overview/).
+Yes. You create a connection with a stored credential and register a table or a query. mymlflow only reads: queries must be a single read-only `SELECT`. Use a database login that can only read. See [Security overview](/docs/security/overview/).
 
 ### Where is my data stored?
 
@@ -30,7 +30,7 @@ On your own server, in your database and object storage. See [Self-hosting](/doc
 
 No. You build and train pipelines in the app. If you want code, you can export a trained model as a Python script or notebook, and the [REST API](/docs/api/overview/) and the [MCP server](/docs/mcp/server/) are available when you want to automate.
 
-### Which kinds of problems can mlflow solve?
+### Which kinds of problems can mymlflow solve?
 
 Five tasks: classification, regression, clustering, anomaly detection and time series forecasting. See the pages under **Machine learning tasks** in the sidebar, starting with [Classification](/docs/tasks/classification/).
 
@@ -38,7 +38,7 @@ Five tasks: classification, regression, clustering, anomaly detection and time s
 
 All the algorithms that the engine installed on your server offers for each task. The list is in **Settings** > **General** > **Model library**, and in [Algorithms](/docs/modeling/algorithms/).
 
-### How does mlflow choose the best model?
+### How does mymlflow choose the best model?
 
 A run trains many candidates on the same data and validates them with cross-validation. The leaderboard ranks them, and its caption states the metric used for the ranking. The best model is a good starting point, not a guarantee: read the metrics and the plots before you deploy. See [Read a run](/docs/guides/runs/read-a-run/) and [Cross-validation](/docs/modeling/cross-validation/).
 
@@ -52,7 +52,7 @@ It reviews data, suggests a pipeline and explains runs. It only suggests: you ap
 
 ### I want to learn the theory behind these steps. Where do I start?
 
-The learning site, [learning.mlflow.es](https://learning.mlflow.es), teaches the concepts in short lessons. Most docs pages link to the lessons that matter for the task at hand.
+The learning site, [learning.mymlflow.com](https://learning.mymlflow.com), teaches the concepts in short lessons. Most docs pages link to the lessons that matter for the task at hand.
 
 ## Deployment
 
@@ -72,7 +72,7 @@ Yes. Download the model as a file (`joblib`, `pickle`, `onnx` when the model sup
 
 Drift checks compare the data your endpoint receives with a reference and open an alert when a feature moves too far. You can also create alert rules for latency, errors and request volume. See [Drift and alerts](/docs/monitoring/drift-and-alerts/).
 
-### Can mlflow retrain a model by itself?
+### Can mymlflow retrain a model by itself?
 
 Yes, with guarded retraining. It retrains on new data and replaces the deployed model only if the new one beats it by a margin you set. The old version stays available for rollback. See [Retraining](/docs/monitoring/retraining/).
 
@@ -90,7 +90,7 @@ Public sign-up is off by default. A platform administrator creates your account,
 
 Use the "Forgot password?" link on the sign-in page. If email is not set up on your server, ask your workspace administrator to reset it. See [Your account](/docs/guides/account/).
 
-### How do I let my scripts or CI call mlflow?
+### How do I let my scripts or CI call mymlflow?
 
 Create a personal API key under **Account** > **API keys**. Limit it to the scope it needs, for example `predict` for a service that only calls a model. See [API keys and scopes](/docs/api/api-keys/).
 
@@ -100,7 +100,7 @@ That depends on the role. See [Roles and permissions](/docs/concepts/roles-and-p
 
 ## Self-hosting
 
-### Can I install mlflow on my own infrastructure?
+### Can I install mymlflow on my own infrastructure?
 
 Yes. See [Install](/docs/self-hosting/install/), [Configuration](/docs/self-hosting/configuration/) and [Domains and TLS](/docs/self-hosting/domains-and-tls/).
 
@@ -114,4 +114,4 @@ See [Backups and upgrades](/docs/self-hosting/backups-and-upgrades/).
 
 ### Is my data sent to you?
 
-No. mlflow runs on your own server. The only outgoing connections are the ones you configure, such as a database, a webhook or an AI provider. Without an AI provider, no data goes to one. See [Security overview](/docs/security/overview/).
+No. mymlflow runs on your own server. The only outgoing connections are the ones you configure, such as a database, a webhook or an AI provider. Without an AI provider, no data goes to one. See [Security overview](/docs/security/overview/).

@@ -1,6 +1,6 @@
 ---
 title: "From a CSV to an endpoint with your editor"
-description: "Connect Claude Code, Cursor or VS Code to mlflow and go from data to a working prediction endpoint in two or three tool calls."
+description: "Connect Claude Code, Cursor or VS Code to mymlflow and go from data to a working prediction endpoint in two or three tool calls."
 status: complete
 updated: "2026-11-29"
 lessons: []
@@ -12,12 +12,12 @@ You do not need to know machine learning. Connect your coding agent once, then s
 
 In the app open **Account** and select the **Connect your editor** tab. It creates an API key with the `read`, `write` and `predict` scopes and shows the setup to paste, already filled in with the key. The key is shown once.
 
-Without the app, create the key yourself (see [API keys and scopes](/docs/api/api-keys/)) and use the hosted address `https://app.mlflow.es/mcp` with the header `Authorization: Bearer <API key>`.
+Without the app, create the key yourself (see [API keys and scopes](/docs/api/api-keys/)) and use the hosted address `https://app.mymlflow.com/mcp` with the header `Authorization: Bearer <API key>`.
 
 **Claude Code**
 
 ```bash
-claude mcp add --transport http mlflow-es https://app.mlflow.es/mcp --header "Authorization: Bearer YOUR_API_KEY"
+claude mcp add --transport http mlflow-es https://app.mymlflow.com/mcp --header "Authorization: Bearer YOUR_API_KEY"
 ```
 
 **Cursor**: save as `.cursor/mcp.json`
@@ -26,7 +26,7 @@ claude mcp add --transport http mlflow-es https://app.mlflow.es/mcp --header "Au
 {
   "mcpServers": {
     "mlflow-es": {
-      "url": "https://app.mlflow.es/mcp",
+      "url": "https://app.mymlflow.com/mcp",
       "headers": { "Authorization": "Bearer YOUR_API_KEY" }
     }
   }
@@ -40,7 +40,7 @@ claude mcp add --transport http mlflow-es https://app.mlflow.es/mcp --header "Au
   "servers": {
     "mlflow-es": {
       "type": "http",
-      "url": "https://app.mlflow.es/mcp",
+      "url": "https://app.mymlflow.com/mcp",
       "headers": { "Authorization": "Bearer YOUR_API_KEY" }
     }
   }
@@ -70,7 +70,7 @@ import os
 import requests
 
 res = requests.post(
-    "https://app.mlflow.es/api/v1/deployments/churn-random-forest/predict",
+    "https://app.mymlflow.com/api/v1/deployments/churn-random-forest/predict",
     headers={"X-API-Key": os.environ["MLFLOW_ES_API_KEY"]},
     json={"rows": [{"age": 41, "plan": "a"}]},
     timeout=30,

@@ -56,9 +56,9 @@ landing), `learn` (static lessons), `web` (UI), `api`, `worker`, `postgres`, `re
 completing successfully, so an empty database cannot serve traffic. The
 `worker` has its own healthcheck (Redis `PING` and DB `SELECT 1`).
 
-**Two hosts.** `PYCARET_SITE_DOMAIN` (apex, e.g. `mlflow.es`) serves the
-landing; `PYCARET_APP_DOMAIN` (e.g. `app.mlflow.es`) serves the app; the
-optional `PYCARET_LEARN_DOMAIN` (e.g. `learning.mlflow.es`) serves the lessons. CORS and
+**Two hosts.** `PYCARET_SITE_DOMAIN` (apex, e.g. `mymlflow.com`) serves the
+landing; `PYCARET_APP_DOMAIN` (e.g. `app.mymlflow.com`) serves the app; the
+optional `PYCARET_LEARN_DOMAIN` (e.g. `learning.mymlflow.com`) serves the lessons. CORS and
 `PYCARET_PUBLIC_BASE_URL` are set to the app URL. With only the legacy
 `PYCARET_DOMAIN` set, the app is served there as before.
 

@@ -52,9 +52,9 @@ export function docsMetadata(locale: Locale, slugParts: string[] | undefined): M
     openGraph: {
       type: 'article',
       url: `${SITE_URL}${url}`,
-      title: `${title} · mlflow docs`,
+      title: `${title} · mymlflow docs`,
       description: doc.frontmatter.description,
-      siteName: 'mlflow',
+      siteName: 'mymlflow',
       locale: OG_LOCALE[locale],
     },
     robots: indexable ? { index: true, follow: true } : { index: false, follow: true },

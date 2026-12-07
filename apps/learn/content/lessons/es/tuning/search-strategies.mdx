@@ -101,9 +101,9 @@ Cómo dimensionar un presupuesto: empieza por el tiempo que estás dispuesto a e
 
 La ganancia en el puntaje suele ser modesta. La búsqueda encuentra un punto mejor que el predeterminado; no convierte un modelo débil en uno fuerte.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
-mlflow ofrece tres métodos de búsqueda, y sus ajustes tienen estos límites:
+mymlflow ofrece tres métodos de búsqueda, y sus ajustes tienen estos límites:
 
 - **Búsqueda aleatoria**: prueba un número fijo de combinaciones. **Iteraciones** tiene por defecto 10 (de 1 a 200).
 - **Búsqueda en cuadrícula**: prueba cada combinación, con un límite de 500 combinaciones. Una cuadrícula más grande se rechaza en lugar de recortarse en silencio.
@@ -112,7 +112,7 @@ mlflow ofrece tres métodos de búsqueda, y sus ajustes tienen estos límites:
 
 Puedes definir un método de ajuste por algoritmo en la parte **Modelos** del editor del pipeline de Pipeline Studio, en el ajuste **Ajuste** de la tarjeta del algoritmo (Ninguno, Búsqueda aleatoria, Búsqueda en cuadrícula o Bayesiana). Los parámetros que fijas manualmente permanecen fijos y no se buscan. También puedes ajustar un candidato terminado desde su página con **Mejorar** y luego **Ajustar**, que ejecuta una búsqueda aleatoria con las **Iteraciones de búsqueda** que elijas y una **Métrica a optimizar** opcional; el resultado es un nuevo candidato ajustado dentro de la misma ejecución.
 
-Un candidato ajustado muestra un gráfico de **Historial de ajuste** con el puntaje de cada prueba y la línea de **Mejor hasta ahora**, además de sus **Mejores hiperparámetros**. Si la línea sigue subiendo en la última prueba, el presupuesto fue corto; si la línea se aplanó pronto, más pruebas aportarían poco. Consulta [Hiperparámetros](https://mlflow.es/es/docs/modeling/hyperparameters/) y [Mejorar un modelo](https://mlflow.es/es/docs/guides/runs/improve-a-model/).
+Un candidato ajustado muestra un gráfico de **Historial de ajuste** con el puntaje de cada prueba y la línea de **Mejor hasta ahora**, además de sus **Mejores hiperparámetros**. Si la línea sigue subiendo en la última prueba, el presupuesto fue corto; si la línea se aplanó pronto, más pruebas aportarían poco. Consulta [Hiperparámetros](https://mymlflow.com/es/docs/modeling/hyperparameters/) y [Mejorar un modelo](https://mymlflow.com/es/docs/guides/runs/improve-a-model/).
 
 ## Errores comunes
 

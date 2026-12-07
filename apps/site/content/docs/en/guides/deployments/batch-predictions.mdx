@@ -65,7 +65,7 @@ The panel explains the cause in plain words:
 - **The model behind this deployment is no longer available.**
 
 <Note title="Column checks may be skipped">
-Column names are checked against what the model recorded during training. If the model does not record its input columns, mlflow falls back to the training data, and if that is not available either, it skips the check and adds a warning to the job. In that case a wrong column shows up as a failed prediction instead.
+Column names are checked against what the model recorded during training. If the model does not record its input columns, mymlflow falls back to the training data, and if that is not available either, it skips the check and adds a warning to the job. In that case a wrong column shows up as a failed prediction instead.
 </Note>
 
 ## Limits
@@ -93,7 +93,7 @@ Send the file as a multipart form field named `file`. Extra columns are ignored 
 <Tab label="curl">
 
 ```bash
-BASE=https://app.mlflow.es/api/v1
+BASE=https://app.mymlflow.com/api/v1
 
 # 1. Queue the job
 curl -s -X POST "$BASE/deployments/churn-prod/batch" \
@@ -118,7 +118,7 @@ Errors when queueing a job: `409` if the deployment is not active, `413` if the 
 
 ### Retrying safely
 
-Send an `Idempotency-Key` header with a unique value, such as a UUID. If your client times out and sends the same request again with the same key, deployment, file name, file contents and options, mlflow returns the job it already queued (with the header `Idempotent-Replayed: true`) instead of scoring the file twice. A key is remembered for 24 hours. Reusing a key for a different file gives a `422`. See [Pagination and idempotency](/docs/api/pagination-and-idempotency/) for the full rules.
+Send an `Idempotency-Key` header with a unique value, such as a UUID. If your client times out and sends the same request again with the same key, deployment, file name, file contents and options, mymlflow returns the job it already queued (with the header `Idempotent-Replayed: true`) instead of scoring the file twice. A key is remembered for 24 hours. Reusing a key for a different file gives a `422`. See [Pagination and idempotency](/docs/api/pagination-and-idempotency/) for the full rules.
 
 ## Next steps
 

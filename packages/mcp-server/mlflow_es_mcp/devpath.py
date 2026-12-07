@@ -26,7 +26,7 @@ _ID = r"^[A-Za-z0-9_-]{1,64}$"
 _SLUG = r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$"
 
 GETTING_STARTED = """\
-You are connected to mlflow.es. The user does not need to know machine learning:
+You are connected to mymlflow.com. The user does not need to know machine learning:
 take them from data to a working HTTP endpoint in 2-3 tool calls.
 
 1. quick_train(target=..., csv_text=... | url=... | dataset_id=...)
@@ -221,7 +221,7 @@ def register(h: Helpers) -> None:
             idempotent_hint=False,
             open_world_hint=True,
         ),
-        meta={"mlflow.es/costly": True},
+        meta={"mymlflow.com/costly": True},
     )
     def quick_train(
         ctx: Context,
@@ -510,7 +510,7 @@ def register(h: Helpers) -> None:
             idempotent_hint=False,
             open_world_hint=False,
         ),
-        meta={"mlflow.es/costly": True},
+        meta={"mymlflow.com/costly": True},
     )
     def deploy_best(
         ctx: Context,
@@ -591,7 +591,7 @@ def register(h: Helpers) -> None:
                 "endpoint_slug": slug,
                 "deployment_id": dep.id,
                 "auth_mode": dep.auth_mode or auth_mode,
-                "auth": "send an mlflow.es API key with the 'predict' scope in the X-API-Key "
+                "auth": "send an mymlflow.com API key with the 'predict' scope in the X-API-Key "
                 "header (the snippets use YOUR_API_KEY)",
                 "model": (dep.raw or {}).get("model")
                 or slug_hint.get("model")
@@ -607,7 +607,7 @@ def register(h: Helpers) -> None:
 
     @h.server.prompt(
         name="getting-started",
-        title="Getting started with mlflow.es",
+        title="Getting started with mymlflow.com",
         description="How a coding agent trains, deploys and calls a model with these tools.",
     )
     def getting_started(goal: str = "") -> str:

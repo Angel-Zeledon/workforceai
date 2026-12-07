@@ -94,13 +94,13 @@ Ejemplo con objetivo. Supón que el precio de una casa en miles es 100 y 1,000 p
 
 **Discretización.** Edad de 18 a 80 cortada en "menos de 30", "30 a 50", "más de 50". Un modelo lineal ahora puede dar a cada rango su propio nivel, así que puede capturar un efecto que sube y luego se aplana. Los costos: todos en un rango se tratan como idénticos (una persona de 29 y una de 18 reciben el mismo valor), los puntos de corte son arbitrarios, y una persona de 30 y una de 29 de pronto son "distintas". Prefiere primero una transformación de potencia o un modelo flexible; discretiza cuando la relación sea realmente escalonada, o para comunicar.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - **Pasos.** En Pipeline Studio, el grupo **Cambiar la forma de los valores** de la lista **Elegir...** tiene **Logaritmo** (log1p, para valores mayores que -1; sin configuración) y **Dar forma de campana** (transformación de potencia), con **method** en **yeo-johnson** (por defecto) o **box-cox** (solo valores estrictamente positivos). **Repartir valores por igual** mapea los valores a una distribución uniforme o normal.
 - **Aprendida con filas de entrenamiento.** El exponente de la transformación de potencia se ajusta con las filas de entrenamiento de cada partición, como cualquier otro paso.
 - **Recomendaciones.** El recomendador observa la asimetría y los valores atípicos para sugerir escaladores; las transformaciones las agregas tú.
 - **Asistente de entrenamiento rápido.** El interruptor **Transformación** aplica una transformación de potencia Yeo-Johnson a las variables numéricas.
-- **Objetivos de series de tiempo.** En un pipeline de pronóstico, los escaladores, **Dar forma de campana** y **Logaritmo** pueden aplicarse a la serie objetivo misma, y mlflow deshace la transformación en los pronósticos.
+- **Objetivos de series de tiempo.** En un pipeline de pronóstico, los escaladores, **Dar forma de campana** y **Logaritmo** pueden aplicarse a la serie objetivo misma, y mymlflow deshace la transformación en los pronósticos.
 - **Discretización.** Por ahora no hay un paso de discretización. Prepara los rangos en tus datos antes de subirlos, usando puntos de corte fijos y documentados, no calculados con las filas de prueba.
 
 ## Errores comunes

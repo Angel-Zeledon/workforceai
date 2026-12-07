@@ -1,5 +1,5 @@
 /**
- * Landing page: mlflow.es/. Each section is a small Server Component
+ * Landing page: mymlflow.com/. Each section is a small Server Component
  * under `app/(home)/sections/`; the copy lives in `lib/home-copy.ts` and the
  * Spanish page is `app/es/page.tsx`.
  */

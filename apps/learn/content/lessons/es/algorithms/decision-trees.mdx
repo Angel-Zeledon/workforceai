@@ -105,7 +105,7 @@ La pregunta que queda es si conviene dividir de nuevo el grupo derecho para pers
 
 Una comparación calculada en un conjunto de datos de muestra con 768 filas, evaluada con validación cruzada estratificada de 5 particiones en scikit-learn (semilla 42): un árbol sin límites alcanza una exactitud de 0.70, mientras que un árbol limitado a profundidad 3 alcanza 0.75. El árbol más simple gana en las particiones no vistas.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 Los algoritmos son **Decision Tree Classifier** y **Decision Tree Regressor** (`dt`). Los parámetros que puedes ajustar incluyen `max_depth` (se busca de 1 a 15), `min_samples_leaf`, `min_samples_split`, `max_features`, `criterion` (gini o entropy para clasificación) y `min_impurity_decrease`. En modo Automático el árbol usa los valores por defecto de la biblioteca, lo que significa sin límite de profundidad. Cambia la tarjeta a Manual para fijar un límite; la descripción emergente junto a cada parámetro explica qué hace subirlo o bajarlo.
 

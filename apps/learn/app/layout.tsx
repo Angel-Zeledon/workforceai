@@ -1,5 +1,5 @@
 /**
- * Root layout for learning.mlflow.es (light mode only, like mlflow.es).
+ * Root layout for learning.mymlflow.com (light mode only, like mymlflow.com).
  * One layout serves both locales; the inline script sets <html lang="es">
  * on /es/ pages and lesson bodies also carry their own lang attribute.
  */
@@ -14,19 +14,19 @@ import { LEARN_URL } from '@/lib/urls';
 
 export const metadata: Metadata = {
   metadataBase: new URL(LEARN_URL),
-  title: { default: 'Mlflow Learning: Machine learning, explained', template: '%s · Mlflow Learning' },
+  title: { default: 'Mymlflow Learning: Machine learning, explained', template: '%s · Mymlflow Learning' },
   description:
-    'Lessons on machine learning theory and the craft of data science: data, features, algorithms, evaluation, tuning, time series and MLOps, each linked to the screen in mlflow where you can practise it.',
-  applicationName: 'Mlflow Learning',
-  openGraph: { type: 'website', siteName: 'Mlflow Learning', url: LEARN_URL, locale: 'en_US' },
+    'Lessons on machine learning theory and the craft of data science: data, features, algorithms, evaluation, tuning, time series and MLOps, each linked to the screen in mymlflow where you can practise it.',
+  applicationName: 'Mymlflow Learning',
+  openGraph: { type: 'website', siteName: 'Mymlflow Learning', url: LEARN_URL, locale: 'en_US' },
   twitter: { card: 'summary_large_image' },
   icons: {
     icon: [
-      { url: '/brand/mlflow-icon-32.png', sizes: '32x32', type: 'image/png' },
-      { url: '/brand/mlflow-icon-48.png', sizes: '48x48', type: 'image/png' },
-      { url: '/brand/mlflow-icon-180.png', sizes: '180x180', type: 'image/png' },
+      { url: '/brand/mymlflow-icon-32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/brand/mymlflow-icon-48.png', sizes: '48x48', type: 'image/png' },
+      { url: '/brand/mymlflow-icon-180.png', sizes: '180x180', type: 'image/png' },
     ],
-    apple: { url: '/brand/mlflow-icon-180.png', sizes: '180x180' },
+    apple: { url: '/brand/mymlflow-icon-180.png', sizes: '180x180' },
   },
   manifest: '/site.webmanifest',
   robots: { index: true, follow: true },

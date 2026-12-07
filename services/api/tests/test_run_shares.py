@@ -318,15 +318,15 @@ def test_public_page_json_and_chart_need_no_login(world: World) -> None:
     assert 'name="robots" content="noindex' in html
     assert 'property="og:title"' in html and 'property="og:image"' in html
     assert f'content="{BASE}/s/{token}/chart/0.png"' in html
-    assert "Made with mlflow" in html and f"{BASE}/signup" in html
+    assert "Made with mymlflow" in html and f"{BASE}/signup" in html
     assert "<script" not in html
     assert page.headers["x-robots-tag"].startswith("noindex")
     csp = page.headers["content-security-policy"]
     assert "default-src 'none'" in csp and "script-src" not in csp
     assert page.headers["referrer-policy"] == "no-referrer"
     assert "geolocation=()" in page.headers["permissions-policy"]
-    assert "Hecho con mlflow" in _get(world, f"/s/{token}", headers={"Accept-Language": "es-ES"}).text
-    assert "Made with mlflow" in _get(
+    assert "Hecho con mymlflow" in _get(world, f"/s/{token}", headers={"Accept-Language": "es-ES"}).text
+    assert "Made with mymlflow" in _get(
         world, f"/s/{token}?lang=en", headers={"Accept-Language": "es"}
     ).text
 

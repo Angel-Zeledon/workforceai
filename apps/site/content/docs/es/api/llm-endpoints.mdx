@@ -7,7 +7,7 @@ updated: "2026-11-23"
 lessons: []
 ---
 
-Un endpoint LLM es un nombre que tus aplicaciones usan como `model`. mlflow reenvía la llamada al proveedor y modelo que elegiste, prueba un respaldo si el primero falla y se detiene en el presupuesto mensual que fijaste. Tú aportas tus claves o servidores: mlflow no vende tokens ni ejecuta modelos en sus propias máquinas.
+Un endpoint LLM es un nombre que tus aplicaciones usan como `model`. mymlflow reenvía la llamada al proveedor y modelo que elegiste, prueba un respaldo si el primero falla y se detiene en el presupuesto mensual que fijaste. Tú aportas tus claves o servidores: mymlflow no vende tokens ni ejecuta modelos en sus propias máquinas.
 
 La función está apagada hasta que el administrador del servidor define `PYCARET_LLM_ENDPOINTS_ENABLED=true`. Cuando está activa, abre tu workspace, luego **Modelos** y la pestaña **LLMs**.
 
@@ -28,7 +28,7 @@ La clave se cifra al guardarla y no se vuelve a mostrar. Usa **Probar conexión*
 
 ### Servidores locales
 
-La app alojada en app.mlflow.es no puede alcanzar un servidor en tu propio equipo o red de oficina, y por seguridad nunca se conecta a direcciones privadas. Tienes dos opciones:
+La app alojada en app.mymlflow.com no puede alcanzar un servidor en tu propio equipo o red de oficina, y por seguridad nunca se conecta a direcciones privadas. Tienes dos opciones:
 
 - **Exponerlo con https.** Pon tu servidor detrás de un túnel como Cloudflare Tunnel o ngrok, o en un host público con certificado, y usa esa dirección `https://`. Protégelo con una clave: Ollama no tiene login propio.
 - **Usar una instalación propia.** El operador puede permitir direcciones privadas con `PYCARET_ALLOW_PRIVATE_EGRESS=true` (o listar hosts concretos en `PYCARET_EGRESS_ALLOWED_HOSTS`). Entonces se acepta `http://` simple para esos hosts. Las direcciones de metadatos de la nube siguen bloqueadas.
@@ -73,7 +73,7 @@ Cualquier miembro del workspace que pueda escribir (no los lectores) puede llama
 Crea una clave API con el alcance **llm** (Cuenta, Claves API). Una clave ligada a un workspace usa ese workspace; cualquier otra debe enviar el workspace en la cabecera `X-Workspace-Id`.
 
 ```bash
-curl https://app.mlflow.es/llm/v1/chat/completions \
+curl https://app.mymlflow.com/llm/v1/chat/completions \
   -H "Authorization: Bearer $MLFLOW_ES_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model": "soporte", "messages": [{"role": "user", "content": "Hola"}]}'
@@ -83,7 +83,7 @@ curl https://app.mlflow.es/llm/v1/chat/completions \
 import os, requests
 
 r = requests.post(
-    "https://app.mlflow.es/llm/v1/chat/completions",
+    "https://app.mymlflow.com/llm/v1/chat/completions",
     headers={"Authorization": f"Bearer {os.environ['MLFLOW_ES_KEY']}"},
     json={"model": "soporte", "messages": [{"role": "user", "content": "Hola"}]},
     timeout=120,
@@ -92,7 +92,7 @@ print(r.json()["choices"][0]["message"]["content"])
 ```
 
 ```js
-const res = await fetch("https://app.mlflow.es/llm/v1/chat/completions", {
+const res = await fetch("https://app.mymlflow.com/llm/v1/chat/completions", {
   method: "POST",
   headers: {
     Authorization: `Bearer ${process.env.MLFLOW_ES_KEY}`,
@@ -103,7 +103,7 @@ const res = await fetch("https://app.mlflow.es/llm/v1/chat/completions", {
 console.log((await res.json()).choices[0].message.content);
 ```
 
-La API es compatible con OpenAI, así que cualquier cliente de OpenAI funciona si fijas su URL base en `https://app.mlflow.es/llm/v1` y su clave en tu clave de mlflow.
+La API es compatible con OpenAI, así que cualquier cliente de OpenAI funciona si fijas su URL base en `https://app.mymlflow.com/llm/v1` y su clave en tu clave de mymlflow.
 
 | Ruta | Qué hace |
 | --- | --- |

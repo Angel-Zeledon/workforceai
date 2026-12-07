@@ -102,7 +102,7 @@ Notice how the outlier affects each. With min-max, the four ordinary incomes are
 
 Now the effect on distance. Take two people: (age 30, income 50,000) and (age 40, income 52,000). Unscaled, their distance is <M tex="\sqrt{10^2 + 2000^2} \approx 2000.02" />: the 10-year age gap is invisible. Scale each column to 0-1 using plausible ranges (age 20 to 60, income 20,000 to 100,000): the age difference becomes 10/40 = 0.25 and the income difference 2000/80000 = 0.025, so the distance is about 0.25. Now age drives the result, as a person would expect.
 
-## How mlflow does it
+## How mymlflow does it
 
 In Pipeline Studio, the **Scale numbers** group of the **Choose...** list includes **Standardise**, **Scale from 0 to 1**, **Scale ignoring extremes** and **Scale by the maximum**; **Scale each row** (each row to unit norm) is under **Across several columns**; **Spread values evenly**, **Make it bell-shaped** and **Logarithm** are in **Change the shape of the values** (see the next lesson).
 
@@ -117,4 +117,4 @@ In Pipeline Studio, the **Scale numbers** group of the **Choose...** list includ
 - **Scaling tree models and expecting a gain.** It costs nothing but changes almost nothing. Spend the effort elsewhere.
 - **Scaling one-hot columns.** They are already 0 or 1. Scaling them rarely helps and can make coefficients harder to read.
 - **Using min-max with outliers.** One extreme value squeezes everything else into a narrow band. Use the robust scaler, or deal with the outlier first (see [Outliers](/data/outliers/)).
-- **Applying a different scaler to new data.** Predictions must use the numbers learned at training time. Never refit the scaler on the data you are predicting; mlflow keeps the fitted step inside the model so this is automatic.
+- **Applying a different scaler to new data.** Predictions must use the numbers learned at training time. Never refit the scaler on the data you are predicting; mymlflow keeps the fitted step inside the model so this is automatic.

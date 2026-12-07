@@ -101,10 +101,10 @@ The expanding window uses all history and is best when the behaviour is stable. 
 
 **MAPE trap.** If an actual value is 0.5 and the forecast is 1.5, the error is 1 and the percentage error is 200%, even though the miss is only one unit. One such point can dominate the average.
 
-## How mlflow does it
+## How mymlflow does it
 
 - **Time-ordered folds only.** In a forecasting pipeline the **Forecast settings** card has **CV folds** and a **Fold strategy** of **Expanding** or **Sliding**. Random folds and group columns are not available for time series.
-- **Fold layout.** Each fold trains on the past and is scored on the next horizon of periods. The step between folds equals the horizon and the last fold ends at the end of the training series, as in the table above. If the settings need more rows than the dataset has, mlflow asks you to lower the horizon or the number of folds.
+- **Fold layout.** Each fold trains on the past and is scored on the next horizon of periods. The step between folds equals the horizon and the last fold ends at the end of the training series, as in the table above. If the settings need more rows than the dataset has, mymlflow asks you to lower the horizon or the number of folds.
 - **Hold-out.** The last **Forecast horizon** periods are held out to score the models after the folds.
 - **Default metric.** Models are ranked by **MASE** (lower is better). Other metrics such as MAE, RMSE, MAPE and SMAPE are also available.
 - **Where to look.** The **Leaderboard** tab of a run shows the scores. The **Forecast** tab draws the forecast against the actual values.

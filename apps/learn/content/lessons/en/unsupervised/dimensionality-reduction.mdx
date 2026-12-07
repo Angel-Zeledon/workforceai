@@ -99,7 +99,7 @@ Two components keep 87.5%, so a 2D plot is a reasonable summary here. If the fir
 
 **What not to read in t-SNE.** Run t-SNE on the same data with perplexity 5 and again with perplexity 50. Typically you will see different numbers of islands, different distances between them, and, with another random seed, a different layout. The stable information is "these rows are near each other". The unstable information is "this island is large" or "these two islands are close".
 
-## How mlflow does it
+## How mymlflow does it
 
 - **PCA as a pipeline step.** The **Across several columns** section of the Columns part has **Combine columns (PCA)**, a step with an `n_components` setting (default 2). It is fitted inside the pipeline, on the training rows only. See the preprocessing reference.
 - **2-D embedding plot.** For a clustering model, the **2-D embedding** plot projects the rows to two dimensions and colours them by cluster. It uses PCA by default, which is fast and deterministic. The engine can also compute t-SNE, and UMAP when that library is installed. Large datasets are sampled for the picture.

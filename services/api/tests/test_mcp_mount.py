@@ -295,12 +295,12 @@ def test_unlisted_host_and_origin_are_rejected(enabled: TestClient):
 
 def test_public_base_url_host_is_allowed_without_more_settings(tmp_path, monkeypatch):
     monkeypatch.delenv("PYCARET_MCP_ALLOWED_HOSTS", raising=False)
-    monkeypatch.setenv("PYCARET_PUBLIC_BASE_URL", "https://app.mlflow.es")
+    monkeypatch.setenv("PYCARET_PUBLIC_BASE_URL", "https://app.mymlflow.com")
     with _make_client(tmp_path, monkeypatch, enabled=True) as client:
         key = _key(client, _bootstrap(client), ["read"])
         body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
         h = {"Accept": ACCEPT, "Authorization": f"Bearer {key}"}
-        good = client.post("/mcp", headers={**h, "Host": "app.mlflow.es"}, json=body)
+        good = client.post("/mcp", headers={**h, "Host": "app.mymlflow.com"}, json=body)
         assert good.status_code == 200
         assert client.post("/mcp", headers=h, json=body).status_code == 421
 

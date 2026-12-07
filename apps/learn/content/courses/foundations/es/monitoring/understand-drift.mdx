@@ -1,7 +1,7 @@
 ---
 sourceHash: "24c2aba0e217"
 title: "Entender la deriva"
-description: "Deriva de datos frente a deriva de concepto, cómo mide el PSI un cambio en las entradas y dónde leerlo en mlflow."
+description: "Deriva de datos frente a deriva de concepto, cómo mide el PSI un cambio en las entradas y dónde leerlo en mymlflow."
 kind: concept
 minutes: 8
 app:
@@ -12,7 +12,7 @@ docs: ["monitoring/drift-and-alerts", "concepts/deployments-and-monitoring"]
 checkpoint: "Deberías ver el panel Umbrales de deriva con el Umbral de PSI (todas las variables) en 0,2 por defecto, y poder decir cuál de los dos tipos de deriva puede medir la app por sí sola."
 ---
 
-En este paso aprendes los dos tipos de deriva y encuentras dónde los muestra mlflow. Importa porque la deriva es la causa habitual de que un buen modelo deje de serlo poco a poco, y leer mal su puntuación lleva a ignorar problemas o a falsas alarmas.
+En este paso aprendes los dos tipos de deriva y encuentras dónde los muestra mymlflow. Importa porque la deriva es la causa habitual de que un buen modelo deje de serlo poco a poco, y leer mal su puntuación lleva a ignorar problemas o a falsas alarmas.
 
 ## La idea
 
@@ -22,7 +22,7 @@ Un modelo aprende de una foto del pasado y luego trabaja en un mundo que sigue m
 
 **La deriva de concepto** significa que cambia la relación entre las entradas y el objetivo. El mismo perfil de cliente antes significaba "se queda" y ahora "se va", porque un competidor lanzó un plan más barato. Las entradas parecen idénticas, así que no se ve en ellas.
 
-La deriva de datos solo necesita las entradas que recibe el endpoint, así que mlflow puede medirla por sí mismo. La de concepto necesita resultados reales, que llegan tarde (sabes si un cliente se dio de baja semanas después). Por eso la deriva de entradas es el aviso temprano, y por eso es un aviso, no una prueba de que las predicciones sean erróneas.
+La deriva de datos solo necesita las entradas que recibe el endpoint, así que mymlflow puede medirla por sí mismo. La de concepto necesita resultados reales, que llegan tarde (sabes si un cliente se dio de baja semanas después). Por eso la deriva de entradas es el aviso temprano, y por eso es un aviso, no una prueba de que las predicciones sean erróneas.
 
 El **Índice de Estabilidad de la Población (PSI)** compara una variable en dos ventanas. Los valores de referencia se reparten en tramos y el PSI suma cuánto cambió el peso de cada tramo. Vale cero si nada se movió y crece cuanto más se separan los pesos. Una lectura habitual: por debajo de 0,1 estable, de 0,1 a 0,2 cambio moderado, por encima de 0,2 cambio significativo. Son convenciones, no leyes. Con pocos valores, el ruido solo puede llevar el PSI por encima de 0,2, y por eso una variable se puntúa únicamente con suficientes valores.
 

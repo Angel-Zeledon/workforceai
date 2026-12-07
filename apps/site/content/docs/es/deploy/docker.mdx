@@ -135,9 +135,9 @@ Los errores son breves y nunca incluyen detalles internos. La razón detallada s
 curl http://localhost:8080/health
 ```
 
-### Opcional: informar predicciones a mlflow
+### Opcional: informar predicciones a mymlflow
 
-El servicio puede enviar cada predicción a mlflow para que veas el volumen y la deriva de un modelo que se ejecuta fuera de mlflow. Está desactivado a menos que definas ambas variables, y nunca ralentiza ni hace fallar una predicción.
+El servicio puede enviar cada predicción a mymlflow para que veas el volumen y la deriva de un modelo que se ejecuta fuera de mymlflow. Está desactivado a menos que definas ambas variables, y nunca ralentiza ni hace fallar una predicción.
 
 ```bash title="monitor.env"
 PYCARET_MONITOR_URL=<MONITOR_URL>

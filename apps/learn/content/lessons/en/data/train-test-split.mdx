@@ -98,7 +98,7 @@ With 100 test rows, a measured 0.80 could easily mean anything between about 0.7
 
 **Groups and time.** If rows belong to patients, stores or users, split by group so that no group has rows on both sides. If rows are ordered in time and you forecast the future, train on the earlier part and test on the later part. A random split in these cases lets the model see the answer's neighbours, as explained in [Data leakage](/data/data-leakage/).
 
-## How mlflow does it
+## How mymlflow does it
 
 - **Default hold-out.** By default 70% of the rows are used for training and 30% are held out as a test set. In the quick train wizard, the **Train / test split** slider changes this and shows the row counts on each side.
 - **Stratified for classification.** For classification the hold-out is stratified on the target, so class shares match on both sides. Regression splits at random.

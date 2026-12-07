@@ -113,7 +113,7 @@ Los datos reales tienen variables correlacionadas, así que los resultados son m
 
 Las convenciones de alpha difieren entre algoritmos (la pérdida de lasso y la de ridge pueden estar escaladas de forma distinta), así que el mismo alpha no da la misma fuerza en ambos. Compara los modelos por sus puntajes de validación, no por sus alphas.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 El catálogo de modelos incluye directamente los modelos lineales penalizados:
 
@@ -122,7 +122,7 @@ El catálogo de modelos incluye directamente los modelos lineales penalizados:
 - **Elastic Net** (regresión), con **alpha** y **l1_ratio**.
 - **Logistic Regression** (clasificación), con **C**, además de **penalty** y **l1_ratio** para el tipo de penalización.
 
-Agrega varios de ellos en la parte Modelos y deja que la tabla de posiciones muestre qué fuerza de penalización funciona con tus datos. En modo Manual puedes fijar los valores tú mismo. Otros algoritmos se regularizan de sus propias formas, con límites de profundidad, tamaños mínimos de hoja o tasas de aprendizaje, como se explica en las referencias de [algoritmos](https://mlflow.es/es/docs/modeling/algorithms/) e [hiperparámetros](https://mlflow.es/es/docs/modeling/hyperparameters/).
+Agrega varios de ellos en la parte Modelos y deja que la tabla de posiciones muestre qué fuerza de penalización funciona con tus datos. En modo Manual puedes fijar los valores tú mismo. Otros algoritmos se regularizan de sus propias formas, con límites de profundidad, tamaños mínimos de hoja o tasas de aprendizaje, como se explica en las referencias de [algoritmos](https://mymlflow.com/es/docs/modeling/algorithms/) e [hiperparámetros](https://mymlflow.com/es/docs/modeling/hyperparameters/).
 
 ## Errores comunes
 

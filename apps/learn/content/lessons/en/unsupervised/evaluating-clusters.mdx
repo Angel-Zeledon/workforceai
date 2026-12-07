@@ -104,7 +104,7 @@ Going from 1 to 2 clusters removes 96 of the 105; going from 2 to 3 removes only
 
 The mean silhouette is 0.743. The lowest value, 0.605, belongs to 4, the point nearest the other cluster. That is what you expect: it is the boundary point.
 
-## How mlflow does it
+## How mymlflow does it
 
 - Clustering runs report **Silhouette**, **Calinski-Harabasz** and **Davies-Bouldin** (lower is better for the last one). Homogeneity, Rand index and Completeness are also in the metric catalog; they compare against known labels, so they only make sense if you have labels for checking.
 - Plots on a model candidate: **Elbow curve**, **Silhouette score** (the score across different numbers of clusters), **Silhouette per cluster**, **Cluster sizes** and a **2-D embedding** coloured by cluster.

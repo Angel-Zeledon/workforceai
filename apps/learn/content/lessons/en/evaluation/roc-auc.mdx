@@ -106,9 +106,9 @@ These points are the curve in the figure. Two ways to get the AUC give the same 
 
 Now the warning. Imagine 10,000 negatives and 100 positives, and a threshold with FPR = 0.05 and TPR = 0.80. That is 0.05 × 10,000 = 500 false positives and 80 true positives, so precision = 80 / 580 = **0.14**. The ROC point looks excellent (0.05, 0.80), yet 86 percent of the alerts are false. FPR is divided by the huge negative class, so it hides the volume of false alarms. The next lesson shows the curve that does not.
 
-## How mlflow does it
+## How mymlflow does it
 
-The leaderboard has an **AUC** column for classification (two classes: area under the ROC curve; more classes: computed one class against the rest and weighted). The **Plots** tab of a model candidate shows the **ROC curve**, computed on the held-out test rows. See the [metrics reference](https://mlflow.es/docs/modeling/metrics/) and [Classification](https://mlflow.es/docs/tasks/classification/) in the docs.
+The leaderboard has an **AUC** column for classification (two classes: area under the ROC curve; more classes: computed one class against the rest and weighted). The **Plots** tab of a model candidate shows the **ROC curve**, computed on the held-out test rows. See the [metrics reference](https://mymlflow.com/docs/modeling/metrics/) and [Classification](https://mymlflow.com/docs/tasks/classification/) in the docs.
 
 ## Common mistakes
 

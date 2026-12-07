@@ -1,4 +1,4 @@
-"""Shared helpers for the academy tests (learning.mlflow.es API)."""
+"""Shared helpers for the academy tests (learning.mymlflow.com API)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 BASE = "/api/v1/academy"
-ORIGIN = "https://learning.mlflow.es"
+ORIGIN = "https://learning.mymlflow.com"
 _CODE = re.compile(r"(?<!\d)(\d{6})(?!\d)")
 
 

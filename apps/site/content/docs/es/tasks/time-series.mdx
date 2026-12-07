@@ -11,7 +11,7 @@ lessons:
   - "time-series/backtesting"
 ---
 
-El pronóstico de series temporales predice valores futuros de un número que se registra a lo largo del tiempo: ventas diarias, demanda mensual, consumo de energía por hora. A diferencia de la regresión, el orden de las filas importa, así que mlflow nunca las mezcla y siempre prueba un modelo con periodos posteriores a los que usó para aprender.
+El pronóstico de series temporales predice valores futuros de un número que se registra a lo largo del tiempo: ventas diarias, demanda mensual, consumo de energía por hora. A diferencia de la regresión, el orden de las filas importa, así que mymlflow nunca las mezcla y siempre prueba un modelo con periodos posteriores a los que usó para aprender.
 
 ## Cuándo usarlo
 
@@ -44,7 +44,7 @@ Marca uno o más algoritmos y selecciona **Entrenar N modelos**. No aparece la t
 
 Los últimos _h_ periodos de la serie (el horizonte) se reservan para evaluar los modelos. Después, la validación cruzada avanza hacia atrás en el tiempo: cada fold entrena con el pasado y pronostica los siguientes _h_ periodos. Con **Expansiva**, cada fold entrena con todo el historial hasta su punto de corte, así que los folds posteriores ven más datos. Con **Deslizante**, cada fold entrena con una ventana de la misma longitud que se desplaza hacia adelante, lo cual conviene a las series cuyo comportamiento cambia con el tiempo.
 
-La serie debe ser lo bastante larga: necesita al menos (folds + 1) × horizonte + 1 filas. Con los valores predeterminados, 3 folds y un horizonte de 12, son 49 filas. Si el conjunto de datos es más corto, mlflow te indica cuántas filas necesita la configuración y deshabilita el entrenamiento hasta que reduzcas el horizonte o el número de folds. Consulta [Validación cruzada y folds por grupos](/docs/modeling/cross-validation/).
+La serie debe ser lo bastante larga: necesita al menos (folds + 1) × horizonte + 1 filas. Con los valores predeterminados, 3 folds y un horizonte de 12, son 49 filas. Si el conjunto de datos es más corto, mymlflow te indica cuántas filas necesita la configuración y deshabilita el entrenamiento hasta que reduzcas el horizonte o el número de folds. Consulta [Validación cruzada y folds por grupos](/docs/modeling/cross-validation/).
 
 ## Algoritmos
 
@@ -67,7 +67,7 @@ Las ejecuciones de esta tarea tienen una pestaña adicional **Pronóstico**, jun
 
 ## Transformaciones del objetivo
 
-Un paso en Pipeline Studio que selecciona solo la columna objetivo transforma la propia serie, y mlflow revierte la transformación en los pronósticos. En el objetivo solo se permiten pasos invertibles que actúan solo sobre los valores: **Standard Scaler**, **Min-Max Scaler**, **Robust Scaler**, **MaxAbs Scaler**, **Power Transformer** y **Log Transform**. Un paso sobre el objetivo no puede incluir además otras columnas; sepáralo en dos pasos. Los pasos sobre las demás columnas preparan las variables exógenas. Consulta [Pasos de preprocesamiento](/docs/modeling/preprocessing/#reglas-de-series-temporales).
+Un paso en Pipeline Studio que selecciona solo la columna objetivo transforma la propia serie, y mymlflow revierte la transformación en los pronósticos. En el objetivo solo se permiten pasos invertibles que actúan solo sobre los valores: **Standard Scaler**, **Min-Max Scaler**, **Robust Scaler**, **MaxAbs Scaler**, **Power Transformer** y **Log Transform**. Un paso sobre el objetivo no puede incluir además otras columnas; sepáralo en dos pasos. Los pasos sobre las demás columnas preparan las variables exógenas. Consulta [Pasos de preprocesamiento](/docs/modeling/preprocessing/#reglas-de-series-temporales).
 
 ## Próximos pasos
 

@@ -107,7 +107,7 @@ def send_results(
     if s.get("filtered"):
         subject = f"{sched.name}: {s.get('rows_matched', 0):,} matching rows"
     text, page = mailer.notification_message(
-        heading=sched.name, lines=lines, link=link, link_label="Open the results in mlflow"
+        heading=sched.name, lines=lines, link=link, link_label="Open the results in mymlflow"
     )
     day = datetime.now(UTC).date().isoformat()
     files = [(f"{_slug(sched.name)}-{day}.csv", "text/csv", csv_bytes)] if attach else None

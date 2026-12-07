@@ -7,7 +7,7 @@ updated: "2026-11-22"
 lessons: []
 ---
 
-Puedes ejecutar mlflow en un clúster de Kubernetes con el chart de Helm que viene en el paquete de instalación. El chart despliega la API, los workers, la aplicación web y, si lo quieres, PostgreSQL y Redis dentro del clúster. Esta página te guía en una instalación y explica los ajustes que importan.
+Puedes ejecutar mymlflow en un clúster de Kubernetes con el chart de Helm que viene en el paquete de instalación. El chart despliega la API, los workers, la aplicación web y, si lo quieres, PostgreSQL y Redis dentro del clúster. Esta página te guía en una instalación y explica los ajustes que importan.
 
 <Warning title="Prueba primero en un clúster de staging">
 El chart es un punto de partida para operadores que conocen Kubernetes. No se ha verificado en todas las configuraciones de clúster. Instálalo en un namespace de staging y prueba el inicio de sesión, una ejecución de entrenamiento, un despliegue y la restauración de una copia antes de usarlo en producción. Si quieres la ruta compatible más corta, usa el [instalador de Docker](/docs/self-hosting/install/) en un solo servidor.
@@ -19,7 +19,7 @@ El chart es un punto de partida para operadores que conocen Kubernetes. No se ha
 - Un **controlador de ingress** (el chart usa por defecto la clase `nginx`) y, para certificados automáticos, **cert-manager** con un cluster issuer.
 - Un **nombre DNS** para la aplicación, por ejemplo `app.example.com`, que apunte al ingress.
 - **Almacenamiento de objetos compatible con S3** (un bucket, su endpoint y una clave de acceso y una clave secreta). Los modelos entrenados y los conjuntos de datos se guardan ahí. El chart no admite un volumen local compartido entre la API y los workers.
-- Las **imágenes de contenedor** de mlflow, del paquete o registro que recibiste: una para la API y los workers, otra para la aplicación web.
+- Las **imágenes de contenedor** de mymlflow, del paquete o registro que recibiste: una para la API y los workers, otra para la aplicación web.
 - PostgreSQL y Redis. El chart puede ejecutar ambos dentro del clúster (el valor predeterminado), o puedes apuntarlo a servicios gestionados como una base de datos en la nube.
 
 Una instalación pequeña cabe en tres nodos con 16 GB de memoria cada uno. Los valores predeterminados del chart están dimensionados para eso.

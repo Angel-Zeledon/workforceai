@@ -38,7 +38,7 @@ Igual que en clasificación, el motor reserva el 30 por ciento de las filas de f
 
 ## Métricas
 
-El ranking muestra MAE, MSE, RMSE, R2, RMSLE y MAPE. R2 es de mayor es mejor; las otras cinco son errores, donde menor es mejor. mlflow conoce la dirección de cada métrica, así que la tarjeta **Mejor modelo** y el orden predeterminado eligen al ganador correcto. Consulta la [Referencia de métricas](/docs/modeling/metrics/).
+El ranking muestra MAE, MSE, RMSE, R2, RMSLE y MAPE. R2 es de mayor es mejor; las otras cinco son errores, donde menor es mejor. mymlflow conoce la dirección de cada métrica, así que la tarjeta **Mejor modelo** y el orden predeterminado eligen al ganador correcto. Consulta la [Referencia de métricas](/docs/modeling/metrics/).
 
 ## Gráficas
 
@@ -58,7 +58,7 @@ El catálogo incluye modelos lineales simples y regularizados (Linear Regression
 
 ## Objetivos asimétricos
 
-Los precios, las duraciones y los conteos suelen estar sesgados: muchos valores pequeños y unos pocos muy grandes. Unos cuantos valores grandes pueden dominar métricas de error cuadrático como RMSE. Opciones en mlflow:
+Los precios, las duraciones y los conteos suelen estar sesgados: muchos valores pequeños y unos pocos muy grandes. Unos cuantos valores grandes pueden dominar métricas de error cuadrático como RMSE. Opciones en mymlflow:
 
 - Compara MAE con RMSE. Si RMSE es mucho mayor que MAE, unos pocos errores grandes determinan la puntuación.
 - Añade un paso **Log Transform** o **Power Transformer** a las columnas de variables sesgadas.

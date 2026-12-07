@@ -104,7 +104,7 @@ Now the same trade-off with computed numbers. On a sample dataset with 768 rows,
 
 A learning rate of 1.0 takes huge steps and overfits. A small rate with 500 trees runs past the best point on this small dataset, so the score drops: too many trees is also a form of overfitting. This is why boosting is tuned with cross-validation, or with early stopping where available.
 
-## How mlflow does it
+## How mymlflow does it
 
 The algorithms are **Gradient Boosting Classifier** (`gbc`) and **Gradient Boosting Regressor** (`gbr`), plus three popular libraries: **Extreme Gradient Boosting** (`xgboost`), **Light Gradient Boosting Machine** (`lightgbm`) and **CatBoost** (`catboost`). They share the idea and differ in details:
 

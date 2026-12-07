@@ -12,7 +12,7 @@ docs: ["monitoring/drift-and-alerts", "concepts/deployments-and-monitoring"]
 checkpoint: "Deberías ver contadores de Predicciones y de latencia distintos de cero en la pestaña Resumen, la lista Predicciones recientes y el panel Umbrales de deriva en la pestaña Monitorizar, con una línea que indica cuántas predicciones se han registrado hasta ahora."
 ---
 
-En este paso leerás la salud de tu despliegue de bajas en mlflow: los contadores de su pestaña **Resumen**, los ajustes de deriva de su pestaña **Monitorizar** y la página **Salud** de todo el espacio de trabajo. Importa porque un modelo en producción falla de dos maneras: se rompe el servicio (errores, lentitud) o el modelo empeora sin hacer ruido. Lo primero se ve en los contadores en minutos; lo segundo, solo si lo buscas.
+En este paso leerás la salud de tu despliegue de bajas en mymlflow: los contadores de su pestaña **Resumen**, los ajustes de deriva de su pestaña **Monitorizar** y la página **Salud** de todo el espacio de trabajo. Importa porque un modelo en producción falla de dos maneras: se rompe el servicio (errores, lentitud) o el modelo empeora sin hacer ruido. Lo primero se ve en los contadores en minutos; lo segundo, solo si lo buscas.
 
 ## La idea
 
@@ -46,4 +46,4 @@ En la demo puedes leer estas pantallas, pero no cambiar los ajustes de deriva ni
 
 ## Como científico de datos
 
-Mira primero los contadores del servicio: llevan segundos y descartan causas aburridas antes de sospechar del modelo. Después revisa la deriva como la señal lenta. mlflow se niega a puntuar una variable con pocos valores en vez de decir "sin deriva" sobre algo que no midió: un hábito que conviene copiar en tus propios análisis.
+Mira primero los contadores del servicio: llevan segundos y descartan causas aburridas antes de sospechar del modelo. Después revisa la deriva como la señal lenta. mymlflow se niega a puntuar una variable con pocos valores en vez de decir "sin deriva" sobre algo que no midió: un hábito que conviene copiar en tus propios análisis.

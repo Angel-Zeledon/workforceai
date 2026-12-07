@@ -100,17 +100,17 @@ For growth by a constant factor, the **log difference** is the useful quantity:
 
 **Reading a test.** Suppose an ADF test on the raw series returns p = 0.62, and on its first difference p = 0.01. The first result gives no reason to reject a unit root; the second rejects it. Together they suggest that one difference (d = 1) is enough.
 
-## How mlflow does it
+## How mymlflow does it
 
-- **Target transforms.** In a forecasting pipeline you can put a step on the target series. Only value-only, invertible steps are allowed there: **Standardise**, **Scale from 0 to 1**, **Scale ignoring extremes**, **Scale by the maximum**, **Make it bell-shaped** and **Logarithm**. You pick them with **Choose...** on the series to forecast, and mlflow undoes them on the forecasts for you. The log step is log1p, so it needs values above -1.
+- **Target transforms.** In a forecasting pipeline you can put a step on the target series. Only value-only, invertible steps are allowed there: **Standardise**, **Scale from 0 to 1**, **Scale ignoring extremes**, **Scale by the maximum**, **Make it bell-shaped** and **Logarithm**. You pick them with **Choose...** on the series to forecast, and mymlflow undoes them on the forecasts for you. The log step is log1p, so it needs values above -1.
 - **Differencing.** There is no differencing step. The ARIMA-type models (**arima** and **auto_arima**) difference inside the model, and auto_arima chooses the number of differences itself, including seasonal ones.
-- **Unit-root tests.** mlflow does not show an ADF or KPSS result in the app. Use the ACF plot for a visual check: for a trending series the bars fade very slowly instead of dropping quickly. If you want the test itself, run it on the data in a notebook.
+- **Unit-root tests.** mymlflow does not show an ADF or KPSS result in the app. Use the ACF plot for a visual check: for a trending series the bars fade very slowly instead of dropping quickly. If you want the test itself, run it on the data in a notebook.
 - **Other columns.** Steps on columns other than the target prepare the exogenous inputs and are separate from the target series.
 
 ## Common mistakes
 
 - **Differencing a stationary series.** Over-differencing adds noise and creates artificial negative correlation. Difference only when the series or a test says it is needed, and usually no more than once or twice.
 - **Treating "not rejected" as "proved".** A large ADF p-value does not prove a unit root, and a small one does not prove perfect stability. Combine the test with a plot.
-- **Forgetting to undo the transform.** A forecast of differences or logs is not a forecast of the original values. Use a pipeline that inverts the transform, as the target transforms in mlflow do.
+- **Forgetting to undo the transform.** A forecast of differences or logs is not a forecast of the original values. Use a pipeline that inverts the transform, as the target transforms in mymlflow do.
 - **Taking a log of zero or negative values.** The log is undefined there. Shift the series or use a power transform that handles negatives.
 - **Removing seasonality by hand and then adding a seasonal model.** The model then looks for a pattern that is no longer there. Do one or the other.

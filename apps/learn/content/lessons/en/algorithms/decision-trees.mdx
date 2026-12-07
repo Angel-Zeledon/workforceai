@@ -104,7 +104,7 @@ The remaining question is whether to split the right group again to chase the si
 
 A computed comparison on a sample dataset with 768 rows, scored with 5-fold stratified cross-validation in scikit-learn (seed 42): an unlimited tree reaches an accuracy of 0.70, while a tree limited to depth 3 reaches 0.75. The simpler tree wins on unseen folds.
 
-## How mlflow does it
+## How mymlflow does it
 
 The algorithms are **Decision Tree Classifier** and **Decision Tree Regressor** (`dt`). The parameters you can tune include `max_depth` (searched from 1 to 15), `min_samples_leaf`, `min_samples_split`, `max_features`, `criterion` (gini or entropy for classification) and `min_impurity_decrease`. In Automatic mode the tree uses the library defaults, which means no depth limit. Switch the card to Manual to set a limit; the tooltip next to each parameter explains what raising or lowering it does.
 

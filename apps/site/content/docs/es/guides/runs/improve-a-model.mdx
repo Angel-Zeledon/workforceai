@@ -11,7 +11,7 @@ lessons:
   - "interpretability/feature-importance"
 ---
 
-Una primera ejecución te dice qué algoritmos se ajustan a tus datos. El siguiente paso es mejorar los mejores. mlflow te ofrece tres formas, y todas funcionan con los candidatos de una ejecución terminada:
+Una primera ejecución te dice qué algoritmos se ajustan a tus datos. El siguiente paso es mejorar los mejores. mymlflow te ofrece tres formas, y todas funcionan con los candidatos de una ejecución terminada:
 
 - **Ajustar** busca mejores hiperparámetros de un algoritmo.
 - **Combinar** o **apilar** une varios candidatos en un solo modelo.
@@ -41,7 +41,7 @@ En un candidato creado por ajuste, combinación o apilamiento, la página tambi�
 
 Desde esta página también puedes usar **Comparar** (elige otro candidato para verlos lado a lado), **Descargar pipeline** y **Exportar ficha del modelo**, que guarda un resumen en Markdown con las métricas, los parámetros y la estructura del pipeline.
 
-Para los gráficos de esta página, la lección sobre [importancia de variables](https://learning.mlflow.es/interpretability/feature-importance/) explica cómo leer los gráficos de explicabilidad.
+Para los gráficos de esta página, la lección sobre [importancia de variables](https://learning.mymlflow.com/interpretability/feature-importance/) explica cómo leer los gráficos de explicabilidad.
 
 ## Ajustar
 
@@ -88,7 +88,7 @@ La búsqueda bayesiana necesita un componente opcional en el servidor. Si falta,
 La página del candidato de un modelo ajustado tiene un gráfico de **Historial de ajuste**: el puntaje de validación cruzada de cada prueba y el mejor puntaje hasta el momento, además de los **Mejores hiperparámetros**. Revísalo: si el mejor puntaje apareció en las últimas pruebas, una búsqueda más larga podría mejorar el resultado. Una línea de resumen indica cuántas pruebas se ejecutaron, por ejemplo `Búsqueda bayesiana (optuna): 20 de 20 pruebas ejecutadas`, y si el tiempo límite la detuvo.
 
 <Tip>
-Ajusta después de elegir el algoritmo, no antes. Comparar muchos algoritmos con valores predeterminados es rápido, y ajustar solo el primero o los dos primeros es más barato que ajustarlos todos. Lee la lección sobre [estrategias de búsqueda](https://learning.mlflow.es/tuning/search-strategies/) para decidir entre búsqueda aleatoria, en cuadrícula y bayesiana.
+Ajusta después de elegir el algoritmo, no antes. Comparar muchos algoritmos con valores predeterminados es rápido, y ajustar solo el primero o los dos primeros es más barato que ajustarlos todos. Lee la lección sobre [estrategias de búsqueda](https://learning.mymlflow.com/tuning/search-strategies/) para decidir entre búsqueda aleatoria, en cuadrícula y bayesiana.
 </Tip>
 
 ## Combinar y apilar
@@ -120,7 +120,7 @@ Reglas que conviene conocer:
 - Un candidato debe tener un modelo guardado para ser una fuente. La fila **Línea base** y los candidatos fallidos no se pueden seleccionar, y las combinaciones y apilamientos no se pueden anidar entre sí.
 - Necesitas al menos 2 y como máximo 10 candidatos.
 
-Lee la lección sobre [combinación y apilamiento](https://learning.mlflow.es/ensembles/blending-and-stacking/) para la teoría.
+Lee la lección sobre [combinación y apilamiento](https://learning.mymlflow.com/ensembles/blending-and-stacking/) para la teoría.
 
 ## Empaquetar e impulsar un modelo
 
@@ -129,7 +129,7 @@ En la página de un candidato, selecciona **Ensamblar**. El diálogo **Ensamblar
 - **Empaquetado (bagging)** entrena las copias con muestras aleatorias de las filas y las promedia. Reduce la varianza, así que ayuda a un algoritmo que sobreajusta.
 - **Impulso (boosting)** entrena las copias una tras otra, y cada una se enfoca en los errores de la anterior. Reduce el sesgo, así que ayuda a un algoritmo demasiado simple.
 
-Elige el **Método**, define el número de estimadores base y selecciona **Iniciar empaquetado** o **Iniciar impulso**. El resultado es un candidato nuevo `ensamblado`. Consulta la lección sobre [empaquetado](https://learning.mlflow.es/ensembles/bagging/).
+Elige el **Método**, define el número de estimadores base y selecciona **Iniciar empaquetado** o **Iniciar impulso**. El resultado es un candidato nuevo `ensamblado`. Consulta la lección sobre [empaquetado](https://learning.mymlflow.com/ensembles/bagging/).
 
 ## Ficha del modelo
 

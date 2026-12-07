@@ -42,15 +42,15 @@
   },
   "ingestionKey": {
     "title": "Ingestion key",
-    "body": "A secret that lets your own server report its predictions to mlflow so we can watch for drift. Keep it private; if it leaks, rotate it and the old one stops working."
+    "body": "A secret that lets your own server report its predictions to mymlflow so we can watch for drift. Keep it private; if it leaks, rotate it and the old one stops working."
   },
   "externalDeployment": {
     "title": "External deployment",
-    "body": "A model you serve somewhere else (your cloud, your servers). Registering it here lets mlflow monitor it from the predictions it reports."
+    "body": "A model you serve somewhere else (your cloud, your servers). Registering it here lets mymlflow monitor it from the predictions it reports."
   },
   "platform": {
     "title": "Platform",
-    "body": "Where this model runs outside mlflow. It only changes the label and the example code shown; nothing is deployed for you."
+    "body": "Where this model runs outside mymlflow. It only changes the label and the example code shown; nothing is deployed for you."
   },
   "driftScore": {
     "title": "Drift score",
@@ -70,7 +70,7 @@
   },
   "scheduledChecks": {
     "title": "Scheduled checks",
-    "body": "mlflow compares recent predictions with the earlier ones by itself, on the frequency you choose, and opens an alert if a column changed too much."
+    "body": "mymlflow compares recent predictions with the earlier ones by itself, on the frequency you choose, and opens an alert if a column changed too much."
   },
   "checkFrequency": {
     "title": "Check frequency",
@@ -102,7 +102,7 @@
   },
   "retrainFrequency": {
     "title": "Retrain frequency",
-    "body": "How often mlflow trains a new candidate on the same data and settings. The deployed model changes only if the candidate is clearly better."
+    "body": "How often mymlflow trains a new candidate on the same data and settings. The deployed model changes only if the candidate is clearly better."
   },
   "retrainMetric": {
     "title": "Primary metric",
@@ -134,7 +134,7 @@
   },
   "schedule": {
     "title": "Schedule",
-    "body": "A task mlflow runs by itself on a repeating timetable, such as retraining or checking drift. Times are in UTC."
+    "body": "A task mymlflow runs by itself on a repeating timetable, such as retraining or checking drift. Times are in UTC."
   },
   "scheduleKind": {
     "title": "Kind",
@@ -142,11 +142,11 @@
   },
   "webhook": {
     "title": "Webhook",
-    "body": "A web address mlflow calls when something happens (a run finishes, an alert opens), so other tools can react without anyone watching."
+    "body": "A web address mymlflow calls when something happens (a run finishes, an alert opens), so other tools can react without anyone watching."
   },
   "webhookSecret": {
     "title": "Signing secret",
-    "body": "An optional password mlflow uses to sign each message, so your receiver can verify it really came from here. Unsigned webhooks can be forged."
+    "body": "An optional password mymlflow uses to sign each message, so your receiver can verify it really came from here. Unsigned webhooks can be forged."
   },
   "webhookEvents": {
     "title": "Events",
@@ -203,7 +203,7 @@
   },
   "actuals": {
     "title": "Real outcomes",
-    "body": "What truly happened for a prediction (did the customer churn?). You send them back later. With them, mlflow can say which model was actually right."
+    "body": "What truly happened for a prediction (did the customer churn?). You send them back later. With them, mymlflow can say which model was actually right."
   },
   "formerChampion": {
     "title": "Previous model",

@@ -89,9 +89,9 @@ A price model (illustrative) behaves like this: if the building is newer than 20
 
 Nobody in the data has a slope of 1.25. A reader who saw only the PDP would say that "each square metre adds 1.25"; the ICE lines show it is 2 for new buildings and 0.5 for old ones. The age of the building changes the value of space.
 
-## How mlflow does it
+## How mymlflow does it
 
-mlflow does not show partial dependence plots in the app today. The **Plots** tab offers **Feature importance** and **Permutation importance** in its **Explainability** group. To draw PDP and ICE curves, download the model and use a notebook. The bundle contains pipeline.joblib, the fitted pipeline with its preprocessing, which takes the original columns as input:
+mymlflow does not show partial dependence plots in the app today. The **Plots** tab offers **Feature importance** and **Permutation importance** in its **Explainability** group. To draw PDP and ICE curves, download the model and use a notebook. The bundle contains pipeline.joblib, the fitted pipeline with its preprocessing, which takes the original columns as input:
 
 ```python
 import joblib

@@ -102,10 +102,10 @@ La ventana expansiva usa toda la historia y es la mejor cuando el comportamiento
 
 **La trampa de MAPE.** Si un valor real es 0.5 y el pronóstico es 1.5, el error es 1 y el error porcentual es 200%, aunque el fallo sea de solo una unidad. Un punto así puede dominar el promedio.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - **Solo particiones ordenadas en el tiempo.** En un pipeline de pronóstico, la tarjeta **Configuración del pronóstico** tiene **Folds de CV** y una **Estrategia de particiones** de **Expansiva** o **Deslizante**. Las particiones aleatorias y las columnas de grupo no están disponibles para series de tiempo.
-- **Distribución de las particiones.** Cada partición entrena con el pasado y se evalúa con el siguiente horizonte de períodos. El salto entre particiones es igual al horizonte, y la última partición termina al final de la serie de entrenamiento, como en la tabla de arriba. Si la configuración necesita más filas que las que tiene el conjunto de datos, mlflow te pide bajar el horizonte o el número de particiones.
+- **Distribución de las particiones.** Cada partición entrena con el pasado y se evalúa con el siguiente horizonte de períodos. El salto entre particiones es igual al horizonte, y la última partición termina al final de la serie de entrenamiento, como en la tabla de arriba. Si la configuración necesita más filas que las que tiene el conjunto de datos, mymlflow te pide bajar el horizonte o el número de particiones.
 - **Conjunto de prueba.** Los últimos **Horizonte de pronóstico** períodos se reservan para evaluar los modelos después de las particiones.
 - **Métrica por defecto.** Los modelos se ordenan por **MASE** (menor es mejor). También hay otras métricas disponibles, como MAE, RMSE, MAPE y SMAPE.
 - **Dónde mirar.** La pestaña **Ranking** de una ejecución muestra los puntajes. La pestaña **Pronóstico** dibuja el pronóstico frente a los valores reales.

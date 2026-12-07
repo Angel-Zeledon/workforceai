@@ -73,7 +73,7 @@ CSP = (
 
 T: dict[str, dict[str, str]] = {
     "en": {
-        "title": "{name} - shared on mlflow",
+        "title": "{name} - shared on mymlflow",
         "readonly": "Shared snapshot, read-only",
         "shared": "Shared {date}",
         "expires": "Link valid until {date}",
@@ -95,7 +95,7 @@ T: dict[str, dict[str, str]] = {
         "preparing": "The charts are being prepared. Reload this page in a minute.",
         "failed": "The charts could not be prepared; the ranking above is complete.",
         "prepared": "Prepared by {agency}",
-        "made": "Made with mlflow",
+        "made": "Made with mymlflow",
         "madesub": "Build, compare and ship machine-learning models without being a data scientist.",
         "signup": "Create your free account",
         "note": "A frozen snapshot: it shows results at the time it was shared and never reads the data again.",
@@ -108,7 +108,7 @@ T: dict[str, dict[str, str]] = {
         "plots": "confusion_matrix:Confusion matrix|roc_curve:ROC curve|feature_importance:What matters most|prediction_error:Predicted vs real|residuals:Residuals|cluster_distribution:Group sizes|embedding_2d:Groups in 2D|pr_curve:Precision and recall|calibration_curve:Calibration|learning_curve:Learning curve|ranking_bars:Models compared",
     },
     "es": {
-        "title": "{name} - compartido en mlflow",
+        "title": "{name} - compartido en mymlflow",
         "readonly": "Copia compartida, solo lectura",
         "shared": "Compartido el {date}",
         "expires": "Enlace válido hasta el {date}",
@@ -130,7 +130,7 @@ T: dict[str, dict[str, str]] = {
         "preparing": "Se están preparando los gráficos. Recarga esta página en un minuto.",
         "failed": "No se pudieron preparar los gráficos; el ranking de arriba está completo.",
         "prepared": "Preparado por {agency}",
-        "made": "Hecho con mlflow",
+        "made": "Hecho con mymlflow",
         "madesub": "Crea, compara y publica modelos de aprendizaje automático sin ser científico de datos.",
         "signup": "Crea tu cuenta gratis",
         "note": "Una copia congelada: muestra los resultados del momento en que se compartió y no vuelve a leer los datos.",
@@ -247,7 +247,7 @@ def render_page(
         f"<title>{escape(title)}</title>",
         f'<meta name="description" content="{escape(desc)}">',
         '<meta property="og:type" content="website">',
-        f'<meta property="og:site_name" content="{escape(brand.client_name if brand else "mlflow")}">',
+        f'<meta property="og:site_name" content="{escape(brand.client_name if brand else "mymlflow")}">',
         f'<meta property="og:title" content="{escape(title)}">',
         f'<meta property="og:description" content="{escape(desc)}">',
         f'<meta property="og:image" content="{escape(og_img)}">',

@@ -7,7 +7,7 @@ lessons:
   - "data/exploratory-data-analysis"
 ---
 
-Instead of uploading files, you can connect mlflow to a database and use a table or a query as a data source. The data stays in your database. mlflow reads it to profile it and to snapshot it when you train.
+Instead of uploading files, you can connect mymlflow to a database and use a table or a query as a data source. The data stays in your database. mymlflow reads it to profile it and to snapshot it when you train.
 
 Two things make this possible:
 
@@ -70,7 +70,7 @@ If you delete a connection, the data sources that use it stay in the list, but t
 Secrets are credentials that connections and other features use: database passwords, API keys, service-account keys. They live in the same **Connections & secrets** section of the workspace settings, under **Secrets**.
 
 - Select **New secret**. Enter a **Name**, choose the **Kind** (**Opaque (generic)**, **Database password**, **API key**, **Git PAT** or **S3 secret key**) and enter the **Value**.
-- mlflow stores the value encrypted. After you save it, the value is never shown again; the list shows only the last four characters.
+- mymlflow stores the value encrypted. After you save it, the value is never shown again; the list shows only the last four characters.
 - A secret can be used only inside its own workspace. Only a workspace admin or the person who created the secret can attach it to a connection.
 - In a connection form, **Use a saved secret** lets you pick an existing secret instead of typing a password.
 
@@ -86,13 +86,13 @@ After a connection passes its test, use it to create a data source.
 
 ### Choose what to import
 
-In the **Add data** dialog, under the connection, choose the import mode: **Table** or **SQL query**. For **Table**, mlflow lists the tables of the database (**Listing tables...**) and you pick one under **Pick a table**. If the list is empty you see **No tables found**.
+In the **Add data** dialog, under the connection, choose the import mode: **Table** or **SQL query**. For **Table**, mymlflow lists the tables of the database (**Listing tables...**) and you pick one under **Pick a table**. If the list is empty you see **No tables found**.
 
 You can also select **Browse tables** on a connection in the settings and then **Register as DataSource**.
 
 ### Or write a query
 
-Choose **SQL query** and write a single `SELECT` statement, for example `SELECT * FROM orders WHERE created_at > '2025-01-01'`. Use a query to filter rows, join tables or choose columns before the data reaches mlflow.
+Choose **SQL query** and write a single `SELECT` statement, for example `SELECT * FROM orders WHERE created_at > '2025-01-01'`. Use a query to filter rows, join tables or choose columns before the data reaches mymlflow.
 
 ### Preview
 
@@ -108,7 +108,7 @@ To get newer data later, open **Versions** on the data source and select **Refre
 
 ## Limits
 
-- **Read-only queries only.** A query must be one `SELECT` statement. mlflow rejects statements that change data or the database (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `CREATE`, `COPY` and similar), more than one statement, SQL comments, and a few other constructs. The query runs inside a read-only, time-limited transaction that is always rolled back. Queries are limited to 20,000 characters.
+- **Read-only queries only.** A query must be one `SELECT` statement. mymlflow rejects statements that change data or the database (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `CREATE`, `COPY` and similar), more than one statement, SQL comments, and a few other constructs. The query runs inside a read-only, time-limited transaction that is always rolled back. Queries are limited to 20,000 characters.
 - **Row limit.** A query-based data source can return up to 1,000,000 rows when it is snapshotted by default. A larger result fails with a message that names the limit. The operator of a self-hosted server can change it.
 - **Time limit.** A query is stopped after 120 seconds by default.
 - **Output columns.** Give every output column a unique name. For example, when you join two tables that both have an `id` column, rename one with `AS`.
@@ -120,13 +120,13 @@ For SQL Server, Snowflake, BigQuery and Oracle, the database cannot be forced in
 
 ## Network access
 
-mlflow connects to your database from the server, not from your browser. The server must be able to reach the host and port.
+mymlflow connects to your database from the server, not from your browser. The server must be able to reach the host and port.
 
 - **Public hosts** are allowed.
 - **Private addresses** (a database on the same machine or on an internal network) are blocked by default. On a self-hosted installation, an administrator can allow them. See [Configuration](/docs/self-hosting/configuration/).
 - **Link-local and cloud metadata addresses** are always blocked.
 
-The host name is checked every time mlflow connects, to protect your network from being reached through a data source.
+The host name is checked every time mymlflow connects, to protect your network from being reached through a data source.
 
 ### Test results
 
@@ -135,8 +135,8 @@ If a test fails, the message points to the cause:
 | Message | What to check |
 |---|---|
 | Authentication failed | The user name, and the password or key |
-| Could not reach the database server | The host and port, and that mlflow is allowed to connect to that address |
-| The connection timed out | The host, the port, and any firewall between mlflow and the database |
+| Could not reach the database server | The host and port, and that mymlflow is allowed to connect to that address |
+| The connection timed out | The host, the port, and any firewall between mymlflow and the database |
 | The database was not found | The database name |
 | Signed in, but this user is not allowed to use the database | The user's permissions |
 

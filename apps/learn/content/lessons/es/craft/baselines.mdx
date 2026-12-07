@@ -99,9 +99,9 @@ Un modelo con MSE 9 (un RMSE de 3.0) tiene:
 
 Así que el modelo elimina cerca del 66% del error que comete la línea base de media. Un modelo con MSE 25 daría <M tex="1 - 25/26.22 = 0.047" />: técnicamente mejor, pero casi no vale la pena desplegarlo.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
-Cuando entrenas varios algoritmos juntos (una ejecución de comparación) para un pipeline de **clasificación** o **regresión**, mlflow agrega un modelo de referencia ficticio a la ejecución. Se llama **Línea base**, y usa la clase más frecuente para clasificación y la media del objetivo para regresión. Lo ves en la página de la ejecución:
+Cuando entrenas varios algoritmos juntos (una ejecución de comparación) para un pipeline de **clasificación** o **regresión**, mymlflow agrega un modelo de referencia ficticio a la ejecución. Se llama **Línea base**, y usa la clase más frecuente para clasificación y la media del objetivo para regresión. Lo ves en la página de la ejecución:
 
 - En el **Ranking** (la tarjeta **Pruebas**), la línea base muestra una insignia **Línea base** con la pista «Modelo de referencia ficticio, nunca entra al ranking».
 - **Nunca se ordena**, así que no puede aparecer como el mejor modelo. Tampoco puede exportarse, desplegarse, promoverse ni usarse como fuente para modelos de mezcla o apilamiento.

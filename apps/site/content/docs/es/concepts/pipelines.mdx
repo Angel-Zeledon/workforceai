@@ -31,7 +31,7 @@ Para la lista completa de pasos, consulta la [Referencia de preprocesamiento](/d
 
 ## Los pasos se ajustan solo con datos de entrenamiento
 
-Muchos pasos aprenden algo de los datos: un escalador aprende la media y la dispersión de una columna, un imputador aprende el valor con el que rellenar, un codificador aprende las categorías que ha visto. mlflow siempre aprende estos valores **solo de las filas de entrenamiento**, nunca de las filas reservadas para prueba. Luego, las filas reservadas se transforman con lo aprendido de las filas de entrenamiento. Esto es lo que mantiene honesta la puntuación de prueba. Aprender de todas las filas antes de dividir es una forma de fuga de datos; consulta la lección [Fuga de datos](https://learning.mlflow.es/data/data-leakage/).
+Muchos pasos aprenden algo de los datos: un escalador aprende la media y la dispersión de una columna, un imputador aprende el valor con el que rellenar, un codificador aprende las categorías que ha visto. mymlflow siempre aprende estos valores **solo de las filas de entrenamiento**, nunca de las filas reservadas para prueba. Luego, las filas reservadas se transforman con lo aprendido de las filas de entrenamiento. Esto es lo que mantiene honesta la puntuación de prueba. Aprender de todas las filas antes de dividir es una forma de fuga de datos; consulta la lección [Fuga de datos](https://learning.mymlflow.com/data/data-leakage/).
 
 Los pasos también pasan a formar parte del modelo. Cuando lo despliegas, cada fila enviada al endpoint pasa primero por los mismos pasos, así que envías valores de columna sin procesar y no valores ya preprocesados.
 
@@ -39,7 +39,7 @@ Los pasos también pasan a formar parte del modelo. Cuando lo despliegas, cada f
 
 ## Cada guardado es una versión nueva
 
-Un pipeline nunca se sobrescribe. Cada vez que guardas un cambio, mlflow crea una nueva versión del mismo pipeline (v1, v2, v3 y así sucesivamente), y puedes elegir qué versión abrir en el selector **Versión**. Duplicar un pipeline crea una copia independiente con su propio historial, opcionalmente sobre otro conjunto de datos: mlflow vuelve a verificar las referencias a columnas con los datos nuevos.
+Un pipeline nunca se sobrescribe. Cada vez que guardas un cambio, mymlflow crea una nueva versión del mismo pipeline (v1, v2, v3 y así sucesivamente), y puedes elegir qué versión abrir en el selector **Versión**. Duplicar un pipeline crea una copia independiente con su propio historial, opcionalmente sobre otro conjunto de datos: mymlflow vuelve a verificar las referencias a columnas con los datos nuevos.
 
 Eliminar un pipeline lo oculta, junto con todas sus versiones, en la lista. **Las ejecuciones que ya existen conservan su propia copia** de los pasos y ajustes que se usaron, así que el historial no se ve afectado.
 
@@ -47,7 +47,7 @@ También puedes **Guardar como plantilla** para conservar los pasos y la selecci
 
 ## Pipelines y ejecuciones
 
-Un pipeline es el plan; una **ejecución** es una corrida de ese plan. Cuando entrenas, mlflow toma la versión guardada, inicia una ejecución y entrena cada algoritmo seleccionado. El entrenamiento puede empezar de dos maneras:
+Un pipeline es el plan; una **ejecución** es una corrida de ese plan. Cuando entrenas, mymlflow toma la versión guardada, inicia una ejecución y entrena cada algoritmo seleccionado. El entrenamiento puede empezar de dos maneras:
 
 - **Entrenar N modelos**, en la parte **Revisar y ejecutar**, guarda como nueva versión cualquier cambio sin guardar, abre una pantalla de entrenamiento y luego abre la ejecución terminada. Puedes elegir **Ejecutar en segundo plano** y seguir trabajando.
 - En **Ejecuciones anteriores**, en la misma parte, están las ejecuciones previas del pipeline, y **Ver los últimos resultados** abre la más reciente.
@@ -56,7 +56,7 @@ Como una ejecución registra la versión del pipeline de la que procede, siempre
 
 ## Recomendaciones
 
-En la parte **Columnas**, **Sugerencia:** en la fila de una columna y el panel **Recomendaciones** sugieren pasos para tu conjunto de datos. Son basadas en reglas: mlflow mira el perfil de datos y aplica reglas fijas, como eliminar columnas constantes o tipo ID, rellenar valores faltantes, codificar columnas de alta cardinalidad o tratar columnas con muchos valores atípicos. No se entrena ningún modelo y nada se envía a un proveedor de IA. Cada sugerencia tiene una razón que nombra la columna y el número detrás de ella. Puedes **Aplicar** una sugerencia en la fila (o **Aplicar las N sugerencias**), o en el panel **Aceptarla**, **Editar columnas** antes, o **Descartar**; las sugerencias descartadas se pueden volver a mostrar con **Mostrar descartadas**.
+En la parte **Columnas**, **Sugerencia:** en la fila de una columna y el panel **Recomendaciones** sugieren pasos para tu conjunto de datos. Son basadas en reglas: mymlflow mira el perfil de datos y aplica reglas fijas, como eliminar columnas constantes o tipo ID, rellenar valores faltantes, codificar columnas de alta cardinalidad o tratar columnas con muchos valores atípicos. No se entrena ningún modelo y nada se envía a un proveedor de IA. Cada sugerencia tiene una razón que nombra la columna y el número detrás de ella. Puedes **Aplicar** una sugerencia en la fila (o **Aplicar las N sugerencias**), o en el panel **Aceptarla**, **Editar columnas** antes, o **Descartar**; las sugerencias descartadas se pueden volver a mostrar con **Mostrar descartadas**.
 
 Si tu espacio de trabajo tiene configurado un proveedor de IA, **Sugerir un pipeline** en el asistente de pipelines propone pasos y algoritmos. Es orientativo: revisas los cambios como una diferencia, y nada cambia hasta que seleccionas **Aceptar**. Consulta [Asesor de IA](/docs/guides/ai-advisor/) para saber qué envía.
 

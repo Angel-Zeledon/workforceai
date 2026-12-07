@@ -7,11 +7,11 @@ lessons:
   - "mlops/retraining"
 ---
 
-A deployed model gets stale as the world changes. Retraining builds a new model on fresh data. The risk is that the new model is not better, or is worse. Guarded retraining removes that risk: mlflow trains a candidate, compares it with the model that is serving, and replaces the deployed model only if the candidate wins by a margin you choose. Otherwise the current model stays.
+A deployed model gets stale as the world changes. Retraining builds a new model on fresh data. The risk is that the new model is not better, or is worse. Guarded retraining removes that risk: mymlflow trains a candidate, compares it with the model that is serving, and replaces the deployed model only if the candidate wins by a margin you choose. Otherwise the current model stays.
 
 ## How guarded retraining works
 
-On each run of the schedule, mlflow:
+On each run of the schedule, mymlflow:
 
 1. Finds the **recipe** behind the deployed model: the pipeline you built in [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/), in its latest saved version.
 2. Finds the newest version of the dataset that the recipe was built on, so new rows are picked up when you refresh the data source.
@@ -23,7 +23,7 @@ On each run of the schedule, mlflow:
 The previous model is never changed or deleted. A promotion creates a new version, so the earlier one is still listed under **Versions** and you can roll back with one click.
 
 <Note title="What you need">
-The deployed model must come from a Pipeline Studio recipe, and that recipe's dataset must still exist. A model that was only downloaded or created in another way has no recipe to rerun, and the decision log says so ("No Pipeline Studio recipe found for this deployment"). Models served outside mlflow cannot be retrained and promoted from here.
+The deployed model must come from a Pipeline Studio recipe, and that recipe's dataset must still exist. A model that was only downloaded or created in another way has no recipe to rerun, and the decision log says so ("No Pipeline Studio recipe found for this deployment"). Models served outside mymlflow cannot be retrained and promoted from here.
 </Note>
 
 ## Schedule it
@@ -34,7 +34,7 @@ Open the deployment, select the **Monitor** tab and find the card **Scheduled re
 
 ### Turn it on
 
-Switch on **Retrain on a schedule**. The card shows the **Deployed model** with its version, what it **Retrains with** (the recipe and its dataset version), and its **Current metrics**. If the model has no recorded metrics, mlflow cannot compare and will keep the current model.
+Switch on **Retrain on a schedule**. The card shows the **Deployed model** with its version, what it **Retrains with** (the recipe and its dataset version), and its **Current metrics**. If the model has no recorded metrics, mymlflow cannot compare and will keep the current model.
 
 ### Choose how often
 
@@ -62,7 +62,7 @@ You can see and manage the same schedule under **Settings** > **Automation**, wh
 
 The margin is how much better the candidate has to be. It protects you from replacing a good model because of a small difference that is only random noise.
 
-- **Primary metric.** The metric used for the comparison. Leave it on **Automatic** and mlflow picks one the deployed model reports, in this order: Accuracy, AUC, F1, R2, MAE, RMSE, MSE. You can also choose a specific one. For error metrics, such as RMSE or MAE, a lower value is better; for the others, higher is better. mlflow knows which direction each metric has.
+- **Primary metric.** The metric used for the comparison. Leave it on **Automatic** and mymlflow picks one the deployed model reports, in this order: Accuracy, AUC, F1, R2, MAE, RMSE, MSE. You can also choose a specific one. For error metrics, such as RMSE or MAE, a lower value is better; for the others, higher is better. mymlflow knows which direction each metric has.
 - **Margin type.** **Absolute (metric units)** means the candidate must be better by a fixed amount of the metric. **Relative (% of current)** means a fraction of the current value, up to 100%.
 - **Required improvement.** The size of the margin.
 

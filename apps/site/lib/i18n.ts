@@ -1,5 +1,5 @@
 /**
- * Locales for mlflow.es. English is the source; Spanish lives under `/es`.
+ * Locales for mymlflow.com. English is the source; Spanish lives under `/es`.
  *
  * Only the docs are translated (`/docs/...` and `/es/docs/...`); the landing
  * page is English. UI strings for shared chrome live in `DICT`; page content
@@ -68,7 +68,7 @@ const en = {
   notTranslated: 'This page is not available in your language yet. You are reading the English version.',
   stub: 'This page is being written. The outline below shows what it will cover.',
   learnTheory: 'Learn the theory',
-  learnTheoryHint: 'Lessons on learning.mlflow.es that explain the ideas behind this page.',
+  learnTheoryHint: 'Lessons on learning.mymlflow.com that explain the ideas behind this page.',
   updated: 'Updated',
   copy: 'Copy',
   copied: 'Copied',
@@ -106,7 +106,7 @@ const es: Dict = {
   notTranslated: 'Esta página aún no está traducida. Estás leyendo la versión en inglés.',
   stub: 'Esta página está en redacción. El esquema muestra lo que cubrirá.',
   learnTheory: 'Aprende la teoría',
-  learnTheoryHint: 'Lecciones en learning.mlflow.es que explican las ideas detrás de esta página.',
+  learnTheoryHint: 'Lecciones en learning.mymlflow.com que explican las ideas detrás de esta página.',
   updated: 'Actualizado',
   copy: 'Copiar',
   copied: 'Copiado',

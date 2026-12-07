@@ -15,7 +15,7 @@ In this step you will check your churn pipeline, start its first training run an
 
 ## The idea
 
-Your pipeline is a recipe: a dataset, preprocessing steps and three candidate algorithms. A **run** is the moment mlflow cooks it. It fits every algorithm, scores each one with cross-validation (the average over several train and test splits) and ranks them. One algorithm on one split proves little, because a lucky split can flatter a weak model. The run also adds a **Baseline** row, a dummy model that always predicts the most common class. A real model has to beat it clearly.
+Your pipeline is a recipe: a dataset, preprocessing steps and three candidate algorithms. A **run** is the moment mymlflow cooks it. It fits every algorithm, scores each one with cross-validation (the average over several train and test splits) and ranks them. One algorithm on one split proves little, because a lucky split can flatter a weak model. The run also adds a **Baseline** row, a dummy model that always predicts the most common class. A real model has to beat it clearly.
 
 On screen, the recipe lives in **Pipelines**, the training button in **Review & run**, and the finished work in **Runs**.
 
@@ -24,7 +24,7 @@ On screen, the recipe lives in **Pipelines**, the training button in **Review & 
 <Steps>
 
 1. Select **Pipelines** in the project sidebar and open the churn pipeline from the demo.
-2. Open **Review & run** and select **Check without running**. mlflow checks the pipeline against the real dataset and answers "All good" or lists the steps that need a fix, each with an **Open step N** link. Checking trains nothing, so do it every time.
+2. Open **Review & run** and select **Check without running**. mymlflow checks the pipeline against the real dataset and answers "All good" or lists the steps that need a fix, each with an **Open step N** link. Checking trains nothing, so do it every time.
 3. Open **Models** and confirm the three algorithms are there. Look at the **Cross-validation** card: **CV folds** and **Fold strategy**.
 4. Back in **Review & run**, select **Train 3 models**. If your changes are not saved, they are saved first as a new version. A **Training** screen shows **Algorithm 1 of 3** and an estimate of the time left.
 5. Wait, or select **Run in background** and open **Runs** in the sidebar. The new run shows the status `queued`, `running` and then `succeeded`.

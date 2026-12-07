@@ -97,7 +97,7 @@ Read the table in three steps.
 
 A sentence you can say to a stakeholder: "The model mainly relies on age and on the size information. Shuffling age costs 30 accuracy points. This tells us what the model uses, not what causes the outcome."
 
-## How mlflow does it
+## How mymlflow does it
 
 - **Where.** Open a run, open a model candidate and go to the **Plots** tab. For classification and regression the **Explainability** group has **Feature importance** and **Permutation importance**.
 - **Feature importance** reads the model's own importances, or the absolute coefficients for linear models. If the model has neither (for example a nearest-neighbour model), the plot cannot be drawn; use permutation importance instead. If preprocessing changes the number of columns, for example by one-hot encoding, bars may be labelled with positions such as feature_0 instead of column names.

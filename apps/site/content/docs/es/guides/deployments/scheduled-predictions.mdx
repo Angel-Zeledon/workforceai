@@ -73,14 +73,14 @@ Un **enlace privado** es una dirección web secreta que siempre devuelve el **ú
 
 ### Crea el enlace
 
-En la programación, bajo **Enlace privado para Google Sheets**, pulsa **Crear enlace**. El enlace y una fórmula lista para usar aparecen **una sola vez**: cópialos ahora. mlflow solo guarda una huella del enlace, así que no puede mostrarlo de nuevo.
+En la programación, bajo **Enlace privado para Google Sheets**, pulsa **Crear enlace**. El enlace y una fórmula lista para usar aparecen **una sola vez**: cópialos ahora. mymlflow solo guarda una huella del enlace, así que no puede mostrarlo de nuevo.
 
 ### Pega la fórmula en Google Sheets
 
 Haz clic en una celda y pega la fórmula. Se ve así:
 
 ```
-=IMPORTDATA("https://app.mlflow.es/p/<secreto>.csv")
+=IMPORTDATA("https://app.mymlflow.com/p/<secreto>.csv")
 ```
 
 La hoja trae la lista y Google la actualiza aproximadamente cada hora. Cada vez que termina una ejecución nueva, la hoja muestra la lista nueva.
@@ -89,7 +89,7 @@ La hoja trae la lista y Google la actualiza aproximadamente cada hora. Cada vez 
 
 Conviene saber:
 
-- **Trata el enlace como una contraseña.** Quien lo tenga puede leer la lista. Los buscadores no lo indexan y nunca aparece en los registros de mlflow.
+- **Trata el enlace como una contraseña.** Quien lo tenga puede leer la lista. Los buscadores no lo indexan y nunca aparece en los registros de mymlflow.
 - **Reemplazar enlace** crea uno nuevo y el anterior deja de funcionar al instante. **Desactivar enlace** quita el acceso.
 - El enlace deja de funcionar si la persona dueña de la programación sale del espacio de trabajo, o si un administrador desactiva los enlaces públicos en los ajustes del espacio de trabajo.
 - Antes de la primera ejecución, el enlace responde "no result yet" (aún no hay resultado).

@@ -7,7 +7,7 @@
 # test suite (tests/run.sh) can source it.
 
 # TODO(vendor): replace with the registry namespace the vendor publishes to.
-MLFLOW_DEFAULT_REGISTRY="registry.mlflow.es/mlflow"
+MLFLOW_DEFAULT_REGISTRY="registry.mymlflow.com/mlflow"
 # Namespace used for images loaded from an offline bundle (never pulled).
 MLFLOW_BUNDLE_NAMESPACE="mlflow"
 MLFLOW_MIN_RAM_MIB=3800    # a "4 GB" machine reports a little under 4096

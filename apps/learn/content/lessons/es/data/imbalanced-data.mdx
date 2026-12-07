@@ -111,7 +111,7 @@ Con la exactitud, este modelo parece peor que no hacer nada. Con F1 y recall es 
 
 **Pesos de clase.** Con 950 y 50 filas, los pesos son 1000 / (2 x 950) = 0.53 para la mayoritaria y 1000 / (2 x 50) = 10 para la minoritaria. Cada fila minoritaria cuenta unas 19 veces más, así que el peso total de las dos clases queda igual.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - **Señal de desbalance.** El perfil de datos compara la clase más grande y la más pequeña del objetivo. Una razón de **3 a 1 o más** muestra una advertencia de **desbalance de clases**; de **10 a 1 o más** la muestra como error. La tarjeta **Balance de clases** de la pestaña **Calidad** muestra la razón, y la advertencia indica los conteos reales y sugiere F1, exactitud balanceada o AUC ROC. Una clase con menos de 2 filas genera un error de **clase rara**, porque no puede aparecer en ambos lados de una división.
 - **División estratificada.** Para clasificación, la división de reserva y la estrategia de particiones por defecto (**K-fold estratificada**) mantienen las proporciones de clase iguales en cada parte.

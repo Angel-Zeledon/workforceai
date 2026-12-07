@@ -10,7 +10,7 @@ lessons:
   - "interpretability/feature-importance"
 ---
 
-A first run tells you which algorithms suit your data. The next step is to improve the best ones. mlflow gives you three ways, and all of them work on the candidates of a finished run:
+A first run tells you which algorithms suit your data. The next step is to improve the best ones. mymlflow gives you three ways, and all of them work on the candidates of a finished run:
 
 - **Tune** searches for better hyperparameters of one algorithm.
 - **Blend** or **stack** combines several candidates into one model.
@@ -40,7 +40,7 @@ For a candidate made by tuning, blending or stacking, the page also shows what i
 
 From this page you can also use **Compare** (pick another candidate for a side-by-side view), **Download pipeline** and **Export model card**, which saves a Markdown summary with the metrics, parameters and pipeline structure.
 
-For the plots on this page, the lesson on [feature importance](https://learning.mlflow.es/interpretability/feature-importance/) explains how to read the explainability charts.
+For the plots on this page, the lesson on [feature importance](https://learning.mymlflow.com/interpretability/feature-importance/) explains how to read the explainability charts.
 
 ## Tune
 
@@ -87,7 +87,7 @@ Bayesian search needs an optional component on the server. If it is missing, the
 The candidate page of a tuned model has a **Tuning history** chart: the cross-validation score of every trial and the best score so far, plus the **Best hyperparameters**. Check it: if the best score was found in the last few trials, a longer search may still improve the result. A summary line says how many trials ran, for example `Bayesian search (optuna): 20 of 20 trials ran`, and whether the timeout stopped it.
 
 <Tip>
-Tune after you have chosen the algorithm, not before. Comparing many algorithms with default values is fast, and tuning only the top one or two is cheaper than tuning all of them. Read the lesson on [search strategies](https://learning.mlflow.es/tuning/search-strategies/) to decide between random, grid and Bayesian search.
+Tune after you have chosen the algorithm, not before. Comparing many algorithms with default values is fast, and tuning only the top one or two is cheaper than tuning all of them. Read the lesson on [search strategies](https://learning.mymlflow.com/tuning/search-strategies/) to decide between random, grid and Bayesian search.
 </Tip>
 
 ## Blend and stack
@@ -119,7 +119,7 @@ Rules to know:
 - A candidate must have a stored model to be a source. The **Baseline** row and failed candidates cannot be selected, and blends and stacks cannot be nested inside each other.
 - You need at least 2 and at most 10 candidates.
 
-Read the lesson on [blending and stacking](https://learning.mlflow.es/ensembles/blending-and-stacking/) for the theory.
+Read the lesson on [blending and stacking](https://learning.mymlflow.com/ensembles/blending-and-stacking/) for the theory.
 
 ## Bagging and boosting one model
 
@@ -128,7 +128,7 @@ On a candidate page, select **Ensemble**. The dialog **Ensemble** wraps the algo
 - **Bagging** trains the copies on random samples of the rows and averages them. It reduces variance, so it helps an algorithm that overfits.
 - **Boosting** trains the copies one after another, each one focusing on the mistakes of the previous one. It reduces bias, so it helps an algorithm that is too simple.
 
-Choose the **Method**, set the number of base estimators and select **Start bagging** or **Start boosting**. The result is a new `ensembled` candidate. See the lesson on [bagging](https://learning.mlflow.es/ensembles/bagging/).
+Choose the **Method**, set the number of base estimators and select **Start bagging** or **Start boosting**. The result is a new `ensembled` candidate. See the lesson on [bagging](https://learning.mymlflow.com/ensembles/bagging/).
 
 ## Model card
 

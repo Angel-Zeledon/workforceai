@@ -101,7 +101,7 @@ Una fila aislada en 3 cortes obtiene 0.82, claramente anómala. Una fila que nec
 
 **Contamination.** Con 1,000 filas y contamination 0.02, el umbral marca las 20 filas con puntaje más alto. Si fijas 0.10 obtienes 100 filas marcadas, incluidas muchas ordinarias. El ajuste no cambia los puntajes, solo dónde se traza la línea.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - Crea un pipeline con la tarea **Detección de anomalías**. El catálogo incluye isolation forest (`iforest`), local outlier factor (`lof`), detector de k vecinos más cercanos (`knn`), one-class SVM (`svm`), basado en PCA (`pca`), minimum covariance determinant (`mcd`), basado en ángulos (`abod`), basado en conectividad (`cof`), basado en histogramas (`histogram`), de subespacios (`sod`), stochastic outlier selection (`sos`) y basado en clustering (`cluster`).
 - Muchos detectores exponen un ajuste de **contamination**, descrito en la app como la proporción de valores atípicos en el conjunto de datos.

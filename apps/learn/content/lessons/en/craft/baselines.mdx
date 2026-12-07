@@ -98,9 +98,9 @@ A model with MSE 9 (an RMSE of 3.0) has:
 
 So the model removes about 66% of the error that the mean baseline makes. A model with MSE 25 would give <M tex="1 - 25/26.22 = 0.047" />: technically better, but hardly worth a deployment.
 
-## How mlflow does it
+## How mymlflow does it
 
-When you train several algorithms together (a compare run) for a **classification** or **regression** pipeline, mlflow adds a dummy reference model to the run. It is called **Baseline**, and it uses the most frequent class for classification and the mean of the target for regression. You can see this on the run page:
+When you train several algorithms together (a compare run) for a **classification** or **regression** pipeline, mymlflow adds a dummy reference model to the run. It is called **Baseline**, and it uses the most frequent class for classification and the mean of the target for regression. You can see this on the run page:
 
 - On the **Leaderboard** (the **Trials** card), the baseline shows a **Baseline** badge with the hint "Dummy reference model, never ranked".
 - It is **never ranked**, so it cannot appear as the best model. It also cannot be exported, deployed, promoted or used as a source for blend and stack models.

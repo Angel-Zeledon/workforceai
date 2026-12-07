@@ -112,7 +112,7 @@ A computed comparison on a sample dataset with 768 rows, 5-fold stratified cross
 
 For a small k the score is lower and scaling matters most. Larger k smooths the noise, and the best value on this dataset is on the large side.
 
-## How mlflow does it
+## How mymlflow does it
 
 The algorithms are **K Neighbors Classifier** and **K Neighbors Regressor** (`knn`). The tunable parameters are `n_neighbors` (searched from 1 to 50), `weights` (uniform, or distance) and `metric` (minkowski, euclidean or manhattan). Add a scaler step before it and encode categorical columns, since distances need numbers. Each parameter has a tooltip describing what raising or lowering it does. The prediction time grows with the size of the training set, which matters for deployments that answer many requests.
 

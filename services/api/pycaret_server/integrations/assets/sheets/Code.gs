@@ -1,13 +1,13 @@
 /**
- * mlflow for Google Sheets: =PREDECIR() and =PREDECIR_PROB().
+ * mymlflow for Google Sheets: =PREDECIR() and =PREDECIR_PROB().
  *
  * Install: Extensions > Apps Script, replace the content of Code.gs with this
- * file, save, reload the sheet, then mlflow > API key to paste your key.
- * Your key is stored in your own user properties for this script (never in the sheet), and is only ever sent to your mlflow server.
+ * file, save, reload the sheet, then mymlflow > API key to paste your key.
+ * Your key is stored in your own user properties for this script (never in the sheet), and is only ever sent to your mymlflow server.
  */
 
-// Filled in by mlflow for the deployment you copied this from.
-var MLFLOW_DEFAULTS = {"baseUrl": "https://mlflow.es", "endpoint": "", "columns": []};
+// Filled in by mymlflow for the deployment you copied this from.
+var MLFLOW_DEFAULTS = {"baseUrl": "https://app.mymlflow.com", "endpoint": "", "columns": []};
 
 // Custom functions may run 30 s at most and share UrlFetch quotas, so work
 // is cut in chunks and stops early (the finished rows stay cached).
@@ -22,12 +22,12 @@ var MLFLOW_LIMITS = {
 var MLFLOW_TEXT = {
   en: {
     noEndpoint: 'No endpoint: write the model URL or slug as the first argument.',
-    badEndpoint: 'The endpoint must be the model slug (or the address of your own mlflow server).',
+    badEndpoint: 'The endpoint must be the model slug (or the address of your own mymlflow server).',
     noRange: 'Select a range with a header row and at least one row of data.',
     badHeaders: 'The header row is empty.',
     tooMany: 'Too many rows (max %max%). Use a smaller range.',
-    needKey: 'Missing API key: open the mlflow menu > API key.',
-    badKey: 'The API key was rejected: check it in mlflow > API key (it needs the predict scope).',
+    needKey: 'Missing API key: open the mymlflow menu > API key.',
+    badKey: 'The API key was rejected: check it in mymlflow > API key (it needs the predict scope).',
     scope: 'This API key cannot predict: create one with the predict scope.',
     notFound: 'Endpoint not found: check the URL or slug.',
     rate: 'Too many requests. Try again in %s s.',
@@ -43,12 +43,12 @@ var MLFLOW_TEXT = {
   },
   es: {
     noEndpoint: 'Falta el endpoint: escribe la URL o el slug del modelo como primer argumento.',
-    badEndpoint: 'El endpoint debe ser el slug del modelo (o la dirección de tu propio servidor mlflow).',
+    badEndpoint: 'El endpoint debe ser el slug del modelo (o la dirección de tu propio servidor mymlflow).',
     noRange: 'Selecciona un rango con fila de cabeceras y al menos una fila de datos.',
     badHeaders: 'La fila de cabeceras está vacía.',
     tooMany: 'Demasiadas filas (máximo %max%). Usa un rango más pequeño.',
-    needKey: 'Falta la clave de API: abre el menú mlflow > Clave de API.',
-    badKey: 'La clave de API fue rechazada: revísala en mlflow > Clave de API (necesita el permiso predict).',
+    needKey: 'Falta la clave de API: abre el menú mymlflow > Clave de API.',
+    badKey: 'La clave de API fue rechazada: revísala en mymlflow > Clave de API (necesita el permiso predict).',
     scope: 'Esta clave de API no puede predecir: crea una con el permiso predict.',
     notFound: 'Endpoint no encontrado: revisa la URL o el slug.',
     rate: 'Demasiadas peticiones. Reintenta en %s s.',
@@ -95,7 +95,7 @@ function mlflowOrigin_(url) {
 // a key is never sent anywhere else, whatever a formula says.
 function mlflowProps_() {
   var user = PropertiesService.getUserProperties();
-  var base = mlflowOrigin_(user.getProperty(MLFLOW_PROP_BASE)) || mlflowOrigin_(MLFLOW_DEFAULTS.baseUrl) || 'https://mlflow.es';
+  var base = mlflowOrigin_(user.getProperty(MLFLOW_PROP_BASE)) || mlflowOrigin_(MLFLOW_DEFAULTS.baseUrl) || 'https://app.mymlflow.com';
   return {key: user.getProperty(MLFLOW_PROP_KEY + base) || '', base: base};
 }
 
@@ -314,7 +314,7 @@ function mlflowShape_(table, label, results, pick) {
 }
 
 /**
- * Predicts with a deployed mlflow model.
+ * Predicts with a deployed mymlflow model.
  *
  * With one range (headers in its first row) the answer has the same height as
  * the range, so you can write it next to your data. With a header range and a
@@ -335,7 +335,7 @@ function PREDECIR(endpoint, data, values) {
 }
 
 /**
- * Probability of a class from a deployed mlflow classifier. Without a class it
+ * Probability of a class from a deployed mymlflow classifier. Without a class it
  * is the confidence in the predicted class.
  *
  * @param {string} endpoint Model URL (.../predict) or slug.
@@ -371,14 +371,14 @@ function PREDECIR_PROB(endpoint, data, values, className) {
 // ---- settings sidebar ------------------------------------------------------
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('mlflow')
+  SpreadsheetApp.getUi().createMenu('mymlflow')
     .addItem(mlflowLang_() === 'es' ? 'Clave de API' : 'API key', 'mlflowShowSidebar')
     .addToUi();
 }
 
 function mlflowShowSidebar() {
   var html = HtmlService.createHtmlOutput(MLFLOW_SIDEBAR_HTML.replace(/%LANG%/g, mlflowLang_()))
-    .setTitle('mlflow');
+    .setTitle('mymlflow');
   SpreadsheetApp.getUi().showSidebar(html);
 }
 
@@ -418,16 +418,16 @@ var MLFLOW_SIDEBAR_HTML = '<!doctype html><html><head><base target="_top"><style
   '</style></head><body>' +
   '<div id="t"></div>' +
   '<label id="lk"></label><input id="k" type="password" autocomplete="off" placeholder="pck_...">' +
-  '<label id="lb"></label><input id="b" type="text" placeholder="https://mlflow.es">' +
+  '<label id="lb"></label><input id="b" type="text" placeholder="https://app.mymlflow.com">' +
   '<button class="p" id="save"></button><button id="clear"></button>' +
   '<p id="s"></p><p><small id="n"></small></p>' +
   '<script>' +
   'var ES="%LANG%"==="es";' +
-  'var T=ES?{t:"Conecta tus hojas con un modelo de mlflow.",k:"Clave de API (permiso predict)",b:"Dirección de mlflow",s:"Guardar",c:"Quitar clave",' +
+  'var T=ES?{t:"Conecta tus hojas con un modelo de mymlflow.",k:"Clave de API (permiso predict)",b:"Dirección de mymlflow",s:"Guardar",c:"Quitar clave",' +
   'has:"Hay una clave guardada.",none:"Aún no hay clave guardada.",ok:"Guardado.",rm:"Clave eliminada.",' +
   'other:"Esta no es la dirección de la que viene el script: no pegues una clave de un servidor en el que no confíes.",' +
   'n:"La clave se guarda en tus propiedades de usuario del script, para esa dirección y ninguna otra, nunca en la hoja. Si la cambias, edita una fórmula para recalcular."}:' +
-  '{t:"Connect your sheets to an mlflow model.",k:"API key (predict scope)",b:"mlflow address",s:"Save",c:"Remove key",' +
+  '{t:"Connect your sheets to a mymlflow model.",k:"API key (predict scope)",b:"mymlflow address",s:"Save",c:"Remove key",' +
   'has:"A key is saved.",none:"No key saved yet.",ok:"Saved.",rm:"Key removed.",' +
   'other:"This is not the address the script came from: do not paste a key for a server you do not trust.",' +
   'n:"The key is kept in your own script user properties, for that address only, never in the sheet. After changing it, edit a formula to recalculate."};' +

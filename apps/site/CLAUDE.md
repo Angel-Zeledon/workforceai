@@ -1,4 +1,4 @@
-# CLAUDE.md — `apps/site/` (mlflow.es landing)
+# CLAUDE.md — `apps/site/` (mymlflow.com landing)
 
 @AGENTS.md
 

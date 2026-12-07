@@ -1,6 +1,6 @@
 ---
 title: "Understand drift"
-description: "Data drift versus concept drift, how PSI measures a change in the inputs and where to read it in mlflow."
+description: "Data drift versus concept drift, how PSI measures a change in the inputs and where to read it in mymlflow."
 kind: concept
 minutes: 8
 app:
@@ -11,7 +11,7 @@ docs: ["monitoring/drift-and-alerts", "concepts/deployments-and-monitoring"]
 checkpoint: "You should see the Drift thresholds panel with PSI threshold (all features) at 0.2 by default, and be able to say which of the two kinds of drift the app can measure on its own."
 ---
 
-In this step you learn the two kinds of drift and find where mlflow shows them. It matters because drift is the usual reason a good model slowly stops being good, and reading its score wrongly leads either to ignored problems or to false alarms.
+In this step you learn the two kinds of drift and find where mymlflow shows them. It matters because drift is the usual reason a good model slowly stops being good, and reading its score wrongly leads either to ignored problems or to false alarms.
 
 ## The idea
 
@@ -21,7 +21,7 @@ A model learns from a snapshot of the past and then works in a world that keeps 
 
 **Concept drift** means the relationship between inputs and target changes. The same customer profile used to mean "stays" and now means "leaves", because a competitor launched a cheaper plan. The inputs look identical, so you cannot see it in them.
 
-Data drift needs only the inputs the endpoint receives, so mlflow can measure it by itself. Concept drift needs true outcomes, which arrive late (you learn whether a customer churned weeks later). That is why input drift is the early warning, and why it is a warning, not proof that predictions are wrong.
+Data drift needs only the inputs the endpoint receives, so mymlflow can measure it by itself. Concept drift needs true outcomes, which arrive late (you learn whether a customer churned weeks later). That is why input drift is the early warning, and why it is a warning, not proof that predictions are wrong.
 
 The **Population Stability Index (PSI)** compares one feature in two windows. The reference values are split into buckets and PSI sums how much each bucket's share changed. It is zero when nothing moved and grows as shares move apart. A common reading: below 0.1 stable, 0.1 to 0.2 a moderate shift, above 0.2 a significant shift. These are conventions, not laws. With few values, random noise alone can push PSI over 0.2, which is why a feature is scored only with enough values.
 

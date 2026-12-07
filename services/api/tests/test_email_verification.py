@@ -576,22 +576,22 @@ def test_mail_is_branded_and_from_has_display_name(client, outbox, monkeypatch):
     get_settings.cache_clear()
     _signup(client)
     msg = outbox[0]
-    assert msg["From"] == "mlflow <no-reply@mlflow.es>"
-    assert "mlflow" in msg["Subject"]
+    assert msg["From"] == "mymlflow <no-reply@mlflow.es>"
+    assert "mymlflow" in msg["Subject"]
     assert "PyCaret" not in msg["Subject"] + _plain(msg)
     html = msg.get_body(preferencelist=("html",)).get_content()
-    assert ">mlflow</p>" in html and "PyCaret" not in html
+    assert ">mymlflow</p>" in html and "PyCaret" not in html
 
 
 def test_from_with_display_name_is_kept(monkeypatch):
     from pycaret_server import mailer
     from pycaret_server.config import get_settings
 
-    monkeypatch.setenv("PYCARET_SMTP_FROM_NAME", "mlflow")
+    monkeypatch.setenv("PYCARET_SMTP_FROM_NAME", "mymlflow")
     get_settings.cache_clear()
     try:
         assert mailer._from_header("Ops <ops@mlflow.es>") == "Ops <ops@mlflow.es>"
-        assert mailer._from_header("ops@mlflow.es") == "mlflow <ops@mlflow.es>"
+        assert mailer._from_header("ops@mlflow.es") == "mymlflow <ops@mlflow.es>"
         monkeypatch.setenv("PYCARET_SMTP_FROM_NAME", "")
         get_settings.cache_clear()
         assert mailer._from_header("ops@mlflow.es") == "ops@mlflow.es"

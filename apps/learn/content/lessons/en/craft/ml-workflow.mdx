@@ -8,7 +8,7 @@ minutes: 10
 objectives:
   - "Describe each stage of the workflow"
   - "Explain why the loop never really ends"
-  - "Map each stage to a screen in mlflow"
+  - "Map each stage to a screen in mymlflow"
 prerequisites:
   - "craft/what-is-machine-learning"
 docs:
@@ -22,7 +22,7 @@ tryIt:
     - "Read the flow bar under the top bar: it lists the six steps and marks the ones already done, and the current one is highlighted."
     - "Follow the Next step button and see which screen it opens."
 quiz:
-  - q: "Which order describes the steps shown in the mlflow project workflow?"
+  - q: "Which order describes the steps shown in the mymlflow project workflow?"
     options:
       - "Data, Pipeline, Train, Compare, Deploy, Monitor"
       - "Deploy, Data, Train, Pipeline, Compare, Monitor"
@@ -38,7 +38,7 @@ quiz:
       - "Because every run needs a new project"
     answer: 0
     explain: "A deployed model describes the past. When new data arrives or its patterns shift, the model has to be checked and often retrained, which restarts the cycle."
-  - q: "Where in mlflow do you compare the models a training run produced?"
+  - q: "Where in mymlflow do you compare the models a training run produced?"
     options:
       - "In the Deployments screen"
       - "On the Runs screen, in the run's Leaderboard"
@@ -98,13 +98,13 @@ Weeks 1 to 4 are within tolerance: small moves up and down are noise, and 0.79 i
 
 Notice that no step could have been skipped to save the project. A model that is never monitored would still be producing answers in week 5, silently worse.
 
-## How mlflow does it
+## How mymlflow does it
 
 Every page of a project shows a **flow bar** with the same six steps: **Data**, **Pipeline**, **Train**, **Results**, **Deploy** and **Monitor**. Each step is a link that opens the right screen, done steps are marked and the current one is highlighted. The project **Overview** also names the next step and has a primary button whose label changes with the state of the project, for example **Add data**, **New pipeline**, **Train a pipeline**, **Deploy best model** or **Open deployment**.
 
 Each stage has a home in the navigation:
 
-| Stage | Where in mlflow |
+| Stage | Where in mymlflow |
 |---|---|
 | Data | **Data**: upload a file or connect a database, then explore the data profile |
 | Pipeline | **Pipelines**: build preprocessing steps and pick algorithms |

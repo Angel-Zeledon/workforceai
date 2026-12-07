@@ -99,7 +99,7 @@ Con 100 filas de prueba, un 0.80 medido podría significar cualquier cosa entre 
 
 **Grupos y tiempo.** Si las filas pertenecen a pacientes, tiendas o usuarios, divide por grupo para que ningún grupo tenga filas en ambos lados. Si las filas están ordenadas en el tiempo y pronosticas el futuro, entrena con la parte anterior y prueba con la parte posterior. Una división aleatoria en estos casos permite que el modelo vea a los vecinos de la respuesta, como se explica en [Fuga de datos](/data/data-leakage/).
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - **Hold-out por defecto.** Por defecto, el 70% de las filas se usan para entrenar y el 30% se reservan como conjunto de prueba. En el asistente de entrenamiento rápido, el control **División entrenamiento / prueba** cambia esto y muestra el número de filas de cada lado.
 - **Estratificado para clasificación.** En clasificación, el hold-out se estratifica por el objetivo, así que las proporciones de clase coinciden en ambos lados. La regresión se divide al azar.

@@ -113,7 +113,7 @@ Una comparación calculada en un conjunto de datos de muestra con 768 filas, con
 
 Con k pequeña el puntaje es más bajo y el escalado importa más. Una k mayor suaviza el ruido, y el mejor valor en este conjunto está en el lado alto.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 Los algoritmos son **K Neighbors Classifier** y **K Neighbors Regressor** (`knn`). Los parámetros ajustables son `n_neighbors` (se busca de 1 a 50), `weights` (uniform, o distance) y `metric` (minkowski, euclidean o manhattan). Agrega un paso de escalado antes y codifica las columnas categóricas, ya que las distancias necesitan números. Cada parámetro tiene una descripción emergente que explica qué hace subirlo o bajarlo. El tiempo de predicción crece con el tamaño del conjunto de entrenamiento, algo que importa en despliegues que responden muchas solicitudes.
 

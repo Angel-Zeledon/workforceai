@@ -15,7 +15,7 @@ In this step you will combine candidates into an ensemble, compare it with its b
 
 ## The idea
 
-An ensemble combines several models on the idea that they make different mistakes. mlflow offers **Blend** (the models vote or average their predictions) and **Stack** (a meta-learner is trained on their predictions and learns how much to trust each model). From a single trial you can also build **Bagging** or **Boosting** versions of one estimator. Each result is a new row in the same run.
+An ensemble combines several models on the idea that they make different mistakes. mymlflow offers **Blend** (the models vote or average their predictions) and **Stack** (a meta-learner is trained on their predictions and learns how much to trust each model). From a single trial you can also build **Bagging** or **Boosting** versions of one estimator. Each result is a new row in the same run.
 
 An explanation answers "which columns drive the prediction?". On a trial's **Plots** tab, **Explainability** holds **Feature importance** (how much the model leans on each column) and **Permutation importance** (how much the score drops when a column is shuffled, closer to a real test).
 

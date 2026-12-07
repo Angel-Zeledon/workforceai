@@ -105,7 +105,7 @@ Así, la media se movió casi 3 minutos por una sola fila; la mediana no se movi
 
 Ahora la decisión. Si 40 se escribió en una unidad equivocada (por ejemplo 4.0 horas), corrígelo. Si es un trayecto largo real y esperas más casos así, consérvalo, y prefiere un modelo o un método de escalado que lo tolere. Si solo quieres que el modelo no esté dominado por él, recorta o winsoriza.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - **Perfil.** En el perfil de datos, las columnas numéricas muestran una estadística **Valores atípicos (IQR)**, el número de valores fuera de las vallas de 1.5 x RIC. Cuando más del 5% de las filas de una columna son valores atípicos, el perfil muestra una advertencia de valores atípicos, y la pestaña **Calidad** la califica bajo **Valores atípicos**.
 - **Paso de winsorización.** En Pipeline Studio, el grupo **Valores extremos** de la lista **Elegir...** de una columna numérica tiene **Limitar los extremos** (winsorización) y **Recortar valores atípicos**. Su parámetro **limits** (por defecto 0.05, de 0 a 0.5) es la proporción recortada en cada extremo.

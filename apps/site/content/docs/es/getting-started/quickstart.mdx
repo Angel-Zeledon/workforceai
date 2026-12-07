@@ -17,7 +17,7 @@ El caso de uso usa el conjunto de datos de ejemplo `employee`: 14,999 filas, una
 
 ## Antes de empezar
 
-- **Una cuenta.** Un administrador crea las cuentas de mlflow; no hay registro público a menos que tu servidor lo habilite. Si no recibiste una invitación, pide ayuda a la persona que administra mlflow en tu organización.
+- **Una cuenta.** Un administrador crea las cuentas de mymlflow; no hay registro público a menos que tu servidor lo habilite. Si no recibiste una invitación, pide ayuda a la persona que administra mymlflow en tu organización.
 - **Un espacio de trabajo en el que puedas editar.** Necesitas un rol que pueda crear proyectos. Los roles de solo lectura (lector, cuenta de servicio) no pueden entrenar ni desplegar; consulta [Roles y permisos](/docs/concepts/roles-and-permissions/).
 - **Unos diez minutos.** La mayor parte es tiempo de entrenamiento.
 
@@ -27,9 +27,9 @@ El caso de uso usa el conjunto de datos de ejemplo `employee`: 14,999 filas, una
 
 ### Inicia sesión
 
-Abre [app.mlflow.es](https://app.mlflow.es) (o la dirección de tu propio servidor), escribe **Correo electrónico** y **Contraseña**, y selecciona **Iniciar sesión**.
+Abre [app.mymlflow.com](https://app.mymlflow.com) (o la dirección de tu propio servidor), escribe **Correo electrónico** y **Contraseña**, y selecciona **Iniciar sesión**.
 
-Al iniciar sesión, mlflow te lleva al último proyecto en el que trabajaste. La primera vez llegas a la página **Proyectos** de tu espacio de trabajo, o a la lista de espacios de trabajo si perteneces a más de uno.
+Al iniciar sesión, mymlflow te lleva al último proyecto en el que trabajaste. La primera vez llegas a la página **Proyectos** de tu espacio de trabajo, o a la lista de espacios de trabajo si perteneces a más de uno.
 
 ### Abre un espacio de trabajo
 
@@ -39,7 +39,7 @@ Si ves **Espacios de trabajo**, selecciona el que vas a usar. Si la lista está 
 
 En la página **Proyectos** del espacio de trabajo, selecciona **Empezar desde un caso de uso**. La galería **Casos de uso** muestra plantillas listas; cada tarjeta indica su tarea, su conjunto de datos de ejemplo, su variable objetivo y sus algoritmos.
 
-Busca **Churn prediction** y selecciona **Usar esta plantilla**. mlflow crea un proyecto, añade el conjunto de datos de ejemplo `employee` al espacio de trabajo y abre el nuevo pipeline en **Pipeline Studio**.
+Busca **Churn prediction** y selecciona **Usar esta plantilla**. mymlflow crea un proyecto, añade el conjunto de datos de ejemplo `employee` al espacio de trabajo y abre el nuevo pipeline en **Pipeline Studio**.
 
 <Screenshot src="/docs/img/quickstart-use-cases.png" alt="La galería Casos de uso con la tarjeta Churn prediction" />
 
@@ -71,7 +71,7 @@ Abre **Revisar y ejecutar** y selecciona **Entrenar 3 modelos**. Un panel de ent
 
 ### Lee el ranking
 
-Cuando termina el entrenamiento, mlflow abre la ejecución en la pestaña **Ranking**.
+Cuando termina el entrenamiento, mymlflow abre la ejecución en la pestaña **Ranking**.
 
 - La tarjeta **Mejor modelo** muestra el algoritmo ganador, sus métricas principales, su tiempo de entrenamiento y su tamaño.
 - La tabla **Todos los modelos** tiene una fila por modelo y una columna por métrica (en clasificación: Accuracy, AUC, Recall, F1 y otras). El pie de la tabla indica por qué métrica está ordenada; selecciona cualquier encabezado de columna para ordenar por esa métrica.
@@ -86,16 +86,16 @@ Un modelo que solo es un poco mejor en una métrica no es necesariamente mejor. 
 
 ### Despliega el mejor modelo
 
-Selecciona **Desplegar el mejor modelo** en el encabezado de la ejecución. En el diálogo, abre la pestaña **Desplegar en cualquier lugar** y selecciona **Desplegar en mlflow**.
+Selecciona **Desplegar el mejor modelo** en el encabezado de la ejecución. En el diálogo, abre la pestaña **Desplegar en cualquier lugar** y selecciona **Desplegar en mymlflow**.
 
-El mejor modelo sigue siendo un candidato de esta ejecución, así que mlflow primero pide promoverlo: selecciona **Promover y continuar**. Esto registra el modelo como una nueva versión en el registro de modelos.
+El mejor modelo sigue siendo un candidato de esta ejecución, así que mymlflow primero pide promoverlo: selecciona **Promover y continuar**. Esto registra el modelo como una nueva versión en el registro de modelos.
 
 En el diálogo de despliegue:
 
 - **Slug del endpoint**: el nombre en la URL del endpoint. Usa letras minúsculas, dígitos y guiones, de 3 a 64 caracteres, por ejemplo `churn-quickstart`.
 - **Modo de autenticación** (en **Control de acceso**): deja **Espacio de trabajo (token de miembro)**, para que solo los miembros de este espacio de trabajo puedan llamar al endpoint.
 
-Selecciona **Desplegar**. mlflow abre la página del nuevo despliegue.
+Selecciona **Desplegar**. mymlflow abre la página del nuevo despliegue.
 
 ### Envía una predicción de prueba
 
@@ -118,7 +118,7 @@ El cuerpo es un objeto JSON con una lista `rows`; cada fila asocia nombres de co
 
 ```bash
 export MLFLOW_API_KEY=pck_...
-curl -s -X POST "https://app.mlflow.es/api/v1/deployments/churn-quickstart/predict" \
+curl -s -X POST "https://app.mymlflow.com/api/v1/deployments/churn-quickstart/predict" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"rows": [{"satisfaction_level": 0.38, "last_evaluation": 0.53, "number_project": 2,
@@ -161,5 +161,5 @@ Recorriste todo el flujo que sigue la página **Resumen** del proyecto: **Datos*
 <Card title="Construye un pipeline desde cero" href="/docs/guides/pipelines/pipeline-studio/">Usa tus propios datos, decide qué pasa con cada columna y elige algoritmos.</Card>
 <Card title="Lee una ejecución" href="/docs/guides/runs/read-a-run/">El ranking, las comparaciones, las gráficas y el registro de la ejecución en detalle.</Card>
 <Card title="Mejora un modelo" href="/docs/guides/runs/improve-a-model/">Ajusta hiperparámetros, combina (blending) y apila (stacking) modelos.</Card>
-<Card title="Elige dónde desplegar" href="/docs/deploy/overview/">Ejecuta el modelo en mlflow, en tu nube o descárgalo.</Card>
+<Card title="Elige dónde desplegar" href="/docs/deploy/overview/">Ejecuta el modelo en mymlflow, en tu nube o descárgalo.</Card>
 </CardGrid>

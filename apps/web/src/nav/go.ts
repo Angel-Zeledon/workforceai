@@ -1,5 +1,5 @@
 /**
- * `/go/:section` deep links (docs and learning site, "Try it in mlflow").
+ * `/go/:section` deep links (docs and learning site, "Try it in mymlflow").
  * Resolves a section id to a page in the reader's current context: the last
  * project (nav memory) or, failing that, the last workspace. Sections that
  * live inside a project fall back to that workspace's Projects page.

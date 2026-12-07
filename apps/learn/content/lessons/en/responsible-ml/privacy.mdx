@@ -107,7 +107,7 @@ Now <M tex="k = 3" />. Before that, with exact ages and full postcodes, almost e
 
 Another small saving: the clinic's table also had name, email and phone number. None of them help predict the outcome, so they are removed before the data reaches the model. That is data minimisation, and it cost nothing in accuracy.
 
-## How mlflow does it
+## How mymlflow does it
 
 - **Roles.** Workspace roles include owner, admin, project admin, ML engineer, data scientist, viewer and service account. Viewer and service accounts are read-only everywhere.
 - **Project roles.** Within a project, people are viewer, editor or owner. Your effective role in a project follows from your workspace role, any explicit grant and the installation default; read-only workspace roles are capped at viewer.
@@ -116,7 +116,7 @@ Another small saving: the clinic's table also had name, email and phone number. 
 - **Audit log.** Every change made through the API (create, update, delete) is recorded with who did it and a payload from which secret-looking fields are removed. Reads are not logged. The installation-wide log is visible to superusers; workspace admins see a log scoped to their workspace.
 - **Deployments.** Choose the narrowest access mode: Workspace members or API key, not Public, unless the model is meant for anyone.
 
-Remember that mlflow protects who can open data inside the platform. It does not decide whether you may use the data. That remains your responsibility.
+Remember that mymlflow protects who can open data inside the platform. It does not decide whether you may use the data. That remains your responsibility.
 
 ## Common mistakes
 

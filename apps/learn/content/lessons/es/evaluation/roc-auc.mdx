@@ -107,9 +107,9 @@ Estos puntos son la curva de la figura. Hay dos formas de obtener el AUC que dan
 
 Ahora la advertencia. Imagina 10,000 negativos y 100 positivos, y un umbral con FPR = 0.05 y TPR = 0.80. Eso es 0.05 × 10,000 = 500 falsos positivos y 80 verdaderos positivos, así que la precisión = 80 / 580 = **0.14**. El punto ROC se ve excelente (0.05, 0.80), y aun así el 86% de las alertas son falsas. La FPR se divide entre la enorme clase negativa, así que oculta el volumen de falsas alarmas. La siguiente lección muestra la curva que sí lo revela.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
-El ranking tiene una columna **AUC** para clasificación (dos clases: área bajo la curva ROC; más clases: se calcula una clase contra el resto y se pondera). La pestaña **Gráficos** de un modelo candidato muestra la **Curva ROC**, calculada sobre las filas de holdout. Consulta la [referencia de métricas](https://mlflow.es/es/docs/modeling/metrics/) y [Clasificación](https://mlflow.es/es/docs/tasks/classification/) en la documentación.
+El ranking tiene una columna **AUC** para clasificación (dos clases: área bajo la curva ROC; más clases: se calcula una clase contra el resto y se pondera). La pestaña **Gráficos** de un modelo candidato muestra la **Curva ROC**, calculada sobre las filas de holdout. Consulta la [referencia de métricas](https://mymlflow.com/es/docs/modeling/metrics/) y [Clasificación](https://mymlflow.com/es/docs/tasks/classification/) en la documentación.
 
 ## Errores comunes
 

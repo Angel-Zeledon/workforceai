@@ -18,10 +18,10 @@ if [ -r "$BASE/ops.env" ]; then
 fi
 
 ALERT_EMAIL="${ALERT_EMAIL:-sales@mlflow.es}"
-APP_URL="${HC_APP_URL:-https://app.mlflow.es}"
-SITE_URL="${HC_SITE_URL:-https://mlflow.es}"
-APP_HOST="${HC_APP_HOST:-app.mlflow.es}"
-SITE_HOST="${HC_SITE_HOST:-mlflow.es}"
+APP_URL="${HC_APP_URL:-https://app.mymlflow.com}"
+SITE_URL="${HC_SITE_URL:-https://mymlflow.com}"
+APP_HOST="${HC_APP_HOST:-app.mymlflow.com}"
+SITE_HOST="${HC_SITE_HOST:-mymlflow.com}"
 HEALTHZ_PATH="${HC_HEALTHZ_PATH:-/healthz}"
 READYZ_PATH="${HC_READYZ_PATH:-/readyz}"
 DOCS_PATH="${HC_DOCS_PATH:-/api/docs}"

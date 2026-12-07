@@ -65,7 +65,7 @@ describe('no raw literals', () => {
   it('login', async () => {
     renderPseudo(<Login />, { wrapper: at('/login') });
     await screen.findByText(pseudo('Create one'));
-    expect(screen.getByText(pseudo('Back to mlflow.es'))).toBeInTheDocument();
+    expect(screen.getByText(pseudo('Back to mymlflow.com'))).toBeInTheDocument();
     expectNoRawLiterals();
   });
 
@@ -123,7 +123,7 @@ describe('no raw literals', () => {
 
   it('setup', async () => {
     renderPseudo(<Setup />, { wrapper: at('/setup') });
-    await screen.findByText(pseudo('Welcome to mlflow'));
+    await screen.findByText(pseudo('Welcome to mymlflow'));
     expect(screen.getByText(pseudo('Create the admin account and your first workspace.'))).toBeInTheDocument();
     expectNoRawLiterals();
   });

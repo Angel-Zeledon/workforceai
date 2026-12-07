@@ -1,7 +1,7 @@
 ---
 sourceHash: "22773dc1bebd"
 title: "Desplegar un modelo"
-description: "Pon el mejor modelo detrás de un endpoint activo en mlflow y lee la página del despliegue."
+description: "Pon el mejor modelo detrás de un endpoint activo en mymlflow y lee la página del despliegue."
 kind: app
 minutes: 6
 app:
@@ -12,7 +12,7 @@ docs: ["guides/deployments/deploy-and-test", "concepts/deployments-and-monitorin
 checkpoint: "Deberías ver una página de despliegue con el estado Activo y las pestañas Resumen, Probar, Monitorizar y Versiones."
 ---
 
-En este paso pondrás tu modelo detrás de un endpoint activo en mlflow y leerás la página del despliegue. Importa porque un modelo al que nadie puede llamar no sirve a nadie: un endpoint permite que las aplicaciones le hagan preguntas y que tú pruebes, monitorices y reviertas desde un solo lugar.
+En este paso pondrás tu modelo detrás de un endpoint activo en mymlflow y leerás la página del despliegue. Importa porque un modelo al que nadie puede llamar no sirve a nadie: un endpoint permite que las aplicaciones le hagan preguntas y que tú pruebes, monitorices y reviertas desde un solo lugar.
 
 ## La idea
 
@@ -23,11 +23,11 @@ Un despliegue es un endpoint de predicción activo que sirve una versión concre
 <Steps>
 
 1. Abre tu ejecución terminada y selecciona **Desplegar el mejor modelo** en el encabezado de la ejecución. Se abre un cuadro de diálogo con las pestañas **Descargar**, **Desplegar en cualquier lugar** y **Monitorearlo**.
-2. Abre **Desplegar en cualquier lugar** y selecciona **Desplegar en mlflow**. Las otras tarjetas crean kits para tu propia infraestructura.
-3. Si aparece un cuadro de diálogo titulado **Promover y desplegar**, el modelo todavía no es una versión del pipeline. Selecciona **Promover y continuar**; mlflow crea la versión por ti.
+2. Abre **Desplegar en cualquier lugar** y selecciona **Desplegar en mymlflow**. Las otras tarjetas crean kits para tu propia infraestructura.
+3. Si aparece un cuadro de diálogo titulado **Promover y desplegar**, el modelo todavía no es una versión del pipeline. Selecciona **Promover y continuar**; mymlflow crea la versión por ti.
 4. En el cuadro de diálogo **Desplegar**, escribe un **Slug del endpoint**, por ejemplo `churn-demo`. Usa de 3 a 64 letras minúsculas, dígitos y guiones, y debe ser único en todo el servidor, así que añade unos dígitos si el nombre ya está ocupado.
 5. Mantén el valor por defecto en **Control de acceso**, miembros del espacio de trabajo. En la demo es el único modo disponible. Selecciona **Desplegar**.
-6. mlflow abre la página del despliegue. Comprueba que el estado es **Activo** y revisa las cuatro pestañas: **Resumen**, **Probar**, **Monitorizar** y **Versiones**.
+6. mymlflow abre la página del despliegue. Comprueba que el estado es **Activo** y revisa las cuatro pestañas: **Resumen**, **Probar**, **Monitorizar** y **Versiones**.
 7. Selecciona **Despliegues** en la barra lateral. Tu endpoint aparece en la pestaña **Endpoints** con su **Estado**, su **Acceso** y los contadores de predicciones, que siguen en cero.
 
 </Steps>

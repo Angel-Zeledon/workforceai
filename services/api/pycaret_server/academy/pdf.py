@@ -2,7 +2,7 @@
 
 One A4 landscape page with the standard Helvetica fonts (every PDF reader
 has them, so nothing is embedded), WinAnsi encoding (Windows-1252: covers
-English and Spanish; other characters print as ``?``) and the stacked mlflow
+English and Spanish; other characters print as ``?``) and the stacked mymlflow
 tile drawn from its vector outlines. The output is small (a few KB) and
 deterministic for the same inputs, which keeps it testable.
 """
@@ -140,7 +140,7 @@ class _Canvas:
             self.ops.append(f"{_f(x + i * sw)} {_f(y)} {_f(sw + 0.3)} {_f(h)} re f")
 
     def tile(self, x: float, y: float, size: float) -> None:
-        """The stacked mlflow tile with its lower-left corner at ``(x, y)``."""
+        """The stacked mymlflow tile with its lower-left corner at ``(x, y)``."""
         s = size / TILE_SIZE
         # Flip the SVG's y-down space into PDF's y-up space.
         self.ops.append(f"q {_f(s)} 0 0 {_f(-s)} {_f(x)} {_f(y + size)} cm")
@@ -269,10 +269,10 @@ def certificate_text(
     if locale == "es":
         date = f"{issued_at.day} de {_MONTHS_ES[issued_at.month - 1]} de {issued_at.year}"
         return CertificateText(
-            heading="Certificado de usuario de Mlflow",
+            heading="Certificado de usuario de Mymlflow",
             certifies="Se certifica que",
             name=name,
-            completed="aprobó el examen de certificación de usuario de Mlflow",
+            completed="aprobó el examen de certificación de usuario de Mymlflow",
             course=course_title,
             score_line=f"Resultado: {pct} %",
             date_label="Fecha de emisión",
@@ -280,17 +280,17 @@ def certificate_text(
             code_label="Código del certificado",
             code=code,
             verify_line=f"Verifícalo en {verify_url}",
-            footer="Mlflow Learning",
+            footer="Mymlflow Learning",
             note="Examen en línea, no supervisado.",
             verify_url=verify_url,
             email=email,
         )
     date = f"{_MONTHS_EN[issued_at.month - 1]} {issued_at.day}, {issued_at.year}"
     return CertificateText(
-        heading="Mlflow user certificate",
+        heading="Mymlflow user certificate",
         certifies="This certifies that",
         name=name,
-        completed="passed the Mlflow user certification exam",
+        completed="passed the Mymlflow user certification exam",
         course=course_title,
         score_line=f"Score: {pct}%",
         date_label="Date of issue",
@@ -298,7 +298,7 @@ def certificate_text(
         code_label="Certificate ID",
         code=code,
         verify_line=f"Verify it at {verify_url}",
-        footer="Mlflow Learning",
+        footer="Mymlflow Learning",
         note="Online, unproctored exam.",
         verify_url=verify_url,
         email=email,

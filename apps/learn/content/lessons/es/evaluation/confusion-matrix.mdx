@@ -93,9 +93,9 @@ El F1 macro es el promedio simple, (0.857 + 0.733 + 0.810) / 3 = **0.80**. El F1
 
 ¿Qué dice la matriz que los puntajes no dicen? Perro es la clase débil en ambos sentidos. El modelo pierde 8 perros reales (5 llamados gatos y 3 llamados aves), y otros 8 animales se etiquetan mal como perros (6 gatos y 2 aves). La celda fuera de la diagonal más grande son 6 gatos predichos como perros, así que lo primero que conviene revisar es qué hace que gatos y perros se parezcan en tus variables. Ese es un paso mucho más útil que “mejorar la exactitud”.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
-En la página de un modelo candidato, la pestaña **Gráficos** ofrece **Matriz de confusión** para las ejecuciones de clasificación. Se calcula sobre las filas de holdout, que el modelo nunca usó para entrenar, y muestra los conteos como un mapa de calor con la clase real en el eje vertical y la clase predicha en el horizontal. Pasa el cursor sobre una celda para ver la clase real, la predicha y el conteo. Ten en cuenta que las clases aparecen en orden alfabético, así que revisa las etiquetas de los ejes para saber cuál es la clase “positiva”. Consulta [Leer una ejecución](https://mlflow.es/es/docs/guides/runs/read-a-run/) para los demás gráficos.
+En la página de un modelo candidato, la pestaña **Gráficos** ofrece **Matriz de confusión** para las ejecuciones de clasificación. Se calcula sobre las filas de holdout, que el modelo nunca usó para entrenar, y muestra los conteos como un mapa de calor con la clase real en el eje vertical y la clase predicha en el horizontal. Pasa el cursor sobre una celda para ver la clase real, la predicha y el conteo. Ten en cuenta que las clases aparecen en orden alfabético, así que revisa las etiquetas de los ejes para saber cuál es la clase “positiva”. Consulta [Leer una ejecución](https://mymlflow.com/es/docs/guides/runs/read-a-run/) para los demás gráficos.
 
 ## Errores comunes
 

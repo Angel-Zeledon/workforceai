@@ -7,7 +7,7 @@ lessons:
   - "mlops/reproducibility"
 ---
 
-You can take a trained model out of mlflow as a file and use it in your own application, notebook or job. Nothing else has to run: the file holds the whole fitted pipeline, preprocessing included.
+You can take a trained model out of mymlflow as a file and use it in your own application, notebook or job. Nothing else has to run: the file holds the whole fitted pipeline, preprocessing included.
 
 ## Export formats
 
@@ -32,7 +32,7 @@ The **Full bundle** is the best starting point if you are not sure. It contains:
 | `README.md` | Commands, the schema, the metrics recorded at training time, and notes about ONNX. |
 
 <Warning title="Only load files you trust">
-joblib and pickle files run code when they are loaded. Load a model file only if it came from mlflow or from someone you trust, and never from an unknown source.
+joblib and pickle files run code when they are loaded. Load a model file only if it came from mymlflow or from someone you trust, and never from an unknown source.
 </Warning>
 
 Exporting works for any candidate that trained successfully and has a stored model. Baseline models are reference points and cannot be exported. Anyone who can view the run can download from it. A candidate page also has a **Download pipeline** button that saves the stored model as a `.pkl` file.
@@ -49,15 +49,15 @@ Three more formats are available through the API but have no button in the app. 
 | `notebook` | A Jupyter notebook (`<model>_export.ipynb`) with the same steps explained in cells. It needs a notebook component on the server, and the request is refused with status 422 when that is missing. |
 | `mlflow` | A zip (`<model>_mlflow_model.zip`) in the standard MLflow model-directory layout, with `MLmodel`, `model.pkl` and environment files. |
 
-The same route serves the formats in the table above under the names `joblib`, `pickle`, `onnx` and `bundle`. An unknown format answers 400. The script and the notebook do not contain the model itself: they load `pipeline.joblib`, which you download separately from the same route. The MLflow-format file is created by mlflow without needing the MLflow package. To use it, install MLflow on your own machine and run `mlflow models serve -m <unzipped folder>`, or load it in Python with `mlflow.pyfunc.load_model`.
+The same route serves the formats in the table above under the names `joblib`, `pickle`, `onnx` and `bundle`. An unknown format answers 400. The script and the notebook do not contain the model itself: they load `pipeline.joblib`, which you download separately from the same route. The MLflow-format file is created by mymlflow without needing the MLflow package. To use it, install MLflow on your own machine and run `mlflow models serve -m <unzipped folder>`, or load it in Python with `mlflow.pyfunc.load_model`.
 
 ```bash
 curl -s -H "X-API-Key: $MLFLOW_API_KEY" \
   -o my-model_export.py \
-  "https://app.mlflow.es/api/v1/runs/<RUN_ID>/trials/<TRIAL_ID>/export/python_script"
+  "https://app.mymlflow.com/api/v1/runs/<RUN_ID>/trials/<TRIAL_ID>/export/python_script"
 ```
 
-On a self-hosted server, replace `https://app.mlflow.es` with your server's address.
+On a self-hosted server, replace `https://app.mymlflow.com` with your server's address.
 
 ## Load the model in Python
 
@@ -95,7 +95,7 @@ ONNX is a portable model format. Runtimes for many languages can load it without
 
 The conversion is best effort. These model families cannot be converted: XGBoost, LightGBM, CatBoost, anomaly-detection models and time-series models. When a model cannot be converted, the **ONNX** card shows the reason and its button is disabled. A server may also lack the ONNX component. In that case the reason says so, and an administrator can install it. The full bundle is not affected: it simply leaves out `model.onnx` and says why in its `README.md`.
 
-An ONNX model made by mlflow takes one input per feature column, not one matrix. Each input has shape `[None, 1]`. Numeric columns are sent as 32-bit floats and the other columns as strings. Column names are cleaned because ONNX does not allow spaces or parentheses, so `age (years)` becomes `age__years_`. Bind the inputs in the order of `input_schema.json`:
+An ONNX model made by mymlflow takes one input per feature column, not one matrix. Each input has shape `[None, 1]`. Numeric columns are sent as 32-bit floats and the other columns as strings. Column names are cleaned because ONNX does not allow spaces or parentheses, so `age (years)` becomes `age__years_`. Bind the inputs in the order of `input_schema.json`:
 
 ```python
 import numpy as np
@@ -121,7 +121,7 @@ ONNX computes in 32-bit floats while scikit-learn uses 64-bit, so probabilities 
 
 The `python_script` and `notebook` formats are for people who want to read how the model is used, not for retraining. They do not rebuild the pipeline from code, because a model's learned values (coefficients, tree splits, scaling statistics) cannot be recovered from settings alone. Instead they load the fitted `pipeline.joblib`, show the expected columns and the metrics from training, and run a prediction on a real example row so you can see the whole flow work. Save `pipeline.joblib` next to the file before you run it. Replace the example row with your own data to predict on something else.
 
-To get a model you can retrain, build a [pipeline](/docs/concepts/pipelines/) in mlflow, which records every step and setting.
+To get a model you can retrain, build a [pipeline](/docs/concepts/pipelines/) in mymlflow, which records every step and setting.
 
 ## Version compatibility
 

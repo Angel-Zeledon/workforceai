@@ -96,13 +96,13 @@ La solicitud típica es rápida, pero 1 de cada 20 es más de siete veces más l
 
 Ahora la capa de datos. Supongamos que el modelo se entrenó con clientes cuya edad promedio era 41 y que las solicitudes de hoy promedian 29. Nada falló, la latencia es estable, pero las entradas se movieron. Solo una revisión de datos lo muestra. Esa es la tarea de la siguiente lección.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - **Métricas en vivo.** La pestaña Resumen de cada endpoint muestra Predicciones, Errores, latencia p50 y latencia p95. La latencia se mide sobre las últimas 100 predicciones.
 - **Lista de despliegues.** Las columnas Endpoint, Acceso, Predicciones, Errores, p50, p95 y Última predicción dan una vista de conjunto.
 - **Pestaña Monitorizar.** Contiene los umbrales de deriva, las alertas de deriva, los informes de deriva y el reentrenamiento programado del endpoint.
 - **Reglas de alerta.** La pestaña Salud de la página Despliegues te permite crear reglas sobre la latencia p95, la latencia p50, las solicitudes por minuto, la tasa de errores o la puntuación de deriva, sobre una ventana, y notificar por Slack, correo electrónico o webhook.
-- **Modelos servidos fuera.** Un modelo que ejecutas fuera de mlflow puede enviar sus predicciones y sus resultados reales a mlflow por HTTP con una clave de ingesta, y monitorearse de la misma forma.
+- **Modelos servidos fuera.** Un modelo que ejecutas fuera de mymlflow puede enviar sus predicciones y sus resultados reales a mymlflow por HTTP con una clave de ingesta, y monitorearse de la misma forma.
 
 ## Errores comunes
 

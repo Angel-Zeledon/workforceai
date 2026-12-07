@@ -3,12 +3,12 @@
   "level": "beginner",
   "hours": 4,
   "title": {
-    "en": "Mlflow Foundations: from data to a deployed model",
-    "es": "Fundamentos de Mlflow: de los datos a un modelo desplegado"
+    "en": "Mymlflow Foundations: from data to a deployed model",
+    "es": "Fundamentos de Mymlflow: de los datos a un modelo desplegado"
   },
   "summary": {
-    "en": "Learn the mlflow app end to end: find your way around, load and profile data, build a pipeline, train and compare models, deploy the best one, test it and watch it for drift. Every module pairs hands-on steps in the free demo with the data-science ideas behind them.",
-    "es": "Aprende la app de mlflow de principio a fin: muévete por ella, carga y perfila datos, construye un pipeline, entrena y compara modelos, despliega el mejor, pruébalo y vigila su deriva. Cada módulo combina pasos prácticos en la demo gratuita con las ideas de ciencia de datos que hay detrás."
+    "en": "Learn the mymlflow app end to end: find your way around, load and profile data, build a pipeline, train and compare models, deploy the best one, test it and watch it for drift. Every module pairs hands-on steps in the free demo with the data-science ideas behind them.",
+    "es": "Aprende la app de mymlflow de principio a fin: muévete por ella, carga y perfila datos, construye un pipeline, entrena y compara modelos, despliega el mejor, pruébalo y vigila su deriva. Cada módulo combina pasos prácticos en la demo gratuita con las ideas de ciencia de datos que hay detrás."
   },
   "outcomes": {
     "en": [

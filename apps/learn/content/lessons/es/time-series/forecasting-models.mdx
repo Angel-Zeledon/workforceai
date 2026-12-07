@@ -108,7 +108,7 @@ El pronóstico para cada paso futuro es 24, mientras que el naive da 26. El pron
 
 **AR(1).** Con <M tex="c = 2" />, <M tex="\varphi = 0.8" /> y último valor 20, el pronóstico un paso adelante es 2 + 0.8 x 20 = 18. Dos pasos adelante es 2 + 0.8 x 18 = 16.4, y así sucesivamente. Los valores caen hacia 2 / (1 - 0.8) = 10. Para horizontes cortos el modelo usa el valor reciente; para horizontes largos vuelve a la media.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - **Configuración.** Elige la tarea **Pronóstico de series temporales** en Pipeline Studio y completa la tarjeta **Configuración del pronóstico**: **Columna de fecha**, **Horizonte de pronóstico**, **Folds de CV** y **Estrategia de particiones**. El último horizonte de periodos se reserva para evaluar los modelos.
 - **Modelos estadísticos.** La lista de modelos incluye **naive**, **grand_means**, **snaive**, **polytrend**, **arima**, **auto_arima**, **exp_smooth**, **ets**, **theta**, **stlf**, **croston**, **bats**, **tbats** y **prophet**. Algunos necesitan bibliotecas opcionales y solo se ofrecen si están instaladas.

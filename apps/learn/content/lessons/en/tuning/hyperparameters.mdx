@@ -82,11 +82,11 @@ Fit a line <M tex="\hat{y} = a + b x" /> to three points: (1, 2), (2, 4) and (3,
 
 Neither value of <M tex="\lambda" /> is "right" in itself. On three points the penalty only hurts, but on noisy data with many features a flatter line often does better on new rows. Only a validation score can tell you, which is why hyperparameters are tuned with cross-validation.
 
-## How mlflow does it
+## How mymlflow does it
 
 In Pipeline Studio, in the **Models** part of the pipeline editor (headed "Which models to try") each algorithm is a card with two modes. **Automatic** uses the algorithm's default values ("Uses the algorithm's default values"). **Manual** lets you set the parameters yourself, and **Advanced parameters** lists the less common ones. **Reset to defaults** goes back to the starting point.
 
-Every hyperparameter has a help tooltip with three parts: what it does, its valid range, and what happens when you increase or decrease it. For example, for a boosted model the learning rate tooltip tells you that a lower rate usually gives better results but needs more trees and more time. Parameters you set manually stay fixed when you ask mlflow to search for better values. See [Hyperparameters](https://mlflow.es/docs/modeling/hyperparameters/) in the docs.
+Every hyperparameter has a help tooltip with three parts: what it does, its valid range, and what happens when you increase or decrease it. For example, for a boosted model the learning rate tooltip tells you that a lower rate usually gives better results but needs more trees and more time. Parameters you set manually stay fixed when you ask mymlflow to search for better values. See [Hyperparameters](https://mymlflow.com/docs/modeling/hyperparameters/) in the docs.
 
 ## Common mistakes
 

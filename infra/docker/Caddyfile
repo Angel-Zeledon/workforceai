@@ -1,9 +1,9 @@
 # PyCaret Control Plane — TLS terminator, two hosts.
 #
-#   {$PYCARET_SITE_DOMAIN}  → site:8080  static landing (apex, e.g. mlflow.es)
-#   {$PYCARET_LEARN_DOMAIN} → learn:8080 static lessons (e.g. learning.mlflow.es)
-#   {$PYCARET_NOTEBOOK_DOMAIN} → notebooks:8080 in-browser notebooks (e.g. notebooks.mlflow.es)
-#   {$PYCARET_APP_DOMAIN}   → web:8080   the app (e.g. app.mlflow.es)
+#   {$PYCARET_SITE_DOMAIN}  → site:8080  static landing (apex, e.g. mymlflow.com)
+#   {$PYCARET_LEARN_DOMAIN} → learn:8080 static lessons (e.g. learning.mymlflow.com)
+#   {$PYCARET_NOTEBOOK_DOMAIN} → notebooks:8080 in-browser notebooks (e.g. notebooks.mymlflow.com)
+#   {$PYCARET_APP_DOMAIN}   → web:8080   the app (e.g. app.mymlflow.com)
 #
 # docker-compose.prod.yml resolves both before Caddy sees them:
 #   - PYCARET_APP_DOMAIN falls back to the legacy PYCARET_DOMAIN, then
@@ -17,6 +17,9 @@
 # nginx inside the `web` image already routes /api/, the /api/v1/runs/
 # WebSocket and /healthz to the api service, so Caddy forwards the app host
 # to one upstream and does not duplicate that routing. See nginx.ui.conf.
+#
+# Literal-host example incl. 301 redirects from the old mlflow.es hosts:
+# see Caddyfile.mymlflow.example.
 #
 # A public hostname → Let's Encrypt (ports 80 + 443 reachable, DNS pointing
 # here); `localhost` → Caddy's internal CA, how the stack is verified locally.

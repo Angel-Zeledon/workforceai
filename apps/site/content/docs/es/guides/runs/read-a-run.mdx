@@ -11,7 +11,7 @@ lessons:
   - "evaluation/roc-auc"
 ---
 
-Una **ejecución** es un trabajo de entrenamiento. Cuando entrenas un pipeline, mlflow ajusta cada algoritmo que seleccionaste, lo puntúa con validación cruzada y los ordena. Cada algoritmo ajustado es un **candidato de modelo** (la aplicación también lo llama prueba). La ejecución guarda todos, para que puedas comparar, ajustar y registrar el que elijas.
+Una **ejecución** es un trabajo de entrenamiento. Cuando entrenas un pipeline, mymlflow ajusta cada algoritmo que seleccionaste, lo puntúa con validación cruzada y los ordena. Cada algoritmo ajustado es un **candidato de modelo** (la aplicación también lo llama prueba). La ejecución guarda todos, para que puedas comparar, ajustar y registrar el que elijas.
 
 ## La lista de Ejecuciones
 
@@ -34,7 +34,7 @@ Una ejecución se abre en su pestaña **Registro** mientras está en cola o en c
 
 - el estado: **En cola: esperando un worker** o **Entrenando modelos**;
 - la etapa actual, por ejemplo **Preprocesamiento completo** o **Comparando modelos**;
-- el tiempo **Transcurrido** y, cuando mlflow puede estimarlo, el tiempo restante;
+- el tiempo **Transcurrido** y, cuando mymlflow puede estimarlo, el tiempo restante;
 - el progreso, por ejemplo `3 de 8 modelos entrenados`, y cuántos fallaron hasta ahora;
 - un gráfico en vivo de la métrica principal de cada candidato a medida que termina.
 
@@ -67,7 +67,7 @@ Más alto es mejor para la mayoría de las métricas (accuracy, AUC, R2). Más b
 Una puntuación es un promedio de los folds de validación cruzada. Si los dos primeros candidatos están muy cerca, prefiere el más simple o el más rápido. Mira también el tiempo de entrenamiento y el tamaño del modelo: una mejora mínima no vale la pena si el modelo es diez veces más lento.
 </Tip>
 
-Para entender qué significa cada métrica, lee las lecciones sobre [métricas de clasificación](https://learning.mlflow.es/evaluation/classification-metrics/) y [métricas de regresión](https://learning.mlflow.es/evaluation/regression-metrics/).
+Para entender qué significa cada métrica, lee las lecciones sobre [métricas de clasificación](https://learning.mymlflow.com/evaluation/classification-metrics/) y [métricas de regresión](https://learning.mymlflow.com/evaluation/regression-metrics/).
 
 ### Modelos fallidos
 
@@ -107,7 +107,7 @@ La página del candidato también tiene las pestañas **Resumen**, **Pipeline**,
 La pestaña **Registro** guarda el historial de la ejecución después de que termina:
 
 - El error, si la ejecución falló.
-- La **Instantánea de la solicitud**: una copia congelada de cada parámetro que mlflow usó al iniciar la ejecución. Úsala para reproducir un resultado.
+- La **Instantánea de la solicitud**: una copia congelada de cada parámetro que mymlflow usó al iniciar la ejecución. Úsala para reproducir un resultado.
 - El **Registro de eventos**, una línea de tiempo de lo que hizo el motor: configuración, cada modelo entrenado o fallido, ajustes y advertencias.
 
 La pestaña **Comentarios** tiene un hilo de discusión para la ejecución, compartido con tu equipo.

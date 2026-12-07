@@ -29,7 +29,7 @@ Los mensajes están escritos para personas y pueden cambiar. No hagas coincidir 
 | `401` | La credencial falta, no es válida, caducó o fue revocada. | Inicia sesión de nuevo o crea una clave nueva. Consulta [Autenticación](/docs/api/authentication/). |
 | `402` | Se alcanzó un límite del plan (consulta [Errores estructurados](#errores-estructurados)). | Libera espacio o cambia de plan. |
 | `403` | La credencial es válida pero no está permitida: la clave no tiene un alcance, tu rol es insuficiente, la acción requiere una sesión o el correo no está verificado. | Usa una clave con el alcance correcto o un usuario con el rol correcto. |
-| `404` | No encontrado, o no visible para ti. mlflow nunca confirma que exista un id de otra organización. | Revisa el id y tu acceso. |
+| `404` | No encontrado, o no visible para ti. mymlflow nunca confirma que exista un id de otra organización. | Revisa el id y tu acceso. |
 | `409` | La solicitud entra en conflicto con el estado actual. Por ejemplo: el despliegue no está activo, o una `Idempotency-Key` todavía se está procesando. | Cambia el estado, o espera y reintenta. |
 | `413` | Un archivo subido es demasiado grande. | Envía un archivo más pequeño. |
 | `415` | El tipo de archivo no es compatible (para predicciones por lotes, usa `.csv`, `.xlsx` o `.parquet`). | Convierte el archivo. |
@@ -64,7 +64,7 @@ Dos errores incluyen un objeto en `detail` para que un cliente pueda reaccionar 
 
 ## Límites de tasa
 
-mlflow limita la velocidad con la que un cliente puede enviar solicitudes. Todos los límites usan una ventana deslizante. La persona que opera un servidor propio puede cambiarlos; los valores de abajo son los predeterminados.
+mymlflow limita la velocidad con la que un cliente puede enviar solicitudes. Todos los límites usan una ventana deslizante. La persona que opera un servidor propio puede cambiarlos; los valores de abajo son los predeterminados.
 
 ### Claves de API
 

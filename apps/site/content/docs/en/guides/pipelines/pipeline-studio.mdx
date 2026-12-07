@@ -12,7 +12,7 @@ lessons:
 
 A **pipeline** is a recipe: a dataset, an ordered list of preprocessing steps and a selection of algorithms to compare. Pipeline Studio is where you build it, column by column: you choose what happens to each column, pick the models, check the pipeline and train. Every training starts a [run](/docs/guides/runs/read-a-run/).
 
-Pipelines are saved in versions. Each time you save, mlflow creates the next version and nothing is overwritten, so you can always go back to an earlier recipe.
+Pipelines are saved in versions. Each time you save, mymlflow creates the next version and nothing is overwritten, so you can always go back to an earlier recipe.
 
 <Note>
 You need the Editor role in the project to create or change a pipeline. Viewers can open pipelines and read them.
@@ -103,11 +103,11 @@ A step that would fail says why before you save it, for example that it needs a 
 
 If you leave a step without finishing its settings, it stays in the list marked **Not finished** and is not saved until you complete it.
 
-For the ideas behind common steps, read the lessons on [imputation](https://learning.mlflow.es/features/imputation/), [scaling](https://learning.mlflow.es/features/scaling/) and [encoding](https://learning.mlflow.es/features/encoding/). Columns that no step handles do not stop a run: the engine ordinal-encodes categories, splits dates into parts, turns booleans into 0 and 1, and drops empty or free-text columns.
+For the ideas behind common steps, read the lessons on [imputation](https://learning.mymlflow.com/features/imputation/), [scaling](https://learning.mymlflow.com/features/scaling/) and [encoding](https://learning.mymlflow.com/features/encoding/). Columns that no step handles do not stop a run: the engine ordinal-encodes categories, splits dates into parts, turns booleans into 0 and 1, and drops empty or free-text columns.
 
 ### Time series pipelines
 
-In a time series pipeline, a step on the series to forecast changes the series itself, and mlflow undoes the change on the forecasts. Only scalers, power transforms and log transforms are allowed there. Steps on other columns prepare the extra inputs. The date index orders the series, so no step can use it.
+In a time series pipeline, a step on the series to forecast changes the series itself, and mymlflow undoes the change on the forecasts. Only scalers, power transforms and log transforms are allowed there. Steps on other columns prepare the extra inputs. The date index orders the series, so no step can use it.
 
 ## The pipeline assistant
 
@@ -133,7 +133,7 @@ For classification and regression, the **Cross-validation** card sets how models
 - **Fold strategy**: **Stratified k-fold** (keeps each class's share the same in every fold, classification only), **K-fold**, **Group k-fold** or **Stratified group k-fold**.
 - **Group column**: pick one when several rows belong to the same patient, store or customer, so that all the rows of a group stay together. The group strategies need it. The group column is not used as a feature.
 
-Time series pipelines have forecast settings instead, because their folds follow time order. For the theory, read [cross-validation](https://learning.mlflow.es/evaluation/cross-validation/).
+Time series pipelines have forecast settings instead, because their folds follow time order. For the theory, read [cross-validation](https://learning.mymlflow.com/evaluation/cross-validation/).
 
 ## Review and run
 

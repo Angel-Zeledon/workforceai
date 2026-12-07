@@ -8,7 +8,7 @@ lessons:
   - "mlops/reproducibility"
 ---
 
-Puedes sacar un modelo entrenado de mlflow como archivo y usarlo en tu propia aplicación, notebook o trabajo. No tiene que ejecutarse nada más: el archivo contiene todo el pipeline ajustado, incluido el preprocesamiento.
+Puedes sacar un modelo entrenado de mymlflow como archivo y usarlo en tu propia aplicación, notebook o trabajo. No tiene que ejecutarse nada más: el archivo contiene todo el pipeline ajustado, incluido el preprocesamiento.
 
 ## Formatos de exportación
 
@@ -33,7 +33,7 @@ El **Paquete completo** es el mejor punto de partida si no estás seguro. Contie
 | `README.md` | Comandos, el esquema, las métricas registradas durante el entrenamiento y notas sobre ONNX. |
 
 <Warning title="Carga solo archivos de confianza">
-Los archivos joblib y pickle ejecutan código al cargarse. Carga un archivo de modelo solo si viene de mlflow o de alguien en quien confíes, y nunca de una fuente desconocida.
+Los archivos joblib y pickle ejecutan código al cargarse. Carga un archivo de modelo solo si viene de mymlflow o de alguien en quien confíes, y nunca de una fuente desconocida.
 </Warning>
 
 La exportación funciona para cualquier candidato que se entrenó correctamente y tiene un modelo guardado. Los modelos de referencia (baseline) son puntos de comparación y no se pueden exportar. Cualquier persona que pueda ver la ejecución puede descargar desde ella. La página de un candidato también tiene un botón **Descargar pipeline** que guarda el modelo almacenado como archivo `.pkl`.
@@ -50,15 +50,15 @@ Tres formatos más están disponibles por la API, pero no tienen botón en la ap
 | `notebook` | Un notebook de Jupyter (`<modelo>_export.ipynb`) con los mismos pasos explicados en celdas. Necesita un componente de notebook en el servidor; si falta, la solicitud se rechaza con el estado 422. |
 | `mlflow` | Un zip (`<modelo>_mlflow_model.zip`) con el formato estándar de directorio de modelo de MLflow, con `MLmodel`, `model.pkl` y archivos de entorno. |
 
-La misma ruta sirve los formatos de la tabla anterior con los nombres `joblib`, `pickle`, `onnx` y `bundle`. Un formato desconocido responde 400. El script y el notebook no contienen el modelo: cargan `pipeline.joblib`, que descargas por separado desde la misma ruta. El archivo de formato MLflow lo crea mlflow sin necesitar el paquete de MLflow. Para usarlo, instala MLflow en tu propio equipo y ejecuta `mlflow models serve -m <carpeta descomprimida>`, o cárgalo en Python con `mlflow.pyfunc.load_model`.
+La misma ruta sirve los formatos de la tabla anterior con los nombres `joblib`, `pickle`, `onnx` y `bundle`. Un formato desconocido responde 400. El script y el notebook no contienen el modelo: cargan `pipeline.joblib`, que descargas por separado desde la misma ruta. El archivo de formato MLflow lo crea mymlflow sin necesitar el paquete de MLflow. Para usarlo, instala MLflow en tu propio equipo y ejecuta `mlflow models serve -m <carpeta descomprimida>`, o cárgalo en Python con `mlflow.pyfunc.load_model`.
 
 ```bash
 curl -s -H "X-API-Key: $MLFLOW_API_KEY" \
   -o my-model_export.py \
-  "https://app.mlflow.es/api/v1/runs/<RUN_ID>/trials/<TRIAL_ID>/export/python_script"
+  "https://app.mymlflow.com/api/v1/runs/<RUN_ID>/trials/<TRIAL_ID>/export/python_script"
 ```
 
-En un servidor propio, reemplaza `https://app.mlflow.es` por la dirección de tu servidor.
+En un servidor propio, reemplaza `https://app.mymlflow.com` por la dirección de tu servidor.
 
 ## Cargar el modelo en Python
 
@@ -96,7 +96,7 @@ ONNX es un formato de modelo portable. Los entornos de ejecución de muchos leng
 
 La conversión es de mejor esfuerzo. Estas familias de modelos no se pueden convertir: XGBoost, LightGBM, CatBoost, modelos de detección de anomalías y modelos de series temporales. Cuando un modelo no se puede convertir, la tarjeta **ONNX** muestra el motivo y su botón queda deshabilitado. Un servidor también puede no tener el componente ONNX. En ese caso, el motivo lo indica, y un administrador puede instalarlo. El paquete completo no se ve afectado: simplemente deja fuera `model.onnx` y explica por qué en su `README.md`.
 
-Un modelo ONNX creado por mlflow recibe una entrada por cada columna de características, no una matriz única. Cada entrada tiene la forma `[None, 1]`. Las columnas numéricas se envían como flotantes de 32 bits, y las demás como cadenas. Los nombres de columna se limpian porque ONNX no admite espacios ni paréntesis, así que `age (years)` se convierte en `age__years_`. Asocia las entradas en el orden de `input_schema.json`:
+Un modelo ONNX creado por mymlflow recibe una entrada por cada columna de características, no una matriz única. Cada entrada tiene la forma `[None, 1]`. Las columnas numéricas se envían como flotantes de 32 bits, y las demás como cadenas. Los nombres de columna se limpian porque ONNX no admite espacios ni paréntesis, así que `age (years)` se convierte en `age__years_`. Asocia las entradas en el orden de `input_schema.json`:
 
 ```python
 import numpy as np
@@ -122,7 +122,7 @@ ONNX calcula con flotantes de 32 bits, mientras que scikit-learn usa de 64 bits,
 
 Los formatos `python_script` y `notebook` son para quien quiere entender cómo se usa el modelo, no para reentrenarlo. No reconstruyen el pipeline desde código, porque los valores aprendidos por el modelo (coeficientes, divisiones de árboles, estadísticas de escalado) no pueden recuperarse solo a partir de configuraciones. En su lugar, cargan el `pipeline.joblib` ajustado, muestran las columnas esperadas y las métricas del entrenamiento, y ejecutan una predicción sobre una fila de ejemplo real para que veas funcionar todo el flujo. Guarda `pipeline.joblib` junto al archivo antes de ejecutarlo. Reemplaza la fila de ejemplo por tus propios datos para predecir otra cosa.
 
-Para obtener un modelo que puedas reentrenar, construye un [pipeline](/docs/concepts/pipelines/) en mlflow, que registra cada paso y cada configuración.
+Para obtener un modelo que puedas reentrenar, construye un [pipeline](/docs/concepts/pipelines/) en mymlflow, que registra cada paso y cada configuración.
 
 ## Compatibilidad de versiones
 

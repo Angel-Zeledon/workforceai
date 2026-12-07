@@ -157,7 +157,7 @@ Account email (password reset, email verification, security notices,
 run / drift notifications) is on when **both** `PYCARET_SMTP_HOST` and
 `PYCARET_PUBLIC_BASE_URL` are set. Links in emails are built from
 `PYCARET_PUBLIC_BASE_URL` (the web app's absolute URL, e.g.
-`https://app.mlflow.es`), never from the request. Tokens and links are
+`https://app.mymlflow.com`), never from the request. Tokens and links are
 never logged; a failed send logs the exception type only.
 
 | Variable | Default | Notes |
@@ -168,7 +168,7 @@ never logged; a failed send logs the exception type only.
 | `PYCARET_SMTP_USE_TLS` | `true` | STARTTLS upgrade (ignored when `SMTP_SSL=true`) |
 | `PYCARET_SMTP_USERNAME` / `PYCARET_SMTP_PASSWORD` | unset | login is refused over an unencrypted connection to a non-loopback host |
 | `PYCARET_SMTP_FROM` | the username | sender address |
-| `PYCARET_SMTP_FROM_NAME` | `mlflow` | display name put in front of a bare `SMTP_FROM` |
+| `PYCARET_SMTP_FROM_NAME` | `mymlflow` | display name put in front of a bare `SMTP_FROM` |
 | `PYCARET_PUBLIC_BASE_URL` | unset | required for any account email |
 | `PYCARET_SALES_EMAIL` | `sales@mlflow.es` | inbox that receives landing-page "contact sales" leads (see below) |
 
@@ -184,7 +184,7 @@ submitter. Needs `PYCARET_SMTP_HOST` for the emails (not
 (`PYCARET_RATE_LIMIT_CONTACT_IP_DAY`), and a global
 `PYCARET_RATE_LIMIT_CONTACT_GLOBAL_DAY` (200). Behind the reverse proxy set
 `PYCARET_TRUST_FORWARDED_FOR=true` so the limit sees the visitor, not the proxy.
-CORS for this path only allows `https://mlflow.es` and `https://www.mlflow.es`
+CORS for this path only allows `https://mymlflow.com` and `https://www.mymlflow.com`
 (`PYCARET_CONTACT_CORS_ORIGINS`). Message bodies are not logged or audited.
 Unsent leads: `SELECT * FROM sales_leads WHERE notified_at IS NULL`.
 
@@ -224,7 +224,7 @@ so the mails are not junked.
 ## Demo accounts
 
 "Try the demo" (`POST /api/v1/auth/demo`, linked from the landing site as
-`https://app.mlflow.es/login?demo=1`) signs a visitor straight into a
+`https://app.mymlflow.com/login?demo=1`) signs a visitor straight into a
 temporary account on the reserved `demo.invalid` domain, in its own
 workspace seeded with the `PYCARET_DEMO_TEMPLATE` use-case template. Nothing
 is trained on creation. Policy lives in `services/api/pycaret_server/demo.py`.
@@ -293,7 +293,7 @@ How it works:
   customer (once) and an `incomplete` subscription with the workspace id in
   its metadata, and the web app opens ONVO's own payment iframe
   (`https://sdk.onvopay.com/sdk.js`). The card is typed into ONVO's frame;
-  it never reaches mlflow. A second click within 30 minutes pays the same
+  it never reaches mymlflow. A second click within 30 minutes pays the same
   subscription.
 - **The plan changes only from ONVO's API.** ONVO webhooks carry a static
   shared secret, not a body signature, so a delivery is only a hint of which
@@ -303,7 +303,7 @@ How it works:
   `active` / `trialing` / `past_due` keep the paid plan; `canceled`,
   `unpaid`, `incomplete_expired` return to `free`; `incomplete` changes
   nothing.
-- **Webhook.** Register `https://app.mlflow.es/api/v1/billing/onvo/webhook`
+- **Webhook.** Register `https://app.mymlflow.com/api/v1/billing/onvo/webhook`
   in ONVO with the events `subscription.renewal.succeeded`,
   `subscription.renewal.failed`, `payment-intent.succeeded` and
   `payment-intent.failed`. Wrong or missing `X-Webhook-Secret` answers 401;
@@ -403,7 +403,7 @@ alerts go to workspace members only.
 
 ---
 
-## Academy (learning.mlflow.es courses)
+## Academy (learning.mymlflow.com courses)
 
 Learner accounts, course progress, exams and certificates for the learning
 site live under `/api/v1/academy` (design:
@@ -413,8 +413,8 @@ users and get no access to the app.
 | Variable | Default | Meaning |
 |---|---|---|
 | `PYCARET_ACADEMY_ENABLED` | `true` | `false` answers 404 on every academy route |
-| `PYCARET_ACADEMY_SITE_URL` | `https://learning.mlflow.es` | base of the verify link in the certificate mail and PDF |
-| `PYCARET_ACADEMY_CORS_ORIGINS` | `["https://learning.mlflow.es"]` | browsers allowed to call `/api/v1/academy/*` (add `http://localhost:3022` for local dev) |
+| `PYCARET_ACADEMY_SITE_URL` | `https://learning.mymlflow.com` | base of the verify link in the certificate mail and PDF |
+| `PYCARET_ACADEMY_CORS_ORIGINS` | `["https://learning.mymlflow.com"]` | browsers allowed to call `/api/v1/academy/*` (add `http://localhost:3022` for local dev) |
 | `PYCARET_ACADEMY_CODE_TTL_MINUTES` / `_CODE_MAX_ATTEMPTS` | `10` / `5` | lifetime of the emailed 6-digit code and wrong guesses before it dies |
 | `PYCARET_ACADEMY_SESSION_TTL_DAYS` | `14` | learner session lifetime |
 | `PYCARET_RATE_LIMIT_ACADEMY_AUTH_IP` / `_VERIFY_IP` / `_VERIFY_EMAIL` | `10` / `20` / `20` | per hour (`PYCARET_RATE_LIMIT_ACADEMY_AUTH_WINDOW_SECONDS`) |
@@ -426,7 +426,7 @@ users and get no access to the app.
 Email codes, starting an exam and the certificate mail need SMTP (503 `email_unavailable` without `PYCARET_SMTP_HOST`).
 Behind the proxy keep `PYCARET_TRUST_FORWARDED_FOR=true` so the per-IP limits
 see the client address. Deploy: run migrations (`d5a8e3c1f7b2`, then `e7c3b9a1d4f6`), then rebuild
-the `learn` image (it calls `https://app.mlflow.es/api/v1/academy` unless
+the `learn` image (it calls `https://app.mymlflow.com/api/v1/academy` unless
 `NEXT_PUBLIC_ACADEMY_API` is set at build time). The learn image's nginx config
 (`infra/docker/nginx.site.conf`) serves one static page for every certificate ID
 (`/training/certificate/<ID>`, `/capacitacion/certificado/<ID>`), so rebuild it
@@ -450,15 +450,15 @@ these are set: `MLFLOW_GOOGLE_CLIENT_ID`, `MLFLOW_GOOGLE_CLIENT_SECRET` (the
 
 1. Open <https://console.cloud.google.com/>, create or pick a project.
 2. **Google Auth Platform -> Branding** (APIs & Services -> OAuth consent
-   screen): user type **External**; app name `mlflow`; support email; logo
-   optional; **Authorized domain** `mlflow.es`; links to the home page, privacy
+   screen): user type **External**; app name `mymlflow`; support email; logo
+   optional; **Authorized domain** `mymlflow.com`; links to the home page, privacy
    policy and terms. **Data access**: scopes `openid`, `email`, `profile` (all
    non-sensitive, no Google review). **Audience -> Publish app** ("In
    production"); while in "Testing" only listed test users can sign in.
 3. **Clients -> Create client** (Credentials -> Create credentials -> OAuth
    client ID), type **Web application**:
-   - Authorized JavaScript origins: `https://app.mlflow.es`
-   - Authorized redirect URIs: `https://app.mlflow.es/api/v1/auth/google/callback`
+   - Authorized JavaScript origins: `https://app.mymlflow.com`
+   - Authorized redirect URIs: `https://app.mymlflow.com/api/v1/auth/google/callback`
 4. Copy the client ID and the client secret.
 
 The redirect URI is always `<PYCARET_PUBLIC_BASE_URL>/api/v1/auth/google/callback`
@@ -537,7 +537,7 @@ stateless: several API processes or replicas need no sticky sessions.
 
 ```bash
 KEY=pck_...   # a throwaway key with scope read, limited to one workspace
-URL=https://app.mlflow.es/mcp
+URL=https://app.mymlflow.com/mcp
 H='-H content-type:application/json -H accept:application/json,text/event-stream'
 
 # 1. No key: 401 with WWW-Authenticate, at once. GET: 405.
@@ -551,7 +551,7 @@ curl -sS $H -H "Authorization: Bearer $KEY" -H 'MCP-Protocol-Version: 2025-06-18
 curl -sS $H -H "Authorization: Bearer $KEY" -H 'MCP-Protocol-Version: 2025-06-18' $URL -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_workspaces","arguments":{}}}'
 # 5. A foreign Origin: 403. OAuth probes: 404 (not the web app).
 curl -sS -o /dev/null -w '%{http_code}\n' $H -H "Authorization: Bearer $KEY" -H 'Origin: https://evil.example' -d '{"jsonrpc":"2.0","id":4,"method":"tools/list"}' $URL
-curl -sS -o /dev/null -w '%{http_code}\n' https://app.mlflow.es/.well-known/oauth-protected-resource
+curl -sS -o /dev/null -w '%{http_code}\n' https://app.mymlflow.com/.well-known/oauth-protected-resource
 ```
 
 Revoke the key afterwards. To turn the endpoint off, unset

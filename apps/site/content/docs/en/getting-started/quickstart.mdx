@@ -16,7 +16,7 @@ The use case uses the bundled `employee` sample: 14,999 rows, one row per employ
 
 ## Before you start
 
-- **An account.** mlflow accounts are created by an administrator; there is no public sign-up unless your server enables it. If you were not sent an invitation, ask the person who runs mlflow for your organisation.
+- **An account.** mymlflow accounts are created by an administrator; there is no public sign-up unless your server enables it. If you were not sent an invitation, ask the person who runs mymlflow for your organisation.
 - **A workspace you can edit.** You need a role that can create projects. Read-only roles (viewer, service account) cannot train or deploy; see [Roles and permissions](/docs/concepts/roles-and-permissions/).
 - **About ten minutes.** Most of it is training time.
 
@@ -26,9 +26,9 @@ The use case uses the bundled `employee` sample: 14,999 rows, one row per employ
 
 ### Sign in
 
-Open [app.mlflow.es](https://app.mlflow.es) (or the address of your own server) and fill in **Email** and **Password**, then select **Sign in**.
+Open [app.mymlflow.com](https://app.mymlflow.com) (or the address of your own server) and fill in **Email** and **Password**, then select **Sign in**.
 
-After signing in, mlflow takes you back to the last project you worked on. The first time, you land on your workspace's **Projects** page, or on the list of workspaces if you belong to more than one.
+After signing in, mymlflow takes you back to the last project you worked on. The first time, you land on your workspace's **Projects** page, or on the list of workspaces if you belong to more than one.
 
 ### Open a workspace
 
@@ -38,7 +38,7 @@ If you see **Workspaces**, select the workspace to use. If the list is empty, se
 
 On the workspace's **Projects** page, select **Start from a use case**. The **Use cases** gallery lists ready-made templates; each card shows its task, sample dataset, target and algorithms.
 
-Find **Churn prediction** and select **Use this template**. mlflow creates a project, adds the `employee` sample dataset to the workspace and opens the new pipeline in **Pipeline Studio**.
+Find **Churn prediction** and select **Use this template**. mymlflow creates a project, adds the `employee` sample dataset to the workspace and opens the new pipeline in **Pipeline Studio**.
 
 <Screenshot src="/docs/img/quickstart-use-cases.png" alt="The Use cases gallery with the Churn prediction card" />
 
@@ -70,7 +70,7 @@ Open **Review & run** and select **Train 3 models**. A training panel shows whic
 
 ### Read the leaderboard
 
-When training finishes, mlflow opens the run on the **Leaderboard** tab.
+When training finishes, mymlflow opens the run on the **Leaderboard** tab.
 
 - The **Best model** card shows the winning algorithm, its main metrics, its training time and its size.
 - The **All models** table has one row per model and one column per metric (for classification: Accuracy, AUC, Recall, F1 and others). The caption says which metric the table is ranked by; select any column header to sort by it instead.
@@ -85,16 +85,16 @@ A model that is only slightly better on one metric is not necessarily better. Se
 
 ### Deploy the best model
 
-Select **Deploy best model** in the run header. In the dialog, open the **Deploy anywhere** tab and select **Deploy on mlflow**.
+Select **Deploy best model** in the run header. In the dialog, open the **Deploy anywhere** tab and select **Deploy on mymlflow**.
 
-The best model is still a model candidate of this run, so mlflow first asks to promote it: select **Promote and continue**. This registers the model as a new version in the model registry.
+The best model is still a model candidate of this run, so mymlflow first asks to promote it: select **Promote and continue**. This registers the model as a new version in the model registry.
 
 In the deploy dialog:
 
 - **Endpoint slug**: the name in the endpoint URL. Use lowercase letters, digits and dashes, 3 to 64 characters, for example `churn-quickstart`.
 - **Auth mode** (under **Access control**): keep **Workspace (member token)**, so only members of this workspace can call the endpoint.
 
-Select **Deploy**. mlflow opens the new deployment's page.
+Select **Deploy**. mymlflow opens the new deployment's page.
 
 ### Send a test prediction
 
@@ -117,7 +117,7 @@ The body is a JSON object with a `rows` list; each row maps column names to valu
 
 ```bash
 export MLFLOW_API_KEY=pck_...
-curl -s -X POST "https://app.mlflow.es/api/v1/deployments/churn-quickstart/predict" \
+curl -s -X POST "https://app.mymlflow.com/api/v1/deployments/churn-quickstart/predict" \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"rows": [{"satisfaction_level": 0.38, "last_evaluation": 0.53, "number_project": 2,
@@ -160,5 +160,5 @@ You followed the whole workflow that the project **Overview** tracks: **Data**, 
 <Card title="Build a pipeline from scratch" href="/docs/guides/pipelines/pipeline-studio/">Use your own data, choose what happens to each column and pick algorithms.</Card>
 <Card title="Read a run" href="/docs/guides/runs/read-a-run/">Leaderboard, comparisons, plots and the run log in detail.</Card>
 <Card title="Improve a model" href="/docs/guides/runs/improve-a-model/">Tune hyperparameters, blend and stack models.</Card>
-<Card title="Choose where to deploy" href="/docs/deploy/overview/">Run the model on mlflow, in your cloud, or download it.</Card>
+<Card title="Choose where to deploy" href="/docs/deploy/overview/">Run the model on mymlflow, in your cloud, or download it.</Card>
 </CardGrid>

@@ -110,7 +110,7 @@ By accuracy this model looks worse than doing nothing. By F1 and recall it is cl
 
 **Class weights.** With 950 and 50 rows, the weights are 1000 / (2 x 950) = 0.53 for the majority and 1000 / (2 x 50) = 10 for the minority. Each minority row then counts about 19 times as much, so the total weight of the two classes is equal.
 
-## How mlflow does it
+## How mymlflow does it
 
 - **Imbalance signal.** The data profile compares the largest and smallest class of the target. A ratio of **3 to 1 or more** raises a **class imbalance** warning; **10 to 1 or more** raises it as an error. The **Class balance** card on the **Quality** tab shows the ratio, and the warning names the actual counts and suggests F1, balanced accuracy or ROC AUC. A class with fewer than 2 rows raises a **rare class** error, because it cannot appear on both sides of a split.
 - **Stratified split.** For classification, the hold-out split and the default fold strategy (**Stratified k-fold**) keep the class shares the same in each part.

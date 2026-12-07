@@ -103,7 +103,7 @@ def _request(
 def create_customer(*, name: str, email: str | None, workspace_id: str) -> str:
     """Create the workspace's ONVO customer; return its id."""
     payload: dict[str, Any] = {
-        "name": (name or "mlflow workspace")[:120],
+        "name": (name or "mymlflow workspace")[:120],
         "metadata": {"workspace_id": workspace_id},
     }
     if email:
@@ -122,7 +122,7 @@ def create_subscription(*, workspace_id: str, customer_id: str, price_id: str) -
         "customerId": customer_id,
         "paymentBehavior": "allow_incomplete",
         "items": [{"priceId": price_id, "quantity": 1}],
-        "description": "mlflow",
+        "description": "mymlflow",
         "metadata": {"workspace_id": workspace_id},
     }
     body = _request("POST", "/v1/subscriptions", "checkout", json_body=payload)

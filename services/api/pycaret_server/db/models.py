@@ -2384,7 +2384,7 @@ class RetrainDecision(UUIDMixin, TimestampMixin, Base):
 
 
 # -----------------------------------------------------------------------------
-# academy (learning.mlflow.es): learner accounts, progress, exams, certificates
+# academy (learning.mymlflow.com): learner accounts, progress, exams, certificates
 # -----------------------------------------------------------------------------
 # Learners are NOT users: they have no workspace, session or API key in the
 # app and their tokens are only accepted by /api/v1/academy routes.

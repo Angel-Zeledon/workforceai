@@ -110,8 +110,8 @@
       "window": "Cuánto tiempo hacia atrás se mide la métrica, en segundos. 300 son los últimos 5 minutos. Una ventana más larga suaviza los picos, pero reacciona más tarde.",
       "destinationAria": "Sobre el destino",
       "destinationValue": {
-        "slack": "Crea un webhook entrante en tu espacio de Slack y pega su URL. mlflow publica un mensaje en ese canal cuando se dispara la regla.",
-        "webhook": "mlflow envía un POST con JSON a esta URL cuando se dispara la regla.",
+        "slack": "Crea un webhook entrante en tu espacio de Slack y pega su URL. mymlflow publica un mensaje en ese canal cuando se dispara la regla.",
+        "webhook": "mymlflow envía un POST con JSON a esta URL cuando se dispara la regla.",
         "email": "Todas las personas de la lista reciben un correo cuando se dispara la regla. Separa las direcciones con comas."
       }
     }
@@ -337,7 +337,7 @@
     "reasons": {
       "retrain_in_flight": "Un reentrenamiento anterior (ejecución {{run_id}}) sigue en curso.",
       "retrain_waiting_for_stop": "La ejecución de reentrenamiento {{run_id}}, que superó el tiempo límite, aún no se ha detenido. Un nuevo reentrenamiento empieza cuando lo haga, para que nunca entrenen dos a la vez.",
-      "retrain_external": "Los despliegues externos se sirven fuera de mlflow, así que no se les puede promocionar un modelo reentrenado.",
+      "retrain_external": "Los despliegues externos se sirven fuera de mymlflow, así que no se les puede promocionar un modelo reentrenado.",
       "retrain_no_pipeline": "El despliegue no tiene un pipeline actual que sustituir.",
       "retrain_no_recipe": "No se encontró ninguna receta de Pipeline Studio para este despliegue. Elige una en los ajustes de reentrenamiento.",
       "retrain_no_dataset": "El pipeline {{name}} no tiene ningún conjunto de datos con el que entrenar.",

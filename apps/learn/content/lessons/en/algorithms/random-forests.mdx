@@ -106,7 +106,7 @@ A computed comparison, on a sample dataset with 768 rows scored with 5-fold stra
 
 The forest beats the single tree by seven points, and most of that gain is already there with ten trees. Your numbers on other data will differ, but the order is typical: a forest is rarely worse than one tree.
 
-## How mlflow does it
+## How mymlflow does it
 
 The algorithms are **Random Forest Classifier** and **Random Forest Regressor** (`rf`), and **Extra Trees Classifier** and **Extra Trees Regressor** (`et`). The parameters you can tune include `n_estimators` (searched from 10 to 300), `max_depth`, `max_features`, `min_samples_leaf`, `min_samples_split`, `criterion`, `bootstrap` and, for classification, `class_weight`. Forests do not need scaled inputs. Each parameter has a tooltip that says what raising or lowering it does.
 

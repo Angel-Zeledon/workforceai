@@ -103,7 +103,7 @@ El modelo es <M tex="\hat{y} = 0.05 + 1.99\,x" />. Para x = 6 predice 11.99. Los
 
 Ahora agrega una penalización ridge con alpha = 10. Para una sola entrada centrada, el peso se convierte en el numerador dividido entre (denominador + alpha): 19.9 / (10 + 10) = 0.995. El peso se reduce a la mitad y la predicción en x = 6 baja a 9.005. Lasso con alpha = 1 da 1.49 con los mismos datos, y con alpha = 4 o más da exactamente 0, lo que significa "ignora esta entrada". Ambos encogimientos son intencionales: con datos ruidosos y muchas entradas, un peso más pequeño suele estar más cerca de la verdad en filas nuevas.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 Los pipelines de regresión ofrecen **Linear Regression** (`lr`), **Ridge Regression** (`ridge`), **Lasso Regression** (`lasso`) y **Elastic Net** (`en`). La regresión lineal simple no tiene parámetros ajustables. Ridge, lasso y elastic net exponen `alpha` y `fit_intercept` (y `l1_ratio` para elastic net); cada parámetro tiene una descripción emergente que explica qué hace subirlo o bajarlo. Para clasificación, los modelos lineales equivalentes son Logistic Regression y Ridge Classifier. Agrega un paso de escalado antes de cualquiera de ellos. Las páginas de documentación enlazadas abajo listan todos los algoritmos y parámetros.
 

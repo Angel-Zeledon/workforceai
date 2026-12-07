@@ -2,17 +2,17 @@
 // Settings panel: the API key and server address go to OfficeRuntime.storage
 // (read by functions.js), never into the workbook. The key is write-only here.
 // Filled in by the server with its own address when the file is served.
-var MLFLOW_DEFAULT_BASE = "https://mlflow.es";
+var MLFLOW_DEFAULT_BASE = "https://app.mymlflow.com";
 (function () {
   var KEY = 'mlflow.apiKey@';
   var BASE = 'mlflow.baseUrl';
   var es = false;
   var TEXT = {
-    en: {t: 'Connect Excel to an mlflow model.', k: 'API key (predict scope)', b: 'mlflow address', s: 'Save', c: 'Remove key',
+    en: {t: 'Connect Excel to a mymlflow model.', k: 'API key (predict scope)', b: 'mymlflow address', s: 'Save', c: 'Remove key',
       has: 'A key is saved.', none: 'No key saved yet.', ok: 'Saved.', rm: 'Key removed.', bad: 'The address must start with https://',
       other: 'This is not the address the add-in came from: do not paste a key for a server you do not trust.',
       n: 'The key stays on this device (add-in storage), for that address only, never in the workbook. After changing it, edit a formula to recalculate.'},
-    es: {t: 'Conecta Excel con un modelo de mlflow.', k: 'Clave de API (permiso predict)', b: 'Dirección de mlflow', s: 'Guardar', c: 'Quitar clave',
+    es: {t: 'Conecta Excel con un modelo de mymlflow.', k: 'Clave de API (permiso predict)', b: 'Dirección de mymlflow', s: 'Guardar', c: 'Quitar clave',
       has: 'Hay una clave guardada.', none: 'Aún no hay clave guardada.', ok: 'Guardado.', rm: 'Clave eliminada.', bad: 'La dirección debe empezar por https://',
       other: 'Esta no es la dirección de la que viene el complemento: no pegues una clave de un servidor en el que no confíes.',
       n: 'La clave se queda en este equipo (almacén del complemento), solo para esa dirección, nunca en el libro. Si la cambias, edita una fórmula para recalcular.'}

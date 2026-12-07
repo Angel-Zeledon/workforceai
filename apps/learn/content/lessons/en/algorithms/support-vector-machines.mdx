@@ -105,7 +105,7 @@ A computed comparison on a sample dataset with 768 rows, with a standard scaler 
 
 Raising C beyond 1 made the boundary chase noise, and the score fell. On this nearly linear problem, the simple linear SVM is as good as any.
 
-## How mlflow does it
+## How mymlflow does it
 
 Classification has **SVM - Linear Kernel** (`svm`) and **SVM - Radial Kernel** (`rbfsvm`). The linear one is trained by stochastic gradient descent with the hinge loss, so it scales to many rows and its tuning parameters are `alpha` (the penalty strength, where larger means more regularization), `penalty`, `l1_ratio` and `learning_rate`, not `C`. The radial one is a full kernel SVM with `C` set to 1 by default (searched from 0 to 50) and `gamma` set to `auto`, and it returns probabilities. Regression has **Support Vector Regression** (`svm`) with `C`, `epsilon` and `shrinking`. Add a scaler step before any SVM. A kernel SVM needs time that grows quickly with the number of rows, so it suits small and medium tables.
 

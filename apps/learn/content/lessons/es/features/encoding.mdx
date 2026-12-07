@@ -92,7 +92,7 @@ Ahora la fuga. Una columna tiene un identificador casi único, así que cada cat
 
 En resumen para elegir: baja cardinalidad y sin orden, one-hot; un orden real, ordinal; muchísimas categorías, frecuencia o binaria, o codificación por objetivo dentro de las particiones; y un modelo de árboles perdona la mayoría de las decisiones.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 En Pipeline Studio, el grupo **Convertir categorías en números** de la lista **Elegir...** de una columna de categorías tiene **One-hot**, **Numerar las categorías**, **Codificar etiquetas**, **Qué tan común es**, **Resultado medio por categoría** (ajuste **smoothing**, por defecto 10) y **Código binario**. Una columna de categorías que ningún paso codifica no detiene una ejecución: el motor la codifica de forma ordinal automáticamente, y las categorías nuevas o faltantes pasan a -1, así que elige tú una codificación cuando el orden de esos códigos pueda confundir al modelo.
 

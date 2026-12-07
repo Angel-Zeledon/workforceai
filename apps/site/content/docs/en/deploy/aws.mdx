@@ -6,7 +6,7 @@ updated: "2026-11-22"
 lessons: []
 ---
 
-mlflow offers two AWS kits. Both use the same container image, which you push to Amazon Elastic Container Registry (ECR). They differ in what runs the image. Download the kit from the **Deploy anywhere** tab of the **Deploy & export** panel, on the **AWS ECS** or **AWS SageMaker** card, then unzip it. The `README.md` inside has the commands below with your model's name and tag filled in. Read [Choose where to deploy](/docs/deploy/overview/) first if you have not downloaded a kit before.
+mymlflow offers two AWS kits. Both use the same container image, which you push to Amazon Elastic Container Registry (ECR). They differ in what runs the image. Download the kit from the **Deploy anywhere** tab of the **Deploy & export** panel, on the **AWS ECS** or **AWS SageMaker** card, then unzip it. The `README.md` inside has the commands below with your model's name and tag filled in. Read [Choose where to deploy](/docs/deploy/overview/) first if you have not downloaded a kit before.
 
 You need the AWS CLI configured for your account and Docker installed. Placeholders in angle brackets, such as `<REGION>`, are yours to fill in. Nothing in the kit contains credentials.
 
@@ -133,5 +133,5 @@ Both return a `predictions` list. Classification models also return `probabiliti
 
 <CardGrid>
 <Card title="Deploy with Docker" href="/docs/deploy/docker/">Test the image on your own machine first.</Card>
-<Card title="Monitor models deployed elsewhere" href="/docs/monitoring/external-models/">See predictions and drift for this deployment in mlflow.</Card>
+<Card title="Monitor models deployed elsewhere" href="/docs/monitoring/external-models/">See predictions and drift for this deployment in mymlflow.</Card>
 </CardGrid>

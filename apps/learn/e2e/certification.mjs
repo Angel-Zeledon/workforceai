@@ -189,7 +189,7 @@ try {
   step(`passed 29/30 with certificate ${id}`);
 
   const mails = await get('/mails');
-  const mail = mails.find((m) => m.to === GRACE && m.subject === 'Tu certificado de usuario de Mlflow');
+  const mail = mails.find((m) => m.to === GRACE && m.subject === 'Tu certificado de usuario de Mymlflow');
   assert.deepEqual(mail.attachments, [`mlflow-certificate-${id}.pdf`]);
   assert.ok(mail.text.includes(`/capacitacion/certificado/${id}`));
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Descargar certificado (PDF)' }).click()]);
@@ -207,7 +207,7 @@ try {
   const anon = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
   await anon.goto(`${SITE}/capacitacion/certificado/${id}`, { waitUntil: 'networkidle' });
   const sheet = await anon.locator('article').innerText();
-  for (const t of ['Certificado de usuario de Mlflow', 'Grace Hopper', GRACE, 'aprobó el examen de certificación', 'Resultado: 97 %', id]) {
+  for (const t of ['Certificado de usuario de Mymlflow', 'Grace Hopper', GRACE, 'aprobó el examen de certificación', 'Resultado: 97 %', id]) {
     assert.ok(sheet.includes(t), `certificate page: ${t}`);
   }
   assert.ok(await anon.getByText('Certificado válido').isVisible());

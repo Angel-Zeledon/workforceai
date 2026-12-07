@@ -105,7 +105,7 @@ user, 25 for a superuser**. There is no project level in the sidebar at all.
    `/account*` and `/admin*` the sidebar collapses to "Workspaces" + "API keys"
    (API keys is account-scoped but listed under "Workspace"). Logo goes to the
    workspace list; its aria-label still says "PyCaret home" while
-   `APP_NAME` is "mlflow.es Studio".
+   `APP_NAME` is "mymlflow.com Studio".
 9. **Headers overloaded with equal-weight actions.** TrialDetail: Export card,
    Event log, Compare, Tune, Ensemble, Download, Withdraw/Promote (7-8
    buttons); Project: 4 buttons; RegisteredModelDetail: 9 buttons on page.

@@ -1,8 +1,8 @@
 {
   "": {
     "title": {
-      "en": "mlflow documentation",
-      "es": "Documentación de mlflow"
+      "en": "mymlflow documentation",
+      "es": "Documentación de mymlflow"
     }
   },
   "api/api-keys": {
@@ -145,8 +145,8 @@
   },
   "getting-started/what-is-mlflow": {
     "title": {
-      "en": "What is mlflow",
-      "es": "Qué es mlflow"
+      "en": "What is mymlflow",
+      "es": "Qué es mymlflow"
     }
   },
   "guides/account": {

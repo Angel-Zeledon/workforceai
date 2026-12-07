@@ -1,4 +1,4 @@
-"""Public OpenAPI document and docs pages of the mlflow REST API.
+"""Public OpenAPI document and docs pages of the mymlflow REST API.
 
 The schema FastAPI generates from the routers is post-processed here, in one
 place, so routers stay untouched: product title + description, tag
@@ -30,16 +30,16 @@ OPENAPI_URL = "/api/v1/openapi.json"
 DOCS_URL = "/api/docs"
 REDOC_URL = "/api/redoc"
 
-API_TITLE = "mlflow API"
+API_TITLE = "mymlflow API"
 
 API_DESCRIPTION = f"""
-REST API of [mlflow](https://app.mlflow.es): upload data, train and compare
+REST API of [mymlflow](https://app.mymlflow.com): upload data, train and compare
 models, deploy them and get predictions, from any language.
 
 ## Base URL and versioning
 
 Every endpoint lives under **`/api/v1`** (for the hosted service:
-`https://app.mlflow.es/api/v1`). Within `v1`, changes are additive only: new
+`https://app.mymlflow.com/api/v1`). Within `v1`, changes are additive only: new
 endpoints, new optional request fields and new response fields may appear, so
 clients must ignore unknown fields. Removing or renaming a field or endpoint,
 or changing its meaning, ships as `/api/v2`, with `v1` kept running alongside
@@ -139,7 +139,7 @@ TAGS: list[dict[str, str]] = [
         "description": "Deployed models an agent may call, with their columns.",
     },
     {"name": "batch-predictions", "description": "Score whole files against a deployment."},
-    {"name": "external-deployments", "description": "Monitor models served outside mlflow."},
+    {"name": "external-deployments", "description": "Monitor models served outside mymlflow."},
     {"name": "registry", "description": "Registered models and their versions."},
     {"name": "monitoring", "description": "Deployment metrics and alert rules."},
     {"name": "drift", "description": "Data-drift reports."},
@@ -227,7 +227,7 @@ TAGS: list[dict[str, str]] = [
     },
     {
         "name": "Academy",
-        "description": "Learner accounts, course progress, exams and certificates for learning.mlflow.es (separate from app users).",
+        "description": "Learner accounts, course progress, exams and certificates for learning.mymlflow.com (separate from app users).",
     },
     {"name": "setup", "description": "First-run setup of a self-hosted install."},
     {"name": "admin", "description": "Installation administration (admin scope)."},

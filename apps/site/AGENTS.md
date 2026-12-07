@@ -1,6 +1,6 @@
 # `apps/site` — agent maintenance guide
 
-The marketing landing page at mlflow.es plus the product docs (`/docs`,
+The marketing landing page at mymlflow.com plus the product docs (`/docs`,
 `/es/docs`). Static export.
 
 ## Layout
@@ -24,10 +24,10 @@ scripts/i18n.mjs             translation status / stamp
 
 ## Rules
 
-- Product name is **mlflow** (lowercase wordmark). Commercial, private
+- Product name is **mymlflow** (lowercase wordmark). Commercial, private
   product: no open-source positioning, no repository links, never "PyCaret".
 - Pricing: platform license $20,000 USD. Primary CTA is "Contact sales"
-  (`SALES_URL`, mailto with subject "mlflow license inquiry"). Existing
+  (`SALES_URL`, mailto with subject "mymlflow license inquiry"). Existing
   customers get a small "Sign in" link (`LOGIN_URL`). No self-serve sign-up.
 - Only list features the product really has. No invented SLAs or numbers.
 - **Light mode only** (owner decision 2026-11-21): no `dark:` variants, no

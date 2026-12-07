@@ -47,17 +47,17 @@ When you register a new version of a model and deploy it, you create a new versi
 
 Rollback is possible between versions of the same model. If a model has only one version, the tab says so.
 
-## On mlflow or anywhere else
+## On mymlflow or anywhere else
 
 You choose where a model runs. In the **Deploy anywhere** dialog of a run:
 
-- **Deploy on mlflow** serves the model from your mlflow server, with the endpoint, versioning and monitoring described here. If the model is still only a candidate, mlflow first asks you to **Promote and continue**, which registers it.
+- **Deploy on mymlflow** serves the model from your mymlflow server, with the endpoint, versioning and monitoring described here. If the model is still only a candidate, mymlflow first asks you to **Promote and continue**, which registers it.
 - **Download kit** gives you a ready-to-use deployment kit for Docker, AWS (ECS or SageMaker), Azure Container Apps, Google Cloud Run or Kubernetes. A kit service has no authentication of its own: put it behind your gateway or a private network.
 - **Download** exports the model as a file: a Python pipeline, a pickle, ONNX when the model supports it, or a full bundle with the pipeline, a script, requirements, the schema and a readme.
 
 Model files run code when they are loaded, so only open files you trust. See [Deploy anywhere](/docs/deploy/overview/).
 
-If a model runs outside mlflow, you can still watch it. **Register deployment** in the **Monitor** tab of the model gives you an ingestion key, and a plain HTTP call from your serving code sends predictions back so that mlflow can show their volume and drift. See [External models](/docs/monitoring/external-models/).
+If a model runs outside mymlflow, you can still watch it. **Register deployment** in the **Monitor** tab of the model gives you an ingestion key, and a plain HTTP call from your serving code sends predictions back so that mymlflow can show their volume and drift. See [External models](/docs/monitoring/external-models/).
 
 ## Monitoring, drift and retraining
 
@@ -67,11 +67,11 @@ A deployment page has four tabs: **Overview**, **Test**, **Monitor** and **Versi
 - **Test** has **Test a prediction**: edit the **Rows (JSON array)** and select **Send request**. Batch prediction is also here.
 - **Monitor** holds drift, alerts and retraining.
 
-**Drift** means that the data arriving at the endpoint no longer looks like the data the model was built on. mlflow records the rows the endpoint receives and compares recent ones with a reference. The reference is the first rows after the current model went live, or the training data when there are too few. The comparison uses the Population Stability Index for each feature, and by default a feature is flagged at 0.2 or more. At least 500 rows are needed on each side before a feature is scored. Features with too few rows are reported as having insufficient data rather than guessed. Drift reports produce **alerts** that you can send to your channels; see [Drift and alerts](/docs/monitoring/drift-and-alerts/).
+**Drift** means that the data arriving at the endpoint no longer looks like the data the model was built on. mymlflow records the rows the endpoint receives and compares recent ones with a reference. The reference is the first rows after the current model went live, or the training data when there are too few. The comparison uses the Population Stability Index for each feature, and by default a feature is flagged at 0.2 or more. At least 500 rows are needed on each side before a feature is scored. Features with too few rows are reported as having insufficient data rather than guessed. Drift reports produce **alerts** that you can send to your channels; see [Drift and alerts](/docs/monitoring/drift-and-alerts/).
 
-Drift is a warning that the inputs changed, not proof that predictions are wrong. The lessons [Monitoring](https://learning.mlflow.es/mlops/monitoring/) and [Drift](https://learning.mlflow.es/mlops/drift/) explain how to interpret it.
+Drift is a warning that the inputs changed, not proof that predictions are wrong. The lessons [Monitoring](https://learning.mymlflow.com/mlops/monitoring/) and [Drift](https://learning.mymlflow.com/mlops/drift/) explain how to interpret it.
 
-**Retraining** closes the loop. A schedule can re-run the deployed model's pipeline on the latest version of its dataset. mlflow then promotes the new model **only if** it beats the one in production on the main metric by a margin that you configure. Existing versions are never changed: a promotion creates a new version and repoints the deployment, so the previous version is still one rollback away. Every outcome, including a skipped or failed retraining, is recorded with a reason. See [Retraining](/docs/monitoring/retraining/).
+**Retraining** closes the loop. A schedule can re-run the deployed model's pipeline on the latest version of its dataset. mymlflow then promotes the new model **only if** it beats the one in production on the main metric by a margin that you configure. Existing versions are never changed: a promotion creates a new version and repoints the deployment, so the previous version is still one rollback away. Every outcome, including a skipped or failed retraining, is recorded with a reason. See [Retraining](/docs/monitoring/retraining/).
 
 ## Next steps
 

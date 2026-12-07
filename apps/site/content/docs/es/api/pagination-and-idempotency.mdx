@@ -53,7 +53,7 @@ Para leerlo todo, incrementa `offset` en `limit` hasta que `offset` sea mayor o 
 
 Una red puede fallar después de que el servidor haya hecho el trabajo, pero antes de que recibas la respuesta. Si reintentas una solicitud que crea algo, podrías terminar con dos copias: dos ejecuciones de entrenamiento o dos trabajos por lotes, y el cómputo que los acompaña.
 
-Una **clave de idempotencia** evita esto. Agrega un encabezado `Idempotency-Key` con un valor único para cada operación *prevista*, por ejemplo un UUID. Si repites la solicitud con la misma clave, mlflow no inicia trabajo nuevo. Devuelve el recurso que creó la primera solicitud.
+Una **clave de idempotencia** evita esto. Agrega un encabezado `Idempotency-Key` con un valor único para cada operación *prevista*, por ejemplo un UUID. Si repites la solicitud con la misma clave, mymlflow no inicia trabajo nuevo. Devuelve el recurso que creó la primera solicitud.
 
 ```bash
 KEY=$(uuidgen)
@@ -90,7 +90,7 @@ El encabezado se ignora en otros endpoints. Otras solicitudes que crean recursos
 | Misma clave mientras la primera solicitud sigue en curso | `409` con `Retry-After: 2`. Espera y reintenta con la misma clave. |
 | La primera solicitud falló a medio camino | Su reserva expira después de unos dos minutos (120 segundos por defecto); luego un reintento pasa como solicitud nueva. |
 | El recurso de la primera solicitud fue eliminado | El reintento crea uno nuevo. |
-| El almacén de claves no está disponible | `503` con `Retry-After: 5`. Reintenta; mlflow rechaza la solicitud en lugar de arriesgar un duplicado. |
+| El almacén de claves no está disponible | `503` con `Retry-After: 5`. Reintenta; mymlflow rechaza la solicitud en lugar de arriesgar un duplicado. |
 
 Como una repetición devuelve el estado actual, una ejecución repetida puede estar ya en `running` o `succeeded`. Lee siempre el campo `status` de la respuesta en lugar de suponer `queued`.
 

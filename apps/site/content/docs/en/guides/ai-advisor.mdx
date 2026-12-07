@@ -9,7 +9,7 @@ lessons:
 
 The AI advisor is an optional helper. It reads a summary of your data or your results and gives advice in plain language: what to try, what to watch out for and why. It is there to save you time, not to make decisions for you.
 
-The advisor is off until a workspace administrator connects an AI provider. If you do not see the advisor in your workspace, that is the reason. Everything else in mlflow works the same without it.
+The advisor is off until a workspace administrator connects an AI provider. If you do not see the advisor in your workspace, that is the reason. Everything else in mymlflow works the same without it.
 
 ## What the advisor can do
 
@@ -28,11 +28,11 @@ The advice is written for a person. Read the reasoning and the flags before you 
 
 ## Advisory only
 
-The advisor never changes anything by itself. This is a design rule of mlflow, not a setting:
+The advisor never changes anything by itself. This is a design rule of mymlflow, not a setting:
 
 - Its output is a **suggestion**, always shown to you first. For a pipeline suggestion you see what would be **Added**, **Removed** or **Unchanged**, and nothing changes until you select **Accept**. **Reject** leaves everything as it was.
 - Suggestions are checked against the real catalog of steps and algorithms. Anything the advisor invents that does not exist is dropped. If nothing usable remains, you see **No usable suggestion**.
-- Training, deploying, deleting and promoting are done by mlflow's fixed engine, and only when you start them.
+- Training, deploying, deleting and promoting are done by mymlflow's fixed engine, and only when you start them.
 - The advisor can be wrong. Treat it like a colleague's quick opinion: useful, and worth checking.
 
 The notes that appear on suggestions (**Advisory only**) are there to remind you of this. For example, a suggested configuration for a dataset is a starting point you can recreate in the pipeline editor.
@@ -63,7 +63,7 @@ Pick the **Provider**: **Anthropic (Claude)** or **OpenAI (GPT)**. Other provide
 
 ### Enter the key
 
-Enter the provider's **API key**. mlflow stores it encrypted and never shows it again; the page only says **API key on file**. To change it, select **Rotate key**.
+Enter the provider's **API key**. mymlflow stores it encrypted and never shows it again; the page only says **API key on file**. To change it, select **Rotate key**.
 
 For a provider with its own address, such as a model that runs inside your network, set a **Base URL (optional)**. By default, only public https addresses are allowed. On a self-hosted server, the operator can allow private addresses, for example for a local model.
 
@@ -75,7 +75,7 @@ Select **Test connection**. A message shows the provider and the response time. 
 
 To turn the advisor off, switch **Enabled** off, or select **Clear** to delete the stored key and settings. Until a key is saved, advisor features report an error instead of an answer.
 
-You pay your provider directly for the requests. mlflow limits how often one person can call the advisor (30 requests per 5 minutes by default; your operator can change this), so a mistake cannot run up a large bill.
+You pay your provider directly for the requests. mymlflow limits how often one person can call the advisor (30 requests per 5 minutes by default; your operator can change this), so a mistake cannot run up a large bill.
 
 ## Privacy and limits
 

@@ -109,9 +109,9 @@ Los puntajes de las cinco filas en PC1 son -5.83, -2.93, 0.33, 2.51 y 5.92. Ahor
 
 Ahora imagina los mismos datos con la Variable 2 medida en milésimas (todos los valores multiplicados por 1,000). Su varianza pasa a ser de unos 11 millones, PC1 apunta casi exactamente a lo largo de la Variable 2, y la razón explicada de PC1 se acerca al 100% por la razón equivocada: la escala, no la estructura. Por eso un paso de escalado va primero.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
-La sección **Entre varias columnas** de la parte Columnas tiene **Combinar columnas (PCA)**, que se agrega con **Usar**. Trabaja con columnas numéricas y tiene un parámetro, **n_components** (por defecto 2), el número de componentes a conservar. El paso no escala las columnas por ti, así que escala las columnas antes. Después del paso, las columnas originales se reemplazan por las columnas de componentes, que ya no llevan los nombres originales. Consulta la [referencia de preprocesamiento](https://mlflow.es/es/docs/modeling/preprocessing/).
+La sección **Entre varias columnas** de la parte Columnas tiene **Combinar columnas (PCA)**, que se agrega con **Usar**. Trabaja con columnas numéricas y tiene un parámetro, **n_components** (por defecto 2), el número de componentes a conservar. El paso no escala las columnas por ti, así que escala las columnas antes. Después del paso, las columnas originales se reemplazan por las columnas de componentes, que ya no llevan los nombres originales. Consulta la [referencia de preprocesamiento](https://mymlflow.com/es/docs/modeling/preprocessing/).
 
 Elige cuántos componentes usar con validación cruzada: entrena con algunos valores de n_components y compara los puntajes, en lugar de confiar solo en un umbral como "95% de la varianza".
 

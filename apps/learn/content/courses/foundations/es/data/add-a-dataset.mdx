@@ -12,11 +12,11 @@ docs: ["guides/data/add-data", "concepts/data"]
 checkpoint: "Deberías ver el ejemplo de empleados en la lista de Fuentes de datos con su número de filas y columnas, y cualquier ejemplo que hayas agregado marcado como Agregado al espacio de trabajo."
 ---
 
-En este paso encontrarás los datos que trae la demo, agregarás un segundo ejemplo y verás cómo entraría tu propio archivo en mlflow. Importa porque todo modelo es función de sus datos: cómo llegan decide si los resultados posteriores son fiables y reproducibles.
+En este paso encontrarás los datos que trae la demo, agregarás un segundo ejemplo y verás cómo entraría tu propio archivo en mymlflow. Importa porque todo modelo es función de sus datos: cómo llegan decide si los resultados posteriores son fiables y reproducibles.
 
 ## La idea
 
-En mlflow un conjunto de datos es una **fuente de datos** que pertenece al espacio de trabajo, no a un proyecto. La agregas una vez y cualquier proyecto puede construir pipelines sobre ella. Lo que subas (CSV, Excel, Parquet o JSON) se guarda como tabla, así que todo lo que viene después funciona igual. La fuente recuerda sus columnas y sus tipos, y cada ejecución recuerda qué fuente usó.
+En mymlflow un conjunto de datos es una **fuente de datos** que pertenece al espacio de trabajo, no a un proyecto. La agregas una vez y cualquier proyecto puede construir pipelines sobre ella. Lo que subas (CSV, Excel, Parquet o JSON) se guarda como tabla, así que todo lo que viene después funciona igual. La fuente recuerda sus columnas y sus tipos, y cada ejecución recuerda qué fuente usó.
 
 El aprendizaje supervisado necesita una columna con el resultado conocido, la **variable objetivo**. No se marca aquí: la eliges al crear un pipeline sobre los datos. El catálogo de ejemplos muestra el **Objetivo** sugerido de cada uno para que veas la idea en la práctica.
 
@@ -43,7 +43,7 @@ Una cuenta completa acepta archivos de hasta 64 MB y añade la pestaña **Conect
 - Elegir un archivo demasiado grande o de un tipo no admitido. El diálogo te avisa antes de subir: nombra el archivo y dice que "no es compatible" o que "el servidor acepta archivos de hasta N MB".
 - Reemplazar un archivo antiguo en lugar de agregar uno nuevo. Sube la exportación más reciente con otro nombre, como `clientes-v2`, y conserva la fuente anterior para que las ejecuciones previas sigan siendo reproducibles.
 - Un encabezado que no está en la primera fila, o una columna que mezcla números con unidades escritas a mano. El siguiente paso muestra cómo los expone el perfil.
-- Eliminar una fuente que aún usan pipelines. mlflow avisa **Esta fuente de datos todavía se usa** y lista lo que depende de ella.
+- Eliminar una fuente que aún usan pipelines. mymlflow avisa **Esta fuente de datos todavía se usa** y lista lo que depende de ella.
 
 ## Como científico de datos
 

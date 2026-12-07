@@ -102,7 +102,7 @@ Row A: both methods say class 1. Row B: two models lean slightly positive and on
 
 The meta-learner trusts model 1 most (weight 2.0) and model 2 least (0.5). With row B (0.55, 0.55, 0.05): z = -1.2 + 1.1 + 0.275 + 0.075 = 0.25, so p = 0.562, class 1. The stack weighs the models unevenly, so it can differ from a plain blend. The weights are made up to show the arithmetic; in a real run the meta-learner learns them from the out-of-fold matrix.
 
-## How mlflow does it
+## How mymlflow does it
 
 - On a finished run, select **2 to 10** models on the leaderboard. An action bar offers **Stack**, **Blend** and **Combine…**. The ensemble trains as a **new model in the same run**, with the same data split and cross-validation folds as its members, so the scores are comparable. Blends and stacks cannot be nested.
 - **Blend, classification.** The **Voting method** is **Auto** (soft if every selected model supports probabilities, otherwise hard), **Soft** or **Hard**. Soft is blocked with a message when a selected model has no class probabilities.

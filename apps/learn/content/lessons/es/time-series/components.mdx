@@ -100,7 +100,7 @@ donde <M tex="\bar{y}" /> es el promedio de la serie y <M tex="n" /> el número 
 
 La autocorrelación positiva en el rezago 1 viene de la tendencia creciente: los vecinos están del mismo lado del promedio. Por eso una serie con tendencia muestra un ACF que decae lentamente, un punto que usa la siguiente lección.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - **Dónde mirar.** Para una ejecución que pronostica una serie de tiempo, la página de la ejecución tiene una pestaña **Pronóstico** con las vistas **Pronóstico**, **Descomposición**, **Residuos** y **ACF / PACF**. La página del modelo candidato también lista **Descomposición**, **Autocorrelación** y **Autocorrelación parcial** en el grupo **Curvas** de su pestaña **Gráficos**.
 - **Cómo se hace la descomposición.** El gráfico usa descomposición clásica y es aditiva por defecto. El período estacional sale de la frecuencia de las fechas (por ejemplo, 12 para datos mensuales) cuando no se indica.

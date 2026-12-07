@@ -13,7 +13,7 @@ lessons:
 
 Un **pipeline** es una receta: un conjunto de datos, una lista ordenada de pasos de preprocesamiento y una selección de algoritmos para comparar. Pipeline Studio es donde lo construyes, columna por columna: decides qué pasa con cada columna, eliges los modelos, revisas el pipeline y entrenas. Cada entrenamiento inicia una [ejecución](/docs/guides/runs/read-a-run/).
 
-Los pipelines se guardan en versiones. Cada vez que guardas, mlflow crea la siguiente versión y nada se sobrescribe, así que siempre puedes volver a una receta anterior.
+Los pipelines se guardan en versiones. Cada vez que guardas, mymlflow crea la siguiente versión y nada se sobrescribe, así que siempre puedes volver a una receta anterior.
 
 <Note>
 Necesitas el rol de Editor en el proyecto para crear o cambiar un pipeline. Los lectores pueden abrir los pipelines y leerlos.
@@ -104,11 +104,11 @@ Un paso que fallaría dice por qué antes de guardarlo, por ejemplo que necesita
 
 Si sales de un paso sin terminar sus ajustes, se queda en la lista marcado **Sin terminar** y no se guarda hasta que lo completes.
 
-Para las ideas detrás de los pasos más comunes, lee las lecciones de [imputación](https://learning.mlflow.es/features/imputation/), [escalado](https://learning.mlflow.es/features/scaling/) y [codificación](https://learning.mlflow.es/features/encoding/). Las columnas que ningún paso trata no detienen una ejecución: el motor codifica las categorías de forma ordinal, separa las fechas en partes, convierte los booleanos en 0 y 1 y elimina las columnas vacías o de texto libre.
+Para las ideas detrás de los pasos más comunes, lee las lecciones de [imputación](https://learning.mymlflow.com/features/imputation/), [escalado](https://learning.mymlflow.com/features/scaling/) y [codificación](https://learning.mymlflow.com/features/encoding/). Las columnas que ningún paso trata no detienen una ejecución: el motor codifica las categorías de forma ordinal, separa las fechas en partes, convierte los booleanos en 0 y 1 y elimina las columnas vacías o de texto libre.
 
 ### Pipelines de series temporales
 
-En un pipeline de series temporales, un paso sobre la serie a pronosticar cambia la serie en sí, y mlflow deshace el cambio en los pronósticos. Solo se permiten allí los escaladores, las transformaciones de potencia y las transformaciones logarítmicas. Los pasos sobre otras columnas preparan las entradas adicionales. El índice de fecha ordena la serie, así que ningún paso puede usarlo.
+En un pipeline de series temporales, un paso sobre la serie a pronosticar cambia la serie en sí, y mymlflow deshace el cambio en los pronósticos. Solo se permiten allí los escaladores, las transformaciones de potencia y las transformaciones logarítmicas. Los pasos sobre otras columnas preparan las entradas adicionales. El índice de fecha ordena la serie, así que ningún paso puede usarlo.
 
 ## El asistente de pipeline
 
@@ -134,7 +134,7 @@ Para clasificación y regresión, la tarjeta **Validación cruzada** define cóm
 - **Estrategia de folds**: **K-fold estratificada** (mantiene la proporción de cada clase igual en cada fold; solo clasificación), **K-fold**, **K-fold por grupos** o **K-fold estratificada por grupos**.
 - **Columna de grupo**: elige una cuando varias filas pertenecen al mismo paciente, tienda o cliente, para que todas las filas de un grupo queden juntas. Las estrategias por grupos la necesitan. La columna de grupo no se usa como variable.
 
-Los pipelines de series temporales tienen en cambio configuración de pronóstico, porque sus folds siguen el orden temporal. Para la teoría, lee [validación cruzada](https://learning.mlflow.es/evaluation/cross-validation/).
+Los pipelines de series temporales tienen en cambio configuración de pronóstico, porque sus folds siguen el orden temporal. Para la teoría, lee [validación cruzada](https://learning.mymlflow.com/evaluation/cross-validation/).
 
 ## Revisar y ejecutar
 

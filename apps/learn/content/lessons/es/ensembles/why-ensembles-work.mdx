@@ -103,7 +103,7 @@ Un ejemplo de votación dice lo mismo. Cinco clasificadores independientes, cada
 
 Una exactitud de 83.7% a partir de cinco modelos de 70%. Los clasificadores reales nunca son del todo independientes, así que la ganancia real es menor, pero la dirección se mantiene. Si los cinco modelos están correlacionados, el número baja hacia 70%.
 
-## Cómo lo hace mlflow
+## Cómo lo hace mymlflow
 
 - En una ejecución terminada, puedes seleccionar de dos a diez modelos que tuvieron éxito en el ranking y combinarlos como **Combinar** o **Apilar**. El ensamble se entrena como un modelo nuevo en la misma ejecución, así que aparece junto a sus componentes y puedes comparar sus puntajes directamente.
 - En la página de un modelo individual, **Mejorar** y luego **Ensamblar** envuelve ese modelo en **Bagging** o **Boosting**. La pista de la pantalla lo resume: «Bagging reduce la varianza; Boosting reduce el sesgo.»
