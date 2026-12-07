@@ -369,7 +369,7 @@ func TestPGAppendOnlyStillHoldsForTheApplication(t *testing.T) {
 		_, err := tx.Exec(ctx, `DELETE FROM audit_logs`)
 		return err
 	})
-	if err == nil || !strings.Contains(err.Error(), "permission denied") {
+	if err == nil || !strings.Contains(err.Error(), "SQLSTATE 42501") {
 		t.Fatalf("app_user delete of audit_logs with app.purge_org: %v", err)
 	}
 	// The owner without the purge marker still hits the trigger.
