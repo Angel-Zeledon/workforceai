@@ -171,6 +171,10 @@ TAGS: list[dict[str, str]] = [
         "description": "Plain-language questions about a data source, answered by validated query plans.",
     },
     {
+        "name": "knowledge",
+        "description": "Workspace knowledge base: add documents, ask questions answered with cited passages.",
+    },
+    {
         "name": "llm-vs",
         "description": "LLM candidates scored on the same holdout rows as the classic models.",
     },

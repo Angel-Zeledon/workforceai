@@ -71,6 +71,7 @@ DEFAULT_CAP = 8 * _MIB
 _DATA_UPLOAD = re.compile(
     r"^/api/v1/workspaces/[^/]+/data-sources/(upload|upload-[a-z]+|inspect-excel)/?$"
 )
+_KNOWLEDGE_UPLOAD = re.compile(r"^/api/v1/workspaces/[^/]+/knowledge/documents/?$")
 _BATCH = re.compile(r"^/api/v1/deployments/[^/]+/batch/?$")
 _RESTORE = re.compile(r"^/api/v1/admin/restore/?$")
 _TRACKING_FILE = re.compile(r"^/api/v1/tracking/runs/[^/]+/files/.+$")
@@ -97,6 +98,8 @@ def body_cap(path: str) -> int:
         from pycaret_server.api.data_sources import _MAX_UPLOAD_BYTES
 
         return _MAX_UPLOAD_BYTES + _ENVELOPE
+    if _KNOWLEDGE_UPLOAD.match(path):
+        return settings.rag_max_file_bytes + _ENVELOPE
     if _BATCH.match(path):
         return settings.batch_max_upload_bytes + _ENVELOPE
     if _RESTORE.match(path):

@@ -139,6 +139,7 @@ _SHARE = "Demo accounts cannot create public links."
 _AGENT = "Demo accounts cannot connect their own compute."
 _CHALLENGER = "Challenger models are not available in the demo."
 _FORM = "Demo accounts cannot create public forms."
+_KNOWLEDGE = "Adding documents to the knowledge base is not available in the demo."
 _AGENCY = "Agency mode is not available in the demo."
 _BILLING = "Demo workspaces cannot be upgraded. Contact sales to keep your work."
 
@@ -150,6 +151,7 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("PATCH", "/deployments/{deployment_id}/form"): _FORM,
     ("POST", "/deployments/{deployment_id}/form/rotate"): _FORM,
     ("PUT", "/deployments/{deployment_id}/form/logo"): _FORM,
+    ("POST", "/workspaces/{workspace_id}/knowledge/documents"): _KNOWLEDGE,
     ("POST", "/workspaces/{workspace_id}/clients"): _AGENCY,
     ("PATCH", "/workspaces/{workspace_id}/clients/{client_id}"): _AGENCY,
     ("PUT", "/workspaces/{workspace_id}/clients/{client_id}/logo"): _AGENCY,

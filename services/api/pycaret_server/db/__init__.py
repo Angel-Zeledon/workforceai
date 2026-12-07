@@ -21,6 +21,8 @@ have `created_by` (FK to users.id).
 from pycaret_server.db.base import Base, TimestampMixin, UUIDMixin
 from pycaret_server.db.models import (
     DataChatTurn,
+    RagChunk,
+    RagDocument,
     AcademyCertificate,
     AcademyExamAttempt,
     AcademyExamStart,
@@ -160,6 +162,8 @@ __all__ = [
     "UserDailyUsage",
     "UserIdentity",
     "DataChatTurn",
+    "RagChunk",
+    "RagDocument",
     "PredictionRun",
     "PredictionSchedule",
     "PublicForm",
