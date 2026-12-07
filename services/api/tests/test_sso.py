@@ -75,7 +75,7 @@ def idp(monkeypatch):
                 "iss": ISS,
                 "aud": CID,
                 "sub": "sub-1",
-                "email": "ada@acme.test",
+                "email": "ada@acme.io",
                 "email_verified": True,
                 "name": "Ada",
                 "nonce": st["nonce"],
@@ -112,9 +112,9 @@ def world(client, monkeypatch):  # noqa: F811
     assert r.status_code in (200, 201), r.text
     admin = {"Authorization": f"Bearer {r.json()['access_token']}"}
     ws = client.get(f"{API}/workspaces", headers=admin).json()[0]["id"]
-    _, wsadmin = add_user(ws, "boss@acme.test", "admin")
-    _, member = add_user(ws, "plain@acme.test", "member")
-    owner_id, owner = add_user(ws, "owner@acme.test", "owner")
+    _, wsadmin = add_user(ws, "boss@acme.io", "admin")
+    _, member = add_user(ws, "plain@acme.io", "member")
+    owner_id, owner = add_user(ws, "owner@acme.io", "owner")
     return SimpleNamespace(
         c=client, ws=ws, admin=admin, wsadmin=wsadmin, member=member, owner=owner, owner_id=owner_id
     )
@@ -125,7 +125,7 @@ def body(**over):
         "issuer": ISS,
         "client_id": CID,
         "client_secret": "s3cret",
-        "allowed_domains": ["acme.test"],
+        "allowed_domains": ["acme.io"],
         "default_role": "viewer",
     }
     b.update(over)
@@ -149,13 +149,13 @@ def events(action: str):
         return list(db.scalars(select(AuditLog).where(AuditLog.action == action)))
 
 
-def begin(w, idp, email="ada@acme.test"):
+def begin(w, idp, email="ada@acme.io"):
     r = w.c.get(f"{API}/auth/sso/start", params={"email": email}, follow_redirects=False)
     assert r.status_code == 302, r.text
     return r, parse_qs(urlparse(r.headers["location"]).query)
 
 
-def sign_in(w, idp, email="ada@acme.test", **claims):
+def sign_in(w, idp, email="ada@acme.io", **claims):
     """start -> IdP -> callback; returns the callback response."""
     r, q = begin(w, idp, email)
     idp["nonce"] = q["nonce"][0]
@@ -227,7 +227,7 @@ def test_domain_cannot_be_claimed_twice(world, idp):
         db.add(other)
         db.commit()
         other_id = other.id
-    _, h = add_user(other_id, "x@other.test", "admin")
+    _, h = add_user(other_id, "x@other.io", "admin")
     r = world.c.put(f"{API}/workspaces/{other_id}/sso", json=body(), headers=h)
     assert r.status_code == 409 and r.json()["code"] == "sso_domain_taken"
 
@@ -282,13 +282,13 @@ def test_config_change_is_audited_without_the_secret(world, idp):
 
 
 def test_discover_by_domain_without_naming_a_workspace(world, idp):
-    d = world.c.post(f"{API}/auth/sso/discover", json={"email": "ada@acme.test"})
+    d = world.c.post(f"{API}/auth/sso/discover", json={"email": "ada@acme.io"})
     assert d.json() == {"sso": False, "enforced": False}
     put(world)
-    assert world.c.post(f"{API}/auth/sso/discover", json={"email": "ADA@Acme.test"}).json()["sso"] is True
-    assert world.c.post(f"{API}/auth/sso/discover", json={"email": "ada@other.test"}).json()["sso"] is False
+    assert world.c.post(f"{API}/auth/sso/discover", json={"email": "ADA@Acme.io"}).json()["sso"] is True
+    assert world.c.post(f"{API}/auth/sso/discover", json={"email": "ada@other.io"}).json()["sso"] is False
     put(world, enabled=False)
-    assert world.c.post(f"{API}/auth/sso/discover", json={"email": "ada@acme.test"}).json()["sso"] is False
+    assert world.c.post(f"{API}/auth/sso/discover", json={"email": "ada@acme.io"}).json()["sso"] is False
 
 
 def test_start_redirects_with_pkce_state_nonce(world, idp):
@@ -298,12 +298,12 @@ def test_start_redirects_with_pkce_state_nonce(world, idp):
     assert f"{loc.scheme}://{loc.netloc}{loc.path}" == "https://idp.test/authorize"
     assert q["client_id"] == [CID] and q["code_challenge_method"] == ["S256"]
     assert q["redirect_uri"] == [f"{BASE}/api/v1/auth/sso/callback"]
-    assert q["login_hint"] == ["ada@acme.test"] and q["scope"] == ["openid email profile"]
+    assert q["login_hint"] == ["ada@acme.io"] and q["scope"] == ["openid email profile"]
     assert len(q["state"][0]) >= 32 and len(q["nonce"][0]) >= 32
     ck = r.headers["set-cookie"]
     assert "HttpOnly" in ck and "Path=/api/v1/auth/sso" in ck and "SameSite=lax" in ck
     # unknown domain: back to the login page, no redirect to anything external
-    r = world.c.get(f"{API}/auth/sso/start", params={"email": "x@nowhere.test"}, follow_redirects=False)
+    r = world.c.get(f"{API}/auth/sso/start", params={"email": "x@nowhere.io"}, follow_redirects=False)
     assert error_of(r) == "sso_not_configured"
 
 
@@ -316,11 +316,11 @@ def test_happy_path_provisions_into_this_workspace_only(world, idp):
     rt = parse_qs(loc.fragment)["rt"][0]
     pair = world.c.post(f"{API}/auth/refresh", json={"refresh_token": rt}).json()
     me = world.c.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {pair['access_token']}"}).json()
-    assert me["email"] == "ada@acme.test"
+    assert me["email"] == "ada@acme.io"
     from pycaret_server.db import User, UserIdentity, Workspace, WorkspaceMember
 
     with _db() as db:
-        user = db.scalar(select(User).where(User.email == "ada@acme.test"))
+        user = db.scalar(select(User).where(User.email == "ada@acme.io"))
         assert user.password_hash is None and user.email_verified_at is not None
         ms = list(db.scalars(select(WorkspaceMember).where(WorkspaceMember.user_id == user.id)))
         assert [(m.workspace_id, m.role) for m in ms] == [(world.ws, "viewer")]
@@ -333,7 +333,7 @@ def test_happy_path_provisions_into_this_workspace_only(world, idp):
     # second sign-in re-uses the account and the cached JWKS
     assert sign_in(world, idp).status_code == 302
     with _db() as db:
-        assert len(list(db.scalars(select(User).where(User.email == "ada@acme.test")))) == 1
+        assert len(list(db.scalars(select(User).where(User.email == "ada@acme.io")))) == 1
     assert idp["jwks_calls"] == 1
 
 
@@ -356,7 +356,7 @@ def test_basic_auth_when_the_idp_only_offers_it(world, idp):
         ({"email_verified": None}, "sso_email_unverified"),
         ({"email": None}, "sso_email_missing"),
         ({"email": "ada@evil.test"}, "sso_domain_not_allowed"),
-        ({"email": "ada@acme.test.evil.test"}, "sso_domain_not_allowed"),
+        ({"email": "ada@acme.io.evil.test"}, "sso_domain_not_allowed"),
         ({"aud": [CID, "x"], "azp": "x"}, "sso_token_invalid"),
     ],
 )
@@ -416,7 +416,7 @@ def test_provider_errors(world, idp):
 
 def test_existing_account_is_never_linked_by_email(world, idp):
     put(world)
-    add_user(None, "ada@acme.test", None)
+    add_user(None, "ada@acme.io", None)
     assert error_of(sign_in(world, idp)) == "sso_account_exists"
     from pycaret_server.db import UserIdentity
 
@@ -430,7 +430,7 @@ def test_removed_member_is_not_silently_re_added(world, idp):
     from pycaret_server.db import User
 
     with _db() as db:
-        uid = db.scalar(select(User).where(User.email == "ada@acme.test")).id
+        uid = db.scalar(select(User).where(User.email == "ada@acme.io")).id
     r = world.c.delete(f"{API}/workspaces/{world.ws}/members/{uid}", headers=world.wsadmin)
     assert r.status_code == 204, r.text
     assert error_of(sign_in(world, idp)) == "sso_member_removed"
@@ -454,35 +454,35 @@ def _password_login(w, email, password="supersecret"):
 
 
 def test_enforcement_blocks_password_login_except_for_the_owner(world, idp):
-    assert _password_login(world, "plain@acme.test").status_code == 200
+    assert _password_login(world, "plain@acme.io").status_code == 200
     put(world, enforce_sso=True)
-    r = _password_login(world, "plain@acme.test")
+    r = _password_login(world, "plain@acme.io")
     assert r.status_code == 403 and r.json()["code"] == "sso_required"
-    assert _password_login(world, "boss@acme.test").status_code == 403
-    assert _password_login(world, "owner@acme.test").status_code == 200  # break-glass
-    assert _password_login(world, "admin@acme.test", "nope").status_code == 401
+    assert _password_login(world, "boss@acme.io").status_code == 403
+    assert _password_login(world, "owner@acme.io").status_code == 200  # break-glass
+    assert _password_login(world, "admin@acme.io", "nope").status_code == 401
     # a wrong password never reveals the enforcement
-    assert _password_login(world, "plain@acme.test", "wrong").status_code == 401
-    assert world.c.post(f"{API}/auth/sso/discover", json={"email": "x@acme.test"}).json()["enforced"] is True
+    assert _password_login(world, "plain@acme.io", "wrong").status_code == 401
+    assert world.c.post(f"{API}/auth/sso/discover", json={"email": "x@acme.io"}).json()["enforced"] is True
     # the platform admin is not a member of enforced workspaces by role here: unaffected
     assert _password_login(world, "admin@example.com").status_code == 200
     put(world, enforce_sso=False)
-    assert _password_login(world, "plain@acme.test").status_code == 200
+    assert _password_login(world, "plain@acme.io").status_code == 200
 
 
 def test_removing_the_config_lifts_enforcement(world, idp):
     put(world, enforce_sso=True)
     world.c.delete(f"{API}/workspaces/{world.ws}/sso", headers=world.wsadmin)
-    assert _password_login(world, "plain@acme.test").status_code == 200
+    assert _password_login(world, "plain@acme.io").status_code == 200
 
 
 def test_login_events_are_recorded(world, idp):
-    assert _password_login(world, "plain@acme.test").status_code == 200
-    assert _password_login(world, "plain@acme.test", "bad").status_code == 401
+    assert _password_login(world, "plain@acme.io").status_code == 200
+    assert _password_login(world, "plain@acme.io", "bad").status_code == 401
     (ok,) = events("auth.login.success")
     assert ok.user_id is not None and ok.ip_address
     (bad,) = events("auth.login.failure")
-    assert bad.payload["email"] == "plain@acme.test" and bad.status_code == 401
+    assert bad.payload["email"] == "plain@acme.io" and bad.status_code == 401
     assert "bad" not in json.dumps(bad.payload)
 
 

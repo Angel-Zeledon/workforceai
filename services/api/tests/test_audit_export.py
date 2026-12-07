@@ -29,8 +29,8 @@ def world(client):  # noqa: F811
     assert r.status_code in (200, 201), r.text
     admin = {"Authorization": f"Bearer {r.json()['access_token']}"}
     ws = client.get(f"{API}/workspaces", headers=admin).json()[0]["id"]
-    boss_id, boss = add_user(ws, "boss@acme.test", "admin")
-    member_id, member = add_user(ws, "plain@acme.test", "member")
+    boss_id, boss = add_user(ws, "boss@acme.io", "admin")
+    member_id, member = add_user(ws, "plain@acme.io", "member")
     return SimpleNamespace(
         c=client, ws=ws, admin=admin, boss=boss, boss_id=boss_id, member=member, member_id=member_id
     )
@@ -76,7 +76,7 @@ def test_csv_export_has_header_rows_and_headers(world):
     assert r.headers["x-export-rows"] == "3" and r.headers["x-export-truncated"] == "false"
     rows = list(csv.DictReader(io.StringIO(r.text)))
     assert len(rows) == 3
-    assert rows[0]["action"] == "thing.create" and rows[0]["user_email"] == "plain@acme.test"
+    assert rows[0]["action"] == "thing.create" and rows[0]["user_email"] == "plain@acme.io"
     assert [r_["created_at"] for r_ in rows] == sorted((r_["created_at"] for r_ in rows), reverse=True)
 
 
@@ -185,12 +185,12 @@ def test_team_plan_gate_on_export_and_retention(world, monkeypatch):
 
 
 def test_listing_still_works_on_every_plan_and_has_signin_events(world):
-    r = world.c.post(f"{API}/auth/login", json={"email": "plain@acme.test", "password": "supersecret"})
+    r = world.c.post(f"{API}/auth/login", json={"email": "plain@acme.io", "password": "supersecret"})
     assert r.status_code == 200
     rows = world.c.get(f"{API}/workspaces/{world.ws}/audit-logs", params={"action": "auth.login.success"}, headers=world.boss).json()
-    assert len(rows) == 1 and rows[0]["user_email"] == "plain@acme.test"
+    assert len(rows) == 1 and rows[0]["user_email"] == "plain@acme.io"
     out = export(world, format="jsonl", action="auth.login.success").text
-    assert "plain@acme.test" in out
+    assert "plain@acme.io" in out
 
 
 def test_other_workspaces_signins_stay_out(world):
@@ -201,10 +201,10 @@ def test_other_workspaces_signins_stay_out(world):
         db.add(other)
         db.commit()
         other_id = other.id
-    uid, _ = add_user(other_id, "far@other.test", "member")
-    seed_login = world.c.post(f"{API}/auth/login", json={"email": "far@other.test", "password": "supersecret"})
+    uid, _ = add_user(other_id, "far@other.io", "member")
+    seed_login = world.c.post(f"{API}/auth/login", json={"email": "far@other.io", "password": "supersecret"})
     assert seed_login.status_code == 200
-    assert "far@other.test" not in export(world, format="jsonl").text
+    assert "far@other.io" not in export(world, format="jsonl").text
 
 
 # ------------------------------------------------------------------ retention
@@ -286,7 +286,7 @@ def test_key_events_and_workspace_admin_view(world):
     url = f"{API}/workspaces/{world.ws}/api-keys"
     assert world.c.get(url, headers=world.member).status_code == 403
     listed = world.c.get(url, headers=world.boss).json()
-    assert [k["id"] for k in listed] == [key["id"]] and listed[0]["owner_email"] == "plain@acme.test"
+    assert [k["id"] for k in listed] == [key["id"]] and listed[0]["owner_email"] == "plain@acme.io"
     assert "token" not in listed[0]
     # an unbound key of the member is not the workspace's to manage
     unbound = _mint(world, world.member, None)
