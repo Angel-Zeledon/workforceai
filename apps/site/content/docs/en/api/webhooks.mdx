@@ -60,6 +60,7 @@ mlflow stores the secret encrypted. It is not possible to read it back; to chang
 | `run.failed` | A training run failed |
 | `run.cancelled` | A training run was cancelled |
 | `drift.alert` | A deployment's drift alert opens: a feature's PSI first exceeded its threshold |
+| `llm.alert` | A quality alert of an LLM endpoint opens (errors, latency, refusals, empty answers or schema failures above your limit) |
 | `retrain.decision` | A scheduled retraining settled its decision |
 
 You can also subscribe to `deployment.created`, `deployment.deleted`, `deployment.rollback` and `schedule.failed`. These names are accepted, but the current release does not send them yet, so a webhook that listens only to them receives nothing. Check this page after an upgrade.

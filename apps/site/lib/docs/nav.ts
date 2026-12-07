@@ -114,6 +114,7 @@ export const DOCS_NAV: DocsNavSection[] = [
       'api/pagination-and-idempotency',
       'api/webhooks',
       'api/llm-endpoints',
+      'api/llm-evaluation',
     ],
   },
   {

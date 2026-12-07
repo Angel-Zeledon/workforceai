@@ -1,0 +1,94 @@
+---
+title: "Evaluate and monitor LLM endpoints"
+description: "Test sets with checks and an optional AI judge, side-by-side comparison of models and prompts, and live quality monitoring with alerts."
+status: complete
+updated: "2026-12-07"
+lessons: []
+---
+
+Once an [LLM endpoint](/docs/api/llm-endpoints/) is live you want to know two things: is it any good, and is it still good? Evaluation answers the first one with a test set you run on demand. Monitoring answers the second one from your real traffic. Both are in the **Models** page, **LLMs** tab: choose **Evaluation and tests**, or open an endpoint and look for **Quality of live traffic**.
+
+Both need LLM endpoints to be enabled on the server. Every call an evaluation makes goes through your endpoints, so their monthly budgets, limits and usage logs apply.
+
+## Test sets
+
+A test set is a table of inputs, each with an optional expected answer. Create one, then paste rows as CSV. The first line is the header: `input` (or `prompt`) and, optionally, `expected`.
+
+```csv
+input,expected
+"What is 2+2?",4
+"Capital of France?",Paris
+```
+
+Limits: 200 rows per set (50 on the hosted free plan), 8,000 characters per input, 50 sets per workspace.
+
+## Run a test set
+
+Pick one or more **candidates**. A candidate is an endpoint plus an optional system prompt, so you can compare two models, or two versions of a prompt on the same model, on exactly the same rows.
+
+Then choose how each answer is scored. A row passes when every check that applies to it passes. Checks that need an expected answer are skipped on rows that have none.
+
+| Check | Passes when |
+| --- | --- |
+| Exact match | the answer equals the expected answer (case and surrounding spaces ignored) |
+| Contains text | the answer contains the text you give, or the expected answer |
+| Matches a pattern | a regular expression matches somewhere in the answer |
+| Is valid JSON | the answer is JSON (a markdown fence around it is tolerated) |
+| JSON follows a schema | the answer is JSON that satisfies a JSON schema (types, required fields, enums, ranges, items) |
+| Number within tolerance | the first number in the answer is within the allowed difference of the number in the expected answer |
+
+Regular expressions are limited to 200 characters and patterns that can run away (nested repeats, back-references) are refused.
+
+### AI judge (optional)
+
+For open answers you can also ask a judge: another endpoint that reads your rubric, the input, the expected answer and the answer, and returns a score from 0 to 1 as strict JSON. The judge is an opinion, not a verdict. It never changes the pass or fail of the checks, it is shown next to them, and an answer that is not exactly `{"score": <0 to 1>, "reason": "<text>"}` is reported as "judge did not answer in the required format" instead of being guessed. Keys, tokens, URL credentials, e-mail addresses and long digit runs are masked before the judge sees any text, and the judge only sees one row at a time.
+
+### What you get
+
+For each candidate: pass rate, judge average, latency (p50 and p95), tokens, cost, and each row's answer, checks, latency and cost. The comparison view puts the candidates side by side, and can show only the rows where they disagree.
+
+### Limits and cost control
+
+- Up to 4 candidates per run, 1 run at a time per workspace, 30 runs per day (5 on the free plan).
+- Every run has a spending limit in USD (default 2, at most 20; 2 on the free plan). It stops and keeps what it has when it gets there. The monthly budget of each endpoint also stops it.
+- Writers start and cancel runs. Viewers can read sets, results and monitoring. Demo accounts cannot run evaluations.
+
+## Quality of live traffic
+
+Each endpoint has a **Quality of live traffic** section: calls and errors per day, latency p50 and p95, and three answer-quality rates.
+
+| Rate | Meaning |
+| --- | --- |
+| Empty answers | the model answered with nothing |
+| Refusals | the model declined to help. This is an estimate from common phrases in English and Spanish, and from the provider's own refusal signal |
+| Schema failures | the answer is not valid JSON or does not follow the JSON schema you set for the endpoint |
+
+The rates cover non-streaming chat calls. Test runs are not counted.
+
+### Alerts
+
+An admin sets limits (errors %, latency p95, refusals %, empty %, schema failures %) and the minimum number of calls. Every few minutes the last 24 hours are compared with the limits. A breach creates one alert per endpoint, kind and day, which you can mark as seen, and sends the `llm.alert` [webhook](/docs/api/webhooks/) event.
+
+### Keeping examples (off by default)
+
+Prompts can contain personal data, so mlflow stores **no prompt and no answer** unless an admin turns on example keeping for an endpoint. It keeps a random share of calls (at most 20%), with keys, tokens, e-mail addresses and long numbers masked, cut to 4,000 characters, for the number of days you choose (at most 30). At most 500 examples are kept per endpoint, only admins can read them, and turning the option off deletes them all.
+
+## API
+
+All routes are under `/api/v1`, with the tag `llm-eval` in the OpenAPI document. They use the same sessions and API keys as the rest of the API (`write` scope to change things).
+
+| Route | Purpose |
+| --- | --- |
+| `GET/POST /workspaces/{id}/llm-eval/sets` | list and create test sets |
+| `GET/PATCH/DELETE /llm-eval/sets/{id}` | one set |
+| `GET/PUT /llm-eval/sets/{id}/rows` | read rows, replace them (JSON `rows` or `csv`) |
+| `POST /llm-eval/sets/{id}/runs` | start a run: `candidates`, `checks`, `judge`, `budget_usd` |
+| `GET /workspaces/{id}/llm-eval/runs`, `GET/DELETE /llm-eval/runs/{id}` | runs and their summaries |
+| `POST /llm-eval/runs/{id}/cancel` | stop a run |
+| `GET /llm-eval/runs/{id}/results`, `GET /llm-eval/runs/{id}/compare` | per-row results, side by side |
+| `GET /llm-endpoints/{id}/monitor` | daily aggregates and quality rates |
+| `GET/PUT /llm-endpoints/{id}/monitor/settings` | alert limits, schema, example keeping (PUT: admin) |
+| `GET/DELETE /llm-endpoints/{id}/monitor/samples` | kept examples (admin) |
+| `GET /workspaces/{id}/llm-alerts`, `POST /llm-alerts/{id}/acknowledge` | alerts |
+
+Errors carry a stable `code`, for example `llm_eval_too_many_rows`, `llm_eval_runs_per_day`, `llm_eval_run_active` or `llm_monitor_settings_invalid`.
