@@ -91,7 +91,8 @@ function renderPage() {
 async function analyseOrders() {
   const user = userEvent.setup();
   renderPage();
-  await user.selectOptions(await screen.findByRole('combobox', { name: 'Orders dataset' }), 'ds-1');
+  await screen.findByRole('option', { name: 'orders.csv' });
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Orders dataset' }), 'ds-1');
   await user.click(screen.getByRole('button', { name: 'Analyse my customers' }));
   return user;
 }
