@@ -99,3 +99,16 @@ puede iniciar sesión con contraseña en producción (otra persona de la empresa
 - **Búsqueda por significado apagada en silencio**: `EMBEDDINGS_API_KEY` había caducado (OpenAI `expired_secret_key`)
   y cada indexación caía a búsqueda por palabras (1.358 avisos en 3 h; el log no dice el motivo). Ahora usa la misma
   clave que `OPENAI_API_KEY`, como pide `deploy/vps/docker-compose.yml` (.env respaldado en el VPS).
+
+## 2026-12-07 — Enfoque corporativo y capacitación (cuenta de prueba)
+
+- Empresa de prueba nueva: nace con General + RR. HH., Ventas, Contabilidad y Legal (privadas). Dueño → nivel dirección.
+- **Fallo encontrado y arreglado** (8992359): una líder invitada a RR. HH. y un empleado de Ventas llegaban los dos al
+  chat de empleado: la invitación los ponía en el organigrama pero no en la oficina (los miembros de una oficina solo se
+  sembraban al crearla). Ahora quien entra en un departamento entra en su oficina (líder → responsable).
+- **Fallo encontrado y arreglado** (dee7916): la caché del modelo de oficinas no conocía a quien acababa de entrar y
+  le dejaba sin agentes hasta que caducaba; ahora se reconstruye si no conoce a la persona.
+- Tras desplegar 696d6b0: líder → `department` con su oficina; empleado → `person` con 3 agentes.
+- Capacitación: catálogo con las 3 certificaciones; progreso 204; examen de 30 preguntas sin respuestas en el
+  navegador; al azar 7/30 suspendido con desglose por módulo; reintento 429 durante 24 h; Mi equipo: líder ve su
+  departamento, empleado 403, CSV del dueño en español; verificación de un código inexistente 404.
