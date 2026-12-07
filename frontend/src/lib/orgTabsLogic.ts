@@ -14,8 +14,8 @@ export type OrgTab = (typeof ORG_TABS)[number];
 /** The tabs of the Oficinas page (its own address, `/offices`): Agentes lives on `/agents` now. */
 export const OFFICE_TABS = ["offices", "chart", "delegation"] as const;
 
-/** The sections inside Agentes (the old "directory" and "roles" tabs). */
-export const AGENT_SECTIONS = ["directory", "roles"] as const;
+/** The sections inside Agentes (the old "directory" and "roles" tabs, and the company catalog). */
+export const AGENT_SECTIONS = ["directory", "roles", "catalog"] as const;
 export type AgentSection = (typeof AGENT_SECTIONS)[number];
 
 /** The 6 tabs the page had before; they still arrive in old links (`/org?tab=departments`). */
@@ -35,6 +35,7 @@ export function resolveOrgTab(raw: string | null | undefined): OrgPlace | null {
   if (!k) return null;
   if (k === "directory") return { tab: "agents", section: "directory" };
   if (k === "roles") return { tab: "agents", section: "roles" };
+  if (k === "catalog") return { tab: "agents", section: "catalog" };
   if (k === "departments") return { tab: "offices", focus: "departments" };
   if (isIn(ORG_TABS, k)) return { tab: k };
   return null;

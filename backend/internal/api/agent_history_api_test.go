@@ -174,6 +174,7 @@ func TestEveryAgentChangeRouteLeavesAVersion(t *testing.T) {
 	notConfig := map[string]string{
 		"DELETE /agents/{id}/memory/{docId}":          "forgetting a memory is the agent's knowledge, not its configuration",
 		"POST /agents/{id}/golden-cases":              "quality test cases",
+		"POST /agents/{id}/catalog-proposal":          "proposing an agent to the company catalog changes nothing in the agent",
 		"POST /agents/{id}/trust/evaluate":            "an evaluation; a demotion it applies is recorded as the system's",
 		"PUT /agents/{id}/equipment/{slot}":           "cosmetic items bought with coins",
 		"DELETE /agents/{id}/equipment/{slot}":        "cosmetic items bought with coins",

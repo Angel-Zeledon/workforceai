@@ -36,6 +36,7 @@ import (
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/academy"
 	"aiworkforce/backend/internal/requestlib"
+	"aiworkforce/backend/internal/agentcatalog"
 	"aiworkforce/backend/internal/employeetest"
 	"aiworkforce/backend/internal/feedback"
 	"aiworkforce/backend/internal/filecomments"
@@ -175,6 +176,8 @@ type Deps struct {
 	EmployeeTests *employeetest.Service
 	// Feedback keeps the thumbs of usefulness on the answers of the agents (feedback.go). Optional.
 	Feedback feedback.Store
+	// AgentCatalog serves /agent-catalog/* (agent_catalog.go): agents shared with the other departments after a review. Optional.
+	AgentCatalog *agentcatalog.Service
 	// Academy serves /academy/* (academy.go): the training centre, the certification exams and Mi equipo. Optional.
 	Academy *academy.Service
 	// RequestLibrary serves /request-library (request_library.go): ready-to-use requests with blanks per department. Optional.
@@ -388,6 +391,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountTrust(r)
 			s.mountEmployeeTests(r)
 			s.mountFeedback(r) // thumb of usefulness per answer, utility per agent and department (feedback.go)
+			s.mountAgentCatalog(r) // company catalog of agents with a quality gate (agent_catalog.go)
 			s.mountAcademy(r) // training centre: progress, exams and Mi equipo (academy.go)
 			s.mountRequestLibrary(r) // library of ready-to-use requests (request_library.go)
 			s.mountPermissions(r) // approval permissions per agent (permissions.go)
