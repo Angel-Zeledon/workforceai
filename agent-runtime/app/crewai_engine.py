@@ -178,6 +178,14 @@ def _truncated(output_tokens: int, cap: int | None) -> bool:
     return bool(cap) and output_tokens >= TRUNCATION_SHARE * int(cap)
 
 
+def _empty_answer(exc: BaseException) -> bool:
+    """crewai >= 1.15.4x raises EmptyLLMResponseError where it used to hand back "". Live (production, gpt-5-mini,
+    2026-12-06): a reasoning model that reaches its output cap returns no content at all, so 6 of 7 consults (800-token
+    cap, ~600-750 used when they pass) failed without the cut-at-the-cap retry ever running. Matched by name: the
+    class does not exist in older crewai."""
+    return type(exc).__name__ == "EmptyLLMResponseError"
+
+
 
 def bad_output(why: str) -> ProviderError:
     """The model answered but with nothing usable (no plan, empty text) even after the retry."""
@@ -441,13 +449,27 @@ class CrewAIEngine(AgentEngine):
             now = tap.tokens(cfg, getattr(result, "token_usage", None))
             return done[0] + now[0], done[1] + now[1], done[2] + now[2]
 
+        retried = False
         try:
-            result = crew.kickoff()
+            try:
+                result = crew.kickoff()
+            except Exception as exc:
+                if not _empty_answer(exc):
+                    raise
+                # an empty answer is an answer cut at the cap: one retry with the cap doubled, as for a cut JSON
+                done, result, retried = burned(), None, True
+                bigger = 2 * int(max_tokens or max_tokens_for("default"))
+                log.warning("provider %s: empty answer at its %s-token cap; retrying with %s", cfg.id,
+                            max_tokens, bigger)
+                crew, tap = self._crew_for(cfg, bigger, **args)
+                result = crew.kickoff()
             parsed = getattr(result, "pydantic", None)
             if parsed is None:  # tolerant parse of the raw text + one retry if the JSON is invalid
                 try:
                     parsed = parse_json_output(getattr(result, "raw", "") or "", schema)
                 except ValueError:
+                    if retried:
+                        raise
                     first = burned()
                     if _truncated(first[2], max_tokens):
                         log.warning("provider %s: answer cut at its %s-token cap; retrying with %s", cfg.id,
@@ -493,11 +515,24 @@ class CrewAIEngine(AgentEngine):
 
         new_llm(max_tokens)
         text = ""
+        retried = False
         try:
-            text = ask()
+            try:
+                text = ask()
+            except Exception as exc:
+                if not _empty_answer(exc):
+                    raise
+                bigger = 2 * int(max_tokens or max_tokens_for("default"))
+                log.warning("provider %s: empty answer at its %s-token cap; retrying with %s", cfg.id,
+                            max_tokens, bigger)
+                state["done"], retried = burned(), True
+                new_llm(bigger)
+                text = ask()
             try:
                 parsed = parse_json_output(text, schema)
             except ValueError:  # one retry on invalid JSON, like the crew path
+                if retried:
+                    raise
                 first = burned()
                 if _truncated(first[2], max_tokens):
                     log.warning("provider %s: answer cut at its %s-token cap; retrying with %s", cfg.id,

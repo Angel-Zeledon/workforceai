@@ -72,6 +72,8 @@ def _engine(answers: list[tuple[str, dict]]) -> CrewAIEngine:
         def kickoff(self):
             raw, usage = answers.pop(0)
             self.llm._track_token_usage_internal(usage)
+            if isinstance(raw, BaseException):
+                raise raw
             return SimpleNamespace(pydantic=None, raw=raw, token_usage=self.llm.get_token_usage_summary())
 
     eng = CrewAIEngine.__new__(CrewAIEngine)
@@ -139,6 +141,31 @@ def test_json_cut_by_the_output_cap_is_retried_with_a_bigger_cap():
     assert parsed.answer == "completo"
     assert [b.kw["max_tokens"] for b in FakeLLM.built] == [300, 600]
     assert (u.input_tokens, u.output_tokens) == (2000, 620)  # both requests billed, once each
+
+
+class EmptyLLMResponseError(ValueError):  # same class name as crewai's (crewai >= 1.15.4x)
+    pass
+
+
+def test_an_empty_answer_is_retried_once_with_a_bigger_cap():
+    # live (production, gpt-5-mini, crewai 1.15.50, 2026-12-06): 6 of 7 consults failed. A consult answer uses ~600-750
+    # of its 800 output tokens; past the cap the reasoning model returns no content and crewai now raises instead of
+    # handing back "", so the cut-at-the-cap retry above never ran.
+    eng = _engine([(EmptyLLMResponseError("no content"), {"prompt_tokens": 1000, "completion_tokens": 800}),
+                   ('{"answer": "completo"}', {"prompt_tokens": 1000, "completion_tokens": 900})])
+    parsed, u = eng._kickoff_once(GEMINI, **ONCE, max_tokens=800)
+    assert parsed.answer == "completo"
+    assert [b.kw["max_tokens"] for b in FakeLLM.built] == [800, 1600]
+    assert (u.input_tokens, u.output_tokens) == (2000, 1700)  # both requests billed
+
+
+def test_an_empty_answer_twice_fails_after_one_retry():
+    eng = _engine([(EmptyLLMResponseError("no content"), {"prompt_tokens": 1000, "completion_tokens": 800}),
+                   (EmptyLLMResponseError("no content"), {"prompt_tokens": 1000, "completion_tokens": 1600})])
+    with pytest.raises(EmptyLLMResponseError) as err:
+        eng._kickoff_once(GEMINI, **ONCE, max_tokens=800)
+    assert len(FakeLLM.built) == 2
+    assert err.value.usage.output_tokens == 2400  # what both attempts burned travels on the error
 
 
 def test_malformed_but_not_cut_json_retries_on_the_same_llm():
