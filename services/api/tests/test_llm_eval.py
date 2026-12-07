@@ -289,7 +289,7 @@ def test_monitor_daily_aggregates_and_quality_rates(ctx):
     assert len(t["daily"]) == 3 and t["settings"]["sample_rate"] == 0.0
 
 
-def test_samples_are_off_by_default_and_admin_only_when_on(ctx):
+def test_samples_are_off_by_default_and_admin_only_when_on(ctx, monkeypatch):
     p = ctx.provider()
     ep = ctx.endpoint(p["id"], "support")
     key = ctx.key()
@@ -306,13 +306,10 @@ def test_samples_are_off_by_default_and_admin_only_when_on(ctx):
     assert ctx.c.put(f"{API}/llm-endpoints/{sid}/monitor/settings", json=body, headers=ctx.w.h("admin")).status_code == 200
     from pycaret_server.llm_eval import monitor
 
-    monitor.random.random = lambda: 0.0  # always sample (restored by the fixture-less module state below)
-    try:
-        assert call(ctx, key).status_code == 200
-    finally:
-        import random
+    from types import SimpleNamespace
 
-        monitor.random.random = random.random
+    monkeypatch.setattr(monitor, "random", SimpleNamespace(random=lambda: 0.0))
+    assert call(ctx, key).status_code == 200
     samples = ctx.c.get(f"{API}/llm-endpoints/{sid}/monitor/samples", headers=ctx.w.h("admin")).json()
     assert len(samples) == 1 and "bob@example.com" not in samples[0]["answer"] and "hello" in samples[0]["prompt"]
     assert ctx.c.get(f"{API}/llm-endpoints/{sid}/monitor/samples", headers=ctx.w.h("wsviewer")).status_code == 403
