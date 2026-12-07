@@ -7,7 +7,6 @@ engine (:mod:`pycaret_server.dataprep.engine`) only sees pandas tables.
 from __future__ import annotations
 
 import hashlib
-import io
 import logging
 import os
 import shutil
@@ -15,12 +14,14 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pandas as pd
+from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -31,9 +32,10 @@ from pycaret_server.dataprep.recipe import validate_recipe
 from pycaret_server.datasources.base import DatasourceDriverError
 from pycaret_server.datasources.normalize import NormalizeError
 from pycaret_server.datasources.uploads import (
+    CSV_KINDS,
     UPLOAD_KINDS,
     delete_upload,
-    read_upload_bytes,
+    open_upload,
     upload_is_shared,
     upload_key,
     upload_uri,
@@ -60,7 +62,9 @@ def limits_for(*, preview: bool) -> engine.Limits:
         max_cells=s.dataprep_max_cells,
         max_memory_mb=s.dataprep_max_memory_mb,
         max_pivot_columns=s.dataprep_max_pivot_columns,
-        timeout_seconds=s.dataprep_timeout_seconds,
+        timeout_seconds=s.dataprep_preview_timeout_seconds
+        if preview
+        else s.dataprep_timeout_seconds,
         preview_rows=s.dataprep_preview_rows,
         sample_input_rows=s.dataprep_preview_input_rows if preview else 0,
     )
@@ -92,6 +96,12 @@ def resolve_inputs(db: Session, workspace_id: str, recipe: dict) -> dict[str, Da
                 "The dataset {name} is a live connection. Import it as a file first.",
                 name=ds.name[:80],
             )
+        if ds.kind not in CSV_KINDS:
+            raise DataPrepError(
+                "dataprep_input_format",
+                "The dataset {name} is not a CSV file. Prepare data reads CSV files only for now.",
+                name=ds.name[:80],
+            )
         cfg = ds.config or {}
         if ds.kind == "derived" and cfg.get("status") != "ready":
             raise DataPrepError(
@@ -117,8 +127,10 @@ def read_input(db: Session, ds: DataSource, limits: engine.Limits) -> tuple[pd.D
             rows=total,
             cap=limits.max_input_rows,
         )
+    nrows = limits.sample_input_rows or None
+    # Streamed: a preview reads only the head of the file, never the whole blob.
     try:
-        blob = read_upload_bytes(cfg, workspace_id=ds.workspace_id, db=db)
+        fh = open_upload(cfg, workspace_id=ds.workspace_id, db=db)
     except DatasourceDriverError as exc:
         raise DataPrepError(
             "dataprep_input_unreadable",
@@ -126,9 +138,8 @@ def read_input(db: Session, ds: DataSource, limits: engine.Limits) -> tuple[pd.D
             status=409,
             name=ds.name[:80],
         ) from exc
-    nrows = limits.sample_input_rows or None
     try:
-        df = pd.read_csv(io.BytesIO(blob), nrows=nrows)
+        df = pd.read_csv(fh, nrows=nrows)
     except Exception as exc:  # noqa: BLE001
         raise DataPrepError(
             "dataprep_input_unreadable",
@@ -136,6 +147,8 @@ def read_input(db: Session, ds: DataSource, limits: engine.Limits) -> tuple[pd.D
             status=409,
             name=ds.name[:80],
         ) from exc
+    finally:
+        fh.close()
     df.columns = [str(c) for c in df.columns]
     return df, bool(nrows and total > nrows)
 
@@ -143,25 +156,54 @@ def read_input(db: Session, ds: DataSource, limits: engine.Limits) -> tuple[pd.D
 # ------------------------------------------------------------------ preview
 
 
+_preview_lock = threading.Lock()
+_preview_sem: tuple[int, threading.BoundedSemaphore] | None = None
+
+
+def _preview_semaphore() -> threading.BoundedSemaphore:
+    """Process-wide cap on previews running at once (they run inside the API process)."""
+    global _preview_sem
+    size = get_settings().dataprep_preview_concurrency
+    with _preview_lock:
+        if _preview_sem is None or _preview_sem[0] != size:
+            _preview_sem = (size, threading.BoundedSemaphore(size))
+        return _preview_sem[1]
+
+
 def preview(db: Session, workspace_id: str, raw_recipe: Any, stop_after: str | None = None) -> dict:
-    """Run the recipe on a sample of each input and describe every step."""
+    """Run the recipe on a sample of each input and describe every step.
+
+    Inputs are streamed (head only) and the database connection is released
+    before the tables are computed; at most ``dataprep_preview_concurrency``
+    previews run at once, the others answer 429 ``dataprep_busy``.
+    """
     recipe = _checked(raw_recipe)
     sources = resolve_inputs(db, workspace_id, recipe)
     limits = limits_for(preview=True)
-    sampled: dict[str, dict[str, Any]] = {}
-
-    def load(alias: str) -> pd.DataFrame:
-        ds = sources[alias]
-        df, cut = read_input(db, ds, limits)
-        sampled[alias] = {
-            "name": ds.name,
-            "total_rows": int((ds.config or {}).get("rows") or len(df)),
-            "used_rows": len(df),
-            "sampled": cut,
-        }
-        return df
-
-    res = engine.run(recipe, load, limits, stop_after=stop_after)
+    sem = _preview_semaphore()
+    if not sem.acquire(blocking=False):
+        raise ApiError(
+            429,
+            "dataprep_busy",
+            "Other datasets are still being prepared; try again in a minute.",
+            headers={"Retry-After": "5"},
+        )
+    try:
+        sampled: dict[str, dict[str, Any]] = {}
+        tables: dict[str, pd.DataFrame] = {}
+        for alias, ds in sources.items():
+            df, cut = read_input(db, ds, limits)
+            tables[alias] = df
+            sampled[alias] = {
+                "name": ds.name,
+                "total_rows": int((ds.config or {}).get("rows") or len(df)),
+                "used_rows": len(df),
+                "sampled": cut,
+            }
+        db.commit()  # no database connection stays checked out while pandas works
+        res = engine.run(recipe, tables.__getitem__, limits, stop_after=stop_after)
+    finally:
+        sem.release()
     frame = res.frame
     return {
         "recipe": recipe,
@@ -223,7 +265,12 @@ def _plan_checks(session: Session, ds: DataSource, rows: int, columns: int, size
     from pycaret_server.billing import plans
     from pycaret_server.billing.account_limits import check_dataset_shape
 
+    from pycaret_server import demo
+
     check_dataset_shape(session, ds.workspace_id, rows=rows, columns=columns)
+    demo.check_dataset_quota(session, ds.workspace_id, size)
+    old_size = int((ds.config or {}).get("size_bytes") or 0)
+    plans.check_storage_left(session, ds.workspace_id, max(0, size - old_size))
     _plan, limits = plans._workspace_limits(session, ds.workspace_id)
     if (
         limits is not None
@@ -310,6 +357,18 @@ def compute_derived(
             else "This dataset is over a limit of your plan."
         )
         _fail(session, ds, {"code": exc.code, "message": msg, "params": exc.params})
+        return False
+    except HTTPException as exc:  # demo quota: {"code": "demo_restricted", "message": ...}
+        detail = exc.detail if isinstance(exc.detail, dict) else {}
+        _fail(
+            session,
+            ds,
+            {
+                "code": detail.get("code") or "dataprep_step_failed",
+                "message": detail.get("message") or "This dataset is over a limit.",
+                "params": {},
+            },
+        )
         return False
     except Exception as exc:  # noqa: BLE001
         _log.exception("derived dataset %s failed", ds_id)
@@ -467,11 +526,46 @@ def queue_dependents(db: Session, ds_id: str, *, only_auto: bool, _depth: int = 
             continue
         if cfg.get("status") == "building" and not is_stale_build(dep):
             continue
+        if free_slots(db, ds.workspace_id) <= 0:
+            _defer(db, dep)  # same per-workspace cap as a user's build; picked up by drain_deferred
+            continue
         try:
             enqueue_build(db, dep)
             n += 1
         except ApiError:
             _log.info("dependent %s not queued", dep.id)
+    return n
+
+
+def _defer(db: Session, dep: DataSource) -> None:
+    cfg = dict(dep.config or {})
+    if not cfg.get("deferred"):
+        cfg["deferred"] = True
+        dep.config = cfg
+        db.commit()
+
+
+def drain_deferred(db: Session, workspace_id: str) -> int:
+    """Queue the rebuilds that were held back by the workspace cap, as slots free up."""
+    n = 0
+    rows = db.scalars(
+        select(DataSource).where(
+            DataSource.workspace_id == workspace_id, DataSource.kind == "derived"
+        )
+    ).all()
+    for dep in rows:
+        cfg = dep.config or {}
+        if not cfg.get("deferred"):
+            continue
+        if cfg.get("status") == "building" and not is_stale_build(dep):
+            continue
+        if free_slots(db, workspace_id) <= 0:
+            break
+        try:
+            enqueue_build(db, dep)
+            n += 1
+        except ApiError:
+            _log.info("deferred dependent %s not queued", dep.id)
     return n
 
 
@@ -495,8 +589,8 @@ def is_stale_build(ds: DataSource) -> bool:
     )
 
 
-def admit(db: Session, workspace_id: str) -> None:
-    """Refuse a new build while the workspace already runs its share of them."""
+def free_slots(db: Session, workspace_id: str) -> int:
+    """How many more builds this workspace may queue or run right now."""
     cap = get_settings().dataprep_max_concurrent_per_workspace
     busy = [
         d
@@ -507,7 +601,12 @@ def admit(db: Session, workspace_id: str) -> None:
         ).all()
         if (d.config or {}).get("status") == "building" and not is_stale_build(d)
     ]
-    if len(busy) >= cap:
+    return cap - len(busy)
+
+
+def admit(db: Session, workspace_id: str) -> None:
+    """Refuse a new build while the workspace already runs its share of them."""
+    if free_slots(db, workspace_id) <= 0:
         raise ApiError(
             429,
             "dataprep_busy",
@@ -516,17 +615,22 @@ def admit(db: Session, workspace_id: str) -> None:
         )
 
 
-def enqueue_build(db: Session, ds: DataSource) -> Job:
-    """Mark ``ds`` as building and queue its job."""
-    cfg = dict(ds.config or {})
-    if cfg.get("status") == "building" and not is_stale_build(ds):
+def require_not_building(ds: DataSource) -> None:
+    if (ds.config or {}).get("status") == "building" and not is_stale_build(ds):
         raise ApiError(
             409,
             "dataprep_already_building",
             "This dataset is already being prepared.",
         )
+
+
+def enqueue_build(db: Session, ds: DataSource) -> Job:
+    """Mark ``ds`` as building and queue its job."""
+    cfg = dict(ds.config or {})
+    require_not_building(ds)
     cfg.update(status="building", error=None, queued_at=datetime.now(UTC).isoformat())
     cfg.pop("started_at", None)
+    cfg.pop("deferred", None)
     ds.config = cfg
     job = Job(
         kind=JOB_KIND,
@@ -541,22 +645,64 @@ def enqueue_build(db: Session, ds: DataSource) -> Job:
     return job
 
 
-def _memory_limit(megabytes: int) -> Any:
-    """``preexec_fn`` capping the child's address space (POSIX)."""
+#: Environment the build child needs. Anything else of the parent's is left out
+#: (no shell secrets, cloud credentials, tokens of other tools). Every ``PYCARET_*``
+#: setting is kept except the ones a build can never use. Stripe and ONVO keys are
+#: kept on purpose: the child enforces the plan caps, which depend on them.
+_CHILD_ENV_KEEP = (
+    "PATH",
+    "HOME",
+    "LANG",
+    "LC_",
+    "TZ",
+    "LD_LIBRARY_PATH",
+    "PYTHON",
+    "VIRTUAL_ENV",
+    "SYSTEMROOT",
+    "SYSTEMDRIVE",
+    "WINDIR",
+    "COMSPEC",
+    "PATHEXT",
+    "SSL_CERT_",
+    "REQUESTS_CA_BUNDLE",
+    "PYCARET_",
+)
+_CHILD_ENV_DROP = ("PYCARET_SMTP_PASSWORD", "PYCARET_GOOGLE_CLIENT_SECRET")
 
-    def apply() -> None:
-        import resource
 
-        limit = megabytes * 1024 * 1024
-        resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
-
-    return apply
+def _child_env(tmp: str, memory_mb: int) -> dict[str, str]:
+    s = get_settings()
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k.startswith(_CHILD_ENV_KEEP) and k not in _CHILD_ENV_DROP
+    }
+    env.update(
+        TMPDIR=tmp,
+        TEMP=tmp,
+        TMP=tmp,
+        OMP_NUM_THREADS="1",
+        OPENBLAS_NUM_THREADS="1",
+        MKL_NUM_THREADS="1",
+        # Applied by build_main at start-up (no preexec_fn: it can deadlock a threaded server).
+        DATAPREP_CHILD_MEMORY_MB=str(memory_mb),
+        DATAPREP_CHILD_FILE_MB=str(s.dataprep_process_file_mb),
+        DATAPREP_CHILD_CPU_SECONDS=str(
+            int(
+                s.dataprep_timeout_seconds
+                + s.dataprep_kill_grace_seconds
+                + s.dataprep_process_cpu_slack_seconds
+            )
+        ),
+    )
+    return env
 
 
 def _kill_group(proc: subprocess.Popen[bytes]) -> None:
     try:
         if os.name == "posix":
-            os.killpg(proc.pid, signal.SIGKILL)
+            if proc.poll() is None:  # a reaped child's group id may belong to someone else now
+                os.killpg(proc.pid, signal.SIGKILL)
         elif proc.poll() is None:
             proc.kill()
     except (ProcessLookupError, PermissionError):
@@ -582,7 +728,7 @@ def run_isolated(
     cmd = argv or [sys.executable, "-m", "pycaret_server.dataprep.build_main", ds_id]
     posix = os.name == "posix"
     tmp = tempfile.mkdtemp(prefix="dataprep-")
-    env = {**os.environ, "TMPDIR": tmp, "TEMP": tmp, "TMP": tmp}
+    env = _child_env(tmp, memory_mb)
     proc = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
         cmd,
         stdin=subprocess.DEVNULL,
@@ -590,7 +736,6 @@ def run_isolated(
         stderr=subprocess.DEVNULL,
         env=env,
         start_new_session=posix,
-        preexec_fn=_memory_limit(memory_mb) if posix and memory_mb > 0 else None,  # noqa: PLW1509
     )
     try:
         try:
@@ -614,37 +759,45 @@ def execute(ds_id: str) -> bool:
     s = get_settings()
     session = get_session()
     try:
-        if not s.dataprep_isolate:
-            return compute_derived(session, ds_id)
-        ok, reason = run_isolated(ds_id, s.dataprep_timeout_seconds + s.dataprep_kill_grace_seconds)
-        session.expire_all()
+        built = _execute(session, ds_id, s)
         ds = session.get(DataSource, ds_id)
-        if ds is None:
-            return False
-        status = (ds.config or {}).get("status")
-        if not ok and status == "building":
-            _log.warning("derived dataset %s build ended abnormally (%s)", ds_id, reason)
-            code = "dataprep_timeout" if reason == "timeout" else "dataprep_step_failed"
-            _fail(
-                session,
-                ds,
-                {
-                    "code": code,
-                    "message": "This recipe took too long to run. Filter or sample the data first, or split it in two."
-                    if code == "dataprep_timeout"
-                    else "This step could not run on this data. Check the column types.",
-                    "params": {"seconds": int(s.dataprep_timeout_seconds)}
-                    if code == "dataprep_timeout"
-                    else {"reason": reason},
-                },
-            )
-            return False
-        if status == "ready":
-            queue_dependents(session, ds_id, only_auto=True, _depth=1)
-            return True
-        return False
+        if ds is not None:
+            drain_deferred(session, ds.workspace_id)
+        return built
     finally:
         session.close()
+
+
+def _execute(session: Session, ds_id: str, s: Any) -> bool:
+    if not s.dataprep_isolate:
+        return compute_derived(session, ds_id)
+    ok, reason = run_isolated(ds_id, s.dataprep_timeout_seconds + s.dataprep_kill_grace_seconds)
+    session.expire_all()
+    ds = session.get(DataSource, ds_id)
+    if ds is None:
+        return False
+    status = (ds.config or {}).get("status")
+    if not ok and status == "building":
+        _log.warning("derived dataset %s build ended abnormally (%s)", ds_id, reason)
+        code = "dataprep_timeout" if reason == "timeout" else "dataprep_step_failed"
+        _fail(
+            session,
+            ds,
+            {
+                "code": code,
+                "message": "This recipe took too long to run. Filter or sample the data first, or split it in two."
+                if code == "dataprep_timeout"
+                else "This step could not run on this data. Check the column types.",
+                "params": {"seconds": int(s.dataprep_timeout_seconds)}
+                if code == "dataprep_timeout"
+                else {"reason": reason},
+            },
+        )
+        return False
+    if status == "ready":
+        queue_dependents(session, ds_id, only_auto=True, _depth=1)
+        return True
+    return False
 
 
 def handle_job(job: Job, session: Session) -> None:

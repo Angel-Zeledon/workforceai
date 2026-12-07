@@ -35,6 +35,12 @@ MAX_NODES = 300
 MAX_DEPTH = 40
 MAX_EXPONENT = 64
 MAX_STRING = 500
+# Text growth: one formula may make a cell at most this many times longer (static
+# bound), a literal added by concat/replace is at most MAX_TEXT_LITERAL long, and
+# no result cell may pass MAX_CELL_CHARS.
+MAX_GROWTH = 64
+MAX_TEXT_LITERAL = 64
+MAX_CELL_CHARS = 100_000
 
 # ---------------------------------------------------------------- tokenizer
 
@@ -60,6 +66,9 @@ def _syntax(reason: str, pos: int) -> DataPrepError:
     )
 
 
+_DIGITS = frozenset("0123456789")
+
+
 def tokenize(text: str) -> list[Token]:
     if not isinstance(text, str) or not text.strip():
         raise _syntax("it is empty", 0)
@@ -76,9 +85,10 @@ def tokenize(text: str) -> list[Token]:
         if c.isspace():
             i += 1
             continue
-        if c.isdigit() or (c == "." and i + 1 < n and text[i + 1].isdigit()):
+        if c in _DIGITS or (c == "." and i + 1 < n and text[i + 1] in _DIGITS):
             m = _NUMBER.match(text, i)
-            assert m is not None
+            if m is None:
+                raise _syntax("bad number", i)
             try:
                 value = float(m.group())
             except ValueError as exc:  # pragma: no cover - regex guarantees a float
@@ -436,7 +446,68 @@ def parse(text: str) -> Any:
     """Parse ``text`` into an AST or raise :class:`DataPrepError`."""
     ast = _Parser(tokenize(text)).parse()
     _check_constant_exponents(ast)
+    _text_bound(ast)
     return ast
+
+
+def _too_complex(cap: int) -> DataPrepError:
+    return DataPrepError(
+        "dataprep_expr_too_complex",
+        "The formula is too long or too complex (limit {cap}).",
+        cap=cap,
+    )
+
+
+def _add(a: tuple[int, int], b: tuple[int, int]) -> tuple[int, int]:
+    return a[0] + b[0], a[1] + b[1]
+
+
+def _text_bound(node: Any) -> tuple[int, int]:
+    """Static bound ``(factor, const)``: a result cell is at most ``factor * C + const``
+    characters when the longest input cell has ``C``. Refuses formulas that could make
+    a cell more than ``MAX_GROWTH`` times longer (nested replace / concat)."""
+    if isinstance(node, Str):
+        return 0, len(node.value)
+    if isinstance(node, Col):
+        return 1, 0
+    if isinstance(node, (Num, Bool, Null)):
+        return 0, 32
+    if isinstance(node, Unary):
+        return _text_bound(node.x)
+    if isinstance(node, Binary):
+        return _add(_text_bound(node.left), _text_bound(node.right))
+    if not isinstance(node, Call):  # pragma: no cover - the parser makes only these nodes
+        return 1, 0
+    bounds = [_text_bound(a) for a in node.args]
+    fn = node.name
+    if fn == "concat":
+        for a in node.args:
+            if isinstance(a, Str) and len(a.value) > MAX_TEXT_LITERAL:
+                raise _too_complex(MAX_TEXT_LITERAL)
+        out = (0, 0)
+        for b in bounds:
+            out = _add(out, b)
+    elif fn == "replace":
+        old, new = node.args[1], node.args[2]
+        if isinstance(new, Str) and len(new.value) > MAX_TEXT_LITERAL:
+            raise _too_complex(MAX_TEXT_LITERAL)
+        r = 1
+        if isinstance(old, Str) and isinstance(new, Str) and old.value:
+            r = max(1, -(-len(new.value) // len(old.value)))
+        out = (bounds[0][0] * r, bounds[0][1] * r)
+    elif fn in ("lower", "upper", "trim"):
+        out = bounds[0]
+    elif fn == "to_text":
+        out = _add(bounds[0], (0, 32))
+    elif fn == "if":
+        out = (max(bounds[1][0], bounds[2][0]), max(bounds[1][1], bounds[2][1]))
+    elif fn == "coalesce":
+        out = (max(b[0] for b in bounds), max(b[1] for b in bounds))
+    else:  # numbers, dates, booleans: short
+        out = (0, 32)
+    if out[0] > MAX_GROWTH or out[1] > MAX_CELL_CHARS:
+        raise _too_complex(MAX_GROWTH)
+    return out
 
 
 def _const(node: Any) -> float | None:
@@ -784,13 +855,13 @@ class Evaluator:
                 joined = pd.Series([None] * len(part), index=part.index, dtype="object")
                 joined[both] = out[both] + part[both]
                 out = joined
-            return out
+            return _cap_text(out)
         if fn == "replace":
             s = self._text(args[0], fn)
             old, new = args[1], args[2]
             if not isinstance(old, str) or not isinstance(new, str) or not old:
                 raise _type_error("replace() needs fixed, non-empty text values")
-            return s.str.replace(old, new, regex=False)
+            return _cap_text(s.str.replace(old, new, regex=False))
         if fn == "to_number":
             return pd.to_numeric(self._series(args[0]), errors="coerce").astype("float64")
         if fn == "to_text":
@@ -798,6 +869,20 @@ class Evaluator:
         if fn == "to_date":
             return self._date(args[0])
         raise _syntax(f"unsupported function {fn}", 0)  # pragma: no cover
+
+
+def _cap_text(s: pd.Series) -> pd.Series:
+    """Refuse a text result with a cell over ``MAX_CELL_CHARS`` characters."""
+    if len(s):
+        longest = s.str.len().max()
+        if pd.notna(longest) and longest > MAX_CELL_CHARS:
+            raise DataPrepError(
+                "dataprep_text_too_long",
+                "A text value in the result would be longer than {cap} characters.",
+                status=413,
+                cap=MAX_CELL_CHARS,
+            )
+    return s
 
 
 def to_datetime(s: pd.Series) -> pd.Series:

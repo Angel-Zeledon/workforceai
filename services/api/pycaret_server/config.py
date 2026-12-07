@@ -341,6 +341,9 @@ class Settings(BaseSettings):
     # Previews read only the first rows of each input and show a few rows per step.
     dataprep_preview_input_rows: int = Field(20_000, ge=100)
     dataprep_preview_rows: int = Field(8, ge=1, le=50)
+    # A preview runs in the API process: short budget and few at once (more get 429).
+    dataprep_preview_timeout_seconds: float = Field(15.0, gt=0)
+    dataprep_preview_concurrency: int = Field(2, ge=1)
     # Builds running at once in one workspace (more are refused with 429).
     dataprep_max_concurrent_per_workspace: int = Field(2, ge=1)
     rate_limit_dataprep_preview_user: int = Field(40, ge=0)
@@ -353,6 +356,9 @@ class Settings(BaseSettings):
     dataprep_isolate: bool = True
     dataprep_kill_grace_seconds: float = Field(10.0, ge=0)
     dataprep_process_memory_mb: int = Field(3072, ge=0)
+    # Largest file (MB) and CPU seconds slack a build child may use (0 = no limit).
+    dataprep_process_file_mb: int = Field(2048, ge=0)
+    dataprep_process_cpu_slack_seconds: float = Field(30.0, ge=0)
     # --- Scheduled predictions (pycaret_server/pred_schedules) ---
     # Safety nets that also apply to self-hosted installs (plan limits are
     # off there): schedules per workspace, runs (scheduled + manual) per

@@ -234,6 +234,7 @@ def update_recipe(
         service.check_no_cycle(db, ds.id, recipe)
     except DataPrepError as exc:
         raise service.to_api_error(exc) from exc
+    service.require_not_building(ds)  # before anything is saved: a refused edit changes nothing
     service.admit(db, ds.workspace_id)
     cfg = dict(ds.config or {})
     cfg["recipe"] = recipe

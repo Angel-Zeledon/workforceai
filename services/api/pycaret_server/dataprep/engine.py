@@ -171,9 +171,11 @@ def estimate_mb(df: pd.DataFrame) -> float:
     total = float(df.memory_usage(index=False, deep=False).sum())
     rows = len(df)
     if rows:
+        # 500 first rows plus 500 spread over the table, so a skewed column cannot hide.
+        probe = df if rows <= 1000 else pd.concat([df.head(500), df.sample(500, random_state=0)])
         for c in df.columns:
             if df[c].dtype == object:
-                sample = df[c].head(500).dropna()
+                sample = probe[c].dropna()
                 avg = (
                     float(sample.map(lambda v: len(v) if isinstance(v, str) else 8).mean())
                     if len(sample)
@@ -239,6 +241,30 @@ def _check_size(df: pd.DataFrame, limits: Limits, step: str) -> None:
             status=413,
             mb=int(mb),
             cap=limits.max_memory_mb,
+            step=step,
+        )
+
+
+def _precheck_cells(rows: int, cols: int, limits: Limits, step: str) -> None:
+    """Refuse a step from its predicted shape, before pandas allocates it."""
+    _check_rows(rows, limits, step)
+    if cols > limits.max_columns:
+        raise DataPrepError(
+            "dataprep_columns_over_cap",
+            "This step would produce {columns} columns; the limit is {cap}.",
+            status=413,
+            columns=int(cols),
+            cap=limits.max_columns,
+            step=step,
+        )
+    cells = int(rows) * int(cols)
+    if cells > limits.max_cells:
+        raise DataPrepError(
+            "dataprep_cells_over_cap",
+            "This table would have {cells} cells; the limit is {cap}.",
+            status=413,
+            cells=cells,
+            cap=limits.max_cells,
             step=step,
         )
 
@@ -543,8 +569,11 @@ def op_pivot(df: pd.DataFrame, p: dict, ctx: _Ctx) -> pd.DataFrame:
     if ctx.target and val == ctx.target:
         ctx.warn("leak_target_aggregate", column=ctx.target, fn=p["agg"])
         ctx.meta_out.from_target = True
+    # Rows of the result: the distinct index combinations that exist (not their product).
+    groups = int(df.drop_duplicates(subset=idx).shape[0])
+    _precheck_cells(groups, len(idx) + width, ctx.limits, ctx.step)
     piv = df.pivot_table(
-        index=idx, columns=col, values=val, aggfunc=_PD_AGG[p["agg"]], dropna=False, observed=True
+        index=idx, columns=col, values=val, aggfunc=_PD_AGG[p["agg"]], dropna=True, observed=True
     )
     piv.columns = [str(c) for c in piv.columns]
     out = piv.reset_index()
@@ -573,7 +602,7 @@ def op_unpivot(df: pd.DataFrame, p: dict, ctx: _Ctx) -> pd.DataFrame:
             step=ctx.step,
         )
     _unique_names([*ids, p["name_column"], p["value_column"]], ctx.step)
-    _check_rows(len(df) * len(vals), ctx.limits, ctx.step)
+    _precheck_cells(len(df) * len(vals), len(ids) + 2, ctx.limits, ctx.step)
     fams = {family(df[v]) for v in vals}
     if len(fams) > 1:
         ctx.warn("unpivot_mixed_types", types=sorted(fams))
@@ -607,7 +636,12 @@ def op_union(df: pd.DataFrame, p: dict, ctx: _Ctx) -> pd.DataFrame:
             only_right=only_right[:10],
             count=len(only_left) + len(only_right),
         )
-    _check_rows(len(df) + len(other), ctx.limits, ctx.step)
+    _precheck_cells(
+        len(df) + len(other),
+        len(set(df.columns) | set(other.columns)) + (1 if p["origin_column"] else 0),
+        ctx.limits,
+        ctx.step,
+    )
     a, b = df, other
     if p["origin_column"]:
         _unique_names(
@@ -718,7 +752,9 @@ def op_join(df: pd.DataFrame, p: dict, ctx: _Ctx) -> pd.DataFrame:
     lk = _key_frame(df, lcols, coerced, "__jk")
     rk = _key_frame(right, rcols, coerced, "__jk")
     est = _estimate_join(lk, rk, how)
-    _check_rows(est["rows"], ctx.limits, ctx.step)
+    _precheck_cells(
+        est["rows"], len(df.columns) + len(right.columns) - len(rcols), ctx.limits, ctx.step
+    )
     if est["null_keys"]:
         ctx.warn("join_null_keys", "info", rows=est["null_keys"])
     if est["right_dupes"]:
@@ -868,6 +904,7 @@ def _join_as_of(
     R = R.rename(columns={c: f"{c}{p['suffix']}" for c in R_cols_clash})
     final_right = [c for c in R.columns if not c.startswith("__")]
     _unique_names([*df.columns, *final_right], ctx.step)
+    _precheck_cells(len(df), len(df.columns) + len(final_right), ctx.limits, ctx.step)
     ctx.deadline.check()
     Ls = L[~lbad].sort_values("__on", kind="stable")
     Rs = R.sort_values("__on", kind="stable")
@@ -1013,7 +1050,7 @@ def run(
             reports.append(rep)
             warnings.extend(rep.warnings)
             return RunResult(None, reports, warnings, rep.error)
-        except (KeyError, TypeError, ValueError, MemoryError) as exc:
+        except Exception as exc:  # noqa: BLE001 - pandas can raise anything; report its type
             failure = DataPrepError(
                 "dataprep_step_failed",
                 "This step could not run on this data. Check the column types.",
