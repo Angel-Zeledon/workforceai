@@ -2630,3 +2630,117 @@ export const publicFormsApi = {
   removeLogo: (deployment_id: string) =>
     api.delete(`/deployments/${deployment_id}/form/logo`).then(() => undefined),
 };
+
+// ───────────────────────────────────────────── customer pack (orders -> customers)
+
+export type CustomerRole = 'customer' | 'date' | 'amount' | 'order_id' | 'product' | 'channel';
+export type CustomerMapping = Partial<Record<CustomerRole, string | null>>;
+
+export interface CustomerFinding {
+  code: string;
+  severity: 'info' | 'warning' | 'blocker';
+  params: Record<string, string | number>;
+}
+export interface CustomerSegment {
+  segment: string;
+  customers: number;
+  share_customers: number;
+  revenue: number;
+  share_revenue: number;
+  avg_recency_days: number;
+  avg_orders: number;
+  avg_spend: number;
+}
+export interface AbcTable {
+  classes: {
+    class: 'A' | 'B' | 'C';
+    items: number;
+    share_items: number;
+    revenue: number;
+    share_revenue: number;
+  }[];
+  top: { id: string; revenue: number; class: 'A' | 'B' | 'C' }[];
+}
+export interface CustomerAnalysis {
+  mapping: Record<CustomerRole, string | null>;
+  columns: string[];
+  kpis: {
+    customers: number;
+    orders: number;
+    revenue: number;
+    avg_order_value: number;
+    orders_per_customer: number;
+    repeat_rate: number;
+    top10_share: number;
+    first_date: string;
+    last_date: string;
+    history_days: number;
+  };
+  findings: CustomerFinding[];
+  segments: CustomerSegment[];
+  abc: { customers: AbcTable; products: AbcTable | null };
+  cohorts: {
+    months: number[];
+    rows: {
+      cohort: string;
+      customers: number;
+      retention: (number | null)[];
+      revenue_per_customer: number;
+    }[];
+  };
+  watch_list: {
+    customer: string;
+    orders: number;
+    spent: number;
+    days_since_last: number;
+    usual_gap_days: number;
+    lapse_ratio: number;
+  }[];
+  watch_total: number;
+  churn_days: number;
+  value_days: number;
+}
+export interface CustomerAnalyzeBody {
+  mapping?: CustomerMapping;
+  churn_days?: number;
+  value_days?: number;
+}
+export interface CustomerBuildResult {
+  project_id: string;
+  churn_pipeline_spec_id: string;
+  value_pipeline_spec_id: string;
+  churn_data_source_id: string;
+  value_data_source_id: string;
+  scoring_data_source_id: string;
+  cutoff: string;
+  churn_days: number;
+  value_days: number;
+  churn_rate: number;
+  training_rows: number;
+  scoring_rows: number;
+}
+
+export const customersApi = {
+  example: (workspace_id: string) =>
+    api.post<DataSource>(`/workspaces/${workspace_id}/customers/example`).then((r) => r.data),
+  analyze: (data_source_id: string, body: CustomerAnalyzeBody) =>
+    api
+      .post<CustomerAnalysis>(`/data-sources/${data_source_id}/customers/analyze`, body)
+      .then((r) => r.data),
+  exportCsv: (
+    data_source_id: string,
+    body: CustomerAnalyzeBody & { kind: 'segments' | 'watch_list' },
+  ) =>
+    api
+      .post<Blob>(`/data-sources/${data_source_id}/customers/export`, body, {
+        responseType: 'blob',
+      })
+      .then((r) => (r.data instanceof Blob ? r.data : new Blob([r.data]))),
+  build: (
+    data_source_id: string,
+    body: CustomerAnalyzeBody & { lang: 'en' | 'es'; project_name?: string },
+  ) =>
+    api
+      .post<CustomerBuildResult>(`/data-sources/${data_source_id}/customers/build`, body)
+      .then((r) => r.data),
+};

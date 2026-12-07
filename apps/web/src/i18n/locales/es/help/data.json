@@ -121,5 +121,48 @@
   "schemaChanges": {
     "title": "Cambios de columnas",
     "body": "Qué es distinto en las columnas de esta versión respecto a la anterior: nuevas, quitadas, renombradas o con otro tipo de valor (número, texto, sí/no, fecha). Las columnas nuevas no hacen daño; el resto puede romper un pipeline."
+  },
+  "customersRfm": {
+    "title": "RFM",
+    "body": "Recencia, Frecuencia y valor Monetario: cuán recientemente compró un cliente, cuántos pedidos hizo y cuánto gastó. Cada una recibe una nota de 1 (baja) a 5 (alta).",
+    "example": "Ejemplo: compró ayer, 8 pedidos, 900 gastados es 5-5-5."
+  },
+  "customersRecency": {
+    "title": "Recencia",
+    "body": "Días desde el último pedido del cliente, contados desde el último día de tu archivo. Menos es mejor."
+  },
+  "customersFrequency": {
+    "title": "Frecuencia",
+    "body": "Cuántos pedidos hizo el cliente en el periodo."
+  },
+  "customersMonetary": {
+    "title": "Valor monetario",
+    "body": "Cuánto gastó el cliente en total en el periodo."
+  },
+  "customersAbcClass": {
+    "title": "Análisis ABC",
+    "body": "Ordena clientes (o productos) por ingresos. A son los pocos que aportan el primer 80%, B el siguiente 15% y C la larga cola del último 5%."
+  },
+  "customersCohort": {
+    "title": "Cohorte",
+    "body": "Un grupo de clientes que hicieron su primer pedido en el mismo mes. Seguir cada grupo en el tiempo muestra si los clientes siguen volviendo.",
+    "example": "Ejemplo: de los 100 clientes de marzo, 22 volvieron a pedir en mayo."
+  },
+  "customersChurnWindow": {
+    "title": "Ventana de cliente perdido",
+    "body": "Un cliente se considera perdido si no hace ningún pedido en estos días tras la fecha de corte. Elige más o menos el doble de tu tiempo habitual entre pedidos.",
+    "example": "Ejemplo: 90 días."
+  },
+  "customersValueWindow": {
+    "title": "Ventana de valor",
+    "body": "El modelo estima cuánto gastará cada cliente en estos días. Más días necesitan más historial; la acortamos si tu historial es corto."
+  },
+  "customersCutoff": {
+    "title": "Fecha de corte",
+    "body": "La fecha que fingimos que es hoy al enseñar al modelo. Solo ve los pedidos anteriores y el resultado se comprueba en los días siguientes, así que nunca aprende del futuro."
+  },
+  "customersOverdue": {
+    "title": "Cliente atrasado",
+    "body": "Un cliente recurrente cuya espera desde el último pedido es más del doble de su intervalo habitual entre pedidos."
   }
 }

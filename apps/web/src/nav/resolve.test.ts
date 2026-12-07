@@ -59,6 +59,7 @@ describe('matchRoute', () => {
     ['/runs/r1/trials/t1', 'project.trial'],
     ['/deployments/d1', 'workspace.deployment'],
     ['/workspaces/w1/datasets/d1/profile', 'workspace.datasetProfile'],
+    ['/workspaces/w1/customers', 'workspace.customers'],
     ['/workspaces/w1/settings/integrations', 'workspace.settingsSection'],
     ['/account', 'account.profile'],
   ])('%s -> %s', (path, id) => {

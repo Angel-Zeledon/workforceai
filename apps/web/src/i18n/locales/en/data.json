@@ -651,5 +651,165 @@
       "link_not_stored": "The link of this data source is no longer stored. Add it again from the link.",
       "upload_not_refreshable": "Uploaded file."
     }
+  },
+  "customers": {
+    "title": "My customers",
+    "subtitle": "Who your best customers are, who is drifting away and what each group is worth, from your orders table.",
+    "open": "My customers",
+    "pick": {
+      "title": "1. Choose your orders",
+      "hint": "A file with one row per order: who bought, when and how much. Product, channel and order number are optional.",
+      "label": "Orders dataset",
+      "placeholder": "Choose a dataset",
+      "none": "You have no uploaded files yet. Upload your orders, or try the example.",
+      "example": "Try with an example shop",
+      "exampleBusy": "Creating example...",
+      "analyse": "Analyse my customers",
+      "busy": "Analysing..."
+    },
+    "map": {
+      "title": "2. Check the columns",
+      "hint": "We guessed by the column names. Change anything that is wrong.",
+      "customer": "Customer",
+      "date": "Order date",
+      "amount": "Order amount",
+      "order_id": "Order number",
+      "product": "Product",
+      "channel": "Channel",
+      "unused": "Not used"
+    },
+    "tabs": {
+      "overview": "Overview",
+      "segments": "Segments",
+      "abc": "Best customers",
+      "cohorts": "Cohorts",
+      "watch": "Overdue",
+      "label": "Customer results"
+    },
+    "kpi": {
+      "customers": "Customers",
+      "orders": "Orders",
+      "revenue": "Revenue",
+      "avgOrder": "Average order",
+      "perCustomer": "Orders per customer",
+      "repeat": "Bought again",
+      "top10": "Top 10% share",
+      "period": "Period"
+    },
+    "findingsTitle": "What to know about this data",
+    "findings": {
+      "short_history_blocker": "The orders cover only {{days}} days (at least {{min}} are needed for prediction tables). The analysis below still works.",
+      "short_history": "The orders cover {{days}} days. Predictions improve with 6 months or more; treat them as a first look.",
+      "few_customers_blocker": "Only {{customers}} customers (at least {{min}} are needed for prediction tables). The analysis below still works.",
+      "few_customers": "Only {{customers}} customers: segments and models will be rough. More history helps.",
+      "few_repeat": "Only {{share}}% of customers bought more than once. Churn and loyalty results will be weak.",
+      "mostly_one_time": "{{share}}% of customers bought only once, so most of the value is in getting a second order.",
+      "dropped_rows": "{{rows}} rows were left out: {{customer}} without a customer, {{date}} with an unreadable date, {{amount}} with an unreadable amount.",
+      "refunds_ignored": "{{rows}} rows with a zero or negative amount (refunds, free items) were left out.",
+      "lines_merged": "{{lines}} extra lines were merged into their order using the order number.",
+      "concentrated": "The top 10% of customers bring {{share}}% of the revenue.",
+      "value_window_reduced": "You asked for a {{asked}}-day value window; with this history {{used}} days is used.",
+      "models_need_history": "With {{days}} days of history the prediction models will have little to learn from."
+    },
+    "segments": {
+      "intro": "Every customer is scored 1 to 5 on how recently, how often and how much they bought, then placed in a group.",
+      "group": "Group",
+      "customers": "Customers",
+      "revenue": "Share of revenue",
+      "lastOrder": "Days since last order",
+      "orders": "Orders (avg)",
+      "spend": "Spend (avg)",
+      "names": {
+        "champions": {
+          "name": "Best customers",
+          "todo": "Buy often, recently and spend a lot. Thank them, ask for reviews, offer early access."
+        },
+        "loyal": {
+          "name": "Loyal",
+          "todo": "Buy regularly. Offer a loyalty perk or a bundle to raise what they spend."
+        },
+        "potential_loyal": {
+          "name": "Could become loyal",
+          "todo": "Recent buyers with a few orders. A second or third purchase offer helps them stick."
+        },
+        "new": {
+          "name": "New",
+          "todo": "Just bought for the first time. A welcome message and a reason to come back."
+        },
+        "promising": {
+          "name": "Promising",
+          "todo": "Fairly recent, a couple of orders. Recommend related products."
+        },
+        "need_attention": {
+          "name": "Need attention",
+          "todo": "One order, getting cold. A reminder or small incentive now."
+        },
+        "about_to_sleep": {
+          "name": "About to fade",
+          "todo": "Not seen for a while. A friendly nudge before they are gone."
+        },
+        "at_risk": {
+          "name": "At risk",
+          "todo": "Used to buy several times, now quiet. Reach out personally with an offer."
+        },
+        "cant_lose": {
+          "name": "Can't lose",
+          "todo": "Big past spenders who went quiet. Contact them first, ask what changed."
+        },
+        "hibernating": {
+          "name": "Hibernating",
+          "todo": "Low activity for a long time. A cheap reactivation campaign is enough."
+        },
+        "lost": {
+          "name": "Lost",
+          "todo": "One old order and nothing since. Do not spend much on them."
+        }
+      },
+      "download": "Download all customers (CSV)"
+    },
+    "abc": {
+      "intro": "Customers ordered by what they spend. A makes up the first 80% of revenue, B the next 15% and C the last 5%.",
+      "customers": "Customers",
+      "products": "Products",
+      "class": "Class",
+      "items": "How many",
+      "revenue": "Share of revenue",
+      "top": "Biggest",
+      "noProducts": "Map a product column to see products too."
+    },
+    "cohorts": {
+      "intro": "Customers grouped by the month of their first order. Each cell is the share of that group that ordered again N months later.",
+      "cohort": "First order",
+      "size": "Customers",
+      "month": "Month {{n}}",
+      "perCustomer": "Spend per customer",
+      "empty": "Not enough months of data yet."
+    },
+    "watch": {
+      "intro": "Repeat customers who are waiting more than twice as long as they usually do between orders. Biggest spenders first. No model needed.",
+      "customer": "Customer",
+      "orders": "Orders",
+      "spent": "Spent",
+      "since": "Days since last",
+      "usual": "Usual gap (days)",
+      "total": "{{count}} customers are overdue.",
+      "empty": "Nobody is overdue right now.",
+      "download": "Download the full list (CSV)"
+    },
+    "build": {
+      "title": "3. Predict who will leave and what each customer will be worth",
+      "intro": "One click creates the tables and two ready pipelines: the risk of losing a customer and the spend expected over the next period. Nothing to configure.",
+      "advanced": "Advanced",
+      "churnDays": "Customer counts as lost after (days)",
+      "valueDays": "Value looks ahead (days)",
+      "button": "Build prediction models",
+      "busy": "Building...",
+      "readOnly": "Your role can read this analysis but not create datasets.",
+      "done": "Ready. Cut-off date {{cutoff}}: {{rows}} customers, {{rate}}% lost in the next {{churn}} days.",
+      "openChurn": "Open the churn risk pipeline",
+      "openValue": "Open the value pipeline",
+      "scoring": "Customers today (to score once a model is trained)",
+      "note": "Train a pipeline, deploy the best model, then run it on the \"customers today\" dataset to get a scored list."
+    }
   }
 }

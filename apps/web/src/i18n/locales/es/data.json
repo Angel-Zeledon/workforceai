@@ -651,5 +651,165 @@
       "link_not_stored": "Ya no se guarda el enlace de este origen. Agrégalo de nuevo desde el enlace.",
       "upload_not_refreshable": "Archivo subido."
     }
+  },
+  "customers": {
+    "title": "Mis clientes",
+    "subtitle": "Quiénes son tus mejores clientes, quiénes se alejan y cuánto vale cada grupo, a partir de tu tabla de pedidos.",
+    "open": "Mis clientes",
+    "pick": {
+      "title": "1. Elige tus pedidos",
+      "hint": "Un archivo con una fila por pedido: quién compró, cuándo y cuánto. Producto, canal y número de pedido son opcionales.",
+      "label": "Datos de pedidos",
+      "placeholder": "Elige un conjunto de datos",
+      "none": "Aún no tienes archivos subidos. Sube tus pedidos o prueba el ejemplo.",
+      "example": "Probar con una tienda de ejemplo",
+      "exampleBusy": "Creando ejemplo...",
+      "analyse": "Analizar mis clientes",
+      "busy": "Analizando..."
+    },
+    "map": {
+      "title": "2. Revisa las columnas",
+      "hint": "Lo adivinamos por el nombre de las columnas. Cambia lo que no sea correcto.",
+      "customer": "Cliente",
+      "date": "Fecha del pedido",
+      "amount": "Importe del pedido",
+      "order_id": "Número de pedido",
+      "product": "Producto",
+      "channel": "Canal",
+      "unused": "No se usa"
+    },
+    "tabs": {
+      "overview": "Resumen",
+      "segments": "Segmentos",
+      "abc": "Mejores clientes",
+      "cohorts": "Cohortes",
+      "watch": "Atrasados",
+      "label": "Resultados de clientes"
+    },
+    "kpi": {
+      "customers": "Clientes",
+      "orders": "Pedidos",
+      "revenue": "Ingresos",
+      "avgOrder": "Pedido medio",
+      "perCustomer": "Pedidos por cliente",
+      "repeat": "Volvieron a comprar",
+      "top10": "Peso del 10% mejor",
+      "period": "Periodo"
+    },
+    "findingsTitle": "Qué conviene saber de estos datos",
+    "findings": {
+      "short_history_blocker": "Los pedidos cubren solo {{days}} días (hacen falta al menos {{min}} para las tablas de predicción). El análisis de abajo sigue funcionando.",
+      "short_history": "Los pedidos cubren {{days}} días. Las predicciones mejoran con 6 meses o más; tómalas como un primer vistazo.",
+      "few_customers_blocker": "Solo hay {{customers}} clientes (hacen falta al menos {{min}} para las tablas de predicción). El análisis de abajo sigue funcionando.",
+      "few_customers": "Solo {{customers}} clientes: los segmentos y los modelos serán aproximados. Más historial ayuda.",
+      "few_repeat": "Solo el {{share}}% de los clientes compró más de una vez. Los resultados de abandono y fidelidad serán débiles.",
+      "mostly_one_time": "El {{share}}% de los clientes compró una sola vez, así que el mayor valor está en conseguir un segundo pedido.",
+      "dropped_rows": "Se dejaron fuera {{rows}} filas: {{customer}} sin cliente, {{date}} con fecha ilegible y {{amount}} con importe ilegible.",
+      "refunds_ignored": "Se dejaron fuera {{rows}} filas con importe cero o negativo (devoluciones, regalos).",
+      "lines_merged": "Se unieron {{lines}} líneas extra a su pedido usando el número de pedido.",
+      "concentrated": "El 10% de los mejores clientes aporta el {{share}}% de los ingresos.",
+      "value_window_reduced": "Pediste una ventana de valor de {{asked}} días; con este historial se usan {{used}} días.",
+      "models_need_history": "Con {{days}} días de historial los modelos de predicción tendrán poco de qué aprender."
+    },
+    "segments": {
+      "intro": "Cada cliente recibe una nota de 1 a 5 según lo reciente, lo frecuente y lo mucho que compró, y se coloca en un grupo.",
+      "group": "Grupo",
+      "customers": "Clientes",
+      "revenue": "Parte de los ingresos",
+      "lastOrder": "Días desde el último pedido",
+      "orders": "Pedidos (media)",
+      "spend": "Gasto (medio)",
+      "names": {
+        "champions": {
+          "name": "Mejores clientes",
+          "todo": "Compran a menudo, hace poco y gastan mucho. Agradéceles, pídeles reseñas, dales acceso anticipado."
+        },
+        "loyal": {
+          "name": "Fieles",
+          "todo": "Compran con regularidad. Ofréceles un beneficio de fidelidad o un pack para que gasten más."
+        },
+        "potential_loyal": {
+          "name": "Pueden ser fieles",
+          "todo": "Compradores recientes con pocos pedidos. Una oferta para la segunda o tercera compra ayuda a fidelizarlos."
+        },
+        "new": {
+          "name": "Nuevos",
+          "todo": "Acaban de comprar por primera vez. Un mensaje de bienvenida y un motivo para volver."
+        },
+        "promising": {
+          "name": "Prometedores",
+          "todo": "Bastante recientes, con un par de pedidos. Recomiéndales productos relacionados."
+        },
+        "need_attention": {
+          "name": "Necesitan atención",
+          "todo": "Un solo pedido y se enfrían. Un recordatorio o un pequeño incentivo ahora."
+        },
+        "about_to_sleep": {
+          "name": "A punto de apagarse",
+          "todo": "Hace tiempo que no los ves. Un empujón amable antes de perderlos."
+        },
+        "at_risk": {
+          "name": "En riesgo",
+          "todo": "Compraban varias veces y ahora están callados. Contáctalos personalmente con una oferta."
+        },
+        "cant_lose": {
+          "name": "No podemos perderlos",
+          "todo": "Grandes compradores del pasado que se han callado. Contáctalos primero y pregunta qué cambió."
+        },
+        "hibernating": {
+          "name": "Hibernando",
+          "todo": "Poca actividad desde hace mucho. Basta una campaña barata de reactivación."
+        },
+        "lost": {
+          "name": "Perdidos",
+          "todo": "Un pedido antiguo y nada desde entonces. No gastes mucho en ellos."
+        }
+      },
+      "download": "Descargar todos los clientes (CSV)"
+    },
+    "abc": {
+      "intro": "Clientes ordenados por lo que gastan. A forma el primer 80% de los ingresos, B el siguiente 15% y C el último 5%.",
+      "customers": "Clientes",
+      "products": "Productos",
+      "class": "Clase",
+      "items": "Cuántos",
+      "revenue": "Parte de los ingresos",
+      "top": "Los mayores",
+      "noProducts": "Indica la columna de producto para ver también los productos."
+    },
+    "cohorts": {
+      "intro": "Clientes agrupados por el mes de su primer pedido. Cada celda es la parte del grupo que volvió a pedir N meses después.",
+      "cohort": "Primer pedido",
+      "size": "Clientes",
+      "month": "Mes {{n}}",
+      "perCustomer": "Gasto por cliente",
+      "empty": "Aún no hay suficientes meses de datos."
+    },
+    "watch": {
+      "intro": "Clientes recurrentes que llevan más del doble de lo habitual entre pedidos. Primero los que más gastan. No hace falta ningún modelo.",
+      "customer": "Cliente",
+      "orders": "Pedidos",
+      "spent": "Gastado",
+      "since": "Días desde el último",
+      "usual": "Intervalo habitual (días)",
+      "total": "{{count}} clientes están atrasados.",
+      "empty": "Nadie está atrasado ahora mismo.",
+      "download": "Descargar la lista completa (CSV)"
+    },
+    "build": {
+      "title": "3. Predice quién se irá y cuánto valdrá cada cliente",
+      "intro": "Un clic crea las tablas y dos pipelines listos: el riesgo de perder a un cliente y el gasto esperado en el próximo periodo. Nada que configurar.",
+      "advanced": "Avanzado",
+      "churnDays": "Cliente perdido tras (días)",
+      "valueDays": "El valor mira hacia delante (días)",
+      "button": "Crear modelos de predicción",
+      "busy": "Creando...",
+      "readOnly": "Tu rol puede leer este análisis pero no crear conjuntos de datos.",
+      "done": "Listo. Fecha de corte {{cutoff}}: {{rows}} clientes, {{rate}}% perdidos en los siguientes {{churn}} días.",
+      "openChurn": "Abrir el pipeline de riesgo de abandono",
+      "openValue": "Abrir el pipeline de valor",
+      "scoring": "Clientes hoy (para puntuar cuando haya un modelo)",
+      "note": "Entrena un pipeline, despliega el mejor modelo y ejecútalo sobre el conjunto \"clientes hoy\" para obtener la lista puntuada."
+    }
   }
 }

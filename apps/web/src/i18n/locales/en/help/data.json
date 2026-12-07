@@ -121,5 +121,48 @@
   "schemaChanges": {
     "title": "Column changes",
     "body": "What is different in the columns of this version compared with the one before: added, removed, renamed or a different kind of value (number, text, yes/no, date). Added columns are harmless; the others can break a pipeline."
+  },
+  "customersRfm": {
+    "title": "RFM",
+    "body": "Recency, Frequency, Monetary: how recently a customer bought, how many orders they made and how much they spent. Each gets a score from 1 (low) to 5 (high).",
+    "example": "Example: bought yesterday, 8 orders, 900 spent is 5-5-5."
+  },
+  "customersRecency": {
+    "title": "Recency",
+    "body": "Days since the customer's last order, counted from the last day in your file. Fewer is better."
+  },
+  "customersFrequency": {
+    "title": "Frequency",
+    "body": "How many orders the customer made in the period."
+  },
+  "customersMonetary": {
+    "title": "Monetary value",
+    "body": "How much the customer spent in total in the period."
+  },
+  "customersAbcClass": {
+    "title": "ABC analysis",
+    "body": "Sorts customers (or products) by revenue. A is the few that bring the first 80%, B the next 15%, C the long tail of the last 5%."
+  },
+  "customersCohort": {
+    "title": "Cohort",
+    "body": "A group of customers who made their first order in the same month. Following each group over time shows whether customers keep coming back.",
+    "example": "Example: of the 100 customers who joined in March, 22 ordered again in May."
+  },
+  "customersChurnWindow": {
+    "title": "Lost-customer window",
+    "body": "A customer counts as lost when they place no order in this many days after the cut-off date. Pick roughly twice your usual time between orders.",
+    "example": "Example: 90 days."
+  },
+  "customersValueWindow": {
+    "title": "Value window",
+    "body": "The model estimates how much each customer will spend in this many days. Longer needs more history; we shorten it when your history is short."
+  },
+  "customersCutoff": {
+    "title": "Cut-off date",
+    "body": "The date we pretend is today when teaching the model. It only sees orders before it, and the result is checked on the days after, so it never learns from the future."
+  },
+  "customersOverdue": {
+    "title": "Overdue customer",
+    "body": "A repeat customer whose wait since the last order is more than twice their own usual gap between orders."
   }
 }

@@ -291,7 +291,8 @@
       "cookies": "Cookie Policy",
       "notFound": "Page not found",
       "error": "Error",
-      "trackingCompare": "Compare runs from code"
+      "trackingCompare": "Compare runs from code",
+      "customers": "My customers"
     }
   },
   "access": {
