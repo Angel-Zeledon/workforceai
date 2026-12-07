@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSpec } from './LabelExtractPanel';
+import { buildSpec } from './labelExtract.helpers';
 
 const base = {
   mode: 'classify' as const,

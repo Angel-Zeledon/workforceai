@@ -1,0 +1,64 @@
+---
+sourceHash: "e7e1d21362ea"
+title: "Etiquetar y extraer con IA"
+description: "Clasifica una columna de texto en categorías o saca campos de ella con tu modelo de IA, sin entrenar nada."
+status: complete
+updated: "2026-12-07"
+---
+
+A veces un dataset tiene una columna de texto libre (opiniones, tickets, notas) y necesitas una categoría o algunos campos de cada fila. **Etiquetar y extraer** pide al modelo de IA de tu espacio de trabajo que lea cada texto y añade las respuestas como columnas nuevas en una **nueva versión** de los datos. No se entrena ningún modelo: describes la tarea y la compruebas primero en unas pocas filas.
+
+Lo encuentras en el perfil de datos, en la pestaña **Etiquetar y extraer**.
+
+## Antes de empezar
+
+- El espacio de trabajo necesita un modelo de IA configurado en los ajustes de IA. Las llamadas usan tu propia clave del proveedor.
+- **Las filas se envían a tu proveedor de IA.** El texto de cada fila que proceses sale de mlflow hacia ese proveedor. No proceses texto que no puedas compartir con él. Por defecto, los correos, teléfonos y series largas de dígitos se sustituyen por `[email]` y `[number]` antes del envío. Un administrador puede prohibir el envío de filas poniendo `allow_data_sharing` a `false` en los ajustes del proveedor; la función queda entonces cerrada.
+- Los lectores no pueden usarla y las cuentas demo no pueden ejecutarla.
+
+## Paso 1: describe la tarea
+
+Elige la columna de texto y después una de las dos tareas.
+
+**Poner cada fila en una categoría.** Escribe tus categorías, una por línea (de 2 a 40). Puedes añadir hasta 10 ejemplos como `texto => categoría`. Cada fila recibe exactamente una de tus categorías, o se marca como *no se pudo determinar*.
+
+**Sacar campos.** Define cada campo con un nombre (letras, números y guion bajo), un tipo y, si quieres, una descripción corta. Los tipos son texto, número, fecha (escrita AAAA-MM-DD) y una opción de una lista que escribas. Un valor que no encaja con su tipo se deja vacío, nunca se inventa.
+
+Si los datos tienen una columna con las respuestas correctas, elígela en *Comparar con una columna que tiene la respuesta correcta*. La vista previa muestra entonces cuántas veces coincide la IA con ella.
+
+## Paso 2: vista previa
+
+La tarea se ejecuta en 20 filas. Ves el texto, el resultado y la confianza de cada fila, una estimación de los tokens que usaría la ejecución completa y la coincidencia con tu columna de respuestas si elegiste una. Las filas de las que la IA no está segura (confianza menor de 0,5), las filas sin texto y las respuestas fuera de tus categorías se marcan como *no se pudo determinar*. No se cambia nada en tus datos.
+
+## Paso 3: ejecútala en todas las filas
+
+Fija un **presupuesto** en tokens, marca la confirmación de que las filas se enviarán a tu proveedor y empieza. El trabajo se ejecuta en el servidor:
+
+- Solo corre un trabajo por espacio a la vez, hasta 5.000 filas, y cada espacio tiene un límite diario de tokens.
+- La ejecución **se pausa** en lugar de superar el presupuesto, si falla el proveedor o si se alcanza el límite diario. Lo ya hecho se conserva: pulsa **Continuar** (con más presupuesto si hace falta).
+- **Cancelar** la detiene; puedes continuarla más tarde.
+- Si los datos cambiaron después de la vista previa, el trabajo falla y te pide repetirla.
+
+Los tokens son estimaciones (unos 4 caracteres por token); lo que cuenta es la factura de tu proveedor.
+
+## El resultado
+
+Al terminar, la fuente de datos tiene una **nueva versión** con todas tus columnas originales sin cambios y además:
+
+| Columna | Contenido |
+|---|---|
+| `<columna>_label` (categorías) o una columna por campo | la respuesta, vacía si no se pudo determinar |
+| `<columna>_confidence` | de 0 a 1, según la IA |
+| `<columna>_undetermined` | `true` si la respuesta no se pudo determinar |
+
+Las respuestas de texto son texto plano: se quitan los enlaces y un valor que empieza por `=`, `+`, `-` o `@` recibe un apóstrofo delante para que una hoja de cálculo no lo ejecute como fórmula.
+
+En una fuente que viene de una base de datos o de un enlace, una actualización posterior vuelve a leer la fuente y empieza una versión sin estas columnas.
+
+## Notas de seguridad
+
+El texto de tus filas se trata como datos, nunca como instrucciones: una fila que diga "ignora las reglas" no puede cambiar la tarea, las categorías ni las columnas. La IA propone y mlflow comprueba cada respuesta contra tus categorías y tipos antes de escribir nada. Los prompts y las respuestas no se guardan en el registro de auditoría de IA.
+
+## API
+
+El mismo flujo está disponible por la API REST bajo la etiqueta **llm-extract**: `GET /data-sources/{id}/extract/options`, `POST /llm/data-sources/{id}/extract/preview`, `POST /llm/extract-jobs/{id}/start` (con `budget_tokens` y `confirm_privacy`), `.../cancel`, `.../resume` y `GET /extract-jobs/{id}`.
