@@ -20,6 +20,8 @@ type MemStore struct {
 	notes   map[string][]Note
 	deleted map[string]map[string]bool
 	resp    map[string]map[string]Responsible
+	dmu     sync.Mutex
+	deleg   map[string]Delegation
 }
 
 // NewMemStore returns an empty MemStore.

@@ -41,6 +41,23 @@ func (b hireBody) plain() bool {
 	return strings.TrimSpace(b.OfficeID) == "" && strings.TrimSpace(b.PositionID) == "" && len(b.Skills) == 0 && b.Visibility == "" && b.Shares == nil
 }
 
+// mayHire: who holds agents:write may hire; a member (never a viewer) may hire for a department they lead when the
+// direction delegated hiring to the responsibles. The delegated hire must name its office: never General, never
+// another department.
+func (s *server) mayHire(r *http.Request, b hireBody) bool {
+	if !s.AuthEnabled {
+		return true
+	}
+	p, ok := auth.PrincipalFrom(r.Context())
+	if !ok {
+		return false
+	}
+	if p.Role.Has(auth.PermAgentsWrite) {
+		return true
+	}
+	return p.Role == auth.RoleMember && s.Offices != nil && s.Offices.LeadMayHire(r.Context(), s.org(r), p.UserID, strings.TrimSpace(b.OfficeID))
+}
+
 func (s *server) mountHireSuggestions(r chi.Router) {
 	r.With(s.can(auth.PermAgentsRead)).Get("/role-templates/{id}/suggested-skills", s.suggestedSkills)
 }

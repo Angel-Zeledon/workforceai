@@ -391,6 +391,22 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (Detail, error)
 	return s.createFrom(ctx, a, pkg, src, StatusDraft, cleanChangelog(in.Changelog), false, office)
 }
 
+// ProposeFromWork is «Hazlo siempre así»: a member of a department turns one finished piece of their department's work
+// into a draft skill of that department, for its responsible or an administrator to review. The server creates the draft
+// on the person's behalf; it never activates it and gives the person no right to write the department's skills.
+func (s *Service) ProposeFromWork(ctx context.Context, a Actor, in Input) (Detail, error) {
+	s.Ensure(ctx, s.org(ctx))
+	office, err := s.officeForDraft(ctx, s.org(ctx), a, in.OfficeID, true)
+	if err != nil {
+		return Detail{}, err
+	}
+	pkg, err := in.toPackage()
+	if err != nil {
+		return Detail{}, err
+	}
+	return s.createFrom(ctx, a, pkg, SourceFromWork, StatusDraft, cleanChangelog(in.Changelog), false, office)
+}
+
 func (s *Service) createFrom(ctx context.Context, a Actor, pkg Package, source, status, changelog string, builtin bool, office string) (Detail, error) {
 	org := s.org(ctx)
 	name := pkg.Front.Name

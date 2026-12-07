@@ -29,6 +29,10 @@ func (s *server) mountOffices(r chi.Router) {
 	r.With(read).Delete("/offices/{id}", s.disableOffice)
 	r.With(read).Put("/offices/{id}/members/{user_id}", s.putOfficeMember)
 	r.With(read).Delete("/offices/{id}/members/{user_id}", s.deleteOfficeMember)
+	// What the direction lets the responsibles do on their own: everybody reads it (the buttons follow it), only an
+	// owner or administrator changes it and the change is audited.
+	r.With(read).Get("/org/delegation", s.getDelegation)
+	r.With(s.can(auth.PermOrgManage)).Put("/org/delegation", s.putDelegation)
 	s.mountAgentAccess(r)
 	s.mountAgentOffices(r)
 	s.mountTeamNotes(r)
@@ -126,7 +130,8 @@ func (s *server) listOffices(w http.ResponseWriter, r *http.Request) {
 	for _, d := range m.Departments() {
 		depts = append(depts, dept{ID: d.ID, Name: d.Name, Office: isOffice[d.ID]})
 	}
-	writeJSON(w, 200, map[string]any{"offices": out, "departments": depts, "restricted": m.Restricted(),
+	deleg, _ := s.Offices.Delegation(r.Context(), s.org(r)) // unreadable = nothing delegated (the buttons stay hidden)
+	writeJSON(w, 200, map[string]any{"offices": out, "departments": depts, "restricted": m.Restricted(), "delegation": deleg,
 		"me": map[string]any{"user_id": v.UserID, "admin": v.Admin, "offices": list(m.OfficesOf(v.UserID))}})
 }
 

@@ -101,9 +101,14 @@ func (s *Service) CreateInvitation(ctx context.Context, actor Principal, email s
 // Invite is CreateInvitation with the E1 fields: the team (department) the person joins, their profession (their
 // suggested agents) and whether they are the responsible of that team.
 func (s *Service) Invite(ctx context.Context, actor Principal, in InviteInput) (*CreatedInvitation, error) {
-	am, err := s.authorize(ctx, actor, PermMembersInvite)
+	am, err := s.authorize(ctx, actor, "")
 	if err != nil {
 		return nil, err
+	}
+	// A responsible whom the direction delegated invitations to: not a role right but a delegation (see leadMayInvite).
+	delegated := !am.Role.Has(PermMembersInvite)
+	if delegated && (s.cfg.LeadMayInvite == nil || !am.Role.Has(PermMembersRead) || am.Role != RoleMember) {
+		return nil, ErrForbidden
 	}
 	email, role := NormalizeEmail(in.Email), in.Role
 	ve := &ValidationError{}
@@ -117,7 +122,12 @@ func (s *Service) Invite(ctx context.Context, actor Principal, in InviteInput) (
 	if err := ve.orNil(); err != nil {
 		return nil, err
 	}
-	if !CanAssign(am.Role, role) {
+	if delegated {
+		if !s.leadMayInvite(ctx, actor, role, in.DepartmentID, in.Lead) {
+			s.audit(ctx, actor.OrgID, actor.UserID, "invitation.refused", "", map[string]any{"reason": "not_delegated", "role": role, "department_id": in.DepartmentID})
+			return nil, ErrForbidden
+		}
+	} else if !CanAssign(am.Role, role) {
 		s.audit(ctx, actor.OrgID, actor.UserID, "invitation.refused", "", map[string]any{"reason": "role_escalation", "role": role})
 		return nil, ErrForbidden
 	}
@@ -153,8 +163,14 @@ func (s *Service) Invite(ctx context.Context, actor Principal, in InviteInput) (
 	}
 	// The e-mail is personal data: the audit keeps its domain only.
 	s.audit(ctx, actor.OrgID, actor.UserID, "invitation.created", inv.ID, map[string]any{"role": role, "email_domain": emailDomain(email), "expires_at": inv.ExpiresAt,
-		"department_id": inv.DepartmentID, "profession": inv.Profession, "lead": inv.Lead})
+		"department_id": inv.DepartmentID, "profession": inv.Profession, "lead": inv.Lead, "delegated": delegated})
 	return &CreatedInvitation{InvitationView: s.view(inv), Token: plain}, nil
+}
+
+// leadMayInvite: the delegated invitation of a responsible. Only a member, never a responsible, to a department the
+// person leads and the direction delegated invitations for.
+func (s *Service) leadMayInvite(ctx context.Context, actor Principal, role Role, dept string, lead bool) bool {
+	return s.cfg.LeadMayInvite != nil && role == RoleMember && !lead && dept != "" && s.cfg.LeadMayInvite(ctx, actor.OrgID, actor.UserID, dept)
 }
 
 // Seats counts what the plan's seats cover: the members of org plus its pending invitations.
@@ -210,7 +226,7 @@ func (s *Service) ListInvitations(ctx context.Context, actor Principal) ([]Invit
 // RevokeInvitation cancels a pending invitation of the actor's organization.
 // Revoking needs the same power as inviting with that role.
 func (s *Service) RevokeInvitation(ctx context.Context, actor Principal, id string) error {
-	am, err := s.authorize(ctx, actor, PermMembersInvite)
+	am, err := s.authorize(ctx, actor, "")
 	if err != nil {
 		return err
 	}
@@ -218,7 +234,12 @@ func (s *Service) RevokeInvitation(ctx context.Context, actor Principal, id stri
 	if err != nil {
 		return err
 	}
-	if !CanAssign(am.Role, inv.Role) {
+	if am.Role.Has(PermMembersInvite) {
+		if !CanAssign(am.Role, inv.Role) {
+			return ErrForbidden
+		}
+	} else if inv.InvitedBy != actor.UserID || !s.leadMayInvite(ctx, actor, inv.Role, inv.DepartmentID, inv.Lead) {
+		// a responsible only takes back what they invited themselves, while the delegation lasts
 		return ErrForbidden
 	}
 	if err := s.store.RevokeInvitation(ctx, actor.OrgID, id, s.now()); err != nil {
@@ -255,7 +276,7 @@ func (s *Service) AcceptInvitation(ctx context.Context, in AcceptInput, meta Cli
 		return nil, ErrInvalidToken
 	}
 	inviter, err := s.store.GetMembership(ctx, inv.OrgID, inv.InvitedBy)
-	if err != nil || !CanAssign(inviter.Role, inv.Role) {
+	if err != nil || !CanAssign(inviter.Role, inv.Role) && !(inviter.Role == RoleMember && s.leadMayInvite(ctx, Principal{UserID: inv.InvitedBy, OrgID: inv.OrgID}, inv.Role, inv.DepartmentID, inv.Lead)) {
 		s.audit(ctx, inv.OrgID, "anonymous", "invitation.accept_refused", inv.ID, map[string]any{"reason": "inviter_lost_rights"})
 		return nil, ErrInvalidToken
 	}

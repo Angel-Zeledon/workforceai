@@ -139,6 +139,13 @@ func withOfficeName(v offView, sk Skill) Skill {
 
 // officeFor validates the department of a new skill ("" and General = the company).
 func (s *Service) officeFor(ctx context.Context, org string, a Actor, office string) (string, error) {
+	return s.officeForDraft(ctx, org, a, office, false)
+}
+
+// officeForDraft is officeFor; with proposing=true a member of the department also qualifies: they only propose a
+// draft (it stays a draft until the responsible or an administrator reviews it), which gives them no right to write
+// the department's skills.
+func (s *Service) officeForDraft(ctx context.Context, org string, a Actor, office string, proposing bool) (string, error) {
 	if office == "" || office == offices.GeneralID {
 		return "", nil
 	}
@@ -156,7 +163,7 @@ func (s *Service) officeFor(ctx context.Context, org string, a Actor, office str
 	if !canSee(v, a, Skill{OfficeID: office}) {
 		return "", forbidden("office_forbidden", "you cannot add skills to a department you cannot see")
 	}
-	if !canWrite(v, a, office) {
+	if !canWrite(v, a, office) && !(proposing && m.IsMember(a.ID, office)) {
 		return "", forbidden("office_forbidden", "only the responsible of the department or an administrator can add its skills")
 	}
 	return office, nil

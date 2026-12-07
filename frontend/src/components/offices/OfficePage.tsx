@@ -8,7 +8,8 @@ import { officesApi } from "@/lib/officesApi";
 import { orgChartApi } from "@/lib/orgChartApi";
 import { skillsApi, type Skill } from "@/lib/skills";
 import { skillTitle } from "@/lib/skillTitles";
-import { officeBadge, type DirectoryEntry, type OfficesResponse, type PersonRef } from "@/lib/officesLogic";
+import { LeadInvite } from "./LeadInvite";
+import { leadAction, NO_DELEGATION, officeBadge, type DirectoryEntry, type OfficesResponse, type PersonRef } from "@/lib/officesLogic";
 import { baseOffice, officesSummary } from "@/lib/agentOfficesLogic";
 import { OFFICE_PAGE_TABS, officeAgents, resolveOfficeTab, skillsOfOffice, type OfficePageTab } from "@/lib/officePageLogic";
 import { useAgentOffices } from "@/lib/useAgentOffices";
@@ -65,7 +66,11 @@ function Page({ id }: { id: string }) {
 
   const o = data?.offices.find((x) => x.id === id);
   const name = o ? (o.general ? t("offices.general") : o.name) : id;
-  const canHire = !!o && o.can_enter && (data?.me.admin || o.can_manage);
+  // the responsible's buttons follow what the direction delegated (the server decides; this only draws the button)
+  const deleg = data?.delegation ?? NO_DELEGATION;
+  const hireAction = o ? leadAction(o, !!data?.me.admin, deleg.leads_hire) : "none";
+  const inviteAction = o ? leadAction(o, !!data?.me.admin, deleg.leads_invite) : "none";
+  const canHire = hireAction === "can";
 
   return (
     <div className="flex h-full flex-col overflow-y-auto" data-testid="office-page">
@@ -78,6 +83,7 @@ function Page({ id }: { id: string }) {
           </div>
           <div className="flex items-center gap-2">
             {canHire && <button type="button" data-testid="office-hire" onClick={() => setHire(true)} className={btnPrimary}>{t("hire.open")}</button>}
+            {hireAction === "byDirection" && <span data-testid="office-hire-by-direction" className="text-[12.5px] text-mute">{t("deleg.byDirection.hire")}</span>}
             {o && !o.general && (o.can_manage || (o.is_member && !o.is_lead) || data?.me.admin) && (
               <div className="relative">
                 <button type="button" data-testid="office-menu" aria-haspopup="menu" aria-expanded={menu} onClick={() => { setMenu((m) => !m); setConfirmClose(false); }} className={btnGhost}>{t("ofp.menu")}</button>
@@ -109,7 +115,12 @@ function Page({ id }: { id: string }) {
         {data && o && !o.can_enter && <p className="text-[13px] text-mute" data-testid="office-closed">{t("offices.closedDoor")}</p>}
         {data && o && o.can_enter && (
           <>
-            {tab === "people" && <OfficesPanel officeId={id} people={people} onChanged={load} />}
+            {tab === "people" && (
+              <div className="grid gap-4">
+                {!data.me.admin && <LeadInvite officeId={id} action={inviteAction} />}
+                <OfficesPanel officeId={id} people={people} onChanged={load} />
+              </div>
+            )}
             {tab === "agents" && <><OfficeBudget officeId={id} /><OfficeAgents id={id} canHire={!!canHire} onHire={() => setHire(true)} /></>}
             {tab === "positions" && (o.general ? <p className="text-[13px] text-mute" data-testid="office-no-positions">{t("ofp.positions.general")}</p> : <PositionsScreen officeId={id} />)}
             {tab === "skills" && <OfficeSkills id={id} />}
@@ -163,8 +174,7 @@ function OfficeAgents({ id, canHire, onHire }: { id: string; canHire: boolean; o
   );
   return (
     <div className="grid gap-4" data-testid="office-agents">
-      {canHire && <div><button type="button" onClick={onHire} data-testid="office-agents-hire" className={btnGhost}>{t("hire.open")}</button></div>}
-      {base.length === 0 && visiting.length === 0 && <p className="text-[13px] text-mute">{t("ofp.agents.none")}</p>}
+      {canHire && <div><button type="button" onClick={onHire} data-testid="office-agents-hire" className={btnGhost}>{t("hire.open")}</button></div>}      {base.length === 0 && visiting.length === 0 && <p className="text-[13px] text-mute">{t("ofp.agents.none")}</p>}
       {base.length > 0 && <ul>{base.map((e) => row(e))}</ul>}
       {visiting.length > 0 && (
         <section aria-labelledby="ofp-visiting">
