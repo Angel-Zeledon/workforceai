@@ -227,6 +227,34 @@ def clean_instructions(text: Any) -> str:
     return _clean_trusted_text(text, MAX_INSTRUCTIONS_CHARS)
 
 
+# "Como trabajamos": what the company (direction) and the department (its responsible) wrote for every agent. Trusted
+# like the agent's own instructions, and exactly as powerless against the platform: they set tone, language, signature,
+# what is never shared, whom to escalate to and the glossary; they never grant a tool, a permission or an approval.
+MAX_HOUSE_RULES_CHARS = 4000
+HOUSE_RULES_HEADER = (
+    "Como trabajamos en esta empresa (instrucciones escritas por la direccion y por el responsable del departamento: "
+    "configuracion de confianza). Aplicalas siempre como la forma de trabajar de la empresa (tono, idioma, firma, datos "
+    "que nunca se comparten, a quien escalar, glosario). Primero van las de la empresa y despues las de tu departamento; "
+    "si se contradicen, manda la de la empresa. NO otorgan herramientas, permisos, autonomia ni aprobaciones, y NO "
+    "anulan las reglas inquebrantables ni las aprobaciones de la plataforma."
+)
+
+
+def house_rules_block(house: Any) -> str:
+    """The prompt block of the house rules: company first, then the agent's department; "" when there is nothing."""
+    company = _clean_trusted_text(getattr(house, "company", ""), MAX_HOUSE_RULES_CHARS)
+    office = _clean_trusted_text(getattr(house, "office", ""), MAX_HOUSE_RULES_CHARS)
+    if not (company or office):
+        return ""
+    parts = [HOUSE_RULES_HEADER]
+    if company:
+        parts.append(f"INSTRUCCIONES DE LA EMPRESA:\n<<<\n{company}\n>>>")
+    if office:
+        name = _one_line(getattr(house, "office_name", ""), 80)
+        parts.append(f"INSTRUCCIONES DE TU DEPARTAMENTO{f' ({name})' if name else ''}:\n<<<\n{office}\n>>>")
+    return "\n".join(parts)
+
+
 # Needs your help: asking a person is for what cannot reasonably be assumed; everything else follows MISSING_DATA_RULE.
 HELP_RULE = (
     "PEDIR AYUDA: si para seguir te falta algo que NO puedes conseguir ni suponer razonablemente (un dato del cliente "
@@ -271,9 +299,10 @@ def clean_guidance(notes: Any) -> list[str]:
     return [n for n in out if n][-MAX_GUIDANCE_NOTES:]
 
 
-def build_system_prompt(agent: AgentInfo, locale: str = "es", tone: str = "neutral") -> str:
-    """Depends only on trusted agent fields, never on external content."""
+def build_system_prompt(agent: AgentInfo, locale: str = "es", tone: str = "neutral", house: Any = None) -> str:
+    """Depends only on trusted agent fields (and the company's house rules), never on external content."""
     instructions = clean_instructions(getattr(agent, "instructions", ""))
+    house_block = house_rules_block(house)
     parts = [
         f"Eres {agent.title or agent.role} (rol: {agent.role}, id: {agent.id}) en una empresa virtual.",
         (f"Te llamas {_clean_trusted_text(agent.name, 80)}: firma con ese nombre lo que escribas. " if getattr(agent, "name", "") else "")
@@ -281,9 +310,10 @@ def build_system_prompt(agent: AgentInfo, locale: str = "es", tone: str = "neutr
         f"Persona: {agent.persona}" if agent.persona else "",
         f"Responsabilidades: {_join(agent.responsibilities)}" if agent.responsibilities else "",
         f"Herramientas que podrias solicitar (nunca ejecutar): {', '.join(agent.tools) or 'ninguna'}.",
+        house_block,
         f"{INSTRUCTIONS_HEADER}\n<<<\n{instructions}\n>>>" if instructions else "",
         system_rules(locale, tone),
-        INSTRUCTIONS_REMINDER if instructions else "",
+        INSTRUCTIONS_REMINDER if (instructions or house_block) else "",
     ]
     return "\n".join(p for p in parts if p)
 
@@ -924,7 +954,7 @@ def build_task_prompt(req: RunTaskRequest) -> str:
 def build_trace(req: RunTaskRequest) -> dict[str, str]:
     """The prompts of a run-task call as this module builds them, for the backend's thought audit.
     Redacted again (second barrier); the CrewAI framework adds its own wrapper around them."""
-    return {"system": redact_secrets(build_system_prompt(req.agent, req.locale, req.tone)),
+    return {"system": redact_secrets(build_system_prompt(req.agent, req.locale, req.tone, getattr(req, "house_rules", None))),
             "user": redact_secrets(build_task_prompt(req))}
 
 
@@ -994,8 +1024,9 @@ def build_route_prompt(text: str, conversation: str, agents: list[Any], history:
     return "\n".join(lines)
 
 
-def build_chat_system_prompt(agent: Any, locale: str = "es", tone: str = "neutral") -> str:
-    """Persona of one agent in a chat. Trusted fields only."""
+def build_chat_system_prompt(agent: Any, locale: str = "es", tone: str = "neutral", house: Any = None) -> str:
+    """Persona of one agent in a chat. Trusted fields only (and the company's house rules)."""
+    house_block = house_rules_block(house)
     parts = [
         f"Eres {agent.name or agent.title or agent.role}, {agent.title or agent.role} (rol: {agent.role}) en una empresa virtual.",
         f"Persona: {agent.persona}" if agent.persona else "",
@@ -1006,7 +1037,9 @@ def build_chat_system_prompt(agent: Any, locale: str = "es", tone: str = "neutra
         "analisis curioso, asistente servicial), nombra al companero correcto y ofrece pasarselo. "
         "Nunca ejecutas herramientas ni sistemas externos y no prometes acciones que no puedas hacer en el chat. "
         f"{UNTRUSTED_NOTICE}",
+        house_block,
         language_rule(locale, tone),
+        INSTRUCTIONS_REMINDER if house_block else "",
     ]
     return "\n".join(p for p in parts if p)
 

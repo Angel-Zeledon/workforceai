@@ -10,6 +10,7 @@ import { GRID, deskBox, snap, wallSnap, type Box } from "@/lib/officeGeometry";
 import { deskOf } from "./registry";
 import { fixtureBox, fixtureFits, floorObstacles, fits, fitsOnWall, pieceBox, turnFixture, zoneBox } from "./editorWorld";
 import { pieceInfo, type PieceInfo } from "./pieceInfo";
+import { sceneAgentIds } from "@/lib/currentOffice";
 
 export interface Ghost { item: ShopItem; x: number; z: number; rot: number; y: number; valid: boolean }
 export interface Drag { kind: "piece" | "desk" | "zone" | "fixture"; id: string; snapshot: Layout; off: { x: number; z: number } | null; moved: boolean; valid: boolean; last: { x: number; z: number } }
@@ -30,7 +31,7 @@ export function candidate(info: PieceInfo, px: number, pz: number, rot: number, 
   const box = { x, z, w, d, rot };
   if (info.mount === "ceiling") return { x, z, rot, valid: fits(box, [], true) };
   const st = useStore.getState();
-  const deskPos = Object.fromEntries(st.agentOrder.map((id, i) => [id, deskOf({ id, role: st.agents[id]?.role || "" }, i)]));
+  const deskPos = Object.fromEntries(sceneAgentIds().map((id, i) => [id, deskOf({ id, role: st.agents[id]?.role || "" }, i)]));
   return { x, z, rot, valid: fits(box, floorObstacles(layout, catalog, deskPos, skip), info.flat) };
 }
 

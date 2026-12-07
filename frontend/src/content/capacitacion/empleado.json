@@ -32,7 +32,7 @@
           "bloques": [
             { "tipo": "texto", "texto": "Si trabajas en un corporativo, entras directamente a un chat parecido a ChatGPT o Claude. Es la pantalla de tu asistente y está en la dirección /asistente. Aquí no hay oficina, ni métricas, ni el trabajo de otras personas: solo tú y tu agente." },
             { "tipo": "texto", "texto": "La conversación ocupa el centro. Abajo está la caja para escribir, con el texto «Escríbele a» y el nombre de tu agente. A la izquierda hay una columna con tu agente, el botón «Conversación nueva», la lista «Trabajos» y, al fondo, «Mis archivos», «Ver la app completa» y el menú de tu cuenta." },
-            { "tipo": "texto", "texto": "Cuando la conversación está vacía, tu agente te saluda con «Hola, soy» y su nombre, y te muestra tres sugerencias según su puesto: Recursos Humanos, Ventas, Contabilidad, Legal u otras generales como «Resume este documento». Al pulsar una sugerencia, el texto aparece en la caja, pero no se envía hasta que tú lo decidas." },
+            { "tipo": "texto", "texto": "Cuando la conversación está vacía, tu agente te saluda con «Hola, soy» y su nombre, y te muestra tres sugerencias según su especialidad: Recursos Humanos, Ventas, Contabilidad, Legal u otras generales como «Resume este documento». Al pulsar una sugerencia, el texto aparece en la caja, pero no se envía hasta que tú lo decidas." },
             { "tipo": "nota", "texto": "Debajo de la caja siempre ves una frase fija: tu agente te pide permiso antes de enviar nada fuera de la empresa. Es una regla de la app, no una cortesía." }
           ],
           "en_la_app": {
@@ -701,16 +701,20 @@
           "aprenderas": [
             "Distinguir historial de memoria.",
             "Guardar un dato con /recordar.",
-            "Olvidar algo con /memoria."
+            "Olvidar algo con /memoria.",
+            "Ver, corregir y borrar lo que recuerdan de ti, y apagarlo."
           ],
           "bloques": [
             { "tipo": "texto", "texto": "Tu agente tiene memoria: trabajo previo, informes, archivos que puede leer y notas. El historial del chat es otra cosa: es lo que se dijo en la conversación." },
             { "tipo": "texto", "texto": "Para guardar un dato, escribe /recordar y el dato. Ejemplo: /recordar el cliente prefiere entregas los lunes. Para ver, borrar u olvidar, está /memoria; por ejemplo /memoria olvidar precio." },
             { "tipo": "texto", "texto": "Una nota admite hasta 1000 caracteres y la app rechaza las que parecen un secreto o una instrucción. No guardes contraseñas ni claves." },
-            { "tipo": "texto", "texto": "Con /contexto puedes ver qué recibe el agente: su perfil, habilidades, memoria y archivos." }
+            { "tipo": "texto", "texto": "Con /contexto puedes ver qué recibe el agente: su perfil, habilidades, memoria y archivos." },
+            { "tipo": "texto", "texto": "Lo que tus agentes recuerdan de ti lo ves, y solo tú, en «Lo que recuerda tu agente», en la columna de la izquierda de tu chat. Cada recuerdo dice quién lo guardó y cuándo. Puedes corregirlo, borrarlo, borrar todo o añadir uno nuevo escribiendo «Recuerda que…». Nadie más puede verlo ni tocarlo, tampoco un administrador." },
+            { "tipo": "texto", "texto": "El interruptor «Que mis agentes recuerden cosas de mí» manda: apagado, no se guarda nada nuevo sobre ti y tus agentes dejan de usar lo que ya había, aunque tú sigues pudiendo leerlo y borrarlo. Debajo, «Lo que sabe tu departamento» muestra lo que saben tu equipo y la empresa, solo para leer." }
           ],
           "errores": [
             "Guardar contraseñas o datos secretos como notas.",
+            "Pensar que apagar la memoria borra lo que ya estaba guardado: se deja de usar, pero se borra desde «Lo que recuerda tu agente».",
             "Pensar que «Conversación nueva» borra lo que el agente recuerda: solo limpia la conversación visible."
           ]
         },

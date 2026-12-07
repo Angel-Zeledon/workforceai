@@ -123,3 +123,17 @@ queue drops with a warning) into the outbox `webhook_deliveries`.
 * The department tag is a string; replace the free text with a picker once real departments exist.
 * The sidebar highlight and page title of `/admin` use the office defaults (`sectionOf` lives in `navBridge.ts`).
 * Postgres integration tests of `governance.PgStore` and `webhooks.PgStore` (need `TEST_DATABASE_URL`).
+
+## Legal hold and compliance search/export (migration 880)
+
+* `legal_holds`: scope `org`, `department` or `person`, reason, date of the matter, who opened it and when, who closed it and when. Closed by hand only (`POST /governance/legal-holds/{id}/close`); rows are never deleted. Opened and closed by owner or admin; opening and closing are audited (`legal_hold.opened`, `legal_hold.closed`). Nothing about a hold is shown to the people it covers.
+* While a hold is active, these paths do not delete what it covers (a department hold expands to its agents, office members and office folder; a person hold to their agents):
+  * retention: chats (messages and conversations) and files are filtered by the held ids; the hash-chained audit trail is kept whole under any hold; a hold on the whole company skips the run;
+  * a person deleting a conversation: it is archived instead (no error, `legal_hold.deletion_blocked` in the audit trail);
+  * deleting an agent's memory (`memory.Service.Delete`, `Orchestrator.DeleteMemory`): silent no-op, audited;
+  * trace retention (`Tracer.Purge`): skipped under any hold of the organization (traces carry no owner);
+  * the demo reset (`Orchestrator.Reset`, `memory.Service.Reset`): refused with 409 under any hold;
+  * deleting the organization (`tenantdata`): scheduling is refused and the purge waits (`ErrHeld`) until every hold is closed;
+  * database backstop: a trigger refuses `DELETE` on messages, conversations, memories, memory_docs, requests, tasks, approvals, reports and agent_traces while a hold on the whole company is open.
+* Files: a user's delete only moves a file to the trash (recoverable) and nothing empties the trash, so only retention needed the filter.
+* Compliance (`/governance/compliance/search` and `/export`, POST): owner only by default (`compliance:export`); an administrator may use it when the owner ticks them (`PUT /governance/compliance/delegates`, table `compliance_delegates`). Filters: person, department, dates, text, kinds. The export is a ZIP with `indice.json`, `indice.txt` and, per kind, `.json` and `.csv` (conversaciones, pedidos, aprobaciones, auditoria). Limits: 20,000 rows per kind and 48 MB before compression, else 413 and the person narrows the search. Every search (`compliance.searched`) and export (`compliance.exported`, with filters, counts and file hashes) is audited.

@@ -309,6 +309,7 @@ func run(log *slog.Logger) error {
 	rewardsSvc := wireRewards(log, pg, store, rec, ws.projects)
 	qualitySvc := wireQuality(cfg, log, pg, store, rec)
 	employeeTests := wireEmployeeTests(ctx, cfg, log, pg, store, rt, orch, rec, queries, rehearsalSvc, orgCfg)
+	agentCatalog := wireAgentCatalog(cfg, log, pg, store, rec, employeeTests)
 	trustSvc := wireTrust(cfg, log, pg, store, rec, cw.ctl, qualitySvc, employeeTests)
 	if trustSvc != nil {
 		trustObs.Bind(trustSvc)
@@ -338,6 +339,7 @@ func run(log *slog.Logger) error {
 	officesSvc := wireDepartments(departmentWiring{AuthOn: cfg.AuthEnabled, MultiOffice: cfg.MultiOfficeAgents, PG: pg, Store: store, AuthStore: authStore, Chart: orgChartSvc,
 		Absences: absencesSvc, Rec: rec, Memory: memorySvc, Orch: orch, Notify: notifySvc, Slack: slackSvc, Conns: cw.conns, Drive: ws.drive, Skills: skillsSvc, Log: log})
 	// positions inside a department: before Recover, so resumed work already searches only its position's library
+	houseRulesSvc := wireHouseRules(pg, officesSvc, orch) // "Cómo trabajamos": before Recover, so resumed work already follows it
 	positionsSvc := wirePositions(pg, officesSvc, skillsSvc, ws.drive, rec, cfg.App.OrgID, log)
 	goalsSvc := wireGoals(pg, rec, orch, ws.projects, officesSvc, cw.sus) // F1: before Recover, so resumed work keeps its goal
 	if n, err := orch.Recover(ctx, orgIDs); err != nil {
@@ -382,13 +384,14 @@ func run(log *slog.Logger) error {
 
 	deps := api.Deps{Cfg: cfg.App, Audit: auditSvc, ROI: roiSvc, Conns: cw.conns, Controls: cw.ctl, Gateway: cw.gw, Queries: queries, Orch: orch, Approvals: approvals,
 		Standing: standingSvc, Initiative: initiativeSvc, InitiativeScanner: initiativeScan, Watchdog: watchdog, DevilsAdvocate: devilsSvc, Rehearsal: rehearsalSvc, Debates: debatesSvc,
-		Projects: ws.projects, Artifacts: ws.artifacts, Drive: ws.drive, Sandbox: ws.sandbox.svc, SandboxAvailable: ws.sandbox.available, Web: webSvc, Skills: skillsSvc, SkillTests: skillTests, Memory: memorySvc, Rewards: rewardsSvc, Quality: qualitySvc, Trust: trustSvc, EmployeeTests: employeeTests, Rituals: ritualsSvc, Away: awaySvc, Absences: absencesSvc, Customers: custSvc, Chats: chats, Commands: &api.CommandsDeps{LongMemory: longMemoryFor(memorySvc)}, Push: pushSvc, Notify: notifySvc, PlanSelfServe: envOn("PLAN_SELF_SERVE"), Billing: billingSvc, Rec: rec, Profiles: profiles, V2: v2Store, Tracer: tracer,
+		Projects: ws.projects, Artifacts: ws.artifacts, Drive: ws.drive, Sandbox: ws.sandbox.svc, SandboxAvailable: ws.sandbox.available, Web: webSvc, Skills: skillsSvc, SkillTests: skillTests, Memory: memorySvc, Rewards: rewardsSvc, Quality: qualitySvc, Trust: trustSvc, EmployeeTests: employeeTests, Feedback: feedbackStore(pg), Rituals: ritualsSvc, Away: awaySvc, Absences: absencesSvc, Customers: custSvc, Chats: chats, Commands: &api.CommandsDeps{LongMemory: longMemoryFor(memorySvc)}, Push: pushSvc, Notify: notifySvc, PlanSelfServe: envOn("PLAN_SELF_SERVE"), Billing: billingSvc, Rec: rec, Profiles: profiles, V2: v2Store, Tracer: tracer, HouseRules: houseRulesSvc, AgentCatalog: agentCatalog,
 		Store: store, Runtime: rt, Hub: hub, Log: log, OrgConfig: orgCfg, ModelPolicy: modelPolicy, LLM: llmSvc, DocIndex: ws.docIndex, Meetings: meetingsSvc,
 		AuthEnabled: cfg.AuthEnabled, AllowedOrigins: cfg.AllowedOrigins,
 		EnableDemoReset: cfg.EnableDemoReset, MaxBodyBytes: cfg.MaxBodyBytes}
 	deps.Slack = slackSvc
 	deps.Goals = goalsSvc
 	deps.Academy = wireAcademy(log, pg, authStore) // training centre and certifications (internal/academy)
+	deps.RequestLibrary = wireRequestLibrary(pg) // library of requests with blanks (internal/requestlib)
 	deps.FileComments = wireFileComments(pg, rec, ws.drive, cfg.App.OrgID) // F7: comments anchored to a passage of a file
 	deps.OfficeTemplates = wireOfficeTemplates(pg) // F3: a department saved as a template and installed elsewhere
 	deps.AgentFolders = agentFolders(ws) // folder access per agent (folder_access.go)

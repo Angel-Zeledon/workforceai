@@ -113,6 +113,10 @@ type Note struct {
 	PromotedFrom string    `json:"promoted_from,omitempty"`
 	CreatedBy    string    `json:"created_by"`
 	CreatedAt    time.Time `json:"created_at"`
+	// AgentID is the agent the person was talking to when they asked it to remember ("" = written by the person
+	// in the memory screen). EditedAt is set when the person corrected the text.
+	AgentID  string     `json:"agent_id,omitempty"`
+	EditedAt *time.Time `json:"edited_at,omitempty"`
 }
 
 // Dept is a department of the org chart as the offices see it.

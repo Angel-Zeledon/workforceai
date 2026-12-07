@@ -4,8 +4,9 @@ import { test } from "node:test";
 import { baseOffice } from "./agentOfficesLogic.ts";
 import { OFFICE_PAGE_TABS, officeAgents, resolveOfficeTab, skillsOfOffice } from "./officePageLogic.ts";
 
-test("six tabs; names and aliases resolve, unknown opens People", () => {
-  assert.equal(OFFICE_PAGE_TABS.length, 6);
+test("seven tabs; names and aliases resolve, unknown opens People", () => {
+  assert.equal(OFFICE_PAGE_TABS.length, 7);
+  assert.equal(resolveOfficeTab("reglas"), "rules");
   assert.equal(resolveOfficeTab("puestos"), "positions");
   assert.equal(resolveOfficeTab("memory"), "memory");
   assert.equal(resolveOfficeTab("x"), "people");

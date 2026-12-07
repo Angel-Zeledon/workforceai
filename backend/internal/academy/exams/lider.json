@@ -198,12 +198,12 @@
       "module": "gente-y-agentes",
       "q": "¿Cuáles son los tres pasos de «Contratar agente»?",
       "options": [
-        "¿Para qué oficina?, ¿Qué puesto?, Nombre y quién le puede pedir",
+        "¿Para qué oficina?, ¿Qué especialidad?, Nombre y quién le puede pedir",
         "Nombre, precio y pago",
         "Idioma, voz y avatar",
         "Cliente, proyecto y presupuesto"
       ],
-      "why": "El asistente pregunta oficina, puesto y, por último, nombre y acceso."
+      "why": "El asistente pregunta oficina, especialidad y, por último, nombre y acceso."
     },
     {
       "id": "l-018",
@@ -282,7 +282,7 @@
       "module": "gente-y-agentes",
       "q": "¿Qué hay en la pantalla «Puestos» de una oficina?",
       "options": [
-        "Quién es quién: qué sabe hacer cada puesto y qué carpetas puede consultar",
+        "Quién es quién: qué habilidades y carpetas suma cada puesto",
         "Los horarios de las personas",
         "La lista de clientes de la oficina",
         "Los precios de cada agente"

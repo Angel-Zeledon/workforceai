@@ -308,15 +308,15 @@
           "bloques": [
             {
               "tipo": "texto",
-              "texto": "En la ficha de tu oficina verás el botón «Contratar agente». Se abre un asistente de tres pasos: «¿Para qué oficina?», «¿Qué puesto?» y «Nombre y quién le puede pedir»."
+              "texto": "En la ficha de tu oficina verás el botón «Contratar agente». Se abre un asistente de tres pasos: «¿Para qué oficina?», «¿Qué especialidad?» y «Nombre y quién le puede pedir»."
             },
             {
               "tipo": "texto",
-              "texto": "En el segundo paso eliges un puesto del catálogo o, si la oficina tiene puestos propios, uno de ellos. Un puesto trae habilidades sugeridas que vienen marcadas y puedes quitar. En el tercero pones un nombre (si no, tendrá uno por defecto) y eliges quién le puede pedir trabajo: los miembros de la oficina, las personas que elijas o toda la empresa."
+              "texto": "En el segundo paso eliges la especialidad del catálogo. Más abajo puedes asignarle un puesto de la oficina (opcional). La especialidad trae habilidades sugeridas que vienen marcadas y puedes quitar. En el tercero pones un nombre (si no, tendrá uno por defecto) y eliges quién le puede pedir trabajo: los miembros de la oficina, las personas que elijas o toda la empresa."
             },
             {
               "tipo": "texto",
-              "texto": "Un agente nuevo empieza en «Me pregunta todo» y nunca puede aprobar por su cuenta. Antes de contratar ves un resumen con oficina, puesto, habilidades, nombre y quién le puede pedir."
+              "texto": "Un agente nuevo empieza en «Me pregunta todo» y nunca puede aprobar por su cuenta. Antes de contratar ves un resumen con oficina, especialidad, habilidades, nombre y quién le puede pedir."
             },
             {
               "tipo": "texto",
@@ -331,7 +331,7 @@
             "ruta": "/offices",
             "pasos": [
               "Abre tu oficina en «Oficinas» y pulsa «Contratar agente».",
-              "Paso 1: confirma la oficina. Paso 2: elige el puesto y revisa las habilidades sugeridas.",
+              "Paso 1: confirma la oficina. Paso 2: elige la especialidad y revisa las habilidades sugeridas.",
               "Paso 3: escribe el nombre, elige «¿Quién le puede pedir trabajo?» y pulsa «Siguiente».",
               "Revisa el «Resumen antes de contratar» y pulsa «Contratar»."
             ]
@@ -432,7 +432,7 @@
           "bloques": [
             {
               "tipo": "texto",
-              "texto": "Los puestos organizan a los agentes de una oficina. La pantalla «Puestos» define quién es quién en tu departamento: qué sabe hacer cada puesto y qué carpetas puede consultar. Cada agente de la oficina puede ocupar un puesto."
+              "texto": "Los puestos organizan a los agentes de una oficina. La pantalla «Puestos» define quién es quién en tu departamento: qué habilidades y carpetas suma cada puesto, además de la especialidad de cada agente. Cada agente de la oficina puede ocupar un puesto."
             },
             {
               "tipo": "texto",
@@ -516,7 +516,7 @@
             "Aprobar si el responsable está ausente",
             "Aprobar lo de su propia oficina"
           ],
-          "why": "Un agente empieza en «Me pregunta todo» y los agentes nunca aprueban, sea cual sea su puesto."
+          "why": "Un agente empieza en «Me pregunta todo» y los agentes nunca aprueban, sea cual sea su especialidad."
         }
       ]
     },

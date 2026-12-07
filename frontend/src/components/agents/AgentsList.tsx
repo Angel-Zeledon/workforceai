@@ -11,6 +11,9 @@ import { useAgentOffices } from "@/lib/useAgentOffices";
 import { Avatar } from "../chat/ChatThread";
 import { inputCls } from "../org/shared";
 import { useCurrentOffice } from "@/lib/currentOffice";
+import { ResponsibleLine, UnownedPanel } from "./ResponsibleBits";
+import { NO_RESPONSIBLE, filterByResponsible, responsibleChoices } from "@/lib/responsibleLogic";
+import type { UnownedAgent } from "@/lib/officesLogic";
 import { ControlPlaneHeader, ControlPlaneRow, useControlPlane } from "./ControlPlane";
 
 /** "Agentes": every agent you can see in rows grouped by base office, with a search and an office filter. Each row says
@@ -23,6 +26,8 @@ export function AgentsList() {
   const [error, setError] = useState(false);
   const [q, setQ] = useState("");
   const [officeLocal, setOffice] = useState("");
+  const [resp, setResp] = useState("");
+  const [unowned, setUnowned] = useState<UnownedAgent[]>([]);
   // the office in the header wins over this screen's own filter
   const { current, hasSelector } = useCurrentOffice();
   const office = hasSelector && current !== "all" ? current : officeLocal;
@@ -33,6 +38,7 @@ export function AgentsList() {
   const load = useCallback(() => {
     setError(false);
     Promise.all([officesApi.directory(), officesApi.list()]).then(([d, o]) => { setEntries(d.agents); setOffices(o); }).catch(() => setError(true));
+    officesApi.unowned().then(setUnowned).catch(() => setUnowned([])); // the list is an extra: never blocks the screen
   }, []);
   useEffect(load, [load]);
 
@@ -48,15 +54,24 @@ export function AgentsList() {
   if (error) return <div role="alert" className="text-sm font-semibold text-red-600">{t("offices.error.load")} <button type="button" onClick={load} className="underline">{t("org.retry")}</button></div>;
   if (!entries || !offices) return <div className="text-sm text-mute">{t("org.loading")}</div>;
 
-  const groups = groupByOffice(entries, { query: q, office, generalLabel: general, others });
+  const respChoices = responsibleChoices(entries);
+  const groups = groupByOffice(filterByResponsible(entries, resp), { query: q, office, generalLabel: general, others });
   const choices = officeFilterChoices(entries, general);
   const showFilter = choices.length > 1 && !(hasSelector && current !== "all");
 
   return (
     <div className="grid gap-4" data-testid="agent-directory">
       <ControlPlaneHeader />
+      <UnownedPanel items={unowned} offices={offices.offices} onChanged={load} />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input type="search" data-testid="agent-directory-search" aria-label={t("ag.search")} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("ag.search")} className={`${inputCls} w-full min-w-0 sm:flex-1`} />
+        {(respChoices.length > 0 || entries.some((e) => e.responsible_missing)) && (
+          <select data-testid="agent-directory-resp" aria-label={t("resp.filter.label")} value={resp} onChange={(e) => setResp(e.target.value)} className={`${inputCls} w-full sm:w-auto sm:min-w-[11rem] sm:max-w-xs`}>
+            <option value="">{t("resp.filter.all")}</option>
+            <option value={NO_RESPONSIBLE}>{t("resp.filter.none")}</option>
+            {respChoices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        )}
         {showFilter && (
           <select data-testid="agent-directory-office" aria-label={t("ag.filter.office")} value={officeLocal} onChange={(e) => setOffice(e.target.value)} className={`${inputCls} w-full sm:w-auto sm:min-w-[13rem] sm:max-w-xs`}>
             <option value="">{t("ag.filter.all")}</option>
@@ -94,6 +109,7 @@ export function AgentsList() {
                         ))}</span>
                       )}
                     </div>
+                    <div data-testid={`agent-dir-resp-${e.id}`}><ResponsibleLine e={e} /></div>
                     <div data-testid={`agent-dir-asks-${e.id}`}>
                       {t("ag.row.asks")}: {t(`ag.asks.${who.kind}`, { n: who.people })}{who.extra.length > 0 && ` + ${who.extra.join(", ")}`}
                       {e.departed && <span className="ml-2 font-semibold text-amber-700">{t("offices.dir.departed")}</span>}

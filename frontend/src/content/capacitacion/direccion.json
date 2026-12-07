@@ -741,7 +741,7 @@
             },
             {
               "tipo": "texto",
-              "texto": "El nivel nunca supera lo que permite el puesto de cada agente. En Ajustes → «Aprobaciones» eliges el «Nivel de los agentes nuevos» (los agentes que ya trabajan no cambian) y ves todas las excepciones activas, con quién las creó y cuándo."
+              "texto": "El nivel nunca supera lo que permite la especialidad de cada agente. En Ajustes → «Aprobaciones» eliges el «Nivel de los agentes nuevos» (los agentes que ya trabajan no cambian) y ves todas las excepciones activas, con quién las creó y cuándo."
             },
             {
               "tipo": "texto",

@@ -6,6 +6,7 @@ import { useStore } from "@/lib/store";
 import { useRewards } from "@/lib/rewards";
 import { useOfficeLayout } from "@/lib/officeLayout";
 import { deskOf } from "./registry";
+import { sceneAgentIds } from "@/lib/currentOffice";
 
 /** Floor box of a room (where it stands now: moved by the organization or in its built-in place). */
 export function zoneBox(name: ZoneName, layout: Layout, at?: { x: number; z: number }): Box {
@@ -92,7 +93,7 @@ export function fitsOnWall(box: Box, layout: Layout, catalog: ShopItem[], skipUi
 export function fixtureFits(id: FixtureId, l: Layout, at: Pose): boolean {
   if (FIXTURES[id].room) return partFits(id, l, at);
   const st = useStore.getState();
-  const deskPos = Object.fromEntries(st.agentOrder.map((i, k) => [i, deskOf({ id: i, role: st.agents[i]?.role || "" }, k)]));
+  const deskPos = Object.fromEntries(sceneAgentIds().map((i, k) => [i, deskOf({ id: i, role: st.agents[i]?.role || "" }, k)]));
   const box = fixtureBox(id, l, at);
   return !!box && fits(box, floorObstacles(l, useRewards.getState().catalog, deskPos, { fixture: id }));
 }

@@ -27,6 +27,8 @@ import { GoalPicker } from "../goals/GoalPicker";
 import { AttachMenu, AttachmentTray, DrivePicker, DropOverlay, MAX_FILES, useAttachments } from "./attachments";
 import { useSession } from "@/lib/session";
 import { reasonText } from "@/lib/errors";
+import { MessageFeedback } from "./MessageFeedback";
+import { canRate } from "@/lib/feedbackLogic";
 
 const EMPTY: ChatMessage[] = [];
 
@@ -193,7 +195,7 @@ export function Bubble({ m, grouped, showRoute, asAgent }: { m: ChatMessage; gro
     <>
     <div data-testid="chat-msg" data-from={m.from} data-kind={m.kind} className={`flex gap-2 ${mine ? "flex-row-reverse" : ""} ${grouped ? "" : "pt-1"}`}>
       {!mine && (grouped ? <span className="w-6 shrink-0" /> : <Avatar id={who} />)}
-      <div className={`flex min-w-0 max-w-[86%] flex-col ${mine ? "items-end" : "items-start"}`}>
+      <div className={`group flex min-w-0 max-w-[86%] flex-col ${mine ? "items-end" : "items-start"}`}>
         {!mine && !grouped && (
           <div className="mb-0.5 flex items-center gap-1.5 text-[10.5px] text-mute">
             <span className="font-semibold" style={{ color: readable(color(who)) }}>{name(who)}</span>
@@ -206,6 +208,7 @@ export function Bubble({ m, grouped, showRoute, asAgent }: { m: ChatMessage; gro
           {m.text}
         </div>
         <FileCards files={m.files} mine={mine} />
+        {!mine && canRate(m) && <MessageFeedback conv={m.conversation} id={m.id} />}
         {handoff && !mine && (
           <button type="button" data-testid="chat-ask-colleague" data-colleague={handoff} onClick={ask} title={t("chat.askColleagueHint", { name: name(handoff).split(" ")[0] })}
             className="mt-1 inline-flex items-center gap-1 rounded-md border border-line-strong bg-panel px-2 py-1 text-[11px] font-medium text-accent-hover transition hover:border-accent">

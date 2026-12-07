@@ -6,6 +6,7 @@ import (
 
 	"aiworkforce/backend/internal/catalog"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/legalhold"
 )
 
 // OrgSettings is the per-organization configuration: language, regional tone,
@@ -122,6 +123,10 @@ type StyleProvider interface {
 
 // SetStyle installs the optional style provider (locale and regional tone).
 func (o *Orchestrator) SetStyle(p StyleProvider) { o.style = p }
+
+// SetLegalHolds installs the legal holds: while one covers an agent, its memory is not deleted, and the
+// organization cannot be reset. nil = nothing is held.
+func (o *Orchestrator) SetLegalHolds(h *legalhold.Service) { o.holds = h }
 
 func (o *Orchestrator) loadStyle(ctx context.Context) RunStyle {
 	if o.style == nil {

@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/objstore"
 )
 
@@ -130,6 +131,15 @@ func (p *Purger) PurgeOrg(ctx context.Context, orgID string, o PurgeOptions) (Pu
 	if o.RequireDue && (!exists || deletionAt == nil || deletionAt.After(now)) {
 		return res, ErrNotDue
 	}
+	// Legal hold: nothing of an organization under a hold is erased, whenever the deletion was asked for. The
+	// purge starts again by itself once the owner or an administrator closes the hold.
+	if exists {
+		if held, err := orgHeld(ctx, tx, orgID); err != nil {
+			return res, err
+		} else if held {
+			return res, legalhold.ErrHeld
+		}
+	}
 
 	sc, err := Discover(ctx, tx)
 	if err != nil {
@@ -192,6 +202,13 @@ func (p *Purger) PurgeOrg(ctx context.Context, orgID string, o PurgeOptions) (Pu
 	}
 	p.log().Info("tenantdata: organization purged", "org_hash", res.OrgHash, "reason", o.Reason, "rows", total, "accounts", res.Accounts, "objects", res.Objects)
 	return res, nil
+}
+
+// orgHeld reports whether the organization has an open legal hold.
+func orgHeld(ctx context.Context, tx pgx.Tx, orgID string) (bool, error) {
+	var held bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM legal_holds WHERE org_id = $1 AND closed_at IS NULL)`, orgID).Scan(&held)
+	return held, err
 }
 
 // PurgeAccounts deletes the given accounts that have no membership left (and

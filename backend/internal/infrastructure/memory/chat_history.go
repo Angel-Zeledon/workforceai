@@ -328,3 +328,24 @@ func (s *Store) ChatDeleteConversation(_ context.Context, _, id string) (int, er
 	s.convOrder = slices.DeleteFunc(s.convOrder, func(x string) bool { return x == id })
 	return n, nil
 }
+
+// ChatTouches implements application.ChatHoldChecker: whether the conversation, or any message in it, belongs to
+// one of ids (people, agents or departments held by a legal hold).
+func (s *Store) ChatTouches(_ context.Context, _, id string, ids []string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.convs[id]
+	if !ok {
+		return false, nil
+	}
+	in := func(x string) bool { return x != "" && slices.Contains(ids, x) }
+	if slices.ContainsFunc(c.Participants, in) || in(domain.ChatConvOwner(id)) {
+		return true, nil
+	}
+	for _, m := range s.messages {
+		if m.ConversationID == id && (in(m.From) || in(m.To) || in(m.AuthorID) || in(m.OfficeID)) {
+			return true, nil
+		}
+	}
+	return false, nil
+}

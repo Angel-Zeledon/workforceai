@@ -30,6 +30,7 @@ import { createPeople, type People } from "./flatPeople";
 import { createHelpers, type Helpers } from "./flatHelpers";
 import { dropFeet, placePopups, publishFeet } from "./flatPopups";
 import { createFlatEditor, type FlatEditor } from "./flatEditor";
+import { sceneAgentIds } from "@/lib/currentOffice";
 
 const ACCENT = 0x0a66c2;
 const FONT = "IBM Plex Sans, Inter, system-ui, sans-serif";
@@ -203,7 +204,7 @@ export async function mountFlatScene(el: HTMLElement, tr: () => Tr): Promise<Fla
     for (const name of ZONE_NAMES) { const [cx, cz] = zoneCenterOf(layout, name); drawMat(mats, name, cx, cz); }
     // workstations: mat, desk, monitor, chair, and the live screen
     deskInfo = new Map();
-    S0.agentOrder.forEach((id, i) => {
+    sceneAgentIds().forEach((id, i) => {
       const ag = S0.agents[id];
       if (!ag) return;
       const pos = deskOf({ id, role: ag.role }, i);
@@ -249,7 +250,7 @@ export async function mountFlatScene(el: HTMLElement, tr: () => Tr): Promise<Fla
       if (S0.agents[id]) continue;
       const n = nodes.get(id)!; n.g.destroy(); n.chip.c.destroy({ children: true }); nodes.delete(id);
     }
-    for (const id of S0.agentOrder) {
+    for (const id of sceneAgentIds()) {
       const info = deskInfo.get(id);
       if (!info) continue;
       const have = nodes.get(id);
@@ -278,7 +279,7 @@ export async function mountFlatScene(el: HTMLElement, tr: () => Tr): Promise<Fla
   let sigKey: unknown[] = [];
   const staticSig = (): unknown[] => {
     const S0 = useStore.getState();
-    return [S0.agentOrder.map((id) => `${id}:${S0.agents[id]?.role ?? ""}`).join(","), effective(useOfficeLayout.getState()), useRewards.getState().catalog, useRewards.getState().office];
+    return [sceneAgentIds().map((id) => `${id}:${S0.agents[id]?.role ?? ""}`).join(","), effective(useOfficeLayout.getState()), useRewards.getState().catalog, useRewards.getState().office];
   };
   const changed = (a: unknown[], b: unknown[]) => a.length !== b.length || a.some((v, i) => v !== b[i]);
   rebuild(); sigKey = staticSig();
@@ -313,7 +314,7 @@ export async function mountFlatScene(el: HTMLElement, tr: () => Tr): Promise<Fla
     const talking = new Set<string>();
     for (const l of S0.links) if (now - l.ts < LINK_TTL) talking.add(l.from);
     const meeting: { id: string; bubble: Bubble | null }[] = [], rest: typeof meeting = [];
-    for (const id of S0.agentOrder) {
+    for (const id of sceneAgentIds()) {
       const ag = S0.agents[id];
       if (!ag) continue;
       if (sig.debate?.seats.includes(id)) {

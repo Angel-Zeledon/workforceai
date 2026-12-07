@@ -17,6 +17,7 @@ import { PositionSection } from "../agent/PositionSection";
 import { PermissionsSection } from "../agent/PermissionsSection";
 import { FolderAccessSection } from "../agent/FolderAccessSection";
 import { AgentSkillsCard } from "../skills/AgentSkillsCard";
+import { ResponsibleSection } from "./ResponsibleBits";
 import { AgentAccessDialog } from "../org/AgentAccessDialog";
 import { btnGhost, btnPrimary, inputCls } from "../org/shared";
 
@@ -190,6 +191,8 @@ function WhereTab({ id }: { id: string }) {
         {entry.departed && <p className="text-[12px] font-semibold text-amber-700">{t("offices.dir.departed")}</p>}
         {entry.rights.edit && <button type="button" data-testid="where-asks-edit" onClick={() => setAccess(true)} className={`${btnGhost} mt-2`}>{t("ag.where.asks.change")}</button>}
       </section>
+
+      <ResponsibleSection entry={entry} office={baseView} people={people} onChanged={load} />
 
       <PositionSection id={id} parts={["position"]} />
       {access && <AgentAccessDialog entry={entry} offices={offices} people={people} onClose={() => setAccess(false)} onSaved={() => { setAccess(false); load(); }} />}

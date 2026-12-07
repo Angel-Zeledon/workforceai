@@ -31,6 +31,7 @@ import { CONFIG_SIGNALS, SIGNAL_FIELDS } from "../initiativeLogic";
 import { MockStalls } from "./watchdog-mock";
 import { MockAgentHistory } from "./agent-history-mock";
 import { MockPositions } from "./positions-mock";
+import { MockRequestLibrary } from "./request-library-mock";
 import { MockCustomers } from "./customers-mock";
 import { MockGoals } from "./goals-mock";
 import { MockHelpers } from "./helpers-mock";
@@ -224,6 +225,7 @@ export class MockBackend {
   private stalls = new MockStalls();
   private agentHist = new MockAgentHistory(); // F4: configuration history of each agent
   private positions = new MockPositions(); // positions inside a department
+  private requestLib = new MockRequestLibrary(); // library of requests with blanks
   private conns = new MockConnections((t, p, a) => this.emit(t, p, a)); // connections + controls: connection.*, control.* endpoints/events
   private rituals = new MockRituals({
     agents: () => this.agents, tasks: () => this.tasks, approvals: () => this.approvals,
@@ -246,7 +248,7 @@ export class MockBackend {
     this.agents = SEED_AGENTS.map((a) => ({ ...a, metrics: { ...a.metrics }, state: "idle" as AgentState, activity: "Disponible", current_task_id: null, progress: 0 }));
     this.tasks = []; this.requests = []; this.conversations = []; this.messages = {}; this.approvals = [];
     this.reports = []; this.audits.clear(); this.evidence?.clear(); this.activity = []; this.errorsCount = 0; this.chat?.reset(); this.hist?.reset(); this.decisions.clear(); this.counter.clear(); this.specs.clear(); this.running.clear();
-    this.helpers?.reset(); this.debates?.reset(); this.debateWanted?.clear(); this.agentHist?.reset(); this.positions?.reset();
+    this.helpers?.reset(); this.debates?.reset(); this.debateWanted?.clear(); this.agentHist?.reset(); this.positions?.reset(); this.requestLib?.reset();
     this.seedDeptApproval();
   }
 
@@ -769,6 +771,7 @@ export class MockBackend {
     if (this.cmds.matches(seg)) return this.cmds.handle(method, seg, q, body);
     if (this.rituals.matches(seg)) return this.rituals.handle(method, seg, body, q);
     if (this.positions.matches(seg)) return this.positions.handle(method, seg, method === "DELETE" ? Object.fromEntries(q) : body, this.agents);
+    if (this.requestLib.matches(seg)) return this.requestLib.handle(method, seg, body, q);
     if (this.agentHist.matches(seg)) return this.agentHist.handle(method, seg, this.agents, (id, lvl) => {
       const ag = this.agents.find((x) => x.id === id);
       if (ag && ag.autonomy !== lvl) { const from = ag.autonomy; ag.autonomy = lvl as typeof ag.autonomy; this.emit("agent.autonomy_changed", { agent_id: id, from, to: lvl, source: "restore" }, id); }

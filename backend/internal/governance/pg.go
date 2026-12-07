@@ -200,31 +200,63 @@ func (p *PgStore) PurgeAudit(ctx context.Context, org string, cutoff time.Time, 
 	return int(n), err
 }
 
-func (p *PgStore) CountChats(ctx context.Context, org string, cutoff time.Time) (int, int, error) {
+// keepArg is never nil: ANY(NULL) would make NOT(...) null and the row would be skipped for the wrong reason.
+func keepArg(keep []string) []string {
+	if keep == nil {
+		return []string{}
+	}
+	return keep
+}
+
+// heldMsg is true for a message of the held people, agents and departments, or inside a conversation they own or
+// take part in (legal hold). k is the placeholder of the held ids; m is the alias of messages.
+func heldMsg(m, k string) string {
+	return `(` + m + `.author_id = ANY(` + k + `) OR ` + m + `.owner_id = ANY(` + k + `) OR ` + m + `.from_id = ANY(` + k + `) OR ` + m + `.to_id = ANY(` + k + `)
+		OR COALESCE(` + m + `.office_id,'') = ANY(` + k + `)
+		OR EXISTS (SELECT 1 FROM conversations hc WHERE hc.org_id=` + m + `.org_id AND hc.id=` + m + `.conversation_id
+			AND (hc.owner_id = ANY(` + k + `) OR hc.participants ?| ` + k + `)))`
+}
+
+// heldConv is true for a conversation that a held id owns, takes part in or wrote in.
+func heldConv(c, k string) string {
+	return `(` + c + `.owner_id = ANY(` + k + `) OR ` + c + `.participants ?| ` + k + `
+		OR EXISTS (SELECT 1 FROM messages hm WHERE hm.org_id=` + c + `.org_id AND hm.conversation_id=` + c + `.id AND ` + heldMsg("hm", k) + `))`
+}
+
+// heldFile is true for a file the held people or agents wrote, or that lives in a held department's office folder.
+func heldFile(f, k string) string {
+	return `((` + f + `.created_by->>'id') = ANY(` + k + `) OR (` + f + `.updated_by->>'id') = ANY(` + k + `)
+		OR ` + f + `.folder_id IN (SELECT d.id FROM drive_folders d JOIN drive_folders r ON r.org_id=d.org_id AND r.root_kind='offices'
+			AND r.ref_id = ANY(` + k + `) AND (d.id=r.id OR left(d.path, length(r.path)+1) = r.path || '/') WHERE d.org_id=` + f + `.org_id))`
+}
+
+func (p *PgStore) CountChats(ctx context.Context, org string, cutoff time.Time, keep []string) (int, int, error) {
 	var m, c int
 	err := p.DB.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM messages WHERE org_id=$1 AND ts < $2`, org, cutoff).Scan(&m); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM messages m WHERE m.org_id=$1 AND m.ts < $2 AND NOT `+heldMsg("m", "$3"), org, cutoff, keepArg(keep)).Scan(&m); err != nil {
 			return err
 		}
 		return tx.QueryRow(ctx, `SELECT count(*) FROM conversations c WHERE c.org_id=$1 AND c.last_message_at < $2
-			AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.org_id=c.org_id AND m.conversation_id=c.id AND m.ts >= $2)`, org, cutoff).Scan(&c)
+			AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.org_id=c.org_id AND m.conversation_id=c.id AND m.ts >= $2)
+			AND NOT `+heldConv("c", "$3"), org, cutoff, keepArg(keep)).Scan(&c)
 	})
 	return m, c, err
 }
 
-func (p *PgStore) CountFiles(ctx context.Context, org string, cutoff time.Time) (int, error) {
+func (p *PgStore) CountFiles(ctx context.Context, org string, cutoff time.Time, keep []string) (int, error) {
 	var n int
 	err := p.DB.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT count(*) FROM drive_files WHERE org_id=$1 AND deleted_at IS NULL AND updated_at < $2`, org, cutoff).Scan(&n)
+		return tx.QueryRow(ctx, `SELECT count(*) FROM drive_files f WHERE f.org_id=$1 AND f.deleted_at IS NULL AND f.updated_at < $2 AND NOT `+heldFile("f", "$3"),
+			org, cutoff, keepArg(keep)).Scan(&n)
 	})
 	return n, err
 }
 
-func (p *PgStore) PurgeChats(ctx context.Context, org string, cutoff time.Time, limit int) (int, int, error) {
+func (p *PgStore) PurgeChats(ctx context.Context, org string, cutoff time.Time, limit int, keep []string) (int, int, error) {
 	var m, c int
 	err := p.DB.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `DELETE FROM messages WHERE org_id=$1 AND id IN (
-			SELECT id FROM messages WHERE org_id=$1 AND ts < $2 ORDER BY ts LIMIT $3)`, org, cutoff, limit)
+			SELECT m.id FROM messages m WHERE m.org_id=$1 AND m.ts < $2 AND NOT `+heldMsg("m", "$4")+` ORDER BY m.ts LIMIT $3)`, org, cutoff, limit, keepArg(keep))
 		if err != nil {
 			return err
 		}
@@ -233,19 +265,21 @@ func (p *PgStore) PurgeChats(ctx context.Context, org string, cutoff time.Time, 
 		tag, err = tx.Exec(ctx, `DELETE FROM conversations WHERE org_id=$1 AND id IN (
 			SELECT c.id FROM conversations c WHERE c.org_id=$1 AND c.last_message_at < $2
 			AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.org_id=c.org_id AND m.conversation_id=c.id)
-			LIMIT $3)`, org, cutoff, limit)
+			AND NOT `+heldConv("c", "$4")+`
+			LIMIT $3)`, org, cutoff, limit, keepArg(keep))
 		c = int(tag.RowsAffected())
 		return err
 	})
 	return m, c, err
 }
 
-func (p *PgStore) TrashFiles(ctx context.Context, org string, cutoff time.Time, limit int) (int, error) {
+func (p *PgStore) TrashFiles(ctx context.Context, org string, cutoff time.Time, limit int, keep []string) (int, error) {
 	n := 0
 	err := p.DB.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `UPDATE drive_files SET deleted_at=now(), deleted_by='{"kind":"system","id":"retention"}'::jsonb
 			WHERE org_id=$1 AND id IN (
-				SELECT id FROM drive_files WHERE org_id=$1 AND deleted_at IS NULL AND updated_at < $2 ORDER BY updated_at LIMIT $3)`, org, cutoff, limit)
+				SELECT f.id FROM drive_files f WHERE f.org_id=$1 AND f.deleted_at IS NULL AND f.updated_at < $2 AND NOT `+heldFile("f", "$4")+`
+				ORDER BY f.updated_at LIMIT $3)`, org, cutoff, limit, keepArg(keep))
 		n = int(tag.RowsAffected())
 		return err
 	})

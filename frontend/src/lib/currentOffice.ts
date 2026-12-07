@@ -7,7 +7,7 @@ import { useOfficeLayout } from "./officeLayout";
 import { useSession } from "./session";
 import { useAgentOffices } from "./useAgentOffices";
 import { useStore } from "./store";
-import { ALL_OFFICES, currentOfficeKey, filterAgentIds, officeChoices, officeOf, resolveCurrent, sendOfficeId, busyElsewhere, type AlsoIn } from "./currentOfficeLogic";
+import { ALL_OFFICES, currentOfficeKey, filterAgentIds, sceneAgentList, officeChoices, officeOf, resolveCurrent, sendOfficeId, busyElsewhere, type AlsoIn } from "./currentOfficeLogic";
 
 /** The office the person is in, per person and device. Pure rules: currentOfficeLogic.ts. */
 interface State {
@@ -95,6 +95,25 @@ export function useOfficeAgentIds(): { ids: string[]; alsoIn: Record<string, Als
   const scoped = hasSelector && current !== ALL_OFFICES;
   const ids = useMemo(() => (scoped ? filterAgentIds(order, current, (id) => bases[id], alsoIn) : order), [scoped, order, current, bases, alsoIn]);
   return { ids, alsoIn, current };
+}
+
+/** Non-hook twin of `useOfficeAgentIds().ids` for the 3D code that reads the stores imperatively (frames, memos, editors).
+ *  Same rule; the array is the one every scene piece must use for desk indexes. */
+export function sceneAgentIds(): string[] {
+  const cs = useCurrentOfficeStore.getState();
+  const order = useStore.getState().agentOrder;
+  const current = resolveCurrent(cs.stored, cs.offices);
+  return sceneAgentList(order, current, !!officeChoices(cs.offices), (id) => cs.bases[id], cs.alsoIn);
+}
+
+/** Hook for the 3D: the filtered ids (stable between renders until the office, the agents or the "also in" change). */
+export function useSceneAgentIds(): string[] { return useOfficeAgentIds().ids; }
+
+/** A string that changes when the scene's agents (or their roles) change: for keys and memo dependencies. */
+export function useSceneKey(): string {
+  const ids = useSceneAgentIds();
+  const roles = useStore((s) => ids.map((id) => `${id}:${s.agents[id]?.role ?? ""}`).join(","));
+  return roles;
 }
 
 /** "Para:" office of the box while the header shows "Todas mis oficinas" (General by default). */

@@ -356,6 +356,9 @@ type RunContext struct {
 type RunTaskRequest struct {
 	// Company is the organization's name: an agent signs "Valeria · AngelINC" instead of "[Nombre de la empresa]".
 	Company         string       `json:"company,omitempty"`
+	// HouseRules (additive, omitted when empty): "Cómo trabajamos", the company's instructions and the ones of the office the
+	// agent works for, never another office's (house_rules.go).
+	HouseRules *HouseRules `json:"house_rules,omitempty"`
 	Task            RunTaskInfo  `json:"task"`
 	Agent           RunAgentInfo `json:"agent"`
 	Context         RunContext   `json:"context"`
