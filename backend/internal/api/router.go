@@ -34,6 +34,7 @@ import (
 	"aiworkforce/backend/internal/docindex"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/academy"
+	"aiworkforce/backend/internal/agentcatalog"
 	"aiworkforce/backend/internal/employeetest"
 	"aiworkforce/backend/internal/filecomments"
 	"aiworkforce/backend/internal/goals"
@@ -169,6 +170,8 @@ type Deps struct {
 	Trust *trust.Service
 	// EmployeeTests serves /agents/{id}/employee-test/* (employee_test.go): the owner's cases run in rehearsal. Optional.
 	EmployeeTests *employeetest.Service
+	// AgentCatalog serves /agent-catalog/* (agent_catalog.go): agents shared with the other departments after a review. Optional.
+	AgentCatalog *agentcatalog.Service
 	// Academy serves /academy/* (academy.go): the training centre, the certification exams and Mi equipo. Optional.
 	Academy *academy.Service
 	// Permissions serves /permissions and /agents/{id}/permissions/* (permissions.go): approval permissions per agent. Optional.
@@ -375,6 +378,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountQuality(r)
 			s.mountTrust(r)
 			s.mountEmployeeTests(r)
+			s.mountAgentCatalog(r) // company catalog of agents with a quality gate (agent_catalog.go)
 			s.mountAcademy(r) // training centre: progress, exams and Mi equipo (academy.go)
 			s.mountPermissions(r) // approval permissions per agent (permissions.go)
 			s.mountAgentHistory(r) // F4: configuration history of each agent, "go back to how it was" (agent_history.go)
