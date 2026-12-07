@@ -453,7 +453,8 @@
       "correlations": "Correlaciones",
       "missing": "Faltantes",
       "quality": "Calidad",
-      "sample": "Muestra"
+      "sample": "Muestra",
+      "ask": "Preguntar"
     },
     "kpi": {
       "quality": "Calidad",
@@ -651,5 +652,134 @@
       "link_not_stored": "Ya no se guarda el enlace de este origen. Agrégalo de nuevo desde el enlace.",
       "upload_not_refreshable": "Archivo subido."
     }
+  },
+  "ask": {
+    "loading": "Leyendo los datos...",
+    "title": "Pregunta a tus datos",
+    "hint": "Haz una pregunta con tus palabras. La resolvemos sobre las {{rows}} filas de este archivo y te mostramos la tabla, un gráfico y cómo se calculó.",
+    "truncated": "El archivo es grande: las preguntas usan sus primeras {{rows}} filas.",
+    "questionLabel": "Tu pregunta sobre estos datos",
+    "placeholder": "Por ejemplo: ¿qué región vende más en diciembre?",
+    "submit": "Preguntar",
+    "asking": "Pensando...",
+    "examples": {
+      "one": "¿Qué región vende más en diciembre?",
+      "two": "¿Hay relación entre edad y abandono?",
+      "three": "¿Cuántas filas hay por mes?"
+    },
+    "noModel": "Este espacio de trabajo no tiene un modelo de IA configurado, así que las preguntas con palabras están desactivadas. Arma la pregunta abajo: funciona igual y no necesita modelo.",
+    "clear": "Borrar conversación",
+    "clearTitle": "¿Borrar esta conversación?",
+    "clearBody": "Se borran tus preguntas y respuestas sobre estos datos. Los datos no se tocan.",
+    "empty": "Aún no hay preguntas. Tus respuestas aparecerán aquí.",
+    "historyAria": "Preguntas y respuestas",
+    "builtQuery": "Consulta que armaste",
+    "removeTurn": "Borrar esta respuesta",
+    "unanswerable": "Esto no se puede responder con las columnas de estos datos.",
+    "noRows": "Ninguna fila cumple las condiciones.",
+    "rowsCount_one": "{{count}} fila",
+    "rowsCount_other": "{{count}} filas",
+    "showing": "Mostrando {{shown}} de {{total}} filas",
+    "matched": "{{matched}} de {{total}} filas cumplen tus filtros",
+    "correlation": "correlación {{value}}",
+    "chartAria": "Gráfico de la respuesta",
+    "how": "Cómo se calculó",
+    "byModel": "Planificado por {{model}}; cada número lo calculó el servidor con tus datos.",
+    "byYou": "Armado por ti; cada número lo calculó el servidor con tus datos.",
+    "edit": "Editar en el constructor",
+    "builder": {
+      "title": "Armar una pregunta",
+      "hint": "Elige qué calcular, cómo agrupar y qué filas conservar. No hace falta IA.",
+      "calculate": "Calcular",
+      "ofColumn": "De la columna",
+      "choose": "Elige una columna",
+      "by": "Agrupar por",
+      "noGroup": "Nada (un solo total)",
+      "how": "Cómo agrupar",
+      "asIs": "Por su valor",
+      "bins": "{{count}} rangos iguales",
+      "fn": {
+        "count": "Número de filas",
+        "sum": "Total (suma)",
+        "mean": "Promedio",
+        "median": "Mediana",
+        "min": "El más bajo",
+        "max": "El más alto",
+        "nunique": "Valores distintos"
+      },
+      "filters": "Solo las filas donde",
+      "addFilter": "Añadir un filtro",
+      "removeFilter": "Quitar",
+      "filterColumn": "Columna del filtro",
+      "filterOp": "Condición",
+      "filterValue": "Valor",
+      "commaHint": "separa con comas",
+      "yes": "Sí",
+      "no": "No",
+      "order": "Orden",
+      "highFirst": "Primero los más altos",
+      "lowFirst": "Primero los más bajos",
+      "natural": "Como vienen",
+      "limit": "Mostrar hasta",
+      "chart": "Gráfico",
+      "noChart": "Sin gráfico",
+      "run": "Mostrar la respuesta",
+      "running": "Trabajando..."
+    },
+    "chartType": {
+      "bar": "Barras",
+      "line": "Línea",
+      "scatter": "Puntos (dos números)",
+      "histogram": "Histograma",
+      "box": "Cajas"
+    },
+    "part": {
+      "year": "año",
+      "quarter": "trimestre",
+      "month": "mes",
+      "day": "día del mes",
+      "weekday": "día de la semana (0 = lunes)",
+      "hour": "hora"
+    },
+    "direction": {
+      "asc": "de menor a mayor",
+      "desc": "de mayor a menor"
+    },
+    "op": {
+      "eq": "es",
+      "ne": "no es",
+      "gt": "es mayor que",
+      "gte": "es al menos",
+      "lt": "es menor que",
+      "lte": "es como máximo",
+      "in": "es uno de",
+      "not_in": "no es ninguno de",
+      "between": "está entre",
+      "contains": "contiene",
+      "starts_with": "empieza por",
+      "is_null": "está vacío",
+      "not_null": "no está vacío"
+    },
+    "step": {
+      "filter": "conservar las filas donde {{column}} {{op}} {{value}}",
+      "part": "el {{part}} de {{column}}",
+      "rows": "filas",
+      "by": "agrupado por {{columns}}",
+      "bins": "{{column}} en {{bins}} rangos",
+      "show": "mostrar {{columns}}",
+      "sort": "ordenar por {{by}}, {{direction}}",
+      "limit_one": "conservar {{count}} fila",
+      "limit_other": "conservar las primeras {{count}} filas",
+      "fn": {
+        "count": "contar las {{column}}",
+        "sum": "sumar {{column}}",
+        "mean": "promedio de {{column}}",
+        "median": "mediana de {{column}}",
+        "min": "el valor más bajo de {{column}}",
+        "max": "el valor más alto de {{column}}",
+        "nunique": "contar los valores distintos de {{column}}"
+      }
+    },
+    "privacy": "Para responder, se envían al proveedor de IA de este espacio de trabajo unos pocos valores de ejemplo de las columnas de texto corto y las filas del resultado. Nunca el archivo completo."
   }
 }

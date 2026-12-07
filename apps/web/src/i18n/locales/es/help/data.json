@@ -121,5 +121,15 @@
   "schemaChanges": {
     "title": "Cambios de columnas",
     "body": "Qué es distinto en las columnas de esta versión respecto a la anterior: nuevas, quitadas, renombradas o con otro tipo de valor (número, texto, sí/no, fecha). Las columnas nuevas no hacen daño; el resto puede romper un pipeline."
+  },
+  "askPlan": {
+    "title": "Plan de consulta",
+    "body": "Tu pregunta se convierte en una lista corta de pasos (qué filas conservar, qué calcular, cómo agrupar). Revisamos los pasos contra las columnas reales y los ejecutamos nosotros, así que los números salen de tus datos, no de la IA.",
+    "example": "Ejemplo: conservar diciembre, sumar unidades, agrupar por región."
+  },
+  "askBuilder": {
+    "title": "Agrupar por",
+    "body": "Divide las filas en grupos y calcula una vez por grupo. Las fechas se agrupan por año, mes o día de la semana; los números, por rangos iguales.",
+    "example": "Ejemplo: total de unidades por región."
   }
 }

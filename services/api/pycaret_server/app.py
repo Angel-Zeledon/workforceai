@@ -491,6 +491,10 @@ def create_app() -> FastAPI:
     from pycaret_server.api import tracking_compat
 
     app.include_router(tracking_compat.router)
+    # Ask your data: plain-language questions run as validated query plans.
+    from pycaret_server.api import ask_data as ask_data_api
+
+    app.include_router(ask_data_api.router, prefix="/api/v1")
     # Public share pages and images at /s/<token> (no auth, no prefix).
     app.include_router(shares.pages_router)
     # Private CSV link of a scheduled prediction at /p/<token>.csv (no auth, no prefix).

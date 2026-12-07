@@ -188,6 +188,11 @@ def _require_llm_caller(request: Request, user: User, db: Session, workspace_id:
     )
 
 
+def _sees_all_consultations(user: User, member: object | None) -> bool:
+    """Superusers and workspace admins read every consultation; others their own."""
+    return bool(user.is_superuser or (member is not None and member.role in ADMIN_ROLES))
+
+
 # ------------------------------------------------------------ settings CRUD
 
 
@@ -1003,8 +1008,11 @@ def list_consultations(
     """Recent consultations for a workspace (newest first)."""
     if db.get(Workspace, workspace_id) is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
-    _require_access(user, db, workspace_id)
     stmt = select(LLMConsultation).where(LLMConsultation.workspace_id == workspace_id)
+    member = _require_access(user, db, workspace_id)
+    if not _sees_all_consultations(user, member):
+        # Prompts quote the caller's data: others only see their own.
+        stmt = stmt.where(LLMConsultation.created_by == user.id)
     visible = visible_project_ids(db, user, workspace_id)
     if visible is not None:
         # Hide advice about runs in projects the caller cannot read.
@@ -1029,7 +1037,11 @@ def get_consultation(
         raise ApiError(
             status.HTTP_404_NOT_FOUND, "consultation_not_found", "consultation not found"
         )
-    _require_access(user, db, row.workspace_id)
+    member = _require_access(user, db, row.workspace_id)
+    if not _sees_all_consultations(user, member) and row.created_by != user.id:
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "consultation_not_found", "consultation not found"
+        )
     if row.project_id:
         require_project_role(db, user, row.project_id, "viewer", not_found="consultation not found")
     return _serialise_consultation(

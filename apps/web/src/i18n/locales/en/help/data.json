@@ -121,5 +121,15 @@
   "schemaChanges": {
     "title": "Column changes",
     "body": "What is different in the columns of this version compared with the one before: added, removed, renamed or a different kind of value (number, text, yes/no, date). Added columns are harmless; the others can break a pipeline."
+  },
+  "askPlan": {
+    "title": "Query plan",
+    "body": "Your question becomes a short list of steps (which rows to keep, what to calculate, how to group). We check the steps against the real columns and run them ourselves, so the numbers come from your data, not from the AI.",
+    "example": "Example: keep December, add up units, group by region."
+  },
+  "askBuilder": {
+    "title": "Group by",
+    "body": "Splits the rows into groups and calculates once per group. Dates can be grouped by year, month or weekday; numbers by equal ranges.",
+    "example": "Example: total units by region."
   }
 }

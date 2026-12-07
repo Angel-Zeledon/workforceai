@@ -167,6 +167,10 @@ TAGS: list[dict[str, str]] = [
         "description": "OpenAI-compatible gateway in front of a workspace's LLM endpoints.",
     },
     {
+        "name": "ask-data",
+        "description": "Plain-language questions about a data source, answered by validated query plans.",
+    },
+    {
         "name": "llm-vs",
         "description": "LLM candidates scored on the same holdout rows as the classic models.",
     },

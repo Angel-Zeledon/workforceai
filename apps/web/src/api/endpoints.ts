@@ -5,6 +5,7 @@
  */
 
 import type { TrialImpact } from '@/components/impact/impactMath';
+import type { AskSchema, AskTurn } from './askTypes';
 import type {
   FairnessAnalysis,
   FairnessRequest,
@@ -2577,6 +2578,24 @@ export const sharesApi = {
       .then((r) => r.data),
 };
 
+// ───────────────────────────────────────────────────── ask your data
+
+export const askDataApi = {
+  schema: (data_source_id: string) =>
+    api.get<AskSchema>(`/data-sources/${data_source_id}/ask/schema`).then((r) => r.data),
+  /** Run a plan written in the query builder (no model involved). */
+  run: (data_source_id: string, plan: unknown) =>
+    api.post<AskTurn>(`/data-sources/${data_source_id}/ask/run`, { plan }).then((r) => r.data),
+  /** A plain-language question: the model plans, the server runs it. */
+  ask: (data_source_id: string, question: string) =>
+    api.post<AskTurn>(`/llm/data-sources/${data_source_id}/ask`, { question }).then((r) => r.data),
+  turns: (data_source_id: string) =>
+    api.get<AskTurn[]>(`/data-sources/${data_source_id}/ask/turns`).then((r) => r.data),
+  removeTurn: (data_source_id: string, turn_id: string) =>
+    api.delete<void>(`/data-sources/${data_source_id}/ask/turns/${turn_id}`).then((r) => r.data),
+  clear: (data_source_id: string) =>
+    api.delete<void>(`/data-sources/${data_source_id}/ask/turns`).then((r) => r.data),
+};
 
 export const predSchedulesApi = {
   listForDeployment: (deployment_id: string) =>
