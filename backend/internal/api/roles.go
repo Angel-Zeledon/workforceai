@@ -109,7 +109,7 @@ func (s *server) hireFromTemplate(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	if strings.TrimSpace(body.TemplateID) == "" {
+	if strings.TrimSpace(body.TemplateID) == "" && strings.TrimSpace(body.PositionID) == "" { // a position may suggest the specialty
 		s.fail(w, fmt.Errorf("%w: template_id is required", domain.ErrInvalid))
 		return
 	}
@@ -145,7 +145,11 @@ func (s *server) hireFromTemplate(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"agent": a, "template_id": body.TemplateID})
+	tid := strings.TrimSpace(body.TemplateID)
+	if tid == "" {
+		tid = a.Role // the specialty came from the position
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"agent": a, "template_id": tid})
 }
 
 func recs(v []roles.RecommendedConnection) []roles.RecommendedConnection {

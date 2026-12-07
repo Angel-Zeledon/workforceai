@@ -5,8 +5,8 @@ import { cleanInvites, parseEmails, PROFESSIONS, registerBody, signupMissing, su
 
 const base = { email: "ana@x.com", password: "Correct-Horse-9", name: "Ana", org: "", profession: "", join: false };
 
-test("the professions are the nine of the design, in the backend order", () => {
-  assert.deepEqual([...PROFESSIONS], ["legal", "sales", "accounting", "marketing", "operations", "hr", "direction", "education", "other"]);
+test("the professions are the eleven of the design, in the backend order", () => {
+  assert.deepEqual([...PROFESSIONS], ["legal", "sales", "accounting", "marketing", "operations", "procurement", "support", "hr", "direction", "education", "other"]);
 });
 
 test("signupMissing always asks for the company name and the profession (no audience to choose)", () => {
@@ -54,7 +54,7 @@ test("teamRowsIssues flags empty, duplicated and badly invited teams, ignoring t
 
 test("suggestedTeams offers every profession but 'other', off by default", () => {
   const rows = suggestedTeams((p) => `T-${p}`);
-  assert.equal(rows.length, 8);
+  assert.equal(rows.length, 10);
   assert.ok(rows.every((r) => !r.on && r.head === "later" && r.name === `T-${r.profession}`));
 });
 

@@ -148,6 +148,13 @@ func (s *server) hireWithOffice(w http.ResponseWriter, r *http.Request, b hireBo
 			return domain.Agent{}, false
 		}
 		pos = p
+		if strings.TrimSpace(b.TemplateID) == "" && pos.SuggestedSpecialty != "" {
+			b.TemplateID = pos.SuggestedSpecialty // the position says what its hire starts from
+		}
+	}
+	if strings.TrimSpace(b.TemplateID) == "" {
+		s.fail(w, fmt.Errorf("%w: template_id is required (the position suggests no specialty)", domain.ErrInvalid))
+		return domain.Agent{}, false
 	}
 	var direct []string
 	if len(b.Skills) > 0 {
@@ -201,7 +208,7 @@ func (s *server) hireWithOffice(w http.ResponseWriter, r *http.Request, b hireBo
 			}
 		}
 		if positionID != "" {
-			if err := s.Positions.Assign(ctx, s.positionActor(r), ag.ID, positionID); err != nil {
+			if err := s.Positions.AssignNew(ctx, s.positionActor(r), ag.ID, positionID); err != nil {
 				return fail(err)
 			}
 			undo = append(undo, func() { _ = s.Positions.Unassign(ctx, s.positionActor(r), ag.ID) })
@@ -262,7 +269,7 @@ func (s *server) suggestedSkills(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, fmt.Errorf("%w: positions belong to an office other than General", domain.ErrInvalid))
 			return
 		}
-		p, err := s.Positions.Check(r.Context(), s.positionActor(r), office, id)
+		p, err := s.Positions.Peek(r.Context(), s.positionActor(r), office, id)
 		if err != nil {
 			s.positionFail(w, err)
 			return

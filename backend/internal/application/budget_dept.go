@@ -122,7 +122,8 @@ func (b *Budget) AgentCeiling(ctx context.Context, agentID string) float64 {
 			}
 		}
 	}
-	return c
+	// the cap of its position is a limit the agent's own cap cannot usefully pass either
+	return StrictestCap(c, b.PositionLimits.SpendCap(ctx, org, agentID, 0))
 }
 
 // Wake makes every call paused on a cap check again. The admin console calls it after a department limit

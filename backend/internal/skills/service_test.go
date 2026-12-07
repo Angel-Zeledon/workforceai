@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -346,8 +347,11 @@ func TestAssignmentRoleDefaultsAndBounds(t *testing.T) {
 		}
 		names = append(names, a.Name)
 	}
-	if strings.Join(names, ",") != "accounts-payable-run,accounts-receivable-aging,bank-reconciliation,fixed-asset-register,income-statement-from-invoices,month-end-close,variance-analysis" {
-		t.Fatalf("accounting defaults: %v", names)
+	acc, _ := roles.Get("accounting")
+	wantNames := append([]string{}, acc.DefaultSkills...)
+	sort.Strings(wantNames)
+	if strings.Join(names, ",") != strings.Join(wantNames, ",") {
+		t.Fatalf("accounting defaults: %v, want the role's %v", names, wantNames)
 	}
 	// a direct assignment adds, unassign removes it; unknown agents are refused
 	var sales Skill
@@ -361,13 +365,14 @@ func TestAssignmentRoleDefaultsAndBounds(t *testing.T) {
 	}
 	_ = e.svc.Assign(e.ctx, admin, "sales", sales.ID)
 	_ = e.svc.Assign(e.ctx, admin, "sales", sales.ID) // idempotent
+	salesRole, _ := roles.Get("sales")
 	as, _ = e.svc.AgentSkills(e.ctx, "sales")
-	if len(as) != 8 { // 7 role defaults + the direct assignment
+	if len(as) != len(salesRole.DefaultSkills)+1 { // the role defaults + the direct assignment
 		t.Fatalf("sales: %+v", as)
 	}
 	_ = e.svc.Unassign(e.ctx, admin, "sales", sales.ID)
 	as, _ = e.svc.AgentSkills(e.ctx, "sales")
-	if len(as) != 7 {
+	if len(as) != len(salesRole.DefaultSkills) {
 		t.Fatalf("sales after unassign: %d", len(as))
 	}
 	// progressive disclosure: only name + description, bounded

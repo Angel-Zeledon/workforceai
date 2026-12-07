@@ -3,10 +3,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { positionError, positionsApi, type PositionsView, type TemplateProposal } from "@/lib/positions";
+import { officesApi } from "@/lib/officesApi";
+import { NO_DELEGATION } from "@/lib/officesLogic";
+import { freePlaces, hasFreePlace, mayHireHere } from "@/lib/openPositionsLogic";
 import { orderTree, templateNameKey, type LibraryEntry, type Position } from "@/lib/positionsLogic";
 import { Btn, Card, Empty, Loading } from "../ui";
 import { Icon } from "../icons";
 import { PositionEditor } from "./PositionEditor";
+import { HireWizard } from "../agents/HireWizard";
 
 type Sel = { kind: "none" } | { kind: "new" } | { kind: "edit"; id: string };
 type Seed = { name: string; reports_to: string; skills: string[]; library: LibraryEntry[]; template: Position["template"] };
@@ -21,6 +25,8 @@ export function PositionsScreen({ officeId }: { officeId: string }) {
   const [fatal, setFatal] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sel, setSel] = useState<Sel>({ kind: "none" });
+  const [mayHire, setMayHire] = useState(false);
+  const [hireFor, setHireFor] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -33,6 +39,16 @@ export function PositionsScreen({ officeId }: { officeId: string }) {
   useEffect(() => {
     let live = true;
     positionsApi.templates(officeId).then((x) => { if (live) setTemplates(x); }).catch(() => { if (live) setTemplates([]); });
+    return () => { live = false; };
+  }, [officeId]);
+
+  // who may hire here (the direction, or a leader when the direction delegated it): the server decides, this only avoids offering what it refuses
+  useEffect(() => {
+    let live = true;
+    officesApi.list().then((r) => {
+      const o = r.offices.find((x) => x.id === officeId);
+      if (live) setMayHire(!!o && mayHireHere(o, r.me.admin, (r.delegation ?? NO_DELEGATION).leads_hire));
+    }).catch(() => { if (live) setMayHire(false); });
     return () => { live = false; };
   }, [officeId]);
 
@@ -101,23 +117,32 @@ export function PositionsScreen({ officeId }: { officeId: string }) {
                 <ul data-testid="positions-list" className="space-y-1.5">
                   {rows.map(({ position: p, depth }) => {
                     const who = holders(p);
+                    const places = freePlaces(p);
                     const on = sel.kind === "edit" && sel.id === p.id;
                     return (
                       <li key={p.id} style={{ marginLeft: Math.min(depth, 4) * 16 }}>
+                        <div className={`rounded-[10px] border transition ${on ? "border-accent bg-accent-soft" : "border-line bg-panel hover:bg-panel2"}`}>
                         <button type="button" data-testid={`position-${p.id}`} aria-current={on} onClick={() => { setSeed(null); setSel({ kind: "edit", id: p.id }); }}
-                          className={`w-full rounded-[10px] border px-3 py-2.5 text-left transition ${on ? "border-accent bg-accent-soft" : "border-line bg-panel hover:bg-panel2"}`}>
+                          className="w-full px-3 py-2.5 text-left">
                           <span className="flex items-center gap-2">
                             {depth > 0 && <Icon name="arrow" size={11} className="shrink-0 text-mute" />}
                             <span className="min-w-0 flex-1 break-words text-[13.5px] font-medium text-ink">{p.name}</span>
                           </span>
                           <span className="mt-0.5 block text-[11.5px] text-mute">
                             {who.length ? t("pos.occupiedBy", { names: who.join(", ") }) : t("pos.vacant")}
+                            {places !== null && ` · ${places > 0 ? t("posopen.free", { count: places }) : t("posopen.full")}`}
                             {p.reports_to && nameOf(p.reports_to) ? ` · ${t("pos.reportsLine", { name: nameOf(p.reports_to) })}` : ""}
                           </span>
                           <span className="mt-0.5 block text-[11px] text-mute">
                             {t("pos.skillsN", { n: p.skills.length })} · {p.library.length ? t("pos.foldersN", { n: p.library.length }) : t("pos.noLibrary")}
                           </span>
                         </button>
+                        {mayHire && hasFreePlace(p) && (
+                          <div className="px-3 pb-2.5">
+                            <button type="button" data-testid={`pos-hire-${p.id}`} aria-label={t("posopen.hire.aria", { name: p.name })} onClick={() => setHireFor(p.id)} className="text-[12px] font-medium text-accent hover:underline">{t("posopen.hire")}</button>
+                          </div>
+                        )}
+                        </div>
                       </li>
                     );
                   })}
@@ -139,6 +164,7 @@ export function PositionsScreen({ officeId }: { officeId: string }) {
           </div>
         </>
       )}
+      {hireFor && <HireWizard officeId={officeId} positionId={hireFor} onClose={() => { setHireFor(null); void load(); }} />}
     </div>
   );
 }

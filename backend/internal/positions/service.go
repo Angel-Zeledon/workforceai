@@ -17,6 +17,7 @@ import (
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/offices"
+	"aiworkforce/backend/internal/roles"
 )
 
 // Actor is the person asking. Admin: owner or administrator. Open: the demo without accounts (no people to tell
@@ -62,9 +63,19 @@ type Config struct {
 	Log   *slog.Logger
 }
 
+// AgentOps is what the positions need from the agents: to read one and to give a newly seated occupant its level and
+// tone (the level goes through the trust ladder: ceiling, controls, audit). Optional: without it the limits still bind
+// at runtime (application.PositionLimitsFunc) but no level or tone is written when somebody sits down.
+type AgentOps interface {
+	GetAgent(ctx context.Context, org, id string) (domain.Agent, error)
+	SetLevel(ctx context.Context, org, agentID, autonomy, actor string) error
+	SetTone(ctx context.Context, org, agentID, tone string) error
+}
+
 // Service is the positions use-case layer.
 type Service struct {
 	cfg   Config
+	ops   AgentOps
 	locks sync.Map // org -> *sync.Mutex: changes of one organization run one at a time (a change cuts its subordinates)
 }
 
@@ -75,6 +86,9 @@ func New(cfg Config) *Service {
 	}
 	return &Service{cfg: cfg}
 }
+
+// SetAgentOps binds the agents (wiring: they exist after the positions).
+func (s *Service) SetAgentOps(o AgentOps) { s.ops = o }
 
 func (s *Service) org(ctx context.Context) string { return application.OrgFrom(ctx, s.cfg.OrgID) }
 
@@ -298,6 +312,13 @@ type Input struct {
 	Skills    []string `json:"skills"`
 	Library   []Folder `json:"library"`
 	Template  string   `json:"template"`
+	// The fields below are optional: omitted (null) keeps what the position has (none, when it is created).
+	Capacity           *int     `json:"capacity"`
+	SuggestedSpecialty *string  `json:"suggested_specialty"`
+	AutonomyCeiling    *string  `json:"autonomy_ceiling"`
+	SpendCapUSD        *float64 `json:"spend_cap_usd"`
+	DefaultLevel       *string  `json:"default_level"`
+	DefaultTone        *string  `json:"default_tone"`
 }
 
 // normalize validates an input against the department and returns the position to store (without ids or dates).
@@ -428,9 +449,19 @@ func cascade(all []Position, root Position, b Bounds) ([]Position, Impact) {
 				continue
 			}
 			pkg, lostSkills, lostFolders := Clamp(sup.Package(), c.Package(), b)
-			c.Skills, c.Library = pkg.Skills, pkg.Library
+			ch := Change{PositionID: c.ID, Name: c.Name, SkillsRemoved: lostSkills, Folders: lostFolders}
+			if pkg.AutonomyCeiling != c.AutonomyCeiling {
+				ch.CeilingFrom, ch.CeilingTo = c.AutonomyCeiling, pkg.AutonomyCeiling
+			}
+			if pkg.SpendCapUSD != c.SpendCapUSD {
+				ch.SpendFrom, ch.SpendTo = c.SpendCapUSD, pkg.SpendCapUSD
+			}
+			c.Skills, c.Library, c.AutonomyCeiling, c.SpendCapUSD = pkg.Skills, pkg.Library, pkg.AutonomyCeiling, pkg.SpendCapUSD
+			if c.AutonomyCeiling != "" && roles.AutonomyRank(c.DefaultLevel) > roles.AutonomyRank(c.AutonomyCeiling) {
+				c.DefaultLevel = c.AutonomyCeiling // a starting level never passes the ceiling
+			}
 			changed = append(changed, c)
-			imp.Changed = append(imp.Changed, Change{PositionID: c.ID, Name: c.Name, SkillsRemoved: lostSkills, Folders: lostFolders})
+			imp.Changed = append(imp.Changed, ch)
 			queue = append(queue, c)
 		}
 	}
@@ -459,6 +490,9 @@ func (s *Service) Create(ctx context.Context, a Actor, officeID string, in Input
 	if err != nil {
 		return Position{}, err
 	}
+	if err := applyInput(a, in, Position{}, &p, all); err != nil {
+		return Position{}, err
+	}
 	if p.ReportsTo != "" {
 		sup := find(all, p.ReportsTo)
 		if ex := Exceeds(sup.Package(), p.Package(), b); !ex.Empty() {
@@ -471,7 +505,8 @@ func (s *Service) Create(ctx context.Context, a Actor, officeID string, in Input
 		return Position{}, err
 	}
 	s.audit(ctx, org, a, "position.created", p.ID, map[string]any{"office_id": officeID, "name": p.Name, "reports_to": p.ReportsTo,
-		"template": p.Template, "skills": p.Skills, "library": p.Library})
+		"template": p.Template, "skills": p.Skills, "library": p.Library, "capacity": p.Capacity, "suggested_specialty": p.SuggestedSpecialty,
+		"autonomy_ceiling": p.AutonomyCeiling, "spend_cap_usd": p.SpendCapUSD, "default_level": p.DefaultLevel, "default_tone": p.DefaultTone})
 	p.Occupants = []string{}
 	return p, nil
 }
@@ -510,6 +545,12 @@ func (s *Service) Update(ctx context.Context, a Actor, officeID, id string, in I
 	if err != nil {
 		return Position{}, Impact{}, err
 	}
+	if err := applyInput(a, in, cur, &p, all); err != nil {
+		return Position{}, Impact{}, err
+	}
+	if p.Capacity > 0 && len(cur.Occupants) > p.Capacity {
+		return Position{}, Impact{}, conflict("capacity_below_occupants", "the position has %d holders: move some before lowering its capacity", len(cur.Occupants))
+	}
 	if p.ReportsTo != "" {
 		if ex := Exceeds(find(all, p.ReportsTo).Package(), p.Package(), b); !ex.Empty() {
 			return Position{}, Impact{}, exceedsErr(ex)
@@ -535,39 +576,121 @@ func (s *Service) Update(ctx context.Context, a Actor, officeID, id string, in I
 		return Position{}, Impact{}, err
 	}
 	s.audit(ctx, org, a, "position.updated", p.ID, map[string]any{"office_id": officeID, "name": p.Name, "reports_to": p.ReportsTo,
-		"skills": p.Skills, "library": p.Library, "subordinates_cut": len(imp.Changed)})
+		"skills": p.Skills, "library": p.Library, "subordinates_cut": len(imp.Changed), "capacity": p.Capacity, "suggested_specialty": p.SuggestedSpecialty,
+		"autonomy_ceiling": p.AutonomyCeiling, "spend_cap_usd": p.SpendCapUSD, "default_level": p.DefaultLevel, "default_tone": p.DefaultTone})
 	for _, c := range imp.Changed {
 		s.audit(ctx, org, a, "position.cut", c.PositionID, map[string]any{"office_id": officeID, "name": c.Name, "because_of": p.ID,
-			"skills_removed": c.SkillsRemoved, "folders": c.Folders})
+			"skills_removed": c.SkillsRemoved, "folders": c.Folders, "ceiling_to": c.CeilingTo, "spend_to": c.SpendTo})
+	}
+	if p.AutonomyCeiling != cur.AutonomyCeiling || len(imp.Changed) > 0 { // a lowered ceiling reaches whoever already sits there
+		now := make([]Position, 0, len(all))
+		for _, x := range all {
+			switch {
+			case x.ID == p.ID:
+				x = p
+				x.Occupants = cur.Occupants
+			default:
+				if i := slices.IndexFunc(changed, func(c Position) bool { return c.ID == x.ID }); i >= 0 {
+					occ := x.Occupants
+					x = changed[i]
+					x.Occupants = occ
+				}
+			}
+			now = append(now, x)
+		}
+		s.settleAll(ctx, org, a, now)
 	}
 	return p, imp, nil
 }
 
+// MoveNone is the destination "no position" of the holders of a deleted position.
+const MoveNone = "none"
+
+// DeleteOptions says where the holders of a deleted position go: MoveTo is another position of the same department
+// or MoveNone ("sin puesto"); "" means nobody chose yet (refused when the position has holders). DryRun only reports.
+type DeleteOptions struct {
+	MoveTo string
+	DryRun bool
+}
+
+// DeleteImpact is what deleting a position does to its holders: where they go and what they stop having (the skills
+// and folders that came from the position and the destination does not give).
+type DeleteImpact struct {
+	Occupants     []string     `json:"occupants"`
+	MoveTo        string       `json:"move_to"`
+	MoveToName    string       `json:"move_to_name"`
+	SkillsRemoved []string     `json:"skills_removed"`
+	Folders       []FolderLoss `json:"folders"`
+	// Reparented are the positions that reported to the deleted one and now report to its superior.
+	Reparented []string `json:"reparented"`
+}
+
 // Delete removes a position: its subordinates report to its superior (they already fit inside it) and the agents
-// that held it hold nothing.
-func (s *Service) Delete(ctx context.Context, a Actor, officeID, id string) error {
+// that held it go to the chosen position of the department or to none (a position with holders cannot be deleted
+// without choosing). It returns what the holders lose; with DryRun nothing changes.
+func (s *Service) Delete(ctx context.Context, a Actor, officeID, id string, opt DeleteOptions) (DeleteImpact, error) {
 	org := s.org(ctx)
 	defer s.lock(org)()
 	m, _, err := s.manage(ctx, org, a, officeID)
 	if err != nil {
-		return err
+		return DeleteImpact{}, err
 	}
 	all, _, err := s.positionsOf(ctx, org, m, officeID)
 	if err != nil {
-		return err
+		return DeleteImpact{}, err
 	}
 	p := find(all, id)
 	if p.ID == "" {
-		return notFound("position not found")
+		return DeleteImpact{}, notFound("position not found")
+	}
+	imp := DeleteImpact{Occupants: p.Occupants, MoveTo: strings.TrimSpace(opt.MoveTo), SkillsRemoved: []string{}, Folders: []FolderLoss{}, Reparented: []string{}}
+	for _, c := range all {
+		if c.ReportsTo == id {
+			imp.Reparented = append(imp.Reparented, c.Name)
+		}
+	}
+	var dest Package
+	if len(p.Occupants) > 0 {
+		switch imp.MoveTo {
+		case "":
+			return imp, &Error{Code: "destination_required", Kind: domain.ErrInvalid, Msg: "choose where the holders go", Details: imp}
+		case MoveNone:
+		default:
+			d := find(all, imp.MoveTo)
+			if d.ID == "" || d.ID == id {
+				return imp, invalid("destination_invalid", "the destination must be another position of the same department")
+			}
+			dest, imp.MoveToName = d.Package(), d.Name
+			if d.Capacity > 0 && len(d.Occupants)+len(p.Occupants) > d.Capacity {
+				return imp, fullErr(d) // the holders do not fit in the destination
+			}
+		}
+		b, err := s.bounds(ctx, org, officeID)
+		if err != nil {
+			return imp, err
+		}
+		_, removed, losses := Clamp(dest, p.Package(), b)
+		imp.SkillsRemoved, imp.Folders = removed, losses
+	}
+	if opt.DryRun {
+		return imp, nil
+	}
+	if len(p.Occupants) > 0 && imp.MoveTo != MoveNone {
+		for _, agent := range p.Occupants {
+			if err := s.cfg.Store.SetAssignment(ctx, org, Assignment{AgentID: agent, PositionID: imp.MoveTo, OfficeID: officeID, AssignedBy: a.ID, AssignedAt: s.now()}); err != nil {
+				return imp, err
+			}
+		}
 	}
 	if err := s.cfg.Store.DeletePosition(ctx, org, id); err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			return notFound("position not found")
+			return imp, notFound("position not found")
 		}
-		return err
+		return imp, err
 	}
-	s.audit(ctx, org, a, "position.deleted", id, map[string]any{"office_id": officeID, "name": p.Name, "occupants": p.Occupants})
-	return nil
+	s.audit(ctx, org, a, "position.deleted", id, map[string]any{"office_id": officeID, "name": p.Name, "occupants": p.Occupants,
+		"move_to": imp.MoveTo, "skills_removed": imp.SkillsRemoved, "folders": imp.Folders})
+	return imp, nil
 }
 
 // Templates proposes the starter positions of a department; the subordinates' proposal is already cut to the
@@ -682,9 +805,19 @@ func (s *Service) Agent(ctx context.Context, a Actor, agentID string) (AgentView
 
 // Assign gives an agent a position of its own department (one per agent: it replaces the one it had).
 func (s *Service) Assign(ctx context.Context, a Actor, agentID, positionID string) error {
+	return s.assign(ctx, a, agentID, positionID, false)
+}
+
+// AssignNew seats an agent that has just been hired: besides holding the position it starts with the position's
+// level and tone (never above the ceiling). The hire calls it; moving an existing agent never raises what it has.
+func (s *Service) AssignNew(ctx context.Context, a Actor, agentID, positionID string) error {
+	return s.assign(ctx, a, agentID, positionID, true)
+}
+
+func (s *Service) assign(ctx context.Context, a Actor, agentID, positionID string, fresh bool) error {
 	org := s.org(ctx)
 	defer s.lock(org)()
-	_, office, err := s.agent(ctx, org, a, agentID)
+	m, office, err := s.agent(ctx, org, a, agentID)
 	if err != nil {
 		return err
 	}
@@ -701,6 +834,17 @@ func (s *Service) Assign(ctx context.Context, a Actor, agentID, positionID strin
 	if p.OfficeID != office {
 		return invalid("position_other_office", "an agent can only hold a position of its own department")
 	}
+	all, _, err := s.positionsOf(ctx, org, m, office)
+	if err != nil {
+		return err
+	}
+	cur := find(all, p.ID)
+	if cur.ID == "" {
+		return notFound("position not found")
+	}
+	if full(cur, agentID) {
+		return fullErr(cur)
+	}
 	prev := ""
 	if x, err := s.cfg.Store.AssignmentOf(ctx, org, agentID); err == nil {
 		prev = x.PositionID
@@ -709,6 +853,7 @@ func (s *Service) Assign(ctx context.Context, a Actor, agentID, positionID strin
 		return err
 	}
 	s.audit(ctx, org, a, "position.assigned", p.ID, map[string]any{"office_id": office, "agent_id": agentID, "name": p.Name, "previous": prev})
+	s.settle(ctx, org, a, agentID, cur, chainLimits(all, cur), fresh)
 	return nil
 }
 

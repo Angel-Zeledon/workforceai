@@ -15,7 +15,6 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/policy"
-	"aiworkforce/backend/internal/roles"
 )
 
 // Agents is the part of the application store the ladder reads.
@@ -38,6 +37,9 @@ type Config struct {
 	// Blocked returns a controls code (kill_switch_active, read_only_mode, agent_paused...) when autonomy must not be
 	// RAISED right now; "" when it may. Lowering autonomy is never blocked. Optional (nil = never blocked).
 	Blocked func(ctx context.Context, org, agentID string) string
+	// PositionLimits gives the limits of the position an agent holds; its autonomy ceiling joins the specialty's and the
+	// strictest wins. Optional (nil = only the specialty's ceiling). Bound after the positions exist: SetPositionLimits.
+	PositionLimits application.PositionLimitsFunc
 	// Rec audits and emits (nil = neither; tests).
 	Rec   *application.Recorder
 	OrgID string
@@ -69,6 +71,20 @@ func (e BlockedError) Unwrap() error { return domain.ErrConflict }
 
 // ErrEvidenceChanged: the proposal no longer matches the evidence or the agent's level; it was superseded.
 var ErrEvidenceChanged = fmt.Errorf("%w: the evidence or the agent's level changed since this proposal was made", domain.ErrConflict)
+
+// SetPositionLimits binds the limits of positions (wiring: the positions are built after the ladder).
+func (s *Service) SetPositionLimits(f application.PositionLimitsFunc) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cfg.PositionLimits = f
+}
+
+// ceiling is the highest level the agent may have: its specialty's and its position's, the strictest. When the
+// position cannot be read it is the lowest level (nothing is raised on a guess).
+func (s *Service) ceiling(ctx context.Context, org string, a domain.Agent) string {
+	c, _ := s.cfg.PositionLimits.EffectiveCeiling(ctx, org, a)
+	return c
+}
 
 func (s *Service) org(ctx context.Context) string { return application.OrgFrom(ctx, s.cfg.OrgID) }
 
@@ -199,7 +215,7 @@ func (s *Service) view(ctx context.Context, org string, a domain.Agent, now time
 	if err != nil {
 		return AgentTrust{}, err
 	}
-	in := Input{Level: a.Autonomy, Ceiling: roles.AutonomyCeiling(a.Role), Now: now, TrackingSince: r.TrackingSince, LevelSince: r.LevelSince,
+	in := Input{Level: a.Autonomy, Ceiling: s.ceiling(ctx, org, a), Now: now, TrackingSince: r.TrackingSince, LevelSince: r.LevelSince,
 		ProbationCounts: pcounts, Counts: counts, Quality: q, Test: et}
 	v := AgentTrust{AgentID: a.ID, Name: a.Name, Role: a.Role, Level: a.Autonomy, Ceiling: in.Ceiling, TrackingSince: r.TrackingSince,
 		LevelSince: r.LevelSince, EvidenceSince: since, Counts: counts, Quality: q, EmployeeTest: et}
@@ -215,13 +231,13 @@ func (s *Service) view(ctx context.Context, org string, a domain.Agent, now time
 		}
 	}
 	v.Assessment = Assess(in)
-	v.CanRevert = v.LastChange != nil && revertable(*v.LastChange, a, now)
+	v.CanRevert = v.LastChange != nil && revertable(*v.LastChange, a, s.ceiling(ctx, org, a), now)
 	return v, nil
 }
 
-func revertable(p Proposal, a domain.Agent, now time.Time) bool {
+func revertable(p Proposal, a domain.Agent, ceiling string, now time.Time) bool {
 	return p.Status == StatusApplied && p.Auto && p.Kind == KindDemotion && a.Autonomy == p.ToLevel &&
-		now.Sub(p.CreatedAt) <= RevertDays*24*time.Hour && Rank(p.FromLevel) <= Rank(roles.AutonomyCeiling(a.Role))
+		now.Sub(p.CreatedAt) <= RevertDays*24*time.Hour && Rank(p.FromLevel) <= Rank(ceiling)
 }
 
 // Get returns the ladder of one agent.
@@ -273,8 +289,8 @@ func (s *Service) setLevel(ctx context.Context, org string, a domain.Agent, to s
 		if !human {
 			return fmt.Errorf("%w: the trust ladder never raises autonomy without a human decision", domain.ErrForbidden)
 		}
-		if Rank(to) > Rank(roles.AutonomyCeiling(a.Role)) {
-			return fmt.Errorf("%w: %s is above the %s ceiling of this role", domain.ErrForbidden, to, roles.AutonomyCeiling(a.Role))
+		if c := s.ceiling(ctx, org, a); Rank(to) > Rank(c) {
+			return fmt.Errorf("%w: %s is above the %s ceiling of this role or position", domain.ErrForbidden, to, c)
 		}
 	}
 	if err := s.cfg.SetAutonomy(ctx, org, a.ID, to); err != nil {
@@ -547,7 +563,7 @@ func (s *Service) Revert(ctx context.Context, id, note string) (Proposal, error)
 		return Proposal{}, err
 	}
 	now := s.now()
-	if !revertable(p, a, now) {
+	if !revertable(p, a, s.ceiling(ctx, org, a), now) {
 		return Proposal{}, fmt.Errorf("%w: only an automatic demotion of the last %d days, with the agent still at that level, can be reverted", domain.ErrConflict, RevertDays)
 	}
 	if err := s.blocked(ctx, org, a.ID); err != nil {

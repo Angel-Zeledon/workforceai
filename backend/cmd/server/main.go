@@ -420,6 +420,7 @@ func run(log *slog.Logger) error {
 	// wireDepartments, before orch.Recover above.
 	deps.Offices = officesSvc
 	deps.Positions = positionsSvc
+	bindPositionLimits(positionsSvc, orch, trustSvc, deps.Permissions, store, orgCfg) // the limits of positions reach the budget, the ladder and the permissions
 	startMemoryBackfill(ctx, log, memorySvc, store, orgIDs, cfg.App.OrgID) // after the office scope: see startMemoryBackfill
 	deps.TenantData = wireTenantData(ctx, cfg, log, pg, authStore, limiter, ws.objects)
 	// Governance: API tokens, reports, retention job, webhooks (internal/governance, internal/webhooks).

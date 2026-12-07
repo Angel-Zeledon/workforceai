@@ -6,7 +6,6 @@ import (
 
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/domain"
-	"aiworkforce/backend/internal/roles"
 )
 
 // ChooseLevel applies a level a person picked in the agent's "Permissions" section (approval permissions,
@@ -30,8 +29,8 @@ func (s *Service) ChooseLevel(ctx context.Context, agentID, to, actor string) er
 		return nil
 	}
 	if Rank(to) > Rank(from) {
-		if Rank(to) > Rank(roles.AutonomyCeiling(a.Role)) {
-			return fmt.Errorf("%w: %s is above the %s ceiling of this role", domain.ErrForbidden, to, roles.AutonomyCeiling(a.Role))
+		if c := s.ceiling(ctx, org, a); Rank(to) > Rank(c) {
+			return fmt.Errorf("%w: %s is above the %s ceiling of this role or position", domain.ErrForbidden, to, c)
 		}
 		if err := s.blocked(ctx, org, a.ID); err != nil {
 			return err

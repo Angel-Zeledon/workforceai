@@ -17,7 +17,8 @@ import (
 //
 // Three scopes are checked, in this order of explainability:
 //   - request: budget_cap_usd of the request (store cap "request/<id>")
-//   - agent:   monthly cap of the agent (store cap "agent/<id>", else Config.AgentBudgetCapUSD)
+//   - agent:   monthly cap of the agent (store cap "agent/<id>", else Config.AgentBudgetCapUSD), tightened by the
+//     cap of its position (PositionLimits): the strictest wins
 //   - org:     Config.BudgetUSD (not resumable from here: it is the account limit)
 //
 // A call may start only if spent + reserved + estimate <= cap in every scope.
@@ -57,6 +58,9 @@ type Budget struct {
 	// DepartmentAudience (optional) lists the people to warn about a department budget (its leads and the
 	// direction); the warning then reaches only them. nil = the event goes to the whole organization.
 	DepartmentAudience func(ctx context.Context, org, dept string) []string
+	// PositionLimits (optional) gives the monthly cap of the position an agent holds; it joins the agent's own cap and
+	// the strictest one applies (position_limits.go).
+	PositionLimits PositionLimitsFunc
 }
 
 // NewBudget builds the manager. Config zero values disable the optional caps.
@@ -161,12 +165,14 @@ func capsMap(caps []domain.BudgetCap) map[string]float64 {
 	return m
 }
 
-// agentCap resolves the cap of an agent (explicit cap, else the default; 0 = none).
-func (b *Budget) agentCap(caps map[string]float64, agentID string) float64 {
+// agentCap resolves the cap of an agent: its own (explicit cap, else the default; 0 = none) or the one of its
+// position, whichever is stricter.
+func (b *Budget) agentCap(ctx context.Context, org string, caps map[string]float64, agentID string) float64 {
+	own := b.cfg.AgentBudgetCapUSD
 	if v, ok := caps["agent/"+agentID]; ok {
-		return v
+		own = v
 	}
-	return b.cfg.AgentBudgetCapUSD
+	return b.PositionLimits.SpendCap(ctx, org, agentID, own)
 }
 
 func agentSpend(usage []domain.UsageEntry, agentID string, since time.Time) float64 {
@@ -206,7 +212,7 @@ func (b *Budget) Reserve(ctx context.Context, requestID, agentID string, estimat
 		reqSpent = req.CostUSD
 	}
 	var agSpent float64
-	agCap := b.agentCap(caps, agentID)
+	agCap := b.agentCap(ctx, org, caps, agentID)
 	if agCap > 0 {
 		usage, err := b.store.ListUsage(ctx, org)
 		if err != nil {
@@ -327,7 +333,7 @@ func (b *Budget) checkWarnings(ctx context.Context, org, requestID, agentID stri
 			ws = append(ws, w{domain.ScopeRequest, requestID, c, r.CostUSD})
 		}
 	}
-	if c := b.agentCap(caps, agentID); c > 0 {
+	if c := b.agentCap(ctx, org, caps, agentID); c > 0 {
 		if usage, err := b.store.ListUsage(ctx, org); err == nil {
 			ws = append(ws, w{domain.ScopeAgent, agentID, c, agentSpend(usage, agentID, PeriodStart(time.Now()))})
 		}
@@ -585,7 +591,7 @@ func (b *Budget) Status(ctx context.Context) (BudgetStatus, error) {
 	st.Org.ReservedUSD = b.reserved[bkey(org, domain.ScopeOrg, org)]
 	for _, a := range agents {
 		_, paused := b.pauses[bkey(org, domain.ScopeAgent, a.ID)]
-		st.Agents = append(st.Agents, AgentBudget{AgentID: a.ID, CapUSD: b.agentCap(caps, a.ID),
+		st.Agents = append(st.Agents, AgentBudget{AgentID: a.ID, CapUSD: b.agentCap(ctx, org, caps, a.ID),
 			SpentUSD: agentSpend(usage, a.ID, since), ReservedUSD: b.reserved[bkey(org, domain.ScopeAgent, a.ID)], Paused: paused})
 	}
 	for k, p := range b.pauses {

@@ -46,6 +46,7 @@ type accessView struct {
 	ResponsibleID       string `json:"responsible_id"`
 	ResponsibleName     string `json:"responsible_name"`
 	ResponsibleMissing  bool   `json:"responsible_missing"`
+	ResponsibleDeputy   bool   `json:"responsible_deputy"` // the leader of the office answers meanwhile (P8)
 	PreviousResponsible string `json:"previous_responsible_name,omitempty"`
 	CanSetResponsible   bool   `json:"can_set_responsible"`
 	// a temporary helper shows its end date; a copy from the catalog shows where it came from (agent_tenure.go)
@@ -67,7 +68,7 @@ func (s *server) accessOf(m *offices.Model, v offices.Viewer, agentID string) ac
 		av.OwnerName = av.OfficeName
 	}
 	rs := m.ResponsibleOf(agentID)
-	av.ResponsibleID, av.ResponsibleMissing = rs.UserID, rs.Missing
+	av.ResponsibleID, av.ResponsibleMissing, av.ResponsibleDeputy = rs.UserID, rs.Missing, rs.Deputy
 	if p, ok := m.Person(rs.UserID); ok {
 		av.ResponsibleName = p.Name
 	}
@@ -179,6 +180,9 @@ func (s *server) checkAgentUse(r *http.Request, conversation string) error {
 	id, ok := strings.CutPrefix(domain.PublicChatConv(conversation), domain.ChatAgentPrefix)
 	if !ok || id == "" {
 		return nil
+	}
+	if s.agentRetired(r.Context(), id) { // P8: a retired agent is given no work
+		return errAgentRetired
 	}
 	m, v, err := s.agentModel(r)
 	if err != nil || m == nil {

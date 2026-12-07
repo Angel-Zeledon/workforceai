@@ -46,8 +46,14 @@ export interface AccessView {
   responsible_id?: string; responsible_name?: string; responsible_missing?: boolean; previous_responsible_name?: string; can_set_responsible?: boolean;
   /** A temporary helper shows its end date; a copy from the catalog shows where it came from (tenureLogic.ts). */
   temporary?: TemporaryInfo; copied_from?: CopiedFrom;
+  /** The leader of the office answers meanwhile (the person it had left): the direction confirms or picks another. */
+  responsible_deputy?: boolean;
 }
-export interface UnownedAgent { agent_id: string; name: string; office_id: string; office_name: string; previous: string; previous_name: string }
+export interface UnownedAgent {
+  agent_id: string; name: string; office_id: string; office_name: string; previous: string; previous_name: string;
+  /** The leader of the office (now_name) answers meanwhile; only the direction is told. */
+  deputy?: boolean; now_name?: string;
+}
 export interface DirectoryEntry extends AccessView { id: string; name: string; role: string; title: string }
 export interface AccessInput { owner_kind?: "person" | "office"; owner_id?: string; visibility?: AgentVisibility; shares?: Share[] }
 export interface TeamNote { id: string; scope: NoteScope; owner_ref: string; text: string; promoted_from?: string; created_by: string; created_at: string; author_name?: string; can_delete?: boolean; promoted?: boolean }

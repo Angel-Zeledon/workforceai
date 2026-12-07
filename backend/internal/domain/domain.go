@@ -30,6 +30,9 @@ const (
 	StateAwaitingApproval AgentState = "awaiting_approval"
 	StateCompleted        AgentState = "completed"
 	StateError            AgentState = "error"
+	// StateRetired: the agent was retired («dado de baja»). The stores leave it out of ListAgents and GetAgent, never
+	// overwrite this state, and only the retirement code (application.AgentRetirer) reads it back.
+	StateRetired AgentState = "retired"
 )
 
 type Organization struct {
