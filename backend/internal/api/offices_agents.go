@@ -49,6 +49,9 @@ type accessView struct {
 	ResponsibleDeputy   bool   `json:"responsible_deputy"` // the leader of the office answers meanwhile (P8)
 	PreviousResponsible string `json:"previous_responsible_name,omitempty"`
 	CanSetResponsible   bool   `json:"can_set_responsible"`
+	// a temporary helper shows its end date; a copy from the catalog shows where it came from (agent_tenure.go)
+	Temporary  *tenureOut  `json:"temporary,omitempty"`
+	CopiedFrom *copiedFrom `json:"copied_from,omitempty"`
 }
 
 func (s *server) accessOf(m *offices.Model, v offices.Viewer, agentID string) accessView {
@@ -116,8 +119,10 @@ func (s *server) visibleAgents(r *http.Request, agents []domain.Agent) (any, err
 	}
 	out := make([]agentView, 0, len(agents))
 	ws := s.work(r)
+	tc := s.tenureFor(r.Context())
 	for _, a := range agents {
 		av := s.accessOf(m, v, a.ID)
+		s.decorateTenure(tc, m, v, &av, a.ID)
 		if !av.Rights.See {
 			continue
 		}
@@ -205,8 +210,10 @@ func (s *server) agentDirectory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := []directoryEntry{}
+	tc := s.tenureFor(r.Context())
 	for _, a := range m.Agents() {
 		av := s.accessOf(m, v, a.ID)
+		s.decorateTenure(tc, m, v, &av, a.ID)
 		if !av.Rights.See {
 			continue
 		}
@@ -226,7 +233,9 @@ func (s *server) getAgentAccess(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, fmt.Errorf("%w: agent %s", domain.ErrNotFound, id))
 		return
 	}
-	writeJSON(w, 200, s.accessOf(m, v, id))
+	av := s.accessOf(m, v, id)
+	s.decorateTenure(s.tenureFor(r.Context()), m, v, &av, id)
+	writeJSON(w, 200, av)
 }
 
 func knownAgent(m *offices.Model, id string) bool {
