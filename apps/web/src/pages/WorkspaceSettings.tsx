@@ -32,6 +32,7 @@ const PublicLinksCard = lazy(() => import('@/components/PublicLinksCard').then((
 const Schedules = lazy(() => import('@/pages/Schedules').then((m) => ({ default: m.Schedules })));
 const ComputeAgents = lazy(() => import('@/pages/ComputeAgents').then((m) => ({ default: m.ComputeAgents })));
 const ExperimentTemplates = lazy(() => import('@/pages/ExperimentTemplates').then((m) => ({ default: m.ExperimentTemplates })));
+const Knowledge = lazy(() => import('@/pages/Knowledge').then((m) => ({ default: m.Knowledge })));
 const Clients = lazy(() => import('@/pages/Clients').then((m) => ({ default: m.Clients })));
 
 /** A sub-area of a section, addressable by `#id`. */
@@ -95,6 +96,8 @@ function SectionBody({ section, wsId }: { section: SettingsSection; wsId: string
       return <ExperimentTemplates />;
     case 'clients':
       return <Clients />;
+    case 'knowledge':
+      return <Knowledge />;
   }
 }
 

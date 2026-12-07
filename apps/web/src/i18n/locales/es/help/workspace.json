@@ -173,5 +173,14 @@
   "computeTime": {
     "title": "Tiempo de cálculo",
     "body": "El tiempo que el servidor dedicó este mes a entrenar modelos de un proyecto. Úsalo, junto con ejecuciones y predicciones, para decidir qué facturar."
+  },
+  "ragChunk": {
+    "title": "Fragmento",
+    "body": "Cada documento se corta en fragmentos cortos de pocas frases. Buscamos tu pregunta en esos fragmentos y mostramos los mejores a la IA, para que responda con tu texto y no de memoria.",
+    "example": "Ejemplo: una política de 10 páginas se convierte en unos 25 fragmentos."
+  },
+  "ragCitation": {
+    "title": "Número de fuente",
+    "body": "Los [1], [2] de una respuesta apuntan a los fragmentos de abajo. Revisa la fuente para comprobar que la IA lo leyó bien; se muestra la página cuando el archivo tiene páginas."
   }
 }
