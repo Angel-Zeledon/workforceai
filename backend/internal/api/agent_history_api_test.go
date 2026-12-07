@@ -183,6 +183,7 @@ func TestEveryAgentChangeRouteLeavesAVersion(t *testing.T) {
 		"POST /agents/{id}/control":                   "covered above",
 		"PUT /agents/{id}/folder-access":              "covered above",
 		"PUT /agents/{id}/access":                     "covered above",
+		"PUT /agents/{id}/responsible":                "access data, audited: not part of the agent's version",
 		"POST /agents/{id}/offices":                   "the other offices an agent works for are audited (agent.office_*), not part of its configuration",
 		"POST /agents/{id}/offices/{officeID}/accept": "same: audited as agent.office_accepted",
 		"DELETE /agents/{id}/offices/{officeID}":      "same: audited as agent.office_removed",
