@@ -2,6 +2,12 @@
 
 ## Para quién es el producto (decisión del dueño, 2026-12-06)
 
+**Meta (decisión del dueño, 2026-12-07): ser el mayor proveedor de agentes para corporativos grandes.** El cliente
+es un corporativo grande, con muchos departamentos y **subdepartamentos** (p. ej. Finanzas › Cuentas por pagar ›
+Proveedores nacionales), cientos de personas y de agentes; **todos sus agentes pasan por nosotros**: los que crea aquí
+y los que ya tenga en otras plataformas, que se registran, gobiernan, auditan y pagan desde aquí. Nada se diseña para
+una sola persona.
+
 **Solo corporativos con varios departamentos.** Cada departamento es una oficina (la General, que es la de toda la
 empresa, y RR. HH., Ventas, Contabilidad, Legal…), con sus agentes, archivos, memoria y conversación propios, que no se cruzan con los de otra
 oficina. El comprador es la empresa y la administran sus responsables.
@@ -16,8 +22,11 @@ Dentro del corporativo hay **tres niveles de vista**, de abajo arriba:
    archivos y lo que espera su aprobación.
 3. **Dirección** (dueño y administradores, por encima de los líderes): ve todos los departamentos y la oficina General.
 
+Los departamentos forman un árbol (departamento › subdepartamento › …): un líder ve y gestiona su rama, y las reglas,
+límites y presupuestos bajan por el árbol (el más estricto gana).
+
 Cada persona entra directamente en su nivel; lo que puede ver y usar lo sigue decidiendo el servidor, la vista solo lo
-presenta. Ante una duda de alcance, la pregunta es: «¿sirve a un corporativo con departamentos?».
+presenta. Ante una duda de alcance, la pregunta es: «¿sirve a un corporativo grande con departamentos y subdepartamentos?».
 
 Nombre en pantalla: la oficina de toda la empresa se llama «General» en la app (en documentos a veces «la Central»).
 
