@@ -62,6 +62,15 @@ func noteRights(m *Model, v Viewer, scope, ref string) (read, write bool, err er
 // AddNote writes a note in the memory of an office (its members), of the viewer (scope person: the ref is always
 // the viewer) or of the company (admins; the others promote).
 func (s *Service) AddNote(ctx context.Context, org string, v Viewer, scope, ref, text string) (Note, error) {
+	return s.AddNoteVia(ctx, org, v, scope, ref, text, "")
+}
+
+// ErrMemoryOff: the person switched off "that my agents remember things about me".
+var ErrMemoryOff = fmt.Errorf("%w: the person switched their memory off", domain.ErrConflict)
+
+// AddNoteVia is AddNote saying which agent the person asked to remember it (agentID "" = they wrote it themself).
+// A personal note is refused while the person's memory is switched off.
+func (s *Service) AddNoteVia(ctx context.Context, org string, v Viewer, scope, ref, text, agentID string) (Note, error) {
 	m, err := s.Model(ctx, org)
 	if err != nil {
 		return Note{}, err
@@ -79,11 +88,29 @@ func (s *Service) AddNote(ctx context.Context, org string, v Viewer, scope, ref,
 	if !write {
 		return Note{}, forbidden("you cannot write in this memory")
 	}
+	if scope == ScopePerson {
+		on, err := s.cfg.Store.PersonMemoryOn(ctx, org, v.UserID)
+		if err != nil {
+			return Note{}, err
+		}
+		if !on {
+			return Note{}, ErrMemoryOff
+		}
+		known := false // only an agent of this organization
+		for _, a := range m.Agents() {
+			known = known || a.ID == agentID
+		}
+		if !known {
+			agentID = ""
+		}
+	} else {
+		agentID = ""
+	}
 	t, err := s.cleanNote(text)
 	if err != nil {
 		return Note{}, err
 	}
-	n := Note{ID: newNoteID(), Scope: scope, OwnerRef: ref, Text: t, CreatedBy: v.UserID, CreatedAt: s.now()}
+	n := Note{ID: newNoteID(), Scope: scope, OwnerRef: ref, Text: t, CreatedBy: v.UserID, CreatedAt: s.now(), AgentID: agentID}
 	if err := s.cfg.Store.PutNote(ctx, org, n); err != nil {
 		return Note{}, err
 	}
@@ -184,8 +211,108 @@ func (s *Service) DeleteNote(ctx context.Context, org string, v Viewer, id strin
 	}
 	if n.Scope != ScopePerson {
 		s.audit(ctx, org, v, "memory.note_deleted", id, map[string]any{"scope": n.Scope, "office": n.OwnerRef})
+	} else { // metadata only: what the note said is never in the audit
+		s.audit(ctx, org, v, "memory.person_note_deleted", id, nil)
 	}
 	return nil
+}
+
+// EditNote corrects the text of a personal note: only its owner (somebody else's note does not exist for you).
+func (s *Service) EditNote(ctx context.Context, org string, v Viewer, id, text string) (Note, error) {
+	n, err := s.findNote(ctx, org, id)
+	if err != nil {
+		return Note{}, err
+	}
+	if n.Scope == ScopePerson && (n.OwnerRef != v.UserID || v.UserID == "") {
+		return Note{}, fmt.Errorf("%w: note %s", domain.ErrNotFound, id)
+	}
+	if n.Scope != ScopePerson {
+		return Note{}, forbidden("only a personal memory is corrected here")
+	}
+	t, err := s.cleanNote(text)
+	if err != nil {
+		return Note{}, err
+	}
+	now := s.now()
+	if err := s.cfg.Store.UpdateNote(ctx, org, id, t, now); err != nil {
+		return Note{}, err
+	}
+	n.Text, n.EditedAt = t, &now
+	return n, nil
+}
+
+// ClearPersonNotes forgets everything the agents remember about the viewer and returns how many notes it removed.
+func (s *Service) ClearPersonNotes(ctx context.Context, org string, v Viewer) (int, error) {
+	if v.UserID == "" {
+		return 0, forbidden("you cannot write in this memory")
+	}
+	c, err := s.cfg.Store.DeletePersonNotes(ctx, org, v.UserID, v.UserID)
+	if err != nil {
+		return 0, err
+	}
+	s.audit(ctx, org, v, "memory.person_cleared", v.UserID, map[string]any{"count": c})
+	return c, nil
+}
+
+// PersonMemoryOn says whether the agents remember things about the person.
+func (s *Service) PersonMemoryOn(ctx context.Context, org, userID string) bool {
+	if userID == "" {
+		return true
+	}
+	on, err := s.cfg.Store.PersonMemoryOn(ctx, org, userID)
+	return err != nil || on // an unreadable switch keeps the default
+}
+
+// SetPersonMemory switches the viewer's personal memory on or off. Off: no new personal note is stored and the
+// existing ones are not recalled (they stay listed, so the person can still read and delete them).
+func (s *Service) SetPersonMemory(ctx context.Context, org string, v Viewer, on bool) error {
+	if v.UserID == "" {
+		return forbidden("you cannot write in this memory")
+	}
+	if err := s.cfg.Store.SetPersonMemory(ctx, org, v.UserID, on); err != nil {
+		return err
+	}
+	s.audit(ctx, org, v, "memory.person_switch", v.UserID, map[string]any{"enabled": on})
+	return nil
+}
+
+// SharedMemory is the memory of an office or of the company as a person without write rights reads it.
+type SharedMemory struct {
+	Scope      string `json:"scope"` // office | company
+	OfficeID   string `json:"office_id,omitempty"`
+	OfficeName string `json:"office_name,omitempty"`
+	Notes      []Note `json:"notes"`
+}
+
+// Shared returns what the viewer's own offices and the company know. A private office the viewer is not a member
+// of never appears (nor does an open one they do not belong to).
+func (s *Service) Shared(ctx context.Context, org string, v Viewer) ([]SharedMemory, error) {
+	m, err := s.Model(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	out := []SharedMemory{}
+	for _, id := range m.OfficesOf(v.UserID) {
+		o, _ := m.Office(id)
+		if o.General {
+			continue
+		}
+		ns, err := s.cfg.Store.ListNotes(ctx, org, ScopeOffice, id)
+		if err != nil {
+			return nil, err
+		}
+		if len(ns) > 0 {
+			out = append(out, SharedMemory{Scope: ScopeOffice, OfficeID: id, OfficeName: o.Name, Notes: ns})
+		}
+	}
+	co, err := s.cfg.Store.ListNotes(ctx, org, ScopeCompany, "")
+	if err != nil {
+		return nil, err
+	}
+	if co = filterNotes(co, func(n Note) bool { return n.OwnerRef == "" }); len(co) > 0 {
+		out = append(out, SharedMemory{Scope: ScopeCompany, Notes: co})
+	}
+	return out, nil
 }
 
 // Promote copies an office note to company knowledge (equipos-colaboracion.md §2.9): its responsible or an admin,
@@ -245,6 +372,9 @@ func (s *Service) RecallNotesFor(ctx context.Context, org, agentID, requested, p
 		return nil
 	}
 	office := m.WorkOffice(agentID, requested)
+	if personID != "" && !s.PersonMemoryOn(ctx, org, personID) { // the person switched their memory off: none of it is used
+		personID = ""
+	}
 	// I6: an agent of a private office working for a person who is not a member does not recall the office's notes
 	// (work without a person is the agent's own and keeps them)
 	officeNotes := true

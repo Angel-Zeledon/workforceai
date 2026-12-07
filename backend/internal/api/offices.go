@@ -32,6 +32,7 @@ func (s *server) mountOffices(r chi.Router) {
 	s.mountAgentAccess(r)
 	s.mountAgentOffices(r)
 	s.mountTeamNotes(r)
+	s.mountPersonMemory(r)
 }
 
 // viewer is the person behind the request. Without authentication (the open demo) the caller is an admin with no
