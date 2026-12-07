@@ -1,5 +1,7 @@
 # Analisis competitivo - AI Workforce OS
 
+> Nota 2026-12-06: el producto ahora es solo para corporativos con varios departamentos (ver CLAUDE.md); lo que aquí se dice de una persona sola o de un negocio pequeño ya no aplica.
+
 Fecha de la investigacion: 2026-10-06. Metodo: WebFetch de paginas oficiales de precios y WebSearch para resenas y noticias. Las cifras de precios cambian a menudo; verifique antes de usarlas en material comercial.
 
 Convenciones de confianza:

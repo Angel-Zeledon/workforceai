@@ -1,5 +1,7 @@
 # Roadmap empresarial y de ecosistema (priorizado)
 
+> Nota 2026-12-06: el producto ahora es solo para corporativos con varios departamentos (ver CLAUDE.md); lo que aquí se dice de una persona sola o de un negocio pequeño ya no aplica.
+
 Fecha: 2026-10-06. Estado: propuesta de priorización, sin implementación. Convierte dos lluvias de ideas (Bloque A: empresas grandes; Bloque B: producto y ecosistema) en un plan accionable contrastado con el código real.
 
 Convenciones: prosa en español; identificadores, endpoints y claves en inglés. Escalas: Impacto (I), Esfuerzo (E), Riesgo (R) en A/M/B; E orientativo en semanas-persona (1-2 devs backend + 1 frontend, igual que `09-roadmap-fases.md`). Todas las cifras de esfuerzo son juicio mío, no medición.

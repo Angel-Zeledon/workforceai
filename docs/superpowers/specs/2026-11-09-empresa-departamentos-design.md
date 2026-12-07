@@ -1,5 +1,7 @@
 # Versión empresa: departamentos sellados con cara de Drive
 
+> Nota 2026-12-06: el producto ahora es solo para corporativos con varios departamentos (ver CLAUDE.md); lo que aquí se dice de una persona sola o de un negocio pequeño ya no aplica.
+
 Fecha: 2026-11-09. Estado: aprobado por el dueño para construir ("hazle y ya a todo"); las decisiones de detalle
 son del equipo de desarrollo y están marcadas como tales.
 

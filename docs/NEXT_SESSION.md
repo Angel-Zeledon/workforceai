@@ -1,5 +1,9 @@
 # Próxima sesión
 
+## Alcance (decisión del dueño, 2026-12-06)
+
+El producto es solo para corporativos con varios departamentos; cada departamento es una oficina. Se abandona la oficina «con todo» para una sola persona (autónomos, freelancers, negocio pequeño, opción «solo yo»). La vista simple (`/asistente`) se queda: es el chat de un empleado con un solo agente dentro de la empresa. Ante una duda de alcance: «¿sirve a un corporativo con departamentos?». Detalle en `CLAUDE.md`. Lo que más abajo hable de una persona sola o de un negocio pequeño es histórico.
+
 ## Actualización 2026-10-28: `feat/api-sources` fusionada a `main` (local, sin push)
 
 Antes de fusionar, todo en verde: `go vet` y `go test ./...` del backend; 863 pruebas del runtime; 226 pruebas

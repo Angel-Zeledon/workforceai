@@ -1,5 +1,7 @@
 # Catálogo de profesiones y roles como datos
 
+> Nota 2026-12-06: el producto ahora es solo para corporativos con varios departamentos (ver CLAUDE.md); lo que aquí se dice de una persona sola o de un negocio pequeño ya no aplica.
+
 Estado: spec implementable (propuesta). Complementa `docs/SPEC.md`, `06-permisos-autonomia.md`, `05-workflows.md`, `agent-workspaces.md` (sec. 4, "Roles: artefacto por defecto") y `integrations-credentials.md` (Conexiones y controles). Todo es aditivo: los 7 agentes del SPEC (ventas, RR. HH., legal, contabilidad, análisis, operaciones, asistente) no cambian.
 
 Origen del pedido: *"ve pensando en otras profesiones"*. Este documento (1) define cómo se describe un rol como **dato** (plantilla) para sumar profesiones sin tocar el motor, (2) cataloga profesiones adicionales con sus herramientas, artefactos, proyectos paralelos de ejemplo, riesgo y aprobaciones, y (3) prioriza 6-8 para la siguiente fase con criterio explícito.
