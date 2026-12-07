@@ -1,6 +1,6 @@
 import { call } from "./api";
 import { MOCK } from "./config";
-import type { AccessInput, AccessView, DirectoryEntry, NoteScope, OfficeView, OfficeVisibility, OfficesResponse, TeamNote } from "./officesLogic";
+import { NO_DELEGATION, type LeadDelegation, type AccessInput, type AccessView, type DirectoryEntry, type NoteScope, type OfficeView, type OfficeVisibility, type OfficesResponse, type TeamNote } from "./officesLogic";
 
 /** Contract: backend/internal/api/offices.go, offices_agents.go and offices_notes.go (E2 "Oficinas", /api/v1). */
 
@@ -27,8 +27,16 @@ async function mockSetAccess(agent: string, b: AccessInput): Promise<AccessView>
   return mockAccess(agent);
 }
 
+// Demo: what the direction delegated lives in memory for the session.
+let mockDelegation: LeadDelegation = { ...NO_DELEGATION };
+
 export const officesApi = {
-  list: (): Promise<OfficesResponse> => (MOCK ? mockList() : call<OfficesResponse>("GET", "/offices")),
+  delegation: (): Promise<LeadDelegation> => (MOCK ? Promise.resolve({ ...mockDelegation }) : call<LeadDelegation>("GET", "/org/delegation")),
+  setDelegation: (d: LeadDelegation): Promise<LeadDelegation> => {
+    if (MOCK) { mockDelegation = { ...d }; return Promise.resolve({ ...mockDelegation }); }
+    return call<LeadDelegation>("PUT", "/org/delegation", d);
+  },
+  list: (): Promise<OfficesResponse> => (MOCK ? mockList().then((r) => ({ ...r, delegation: { ...mockDelegation } })) : call<OfficesResponse>("GET", "/offices")),
   enable: (department_id: string, visibility: OfficeVisibility) => call<OfficeView>("POST", "/offices", { department_id, visibility }),
   setVisibility: (id: string, visibility: OfficeVisibility) => call<OfficeView>("PUT", `/offices/${encodeURIComponent(id)}`, { visibility }),
   disable: (id: string) => call<void>("DELETE", `/offices/${encodeURIComponent(id)}`),

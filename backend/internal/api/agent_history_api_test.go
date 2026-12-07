@@ -178,7 +178,6 @@ func TestEveryAgentChangeRouteLeavesAVersion(t *testing.T) {
 		"PUT /agents/{id}/equipment/{slot}":           "cosmetic items bought with coins",
 		"DELETE /agents/{id}/equipment/{slot}":        "cosmetic items bought with coins",
 		"POST /agents/{id}/versions/{v}/restore":      "the restore itself (tested below)",
-		"PUT /governance/agents/{id}/department":      "governance needs Postgres; recorded by the same hook",
 		"POST /agents/{id}/profile/restore":           "covered above",
 		"PUT /agents/{id}/permissions/level":          "covered above",
 		"POST /agents/{id}/control":                   "covered above",

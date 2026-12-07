@@ -623,7 +623,8 @@ func (o *Orchestrator) runTurn(ctx context.Context, t *chatTurn) {
 		Audience: chatAudience(t.conv)})
 	// Metadata only: never the text of the message.
 	o.rec.Audit(ctx, domain.AuditLog{Actor: ActorFrom(ctx, "user"), Action: "chat.turn", Entity: "conversation", EntityID: t.pub,
-		Details: map[string]any{"turn_id": t.id, "intent": route.Intent, "topic": route.Topic, "responders": ids, "source": route.Source}})
+		Details: map[string]any{"turn_id": t.id, "intent": route.Intent, "topic": route.Topic, "responders": ids, "source": route.Source,
+			"office": RequestOfficeFrom(ctx)}})
 
 	if t.handoff != nil {
 		o.chatHandoff(ctx, t, route)

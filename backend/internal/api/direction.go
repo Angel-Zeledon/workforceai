@@ -21,6 +21,7 @@ func (s *server) mountDirection(r chi.Router) {
 		return
 	}
 	r.With(s.requireRole(auth.RoleAdmin)).Get("/direction/departments", s.directionDepartments)
+	r.Get("/direction/adoption", s.directionAdoption) // owner, admins and department leads (the handler decides who sees what)
 }
 
 type directionRow struct {

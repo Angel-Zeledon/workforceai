@@ -1,5 +1,6 @@
 import { API_URL, MOCK } from "@/lib/config";
 import { authFetch } from "@/lib/session";
+import { mockDepartments, mockOverview, mockSetLimit, mockUsage } from "@/lib/mock/governance-mock";
 
 /** Contract: backend/internal/governance/http.go and docs/architecture/governance.md. */
 
@@ -46,7 +47,11 @@ export async function download(path: string, fallbackName: string): Promise<Head
 }
 
 export interface AgentSpend { id: string; name: string; role: string; department: string; month_spend_usd: number; cap_usd: number }
-export interface DepartmentSpend { name: string; agents: number; month_spend_usd: number; limit_usd: number; used_pct: number; over: boolean }
+/** A real department (office) with its monthly budget and the spend of its agents. id "general" is the General office. */
+export interface DepartmentSpend {
+  id: string; name: string; agents: number; month_spend_usd: number; limit_usd: number; used_pct: number; over: boolean;
+  status: "no_limit" | "ok" | "warning" | "over"; members: AgentSpend[];
+}
 export interface RetentionPolicy {
   enabled: boolean; chats_days: number; files_days: number; audit_days: number; last_run_at?: string; last_result?: PurgeResult;
 }
@@ -68,12 +73,17 @@ const qs = (o: Record<string, string | undefined>) => {
 };
 
 export const gov = {
-  overview: () => req<Overview>("GET", "/governance/overview"),
+  overview: async () => (MOCK ? mockOverview() : req<Overview>("GET", "/governance/overview")),
+  /** The departments the caller may see the budget of: all for the direction, their own offices for a leader. */
+  myDepartments: async () => (MOCK ? { month_start: "", departments: mockDepartments(["ventas"]), can_edit: false } : req<{ month_start: string; departments: DepartmentSpend[]; can_edit: boolean }>("GET", "/governance/departments/mine")),
   policies: () => req<Record<string, unknown>>("GET", "/governance/policies"),
-  setDepartment: (agentId: string, department: string) => req("PUT", `/governance/agents/${encodeURIComponent(agentId)}/department`, { department }),
-  setDepartmentLimit: (department: string, monthly_usd: number) => req("PUT", "/governance/departments/limit", { department, monthly_usd }),
-  setAgentCap: (agentId: string, monthly_budget_usd: number) => req("PUT", `/agents/${encodeURIComponent(agentId)}/budget`, { monthly_budget_usd }),
-  usage: (by: string, from?: string, to?: string) => req<UsageReport>("GET", `/governance/reports/usage${qs({ by, from, to })}`),
+  /** Monthly budget of a department; departmentId is the id of the office ("general" for General). 0 removes it. */
+  setDepartmentLimit: async (departmentId: string, monthly_usd: number) => {
+    if (MOCK) { mockSetLimit(departmentId, monthly_usd); return {}; }
+    return req("PUT", "/governance/departments/limit", { department: departmentId, monthly_usd });
+  },
+  setAgentCap: async (agentId: string, monthly_budget_usd: number) => (MOCK ? {} : req("PUT", `/agents/${encodeURIComponent(agentId)}/budget`, { monthly_budget_usd })),
+  usage: async (by: string, from?: string, to?: string) => (MOCK ? mockUsage(by) : req<UsageReport>("GET", `/governance/reports/usage${qs({ by, from, to })}`)),
   usageCsvPath: (by: string, from?: string, to?: string) => `/governance/reports/usage${qs({ by, from, to, format: "csv" })}`,
   auditPage: (f: AuditFilters) => req<{ items: AuditRecord[]; next_cursor?: string }>("GET", `/audit${qs({ actor: f.actor, type: f.type, from: f.from, to: f.to, limit: "20" })}`),
   auditVerify: () => req<ChainReport>("GET", "/audit/verify"),

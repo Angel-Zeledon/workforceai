@@ -19,6 +19,8 @@ type MemStore struct {
 	agentOf map[string]map[string]AgentOffice // key agent|office
 	notes   map[string][]Note
 	deleted map[string]map[string]bool
+	dmu     sync.Mutex
+	deleg   map[string]Delegation
 }
 
 // NewMemStore returns an empty MemStore.

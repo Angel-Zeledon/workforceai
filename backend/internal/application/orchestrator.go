@@ -202,6 +202,9 @@ func (o *Orchestrator) submit(ctx context.Context, text string, preset *PlanResp
 		return "", err
 	}
 	o.initRequestCap(ctx, req.ID)
+	// who asked and from which office, for the adoption report (metadata only, never the text)
+	o.rec.Audit(ctx, domain.AuditLog{Actor: ActorFrom(ctx, "user"), Action: "request.created", Entity: "request", EntityID: req.ID, RequestID: req.ID,
+		Details: map[string]any{"office": office}})
 	conv := domain.Conversation{ID: newID(), Title: truncate(text, 80), Participants: []string{"user", assistantID}, RequestID: &req.ID, LastMessageAt: now}
 	if err := o.store.CreateConversation(ctx, o.org(ctx), conv); err != nil {
 		return "", err
