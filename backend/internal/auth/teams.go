@@ -108,7 +108,7 @@ func (s *Service) registerToJoin(ctx context.Context, u User, in RegisterInput) 
 	}
 	aud := in.Audience
 	if !aud.Valid() {
-		aud = AudienceSolo
+		aud = AudienceCompany
 	}
 	orgName := in.OrgName
 	if orgName == "" {

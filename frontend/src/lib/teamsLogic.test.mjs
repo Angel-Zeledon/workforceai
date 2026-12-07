@@ -3,35 +3,28 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cleanInvites, parseEmails, PROFESSIONS, registerBody, signupMissing, suggestedTeams, teamRowsIssues, welcomePlan } from "./teamsLogic.ts";
 
-const base = { email: "ana@x.com", password: "Correct-Horse-9", name: "Ana", org: "", team: "", audience: "", profession: "", join: false };
+const base = { email: "ana@x.com", password: "Correct-Horse-9", name: "Ana", org: "", profession: "", join: false };
 
 test("the professions are the nine of the design, in the backend order", () => {
   assert.deepEqual([...PROFESSIONS], ["legal", "sales", "accounting", "marketing", "operations", "hr", "direction", "education", "other"]);
 });
 
-test("signupMissing asks for who it is for and the profession, and the company name only for teams", () => {
-  assert.deepEqual(signupMissing(base), ["profession", "audience"]);
-  assert.deepEqual(signupMissing({ ...base, audience: "solo", profession: "legal" }), []);
-  assert.deepEqual(signupMissing({ ...base, audience: "team", profession: "legal" }), ["org"]);
-  assert.deepEqual(signupMissing({ ...base, audience: "company", profession: "hr", org: "Acme" }), []);
-  // Joining the company of the domain: no audience nor organization asked.
+test("signupMissing always asks for the company name and the profession (no audience to choose)", () => {
+  assert.deepEqual(signupMissing(base), ["profession", "org"]);
+  assert.deepEqual(signupMissing({ ...base, profession: "legal", org: "A" }), ["org"]);
+  assert.deepEqual(signupMissing({ ...base, profession: "hr", org: "Acme" }), []);
+  // Joining the company of the domain: no organization name asked.
   assert.deepEqual(signupMissing({ ...base, join: true, profession: "sales" }), []);
 });
 
-test("registerBody: personal office without a name, team with its team, join without an organization", () => {
-  assert.deepEqual(registerBody({ ...base, audience: "solo", profession: "legal", org: "ignored" }),
-    { email: "ana@x.com", password: "Correct-Horse-9", name: "Ana", org_name: "", audience: "solo", profession: "legal" });
-  const team = registerBody({ ...base, audience: "team", profession: "sales", org: " Acme ", team: " Ventas norte ", locale: "es" });
-  assert.equal(team.org_name, "Acme");
-  assert.equal(team.team_name, "Ventas norte");
-  assert.equal(team.locale, "es");
-  const company = registerBody({ ...base, audience: "company", profession: "", org: "Acme", team: "x" });
-  assert.equal(company.profession, "other");
-  assert.equal(company.team_name, undefined);
-  const join = registerBody({ ...base, join: true, profession: "hr", audience: "company", org: "Acme" });
+test("registerBody is always a company; a join sends no company name", () => {
+  const company = registerBody({ ...base, profession: "", org: " Acme ", locale: "es" });
+  assert.deepEqual(company, { email: "ana@x.com", password: "Correct-Horse-9", name: "Ana", org_name: "Acme", audience: "company", profession: "other", locale: "es" });
+  assert.equal("team_name" in company, false);
+  const join = registerBody({ ...base, join: true, profession: "hr", org: "Acme" });
   assert.equal(join.join, true);
   assert.equal(join.org_name, "");
-  assert.equal(join.audience, "solo");
+  assert.equal(join.audience, "company");
 });
 
 const w = (o) => ({ kind: "member", audience: "company", org_name: "Acme", setup_pending: false, profession: "", team: null, invited_by: "", agents: [], teammates: [], can_pick_team: false, teams: [], ...o });

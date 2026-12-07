@@ -115,3 +115,29 @@ func TestTrialSkipsEmailVerification(t *testing.T) {
 		t.Fatal("no e-mail is sent for a trial account")
 	}
 }
+
+func TestTrialIsASampleCompany(t *testing.T) {
+	e := trialEnv(t)
+	acct, err := e.svc.CreateTrial(context.Background(), "es")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := e.svc.Login(context.Background(), LoginInput{Email: acct.Email, Password: acct.Password}, ClientMeta{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := e.svc.OrgSetup(context.Background(), s.OrgID)
+	if err != nil || st.Audience != AudienceCompany || st.SetupDoneAt.IsZero() {
+		t.Fatalf("setup: %+v %v", st, err)
+	}
+	if n, _ := e.store.OrgName(context.Background(), s.OrgID); n != "Empresa de prueba" {
+		t.Fatalf("org name = %q", n)
+	}
+	if !e.svc.IsTrialUser(context.Background(), s.User.ID) {
+		t.Fatal("the trial owner is a trial user")
+	}
+	real := e.register(t, "real@example.com", "Real")
+	if e.svc.IsTrialUser(context.Background(), real.User.ID) {
+		t.Fatal("a normal account is not a trial user")
+	}
+}

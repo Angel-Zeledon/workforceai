@@ -16,6 +16,9 @@ const (
 	AudienceCompany Audience = "company" // my company: several teams, each with its responsible
 )
 
+// Since 2026-12-06 the product is only for companies: every new sign-up is AudienceCompany. Solo and team remain
+// valid so that organizations created before keep being read; no new route creates them.
+
 // Valid reports whether a is one of the three answers.
 func (a Audience) Valid() bool {
 	return a == AudienceSolo || a == AudienceTeam || a == AudienceCompany
