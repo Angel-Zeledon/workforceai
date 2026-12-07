@@ -121,7 +121,7 @@ describe('<RecommendersBody>', () => {
     });
     const user = userEvent.setup();
     mount();
-    await user.type(await screen.findByLabelText(/Customer/), 'zed');
+    await user.type(await screen.findByPlaceholderText('A customer from your table'), 'zed');
     await user.click(screen.getByRole('button', { name: 'Suggest' }));
     expect(await screen.findByText('New customer: showing the best sellers.')).toBeInTheDocument();
     expect(recommendMock).toHaveBeenCalledWith('r1', 'zed', 5);

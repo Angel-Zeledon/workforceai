@@ -45,6 +45,7 @@ CACHE_SIZE = 8
 
 _cache: OrderedDict[tuple[str, str], engine.Model] = OrderedDict()
 _lock = threading.Lock()
+_building: set[str] = set()  # workspaces with a build running in this process
 
 
 class RecommenderCreate(BaseModel):
@@ -129,6 +130,24 @@ def _model(db: Session, r: Recommender) -> engine.Model:
         while len(_cache) > CACHE_SIZE:
             _cache.popitem(last=False)
     return model
+
+
+def _begin_build(workspace_id: str) -> None:
+    """One build per workspace at a time (builds are CPU heavy); else 429."""
+    with _lock:
+        if workspace_id in _building:
+            raise ApiError(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "recsys_build_busy",
+                "another recommender is being built in this workspace; try again in a moment",
+                headers={"Retry-After": "30"},
+            )
+        _building.add(workspace_id)
+
+
+def _end_build(workspace_id: str) -> None:
+    with _lock:
+        _building.discard(workspace_id)
 
 
 def clear_cache() -> None:
@@ -258,6 +277,18 @@ def create_recommender(
     for extra in (body.value_column, body.time_column):
         if extra and extra not in cols:
             cols.append(extra)
+    _begin_build(workspace_id)
+    try:
+        return _build_and_store(db, user, workspace_id, body, ds, cols, is_demo)
+    finally:
+        _end_build(workspace_id)
+
+
+def _build_and_store(
+    db: Session, user: Any, workspace_id: str, body: RecommenderCreate, ds: DataSource, cols: list[str], is_demo: bool
+) -> dict[str, Any]:
+    """Read, train and save. Runs in the threadpool (the route is a plain ``def``), never on the event loop."""
+    s = get_settings()
     frame = _read_table(db, ds, cols)
     caps = engine.Caps(
         interactions=s.recsys_max_interactions_demo if is_demo else s.recsys_max_interactions,

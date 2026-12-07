@@ -133,6 +133,19 @@ def test_workspace_cap(w, monkeypatch):
     assert r.status_code == 409 and r.json()["code"] == "recsys_limit"
 
 
+def test_one_build_per_workspace(w):
+    from pycaret_server.api import recommenders as R
+
+    ds = _upload(w, _orders())
+    R._begin_build(w.ws)
+    try:
+        r = _build(w, ds)
+        assert r.status_code == 429 and r.json()["code"] == "recsys_build_busy"
+    finally:
+        R._end_build(w.ws)
+    assert _build(w, ds).status_code == 201
+
+
 def test_time_budget(w, monkeypatch):
     monkeypatch.setenv("PYCARET_RECSYS_TRAIN_SECONDS", "0.000001")
     from pycaret_server.config import get_settings
