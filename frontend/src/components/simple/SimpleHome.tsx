@@ -255,6 +255,7 @@ export function SimpleHome() {
       </div>
       <div className="space-y-1 border-t border-line px-3 py-3">
         <Link href="/files" data-testid="simple-files" className="flex items-center gap-2 rounded-md px-1.5 py-1.5 text-[13px] text-ink2 hover:bg-panel2"><Icon name="folder" size={14} />{t("simple.files")}</Link>
+        <Link href="/capacitacion" data-testid="simple-learn" className="flex items-center gap-2 rounded-md px-1.5 py-1.5 text-[13px] text-ink2 hover:bg-panel2"><Icon name="doc" size={14} />{t("learn.menu")}</Link>
         <button type="button" data-testid="simple-full"
           onClick={() => { setPreferFull(true); router.push("/"); }}
           className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-[13px] text-ink2 hover:bg-panel2">
