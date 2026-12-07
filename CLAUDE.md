@@ -16,11 +16,14 @@ oficina. El comprador es la empresa y la administran sus responsables.
 opción «solo yo» al registrarse. No se diseñan planes, plantillas, demos ni textos de venta para ese público.
 
 Dentro del corporativo hay **tres niveles de vista**, de abajo arriba:
-1. **Empleado**: un chat tipo ChatGPT o Claude (`/asistente`) con su agente, o con sus agentes si tiene varios (los
-   elige como quien cambia de conversación). Sin oficina, sin métricas, sin el trabajo de otros.
+1. **Empleado**: un chat tipo ChatGPT o Claude (`/asistente`) con **una sola entrada** que manda cada pedido al agente
+   adecuado y dice cuál respondió; puede fijar uno si quiere (decisión 2026-12-07). Sin oficina, sin métricas, sin el
+   trabajo de otros.
 2. **Líder de departamento** (responsable de una oficina): ve y gestiona su departamento: su gente, sus agentes, sus
    archivos y lo que espera su aprobación.
-3. **Dirección** (dueño y administradores, por encima de los líderes): ve todos los departamentos y la oficina General.
+3. **Dirección** (por encima de los líderes): ve todos los departamentos y la oficina General. Se separa en **funciones
+   que se asignan a personas** sin hacerlas administradoras (decisión 2026-12-07): dirección de negocio, administración
+   de la plataforma (TI), cumplimiento (conservación legal, exportación, auditoría) y finanzas (contrato, presupuestos).
 
 Los departamentos forman un árbol (departamento › subdepartamento › …): un líder ve y gestiona su rama, y las reglas,
 límites y presupuestos bajan por el árbol (el más estricto gana).
@@ -36,7 +39,12 @@ Nombre en pantalla: la oficina de toda la empresa se llama «General» en la app
 - Estilo visual: blanco puro, azul #0A66C2, IBM Plex Sans, esquinas de ~10 px, nada infantil. La oficina siempre en 3D.
 - Ninguna pantalla muestra texto técnico (códigos, `status 5xx`, JSON, nombres de excepción): todo error dice qué pasa
   y qué hacer (`frontend/src/lib/errors.ts`; la prueba `errors.test.mjs` lo vigila).
-- v1 sin integraciones de un proveedor concreto (Slack, Gmail…): solo formas genéricas de importar datos.
+- Integraciones (decisión 2026-12-07, reemplaza la regla v1): SharePoint/OneDrive y Google Drive sí, respetando los
+  permisos de cada persona (el agente solo lee lo que esa persona puede leer); Slack, Gmail y similares siguen fuera.
+  Además: API propia, base de datos y el MCP propio de la empresa.
+- Presupuestos: al llegar a un tope no se corta el servicio por defecto; cada tope elige avisar, pedir aprobación del
+  excedente (por defecto) o detener.
+- Auditoría de negocio en `docs/auditoria-negocio/`: antes de diseñar algo, revisa si choca con lo que dice ahí.
 
 ## Pruebas
 
