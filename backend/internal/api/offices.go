@@ -34,6 +34,7 @@ func (s *server) mountOffices(r chi.Router) {
 	r.With(read).Get("/org/delegation", s.getDelegation)
 	r.With(s.can(auth.PermOrgManage)).Put("/org/delegation", s.putDelegation)
 	s.mountAgentAccess(r)
+	s.mountAgentLifecycle(r) // P8: retire and rehire an agent (agent_lifecycle.go)
 	s.mountAgentOffices(r)
 	s.mountTeamNotes(r)
 	s.mountPersonMemory(r)

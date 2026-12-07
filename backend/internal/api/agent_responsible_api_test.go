@@ -74,9 +74,9 @@ func TestAgentResponsible(t *testing.T) {
 		t.Fatalf("after the changes = %v", a)
 	}
 
-	// dan leaves Legal: a2 (his) has no responsible; the leader and the direction see it, the rest do not
+	// dan leaves Legal: a2 (his) is answered for by the leader of Legal meanwhile (the deputy, P8); the direction is told
 	e.json("DELETE", api1+"/offices/"+legal+"/members/"+danID, tok, nil, 200)
-	if a := resp(a2); a["responsible_missing"] != true || a["responsible_id"] != "" || a["previous_responsible_name"] == "" {
+	if a := resp(a2); a["responsible_missing"] != false || a["responsible_deputy"] != true || a["responsible_id"] != anaID || a["previous_responsible_name"] == "" {
 		t.Fatalf("unowned = %v", a)
 	}
 	ids := func(token string) []string {
@@ -89,7 +89,7 @@ func TestAgentResponsible(t *testing.T) {
 	if got := ids(tok); len(got) != 1 || got[0] != a2 {
 		t.Fatalf("direction sees %v", got)
 	}
-	if got := ids(p.ana); len(got) != 1 || got[0] != a2 {
+	if got := ids(p.ana); len(got) != 0 { // she is the deputy: nothing to tell her
 		t.Fatalf("leader sees %v", got)
 	}
 	if got := ids(p.carla); len(got) != 1 { // an admin is the direction
@@ -108,7 +108,7 @@ func TestAgentResponsible(t *testing.T) {
 		}
 		return n
 	}
-	if unowned(p.ana) != 1 || unowned(tok) != 1 || unowned(eva) != 0 {
+	if unowned(p.ana) != 0 || unowned(tok) != 1 || unowned(eva) != 0 {
 		t.Fatalf("needs-you: ana %d owner %d eva %d", unowned(p.ana), unowned(tok), unowned(eva))
 	}
 
