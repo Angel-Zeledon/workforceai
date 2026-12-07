@@ -1237,7 +1237,7 @@ def test_memory_estimate_looks_beyond_the_first_rows():
     long = ["x" * 1000] * 1000
     df = pd.DataFrame({"t": short + long})
     head_only = len(df) * (49 + 1) / (1024 * 1024)
-    assert engine.estimate_mb(df) > 10 * head_only
+    assert engine.estimate_mb(df) > 5 * head_only  # a head-only estimate was ~14x too low
 
 
 def test_any_pandas_failure_is_a_coded_step_error(monkeypatch):

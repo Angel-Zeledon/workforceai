@@ -726,19 +726,26 @@ def test_preview_streams_the_head_and_never_reads_the_whole_file(env, monkeypatc
     seen = {"bytes": 0}
     real_open = service.open_upload
 
-    class Counting:
+    import io
+
+    class Counting(io.RawIOBase):
         def __init__(self, fh):
             self.fh = fh
 
-        def read(self, *a):
-            data = self.fh.read(*a)
+        def readable(self):
+            return True
+
+        def readinto(self, buf):
+            data = self.fh.read(len(buf))
             seen["bytes"] += len(data)
-            return data
+            buf[: len(data)] = data
+            return len(data)
 
-        def __getattr__(self, name):
-            return getattr(self.fh, name)
+        def close(self):
+            self.fh.close()
+            super().close()
 
-    monkeypatch.setattr(service, "open_upload", lambda *a, **k: Counting(real_open(*a, **k)))
+    monkeypatch.setattr(service, "open_upload", lambda *a, **k: io.BufferedReader(Counting(real_open(*a, **k)), 65536))
     rec = {
         "version": 1,
         "inputs": [{"alias": "big", "data_source_id": big["id"]}],
