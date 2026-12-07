@@ -599,7 +599,18 @@ def _finish(
             out[name] = [_cell(results[i].values.get(f["name"])) for i in range(n)]
     out[names[-2]] = [f"{results[i].confidence:.2f}" if results[i].reason != "empty_text" else "" for i in range(n)]
     out[names[-1]] = ["true" if results[i].undetermined else "false" for i in range(n)]
-    snap = _write_version(session, ds, job.user_id, out)
+    try:
+        snap = _write_version(session, ds, job.user_id, out)
+    except ApiError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - plan limits, storage: one coded failure
+        session.rollback()
+        _log.warning("extract job %s: output failed (%s)", job.id, type(exc).__name__)
+        raise ApiError(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "extract_output_failed",
+            "the new dataset version could not be saved",
+        ) from exc
     _set(
         session,
         job.id,
