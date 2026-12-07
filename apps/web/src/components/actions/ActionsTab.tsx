@@ -20,7 +20,7 @@ import { HelpTip } from '@/components/ui/HelpTip';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { Switch } from '@/components/ui/Switch';
 import { formatDateTime } from '@/i18n/format';
-import { deliveryTone, dyn } from './actions.helpers';
+import { deliveryTone, dyn, type LooseT } from './actions.helpers';
 import { ActionRuleWizard } from './ActionRuleWizard';
 import { DestinationForm } from './DestinationForm';
 
@@ -120,7 +120,7 @@ export function ActionsTab({ deploymentId, workspaceId, canWrite, isAdmin }: Act
           }
         >
           <div className="space-y-2">
-            <p className="text-[13px] text-ink-700 dark:text-ink-200">{ruleSentence(t, r)}</p>
+            <p className="text-[13px] text-ink-700 dark:text-ink-200">{ruleSentence(t as unknown as LooseT, r)}</p>
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-500">
               <span>{r.destination ? `${r.destination.name} (${dyn(t, `actions.kind.${r.destination.kind}`)})` : t('actions.noDestination')}</span>
               <span>{r.last_fired_at ? t('actions.lastSent', { when: formatDateTime(r.last_fired_at) }) : t('actions.neverSent')}</span>
@@ -174,7 +174,7 @@ export function ActionsTab({ deploymentId, workspaceId, canWrite, isAdmin }: Act
   );
 }
 
-function ruleSentence(t: (k: string, o?: Record<string, unknown>) => string, r: ActionRule): string {
+function ruleSentence(t: LooseT, r: ActionRule): string {
   const c = r.condition;
   if (r.trigger === 'prediction.completed') {
     return c.column

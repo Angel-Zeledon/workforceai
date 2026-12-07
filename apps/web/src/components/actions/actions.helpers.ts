@@ -168,3 +168,6 @@ const ok = crypto.timingSafeEqual(
 export function dyn(t: unknown, key: string, options?: Record<string, unknown>): string {
   return (t as (k: string, o?: Record<string, unknown>) => string)(key, options);
 }
+
+/** The translate function seen without its key typing (see `dyn`). */
+export type LooseT = (key: string, options?: Record<string, unknown>) => string;
