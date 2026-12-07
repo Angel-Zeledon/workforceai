@@ -223,7 +223,7 @@ window.I18N = {
 
     "team.kicker": "El equipo",
     "team.title": "Una oficina por departamento. Sus agentes, solo en la suya.",
-    "team.lead": "Tu empresa se organiza en oficinas: la Central y una por departamento. Cada oficina tiene sus agentes, archivos, memoria y conversaciones, que no se cruzan con los de otra. Cada agente tiene su rol, sus herramientas y un historial de lo que hizo, y puedes contratar otras profesiones en la oficina que las necesite.",
+    "team.lead": "Tu empresa se organiza en oficinas: la Central y una por departamento. Cada oficina tiene sus agentes, archivos, memoria y conversaciones, que no se cruzan con los de otra. Cada agente tiene su rol, sus herramientas y un historial de lo que hizo, y puedes contratar otras profesiones en la oficina que las necesite. Cada persona entra en su nivel: los empleados chatean con su agente, los líderes gestionan su departamento (gente, agentes, archivos y aprobaciones) y la dirección ve todos los departamentos.",
     "r.sales.t": "Ventas",
     "r.sales.d": "Analiza al cliente y prepara propuestas.",
     "r.legal.t": "Legal",
@@ -556,7 +556,7 @@ window.I18N = {
 
     "team.kicker": "The team",
     "team.title": "One office per department. Its agents, only in its own.",
-    "team.lead": "Your company is organized in offices: the Central one and one per department. Each office has its own agents, files, memory and conversations, which never mix with another office's. Each agent has its role, tools and a history of what it did, and you can hire other professions in the office that needs them.",
+    "team.lead": "Your company is organized in offices: the Central one and one per department. Each office has its own agents, files, memory and conversations, which never mix with another office's. Each agent has its role, tools and a history of what it did, and you can hire other professions in the office that needs them. Each person lands at their own level: employees chat with their agent, department leads manage their department (people, agents, files and approvals) and management sees every department.",
     "r.sales.t": "Sales",
     "r.sales.d": "Analyzes the client and prepares proposals.",
     "r.legal.t": "Legal",
