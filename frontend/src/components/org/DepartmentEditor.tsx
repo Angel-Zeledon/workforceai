@@ -3,7 +3,10 @@ import { useState } from "react";
 import { useT } from "@/lib/i18n";
 import { orgChartApi, type Chart } from "@/lib/orgChartApi";
 import { parentOptions, validateDepartment, type Ref } from "@/lib/orgChartLogic";
+import { needsDestination } from "@/lib/reorgLogic";
+import { MOCK } from "@/lib/config";
 import { Modal } from "../templates/Modal";
+import { MergeOfficeDialog } from "../offices/MergeOffice";
 import { RefSelect, allDepts, btnDanger, btnGhost, btnPrimary, inputCls, memberOptions } from "./shared";
 
 /** Create / edit / delete a department: name, parent (never a choice that would form a cycle), head, cost center. */
@@ -18,6 +21,7 @@ export function DepartmentEditor({ deptId, chart, onClose, onSaved }: { deptId: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDel, setConfirmDel] = useState(false);
+  const [reorg, setReorg] = useState<"" | "merge" | "delete">(""); // P9: merge into another department, or choose where its agents and people go
 
   const lite = deps.map((d) => ({ id: d.id, name: d.name, parent_id: d.parent_id }));
   const issue = validateDepartment({ name, parent_id: parent, cost_center: cc }, lite, deptId ?? undefined);
@@ -35,7 +39,7 @@ export function DepartmentEditor({ deptId, chart, onClose, onSaved }: { deptId: 
   const del = async () => {
     if (!deptId) return;
     setBusy(true); setError(null);
-    try { await orgChartApi.deleteDepartment(deptId); onSaved(); } catch { setError(t("org.dept.deleteError")); setConfirmDel(false); } finally { setBusy(false); }
+    try { await orgChartApi.deleteDepartment(deptId); onSaved(); } catch (e) { setConfirmDel(false); if (needsDestination(e)) setReorg("delete"); else setError(t("org.dept.deleteError")); } finally { setBusy(false); }
   };
 
   return (
@@ -65,6 +69,7 @@ export function DepartmentEditor({ deptId, chart, onClose, onSaved }: { deptId: 
           <div>
             {deptId && !confirmDel && <button type="button" data-testid="org-dept-delete" disabled={busy || hasChildren} onClick={() => setConfirmDel(true)} className={btnDanger}>{t("org.dept.delete")}</button>}
             {deptId && confirmDel && <button type="button" data-testid="org-dept-delete-confirm" disabled={busy} onClick={() => void del()} className={btnDanger}>{t("org.dept.deleteConfirm")}</button>}
+            {deptId && !confirmDel && !MOCK && <button type="button" data-testid="org-dept-merge" disabled={busy} onClick={() => setReorg("merge")} className={`${btnGhost} ml-2`}>{t("reorg.merge.action")}</button>}
           </div>
           <div className="flex gap-2">
             <button type="button" onClick={onClose} className={btnGhost}>{t("org.cancel")}</button>
@@ -72,6 +77,7 @@ export function DepartmentEditor({ deptId, chart, onClose, onSaved }: { deptId: 
           </div>
         </div>
       </div>
+      {reorg && deptId && <MergeOfficeDialog officeId={deptId} officeName={cur?.name ?? ""} mode={reorg} onClose={() => setReorg("")} onDone={() => { setReorg(""); onSaved(); }} />}
     </Modal>
   );
 }

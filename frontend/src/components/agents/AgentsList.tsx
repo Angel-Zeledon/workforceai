@@ -19,6 +19,7 @@ import { NO_RESPONSIBLE, filterByResponsible, responsibleChoices } from "@/lib/r
 import type { UnownedAgent } from "@/lib/officesLogic";
 import { ControlPlaneHeader, ControlPlaneRow, useControlPlane } from "./ControlPlane";
 import { RetireAgentButton, RetiredAgentsList } from "./AgentLifecycle";
+import { MoveAgentButton } from "./AgentMove";
 
 /** "Agentes": every agent you can see in rows grouped by base office, with a search and an office filter. Each row says
  *  who the agent is, its office (and the others it also works in, pending ones marked), who may ask it, its state, and
@@ -148,6 +149,7 @@ export function AgentsList() {
                     {!MOCK && e.rights.edit && <button type="button" data-testid={`agent-dir-clone-${e.id}`} aria-expanded={cloneFor === e.id} onClick={() => setCloneFor(cloneFor === e.id ? null : e.id)} className="min-h-9 content-center text-ink2 hover:text-accent hover:underline sm:min-h-0">{t("agbulk.clone")}</button>}
                   </span>
                   {e.can_set_responsible && <RetireAgentButton id={e.id} name={e.name} onDone={load} />}
+                  {e.can_set_responsible && e.owner_kind === "office" && <MoveAgentButton id={e.id} name={e.name} officeId={baseOffice(e).id} onDone={load} />}
                   <ControlPlaneRow id={e.id} autonomy={agents[e.id]?.autonomy} last={plane.last[e.id]} spend={plane.spend[e.id]} />
                   {cloneFor === e.id && <CloneBox entry={e} offices={offices.offices} admin={offices.me.admin} onClose={() => setCloneFor(null)} onDone={() => { setCloneFor(null); load(); }} />}
                 </li>

@@ -107,6 +107,10 @@ func TestDepartmentsCycleRenameAndDelete(t *testing.T) {
 	if d := agentByID(t, st, "accounting").Department; d == nil || *d != "Finance & Tax" {
 		t.Fatalf("tag after rename: %v", d)
 	}
+	// everything else (budgets, positions, folders, memory) hangs from the id, which a rename never changes (P9)
+	if j, _ := svc.Job(ctx, "accounting"); j.DepartmentID != fin.ID {
+		t.Fatalf("the job follows the id after a rename: %+v", j)
+	}
 	// the parent cannot be deleted while it has children; the child can, and its agents become unassigned
 	if err := svc.DeleteDepartment(ctx, hq.ID); !errors.Is(err, domain.ErrConflict) {
 		t.Fatalf("got %v", err)
