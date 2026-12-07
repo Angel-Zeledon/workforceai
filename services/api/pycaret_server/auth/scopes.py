@@ -87,6 +87,9 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("POST", "/api/v1/deployments/{deployment_id}/whatif/sensitivity"): frozenset({"read", "predict"}),
     ("POST", "/api/v1/deployments/{deployment_id}/whatif/changes"): frozenset({"read", "predict"}),
     ("GET", "/api/v1/deployments/{deployment_id}/whatif"): frozenset({"read", "predict"}),
+    # Recommender serving: a predict-only key may ask for suggestions.
+    ("POST", "/api/v1/recommenders/{recommender_id}/recommend"): frozenset({"read", "predict"}),
+    ("POST", "/api/v1/recommenders/{recommender_id}/similar"): frozenset({"read", "predict"}),
     # POST routes that change nothing.
     ("POST", "/api/v1/runs/{run_id}/wait"): frozenset({"read"}),
     ("POST", "/api/v1/pipeline-specs/{spec_id}/validate"): frozenset({"read"}),

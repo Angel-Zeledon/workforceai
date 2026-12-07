@@ -51,7 +51,6 @@ def upgrade() -> None:
             sa.ForeignKey("users.id", ondelete="RESTRICT"),
             nullable=False,
         ),
-        sa.Column("calls_total", sa.Integer(), nullable=False, server_default="0"),
         sa.UniqueConstraint("workspace_id", "name", name="uq_recommender_name"),
     )
     op.create_index("ix_recommenders_workspace_id", "recommenders", ["workspace_id"])

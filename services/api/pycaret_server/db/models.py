@@ -2670,4 +2670,3 @@ class Recommender(UUIDMixin, TimestampMixin, Base):
     created_by: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
-    calls_total: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
