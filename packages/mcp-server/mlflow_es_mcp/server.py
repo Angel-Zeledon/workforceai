@@ -77,6 +77,7 @@ TOOL_SCOPES = {
     "list_workspaces": "read",
     "list_projects": "read",
     "list_datasets": "read",
+    "check_dataset": "read",
     "list_pipelines": "read",
     "list_runs": "read",
     "list_models": "read",

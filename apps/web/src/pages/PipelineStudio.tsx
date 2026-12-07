@@ -92,7 +92,8 @@ import {
   toggleEnabled,
 } from '@/components/PipelineStudio.helpers';
 import type { DoctorFix } from '@/api/doctor';
-import { DataDoctor, useDoctor } from '@/components/doctor/DataDoctor';
+import { DataDoctor } from '@/components/doctor/DataDoctor';
+import { useDoctor } from '@/components/doctor/useDoctor';
 import { openCounts } from '@/components/doctor/doctorState';
 import { applyFix, isFixApplied } from '@/components/preflight/preflightFixes';
 import { PreflightPanel } from '@/components/preflight/PreflightPanel';
