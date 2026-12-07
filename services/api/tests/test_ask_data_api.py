@@ -32,11 +32,11 @@ def _csv() -> bytes:
     return df.to_csv(index=False).encode()
 
 
-def _upload(client: TestClient, headers: dict, ws: str) -> str:
+def _upload(client: TestClient, headers: dict, ws: str, name: str = "sales") -> str:
     r = client.post(
         f"/api/v1/workspaces/{ws}/data-sources/upload",
         headers=headers,
-        data={"name": "sales"},
+        data={"name": name},
         files={"file": ("sales.csv", io.BytesIO(_csv()), "text/csv")},
     )
     assert r.status_code == 201, r.text
@@ -518,6 +518,7 @@ def test_consultation_history_is_private_to_each_caller(client, scripted):
     ws = _ws(client, h)
     ds = _upload(client, h, ws)
     _enable_llm(client, h, ws)
+    scripted([{**_say({"task_type": "classification"}, "ok"), "suggested_action": "go"}])
     r = client.post(
         "/api/v1/llm/analyze-dataset", headers=h, json={"data_source_id": ds, "workspace_id": ws}
     )
@@ -670,7 +671,7 @@ def test_history_is_capped_per_user_overall_and_paged(client, monkeypatch):
     _set(monkeypatch, ask_history_user_max=4, ask_history_max=10)
     h = _admin(client)
     ws = _ws(client, h)
-    a, b = _upload(client, h, ws), _upload(client, h, ws)
+    a, b = _upload(client, h, ws), _upload(client, h, ws, "sales-b")
     for ds in (a, b, a, b, a, b):
         assert (
             client.post(f"/api/v1/data-sources/{ds}/ask/run", headers=h, json={"plan": BAR}).status_code
