@@ -43,6 +43,10 @@ const (
 	// limits). Owner only: whoever can relax the rules must not be able to
 	// approve the actions they govern as a mere admin. Agents never hold it.
 	PermPolicyManage Permission = "policy:manage"
+	// PermComplianceExport searches and exports the conversations, requests, approvals and audit trail of any person
+	// or department for the legal department. Owner only by default: an administrator uses it only when the owner
+	// delegated it to them (compliance_delegates, checked by the server on top of this permission).
+	PermComplianceExport Permission = "compliance:export"
 
 	// Connections and controls (docs/architecture/integrations-credentials.md
 	// sections 10 and 14). Agents never hold any of these.
@@ -124,7 +128,7 @@ var (
 		PermArtifactsApprove, PermArtifactsDelete,
 		PermFilesDelete, PermFilesGrant, PermSkillsReview, PermConversationsDelete,
 	)
-	ownerPerms = union(adminPerms, PermOrgDelete, PermBillingManage, PermControlsRelease, PermPolicyManage)
+	ownerPerms = union(adminPerms, PermOrgDelete, PermBillingManage, PermControlsRelease, PermPolicyManage, PermComplianceExport)
 
 	rolePerms = map[Role]map[Permission]struct{}{
 		RoleViewer: viewerPerms,

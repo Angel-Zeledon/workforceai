@@ -9,6 +9,8 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/compliance"
+	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/governance"
@@ -28,6 +30,11 @@ type GovernanceDeps struct {
 	Audit     governance.AuditSource // nil when the audit trail is not configured
 	// OnLimitChange (optional) runs after a department limit changed.
 	OnLimitChange func()
+	// Holds, Compliance and Delegates (optional, Postgres only): legal holds, the compliance search and export, and
+	// the administrators the owner allowed to use them.
+	Holds      *legalhold.Service
+	Compliance *compliance.Service
+	Delegates  governance.DelegateStore
 }
 
 // governanceHandler adapts the router to the governance package (tenancy, permissions, audit).
@@ -35,6 +42,7 @@ func (s *server) governanceHandler() *governance.Handler {
 	g := s.Governance
 	h := &governance.Handler{
 		Tokens: g.Tokens, Admin: g.Admin, Reports: g.Reports, Retention: g.Retention, Purger: g.Purger, Webhooks: g.Webhooks, Audit: g.Audit, OnLimitChange: g.OnLimitChange,
+		Holds: g.Holds, Compliance: g.Compliance, Delegates: g.Delegates,
 		Env: governance.Env{
 			Org:    s.org,
 			Actor:  func(r *http.Request) string { return application.ActorFrom(r.Context(), "user") },
@@ -49,6 +57,9 @@ func (s *server) governanceHandler() *governance.Handler {
 			Owner:     s.requireRole(auth.RoleOwner),
 			Metrics:   s.can(auth.PermMetricsRead),
 			AuditRead: s.can(auth.PermAuditRead),
+			// The compliance search and export: the owner (compliance:export) and the administrators the owner allowed.
+			Compliance:    s.complianceGuard(),
+			CanCompliance: s.canCompliance,
 			WithOrg: func(ctx context.Context, org, actor string) context.Context {
 				return application.WithActor(application.WithOrg(ctx, org), actor)
 			},
@@ -77,6 +88,41 @@ func (s *server) governanceHandler() *governance.Handler {
 		},
 	}
 	return h
+}
+
+// canCompliance reports whether the caller may search and export for the legal department: the owner always, an
+// administrator only when the owner delegated it to them.
+func (s *server) canCompliance(r *http.Request) bool {
+	if !s.AuthEnabled {
+		return true
+	}
+	p, ok := auth.PrincipalFrom(r.Context())
+	if !ok {
+		return false
+	}
+	if p.Can(auth.PermComplianceExport) {
+		return true
+	}
+	if p.Role != auth.RoleAdmin || s.Governance == nil || s.Governance.Delegates == nil {
+		return false
+	}
+	ids, err := s.Governance.Delegates.Delegates(r.Context(), s.org(r))
+	return err == nil && slices.Contains(ids, p.UserID)
+}
+
+func (s *server) complianceGuard() func(http.Handler) http.Handler {
+	if !s.AuthEnabled {
+		return passthrough
+	}
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !s.canCompliance(r) {
+				codeErr(w, http.StatusForbidden, "forbidden", "the compliance search and export are for the owner, or an administrator the owner allowed")
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 // mountGovernance registers /governance/* (admin console, reports, retention, tokens, webhooks).

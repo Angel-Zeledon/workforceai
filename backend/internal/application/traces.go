@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/sanitize"
 )
 
@@ -34,6 +35,8 @@ type Tracer struct {
 	Log       *slog.Logger
 	Retention time.Duration // traces older than this are purged (TRACE_RETENTION_DAYS)
 	Now       func() time.Time
+	// Holds (legal hold): while an organization has any hold, its traces are not purged. nil = nothing is held.
+	Holds *legalhold.Service
 }
 
 func (t *Tracer) now() time.Time {
@@ -157,6 +160,9 @@ func (t *Tracer) Event(ctx context.Context, org, taskID, typ string, data map[st
 
 // Purge deletes the traces older than the retention window of one organization.
 func (t *Tracer) Purge(ctx context.Context, org string) (int, error) {
+	if t.Holds.AnyActive(ctx, org) {
+		return 0, nil // traces carry no owner column: any hold keeps all of them
+	}
 	ret := t.Retention
 	if ret <= 0 {
 		ret = DefaultTraceRetention * 24 * time.Hour

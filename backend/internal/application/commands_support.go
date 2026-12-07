@@ -347,5 +347,13 @@ func (o *Orchestrator) DeleteMemory(ctx context.Context, agentID, scope, key str
 	if !ok {
 		return fmt.Errorf("%w: this store cannot delete memories", domain.ErrInvalid)
 	}
+	// Legal hold: the memory of a held agent is kept. The person who asked is not told (nothing is shown as refused).
+	if o.holds.Covers(ctx, o.org(ctx), agentID) {
+		if o.rec != nil {
+			o.rec.Audit(ctx, domain.AuditLog{Actor: ActorFrom(ctx, "user"), Action: "legal_hold.deletion_blocked", Entity: "memory", EntityID: agentID,
+				Details: map[string]any{"what": "memory", "scope": scope, "key": key}})
+		}
+		return nil
+	}
 	return d.DeleteMemory(ctx, o.org(ctx), agentID, scope, key)
 }

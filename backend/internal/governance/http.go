@@ -12,7 +12,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"aiworkforce/backend/internal/compliance"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/webhooks"
 )
 
@@ -27,6 +29,10 @@ type Env struct {
 	Audit func(ctx context.Context, org, actor, action, entity, entityID string, details map[string]any)
 	// Guards. Admin: owner or admin. Owner: owner only. Metrics: may read cost. AuditRead: may read the audit trail.
 	Admin, Owner, Metrics, AuditRead func(http.Handler) http.Handler
+	// Compliance guards the search and the export of the legal department: the owner, and the administrators the
+	// owner allowed. nil = owner only. CanCompliance tells the screen whether the caller has it.
+	Compliance    func(http.Handler) http.Handler
+	CanCompliance func(r *http.Request) bool
 	// WithOrg binds an organization and an actor to a context (public API requests).
 	WithOrg func(ctx context.Context, org, actor string) context.Context
 	// SeesAllPeople (E0, optional) reports whether the caller may see the costs of every person
@@ -51,6 +57,11 @@ type Handler struct {
 	Now      func() time.Time
 	// OnLimitChange (optional) is called after a department limit changed (wakes the calls paused on it).
 	OnLimitChange func()
+	// Holds (optional) are the legal holds; Compliance (optional) the search and export; Delegates (optional) the
+	// administrators the owner allowed to use them.
+	Holds      *legalhold.Service
+	Compliance *compliance.Service
+	Delegates  DelegateStore
 }
 
 func (h *Handler) now() time.Time {
@@ -71,8 +82,10 @@ func (h *Handler) fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrInvalid), errors.Is(err, webhooks.ErrInvalid), errors.Is(err, domain.ErrInvalid):
 		status = http.StatusBadRequest
-	case errors.Is(err, ErrNotFound), errors.Is(err, webhooks.ErrNotFound):
+	case errors.Is(err, ErrNotFound), errors.Is(err, webhooks.ErrNotFound), errors.Is(err, domain.ErrNotFound):
 		status = http.StatusNotFound
+	case errors.Is(err, domain.ErrConflict):
+		status = http.StatusConflict
 	case errors.Is(err, ErrTokenLimit), errors.Is(err, webhooks.ErrLimit):
 		status = http.StatusConflict
 	case errors.Is(err, webhooks.ErrNoEncryption):
@@ -109,6 +122,7 @@ func (h *Handler) Mount(r chi.Router) {
 		r.With(e.Owner).Put("/retention", h.putRetention)
 		r.With(e.Admin).Post("/retention/preview", h.previewRetention)
 		r.With(e.Owner).Post("/retention/run", h.runRetention)
+		h.mountLegal(r)
 		r.With(e.Admin).Get("/tokens", h.listTokens)
 		r.With(e.Admin).Post("/tokens", h.createToken)
 		r.With(e.Admin).Delete("/tokens/{id}", h.revokeToken)
