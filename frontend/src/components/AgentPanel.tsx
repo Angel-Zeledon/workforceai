@@ -31,6 +31,7 @@ import { AgentSkillsCard } from "./skills/AgentSkillsCard";
 import { QualityCard } from "./quality/QualityCard";
 import { TrustCard } from "./trust/TrustCard";
 import { EmployeeTestCard } from "./employee-test/EmployeeTestCard";
+import { FeedbackCard } from "./feedback/FeedbackCard";
 import { PermissionsSection } from "./agent/PermissionsSection";
 import { HistorySection } from "./agent/HistorySection";
 import { PositionSection } from "./agent/PositionSection";
@@ -313,6 +314,7 @@ export function AgentPanel({ id }: { id: string }) {
             {part("look", null, <Card title={t("panel.profile.look")}><AgentCustomizer id={id} /></Card>)}
             {part("trust", null, <TrustCard id={id} />)}
             {part("employeeTest", null, <EmployeeTestCard id={id} />)}
+            {part("feedback", null, <FeedbackCard id={id} />)}
             {part("quality", null, <QualityCard id={id} />)}
             {part("history", null, <HistorySection id={id} />)}
           </>

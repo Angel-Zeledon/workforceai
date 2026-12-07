@@ -36,12 +36,13 @@ export class MockOfficeWorld {
     const list: OfficeView[] = [
       office({ id: GENERAL_ID, name: "General", general: true, folder_path: undefined }),
       office({ id: "contabilidad", name: "Contabilidad", visibility: "private", members: [me, { user_id: "u_laura", name: "Laura Méndez" }], member_count: 2 }),
+      office({ id: "rrhh", name: "RR. HH.", leads: [{ user_id: "u_rrhh", name: "Elena Vargas" }], members: [me, { user_id: "u_rrhh", name: "Elena Vargas" }], member_count: 2, is_lead: false }),
       office({ id: "ventas", name: "Ventas", leads: [{ user_id: "u_marta", name: "Marta Soto" }], members: [me, { user_id: "u_marta", name: "Marta Soto" }], member_count: 2, is_lead: false }),
       office({ id: "legal", name: "Legal", leads: [{ user_id: "u_legal", name: "Rodrigo Pineda" }], members: [me, { user_id: "u_legal", name: "Rodrigo Pineda" }], member_count: 2, is_lead: false }),
       office({ id: "direccion", name: "Dirección", visibility: "private", leads: [{ user_id: "u_dir", name: "Carmen Ibarra" }], members: [], member_count: 3, can_enter: false, can_manage: false, is_member: false, is_lead: false }),
     ];
     for (const o of list) o.agents = o.can_enter ? agentsOf(o.id) : [];
-    return { offices: list, departments: [], restricted: false, me: { user_id: "demo", admin: true, offices: ["general", "contabilidad", "ventas", "legal"] } };
+    return { offices: list, departments: [], restricted: false, me: { user_id: "demo", admin: true, offices: ["general", "contabilidad", "rrhh", "ventas", "legal"] } };
   }
 
   /** The base office of an agent, "general" when it was never placed. */

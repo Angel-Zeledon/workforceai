@@ -324,3 +324,19 @@ func (s *Store) ChatDeleteConversation(ctx context.Context, org, id string) (int
 	})
 	return n, err
 }
+
+// ChatTouches implements application.ChatHoldChecker: whether the conversation, or any message in it, belongs to
+// one of ids (people, agents or departments held by a legal hold).
+func (s *Store) ChatTouches(ctx context.Context, org, id string, ids []string) (bool, error) {
+	if ids == nil {
+		ids = []string{}
+	}
+	var held bool
+	err := s.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT EXISTS (
+			SELECT 1 FROM conversations c WHERE c.org_id=$1 AND c.id=$2 AND (c.owner_id = ANY($3) OR c.participants ?| $3))
+			OR EXISTS (SELECT 1 FROM messages m WHERE m.org_id=$1 AND m.conversation_id=$2 AND (m.author_id = ANY($3) OR m.owner_id = ANY($3)
+				OR m.from_id = ANY($3) OR m.to_id = ANY($3) OR COALESCE(m.office_id,'') = ANY($3)))`, org, id, ids).Scan(&held)
+	})
+	return held, err
+}

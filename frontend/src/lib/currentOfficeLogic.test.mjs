@@ -1,7 +1,7 @@
 // Run: node --test src/lib/currentOfficeLogic.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ALL_OFFICES, agentInOffice, busyElsewhere, filterAgentIds, filterByOffice, inOffice, officeChoices, officeOfApproval, resolveCurrent, sendOfficeId, visitSpots, visitorIds } from "./currentOfficeLogic.ts";
+import { ALL_OFFICES, agentInOffice, busyElsewhere, filterAgentIds, filterByOffice, inOffice, officeChoices, officeOfApproval, resolveCurrent, sceneAgentList, sendOfficeId, visitSpots, visitorIds } from "./currentOfficeLogic.ts";
 
 const off = (id, o = {}) => ({ id, name: id[0].toUpperCase() + id.slice(1), can_enter: true, ...o });
 const offices = [off("direccion", { can_enter: false, visibility: "private" }), off("legal"), off("general", { general: true }), off("ventas")];
@@ -61,4 +61,23 @@ test("visit spots skip used places", () => {
   const s = visitSpots([{ x: 0, z: 0 }, { x: 0.5, z: 0 }, { x: 3, z: 0 }, { x: 6, z: 0 }], [{ x: 0, z: 0 }], 2);
   assert.deepEqual(s, [{ x: 3, z: 0 }, { x: 6, z: 0 }]);
   assert.deepEqual(visitSpots([{ x: 1, z: 1 }], [], 0), []);
+});
+
+test("scene agents: an office draws only its own agents, desk index is the index in that list", () => {
+  const order = ["ana", "bea", "carlos", "dani"];
+  const base = { ana: "general", bea: "ventas", carlos: "ventas", dani: "rrhh" };
+  const baseOf = (id) => base[id];
+  assert.deepEqual(sceneAgentList(order, "ventas", true, baseOf), ["bea", "carlos"]);
+  assert.equal(sceneAgentList(order, "ventas", true, baseOf).indexOf("carlos"), 1);
+  assert.deepEqual(sceneAgentList(order, "general", true, baseOf), ["ana"]);
+  assert.deepEqual(sceneAgentList(order, "ventas", true, baseOf, { dani: [{ id: "ventas", pending: false }] }), ["bea", "carlos", "dani"]);
+  assert.deepEqual(sceneAgentList(order, "ventas", true, baseOf, { dani: [{ id: "ventas", pending: true }] }), ["bea", "carlos"]);
+});
+
+test("scene agents: all offices and single-office companies keep everyone; an empty office is an empty room", () => {
+  const order = ["ana", "bea"];
+  const baseOf = () => "general";
+  assert.deepEqual(sceneAgentList(order, ALL_OFFICES, true, baseOf), order);
+  assert.deepEqual(sceneAgentList(order, "ventas", false, baseOf), order);
+  assert.deepEqual(sceneAgentList(order, "legal", true, baseOf), []);
 });

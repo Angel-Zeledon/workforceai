@@ -14,6 +14,7 @@ import { readable, useAgentColor, useAgentName } from "../ui";
 import { useT } from "@/lib/i18n";
 import { useRehearsal } from "@/lib/rehearsal";
 import { activityText } from "@/lib/errors";
+import { useSceneAgentIds } from "@/lib/currentOffice";
 
 const BUBBLE_TTL = 7000;
 const KIND = LINK_KIND;
@@ -147,7 +148,7 @@ function Bubble({ link }: { link: Link }) {
 }
 
 export function LabelLayer() {
-  const order = useStore((s) => s.agentOrder);
+  const order = useSceneAgentIds();
   const links = useStore((s) => s.links);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

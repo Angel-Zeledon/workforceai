@@ -26,6 +26,7 @@ import (
 	"aiworkforce/backend/internal/artifacts"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/absences"
+	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/away"
 	"aiworkforce/backend/internal/billing"
 	"aiworkforce/backend/internal/connections"
@@ -34,19 +35,24 @@ import (
 	"aiworkforce/backend/internal/docindex"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/academy"
+	"aiworkforce/backend/internal/requestlib"
+	"aiworkforce/backend/internal/agentcatalog"
 	"aiworkforce/backend/internal/employeetest"
+	"aiworkforce/backend/internal/feedback"
 	"aiworkforce/backend/internal/filecomments"
 	"aiworkforce/backend/internal/goals"
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/events"
 	"aiworkforce/backend/internal/gateway"
 	"aiworkforce/backend/internal/inboxes"
+	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/integrations"
 	"aiworkforce/backend/internal/linkimports"
 	"aiworkforce/backend/internal/meetings" // meetings-block
 	"aiworkforce/backend/internal/memory"
 	"aiworkforce/backend/internal/notify"
 	"aiworkforce/backend/internal/offices"
+	"aiworkforce/backend/internal/personquota"
 	"aiworkforce/backend/internal/positions"
 	"aiworkforce/backend/internal/officetemplates"
 	"aiworkforce/backend/internal/orgchart"
@@ -169,8 +175,14 @@ type Deps struct {
 	Trust *trust.Service
 	// EmployeeTests serves /agents/{id}/employee-test/* (employee_test.go): the owner's cases run in rehearsal. Optional.
 	EmployeeTests *employeetest.Service
+	// Feedback keeps the thumbs of usefulness on the answers of the agents (feedback.go). Optional.
+	Feedback feedback.Store
+	// AgentCatalog serves /agent-catalog/* (agent_catalog.go): agents shared with the other departments after a review. Optional.
+	AgentCatalog *agentcatalog.Service
 	// Academy serves /academy/* (academy.go): the training centre, the certification exams and Mi equipo. Optional.
 	Academy *academy.Service
+	// RequestLibrary serves /request-library (request_library.go): ready-to-use requests with blanks per department. Optional.
+	RequestLibrary requestlib.Store
 	// Permissions serves /permissions and /agents/{id}/permissions/* (permissions.go): approval permissions per agent. Optional.
 	Permissions *application.PermissionsService
 	// Rituals serves /rituals/* and /settings/rituals (rituals.go): the daily stand-up and the weekly retro. Optional.
@@ -179,6 +191,8 @@ type Deps struct {
 	Away *away.Service
 	// Absences serves /me/absence and /absences (absences.go): the substitute approver while someone is away. Optional.
 	Absences *absences.Service
+	// HouseRules serves /rules (house_rules.go): "Cómo trabajamos", the instructions every agent follows. Optional.
+	HouseRules *houserules.Service
 	// Customers serves /customers/* (customers.go): the customer district, clones and scoped folders (B12). Optional.
 	Customers *customers.Service
 	// Goals serves /goals and the "contributes to" of requests and reports (F1, goals.go). Optional.
@@ -224,6 +238,8 @@ type Deps struct {
 	TenantData *tenantdata.Service
 	// --- governance (BEGIN): admin console, reports, retention, API tokens, webhooks (governance_wire.go) ---
 	Governance *GovernanceDeps
+	// PersonQuota (optional) is the monthly quota per person (person_quota.go); nil leaves the routes and the gate off.
+	PersonQuota *personquota.Service
 	// --- governance (END) ---
 	// >>> human presence (docs/architecture/presence.md); both optional, nil leaves the routes and the ws hooks off.
 	Presence   *presence.Hub
@@ -376,12 +392,16 @@ func NewRouter(d Deps) http.Handler {
 			s.mountQuality(r)
 			s.mountTrust(r)
 			s.mountEmployeeTests(r)
+			s.mountFeedback(r) // thumb of usefulness per answer, utility per agent and department (feedback.go)
+			s.mountAgentCatalog(r) // company catalog of agents with a quality gate (agent_catalog.go)
 			s.mountAcademy(r) // training centre: progress, exams and Mi equipo (academy.go)
+			s.mountRequestLibrary(r) // library of ready-to-use requests (request_library.go)
 			s.mountPermissions(r) // approval permissions per agent (permissions.go)
 			s.mountAgentHistory(r) // F4: configuration history of each agent, "go back to how it was" (agent_history.go)
 			s.mountRituals(r)
 			s.mountAway(r)
 			s.mountAbsences(r)
+			s.mountHouseRules(r) // "Cómo trabajamos": instructions of the company and of each department (house_rules.go)
 			s.mountCustomers(r)
 			s.mountLinkImports(r) // import from a link (single line)
 			s.mountPortal(r)
@@ -391,6 +411,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountSlack(r)  // Slack channel: settings card and account link
 			s.mountV2(r)
 			s.mountQuestions(r) // needs your help: the questions agents ask people (questions.go)
+			s.mountPersonQuota(r) // monthly quota per person (person_quota.go)
 			s.mountNeedsYou(r)  // "Te necesitan": one list of what waits for the person (needs_you.go)
 			s.mountCommands(r)
 			s.mountTenantData(r)
@@ -430,6 +451,10 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 		status = http.StatusForbidden
 	case errors.Is(err, errTooLarge):
 		status = http.StatusRequestEntityTooLarge
+	case errors.Is(err, legalhold.ErrHeld):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "legal_hold", "code": "legal_hold",
+			"message": "La empresa tiene una conservación legal abierta: esta acción borraría datos y no está permitida hasta que se cierre."})
+		return
 	}
 	if status == http.StatusInternalServerError {
 		s.internalFail(w, err)
@@ -629,6 +654,9 @@ func (s *server) createRequest(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	if !s.quotaGate(w, r) { // the person's monthly quota is used: nothing new starts
+		return
+	}
 	office, err := s.enterOffice(r, strings.TrimSpace(body.OfficeID))
 	if err != nil {
 		s.fail(w, err)
@@ -726,6 +754,9 @@ func (s *server) postMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.decode(w, r, &body); err != nil {
 		s.fail(w, err)
+		return
+	}
+	if !s.quotaGate(w, r) {
 		return
 	}
 	id := chi.URLParam(r, "id")

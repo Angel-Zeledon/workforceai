@@ -6,6 +6,7 @@ import { orgChartApi, type Chart } from "@/lib/orgChartApi";
 import { AGENT_SECTIONS, OFFICE_TABS, resolveOrgTab, type AgentSection, type OrgTab } from "@/lib/orgTabsLogic";
 import { PageHeader } from "../nav/ui2";
 import { AgentsList } from "../agents/AgentsList";
+import { AgentCatalog } from "../agents/AgentCatalog";
 import { HireWizard } from "../agents/HireWizard";
 import { IndustryTemplates } from "../templates/IndustryTemplates";
 import { Modal } from "../templates/Modal";
@@ -133,6 +134,7 @@ function OrgScreen({ scope }: { scope: "agents" | "offices" }) {
             </div>
             {section === "directory" && <AgentsList />}
             {section === "roles" && <AgentRoles agents={agents} onOpen={setAgent} />}
+            {section === "catalog" && <AgentCatalog />}
           </div>
         )}
         {chart && !gallery && scope === "offices" && tab === "offices" && (

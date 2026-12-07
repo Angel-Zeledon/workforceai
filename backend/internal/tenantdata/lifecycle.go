@@ -11,6 +11,7 @@ import (
 
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/objstore"
 )
 
@@ -145,6 +146,11 @@ func (s *Service) ScheduleDeletion(ctx context.Context, orgID, userID, confirmNa
 		if cur.Pending {
 			st = cur
 			return nil
+		}
+		if held, err := orgHeld(ctx, tx, orgID); err != nil {
+			return err
+		} else if held {
+			return legalhold.ErrHeld // a legal hold forbids erasing the organization until it is closed
 		}
 		if _, err := tx.Exec(ctx, `UPDATE organizations SET pending_deletion_at = now(), deletion_at = now() + make_interval(secs => $2),
 			deletion_requested_by = $3 WHERE id = $1 AND deletion_at IS NULL`, orgID, s.grace().Seconds(), userID); err != nil {

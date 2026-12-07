@@ -27,6 +27,7 @@ import { FrameDriver } from "./FrameDriver";
 import { placed } from "./editorActions";
 import { PixelLayer } from "./PixelLayer";
 import { lookOf } from "./officeTheme";
+import { useSceneAgentIds } from "@/lib/currentOffice";
 
 const VIEW = { pos: new THREE.Vector3(7, 16, 19), target: new THREE.Vector3(0.5, 0.4, -0.3) };
 /** The editor looks down on the floor plan so the grid and the footprints read clearly. */
@@ -108,7 +109,7 @@ function Rig() {
 }
 
 function Cast() {
-  const order = useStore((s) => s.agentOrder);
+  const order = useSceneAgentIds();
   return <>{order.map((id, i) => <Character key={id} id={id} index={i} />)}</>;
 }
 

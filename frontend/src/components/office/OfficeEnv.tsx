@@ -15,6 +15,7 @@ import { Appear, seedOf, useLeaving } from "./ThemeLayer";
 import { DECOR_IDS, FIXTURES, MOOD_BASE, ROOM_PARTS, ZONE_DEFAULTS, ZONE_SIZE, fixturePose, localHour, restOn, timeOfDayMix, type FixtureId, type FloorKind, type LightMix, type ZoneName } from "@/lib/officeLayoutModel";
 import { useRewards } from "@/lib/rewards";
 import { ChairMesh, DeskSet } from "./Furniture";
+import { useSceneAgentIds } from "@/lib/currentOffice";
 
 export const DESK_H = 0.72;
 
@@ -724,7 +725,7 @@ function LightRig() {
 }
 
 export function OfficeEnv() {
-  const order = useStore((s) => s.agentOrder);
+  const order = useSceneAgentIds();
   const concrete = useConcrete();
   const backdrop = useBackdrop();
   const layoutFloor = useOfficeLayout((s) => effective(s).floor);

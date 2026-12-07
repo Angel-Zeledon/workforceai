@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/legalhold"
 )
 
 // Chat history (docs/architecture/chat-history.md): the user comes back to the
@@ -142,6 +143,38 @@ type ChatHistory struct {
 	Cfg   Config
 	// ProjectOf resolves the project launched by a request ("" when none). Optional.
 	ProjectOf func(ctx context.Context, org, requestID string) string
+	// Holds (legal hold) keeps the conversations of held people, agents and departments from being deleted. nil =
+	// nothing is held.
+	Holds *legalhold.Service
+}
+
+// ChatHoldChecker is the optional part of a ChatHistoryStore that tells whether a conversation (or a message in it)
+// belongs to any of the given person, agent or department ids. A store without it cannot prove a conversation is
+// free of a narrow hold, so then the conversation is kept.
+type ChatHoldChecker interface {
+	ChatTouches(ctx context.Context, org, id string, ids []string) (bool, error)
+}
+
+func ptrBool(b bool) *bool { return &b }
+
+// heldConversation reports whether the stored conversation cid is under a legal hold. It fails closed.
+func (h *ChatHistory) heldConversation(ctx context.Context, cid string) bool {
+	held, err := h.Holds.Scope(ctx, h.org(ctx))
+	if err != nil {
+		return true
+	}
+	if held.All {
+		return true
+	}
+	if len(held.IDs) == 0 {
+		return false
+	}
+	c, ok := h.Store.(ChatHoldChecker)
+	if !ok {
+		return true
+	}
+	touched, err := c.ChatTouches(ctx, h.org(ctx), cid, held.IDs)
+	return err != nil || touched
 }
 
 func (h *ChatHistory) org(ctx context.Context) string { return OrgFrom(ctx, h.Cfg.OrgID) }
@@ -499,6 +532,18 @@ func (h *ChatHistory) Delete(ctx context.Context, id string) error {
 	}
 	n := 0
 	for _, cid := range ids {
+		if h.heldConversation(ctx, cid) {
+			// Legal hold: the person who asked sees the conversation leave their list (it is archived) and
+			// nothing is erased. They are never told why.
+			if err := h.Store.ChatPatchConversation(ctx, h.org(ctx), cid, ChatConvPatch{Archived: ptrBool(true)}); err != nil && !errors.Is(err, domain.ErrNotFound) {
+				return err
+			}
+			if h.Rec != nil {
+				h.Rec.Audit(ctx, domain.AuditLog{Actor: ActorFrom(ctx, "user"), Action: "legal_hold.deletion_blocked", Entity: "conversation", EntityID: cid,
+					Details: map[string]any{"what": "conversation"}})
+			}
+			continue
+		}
 		k, err := h.Store.ChatDeleteConversation(ctx, h.org(ctx), cid)
 		if err != nil {
 			return err

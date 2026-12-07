@@ -1,5 +1,5 @@
-/** "Contratar" in three steps: 1 which office, 2 which position (of the office or from the catalog, with its suggested skills),
- *  3 name and who may ask. Pure logic of the wizard (tests: hireLogic.test.mjs). Contract: docs/architecture/08-api.md §57. */
+/** "Contratar" in three steps: 1 which department, 2 which position (one with free places, or none), 3 the specialty
+ *  (suggested by the position when it has one, with its suggested skills), the name and who may ask. Pure logic of the wizard (tests: hireLogic.test.mjs). Contract: docs/architecture/08-api.md §57. */
 
 export const HIRE_STEPS = [1, 2, 3] as const;
 export type HireStep = (typeof HIRE_STEPS)[number];
@@ -28,7 +28,8 @@ export const NAME_MAX = 40;
 /** What is missing to leave a step, or null. Going back never needs anything. */
 export function stepIssue(d: HireDraft, step: HireStep): HireIssue | null {
   if (step === 1) return d.office ? null : "office";
-  if (step === 2) return d.template ? null : "template";
+  if (step === 2) return null; // a position is optional: «Sin puesto» is a valid answer
+  if (!d.template) return "template";
   if (d.visibility === "people" && d.people.length === 0) return "people";
   if ([...d.name.trim()].length > NAME_MAX) return "name";
   return null;
@@ -53,8 +54,11 @@ export function pickOffice(d: HireDraft, office: string): HireDraft {
 export function pickTemplate(d: HireDraft, template: string): HireDraft {
   return d.template === template ? d : { ...d, template, removed: [] };
 }
-export function pickPosition(d: HireDraft, position: string): HireDraft {
-  return d.position === position ? d : { ...d, position, removed: [] };
+/** Choosing a position. When it suggests a specialty (and none was chosen yet) that one is preselected, if the catalog has it. */
+export function pickPosition(d: HireDraft, position: string, suggestedTemplate = "", known: string[] = []): HireDraft {
+  if (d.position === position) return d;
+  const template = !d.template && suggestedTemplate && known.includes(suggestedTemplate) ? suggestedTemplate : d.template;
+  return { ...d, position, template, removed: [] };
 }
 
 export const toggleRemoved = (removed: string[], id: string): string[] => (removed.includes(id) ? removed.filter((x) => x !== id) : [...removed, id]);

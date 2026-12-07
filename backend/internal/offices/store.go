@@ -1,6 +1,9 @@
 package offices
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // Store persists offices, memberships, agent access and notes. Every method is scoped to one organization
 // (Row-Level Security in Postgres). The 3D layout of each office lives with the other layouts (internal/rewards).
@@ -22,7 +25,19 @@ type Store interface {
 	PutAgentOffice(ctx context.Context, org string, a AgentOffice) error
 	DeleteAgentOffice(ctx context.Context, org, agentID, officeID string) error
 
+	// Who answers for each agent (migration 920). Put is an upsert; Delete of a missing row is not an error.
+	ListResponsible(ctx context.Context, org string) ([]Responsible, error)
+	PutResponsible(ctx context.Context, org string, r Responsible) error
+	DeleteResponsible(ctx context.Context, org, agentID string) error
+
 	ListNotes(ctx context.Context, org, scope, ref string) ([]Note, error) // scope "" = every scope; ref "" = every owner
 	PutNote(ctx context.Context, org string, n Note) error
 	DeleteNote(ctx context.Context, org, id, by string) error // soft: hidden from every list
+	// UpdateNote corrects the text of a note (migration 841); a missing or deleted note is ErrNotFound.
+	UpdateNote(ctx context.Context, org, id, text string, at time.Time) error
+	// DeletePersonNotes soft-deletes every personal note of a person and returns how many.
+	DeletePersonNotes(ctx context.Context, org, user, by string) (int, error)
+	// PersonMemoryOn says whether the agents may remember things about the person (default: yes).
+	PersonMemoryOn(ctx context.Context, org, user string) (bool, error)
+	SetPersonMemory(ctx context.Context, org, user string, on bool) error
 }
