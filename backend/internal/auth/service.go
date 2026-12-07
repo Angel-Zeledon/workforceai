@@ -76,6 +76,10 @@ type Config struct {
 	// DepartmentExists (optional) tells whether a team (department) exists in an organization: an invitation to a
 	// team is refused without it (E1, docs/architecture/equipos-oficinas.md §6).
 	DepartmentExists func(ctx context.Context, org, departmentID string) bool
+	// LeadMayInvite (optional) tells whether the direction delegated invitations and user is a responsible of the
+	// department: such a person invites members (never responsibles or administrators) to that department only.
+	// Nil = nobody but the roles with members:invite invites.
+	LeadMayInvite func(ctx context.Context, org, userID, departmentID string) bool
 	// Logf (optional) receives operational notes that must not reach the caller (e.g. delivery failures).
 	Logf func(format string, args ...any)
 

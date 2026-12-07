@@ -631,6 +631,9 @@ func AuthConfigHandlerHelpers(enabled, verification, trial, passwordReset, helpe
 //	GET    /       members:read
 //	POST   /       members:invite  {email, role, department_id?, profession?, lead?} -> invitation + one-time token
 //	DELETE /{id}   members:invite  (revoke)
+//
+// POST and DELETE also let a member through to the service: a responsible of a department invites (member role only,
+// to the departments they lead) when the direction delegated it; the service decides.
 func (h *Handler) InvitationRoutes() http.Handler {
 	r := chi.NewRouter()
 	r.Use(h.svc.Authenticator())
@@ -638,8 +641,8 @@ func (h *Handler) InvitationRoutes() http.Handler {
 		r.Use(RateLimit(h.cfg.Limiter, h.cfg.UserLimit, UserKey("invitations", h.cfg.TrustedProxies), h.cfg.FailOpen))
 	}
 	r.With(RequirePermission(PermMembersRead)).Get("/", h.listInvitations)
-	r.With(RequirePermission(PermMembersInvite)).Post("/", h.createInvitation)
-	r.With(RequirePermission(PermMembersInvite)).Delete("/{id}", h.revokeInvitation)
+	r.With(RequirePermission(PermMembersRead)).Post("/", h.createInvitation)
+	r.With(RequirePermission(PermMembersRead)).Delete("/{id}", h.revokeInvitation)
 	return r
 }
 
