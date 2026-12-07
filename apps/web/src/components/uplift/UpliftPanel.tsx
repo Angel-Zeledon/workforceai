@@ -40,14 +40,14 @@ export function UpliftPanel({ runId }: { runId: string }) {
   const [top, setTop] = useState('10');
   const [value, setValue] = useState('');
   const [cost, setCost] = useState('');
-  const data = opts.data;
-  const cand = data?.candidates.find((c) => c.column === treatment);
+  const loaded = opts.data;
+  const cand = loaded?.candidates.find((c) => c.column === treatment);
 
   useEffect(() => {
-    if (data && !treatment && data.candidates[0]) {
-      setTreatment(data.candidates[0].column);
+    if (loaded && !treatment && loaded.candidates[0]) {
+      setTreatment(loaded.candidates[0].column);
     }
-  }, [data, treatment]);
+  }, [loaded, treatment]);
   useEffect(() => {
     if (cand) setTreated(cand.suggested_treated ?? cand.values[0] ?? '');
   }, [cand]);
@@ -59,7 +59,8 @@ export function UpliftPanel({ runId }: { runId: string }) {
       return runsApi.runUplift(runId, {
         treatment,
         treated_value: treated || undefined,
-        positive_class: data?.task === 'classification' ? positive || data.default_positive_class || undefined : undefined,
+        positive_class:
+          loaded?.task === 'classification' ? positive || loaded.default_positive_class || undefined : undefined,
         method,
         model,
         top_percent: Math.min(50, Math.max(1, Number.parseFloat(top) || 10)),
@@ -77,6 +78,7 @@ export function UpliftPanel({ runId }: { runId: string }) {
       </p>
     );
   }
+  const data = opts.data;
   const res = run.data;
 
   return (
