@@ -1,0 +1,437 @@
+{
+ "cert": "empleado",
+ "questions": [
+  {
+   "id": "e-001",
+   "module": "tu-agente",
+   "q": "Pregunta de ejemplo 1 del modulo tu-agente?",
+   "options": [
+    "Correcta 1",
+    "Distractor A 1",
+    "Distractor B 1",
+    "Distractor C 1"
+   ],
+   "why": "Porque si 1"
+  },
+  {
+   "id": "e-002",
+   "module": "aprobaciones",
+   "q": "Pregunta de ejemplo 2 del modulo aprobaciones?",
+   "options": [
+    "Correcta 2",
+    "Distractor A 2",
+    "Distractor B 2",
+    "Distractor C 2"
+   ],
+   "why": "Porque si 2"
+  },
+  {
+   "id": "e-003",
+   "module": "primeros-pasos",
+   "q": "Pregunta de ejemplo 3 del modulo primeros-pasos?",
+   "options": [
+    "Correcta 3",
+    "Distractor A 3",
+    "Distractor B 3",
+    "Distractor C 3"
+   ],
+   "why": "Porque si 3"
+  },
+  {
+   "id": "e-004",
+   "module": "tu-agente",
+   "q": "Pregunta de ejemplo 4 del modulo tu-agente?",
+   "options": [
+    "Correcta 4",
+    "Distractor A 4",
+    "Distractor B 4",
+    "Distractor C 4"
+   ],
+   "why": "Porque si 4"
+  },
+  {
+   "id": "e-005",
+   "module": "aprobaciones",
+   "q": "Pregunta de ejemplo 5 del modulo aprobaciones?",
+   "options": [
+    "Correcta 5",
+    "Distractor A 5",
+    "Distractor B 5",
+    "Distractor C 5"
+   ],
+   "why": "Porque si 5"
+  },
+  {
+   "id": "e-006",
+   "module": "primeros-pasos",
+   "q": "Pregunta de ejemplo 6 del modulo primeros-pasos?",
+   "options": [
+    "Correcta 6",
+    "Distractor A 6",
+    "Distractor B 6",
+    "Distractor C 6"
+   ],
+   "why": "Porque si 6"
+  },
+  {
+   "id": "e-007",
+   "module": "tu-agente",
+   "q": "Pregunta de ejemplo 7 del modulo tu-agente?",
+   "options": [
+    "Correcta 7",
+    "Distractor A 7",
+    "Distractor B 7",
+    "Distractor C 7"
+   ],
+   "why": "Porque si 7"
+  },
+  {
+   "id": "e-008",
+   "module": "aprobaciones",
+   "q": "Pregunta de ejemplo 8 del modulo aprobaciones?",
+   "options": [
+    "Correcta 8",
+    "Distractor A 8",
+    "Distractor B 8",
+    "Distractor C 8"
+   ],
+   "why": "Porque si 8"
+  },
+  {
+   "id": "e-009",
+   "module": "primeros-pasos",
+   "q": "Pregunta de ejemplo 9 del modulo primeros-pasos?",
+   "options": [
+    "Correcta 9",
+    "Distractor A 9",
+    "Distractor B 9",
+    "Distractor C 9"
+   ],
+   "why": "Porque si 9"
+  },
+  {
+   "id": "e-010",
+   "module": "tu-agente",
+   "q": "Pregunta de ejemplo 10 del modulo tu-agente?",
+   "options": [
+    "Correcta 10",
+    "Distractor A 10",
+    "Distractor B 10",
+    "Distractor C 10"
+   ],
+   "why": "Porque si 10"
+  },
+  {
+   "id": "e-011",
+   "module": "aprobaciones",
+   "q": "Pregunta de ejemplo 11 del modulo aprobaciones?",
+   "options": [
+    "Correcta 11",
+    "Distractor A 11",
+    "Distractor B 11",
+    "Distractor C 11"
+   ],
+   "why": "Porque si 11"
+  },
+  {
+   "id": "e-012",
+   "module": "primeros-pasos",
+   "q": "Pregunta de ejemplo 12 del modulo primeros-pasos?",
+   "options": [
+    "Correcta 12",
+    "Distractor A 12",
+    "Distractor B 12",
+    "Distractor C 12"
+   ],
+   "why": "Porque si 12"
+  },
+  {
+   "id": "e-013",
+   "module": "tu-agente",
+   "q": "Pregunta de ejemplo 13 del modulo tu-agente?",
+   "options": [
+    "Correcta 13",
+    "Distractor A 13",
+    "Distractor B 13",
+    "Distractor C 13"
+   ],
+   "why": "Porque si 13"
+  },
+  {
+   "id": "e-014",
+   "module": "aprobaciones",
+   "q": "Pregunta de ejemplo 14 del modulo aprobaciones?",
+   "options": [
+    "Correcta 14",
+    "Distractor A 14",
+    "Distractor B 14",
+    "Distractor C 14"
+   ],
+   "why": "Porque si 14"
+  },
+  {
+   "id": "e-015",
+   "module": "primeros-pasos",
+   "q": "Pregunta de ejemplo 15 del modulo primeros-pasos?",
+   "options": [
+    "Correcta 15",
+    "Distractor A 15",
+    "Distractor B 15",
+    "Distractor C 15"
+   ],
+   "why": "Porque si 15"
+  },
+  {
+   "id": "e-016",
+   "module": "tu-agente",
+   "q": "Pregunta de ejemplo 16 del modulo tu-agente?",
+   "options": [
+    "Correcta 16",
+    "Distractor A 16",
+    "Distractor B 16",
+    "Distractor C 16"
+   ],
+   "why": "Porque si 16"
+  },
+  {
+   "id": "e-017",
+   "module": "aprobaciones",
+   "q": "Pregunta de ejemplo 17 del modulo aprobaciones?",
+   "options": [
+    "Correcta 17",
+    "Distractor A 17",
+    "Distractor B 17",
+    "Distractor C 17"
+   ],
+   "why": "Porque si 17"
+  },
+  {
+   "id": "e-018",
+   "module": "primeros-pasos",
+   "q": "Pregunta de ejemplo 18 del modulo primeros-pasos?",
+   "options": [
+    "Correcta 18",
+    "Distractor A 18",
+    "Distractor B 18",
+    "Distractor C 18"
+   ],
+   "why": "Porque si 18"
+  },
+  {
+   "id": "e-019",
+   "module": "tu-agente",
+   "q": "Pregunta de ejemplo 19 del modulo tu-agente?",
+   "options": [
+    "Correcta 19",
+    "Distractor A 19",
+    "Distractor B 19",
+    "Distractor C 19"
+   ],
+   "why": "Porque si 19"
+  },
+  {
+   "id": "e-020",
+   "module": "aprobaciones",
+   "q": "Pregunta de ejemplo 20 del modulo aprobaciones?",
+   "options": [
+    "Correcta 20",
+    "Distractor A 20",
+    "Distractor B 20",
+    "Distractor C 20"
+   ],
+   "why": "Porque si 20"
+  },
+  {
+   "id": "e-021",
+   "module": "primeros-pasos",
+   "q": "Pregunta de ejemplo 21 del modulo primeros-pasos?",
+   "options": [
+    "Correcta 21",
+    "Distractor A 21",
+    "Distractor B 21",
+    "Distractor C 21"
+   ],
+   "why": "Porque si 21"
+  },
+  {
+   "id": "e-022",
+   "module": "tu-agente",
+   "q": "Pregunta de ejemplo 22 del modulo tu-agente?",
+   "options": [
+    "Correcta 22",
+    "Distractor A 22",
+    "Distractor B 22",
+    "Distractor C 22"
+   ],
+   "why": "Porque si 22"
+  },
+  {
+   "id": "e-023",
+   "module": "aprobaciones",
+   "q": "Pregunta de ejemplo 23 del modulo aprobaciones?",
+   "options": [
+    "Correcta 23",
+    "Distractor A 23",
+    "Distractor B 23",
+    "Distractor C 23"
+   ],
+   "why": "Porque si 23"
+  },
+  {
+   "id": "e-024",
+   "module": "primeros-pasos",
+   "q": "Pregunta de ejemplo 24 del modulo primeros-pasos?",
+   "options": [
+    "Correcta 24",
+    "Distractor A 24",
+    "Distractor B 24",
+    "Distractor C 24"
+   ],
+   "why": "Porque si 24"
+  },
+  {
+   "id": "e-025",
+   "module": "tu-agente",
+   "q": "Pregunta de ejemplo 25 del modulo tu-agente?",
+   "options": [
+    "Correcta 25",
+    "Distractor A 25",
+    "Distractor B 25",
+    "Distractor C 25"
+   ],
+   "why": "Porque si 25"
+  },
+  {
+   "id": "e-026",
+   "module": "aprobaciones",
+   "q": "Pregunta de ejemplo 26 del modulo aprobaciones?",
+   "options": [
+    "Correcta 26",
+    "Distractor A 26",
+    "Distractor B 26",
+    "Distractor C 26"
+   ],
+   "why": "Porque si 26"
+  },
+  {
+   "id": "e-027",
+   "module": "primeros-pasos",
+   "q": "Pregunta de ejemplo 27 del modulo primeros-pasos?",
+   "options": [
+    "Correcta 27",
+    "Distractor A 27",
+    "Distractor B 27",
+    "Distractor C 27"
+   ],
+   "why": "Porque si 27"
+  },
+  {
+   "id": "e-028",
+   "module": "tu-agente",
+   "q": "Pregunta de ejemplo 28 del modulo tu-agente?",
+   "options": [
+    "Correcta 28",
+    "Distractor A 28",
+    "Distractor B 28",
+    "Distractor C 28"
+   ],
+   "why": "Porque si 28"
+  },
+  {
+   "id": "e-029",
+   "module": "aprobaciones",
+   "q": "Pregunta de ejemplo 29 del modulo aprobaciones?",
+   "options": [
+    "Correcta 29",
+    "Distractor A 29",
+    "Distractor B 29",
+    "Distractor C 29"
+   ],
+   "why": "Porque si 29"
+  },
+  {
+   "id": "e-030",
+   "module": "primeros-pasos",
+   "q": "Pregunta de ejemplo 30 del modulo primeros-pasos?",
+   "options": [
+    "Correcta 30",
+    "Distractor A 30",
+    "Distractor B 30",
+    "Distractor C 30"
+   ],
+   "why": "Porque si 30"
+  },
+  {
+   "id": "e-031",
+   "module": "tu-agente",
+   "q": "Pregunta de ejemplo 31 del modulo tu-agente?",
+   "options": [
+    "Correcta 31",
+    "Distractor A 31",
+    "Distractor B 31",
+    "Distractor C 31"
+   ],
+   "why": "Porque si 31"
+  },
+  {
+   "id": "e-032",
+   "module": "aprobaciones",
+   "q": "Pregunta de ejemplo 32 del modulo aprobaciones?",
+   "options": [
+    "Correcta 32",
+    "Distractor A 32",
+    "Distractor B 32",
+    "Distractor C 32"
+   ],
+   "why": "Porque si 32"
+  },
+  {
+   "id": "e-033",
+   "module": "primeros-pasos",
+   "q": "Pregunta de ejemplo 33 del modulo primeros-pasos?",
+   "options": [
+    "Correcta 33",
+    "Distractor A 33",
+    "Distractor B 33",
+    "Distractor C 33"
+   ],
+   "why": "Porque si 33"
+  },
+  {
+   "id": "e-034",
+   "module": "tu-agente",
+   "q": "Pregunta de ejemplo 34 del modulo tu-agente?",
+   "options": [
+    "Correcta 34",
+    "Distractor A 34",
+    "Distractor B 34",
+    "Distractor C 34"
+   ],
+   "why": "Porque si 34"
+  },
+  {
+   "id": "e-035",
+   "module": "aprobaciones",
+   "q": "Pregunta de ejemplo 35 del modulo aprobaciones?",
+   "options": [
+    "Correcta 35",
+    "Distractor A 35",
+    "Distractor B 35",
+    "Distractor C 35"
+   ],
+   "why": "Porque si 35"
+  },
+  {
+   "id": "e-036",
+   "module": "primeros-pasos",
+   "q": "Pregunta de ejemplo 36 del modulo primeros-pasos?",
+   "options": [
+    "Correcta 36",
+    "Distractor A 36",
+    "Distractor B 36",
+    "Distractor C 36"
+   ],
+   "why": "Porque si 36"
+  }
+ ]
+}
