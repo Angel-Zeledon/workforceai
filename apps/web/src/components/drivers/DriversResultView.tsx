@@ -98,7 +98,7 @@ function NarrativeCard({
                   className="ml-0.5 inline-flex items-center rounded border border-ink-200 px-1 text-[11px] text-ink-500 hover:text-accent-700 dark:border-ink-700"
                   aria-label={row ? t('drivers.sourceRow', { row }) : t('drivers.sourceTotals')}
                 >
-                  {row ? `#${row}` : '\u03A3'}
+                  {row ? `#${row}` : <Sigma className="h-3 w-3" aria-hidden />}
                 </a>
               );
             })}
