@@ -1,0 +1,181 @@
+---
+title: "Classify images"
+description: "Upload photos in one folder per class, train a classifier without writing code, and call it over HTTP."
+status: complete
+updated: "2026-11-29"
+lessons: []
+---
+
+Give mlflow a ZIP of photos, one folder per class, and it trains a classifier for you: pictures of cats and dogs, defective and good parts, ripe and unripe fruit. You read the results like any other model, deploy it as an endpoint and send it photos over HTTP. You do not need to know anything about neural networks. Everything runs on the server's processor, with no graphics card.
+
+To upload, train and deploy you need an editor role or higher in the workspace. See [Roles and permissions](/docs/concepts/roles-and-permissions/).
+
+## The five-minute path
+
+<Steps>
+
+### Upload the photos
+
+On the **Data** page, select **Upload images**. Choose a ZIP with one folder per class (see [Folder layout](#folder-layout)), or a ZIP plus a CSV that names the class of each file (see [Label with a CSV](#label-with-a-csv)), and give the set a name. Want to try it first? Use the sample set **Fabric patterns**. It is generated on demand from three synthetic patterns and contains no real photos, so you can see the whole flow in a minute.
+
+### Check the preview
+
+When the upload finishes, the image set opens with a grid of photos per class and the number of photos in each. Warnings appear at the top: a class with very few photos, classes of very different size, duplicates and files that could not be read. If something looks wrong, fix the ZIP and upload it again. See [Warnings](#warnings).
+
+### Prepare the images
+
+Select **Prepare images**. mlflow turns every photo into a list of numbers that describes what it shows, and a progress bar tells you how many are done. This step is needed once per image set. If it stops because it reached the time limit of your plan, run it again: it continues where it stopped.
+
+### Train the classifier
+
+Select **Train classifier**. mlflow creates a project and starts a run that compares several algorithms, as it does for a table of data. When the run finishes you land on the normal results page. See [Read a run](/docs/guides/runs/read-a-run/).
+
+### Read the results
+
+The leaderboard ranks the algorithms by accuracy and the other classification metrics. For an image run, the results also have an **Images** tab. It shows the **confusion matrix**: a table where each row is the real class and each column is the class the model chose, so the diagonal holds the correct answers. For the cells off the diagonal it shows photos of the mistakes, and it lists the mistakes the model was most sure about. Those are the best place to look for photos that sit in the wrong folder.
+
+### Deploy it
+
+Select **Deploy best model**, exactly as for any other model. See [Deploy and test a model](/docs/guides/deployments/deploy-and-test/). The **Test** tab of the deployment has a file picker, and the **Use this endpoint** card shows snippets that send an image.
+
+### Call the endpoint
+
+Send photos to `POST /api/v1/deployments/<slug>/predict-image`:
+
+```bash
+curl -s https://app.mlflow.es/api/v1/deployments/fabric-classifier/predict-image \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -F "file=@sample.jpg"
+```
+
+The request and response formats are in [Classify images over HTTP](/docs/api/image-classification/).
+
+</Steps>
+
+## Folder layout
+
+The simplest input is a ZIP where each folder is a class and the folder name is the class name:
+
+```text
+pets.zip
+├── cat/
+│   ├── img001.jpg
+│   ├── img002.jpg
+│   └── ...
+├── dog/
+│   ├── img001.jpg
+│   └── ...
+└── rabbit/
+    └── ...
+```
+
+Some details:
+
+- If the ZIP has a single wrapping folder, it is unwrapped. `pets/cat/img001.jpg` and `cat/img001.jpg` give the same result.
+- macOS `__MACOSX` folders, files that start with a dot and `Thumbs.db` are ignored.
+- Photos at the top of the ZIP, with no folder and no CSV, have no class, and the upload is refused.
+- You need at least two classes.
+- The format of each file is decided by its content, not by its name. Only jpg, png and webp are accepted. A file named `.jpg` that is not a real JPEG is reported as unreadable.
+
+## Label with a CSV
+
+If your photos are not sorted into folders, upload the ZIP together with a CSV. The CSV is UTF-8 text with a header row and two columns:
+
+```csv
+file,label
+img001.jpg,cat
+img002.jpg,dog
+img003.jpg,rabbit
+```
+
+The file column is matched against the path of each file in the ZIP, or against its file name alone. The headers are recognised in a few spellings:
+
+| What the column holds | Accepted header names |
+|---|---|
+| The file | `file`, `filename`, `image`, `path` |
+| The class | `label`, `class`, `target`, `category` |
+
+Rows that match no file, and photos that no row mentions, are reported as warnings. When you use a CSV, the folders in the ZIP do not matter.
+
+## Limits
+
+These depend on the plan:
+
+| Limit | Free | Pro | Team | Self-hosted default |
+|---|---|---|---|---|
+| Photos per image set | 5,000 | 20,000 | 50,000 | 20,000 |
+| ZIP size | 200 MB | 400 MB | 500 MB | 200 MB |
+| Time to prepare the images | 15 min | 40 min | 2 h | 60 min |
+
+On a self-hosted server the administrator can change all three. These are the same everywhere:
+
+| Limit | Value |
+|---|---|
+| Formats | jpg, png and webp, checked by content |
+| One photo | up to 8 MB and 12 megapixels |
+| Classes | at least 2, at most 200 |
+
+What mlflow does to each photo when you upload it:
+
+- It removes the metadata (EXIF), such as camera data and GPS position, after applying the rotation the camera recorded.
+- It scales photos larger than 1024 px on the long side down to 1024 px.
+- It keeps one copy of exact duplicates and reports them.
+- It reports files it cannot read instead of failing the whole upload, unless nothing is left.
+
+The ZIP itself is also checked for safety. Encrypted ZIPs, entries that try to leave their folder, links, and archives that expand far beyond what photos normally do are refused. Each refusal has its own [error code](/docs/api/image-classification/#errors).
+
+### Warnings
+
+A warning does not stop the upload. It tells you what may hurt the result:
+
+| Warning | What to do |
+|---|---|
+| A class has very few photos | Add photos to that class. |
+| Classes are very unbalanced | Add photos to the small classes, or remove some from the big ones. |
+| Duplicate photos in a class | Nothing: one copy is kept. |
+| The same photo in two classes | The later copy is dropped. Decide which class is right. |
+| Files that could not be read | Check the files named in the list. |
+| CSV rows with no file, or photos with no row | Check the names in the CSV. |
+
+## Tips for good results
+
+- **At least about 30 photos per class.** With fewer, the model has little to learn from and the score is noisy.
+- **Keep the classes balanced.** If one class has ten times more photos than another, a model can look accurate by always guessing the big one. Look at the confusion matrix, not only at accuracy.
+- **Photograph things the way they will be used.** Use the same distance, light and background as the photos you will send later. A model trained on studio photos is unreliable on blurry phone photos.
+- **Avoid near-duplicates across classes**, such as the same object shot twice and filed under two names. The model cannot learn a difference that is not there.
+- **Read the mistakes.** Often a few of them are photos filed in the wrong folder.
+
+## What runs under the hood
+
+You do not need this to use the feature, but it helps to know what you are getting.
+
+1. A small pretrained model looks at each photo and writes down a list of numbers that describes it. Photos that look alike get similar lists. This list is called an **embedding**. The model is DINOv2 small, released under the Apache-2.0 licence, and it runs on the server: your photos are not sent to another company.
+2. The classifier is trained on those lists, not on pixels. mlflow runs its usual ranking over a short list of algorithms that suit this kind of input: logistic regression, a linear support vector machine, k nearest neighbours, a small neural network and LightGBM. The best one is the classifier you deploy.
+3. When you send a photo to the endpoint, the same pretrained model turns it into a list, and the classifier answers with a class and a probability for each class.
+
+| Word | Meaning |
+|---|---|
+| **Embedding** | A list of numbers that describes a photo. Similar photos have similar lists. |
+| **Class** | One of the categories you want to tell apart, such as `cat` or `dog`. In the data it is the label. |
+| **Imbalance** | When some classes have many more photos than others. It can make a weak model look good. |
+| **Confusion matrix** | A table of real classes against predicted classes. The diagonal holds the correct answers. |
+
+## What it cannot do yet
+
+- **Processor only.** There is no graphics card, so a big set takes a while to prepare, and the time limit of your plan applies.
+- **No fine-tuning.** The pretrained model is not retrained on your photos, only the classifier on top of it. For many everyday photo tasks that is enough. For very specialised images, such as microscopy, satellite or X-ray, it may not be.
+- **Classification only.** One class per photo. It does not find objects, draw boxes or cut out regions.
+- **No ONNX download** for an image classifier yet. The API answers with the code `onnx_images_not_supported`. Use the endpoint, which takes photos.
+- **Natural photos.** The pretrained model was built for photographs of everyday scenes and objects. Screenshots, charts, scans of text and other synthetic images work worse.
+
+## Privacy
+
+Your images stay in your workspace, stored by your mlflow installation. Thumbnails and full-size views are available only to signed-in members of the workspace: there is no public address for them. Delete the image set from the **Data** page to remove its photos. See [Add data](/docs/guides/data/add-data/).
+
+## Next steps
+
+<CardGrid>
+<Card title="Classify images over HTTP" href="/docs/api/image-classification/">Upload, prepare, train and predict from your own code.</Card>
+<Card title="Deploy and test a model" href="/docs/guides/deployments/deploy-and-test/">Access modes, API keys and versions of an endpoint.</Card>
+<Card title="Classification" href="/docs/tasks/classification/">Metrics and plots for choosing between models.</Card>
+</CardGrid>

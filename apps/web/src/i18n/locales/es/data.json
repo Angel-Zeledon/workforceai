@@ -99,6 +99,7 @@
     "needTarget": "Elige una tabla o escribe una consulta primero.",
     "nameTaken": "Ya existe una fuente de datos llamada \"{{name}}\". Escribe otro nombre.",
     "nameTooLong": "Este nombre es demasiado largo. Usa como máximo {{max}} caracteres.",
+    "tabImages": "Imágenes",
     "tabUrl": "Desde una URL",
     "tabSamples": "Datos de ejemplo",
     "tabSynthetic": "Copia sintética",

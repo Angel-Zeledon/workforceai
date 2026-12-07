@@ -27,6 +27,7 @@ HELPERS = {
     "_auth_error",
     "AnalysisProcedureError",
     "NormalizeError",
+    "ImageError",
     "UrlImportError",
     "SyntheticError",
 }

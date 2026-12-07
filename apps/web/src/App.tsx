@@ -52,6 +52,7 @@ const Analyses = lazy(() => import('@/pages/Analyses').then((m) => ({ default: m
 const RegisteredModels = lazy(() => import('@/pages/RegisteredModels').then((m) => ({ default: m.RegisteredModels })));
 const RegisteredModelDetail = lazy(() => import('@/pages/RegisteredModelDetail').then((m) => ({ default: m.RegisteredModelDetail })));
 const Datasets = lazy(() => import('@/pages/Datasets').then((m) => ({ default: m.Datasets })));
+const ImageSource = lazy(() => import('@/pages/ImageSource').then((m) => ({ default: m.ImageSource })));
 const AllDatasets = lazy(() => import('@/pages/AllDatasets').then((m) => ({ default: m.AllDatasets })));
 const PipelineStudioList = lazy(() => import('@/pages/PipelineStudioList').then((m) => ({ default: m.PipelineStudioList })));
 const PipelineStudio = lazy(() => import('@/pages/PipelineStudio').then((m) => ({ default: m.PipelineStudio })));
@@ -198,6 +199,7 @@ function AppRoutes() {
           path="/workspaces/:wsId/datasets/:dataSourceId/profile"
           element={<DataProfile />}
         />
+        <Route path="/workspaces/:wsId/image-sources/:sourceId" element={<ImageSource />} />
         <Route path="/runs/:runId/forecast" element={<Redirect to="/runs/:runId" search={{ tab: 'forecast' }} />} />
         <Route path="/workspaces/:wsId/deployments" element={<Deployments />} />
         <Route path="/deployments/:deploymentId" element={<DeploymentDetail />} />

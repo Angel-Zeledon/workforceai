@@ -59,6 +59,8 @@ PUBLIC_BODY_ROUTES: tuple[re.Pattern[str], ...] = tuple(
         r"^/api/v1/external-deployments/[^/]+/(predictions|actuals)/?$",  # ingest key
         r"^/api/v1/deployments/[^/]+/predict/?$",  # public / api-key deployments
         r"^/api/v1/inference/[^/]+/[^/]+/predict/?$",
+        r"^/api/v1/deployments/[^/]+/predict-image/?$",  # photos to a public / api-key deployment
+        r"^/api/v1/inference/[^/]+/[^/]+/predict-image/?$",
     )
 )
 
@@ -73,6 +75,8 @@ _DATA_UPLOAD = re.compile(
 )
 _BATCH = re.compile(r"^/api/v1/deployments/[^/]+/batch/?$")
 _RESTORE = re.compile(r"^/api/v1/admin/restore/?$")
+_IMAGE_UPLOAD = re.compile(r"^/api/v1/workspaces/[^/]+/image-sources/?$")
+_IMAGE_PREDICT = re.compile(r"^/api/v1/(deployments/[^/]+|inference/[^/]+/[^/]+)/predict-image/?$")
 _TRACKING_FILE = re.compile(r"^/api/v1/tracking/runs/[^/]+/files/.+$")
 #: Cap of a tracking JSON body (a log-batch of 1000 points is about 100 KB).
 _TRACKING_JSON_CAP = 2 * _MIB
@@ -104,6 +108,17 @@ def body_cap(path: str) -> int:
     m = _AGENT_ARTIFACT.match(path)
     if m:
         return settings.agent_max_artifact_bytes if m.group(1) == "model" else settings.agent_max_onnx_bytes
+    if _IMAGE_UPLOAD.match(path):
+        from pycaret_server.images.upload import BODY_OVERHEAD
+
+        # The largest ZIP any plan allows (the route checks the caller's own plan).
+        plan_max = max(
+            [settings.images_max_zip_bytes]
+            + [lim.max_image_zip_bytes or 0 for lim in settings.plan_limits.values()]
+        )
+        return plan_max + BODY_OVERHEAD
+    if _IMAGE_PREDICT.match(path):
+        return settings.images_predict_max_body_bytes + _ENVELOPE
     return DEFAULT_CAP
 
 
@@ -205,9 +220,9 @@ class UploadGateMiddleware:
             return
 
         authorization = headers.get(b"authorization", b"").decode("latin-1")
-        api_key = (
-            headers.get(b"x-api-key", b"") or headers.get(b"x-pycaret-key", b"")
-        ).decode("latin-1")
+        api_key = (headers.get(b"x-api-key", b"") or headers.get(b"x-pycaret-key", b"")).decode(
+            "latin-1"
+        )
 
         error: ApiError | None = None
         try:
@@ -253,4 +268,3 @@ class UploadGateMiddleware:
         else:
             response = await api_error_handler(Request(scope), exc)
         await response(scope, receive, send)
-

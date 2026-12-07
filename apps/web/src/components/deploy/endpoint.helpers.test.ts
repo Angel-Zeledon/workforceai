@@ -46,3 +46,39 @@ describe('buildSnippets', () => {
     expect(s.python).not.toContain('headers');
   });
 });
+
+describe('buildSnippets for a photo classifier', () => {
+  const img = (over: Partial<DeploymentEndpoint> = {}) =>
+    info({
+      input_kind: 'image',
+      url: 'https://app.mlflow.es/api/v1/deployments/shoes/predict-image',
+      columns: [],
+      example_request: { images: [{ name: 'photo.jpg', base64: '<b64>' }] },
+      ...over,
+    });
+
+  it('sends the photo as a file with the key header', () => {
+    const s = buildSnippets(img(), 'pck_1');
+    expect(s.curl).toContain('predict-image');
+    expect(s.curl).toContain("X-API-Key: pck_1");
+    expect(s.curl).toContain('-F "file=@photo.jpg"');
+    expect(s.curl).not.toContain('Content-Type: application/json');
+    expect(s.python).toContain('files={"file": f}');
+    expect(s.python).toContain('headers=headers');
+    expect(s.javascript).toContain('new FormData()');
+    expect(s.javascript).toContain("'X-API-Key': \"pck_1\"");
+    expect(s.javascript).not.toContain("'Content-Type'");
+  });
+
+  it('uses the placeholder key until one is created', () => {
+    const s = buildSnippets(img(), null);
+    for (const text of Object.values(s)) expect(text).toContain(KEY_PLACEHOLDER);
+  });
+
+  it('sends no credential for a public deployment', () => {
+    const s = buildSnippets(img({ auth_mode: 'public' }), null);
+    for (const text of Object.values(s)) expect(text).not.toContain('X-API-Key');
+    expect(s.python).not.toContain('headers');
+    expect(s.python).toContain('files={"file": f}');
+  });
+});

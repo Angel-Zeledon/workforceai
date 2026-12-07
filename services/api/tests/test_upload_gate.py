@@ -290,6 +290,35 @@ def test_json_bodies_are_not_touched(client):
     assert r.status_code == 401  # by the dependency, as before
 
 
+def test_image_routes_have_their_own_caps_and_the_public_predict_patterns(world):
+    client, headers, ws = world
+    up = f"{API}/workspaces/{ws}/image-sources"
+    mib = 1024 * 1024
+    assert upload_gate.is_gated("POST", up, "multipart/form-data")
+    assert upload_gate.body_cap(up) >= 500 * mib  # the largest plan ZIP, not the 8 MiB default
+    assert upload_gate.body_cap(up) < 600 * mib  # and not the old 1.1 GB
+    for p in (
+        f"{API}/deployments/some-slug/predict-image",
+        f"{API}/inference/{ws}/model/predict-image",
+    ):
+        assert upload_gate.is_public_body_route(p), p
+        assert not upload_gate.is_gated("POST", p, "multipart/form-data"), p
+        assert upload_gate.body_cap(p) > upload_gate.DEFAULT_CAP, p
+    # the sample route takes no body at all (its name is a query parameter)
+    assert upload_gate.body_cap(f"{up}/sample") == upload_gate.DEFAULT_CAP
+
+    # anonymous: refused before a byte is read; signed in: a real ZIP size reaches the route
+    state, start, _ = _call(client.app, up, {"content-length": str(100 * mib)})
+    assert state["read"] == 0 and start["status"] == 401
+    # (150 MB is under the free plan's 200 MB, which the route applies itself; the audit middleware no longer
+    # reads the body for it, so what proves "not the gate" is the gate's own code)
+    state, start, body = _call(client.app, up, {**headers, "content-length": str(150 * mib)})
+    assert b"upload_exceeds_value_mb_cap" not in body, "a 150 MB ZIP must not be refused"
+    cap = upload_gate.body_cap(up)
+    state, start, body = _call(client.app, up, {**headers, "content-length": str(cap + 1)})
+    assert state["read"] == 0 and start["status"] == 413
+
+
 def test_tracking_routes_are_gated_whatever_the_content_type():
     for ctype in ("application/json", "application/octet-stream", "text/plain", ""):
         assert upload_gate.is_gated("PUT", "/api/v1/tracking/runs/x/files/a.json", ctype), ctype

@@ -153,6 +153,7 @@ def dispatch_run(
         )
 
     data_source_path: str | None = None
+    image_features: dict[str, Any] | None = None
     if payload.data_source_id:
         ds = db.get(DataSource, payload.data_source_id)
         if ds is None:
@@ -166,6 +167,12 @@ def dispatch_run(
                 "data_source_belongs_to_a_different_workspace",
                 "data source belongs to a different workspace than the experiment",
             )
+        if ds.kind == "images":
+            raise ApiError(
+                status.HTTP_409_CONFLICT,
+                "image_source_use_features",
+                "train from the prepared features of this image source, not from the images",
+            )
         from pycaret_server.datasources.uploads import UPLOAD_KINDS
 
         if ds.kind in UPLOAD_KINDS and ds.kind != "csv_upload":
@@ -177,6 +184,11 @@ def dispatch_run(
             )
         if ds.kind == "csv_upload":
             data_source_path = (ds.config or {}).get("path")
+            # An image classifier remembers which embedding model its features came
+            # from; serving needs it even after the feature table is deleted.
+            block = (ds.config or {}).get("image_features")
+            if isinstance(block, dict):
+                image_features = dict(block)
         else:
             # A database / HTTP source trains on its active snapshot (copied by
             # ``data_refresh``); the first use takes the first copy.
@@ -236,6 +248,7 @@ def dispatch_run(
         "data_inline_rows": len(payload.data_inline) if payload.data_inline else 0,
         "data_source_id": payload.data_source_id,
         "data_source_path": data_source_path,
+        "image_features": image_features,
         "triggered_by": triggered_by or "user",
         "triggered_by_id": triggered_by_id,
     }

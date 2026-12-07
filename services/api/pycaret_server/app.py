@@ -53,6 +53,8 @@ from pycaret_server.api import (
     git_repos,
     google_auth,
     governance,
+    image_predict,
+    image_sources,
     decision,
     impact,
     whatif,
@@ -140,6 +142,14 @@ async def _lifespan(app: FastAPI):
     """
     settings = get_settings()
     warn_on_weak_secrets(settings)
+    # Staging folders of image uploads that a killed process left in the temp dir.
+    try:
+        from pycaret_server.images.limits import sweep_orphans, sweep_slot_files
+
+        sweep_orphans()
+        sweep_slot_files()
+    except Exception:  # noqa: BLE001 - housekeeping never stops the server
+        pass
     # Pay for the dummy bcrypt hash now, not on the first unknown-account
     # login (that request would otherwise take twice as long, AU-5).
     from pycaret_server.api.auth import _dummy_password_hash
@@ -399,6 +409,8 @@ def create_app() -> FastAPI:
         run_downloads.router,
         trials.router,
         data_sources.router,
+        image_sources.router,
+        image_predict.router,
         data_import.router,
         # Runs logged from the user's own code (API key scope ``track``).
         tracking.router,

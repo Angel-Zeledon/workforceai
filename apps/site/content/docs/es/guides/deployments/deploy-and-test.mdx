@@ -1,5 +1,5 @@
 ---
-sourceHash: "16560f52be67"
+sourceHash: "98cac8f1d2c1"
 title: "Desplegar y probar un modelo"
 description: "Crea un endpoint, elige su modo de acceso, envía una predicción de prueba y llámalo desde tu código."
 status: complete
@@ -157,6 +157,10 @@ Errores comunes:
 | `404` | El slug no existe o no puedes verlo. |
 | `409` | El despliegue no está activo, así que no puede servir predicciones. |
 | `429` | Demasiadas llamadas desde fuera del espacio de trabajo a un endpoint público. Espera el tiempo indicado en `Retry-After`. |
+
+<Note title="Clasificadores de imágenes">
+Un modelo entrenado con fotos no recibe `rows`. Tiene su propia dirección, `POST /api/v1/deployments/<slug>/predict-image`, con los mismos modos de acceso. Consulta [Clasificar imágenes por HTTP](/docs/api/image-classification/).
+</Note>
 
 ### Una dirección estable para la versión en producción
 

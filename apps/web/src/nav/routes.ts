@@ -166,6 +166,8 @@ export const ROUTES: readonly RouteDef[] = [
   },
   { id: 'workspace.datasetProfile', path: `${W}/datasets/:dataSourceId/profile`, level: 'auto', section: 'data', title: 'app.pageTitles.dataProfile', crumb: 'profile', parent: 'workspace.dataset' },
 
+  { id: 'workspace.imageSource', path: `${W}/image-sources/:sourceId`, level: 'auto', section: 'data', title: 'app.pageTitles.imageSource', crumb: 'imageSource', parent: 'workspace.data' },
+
   { id: 'workspace.models', path: `${W}/models`, level: 'auto', section: 'models', title: 'app.pageTitles.models', crumb: 'models' },
   {
     id: 'workspace.model',

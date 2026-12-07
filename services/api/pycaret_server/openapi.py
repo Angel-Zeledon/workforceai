@@ -125,6 +125,11 @@ TAGS: list[dict[str, str]] = [
     {"name": "challengers", "description": "Try a second model next to a deployment's live one: shadow or split traffic and compare."},
     {"name": "prediction-schedules", "description": "Score a data source on a timetable and deliver the result by email, webhook or link."},
     {
+        "name": "images",
+        "description": "Image classification: upload a ZIP of labelled photos, prepare them, "
+        "train a classifier and classify new photos over HTTP.",
+    },
+    {
         "name": "project-state",
         "description": "Per-user state of a project, such as the last step reached.",
     },

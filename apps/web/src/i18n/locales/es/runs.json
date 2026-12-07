@@ -463,7 +463,8 @@
       "log": "Entrenamiento",
       "comments": "Comentarios",
       "forecast": "Pronóstico",
-      "charts": "Gráficos"
+      "charts": "Gráficos",
+      "images": "Imágenes"
     },
     "deployBest": "Desplegar el mejor modelo",
     "deployOne": "Desplegar un modelo",

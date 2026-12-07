@@ -75,6 +75,7 @@
     "data": "Data",
     "dataset": "Dataset",
     "profile": "Profile",
+    "imageSource": "Images",
     "notebook": "Notebook",
     "pipelines": "Pipelines",
     "pipeline": "Pipeline",

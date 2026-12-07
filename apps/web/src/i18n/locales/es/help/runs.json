@@ -183,6 +183,14 @@
     "title": "Gráficos entre modelos",
     "body": "El mismo gráfico dibujado para cada modelo entrenado, del mejor al peor, para ver en qué se diferencian y no solo cuál puntuó más. Si un modelo no puede dibujarlo, lo explica."
   },
+  "imageMatrix": {
+    "title": "Aciertos y errores, por clase",
+    "body": "Una cuadrícula con las fotos de prueba. Las filas son la clase real y las columnas lo que respondió el modelo. La diagonal tiene los aciertos; cada otra casilla es un tipo de error y puedes abrirla para ver las fotos."
+  },
+  "imageMistakes": {
+    "title": "Errores con más seguridad",
+    "body": "Fotos que el modelo falló estando muy seguro. Son el mejor sitio para buscar una foto mal etiquetada o un caso que el modelo no ha visto lo bastante."
+  },
   "trackingMetric": {
     "title": "Métrica",
     "body": "Un número que tu código registra mientras entrena, como la pérdida o la exactitud. Regístralo muchas veces con un paso para ver cómo cambia."

@@ -35,6 +35,8 @@ import type { DataSource } from '@/api/types';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { planLimitFromError } from '@/api/planLimit';
 import { formatInteger, formatPercent } from '@/i18n/format';
+import { ImageUploadPanel } from '@/components/images/ImageUploadPanel';
+import { useImageCapabilities } from '@/hooks/useImageCapabilities';
 
 // --------------------------------------------------------------- file helpers
 
@@ -47,7 +49,7 @@ const ROUTES = {
 
 // -------------------------------------------------------------------- dialog
 
-export type AddDataTab = 'file' | 'url' | 'samples' | 'synthetic' | 'database';
+export type AddDataTab = 'file' | 'url' | 'samples' | 'synthetic' | 'database' | 'images';
 type Tab = AddDataTab;
 
 export interface AddDataDialogProps {
@@ -73,6 +75,9 @@ export function AddDataDialog({
 }: AddDataDialogProps) {
   const { t } = useTranslation('data');
   const [tab, setTab] = useState<Tab>(initialTab);
+  // Photos are offered only where the server can classify them.
+  const images = useImageCapabilities(open ? workspaceId : undefined);
+  const imageCaps = images.available ? images.caps : undefined;
 
   useEffect(() => {
     if (open) setTab(initialTab);
@@ -104,8 +109,17 @@ export function AddDataDialog({
             { value: 'samples', label: t('addData.tabSamples') },
             { value: 'synthetic', label: t('addData.tabSynthetic') },
             { value: 'database', label: t('addData.tabDatabase') },
+            ...(imageCaps ? [{ value: 'images' as const, label: t('addData.tabImages') }] : []),
           ]}
         />
+        {tab === 'images' && imageCaps && (
+          <ImageUploadPanel
+            workspaceId={workspaceId}
+            caps={imageCaps}
+            onDone={(n) => done(n)}
+            onCancel={onClose}
+          />
+        )}
         {tab === 'file' && (
           <UploadPanel workspaceId={workspaceId} onDone={(n) => done(n)} onCancel={onClose} />
         )}

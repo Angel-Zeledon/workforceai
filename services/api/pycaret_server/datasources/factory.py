@@ -91,6 +91,7 @@ def _bootstrap() -> None:
     from pycaret_server.datasources.csv_driver import CsvUploadDriver
     from pycaret_server.datasources.excel_driver import ExcelUploadDriver
     from pycaret_server.datasources.http_driver import HttpApiDriver
+    from pycaret_server.datasources.images_driver import ImagesDriver
     from pycaret_server.datasources.mssql_driver import SqlServerDriver
     from pycaret_server.datasources.mysql_driver import MySQLDriver
     from pycaret_server.datasources.oracle_driver import OracleDriver
@@ -110,6 +111,7 @@ def _bootstrap() -> None:
     register("bigquery", BigQueryDriver())
     register("snowflake", SnowflakeDriver())
     register("http", HttpApiDriver())
+    register("images", ImagesDriver())
 
 
 _bootstrap()

@@ -103,7 +103,8 @@ def _registrable_kinds() -> set[str]:
     kind can never be accepted without a driver able to read it."""
     from pycaret_server.datasources import list_kinds
 
-    return set(list_kinds()) - _UPLOAD_KINDS
+    # ``images`` is created by its own upload route (api/image_sources.py).
+    return set(list_kinds()) - _UPLOAD_KINDS - {"images"}
 
 
 # Profile cache: ``{data_source_id: (stamp, sample_rows, target, payload)}``.
@@ -1380,6 +1381,11 @@ def delete_data_source(
         db, upload_uri(ds.config), workspace_id=ds.workspace_id, exclude_data_source_ids=[ds.id]
     ):
         delete_upload(ds.config, workspace_id=ds.workspace_id, db=db)
+
+    if ds.kind == "images":
+        from pycaret_server.api.image_sources import delete_source_files
+
+        delete_source_files(ds)
 
     invalidate_profile_cache(data_source_id)
     db.delete(ds)

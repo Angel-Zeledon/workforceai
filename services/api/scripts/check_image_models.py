@@ -23,6 +23,8 @@ LIBRARIES = (
     "statsmodels",
     "pmdarima",
     "onnx",
+    "onnxruntime",
+    "PIL",
     "skl2onnx",
     "nbformat",
     "openpyxl",

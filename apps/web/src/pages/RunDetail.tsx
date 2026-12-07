@@ -22,6 +22,8 @@ import { BookMarked, Download, FileArchive, FileText, ListTree, Rocket, RotateCc
 import { modelsZipFilename, modelsZipPath } from '@/api/downloads';
 import { pipelineSpecsApi, runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { imageRunInfo } from '@/api/imageEndpoints';
+import { ImageResultsPanel } from '@/components/images/ImageResultsPanel';
 import { CommentsPanel } from '@/components/CommentsPanel';
 import { PromotedPipelinesSection, RegisterBestDialog } from '@/components/RunExtras';
 import { Dialog } from '@/components/Dialog';
@@ -124,10 +126,13 @@ export function RunPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['runs', runId] }),
   });
 
+  // Photo classifiers get an extra view: the confusion matrix with the photos behind it.
+  const isImageRun = !!imageRunInfo(r?.snapshot) && succeeded;
   const tabItems: TabItem<RunTabId>[] = [
     { value: 'leaderboard', label: t('runPage.tabs.leaderboard'), badge: items.length || undefined },
     { value: 'compare', label: t('runPage.tabs.compare') },
     { value: 'charts', label: t('runPage.tabs.charts') },
+    ...(isImageRun ? [{ value: 'images' as const, label: t('runPage.tabs.images') }] : []),
     { value: 'log', label: t('runPage.tabs.log') },
     { value: 'comments', label: t('runPage.tabs.comments') },
     ...(task === 'time_series'
@@ -378,6 +383,15 @@ export function RunPage() {
         )}
         {tab.value === 'compare' && <TrialComparePanel data={data} />}
         {tab.value === 'charts' && <RunChartsPanel data={data} />}
+        {tab.value === 'images' && isImageRun && (
+          <ImageResultsPanel
+            runId={runId}
+            defaultTrialId={best?.id}
+            trials={items
+              .filter((x) => x.status === 'succeeded' && x.has_artifact && !x.is_baseline)
+              .map((x) => ({ id: x.id, label: data.nameOf(x) }))}
+          />
+        )}
         {tab.value === 'log' && (
           <RunTrainingPanel
             data={data}

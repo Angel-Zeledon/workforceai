@@ -99,6 +99,7 @@
     "needTarget": "Pick a table or write a query first.",
     "nameTaken": "A data source called \"{{name}}\" already exists. Type a different name.",
     "nameTooLong": "This name is too long. Use at most {{max}} characters.",
+    "tabImages": "Images",
     "tabUrl": "From a URL",
     "tabSamples": "Sample datasets",
     "tabSynthetic": "Synthetic copy",
