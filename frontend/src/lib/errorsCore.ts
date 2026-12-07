@@ -43,7 +43,7 @@ export const CODE_PHRASE: Record<string, string> = {
   read_only_folder: "readonly_folder", read_only: "readonly_folder", shared_read_only: "readonly_folder", read_only_mode: "readonly_org",
   version_conflict: "version_conflict", folder_invalid: "folder_invalid", path_invalid: "path_invalid", path_traversal: "path_invalid", invalid_dir: "path_invalid",
   too_large: "too_large", file_too_large: "too_large", upload_too_large: "too_large", package_too_large: "too_large", code_too_large: "too_large", image_too_large: "too_large", max_upload_bytes: "too_large",
-  quota: "quota", quota_exceeded: "quota", plan_limit: "plan_limit", person_quota_reached: "person_quota", person_quota_ceiling: "person_quota_ceiling",
+  quota: "quota", quota_exceeded: "quota", plan_limit: "plan_limit", person_quota_reached: "person_quota", desk_rate_limited: "desk_rate", person_quota_ceiling: "person_quota_ceiling",
   unsupported_type: "unsupported_file", unsupported_media_type: "unsupported_file", extension_not_allowed: "unsupported_file", content_type_not_allowed: "unsupported_file", not_text: "unsupported_file", image_unsupported: "unsupported_file",
   content_mismatch: "content_mismatch", upload_invalid: "upload_failed", upload_interrupted: "upload_failed", too_many_files: "too_many_files",
   protected_folder: "protected", root_not_allowed: "protected", duplicate_path: "duplicate", name_taken: "name_taken", name_invalid: "name_invalid", name_immutable: "name_invalid",

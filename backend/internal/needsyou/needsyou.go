@@ -26,6 +26,9 @@ const (
 	KindUnowned = "unowned"
 	// KindHelperEnding: a temporary helper is about to end (or just ended) and the responsible or the leader may extend it.
 	KindHelperEnding = "helper_ending"
+	// KindDesk: a question a person asked the department's help desk («Ventanilla») that the agent could not answer
+	// and was passed to a person of the department (the leader, or the direction when it has none).
+	KindDesk = "desk"
 	// KindAgentChange: an employee asked for a change in their agent and the viewer (its responsible, else the leader of
 	// its department, else the direction) answers it.
 	KindAgentChange = "agent_change"
@@ -107,7 +110,7 @@ type Result struct {
 // approval or has waited StaleAfter; otherwise normal. Suggestions and trust proposals block nothing: low.
 func Urgency(it Item, now time.Time) string {
 	switch it.Kind {
-	case KindApproval, KindQuestion, KindHelpers, KindQuota, KindAgentChange, KindConnection:
+	case KindApproval, KindQuestion, KindHelpers, KindQuota, KindDesk, KindAgentChange, KindConnection:
 		if strings.EqualFold(it.Risk, "high") || it.Double || !it.CreatedAt.IsZero() && now.Sub(it.CreatedAt) >= StaleAfter {
 			return UrgencyHigh
 		}

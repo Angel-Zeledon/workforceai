@@ -1,9 +1,9 @@
-/** The page of one office (`/offices/<id>`): its seven tabs and what each lists. Pure: tests in officePageLogic.test.mjs. */
+/** The page of one office (`/offices/<id>`): its eight tabs and what each lists. Pure: tests in officePageLogic.test.mjs. */
 
-export const OFFICE_PAGE_TABS = ["people", "agents", "positions", "skills", "files", "memory", "rules"] as const;
+export const OFFICE_PAGE_TABS = ["people", "agents", "positions", "skills", "files", "memory", "rules", "desk"] as const;
 export type OfficePageTab = (typeof OFFICE_PAGE_TABS)[number];
 
-const ALIAS: Record<string, OfficePageTab> = { personas: "people", members: "people", agentes: "agents", puestos: "positions", habilidades: "skills", archivos: "files", drive: "files", memoria: "memory", reglas: "rules", instrucciones: "rules" };
+const ALIAS: Record<string, OfficePageTab> = { personas: "people", members: "people", agentes: "agents", puestos: "positions", habilidades: "skills", archivos: "files", drive: "files", memoria: "memory", reglas: "rules", instrucciones: "rules", ventanilla: "desk" };
 
 export function resolveOfficeTab(raw: string | null | undefined): OfficePageTab {
   const k = String(raw ?? "").trim().toLowerCase();
