@@ -67,7 +67,7 @@ export function sectionOf(pathname: string): SectionId {
   if (pathname.startsWith("/approvals") || pathname.startsWith("/needs-you")) return "pending";
   if (pathname.startsWith("/chats")) return "chats";
   if (pathname.startsWith("/projects")) return "projects";
-  if (pathname.startsWith("/offices") || pathname.startsWith("/teams")) return "offices"; // /teams is now inside Oficinas
+  if (pathname.startsWith("/offices") || pathname.startsWith("/teams") || pathname.startsWith("/direccion")) return "offices"; // /teams is now inside Oficinas
   if (pathname.startsWith("/agents") || pathname.startsWith("/org")) return "agents"; // /org is now Agentes or Oficinas
   if (pathname.startsWith("/goals")) return "goals";
   if (pathname.startsWith("/clients")) return "customers";
