@@ -4,6 +4,7 @@ import { useT } from "@/lib/i18n";
 import { agentShare, barWidth, deptStatus, parseBudget } from "@/lib/departmentBudgetLogic";
 import { Btn } from "../ui";
 import { gov, type AgentSpend, type DepartmentSpend } from "./governanceApi";
+import { PersonQuotaPanel } from "./AdminQuota";
 import { inputCls, Notice, Panel, tdCls, thCls, useErrText, useLoad, usd } from "./AdminParts";
 
 const STATUS_TONE = { no_limit: "text-mute", ok: "text-ok", warning: "text-warn font-semibold", over: "text-err font-semibold" } as const;
@@ -133,6 +134,7 @@ export function AdminSpend() {
         <DepartmentBudgetTable departments={data?.departments ?? []} editable onSaveLimit={saveLimit} onChanged={done} onError={fail} />
         <p className="text-[11.5px] text-mute">{t("adm.spend.enforceNote")}</p>
       </Panel>
+      <PersonQuotaPanel />
     </div>
   );
 }
@@ -148,6 +150,7 @@ export function OfficeBudget({ officeId }: { officeId: string }) {
       <h2 className="text-[14px] font-semibold text-ink">{t("adm.spend.officeTitle")}</h2>
       <p className="mb-3 mt-1 text-[12.5px] text-mute">{t("adm.spend.officeBody")}</p>
       <DepartmentBudgetTable departments={mine} editable={false} />
+      <div className="mt-4"><PersonQuotaPanel officeId={officeId} /></div>
     </section>
   );
 }

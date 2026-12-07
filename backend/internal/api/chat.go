@@ -54,6 +54,9 @@ func (s *server) postChat(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	if !s.quotaGate(w, r) { // the person's monthly quota is used: nothing new starts
+		return
+	}
 	if body.Conversation == "" {
 		body.Conversation = domain.ChatOffice
 	}

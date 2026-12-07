@@ -64,6 +64,7 @@ type Orchestrator struct {
 	customers CustomerScope
 	// goals (optional) validates the company goal a request points to and hands it to the agents (goal.go, F1).
 	goals GoalSource
+	houseRules HouseRulesSource // "Cómo trabajamos": the instructions of the company and of the office (house_rules.go)
 
 	initiative InitiativeRaiser  // optional: failed tasks become suggestions (initiative.go)
 	rehearsal  *RehearsalService // optional: per-agent rehearsal switch and the "would have done" log (rehearsal.go)
@@ -866,6 +867,7 @@ func (o *Orchestrator) buildRunRequest(ctx context.Context, rs *run, t domain.Ta
 	}
 	return RunTaskRequest{
 		Company:     o.companyName(ctx),
+		HouseRules:  o.houseRulesFor(ctx, agent.ID),
 		CodeAutoRun: o.codeAutoRunHint(ctx, agent),
 		Recalled:    recalled,
 		Task:        RunTaskInfo{ID: t.ID, Title: t.Title, Description: t.Description, AgentID: t.AgentID},

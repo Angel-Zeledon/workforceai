@@ -13,6 +13,7 @@ import (
 	"aiworkforce/backend/internal/governance"
 	"aiworkforce/backend/internal/infrastructure/postgres"
 	"aiworkforce/backend/internal/offices"
+	"aiworkforce/backend/internal/personquota"
 	"aiworkforce/backend/internal/webhooks"
 )
 
@@ -23,8 +24,10 @@ import (
 func wireGovernance(ctx context.Context, log *slog.Logger, pg *postgres.Store, store application.Store, rec *application.Recorder,
 	auditSvc *application.AuditService, orch *application.Orchestrator, sealer webhooks.Sealer, wh *webhooks.Service, officesSvc *offices.Service, deps *api.Deps) {
 	if pg == nil {
+		deps.PersonQuota = &personquota.Service{Store: personquota.NewMemStore()} // demo: quotas live in memory
 		return
 	}
+	deps.PersonQuota = &personquota.Service{Store: &personquota.PgStore{DB: pg}} // monthly quota per person (migration 930)
 	lister, _ := store.(application.OrgLister)
 	gs := &governance.PgStore{DB: pg, Pool: pg.Pool()}
 

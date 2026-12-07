@@ -19,6 +19,8 @@ func (s *server) mountAgentAccess(r chi.Router) {
 	r.With(read).Get("/agents/directory", s.agentDirectory)
 	r.With(read).Get("/agents/{id}/access", s.getAgentAccess)
 	r.With(read).Put("/agents/{id}/access", s.putAgentAccess)
+	r.With(read).Get("/agents/unowned", s.listUnownedAgents)
+	r.With(read).Put("/agents/{id}/responsible", s.putAgentResponsible)
 }
 
 type shareView struct {
@@ -40,6 +42,12 @@ type accessView struct {
 	Departed          bool           `json:"departed,omitempty"`
 	PreviousOwnerName string         `json:"previous_owner_name,omitempty"`
 	Rights            offices.Rights `json:"rights"`
+	// who answers for the agent (not the owner, who decides who uses it): see offices/responsible.go
+	ResponsibleID       string `json:"responsible_id"`
+	ResponsibleName     string `json:"responsible_name"`
+	ResponsibleMissing  bool   `json:"responsible_missing"`
+	PreviousResponsible string `json:"previous_responsible_name,omitempty"`
+	CanSetResponsible   bool   `json:"can_set_responsible"`
 }
 
 func (s *server) accessOf(m *offices.Model, v offices.Viewer, agentID string) accessView {
@@ -55,6 +63,15 @@ func (s *server) accessOf(m *offices.Model, v offices.Viewer, agentID string) ac
 	} else {
 		av.OwnerName = av.OfficeName
 	}
+	rs := m.ResponsibleOf(agentID)
+	av.ResponsibleID, av.ResponsibleMissing = rs.UserID, rs.Missing
+	if p, ok := m.Person(rs.UserID); ok {
+		av.ResponsibleName = p.Name
+	}
+	if p, ok := m.Person(rs.Previous); ok {
+		av.PreviousResponsible = p.Name
+	}
+	av.CanSetResponsible = m.CanManage(v, ea.OfficeID)
 	if ea.Departed {
 		av.PreviousOwnerName = ea.PreviousOwner // they left: only the id is known
 	}

@@ -112,3 +112,14 @@ puede iniciar sesión con contraseña en producción (otra persona de la empresa
 - Capacitación: catálogo con las 3 certificaciones; progreso 204; examen de 30 preguntas sin respuestas en el
   navegador; al azar 7/30 suspendido con desglose por módulo; reintento 429 durante 24 h; Mi equipo: líder ve su
   departamento, empleado 403, CSV del dueño en español; verificación de un código inexistente 404.
+
+## 2026-12-07 — Dirección (despliegue 2641d54)
+
+Empresa de prueba nueva (`/auth/trial`), con líder de RR. HH. y empleado de Ventas invitados:
+
+- Panel de dirección `/direction/departments`: el dueño ve 5 departamentos (General, RR. HH., Ventas, Contabilidad, Legal); líder y empleado reciben 403.
+- Adopción `/direction/adoption`: dueño 200, líder 200 (solo los suyos), empleado 403.
+- Delegación: apagada por defecto, la líder no puede invitar (403); el dueño la enciende y la líder invita a su departamento (201).
+- Tope por departamento: el dueño fija 50 USD a RR. HH. (200), la líder no puede cambiarlo (403) y lo ve en `/governance/departments/mine`; el empleado recibe 403.
+- Catálogo de conexiones: solo `custom_api`, `database` y `mcp`.
+- Reglas de aprobación `/policy/rules`: 200 para el dueño.
