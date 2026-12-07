@@ -1090,6 +1090,8 @@ class Settings(BaseSettings):
     # Uplift analysis (fits several models per request): per user.
     rate_limit_uplift: int = Field(10, ge=0)
     rate_limit_uplift_window_seconds: int = Field(600, ge=1)
+    # One uplift fit may take at most this long; then the caller gets a coded 408.
+    uplift_fit_seconds: int = Field(120, ge=1, le=3600)
     rate_limit_academy_write_window_seconds: int = Field(3600, ge=1)
 
     # --- Plans, quotas and billing (Studio v2, Task 28) ---

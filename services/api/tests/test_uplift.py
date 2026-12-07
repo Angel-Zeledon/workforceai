@@ -221,3 +221,38 @@ def test_one_fit_at_a_time_per_workspace(world: World) -> None:
     finally:
         U._busy.discard(ws)
     assert _post(world, {"treatment": "discount", "positive_class": "yes"}).status_code == 200
+
+
+def test_a_slow_fit_gets_a_coded_408_and_keeps_the_workspace_busy(world: World, monkeypatch) -> None:
+    import threading
+
+    from pycaret_server.api import uplift as U
+    from pycaret_server.runs.orchestrator import _run_workspace_id
+
+    _setup(world, _frame())
+    gate = threading.Event()
+    real = U.get_settings()
+
+    class Quick:
+        uplift_fit_seconds = 1
+
+        def __getattr__(self, name):
+            return getattr(real, name)
+
+    monkeypatch.setattr(U, "get_settings", lambda: Quick())
+    monkeypatch.setattr(U, "analyze", lambda *a, **k: gate.wait(20) and {})
+    ws = str(_run_workspace_id(world.run) or world.run)
+    try:
+        r = _post(world, {"treatment": "discount", "positive_class": "yes"})
+        assert r.status_code == 408 and r.json()["code"] == "uplift_time_budget", r.text
+        # The fit is still running: a second request waits its turn instead of piling up.
+        assert ws in U._busy
+        again = _post(world, {"treatment": "discount", "positive_class": "yes"})
+        assert again.status_code == 429 and again.json()["code"] == "uplift_busy"
+    finally:
+        gate.set()
+    for _ in range(100):
+        if ws not in U._busy:
+            break
+        threading.Event().wait(0.05)
+    assert ws not in U._busy
