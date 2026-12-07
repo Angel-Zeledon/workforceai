@@ -1,0 +1,980 @@
+{
+  "id": "empleado",
+  "nivel": "fundamentos",
+  "horas": 3,
+  "titulo": "Trabajar con tu agente",
+  "resumen": "Aprende a usar tu chat con tu agente o tus agentes: pedir trabajos, seguirlos, adjuntar archivos, decidir aprobaciones y saber qué recuerda y qué ve cada quien.",
+  "para_quien": "Personas que trabajan en un corporativo con un agente asignado, o con varios, y entran directamente al chat de AI Workforce.",
+  "objetivos": [
+    "Moverte con soltura por tu chat: cambiar de agente, empezar una conversación nueva y abrir la app completa.",
+    "Pedir un trabajo con claridad y seguirlo desde su tarjeta, su panel y su informe.",
+    "Adjuntar archivos y encontrarlos después en Archivos.",
+    "Entender cuándo tu agente pide permiso, qué pasa si se rechaza y cómo enseñarle a repetir un trabajo.",
+    "Saber qué recuerda tu agente, qué ve cada departamento y qué hacer cuando algo falla."
+  ],
+  "certificacion": { "id": "empleado", "titulo": "Usuario certificado de AI Workforce" },
+  "modulos": [
+    {
+      "id": "primeros-pasos",
+      "titulo": "Primeros pasos en tu chat",
+      "descripcion": "Conoce la pantalla de tu asistente: la conversación, la columna de la izquierda, el cambio de agente y la conversación nueva.",
+      "unidades": [
+        {
+          "id": "abre-tu-chat",
+          "titulo": "Tu chat con tu agente",
+          "minutos": 6,
+          "tipo": "app",
+          "aprenderas": [
+            "Reconocer las partes de la pantalla de tu asistente.",
+            "Usar las sugerencias para empezar.",
+            "Saber que tu agente avisa antes de enviar nada fuera de la empresa."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "Si trabajas en un corporativo, entras directamente a un chat parecido a ChatGPT o Claude. Es la pantalla de tu asistente y está en la dirección /asistente. Aquí no hay oficina, ni métricas, ni el trabajo de otras personas: solo tú y tu agente." },
+            { "tipo": "texto", "texto": "La conversación ocupa el centro. Abajo está la caja para escribir, con el texto «Escríbele a» y el nombre de tu agente. A la izquierda hay una columna con tu agente, el botón «Conversación nueva», la lista «Trabajos» y, al fondo, «Mis archivos», «Ver la app completa» y el menú de tu cuenta." },
+            { "tipo": "texto", "texto": "Cuando la conversación está vacía, tu agente te saluda con «Hola, soy» y su nombre, y te muestra tres sugerencias según su puesto: Recursos Humanos, Ventas, Contabilidad, Legal u otras generales como «Resume este documento». Al pulsar una sugerencia, el texto aparece en la caja, pero no se envía hasta que tú lo decidas." },
+            { "tipo": "nota", "texto": "Debajo de la caja siempre ves una frase fija: tu agente te pide permiso antes de enviar nada fuera de la empresa. Es una regla de la app, no una cortesía." }
+          ],
+          "en_la_app": {
+            "ruta": "/asistente",
+            "pasos": [
+              "Abre tu asistente en la ruta /asistente.",
+              "Pulsa una de las tres sugerencias y mira cómo el texto pasa a la caja.",
+              "Cambia unas palabras de la sugerencia y envíala."
+            ]
+          },
+          "errores": [
+            "Esperar que una sugerencia se envíe sola: solo rellena la caja.",
+            "Pensar que el chat es compartido con tus compañeros: tu conversación es tuya."
+          ]
+        },
+        {
+          "id": "varios-agentes",
+          "titulo": "Cuando tienes más de un agente",
+          "minutos": 6,
+          "tipo": "app",
+          "aprenderas": [
+            "Cambiar de agente desde la lista «Tus asistentes».",
+            "Entender el orden de la lista.",
+            "Saber que cada agente tiene su propia conversación."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "Algunas personas tienen un solo agente. Otras tienen varios: los suyos y los de su departamento que pueden usar. En ese caso, la columna izquierda muestra el título «Tus asistentes» con una fila por agente: su foto, su nombre y su puesto." },
+            { "tipo": "texto", "texto": "Elegir un agente se parece a cambiar de conversación en ChatGPT. Al pulsar una fila, la pantalla muestra la conversación de ese agente y su lista de trabajos. El agente que estás usando aparece resaltado." },
+            { "tipo": "texto", "texto": "El orden no es casual. Primero van los agentes que son tuyos y después los de tu departamento que puedes usar. El primero de la lista es el que se abre al entrar." },
+            { "tipo": "nota", "texto": "Cada agente guarda su propia conversación. Lo que le dices a uno no pasa a otro. Si necesitas lo mismo de otro agente, tienes que pedírselo allí." }
+          ],
+          "en_la_app": {
+            "ruta": "/asistente",
+            "pasos": [
+              "Mira la columna izquierda: si ves «Tus asistentes», tienes varios agentes.",
+              "Pulsa una fila para cambiar de agente.",
+              "Fíjate en que el saludo, los trabajos y el historial cambian con el agente."
+            ]
+          },
+          "errores": [
+            "Escribirle a un agente algo que le tocaba a otro y esperar que se lo pase.",
+            "Buscar el cambio de agente cuando solo tienes uno: en ese caso la columna muestra su nombre y no hay lista."
+          ]
+        },
+        {
+          "id": "conversacion-nueva",
+          "titulo": "Conversación nueva",
+          "minutos": 5,
+          "tipo": "app",
+          "aprenderas": [
+            "Saber cuándo conviene empezar de cero.",
+            "Usar el botón «Conversación nueva» o el comando /limpiar.",
+            "Entender que el historial no se pierde."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "Cuando cambias de tema, lo mejor es empezar una conversación limpia. Así tu agente deja de mezclar lo anterior con lo nuevo." },
+            { "tipo": "pasos", "items": [
+              "Pulsa «Conversación nueva» en la columna izquierda.",
+              "O escribe /limpiar (también funciona /nuevo) en la caja y envíalo.",
+              "Verás un aviso y la conversación quedará vacía para tu agente."
+            ] },
+            { "tipo": "texto", "texto": "Según la ayuda de la app, el modelo deja de ver lo anterior, pero eso sigue en el historial. No es un borrado. El botón actúa sobre el agente que tienes abierto." }
+          ],
+          "en_la_app": {
+            "ruta": "/asistente",
+            "pasos": [
+              "Cuando termines un tema, pulsa «Conversación nueva».",
+              "Haz una pregunta del tema siguiente."
+            ]
+          },
+          "errores": [
+            "Usar «Conversación nueva» para borrar algo delicado: el historial se conserva.",
+            "Seguir en la misma conversación con un tema nuevo y quejarte de que el agente se confunde."
+          ]
+        },
+        {
+          "id": "la-app-completa",
+          "titulo": "Ver la app completa",
+          "minutos": 5,
+          "tipo": "app",
+          "aprenderas": [
+            "Saber para qué sirve «Ver la app completa».",
+            "Volver al chat simple.",
+            "Usar el menú de la columna en el teléfono."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "La pantalla simple es tu casa. Si necesitas algo más, al fondo de la columna izquierda está el botón «Ver la app completa». Te lleva a la app con todas sus secciones, las que tu rol permite." },
+            { "tipo": "texto", "texto": "Qué ves en la app completa lo decide el servidor según tu rol y tus departamentos, no la pantalla. Que algo no aparezca no es un fallo: probablemente no te corresponde." },
+            { "tipo": "texto", "texto": "En el teléfono la columna izquierda se esconde. Un botón con tres rayas, arriba a la izquierda, la abre como un cajón. Allí están las mismas opciones." }
+          ],
+          "en_la_app": {
+            "ruta": "/asistente",
+            "pasos": [
+              "Pulsa «Ver la app completa» y explora.",
+              "Si en el teléfono no ves la columna, abre el menú de tres rayas."
+            ]
+          },
+          "errores": [
+            "Creer que falta una función porque no la ves: puede que tu rol no la incluya.",
+            "Olvidar que desde la pantalla simple tienes lo necesario para el trabajo diario."
+          ]
+        }
+      ],
+      "practica": [
+        {
+          "q": "¿Qué ocurre al pulsar una de las sugerencias de la pantalla vacía?",
+          "options": [
+            "El texto pasa a la caja de escribir y tú decides si lo envías.",
+            "Se envía de inmediato a tu agente.",
+            "Se abre un trabajo nuevo con otro agente.",
+            "Se borra la conversación anterior."
+          ],
+          "why": "Las sugerencias solo rellenan la caja y la enfocan. Puedes cambiarlas antes de enviar."
+        },
+        {
+          "q": "Tienes tres agentes. ¿Cómo cambias de uno a otro?",
+          "options": [
+            "Pulsas su fila en la lista «Tus asistentes» de la columna izquierda.",
+            "Escribes /cambiar en la caja.",
+            "Vas a la oficina en 3D.",
+            "Cierras sesión y vuelves a entrar."
+          ],
+          "why": "Con más de un agente, la columna muestra «Tus asistentes» y cada fila cambia la conversación."
+        },
+        {
+          "q": "Terminas un tema y quieres empezar otro desde cero sin perder lo anterior. ¿Qué haces?",
+          "options": [
+            "Pulsas «Conversación nueva».",
+            "Eliminas tu cuenta.",
+            "Cierras el navegador.",
+            "Escribes el mismo texto otra vez."
+          ],
+          "why": "«Conversación nueva» deja limpia la conversación del agente; el historial se conserva."
+        },
+        {
+          "q": "¿Qué dice la frase fija que aparece bajo la caja de escribir?",
+          "options": [
+            "Que tu agente te pide permiso antes de enviar nada fuera de la empresa.",
+            "Que tu agente nunca se equivoca.",
+            "Que tus mensajes los ve toda la empresa.",
+            "Que el agente puede enviar correos sin avisar."
+          ],
+          "why": "El texto es: tu agente te pide permiso antes de enviar nada fuera de la empresa."
+        },
+        {
+          "q": "¿Para qué sirve el botón «Ver la app completa»?",
+          "options": [
+            "Para salir de la vista simple y ver las secciones que tu rol permite.",
+            "Para ver el trabajo privado de otras personas.",
+            "Para convertirte en administrador.",
+            "Para borrar tu historial."
+          ],
+          "why": "Lo que ves en la app completa lo decide tu rol en el servidor; no da más permisos."
+        }
+      ]
+    },
+    {
+      "id": "pedir-y-seguir",
+      "titulo": "Pedir un trabajo y seguirlo",
+      "descripcion": "Cómo pedir bien, leer la tarjeta del pedido, abrir su panel y usar la lista de Trabajos.",
+      "unidades": [
+        {
+          "id": "pide-bien",
+          "titulo": "Pedir bien un trabajo",
+          "minutos": 8,
+          "tipo": "concepto",
+          "aprenderas": [
+            "Escribir un pedido claro con objetivo, contexto y formato.",
+            "Distinguir una pregunta rápida de un trabajo largo.",
+            "Pedir un archivo concreto con un comando."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "Tu agente trabaja mejor cuando sabe qué quieres, para quién es y cómo lo quieres. Una frase corta como «haz un informe» obliga a adivinar. Una frase completa evita idas y vueltas." },
+            { "tipo": "pasos", "items": [
+              "Di el resultado que esperas: un correo, una tabla, un resumen.",
+              "Da el contexto: el cliente, el periodo, el tema.",
+              "Indica el formato: breve, con viñetas, en Excel, en PDF.",
+              "Añade lo que debe respetar: la plantilla de la empresa, un tono, una fecha."
+            ] },
+            { "tipo": "texto", "texto": "Ejemplo flojo: «Hazme algo de ventas». Ejemplo claro: «Escribe un correo de seguimiento a un cliente que pidió una propuesta hace dos semanas. Tono cercano, máximo 120 palabras». La segunda sugerencia se parece a las que ofrece la app a un agente de Ventas." },
+            { "tipo": "texto", "texto": "Si quieres un archivo real, empieza con un comando. /excel, /word, /pdf o /presentacion piden el trabajo como Excel, Word, PDF o presentación. Por ejemplo: /excel 10 productos con precio y stock." },
+            { "tipo": "nota", "texto": "Las preguntas cortas se contestan en el chat. Los trabajos más largos pasan a ser un pedido y aparecen en la lista «Trabajos»." }
+          ],
+          "errores": [
+            "Pedir varias cosas distintas en un solo mensaje: es mejor un pedido por tema.",
+            "No decir para quién es el trabajo.",
+            "Pedir un archivo sin indicar el formato."
+          ]
+        },
+        {
+          "id": "tarjeta-del-pedido",
+          "titulo": "La tarjeta del pedido",
+          "minutos": 6,
+          "tipo": "app",
+          "aprenderas": [
+            "Leer el estado del pedido en su tarjeta.",
+            "Saber qué significa cada estado.",
+            "Abrir el pedido o ir a Pendientes."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "Cuando tu mensaje se convierte en un trabajo, en la conversación aparece una tarjeta del pedido. Muestra el título, una etiqueta de estado y quién lo hace. Tiene el botón «Abrir pedido»." },
+            { "tipo": "texto", "texto": "Los estados que verás son: «En curso» (tus agentes trabajan), «Te necesita · una pregunta» (falta un dato, un archivo o una decisión tuya), «Te necesita · una aprobación» (una tarea espera tu visto bueno), «En pausa» (algo lo detuvo, por ejemplo el tope de gasto), «Listo», «Con problema» y «Cancelado»." },
+            { "tipo": "texto", "texto": "Si el pedido te necesita, la tarjeta añade una frase: «Un agente necesita algo de ti para seguir» o «Hay una tarea esperando tu aprobación». Aparece también el enlace «Ir a Pendientes»." }
+          ],
+          "en_la_app": {
+            "ruta": "/asistente",
+            "pasos": [
+              "Pide un trabajo largo a tu agente.",
+              "Busca la tarjeta del pedido y lee su estado.",
+              "Pulsa «Abrir pedido» para ver el detalle."
+            ]
+          },
+          "errores": [
+            "Ignorar una tarjeta que dice «Te necesita»: el trabajo no avanza sin ti.",
+            "Pensar que «En pausa» es un error tuyo: suele ser una regla de gasto o un agente en pausa."
+          ]
+        },
+        {
+          "id": "panel-del-pedido",
+          "titulo": "El panel del pedido",
+          "minutos": 8,
+          "tipo": "app",
+          "aprenderas": [
+            "Recorrer las pestañas del panel.",
+            "Encontrar el informe y los archivos de un pedido.",
+            "Leer cómo trabajaron los agentes sin poder intervenir."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "Al abrir un pedido se despliega un panel a la derecha con cinco pestañas." },
+            { "tipo": "pasos", "items": [
+              "Resumen: qué se pidió, el estado, quién lo hace, el costo y las fechas.",
+              "Tareas: los pasos del plan, cada uno con su estado: Por empezar, En curso, Bloqueado, Espera tu aprobación, Te necesita, Hecho o Falló.",
+              "Archivos: lo que el pedido produjo. Si está vacío, dice que todavía no produjo archivos.",
+              "Informe: el resultado final. Aparece cuando el pedido termina. Si falló, no hay informe.",
+              "Cómo lo trabajaron: lo que se dijeron los agentes. Es de solo lectura; para hablar con ellos escribes en el chat."
+            ] },
+            { "tipo": "texto", "texto": "En el resumen también puedes organizar el pedido: renombrarlo, archivarlo o eliminarlo. Eliminar pide confirmación y borra para siempre la conversación de ese pedido." }
+          ],
+          "en_la_app": {
+            "ruta": "/asistente",
+            "pasos": [
+              "Abre un pedido terminado.",
+              "Revisa las pestañas Informe y Archivos.",
+              "Mira «Cómo lo trabajaron» para entender cómo llegó al resultado."
+            ]
+          },
+          "errores": [
+            "Escribir en «Cómo lo trabajaron» esperando que los agentes respondan: es solo lectura.",
+            "Eliminar un pedido cuando solo querías ordenarlo: para eso existe Archivar."
+          ]
+        },
+        {
+          "id": "lista-de-trabajos",
+          "titulo": "La lista de Trabajos",
+          "minutos": 5,
+          "tipo": "app",
+          "aprenderas": [
+            "Usar «Trabajos» para volver a un pedido.",
+            "Leer los puntos de color.",
+            "Reconocer un trabajo que espera una aprobación."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "En la columna izquierda, «Trabajos» lista los pedidos del agente que tienes abierto. Cada fila tiene un punto de color: azul si está en curso, verde si terminó y ámbar si espera una aprobación." },
+            { "tipo": "texto", "texto": "Un trabajo que espera una aprobación muestra debajo «Esperando una aprobación». Un trabajo terminado muestra el enlace «Hazlo siempre así», que veremos más adelante." },
+            { "tipo": "texto", "texto": "Si todavía no hay trabajos, la columna dice que cuando tu agente haga un trabajo largo, aparecerá aquí." }
+          ],
+          "en_la_app": {
+            "ruta": "/asistente",
+            "pasos": [
+              "Pulsa una fila de «Trabajos» para abrir su panel.",
+              "Cambia de agente y observa que la lista es otra."
+            ]
+          },
+          "errores": [
+            "Buscar aquí los trabajos de otro agente: cada agente tiene su lista.",
+            "No mirar el punto ámbar: significa que algo te espera."
+          ]
+        }
+      ],
+      "practica": [
+        {
+          "q": "¿Cuál de estos pedidos es más claro?",
+          "options": [
+            "Escribe un correo de seguimiento a un cliente que pidió propuesta hace dos semanas, tono cercano, máximo 120 palabras.",
+            "Hazme algo de ventas.",
+            "Correo.",
+            "Lo de siempre."
+          ],
+          "why": "Indica resultado, contexto, tono y longitud. Eso evita que el agente adivine."
+        },
+        {
+          "q": "La tarjeta de un pedido dice «Te necesita · una pregunta». ¿Qué significa?",
+          "options": [
+            "Un agente necesita un dato, un archivo o una decisión tuya para seguir.",
+            "El pedido terminó bien.",
+            "El pedido fue cancelado.",
+            "El agente está de vacaciones."
+          ],
+          "why": "El estado «Te necesita · una pregunta» indica que el trabajo espera algo de ti."
+        },
+        {
+          "q": "¿En qué pestaña del panel del pedido está el resultado final?",
+          "options": [
+            "Informe.",
+            "Tareas.",
+            "Cómo lo trabajaron.",
+            "Resumen."
+          ],
+          "why": "El informe aparece cuando el pedido termina. Si falló, no hay informe."
+        },
+        {
+          "q": "¿Qué puedes hacer en la pestaña «Cómo lo trabajaron»?",
+          "options": [
+            "Leer lo que se dijeron los agentes; es de solo lectura.",
+            "Dar órdenes a los agentes.",
+            "Editar el informe.",
+            "Cambiar el costo."
+          ],
+          "why": "Para hablar con los agentes se escribe en el chat; esa pestaña solo muestra la conversación."
+        },
+        {
+          "q": "En la lista «Trabajos», una fila con punto ámbar y la frase «Esperando una aprobación» indica que...",
+          "options": [
+            "una tarea no avanza hasta que se apruebe.",
+            "el trabajo terminó.",
+            "el trabajo se eliminó.",
+            "el agente no entendió el pedido."
+          ],
+          "why": "El punto ámbar marca los trabajos en espera de aprobación."
+        }
+      ]
+    },
+    {
+      "id": "archivos",
+      "titulo": "Archivos y adjuntos",
+      "descripcion": "Adjunta archivos al chat, encuentra lo que dejan tus agentes y entiende quién ve cada carpeta.",
+      "unidades": [
+        {
+          "id": "adjuntar-archivos",
+          "titulo": "Adjuntar archivos al chat",
+          "minutos": 7,
+          "tipo": "app",
+          "aprenderas": [
+            "Abrir el menú de adjuntar.",
+            "Elegir entre subir desde tu equipo o elegir del Drive.",
+            "Conocer los límites por mensaje."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "Junto a la caja de escribir hay un botón «Adjuntar archivos» (un signo más). Al pulsarlo se abre un menú con estas opciones: «Subir archivos», «Subir una carpeta», «Elegir del Drive» y «Guardar en otra carpeta»." },
+            { "tipo": "texto", "texto": "Los archivos se suben en cuanto los eliges, los sueltas en la ventana o los pegas. Aparecen como fichas con su estado: «Subiendo…» o «Del Drive». Puedes quitar cualquiera con la x. Viajan con tu siguiente mensaje." },
+            { "tipo": "texto", "texto": "Cada mensaje admite hasta 10 archivos. El menú te dice el tamaño máximo de cada uno. Si pasas del límite, el archivo muestra «Pesa más de» y ese tamaño. Si no queda espacio en el Drive, dice «No queda espacio en el Drive»." },
+            { "tipo": "nota", "texto": "Si pegas un texto muy largo, el chat lo adjunta como archivo y pone «(texto completo en el archivo adjunto)». Si eso falla, la app te pide revisar la conexión o dividirlo en partes." }
+          ],
+          "en_la_app": {
+            "ruta": "/asistente",
+            "pasos": [
+              "Pulsa «Adjuntar archivos».",
+              "Elige «Subir archivos» y selecciona uno.",
+              "Escribe qué quieres que haga tu agente con él y envía."
+            ]
+          },
+          "errores": [
+            "Adjuntar el archivo y no decir qué hacer con él.",
+            "Intentar subir más de 10 archivos en un mensaje.",
+            "Subir de nuevo un archivo que ya está en el Drive: usa «Elegir del Drive»."
+          ]
+        },
+        {
+          "id": "mis-archivos",
+          "titulo": "Mis archivos",
+          "minutos": 7,
+          "tipo": "app",
+          "aprenderas": [
+            "Abrir Archivos desde la columna izquierda.",
+            "Reconocer las secciones.",
+            "Saber dónde caen los adjuntos del chat."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "En la columna izquierda, «Mis archivos» abre la sección Archivos (ruta /files). Su descripción es «Los documentos de la empresa, ordenados por oficina»." },
+            { "tipo": "texto", "texto": "A la izquierda verás «Mis oficinas», «Otras oficinas», «Compartido con todos», «Proyectos», «Clientes» y «Escritorios de los agentes». Cada lugar indica quién lo ve." },
+            { "tipo": "texto", "texto": "Lo que adjuntas en el chat se guarda en «Adjuntos del chat», agrupado por fecha. El mensaje «Se guardan en» te dice la carpeta antes de subir." },
+            { "tipo": "texto", "texto": "Con el botón «Subir» agregas archivos y con «Nueva carpeta» ordenas. Si una carpeta es de solo lectura, la etiqueta lo dice y debes pedir acceso a la persona responsable." }
+          ],
+          "en_la_app": {
+            "ruta": "/files",
+            "pasos": [
+              "Pulsa «Mis archivos».",
+              "Abre «Mis oficinas» y mira qué carpetas tienes.",
+              "Busca la carpeta de adjuntos del chat."
+            ]
+          },
+          "errores": [
+            "Buscar un archivo de otra oficina privada: no se muestra si no eres de ella.",
+            "Intentar cambiar una carpeta marcada «Solo lectura»."
+          ]
+        },
+        {
+          "id": "archivos-de-un-pedido",
+          "titulo": "Lo que deja un pedido",
+          "minutos": 6,
+          "tipo": "app",
+          "aprenderas": [
+            "Abrir el archivo que dejó el agente.",
+            "Pedir un cambio.",
+            "Deshacer el último cambio."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "Cuando un pedido produce archivos, los encuentras en la pestaña Archivos de su panel y también en la sección Archivos. Los entregables de un proyecto van a la carpeta de ese proyecto, según explica la sección." },
+            { "tipo": "texto", "texto": "Para abrir uno desde el chat puedes usar /abrir seguido de la ruta del archivo (también /archivo)." },
+            { "tipo": "texto", "texto": "Si el agente cambió un archivo y no te gustó, /deshacer vuelve a la versión anterior. Queda como una versión nueva y el historial se conserva. La app te pide confirmar antes de hacerlo." }
+          ],
+          "en_la_app": {
+            "ruta": "/files",
+            "pasos": [
+              "Abre un pedido terminado y mira su pestaña Archivos.",
+              "Abre uno de los archivos.",
+              "Prueba /deshacer solo si necesitas volver atrás."
+            ]
+          },
+          "errores": [
+            "Pensar que /deshacer borra el archivo: crea una versión nueva con el contenido anterior.",
+            "Esperar que /deshacer funcione sin un cambio previo: si no hay, la app lo dice."
+          ]
+        },
+        {
+          "id": "quien-ve-que",
+          "titulo": "Quién ve cada carpeta",
+          "minutos": 6,
+          "tipo": "concepto",
+          "aprenderas": [
+            "Distinguir carpetas de tu oficina, compartidas y privadas.",
+            "Entender por qué algo puede estar en solo lectura.",
+            "Saber a quién pedir acceso."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "Cada departamento tiene sus carpetas. Lo que pones en la de tu oficina lo ven las personas de esa oficina y lo consultan sus agentes; el resto de la empresa puede leerlo, salvo que la oficina sea privada. En ese caso solo lo ven sus miembros." },
+            { "tipo": "texto", "texto": "«Compartido con todos» lo ve toda la empresa. Los agentes pueden leerlo, pero para cambiar algo piden aprobación." },
+            { "tipo": "texto", "texto": "Si una carpeta aparece como «Solo lectura», la pantalla indica qué hacer: pedir acceso a quien lleva el departamento, o pedir permiso de edición a un administrador si es por tu rol." },
+            { "tipo": "nota", "texto": "Los agentes de una oficina privada no se muestran a quien no pertenece a ella." }
+          ],
+          "errores": [
+            "Guardar información delicada en «Compartido con todos».",
+            "Suponer que un archivo de otra oficina está siempre abierto: depende de si esa oficina es privada."
+          ]
+        }
+      ],
+      "practica": [
+        {
+          "q": "¿Cuántos archivos puedes adjuntar como máximo en un mensaje del chat?",
+          "options": ["10.", "1.", "3.", "No hay límite."],
+          "why": "El menú dice «Hasta 10 archivos» y el tamaño máximo de cada uno."
+        },
+        {
+          "q": "Ya tienes un contrato en el Drive. ¿Cómo lo adjuntas sin subirlo otra vez?",
+          "options": [
+            "Con «Elegir del Drive» en el menú de adjuntar.",
+            "Con «Subir una carpeta».",
+            "Copiando el texto y pegándolo.",
+            "No se puede."
+          ],
+          "why": "«Elegir del Drive» adjunta archivos ya guardados, sin volver a subirlos."
+        },
+        {
+          "q": "¿Dónde se guardan los archivos que adjuntas en el chat?",
+          "options": [
+            "En «Adjuntos del chat», dentro de Archivos, agrupados por fecha.",
+            "Solo en tu navegador.",
+            "En el escritorio de otro agente.",
+            "Se descartan al enviar."
+          ],
+          "why": "La sección Archivos explica que lo adjuntado en el chat se guarda en Adjuntos del chat."
+        },
+        {
+          "q": "Una carpeta aparece como «Solo lectura» para ti. ¿Qué haces?",
+          "options": [
+            "Pides acceso a quien lleva el departamento o permiso a un administrador.",
+            "Insistes hasta que te deje.",
+            "Cambias de navegador.",
+            "Borras la carpeta."
+          ],
+          "why": "El mensaje de la pantalla te indica a quién pedir acceso."
+        },
+        {
+          "q": "¿Qué hace /deshacer?",
+          "options": [
+            "Vuelve a la versión anterior del último archivo cambiado, como una versión nueva.",
+            "Borra para siempre el archivo.",
+            "Cancela tu cuenta.",
+            "Cierra el chat."
+          ],
+          "why": "El historial se conserva; /deshacer pide confirmación antes de actuar."
+        }
+      ]
+    },
+    {
+      "id": "aprobaciones-y-habilidades",
+      "titulo": "Aprobaciones y habilidades",
+      "descripcion": "Cuándo tu agente pide permiso, cómo decidir, qué pasa si se rechaza y cómo enseñarle a repetir un trabajo.",
+      "unidades": [
+        {
+          "id": "permiso-antes-de-enviar",
+          "titulo": "El permiso antes de enviar",
+          "minutos": 6,
+          "tipo": "concepto",
+          "aprenderas": [
+            "Entender por qué tu agente pide permiso.",
+            "Reconocer acciones que siempre esperan una persona.",
+            "Pedir borradores seguros."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "Tu agente puede preparar mucho, pero hay acciones que salen de la empresa, como enviar un correo o publicar en LinkedIn. Para eso hay una aprobación: una persona decide antes de que ocurra." },
+            { "tipo": "texto", "texto": "Los comandos /correo y /linkedin lo muestran con claridad. El agente redacta, y el envío o la publicación quedan pendientes de tu aprobación." },
+            { "tipo": "texto", "texto": "Según la app, enviar, publicar, pagar, borrar y ejecutar código siempre piden aprobación. Solo ciertos cambios internos y reversibles pueden recordarse como permitidos." },
+            { "tipo": "nota", "texto": "El permiso no es un obstáculo: es la forma de que el agente ayude sin que nada salga sin que lo veas." }
+          ],
+          "errores": [
+            "Pedir «envíalo ya» y sorprenderse de que se pida confirmación.",
+            "Aprobar sin leer el detalle."
+          ]
+        },
+        {
+          "id": "decidir-una-aprobacion",
+          "titulo": "Decidir una aprobación",
+          "minutos": 7,
+          "tipo": "app",
+          "aprenderas": [
+            "Encontrar lo que espera tu decisión.",
+            "Usar Aprobar y Rechazar.",
+            "Entender por qué a veces no te toca decidir."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "Desde la tarjeta del pedido, «Ir a Pendientes» te lleva a la bandeja de aprobaciones (ruta /approvals/inbox). También puedes escribir /pendientes. Cada aprobación muestra quién la pide, qué es y a qué proyecto pertenece." },
+            { "tipo": "texto", "texto": "Los botones son «Aprobar» y «Rechazar». Para algunas acciones se necesitan dos personas distintas, y entonces la pantalla lo avisa." },
+            { "tipo": "texto", "texto": "No todas las personas pueden decidir todo. Si tu rol no alcanza, la app dice «Tu rol puede ver esta aprobación, pero no decidirla» o «A ti no te toca decidir esto». También se bloquea que quien pidió la acción la apruebe cuando la regla lo exige. Además, un agente nunca decide aprobaciones." }
+          ],
+          "en_la_app": {
+            "ruta": "/approvals/inbox",
+            "pasos": [
+              "Abre Pendientes desde la tarjeta o con /pendientes.",
+              "Lee quién pide, qué y de qué proyecto.",
+              "Pulsa «Aprobar» o «Rechazar»."
+            ]
+          },
+          "errores": [
+            "Aprobar sin leer.",
+            "Intentar decidir algo que le toca a otro rol y pensar que la app falla."
+          ]
+        },
+        {
+          "id": "si-se-rechaza",
+          "titulo": "Si se rechaza o nadie responde",
+          "minutos": 5,
+          "tipo": "concepto",
+          "aprenderas": [
+            "Saber qué pasa con la tarea al rechazar.",
+            "Entender qué ocurre si una aprobación vence.",
+            "Pedir de nuevo con cambios."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "Si rechazas, la acción no se hace. La tarea que esperaba queda bloqueada con el aviso «Tarea bloqueada (aprobación rechazada)»." },
+            { "tipo": "texto", "texto": "Si nadie responde a tiempo, la aprobación se rechaza sola con la nota «sin respuesta: tiempo de espera agotado». Por eso conviene revisar Pendientes con frecuencia." },
+            { "tipo": "texto", "texto": "Un rechazo es una respuesta válida. Si falta algo, explica al agente qué cambiar y pide el trabajo de nuevo." }
+          ],
+          "errores": [
+            "Dejar una aprobación sin responder y creer que se aprobará sola.",
+            "Rechazar sin explicar qué debía cambiar."
+          ]
+        },
+        {
+          "id": "hazlo-siempre-asi",
+          "titulo": "Hazlo siempre así",
+          "minutos": 7,
+          "tipo": "app",
+          "aprenderas": [
+            "Convertir un trabajo terminado en una habilidad.",
+            "Rellenar el nombre y las notas.",
+            "Saber que queda en borrador hasta que un responsable la revise."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "Cuando un trabajo termina y quieres que tu agente lo repita igual, en «Trabajos» aparece «Hazlo siempre así». Se abre una ventana titulada «Enséñale a hacerlo siempre así»." },
+            { "tipo": "pasos", "items": [
+              "Revisa el campo «Nombre» (hasta 60 caracteres).",
+              "Si quieres, escribe en «¿Algo que deba recordar?» una indicación, por ejemplo usar siempre la plantilla de la empresa.",
+              "Pulsa «Guardar»."
+            ] },
+            { "tipo": "texto", "texto": "La app responde «Guardado. Un responsable lo revisa antes de que» tu agente «lo use». Es decir, la habilidad queda en borrador. No cambia el comportamiento del agente hasta que alguien la apruebe." },
+            { "tipo": "texto", "texto": "También existe el comando /aprender. Lo aprendido se queda en el departamento del agente." }
+          ],
+          "en_la_app": {
+            "ruta": "/asistente",
+            "pasos": [
+              "Busca un trabajo terminado en «Trabajos».",
+              "Pulsa «Hazlo siempre así».",
+              "Guarda con un nombre claro."
+            ]
+          },
+          "errores": [
+            "Esperar que el agente use la habilidad al instante: antes la revisa un responsable.",
+            "Enseñar un trabajo con errores: la habilidad copiará cómo se hizo."
+          ]
+        }
+      ],
+      "practica": [
+        {
+          "q": "Tu agente redactó un correo para un cliente con /correo. ¿Qué pasa con el envío?",
+          "options": [
+            "Queda pendiente de tu aprobación.",
+            "Se envía solo.",
+            "Se envía a toda la empresa.",
+            "Se cancela."
+          ],
+          "why": "Según la ayuda del comando, el agente redacta y el envío queda pendiente de aprobación."
+        },
+        {
+          "q": "Rechazas una aprobación. ¿Qué ocurre con la tarea que la esperaba?",
+          "options": [
+            "La acción no se hace y la tarea queda bloqueada.",
+            "Se hace igualmente.",
+            "Se aprueba sola mañana.",
+            "Se elimina tu cuenta."
+          ],
+          "why": "El rechazo bloquea la tarea con el aviso de aprobación rechazada."
+        },
+        {
+          "q": "Una aprobación lleva mucho tiempo sin respuesta. ¿Qué sucede al vencer?",
+          "options": [
+            "Se rechaza sola con la nota de tiempo de espera agotado.",
+            "Se aprueba sola.",
+            "Se queda esperando para siempre sin cambios.",
+            "Se envía a otro agente."
+          ],
+          "why": "La app rechaza las aprobaciones que superan su plazo."
+        },
+        {
+          "q": "¿Qué ocurre después de pulsar «Guardar» en «Hazlo siempre así»?",
+          "options": [
+            "La habilidad queda en borrador y un responsable la revisa antes de que el agente la use.",
+            "El agente la usa de inmediato.",
+            "Se envía a todos los clientes.",
+            "Se borra el trabajo."
+          ],
+          "why": "El mensaje confirma que un responsable lo revisa antes de que el agente lo use."
+        },
+        {
+          "q": "Ves una aprobación que dice «A ti no te toca decidir esto». ¿Qué significa?",
+          "options": [
+            "Tu rol o tu posición no incluyen decidirla.",
+            "La app está rota.",
+            "Ya la aprobaste dos veces.",
+            "El agente decide por ti."
+          ],
+          "why": "El servidor decide quién puede aprobar; la pantalla solo lo muestra."
+        }
+      ]
+    },
+    {
+      "id": "memoria-y-departamentos",
+      "titulo": "Memoria y departamentos",
+      "descripcion": "Qué recuerda tu agente, cómo guardar o borrar un dato y qué ve cada departamento.",
+      "unidades": [
+        {
+          "id": "que-recuerda",
+          "titulo": "Qué recuerda tu agente",
+          "minutos": 6,
+          "tipo": "concepto",
+          "aprenderas": [
+            "Distinguir historial de memoria.",
+            "Guardar un dato con /recordar.",
+            "Olvidar algo con /memoria."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "Tu agente tiene memoria: trabajo previo, informes, archivos que puede leer y notas. El historial del chat es otra cosa: es lo que se dijo en la conversación." },
+            { "tipo": "texto", "texto": "Para guardar un dato, escribe /recordar y el dato. Ejemplo: /recordar el cliente prefiere entregas los lunes. Para ver, borrar u olvidar, está /memoria; por ejemplo /memoria olvidar precio." },
+            { "tipo": "texto", "texto": "Una nota admite hasta 1000 caracteres y la app rechaza las que parecen un secreto o una instrucción. No guardes contraseñas ni claves." },
+            { "tipo": "texto", "texto": "Con /contexto puedes ver qué recibe el agente: su perfil, habilidades, memoria y archivos." }
+          ],
+          "errores": [
+            "Guardar contraseñas o datos secretos como notas.",
+            "Pensar que «Conversación nueva» borra lo que el agente recuerda: solo limpia la conversación visible."
+          ]
+        },
+        {
+          "id": "que-ve-cada-departamento",
+          "titulo": "Qué ve cada departamento",
+          "minutos": 7,
+          "tipo": "concepto",
+          "aprenderas": [
+            "Entender que cada oficina tiene lo suyo.",
+            "Conocer los tres alcances de una nota.",
+            "Saber qué pasa con las oficinas privadas."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "Un corporativo se organiza en departamentos y cada uno es una oficina con sus agentes, archivos, memoria y conversación propios. Lo de una oficina no se mezcla con lo de otra." },
+            { "tipo": "texto", "texto": "Las notas de memoria tienen tres alcances. De oficina: las leen quienes pueden entrar y las escriben sus miembros o un administrador. De persona: solo las ve y escribe la persona dueña. De empresa: todos las leen y las escriben los administradores; los demás pueden proponer que se promuevan." },
+            { "tipo": "texto", "texto": "El trabajo de un agente de una oficina privada (sus pedidos, tareas, informes, chats y memoria) solo lo ven los miembros de esa oficina, incluso si eres administrador y no perteneces a ella. Un agente de la Central o de una oficina abierta es visible para todos." }
+          ],
+          "errores": [
+            "Suponer que otra oficina ve lo que tú compartes solo en tu departamento.",
+            "Esperar que un agente de otro departamento conozca tu conversación con el tuyo."
+          ]
+        },
+        {
+          "id": "tu-chat-es-tuyo",
+          "titulo": "Tu conversación es tuya",
+          "minutos": 5,
+          "tipo": "concepto",
+          "aprenderas": [
+            "Saber que tu chat es privado.",
+            "Entender qué es el historial compartido anterior.",
+            "Cuidar lo que pegas en el chat."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "Cada persona tiene su propia conversación con su agente. La app lo dice así: «tu conversación privada: solo la ves tú»." },
+            { "tipo": "texto", "texto": "En algunas empresas hay un historial anterior compartido, de antes de que cada persona tuviera su chat. Se muestra como solo lectura y lo ve toda la empresa." },
+            { "tipo": "texto", "texto": "Aunque tu chat sea tuyo, lo que se convierte en un pedido deja archivos, informes y habilidades en carpetas de tu oficina. Antes de pegar un dato delicado, piensa dónde quedará." }
+          ],
+          "errores": [
+            "Pegar datos de otra persona sin necesitarlos.",
+            "Creer que lo que se guarda en una carpeta de oficina es privado: depende de la oficina."
+          ]
+        }
+      ],
+      "practica": [
+        {
+          "q": "¿Qué comando guarda un dato en la memoria de tu agente?",
+          "options": ["/recordar", "/enviar", "/limpiar", "/exportar"],
+          "why": "/recordar guarda un dato en la memoria del agente; /memoria permite ver, borrar u olvidar."
+        },
+        {
+          "q": "Quieres que tu agente olvide un precio guardado. ¿Qué escribes?",
+          "options": [
+            "/memoria olvidar precio",
+            "/contexto precio",
+            "/pausar precio",
+            "/hoy precio"
+          ],
+          "why": "El ejemplo oficial es /memoria olvidar y la palabra a olvidar."
+        },
+        {
+          "q": "Una nota de memoria de alcance «persona» la puede ver...",
+          "options": [
+            "solo la persona dueña.",
+            "toda la empresa.",
+            "todos los administradores.",
+            "cualquier cliente."
+          ],
+          "why": "El alcance persona solo lo lee y escribe quien es su dueño."
+        },
+        {
+          "q": "Eres miembro de Ventas. ¿Qué ves del trabajo de un agente de una oficina privada de Legal a la que no perteneces?",
+          "options": [
+            "Nada: solo lo ven los miembros de esa oficina.",
+            "Todo.",
+            "Solo los informes.",
+            "Solo los chats."
+          ],
+          "why": "El trabajo de una oficina privada queda limitado a sus miembros."
+        },
+        {
+          "q": "¿Qué conviene NO guardar con /recordar?",
+          "options": [
+            "Contraseñas y claves.",
+            "Una preferencia de entrega.",
+            "El tono que prefieres.",
+            "El nombre de un cliente habitual."
+          ],
+          "why": "Las notas que parecen un secreto o una instrucción se rechazan, y no es seguro guardarlas."
+        }
+      ]
+    },
+    {
+      "id": "comandos-y-problemas",
+      "titulo": "Comandos y qué hacer si algo falla",
+      "descripcion": "El menú de comandos con /, los más útiles para ti y cómo actuar ante los avisos habituales.",
+      "unidades": [
+        {
+          "id": "el-menu-de-comandos",
+          "titulo": "El menú de comandos",
+          "minutos": 6,
+          "tipo": "app",
+          "aprenderas": [
+            "Abrir el menú escribiendo /.",
+            "Usar /ayuda y «Ver todos los comandos».",
+            "Entender por qué algunos aparecen deshabilitados."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "En la caja de escribir, una barra inclinada abre un menú de comandos. También puedes escribir /ayuda, o pulsar «Ver todos los comandos». Se abre un panel titulado «Comandos» con un buscador." },
+            { "tipo": "texto", "texto": "La ayuda explica: «Escribe / en el chat para abrir este menú. Funcionan en español y en inglés.» Cada comando muestra su nombre, su descripción y un ejemplo. Al elegir uno, se inserta en la caja." },
+            { "tipo": "texto", "texto": "Si un comando aparece apagado, el aviso es «No tienes permiso para usar este comando.». Tu rol decide cuáles puedes usar." }
+          ],
+          "en_la_app": {
+            "ruta": "/asistente",
+            "pasos": [
+              "Escribe / en la caja.",
+              "Escribe /ayuda y busca «memoria».",
+              "Elige un comando y observa cómo se inserta."
+            ]
+          },
+          "errores": [
+            "Esperar que todos los comandos estén disponibles para tu rol.",
+            "Escribir el comando sin lo que necesita: muchos piden un texto después."
+          ]
+        },
+        {
+          "id": "comandos-utiles",
+          "titulo": "Comandos que usarás a diario",
+          "minutos": 7,
+          "tipo": "concepto",
+          "aprenderas": [
+            "Conocer los comandos más útiles.",
+            "Asociar cada uno con su resultado.",
+            "Combinarlos con un buen pedido."
+          ],
+          "bloques": [
+            { "tipo": "pasos", "items": [
+              "/limpiar o /nuevo: conversación nueva.",
+              "/resumir: resume la conversación para seguir con menos texto.",
+              "/recordar y /memoria: guardar y gestionar lo que el agente recuerda.",
+              "/excel, /word, /pdf y /presentacion: pedir un archivo real.",
+              "/correo y /linkedin: borradores que esperan tu aprobación.",
+              "/pendientes: lo que espera una decisión.",
+              "/buscar: busca en archivos, chats, informes y memoria.",
+              "/abrir (o /archivo): abre un archivo del Drive en el visor.",
+              "/aprender: guardar un trabajo terminado como habilidad en borrador.",
+              "/deshacer: volver a la versión anterior de un archivo."
+            ] },
+            { "tipo": "texto", "texto": "Cada comando se escribe con su nombre en español o en inglés. Por ejemplo, /limpiar y /clear hacen lo mismo." }
+          ],
+          "errores": [
+            "Usar /limpiar para ocultar un error: el historial queda.",
+            "Mezclar varios comandos en un solo mensaje."
+          ]
+        },
+        {
+          "id": "cuando-algo-falla",
+          "titulo": "Cuando algo falla",
+          "minutos": 8,
+          "tipo": "concepto",
+          "aprenderas": [
+            "Leer los avisos de la app.",
+            "Distinguir un problema tuyo de uno del sistema.",
+            "Saber cuándo avisar a un responsable."
+          ],
+          "bloques": [
+            { "tipo": "texto", "texto": "La app no muestra códigos ni texto técnico: cada aviso dice qué pasa y qué hacer. Estos son los más habituales." },
+            { "tipo": "pasos", "items": [
+              "«No se pudo enviar el mensaje. Inténtalo de nuevo.»: revisa la conexión y reenvía.",
+              "«No pudimos cargar la conversación»: revisa la conexión y pulsa «Reintentar».",
+              "«Se alcanzó el tope de gasto; el trabajo está en pausa.»: no es un fallo tuyo; avisa a un responsable.",
+              "«Este agente está en pausa.»: espera o avisa a un responsable.",
+              "«El interruptor de emergencia está activo; el trabajo está detenido.»: la empresa detuvo el trabajo; avisa a un responsable.",
+              "«No queda espacio en el Drive» o «Pesa más de»: sube menos archivos o más pequeños.",
+              "«Esta solicitud venció.»: pide el trabajo de nuevo.",
+              "«Alguien más cambió este archivo mientras lo editabas.»: recarga para ver la última versión."
+            ] },
+            { "tipo": "texto", "texto": "Si un pedido termina en «Con problema», en la pestaña Tareas ves cuál falló." }
+          ],
+          "errores": [
+            "Reintentar diez veces seguidas sin leer el aviso.",
+            "Pensar que «En pausa» se arregla escribiendo más mensajes."
+          ]
+        },
+        {
+          "id": "buenas-practicas",
+          "titulo": "Errores comunes y buenos hábitos",
+          "minutos": 6,
+          "tipo": "concepto",
+          "aprenderas": [
+            "Evitar los errores más frecuentes.",
+            "Revisar siempre lo que el agente produce.",
+            "Crear hábitos que ahorran tiempo."
+          ],
+          "bloques": [
+            { "tipo": "pasos", "items": [
+              "Revisa el resultado antes de usarlo fuera: el agente ayuda, tú respondes.",
+              "Una conversación por tema; usa «Conversación nueva» al cambiar.",
+              "Mira Pendientes con frecuencia: las aprobaciones vencen.",
+              "Da contexto y formato en cada pedido.",
+              "Adjunta el archivo en vez de copiar su contenido.",
+              "Si repites un trabajo, enséñaselo con «Hazlo siempre así».",
+              "No guardes secretos en la memoria ni en archivos compartidos."
+            ] },
+            { "tipo": "nota", "texto": "Con estos hábitos ya estás listo para presentar el examen de Usuario certificado de AI Workforce." }
+          ],
+          "errores": [
+            "Dar por bueno un informe sin leerlo.",
+            "Tratar al agente como si recordara cosas que nunca le dijiste."
+          ]
+        }
+      ],
+      "practica": [
+        {
+          "q": "¿Cómo ves la lista completa de comandos?",
+          "options": [
+            "Con /ayuda o el botón «Ver todos los comandos».",
+            "Cerrando sesión.",
+            "En la sección de Clientes.",
+            "No existe esa lista."
+          ],
+          "why": "El panel «Comandos» lista todos con ejemplos y un buscador."
+        },
+        {
+          "q": "Un comando aparece apagado con el aviso «No tienes permiso para usar este comando». ¿Qué significa?",
+          "options": [
+            "Tu rol no lo permite.",
+            "El comando no existe.",
+            "Tu conexión falló.",
+            "Se acabó el espacio."
+          ],
+          "why": "Los permisos dependen de tu rol; la pantalla solo los muestra."
+        },
+        {
+          "q": "Un pedido avisa «Se alcanzó el tope de gasto; el trabajo está en pausa». ¿Qué haces?",
+          "options": [
+            "Avisas a un responsable: no depende de ti.",
+            "Borras el pedido.",
+            "Escribes el mismo mensaje veinte veces.",
+            "Cambias de cuenta."
+          ],
+          "why": "Es un límite de la empresa. Insistir no lo resuelve."
+        },
+        {
+          "q": "Quieres un archivo de Excel con una lista de productos. ¿Cuál es la forma más directa?",
+          "options": [
+            "/excel 10 productos con precio y stock",
+            "/memoria excel",
+            "/limpiar excel",
+            "/pendientes excel"
+          ],
+          "why": "/excel pide el trabajo como un archivo Excel real."
+        },
+        {
+          "q": "El aviso «No se pudo enviar el mensaje. Inténtalo de nuevo» suele indicar...",
+          "options": [
+            "un problema pasajero al enviar; revisa tu conexión y reenvía.",
+            "que tu cuenta fue eliminada.",
+            "que el agente se negó a trabajar.",
+            "que el archivo es ilegal."
+          ],
+          "why": "El texto de la app te dice que lo intentes de nuevo; empieza por revisar la conexión."
+        }
+      ]
+    }
+  ]
+}
