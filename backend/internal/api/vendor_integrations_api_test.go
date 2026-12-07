@@ -132,3 +132,41 @@ func TestSlackChannelOffAndSettingsReportState(t *testing.T) {
 		t.Fatalf("org settings must report vendor integrations off: %s", raw)
 	}
 }
+
+// With the deployment switch on the catalog also offers the vendor connectors; with only some listed, just those.
+// The generic MCP source is always offered.
+func TestVendorConnectorsOnOfferThemInTheCatalog(t *testing.T) {
+	e := newConnEnv(t, false, true)
+	ids := func() map[string]bool {
+		_, raw := e.do("GET", "/api/v1/connection-providers", "", nil, nil)
+		var arr []struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal(raw, &arr); err != nil {
+			var w struct {
+				Items []struct {
+					ID string `json:"id"`
+				} `json:"items"`
+			}
+			if err2 := json.Unmarshal(raw, &w); err2 != nil {
+				t.Fatalf("catalog: %s", raw)
+			}
+			arr = w.Items
+		}
+		m := map[string]bool{}
+		for _, p := range arr {
+			m[p.ID] = true
+		}
+		return m
+	}
+	on := integrations.All()
+	e.conns.Config.ProviderEnabled = on.Enabled
+	if m := ids(); !m["google_gmail"] || !m["github"] || !m["custom_api"] || !m["mcp"] {
+		t.Fatalf("switch on must offer vendors and generics: %v", m)
+	}
+	some := integrations.Only("github")
+	e.conns.Config.ProviderEnabled = some.Enabled
+	if m := ids(); !m["github"] || m["google_gmail"] || !m["mcp"] {
+		t.Fatalf("only github must be offered besides generics: %v", m)
+	}
+}
