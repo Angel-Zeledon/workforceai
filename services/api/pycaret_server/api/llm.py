@@ -61,6 +61,7 @@ from pycaret_server.db import (
     Run,
     User,
     Workspace,
+    WorkspaceMember,
     get_db,
 )
 from pycaret_server.errors import ApiError
@@ -121,7 +122,26 @@ def _serialise_setting(row: LLMProviderSetting) -> LLMProviderSettingRead:
     )
 
 
-def _serialise_consultation(row: LLMConsultation) -> LLMConsultationRead:
+def _prompt_hidden(row: LLMConsultation, user: User, role: str | None) -> bool:
+    """Copilot prompts hold other members' free text and column names: only the
+    author or a workspace admin may read them (``role`` = caller's workspace role)."""
+    if row.type != "copilot_proposal":
+        return False
+    return not (user.is_superuser or row.created_by == user.id or role in ADMIN_ROLES)
+
+
+def _role_in(db: Session, user: User, workspace_id: str) -> str | None:
+    m = db.scalar(
+        select(WorkspaceMember.role).where(
+            WorkspaceMember.workspace_id == workspace_id, WorkspaceMember.user_id == user.id
+        )
+    )
+    return m
+
+
+def _serialise_consultation(
+    row: LLMConsultation, *, hide_prompt: bool = False
+) -> LLMConsultationRead:
     return LLMConsultationRead(
         id=row.id,
         workspace_id=row.workspace_id,
@@ -131,7 +151,7 @@ def _serialise_consultation(row: LLMConsultation) -> LLMConsultationRead:
         type=row.type,
         provider=row.provider,
         model_name=row.model_name,
-        prompt=row.prompt,
+        prompt="" if hide_prompt else row.prompt,
         response_json=dict(row.response_json or {}),
         generated_config_json=dict(row.generated_config_json)
         if row.generated_config_json
@@ -923,7 +943,8 @@ def record_decision(
     """Record that the user accepted or rejected a pipeline suggestion.
 
     Audit only: it never applies anything. Only successful
-    ``pipeline_recommendation`` consultations take a decision (400 otherwise),
+    ``pipeline_recommendation`` and ``copilot_proposal`` consultations take a
+    decision (400 otherwise),
     and only once (409 on a second call), so the recorded decision cannot be
     silently overwritten. It is stored under ``response_json["decision"]``
     beside the untouched advice fields.
@@ -960,7 +981,9 @@ def record_decision(
     row.response_json = body
     db.commit()
     db.refresh(row)
-    return _serialise_consultation(row)
+    return _serialise_consultation(
+        row, hide_prompt=_prompt_hidden(row, user, _role_in(db, user, row.workspace_id))
+    )
 
 
 @router.get(
@@ -987,7 +1010,8 @@ def list_consultations(
     rows = db.scalars(
         stmt.order_by(LLMConsultation.created_at.desc()).limit(max(1, min(limit, 500)))
     ).all()
-    return [_serialise_consultation(r) for r in rows]
+    role = _role_in(db, user, workspace_id)
+    return [_serialise_consultation(r, hide_prompt=_prompt_hidden(r, user, role)) for r in rows]
 
 
 @router.get("/llm/consultations/{consultation_id}", response_model=LLMConsultationRead)
@@ -1004,4 +1028,6 @@ def get_consultation(
     _require_access(user, db, row.workspace_id)
     if row.project_id:
         require_project_role(db, user, row.project_id, "viewer", not_found="consultation not found")
-    return _serialise_consultation(row)
+    return _serialise_consultation(
+        row, hide_prompt=_prompt_hidden(row, user, _role_in(db, user, row.workspace_id))
+    )

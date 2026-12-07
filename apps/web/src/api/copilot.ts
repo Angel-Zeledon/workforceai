@@ -31,7 +31,8 @@ export interface CopilotProposal {
 }
 
 export interface CopilotResponse {
-  consultation_id: string;
+  /** Null when the assistant failed: nothing to accept or reject. */
+  consultation_id: string | null;
   source: CopilotSource;
   note: 'no_llm' | 'llm_failed' | null;
   field_sources: Record<'task' | 'target' | 'template', CopilotSource | null>;

@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session
 
 from pycaret_server.api.llm import _require_llm_caller, _serialise_consultation  # noqa: F401
 from pycaret_server.auth import CurrentUser
+from pycaret_server.config import get_settings
 from pycaret_server.db import DataSource, LLMConsultation, Workspace, get_db
 from pycaret_server.errors import ApiError
 from pycaret_server.llm.consultations import copilot as cp
@@ -45,6 +46,7 @@ from pycaret_server.llm.router import (
     get_router,
 )
 from pycaret_server.llm.schemas import LLMAdvice
+from pycaret_server.ratelimit import enforce_limit
 from pycaret_server.use_case_templates import get_template
 from pycaret_server.use_case_text import case_text
 
@@ -58,12 +60,15 @@ class CopilotRequest(BaseModel):
     data_source_id: str
     goal: str = Field(
         min_length=3,
-        max_length=1000,
+        max_length=cp.MAX_GOAL_CHARS,
         description="What the user wants to predict, in their own words.",
     )
     include_sample: bool = Field(
-        default=True,
-        description="Send up to 3 example rows to the assistant (cells cut, e-mails masked).",
+        default=False,
+        description=(
+            "Also send up to 3 example rows (cells cut, e-mails masked) to the workspace's "
+            "assistant provider. Off by default; the rows are never stored."
+        ),
     )
 
 
@@ -98,7 +103,9 @@ class CopilotProposal(BaseModel):
 
 
 class CopilotProposalResponse(BaseModel):
-    consultation_id: str
+    consultation_id: str | None = Field(
+        description="The audit row to accept or reject; null when the model failed (nothing to decide)."
+    )
     source: Source
     note: Literal["no_llm", "llm_failed"] | None = Field(
         description="Why rules answered instead of the model."
@@ -243,12 +250,28 @@ def copilot_propose(
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_llm_caller(request, user, db, payload.workspace_id)
     ds = db.get(DataSource, payload.data_source_id)
-    if ds is None:
+    # Unknown and foreign ids look the same, so an id cannot be probed across workspaces.
+    if ds is None or ds.workspace_id != payload.workspace_id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
-    if ds.workspace_id != payload.workspace_id:
-        raise ApiError(
-            status.HTTP_400_BAD_REQUEST, "workspace_id_mismatch", "workspace_id mismatch"
-        )
+    settings = get_settings()
+    enforce_limit(
+        request,
+        "llm_ws",
+        payload.workspace_id,
+        settings.rate_limit_llm_workspace,
+        settings.rate_limit_llm_window_seconds,
+    )
+    if ds.kind != "csv_upload":
+        # A database source re-runs its query on every profile (no cache): count the
+        # extra work as three proposals against the workspace cap.
+        for _ in range(2):
+            enforce_limit(
+                request,
+                "llm_ws",
+                payload.workspace_id,
+                settings.rate_limit_llm_workspace,
+                settings.rate_limit_llm_window_seconds,
+            )
 
     lang = request_language(request)
     started = time.perf_counter()
@@ -288,6 +311,7 @@ def copilot_propose(
         output_schema=cp.OUTPUT_SCHEMA,
         postprocess=cp.make_postprocess(column_kinds=column_kinds, names=names),
         max_tokens=cp.MAX_OUTPUT_TOKENS,
+        stored_prompt=cp.stored_prompt(user_prompt),
     )
     try:
         llm_advice, row = get_router().consult(db, ctx)
@@ -432,7 +456,7 @@ def copilot_propose(
             started=started,
         )
     return CopilotProposalResponse(
-        consultation_id=row.id,
+        consultation_id=None if note == "llm_failed" else row.id,
         source="llm" if llm_advice is not None else "rules",
         note=note,
         field_sources=sources,

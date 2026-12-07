@@ -341,7 +341,7 @@ function CreatePipelineDialog({
       });
     },
     onSuccess: (spec) => {
-      if (applied) void copilotApi.decide(applied.consultationId, 'accepted').catch(() => undefined);
+      if (applied?.consultationId) void copilotApi.decide(applied.consultationId, 'accepted').catch(() => undefined);
       setApplied(null);
       setName('');
       setDataSourceId('');

@@ -3,11 +3,11 @@ import type { CopilotResponse } from '@/api/copilot';
 import { newStepId } from '@/components/PipelineStudio.helpers';
 import type { ModelSelection, PipelineSpecStep, TaskType } from '@/api/types';
 
-export const GOAL_MAX = 1000;
+export const GOAL_MAX = 600;
 
 /** What the dialog keeps from an applied proposal. */
 export interface AppliedProposal {
-  consultationId: string;
+  consultationId: string | null;
   name: string;
   task: TaskType;
   target: string;

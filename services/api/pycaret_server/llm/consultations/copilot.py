@@ -42,6 +42,8 @@ from pycaret_server.use_case_templates import TEMPLATES, UseCaseTemplate, get_te
 from pycaret_server.use_case_text import case_text
 
 MAX_GOAL_CHARS = 600
+#: Longest model explanation kept (it is shown as typed; other members' data can steer it).
+MAX_REASONING_CHARS = 1200
 MAX_COLUMNS_IN_PROMPT = 80
 MAX_SAMPLE_ROWS = 3
 MAX_SAMPLE_COLUMNS = 40
@@ -204,7 +206,7 @@ def _algorithm_ids() -> dict[str, list[str]]:
     return out
 
 
-def _template_cards(lang: str) -> list[dict[str, Any]]:
+def _template_cards() -> list[dict[str, Any]]:
     cards = []
     for t in TEMPLATES:
         text = case_text(t.id, "en")
@@ -240,13 +242,25 @@ def build_prompt(
         "columns_total": len(profile.get("columns") or []),
         "columns": columns,
         "available_tasks": list(TASKS),
-        "available_templates": _template_cards(lang),
+        "available_templates": _template_cards(),
         "available_steps": _step_cards(),
         "available_algorithms": _algorithm_ids(),
     }
     if include_sample:
         payload["sample_rows"] = sample_rows(profile, names)
     return SYSTEM, json.dumps(payload, indent=1, default=str)
+
+
+def stored_prompt(user_prompt: str) -> str:
+    """``user_prompt`` as kept in the audit row: never the example rows (cell values)."""
+    try:
+        doc = json.loads(user_prompt)
+    except ValueError:
+        return ""
+    if not isinstance(doc, dict):
+        return ""
+    doc.pop("sample_rows", None)
+    return json.dumps(doc, indent=1, default=str)
 
 
 # ------------------------------------------------------------------ validation
@@ -414,7 +428,7 @@ def make_postprocess(*, column_kinds: dict[str, str], names: dict[str, str]):
         )
         llm_flags = [clean_text(f, 120) for f in advice.risk_flags[:MAX_FLAGS]]
         action, a_changed = plain_text(advice.suggested_action[:500])
-        summary, s_changed = plain_text(advice.reasoning_summary[:4000])
+        summary, s_changed = plain_text(advice.reasoning_summary[:MAX_REASONING_CHARS])
         if a_changed or s_changed:
             flags.append("links_removed")
         return LLMAdvice(

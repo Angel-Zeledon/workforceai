@@ -11,6 +11,10 @@ const proposeMock = vi.fn();
 const decideMock = vi.fn();
 
 vi.mock('@/api/endpoints', () => ({
+  llmApi: {
+    getSettings: () =>
+      Promise.resolve({ provider: 'anthropic', enabled: true, has_api_key: true }),
+  },
   workspacesApi: { get: () => Promise.resolve({ id: 'ws-1', name: 'Demo' }) },
   projectsApi: { get: () => Promise.resolve({ id: 'proj-1', workspace_id: 'ws-1', name: 'P' }) },
   pipelineSpecsApi: {
@@ -112,11 +116,39 @@ describe('copilot in the New pipeline dialog', () => {
       workspace_id: 'ws-1',
       data_source_id: 'ds-1',
       goal: 'who will leave',
-      include_sample: true,
+      include_sample: false,
     });
     expect(await within(dialog).findByTestId('copilot-reasoning')).toHaveTextContent(/who left/i);
     expect(within(dialog).getByTestId('copilot-flags')).toHaveTextContent(/few rows/i);
     expect(createSpecMock).not.toHaveBeenCalled();
+  });
+
+  it('shares no example rows unless asked, and the help names the provider', async () => {
+    const { user, dialog } = await openDialog();
+    const box = within(dialog).getByRole('checkbox', { name: /share 3 example rows/i });
+    expect(box).not.toBeChecked();
+    await user.hover(within(dialog).getByRole('button', { name: /about sharing example rows/i }));
+    expect(await screen.findByText(/sent to Anthropic/i)).toBeInTheDocument();
+    await user.click(box);
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: /^dataset$/i }), 'ds-1');
+    await user.type(within(dialog).getByLabelText(/describe what you want to predict/i), 'who will leave');
+    await user.click(within(dialog).getByRole('button', { name: /suggest a setup/i }));
+    await waitFor(() =>
+      expect(proposeMock).toHaveBeenCalledWith(expect.objectContaining({ include_sample: true })),
+    );
+  });
+
+  it('does not record a decision when the assistant failed (no audit row)', async () => {
+    proposeMock.mockResolvedValue({ ...PROPOSAL, source: 'rules', note: 'llm_failed', consultation_id: null });
+    const { user, dialog } = await openDialog();
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: /^dataset$/i }), 'ds-1');
+    await user.type(within(dialog).getByLabelText(/describe what you want to predict/i), 'who will leave');
+    await user.click(within(dialog).getByRole('button', { name: /suggest a setup/i }));
+    await within(dialog).findByTestId('copilot-reasoning');
+    await user.click(within(dialog).getByRole('button', { name: /use this proposal/i }));
+    await user.click(within(dialog).getByRole('button', { name: /^create pipeline$/i }));
+    await waitFor(() => expect(createSpecMock).toHaveBeenCalled());
+    expect(decideMock).not.toHaveBeenCalled();
   });
 
   it('applies the edited proposal and creates through the normal route', async () => {

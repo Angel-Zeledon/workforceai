@@ -18,6 +18,8 @@ import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Select } from '@/components/ui/Select';
 import { WithHelp } from '@/components/ui/HelpTip';
+import { InfoTooltip } from '@/components/ui/InfoTooltip';
+import { llmUsable, useLlmSettings, useProviderLabel } from '@/hooks/useLlmSettings';
 import { GOAL_MAX, type AppliedProposal, buildSteps } from '@/components/CopilotBox.helpers';
 import type { ModelSelection, TaskType } from '@/api/types';
 
@@ -49,7 +51,12 @@ export function CopilotBox({
 }) {
   const { t } = useTranslation('studio');
   const [goal, setGoal] = useState('');
-  const [includeSample, setIncludeSample] = useState(true);
+  const llm = useLlmSettings(wsId);
+  const providerLabel = useProviderLabel();
+  const provider = llmUsable(llm.data)
+    ? providerLabel(llm.data?.provider ?? '')
+    : t('copilot.providerFallback');
+  const [includeSample, setIncludeSample] = useState(false);
   const [result, setResult] = useState<CopilotResponse | null>(null);
   const [task, setTask] = useState<TaskType | ''>('');
   const [target, setTarget] = useState('');
@@ -102,7 +109,7 @@ export function CopilotBox({
   }
 
   function discard() {
-    if (result) void copilotApi.decide(result.consultation_id, 'rejected').catch(() => undefined);
+    if (result?.consultation_id) void copilotApi.decide(result.consultation_id, 'rejected').catch(() => undefined);
     setResult(null);
     setApplied(false);
     onDiscard?.();
@@ -131,14 +138,19 @@ export function CopilotBox({
         placeholder={t('copilot.placeholder')}
       />
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <label className="flex items-center gap-2 text-xs text-ink-600 dark:text-ink-300">
-          <Checkbox
-            checked={includeSample}
-            onChange={setIncludeSample}
-            aria-label={t('copilot.sample')}
-          />
-          {t('copilot.sample')}
-        </label>
+        <span className="flex items-center gap-1.5 text-xs text-ink-600 dark:text-ink-300">
+          <label className="flex items-center gap-2">
+            <Checkbox
+              checked={includeSample}
+              onChange={setIncludeSample}
+              aria-label={t('copilot.sample')}
+            />
+            {t('copilot.sample')}
+          </label>
+          <InfoTooltip label={t('copilot.sampleHelpLabel')}>
+            {t('copilot.sampleHelp', { provider })}
+          </InfoTooltip>
+        </span>
         <Button variant="primary" disabled={!canAsk} onClick={() => propose.mutate()}>
           {propose.isPending ? t('copilot.working') : t('copilot.suggest')}
         </Button>
