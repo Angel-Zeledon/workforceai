@@ -33,6 +33,7 @@ from pycaret_server.api import (
     billing,
     comments,
     connections,
+    customers,
     data_import,
     data_refresh,
     data_sources,
@@ -388,6 +389,8 @@ def create_app() -> FastAPI:
         trials.router,
         data_sources.router,
         data_import.router,
+        # Customer pack: RFM / ABC / cohorts and churn + value tables from orders.
+        customers.router,
         # Runs logged from the user's own code (API key scope ``track``).
         tracking.router,
         data_refresh.router,

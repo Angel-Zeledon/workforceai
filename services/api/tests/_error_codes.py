@@ -29,6 +29,7 @@ HELPERS = {
     "NormalizeError",
     "UrlImportError",
     "SyntheticError",
+    "OrdersError",
 }
 #: Codes raised through constants / subclasses the scan cannot see literally.
 NON_LITERAL = {"UNVERIFIED_CODE": "email_unverified"}

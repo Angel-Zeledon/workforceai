@@ -62,6 +62,9 @@ _TRACKING_PREFIXES = ("/api/v1/tracking/", "/api/2.0/mlflow/")
 #: ``(method, route path) -> accepted scopes`` exceptions to the method rule.
 #: A route listing several scopes accepts a key holding any one of them.
 ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
+    # Customer pack analysis only reads the orders (no model, nothing stored).
+    ("POST", "/api/v1/data-sources/{data_source_id}/customers/analyze"): frozenset({"read"}),
+    ("POST", "/api/v1/data-sources/{data_source_id}/customers/export"): frozenset({"read"}),
     # Deployment inference: what a ``predict`` key exists for.
     ("POST", "/api/v1/deployments/{endpoint_slug}/predict"): frozenset({"predict"}),
     ("POST", "/api/v1/inference/{workspace_id}/{model_name}/predict"): frozenset({"predict"}),
