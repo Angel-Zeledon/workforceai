@@ -27,16 +27,17 @@ import { PortalBranding } from "./PortalBranding";
 import { SaveTemplatePanel } from "../teams/SaveTemplatePanel";
 import { MyCosts } from "./MyCosts";
 import { ApprovalSettings } from "./ApprovalSettings";
+import { HouseRulesPanel } from "../rules/HouseRulesPanel";
 import { LeadDelegation } from "./LeadDelegation";
 import { useViewMode } from "@/lib/viewMode";
 import { useOffice3d } from "@/lib/preferences";
 
 /** Sub-pages of Settings. The URL (/settings?s=...) says which one is open, so the browser's Back button and the
  *  sidebar both just work: nothing needs a "Close" button. */
-const SUBS = ["office", "hire", "templates", "members", "kill", "connections", "security", "account", "data", "identity", "portal", "plan", "costs", "approvals", "officeTemplate", "delegation"] as const;
+const SUBS = ["office", "hire", "templates", "members", "kill", "connections", "security", "account", "data", "identity", "portal", "plan", "costs", "approvals", "officeTemplate", "delegation", "rules"] as const;
 type Sub = (typeof SUBS)[number];
 const SUB_TITLE: Record<Sub, string> = {
-  officeTemplate: "otpl.save.titleCompany", delegation: "deleg.title",
+  officeTemplate: "otpl.save.titleCompany", delegation: "deleg.title", rules: "rules.title",
   office: "settings.title", hire: "hire.open", templates: "tpl.open", members: "members.title",
   kill: "ctl.killswitch.title", connections: "nav.connections", security: "nav.security", account: "mfa.rowTitle", data: "data.title", identity: "idn.title", portal: "portal.brand.title", plan: "planpage.title", costs: "mycosts.title", approvals: "perm.settings.title",
 };
@@ -126,8 +127,9 @@ export function SettingsView() {
             {sub === "plan" && <PlanBilling />}
             {sub === "identity" && (noSession ? <NeedsSession /> : <IdentitySettings />)}
             {sub === "portal" && <PortalBranding />}
+            {sub === "rules" && <div className="mx-auto max-w-3xl p-4 sm:p-6"><HouseRulesPanel scope="company" /></div>}
             {sub === "delegation" && <LeadDelegation />}
-            {sub === "officeTemplate" &&<div className="mx-auto max-w-3xl p-4 sm:p-6"><SaveTemplatePanel company /></div>}
+            {sub === "officeTemplate" && <div className="mx-auto max-w-3xl p-4 sm:p-6"><SaveTemplatePanel company /></div>}
             {sub === "office" && <OfficeSettingsPanel onClose={() => open(null)} />}
             {sub === "hire" && <HireWizard onClose={() => open(null)} />}
             {sub === "members" && (noSession ? <NeedsSession /> : <MembersDialog onClose={() => open(null)} />)}
@@ -149,6 +151,7 @@ export function SettingsView() {
     { id: "members", group: "workspace", testid: "settings-members", icon: "users", title: t("members.title"), body: t("settings.page.members"), hidden: !signedIn || !canMembers, run: () => open("members") },
     { id: "delegation", group: "workspace", testid: "settings-delegation", icon: "users", title: t("deleg.title"), body: t("deleg.rowBody"), hidden: !isAdmin, run: () => open("delegation") },
     { id: "plan", group: "workspace", testid: "settings-plan", icon: "bag", title: t("planpage.title"), body: t("settings.page.plan"), hidden: !hasPlan, run: () => open("plan") },
+    { id: "rules", group: "workspace", testid: "settings-rules", icon: "edit", title: t("rules.title"), body: t("rules.settings.rowBody"), hidden: !isAdmin, run: () => open("rules") },
     { id: "officeTemplate", group: "workspace", testid: "settings-office-template", icon: "layers", title: t("otpl.save.titleCompany"), body: t("otpl.settings.rowBody"), hidden: !isAdmin, run: () => open("officeTemplate") },
     { id: "portal", group: "workspace", testid: "settings-portal", icon: "layout", title: t("portal.brand.title"), body: t("portal.brand.rowBody"), run: () => open("portal") },
     { id: "approvals", group: "safety", tour: "settings.approvals", testid: "settings-approvals", icon: "shield", title: t("perm.settings.title"), body: t("perm.settings.rowBody"), run: () => open("approvals") },
