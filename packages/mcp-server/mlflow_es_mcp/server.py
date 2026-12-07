@@ -83,6 +83,7 @@ TOOL_SCOPES = {
     "list_deployments": "predict",
     "describe_deployment": "predict",
     "list_prediction_schedules": "read",
+    "analyze_customers": "read",
     "create_prediction_schedule": "write",
     "run_prediction_schedule": "write",
     "describe_dataset": "read",

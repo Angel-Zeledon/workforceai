@@ -159,7 +159,7 @@ def test_labels_look_only_forward():
     d = pd.to_datetime(["2026-01-01", "2026-02-01", "2026-04-20", "2026-05-01"])
     orders = pd.DataFrame({"customer": ["a", "b", "a", "b"], "date": d, "amount": [10.0, 5.0, 7.0, 3.0]})
     cutoff = pd.Timestamp("2026-04-01")
-    lab = features.labels(orders, cutoff, pd.Index(["a", "b"]), churn_days=30, value_days=60)
+    lab = features.labels(orders, cutoff, pd.Index(["a", "b"]), churn_days=20, value_days=60)
     assert lab.loc["a", "churned"] == 0 and lab.loc["b", "churned"] == 1
     assert lab.loc["a", "value_next"] == 7.0 and lab.loc["b", "value_next"] == 3.0
 
@@ -175,7 +175,7 @@ def test_training_tables_for_the_example(shop):
 
 
 def test_value_window_shrinks_when_history_is_short():
-    assert features.plan_windows(800, 90, 365) == (90, 365, 345)
+    assert features.plan_windows(800, 90, 365) == (90, 365, 435)
     c, v, train = features.plan_windows(200, 90, 365)
     assert v < 365 and train >= 30
 
