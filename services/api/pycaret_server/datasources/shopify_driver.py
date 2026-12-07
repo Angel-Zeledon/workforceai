@@ -34,7 +34,14 @@ _PAGE = 250
 def shop_host(value: Any) -> str:
     """``<shop>.myshopify.com`` for a shop name, a host or a pasted admin URL."""
     text = str(value or "").strip().lower()
-    text = re.sub(r"^https?://", "", text).split("/", 1)[0]
+    is_url = bool(re.match(r"^https?://", text))
+    text = re.sub(r"^https?://", "", text)
+    if not is_url and "/" in text:
+        # A bare name has no path; only a pasted URL may carry one.
+        raise InvalidNameError(
+            "The shop must be its name, like my-store or my-store.myshopify.com."
+        )
+    text = text.split("/", 1)[0]
     if text.endswith(_SUFFIX):
         text = text[: -len(_SUFFIX)]
     if not _SHOP.fullmatch(text):
