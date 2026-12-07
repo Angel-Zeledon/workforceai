@@ -148,6 +148,23 @@ func (s *server) hireRoles(ctx context.Context, org string, wanted []string, loc
 	return created, nil
 }
 
+// joinOffice makes a person a member of the office of their department (its responsible when they were invited as its
+// lead). An office's members are seeded only when it is enabled, so someone who arrives later would otherwise land in
+// the org chart but outside the office: no department, nothing of it to see. A department that is not an office is
+// left alone.
+func (s *server) joinOffice(ctx context.Context, org, userID, deptID string, lead bool) {
+	if s.Offices == nil {
+		return
+	}
+	role := offices.RoleMember
+	if lead {
+		role = offices.RoleLead
+	}
+	if _, err := s.Offices.AddMember(ctx, org, offices.Viewer{Admin: true}, deptID, userID, role); err != nil && !errors.Is(err, domain.ErrNotFound) {
+		s.Log.Warn("teams: person not added to the office of their team", "err", err)
+	}
+}
+
 // placeInTeam puts a person in a department (keeping their title and boss) and makes them its head when they are its
 // responsible and it has none. Failures are logged: the profile still says which team is theirs.
 func (s *server) placeInTeam(ctx context.Context, userID, deptID string, lead bool) {
@@ -163,6 +180,7 @@ func (s *server) placeInTeam(ctx context.Context, userID, deptID string, lead bo
 	if _, err := s.OrgChart.PutPlacement(ctx, userID, in); err != nil {
 		s.Log.Warn("teams: person not placed in the team", "err", err)
 	}
+	s.joinOffice(ctx, org, userID, deptID, lead)
 	if !lead {
 		return
 	}

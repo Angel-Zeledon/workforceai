@@ -78,3 +78,69 @@ func TestTrialIsASampleCompanyWithItsDepartments(t *testing.T) {
 		t.Fatalf("departments = %d", len(deps.Items))
 	}
 }
+
+// A person invited into a department of the sample company is a member of its office, and its responsible leads it:
+// the responsible lands on their department, the employee on their chat (found in production on 2026-12-07: both
+// landed on the chat because the invitation placed them in the org chart but not in the office).
+func TestInvitedIntoADepartmentJoinsItsOffice(t *testing.T) {
+	e := newTeamsEnv(t, withOffices)
+	ctx := context.Background()
+	acct, err := e.svc.CreateTrial(ctx, "es")
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner, err := e.svc.Login(ctx, auth.LoginInput{Email: acct.Email, Password: acct.Password}, auth.ClientMeta{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.roles(owner.AccessToken) // builds the sample company
+	var deps struct {
+		Items []struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		} `json:"items"`
+	}
+	e.call("GET", "/api/v1/org/departments", owner.AccessToken, nil, &deps)
+	byName := map[string]string{}
+	for _, d := range deps.Items {
+		byName[d.Name] = d.ID
+	}
+	join := func(email, dept string, lead bool) string {
+		var inv struct {
+			Token string `json:"token"`
+		}
+		if c := e.call("POST", "/api/v1/invitations", owner.AccessToken, map[string]any{"email": email, "role": "member",
+			"department_id": dept, "lead": lead}, &inv); c != 201 {
+			t.Fatalf("invite %s = %d", email, c)
+		}
+		s, err := e.svc.AcceptInvitation(ctx, auth.AcceptInput{Token: inv.Token, Name: email, Password: goodPW}, auth.ClientMeta{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.roles(s.AccessToken) // the first request places the person
+		return s.AccessToken
+	}
+	type home struct {
+		Level     string   `json:"level"`
+		OfficeIDs []string `json:"office_ids"`
+	}
+	lead := join("rita@example.com", byName["RR. HH."], true)
+	var h home
+	if c := e.call("GET", "/api/v1/me/home", lead, nil, &h); c != 200 || h.Level != "department" || !slices.Equal(h.OfficeIDs, []string{byName["RR. HH."]}) {
+		t.Fatalf("lead home = %d %+v", c, h)
+	}
+	emp := join("victor@example.com", byName["Ventas"], false)
+	h = home{}
+	if c := e.call("GET", "/api/v1/me/home", emp, nil, &h); c != 200 || h.Level != "person" {
+		t.Fatalf("employee home = %d %+v", c, h)
+	}
+	var me struct {
+		Me struct {
+			Offices []string `json:"offices"`
+		} `json:"me"`
+	}
+	e.call("GET", "/api/v1/offices", emp, nil, &me)
+	if !slices.Contains(me.Me.Offices, byName["Ventas"]) || slices.Contains(me.Me.Offices, byName["RR. HH."]) {
+		t.Fatalf("the employee belongs to their office and not to another department's: %v", me.Me.Offices)
+	}
+}
