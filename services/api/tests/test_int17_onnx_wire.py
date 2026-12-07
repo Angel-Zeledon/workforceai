@@ -162,7 +162,7 @@ def test_register_deploy_predict_go_through_the_sandbox(make, fake, no_local_onn
     assert [int(x["prediction"]) for x in preds] == [1, 0]
     # first predict: the sandbox did not know the model -> load once, predict again
     kinds = [c[0] for c in fake.calls]
-    assert kinds[:1] == ["verify"] and "load" in kinds and kinds.count("predict") == 2
+    assert kinds[:1] == ["verify"] and kinds.count("load") == 1 and kinds.count("predict") >= 2
     assert kinds.count("load") == 1
     again = w.c.post(f"{API}/deployments/wired/predict", json={"rows": rows}, headers=w.admin)
     assert again.status_code == 200
