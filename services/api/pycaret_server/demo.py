@@ -180,6 +180,17 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     # LLM vs classic: demo accounts never run LLM candidates (the preview says why, the UI hides it).
     ("POST", "/pipeline-specs/{spec_id}/llm-vs/preview"): _LLM,
     ("POST", "/runs/{run_id}/llm-vs/cancel"): _LLM,
+    # LLM evaluation and monitoring: every write.
+    ("POST", "/workspaces/{workspace_id}/llm-eval/sets"): _LLM,
+    ("PATCH", "/llm-eval/sets/{set_id}"): _LLM,
+    ("DELETE", "/llm-eval/sets/{set_id}"): _LLM,
+    ("PUT", "/llm-eval/sets/{set_id}/rows"): _LLM,
+    ("POST", "/llm-eval/sets/{set_id}/runs"): _LLM,
+    ("POST", "/llm-eval/runs/{run_id}/cancel"): _LLM,
+    ("DELETE", "/llm-eval/runs/{run_id}"): _LLM,
+    ("PUT", "/llm-endpoints/{endpoint_id}/monitor/settings"): _LLM,
+    ("DELETE", "/llm-endpoints/{endpoint_id}/monitor/samples"): _LLM,
+    ("POST", "/llm-alerts/{alert_id}/acknowledge"): _LLM,
     ("POST", "/workspaces/{workspace_id}/llm-providers"): _CONNECT,
     ("POST", "/workspaces/{workspace_id}/llm-providers/test"): _CONNECT,
     ("PATCH", "/llm-providers/{provider_id}"): _CONNECT,

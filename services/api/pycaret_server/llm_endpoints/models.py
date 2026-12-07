@@ -134,4 +134,12 @@ class LlmUsage(UUIDMixin, Base):
     cost_micro: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     fallback_used: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    #: ``api`` (a caller of the gateway) | ``internal`` (evaluation / LLM-vs runs): monitoring
+    #: only looks at ``api`` so tests never skew live traffic.
+    source: Mapped[str] = mapped_column(String(8), nullable=False, default="api", server_default="api")
+    #: Answer checks of a non-stream chat call; ``None`` = not inspected (stream, embeddings).
+    empty: Mapped[bool | None] = mapped_column(Boolean)
+    refusal: Mapped[bool | None] = mapped_column(Boolean)
+    #: Only set when the endpoint has a JSON schema in its monitoring settings.
+    schema_failed: Mapped[bool | None] = mapped_column(Boolean)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

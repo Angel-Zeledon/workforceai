@@ -28,6 +28,7 @@ from pycaret_server.crypto import decrypt
 from pycaret_server.db import ApiKey, User, Workspace
 from pycaret_server.errors import ApiError
 from pycaret_server.llm_endpoints.models import LlmEndpoint, LlmPrice, LlmProvider, LlmUsage
+from pycaret_server.llm_eval.models import LlmMonitorSetting
 from pycaret_server.llm_endpoints.prices import (
     Price,
     cost_micro,
@@ -87,6 +88,10 @@ class Plan:
     concurrency_keys: list[tuple[str, int]] = field(default_factory=list)
     #: Stream time limit of this call (0 = the server default).
     max_stream_seconds: int = 0
+    #: ``api`` for a gateway caller, ``internal`` for evaluation / LLM-vs runs (see LlmUsage.source).
+    source: str = "api"
+    #: Monitoring options of the endpoint (schema, sampling), or ``None`` when never set.
+    monitor: dict[str, Any] | None = None
 
     def cost_for(self, attempt: Attempt | None, tokens_in: int, tokens_out: int) -> int:
         if attempt is None or attempt.price is None:
@@ -213,6 +218,7 @@ def prepare(
                     "add a price for this model before setting a budget",
                     model=a.model,
                 )
+    mon = db.scalar(select(LlmMonitorSetting).where(LlmMonitorSetting.endpoint_id == ep.id))
     cap = ep.max_output_tokens
     est_in = estimate_input_tokens(req)
     out = output_cap(req, cap) if kind == "chat" else 0
@@ -232,6 +238,15 @@ def prepare(
         period=period_now(),
         reserved_micro=int(-(-reserve // 1)) if ep.monthly_budget_micro is not None else 0,
         rate_limit_per_min=ep.rate_limit_per_min,
+        monitor=(
+            {
+                "json_schema": mon.json_schema,
+                "sample_rate": mon.sample_rate,
+                "sample_retention_days": mon.sample_retention_days,
+            }
+            if mon is not None
+            else None
+        ),
     )
     s = get_settings()
     ws_row = db.get(Workspace, workspace_id)
@@ -319,7 +334,9 @@ def _write_settlement(
     attempt: Attempt | None,
     latency_ms: int,
     fallback_used: bool,
+    quality: dict[str, Any] | None = None,
 ) -> None:
+    quality = quality or {}
     with session_factory()() as db:
         if plan.budget_micro is not None and release_reservation:
             db.execute(
@@ -356,10 +373,33 @@ def _write_settlement(
                 cost_micro=cost,
                 latency_ms=latency_ms,
                 fallback_used=fallback_used,
+                source=plan.source,
+                empty=quality.get("empty"),
+                refusal=quality.get("refusal"),
+                schema_failed=quality.get("schema_failed"),
                 created_at=datetime.now(UTC),
             )
         )
+        _keep_sample(db, plan, quality.get("sample"))
         db.commit()
+
+
+def _keep_sample(db: Session, plan: Plan, sample: dict[str, Any] | None) -> None:
+    """Store one redacted sample of a call (only when the endpoint turned sampling on)."""
+    if not sample or plan.source != "api":
+        return
+    from sqlalchemy import func
+
+    from pycaret_server.llm_eval.models import LlmCallSample
+
+    held = db.scalar(
+        select(func.count())
+        .select_from(LlmCallSample)
+        .where(LlmCallSample.endpoint_id == plan.endpoint_id)
+    )
+    if int(held or 0) >= get_settings().llm_monitor_max_samples:
+        return
+    db.add(LlmCallSample(workspace_id=plan.workspace_id, endpoint_id=plan.endpoint_id, **sample))
 
 
 def finalize(
@@ -375,6 +415,7 @@ def finalize(
     latency_ms: int,
     fallback_used: bool,
     release_reservation: bool = True,
+    quality: dict[str, Any] | None = None,
 ) -> int:
     """Release the reservation, add the real cost, write the usage row. Returns micro-USD."""
     tokens_in = max(0, min(int(tokens_in), MAX_TOKENS))
@@ -389,6 +430,7 @@ def finalize(
                 status_=status_, http_status=http_status, error_code=error_code,
                 tokens_in=tokens_in, tokens_out=tokens_out, estimated=estimated,
                 attempt=attempt, latency_ms=latency_ms, fallback_used=fallback_used,
+                quality=quality,
             )  # fmt: skip
             break
         except IntegrityError:
@@ -578,7 +620,14 @@ def purge_old_usage(batch: int = 5000, max_batches: int = 200) -> int:
 
 def run_maintenance() -> None:
     """Scheduler entry: sweep stale reservations, then prune old usage rows."""
-    for fn in (sweep_stale_reservations, purge_old_usage):
+    from pycaret_server.llm_eval import alerts
+
+    for fn in (
+        sweep_stale_reservations,
+        purge_old_usage,
+        alerts.purge_expired_samples,
+        alerts.evaluate_if_due,
+    ):
         try:
             fn()
         except Exception:  # noqa: BLE001 - the next tick retries

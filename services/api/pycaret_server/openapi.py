@@ -175,6 +175,10 @@ TAGS: list[dict[str, str]] = [
         "description": "LLM candidates scored on the same holdout rows as the classic models.",
     },
     {
+        "name": "llm-eval",
+        "description": "Test sets and evaluation runs for LLM endpoints, live quality monitoring, samples and alerts.",
+    },
+    {
         "name": "data-import",
         "description": "Datasets from a public link, the sample gallery or a synthetic copy.",
     },

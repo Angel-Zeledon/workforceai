@@ -122,3 +122,33 @@ def redact_redis_url(url: str) -> str:
         return url
     host = parts.netloc.rsplit("@", 1)[1]
     return urlunsplit((parts.scheme, f"***@{host}", parts.path, parts.query, parts.fragment))
+
+
+# --------------------------------------------------------------- free text
+#
+# Prompts and answers of the LLM evaluation and monitoring features: text a user
+# typed or a model wrote. Anything that looks like a credential or a personal
+# identifier is masked before it is stored or sent to a judge model.
+
+_TEXT_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?i)\bbearer\s+[a-z0-9._~+/=-]{8,}"), "Bearer ***"),
+    (re.compile(r"\b(?:sk|pk|rk|xox[abprs]|ghp|gho|ghs|glpat)[-_][A-Za-z0-9_-]{12,}"), "***KEY***"),
+    (re.compile(r"\bAKIA[0-9A-Z]{12,}\b"), "***KEY***"),
+    (re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}"), "***JWT***"),
+    (
+        re.compile(
+            r"(?i)\b(api[_-]?key|secret|password|passwd|token)\b(\s*[:=]\s*)(\"[^\"]{4,}\"|'[^']{4,}'|\S{4,})"
+        ),
+        r"\1\2***",
+    ),
+    (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), "***@***"),
+    (re.compile(r"\b(?:\d[ -]?){13,19}\b"), "***NUMBER***"),
+)
+
+
+def redact_text(text: str) -> str:
+    """Mask credentials, URL userinfo, e-mail addresses and long digit runs in free text."""
+    out = mask_url(text)
+    for pattern, repl in _TEXT_RULES:
+        out = pattern.sub(repl, out)
+    return out
