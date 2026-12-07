@@ -4,6 +4,17 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-12-07 · pypdf for knowledge-base PDF text extraction
+
+- **Decision:** `pypdf>=5` (locked at 7.3.0) extracts text from PDFs uploaded to "Ask your documents". It is imported only in `services/api/.../rag/parse_child.py`, which runs in a bounded child process with size and page caps, so a malformed or hostile PDF can only stall or kill that child, not the API process.
+- **Licence and footprint:** pypdf is pure Python and BSD-licensed, so it adds no compiled code to the image and no copyleft obligation.
+- **Alternatives considered:**
+  - `pdfminer.six` (considered; not chosen).
+  - `pymupdf` (rejected: AGPL, a copyleft obligation we do not want for a hosted service).
+- **Why:** a permissive-licensed pure-Python parser. Untrusted PDF input is contained by the bounded parse child (size and page caps), not by the choice of library.
+
+---
+
 ## 2026-11-23 · Browser notebooks: JupyterLite + Pyodide on a separate origin
 
 - **Decision:** notebooks run in the visitor's browser. A static image (`Dockerfile.notebooks`: `jupyterlite-core` + `jupyterlite-pyodide-kernel`, Pyodide self-hosted and pruned to numpy/pandas/scikit-learn/matplotlib) is served on its own origin. The app embeds it in a sandboxed iframe; the only channel is a postMessage bridge that checks `event.source` and `event.origin` both ways. The app, not the notebook, fetches and saves the .ipynb and fetches datasets with the user's session.
