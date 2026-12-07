@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server import body_fields, challengers
+from pycaret_server import body_fields, challengers, model_approvals
 from pycaret_server.api.deployments import (
     _emit_deployment_event,
     _get_internal_deployment,
@@ -312,8 +312,23 @@ def promote_challenger(
     c = _get_challenger(db, d, challenger_id)
     comment = body_fields.text(payload or {}, "comment", max_length=500)
 
+    if model_approvals.is_required(db, d.workspace_id):
+        # The workspace wants a second pair of eyes on every champion change.
+        row = model_approvals.open_request(
+            db, d, model_approvals.PROMOTE_CHALLENGER, user, note=comment, challenger=c
+        )
+        return {
+            "promoted": False,
+            "approval": {
+                "id": row.id,
+                "status": row.state,
+                "kind": row.kind,
+                "model_approval": True,
+            },
+        }
+
     if is_workspace_admin(db, user, d.workspace_id):
-        return _promote_and_report(db, d, c, user)
+        return promote_and_report(db, d, c, user)
 
     pending = db.scalar(
         select(ApprovalWorkflow).where(
@@ -362,7 +377,7 @@ def promote_challenger(
     }
 
 
-def _promote_and_report(db: Session, d: Deployment, c: DeploymentChallenger, user) -> dict:
+def promote_and_report(db: Session, d: Deployment, c: DeploymentChallenger, user) -> dict:
     """Promote and tell the webhooks how the two models compared."""
     from pycaret_server.retraining import deployment_task
 

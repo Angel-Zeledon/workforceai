@@ -701,14 +701,28 @@ def _decide(db: Session, decision: RetrainDecision, run: Run | None) -> None:
     required = decision.margin * abs(cur) if decision.margin_type == "relative" else decision.margin
     direction = "higher is better" if hib else "lower is better"
     if improvement > 0 and improvement >= required:
-        pipe = _promote(db, dep, winner, run, decision)
+        from pycaret_server import model_approvals
+
+        gated = model_approvals.is_required(db, dep.workspace_id)
+        pipe = _promote(db, dep, winner, run, decision, gated=gated)
+        beats = (
+            f"Candidate {metric} {cand:.4f} beats current {cur:.4f} by {improvement:.4f} "
+            f"({direction}; required margin {required:.4f})."
+        )
+        if gated:
+            _settle(
+                db,
+                decision,
+                "kept",
+                f"{beats} This workspace requires approval: {pipe.name} v{pipe.version} waits "
+                "as a paused challenger and an approval request is open.",
+            )
+            return
         _settle(
             db,
             decision,
             "promoted",
-            f"Candidate {metric} {cand:.4f} beats current {cur:.4f} by {improvement:.4f} "
-            f"({direction}; required margin {required:.4f}). Deployment now serves "
-            f"{pipe.name} v{pipe.version}.",
+            f"{beats} Deployment now serves {pipe.name} v{pipe.version}.",
         )
         return
     _settle(
@@ -726,8 +740,14 @@ def _promote(
     trial: Trial,
     run: Run,
     decision: RetrainDecision,
+    *,
+    gated: bool = False,
 ) -> Pipeline:
-    """Write a new Pipeline version (+ registry version) and repoint the deployment."""
+    """Write a new Pipeline version (+ registry version) and repoint the deployment.
+
+    ``gated``: the workspace requires approval, so the deployment keeps serving
+    the current model; the new one becomes a paused challenger with a request.
+    """
     prev = current_pipeline(db, dep)
     if prev is None:
         raise ValueError("deployment lost its pipeline during the retrain")
@@ -786,10 +806,40 @@ def _promote(
             )
             db.add(rmv)
             db.flush()
-            if was_current:
+            if was_current and not gated:
                 rm.current_version_id = rmv.id
             rmv_id = rmv.id
 
+    if gated:
+        from pycaret_server import model_approvals
+        from pycaret_server.db import DeploymentChallenger
+
+        ch = DeploymentChallenger(
+            deployment_id=dep.id,
+            workspace_id=dep.workspace_id,
+            pipeline_id=pipe.id,
+            registered_model_version_id=rmv_id,
+            trial_id=trial.id,
+            run_id=run.id,
+            label=f"{pipe.name} v{pipe.version} (retrain)"[:80],
+            mode="paused",
+            created_by=actor,
+        )
+        db.add(ch)
+        db.flush()
+        decision.new_pipeline_id = pipe.id
+        model_approvals.open_request(
+            db,
+            dep,
+            model_approvals.PROMOTE_CHALLENGER,
+            None,
+            note=f"Scheduled retrain (decision {decision.id}) beat the current model.",
+            challenger=ch,
+            label=ch.label,
+            commit=False,
+        )
+        db.commit()
+        return pipe
     dep.pipeline_id = pipe.id
     dep.trial_id = trial.id
     dep.run_id = run.id

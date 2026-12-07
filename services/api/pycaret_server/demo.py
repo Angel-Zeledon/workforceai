@@ -202,6 +202,7 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/deployments/{deployment_id}/challengers"): _CHALLENGER,
     ("PATCH", "/deployments/{deployment_id}/challengers/{challenger_id}"): _CHALLENGER,
     ("POST", "/deployments/{deployment_id}/challengers/{challenger_id}/promote"): _CHALLENGER,
+    ("PUT", "/workspaces/{workspace_id}/approval-settings"): _NOTIFY,
     ("POST", "/notebooks/{notebook_id}/sessions"): _COMPUTE,
     ("POST", "/workspaces/{workspace_id}/billing/checkout"): _BILLING,
     ("POST", "/workspaces/{workspace_id}/billing/portal"): _BILLING,

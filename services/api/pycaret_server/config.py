@@ -107,6 +107,8 @@ class PlanLimits(BaseModel):
     # traffic (percent) challengers may serve in total. ``None`` = unlimited.
     max_challengers: int | None = Field(default=None, ge=0)
     max_split_percent: int | None = Field(default=None, ge=0, le=100)
+    # Whether the workspace may require an approval before a model goes live.
+    model_approvals: bool = True
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -135,6 +137,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_runs_per_day": 10,
         "max_challengers": 1,
         "max_split_percent": 20,
+        "model_approvals": False,
         "max_form_predictions_per_month": 300,
     },
     "pro": {
@@ -157,6 +160,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_runs_per_day": 200,
         "max_challengers": 3,
         "max_split_percent": 50,
+        "model_approvals": False,
         "max_form_predictions_per_month": 10_000,
     },
     "team": {
@@ -179,6 +183,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_prediction_runs_per_day": 1_000,
         "max_challengers": 10,
         "max_split_percent": 100,
+        "model_approvals": True,
         "max_form_predictions_per_month": 100_000,
     },
 }
