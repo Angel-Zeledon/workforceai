@@ -804,7 +804,7 @@ def _check_after_outcome(ctx: _Ctx) -> list[Finding]:
     for c in ctx.features:
         info = f[c]
         name_hint = info["kind"] == "datetime" and bool(_AFTER_NAME.search(c))
-        if info["is_constant"] or info["non_null"] == 0:
+        if (info["is_constant"] and info["missing_pct"] == 0) or info["non_null"] == 0:
             continue
         nmi = 0.0
         if 0.01 <= info["missing_pct"] <= 0.99:
