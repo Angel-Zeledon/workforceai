@@ -379,3 +379,162 @@ def test_openapi_documents_every_route(client):
         op = spec["paths"][path][method]
         assert op["tags"] == ["compliance"] and op.get("description"), path
     assert any(t["name"] == "compliance" for t in spec["tags"])
+
+
+# ---------------------------------------------- sweep-a: audit, nested masking, external
+
+
+def _audit_rows(w: World, action: str) -> list:
+    from pycaret_server.db import AuditLog
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        return list(db.query(AuditLog).filter(AuditLog.action == action).all())
+
+
+def test_record_export_and_model_card_exports_are_audited(world: World, monkeypatch):
+    from pycaret_server.config import get_settings
+
+    monkeypatch.setenv("PYCARET_RATE_LIMIT_RECORD_EXPORT", "50")
+    get_settings.cache_clear()
+    dep = _deployment(world)
+    _seed_logs(world, dep, 4)
+    h = world.h("wsadmin")
+    r = world.client.get(
+        f"/api/v1/deployments/{dep}/records/export?format=jsonl&since=2026-01-01T00:01:00Z", headers=h
+    )
+    assert r.status_code == 200
+    rows = _audit_rows(world, "compliance.records_export")
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.target_id == dep and row.workspace_id == world.ws and row.user_id == world.ids["wsadmin"]
+    assert row.payload["format"] == "jsonl" and row.payload["rows"] == 4 and row.payload["since"]
+    # a refused export (not admin) leaves no audit row
+    world.client.get(f"/api/v1/deployments/{dep}/records/export", headers=world.h("editor"))
+    assert len(_audit_rows(world, "compliance.records_export")) == 1
+    # the model card, JSON and PDF
+    world.client.get(f"/api/v1/deployments/{dep}/model-card", headers=world.h("viewer"))
+    world.client.get(f"/api/v1/deployments/{dep}/model-card.pdf", headers=world.h("viewer"))
+    cards = _audit_rows(world, "compliance.model_card_export")
+    assert sorted(c.payload["format"] for c in cards) == ["json", "pdf"]
+
+
+def test_masking_reaches_nested_keys_and_dotted_paths():
+    from pycaret_server.compliance.records import MASK, mask_rows
+
+    row = {
+        "x": 1,
+        "Email": "a@b.co",
+        "customer": {"Email": "c@d.co", "address": {"street": "Main 1", "city": "Rome"}},
+        "contacts": [{"email": "e@f.co", "name": "n"}, {"phone": "1"}],
+    }
+    out = mask_rows([row], ["email", "customer.address.street"])[0]
+    assert out["Email"] == MASK and out["customer"]["Email"] == MASK
+    assert out["customer"]["address"] == {"street": MASK, "city": "Rome"}
+    assert out["contacts"][0] == {"email": MASK, "name": "n"} and out["contacts"][1] == {"phone": "1"}
+    assert row["customer"]["Email"] == "c@d.co"  # the input is not modified
+    # a whole nested object can be masked by its name
+    assert mask_rows([row], ["customer"])[0]["customer"] == MASK
+    # absurdly deep nesting is masked rather than let through
+    deep: dict = {"v": "secret"}
+    for _ in range(40):
+        deep = {"k": deep}
+    assert "secret" not in json.dumps(mask_rows([deep], ["email"]))
+    # non-dict rows and an empty list of columns are unchanged
+    assert mask_rows(["raw"], ["email"]) == ["raw"] and mask_rows([row], []) == [row]
+
+
+def test_export_masks_nested_keys_in_old_rows(world: World):
+    from pycaret_server.db import PredictionLog
+    from pycaret_server.db import session as sess_mod
+
+    dep = _deployment(world)
+    with sess_mod.session_factory() as db:
+        db.add(
+            PredictionLog(
+                deployment_id=dep,
+                workspace_id=world.ws,
+                request_id="n1",
+                n_rows=1,
+                status="ok",
+                request_sample=[{"who": {"email": "a@b.co"}}],
+                response_sample=[],
+                created_at=datetime(2026, 1, 1, tzinfo=UTC),
+            )
+        )
+        db.commit()
+    h = world.h("wsadmin")
+    world.client.put(f"/api/v1/deployments/{dep}/record-keeping", json={"masked_columns": ["email"]}, headers=h)
+    r = world.client.get(f"/api/v1/deployments/{dep}/records/export?format=jsonl", headers=h)
+    assert "a@b.co" not in r.text and json.loads(r.text)["input"] == [{"who": {"email": "***"}}]
+
+
+def _external(w: World) -> str:
+    from pycaret_server.db import Deployment, ExternalDeployment
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        d = Deployment(
+            workspace_id=w.ws,
+            endpoint_slug="ext-test",
+            status="external",
+            auth_mode="api-key",
+            created_by=w.ids["admin"],
+        )
+        db.add(d)
+        db.flush()
+        ext = ExternalDeployment(
+            workspace_id=w.ws, deployment_id=d.id, name="ext", platform="docker", created_by=w.ids["admin"]
+        )
+        db.add(ext)
+        db.commit()
+        return ext.id
+
+
+def test_external_deployments_can_configure_masking_and_retention(world: World, monkeypatch):
+    from pycaret_server.compliance.records import settings_for, stored_inputs
+    from pycaret_server.config import get_settings
+    from pycaret_server.db import ExternalDeployment
+    from pycaret_server.db import session as sess_mod
+
+    monkeypatch.setenv("PYCARET_RATE_LIMIT_RECORD_EXPORT", "50")
+    get_settings.cache_clear()
+    ext = _external(world)
+    url = f"/api/v1/external-deployments/{ext}/record-keeping"
+    assert world.client.put(url, json={}, headers=world.h("editor")).status_code == 403
+    assert world.client.put(url, json={}, headers=world.h("outsider")).status_code in (403, 404)
+    assert world.client.get(url, headers=world.h("outsider")).status_code in (403, 404)
+    assert world.client.get(url.replace(ext, "nope"), headers=world.h("wsadmin")).json()["code"] == (
+        "external_deployment_not_found"
+    )
+    r = world.client.put(
+        url, json={"masked_columns": ["email"], "retention_days": 30}, headers=world.h("wsadmin")
+    )
+    assert r.status_code == 200 and r.json()["retention_days"] == 30
+    assert r.json()["masked_columns"] == ["email"]
+    got = world.client.get(url, headers=world.h("viewer")).json()
+    assert got["masked_columns"] == ["email"]
+    bad = world.client.put(url, json={"retention_days": 0}, headers=world.h("wsadmin"))
+    assert bad.json()["code"] == "record_retention_invalid"
+    with sess_mod.session_factory() as db:
+        dep_id = db.get(ExternalDeployment, ext).deployment_id
+        assert settings_for(db, dep_id).rk_retention_days == 30
+        assert stored_inputs(db, dep_id, [{"email": "a@b.co", "x": 1}]) == [{"email": "***", "x": 1}]
+    # the hosted route still refuses the hidden row
+    assert world.client.put(
+        f"/api/v1/deployments/{dep_id}/record-keeping", json={}, headers=world.h("wsadmin")
+    ).status_code == 404
+    # export works and is audited
+    ex = world.client.get(f"/api/v1/external-deployments/{ext}/records/export", headers=world.h("wsadmin"))
+    assert ex.status_code == 200
+    assert world.client.get(
+        f"/api/v1/external-deployments/{ext}/records/export", headers=world.h("editor")
+    ).status_code == 403
+    assert len(_audit_rows(world, "compliance.records_export")) == 1
+
+
+def test_demo_cannot_change_external_record_keeping_or_export():
+    from pycaret_server import demo
+
+    assert demo.route_restriction("PUT", "/api/v1/external-deployments/{external_id}/record-keeping")
+    assert demo.route_restriction("GET", "/api/v1/external-deployments/{external_id}/records/export")

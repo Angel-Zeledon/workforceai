@@ -217,6 +217,8 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("PUT", "/deployments/{deployment_id}/drift-settings"): _SCHEDULE,
     ("PUT", "/deployments/{deployment_id}/record-keeping"): _RECORDS,
     ("GET", "/deployments/{deployment_id}/records/export"): _RECORDS,
+    ("PUT", "/external-deployments/{external_id}/record-keeping"): _RECORDS,
+    ("GET", "/external-deployments/{external_id}/records/export"): _RECORDS,
     ("POST", "/deployments/{deployment_id}/challengers"): _CHALLENGER,
     ("PATCH", "/deployments/{deployment_id}/challengers/{challenger_id}"): _CHALLENGER,
     ("POST", "/deployments/{deployment_id}/challengers/{challenger_id}/promote"): _CHALLENGER,
