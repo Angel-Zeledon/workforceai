@@ -1,5 +1,7 @@
 # Trabajo en equipo: oficinas por equipo, agentes por rol y permisos entre compañeros
 
+> Nota 2026-12-06: el producto ahora es solo para corporativos con varios departamentos (ver CLAUDE.md); lo que aquí se dice de una persona sola o de un negocio pequeño ya no aplica.
+
 Investigación y diseño del 2026-11-02. Pregunta del dueño: cómo mejorar el trabajo entre personas de la misma empresa;
 si al crear la cuenta hay que preguntar si es solo para una persona o para una empresa; cómo colaboran compañeros con
 oficinas distintas; cómo cada uno tiene solo los agentes de su trabajo (un abogado no necesita un agente de ventas); y

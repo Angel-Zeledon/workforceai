@@ -1,5 +1,7 @@
 # Revision competitiva 2026-11: confiabilidad, seguridad, aprobaciones y orquestacion
 
+> Nota 2026-12-06: el producto ahora es solo para corporativos con varios departamentos (ver CLAUDE.md); lo que aquí se dice de una persona sola o de un negocio pequeño ya no aplica.
+
 Fecha: 2026-11-30. Extiende `competitive-analysis.md` (2026-10-06) y `competitive-review-2026-10.md` (2026-10-12). No repite precios ni onboarding. Foco: confiabilidad, seguridad/permisos, aprobaciones humanas, memoria, multiagente, disparadores, integraciones y UX para no tecnicos.
 
 Convenciones: [oficial] = pagina del proveedor leida (WebFetch) o resultado de busqueda que cita su pagina; [terceros] = prensa, blogs, foros, resenas; [no verificado] = no lo pude confirmar. La herramienta de busqueda devuelve resumenes, no paginas completas: varias fichas se apoyan en un solo resumen. No se probo ningun producto. Para Sintra y Marblism no encontre novedades de 2026 (la busqueda devolvio otro producto); no les invento nada.

@@ -1,5 +1,7 @@
 # Plan: dirigir literalmente una oficina de robots
 
+> Nota 2026-12-06: el producto ahora es solo para corporativos con varios departamentos (ver CLAUDE.md); lo que aquí se dice de una persona sola o de un negocio pequeño ya no aplica.
+
 Fecha: 2026-10-07. Estado: propuesta para el dueño; no hay código en este plan.
 Prosa en español; identificadores, endpoints, claves JSON y `data-testid` en inglés.
 Las estimaciones de esfuerzo son juicio propio (días-persona de 1 dev frontend, salvo que se diga otra cosa), no medición.

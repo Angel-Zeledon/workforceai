@@ -1,5 +1,7 @@
 # 08 - API
 
+> Nota 2026-12-06: el producto es solo para corporativos con varios departamentos (ver CLAUDE.md). El valor `audience=solo` del registro y el `kind: solo` de `/me/welcome` (oficina personal) describen lo que el código aceptaba hasta hoy; no son una opción de producto y se retiran. La oficina «General» de más abajo es la base de las empresas ya creadas, no una oficina «con todo» para una persona sola.
+
 Base: `/api/v1`, JSON. Todo lo definido en el SPEC se **mantiene identico** (marcado **[SPEC]**). Lo demas es extension aditiva, por fase.
 
 ## 1. Convenciones

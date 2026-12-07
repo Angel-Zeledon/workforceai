@@ -1,5 +1,7 @@
 # Revision competitiva 2026-10: que copiar y que mejorar
 
+> Nota 2026-12-06: el producto ahora es solo para corporativos con varios departamentos (ver CLAUDE.md); lo que aquí se dice de una persona sola o de un negocio pequeño ya no aplica.
+
 Fecha: 2026-10-12. Extiende `docs/competitive-analysis.md` (2026-10-06); no repite sus conclusiones (huecos de mercado, pricing sugerido, backlog de 20 mejoras). Aqui el foco es primera entrada, onboarding, activacion y retencion.
 
 Convenciones: [oficial] = leido en la pagina del proveedor en esta sesion; [terceros] = blog/resena/agregador; "no verificado" = no pude confirmarlo. Las busquedas dieron poco sobre el flujo exacto de primer uso de varios productos (Gumloop, n8n, Manus, Relevance, CrewAI, Copilot Studio); en esos casos lo digo y no lo invento. No se probo ningun producto en vivo.

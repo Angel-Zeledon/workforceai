@@ -1,5 +1,7 @@
 # Prompt: siguientes features de AI Workforce OS
 
+> Nota 2026-12-06: el producto ahora es solo para corporativos con varios departamentos (ver CLAUDE.md); lo que aquí se dice de una persona sola o de un negocio pequeño ya no aplica.
+
 Prompt listo para pegar en una sesión de Claude Code (o dárselo a un agente) sobre este repositorio.
 Primero ejecuta la **Parte A (base)**; la **Parte B (diferenciadores)** va cuando la base esté sólida.
 

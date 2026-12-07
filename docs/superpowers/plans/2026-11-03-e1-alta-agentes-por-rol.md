@@ -1,5 +1,7 @@
 # E1 "Alta y agentes por rol": plan de implementación
 
+> Nota 2026-12-06: el producto ahora es solo para corporativos con varios departamentos (ver CLAUDE.md); lo que aquí se dice de una persona sola o de un negocio pequeño ya no aplica.
+
 Fecha: 2026-11-03. Diseño: `docs/architecture/equipos-oficinas.md` §3, §4, §6, §10, §11 (fila E1) y
 `docs/architecture/equipos-colaboracion.md` §5 y §7. E0 ya está hecha (commit 5e55648).
 

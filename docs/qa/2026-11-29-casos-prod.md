@@ -17,6 +17,8 @@ puede iniciar sesión con contraseña en producción (otra persona de la empresa
 
 ## A · Oficina normal (1-25)
 
+> Nota 2026-12-06: el producto ahora es solo para corporativos con varios departamentos (ver CLAUDE.md); lo que aquí se dice de una persona sola o de un negocio pequeño ya no aplica.
+
 | # | Flujo | Debe cumplir | Resultado |
 |---|---|---|---|
 | 1 | Saludar en el chat de la oficina ("Buenas tardes, ¿qué tal va todo?") | responde en español, natural, sin crear pedido | ⚠️ Sofía responde bien y no crea pedido; la etiqueta decía "Tema: greeting" → arreglado en b56f37e |

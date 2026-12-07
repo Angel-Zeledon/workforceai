@@ -1,5 +1,7 @@
 # Trabajo en equipo, parte 2: cómo se colabora de verdad
 
+> Nota 2026-12-06: el producto ahora es solo para corporativos con varios departamentos (ver CLAUDE.md); lo que aquí se dice de una persona sola o de un negocio pequeño ya no aplica.
+
 Continúa `equipos-oficinas.md` (el modelo: empresa → oficinas → personas, agentes con dueño, tres niveles de permiso).
 Aquí se baja a cómo se usa: casos reales, las piezas de colaboración, el motor de permisos paso a paso, los casos
 difíciles y qué ve cada quien en pantalla. Fecha: 2026-11-02. Estado: **propuesta**.
