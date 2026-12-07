@@ -63,14 +63,13 @@ def source_for(db: Session, user: Any, source_id: str, *, write: bool = False) -
     if ds is None or ds.kind != "csv_upload":
         raise gone
     try:
-        if write:
-            require_workspace_writer(user, db, ds.workspace_id)
-        else:
-            _require_access(user, db, ds.workspace_id)
+        _require_access(user, db, ds.workspace_id)
     except ApiError as exc:
-        if exc.status_code == status.HTTP_403_FORBIDDEN and not write:
-            raise gone from exc
+        if exc.status_code == status.HTTP_403_FORBIDDEN:
+            raise gone from exc  # a stranger never learns the source exists
         raise
+    if write:
+        require_workspace_writer(user, db, ds.workspace_id)  # a member below editor: 403
     return ds
 
 

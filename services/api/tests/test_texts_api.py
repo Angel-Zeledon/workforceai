@@ -177,7 +177,8 @@ def test_one_class_or_tiny_classes_fail_with_a_plain_code(world: World) -> None:
     few = b"ticket,category\n" + b"".join(f"texto {i},{'a' if i % 2 else 'b'}\n".encode() for i in range(6))
     s2 = upload(world, "Few", few)
     start(world, s2)
-    assert wait_ready(world, s2)["error"]["code"] == "text_need_two_classes"
+    # two classes of three texts: enough classes, too few usable texts overall
+    assert wait_ready(world, s2)["error"]["code"] == "text_too_few_rows"
 
 
 def test_too_many_classes(world: World, monkeypatch) -> None:
@@ -270,7 +271,7 @@ def deploy(w: World, f: dict, slug: str, auth_mode: str = "workspace") -> None:
     dep = w.client.post(
         f"{API}/pipelines/{pipe.json()['id']}/deployments",
         json={"endpoint_slug": slug, "auth_mode": auth_mode},
-        headers=h,
+        headers=w.h("admin") if auth_mode == "public" else h,  # only an admin may publish
     )
     assert dep.status_code in (200, 201), dep.text
     f["dep"] = dep.json()
@@ -294,7 +295,8 @@ def test_end_to_end_train_results_deploy_predict(world: World) -> None:
     assert b["source_available"] and b["prep"]["chars_truncated"] == 1
     assert b["samples"], b
     for s in b["samples"]:
-        assert len(s["top"]) <= 3 and s["top"][0]["p"] >= s["top"][-1]["p"]
+        assert len(s["top"]) <= 3  # empty for a model without probabilities
+        assert not s["top"] or s["top"][0]["p"] >= s["top"][-1]["p"]
         assert s["text"] is None or len(s["text"]) <= 243
     assert any(s["text"] for s in b["samples"])
     out = world.client.get(
