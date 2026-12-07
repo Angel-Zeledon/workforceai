@@ -6,17 +6,18 @@
 Contabilidad, Legal…), con sus agentes, archivos, memoria y conversación propios, que no se cruzan con los de otra
 oficina. El comprador es la empresa y la administran sus responsables.
 
-**Se abandona la oficina "con todo" para una sola persona**: nada de autónomos, freelancers, negocio pequeño ni la
-opción «solo yo» al registrarse. No se diseñan pantallas, textos, planes, plantillas ni demos para ese público.
+**Se abandona el producto para una persona sola sin empresa**: nada de autónomos, freelancers, negocio pequeño ni la
+opción «solo yo» al registrarse. No se diseñan planes, plantillas, demos ni textos de venta para ese público.
 
-Lo que sí sigue:
-- **Vista simple** (`/asistente`): un empleado de la empresa que tiene un solo agente ve un chat tipo ChatGPT; los
-  administradores ven la oficina completa. Es una pantalla para la persona dentro del corporativo, no un producto
-  para particulares.
-- Agentes personales de un empleado dentro de su departamento.
+Dentro del corporativo hay **tres niveles de vista**, de abajo arriba:
+1. **Empleado**: un chat tipo ChatGPT o Claude (`/asistente`) con su agente, o con sus agentes si tiene varios (los
+   elige como quien cambia de conversación). Sin oficina, sin métricas, sin el trabajo de otros.
+2. **Líder de departamento** (responsable de una oficina): ve y gestiona su departamento: su gente, sus agentes, sus
+   archivos y lo que espera su aprobación.
+3. **Dirección** (dueño y administradores, por encima de los líderes): ve todos los departamentos y la Central.
 
-Ante una duda de alcance, la pregunta es: «¿sirve a un corporativo con departamentos?». Si solo tiene sentido para
-una persona sola, no va.
+Cada persona entra directamente en su nivel; lo que puede ver y usar lo sigue decidiendo el servidor, la vista solo lo
+presenta. Ante una duda de alcance, la pregunta es: «¿sirve a un corporativo con departamentos?».
 
 ## Cómo trabajar con el dueño
 
