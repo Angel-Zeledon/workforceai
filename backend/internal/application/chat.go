@@ -123,6 +123,8 @@ type ChatReplyRequest struct {
 	// Recalled are the few long-term memories relevant to the message (at most chatRecallItems, short). The runtime
 	// treats them as untrusted data, like the history.
 	Recalled []RecalledMemory `json:"recalled,omitempty"`
+	// HouseRules (additive): the company's instructions and the ones of the office the agent works for (house_rules.go).
+	HouseRules *HouseRules `json:"house_rules,omitempty"`
 }
 
 // ChatReplyConsult asks the backend to show a visible consult message and to
@@ -823,6 +825,7 @@ func (o *Orchestrator) chatSpeak(ctx context.Context, t *chatTurn, agent domain.
 
 	if req.Limit == "" {
 		req.Recalled = o.chatRecall(ctx, t, agent.ID)
+		req.HouseRules = o.houseRulesFor(ctx, agent.ID)
 	}
 	res, ex := o.chatReserve(ctx, agent.ID, domain.UsageChat, req)
 	if ex != nil {

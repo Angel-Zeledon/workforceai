@@ -13,6 +13,14 @@ class _Base(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
 
+class HouseRules(_Base):
+    """"Como trabajamos": the company's instructions and the ones of the office the agent works for (the backend sends
+    only those two layers, never another office's). Trusted text written by the company, never above the platform rules."""
+    company: str = ""
+    office: str = ""
+    office_name: str = ""
+
+
 Locale = Literal["es", "en"]
 
 
@@ -627,6 +635,7 @@ class RunTaskRequest(_ProviderPolicyMixin):
     # El contrato NO tiene campos de credenciales, connection_id ni URLs de API:
     # el runtime nunca ve secretos ni llama al proveedor (test_contract_has_no_secret_fields).
     company: str = ""  # nombre de la empresa: el agente firma en su nombre
+    house_rules: HouseRules | None = None  # "Como trabajamos": instrucciones de la empresa y de su departamento
     task: TaskInfo
     agent: AgentInfo
     context: TaskContext = Field(default_factory=TaskContext)
@@ -930,6 +939,7 @@ class ChatReplyRequest(_ProviderPolicyMixin):
     speaker_name: str = Field(default="", max_length=120)
     # Relevant long-term memories chosen by the backend (at most a few, short): UNTRUSTED data, like the history.
     recalled: list[RecalledMemory] | None = None
+    house_rules: HouseRules | None = None  # "Como trabajamos" (empresa + departamento del agente)
 
     _norm = field_validator("locale", mode="before")(normalize_locale)
     _norm_tone = field_validator("tone", mode="before")(normalize_tone)
