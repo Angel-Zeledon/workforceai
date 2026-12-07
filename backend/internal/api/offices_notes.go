@@ -67,13 +67,14 @@ func (s *server) addTeamNote(w http.ResponseWriter, r *http.Request) {
 		Scope string `json:"scope"`
 		Ref   string `json:"ref"`
 		Text  string `json:"text"`
+		Agent string `json:"agent_id"` // personal memory: the agent the person asked to remember it
 	}
 	if err := s.decode(w, r, &body); err != nil {
 		s.fail(w, err)
 		return
 	}
 	v := s.viewer(r)
-	n, err := s.Offices.AddNote(r.Context(), s.org(r), v, body.Scope, body.Ref, body.Text)
+	n, err := s.Offices.AddNoteVia(r.Context(), s.org(r), v, body.Scope, body.Ref, body.Text, body.Agent)
 	if err != nil {
 		s.fail(w, err)
 		return

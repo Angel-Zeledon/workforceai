@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -108,16 +109,16 @@ func (o *OfficesStore) DeleteAgentAccess(ctx context.Context, org, agentID strin
 func (o *OfficesStore) ListNotes(ctx context.Context, org, scope, ref string) ([]offices.Note, error) {
 	return many(ctx, o.S, org, func(r scanner) (offices.Note, error) {
 		var x offices.Note
-		err := r.Scan(&x.ID, &x.Scope, &x.OwnerRef, &x.Text, &x.PromotedFrom, &x.CreatedBy, &x.CreatedAt)
+		err := r.Scan(&x.ID, &x.Scope, &x.OwnerRef, &x.Text, &x.PromotedFrom, &x.CreatedBy, &x.CreatedAt, &x.AgentID, &x.EditedAt)
 		return x, err
-	}, `SELECT id, scope, owner_ref, text, promoted_from, created_by, created_at FROM team_notes
+	}, `SELECT id, scope, owner_ref, text, promoted_from, created_by, created_at, agent_id, edited_at FROM team_notes
 		WHERE org_id=$1 AND deleted_at IS NULL AND ($2 = '' OR scope=$2) AND ($3 = '' OR owner_ref=$3)
 		ORDER BY created_at DESC, id DESC LIMIT 2000`, org, scope, ref)
 }
 
 func (o *OfficesStore) PutNote(ctx context.Context, org string, x offices.Note) error {
-	return o.S.exec(ctx, org, `INSERT INTO team_notes (id, org_id, scope, owner_ref, text, promoted_from, created_by, created_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, x.ID, org, x.Scope, x.OwnerRef, x.Text, x.PromotedFrom, x.CreatedBy, x.CreatedAt)
+	return o.S.exec(ctx, org, `INSERT INTO team_notes (id, org_id, scope, owner_ref, text, promoted_from, created_by, created_at, agent_id)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, x.ID, org, x.Scope, x.OwnerRef, x.Text, x.PromotedFrom, x.CreatedBy, x.CreatedAt, x.AgentID)
 }
 
 func (o *OfficesStore) DeleteNote(ctx context.Context, org, id, by string) error {
@@ -129,6 +130,39 @@ func (o *OfficesStore) DeleteNote(ctx context.Context, org, id, by string) error
 		return fmt.Errorf("%w: note %s", domain.ErrNotFound, id)
 	}
 	return nil
+}
+
+func (o *OfficesStore) UpdateNote(ctx context.Context, org, id, text string, at time.Time) error {
+	tag, err := o.S.execTag(ctx, org, `UPDATE team_notes SET text=$3, edited_at=$4 WHERE org_id=$1 AND id=$2 AND deleted_at IS NULL`, org, id, text, at)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("%w: note %s", domain.ErrNotFound, id)
+	}
+	return nil
+}
+
+func (o *OfficesStore) DeletePersonNotes(ctx context.Context, org, user, by string) (int, error) {
+	tag, err := o.S.execTag(ctx, org, `UPDATE team_notes SET deleted_at=now(), deleted_by=$3 WHERE org_id=$1 AND scope='person' AND owner_ref=$2 AND deleted_at IS NULL`, org, user, by)
+	if err != nil {
+		return 0, err
+	}
+	return int(tag.RowsAffected()), nil
+}
+
+func (o *OfficesStore) PersonMemoryOn(ctx context.Context, org, user string) (bool, error) {
+	off, err := many(ctx, o.S, org, func(r scanner) (bool, error) {
+		var b bool
+		err := r.Scan(&b)
+		return b, err
+	}, `SELECT NOT enabled FROM person_memory_prefs WHERE org_id=$1 AND user_id=$2`, org, user)
+	return len(off) == 0 || !off[0], err
+}
+
+func (o *OfficesStore) SetPersonMemory(ctx context.Context, org, user string, on bool) error {
+	return o.S.exec(ctx, org, `INSERT INTO person_memory_prefs (org_id, user_id, enabled, updated_at) VALUES ($1,$2,$3,now())
+		ON CONFLICT (org_id, user_id) DO UPDATE SET enabled=EXCLUDED.enabled, updated_at=now()`, org, user, on)
 }
 
 var _ rewards.OfficeLayoutStore = (*Store)(nil)
