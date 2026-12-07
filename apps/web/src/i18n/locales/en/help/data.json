@@ -157,5 +157,45 @@
     "title": "Group by",
     "body": "Splits the rows into groups and calculates once per group. Dates can be grouped by year, month or weekday; numbers by equal ranges.",
     "example": "Example: total units by region."
+  },
+  "derivedDataset": {
+    "title": "Prepared dataset",
+    "body": "A dataset built from other datasets with Prepare data (joins, filters, summaries, formulas). It is calculated once, before training, and saved like a file. Pipelines use it as any dataset.",
+    "example": "Example: orders joined with customers, plus the number of orders per customer."
+  },
+  "joinKind": {
+    "title": "Kind of join",
+    "body": "Decides which rows survive when the two tables do not match. Keeping all rows of this table never loses a row of yours; keeping only matches drops the rest."
+  },
+  "joinKey": {
+    "title": "Join key",
+    "body": "The column (or columns) that say two rows belong together, such as a customer id. Both columns must hold the same kind of value. Rows with an empty key never match."
+  },
+  "asOfJoin": {
+    "title": "Match by date",
+    "body": "For each row, takes the most recent row of the other table on or before its date, instead of an exact match. It is the safe way to add information that changes over time, because a row never sees the future.",
+    "example": "Example: the price list that applied on the day of each order."
+  },
+  "groupBy": {
+    "title": "Group and summarise",
+    "body": "Turns many rows into one row per group, with counts, sums, averages and so on. Join the summary back to add it to each row. Do not summarise the column you want to predict: it leaks the answer."
+  },
+  "formula": {
+    "title": "Formula",
+    "body": "A small calculation on the columns of each row. It can only use numbers, text, column values and the listed functions. It cannot run code or read files.",
+    "example": "Example: if([amount] > 100, 'big', 'small')"
+  },
+  "sampleSeed": {
+    "title": "Seed",
+    "body": "A number that fixes which random rows are picked. The same seed always gives the same rows, so rebuilding the dataset does not change the sample."
+  },
+  "leakage": {
+    "title": "Leakage",
+    "body": "When a new column contains the answer, or information from after the moment you predict, the model looks great in tests and fails in real life. Tell us the column you will predict and we warn you about risky steps.",
+    "example": "Example: the average of the target per customer, joined back to every row."
+  },
+  "autoRecompute": {
+    "title": "Rebuild on refresh",
+    "body": "When one of the datasets this one is built from is refreshed and its data changed, this dataset is rebuilt automatically so it stays current."
   }
 }

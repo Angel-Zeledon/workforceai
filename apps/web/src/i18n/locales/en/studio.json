@@ -808,7 +808,8 @@
     "targetAria": "About the target column",
     "targetHint": "Chosen when the pipeline was created. To predict another column, duplicate the pipeline from the list and pick another target.",
     "dateIndex": "Dates in",
-    "profileLink": "See the data"
+    "profileLink": "See the data",
+    "builtFrom": "Prepared from {{names}}"
   },
   "reviewStage": {
     "title": "Train",

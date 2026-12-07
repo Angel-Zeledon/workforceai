@@ -69,7 +69,11 @@ UPLOAD_KEY_PREFIX = "data-sources"
 
 # DataSource kinds whose ``config`` names a stored file. Only these are ever
 # read or deleted through this module.
-UPLOAD_KINDS = frozenset({"csv_upload", "excel_upload", "parquet_upload"})
+UPLOAD_KINDS = frozenset({"csv_upload", "excel_upload", "parquet_upload", "derived"})
+
+# Kinds whose stored file is a CSV every reader (runs, profile, notebooks, LLM
+# advice) can open: an uploaded CSV, and a dataset built by a "Prepare data" recipe.
+CSV_KINDS = frozenset({"csv_upload", "derived"})
 
 # Stamped by ``resolve_datasource_read`` from the row's ``workspace_id`` so the
 # upload drivers know whose read this is. A stored value is never trusted.

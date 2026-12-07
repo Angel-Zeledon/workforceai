@@ -41,6 +41,7 @@ from pycaret_server.api import (
     compliance as compliance_api,
     connections,
     data_import,
+    data_prep,
     data_refresh,
     data_sources,
     challengers as challengers_api,
@@ -424,6 +425,8 @@ def create_app() -> FastAPI:
         data_import.router,
         # Runs logged from the user's own code (API key scope ``track``).
         tracking.router,
+        # Prepare data: recipes that build a derived dataset.
+        data_prep.router,
         data_refresh.router,
         deployments.router,
         challengers_api.router,

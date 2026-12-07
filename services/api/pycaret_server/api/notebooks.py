@@ -751,7 +751,7 @@ def notebook_data_sample(
     from fastapi.responses import Response
 
     from pycaret_server.api.data_sources import _require_profile_access
-    from pycaret_server.datasources.uploads import read_upload_bytes
+    from pycaret_server.datasources.uploads import CSV_KINDS, read_upload_bytes
     from pycaret_server.db import DataSource
 
     ds = db.get(DataSource, data_source_id)
@@ -765,7 +765,7 @@ def notebook_data_sample(
 
     import pandas as pd
 
-    if ds.kind == "csv_upload":
+    if ds.kind in CSV_KINDS:
         try:
             raw = read_upload_bytes(ds.config or {}, workspace_id=ds.workspace_id, db=db)
             if len(raw) <= limit:

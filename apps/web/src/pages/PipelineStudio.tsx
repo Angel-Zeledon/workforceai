@@ -41,6 +41,7 @@ import {
   pipelineStepsApi,
   runsApi,
 } from '@/api/endpoints';
+import { dataPrepApi } from '@/api/dataprep';
 import { errorMessage } from '@/api/client';
 import { parseApiError } from '@/api/errors';
 import { Button } from '@/components/ui/Button';
@@ -237,6 +238,14 @@ export function PipelineStudio() {
   // The backing `DataSource` comes straight off the spec — the server
   // resolves `dataset_id` → `DataSource.id` for us.
   const dataSourceId = spec.data?.data_source_id ?? null;
+  // A dataset made with "Prepare data" says which datasets it came from.
+  const derivation = useQuery({
+    queryKey: ['derivation', dataSourceId],
+    queryFn: () => dataPrepApi.derivation(dataSourceId as string),
+    enabled: !!dataSourceId,
+    staleTime: 60_000,
+    retry: false,
+  });
   const profile = useQuery({
     queryKey: ['data-sources', dataSourceId, 'profile'],
     queryFn: () => dataSourcesApi.profile(dataSourceId!),
@@ -1425,6 +1434,7 @@ export function PipelineStudio() {
                 isForecast={isForecast}
                 dateColumn={dateColumn}
                 onOpenData={dataSourceId ? () => go('data') : null}
+                builtFrom={derivation.data?.derived ? (derivation.data.upstream.map((u) => u.name ?? '').filter(Boolean)) : undefined}
               />
               {isForecast && target && (
                 <p

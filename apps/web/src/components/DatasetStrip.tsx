@@ -1,6 +1,6 @@
 /** One line on top of the columns: which data, how big, what is predicted. */
 
-import { CalendarDays, Database, Target } from 'lucide-react';
+import { Blend, CalendarDays, Database, Target } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { DatasetProfile } from '@/api/endpoints';
 import { formatInteger, formatPercent } from '@/i18n/format';
@@ -14,6 +14,8 @@ export interface DatasetStripProps {
   dateColumn: string | null;
   /** Opens the Data step. */
   onOpenData: (() => void) | null;
+  /** Names of the datasets this one was prepared from (Prepare data), when it is a derived dataset. */
+  builtFrom?: string[];
 }
 
 export function DatasetStrip({
@@ -23,6 +25,7 @@ export function DatasetStrip({
   isForecast,
   dateColumn,
   onOpenData,
+  builtFrom,
 }: DatasetStripProps) {
   const { t } = useTranslation('studio');
   return (
@@ -55,6 +58,12 @@ export function DatasetStrip({
           <span>{t('datasetStrip.none')}</span>
         )}
       </span>
+      {builtFrom && builtFrom.length > 0 && (
+        <span className="flex min-w-0 items-center gap-1.5" data-testid="dataset-built-from">
+          <Blend size={15} aria-hidden className="shrink-0 text-ink-500 dark:text-ink-400" />
+          <span className="truncate">{t('datasetStrip.builtFrom', { names: builtFrom.join(', ') })}</span>
+        </span>
+      )}
       {profile && profile.missing_pct > 0 && (
         <span className="text-warn-700 dark:text-warn-400">
           {t('datasetStrip.missing', { pct: formatPercent(profile.missing_pct, 1) })}

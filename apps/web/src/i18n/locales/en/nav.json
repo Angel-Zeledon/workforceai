@@ -119,6 +119,7 @@
     "queues": "Queues & workers",
     "trackingCompare": "Compare",
     "compute": "Compute",
-    "clients": "Clients"
+    "clients": "Clients",
+    "prepareData": "Prepare data"
   }
 }

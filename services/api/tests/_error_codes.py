@@ -29,6 +29,7 @@ HELPERS = {
     "NormalizeError",
     "ImageError",
     "UrlImportError",
+    "DataPrepError",
     "SyntheticError",
 }
 #: Codes raised through constants / subclasses the scan cannot see literally.

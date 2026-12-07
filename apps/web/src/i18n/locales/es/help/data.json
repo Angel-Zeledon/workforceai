@@ -157,5 +157,45 @@
     "title": "Agrupar por",
     "body": "Divide las filas en grupos y calcula una vez por grupo. Las fechas se agrupan por año, mes o día de la semana; los números, por rangos iguales.",
     "example": "Ejemplo: total de unidades por región."
+  },
+  "derivedDataset": {
+    "title": "Dataset preparado",
+    "body": "Un dataset construido a partir de otros con Preparar datos (uniones, filtros, resúmenes, fórmulas). Se calcula una vez, antes de entrenar, y se guarda como un archivo. Los pipelines lo usan como cualquier dataset.",
+    "example": "Ejemplo: pedidos unidos con clientes, más el número de pedidos por cliente."
+  },
+  "joinKind": {
+    "title": "Tipo de unión",
+    "body": "Decide qué filas sobreviven cuando las dos tablas no coinciden. Conservar todas las filas de esta tabla nunca pierde una fila tuya; conservar solo las coincidencias descarta el resto."
+  },
+  "joinKey": {
+    "title": "Clave de unión",
+    "body": "La columna (o columnas) que indica que dos filas van juntas, como un id de cliente. Ambas columnas deben tener el mismo tipo de valor. Las filas con la clave vacía nunca coinciden."
+  },
+  "asOfJoin": {
+    "title": "Unir por fecha",
+    "body": "Para cada fila toma la fila más reciente de la otra tabla en su fecha o antes, en vez de una coincidencia exacta. Es la forma segura de añadir información que cambia con el tiempo, porque una fila nunca ve el futuro.",
+    "example": "Ejemplo: la lista de precios vigente el día de cada pedido."
+  },
+  "groupBy": {
+    "title": "Agrupar y resumir",
+    "body": "Convierte muchas filas en una fila por grupo, con conteos, sumas, promedios, etc. Une el resumen de vuelta para añadirlo a cada fila. No resumas la columna que quieres predecir: filtra la respuesta."
+  },
+  "formula": {
+    "title": "Fórmula",
+    "body": "Un cálculo pequeño sobre las columnas de cada fila. Solo puede usar números, texto, valores de columnas y las funciones listadas. No puede ejecutar código ni leer archivos.",
+    "example": "Ejemplo: if([importe] > 100, 'grande', 'pequeño')"
+  },
+  "sampleSeed": {
+    "title": "Semilla",
+    "body": "Un número que fija qué filas al azar se eligen. La misma semilla da siempre las mismas filas, así que reconstruir el dataset no cambia la muestra."
+  },
+  "leakage": {
+    "title": "Fuga de información",
+    "body": "Cuando una columna nueva contiene la respuesta, o información posterior al momento en que predices, el modelo luce genial en las pruebas y falla en la vida real. Indica la columna que vas a predecir y te avisamos de los pasos con riesgo.",
+    "example": "Ejemplo: el promedio del objetivo por cliente, unido de vuelta a cada fila."
+  },
+  "autoRecompute": {
+    "title": "Reconstruir al actualizar",
+    "body": "Cuando se actualiza uno de los datasets con que se construye este y sus datos cambiaron, este dataset se reconstruye solo para mantenerse al día."
   }
 }

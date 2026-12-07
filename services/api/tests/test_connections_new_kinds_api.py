@@ -183,7 +183,7 @@ def test_datasource_kinds_exposes_honest_maturity_catalogue(client: TestClient) 
     body = client.get("/api/v1/datasource-kinds").json()
     maturity = {row["kind"]: row["maturity"] for row in body["catalogue"]}
     assert set(maturity) == set(body["kinds"])
-    stable = {"csv_upload", "excel_upload", "parquet_upload", "postgres", "mysql"}
+    stable = {"csv_upload", "excel_upload", "parquet_upload", "derived", "postgres", "mysql"}
     assert {k for k, m in maturity.items() if m == "stable"} == stable
     for kind in ("sqlserver", "oracle", "bigquery", "snowflake", "http", "redshift"):
         assert maturity[kind] == "experimental"

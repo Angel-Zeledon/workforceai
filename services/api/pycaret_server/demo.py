@@ -143,6 +143,7 @@ _AGENCY = "Agency mode is not available in the demo."
 _AUTOFE = "Automatic feature search is not available in the demo."
 _RECORDS = "Changing record keeping and exporting prediction records are not available in the demo."
 _BILLING = "Demo workspaces cannot be upgraded. Contact sales to keep your work."
+_PREPARE = "Demo accounts can preview Prepare data but not build new datasets."
 
 #: ``(method, route path) -> reason``; paths are route templates under ``/api/v1``.
 RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
@@ -206,6 +207,10 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/prediction-schedules/{schedule_id}/link"): _SHARE,
     ("POST", "/workspaces/{workspace_id}/schedules"): _SCHEDULE,
     ("PUT", "/data-sources/{data_source_id}/auto-refresh"): _SCHEDULE,
+    # Prepare data: demo accounts may preview, not build (storage and CPU).
+    ("POST", "/workspaces/{workspace_id}/data-prep"): _PREPARE,
+    ("PUT", "/data-sources/{data_source_id}/recipe"): _PREPARE,
+    ("POST", "/data-sources/{data_source_id}/recompute"): _PREPARE,
     ("PATCH", "/schedules/{job_id}"): _SCHEDULE,
     ("POST", "/schedules/{job_id}/run-now"): _SCHEDULE,
     ("PUT", "/deployments/{deployment_id}/retrain-settings"): _SCHEDULE,

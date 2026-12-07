@@ -199,7 +199,9 @@
     "addedBanner": "\"{{name}}\" se añadió a tus fuentes de datos.",
     "emptyTrySample": "¿No tienes datos a mano? Prueba un conjunto de ejemplo",
     "badgeSynthetic": "Sintético",
-    "badgeSample": "Ejemplo"
+    "badgeSample": "Ejemplo",
+    "prepare": "Preparar datos",
+    "prepareHint": "Combina y reorganiza datasets en uno nuevo"
   },
   "kinds": {
     "numeric": "numérica",
@@ -782,5 +784,306 @@
       }
     },
     "privacy": "Para responder, se envían al proveedor de IA de este espacio de trabajo unos pocos valores de ejemplo de las columnas de texto corto y las filas del resultado. Nunca el archivo completo."
+  },
+  "prepare": {
+    "loading": "Cargando…",
+    "title": "Preparar datos",
+    "editTitle": "Preparar datos: {{name}}",
+    "subtitle": "Combina y reorganiza tus datasets en uno nuevo, paso a paso.",
+    "note": "Estos pasos se ejecutan una sola vez, antes de entrenar, y crean un dataset nuevo. No son los pasos de entrenamiento de un pipeline (esos se aprenden solo con las filas de entrenamiento). Cuida de no usar la respuesta que quieres predecir, ni fechas posteriores a cada fila, para crear columnas nuevas.",
+    "stale": "Uno de los datasets con que se construyó este ha cambiado. Reconstrúyelo para ponerlo al día.",
+    "warnings": "Avisos",
+    "inputs": {
+      "title": "Datasets a usar",
+      "hint": "Elige uno o más datasets. Cada uno recibe un nombre corto que verás en los pasos.",
+      "noneTitle": "Aún no hay datasets para preparar",
+      "noneBody": "Primero añade un archivo o un enlace. Luego podrás combinarlo y reorganizarlo aquí.",
+      "goData": "Ir a datos",
+      "add": "Añadir un dataset…",
+      "calledAs": "Se llama {{alias}}",
+      "rows_one": "{{formatted}} fila",
+      "rows_other": "{{formatted}} filas",
+      "remove": "Quitar {{name}}"
+    },
+    "steps": {
+      "title": "Pasos",
+      "empty": "Añade un primer paso abajo. Después de cada paso verás cuántas filas quedan y las primeras filas.",
+      "add": "Añadir un paso"
+    },
+    "step": {
+      "from": "Lee de",
+      "incomplete": "Completa este paso",
+      "rows": "{{from}} → {{to}} filas",
+      "hasError": "Este paso tiene un error",
+      "hasWarnings_one": "{{count}} aviso",
+      "hasWarnings_other": "{{count}} avisos",
+      "remove": "Quitar este paso"
+    },
+    "form": {
+      "choose": "Elegir…",
+      "columnName": "Nombre de la columna",
+      "columnsComma": "Nombres de columnas, separados por comas",
+      "remove": "Quitar"
+    },
+    "ops": {
+      "join": {
+        "name": "Unir",
+        "desc": "Añade las columnas de otro dataset a las filas que comparten una clave"
+      },
+      "union": {
+        "name": "Apilar",
+        "desc": "Pone las filas de otro dataset debajo de estas"
+      },
+      "filter": {
+        "name": "Filtrar filas",
+        "desc": "Conserva solo las filas que cumplen condiciones"
+      },
+      "select": {
+        "name": "Elegir columnas",
+        "desc": "Conserva o quita columnas"
+      },
+      "rename": {
+        "name": "Renombrar columnas",
+        "desc": "Cambia nombres de columnas"
+      },
+      "group_by": {
+        "name": "Agrupar y resumir",
+        "desc": "Una fila por grupo, con conteos, sumas, promedios..."
+      },
+      "pivot": {
+        "name": "Tabla dinámica",
+        "desc": "Convierte los valores de una columna en columnas"
+      },
+      "unpivot": {
+        "name": "Columnas a filas",
+        "desc": "Convierte varias columnas en filas"
+      },
+      "compute": {
+        "name": "Columna nueva",
+        "desc": "Calcula una columna con una fórmula"
+      },
+      "sort": {
+        "name": "Ordenar",
+        "desc": "Ordena las filas"
+      },
+      "dedupe": {
+        "name": "Quitar duplicados",
+        "desc": "Deja una fila por cada valor repetido"
+      },
+      "sample": {
+        "name": "Muestra",
+        "desc": "Conserva una parte al azar de las filas"
+      }
+    },
+    "join": {
+      "with": "Unir con",
+      "how": "Conservar",
+      "how_inner": "Solo las filas que coinciden",
+      "how_left": "Todas las filas de esta tabla",
+      "how_right": "Todas las filas de la otra tabla",
+      "how_outer": "Todas las filas de ambas",
+      "byDate": "Unir por fecha (la última fila hasta cada fecha)",
+      "coerce": "Comparar como texto si los tipos difieren",
+      "asOfLeft": "Columna de fecha aquí",
+      "asOfRight": "Columna de fecha en la otra",
+      "direction": "Qué fila tomar",
+      "dir_backward": "La última hasta la fecha (seguro)",
+      "dir_forward": "La siguiente después de la fecha (usa el futuro)",
+      "dir_nearest": "La más cercana (puede usar el futuro)",
+      "tolerance": "Como máximo estos días de antigüedad (opcional)",
+      "keys": "Unir las filas donde",
+      "alsoMatch": "Exigir además el mismo valor en (opcional)",
+      "leftColumn": "Columna de esta tabla",
+      "rightColumn": "Columna de la otra tabla",
+      "addKey": "Añadir otra columna para unir"
+    },
+    "union": {
+      "with": "Apilar debajo de",
+      "origin": "Columna que indica de dónde viene cada fila (opcional)",
+      "originPlaceholder": "Por ejemplo origen"
+    },
+    "filter": {
+      "keepWhen": "Conservar una fila cuando",
+      "all": "se cumplen todas las condiciones",
+      "any": "se cumple alguna condición",
+      "column": "Columna",
+      "operator": "Condición",
+      "value": "Valor",
+      "listPlaceholder": "Valores, separados por comas",
+      "add": "Añadir una condición",
+      "op_eq": "es igual a",
+      "op_ne": "no es igual a",
+      "op_gt": "es mayor que",
+      "op_gte": "es al menos",
+      "op_lt": "es menor que",
+      "op_lte": "es como máximo",
+      "op_contains": "contiene",
+      "op_not_contains": "no contiene",
+      "op_startswith": "empieza por",
+      "op_endswith": "termina en",
+      "op_in": "es uno de",
+      "op_not_in": "no es ninguno de",
+      "op_is_null": "está vacío",
+      "op_not_null": "no está vacío"
+    },
+    "select": {
+      "mode": "Qué hacer",
+      "keep": "Conservar solo estas columnas",
+      "drop": "Quitar estas columnas",
+      "columns": "Columnas"
+    },
+    "rename": {
+      "from": "Columna",
+      "to": "Nuevo nombre",
+      "add": "Renombrar otra columna"
+    },
+    "group": {
+      "by": "Agrupar por",
+      "byHint": "Déjalo vacío para resumir toda la tabla en una fila.",
+      "calc": "Calcular",
+      "fn": "Cálculo",
+      "fn_count": "Conteo",
+      "fn_sum": "Suma",
+      "fn_mean": "Promedio",
+      "fn_min": "El menor",
+      "fn_max": "El mayor",
+      "fn_median": "Mediana",
+      "fn_nunique": "Valores distintos",
+      "fn_first": "Primer valor",
+      "fn_last": "Último valor",
+      "column": "De la columna",
+      "allRows": "Todas las filas",
+      "name": "Nombre de la columna nueva",
+      "namePlaceholder": "Nombre (opcional)",
+      "add": "Añadir un cálculo"
+    },
+    "pivot": {
+      "index": "Dejar una fila por cada",
+      "columns": "Los valores de esta columna pasan a columnas",
+      "values": "Rellenarlas con",
+      "agg": "Cuando hay varios"
+    },
+    "unpivot": {
+      "keep": "Columnas que se quedan como están",
+      "rows": "Columnas que pasan a filas",
+      "nameColumn": "Nombre de la columna con los nombres antiguos",
+      "valueColumn": "Nombre de la columna con los valores"
+    },
+    "compute": {
+      "name": "Nombre de la columna nueva",
+      "overwrite": "Reemplazar la columna si ya existe",
+      "formula": "Fórmula",
+      "insertColumn": "Insertar una columna",
+      "helpTitle": "Cómo funcionan las fórmulas",
+      "helpBody": "Usa nombres de columnas, números, texto entre comillas, + - * / % ^, comparaciones, and / or / not y funciones como if(), coalesce(), isnull(), year(), month(), dayofweek(), days_between(), lower(), upper(), contains(), concat(), round(), to_number(). Usa [nombre con espacios] para columnas con espacios. Las fórmulas no pueden ejecutar código."
+    },
+    "sort": {
+      "column": "Columna",
+      "direction": "Orden",
+      "asc": "De menor a mayor",
+      "desc": "De mayor a menor",
+      "add": "Ordenar también por otra columna"
+    },
+    "dedupe": {
+      "columns": "Las filas son iguales cuando coinciden estas columnas",
+      "hint": "Déjalo vacío para comparar filas completas.",
+      "keep": "Cuál conservar",
+      "keep_first": "La primera",
+      "keep_last": "La última",
+      "keep_none": "Ninguna (quitar todas las filas repetidas)"
+    },
+    "sample": {
+      "mode": "Conservar",
+      "rows": "Un número de filas",
+      "share": "Una parte de las filas",
+      "rowsLabel": "Filas",
+      "shareLabel": "Parte (de 0 a 1)",
+      "seed": "Semilla"
+    },
+    "sum": {
+      "join": "{{how}} con {{with}} por {{on}}",
+      "union": "Apilada con {{with}}",
+      "filterNone": "Aún sin condiciones",
+      "filterMany": "{{first}} y {{count}} más",
+      "keep_one": "Conserva {{count}} columna",
+      "keep_other": "Conserva {{count}} columnas",
+      "drop_one": "Quita {{count}} columna",
+      "drop_other": "Quita {{count}} columnas",
+      "renameNone": "Aún no se renombra nada",
+      "group": "Por {{by}}, {{count}} cálculo(s)",
+      "everything": "toda la tabla",
+      "pivot": "{{columns}} pasan a columnas, rellenas con {{values}}",
+      "unpivot_one": "{{count}} columna pasa a filas",
+      "unpivot_other": "{{count}} columnas pasan a filas",
+      "dedupeBy": "Por {{by}}",
+      "dedupeAll": "Filas completas",
+      "sampleShare": "{{pct}}% de las filas",
+      "sampleRows_one": "{{count}} fila",
+      "sampleRows_other": "{{count}} filas"
+    },
+    "type": {
+      "number": "número",
+      "text": "texto",
+      "bool": "sí/no",
+      "date": "fecha"
+    },
+    "preview": {
+      "aria": "Primeras filas",
+      "empty": "Sin filas",
+      "title_one": "Primera fila después de este paso",
+      "title_other": "Primeras {{count}} filas después de este paso"
+    },
+    "result": {
+      "title": "Resultado",
+      "finish": "Completa todos los pasos para ver el resultado.",
+      "sampled": "Vista previa con las primeras {{rows}} filas de cada dataset. La tabla real las usa todas.",
+      "shape": "{{rows}} filas, {{cols}} columnas",
+      "target": "Columna que vas a predecir (opcional)",
+      "targetPlaceholder": "Por ejemplo abandono",
+      "targetHint": "Indícala y te avisamos cuando un paso pueda filtrar la respuesta al dataset nuevo."
+    },
+    "save": {
+      "name": "Nombre del dataset nuevo",
+      "auto": "Reconstruirlo cuando se actualicen sus datasets",
+      "create": "Crear dataset",
+      "update": "Guardar y reconstruir",
+      "readOnly": "Tu rol puede ver esta receta, pero no guardarla.",
+      "footnote": "El dataset nuevo se construye en segundo plano y luego funciona como cualquier otro.",
+      "back": "Volver a datos"
+    },
+    "derived": {
+      "title": "Construido a partir de",
+      "usedBy": "Se usa para construir",
+      "stale": "Desactualizado",
+      "building": "Construyendo…",
+      "inputsAria": "Datasets con que se construye",
+      "rows_one": "{{formatted}} fila",
+      "rows_other": "{{formatted}} filas",
+      "deleted": "eliminado",
+      "changed": "cambió",
+      "computed": "Construido {{when}}",
+      "auto": "se reconstruye al actualizar",
+      "edit": "Editar receta",
+      "recompute": "Reconstruir",
+      "builtOnThis": "Datasets construidos con este"
+    },
+    "warn": {
+      "join_duplicate_keys": "La otra tabla repite {{keys}} valor(es) de la clave, hasta {{max_per_key}} veces. Cada repetición añade una fila, así que las filas se multiplican. Quita antes los duplicados si no es lo que quieres.",
+      "join_repeated_both_sides": "Ambas tablas repiten algunos valores de la clave ({{keys}} en el otro lado, hasta {{max_per_key}} veces). Cada par se vuelve una fila, así que el resultado puede crecer mucho.",
+      "join_rows_multiplied": "Esta unión convierte {{rows_in}} filas en {{rows_out}}. Comprueba que es lo que esperas.",
+      "join_no_match": "Ninguna fila coincidió. Comprueba que las columnas clave tienen el mismo tipo de valores.",
+      "join_null_keys": "{{rows}} fila(s) tienen la clave vacía y nunca coinciden.",
+      "join_coerced_keys": "Las claves tienen tipos distintos, así que se comparan como texto.",
+      "union_columns_differ": "Las tablas tienen columnas distintas ({{count}} no compartidas). Los valores que faltan quedan vacíos.",
+      "filter_empty": "Ninguna fila cumple estas condiciones, así que la tabla queda vacía.",
+      "sample_all": "La tabla tiene {{rows}} filas, menos que la muestra pedida, así que se conservan todas.",
+      "group_null_keys": "{{rows}} fila(s) tienen el valor de grupo vacío y se agrupan juntas.",
+      "unpivot_mixed_types": "Las columnas tienen distintos tipos de valores ({{types}}), así que todos pasan a texto.",
+      "compute_mostly_empty": "Más de la mitad de {{column}} está vacía ({{pct}}%).",
+      "leak_target_aggregate": "Riesgo de fuga: esto usa la columna que quieres predecir ({{column}}) en un resumen ({{fn}}). Cada fila vería las respuestas de otras filas y el modelo parecerá mejor de lo que es.",
+      "leak_target_expression": "Riesgo de fuga: esta fórmula usa la columna que quieres predecir ({{column}}).",
+      "leak_time_unaware_join": "Riesgo de fuga: un resumen de filas con fecha se une sin tener en cuenta la fecha, así que cada fila puede ver sucesos posteriores a ella. Une por fecha.",
+      "leak_future_as_of": "Riesgo de fuga: unir con la fecha {{direction}} usa datos posteriores a cada fila. Usa la última fila hasta la fecha."
+    }
   }
 }

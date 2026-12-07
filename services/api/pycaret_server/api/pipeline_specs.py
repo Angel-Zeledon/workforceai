@@ -1515,6 +1515,7 @@ def _execute_frame(
     Mirrors ``dispatch_run``'s data-source rules; anything it would reject is
     left for it to report.
     """
+    from pycaret_server.datasources.uploads import CSV_KINDS
     from pycaret_server.runs.plans import load_csv, load_inline, load_sklearn_dataset
 
     try:
@@ -1526,7 +1527,7 @@ def _execute_frame(
             if ds is None or proj is None or ds.workspace_id != proj.workspace_id:
                 return None
             path = (ds.config or {}).get("path")
-            if ds.kind != "csv_upload" or not path:
+            if ds.kind not in CSV_KINDS or not path:
                 return None
             return load_csv(path, workspace_id=ds.workspace_id, db=db)
         if payload.sklearn_dataset:

@@ -471,7 +471,15 @@ def _handle_autofe(job: Job, session) -> None:
     handle_job(job, session)
 
 
+def _handle_dataprep_run(job: Job, session) -> None:
+    """Build a derived dataset from its recipe (Prepare data)."""
+    from pycaret_server.dataprep.service import handle_job
+
+    handle_job(job, session)
+
+
 register_handler("autofe", _handle_autofe)
+register_handler("dataprep_run", _handle_dataprep_run)
 
 
 def _handle_git_publish(job: Job, session) -> None:

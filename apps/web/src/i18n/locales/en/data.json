@@ -199,7 +199,9 @@
     "addedBanner": "\"{{name}}\" was added to your data sources.",
     "emptyTrySample": "No data at hand? Try a sample dataset",
     "badgeSynthetic": "Synthetic",
-    "badgeSample": "Sample"
+    "badgeSample": "Sample",
+    "prepare": "Prepare data",
+    "prepareHint": "Combine and reshape datasets into a new one"
   },
   "kinds": {
     "numeric": "numeric",
@@ -782,5 +784,306 @@
       }
     },
     "privacy": "To answer, a few example values of short text columns and the rows of the result are sent to this workspace's AI provider. Never the whole file."
+  },
+  "prepare": {
+    "loading": "Loading…",
+    "title": "Prepare data",
+    "editTitle": "Prepare data: {{name}}",
+    "subtitle": "Combine and reshape your datasets into a new one, step by step.",
+    "note": "These steps run once, before training, and produce a new dataset. They are not the training steps of a pipeline (those are learned on the training rows only). Be careful not to use the answer you want to predict, or dates after each row, to build new columns.",
+    "stale": "One of the datasets this one is built from has changed. Rebuild it to bring it up to date.",
+    "warnings": "Warnings",
+    "inputs": {
+      "title": "Datasets to use",
+      "hint": "Pick one or more datasets. Each one gets a short name you can see in the steps.",
+      "noneTitle": "No dataset to prepare yet",
+      "noneBody": "Add a file or a link first. Then you can combine and reshape it here.",
+      "goData": "Go to data",
+      "add": "Add a dataset…",
+      "calledAs": "Called {{alias}}",
+      "rows_one": "{{formatted}} row",
+      "rows_other": "{{formatted}} rows",
+      "remove": "Remove {{name}}"
+    },
+    "steps": {
+      "title": "Steps",
+      "empty": "Add a first step below. After each step you see how many rows are left and the first rows.",
+      "add": "Add a step"
+    },
+    "step": {
+      "from": "Reads from",
+      "incomplete": "Fill in this step",
+      "rows": "{{from}} → {{to}} rows",
+      "hasError": "This step has an error",
+      "hasWarnings_one": "{{count}} warning",
+      "hasWarnings_other": "{{count}} warnings",
+      "remove": "Remove this step"
+    },
+    "form": {
+      "choose": "Choose…",
+      "columnName": "Column name",
+      "columnsComma": "Column names, separated by commas",
+      "remove": "Remove"
+    },
+    "ops": {
+      "join": {
+        "name": "Join",
+        "desc": "Add the columns of another dataset to the rows that share a key"
+      },
+      "union": {
+        "name": "Stack",
+        "desc": "Put the rows of another dataset under these ones"
+      },
+      "filter": {
+        "name": "Filter rows",
+        "desc": "Keep only the rows that meet conditions"
+      },
+      "select": {
+        "name": "Choose columns",
+        "desc": "Keep or remove columns"
+      },
+      "rename": {
+        "name": "Rename columns",
+        "desc": "Change column names"
+      },
+      "group_by": {
+        "name": "Group and summarise",
+        "desc": "One row per group, with counts, sums, averages..."
+      },
+      "pivot": {
+        "name": "Pivot",
+        "desc": "Turn the values of a column into columns"
+      },
+      "unpivot": {
+        "name": "Unpivot",
+        "desc": "Turn several columns into rows"
+      },
+      "compute": {
+        "name": "New column",
+        "desc": "Calculate a column from a formula"
+      },
+      "sort": {
+        "name": "Sort",
+        "desc": "Order the rows"
+      },
+      "dedupe": {
+        "name": "Remove duplicates",
+        "desc": "Keep one row for each repeated value"
+      },
+      "sample": {
+        "name": "Sample",
+        "desc": "Keep a random part of the rows"
+      }
+    },
+    "join": {
+      "with": "Join with",
+      "how": "Keep",
+      "how_inner": "Only rows that match",
+      "how_left": "All rows of this table",
+      "how_right": "All rows of the other table",
+      "how_outer": "All rows of both",
+      "byDate": "Match by date (latest row up to each date)",
+      "coerce": "Match as text if the types differ",
+      "asOfLeft": "Date column here",
+      "asOfRight": "Date column in the other",
+      "direction": "Which row to take",
+      "dir_backward": "The latest one up to the date (safe)",
+      "dir_forward": "The next one after the date (uses the future)",
+      "dir_nearest": "The closest one (may use the future)",
+      "tolerance": "At most this many days old (optional)",
+      "keys": "Match rows where",
+      "alsoMatch": "Also require the same value in (optional)",
+      "leftColumn": "Column in this table",
+      "rightColumn": "Column in the other table",
+      "addKey": "Add another column to match"
+    },
+    "union": {
+      "with": "Stack under",
+      "origin": "Column that says where each row comes from (optional)",
+      "originPlaceholder": "For example source"
+    },
+    "filter": {
+      "keepWhen": "Keep a row when",
+      "all": "all conditions are true",
+      "any": "any condition is true",
+      "column": "Column",
+      "operator": "Condition",
+      "value": "Value",
+      "listPlaceholder": "Values, separated by commas",
+      "add": "Add a condition",
+      "op_eq": "is equal to",
+      "op_ne": "is not equal to",
+      "op_gt": "is greater than",
+      "op_gte": "is at least",
+      "op_lt": "is less than",
+      "op_lte": "is at most",
+      "op_contains": "contains",
+      "op_not_contains": "does not contain",
+      "op_startswith": "starts with",
+      "op_endswith": "ends with",
+      "op_in": "is one of",
+      "op_not_in": "is none of",
+      "op_is_null": "is empty",
+      "op_not_null": "is not empty"
+    },
+    "select": {
+      "mode": "What to do",
+      "keep": "Keep only these columns",
+      "drop": "Remove these columns",
+      "columns": "Columns"
+    },
+    "rename": {
+      "from": "Column",
+      "to": "New name",
+      "add": "Rename another column"
+    },
+    "group": {
+      "by": "Group by",
+      "byHint": "Leave empty to summarise the whole table in one row.",
+      "calc": "Calculate",
+      "fn": "Calculation",
+      "fn_count": "Count",
+      "fn_sum": "Sum",
+      "fn_mean": "Average",
+      "fn_min": "Smallest",
+      "fn_max": "Largest",
+      "fn_median": "Median",
+      "fn_nunique": "Different values",
+      "fn_first": "First value",
+      "fn_last": "Last value",
+      "column": "Of column",
+      "allRows": "All rows",
+      "name": "Name of the new column",
+      "namePlaceholder": "Name (optional)",
+      "add": "Add a calculation"
+    },
+    "pivot": {
+      "index": "Keep one row for each",
+      "columns": "Values of this column become columns",
+      "values": "Fill them with",
+      "agg": "When there are several"
+    },
+    "unpivot": {
+      "keep": "Columns to keep as they are",
+      "rows": "Columns to turn into rows",
+      "nameColumn": "Name of the column with the old column names",
+      "valueColumn": "Name of the column with the values"
+    },
+    "compute": {
+      "name": "Name of the new column",
+      "overwrite": "Replace the column if it already exists",
+      "formula": "Formula",
+      "insertColumn": "Insert a column",
+      "helpTitle": "How formulas work",
+      "helpBody": "Use column names, numbers, text in quotes, + - * / % ^, comparisons, and / or / not, and functions such as if(), coalesce(), isnull(), year(), month(), dayofweek(), days_between(), lower(), upper(), contains(), concat(), round(), to_number(). Use [name with spaces] for columns with spaces. Formulas cannot run code."
+    },
+    "sort": {
+      "column": "Column",
+      "direction": "Order",
+      "asc": "Smallest first",
+      "desc": "Largest first",
+      "add": "Sort by another column"
+    },
+    "dedupe": {
+      "columns": "Rows are the same when these columns match",
+      "hint": "Leave empty to compare whole rows.",
+      "keep": "Which one to keep",
+      "keep_first": "The first",
+      "keep_last": "The last",
+      "keep_none": "None (remove every repeated row)"
+    },
+    "sample": {
+      "mode": "Keep",
+      "rows": "A number of rows",
+      "share": "A share of the rows",
+      "rowsLabel": "Rows",
+      "shareLabel": "Share (0 to 1)",
+      "seed": "Seed"
+    },
+    "sum": {
+      "join": "{{how}} with {{with}} on {{on}}",
+      "union": "Stacked with {{with}}",
+      "filterNone": "No conditions yet",
+      "filterMany": "{{first}} and {{count}} more",
+      "keep_one": "Keeps {{count}} column",
+      "keep_other": "Keeps {{count}} columns",
+      "drop_one": "Removes {{count}} column",
+      "drop_other": "Removes {{count}} columns",
+      "renameNone": "Nothing renamed yet",
+      "group": "By {{by}}, {{count}} calculation(s)",
+      "everything": "the whole table",
+      "pivot": "{{columns}} become columns, filled with {{values}}",
+      "unpivot_one": "{{count}} column becomes rows",
+      "unpivot_other": "{{count}} columns become rows",
+      "dedupeBy": "By {{by}}",
+      "dedupeAll": "Whole rows",
+      "sampleShare": "{{pct}}% of the rows",
+      "sampleRows_one": "{{count}} row",
+      "sampleRows_other": "{{count}} rows"
+    },
+    "type": {
+      "number": "number",
+      "text": "text",
+      "bool": "yes/no",
+      "date": "date"
+    },
+    "preview": {
+      "aria": "First rows",
+      "empty": "No rows",
+      "title_one": "First row after this step",
+      "title_other": "First {{count}} rows after this step"
+    },
+    "result": {
+      "title": "Result",
+      "finish": "Fill in every step to see the result.",
+      "sampled": "Previewing on the first {{rows}} rows of each dataset. The real table uses all of them.",
+      "shape": "{{rows}} rows, {{cols}} columns",
+      "target": "Column you will predict (optional)",
+      "targetPlaceholder": "For example churned",
+      "targetHint": "Tell us and we warn you when a step could leak the answer into the new dataset."
+    },
+    "save": {
+      "name": "Name of the new dataset",
+      "auto": "Rebuild it when its datasets are refreshed",
+      "create": "Create dataset",
+      "update": "Save and rebuild",
+      "readOnly": "Your role can look at this recipe but not save it.",
+      "footnote": "The new dataset is built in the background and then works like any other dataset.",
+      "back": "Back to data"
+    },
+    "derived": {
+      "title": "Built from",
+      "usedBy": "Used to build",
+      "stale": "Out of date",
+      "building": "Building…",
+      "inputsAria": "Datasets it is built from",
+      "rows_one": "{{formatted}} row",
+      "rows_other": "{{formatted}} rows",
+      "deleted": "deleted",
+      "changed": "changed",
+      "computed": "Built {{when}}",
+      "auto": "rebuilds on refresh",
+      "edit": "Edit recipe",
+      "recompute": "Rebuild",
+      "builtOnThis": "Datasets built from this one"
+    },
+    "warn": {
+      "join_duplicate_keys": "The other table repeats {{keys}} key value(s), up to {{max_per_key}} times. Each repeat adds a row, so rows get multiplied. Remove duplicates first if that is not what you want.",
+      "join_repeated_both_sides": "Both tables repeat some key values ({{keys}} on the other side, up to {{max_per_key}} times). Every pair becomes a row, so the result can grow a lot.",
+      "join_rows_multiplied": "This join turns {{rows_in}} rows into {{rows_out}}. Check that is what you expect.",
+      "join_no_match": "No row matched. Check that the key columns hold the same kind of values.",
+      "join_null_keys": "{{rows}} row(s) have an empty key and never match.",
+      "join_coerced_keys": "The keys have different types, so they are matched as text.",
+      "union_columns_differ": "The tables have different columns ({{count}} not shared). Missing values stay empty.",
+      "filter_empty": "No row passes these conditions, so the table is empty.",
+      "sample_all": "The table has {{rows}} rows, fewer than the sample you asked for, so all rows are kept.",
+      "group_null_keys": "{{rows}} row(s) have an empty group value and are grouped together.",
+      "unpivot_mixed_types": "The columns hold different kinds of values ({{types}}), so they are all turned into text.",
+      "compute_mostly_empty": "More than half of {{column}} is empty ({{pct}}%).",
+      "leak_target_aggregate": "Leak risk: this uses the column you want to predict ({{column}}) in a summary ({{fn}}). Each row would see the answers of other rows, and the model will look better than it is.",
+      "leak_target_expression": "Leak risk: this formula uses the column you want to predict ({{column}}).",
+      "leak_time_unaware_join": "Leak risk: a summary of dated rows is joined back without matching by date, so each row can see events that happen after it. Join by date instead.",
+      "leak_future_as_of": "Leak risk: matching the {{direction}} date uses data from after each row. Use the latest row up to the date."
+    }
   }
 }

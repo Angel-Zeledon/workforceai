@@ -433,6 +433,41 @@ class Settings(BaseSettings):
     # Docker image the "add agent" command names (the same image as the API).
     # Empty = the tag of this server's own version (never a floating ``latest``).
     agent_docker_image: str = ""
+    # --- data preparation recipes ("Prepare data", derived datasets) ---
+    # Rows read from each input, rows / columns / cells of any table inside a recipe
+    # (the plan's dataset caps apply to the result as well), memory estimate in MB,
+    # the time budget of one run, and the width of a pivot.
+    dataprep_max_input_rows: int = Field(1_000_000, ge=1000)
+    dataprep_max_rows: int = Field(2_000_000, ge=1000)
+    dataprep_max_columns: int = Field(500, ge=2)
+    dataprep_max_cells: int = Field(60_000_000, ge=1000)
+    dataprep_max_memory_mb: int = Field(1024, ge=16)
+    dataprep_max_pivot_columns: int = Field(100, ge=2)
+    dataprep_timeout_seconds: float = Field(120.0, gt=0)
+    # Previews read only the first rows of each input and show a few rows per step.
+    dataprep_preview_input_rows: int = Field(20_000, ge=100)
+    dataprep_preview_rows: int = Field(8, ge=1, le=50)
+    # A preview runs in the API process: short budget and few at once (more get 429).
+    dataprep_preview_timeout_seconds: float = Field(15.0, gt=0)
+    dataprep_preview_concurrency: int = Field(2, ge=1)
+    # Builds running at once in one workspace (more are refused with 429).
+    dataprep_max_concurrent_per_workspace: int = Field(2, ge=1)
+    rate_limit_dataprep_preview_user: int = Field(40, ge=0)
+    rate_limit_dataprep_preview_window_seconds: int = Field(60, ge=1)
+    rate_limit_dataprep_build_user: int = Field(20, ge=0)
+    rate_limit_dataprep_build_window_seconds: int = Field(3600, ge=1)
+    dataprep_queue: str = "default"
+    # Each build runs in a child process killed at the time budget plus this grace
+    # (seconds), with an address-space limit in MB (0 = none). Tests switch it off.
+    dataprep_isolate: bool = True
+    dataprep_kill_grace_seconds: float = Field(10.0, ge=0)
+    dataprep_process_memory_mb: int = Field(3072, ge=0)
+    # Largest file (MB) and CPU seconds slack a build child may use (0 = no limit).
+    dataprep_process_file_mb: int = Field(2048, ge=0)
+    dataprep_process_cpu_slack_seconds: float = Field(30.0, ge=0)
+    # Set only by the parent for a build child: whether billing (plan caps) is on, so the
+    # child needs none of the payment secrets. ``None`` = derive it from the keys.
+    dataprep_child_billing: bool | None = None
     # --- Scheduled predictions (pycaret_server/pred_schedules) ---
     # Safety nets that also apply to self-hosted installs (plan limits are
     # off there): schedules per workspace, runs (scheduled + manual) per
@@ -1293,6 +1328,8 @@ class Settings(BaseSettings):
     @property
     def billing_enabled(self) -> bool:
         """True when a payment provider (Stripe or ONVO) is configured."""
+        if self.dataprep_child_billing is not None:
+            return self.dataprep_child_billing
         return self.stripe_enabled or self.onvo_enabled
 
     @model_validator(mode="after")

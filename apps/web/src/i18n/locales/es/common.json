@@ -292,7 +292,8 @@
       "cookies": "Política de cookies",
       "notFound": "Página no encontrada",
       "error": "Error",
-      "trackingCompare": "Comparar ejecuciones desde código"
+      "trackingCompare": "Comparar ejecuciones desde código",
+      "prepareData": "Preparar datos"
     }
   },
   "access": {

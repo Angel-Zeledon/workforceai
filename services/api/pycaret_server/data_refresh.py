@@ -45,7 +45,7 @@ MAX_KEEP = 20
 SCHEMA_POLICIES = ("pause", "accept")
 TRIGGERS = ("manual", "schedule", "first_use", "create")
 #: Kinds whose ``config.path`` is a stored file.
-_UPLOAD_KINDS = frozenset({"csv_upload", "excel_upload", "parquet_upload"})
+_UPLOAD_KINDS = frozenset({"csv_upload", "excel_upload", "parquet_upload", "derived"})
 _SAMPLE_ROWS = 20
 _SCHEMA_SCAN_ROWS = 20000
 

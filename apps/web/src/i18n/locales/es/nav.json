@@ -119,6 +119,7 @@
     "queues": "Colas y workers",
     "trackingCompare": "Comparar",
     "compute": "Cómputo",
-    "clients": "Clientes"
+    "clients": "Clientes",
+    "prepareData": "Preparar datos"
   }
 }

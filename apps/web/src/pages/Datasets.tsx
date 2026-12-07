@@ -14,6 +14,7 @@ import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { Camera, RefreshCw } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui/Card';
+import { DerivationCard } from '@/components/dataprep/DerivationCard';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { errorMessage } from '@/api/client';
 import { dataSourcesApi, datasetsApi } from '@/api/endpoints';
@@ -143,6 +144,8 @@ export function Datasets() {
       )}
 
       <DataRefreshCard wsId={wsId} dataSourceId={dataSourceId} />
+
+      <DerivationCard wsId={wsId} dataSourceId={dataSourceId} canWrite={canWrite} />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <section className="md:col-span-1">
