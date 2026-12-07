@@ -1,0 +1,182 @@
+---
+sourceHash: "001ee2fb2f8b"
+title: "Recomendador de productos"
+description: "Crea un recomendador con tu tabla de pedidos, mira si supera a ofrecer los más vendidos y pide productos a sugerir para cada cliente."
+status: complete
+updated: "2026-12-07"
+lessons: []
+---
+
+Un recomendador de productos responde una pregunta para cada cliente: **¿qué productos le sugiero a esta persona?** Aprende de quién compró qué. Le das una tabla con una fila por compra, y construye un modelo que sugiere productos que el cliente probablemente quiera, y productos que se compran juntos.
+
+Lo encuentras en **Despliegues**, en la pestaña **Recomendador**. No necesitas escribir código para crear uno. Una vez creado, también puedes llamarlo desde tu propia aplicación.
+
+<Note>
+Necesitas el rol de Editor en el espacio de trabajo para crear un recomendador, y el de Lector para verlo. Un recomendador no se actualiza solo: cuando tengas compras nuevas, crea uno nuevo con la tabla actualizada.
+</Note>
+
+## Qué datos necesitas
+
+El recomendador lee una tabla de compras, con una fila por compra. Súbela antes en la página **Datos**, como archivo CSV, Excel o Parquet.
+
+| Columna | Obligatoria | Qué contiene | Ejemplo |
+|---|---|---|---|
+| Cliente | Sí | Quién compró. Cualquier id que sea igual para el mismo cliente | `id_cliente` |
+| Producto | Sí | Qué se compró. Cualquier id que sea igual para el mismo producto | `sku` |
+| Cantidad o valoración | No | Cuánto se compró, o una valoración. Si está vacía, cada fila cuenta una vez | `cantidad` |
+| Fecha | No | Cuándo se compró. Sirve para probar el recomendador con las compras más recientes | `fecha_pedido` |
+
+Las columnas de cliente y de producto deben ser dos columnas distintas. Necesitas al menos 50 filas, 5 clientes y 5 productos.
+
+<Tip>
+No tienes que llamar a las columnas igual que en esta guía. El formulario sugiere las columnas según sus nombres, y tú eliges la correcta si la suposición no lo es.
+</Tip>
+
+## Crear un recomendador
+
+<Steps>
+
+### Abre la pestaña Recomendador
+
+Selecciona **Despliegues** y luego la pestaña **Recomendador**. Si aún no tienes ningún recomendador, selecciona **Crear un recomendador**. Si aún no tienes tabla, la pestaña te pide subir una en la página **Datos** primero.
+
+### Rellena el formulario
+
+- **Nombre**: un nombre que reconozcas, por ejemplo "Sugerencias de la tienda".
+- **Tabla de compras**: la tabla subida con la que aprender.
+- **Columna del cliente** y **Columna del producto**: las dos columnas obligatorias.
+- **Cantidad o valoración (opcional)**: elige una columna, o **Ninguna**.
+- **Fecha (opcional)**: elige una columna, o **Ninguna**. Con fecha, la prueba oculta las compras más recientes de cada cliente. Sin fecha, oculta una quinta parte al azar.
+
+Abre **Más opciones** para cambiar el **Método** y las **Sugerencias a evaluar** (el número de productos k, de 1 a 50, por defecto 10).
+
+- **Automático** (por defecto) entrena los dos métodos y se queda con el que sugiere mejor.
+- **Patrones de compra (ALS)** aprende qué productos suelen comprar juntas las mismas personas.
+- **Grupos de gustos (SVD)** aprende grupos de clientes y de productos que se comportan de forma parecida.
+
+### Créalo
+
+Selecciona **Crear**. Puede tardar hasta un minuto. El recomendador está listo cuando aparece su tarjeta con los resultados.
+
+</Steps>
+
+## ¿Qué tan buenas son las sugerencias?
+
+Cada recomendador se prueba antes de usarlo. La prueba oculta algunas compras de cada cliente, le pide al recomendador que las encuentre y comprueba la respuesta. La tarjeta de resultados muestra dos filas una junto a la otra:
+
+- **Recomendador**: el modelo que creaste.
+- **Más vendidos**: la sugerencia más simple posible, ofrecer a todos los productos que más clientes compraron.
+
+La tarjeta muestra estas medidas:
+
+| Medida | Qué significa |
+|---|---|
+| **Sugerencias acertadas (precisión@k)** | De los k productos sugeridos a un cliente, la proporción que compró de verdad después. Más alto es mejor. |
+| **Compras encontradas (exhaustividad@k)** | De todo lo que un cliente compró en la parte oculta, la proporción que apareció entre las k sugerencias. Más alto es mejor. |
+| **Clientes con al menos un acierto** | La proporción de clientes probados para los que se compró al menos una sugerencia. |
+| **Catálogo sugerido** | La proporción de tus productos que el recomendador llega a sugerir. Si es baja, siempre ofrece los mismos pocos artículos. |
+
+La línea del veredicto es la clave:
+
+- **Mejor que ofrecer a todos los más vendidos**: las sugerencias acertadas del recomendador superan a los más vendidos. Vale la pena usarlo.
+- **No mejora a ofrecer los más vendidos**: la tabla probablemente tiene pocas compras repetidas por cliente. Puedes usarlo igual, pero revisa las cifras antes de confiar en él. Un recomendador solo merece la pena si supera a los más vendidos.
+- **No hay suficientes clientes con varias compras para probar las sugerencias**: la prueba necesita clientes con más de una compra.
+
+La tarjeta también indica cómo se hizo la prueba: con cuántos clientes, y si se ocultaron las compras más recientes o una quinta parte al azar. Si la tabla era demasiado grande, la tarjeta indica qué se muestreó (menos clientes, productos o compras). El recomendador final se entrena con todos tus datos después de la prueba.
+
+## Pruébalo
+
+El cuadro **Pruébalo** de la tarjeta del recomendador te permite comprobar las respuestas tú mismo.
+
+- **Cliente**: escribe o elige un cliente de tu tabla y selecciona **Sugerir**. Obtienes los productos para ofrecer, cada uno con un puntaje. Un cliente que el recomendador nunca ha visto recibe los más vendidos, con la nota "Cliente nuevo: se muestran los más vendidos".
+- **Producto**: escribe o elige un producto y selecciona **También compraron**. Obtienes los productos que compraron las personas que también compraron este.
+
+### Clientes nuevos (arranque en frío)
+
+Un cliente sin historial de compras no tiene nada de lo que aprender. Entonces el recomendador ofrece los más vendidos. Es una situación normal en una tienda: un cliente nuevo recibe sugerencias útiles desde el principio, y sus propias sugerencias aparecen cuando vuelves a crear el recomendador con sus compras.
+
+## Úsalo desde tu aplicación
+
+La tarjeta tiene una sección **Úsalo desde tu aplicación**, con ejemplos en curl y JavaScript. Usa una clave de API con el permiso de **predicción** (o el de **lectura**). Consulta [Claves de API y permisos](/docs/api/api-keys/).
+
+<Endpoint method="POST" path="/api/v1/recommenders/{recommender_id}/recommend" />
+
+```bash
+curl -s -X POST "https://app.mlflow.es/api/v1/recommenders/RECOMMENDER_ID/recommend" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"user": "C123", "k": 10, "exclude_seen": true}'
+```
+
+`user` es el id del cliente tal como aparece en tu tabla. `k` es cuántos productos devolver (de 1 a 50). Con `exclude_seen` en `true`, se dejan fuera los productos que el cliente ya compró.
+
+La respuesta lista los productos con un puntaje:
+
+```json
+{
+  "user": "C123",
+  "known": true,
+  "source": "model",
+  "items": [
+    {"item": "SKU-88", "score": 0.91234},
+    {"item": "SKU-17", "score": 0.84012}
+  ]
+}
+```
+
+Para un cliente nuevo, `known` es `false` y `source` es `popular`: la respuesta son los más vendidos.
+
+<Endpoint method="POST" path="/api/v1/recommenders/{recommender_id}/similar" />
+
+```bash
+curl -s -X POST "https://app.mlflow.es/api/v1/recommenders/RECOMMENDER_ID/similar" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"item": "SKU-88", "k": 10}'
+```
+
+Devuelve los productos que compraron también las personas que compraron `SKU-88`. Si el producto no está en el recomendador, la respuesta es un `404` con el código `recsys_item_unknown`.
+
+## Gestionar recomendadores
+
+La pestaña **Recomendador** lista los recomendadores del espacio de trabajo. Usa **Borrar recomendador** para eliminar uno. Al borrarlo, el endpoint deja de responder. Tu tabla no se toca.
+
+## Límites y errores
+
+Estos límites son los valores por defecto. En un servidor propio, un administrador puede cambiarlos.
+
+| Límite | Valor por defecto |
+|---|---|
+| Compras (filas) por tabla | 300.000 (50.000 en cuentas de demostración) |
+| Clientes | 30.000 |
+| Productos | 20.000 |
+| Tiempo para crear | 60 segundos |
+| Recomendadores por espacio de trabajo | 10 (2 en cuentas de demostración) |
+| Creaciones | 6 por minuto y usuario (2 en cuentas de demostración). Pueden ejecutarse dos a la vez en el servidor, y una por espacio de trabajo |
+| Peticiones de sugerencias | 600 por minuto y usuario (120 en cuentas de demostración) |
+
+Cuando una tabla supera el límite de filas, de clientes o de productos, el recomendador usa una muestra y lo indica en la tarjeta. Conserva los productos más comprados, y una parte al azar de los clientes más activos y de las compras.
+
+Si algo falla, el mensaje indica por qué. Estos son los códigos que puedes ver:
+
+| Código | Qué significa |
+|---|---|
+| `recsys_columns_invalid` | Una columna elegida no es utilizable. Elige columnas que existan en la tabla. |
+| `recsys_same_column` | El cliente y el producto son la misma columna. Elige dos columnas distintas. |
+| `recsys_source_unreadable` | La tabla no se puede leer. Súbela de nuevo como archivo CSV, Excel o Parquet. |
+| `recsys_too_few_interactions` | No hay suficientes compras utilizables: se necesitan al menos 50 filas, 5 clientes y 5 productos. |
+| `recsys_too_big` | El recomendador entrenado es demasiado grande. Usa menos clientes o productos. |
+| `recsys_time_budget` | Crear el recomendador tardó más del límite de tiempo. Usa una tabla más pequeña (HTTP 408). |
+| `recsys_limit` | El espacio de trabajo ya tiene el máximo de recomendadores. Borra uno primero. |
+| `recsys_name_taken` | Ya existe un recomendador con este nombre. Elige otro. |
+| `recsys_build_busy` | Se está creando otro recomendador. Vuelve a intentarlo en un momento (HTTP 429). |
+| `recsys_not_found` | El recomendador no existe, o no puedes verlo. |
+| `recsys_item_unknown` | El producto no está en este recomendador. |
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Desplegar y probar un modelo" href="/docs/guides/deployments/deploy-and-test/">Pon un modelo de predicción detrás de un endpoint.</Card>
+<Card title="Predicciones por lotes" href="/docs/guides/deployments/batch-predictions/">Puntúa un archivo completo de clientes de una vez.</Card>
+<Card title="A quién le sirve" href="/docs/guides/runs/uplift/">Encuentra a los clientes a los que un descuento o un correo realmente cambia algo.</Card>
+</CardGrid>
