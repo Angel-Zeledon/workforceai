@@ -52,15 +52,16 @@ func TestResponsibleLifecycle(t *testing.T) {
 	if _, err := f.svc.RemoveMember(ctx, org, admin, "d-legal", "u-luis"); err != nil {
 		t.Fatal(err)
 	}
+	// P8: the leader of the office answers meanwhile (the deputy) and only the direction is told
 	st := resp("a-elena")
-	if !st.Missing || st.Previous != "u-luis" {
+	if st.Missing || !st.Deputy || st.UserID != "u-ana" || st.Previous != "u-luis" {
 		t.Fatalf("after leaving = %+v", st)
 	}
 	m := f.model(t)
-	if got := m.Unowned(ana); len(got) != 1 || got[0].AgentID != "a-elena" {
-		t.Fatalf("leader sees %+v", got)
+	if got := m.Unowned(ana); len(got) != 0 {
+		t.Fatalf("the leader is the deputy, nothing to tell her: %+v", got)
 	}
-	if got := m.Unowned(admin); len(got) != 1 {
+	if got := m.Unowned(admin); len(got) != 1 || got[0].AgentID != "a-elena" || !got[0].Deputy || got[0].Now != "u-ana" {
 		t.Fatalf("direction sees %+v", got)
 	}
 	if got := m.Unowned(marta); len(got) != 0 {

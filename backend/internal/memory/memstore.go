@@ -288,3 +288,35 @@ func (m *MemStore) SetEmbedding(_ context.Context, org, id, hash, model string, 
 	m.docs[key(org, id)] = d
 	return nil
 }
+
+var _ AgentNoteStore = (*MemStore)(nil)
+
+// ReassignAgentNotes implements AgentNoteStore.
+func (m *MemStore) ReassignAgentNotes(_ context.Context, org, from, to string) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for k, d := range m.docs {
+		if strings.HasPrefix(k, org+"|") && !d.Suppressed && d.Kind == KindNote && d.Scope == ScopeAgent && d.AgentID == from {
+			d.AgentID = to
+			m.docs[k] = d
+			n++
+		}
+	}
+	return n, nil
+}
+
+// SuppressAgentNotes implements AgentNoteStore.
+func (m *MemStore) SuppressAgentNotes(_ context.Context, org, agentID, _ string, _ time.Time) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for k, d := range m.docs {
+		if strings.HasPrefix(k, org+"|") && !d.Suppressed && d.Kind == KindNote && d.Scope == ScopeAgent && d.AgentID == agentID {
+			d.Suppressed = true
+			m.docs[k] = d
+			n++
+		}
+	}
+	return n, nil
+}

@@ -63,6 +63,12 @@ func (s *server) nyUnowned(r *http.Request, v nyViewer) needsyou.Source {
 			if o, ok := m.Office(u.OfficeID); ok {
 				it.OfficeName = o.Name
 			}
+			if u.Deputy { // P8: the leader answers meanwhile; the direction confirms or picks another person
+				it.Action = "deputy"
+				if p, ok := m.Person(u.Now); ok {
+					it.Detail = p.Name
+				}
+			}
 			out = append(out, it)
 		}
 		return out, nil
@@ -82,6 +88,7 @@ func (s *server) listUnownedAgents(w http.ResponseWriter, r *http.Request) {
 		offices.UnownedAgent
 		OfficeName   string `json:"office_name"`
 		PreviousName string `json:"previous_name"`
+		NowName      string `json:"now_name"` // the deputy who answers meanwhile (P8)
 	}
 	out := []row{}
 	for _, u := range m.Unowned(v) {
@@ -91,6 +98,9 @@ func (s *server) listUnownedAgents(w http.ResponseWriter, r *http.Request) {
 		}
 		if p, ok := m.Person(u.Previous); ok {
 			x.PreviousName = p.Name
+		}
+		if p, ok := m.Person(u.Now); ok {
+			x.NowName = p.Name
 		}
 		out = append(out, x)
 	}

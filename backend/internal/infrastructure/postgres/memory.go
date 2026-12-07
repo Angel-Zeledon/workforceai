@@ -208,3 +208,25 @@ func (m *MemoryStore) SetEmbedding(ctx context.Context, org, id, hash, model str
 	return m.S.exec(ctx, org, `UPDATE memory_docs SET embedding=$4, embed_model=$5, embed_hash=$3
 		WHERE org_id=$1 AND id=$2 AND (embed_hash='' OR embed_hash=$3)`, org, id, hash, vec, model)
 }
+
+var _ memory.AgentNoteStore = (*MemoryStore)(nil)
+
+// ReassignAgentNotes implements memory.AgentNoteStore (P8: the notes of a retired agent pass to another one).
+func (m *MemoryStore) ReassignAgentNotes(ctx context.Context, org, from, to string) (int, error) {
+	tag, err := m.S.execTag(ctx, org, `UPDATE memory_docs SET agent_id=$3, updated_at=now()
+		WHERE org_id=$1 AND agent_id=$2 AND kind='note' AND scope='agent' AND NOT suppressed`, org, from, to)
+	if err != nil {
+		return 0, err
+	}
+	return int(tag.RowsAffected()), nil
+}
+
+// SuppressAgentNotes implements memory.AgentNoteStore (P8: the notes of a retired agent are deleted).
+func (m *MemoryStore) SuppressAgentNotes(ctx context.Context, org, agentID, by string, at time.Time) (int, error) {
+	tag, err := m.S.execTag(ctx, org, `UPDATE memory_docs SET suppressed=true, suppressed_by=$3, suppressed_at=$4
+		WHERE org_id=$1 AND agent_id=$2 AND kind='note' AND scope='agent' AND NOT suppressed`, org, agentID, by, at)
+	if err != nil {
+		return 0, err
+	}
+	return int(tag.RowsAffected()), nil
+}
