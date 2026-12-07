@@ -18,6 +18,7 @@ from __future__ import annotations
 import base64
 import io
 import threading
+import time
 from collections import OrderedDict
 from typing import Annotated, Any
 
@@ -46,6 +47,7 @@ CACHE_SIZE = 8
 _cache: OrderedDict[tuple[str, str], engine.Model] = OrderedDict()
 _lock = threading.Lock()
 _building: set[str] = set()  # workspaces with a build running in this process
+MAX_BUILDS = 2  # builds running at once in this process, whatever the workspace
 
 
 class RecommenderCreate(BaseModel):
@@ -133,13 +135,13 @@ def _model(db: Session, r: Recommender) -> engine.Model:
 
 
 def _begin_build(workspace_id: str) -> None:
-    """One build per workspace at a time (builds are CPU heavy); else 429."""
+    """One build per workspace and ``MAX_BUILDS`` per process at a time (CPU heavy); else 429."""
     with _lock:
-        if workspace_id in _building:
+        if workspace_id in _building or len(_building) >= MAX_BUILDS:
             raise ApiError(
                 status.HTTP_429_TOO_MANY_REQUESTS,
                 "recsys_build_busy",
-                "another recommender is being built in this workspace; try again in a moment",
+                "another recommender is being built right now; try again in a moment",
                 headers={"Retry-After": "30"},
             )
         _building.add(workspace_id)
@@ -289,6 +291,8 @@ def _build_and_store(
 ) -> dict[str, Any]:
     """Read, train and save. Runs in the threadpool (the route is a plain ``def``), never on the event loop."""
     s = get_settings()
+    started = time.monotonic()
+    name = body.name.strip()
     frame = _read_table(db, ds, cols)
     caps = engine.Caps(
         interactions=s.recsys_max_interactions_demo if is_demo else s.recsys_max_interactions,
@@ -300,7 +304,11 @@ def _build_and_store(
         prepared = engine.prepare(
             frame, body.user_column, body.item_column, body.value_column, body.time_column, caps
         )
-        model, metrics = engine.build(prepared, body.method, body.k, seconds=caps.seconds)
+        # The budget covers reading and preparing the table too.
+        left = caps.seconds - (time.monotonic() - started)
+        if left <= 0:
+            raise engine.TimeBudgetExceeded
+        model, metrics = engine.build(prepared, body.method, body.k, seconds=left)
     except engine.DataError as exc:
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,

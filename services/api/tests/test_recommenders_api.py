@@ -146,6 +146,29 @@ def test_one_build_per_workspace(w):
     assert _build(w, ds).status_code == 201
 
 
+def test_global_build_cap(w, monkeypatch):
+    from pycaret_server.api import recommenders as R
+
+    ds = _upload(w, _orders())
+    monkeypatch.setattr(R, "MAX_BUILDS", 1)
+    R._begin_build("another-workspace")
+    try:
+        r = _build(w, ds)
+        assert r.status_code == 429 and r.json()["code"] == "recsys_build_busy"
+    finally:
+        R._end_build("another-workspace")
+
+
+def test_full_build_stores_the_row(w):
+    ds = _upload(w, _orders())
+    r = _build(w, ds, name="Mine ")
+    assert r.status_code == 201, r.text
+    assert r.json()["name"] == "Mine"
+    from pycaret_server.api import recommenders as R
+
+    assert not R._building  # the lock is always released
+
+
 def test_time_budget(w, monkeypatch):
     monkeypatch.setenv("PYCARET_RECSYS_TRAIN_SECONDS", "0.000001")
     from pycaret_server.config import get_settings
