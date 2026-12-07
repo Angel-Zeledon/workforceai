@@ -74,7 +74,7 @@ func (s *server) agentModel(r *http.Request) (*offices.Model, offices.Viewer, er
 		return nil, offices.Viewer{}, nil
 	}
 	v := s.viewer(r)
-	m, err := s.Offices.Model(r.Context(), s.org(r))
+	m, err := s.Offices.ModelFor(r.Context(), s.org(r), v.UserID)
 	if err != nil {
 		return nil, v, err
 	}

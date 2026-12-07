@@ -106,7 +106,7 @@ func (s *server) officeView(ctx context.Context, m *offices.Model, v offices.Vie
 
 func (s *server) listOffices(w http.ResponseWriter, r *http.Request) {
 	v := s.viewer(r)
-	m, err := s.Offices.Model(r.Context(), s.org(r))
+	m, err := s.Offices.ModelFor(r.Context(), s.org(r), v.UserID)
 	if err != nil {
 		s.fail(w, err)
 		return

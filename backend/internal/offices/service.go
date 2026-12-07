@@ -102,6 +102,19 @@ func (s *Service) Model(ctx context.Context, org string) (*Model, error) {
 	return m, nil
 }
 
+// ModelFor is Model seen by a person: when the cached model does not know them yet (they joined after it was built),
+// it is built again once, so a newcomer is not left without rights to anything until the cache expires.
+func (s *Service) ModelFor(ctx context.Context, org, user string) (*Model, error) {
+	m, err := s.Model(ctx, org)
+	if err != nil || user == "" {
+		return m, err
+	}
+	if _, ok := m.Person(user); ok {
+		return m, nil
+	}
+	return s.fresh(ctx, org)
+}
+
 func (s *Service) build(ctx context.Context, org string) (*Model, error) {
 	var (
 		depts  []Dept
