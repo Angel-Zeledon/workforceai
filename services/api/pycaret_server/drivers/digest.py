@@ -306,6 +306,14 @@ def unschedule(digest_id: str) -> None:
         pass
 
 
+def unschedule_where(db: Session, clause) -> int:
+    """Remove the scheduler jobs of the digests matching ``clause`` (before their rows go)."""
+    ids = db.scalars(select(DriverDigest.id).where(clause)).all()
+    for i in ids:
+        unschedule(i)
+    return len(ids)
+
+
 def register_from_db() -> int:
     n = 0
     with get_session() as s:

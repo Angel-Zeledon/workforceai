@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from pycaret_server.api.delete_guard import active_deployment_count
 from pycaret_server.api.schemas import WorkspaceCreate, WorkspaceResponse, WorkspaceUpdate
 from pycaret_server.auth import CurrentUser
-from pycaret_server.db import Workspace, WorkspaceMember, get_db
+from pycaret_server.db import DriverDigest, Workspace, WorkspaceMember, get_db
 from pycaret_server.errors import ApiError
 from pycaret_server.storage.purge import collect_workspace_objects, purge_objects
 
@@ -133,6 +133,9 @@ def delete_workspace(
             count=live,
         )
     stored = collect_workspace_objects(db, [ws.id])
+    from pycaret_server.drivers import digest as _digests
+
+    _digests.unschedule_where(db, DriverDigest.workspace_id == ws.id)
     db.delete(ws)
     db.commit()
     purge_objects(stored)

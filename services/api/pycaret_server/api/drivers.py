@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.connections import SQL_SOURCE_KINDS, _can_run_sql
 from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
@@ -299,18 +300,28 @@ def list_digests(
     db: Annotated[Session, Depends(get_db)],
     data_source_id: str | None = None,
 ) -> dict:
-    _require_access(user, db, workspace_id)
+    m = _require_access(user, db, workspace_id)
     q = select(DriverDigest).where(DriverDigest.workspace_id == workspace_id)
     if data_source_id:
         q = q.where(DriverDigest.data_source_id == data_source_id)
     rows = db.scalars(q.order_by(DriverDigest.created_at.desc())).all()
+    can_sql = _can_run_sql(user, m)
+    sql_ids = {
+        i
+        for i in db.scalars(
+            select(DataSource.id).where(
+                DataSource.workspace_id == workspace_id, DataSource.kind.in_(SQL_SOURCE_KINDS)
+            )
+        ).all()
+    }
+    rows = [d for d in rows if can_sql or d.data_source_id not in sql_ids]
     return {"items": [_serialise(db, d) for d in rows], "max": get_settings().drivers_max_digests_per_workspace}
 
 
 @router.get("/driver-digests/{digest_id}", summary="One saved summary, with its latest result")
 def get_digest(digest_id: str, user: CurrentUser, db: Annotated[Session, Depends(get_db)]) -> dict:
     d = _get_digest(db, digest_id)
-    _require_access(user, db, d.workspace_id)
+    _get_source(db, user, d.data_source_id)  # same read rule as the analysis (SQL role)
     return _serialise(db, d)
 
 
@@ -431,6 +442,7 @@ def patch_digest(
 def delete_digest(digest_id: str, user: CurrentUser, db: Annotated[Session, Depends(get_db)]) -> None:
     d = _get_digest(db, digest_id)
     require_workspace_writer(user, db, d.workspace_id)
+    _get_source(db, user, d.data_source_id)
     digest.unschedule(d.id)
     db.delete(d)
     db.commit()
@@ -446,6 +458,7 @@ def run_now(
     """Run it now (mail goes to the chosen recipients, as on schedule). Needs a writer role."""
     d = _get_digest(db, digest_id)
     require_workspace_writer(user, db, d.workspace_id)
+    _get_source(db, user, d.data_source_id)
     s = get_settings()
     enforce_limit(
         request,

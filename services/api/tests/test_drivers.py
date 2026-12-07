@@ -665,3 +665,54 @@ def test_too_many_rows_is_refused(world, monkeypatch):
     ds = _source(world, _sales(n=2000))
     r = _analyze(world, ds)
     assert r.status_code == 413 and r.json()["code"] == "drivers_too_many_rows"
+
+
+# ------------------------------------------------- review fixes (security)
+
+
+def test_sql_source_digests_are_hidden_from_members_without_sql_rights(world):
+    from pycaret_server.db import DataSource, DriverDigest
+    from pycaret_server.db import session as sess_mod
+
+    ds = _source(world, _sales())
+    d = _create(world, ds).json()
+    # Pretend the source is a database query: only roles allowed to run SQL may read it.
+    with sess_mod.session_factory() as db:
+        db.get(DataSource, ds).kind = "postgres"
+        db.commit()
+    _, hdr = add_user(world.ws, "rolewithoutsql@example.com", "viewer")
+    r = world.client.get(f"/api/v1/driver-digests/{d['id']}", headers=hdr)
+    assert r.status_code == 403
+    lst = world.client.get(f"/api/v1/workspaces/{world.ws}/driver-digests", headers=hdr).json()
+    assert lst["items"] == []
+    lst = world.client.get(f"/api/v1/workspaces/{world.ws}/driver-digests", headers=world.h("admin")).json()
+    assert [i["id"] for i in lst["items"]] == [d["id"]]
+    assert (
+        world.client.post(f"/api/v1/driver-digests/{d['id']}/run-now", headers=hdr).status_code == 403
+    )
+    assert world.client.get(f"/api/v1/driver-digests/{d['id']}", headers=world.h("admin")).status_code == 200
+    with sess_mod.session_factory() as db:
+        assert db.get(DriverDigest, d["id"]) is not None
+
+
+def test_cell_values_lose_their_links_in_the_text():
+    df = _sales()
+    df.loc[df["region"] == "North", "region"] = "North see https://evil.test/x"
+    res = analysis.analyze(df, _cfg())
+    text = " ".join(
+        s["text"] for s in narrative.template_narrative(res, "en")["sentences"]
+    )
+    assert "evil.test" not in text and "North" in text
+    assert "evil.test" not in str(narrative.facts(res, "en"))
+
+
+def test_deleting_the_source_or_workspace_removes_the_scheduler_job(world):
+    from pycaret_server.scheduler import get_scheduler
+
+    ds = _source(world, _sales())
+    d = _create(world, ds).json()
+    job_id = f"drv:{d['id']}"
+    assert get_scheduler().get_job(job_id) is not None
+    r = world.client.delete(f"/api/v1/data-sources/{ds}", headers=world.h("admin"))
+    assert r.status_code == 204, r.text
+    assert get_scheduler().get_job(job_id) is None

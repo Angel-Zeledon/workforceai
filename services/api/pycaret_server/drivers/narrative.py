@@ -63,6 +63,11 @@ STRINGS: dict[str, dict[str, str]] = {
 }
 
 
+def safe(value: object, cap: int = 160) -> str:
+    """Text that came from a data cell, as one line without links (it ends up in mail)."""
+    return plain_text(clean_text(value, cap))[0]
+
+
 def norm_lang(lang: str | None) -> str:
     return lang if lang in LANGS else "en"
 
@@ -101,9 +106,9 @@ def facts(analysis: dict[str, Any], lang: str) -> list[dict[str, Any]]:
         {
             "id": "T",
             "ref": "totals",
-            "what": clean_text(m, 80),
-            "baseline_period": clean_text(analysis["baseline"]["label"], 80),
-            "current_period": clean_text(analysis["current"]["label"], 80),
+            "what": safe(m, 80),
+            "baseline_period": safe(analysis["baseline"]["label"], 80),
+            "current_period": safe(analysis["current"]["label"], 80),
             "baseline": fmt_number(t["baseline"], lang),
             "current": fmt_number(t["current"], lang),
             "change": _signed(t["change"], lang),
@@ -115,7 +120,7 @@ def facts(analysis: dict[str, Any], lang: str) -> list[dict[str, Any]]:
             {
                 "id": f"S{i + 1}",
                 "ref": f"segment:{i}",
-                "segment": clean_text(segment_label(s), 160),
+                "segment": safe(segment_label(s), 160),
                 "baseline": fmt_number(s["baseline"], lang),
                 "current": fmt_number(s["current"], lang),
                 "change": _signed(s["change"], lang),
@@ -134,8 +139,8 @@ def template_sentences(analysis: dict[str, Any], lang: str) -> list[dict[str, An
     lang = norm_lang(lang)
     st = STRINGS[lang]
     t = analysis["totals"]
-    m = analysis["metric"]["label"]
-    b_label, c_label = analysis["baseline"]["label"], analysis["current"]["label"]
+    m = safe(analysis["metric"]["label"], 80)
+    b_label, c_label = safe(analysis["baseline"]["label"], 80), safe(analysis["current"]["label"], 80)
     out: list[dict[str, Any]] = []
     common = {
         "metric": m,
@@ -177,7 +182,7 @@ def template_sentences(analysis: dict[str, Any], lang: str) -> list[dict[str, An
         out.append(
             {
                 "text": st[key].format(
-                    seg=segment_label(s),
+                    seg=safe(segment_label(s)),
                     change=fmt_number(s["change"], lang),
                     share=share,
                     b_label=b_label,
@@ -194,7 +199,7 @@ def template_sentences(analysis: dict[str, Any], lang: str) -> list[dict[str, An
         out.append(
             {
                 "text": st["against"].format(
-                    seg=segment_label(s), change=_signed(s["change"], lang)
+                    seg=safe(segment_label(s)), change=_signed(s["change"], lang)
                 ),
                 "refs": [f"segment:{i}"],
             }
