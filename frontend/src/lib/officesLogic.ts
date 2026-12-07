@@ -1,6 +1,8 @@
 /** E2 "Oficinas": pure logic of offices, agent access and team memory (tests: officesLogic.test.mjs).
  *  Contract: backend/internal/api/offices.go, offices_agents.go and offices_notes.go. */
 
+import type { CopiedFrom, TemporaryInfo } from "./tenureLogic";
+
 export type OfficeVisibility = "open" | "private";
 export type AgentVisibility = "private" | "office" | "people" | "directory";
 export type ShareLevel = "chat" | "edit";
@@ -42,6 +44,8 @@ export interface AccessView {
   visibility: AgentVisibility; shares: Share[]; explicit: boolean; departed?: boolean; previous_owner_name?: string; rights: Rights;
   /** Who answers for the agent (not the owner: the owner decides who uses it). Optional: older servers do not send it. */
   responsible_id?: string; responsible_name?: string; responsible_missing?: boolean; previous_responsible_name?: string; can_set_responsible?: boolean;
+  /** A temporary helper shows its end date; a copy from the catalog shows where it came from (tenureLogic.ts). */
+  temporary?: TemporaryInfo; copied_from?: CopiedFrom;
   /** The leader of the office answers meanwhile (the person it had left): the direction confirms or picks another. */
   responsible_deputy?: boolean;
 }

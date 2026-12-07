@@ -185,6 +185,12 @@ class AgentEngine(abc.ABC):
         from .routing import compose_reply
         from .models import Usage
 
+        if req.desk is not None:
+            from .desk import sim_desk_reply
+
+            text, cites, escalate = sim_desk_reply(req)
+            return ChatReplyResponse(text=text, cites=cites, escalate=escalate, usage=Usage(
+                model="simulation-claude-sonnet", input_tokens=0, output_tokens=0, cost_usd=0.0, duration_ms=0))
         text, kind, consult = compose_reply(req)
         return ChatReplyResponse(text=text, kind=kind, consult=consult,
                                  usage=Usage(model="simulation-claude-sonnet", input_tokens=0, output_tokens=0,

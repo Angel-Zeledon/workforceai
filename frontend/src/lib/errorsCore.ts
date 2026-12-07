@@ -43,7 +43,11 @@ export const CODE_PHRASE: Record<string, string> = {
   read_only_folder: "readonly_folder", read_only: "readonly_folder", shared_read_only: "readonly_folder", read_only_mode: "readonly_org",
   version_conflict: "version_conflict", folder_invalid: "folder_invalid", path_invalid: "path_invalid", path_traversal: "path_invalid", invalid_dir: "path_invalid",
   too_large: "too_large", file_too_large: "too_large", upload_too_large: "too_large", package_too_large: "too_large", code_too_large: "too_large", image_too_large: "too_large", max_upload_bytes: "too_large",
-  quota: "quota", quota_exceeded: "quota", plan_limit: "plan_limit", person_quota_reached: "person_quota", person_quota_ceiling: "person_quota_ceiling",
+  quota: "quota", quota_exceeded: "quota", plan_limit: "plan_limit", person_quota_reached: "person_quota", desk_rate_limited: "desk_rate", person_quota_ceiling: "person_quota_ceiling",
+  // requests between departments
+  xreq_title: "xreq_form", xreq_field_required: "xreq_form", xreq_field_label: "xreq_form", xreq_field_kind: "xreq_form", xreq_field_dup: "xreq_form", xreq_too_many_fields: "xreq_form", xreq_too_many_types: "xreq_form", xreq_answer_long: "xreq_form", xreq_turnaround: "xreq_form",
+  xreq_no_attachments: "xreq_attachment", xreq_too_many_attachments: "xreq_attachment", xreq_attachment_missing: "xreq_attachment", xreq_attachment_other_office: "xreq_attachment", xreq_attachment_unreadable: "xreq_attachment",
+  xreq_same_office: "xreq_same", xreq_already_answered: "xreq_changed", xreq_changed: "xreq_changed", xreq_not_cancellable: "xreq_changed", xreq_reason_required: "xreq_reason",
   unsupported_type: "unsupported_file", unsupported_media_type: "unsupported_file", extension_not_allowed: "unsupported_file", content_type_not_allowed: "unsupported_file", not_text: "unsupported_file", image_unsupported: "unsupported_file",
   content_mismatch: "content_mismatch", upload_invalid: "upload_failed", upload_interrupted: "upload_failed", too_many_files: "too_many_files",
   protected_folder: "protected", root_not_allowed: "protected", duplicate_path: "duplicate", name_taken: "name_taken", name_invalid: "name_invalid", name_immutable: "name_invalid",
@@ -74,7 +78,7 @@ export const CODE_PHRASE: Record<string, string> = {
   tests_unavailable: "skill_tests", too_many_cases: "skill_tests", case_prompt_required: "skill_tests", case_prompt_too_long: "skill_tests", case_title_too_long: "skill_tests", case_expect_too_long: "skill_tests",
   template_invalid: "template_invalid",
   // positions: a full position and the limits of a position
-  position_full: "position_full", capacity_below_occupants: "capacity_below", limits_only_down: "limits_only_down",
+  position_full: "position_full", capacity_below_occupants: "capacity_below", limits_only_down: "limits_only_down", lower_only: "lower_only", agent_edit_forbidden: "agent_edit_forbidden",
   // offices and people
   agent_other_office: "other_office", office_forbidden: "office_forbidden", not_in_office: "other_office", office_unavailable: "office_unavailable", same_office: "other_office", office_immutable: "other_office",
   admin_required: "forbidden_admin", humans_only: "forbidden_admin", person_denied: "forbidden_admin", person_no_access: "forbidden_admin", no_access: "forbidden_admin",

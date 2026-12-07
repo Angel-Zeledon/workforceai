@@ -89,25 +89,30 @@ func (s *server) quotaStatusOf(ctx context.Context, org, person string) (personq
 // chat message. It returns false when it answered. Work already running is never touched: nothing here reaches the
 // budget guard of the calls in flight. A broken quota ledger lets the person work (it must not silence the chat).
 func (s *server) quotaGate(w http.ResponseWriter, r *http.Request) bool {
-	if s.PersonQuota == nil || !s.AuthEnabled {
+	if !s.quotaOver(r) {
 		return true
+	}
+	codeErr(w, http.StatusPaymentRequired, "person_quota_reached", quotaReachedMsg)
+	return false
+}
+
+// quotaOver reports whether the person of the request has used their month quota (a broken ledger says no).
+func (s *server) quotaOver(r *http.Request) bool {
+	if s.PersonQuota == nil || !s.AuthEnabled {
+		return false
 	}
 	person := application.PersonFrom(r.Context())
 	if person == "" {
-		return true
+		return false
 	}
 	st, err := s.quotaStatusOf(r.Context(), s.org(r), person)
 	if err != nil {
 		if s.Log != nil {
 			s.Log.Warn("person quota check failed", "err", err)
 		}
-		return true
+		return false
 	}
-	if st.State != personquota.StateOver {
-		return true
-	}
-	codeErr(w, http.StatusPaymentRequired, "person_quota_reached", quotaReachedMsg)
-	return false
+	return st.State == personquota.StateOver
 }
 
 // quotaOffice is the department that decides about a person's request: the first office (not General) they belong to,

@@ -1,6 +1,7 @@
 import { call } from "../api";
 import { API_URL, MOCK } from "../config";
 import { authFetch } from "../session";
+import type { OAuthProbe } from "./mcpOauth";
 import type {
   AgentControl, ApiSource, Connection, DatabaseConfig, DbResult, DbSchema, EmailDraft, Grant, McpToolDef, OrgControls, PlanReview, ProviderDef, SpendLimitStatus, UsageRow,
 } from "./types";
@@ -101,7 +102,10 @@ export const dbApi = {
 export const mcpApi = {
   discover: async (source: ApiSource, key: string, officeId?: string) =>
     (await callCode<{ tools: McpToolDef[] }>("POST", "/connections/mcp/discover", { source, key, office_id: officeId || undefined })).tools ?? [],
-  /** The tools of an existing connection's server (it uses the stored key). */
+  /** Does the server want a company login (OAuth)? Lists who would log the admin in and the scopes. Nothing is stored. */
+  detect: (baseUrl: string, officeId?: string) =>
+    callCode<OAuthProbe>("POST", "/connections/mcp/oauth/detect", { base_url: baseUrl, office_id: officeId || undefined }),
+  /** The tools of an existing connection's server (it uses the stored key or login). */
   tools: async (id: string) => {
     const r = await callCode<{ tools?: McpToolDef[]; missing?: string[] }>("POST", `/connections/${id}/mcp/tools`);
     return { tools: r.tools ?? [], missing: r.missing ?? [] };

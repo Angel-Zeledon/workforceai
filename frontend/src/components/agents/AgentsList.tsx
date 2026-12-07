@@ -15,6 +15,7 @@ import { MOCK } from "@/lib/config";
 import { toggleId, toggleMany } from "@/lib/agentBulkLogic";
 import { BulkBar, BulkPanel, CloneBox } from "./AgentBulk";
 import { ResponsibleLine, UnownedPanel } from "./ResponsibleBits";
+import { CopiedLine, TemporaryLine } from "./TenureBits";
 import { NO_RESPONSIBLE, filterByResponsible, responsibleChoices } from "@/lib/responsibleLogic";
 import type { UnownedAgent } from "@/lib/officesLogic";
 import { ControlPlaneHeader, ControlPlaneRow, useControlPlane } from "./ControlPlane";
@@ -136,6 +137,7 @@ export function AgentsList() {
                       )}
                     </div>
                     <div data-testid={`agent-dir-resp-${e.id}`}><ResponsibleLine e={e} /></div>
+                    {(e.temporary || e.copied_from) && <div data-testid={`agent-dir-tenure-${e.id}`}><TemporaryLine id={e.id} temporary={e.temporary} />{e.temporary && e.copied_from && " · "}<CopiedLine id={e.id} from={e.copied_from} /></div>}
                     <div data-testid={`agent-dir-asks-${e.id}`}>
                       {t("ag.row.asks")}: {t(`ag.asks.${who.kind}`, { n: who.people })}{who.extra.length > 0 && ` + ${who.extra.join(", ")}`}
                       {e.departed && <span className="ml-2 font-semibold text-amber-700">{t("offices.dir.departed")}</span>}
