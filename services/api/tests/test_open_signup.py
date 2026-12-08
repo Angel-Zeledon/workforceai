@@ -164,7 +164,10 @@ def test_password_journey_end_to_end(client: TestClient, outbox: list[EmailMessa
     ws = c.get(f"{API}/workspaces", headers=h).json()
     assert len(ws) == 1 and "Ada" in ws[0]["name"]
     billing = c.get(f"{API}/workspaces/{ws[0]['id']}/billing", headers=h).json()
-    assert billing["plan"] == "free" and billing["limits"]["max_owned_workspaces"] == 2
+    assert billing["plan"] == "evaluation" and billing["limits"]["max_owned_workspaces"] == 2
+    assert billing["billing_enabled"] is False and billing["plans"] == []  # nothing to buy
+    assert billing["evaluation"] is True and billing["license_url"]
+    assert billing["limits"]["gpu"] is False
     r = c.post(f"{API}/workspaces/{ws[0]['id']}/projects", json={"name": "P"}, headers=h)
     assert r.status_code == 201, r.text
 

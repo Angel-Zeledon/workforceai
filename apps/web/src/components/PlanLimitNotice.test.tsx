@@ -21,8 +21,8 @@ const LIMIT = {
   limit: 'members',
   current: 3,
   max: 3,
-  plan: 'free',
-  message: 'Limit reached — Members: 3 of 3 on the Free plan. Upgrade on the Usage & plan page.',
+  plan: 'evaluation',
+  message: 'Limit reached — Members: 3 of 3 on the Evaluation plan. Ask sales@mlflow.es for a license.',
 };
 
 describe('planLimitFromError', () => {
@@ -35,17 +35,22 @@ describe('planLimitFromError', () => {
 });
 
 describe('<PlanLimitNotice>', () => {
-  it('shows the limit message with a link to Usage & plan', () => {
+  it('shows the limit message with the limits page and a way to buy a license', () => {
     render(
       <MemoryRouter>
         <PlanLimitNotice error={axiosError(402, LIMIT)} workspaceId="ws-1" />
       </MemoryRouter>,
     );
     expect(screen.getByRole('alert')).toHaveTextContent('Limit reached');
-    expect(screen.getByRole('link', { name: /view usage & plan/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /see your limits/i })).toHaveAttribute(
       'href',
       '/workspaces/ws-1/billing',
     );
+    expect(screen.getByRole('link', { name: 'Buy a license' })).toHaveAttribute(
+      'href',
+      'mailto:sales@mlflow.es',
+    );
+    expect(screen.queryByText(/upgrade/i)).not.toBeInTheDocument();
   });
 
   it('falls back to the plain error text', () => {

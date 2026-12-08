@@ -1029,11 +1029,11 @@
     },
     "failure_trial_time_limit": {
       "title": "Stopped after {{minutes}} min, the time limit for one model on this plan.",
-      "hint": "Use fewer rows or columns, a faster algorithm or fewer tuning iterations, or upgrade."
+      "hint": "Use fewer rows or columns, a faster algorithm or fewer tuning iterations, or ask sales@mlflow.es for a license."
     },
     "failure_run_time_limit": {
       "title": "Not trained: the run used its {{minutes}} min of training time on this plan.",
-      "hint": "Pick fewer algorithms, use fewer rows, or upgrade."
+      "hint": "Pick fewer algorithms, use fewer rows, or ask sales@mlflow.es for a license."
     }
   },
   "metricNames": {

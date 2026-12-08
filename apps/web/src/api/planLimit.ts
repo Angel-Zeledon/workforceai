@@ -1,7 +1,7 @@
 /**
  * Recognise the server's structured quota refusal (HTTP 402,
- * `detail.code === "plan_limit"`) so screens can offer an upgrade link
- * instead of a bare error string.
+ * `detail.code === "plan_limit"`) so screens can offer the limits page and a license link
+ * instead of a bare error string (and a way to buy a license).
  */
 
 import axios from 'axios';
@@ -16,7 +16,7 @@ export function planLimitFromError(err: unknown): PlanLimitDetail | null {
   return d as PlanLimitDetail;
 }
 
-/** Route of the Usage & plan page for a workspace. */
+/** Route of the Usage & limits page for a workspace. */
 export function usagePlanPath(workspaceId: string): string {
   return `/workspaces/${workspaceId}/billing`;
 }

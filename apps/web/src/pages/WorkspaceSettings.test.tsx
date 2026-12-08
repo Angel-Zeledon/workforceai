@@ -48,7 +48,7 @@ describe('WorkspaceSettings', () => {
     for (const name of [
       'General',
       'Members',
-      'Usage & plan',
+      'Usage & limits',
       'Connections & secrets',
       'Integrations',
       'Automation',

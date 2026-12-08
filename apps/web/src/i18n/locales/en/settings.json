@@ -244,121 +244,53 @@
     "revoking": "Revoking…"
   },
   "usagePlan": {
-    "title": "Usage & plan",
-    "subtitleSelfHosted": "This server runs without plan limits.",
-    "subtitle": "Your workspace's plan, its limits and what you are using now.",
+    "title": "Usage & limits",
+    "subtitleSelfHosted": "This server runs without limits.",
+    "subtitle": "This is a free evaluation account: every feature is on, with volume limits. Here is what you use now.",
     "workspaceFallback": "Workspace",
-    "manageBilling": "Manage billing",
-    "checkoutComplete": "Checkout complete. Your plan changes as soon as the payment provider confirms the subscription.",
-    "currentPlan": "Current plan",
+    "currentPlan": "Account",
     "selfHostedPlan": "Self-hosted — no limits",
-    "selfHostedBody": "Hosted billing is not configured on this server, so every quota is off.",
-    "subscriptionStatus": "Subscription status: {{status}}",
-    "noSubscription": "No paid subscription.",
+    "selfHostedBody": "This server has no evaluation limits, so nothing is capped.",
+    "evaluationPlan": "Evaluation account",
+    "evaluationBody": "Every feature is included. The limits below keep the shared evaluation server fast for everyone; a license for your own server has none.",
     "maxDatasetSize": "Max dataset size",
-    "gpuTraining": "GPU training",
+    "gpuTraining": "Training hardware",
+    "cpuOnly": "CPU only (no GPU)",
     "unlimited": "Unlimited",
-    "included": "Included",
-    "notIncluded": "Not included",
     "usageHeading": "Usage",
     "usageFootnote": "Storage counts uploaded datasets ({{datasetBytes}}) and trained model artifacts ({{artifactBytes}}). Concurrent trials are queued or running now.",
-    "plansHeading": "Plans",
-    "onlyAdmins": "Only workspace owners and admins can change the plan.",
-    "switchViaPortal": "To switch or cancel your subscription, use Manage billing.",
-    "planAria": "{{plan}} plan",
-    "upgradeTo": "Upgrade to {{plan}}",
     "meterAria": "{{label}} usage",
     "noLimit": "No limit",
+    "perMonth": "Counts again from the 1st of each month (UTC).",
+    "minutes": "{{value}} min",
     "usageLabels": {
       "datasets": "Datasets",
       "storage": "Storage",
       "concurrentTrials": "Concurrent trials",
-      "members": "Members"
-    },
-    "limits": {
-      "datasets": "{{value}} datasets",
-      "datasetsUnlimited": "Unlimited datasets",
-      "perDataset": "{{value}} per dataset",
-      "perDatasetUnlimited": "Unlimited per dataset",
-      "storage": "{{value}} storage",
-      "storageUnlimited": "Unlimited storage",
-      "concurrentTrials": "{{value}} concurrent trials",
-      "concurrentTrialsUnlimited": "Unlimited concurrent trials",
-      "members": "{{value}} members",
-      "membersUnlimited": "Unlimited members",
-      "gpu": "GPU training",
-      "cpuOnly": "CPU training only",
-      "runsPerDay": "{{value}} runs per day and person",
-      "trialMinutes": "Up to {{value}} min of training per model"
+      "members": "Members",
+      "projects": "Projects",
+      "deployments": "Deployments",
+      "trainingMinutes": "Training minutes this month",
+      "endpointPredictions": "Endpoint predictions this month",
+      "agencyClients": "Agency clients"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",
     "meterValue": "{{current}} of {{max}}",
     "meterValueNear": "{{current}} of {{max}}, near limit",
     "meterValueAt": "{{current}} of {{max}}, at limit",
-    "payWith": {
-      "onvo": "Pay by card",
-      "stripe": "Pay with Stripe"
-    },
-    "providerNames": {
-      "onvo": "ONVO Pay",
-      "stripe": "Stripe"
-    },
-    "billedThrough": "Billed through {{provider}}",
-    "renewsOn": "Renews on {{date}}",
-    "endsOn": "Ends on {{date}}. You keep the plan until then.",
-    "cancelAtPeriodEnd": "Cancel at period end",
-    "resumeSubscription": "Keep my subscription",
-    "switchOnvo": "To switch plans, cancel at period end and subscribe to the new plan once it ends.",
-    "licenseNote": "Need the self-hosted platform license for your own servers? It is sold by our sales team, not online.",
-    "paymentActivated": "Payment confirmed. Your workspace is now on the {{plan}} plan.",
-    "paymentPending": "Payment received. ONVO is still confirming it; your plan updates within a few minutes.",
-    "onvo": {
-      "title": "Pay by card",
-      "subtitle": "Card details go straight to ONVO Pay; mymlflow never sees them.",
-      "testMode": "Test mode: use ONVO's test cards. No real charge is made.",
-      "loading": "Loading the secure payment form...",
-      "loadFailed": "The payment form could not load. Nothing was charged.",
-      "retry": "Try again",
-      "declined": "The payment was not completed and nothing was charged. You can try another card.",
-      "confirming": "Confirming the payment with ONVO...",
-      "secureNote": "Payments are processed by ONVO Pay. Your plan changes once ONVO confirms the charge."
-    },
-    "payments": {
-      "heading": "Payments",
-      "empty": "No payments yet.",
-      "date": "Date",
-      "plan": "Plan",
-      "amount": "Amount",
-      "provider": "Provider",
-      "paidThrough": "Paid through",
-      "amountUnknown": "Not reported",
-      "status": {
-        "paid": "Paid"
-      }
-    },
-    "plans": {
-      "free": "Free",
-      "pro": "Pro",
-      "team": "Team"
-    },
-    "status": {
-      "active": "active",
-      "trialing": "trial",
-      "past_due": "payment overdue",
-      "unpaid": "unpaid",
-      "canceled": "canceled",
-      "incomplete": "incomplete",
-      "incomplete_expired": "expired",
-      "paused": "paused"
-    },
-    "paymentsSoon": "Payments open soon",
-    "contactSales": "Contact sales",
-    "paymentsSoonNote": "Online payments are not open yet. Write to our sales team to change your plan today.",
-    "storageShared": "Free storage is shared by all the free workspaces you own."
+    "storageShared": "Storage is shared by all the evaluation workspaces you own.",
+    "license": {
+      "title": "Need more, or your own server?",
+      "body": "A license runs mymlflow on your own servers with no evaluation limits, and your data stays there. Write to us and we reply on business days.",
+      "buy": "Buy a license",
+      "contact": "Contact sales",
+      "page": "About the license"
+    }
   },
   "planLimitNotice": {
-    "viewUsage": "View usage & plan"
+    "viewUsage": "See your limits",
+    "buyLicense": "Buy a license"
   },
   "hub": {
     "title": "Settings",
@@ -425,9 +357,7 @@
   "agency": {
     "title": "Clients",
     "subtitle": "Group projects by client, brand their reports and share a read-only view of each client's results.",
-    "teamOnlyTitle": "Agency mode is part of the Team plan",
-    "teamOnlyBody": "Clients, white-label reports, client links and the usage export need the Team plan.",
-    "upgrade": "See plans",
+    "unavailable": "Agency mode is not available on this account. Ask sales@mlflow.es for a license.",
     "adminOnly": "Only workspace admins can change clients. You can see the list.",
     "add": "Add client",
     "empty": "No clients yet",

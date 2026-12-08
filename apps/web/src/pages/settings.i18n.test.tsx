@@ -1,6 +1,6 @@
 /**
  * No-raw-literal coverage for the `settings` namespace: Connections (+ the
- * shared connection form), Secrets, LLM settings, API keys, Usage & plan and
+ * shared connection form), Secrets, LLM settings, API keys, Usage & limits and
  * the plan-limit notice.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -244,13 +244,13 @@ describe('no raw literals (settings)', () => {
     });
   });
 
-  it('usage & plan: self-hosted and hosted with plans', async () => {
-    const FREE: PlanLimits = {
+  it('usage & limits: self-hosted and the evaluation account', async () => {
+    const EVAL: PlanLimits = {
       max_dataset_bytes: 25 * 1024 * 1024,
       max_datasets: 10,
       max_concurrent_trials: 25,
       max_storage_bytes: 1024 ** 3,
-      max_members: 3,
+      max_members: 5,
       gpu: false,
     };
     const usage = (max: number | null): BillingOverview['usage'] => [
@@ -258,28 +258,19 @@ describe('no raw literals (settings)', () => {
       { key: 'storage', label: 'Storage', current: 2048, max: max === null ? null : 1024 ** 3, unit: 'bytes' },
       { key: 'concurrent_trials', label: 'Concurrent trials', current: 0, max, unit: 'count' },
       { key: 'members', label: 'Members', current: 2, max, unit: 'count' },
+      { key: 'training_minutes', label: 'Training minutes', current: 3, max: max === null ? null : 300, unit: 'minutes', period: 'month' },
     ];
     const selfHosted: BillingOverview = {
       workspace_id: 'ws-1',
       plan: 'self_hosted',
       plan_label: 'Self-hosted',
-      plan_status: null,
-      billing_enabled: false,
-      can_manage: false,
-      has_subscription: false,
       limits: null,
       usage: usage(null),
       artifact_bytes: 1024,
       dataset_bytes: 1024,
-      plans: [],
-      providers: [],
-      subscription_provider: null,
-      period_end: null,
-      cancel_at_period_end: false,
-      onvo_mode: null,
     };
     m.billing.mockResolvedValue(selfHosted);
-    const wrapper = at('/workspaces/ws-1/billing?checkout=success', '/workspaces/:wsId/billing');
+    const wrapper = at('/workspaces/ws-1/billing', '/workspaces/:wsId/billing');
     const { unmount } = renderPseudo(<UsagePlan />, { wrapper });
     await screen.findByText(pseudo('Self-hosted — no limits'));
     expectNoRawLiterals(document.body, { allow: ['Demo', BYTES] });
@@ -287,27 +278,19 @@ describe('no raw literals (settings)', () => {
 
     m.billing.mockResolvedValue({
       ...selfHosted,
-      plan: 'pro',
-      plan_label: 'Pro',
-      plan_status: 'active',
-      billing_enabled: true,
-      can_manage: true,
-      has_subscription: true,
-      providers: ['stripe'],
-      subscription_provider: 'stripe',
-      limits: { ...FREE, gpu: true },
+      plan: 'evaluation',
+      plan_label: 'Evaluation',
+      evaluation: true,
+      sales_email: 'sales@mlflow.es',
+      license_url: 'https://mymlflow.com/license',
+      limits: EVAL,
       usage: usage(25),
-      plans: [
-        { id: 'free', label: 'Free', price_label: null, limits: FREE, is_current: false, purchasable: false, providers: [] },
-        { id: 'pro', label: 'Pro', price_label: 'Price set by operator', limits: { ...FREE, gpu: true }, is_current: true, purchasable: true, providers: ['stripe'] },
-        { id: 'team', label: 'Team', price_label: 'Price set by operator', limits: { ...FREE, max_members: null, gpu: true }, is_current: false, purchasable: true, providers: ['stripe'] },
-      ],
     } satisfies BillingOverview);
     renderPseudo(<UsagePlan />, { wrapper });
-    await screen.findByText(pseudo('Checkout complete. Your plan changes as soon as the payment provider confirms the subscription.'));
+    await screen.findByText(pseudo('Evaluation account'));
     expect(screen.getByRole('meter', { name: pseudo('⟦Datasets⟧ usage') })).toBeInTheDocument();
-    // Plan labels and the operator's price text come from the server's settings.
-    expectNoRawLiterals(document.body, { allow: ['Demo', 'Free', 'Pro', 'Team', 'Price set by operator', BYTES] });
+    expect(screen.getByRole('link', { name: pseudo('Buy a license') })).toBeInTheDocument();
+    expectNoRawLiterals(document.body, { allow: ['Demo', 'sales@mlflow.es', BYTES] });
   });
 
   it('plan-limit notice', () => {
@@ -325,7 +308,8 @@ describe('no raw literals (settings)', () => {
         <PlanLimitNotice error={err} workspaceId="ws-1" />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: pseudo('View usage & plan') })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: pseudo('See your limits') })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: pseudo('Buy a license') })).toBeInTheDocument();
     // The limit sentence is server text (stays English by design).
     expectNoRawLiterals(document.body, { allow: [message] });
   });
