@@ -20,6 +20,9 @@ type Store interface {
 	// DeletePosition removes a position in one transaction: its subordinates report to its superior and whoever held
 	// it holds nothing.
 	DeletePosition(ctx context.Context, org, id string) error
+	// TransferPositions moves positions (already renamed, with their library rewritten) to department `to` in one
+	// transaction, and with them the assignments of whoever holds them. A name already used there is ErrConflict.
+	TransferPositions(ctx context.Context, org, to string, ps []Position) error
 	ListAssignments(ctx context.Context, org string) ([]Assignment, error)
 	AssignmentOf(ctx context.Context, org, agentID string) (Assignment, error) // domain.ErrNotFound
 	SetAssignment(ctx context.Context, org string, a Assignment) error         // one per agent: replaces
@@ -104,6 +107,38 @@ func (m *MemStore) DeletePosition(_ context.Context, org, id string) error {
 		}
 	}
 	delete(m.positions[org], id)
+	return nil
+}
+
+func (m *MemStore) TransferPositions(_ context.Context, org, to string, ps []Position) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	names := map[string]bool{}
+	moving := map[string]bool{}
+	for _, p := range ps {
+		moving[p.ID] = true
+	}
+	for id, p := range m.positions[org] {
+		if p.OfficeID == to && !moving[id] {
+			names[strings.ToLower(p.Name)] = true
+		}
+	}
+	for _, p := range ps {
+		if names[strings.ToLower(p.Name)] {
+			return domain.ErrConflict
+		}
+		names[strings.ToLower(p.Name)] = true
+	}
+	for _, p := range ps {
+		p.OfficeID = to
+		m.positions[org][p.ID] = clonePosition(p)
+	}
+	for a, x := range m.assigned[org] {
+		if moving[x.PositionID] {
+			x.OfficeID = to
+			m.assigned[org][a] = x
+		}
+	}
 	return nil
 }
 

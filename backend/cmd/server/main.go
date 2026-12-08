@@ -427,6 +427,7 @@ func run(log *slog.Logger) error {
 	// wireDepartments, before orch.Recover above.
 	deps.Offices = officesSvc
 	deps.Positions = positionsSvc
+	deps.Reorg = wireReorg(pg, officesSvc, orgChartSvc, positionsSvc, ws.drive, houseRulesSvc, orch, rec, cfg.App.OrgID) // P9: move an agent, merge departments
 	bindPositionLimits(positionsSvc, orch, trustSvc, deps.Permissions, store, orgCfg) // the limits of positions reach the budget, the ladder and the permissions
 	startMemoryBackfill(ctx, log, memorySvc, store, orgIDs, cfg.App.OrgID) // after the office scope: see startMemoryBackfill
 	deps.TenantData = wireTenantData(ctx, cfg, log, pg, authStore, limiter, ws.objects)

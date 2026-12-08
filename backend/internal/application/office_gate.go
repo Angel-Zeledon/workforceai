@@ -53,3 +53,20 @@ func (o *Orchestrator) BlockOfficeTasks(ctx context.Context, org, agentID, offic
 	}
 	return n, nil
 }
+
+// CountOfficeTasks counts the tasks of the agent that have not started and belong to requests asked from the office
+// (what BlockOfficeTasks would block).
+func (o *Orchestrator) CountOfficeTasks(ctx context.Context, org, agentID, office string) (int, error) {
+	ctx = WithOrg(ctx, org)
+	tasks, err := o.store.ListTasks(ctx, org, agentID, string(domain.TaskPending))
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, t := range tasks {
+		if t.OfficeID != "" && messageOffice(t.OfficeID) == messageOffice(office) {
+			n++
+		}
+	}
+	return n, nil
+}

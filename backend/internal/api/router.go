@@ -59,6 +59,7 @@ import (
 	"aiworkforce/backend/internal/personquota"
 	"aiworkforce/backend/internal/xreq"
 	"aiworkforce/backend/internal/positions"
+	"aiworkforce/backend/internal/reorg"
 	"aiworkforce/backend/internal/officetemplates"
 	"aiworkforce/backend/internal/orgchart"
 	"aiworkforce/backend/internal/peoplechat"
@@ -167,6 +168,8 @@ type Deps struct {
 	// Positions serves /offices/{id}/positions/* and /agents/{id}/position (positions.go): the positions inside a
 	// department with their skills and library. Optional.
 	Positions *positions.Service
+	// Reorg serves /agents/{id}/move and /offices/{id}/merge (reorg.go): move an agent, merge departments. Optional.
+	Reorg *reorg.Service
 	// SkillTests serves /skills/{id}/tests/* (skill_tests.go): saved cases and test runs of a skill. Optional.
 	SkillTests *skills.Tester
 	// Memory serves /agents/{id}/memory (memory.go): the long-term memory. Optional.
@@ -406,6 +409,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountOrgChart(r) // corporate organization model
 			s.mountOffices(r)  // E2 offices, agent owners and visibility, team memory
 			s.mountDirection(r) // panel of direction (direction.go)
+			s.mountReorg(r)
 			s.mountPositions(r) // positions inside a department: skills and library per position (positions.go)
 			s.mountAgentConfig(r) // one screen "Configurar agente": every setting with its origin (agent_config.go)
 			s.mountSkills(r)
