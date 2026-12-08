@@ -128,6 +128,6 @@
   },
   "shopifyAuth": {
     "title": "De quién es la tienda",
-    "body": "Desde 2026 las apps de Shopify se crean en el Dev Dashboard. Para tu propia tienda, crea la app en tu organización y pega su ID y su secreto de cliente: mymlflow pide a Shopify una clave nueva cada día. Para la tienda de un cliente (agencias), usa tu app con distribución personalizada: el dueño de la tienda la aprueba una vez con Autorizar en Shopify y el acceso se renueva solo. Sin el permiso Read all orders, Shopify solo muestra los pedidos de los últimos 60 días."
+    "body": "Desde 2026 las apps de Shopify se crean en el Dev Dashboard. Tu tienda: pega el ID y el secreto de cliente; la clave se renueva sola. Tienda de un cliente (agencias): tu app de distribución personalizada, aprobada una vez con Autorizar en Shopify. Sin Read all orders, solo se ven 60 días de pedidos."
   }
 }

@@ -53,7 +53,8 @@ CFG = {"shop": "my-store", "table": "orders"}
 
 @respx.mock
 def test_shopify_follows_link_header_and_flattens():
-    page2 = f"{SHOP}/customers.json?limit=250&page_info=abc"
+    # The cursor URL carries only page_info, so the first-page route (limit=250) cannot match it.
+    page2 = f"{SHOP}/customers.json?page_info=abc"
     first = respx.get(f"{SHOP}/customers.json", params={"limit": "250"}).mock(
         return_value=httpx.Response(
             200,

@@ -128,6 +128,6 @@
   },
   "shopifyAuth": {
     "title": "Whose store",
-    "body": "Since 2026 apps for Shopify are created in the Dev Dashboard. For your own store, create the app in your organisation and paste its client ID and secret: mymlflow asks Shopify for a new key every day. For a client's store (agencies), use your app with custom distribution: the store owner approves it once with Authorize in Shopify and the access renews itself. Without the Read all orders permission Shopify only shows the last 60 days of orders."
+    "body": "Since 2026 Shopify apps are made in the Dev Dashboard. Your own store: paste the app's client ID and secret; the key renews itself. A client's store (agencies): your custom-distribution app, approved once with Authorize in Shopify. Without Read all orders, only 60 days of orders are visible."
   }
 }
