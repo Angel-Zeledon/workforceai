@@ -40,7 +40,7 @@ KINDS = frozenset({"compare", "tuned", "ensembled", "blended", "stacked", "manua
 #: Metric names that may be published (fixed vocabulary: a free name could carry a class label).
 ALLOWED_METRICS = frozenset(
     {
-        "Accuracy", "AUC", "Recall", "Prec.", "Precision", "F1", "Kappa", "MCC",
+        "Accuracy", "AUC", "PR-AUC", "Recall", "Prec.", "Precision", "F1", "Kappa", "MCC",
         "Balanced Accuracy", "Log Loss", "MAE", "MSE", "RMSE", "R2", "RMSLE", "MAPE",
         "SMAPE", "MASE", "RMSSE", "Silhouette", "Calinski-Harabasz", "Davies-Bouldin",
         "Homogeneity", "Rand Index", "Completeness", "TT (Sec)",

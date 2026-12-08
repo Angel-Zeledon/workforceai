@@ -80,9 +80,9 @@ KNOWN_LOWER_IS_BETTER = {
     "tt (sec)",
 }
 # Default primary metric: first of these the current model reports.
-PREFERRED_METRICS = ("AUC", "Accuracy", "F1", "R2", "MAE", "RMSE", "MSE")
+PREFERRED_METRICS = ("PR-AUC", "AUC", "Accuracy", "F1", "R2", "MAE", "RMSE", "MSE")
 MARGIN_TYPES = ("absolute", "relative")
-#: Margin used when none is set (or 0, the old default): a candidate must be
+#: Margin used when none is set: a candidate must be
 #: at least 1 % better than the current model on the same rows.
 DEFAULT_MARGIN = 0.01
 DEFAULT_MARGIN_TYPE = "relative"

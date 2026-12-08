@@ -3155,6 +3155,14 @@ class Experiment(BaseEstimator):
             registry = dict(get_all_metric_containers({}, raise_errors=False))
         except Exception:
             return None
+        if self.task == TaskType.CLASSIFICATION:
+            # A rare class in a two-class target: also measure PR-AUC (audit H5).
+            from pycaret.core.imbalance import pr_auc_container, rare_class
+
+            y = (getattr(self, "_fit_state", None) or {}).get("y_train_transformed")
+            rare = rare_class(y) if y is not None else None
+            if rare is not None:
+                registry["prauc"] = pr_auc_container(rare)
 
         # Cache only when fit-state exists. Otherwise return the fresh
         # build without persisting (one-shot test / pre-fit path).

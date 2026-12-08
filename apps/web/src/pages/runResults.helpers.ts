@@ -151,6 +151,9 @@ export interface RankingChoice {
  * orchestrator): first present of these wins, per row. It ignored the task
  * and any plan sort, so the caption may only name one of these.
  */
+/** Measured only when one of two classes is under 10% of the rows; ranks those runs. */
+export const PR_AUC = 'PR-AUC';
+
 const SERVER_RANK_ORDER = ['Accuracy', 'AUC', 'F1', 'R2', 'MAE', 'RMSE', 'MSE'];
 
 function serverRankMetric(keys: string[]): string | null {
@@ -197,13 +200,17 @@ export function resolveRanking(opts: {
   const plan = matchKey(keys, planParams?.sort) ?? matchKey(keys, planParams?.optimize);
   if (plan) return { metric: plan, source: 'plan' };
   // No server ranks yet: the leaderboard is sorted client-side by the task default.
-  // Classification: AUC (as the server), Accuracy when no trial reports it.
+  // Classification, as the server: PR-AUC (reported only when one of two classes
+  // is rare), else AUC, else Accuracy.
+  const has = (name: string) => keys.some((k) => k.toLowerCase() === name.toLowerCase());
   const def = matchKey(
     keys,
     task === 'classification'
-      ? keys.some((k) => k.toLowerCase() === 'auc')
-        ? 'AUC'
-        : 'Accuracy'
+      ? has(PR_AUC)
+        ? PR_AUC
+        : has('AUC')
+          ? 'AUC'
+          : 'Accuracy'
       : task === 'regression'
         ? 'R2'
         : task === 'time_series'

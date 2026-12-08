@@ -276,7 +276,11 @@ class SupervisedExperiment(Experiment):
         # ---- default sort metric per task
         default_sort = sort is None
         if sort is None:
-            sort = DEFAULT_CLASSIFICATION_SORT if self.task == TaskType.CLASSIFICATION else "R2"
+            sort = (
+                self._default_classification_metric()
+                if self.task == TaskType.CLASSIFICATION
+                else "R2"
+            )
 
         self.logger.log(
             EventKind.MODEL_COMPARE_STARTED,
@@ -375,12 +379,12 @@ class SupervisedExperiment(Experiment):
         # ---- assemble leaderboard
         leaderboard = _pd.DataFrame(rows)
         # Sort: descending for greater-is-better metrics, ascending for error.
-        if (
-            default_sort
-            and sort == DEFAULT_CLASSIFICATION_SORT
-            and (sort not in leaderboard.columns or leaderboard[sort].notna().sum() == 0)
-        ):
-            sort = "Accuracy"
+        if default_sort and self.task == TaskType.CLASSIFICATION:
+            # PR-AUC, then AUC, then Accuracy: the first one the models reported.
+            for name in (sort, DEFAULT_CLASSIFICATION_SORT, "Accuracy"):
+                if name in leaderboard.columns and leaderboard[name].notna().sum() > 0:
+                    sort = name
+                    break
         ascending = self._sort_metric_is_ascending(sort)
         if sort in leaderboard.columns:
             leaderboard = leaderboard.sort_values(by=sort, ascending=ascending).reset_index(
@@ -474,7 +478,43 @@ class SupervisedExperiment(Experiment):
         "precision": "precision",
         "F1": "f1",
         "f1": "f1",
+        "PR-AUC": "average_precision",
+        "average_precision": "average_precision",
     }
+
+    def _rare_class(self) -> Any:
+        """Encoded rare class of an imbalanced two-class target, else ``None``."""
+        from pycaret.core.imbalance import rare_class
+
+        y = (getattr(self, "_fit_state", None) or {}).get("y_train_transformed")
+        return rare_class(y) if y is not None else None
+
+    def _default_classification_metric(self) -> str:
+        """Ranking metric when none is given (audit H5).
+
+        PR-AUC when one of two classes is rare (under 10 % of the rows), else AUC.
+        """
+        from pycaret.core.imbalance import PR_AUC
+
+        return PR_AUC if self._rare_class() is not None else DEFAULT_CLASSIFICATION_SORT
+
+    def _classification_scoring(self, optimize: str | None) -> Any:
+        """Search scorer for ``optimize``; by default PR-AUC (rare class), AUC
+        (two classes) or Accuracy (more than two, where AUC is not one number).
+        """
+        from pycaret.core.imbalance import PR_AUC, pr_auc_scorer
+
+        rare = self._rare_class()
+        if optimize is None:
+            if rare is not None:
+                return pr_auc_scorer(rare)
+            y = (getattr(self, "_fit_state", None) or {}).get("y_train_transformed")
+            two_classes = y is not None and len(set(y)) == 2
+            return "roc_auc" if two_classes else "accuracy"
+        if optimize in (PR_AUC, "average_precision") and rare is not None:
+            return pr_auc_scorer(rare)
+        return self._CLF_OPTIMIZE_SKLEARN.get(optimize, "accuracy")
+
     # Regression. Default "R2".
     _REG_OPTIMIZE_SKLEARN = {
         "R2": "r2",
@@ -716,7 +756,7 @@ class SupervisedExperiment(Experiment):
 
         # ---- resolve scoring
         if self.task == TaskType.CLASSIFICATION:
-            scoring = self._CLF_OPTIMIZE_SKLEARN.get(optimize or "Accuracy", "accuracy")
+            scoring = self._classification_scoring(optimize)
         else:
             scoring = self._REG_OPTIMIZE_SKLEARN.get(optimize or "R2", "r2")
 

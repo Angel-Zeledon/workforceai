@@ -179,5 +179,10 @@
     "title": "Gains and lift",
     "body": "Sort the rows from the highest score to the lowest. Gains is the share of all real cases you reach by acting on the top part of that list; lift is how many times better that is than picking the same number of rows at random.",
     "example": "Lift 3 in the top 10%: calling those customers finds three times as many churners as calling 10% at random."
+  },
+  "pr_auc": {
+    "title": "PR-AUC (precision-recall AUC)",
+    "body": "How pure the top of the model's list is for a rare class. It averages, over every cut-off, the share of flagged rows that are really the class you look for. When that class is under 10% of the rows, it shows differences that AUC and Accuracy hide.",
+    "example": "Fraud in 2% of payments: a model that always says 'no fraud' has 98% Accuracy, but its PR-AUC is about 0.02."
   }
 }

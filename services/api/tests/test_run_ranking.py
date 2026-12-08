@@ -45,6 +45,16 @@ def test_classification_ranks_by_auc_not_accuracy():
     assert _order("classification", [{"Accuracy": 0.7}, {"Accuracy": 0.9}]) == ([1, 0], "Accuracy")
 
 
+def test_a_rare_class_ranks_by_pr_auc_unless_the_user_chose():
+    """Audit H5: a class under 10 % of the rows makes the engine report PR-AUC."""
+    rows = [
+        {"Accuracy": 0.97, "AUC": 0.95, "PR-AUC": 0.20},
+        {"Accuracy": 0.96, "AUC": 0.90, "PR-AUC": 0.60},
+    ]
+    assert _order("classification", rows) == ([1, 0], "PR-AUC")
+    assert rank_metrics("classification", rows, [{"sort": "AUC"}]) == ([0, 1], "AUC")
+
+
 def test_time_series_mase_lower_is_better():
     rows = [{"MASE": 2.0, "RMSE": 1.0}, {"MASE": 0.8, "RMSE": 9.0}]
     assert _order("time_series", rows) == ([1, 0], "MASE")

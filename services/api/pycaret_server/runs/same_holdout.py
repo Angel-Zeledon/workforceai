@@ -18,7 +18,7 @@ from typing import Any
 #: Holdout rows scored at most (a fixed-seed sample above it), to bound the work.
 MAX_ROWS = 20_000
 
-CLASSIFICATION_METRICS = ("Accuracy", "AUC", "Recall", "Prec.", "F1", "Kappa", "MCC")
+CLASSIFICATION_METRICS = ("Accuracy", "AUC", "PR-AUC", "Recall", "Prec.", "F1", "Kappa", "MCC")
 REGRESSION_METRICS = ("MAE", "MSE", "RMSE", "R2", "MAPE")
 
 
@@ -57,6 +57,8 @@ def _classification(pipe: Any, X: Any, y: Any, metric: str) -> float:
     binary = len(labels) == 2
     # The engine's positive class: the second of the sorted labels.
     positive = labels[1] if binary else None
+    if metric == "PR-AUC":
+        return _rare_class_average_precision(pipe, X, y, y_true, labels)
     if metric == "AUC":
         if not hasattr(pipe, "predict_proba"):
             raise NotComparable("a model gives no probabilities, so AUC can't be measured")
@@ -82,6 +84,25 @@ def _classification(pipe: Any, X: Any, y: Any, metric: str) -> float:
     if binary:
         return float(score(y_true, pred, pos_label=positive, average="binary", zero_division=0))
     return float(score(y_true, pred, average="weighted", zero_division=0))
+
+
+def _rare_class_average_precision(pipe: Any, X: Any, y: Any, y_true: Any, labels: list) -> float:
+    """Average precision of the rarer of two classes, as the engine's PR-AUC."""
+    import numpy as np
+    from sklearn import metrics as skm
+
+    from pycaret_server.api.impact import _classes
+
+    if len(labels) != 2:
+        raise NotComparable("PR-AUC needs exactly two classes")
+    if not hasattr(pipe, "predict_proba"):
+        raise NotComparable("a model gives no probabilities, so PR-AUC can't be measured")
+    rare = min(labels, key=lambda c: int((y_true == c).sum()))
+    proba = np.asarray(pipe.predict_proba(X))
+    classes = _classes(pipe, y)
+    if proba.ndim != 2 or proba.shape[1] != len(classes) or rare not in classes:
+        raise NotComparable("the model's probabilities do not match its classes")
+    return float(skm.average_precision_score(y_true == rare, proba[:, classes.index(rare)]))
 
 
 def _regression(pipe: Any, X: Any, y: Any, metric: str) -> float:

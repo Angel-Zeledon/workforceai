@@ -196,6 +196,18 @@ describe('<RunLeaderboard>', () => {
     expect(rowNames()[0]).toContain('ranks');
   });
 
+  it('classification with a rare class ranks by PR-AUC and says why', async () => {
+    setRun({ snapshot: { task: 'classification' } });
+    setTrials([
+      trial('auc', { metrics: { 'PR-AUC': 0.2, AUC: 0.95, Accuracy: 0.97 } }),
+      trial('pure', { metrics: { 'PR-AUC': 0.6, AUC: 0.9, Accuracy: 0.96 } }),
+    ]);
+    renderPage();
+    await screen.findByText('Best model');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('pure');
+    expect(screen.getByText(/Ranked by PR-AUC: the class the models look for is under 10%/)).toBeInTheDocument();
+  });
+
   it('classification without AUC falls back to Accuracy', async () => {
     setRun({ snapshot: { task: 'classification' } });
     setTrials([

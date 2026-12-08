@@ -138,3 +138,16 @@ describe('CalibrateDialog', () => {
     expect(calibrate).toHaveBeenCalledWith('r1', 't1', { method: 'isotonic' });
   });
 });
+
+describe('TuneDialog', () => {
+  it('leaves classification on automatic (PR-AUC / AUC / Accuracy) and explains it', async () => {
+    const { TuneDialog } = await import('./TrialActionDialog');
+    const tune = vi.fn().mockResolvedValue({});
+    (runsApi as unknown as { trialTune: typeof tune }).trialTune = tune;
+    wrap(<TuneDialog open onClose={() => {}} runId="r1" trialId="t1" modelLabel="lr" task="classification" />);
+    expect(screen.getByText(/Automatic: PR-AUC when the class you look for is under 10%/)).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'PR-AUC' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Start tuning' }));
+    expect(tune).toHaveBeenCalledWith('r1', 't1', { n_iter: 10 });
+  });
+});

@@ -7,7 +7,9 @@ Silhouette; anomaly detection has none). Classification ranks by AUC, not
 Accuracy: on imbalanced business data (churn, fraud, late payment) Accuracy
 favours a model that always predicts the common class, while AUC measures how
 well the rows are ranked, which is what a threshold or "contact the top N"
-decision uses. A run whose trials report no AUC falls back to Accuracy. When neither applies the legacy
+decision uses. When one of two classes is rare the engine also reports
+PR-AUC, which ranks those runs (AUC flatters a model whose top rows are mostly
+false alarms). A run whose trials report no AUC falls back to Accuracy. When neither applies the legacy
 order (Accuracy, AUC, F1, R2, then MAE, RMSE, MSE) is used. Direction comes
 from the engine's metric containers. Missing / NaN / infinite values sort
 last, in their original order.
@@ -20,6 +22,10 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 #: Task default ranking metric. ``anomaly`` has none (its trials stay unranked).
+#: Reported only when one of two classes is under 10 % of the rows (engine
+#: ``pycaret.core.imbalance``); such runs rank by it before AUC.
+RARE_CLASS_METRIC = "PR-AUC"
+
 TASK_DEFAULT_METRIC: dict[str, str] = {
     "classification": "AUC",
     "regression": "R2",
@@ -77,6 +83,10 @@ def choose_metric(
     """Metric to rank ``rows`` (metric dicts of the succeeded trials) by."""
     if configured:
         hit = _match(rows, configured)
+        if hit:
+            return hit
+    if str(task) == "classification":
+        hit = _match(rows, RARE_CLASS_METRIC)
         if hit:
             return hit
     default = default_metric(task)

@@ -407,7 +407,8 @@
       "sigmoid": "Safe with few rows. Good default.",
       "isotonic": "Fits any shape; needs a few thousand rows or it overfits."
     },
-    "calibrateSubmit": "Calibrate"
+    "calibrateSubmit": "Calibrate",
+    "optimizeAutoClassification": "Automatic: PR-AUC when the class you look for is under 10% of the rows, AUC for two classes, Accuracy for more."
   },
   "trialKind": {
     "compare": "compare",
@@ -685,7 +686,8 @@
     "allFailedWhy": "Why they failed",
     "editPipeline": "Edit pipeline",
     "failedGroup_one": "{{count}} model failed for this reason",
-    "failedGroup_other": "{{count}} models failed for this reason"
+    "failedGroup_other": "{{count}} models failed for this reason",
+    "rankedByPrAuc": "Ranked by PR-AUC: the class the models look for is under 10% of the rows, where AUC and Accuracy make a model look better than it is."
   },
   "forecastWorkbench": {
     "title": "Forecast workbench",

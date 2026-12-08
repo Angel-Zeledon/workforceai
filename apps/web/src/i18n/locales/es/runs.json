@@ -407,7 +407,8 @@
       "sigmoid": "Seguro con pocas filas. Buena opción por defecto.",
       "isotonic": "Se adapta a cualquier forma; necesita unos miles de filas o se sobreajusta."
     },
-    "calibrateSubmit": "Calibrar"
+    "calibrateSubmit": "Calibrar",
+    "optimizeAutoClassification": "Automático: PR-AUC cuando la clase que buscas es menos del 10% de las filas, AUC con dos clases y Accuracy con más."
   },
   "trialKind": {
     "compare": "comparación",
@@ -685,7 +686,8 @@
     "allFailedWhy": "Por qué fallaron",
     "editPipeline": "Editar pipeline",
     "failedGroup_one": "{{count}} modelo falló por este motivo",
-    "failedGroup_other": "{{count}} modelos fallaron por este motivo"
+    "failedGroup_other": "{{count}} modelos fallaron por este motivo",
+    "rankedByPrAuc": "Ordenado por PR-AUC: la clase que buscan los modelos es menos del 10% de las filas, y ahí AUC y Accuracy hacen que un modelo parezca mejor de lo que es."
   },
   "forecastWorkbench": {
     "title": "Mesa de trabajo de pronósticos",
