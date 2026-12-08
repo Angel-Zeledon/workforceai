@@ -696,7 +696,7 @@
             },
             {
               "tipo": "texto",
-              "texto": "Según la documentación de seguridad, una aprobación de una solicitud interactiva caduca por defecto a los 30 minutos y la caducidad cuenta como rechazo. Las de proyectos no caducan por defecto; el sistema recuerda cada hora que siguen pendientes."
+              "texto": "Según la documentación de seguridad, una aprobación sin respuesta no caduca de inmediato: tiene un plazo por nivel (24 horas hábiles por defecto, que se cambia en Administración › Políticas) y, si nadie responde, sube del líder al líder del departamento superior y a la dirección, con un aviso en «Te necesitan». Solo caduca después del último nivel, y entonces se avisa a quien la pidió. Quien pide algo no puede aprobarlo: esa regla está activa en todas las empresas y solo la dirección puede desactivarla, con registro en la auditoría."
             },
             {
               "tipo": "nota",
@@ -705,7 +705,7 @@
           ],
           "errores": [
             "Dejar solo a Dirección como aprobadora de todo. Cada oficina debería resolver las suyas.",
-            "Esperar que una aprobación caduque y se apruebe sola: la caducidad es un rechazo."
+            "Esperar que una aprobación caduque y se apruebe sola: si ningún nivel la decide, no se hace nada."
           ]
         },
         {

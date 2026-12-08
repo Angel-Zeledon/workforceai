@@ -1,25 +1,55 @@
 /** Pure logic of the company-rules form (Administration > Policies): draft <-> server shape, validation and the plain-language preview.
- * Contract: PUT /policy/rules replaces `governance` as a whole, so everything the form does not edit is carried over untouched. */
+ * Contract: PUT /policy/rules replaces `governance` as a whole, so everything the form does not edit is carried over untouched.
+ *
+ * Who approves is a BUSINESS approver (a delegation-of-authority matrix), never a platform role: the budget owner of the
+ * agent's department, its leader, the leader of the department above, one person, one position, or the direction. */
 
-export type ApproverRole = "admin" | "owner";
-export const APPROVER_ROLES: ApproverRole[] = ["admin", "owner"];
+export type ApproverKind = "budget_owner" | "dept_lead" | "parent_lead" | "person" | "position" | "direction";
+export const APPROVER_KINDS: ApproverKind[] = ["budget_owner", "dept_lead", "parent_lead", "person", "position", "direction"];
+/** Commitments the policy already tells apart in an action (payment, contract, external send, personal data). "" = any. */
+export const COMMITMENTS = ["payment", "contract", "external_send", "personal_data"] as const;
+export const MAX_DEADLINE_HOURS = 240;
+export const DEFAULT_DEADLINE_HOURS = 24;
 
-export interface AmountTier { amount_above: number; role: string; action?: string }
+export interface Approver { kind?: ApproverKind; ref?: string }
+export interface AmountTier {
+  amount_above: number; role?: string; approver?: Approver; currency?: string; commitment?: string; action?: string; deadline_hours?: number;
+}
 export interface Governance {
   deny_actions?: string[]; new_recipient_requires_approval?: boolean; known_domains?: string[]; known_contacts?: string[];
-  approval_categories?: string[]; amount_tiers?: AmountTier[]; action_roles?: { action: string; role: string }[];
+  approval_categories?: string[]; amount_tiers?: AmountTier[]; action_roles?: { action: string; role?: string; approver?: Approver }[];
   dual_approval?: { actions?: string[]; amount_above?: number; high_risk?: boolean } | null;
   limits?: unknown[]; forbid_self_approval?: boolean;
+  /** The direction turned «el que pide no aprueba» off. Absent = it is on (the default for every company). */
+  allow_self_approval?: boolean;
+  currency?: string; deadline_hours?: number;
 }
 export interface RulesView { approval_amount_usd: number; always_approve: string[]; governance: Governance; enforced: boolean; baseline: string[] }
 
-export interface TierDraft { amount: string; role: string }
+export interface TierDraft {
+  amount: string;
+  /** Who approves. "" = not chosen yet (invalid). A rule written before the matrix with a role means the direction. */
+  kind: ApproverKind | "";
+  /** The person (user id) or the position (id) when kind asks for one. */
+  ref: string;
+  /** "" = the company's currency. */
+  currency: string;
+  /** "" = any kind of commitment. */
+  commitment: string;
+  /** Business hours this approver has before it goes up one level; "" = the company's. */
+  hours: string;
+  /** The platform role an old rule carried (admin or owner): kept as it was so the rule keeps its strictness. */
+  role: string;
+}
 export interface RulesDraft {
   threshold: string;
   tiers: TierDraft[];
   dualOn: boolean; dualAmount: string; dualHighRisk: boolean;
   newRecipient: boolean;
-  noSelfApproval: boolean;
+  /** «Quien pide también puede aprobar»: off for every company unless the direction turns it on. */
+  selfOk: boolean;
+  currency: string;
+  hours: string;
 }
 
 const str = (n: number) => (n ? String(n) : "");
@@ -30,10 +60,15 @@ export function toDraft(v: RulesView): RulesDraft {
   return {
     threshold: v.approval_amount_usd > 0 ? String(v.approval_amount_usd) : "",
     // only the tiers that apply to every action are edited here; tiers scoped to one action are kept as they are
-    tiers: (g.amount_tiers ?? []).filter((t) => !t.action).map((t) => ({ amount: String(t.amount_above), role: t.role })),
+    tiers: (g.amount_tiers ?? []).filter((t) => !t.action).map((t) => ({
+      amount: String(t.amount_above),
+      kind: (t.approver?.kind ?? (t.role ? "direction" : "")) as ApproverKind | "",
+      ref: t.approver?.ref ?? "", currency: t.currency ?? "", commitment: t.commitment ?? "", hours: str(t.deadline_hours ?? 0), role: t.role ?? "",
+    })),
     dualOn: !!d, dualAmount: str(d?.amount_above ?? 0), dualHighRisk: !!d?.high_risk,
     newRecipient: !!g.new_recipient_requires_approval,
-    noSelfApproval: !!g.forbid_self_approval,
+    selfOk: !!g.allow_self_approval,
+    currency: g.currency ?? "", hours: str(g.deadline_hours ?? 0),
   };
 }
 
@@ -44,26 +79,39 @@ export function parseAmount(s: string): number {
   return Number(x);
 }
 
+/** A typed number of hours: a whole number from 1 to 240; empty means "the default" (0); anything else is NaN. */
+export function parseHours(s: string): number {
+  const x = s.trim();
+  if (x === "") return 0;
+  if (!/^\d+$/.test(x)) return NaN;
+  const n = Number(x);
+  return n >= 1 && n <= MAX_DEADLINE_HOURS ? n : NaN;
+}
+
+export const validCurrency = (s: string) => s.trim() === "" || /^[A-Za-z]{3}$/.test(s.trim());
+
 export type RuleIssue = { key: string; vars?: Record<string, string | number>; field: string };
 
 const optAmount = (s: string) => (s.trim() === "" ? 0 : parseAmount(s));
+const curOf = (t: TierDraft, org: string) => (t.currency.trim() || org.trim() || "USD").toUpperCase();
 
 export function validate(d: RulesDraft, base?: RulesView): RuleIssue[] {
   const out: RuleIssue[] = [];
   if (d.threshold.trim() !== "" && !(parseAmount(d.threshold) >= 0)) out.push({ key: "adm.rules.err.threshold", field: "threshold" });
-  let prev = -1, prevRank = 0;
+  if (!validCurrency(d.currency)) out.push({ key: "doa.err.currency", field: "currency" });
+  if (Number.isNaN(parseHours(d.hours))) out.push({ key: "doa.err.hours", vars: { max: MAX_DEADLINE_HOURS }, field: "hours" });
+  const prev = new Map<string, number>(); // the last amount of each currency: tiers of one currency go up
   d.tiers.forEach((t, i) => {
     const n = parseAmount(t.amount);
     const f = `tier${i}`;
     if (!(n > 0)) { out.push({ key: "adm.rules.err.tierAmount", vars: { n: i + 1 }, field: f }); return; }
-    if (!APPROVER_ROLES.includes(t.role as ApproverRole)) { out.push({ key: "adm.rules.err.tierRole", vars: { n: i + 1 }, field: f }); return; }
-    if (n <= prev) out.push({ key: "adm.rules.err.tierOrder", vars: { n: i + 1 }, field: f });
-    else {
-      const rank = t.role === "owner" ? 2 : 1;
-      if (rank < prevRank) out.push({ key: "adm.rules.err.tierRoleDown", vars: { n: i + 1 }, field: f });
-      prevRank = Math.max(prevRank, rank);
-    }
-    prev = Math.max(prev, n);
+    if (!t.kind || !APPROVER_KINDS.includes(t.kind)) { out.push({ key: "doa.err.approver", vars: { n: i + 1 }, field: f }); return; }
+    if ((t.kind === "person" || t.kind === "position") && !t.ref.trim()) { out.push({ key: t.kind === "person" ? "doa.err.person" : "doa.err.position", vars: { n: i + 1 }, field: f }); return; }
+    if (!validCurrency(t.currency)) { out.push({ key: "doa.err.currency", field: f }); return; }
+    if (Number.isNaN(parseHours(t.hours))) { out.push({ key: "doa.err.hours", vars: { max: MAX_DEADLINE_HOURS }, field: f }); return; }
+    const cur = curOf(t, d.currency) + "|" + t.commitment;
+    if (n <= (prev.get(cur) ?? -1)) out.push({ key: "adm.rules.err.tierOrder", vars: { n: i + 1 }, field: f });
+    prev.set(cur, Math.max(prev.get(cur) ?? -1, n));
   });
   if (d.dualOn) {
     const hasActions = (base?.governance?.dual_approval?.actions?.length ?? 0) > 0;
@@ -78,7 +126,15 @@ export function validate(d: RulesDraft, base?: RulesView): RuleIssue[] {
 export function toBody(d: RulesDraft, base: RulesView): { approval_amount_usd: number; governance: Governance } {
   const g: Governance = { ...(base.governance ?? {}) };
   const scoped = (g.amount_tiers ?? []).filter((t) => t.action);
-  const edited = d.tiers.map((t) => ({ amount_above: parseAmount(t.amount), role: t.role }));
+  const edited: AmountTier[] = d.tiers.map((t) => {
+    const x: AmountTier = { amount_above: parseAmount(t.amount), approver: t.kind === "person" || t.kind === "position" ? { kind: t.kind, ref: t.ref.trim() } : { kind: t.kind || undefined } };
+    if (t.role) x.role = t.role;
+    if (t.currency.trim()) x.currency = t.currency.trim().toUpperCase();
+    if (t.commitment) x.commitment = t.commitment;
+    const h = parseHours(t.hours);
+    if (h > 0) x.deadline_hours = h;
+    return x;
+  });
   g.amount_tiers = [...edited, ...scoped];
   if (!g.amount_tiers.length) delete g.amount_tiers;
   if (d.dualOn) {
@@ -86,7 +142,11 @@ export function toBody(d: RulesDraft, base: RulesView): { approval_amount_usd: n
     g.dual_approval = { ...prev, amount_above: optAmount(d.dualAmount) || undefined, high_risk: d.dualHighRisk || undefined };
   } else delete g.dual_approval;
   if (d.newRecipient) g.new_recipient_requires_approval = true; else delete g.new_recipient_requires_approval;
-  if (d.noSelfApproval) g.forbid_self_approval = true; else delete g.forbid_self_approval;
+  delete g.forbid_self_approval; // legacy: «el que pide no aprueba» is on for everybody unless the direction allows it
+  if (d.selfOk) g.allow_self_approval = true; else delete g.allow_self_approval;
+  if (d.currency.trim()) g.currency = d.currency.trim().toUpperCase(); else delete g.currency;
+  const h = parseHours(d.hours);
+  if (h > 0) g.deadline_hours = h; else delete g.deadline_hours;
   return { approval_amount_usd: optAmount(d.threshold), governance: g };
 }
 
@@ -96,15 +156,24 @@ const LOCALE_TAG: Record<string, string> = { es: "es-ES", en: "en-US", pt: "pt-B
 /** An amount as the person reads numbers in their language («5.000» in Spanish, «5,000» in English). */
 export function fmtAmount(n: number, locale = "es"): string { return n.toLocaleString(LOCALE_TAG[locale] ?? "es-ES", { maximumFractionDigits: 2, useGrouping: "always" } as Intl.NumberFormatOptions); }
 
-/** The resulting rules as sentences (keys + variables; the screen translates). Only valid parts are described. */
-export function preview(d: RulesDraft, base?: RulesView, locale = "es"): PreviewLine[] {
+/** The resulting rules as sentences (keys + variables; the screen translates). Only valid parts are described.
+ * `names` turns a person or position reference into its name (the id when unknown). A tier line carries `kind` and `ref`:
+ * the screen turns them into the `who` of its sentence (labels of the approver kinds). */
+export function preview(d: RulesDraft, base?: RulesView, locale = "es", names: (kind: ApproverKind, ref: string) => string = (_k, r) => r): PreviewLine[] {
   const fmt = (n: number) => fmtAmount(n, locale);
   const out: PreviewLine[] = [];
   const th = optAmount(d.threshold);
   if (th > 0) out.push({ key: "adm.rules.pv.threshold", vars: { amount: fmt(th) } });
   else out.push({ key: "adm.rules.pv.noThreshold" });
-  const tiers = d.tiers.map((t) => ({ n: parseAmount(t.amount), role: t.role })).filter((t) => t.n > 0 && APPROVER_ROLES.includes(t.role as ApproverRole)).sort((a, b) => a.n - b.n);
-  for (const t of tiers) out.push({ key: t.role === "owner" ? "adm.rules.pv.tierOwner" : "adm.rules.pv.tierAdmin", vars: { amount: fmt(t.n) } });
+  const tiers = d.tiers.map((t) => ({ ...t, n: parseAmount(t.amount) }))
+    .filter((t) => t.n > 0 && t.kind && APPROVER_KINDS.includes(t.kind)).sort((a, b) => a.n - b.n);
+  for (const t of tiers) {
+    const hours = parseHours(t.hours) || parseHours(d.hours) || DEFAULT_DEADLINE_HOURS;
+    out.push({
+      key: t.commitment ? "doa.pv.tierKind" : "doa.pv.tier",
+      vars: { amount: fmt(t.n), currency: curOf(t, d.currency), kind: t.kind, ref: t.ref ? names(t.kind as ApproverKind, t.ref) : "", hours, commitment: t.commitment },
+    });
+  }
   if (d.dualOn) {
     const amt = optAmount(d.dualAmount);
     if (amt > 0) out.push({ key: "adm.rules.pv.dualAmount", vars: { amount: fmt(amt) } });
@@ -112,7 +181,8 @@ export function preview(d: RulesDraft, base?: RulesView, locale = "es"): Preview
     if ((base?.governance?.dual_approval?.actions?.length ?? 0) > 0) out.push({ key: "adm.rules.pv.dualActions" });
   }
   if (d.newRecipient) out.push({ key: "adm.rules.pv.newRecipient" });
-  if (d.noSelfApproval) out.push({ key: "adm.rules.pv.noSelf" });
+  out.push({ key: d.selfOk ? "doa.pv.selfOk" : "doa.pv.noSelf" });
+  out.push({ key: "doa.pv.escalation", vars: { hours: parseHours(d.hours) || DEFAULT_DEADLINE_HOURS } });
   const g = base?.governance;
   const extra = (g?.deny_actions?.length ?? 0) + (g?.limits?.length ?? 0) + (g?.action_roles?.length ?? 0) + (g?.approval_categories?.length ?? 0)
     + (g?.amount_tiers ?? []).filter((t) => t.action).length + (base?.always_approve?.length ?? 0);
@@ -122,8 +192,8 @@ export function preview(d: RulesDraft, base?: RulesView, locale = "es"): Preview
 
 export const isDirty = (a: RulesDraft, b: RulesDraft) => JSON.stringify(a) !== JSON.stringify(b);
 
-/** A sensible next tier when "add" is pressed: double the last amount (1000 when there is none). */
+/** A sensible next tier when "add" is pressed: double the last amount (1000 when there is none), the leader of the department. */
 export function nextTier(d: RulesDraft): TierDraft {
   const last = Math.max(0, ...d.tiers.map((t) => parseAmount(t.amount) || 0), parseAmount(d.threshold) || 0);
-  return { amount: String(last > 0 ? last * 2 : 1000), role: "admin" };
+  return { amount: String(last > 0 ? last * 2 : 1000), kind: d.tiers.length ? "direction" : "budget_owner", ref: "", currency: "", commitment: "", hours: "", role: "" };
 }

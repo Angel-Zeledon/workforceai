@@ -45,7 +45,9 @@ export interface Approval {
   created_at: string; resolved_at: string | null;
   /** Governance (optional: older backends omit them). */
   required_approvals?: number; required_role?: string; requested_by?: string;
-  decisions?: { by: string; role?: string; note?: string; ts: string; by_name?: string; on_behalf_of?: { id: string; name?: string }[] }[];
+  /** Delegation of authority: the level an unanswered approval has gone up to (0 = its first approver) and the business approver the rule named. */
+  escalation_level?: number; levels?: number; approver_kind?: string; approver_ref?: string;
+  decisions?: { by: string; role?: string; note?: string; ts: string; by_name?: string; via?: string; on_behalf_of?: { id: string; name?: string }[] }[];
   /** Standing approvals: set by the server only for internal, reversible actions of a project. */
   tool?: string; project_id?: string; standing_eligible?: boolean;
   /** The rule that asked for it (policy engine rule id) and, for connection-backed actions, the gateway context (flags). */
