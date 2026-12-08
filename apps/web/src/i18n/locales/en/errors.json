@@ -1066,7 +1066,17 @@
     "dataprep_unknown_column": "The column {{column}} does not exist at this step.",
     "dataprep_unknown_input": "A step reads from {{alias}}, which is not an input or an earlier step.",
     "dataprep_unknown_op": "Unknown operation: {{op}}.",
-    "dataprep_version_unsupported": "This recipe version ({{version}}) is not supported."
+    "dataprep_version_unsupported": "This recipe version ({{version}}) is not supported.",
+    "ts_calendar_needs_dates": "Holidays need dates: choose the date column in the forecast settings, or turn the holiday calendar off.",
+    "forecast_gap_fill_invalid": "Missing days can only be counted as zero or estimated from their neighbours ({{choices}}).",
+    "forecast_calendar_invalid": "Choose a holiday calendar among {{countries}}.",
+    "forecast_series_column_invalid": "The series column must be a column other than the date column.",
+    "ts_series_column_missing": "The series column \"{{column}}\" is not in this dataset. Pick another one in the forecast settings.",
+    "ts_series_column_is_target": "\"{{column}}\" is the value being forecast; it cannot also name the series.",
+    "ts_step_uses_series_column": "Step {{step_id}} uses the series column \"{{column}}\", which only says which series a row belongs to. Remove it from that step.",
+    "ts_series_needs_dates": "Several series need a date column to line them up. Choose it in the forecast settings.",
+    "ts_series_date_duplicates": "The series \"{{series}}\" has {{n_duplicates}} rows that share a date (for example {{example}}). Choose how to merge them (sum for sales) in the forecast settings.",
+    "ts_series_all_too_short": "None of the {{series}} series has the {{needed}} dates these forecast settings need. Lower the horizon or the number of folds."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",
@@ -1133,7 +1143,16 @@
     "result_forecast_not_finite": "The forecast contains values that are not numbers. Do not use it.",
     "result_forecast_extreme": "The forecast is far outside anything the series ever did. Do not use it without checking.",
     "result_constant_series": "The series never changes, so a perfect score says nothing.",
-    "model_needs_season": "Repeats the last season, and this series shows none."
+    "model_needs_season": "Repeats the last season, and this series shows none.",
+    "preflight_dates_filled_zero": "{{count}} date(s) had no row and were counted as 0 (nothing sold that period).",
+    "preflight_series_gaps_zero": "{{count}} empty value(s) of the series were counted as 0.",
+    "preflight_series_key_missing": "{{dropped}} row(s) without a series name were left out.",
+    "preflight_series_capped": "Only the {{kept}} largest of {{total}} series are forecast: this account trains up to {{cap}} series per run.",
+    "preflight_series_too_short": "{{count}} series had fewer than {{needed}} dates and were left out.",
+    "data_series_found": "{{series}} series found in '{{column}}'. Each algorithm is trained on every series ({{used}} used, up to {{cap}} per run on this account) and scored per series and on average.",
+    "data_intermittent_series": "{{count}} of {{total}} series have no sales in many periods (intermittent demand). Croston is made for that kind of series.",
+    "data_intermittent_demand": "{{share}} of the periods are 0 (intermittent demand). Most models forecast too much here; Croston is made for it.",
+    "data_models_ignore_exogenous": "These algorithms ignore the extra columns ({{columns}}), so holidays or promotions do not change their forecast: {{models}}. ARIMA and the regression-based forecasters use them."
   },
   "preflight": {
     "title": "Check on your data",
@@ -1180,7 +1199,12 @@
       "go_steps": "See the columns",
       "switch_task": "Choose {{task}} instead",
       "pick_target": "Change the target",
-      "change_data": "Choose other data"
+      "change_data": "Choose other data",
+      "set_gap_fill": "Fill missing days with {{rule}}",
+      "add_model": "Add {{name}}",
+      "set_series_column": "Use '{{column}}' as the series column",
+      "clear_series_column": "Forecast a single series",
+      "clear_calendar": "Turn holidays off"
     },
     "setParam": {
       "n_neighbors": "Use {{value}} neighbors",
@@ -1195,7 +1219,9 @@
     "rules": {
       "mean": "average",
       "sum": "sum",
-      "last": "last value"
+      "last": "last value",
+      "zero": "zero",
+      "interpolate": "estimated values"
     },
     "tasks": {
       "classification": "Classification",

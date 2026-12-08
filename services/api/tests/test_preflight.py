@@ -146,6 +146,7 @@ def test_runtime_step_errors_are_coded():
 
 
 NOTE_FILES = (
+    "panel",
     "preflight",
     "result_checks",
     "run_preflight",

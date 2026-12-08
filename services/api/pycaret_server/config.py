@@ -118,6 +118,9 @@ class PlanLimits(BaseModel):
     agency: bool = True
     # Longest time (days) a deployment may keep its prediction records.
     max_record_retention_days: int | None = Field(default=None, ge=1)
+    # Series (SKU, store...) one forecasting run trains when the data has a
+    # series column. ``None`` = the install's ``forecast_max_series``.
+    max_forecast_series: int | None = Field(default=None, ge=1)
 
 
 # Placeholder quotas for the hosted plans; operators override them through
@@ -152,6 +155,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_split_percent": 20,
         "max_record_retention_days": 30,
         "max_form_predictions_per_month": 300,
+        "max_forecast_series": 20,
         "agency": False,
     },
     "pro": {
@@ -1117,6 +1121,10 @@ class Settings(BaseSettings):
     # workspace out of training. A trial running longer than this stops
     # counting.
     plan_active_trial_max_age_seconds: int = Field(7200, ge=60)
+    # Most series one forecasting run trains (one per SKU / store) on this
+    # install. A hosted plan's ``max_forecast_series`` can only lower it.
+    # PYCARET_FORECAST_MAX_SERIES.
+    forecast_max_series: int = Field(500, ge=1, le=100_000)
     # Upper bound on a Stripe webhook body, refused with 413 before parsing.
     billing_webhook_max_body_bytes: int = Field(1024 * 1024, ge=1024)
 

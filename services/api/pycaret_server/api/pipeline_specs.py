@@ -1340,6 +1340,7 @@ def execute_pipeline_spec(
         **forecast_setup_params(experiment.task, model_selection),
         **validation_setup_params(experiment.task, model_selection),
     }
+    _stamp_series_cap(db, setup_overrides, _proj.workspace_id)
     if experiment.task == TaskType.TIME_SERIES.value:
         # Before the column kinds: its message about the date column is the clearer one.
         check_time_series_steps(
@@ -1444,6 +1445,7 @@ def preflight_pipeline_spec(
             **forecast_setup_params(exp.task, selection),
             **validation_setup_params(exp.task, selection),
         }
+        _stamp_series_cap(db, setup, _proj.workspace_id)
     except ApiError as e:
         # A setting that is wrong whatever the data is: the only issue to show.
         issue = Issue(
@@ -1559,6 +1561,19 @@ def _execute_columns(
         proj = db.get(Project, experiment.project_id)
         return _dataset_column_names(db, dataset.id, proj.workspace_id) if proj else None
     return None
+
+
+def _stamp_series_cap(db: Session, setup: dict[str, Any], workspace_id: str | None) -> None:
+    """With a series column, record how many series this workspace may train per run.
+
+    The worker has no user or plan at hand, so the cap travels with the run's
+    setup (and its snapshot) like the other data choices.
+    """
+    from pycaret_server.api.model_selection import SERIES_CAP_SETUP_KEY, SERIES_COLUMN_SETUP_KEY
+    from pycaret_server.runs.panel import series_cap
+
+    if setup.get(SERIES_COLUMN_SETUP_KEY):
+        setup[SERIES_CAP_SETUP_KEY] = series_cap(db, workspace_id)
 
 
 def _check_time_series_data(
