@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { flattenUnits, neighbors, routeProgress, moduleProgress, resumeUnit, mergeProgress, shuffleOrder, shownOptions, isRight, neededToPass, scorePractice,
-  normalizeCode, isValidCode, remainingMs, clockOffset, fmtClock, mergeAnswers, examGate, answeredCount } from "./logic.ts";
+  normalizeCode, isValidCode, remainingMs, clockOffset, fmtClock, mergeAnswers, examGate, answeredCount,
+  rutaVersion, hasExam, pendingChanges, allUnitsDone, trainingStep, trainingCounts } from "./logic.ts";
 import { FIXTURE_RUTA as R } from "./fixture.ts";
 
 test("flattenUnits: reading order and global keys", () => {
@@ -89,4 +90,39 @@ test("examGate", () => {
   assert.equal(examGate({ cert: "e", status: "passed" }, now).kind, "passed");
   assert.equal(examGate({ cert: "e", status: "failed", retry_at: "2026-12-07T10:00:00Z" }, now).kind, "wait");
   assert.equal(examGate({ cert: "e", status: "failed", retry_at: "2026-12-05T10:00:00Z" }, now).kind, "start");
+});
+
+// --- training: completion record instead of an exam (employee route) ---
+
+const V3 = { ...R, version: 3, cambios: [
+  { version: 3, resumen: "Nuevo aviso de privacidad." },
+  { version: 2, resumen: "Cambió el botón de aprobar." },
+  { version: 1, resumen: "Primera versión." },
+] };
+const allDone = new Set(flattenUnits(R).map((f) => f.key));
+
+test("training: the employee route has a record, not an exam; the others keep the exam", () => {
+  assert.equal(hasExam(R), false);
+  assert.equal(hasExam({ ...R, constancia: undefined, certificacion: { id: "lider", titulo: "x" } }), true);
+  assert.equal(rutaVersion(R), 1); assert.equal(rutaVersion(V3), 3); assert.equal(rutaVersion({ ...R, version: 0 }), 1);
+});
+
+test("training: a new version asks to review only the changes after the version the person completed", () => {
+  assert.deepEqual(pendingChanges(V3, 1).map((c) => c.version), [2, 3]);
+  assert.deepEqual(pendingChanges(V3, 2).map((c) => c.version), [3]);
+  assert.deepEqual(pendingChanges(V3, 3), []);
+  assert.deepEqual(pendingChanges(R, 0), []); // no changes declared
+});
+
+test("training: the next step follows the record, then the units", () => {
+  assert.equal(allUnitsDone(R, allDone), true);
+  assert.equal(allUnitsDone(R, new Set()), false);
+  assert.equal(trainingStep(R, new Set(), undefined), "study");
+  assert.equal(trainingStep(R, allDone, { module: "empleado", version: 1, status: "none" }), "finish");
+  assert.equal(trainingStep(R, new Set(), { module: "empleado", version: 2, status: "review", review_from: 1 }), "review"); // no unit is asked again
+  assert.equal(trainingStep(R, new Set(), { module: "empleado", version: 1, status: "completed" }), "completed");
+});
+
+test("training: Mi equipo counts completed, to review and not completed", () => {
+  assert.deepEqual(trainingCounts([{ training: { status: "completed", version: 1 } }, { training: { status: "review", version: 1 } }, { training: { status: "none", version: 0 } }, {}]), { completed: 1, review: 1, none: 2 });
 });

@@ -60,8 +60,8 @@ export function UnitPage({ rutaId, moduloId, unidadId }: { rutaId: string; modul
   const { unidad: u, modulo: m } = cur;
   const key = unitKey(ruta.id, m.id, u.id);
   const isDone = done.has(key);
-  const nextHref = nb.next ? `/capacitacion/${ruta.id}/${nb.next.modulo}/${nb.next.unidad}` : `/capacitacion/${ruta.id}/examen`;
-  const nextLabel = nb.next ? t("learn.unit.next") : t("learn.unit.toExam");
+  const nextHref = nb.next ? `/capacitacion/${ruta.id}/${nb.next.modulo}/${nb.next.unidad}` : ruta.constancia ? `/capacitacion/${ruta.id}` : `/capacitacion/${ruta.id}/examen`;
+  const nextLabel = nb.next ? t("learn.unit.next") : (ruta.constancia ? t("acad2.unit.toFinish") : t("learn.unit.toExam"));
 
   return (
     <LearnShell width="max-w-3xl">

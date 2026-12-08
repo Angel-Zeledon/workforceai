@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-//go:embed exams units.json
+//go:embed exams units.json formacion.json
 var embedded embed.FS
 
 // MinBank is the smallest bank the real certifications accept (the exam draws 30 of them).
@@ -151,19 +151,24 @@ func Embedded() *Catalog {
 	if raw, err := embedded.ReadFile("units.json"); err == nil {
 		_ = json.Unmarshal(raw, &units)
 	}
-	return loadCatalog(embedded, "exams", units, MinBank)
+	return loadCatalog(embedded, "exams", units, MinBank, true)
 }
 
 // LoadDir builds a catalogue from a directory of banks (<cert>.json), for tests and tooling.
 func LoadDir(dir string, units []string, min int) *Catalog {
-	return loadCatalog(os.DirFS(dir), ".", units, min)
+	return loadCatalog(os.DirFS(dir), ".", units, min, false)
 }
 
-func loadCatalog(fsys fs.FS, dir string, units []string, min int) *Catalog {
+// loadCatalog reads the banks; with skipRetired the banks of retired certifications are not loaded (production: the
+// employee exam bank stays in the history of the repository, so its certificates remain verifiable, but nobody sits it).
+func loadCatalog(fsys fs.FS, dir string, units []string, min int, skipRetired bool) *Catalog {
 	c0 := NewCatalog(units, nil, min) // modules only
 	banks := map[string]Bank{}
 	var problems []error
 	for _, ct := range Certs {
+		if skipRetired && ct.Retired {
+			continue
+		}
 		raw, err := fs.ReadFile(fsys, filepath.ToSlash(filepath.Join(dir, ct.ID+".json")))
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -245,3 +250,5 @@ func MarshalUnits(units []string) []byte {
 	b, _ := json.MarshalIndent(units, "", "  ")
 	return append(b, '\n')
 }
+
+func readFile(path string) ([]byte, error) { return os.ReadFile(path) }

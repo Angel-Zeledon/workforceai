@@ -1,6 +1,6 @@
 // Pure logic of the training center: order of units, previous/next, progress, stable shuffle, practice grading,
 // certificate codes and the exam clock. No React, no network (tested in logic.test.mjs).
-import type { CertState, ExamQuestion, FlatUnit, Pregunta, Ruta } from "./types";
+import type { Cambio, CertState, ExamQuestion, FlatUnit, Pregunta, Ruta, TeamRow, TrainingState } from "./types";
 
 export const unitKey = (ruta: string, modulo: string, unidad: string) => `${ruta}/${modulo}/${unidad}`;
 
@@ -137,4 +137,37 @@ export function examGate(c: CertState | undefined, nowMs: number): { kind: "star
   if (c.status === "passed") return { kind: "passed" };
   if (c.retry_at && Date.parse(c.retry_at) > nowMs) return { kind: "wait", until: c.retry_at };
   return { kind: "start" };
+}
+
+// --- training (employee route: completion record instead of an exam) ---
+
+/** The version of the module as the content declares it (1 when it says nothing). */
+export const rutaVersion = (r: Ruta) => (Number.isInteger(r.version) && (r.version as number) >= 1 ? (r.version as number) : 1);
+
+/** The route ends in an exam certification (leader, direction) rather than in a completion record. */
+export const hasExam = (r: Ruta) => !r.constancia && !!r.certificacion;
+
+/** What changed after the version a person completed, oldest first: the only thing they have to read again. */
+export function pendingChanges(r: Ruta, reviewFrom: number): Cambio[] {
+  const cur = rutaVersion(r);
+  return (r.cambios ?? []).filter((c) => c.version > reviewFrom && c.version <= cur).sort((a, b) => a.version - b.version);
+}
+
+export const allUnitsDone = (r: Ruta, done: ReadonlySet<string>) => flattenUnits(r).every((f) => done.has(f.key));
+
+export type TrainingStep = "completed" | "review" | "finish" | "study";
+
+/** What the person sees next: the record (completed), the changes to review, the button to finish, or the units left. */
+export function trainingStep(r: Ruta, done: ReadonlySet<string>, t: TrainingState | undefined): TrainingStep {
+  if (t?.status === "completed") return "completed";
+  if (t?.status === "review") return "review";
+  return allUnitsDone(r, done) ? "finish" : "study";
+}
+
+export interface TrainingCounts { completed: number; review: number; none: number }
+/** Mi equipo: how many people have the current version, how many have to review changes and how many never completed it. */
+export function trainingCounts(rows: Pick<TeamRow, "training">[]): TrainingCounts {
+  const c: TrainingCounts = { completed: 0, review: 0, none: 0 };
+  for (const r of rows) c[r.training?.status ?? "none"]++;
+  return c;
 }

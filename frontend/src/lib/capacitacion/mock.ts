@@ -1,10 +1,10 @@
 // Simulated /academy for the demo (mock) mode. State lives in this browser (localStorage), so reloads keep it.
 import { loadRuta } from "./content";
-import { neededToPass } from "./logic";
-import type { AcademyMe, CertInfo, CertState, Exam, ExamResult, PublicCertificate, TeamRow } from "./types";
+import { allUnitsDone, neededToPass, rutaVersion } from "./logic";
+import type { AcademyMe, CertInfo, CertState, Exam, ExamResult, PublicCertificate, TeamRow, TrainingState } from "./types";
 
 interface MockExam { id: string; cert: string; ends_at: string; items: { q: string; options: string[]; module: string; right: number }[]; answers: (number | null)[]; submitted: boolean }
-interface MockState { progress: string[]; exams: MockExam[]; certs: Record<string, { code: string; issued_at: string; best: number }>; failed: Record<string, { best: number; retry_at: string }> }
+interface MockState { progress: string[]; exams: MockExam[]; certs: Record<string, { code: string; issued_at: string; best: number }>; failed: Record<string, { best: number; retry_at: string }>; training?: { version: number; completed_at: string } }
 
 const KEY = "wf.learn.mock.v1";
 const read = (): MockState => { try { return { progress: [], exams: [], certs: {}, failed: {}, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { progress: [], exams: [], certs: {}, failed: {}, }; } };
@@ -14,7 +14,15 @@ const wait = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 const rnd = () => { const a = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; let s = ""; for (let i = 0; i < 8; i++) s += a[Math.floor(Math.random() * a.length)]; return `WFA-${s.slice(0, 4)}-${s.slice(4)}`; };
 const err = (status: number, extra: object = {}) => Object.assign(new Error(`mock -> ${status}`), { status }, extra);
 
-function me(s: MockState): AcademyMe {
+async function training(s: MockState): Promise<TrainingState> {
+  const ruta = await loadRuta("empleado");
+  const version = ruta ? rutaVersion(ruta) : 1;
+  const t = s.training;
+  if (!t) return { module: "empleado", version, status: "none" };
+  return t.version >= version ? { module: "empleado", version, status: "completed", completed_at: t.completed_at } : { module: "empleado", version, status: "review", review_from: t.version };
+}
+
+function me(s: MockState, tr: TrainingState): AcademyMe {
   const certs: CertState[] = Object.keys(TITLES).map((cert) => {
     const open = s.exams.find((e) => e.cert === cert && !e.submitted);
     if (s.certs[cert]) return { cert, status: "passed", code: s.certs[cert].code, issued_at: s.certs[cert].issued_at, best: s.certs[cert].best };
@@ -22,11 +30,11 @@ function me(s: MockState): AcademyMe {
     const f = s.failed[cert];
     return f ? { cert, status: "failed", best: f.best, retry_at: f.retry_at } : { cert, status: "none" };
   });
-  return { progress: s.progress, certs };
+  return { progress: s.progress, certs, training: tr };
 }
 
 export const academyMock = {
-  async certifications(): Promise<CertInfo[]> { await wait(); return Object.entries(TITLES).map(([id, [title, level]]) => ({ id, title, level, questions: 30, minutes: 60, pass: 24 })); },
+  async certifications(): Promise<CertInfo[]> { await wait(); return Object.entries(TITLES).map(([id, [title, level]]) => ({ id, title, level, questions: 30, minutes: 60, pass: 24, available: id !== "empleado", retired: id === "empleado" || undefined })); },
   async certificate(code: string): Promise<PublicCertificate | null> {
     await wait();
     const s = read();
@@ -35,10 +43,22 @@ export const academyMock = {
     if (code === "WFA-2345-6789") return { code, full_name: "Persona de ejemplo", cert: "empleado", title: TITLES.empleado[0], level: "fundamentos", issued_at: "2026-12-01T10:00:00Z", valid: true };
     return null;
   },
-  async me(): Promise<AcademyMe> { await wait(); return me(read()); },
+  async me(): Promise<AcademyMe> { await wait(); const s = read(); return me(s, await training(s)); },
   async setProgress(unit: string, done: boolean): Promise<void> { const s = read(); s.progress = done ? [...new Set([...s.progress, unit])] : s.progress.filter((u) => u !== unit); write(s); },
+  async completeTraining(): Promise<TrainingState> {
+    await wait();
+    const s = read();
+    const cur = await training(s);
+    if (cur.status === "completed") return cur;
+    const ruta = await loadRuta("empleado");
+    if (cur.status === "none" && ruta && !allUnitsDone(ruta, new Set(s.progress))) throw err(409, { code: "training_incomplete" });
+    s.training = { version: cur.version, completed_at: new Date().toISOString() };
+    write(s);
+    return training(s);
+  },
   async startExam(cert: string): Promise<Exam> {
     await wait();
+    if (cert === "empleado") throw err(409);
     const s = read();
     if (s.certs[cert]) throw err(409);
     const f = s.failed[cert];
@@ -75,10 +95,18 @@ export const academyMock = {
     await wait();
     const c = read().certs;
     return [
-      { user_id: "u1", name: "Ana Torres", email: "ana@empresa.example", offices: ["Ventas"], progress: { empleado: 12, lider: 4, direccion: 0 }, certs: [{ cert: "empleado", issued_at: "2026-11-30T09:00:00Z", code: "WFA-AAAA-1111" }], last_attempt: "2026-11-30T09:00:00Z" },
-      { user_id: "u2", name: "Luis Pérez", email: "luis@empresa.example", offices: ["Contabilidad"], progress: { empleado: 5, lider: 0, direccion: 0 }, certs: [], last_attempt: "2026-12-02T16:20:00Z" },
-      { user_id: "u3", name: "Tú (demo)", email: "tu@empresa.example", offices: ["Central"], progress: { empleado: read().progress.length, lider: 0, direccion: 0 }, certs: Object.entries(c).map(([cert, v]) => ({ cert, issued_at: v.issued_at, code: v.code })) },
+      { user_id: "u1", name: "Ana Torres", email: "ana@empresa.example", offices: ["Ventas"], progress: { empleado: 12, lider: 4, direccion: 0 }, certs: [{ cert: "empleado", issued_at: "2026-11-30T09:00:00Z", code: "WFA-AAAA-1111" }], last_attempt: "2026-11-30T09:00:00Z", training: { status: "completed", version: 1, completed_at: "2026-12-01T09:00:00Z" } },
+      { user_id: "u2", name: "Luis Pérez", email: "luis@empresa.example", offices: ["Contabilidad"], progress: { empleado: 5, lider: 0, direccion: 0 }, certs: [], last_attempt: "2026-12-02T16:20:00Z", training: { status: "none", version: 0 } },
+      { user_id: "u3", name: "Tú (demo)", email: "tu@empresa.example", offices: ["Central"], progress: { empleado: read().progress.length, lider: 0, direccion: 0 }, certs: Object.entries(c).map(([cert, v]) => ({ cert, issued_at: v.issued_at, code: v.code })), training: read().training ? { status: "completed", version: read().training!.version, completed_at: read().training!.completed_at } : { status: "none", version: 0 } },
     ];
+  },
+  async trainingCsv(): Promise<Blob> {
+    const rows = await this.team();
+    const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const state = { completed: "Formación completada", review: "Falta revisar los cambios", none: "Sin completar" };
+    const lines = [["Departamento", "Nombre", "Correo", "Módulo", "Versión vigente", "Estado", "Versión completada", "Fecha de la constancia"].map(cell).join(",")];
+    for (const r of rows) for (const o of r.offices.length ? r.offices : ["General"]) lines.push([o, r.name, r.email, "empleado", 1, state[r.training?.status ?? "none"], r.training?.version || "", (r.training?.completed_at ?? "").slice(0, 10)].map(cell).join(","));
+    return new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
   },
   async teamCsv(): Promise<Blob> {
     const rows = await this.team();
