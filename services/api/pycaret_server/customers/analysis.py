@@ -40,11 +40,35 @@ def _score(values: pd.Series, *, higher_is_better: bool = True) -> pd.Series:
     return np.minimum(np.floor(pct * 5).astype(int) + 1, 5)
 
 
-def segment_of(r: int, f: int) -> str:
+#: Fixed frequency bands (orders -> F score) used when most customers ordered once.
+FREQUENCY_BANDS = ((1, 1), (2, 2), (3, 3), (4, 5), (6, None))
+ONE_TIME_SHARE_FOR_BANDS = 0.5
+
+
+def frequency_score(frequency: pd.Series) -> tuple[pd.Series, str]:
+    """``(F score 1-5, mode)``: fixed bands 1 / 2 / 3 / 4-5 / 6+ when over half bought once.
+
+    Percentiles break when most customers have one order: everybody with 2 orders would sit
+    above the 70th percentile and score 4 ("best customers"). Bands keep 2 orders a 2.
+    """
+    if len(frequency) and float((frequency <= 1).mean()) > ONE_TIME_SHARE_FOR_BANDS:
+        f = frequency.clip(lower=1)
+        score = np.select([f <= 1, f == 2, f == 3, f <= 5], [1, 2, 3, 4], default=5)
+        return pd.Series(score, index=frequency.index).astype(int), "bands"
+    return _score(frequency), "percentiles"
+
+
+def segment_of(r: int, f: int, m: int = 3) -> str:
+    """Segment from recency, frequency and money scores (1-5).
+
+    Money only splits the two groups whose advice is about spending: champions need at
+    least an average spend (else they are loyal), "can't lose" are past *big* spenders
+    (else they are at risk).
+    """
     if r >= 4 and f >= 4:
-        return "champions"
+        return "champions" if m >= 3 else "loyal"
     if r <= 2 and f >= 4:
-        return "cant_lose"
+        return "cant_lose" if m >= 4 else "at_risk"
     if f >= 4 or (r >= 3 and f == 3):
         return "loyal"
     if r >= 4 and f == 1:
@@ -62,9 +86,68 @@ def segment_of(r: int, f: int) -> str:
     return "hibernating"
 
 
-def customer_summary(orders: pd.DataFrame) -> pd.DataFrame:
+def value_outlook(
+    orders: pd.DataFrame, summary: pd.DataFrame, value_days: int
+) -> dict[str, Any] | None:
+    """What each segment actually spent in the ``value_days`` after a past cut-off.
+
+    The cut-off is ``value_days`` before the last order, segments are scored on the orders
+    up to it, and the spend that followed is averaged per segment and per decile of past
+    spend. Money per *group*, not a promise per person; ``None`` when history is too short.
+    """
+    last = orders["date"].max()
+    cutoff = last - pd.Timedelta(days=int(value_days))
+    before = orders[orders["date"] <= cutoff]
+    if before.empty or (cutoff - orders["date"].min()).days < 30:
+        return None
+    past = customer_summary(before, as_of=cutoff + pd.Timedelta(days=1))
+    past, _rows = rfm(past)
+    after = orders[(orders["date"] > cutoff) & (orders["date"] <= last)]
+    money = "margin" if "margin" in orders and orders["margin"].notna().any() else "amount"
+    spent = after.groupby("customer")[money].sum().reindex(past.index).fillna(0.0)
+    bought = after.groupby("customer").size().reindex(past.index).fillna(0) > 0
+    seg_rows = []
+    for name in SEGMENTS:
+        idx = past.index[past["segment"] == name]
+        if len(idx) == 0:
+            continue
+        seg_rows.append(
+            {
+                "segment": name,
+                "customers": int(len(idx)),
+                "bought_again": round(float(bought.loc[idx].mean()), 4),
+                "avg_next": round(float(spent.loc[idx].mean()), 2),
+            }
+        )
+    ranks = past["monetary"].rank(method="first", ascending=False)
+    decile = np.ceil(ranks / len(past) * 10).clip(1, 10).astype(int)
+    dec_rows = []
+    for d in range(1, 11):
+        idx = past.index[decile == d]
+        if len(idx) == 0:
+            continue
+        dec_rows.append(
+            {
+                "decile": d,
+                "customers": int(len(idx)),
+                "bought_again": round(float(bought.loc[idx].mean()), 4),
+                "avg_next": round(float(spent.loc[idx].mean()), 2),
+                "share_next": round(float(spent.loc[idx].sum()) / (float(spent.sum()) or 1.0), 4),
+            }
+        )
+    return {
+        "cutoff": cutoff.date().isoformat(),
+        "days": int(value_days),
+        "basis": "margin" if money == "margin" else "revenue",
+        "segments": seg_rows,
+        "deciles": dec_rows,
+    }
+
+
+def customer_summary(orders: pd.DataFrame, as_of: pd.Timestamp | None = None) -> pd.DataFrame:
     """One row per customer: recency, frequency, money, first/last order, average gap."""
-    as_of = orders["date"].max() + pd.Timedelta(days=1)
+    if as_of is None:
+        as_of = orders["date"].max() + pd.Timedelta(days=1)
     g = orders.groupby("customer", sort=False)
     out = g.agg(
         first_order=("date", "min"),
@@ -78,7 +161,9 @@ def customer_summary(orders: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def kpis(orders: pd.DataFrame, summary: pd.DataFrame) -> dict[str, Any]:
+def kpis(orders: pd.DataFrame, summary: pd.DataFrame, stats: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Headline numbers. ``revenue`` is net: what ``clean_orders`` kept (see ``revenue_basis``)."""
+    stats = stats or {}
     revenue = float(orders["amount"].sum())
     n = len(summary)
     ranked = summary["monetary"].sort_values(ascending=False)
@@ -95,6 +180,12 @@ def kpis(orders: pd.DataFrame, summary: pd.DataFrame) -> dict[str, Any]:
         "first_date": first.date().isoformat(),
         "last_date": last.date().isoformat(),
         "history_days": int((last - first).days),
+        "revenue_basis": stats.get("amount_basis", "as_given"),
+        "currency": stats.get("currency"),
+        "guest_orders": int(stats.get("guest_orders", 0)),
+        "guest_revenue": float(stats.get("guest_revenue", 0.0)),
+        "excluded_orders": int(stats.get("excluded_orders", 0)) + int(stats.get("test_orders", 0)),
+        "has_margin": bool(stats.get("has_cost")),
     }
 
 
@@ -102,9 +193,12 @@ def rfm(summary: pd.DataFrame) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
     """Scores and segment per customer, plus a summary per segment."""
     s = summary.copy()
     s["r_score"] = _score(s["recency_days"], higher_is_better=False)
-    s["f_score"] = _score(s["frequency"])
+    s["f_score"], _mode = frequency_score(s["frequency"])
     s["m_score"] = _score(s["monetary"])
-    s["segment"] = [segment_of(int(r), int(f)) for r, f in zip(s["r_score"], s["f_score"], strict=True)]
+    s["segment"] = [
+        segment_of(int(r), int(f), int(m))
+        for r, f, m in zip(s["r_score"], s["f_score"], s["m_score"], strict=True)
+    ]
     total = float(s["monetary"].sum()) or 1.0
     rows: list[dict[str, Any]] = []
     for name in SEGMENTS:
@@ -124,6 +218,18 @@ def rfm(summary: pd.DataFrame) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
             }
         )
     return s, rows
+
+
+def rfm_cuts(summary: pd.DataFrame) -> dict[str, Any]:
+    """How the scores were cut, for the Segments tab ("frequency bands: 1, 2, 3, 4-5, 6+")."""
+    _f, mode = frequency_score(summary["frequency"])
+    out: dict[str, Any] = {
+        "frequency_mode": mode,
+        "one_time_share": round(float((summary["frequency"] <= 1).mean()), 4) if len(summary) else 0.0,
+    }
+    if mode == "bands":
+        out["frequency_bands"] = ["1", "2", "3", "4-5", "6+"]
+    return out
 
 
 def _abc_classes(values: pd.Series) -> pd.Series:
@@ -210,8 +316,8 @@ def watch_list(s: pd.DataFrame, limit: int = 200) -> pd.DataFrame:
     return w.sort_values("monetary", ascending=False).head(limit)
 
 
-def history_findings(orders: pd.DataFrame, summary: pd.DataFrame, stats: dict[str, int]) -> list[dict[str, Any]]:
-    k = kpis(orders, summary)
+def history_findings(orders: pd.DataFrame, summary: pd.DataFrame, stats: dict[str, Any]) -> list[dict[str, Any]]:
+    k = kpis(orders, summary, stats)
     out: list[dict[str, Any]] = []
     if k["history_days"] < MIN_HISTORY_DAYS:
         out.append(finding("short_history_blocker", "blocker", days=k["history_days"], min=MIN_HISTORY_DAYS))
@@ -225,20 +331,52 @@ def history_findings(orders: pd.DataFrame, summary: pd.DataFrame, stats: dict[st
         out.append(finding("few_repeat", "warning", share=round(k["repeat_rate"] * 100, 1)))
     elif k["repeat_rate"] < 0.2:
         out.append(finding("mostly_one_time", "info", share=round((1 - k["repeat_rate"]) * 100, 1)))
-    dropped = stats.get("dropped_customer", 0) + stats.get("dropped_date", 0) + stats.get("dropped_amount", 0)
+    dropped = stats.get("dropped_date", 0) + stats.get("dropped_amount", 0)
     if dropped:
         out.append(
             finding(
                 "dropped_rows",
                 "warning" if dropped > 0.05 * max(stats.get("rows", 1), 1) else "info",
                 rows=dropped,
-                customer=stats.get("dropped_customer", 0),
                 date=stats.get("dropped_date", 0),
                 amount=stats.get("dropped_amount", 0),
             )
         )
+    basis = stats.get("amount_basis")
+    if basis == "gross":
+        out.append(finding("amount_gross", "warning"))
+    elif basis == "net_computed":
+        out.append(finding("amount_net_computed", "info"))
+    if stats.get("excluded_orders") or stats.get("test_orders"):
+        out.append(
+            finding(
+                "orders_excluded",
+                "info",
+                cancelled=int(stats.get("excluded_orders", 0)),
+                test=int(stats.get("test_orders", 0)),
+            )
+        )
+    if stats.get("refunds_netted") or stats.get("refunded_orders"):
+        out.append(
+            finding(
+                "refunds_netted",
+                "info",
+                lines=int(stats.get("refunds_netted", 0)),
+                orders=int(stats.get("refunded_orders", 0)),
+            )
+        )
     if stats.get("refunds"):
         out.append(finding("refunds_ignored", "info", rows=stats["refunds"]))
+    if stats.get("guest_orders"):
+        total_orders = stats.get("guest_orders", 0) + stats.get("orders", 0)
+        out.append(
+            finding(
+                "guest_orders",
+                "warning" if stats["guest_orders"] > 0.1 * max(total_orders, 1) else "info",
+                orders=int(stats["guest_orders"]),
+                revenue=round(float(stats.get("guest_revenue", 0.0))),
+            )
+        )
     if stats.get("merged_lines"):
         out.append(finding("lines_merged", "info", lines=stats["merged_lines"]))
     if k["top10_share"] >= 0.5:
