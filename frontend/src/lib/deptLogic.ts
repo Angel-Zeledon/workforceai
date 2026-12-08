@@ -224,6 +224,12 @@ export function landOnDirection(v: { firstEntry: boolean; path: string; level: s
   return v.firstEntry && v.path === "/" && v.level === "direction";
 }
 
+/** An administrator without Dirección de negocio (TI, Cumplimiento, Finanzas) lands in Administración, not in the business. */
+export const ADMINISTRATION_PATH = "/settings";
+export function landOnAdministration(v: { firstEntry: boolean; path: string; level: string | undefined }): boolean {
+  return v.firstEntry && v.path === "/" && v.level === "administration";
+}
+
 /** Where the landing goes: the lead's own department, else the first department of the person ("/d" picks it). */
 export function landingPath(leadOffice?: string): string {
   return leadOffice ? `/d/${encodeURIComponent(leadOffice)}` : "/d";

@@ -50,7 +50,7 @@ func (s *server) viewer(r *http.Request) offices.Viewer {
 	if !ok {
 		return offices.Viewer{}
 	}
-	return offices.Viewer{UserID: p.UserID, Admin: p.Role == auth.RoleOwner || p.Role == auth.RoleAdmin}
+	return offices.Viewer{UserID: p.UserID, Admin: p.SeesAllDepartments()}
 }
 
 type personRef struct {

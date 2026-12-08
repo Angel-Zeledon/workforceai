@@ -5,7 +5,7 @@ import { useAudience } from "@/lib/audience";
 import { useHome } from "@/lib/home";
 import { leadOffice } from "@/lib/homeLogic";
 import { officesApi } from "@/lib/officesApi";
-import { DIRECTION_PATH, LANDED_KEY, landOnDepartment, landOnDirection, landingPath, myDepartments } from "@/lib/deptLogic";
+import { ADMINISTRATION_PATH, DIRECTION_PATH, LANDED_KEY, landOnAdministration, landOnDepartment, landOnDirection, landingPath, myDepartments } from "@/lib/deptLogic";
 
 /**
  * D2: whoever enters the app at "/" lands on their department instead of the 3D office, once per tab (the first entry
@@ -32,6 +32,7 @@ export function useDepartmentLanding(pathname: string) {
     if (pathname !== "/") { setEntry(false); return; } // went elsewhere
     if (!home) return; // /me/home has not answered yet
     if (landOnDirection({ firstEntry: true, path: pathname, level: home.level })) { setEntry(false); router.replace(DIRECTION_PATH); return; }
+    if (landOnAdministration({ firstEntry: true, path: pathname, level: home.level })) { setEntry(false); router.replace(ADMINISTRATION_PATH); return; }
     const lead = leadOffice(home);
     if (lead) { // the lead needs no other answer
       setEntry(false);

@@ -357,4 +357,53 @@ func TestMemoryStoreContract(t *testing.T) {
 	st := NewMemoryStore()
 	storeContract(t, st)
 	emailAndTrialContract(t, st)
+	functionsContract(t, st)
+}
+
+// functionsContract: the functions of an administrator round-trip, nil means "not narrowed", a role change resets them.
+func functionsContract(t *testing.T, st Store) {
+	t.Helper()
+	now := time.Now().UTC().Truncate(time.Second)
+	u := User{ID: uuid.NewString(), Email: "fn-" + randomHex(3) + "@example.com", Name: "N", PasswordHash: "hash", CreatedAt: now}
+	o := Org{ID: uuid.NewString(), Name: "Org", Slug: "fn-" + randomHex(4)}
+	if err := st.CreateAccount(bg, u, o, Membership{OrgID: o.ID, UserID: u.ID, Role: RoleOwner, CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	a := User{ID: uuid.NewString(), Email: "fa-" + randomHex(3) + "@example.com", Name: "A", PasswordHash: "hash", CreatedAt: now}
+	if err := st.CreateUser(bg, a); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddMembership(bg, Membership{OrgID: o.ID, UserID: a.ID, Role: RoleAdmin, CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := st.GetMembership(bg, o.ID, a.ID)
+	if m.Functions != nil {
+		t.Fatalf("a new administrator is not narrowed: %v", m.Functions)
+	}
+	if err := st.SetMemberFunctions(bg, o.ID, a.ID, []Function{FuncPlatform, FuncFinance}); err != nil {
+		t.Fatal(err)
+	}
+	m, _ = st.GetMembership(bg, o.ID, a.ID)
+	if len(m.Functions) != 2 || m.Functions[0] != FuncPlatform {
+		t.Fatalf("functions: %v", m.Functions)
+	}
+	if err := st.SetMemberFunctions(bg, o.ID, a.ID, []Function{}); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ = st.GetMembership(bg, o.ID, a.ID); m.Functions == nil || len(m.Functions) != 0 {
+		t.Fatalf("none must stay none, not unset: %#v", m.Functions)
+	}
+	ms, _ := st.MembershipsOf(bg, a.ID)
+	if len(ms) != 1 || ms[0].Functions == nil {
+		t.Fatalf("MembershipsOf drops the functions: %#v", ms)
+	}
+	if err := st.SetMemberRole(bg, o.ID, a.ID, RoleMember); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ = st.GetMembership(bg, o.ID, a.ID); m.Functions != nil {
+		t.Fatalf("a role change must reset the functions: %v", m.Functions)
+	}
+	if err := st.SetMemberFunctions(bg, o.ID, "nobody", nil); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown member: %v", err)
+	}
 }

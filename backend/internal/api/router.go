@@ -26,6 +26,7 @@ import (
 	"aiworkforce/backend/internal/artifacts"
 	"aiworkforce/backend/internal/outcomes"
 	"aiworkforce/backend/internal/auth"
+	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/absences"
 	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/away"
@@ -267,6 +268,8 @@ type Deps struct {
 	Governance *GovernanceDeps
 	// Contracts (optional) keeps the contract of the organizations on the Corporativo plan: GET /contract (contract.go).
 	Contracts contract.Store
+	// Exceptional (optional) is the exceptional access to a private department (functions.go); nil leaves the routes off.
+	Exceptional *exceptional.Service
 	// PersonQuota (optional) is the monthly quota per person (person_quota.go); nil leaves the routes and the gate off.
 	PersonQuota *personquota.Service
 	// BudgetCaps (optional) is the mode and period of the spending caps and the requests for an extra amount
@@ -424,6 +427,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountWeb(r)
 			s.mountOrgChart(r) // corporate organization model
 			s.mountOffices(r)  // E2 offices, agent owners and visibility, team memory
+			s.mountFunctions(r) // functions of direction and exceptional access (functions.go)
 			s.mountDirection(r) // panel of direction (direction.go)
 			s.mountReorg(r)
 			s.mountPositions(r) // positions inside a department: skills and library per position (positions.go)

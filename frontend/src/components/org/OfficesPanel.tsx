@@ -10,6 +10,7 @@ import { Icon } from "../icons";
 import { TeamMemory } from "./TeamMemory";
 import { SaveTemplatePanel } from "../teams/SaveTemplatePanel";
 import { btnDanger, btnGhost, btnPrimary, inputCls } from "./shared";
+import { ExceptionalHistory } from "../offices/ExceptionalHistory";
 
 const badgeCls: Record<string, string> = {
   general: "border-line text-mute",
@@ -77,6 +78,7 @@ export function OfficesPanel({ people, onChanged, depts = [], onEditDept, focusD
         {error && <div role="alert" data-testid="offices-error" className="text-[12px] font-semibold text-red-600">{error} {!data && <button type="button" onClick={load} className="underline">{t("org.retry")}</button>}</div>}
         {!data && !error && <div className="text-sm text-mute">{t("org.loading")}</div>}
         {data && o && <OfficePeople o={o} people={people} onChanged={() => { load(); onChanged?.(); }} />}
+        {data && o && !o.general && o.visibility === "private" && <div className="mt-4"><ExceptionalHistory officeId={o.id} /></div>}
       </div>
     );
   }

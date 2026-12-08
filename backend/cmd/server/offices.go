@@ -83,7 +83,7 @@ func wireOffices(pg *postgres.Store, store application.Store, authStore auth.Sto
 			ms, err := authStore.ListMembers(ctx, org)
 			out := make([]offices.Person, 0, len(ms))
 			for _, m := range ms {
-				out = append(out, offices.Person{UserID: m.UserID, Name: m.Name, Admin: m.Role == auth.RoleOwner || m.Role == auth.RoleAdmin})
+				out = append(out, offices.Person{UserID: m.UserID, Name: m.Name, Admin: m.Role == auth.RoleOwner || m.Role == auth.RoleAdmin && slices.Contains(m.Functions, auth.FuncBusiness)})
 			}
 			return out, err
 		}

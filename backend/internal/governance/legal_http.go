@@ -30,9 +30,9 @@ type DelegateStore interface {
 func (h *Handler) mountLegal(r chi.Router) {
 	e := h.Env
 	if h.Holds != nil {
-		r.With(e.Admin).Get("/legal-holds", h.listHolds)
-		r.With(e.Admin).Post("/legal-holds", h.openHold)
-		r.With(e.Admin).Post("/legal-holds/{id}/close", h.closeHold)
+		r.With(e.Legal).Get("/legal-holds", h.listHolds)
+		r.With(e.Legal).Post("/legal-holds", h.openHold)
+		r.With(e.Legal).Post("/legal-holds/{id}/close", h.closeHold)
 	}
 	if h.Compliance != nil {
 		r.With(e.Admin).Get("/compliance/access", h.complianceAccess)
@@ -158,6 +158,9 @@ func (h *Handler) putDelegates(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	if h.Env.AfterDelegates != nil {
+		h.Env.AfterDelegates(r, ids)
+	}
 	h.audit(r, "compliance.delegates_set", "org", org, map[string]any{"user_ids": ids})
 	writeJSON(w, http.StatusOK, map[string]any{"delegates": append([]string{}, ids...)})
 }
@@ -191,6 +194,18 @@ func (b complianceBody) query() (compliance.Query, error) {
 	return q, nil
 }
 
+// guardQuery answers 403 and reports false when the query reaches into a private department without an access.
+func (h *Handler) guardQuery(w http.ResponseWriter, r *http.Request, q compliance.Query) bool {
+	if h.Env.GuardQuery == nil {
+		return true
+	}
+	if err := h.Env.GuardQuery(r, q); err != nil {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
+		return false
+	}
+	return true
+}
+
 func (h *Handler) complianceFail(w http.ResponseWriter, err error) {
 	if errors.Is(err, compliance.ErrTooLarge) {
 		h.fail(w, ErrTooLarge)
@@ -213,6 +228,9 @@ func (h *Handler) complianceSearch(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	if !h.guardQuery(w, r, q) {
+		return
+	}
 	sum, err := h.Compliance.Search(r.Context(), h.Env.Org(r), q)
 	if err != nil {
 		h.complianceFail(w, err)
@@ -232,6 +250,9 @@ func (h *Handler) complianceExport(w http.ResponseWriter, r *http.Request) {
 	q, err := body.query()
 	if err != nil {
 		h.fail(w, err)
+		return
+	}
+	if !h.guardQuery(w, r, q) {
 		return
 	}
 	org := h.Env.Org(r)

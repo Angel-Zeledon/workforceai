@@ -8,8 +8,10 @@ import { Btn } from "../ui";
 import { ErrorLine, inputCls, Modal } from "../connections/shared";
 import { orgChartApi, type Department } from "@/lib/orgChartApi";
 import { PROFESSIONS } from "@/lib/teamsLogic";
+import { MemberFunctions } from "./MemberFunctions";
+import { readFunctions } from "@/lib/functionsLogic";
 
-interface Member { user_id: string; email: string; name: string; role: string; created_at: string }
+interface Member { user_id: string; email: string; name: string; role: string; created_at: string; functions?: string[] }
 interface Invitation { id: string; email: string; role: string; status: string; expires_at: string; department_id?: string; profession?: string; lead?: boolean }
 
 const ROLES = ["viewer", "member", "admin", "owner"] as const;
@@ -102,6 +104,7 @@ export function MembersDialog({ onClose }: { onClose: () => void }) {
                 {m.user_id === me?.id ? t("members.leave") : t("members.remove")}
               </Btn>
             )}
+            <MemberFunctions userId={m.user_id} role={m.role} functions={readFunctions(m.functions)} canEdit={editable(m)} onSaved={load} />
           </li>
         ))}
       </ul>

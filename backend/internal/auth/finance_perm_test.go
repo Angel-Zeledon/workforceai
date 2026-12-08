@@ -17,7 +17,20 @@ func TestFinancePermissionsAreReadOnlyAndForDirection(t *testing.T) {
 			t.Fatalf("Finanzas must not carry %s", p)
 		}
 	}
-	if RoleAdmin.Has(PermBillingManage) {
-		t.Fatal("an administrator reads the contract but does not change the plan")
+	// an administrator changes the plan only with Finanzas, and one who only runs the platform does not even read
+	// the contract (functions.go)
+	if roleCan(RoleAdmin, []Function{FuncBusiness, FuncPlatform}, PermBillingManage) {
+		t.Fatal("an administrator without Finanzas changes the plan")
+	}
+	if !roleCan(RoleAdmin, []Function{FuncFinance}, PermBillingManage) {
+		t.Fatal("Finanzas does not change the plan")
+	}
+	for _, p := range []Permission{PermBillingRead, PermContractRead} {
+		if roleCan(RoleAdmin, []Function{FuncPlatform}, p) {
+			t.Fatalf("an IT-only administrator holds %s", p)
+		}
+		if !roleCan(RoleAdmin, []Function{FuncBusiness}, p) || !roleCan(RoleAdmin, []Function{FuncFinance}, p) {
+			t.Fatalf("direction or Finanzas lacks %s", p)
+		}
 	}
 }

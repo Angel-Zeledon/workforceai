@@ -32,6 +32,8 @@ type Membership struct {
 	UserID    string
 	Role      Role
 	CreatedAt time.Time
+	// Functions (administrators): nil = not narrowed yet, the administrator holds every function.
+	Functions []Function
 }
 
 // Member is a membership joined with the user's public data.
@@ -41,6 +43,8 @@ type Member struct {
 	Name      string    `json:"name"`
 	Role      Role      `json:"role"`
 	CreatedAt time.Time `json:"created_at"`
+	// Functions are the effective functions (all for the owner, the assigned ones for an administrator).
+	Functions []Function `json:"functions"`
 }
 
 // RefreshToken is the persisted (hashed) form of a refresh token. Tokens
@@ -81,6 +85,8 @@ type Store interface {
 	// SetMemberRole changes a role; ErrNotFound, or ErrLastOwner when it
 	// would leave the organization without an owner (atomic).
 	SetMemberRole(ctx context.Context, orgID, userID string, role Role) error
+	// SetMemberFunctions stores the functions of an administrator (ErrNotFound without membership).
+	SetMemberFunctions(ctx context.Context, orgID, userID string, fns []Function) error
 	// RemoveMember deletes a membership; ErrNotFound or ErrLastOwner (atomic).
 	RemoveMember(ctx context.Context, orgID, userID string) error
 
