@@ -65,6 +65,8 @@ export interface BatchPredictPanelProps {
   pollMs?: number;
   /** False for read-only workspace roles: they can see jobs but not start one. */
   canWrite?: boolean;
+  /** Control group the form starts with (10 for retention cases); the user may set 0. */
+  defaultControlPct?: number;
 }
 
 const STATUS_TONE: Record<BatchJobStatus, ChipTone> = {
@@ -82,13 +84,14 @@ export function BatchPredictPanel({
   pipelineId,
   pollMs = 1500,
   canWrite = true,
+  defaultControlPct = 0,
 }: BatchPredictPanelProps) {
   const { t } = useTranslation('deploy');
   const qc = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [ignoreExtra, setIgnoreExtra] = useState(true);
   const [idColumn, setIdColumn] = useState('');
-  const [controlPct, setControlPct] = useState('');
+  const [controlPct, setControlPct] = useState(defaultControlPct ? String(defaultControlPct) : '');
   const [uploadFraction, setUploadFraction] = useState<number | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -226,6 +229,7 @@ export function BatchPredictPanel({
             onIdColumn={setIdColumn}
             controlPct={controlPct}
             onControlPct={setControlPct}
+            suggestedControlPct={defaultControlPct ?? 0}
             onPick={pick}
             onClear={() => setFile(null)}
             onStart={() => start()}
@@ -385,6 +389,7 @@ function PickStep({
   onIdColumn,
   controlPct,
   onControlPct,
+  suggestedControlPct,
   onPick,
   onClear,
   onStart,
@@ -399,6 +404,8 @@ function PickStep({
   onIdColumn: (v: string) => void;
   controlPct: string;
   onControlPct: (v: string) => void;
+  /** Starting value for retention cases (10); 0 elsewhere. */
+  suggestedControlPct: number;
   onPick: (f: File | null | undefined) => void;
   onClear: () => void;
   onStart: () => void;
@@ -543,7 +550,11 @@ function PickStep({
             />
             <span className="text-[12px] text-ink-500">%</span>
           </div>
-          <p className="mt-1 text-[12px] text-ink-500">{t('batchPredict.controlPctHint')}</p>
+          <p className="mt-1 text-[12px] text-ink-500">
+            {suggestedControlPct > 0
+              ? t('batchPredict.controlPctRetention', { pct: suggestedControlPct })
+              : t('batchPredict.controlPctHint')}
+          </p>
         </div>
       </div>
 

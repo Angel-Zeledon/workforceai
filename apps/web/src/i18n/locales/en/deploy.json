@@ -56,7 +56,10 @@
       "usedSaved": "The model changed on {{date}}: the rule now uses the cut-off saved for this model, {{after}}.",
       "howRecommended": "most profitable cut-off for the same numbers",
       "howShare": "same share of cases acted on",
-      "needsReview": "The model changed on {{date}} and we could not recalculate the cut-off for it, so predictions have no yes/no for now. Save a decision for this model in its Impact tab."
+      "needsReview": "The model changed on {{date}} and we could not recalculate the cut-off for it, so predictions have no yes/no for now. Save a decision for this model in its Impact tab.",
+      "reviewTitle": "The action rule needs your review",
+      "reviewOpen": "Set the cut-off for this model",
+      "reviewOff": "Turn the rule off"
     },
     "openInPipeline": "Open in pipeline",
     "access": "Access: {{mode}}",
@@ -276,7 +279,8 @@
     "idColumnPlaceholder": "customer_id",
     "idColumnHint": "The column that names each row. We keep the ids so you can send what really happened later and see how this list did.",
     "controlPct": "Control group",
-    "controlPctHint": "Optional: hold out this share (up to 50%) of the rows the rule says yes to. They get control = 1: do not act on them."
+    "controlPctHint": "Optional: hold out this share (up to 50%) of the rows the rule says yes to. They get control = 1: do not act on them.",
+    "controlPctRetention": "Starts at {{pct}}% because this is a retention model: comparing the held-out customers with the ones you contact is the only way to know if contacting them works. Set 0 to act on everyone."
   },
   "copyField": {
     "copyAria": "Copy {{label}}",
@@ -573,7 +577,8 @@
       "deliveryWebhook": "Webhook",
       "deliveryNone": "Not delivered anywhere: results stay in the history",
       "controlPct": "Control group",
-      "controlPctHint": "Optional: hold out this share (up to 50%) of the listed rows the rule says yes to. They get control = 1: do not act on them. Needs a row id column to keep the same people out every run."
+      "controlPctHint": "Optional: hold out this share (up to 50%) of the listed rows the rule says yes to. They get control = 1: do not act on them. Needs a row id column to keep the same people out every run.",
+      "controlPctRetention": "Starts at {{pct}}% because this is a retention model: comparing the held-out customers with the ones you contact is the only way to know if contacting them works. Set 0 to act on everyone."
     },
     "detail": {
       "history": "History",

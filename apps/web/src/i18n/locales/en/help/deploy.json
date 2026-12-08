@@ -251,5 +251,9 @@
   "realResults": {
     "title": "Real results",
     "body": "What really happened to each id you scored (bought again, left, paid), sent later by the same id. It shows how often the model was right on your own lists, not on test data."
+  },
+  "excludeActed": {
+    "title": "Leave out customers you acted on",
+    "body": "If you called, discounted or retained a customer because a list said so, what happened next is the result of your action, not of who they are. Training on those rows teaches the model that risky customers stay, so it gets worse with each retraining. This leaves them out (the control group stays in, because nobody acted on it)."
   }
 }

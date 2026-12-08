@@ -9,6 +9,7 @@
  */
 
 import { DeploymentDecisionCard } from '@/components/impact/DeploymentDecisionCard';
+import { RuleReviewBanner } from '@/components/impact/RuleReviewBanner';
 import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import type { HelpId } from '@/components/ui/HelpTip';
 import { useState } from 'react';
@@ -243,6 +244,7 @@ export function DeploymentDetail() {
 
       {d && (
         <div {...tab.panelProps} className="min-w-0 space-y-5">
+          <RuleReviewBanner deployment={d} canWrite={canWrite} />
           {depTab === 'overview' && <UseEndpointCard deploymentId={d.id} slug={d.endpoint_slug} />}
           {depTab === 'overview' && (
             <PublicFormCard deploymentId={d.id} active={d.status === 'active'} canWrite={canWrite} />
@@ -312,6 +314,7 @@ export function DeploymentDetail() {
                 active={d.status === 'active'}
                 pipelineId={d.pipeline_id}
                 canWrite={canWrite}
+                defaultControlPct={d.default_control_pct ?? 0}
               />
             </div>
           )}
@@ -322,6 +325,7 @@ export function DeploymentDetail() {
               workspaceId={d.workspace_id}
               active={d.status === 'active'}
               canWrite={canWrite}
+              defaultControlPct={d.default_control_pct ?? 0}
             />
           )}
           {depTab === 'sheets' && <SheetsTab deploymentId={d.id} slug={d.endpoint_slug} />}

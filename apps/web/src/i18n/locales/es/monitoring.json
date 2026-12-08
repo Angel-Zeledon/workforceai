@@ -368,7 +368,9 @@
       "excludedSkipped": "Se mantuvieron {{n}} filas sobre las que actuaste: quitarlas eliminaría más de la mitad de los datos.",
       "ruleRecalculated": "Regla de acción recalculada para el modelo nuevo: corte {{before}} → {{after}}.",
       "ruleReview": "No se pudo recalcular la regla de acción para el modelo nuevo, así que las predicciones no llevan sí/no hasta que guardes una decisión para él."
-    }
+    },
+    "excludeActed": "Dejar fuera a los clientes sobre los que actuaste",
+    "excludeActedHint": "Recomendado. Las filas de clientes sobre los que una lista te dijo que actuaras en el último año (fuera del grupo de control) se quitan de los nuevos datos de entrenamiento cuando tienen la misma columna de id. Nunca más de la mitad de las filas."
   },
   "outcomes": {
     "title": "Resultados reales",

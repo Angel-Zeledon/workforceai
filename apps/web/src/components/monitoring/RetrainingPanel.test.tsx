@@ -111,6 +111,7 @@ describe('<RetrainingPanel>', () => {
         margin: 0.1,
         margin_type: 'relative',
         timeout_hours: 6,
+        exclude_acted: true,
         interval_seconds: 7 * 86400,
       }),
     );

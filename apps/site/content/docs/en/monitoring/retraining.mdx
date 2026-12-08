@@ -97,7 +97,7 @@ To undo a promotion, open the **Versions** tab and select **Rollback to v** foll
 ### What else a promotion does
 
 - **The action rule follows the new model.** If the deployment has its [action rule](/docs/monitoring/real-results/#one-action-rule-everywhere) on, the cut-off is recalculated for the new model with the same numbers, and the entry says so ("cut-off 0.4200 → 0.3900"). If it cannot be recalculated, the rule is kept but stops adding `yes`/`no` until you save a decision for the new model, and the entry says that too. The same happens on rollback and when a challenger is promoted. A `deployment.decision_rule_recalibrated` webhook event is sent.
-- **Customers you acted on are left out.** Rows whose id was on a list with `decision` = `yes` (and not in the control group) in the last year are removed from the new training data, because their outcome reflects your action, not the model. It needs the training data to have the same id column. Never more than half the rows are removed; the entry shows how many. Turn it off with `exclude_acted: false` in the retraining settings.
+- **Customers you acted on are left out.** Rows whose id was on a list with `decision` = `yes` (and not in the control group) in the last year are removed from the new training data, because their outcome reflects your action, not the model. It needs the training data to have the same id column. Never more than half the rows are removed; the entry shows how many. It is on by default; turn it off with the **Leave out customers you acted on** switch in the retraining settings (`exclude_acted: false` in the API).
 
 ### Combine it with drift monitoring
 

@@ -368,7 +368,9 @@
       "excludedSkipped": "{{n}} acted-on rows were kept: leaving them out would remove more than half of the data.",
       "ruleRecalculated": "Action rule recalculated for the new model: cut-off {{before}} → {{after}}.",
       "ruleReview": "The action rule could not be recalculated for the new model, so predictions have no yes/no until you save a decision for it."
-    }
+    },
+    "excludeActed": "Leave out customers you acted on",
+    "excludeActedHint": "Recommended. Rows of customers a list told you to act on in the last year (not the control group) are left out of the new training data when it has the same id column. Never more than half the rows."
   },
   "outcomes": {
     "title": "Real results",

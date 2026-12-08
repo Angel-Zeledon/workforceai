@@ -1064,6 +1064,8 @@ export interface Deployment {
   created_by: string;
   /** Set when predictions add a yes/no `decision` at this threshold (opt-in). */
   decision_rule?: DecisionRule | null;
+  /** Control group (percent) the batch panel and schedule wizard start with: 10 for retention cases. */
+  default_control_pct?: number;
 }
 
 /** `GET /deployments/{id}/endpoint`: everything to call a deployment from outside the app. */
@@ -1464,6 +1466,8 @@ export interface RetrainSettings {
   margin: number;
   margin_type: 'absolute' | 'relative';
   timeout_hours: number;
+  /** Leave customers you acted on out of the retraining data (default true). */
+  exclude_acted?: boolean;
   current_pipeline: PipelineRef | null;
   resolved_pipeline_spec: PipelineRef | null;
   resolved_dataset: { id: string; name: string | null; version: number } | null;
@@ -1483,6 +1487,7 @@ export interface RetrainSettingsUpdate {
   margin: number;
   margin_type: 'absolute' | 'relative';
   timeout_hours: number;
+  exclude_acted?: boolean;
 }
 
 export type RetrainDecisionStatus =

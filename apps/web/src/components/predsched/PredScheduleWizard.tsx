@@ -51,6 +51,8 @@ export interface PredScheduleWizardProps {
   onClose: () => void;
   workspaceId: string;
   deploymentId: string;
+  /** Control group a new schedule starts with (10 for retention cases); the user may set 0. */
+  defaultControlPct?: number;
   /** Editing when set. */
   schedule?: PredSchedule | null;
   /** Called after saving; `link` is set when a private link was just made (shown once). */
@@ -59,6 +61,7 @@ export interface PredScheduleWizardProps {
 
 export function PredScheduleWizard(props: PredScheduleWizardProps) {
   const { open, onClose, workspaceId, deploymentId, schedule, onSaved } = props;
+  const suggestedPct = props.defaultControlPct ?? 0;
   const { t } = useTranslation('deploy');
   const qc = useQueryClient();
   const [step, setStep] = useState<WizardStep>('data');
@@ -76,11 +79,15 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
   useEffect(() => {
     if (!open) return;
     setStep('data');
-    setDraft(schedule ? draftFromSchedule(schedule) : emptyDraft());
+    setDraft(
+      schedule
+        ? draftFromSchedule(schedule)
+        : { ...emptyDraft(), controlPct: suggestedPct > 0 ? String(suggestedPct) : '' },
+    );
     setPreview(null);
     setPreviewError(null);
     setSaveError(null);
-  }, [open, schedule]);
+  }, [open, schedule, suggestedPct]);
 
   const sources = useQuery({
     queryKey: ['data-sources', workspaceId],
@@ -483,7 +490,11 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
               />
               <span className="text-[12px] text-ink-500">%</span>
             </div>
-            <p className="mt-1 text-[12px] text-ink-500">{t('predSchedule.wizard.controlPctHint')}</p>
+            <p className="mt-1 text-[12px] text-ink-500">
+              {suggestedPct > 0
+                ? t('predSchedule.wizard.controlPctRetention', { pct: suggestedPct })
+                : t('predSchedule.wizard.controlPctHint')}
+            </p>
           </div>
 
           <fieldset>

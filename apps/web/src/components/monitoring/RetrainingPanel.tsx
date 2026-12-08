@@ -101,6 +101,7 @@ function ScheduleCard({
       : String(settings.margin),
   );
   const [timeoutHours, setTimeoutHours] = useState(String(settings.timeout_hours));
+  const [excludeActed, setExcludeActed] = useState(settings.exclude_acted ?? true);
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmRun, setConfirmRun] = useState(false);
 
@@ -138,6 +139,7 @@ function ScheduleCard({
         margin: marginType === 'relative' ? raw / 100 : raw,
         margin_type: marginType,
         timeout_hours: timeout,
+        exclude_acted: excludeActed,
         ...frequencyToBody(frequency),
       });
     },
@@ -288,6 +290,20 @@ function ScheduleCard({
               onChange={(e) => setTimeoutHours(e.target.value)}
             />
           </HelpLabel>
+        </div>
+
+        <div className="flex items-start gap-3">
+          <Switch
+            checked={excludeActed}
+            onChange={setExcludeActed}
+            disabled={!canAdmin}
+            aria-label={t('retrain.excludeActed')}
+          />
+          <div className="text-[13px]">
+            <HelpLabel help="deploy.excludeActed" label={t('retrain.excludeActed')} className="text-ink-800 dark:text-ink-100">
+              <span className="block text-[12px] text-ink-500">{t('retrain.excludeActedHint')}</span>
+            </HelpLabel>
+          </div>
         </div>
 
         {settings.last_status === 'error' && settings.last_error && (

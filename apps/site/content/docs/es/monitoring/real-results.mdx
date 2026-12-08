@@ -1,5 +1,5 @@
 ---
-sourceHash: "869438a53490"
+sourceHash: "20c9204a3f75"
 title: "Resultados reales y grupo de control"
 description: "Una regla de acción en todas las salidas, acierto real unido por id de cliente y un grupo de control para medir qué consigue actuar."
 status: complete
@@ -19,7 +19,7 @@ Cuando guardas una decisión para un modelo en su pestaña **Impacto** (el corte
 - [Google Sheets y Excel](/docs/guides/deployments/sheets-and-excel/): `=PREDECIR_DECISION()`;
 - el formulario público: su sí/no usa el corte del despliegue y conserva sus propios textos.
 
-Cuando el modelo cambia (una promoción del reentrenamiento, la promoción de un challenger o volver atrás), el corte se recalcula para el modelo nuevo sobre sus datos de prueba con los mismos números. Si habías aceptado el corte recomendado, el nuevo es el más rentable para el modelo nuevo. Si habías elegido el tuyo, el nuevo actúa sobre la misma parte de casos. Si el modelo nuevo tiene su propia decisión guardada, se usa esa. La tarjeta de **Resumen** muestra el cambio ("corte 0.4200 → 0.3900"), el registro de reentrenamiento lo dice y se envía el evento de webhook `deployment.decision_rule_recalibrated`. Si no se puede recalcular, la regla se mantiene pero no añade sí/no hasta que guardes una decisión para el modelo nuevo; la tarjeta muestra un aviso. Nunca se descarta en silencio.
+Cuando el modelo cambia (una promoción del reentrenamiento, la promoción de un challenger o volver atrás), el corte se recalcula para el modelo nuevo sobre sus datos de prueba con los mismos números. Si habías aceptado el corte recomendado, el nuevo es el más rentable para el modelo nuevo. Si habías elegido el tuyo, el nuevo actúa sobre la misma parte de casos. Si el modelo nuevo tiene su propia decisión guardada, se usa esa. La tarjeta de **Resumen** muestra el cambio ("corte 0.4200 → 0.3900"), el registro de reentrenamiento lo dice y se envía el evento de webhook `deployment.decision_rule_recalibrated`. Si no se puede recalcular, la regla se mantiene pero no añade sí/no, un aviso queda arriba en todas las pestañas del despliegue y el evento de webhook indica `"status": "needs_review"`. El aviso desaparece cuando guardas una decisión para el modelo nuevo (su pestaña **Impacto**) o desactivas la regla. Nunca bloquea una vuelta atrás ni una promoción, y la regla nunca se descarta en silencio.
 
 ## Resultados reales por id de cliente
 
@@ -41,11 +41,11 @@ Si tus ajustes de conservación de registros ocultan las entradas o enmascaran l
 
 Un grupo de control es una pequeña parte de las personas a las que la regla dice sí, elegidas al azar y marcadas con `control` = 1: no actúes sobre ellas. Comparar lo que les pasa con las que sí contactaste muestra si actuar funciona: si los dos grupos se van al mismo ritmo, la acción no está ayudando.
 
-Configúralo en el panel de lotes o en el asistente de programación (**Grupo de control**, hasta el 50 %). Con columna de id, la elección es un hash estable del despliegue y del id, así que el mismo cliente queda dentro o fuera del grupo en cada ejecución. Está desactivado (0 %) por defecto.
+Configúralo en el panel de lotes o en el asistente de programación (**Grupo de control**, hasta el 50 %). Con columna de id, la elección es un hash estable del despliegue y del id, así que el mismo cliente queda dentro o fuera del grupo en cada ejecución. Los modelos de retención (creados con la plantilla de abandono de clientes) empiezan en el 10 %, porque sin grupo de control no hay forma de saber si contactar a los clientes funciona; el panel lo explica. Todos los demás modelos empiezan en el 0 %. Siempre puedes poner 0.
 
 ## Reentrenar sin tus propias acciones
 
-Los clientes sobre los que actuaste cambiaron por tu acción, así que su resultado enseñaría al modelo algo equivocado. Un [reentrenamiento con guardas](/docs/monitoring/retraining/) deja fuera las filas cuyo id recibió una acción en el último año (decisión `yes`, fuera del grupo de control) cuando los datos de entrenamiento tienen la misma columna de id. Nunca quita más de la mitad de las filas, y el registro de reentrenamiento muestra cuántas dejó fuera. Desactívalo con `exclude_acted: false` en los ajustes de reentrenamiento.
+Los clientes sobre los que actuaste cambiaron por tu acción, así que su resultado enseñaría al modelo algo equivocado. Un [reentrenamiento con guardas](/docs/monitoring/retraining/) deja fuera las filas cuyo id recibió una acción en el último año (decisión `yes`, fuera del grupo de control) cuando los datos de entrenamiento tienen la misma columna de id. Nunca quita más de la mitad de las filas, y el registro de reentrenamiento muestra cuántas dejó fuera. Desactívalo con **Dejar fuera a los clientes sobre los que actuaste** en los ajustes de reentrenamiento (`exclude_acted: false` en la API).
 
 ## Siguientes pasos
 
