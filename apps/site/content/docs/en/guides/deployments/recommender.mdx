@@ -11,7 +11,7 @@ A product recommender answers one question for each customer: **which products s
 Find it in **Deployments**, on the **Recommender** tab. You do not need to write code to build one. You can also call it from your own app once it is built.
 
 <Note>
-You need the Editor role in the workspace to build a recommender, and the Viewer role to see it. A recommender does not update itself: when you have new purchases, build a new one from the new table.
+You need the Editor role in the workspace to build a recommender, and the Viewer role to see it. A recommender can update itself when its data source refreshes, or when you select **Update now** (see "Keeping it up to date").
 </Note>
 
 ## What you need in your data
@@ -92,7 +92,19 @@ The **Try it** box on the recommender card lets you check the answers yourself.
 
 ### New customers (cold start)
 
-A customer who has no purchase history has nothing to learn from. The recommender then offers the best sellers instead. This is a normal situation for a shop: a new customer gets useful suggestions from the start, and their own suggestions appear after you rebuild the recommender with their purchases.
+A customer who has no purchase history has nothing to learn from. The recommender then offers the best sellers instead. This is a normal situation for a shop: a new customer gets useful suggestions from the start, and their own suggestions appear after the recommender is updated with their purchases.
+
+### Business rules
+
+The recommender follows three rules of your business, set on the **Business rules** part of the card.
+
+- **Product list.** Upload a CSV with a product column and, optionally, `available` (yes or no), `discontinued` (yes or no), `category` and `margin`. Products that are out of stock or discontinued are never suggested, for any customer, in "Also bought" or in the best sellers. The list takes effect at once, without rebuilding. To keep it current, upload it again (`PUT /recommenders/{id}/catalog`).
+- **New products.** A product that is in your list but has never been bought has no history, so the model cannot know it. It takes a few of the slots (about one in five, at least one), chosen by the categories the customer already buys from and then by margin, and is marked **New** (`"source": "new"`). Turn this off per request with `"include_new": false`.
+- **Buy again.** For things that get used up, the best suggestion is often what the customer bought before. The recommender looks at your table: when at least 15 in 100 customer-product pairs appear on more than one row, it suggests past purchases again. You can force it on or off (**Yes** or **No**) and return to **Automatic** at any time. A request that sends `exclude_seen` explicitly always wins. The test on the card hides whole customer-product pairs, so it measures new products only, and the card says so.
+
+### Keeping it up to date
+
+A recommender can learn again from the same table. Select **Update now**, or turn on **Update automatically when the data source refreshes**: after a refresh that brings new data, the recommender is rebuilt in place, with the same id, endpoint, settings and product list. If an update fails, the card says so and the previous version keeps answering.
 
 ## Use it from your app
 
@@ -107,7 +119,7 @@ curl -s -X POST "https://app.mlflow.es/api/v1/recommenders/RECOMMENDER_ID/recomm
   -d '{"user": "C123", "k": 10, "exclude_seen": true}'
 ```
 
-`user` is the customer id as it appears in your table. `k` is how many products to return (1 to 50). With `exclude_seen` set to `true`, products the customer already bought are left out.
+`user` is the customer id as it appears in your table. `k` is how many products to return (1 to 50). With `exclude_seen` set to `true`, products the customer already bought are left out; leave it out of the request to follow the recommender's buy-again setting (products already bought are left out unless your data shows repeat buying).
 
 The answer lists the products with a score:
 
@@ -171,6 +183,8 @@ If something goes wrong, the message says why. These are the codes you may see:
 | `recsys_build_busy` | Another recommender is being built. Try again in a moment (HTTP 429). |
 | `recsys_not_found` | The recommender does not exist, or you cannot see it. |
 | `recsys_item_unknown` | The product is not in this recommender. |
+| `recsys_catalog_invalid` | An entry of the product list is not usable: it needs a product id, and the margin must be a number. |
+| `recsys_catalog_too_big` | The product list has more than 50,000 products. |
 
 ## Next steps
 

@@ -876,7 +876,8 @@
       "cold": "New customer: showing the best sellers.",
       "similarTo": "People who bought {{item}} also bought",
       "none": "Nothing to show.",
-      "score": "Score {{score}}"
+      "score": "Score {{score}}",
+      "newBadge": "New"
     },
     "endpoint": {
       "title": "Use it from your app",
@@ -886,6 +887,39 @@
       "action": "Delete recommender",
       "title": "Delete this recommender?",
       "body": "{{name}} stops answering. Your table is not touched."
+    },
+    "rules": {
+      "title": "Business rules",
+      "repeat": {
+        "title": "Suggest products again that the customer already bought",
+        "auto": "Automatic",
+        "yes": "Yes",
+        "no": "No",
+        "detected": "Your customers often buy the same product again.",
+        "notDetected": "Your customers rarely buy the same product again.",
+        "nowOn": "Suggestions can repeat past purchases.",
+        "nowOff": "Suggestions leave out what the customer already bought.",
+        "untested": "The test above only measures new products, not repeat purchases."
+      },
+      "catalog": {
+        "title": "Product list (stock and new products)",
+        "none": "No product list. Every product that was ever bought can be suggested.",
+        "summary": "{{count}} products listed, {{hidden}} hidden (out of stock or discontinued), {{fresh}} new without purchases.",
+        "upload": "Upload product list",
+        "replace": "Replace product list",
+        "remove": "Remove list",
+        "file": "Product list file",
+        "format": "A CSV with a product column and optionally: available (yes/no), discontinued (yes/no), category, margin. Out-of-stock and discontinued products are never suggested. Listed products nobody has bought yet can appear as new.",
+        "tooBig": "That file is too large (5 MB at most).",
+        "empty": "No products found in that file."
+      },
+      "refresh": {
+        "auto": "Update automatically when the data source refreshes",
+        "now": "Update now",
+        "running": "Updating. This can take up to a minute.",
+        "ok": "Last updated {{date}}.",
+        "failed": "The last update on {{date}} failed. The previous version keeps working."
+      }
     }
   }
 }

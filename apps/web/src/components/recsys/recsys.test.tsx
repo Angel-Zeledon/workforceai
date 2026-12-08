@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RecommendersBody } from './RecommendersBody';
 import { guessColumns } from './recsysGuess';
+import { parseCatalogCsv } from './recsysCatalog';
 import type { Recommender } from './recsysTypes';
 
 const listMock = vi.fn();
@@ -12,6 +13,10 @@ const createMock = vi.fn();
 const removeMock = vi.fn();
 const recommendMock = vi.fn();
 const similarMock = vi.fn();
+const updateMock = vi.fn();
+const refreshMock = vi.fn();
+const setCatalogMock = vi.fn();
+const removeCatalogMock = vi.fn();
 
 vi.mock('@/api/endpoints', () => ({
   recommendersApi: {
@@ -20,6 +25,10 @@ vi.mock('@/api/endpoints', () => ({
     remove: (...a: unknown[]) => removeMock(...a),
     recommend: (...a: unknown[]) => recommendMock(...a),
     similar: (...a: unknown[]) => similarMock(...a),
+    update: (...a: unknown[]) => updateMock(...a),
+    refresh: (...a: unknown[]) => refreshMock(...a),
+    setCatalog: (...a: unknown[]) => setCatalogMock(...a),
+    removeCatalog: (...a: unknown[]) => removeCatalogMock(...a),
   },
   dataSourcesApi: { list: () => sourcesMock() },
 }));
@@ -58,6 +67,11 @@ const rec: Recommender = {
   },
   created_at: '2026-12-07T10:00:00Z',
   created_by: 'u1',
+  allow_repeat: null,
+  repeat: { detected: false, pair_rate: 0.02, effective: false, evaluated: false },
+  auto_refresh: false,
+  refresh: null,
+  catalog: null,
   endpoint: '/api/v1/recommenders/r1/recommend',
 };
 
@@ -174,5 +188,78 @@ describe('<RecommendersBody>', () => {
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(removeMock).toHaveBeenCalledWith('r1'));
+  });
+
+  it('shows the buy-again setting and changes it', async () => {
+    updateMock.mockResolvedValue(rec);
+    const user = userEvent.setup();
+    mount();
+    expect(await screen.findByText(/rarely buy the same product again/)).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Automatic' })).toHaveAttribute('aria-checked', 'true');
+    await user.click(screen.getByRole('radio', { name: 'Yes' }));
+    await waitFor(() => expect(updateMock).toHaveBeenCalledWith('r1', { allow_repeat: true }));
+    await user.click(screen.getByRole('radio', { name: 'Automatic' }));
+    await waitFor(() => expect(updateMock).toHaveBeenCalledWith('r1', { allow_repeat: null }));
+  });
+
+  it('describes the product list and the last update', async () => {
+    const withRules = structuredClone(rec);
+    withRules.catalog = { count: 40, hidden: 3, new: 2, updated_at: '2026-12-07T10:00:00Z' };
+    withRules.auto_refresh = true;
+    withRules.refresh = { status: 'failed', at: '2026-12-07T10:00:00Z', trigger: 'data_refresh' };
+    listMock.mockResolvedValue([withRules]);
+    removeCatalogMock.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    mount();
+    expect(await screen.findByText(/40 products listed, 3 hidden/)).toBeInTheDocument();
+    expect(screen.getByText(/The previous version keeps working/)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Update automatically/ })).toHaveAttribute('aria-checked', 'true');
+    await user.click(screen.getByRole('button', { name: 'Remove list' }));
+    await waitFor(() => expect(removeCatalogMock).toHaveBeenCalledWith('r1'));
+  });
+
+  it('turns automatic update on and updates now', async () => {
+    updateMock.mockResolvedValue(rec);
+    refreshMock.mockResolvedValue(rec);
+    const user = userEvent.setup();
+    mount();
+    await user.click(await screen.findByRole('checkbox', { name: /Update automatically/ }));
+    await waitFor(() => expect(updateMock).toHaveBeenCalledWith('r1', { auto_refresh: true }));
+    await user.click(screen.getByRole('button', { name: 'Update now' }));
+    await waitFor(() => expect(refreshMock).toHaveBeenCalledWith('r1'));
+  });
+
+  it('uploads a product list file', async () => {
+    setCatalogMock.mockResolvedValue({ summary: {} });
+    const user = userEvent.setup();
+    mount();
+    const input = await screen.findByLabelText('Product list file');
+    await user.upload(input, new File(['product,available
+P1,no
+P2,yes
+'], 'stock.csv', { type: 'text/csv' }));
+    await waitFor(() => expect(setCatalogMock).toHaveBeenCalled());
+    expect(setCatalogMock.mock.calls[0][1]).toHaveLength(2);
+  });
+});
+
+describe('parseCatalogCsv', () => {
+  it('reads headers in English or Spanish, any separator and blank cells', () => {
+    const got = parseCatalogCsv('Producto;Disponible;Descatalogado;Categoría;Margen
+A1;no;;Café;2,5
+A2;sí;sí;;
+;x;;;
+');
+    expect(got.skipped).toBe(1);
+    expect(got.items).toEqual([
+      { item: 'A1', available: false, discontinued: false, category: 'Café', margin: 2.5 },
+      { item: 'A2', available: true, discontinued: true, category: null, margin: null },
+    ]);
+  });
+  it('treats a headerless file as one product per line', () => {
+    expect(parseCatalogCsv('X1
+X2
+').items.map((i) => i.item)).toEqual(['X1', 'X2']);
+    expect(parseCatalogCsv('').items).toEqual([]);
   });
 });

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { CodeBox } from '@/components/ui/CodeBox';
 import { WithHelp } from '@/components/ui/HelpTip';
 import { formatDate, formatDecimal, formatInteger, formatPercent } from '@/i18n/format';
+import { RecommenderRules } from './RecommenderRules';
 import type { Recommender } from './recsysTypes';
 
 function Bar({ label, value, tone }: { label: string; value: number; tone: 'model' | 'base' }) {
@@ -47,7 +48,7 @@ function Metric({
   );
 }
 
-function Suggestions({ items }: { items: { item: string; score: number }[] }) {
+function Suggestions({ items }: { items: { item: string; score: number; source?: string }[] }) {
   const { t } = useTranslation('deploy');
   if (items.length === 0) return <p className="text-[12.5px] text-ink-500">{t('recsys.try.none')}</p>;
   return (
@@ -60,6 +61,11 @@ function Suggestions({ items }: { items: { item: string; score: number }[] }) {
           <span className="truncate">
             <span className="mr-2 text-ink-400 tabular-nums">{i + 1}</span>
             {x.item}
+            {x.source === 'new' && (
+              <span className="ml-2 rounded-full bg-accent-50 px-1.5 py-0.5 text-[11px] text-accent-700 dark:bg-accent-500/15 dark:text-accent-200">
+                {t('recsys.try.newBadge')}
+              </span>
+            )}
           </span>
           <span className="shrink-0 font-mono text-ink-500">
             {t('recsys.try.score', { score: formatDecimal(x.score, 2) })}
@@ -265,6 +271,8 @@ export function RecommenderCard({
           </form>
         </div>
       </section>
+
+      <RecommenderRules rec={rec} canWrite={canWrite} />
 
       <section aria-label={t('recsys.endpoint.title')} className="space-y-2">
         <h4 className="text-[12.5px] font-semibold uppercase tracking-wide text-ink-500">

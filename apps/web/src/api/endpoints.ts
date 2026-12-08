@@ -8,6 +8,9 @@ import type { TrialImpact } from '@/components/impact/impactMath';
 import type {
   Recommender,
   RecommenderCreate,
+  RecommenderUpdate,
+  CatalogItem,
+  CatalogSummary,
   RecommendResult,
   SimilarResult,
 } from '@/components/recsys/recsysTypes';
@@ -2647,6 +2650,14 @@ export const recommendersApi = {
       .post<Recommender>(`/workspaces/${workspace_id}/recommenders`, body, { timeout: 120_000 })
       .then((r) => r.data),
   remove: (id: string) => api.delete<void>(`/recommenders/${id}`).then((r) => r.data),
+  update: (id: string, body: RecommenderUpdate) =>
+    api.patch<Recommender>(`/recommenders/${id}`, body).then((r) => r.data),
+  /** Learns again from the table as it is now (same training budget as a build). */
+  refresh: (id: string) =>
+    api.post<Recommender>(`/recommenders/${id}/refresh`, undefined, { timeout: 120_000 }).then((r) => r.data),
+  setCatalog: (id: string, items: CatalogItem[]) =>
+    api.put<{ summary: CatalogSummary }>(`/recommenders/${id}/catalog`, { items }).then((r) => r.data),
+  removeCatalog: (id: string) => api.delete<void>(`/recommenders/${id}/catalog`).then((r) => r.data),
   recommend: (id: string, user: string, k: number) =>
     api.post<RecommendResult>(`/recommenders/${id}/recommend`, { user, k }).then((r) => r.data),
   similar: (id: string, item: string, k: number) =>

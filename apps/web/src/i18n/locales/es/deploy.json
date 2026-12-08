@@ -876,7 +876,8 @@
       "cold": "Cliente nuevo: se muestran los más vendidos.",
       "similarTo": "Quien compró {{item}} también compró",
       "none": "No hay nada que mostrar.",
-      "score": "Puntaje {{score}}"
+      "score": "Puntaje {{score}}",
+      "newBadge": "Novedad"
     },
     "endpoint": {
       "title": "Úsalo desde tu aplicación",
@@ -886,6 +887,39 @@
       "action": "Borrar recomendador",
       "title": "¿Borrar este recomendador?",
       "body": "{{name}} deja de responder. Tu tabla no se toca."
+    },
+    "rules": {
+      "title": "Reglas del negocio",
+      "repeat": {
+        "title": "Sugerir de nuevo productos que el cliente ya compró",
+        "auto": "Automático",
+        "yes": "Sí",
+        "no": "No",
+        "detected": "Tus clientes suelen volver a comprar el mismo producto.",
+        "notDetected": "Tus clientes casi nunca repiten el mismo producto.",
+        "nowOn": "Las sugerencias pueden repetir compras anteriores.",
+        "nowOff": "Las sugerencias dejan fuera lo que el cliente ya compró.",
+        "untested": "La prueba de arriba solo mide productos nuevos, no recompras."
+      },
+      "catalog": {
+        "title": "Lista de productos (stock y novedades)",
+        "none": "Sin lista de productos. Se puede sugerir cualquier producto que alguna vez se haya comprado.",
+        "summary": "{{count}} productos en la lista, {{hidden}} ocultos (agotados o descatalogados), {{fresh}} novedades sin compras.",
+        "upload": "Subir lista de productos",
+        "replace": "Reemplazar lista de productos",
+        "remove": "Quitar lista",
+        "file": "Archivo de la lista de productos",
+        "format": "Un CSV con una columna de producto y, opcionalmente: disponible (sí/no), descatalogado (sí/no), categoría, margen. Los productos agotados y descatalogados nunca se sugieren. Los productos de la lista que nadie ha comprado aún pueden aparecer como novedades.",
+        "tooBig": "El archivo es demasiado grande (5 MB como máximo).",
+        "empty": "No se encontraron productos en ese archivo."
+      },
+      "refresh": {
+        "auto": "Actualizar solo cuando se actualice la fuente de datos",
+        "now": "Actualizar ahora",
+        "running": "Actualizando. Puede tardar hasta un minuto.",
+        "ok": "Última actualización: {{date}}.",
+        "failed": "La última actualización del {{date}} falló. La versión anterior sigue funcionando."
+      }
     }
   }
 }

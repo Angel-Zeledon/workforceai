@@ -48,7 +48,28 @@ export interface Recommender {
   metrics: RecsysMetrics;
   created_at: string;
   created_by: string;
+  /** null = follow what the data shows. */
+  allow_repeat: boolean | null;
+  repeat: { detected: boolean; pair_rate: number | null; effective: boolean; evaluated: boolean };
+  auto_refresh: boolean;
+  refresh: { status: 'ok' | 'failed'; at: string; trigger: string; code?: string } | null;
+  catalog: CatalogSummary | null;
   endpoint: string;
+}
+
+export interface CatalogSummary {
+  count: number;
+  hidden: number;
+  new: number;
+  updated_at: string;
+}
+
+export interface CatalogItem {
+  item: string;
+  available: boolean;
+  discontinued: boolean;
+  category: string | null;
+  margin: number | null;
 }
 
 export interface RecommenderCreate {
@@ -60,13 +81,22 @@ export interface RecommenderCreate {
   time_column?: string | null;
   method?: RecsysMethod;
   k?: number;
+  allow_repeat?: boolean | null;
+  auto_refresh?: boolean;
+}
+
+export interface RecommenderUpdate {
+  /** null puts it back to automatic; leave out to keep. */
+  allow_repeat?: boolean | null;
+  auto_refresh?: boolean;
 }
 
 export interface RecommendResult {
   user: string;
   known: boolean;
   source: 'model' | 'popular';
-  items: { item: string; score: number }[];
+  exclude_seen?: boolean;
+  items: { item: string; score: number; source?: 'model' | 'popular' | 'new' }[];
 }
 
 export interface SimilarResult {

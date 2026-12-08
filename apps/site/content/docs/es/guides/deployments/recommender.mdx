@@ -12,7 +12,7 @@ Un recomendador de productos responde una pregunta para cada cliente: **¿qué p
 Lo encuentras en **Despliegues**, en la pestaña **Recomendador**. No necesitas escribir código para crear uno. Una vez creado, también puedes llamarlo desde tu propia aplicación.
 
 <Note>
-Necesitas el rol de Editor en el espacio de trabajo para crear un recomendador, y el de Lector para verlo. Un recomendador no se actualiza solo: cuando tengas compras nuevas, crea uno nuevo con la tabla actualizada.
+Necesitas el rol de Editor en el espacio de trabajo para crear un recomendador, y el de Lector para verlo. Un recomendador puede actualizarse solo cuando se actualiza su fuente de datos, o cuando eliges **Actualizar ahora** (consulta "Mantenerlo al día").
 </Note>
 
 ## Qué datos necesitas
@@ -93,7 +93,19 @@ El cuadro **Pruébalo** de la tarjeta del recomendador te permite comprobar las 
 
 ### Clientes nuevos (arranque en frío)
 
-Un cliente sin historial de compras no tiene nada de lo que aprender. Entonces el recomendador ofrece los más vendidos. Es una situación normal en una tienda: un cliente nuevo recibe sugerencias útiles desde el principio, y sus propias sugerencias aparecen cuando vuelves a crear el recomendador con sus compras.
+Un cliente sin historial de compras no tiene nada de lo que aprender. Entonces el recomendador ofrece los más vendidos. Es una situación normal en una tienda: un cliente nuevo recibe sugerencias útiles desde el principio, y sus propias sugerencias aparecen cuando el recomendador se actualiza con sus compras.
+
+### Reglas del negocio
+
+El recomendador sigue tres reglas de tu negocio, que se ajustan en la parte **Reglas del negocio** de la tarjeta.
+
+- **Lista de productos.** Sube un CSV con una columna de producto y, opcionalmente, `available` (sí o no), `discontinued` (sí o no), `category` y `margin`. Los productos agotados o descatalogados nunca se sugieren, a ningún cliente, ni en "También compraron" ni en los más vendidos. La lista actúa al instante, sin reconstruir. Para mantenerla al día, súbela de nuevo (`PUT /recommenders/{id}/catalog`).
+- **Productos nuevos.** Un producto que está en tu lista pero nunca se ha comprado no tiene historial, así que el modelo no lo conoce. Ocupa algunos huecos (más o menos uno de cada cinco, al menos uno), elegido por las categorías en las que ya compra el cliente y luego por margen, y se marca como **Novedad** (`"source": "new"`). Se puede apagar por petición con `"include_new": false`.
+- **Volver a comprar.** En lo que se gasta, la mejor sugerencia suele ser lo que el cliente ya compró. El recomendador mira tu tabla: cuando al menos 15 de cada 100 pares cliente-producto aparecen en más de una fila, vuelve a sugerir compras anteriores. Puedes forzarlo o apagarlo (**Sí** o **No**) y volver a **Automático** cuando quieras. Una petición que envía `exclude_seen` de forma explícita siempre manda. La prueba de la tarjeta oculta pares cliente-producto completos, así que mide solo productos nuevos, y la tarjeta lo dice.
+
+### Mantenerlo al día
+
+Un recomendador puede volver a aprender de la misma tabla. Elige **Actualizar ahora**, o activa **Actualizar solo cuando se actualice la fuente de datos**: tras una actualización que trae datos nuevos, el recomendador se reconstruye en su sitio, con el mismo id, el mismo endpoint, los mismos ajustes y la misma lista de productos. Si una actualización falla, la tarjeta lo dice y la versión anterior sigue respondiendo.
 
 ## Úsalo desde tu aplicación
 
@@ -108,7 +120,7 @@ curl -s -X POST "https://app.mlflow.es/api/v1/recommenders/RECOMMENDER_ID/recomm
   -d '{"user": "C123", "k": 10, "exclude_seen": true}'
 ```
 
-`user` es el id del cliente tal como aparece en tu tabla. `k` es cuántos productos devolver (de 1 a 50). Con `exclude_seen` en `true`, se dejan fuera los productos que el cliente ya compró.
+`user` es el id del cliente tal como aparece en tu tabla. `k` es cuántos productos devolver (de 1 a 50). Con `exclude_seen` en `true`, se dejan fuera los productos que el cliente ya compró; si no lo envías, se sigue el ajuste de recompra del recomendador (se dejan fuera los ya comprados salvo que tus datos muestren recompra).
 
 La respuesta lista los productos con un puntaje:
 
@@ -163,6 +175,8 @@ Si algo falla, el mensaje indica por qué. Estos son los códigos que puedes ver
 |---|---|
 | `recsys_columns_invalid` | Una columna elegida no es utilizable. Elige columnas que existan en la tabla. |
 | `recsys_same_column` | El cliente y el producto son la misma columna. Elige dos columnas distintas. |
+| `recsys_catalog_invalid` | Una entrada de la lista de productos no se puede usar: necesita un identificador y el margen debe ser un número. |
+| `recsys_catalog_too_big` | La lista de productos tiene más de 50.000 productos. |
 | `recsys_source_unreadable` | La tabla no se puede leer. Súbela de nuevo como archivo CSV, Excel o Parquet. |
 | `recsys_too_few_interactions` | No hay suficientes compras utilizables: se necesitan al menos 50 filas, 5 clientes y 5 productos. |
 | `recsys_too_big` | El recomendador entrenado es demasiado grande. Usa menos clientes o productos. |

@@ -239,5 +239,18 @@
   "recsysBestSellers": {
     "title": "Best sellers baseline",
     "body": "The simplest possible suggestion: offer everybody the products bought by the most customers. A recommender is only worth using if it beats this."
+  },
+  "recsysBuyAgain": {
+    "title": "Buy again",
+    "body": "For things people use up (food, cosmetics, pet supplies) the best suggestion is often what they bought before. Automatic turns it on when your table shows the same customers buying the same product more than once. You can force it on or off.",
+    "example": "A customer who buys coffee every month gets coffee suggested again."
+  },
+  "recsysCatalogue": {
+    "title": "Product list",
+    "body": "Tell the recommender what you sell today: which products are out of stock or discontinued (never suggested), and which are new. A new product has no purchases yet, so it takes a few of the slots, ranked by the customer's categories and then by margin."
+  },
+  "recsysAutoRefresh": {
+    "title": "Automatic update",
+    "body": "When the data source behind this recommender refreshes with new data, the recommender learns again by itself, so new purchases and new products count. The old version keeps serving if the update fails."
   }
 }
