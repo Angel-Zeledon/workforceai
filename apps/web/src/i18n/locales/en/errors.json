@@ -886,6 +886,7 @@
     "drivers_no_dimensions": "There is no column to break the change down by. Pick at least one column with a few distinct values.",
     "drivers_owner_gone": "The person who created this summary can no longer run it. It was paused: turn it on again to take it over.",
     "drivers_periods_overlap": "The two periods overlap. Pick periods that do not share days.",
+    "drivers_ratio_denominator_zero": "The denominator adds up to zero in the {{side}} period, so the ratio cannot be calculated. Pick another column or period.",
     "drivers_recipient_not_allowed": "Only workspace members with a verified email can receive the summary.",
     "drivers_recipient_required": "Choose at least one workspace member to email.",
     "drivers_run_failed": "The summary could not be refreshed. Try again later.",

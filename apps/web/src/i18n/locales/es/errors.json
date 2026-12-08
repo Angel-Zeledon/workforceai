@@ -886,6 +886,7 @@
     "drivers_no_dimensions": "No hay ninguna columna por la que desglosar el cambio. Elige al menos una columna con pocos valores distintos.",
     "drivers_owner_gone": "La persona que creó este resumen ya no puede ejecutarlo. Se pausó: vuelve a activarlo para hacerte cargo.",
     "drivers_periods_overlap": "Los dos periodos se solapan. Elige periodos que no compartan días.",
+    "drivers_ratio_denominator_zero": "El denominador suma cero en el periodo {{side}}, así que no se puede calcular el cociente. Elige otra columna u otro periodo.",
     "drivers_recipient_not_allowed": "Solo los miembros del espacio de trabajo con correo verificado pueden recibir el resumen.",
     "drivers_recipient_required": "Elige al menos un miembro del espacio de trabajo al que enviar el correo.",
     "drivers_run_failed": "No se pudo actualizar el resumen. Inténtalo más tarde.",

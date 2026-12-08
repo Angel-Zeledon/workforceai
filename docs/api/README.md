@@ -209,9 +209,21 @@ curl -s -X POST "$BASE/data-sources/$DS/drivers/analyze" \
         "dimensions": ["region", "channel"], "max_depth": 2, "min_support": 0.01, "top": 10}}'
 ```
 
-- `metric.agg` is `sum` (of a numeric column) or `count` (rows).
+- `metric.agg` is `sum` (of a numeric column), `count` (rows) or `ratio`: `column` divided by
+  `denominator` (both summed per period; margin %, conversion), or the average of `column` per row
+  (average ticket) when there is no `denominator`. A ratio is never summed: each segment gets a
+  `rate_effect` (its own value changed) and a `mix_effect` (its weight in the total changed), and
+  the two add up to its `change`.
+- `compare.basis` (with `last_period` or `trailing`): `previous` (the period before),
+  `year_ago` (the same period one year earlier) or `auto` (default for `last_period`: year ago
+  when the data holds 13 or more months and reaches back that far, else previous). The answer
+  says which one was used in `basis.kind`; when a previous-period comparison repeats what happened
+  a year earlier, `seasonality.repeats` is true and the warning `seasonal_repeat` is raised.
+- `pvm: {"quantity": "units", "product": "sku"}` (with a `sum` metric of revenue) adds a
+  price-volume-mix bridge to the answer: `price`, `volume`, `mix`, `new`, `lost` and a
+  `residual` (revenue of products with no quantity) that add up to the change.
 - `compare.mode` is `last_period` (`unit`: `week`, `month` or `quarter`: the last complete
-  period against the one before), `trailing` (`days`) or `custom` (a `baseline` and a `current`
+  period against the previous one or the same one a year ago, see `basis`), `trailing` (`days`) or `custom` (a `baseline` and a `current`
   side, each with `date_from` / `date_to` and/or `equals: {"store": "A"}`; use `equals` to
   compare two groups).
 - A part is a combination of up to `max_depth` (1 to 3) columns, shown only when it holds at

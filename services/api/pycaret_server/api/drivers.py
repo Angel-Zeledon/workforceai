@@ -53,7 +53,11 @@ class AnalyzeBody(BaseModel):
             '["region", "channel"], "max_depth": 2, "min_support": 0.01, "top": 10}. '
             'compare.mode is "last_period" (unit week|month|quarter), "trailing" (days) or '
             '"custom" ({"baseline": {"date_from", "date_to", "equals": {"store": "A"}}, '
-            '"current": {...}}). agg is "sum" (of a numeric column) or "count" (rows).'
+            '"current": {...}}). agg is "sum" (of a numeric column), "count" (rows) or "ratio" '
+            '(column / metric.denominator, or the average per row; split into rate and mix). '
+            'compare.basis is "auto" (default: same period last year when the data holds 13+ months), '
+            '"previous" or "year_ago". pvm {"quantity": col, "product": col} adds a '
+            'price-volume-mix bridge to a sum of revenue.'
         )
     )
 
