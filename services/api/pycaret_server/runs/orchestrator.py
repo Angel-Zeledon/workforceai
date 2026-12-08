@@ -825,7 +825,8 @@ class RunOrchestrator:
 
     def _load_data(self, spec: RunSpec) -> tuple[pd.DataFrame, str | None]:
         df, target = self._load_raw_data(spec)
-        df = _without_acted_rows(spec.run_id, df)
+        if spec.task != TaskType.TIME_SERIES:  # a series needs every period
+            df = _without_acted_rows(spec.run_id, df)
         if spec.task == TaskType.TIME_SERIES:
             from pycaret_server.api.model_selection import time_series_choices
             from pycaret_server.runs.time_series import prepare_time_series_frame
