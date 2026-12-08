@@ -184,6 +184,6 @@
   },
   "customersPricesIncludeTax": {
     "title": "Prices include tax",
-    "body": "Turn this on when the amounts in your file are what customers paid including VAT, as in most European shops. Revenue then excludes the tax, so it matches your accounts. With a tax column, the column is subtracted; without one, give the VAT rate and the amounts are divided by 1 + the rate. Off by default."
+    "body": "Turn this on when the amounts in your file include VAT, as in most European shops, so revenue matches your accounts. With a tax column, it is subtracted; without one, give the VAT rate and the amounts are divided by 1 + the rate. Off by default."
   }
 }

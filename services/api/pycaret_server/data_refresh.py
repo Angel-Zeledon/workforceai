@@ -939,7 +939,7 @@ def run_after_refresh(
                 }
             )
             continue
-        out["rerun"].append(_rerun_pipeline(db, ds, spec_id, user_id, train_on))
+        out["rerun"].append(_rerun_pipeline(db, ds, spec_id, user_id))
     if on["drift_check"]:
         for dep in linked_deployments(db, ds):
             out["drift"].append(_drift_check(db, dep["id"], user_id))
@@ -983,9 +983,7 @@ def _train_source(db: Session, ds: DataSource, spec_id: str) -> str:
     return ds.id
 
 
-def _rerun_pipeline(
-    db: Session, ds: DataSource, spec_id: str, user_id: str, train_source_id: str | None = None
-) -> dict[str, Any]:
+def _rerun_pipeline(db: Session, ds: DataSource, spec_id: str, user_id: str) -> dict[str, Any]:
     from pycaret_server.api.model_selection import run_plan_from_selection, validate_model_selection
     from pycaret_server.api.schemas import RunCreate
     from pycaret_server.db import Experiment
@@ -1014,7 +1012,7 @@ def _rerun_pipeline(
             plan=plan,
             model_id=model_id,
             plan_params=plan_params,
-            data_source_id=train_source_id or ds.id,
+            data_source_id=_train_source(db, ds, spec_id),
         )
         run = dispatch_run(
             db,

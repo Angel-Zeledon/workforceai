@@ -92,8 +92,8 @@ export function Overview({ data }: { data: CustomerAnalysis }) {
         />
         <Kpi label={t('customers.kpi.avgOrder')} value={formatNumber(k.avg_order_value, { maximumFractionDigits: 2 })} />
         <Kpi label={t('customers.kpi.perCustomer')} value={formatNumber(k.orders_per_customer, { maximumFractionDigits: 2 })} />
-        <Kpi label={t('customers.kpi.repeat')} value={formatPercent(k.repeat_rate * 100, 0)} />
-        <Kpi label={t('customers.kpi.top10')} value={formatPercent(k.top10_share * 100, 0)} />
+        <Kpi label={t('customers.kpi.repeat')} value={formatPercent(k.repeat_rate, 0)} />
+        <Kpi label={t('customers.kpi.top10')} value={formatPercent(k.top10_share, 0)} />
         <Kpi
           label={t('customers.kpi.period')}
           value={`${formatDate(k.first_date)} - ${formatDate(k.last_date)}`}
@@ -189,7 +189,7 @@ export function Segments({
                 </td>
                 <td className={`${td} text-right tabular-nums`}>
                   {formatInteger(s.customers)}{' '}
-                  <span className="text-ink-400">({formatPercent(s.share_customers * 100, 0)})</span>
+                  <span className="text-ink-400">({formatPercent(s.share_customers, 0)})</span>
                 </td>
                 <td className={td}>
                   <div className="flex items-center gap-2">
@@ -199,7 +199,7 @@ export function Segments({
                         style={{ width: `${Math.max(2, Math.round(s.share_revenue * 100))}%` }}
                       />
                     </div>
-                    <span className="tabular-nums">{formatPercent(s.share_revenue * 100, 0)}</span>
+                    <span className="tabular-nums">{formatPercent(s.share_revenue, 0)}</span>
                   </div>
                 </td>
                 <td className={`${td} text-right tabular-nums`}>{formatNumber(s.avg_recency_days, { maximumFractionDigits: 0 })}</td>
@@ -209,7 +209,7 @@ export function Segments({
                   <>
                     <td className={`${td} text-right tabular-nums`}>
                       {outlook.has(s.segment)
-                        ? formatPercent((outlook.get(s.segment)?.bought_again ?? 0) * 100, 0)
+                        ? formatPercent(outlook.get(s.segment)?.bought_again ?? 0, 0)
                         : '-'}
                     </td>
                     <td className={`${td} text-right tabular-nums`}>
@@ -245,9 +245,9 @@ function AbcBlock({ title, table }: { title: string; table: AbcTable }) {
               <tr key={c.class} className="border-t border-[#f1f1f3] dark:border-ink-800">
                 <td className={`${td} font-semibold`}>{c.class}</td>
                 <td className={`${td} text-right tabular-nums`}>
-                  {formatInteger(c.items)} ({formatPercent(c.share_items * 100, 0)})
+                  {formatInteger(c.items)} ({formatPercent(c.share_items, 0)})
                 </td>
-                <td className={`${td} text-right tabular-nums`}>{formatPercent(c.share_revenue * 100, 0)}</td>
+                <td className={`${td} text-right tabular-nums`}>{formatPercent(c.share_revenue, 0)}</td>
               </tr>
             ))}
           </tbody>
@@ -318,7 +318,7 @@ export function Cohorts({ data }: { data: CustomerAnalysis }) {
                   {r.retention.map((v, i) => (
                     <td
                       key={i}
-                      title={v === null ? undefined : formatPercent(v * 100, 0)}
+                      title={v === null ? undefined : formatPercent(v, 0)}
                       className="h-7 min-w-[34px] rounded text-center text-[11px] tabular-nums text-ink-900 dark:text-ink-50"
                       style={
                         v === null
