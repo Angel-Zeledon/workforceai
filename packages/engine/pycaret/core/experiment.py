@@ -292,6 +292,13 @@ class Experiment(BaseEstimator):
         group whole (``GroupShuffleSplit``), so ``train_size`` is then the
         share of *groups* in the training set and the holdout is not
         stratified.
+    time_column : str, optional
+        The date column of the data, for ``fold_strategy="time_holdout"``
+        (classification and regression): the most recent ``1 - train_size``
+        share of the rows (by this date) is the holdout, and the training rows
+        are cross-validated in time order (expanding window), so every score
+        is measured on rows later than the ones the model learned from. The
+        column stays a feature. See :mod:`pycaret.core.time_split`.
     preprocess : bool, default=True
     normalize : bool, default=False
     transformation : bool, default=False
@@ -330,6 +337,7 @@ class Experiment(BaseEstimator):
         fold: int = 10,
         fold_strategy: str | BaseCrossValidator = "stratifiedkfold",
         fold_groups: str | Any | None = None,
+        time_column: str | None = None,
         preprocess: bool = True,
         normalize: bool = False,
         transformation: bool = False,
@@ -349,6 +357,7 @@ class Experiment(BaseEstimator):
         self.fold = fold
         self.fold_strategy = fold_strategy
         self.fold_groups = fold_groups
+        self.time_column = time_column
         self.preprocess = preprocess
         self.normalize = normalize
         self.transformation = transformation
@@ -588,6 +597,15 @@ class Experiment(BaseEstimator):
                 target=target_col,
             )
 
+        from pycaret.core.time_split import check_time_settings, is_time_holdout
+
+        check_time_settings(
+            task_is_supervised=True,
+            strategy=self.fold_strategy,
+            time_column=self.time_column,
+            fold_groups=self.fold_groups,
+            target=target_col,
+        )
         self._validate_group_config()
         groups, groups_column = self._extract_fold_groups(data)
 
@@ -614,7 +632,10 @@ class Experiment(BaseEstimator):
         # keep every group whole on one side instead (no stratification).
         seed = self.session_id if self.session_id is not None else 0
         is_clf = self.task == TaskType.CLASSIFICATION
-        if groups is not None:
+        time_holdout: dict[str, Any] | None = None
+        if is_time_holdout(self.fold_strategy):
+            X_train, X_test, y_train, y_test, time_holdout = self._time_train_test_split(X, y)
+        elif groups is not None:
             X_train, X_test, y_train, y_test = self._group_train_test_split(X, y, groups, seed)
         else:
             stratify = y if is_clf else None
@@ -633,9 +654,9 @@ class Experiment(BaseEstimator):
         label_encoder: LabelEncoder | None = None
         if is_clf:
             label_encoder = LabelEncoder()
-            # A group split can leave a class out of one side; encode over
-            # every class so the holdout still transforms.
-            label_encoder.fit(y if groups is not None else y_train)
+            # A group or time split can leave a class out of one side; encode
+            # over every class so the holdout still transforms.
+            label_encoder.fit(y if groups is not None or time_holdout is not None else y_train)
             y_train_encoded = label_encoder.transform(y_train)
             y_test_encoded = label_encoder.transform(y_test)
             y_train_transformed = _pd.Series(
@@ -888,6 +909,8 @@ class Experiment(BaseEstimator):
             # and the column it came from (None for array-like labels).
             "fold_groups": groups,
             "fold_groups_column": groups_column,
+            # Out-of-time validation: which dates were trained on / tested on.
+            "time_holdout": time_holdout,
         }
         self.logger.log(
             EventKind.EXPERIMENT_FITTED,
@@ -1468,9 +1491,22 @@ class Experiment(BaseEstimator):
         )
 
         from pycaret.core.group_cv import GroupBoundSplitter, is_group_strategy
+        from pycaret.core.time_split import is_time_holdout
 
         seed = self.session_id if self.session_id is not None else 0
         strategy = self.fold_strategy
+        if is_time_holdout(strategy):
+            if groups is not None:
+                raise ConfigurationError(
+                    "groups= can't be used with fold_strategy='time_holdout': its folds "
+                    "follow time order.",
+                    code="cv_time_holdout_no_groups",
+                )
+            from sklearn.model_selection import TimeSeriesSplit
+
+            # Training rows are kept oldest first, so each fold is scored on
+            # rows later than the ones it trained on.
+            return TimeSeriesSplit(n_splits=n_splits)
         if not is_group_strategy(strategy):
             if groups is not None:
                 raise ConfigurationError(
@@ -1591,6 +1627,33 @@ class Experiment(BaseEstimator):
             )
         return groups, column
 
+    def _time_train_test_split(self, X: Any, y: Any) -> tuple:
+        """Out-of-time split: the most recent rows (by ``time_column``) are the holdout.
+
+        Returns ``X_train, X_test, y_train, y_test, period`` with both parts in
+        time order (oldest first) and ``period`` describing the dates.
+        """
+        from pycaret.core.time_split import time_holdout_cut
+
+        column = self.time_column
+        if column not in X.columns:
+            raise ConfigurationError(
+                f"time_column {column!r} is not in the data.",
+                code="cv_time_column_missing",
+                column=column,
+            )
+        cut = time_holdout_cut(X[column], self.train_size, column=column)
+        tr, te = cut.train_positions, cut.test_positions
+        X_train, X_test = X.iloc[tr], X.iloc[te]
+        y_train, y_test = y.iloc[tr], y.iloc[te]
+        if self.task == TaskType.CLASSIFICATION and y_train.nunique() < 2:
+            raise ConfigurationError(
+                "the earlier period holds a single class, so there is nothing to learn "
+                "before the test period; use a larger training share or random validation.",
+                code="cv_time_split_one_class",
+            )
+        return X_train, X_test, y_train, y_test, cut.to_dict()
+
     def _group_train_test_split(self, X: Any, y: Any, groups: pd.Series, seed: int) -> tuple:
         """Train/test split that keeps every group whole (``GroupShuffleSplit``).
 
@@ -1664,8 +1727,9 @@ class Experiment(BaseEstimator):
     def _check_fold_strategy_for_time_series(self) -> None:
         """Time series folds follow time order; group strategies don't apply."""
         from pycaret.core.group_cv import is_group_strategy
+        from pycaret.core.time_split import is_time_holdout
 
-        if is_group_strategy(self.fold_strategy):
+        if is_group_strategy(self.fold_strategy) or is_time_holdout(self.fold_strategy):
             raise ConfigurationError(
                 f"fold_strategy={self.fold_strategy!r} is not available for time series: "
                 "folds must follow time order. Use 'expanding' or 'sliding'.",

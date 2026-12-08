@@ -196,6 +196,8 @@ export function AlgorithmsStep({
             value={validation}
             onChange={(next) => update((d) => ({ ...d, validation: next }))}
             groupColumns={groupColumns}
+            dateCandidates={dateCandidates}
+            dateColumns={dateColumns}
             disabled={disabled}
           />
         )}

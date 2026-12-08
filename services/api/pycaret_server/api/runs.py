@@ -2254,27 +2254,13 @@ def trial_cohorts(
             exc=exc,
         ) from exc
 
-    # Re-derive the holdout using the snapshot's session_id so we score the
+    # Re-derive the holdout with the run's own split settings so we score the
     # same rows the run did.
-    from sklearn.model_selection import train_test_split
+    from pycaret_server.runs.holdout import holdout_split
 
-    seed = int(snap.get("session_id") or 0)
-    train_size = float(snap.get("train_size") or 0.7)
     y = df[target]
     X = df.drop(columns=[target])
-    try:
-        if task == "classification":
-            X_train, X_test, _y_train, y_test = train_test_split(
-                X, y, train_size=train_size, random_state=seed, stratify=y
-            )
-        else:
-            X_train, X_test, _y_train, y_test = train_test_split(
-                X, y, train_size=train_size, random_state=seed
-            )
-    except Exception:  # noqa: BLE001 — fall back to no-stratify
-        X_train, X_test, _y_train, y_test = train_test_split(
-            X, y, train_size=train_size, random_state=seed
-        )
+    X_train, X_test, _y_train, y_test, _period = holdout_split(df, target, task, snap)
 
     # Bucketise numeric columns into quartiles for grouping.
     series = X_test[column]

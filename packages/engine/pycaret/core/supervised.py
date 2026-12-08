@@ -1128,6 +1128,15 @@ class SupervisedExperiment(Experiment):
         )
 
         cv = self._resolve_cv(fold, groups)
+        from sklearn.model_selection import TimeSeriesSplit
+
+        if isinstance(cv, TimeSeriesSplit):
+            # Stacking needs every training row predicted once (a partition);
+            # an expanding window leaves the oldest rows out. Contiguous
+            # blocks in time order are the closest partition.
+            from sklearn.model_selection import KFold
+
+            cv = KFold(n_splits=cv.n_splits, shuffle=False)
         if self.task == TaskType.CLASSIFICATION:
             from sklearn.ensemble import StackingClassifier
 

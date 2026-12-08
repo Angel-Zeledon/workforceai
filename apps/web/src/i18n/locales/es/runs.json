@@ -522,7 +522,8 @@
     "seed": "Semilla aleatoria",
     "defaults": "Predeterminada",
     "when": "Cuándo",
-    "took": "duró {{duration}}"
+    "took": "duró {{duration}}",
+    "timeColumn": "probado con las filas más recientes según {{column}}"
   },
   "downloads": {
     "downloadModel": "Descargar {{model}}",

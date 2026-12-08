@@ -1660,7 +1660,12 @@ export interface ForecastSettings {
 
 /** Cross-validation splitters of a classification / regression pipeline. The
  *  group ones keep every group (see `fold_groups`) inside a single fold. */
-export type CvFoldStrategy = 'stratifiedkfold' | 'kfold' | 'groupkfold' | 'stratifiedgroupkfold';
+export type CvFoldStrategy =
+  | 'stratifiedkfold'
+  | 'kfold'
+  | 'groupkfold'
+  | 'stratifiedgroupkfold'
+  | 'time_holdout';
 
 /** `model_selection.validation` of a classification / regression pipeline. */
 export interface ValidationSettings {
@@ -1669,6 +1674,8 @@ export interface ValidationSettings {
   fold_strategy?: CvFoldStrategy;
   /** Column naming each row's group (a patient, a store); not used as a feature. */
   fold_groups?: string;
+  /** `time_holdout`: the date column; the most recent rows are the test. */
+  time_column?: string;
   /** Classification: leave out classes with a single row. */
   drop_rare_classes?: boolean;
   /** Regression: leave out rows whose target is text in a column of numbers. */

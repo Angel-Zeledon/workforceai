@@ -48,10 +48,16 @@ def _common_setup_params(task: TaskType) -> list[ParameterCard]:
 
     if task == TaskType.CLASSIFICATION:
         fold_default = "stratifiedkfold"
-        fold_choices = ["kfold", "stratifiedkfold", "groupkfold", "stratifiedgroupkfold"]
+        fold_choices = [
+            "kfold",
+            "stratifiedkfold",
+            "groupkfold",
+            "stratifiedgroupkfold",
+            "time_holdout",
+        ]
     elif task == TaskType.REGRESSION:
         fold_default = "kfold"
-        fold_choices = ["kfold", "groupkfold"]
+        fold_choices = ["kfold", "groupkfold", "time_holdout"]
     elif task == TaskType.TIME_SERIES:
         fold_default = "expanding"
         fold_choices = ["expanding", "sliding"]
@@ -201,7 +207,8 @@ def _common_setup_params(task: TaskType) -> list[ParameterCard]:
                 description=(
                     "How to split each fold. Stratified preserves class balance "
                     "for classification; group strategies keep every group in "
-                    "one fold (they need fold_groups); expanding/sliding are "
+                    "one fold (they need fold_groups); time_holdout tests on the "
+                    "most recent rows by time_column; expanding/sliding are "
                     "time-series safe."
                 ),
             )
@@ -219,6 +226,20 @@ def _common_setup_params(task: TaskType) -> list[ParameterCard]:
                     "CV fold and on one side of the train/test split, so scores "
                     "don't leak between related rows. The column is not used as "
                     "a feature. Needs a group fold_strategy."
+                ),
+            )
+        )
+        params.append(
+            ParameterCard(
+                name="time_column",
+                kind=ParameterKind.COLUMN,
+                default=None,
+                group="Cross-validation",
+                description=(
+                    "Date column for out-of-time validation (fold_strategy="
+                    "'time_holdout'): the most recent rows are the test, and "
+                    "every fold is scored on rows later than the ones it "
+                    "learned from, like the model will be used next month."
                 ),
             )
         )

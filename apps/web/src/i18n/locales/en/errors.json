@@ -1066,7 +1066,16 @@
     "dataprep_unknown_column": "The column {{column}} does not exist at this step.",
     "dataprep_unknown_input": "A step reads from {{alias}}, which is not an input or an earlier step.",
     "dataprep_unknown_op": "Unknown operation: {{op}}.",
-    "dataprep_version_unsupported": "This recipe version ({{version}}) is not supported."
+    "dataprep_version_unsupported": "This recipe version ({{version}}) is not supported.",
+    "cv_time_column_unreadable": "The column '{{column}}' does not hold readable dates for most rows ({{unreadable}} of {{rows}}), so it can't order the data in time. Pick the column with each row's date.",
+    "cv_time_column_one_date": "The column '{{column}}' has a single date, so there is no later period to test on. Pick a column whose dates change.",
+    "cv_time_holdout_task": "Testing on the most recent dates is for classification and regression.",
+    "cv_time_holdout_needs_column": "Testing on the most recent dates needs a date column. Pick the column with each row's date.",
+    "cv_time_holdout_no_groups": "Testing on the most recent dates can't be combined with a group column. Pick one of the two.",
+    "cv_time_column_is_target": "The date column '{{column}}' is the target. Pick the column with each row's date.",
+    "cv_time_column_ignored": "A date column is set, but the validation '{{strategy}}' does not use it. Choose \"Most recent dates\" or clear the date column.",
+    "cv_time_column_missing": "The date column '{{column}}' is not in this data.",
+    "cv_time_split_one_class": "The earlier dates hold a single class, so there is nothing to learn before the test period. Use a larger training share or random validation."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",
@@ -1133,7 +1142,9 @@
     "result_forecast_not_finite": "The forecast contains values that are not numbers. Do not use it.",
     "result_forecast_extreme": "The forecast is far outside anything the series ever did. Do not use it without checking.",
     "result_constant_series": "The series never changes, so a perfect score says nothing.",
-    "model_needs_season": "Repeats the last season, and this series shows none."
+    "model_needs_season": "Repeats the last season, and this series shows none.",
+    "cv_time_holdout_period": "The model is tested on the most recent rows by '{{column}}': {{test_from}} to {{test_to}} ({{test_rows}} rows), which it never sees while it learns.",
+    "cv_dates_random_split": "Your data has dates ('{{column}}'). A random test mixes the same months the model learns from, so the score comes out too good. Test on the most recent dates to see how it will do next month."
   },
   "preflight": {
     "title": "Check on your data",
@@ -1180,7 +1191,9 @@
       "go_steps": "See the columns",
       "switch_task": "Choose {{task}} instead",
       "pick_target": "Change the target",
-      "change_data": "Choose other data"
+      "change_data": "Choose other data",
+      "set_time_holdout": "Test on the most recent dates",
+      "clear_time_holdout": "Use random validation"
     },
     "setParam": {
       "n_neighbors": "Use {{value}} neighbors",

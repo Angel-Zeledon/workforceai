@@ -522,7 +522,8 @@
     "seed": "Random seed",
     "defaults": "Default",
     "when": "When",
-    "took": "took {{duration}}"
+    "took": "took {{duration}}",
+    "timeColumn": "tested on the most recent rows by {{column}}"
   },
   "downloads": {
     "downloadModel": "Download {{model}}",

@@ -581,14 +581,14 @@ def _compute_run_plot(
 ) -> Any:
     """Dispatch to the right ``pycaret.plots.<task>.<kind>`` function.
 
-    Splits the dataframe into holdout train/test using the snapshot's
-    ``train_size`` + ``session_id`` so we re-derive what the engine had.
+    Splits the dataframe into holdout train/test with the run's own
+    validation settings (random, group or out-of-time) so we re-derive what
+    the engine had.
     """
     from pycaret import plots as p
-    from sklearn.model_selection import train_test_split
 
-    train_size = float(snap.get("train_size", 0.7))
-    seed = int(snap.get("session_id") or 0)
+    from pycaret_server.runs.holdout import holdout_split
+
     df = _repaired_frame(task, df, target, snap)
 
     if task == "classification":
@@ -606,10 +606,7 @@ def _compute_run_plot(
                 f"The {kind} chart is only available when the target has two classes.",
                 kind=kind,
             )
-        X = df.drop(columns=[target])
-        X_train, X_test, y_train, y_test = train_test_split(
-            X, y, train_size=train_size, random_state=seed, stratify=y
-        )
+        X_train, X_test, y_train, y_test, _period = holdout_split(df, target, task, snap)
         if kind == "confusion_matrix":
             return p.classification.confusion_matrix(pipeline, X_test, y_test)
         if kind == "roc_curve":
@@ -638,11 +635,7 @@ def _compute_run_plot(
                 "run_snapshot_is_missing_the_target_column",
                 "Run snapshot is missing the target column.",
             )
-        y = df[target]
-        X = df.drop(columns=[target])
-        X_train, X_test, y_train, y_test = train_test_split(
-            X, y, train_size=train_size, random_state=seed
-        )
+        X_train, X_test, y_train, y_test, _period = holdout_split(df, target, task, snap)
         if kind == "residuals":
             return p.regression.residuals(pipeline, X_test, y_test)
         if kind == "residuals_distribution":

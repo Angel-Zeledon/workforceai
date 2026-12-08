@@ -92,21 +92,10 @@ def _dataset_facts(df: Any, target: str | None, setup: dict[str, Any]) -> dict[s
 
 
 def _split(df: Any, target: str, task: str, snap: dict[str, Any]) -> tuple[Any, Any]:
-    from sklearn.model_selection import train_test_split
+    from pycaret_server.runs.holdout import holdout_split, split_settings
 
-    seed = int(snap.get("session_id") or (snap.get("setup_params") or {}).get("session_id") or 0)
-    train_size = float(
-        (snap.get("setup_params") or {}).get("train_size") or snap.get("train_size") or 0.7
-    )
-    y = df[target]
-    X = df.drop(columns=[target])
-    try:
-        stratify = y if task == "classification" else None
-        _, X_test, _, y_test = train_test_split(
-            X, y, train_size=train_size, random_state=seed, stratify=stratify
-        )
-    except Exception:  # noqa: BLE001
-        _, X_test, _, y_test = train_test_split(X, y, train_size=train_size, random_state=seed)
+    seed = split_settings(snap)["seed"]
+    _, X_test, _, y_test, _period = holdout_split(df, target, task, snap)
     if len(X_test) > MAX_SCORED_ROWS:
         X_test = X_test.sample(MAX_SCORED_ROWS, random_state=seed)
         y_test = y_test.loc[X_test.index]

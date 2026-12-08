@@ -58,23 +58,12 @@ def _holdout_frame(run: Any, db: Session) -> tuple[Any, str, dict[str, Any]]:
 
 
 def _split(task: str, df: Any, target: str, snap: dict[str, Any]) -> tuple[Any, Any, Any, Any]:
-    """``X_train, X_test, y_train, y_test`` as the engine split them."""
-    from sklearn.model_selection import train_test_split
+    """``X_train, X_test, y_train, y_test`` as the engine split them (random, group or
+    out-of-time: the run's own validation settings)."""
+    from pycaret_server.runs.holdout import holdout_split
 
-    seed = int(snap.get("session_id") or 0)
-    train_size = float(snap.get("train_size") or 0.7)
-    y = df[target]
-    X = df.drop(columns=[target])
-    try:
-        return train_test_split(
-            X,
-            y,
-            train_size=train_size,
-            random_state=seed,
-            stratify=y if task == "classification" else None,
-        )
-    except Exception:  # noqa: BLE001 - a class too small to stratify
-        return train_test_split(X, y, train_size=train_size, random_state=seed)
+    X_train, X_test, y_train, y_test, _period = holdout_split(df, target, task, snap)
+    return X_train, X_test, y_train, y_test
 
 
 def _load_pipe(stored: str) -> Any:
@@ -317,4 +306,7 @@ def trial_impact(
         body = _regression(pipe, df, target, snap)
     else:
         body = _forecast(pipe, df, target, snap)
-    return {"task": task, "kind": kind, **body}
+    from pycaret_server.runs.holdout import holdout_period
+
+    # Out-of-time runs say which dates the numbers were measured on.
+    return {"task": task, "kind": kind, "holdout_period": holdout_period(snap, df), **body}

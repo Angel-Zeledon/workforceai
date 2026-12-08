@@ -164,5 +164,10 @@
   "random_seed": {
     "title": "Semilla aleatoria",
     "body": "Un número que fija las elecciones 'al azar', como qué filas caen en la prueba. Con la misma semilla obtienes el mismo resultado; si la dejas vacía, el reparto cambia cada vez."
+  },
+  "out_of_time": {
+    "title": "Probar con las fechas más recientes",
+    "body": "El modelo aprende con las filas más antiguas y se evalúa con las más nuevas, que nunca ve. Así es como se usará: entrenado con el pasado, aplicado al mes siguiente. Una prueba al azar mezcla los mismos meses en los dos lados y da una puntuación demasiado buena.",
+    "example": "Aprender con las facturas de enero a septiembre y probar con las de octubre a diciembre."
   }
 }

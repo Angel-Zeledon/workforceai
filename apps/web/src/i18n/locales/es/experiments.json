@@ -161,7 +161,7 @@
     "foldsAbout": "En cuántas partes se dividen las filas de entrenamiento. Cada modelo se entrena con todas las partes menos una y se evalúa con la que queda fuera, una vez por parte, y se promedian las puntuaciones. Rango {{min}} a {{max}} (por defecto {{fallback}}). Más folds dan una puntuación más estable pero tardan proporcionalmente más; con una columna de grupo necesitas al menos tantos grupos como folds.",
     "foldStrategy": "Estrategia de folds",
     "foldStrategyAboutAria": "Acerca de la estrategia de folds",
-    "foldStrategyAbout": "Cómo se reparten las filas entre folds. Estratificada mantiene la proporción de cada clase en todos los folds (clasificación). K-fold reparte las filas al azar. Por grupos mantiene todas las filas de un grupo en un mismo fold, así el modelo siempre se evalúa con grupos que no vio. Estratificada por grupos hace eso y además equilibra las clases entre folds. Las estrategias por grupos necesitan una columna de grupo.",
+    "foldStrategyAbout": "Cómo se reparten las filas entre los pliegues. Estratificado mantiene la proporción de cada clase en todos los pliegues (clasificación). K-fold reparte las filas al azar. Por grupos mantiene todas las filas de un grupo en un pliegue, así el modelo siempre se evalúa con grupos que no vio. Estratificado por grupos hace eso y además equilibra las clases. Las estrategias por grupos necesitan una columna de grupo. Fechas más recientes deja como prueba las filas más nuevas (según una columna de fecha) y evalúa cada pliegue con fechas posteriores a las que aprendió: úsala cuando el modelo se vaya a usar con los datos del mes siguiente.",
     "groupColumn": "Columna de grupo",
     "groupColumnAboutAria": "Acerca de la columna de grupo",
     "groupColumnAbout": "Elige una columna cuando varias filas pertenecen a lo mismo (un paciente, una tienda, un usuario) y el modelo debe funcionar con casos nuevos. Cada grupo queda entero: en un solo fold y en un solo lado de la división train/test, así las puntuaciones no se filtran entre filas relacionadas. La columna no se usa como variable, no puede ser el objetivo ni la puede usar un paso. Con columna de grupo, la proporción de holdout cuenta grupos, no filas. Ninguna: las filas se dividen de forma independiente.",
@@ -173,8 +173,15 @@
       "stratifiedkfold": "K-fold estratificada",
       "kfold": "K-fold",
       "groupkfold": "K-fold por grupos",
-      "stratifiedgroupkfold": "K-fold estratificada por grupos"
-    }
+      "stratifiedgroupkfold": "K-fold estratificada por grupos",
+      "time_holdout": "Fechas más recientes"
+    },
+    "timeColumn": "Columna de fecha",
+    "pickTimeColumn": "Elige una columna",
+    "timeNote": "El modelo se prueba con las filas más recientes según {{column}}, que no ve mientras aprende; cada pliegue se puntúa con fechas posteriores a las que usó para aprender.",
+    "needsTimeColumn": "Probar con las fechas más recientes necesita una columna de fecha. Elige una, o elige otra estrategia.",
+    "dateSuggestion": "Tus datos tienen fechas ({{column}}). Para saber cómo funcionará el modelo el mes que viene, pruébalo con los meses más recientes, que no ve al aprender.",
+    "useDates": "Probar con las fechas más recientes"
   },
   "trialsCard": {
     "title": "Pruebas",
@@ -447,7 +454,8 @@
         "kfold": "K-fold",
         "stratifiedkfold": "Estratificada",
         "groupkfold": "Por grupos",
-        "stratifiedgroupkfold": "Estratificada por grupos"
+        "stratifiedgroupkfold": "Estratificada por grupos",
+        "time_holdout": "Fechas más recientes"
       },
       "groupColumn": "Columna de grupo",
       "groupColumnPlaceholder": "ninguna"

@@ -1066,7 +1066,16 @@
     "dataprep_unknown_column": "La columna {{column}} no existe en este paso.",
     "dataprep_unknown_input": "Un paso lee de {{alias}}, que no es una entrada ni un paso anterior.",
     "dataprep_unknown_op": "Operación desconocida: {{op}}.",
-    "dataprep_version_unsupported": "Esta versión de receta ({{version}}) no es compatible."
+    "dataprep_version_unsupported": "Esta versión de receta ({{version}}) no es compatible.",
+    "cv_time_column_unreadable": "La columna '{{column}}' no tiene fechas legibles en la mayoría de las filas ({{unreadable}} de {{rows}}), así que no sirve para ordenar los datos en el tiempo. Elige la columna con la fecha de cada fila.",
+    "cv_time_column_one_date": "La columna '{{column}}' tiene una sola fecha, así que no hay un periodo posterior con el que probar. Elige una columna cuyas fechas cambien.",
+    "cv_time_holdout_task": "Probar con las fechas más recientes es para clasificación y regresión.",
+    "cv_time_holdout_needs_column": "Probar con las fechas más recientes necesita una columna de fecha. Elige la columna con la fecha de cada fila.",
+    "cv_time_holdout_no_groups": "Probar con las fechas más recientes no se puede combinar con una columna de grupos. Elige una de las dos.",
+    "cv_time_column_is_target": "La columna de fecha '{{column}}' es el objetivo. Elige la columna con la fecha de cada fila.",
+    "cv_time_column_ignored": "Hay una columna de fecha, pero la validación '{{strategy}}' no la usa. Elige \"Fechas más recientes\" o quita la columna de fecha.",
+    "cv_time_column_missing": "La columna de fecha '{{column}}' no está en estos datos.",
+    "cv_time_split_one_class": "Las fechas anteriores tienen una sola clase, así que no hay nada que aprender antes del periodo de prueba. Usa una parte de entrenamiento mayor o la validación al azar."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",
@@ -1133,7 +1142,9 @@
     "result_forecast_not_finite": "El pronóstico contiene valores que no son números. No lo uses.",
     "result_forecast_extreme": "El pronóstico se sale mucho de todo lo que hizo la serie. No lo uses sin revisarlo.",
     "result_constant_series": "La serie nunca cambia, así que un resultado perfecto no dice nada.",
-    "model_needs_season": "Repite la última temporada y esta serie no muestra ninguna."
+    "model_needs_season": "Repite la última temporada y esta serie no muestra ninguna.",
+    "cv_time_holdout_period": "El modelo se prueba con las filas más recientes según '{{column}}': del {{test_from}} al {{test_to}} ({{test_rows}} filas), que no ve mientras aprende.",
+    "cv_dates_random_split": "Tus datos tienen fechas ('{{column}}'). Una prueba al azar mezcla los mismos meses con los que aprende el modelo, y la puntuación sale demasiado buena. Prueba con las fechas más recientes para saber cómo funcionará el mes que viene."
   },
   "preflight": {
     "title": "Comprobación con tus datos",
@@ -1180,7 +1191,9 @@
       "go_steps": "Ver las columnas",
       "switch_task": "Elegir {{task}}",
       "pick_target": "Cambiar el objetivo",
-      "change_data": "Elegir otros datos"
+      "change_data": "Elegir otros datos",
+      "set_time_holdout": "Probar con las fechas más recientes",
+      "clear_time_holdout": "Usar validación al azar"
     },
     "setParam": {
       "n_neighbors": "Usar {{value}} vecinos",

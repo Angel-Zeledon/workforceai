@@ -717,6 +717,7 @@ const FOLD_STRATEGY_KEY = {
   stratifiedkfold: 'configForm.cv.strategies.stratifiedkfold',
   groupkfold: 'configForm.cv.strategies.groupkfold',
   stratifiedgroupkfold: 'configForm.cv.strategies.stratifiedgroupkfold',
+  time_holdout: 'configForm.cv.strategies.time_holdout',
 } as const;
 
 /** Group column for group-aware CV: a select over the dataset's columns when

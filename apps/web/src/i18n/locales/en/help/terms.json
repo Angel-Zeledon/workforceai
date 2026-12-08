@@ -164,5 +164,10 @@
   "random_seed": {
     "title": "Random seed",
     "body": "A number that fixes the 'random' choices, like which rows land in the test. Using the same seed gives the same result again; leave it empty for a different split each time."
+  },
+  "out_of_time": {
+    "title": "Testing on the most recent dates",
+    "body": "The model learns from the older rows and is scored on the newest ones, which it never sees. That is how it will be used: trained on the past, applied to next month. A random test mixes the same months on both sides and gives a score that is too good.",
+    "example": "Train with January to September invoices, test with October to December."
   }
 }

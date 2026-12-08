@@ -89,6 +89,22 @@ export function applyFix(fix: PreflightFix, ctx: FixContext): FixResult | null {
       if (isGroupStrategy(rest.fold_strategy)) delete rest.fold_strategy;
       return { selection: { ...selection, validation: rest } };
     }
+    case 'set_time_holdout': {
+      const rest = { ...selection.validation };
+      delete rest.fold_groups;
+      return {
+        selection: {
+          ...selection,
+          validation: { ...rest, fold_strategy: 'time_holdout', time_column: str(p.column) },
+        },
+      };
+    }
+    case 'clear_time_holdout': {
+      const rest = { ...selection.validation };
+      delete rest.time_column;
+      if (rest.fold_strategy === 'time_holdout') delete rest.fold_strategy;
+      return { selection: { ...selection, validation: rest } };
+    }
     case 'set_horizon':
       return {
         selection: withForecast(selection, {

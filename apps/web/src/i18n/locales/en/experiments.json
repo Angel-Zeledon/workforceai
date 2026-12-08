@@ -161,7 +161,7 @@
     "foldsAbout": "How many parts the training rows are split into. Each model is trained on all parts but one and scored on the one left out, once per part, and the scores are averaged. Range {{min}} to {{max}} (default {{fallback}}). More folds give a steadier score but take proportionally longer; with a group column you need at least as many groups as folds.",
     "foldStrategy": "Fold strategy",
     "foldStrategyAboutAria": "About the fold strategy",
-    "foldStrategyAbout": "How rows are assigned to folds. Stratified keeps each class's share the same in every fold (classification). K-fold splits rows at random. Group keeps every row of a group in one fold, so the model is always scored on groups it never saw. Stratified group does that and also balances classes across folds. The group strategies need a group column.",
+    "foldStrategyAbout": "How rows are assigned to folds. Stratified keeps each class's share the same in every fold (classification). K-fold splits rows at random. Group keeps every row of a group in one fold, so the model is always scored on groups it never saw. Stratified group does that and also balances classes across folds. The group strategies need a group column. Most recent dates keeps the latest rows (by a date column) as the test and scores every fold on later dates than it trained on: use it when the model will be used on next month's data.",
     "groupColumn": "Group column",
     "groupColumnAboutAria": "About the group column",
     "groupColumnAbout": "Pick a column when several rows belong to the same thing (a patient, a store, a user) and the model must work on new ones. Every group then stays whole: in one CV fold and on one side of the train/test split, so scores don't leak between related rows. The column is not used as a feature, can't be the target and can't be used by a step. With a group column, the holdout share counts groups, not rows. None: rows are split independently.",
@@ -173,8 +173,15 @@
       "stratifiedkfold": "Stratified k-fold",
       "kfold": "K-fold",
       "groupkfold": "Group k-fold",
-      "stratifiedgroupkfold": "Stratified group k-fold"
-    }
+      "stratifiedgroupkfold": "Stratified group k-fold",
+      "time_holdout": "Most recent dates"
+    },
+    "timeColumn": "Date column",
+    "pickTimeColumn": "Pick a column",
+    "timeNote": "The model is tested on the most recent rows by {{column}}, which it never sees while it learns; every fold is scored on dates later than the ones it trained on.",
+    "needsTimeColumn": "Testing on the most recent dates needs a date column. Pick one, or choose another strategy.",
+    "dateSuggestion": "Your data has dates ({{column}}). For a score that says how the model will do next month, test it on the most recent months, which it does not see while it learns.",
+    "useDates": "Test on the most recent dates"
   },
   "trialsCard": {
     "title": "Trials",
@@ -447,7 +454,8 @@
         "kfold": "K-fold",
         "stratifiedkfold": "Stratified",
         "groupkfold": "Group",
-        "stratifiedgroupkfold": "Stratified group"
+        "stratifiedgroupkfold": "Stratified group",
+        "time_holdout": "Most recent dates"
       },
       "groupColumn": "Group column",
       "groupColumnPlaceholder": "none"

@@ -691,8 +691,23 @@ def build_server(
         sort_metric: Annotated[
             str | None, Field(description="Metric that ranks the leaderboard, e.g. AUC, R2.")
         ] = None,
-        fold_strategy: Literal["kfold", "stratifiedkfold", "groupkfold", "timeseries"]
-        | None = None,
+        fold_strategy: Annotated[
+            Literal[
+                "kfold", "stratifiedkfold", "groupkfold", "stratifiedgroupkfold", "time_holdout"
+            ]
+            | None,
+            Field(
+                description=(
+                    "How rows are split for testing. time_holdout tests on the most recent "
+                    "rows by time_column (use it when the data has a date); group ones need "
+                    'setup_options {"fold_groups": "<column>"}.'
+                )
+            ),
+        ] = None,
+        time_column: Annotated[
+            str | None,
+            Field(description="Date column for fold_strategy=time_holdout."),
+        ] = None,
         fold: Annotated[int | None, Field(description="Number of CV folds.", ge=2)] = None,
         setup_options: Annotated[
             dict[str, Any] | None,
@@ -720,7 +735,10 @@ def build_server(
             "sort_metric": sort_metric,
             "fold_strategy": fold_strategy,
             "fold": fold,
-            "setup_options": setup_options or {},
+            "setup_options": {
+                **(setup_options or {}),
+                **({"time_column": time_column} if time_column else {}),
+            },
         }
         if not confirm:
             return {
@@ -739,7 +757,7 @@ def build_server(
                 sort=sort_metric,
                 fold_strategy=fold_strategy,
                 fold=fold,
-                setup_params=setup_options,
+                setup_params=plan["setup_options"],
             )
             return {
                 "status": run.status,
