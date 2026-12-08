@@ -725,7 +725,8 @@ def _monthly(values: dict[str, float], extra: dict | None = None) -> pd.DataFram
     """One order per month-end-ish day: ``{"2025-12": 100.0, ...}`` -> a tiny sales table."""
     rows = []
     for month, amount in values.items():
-        for day in (1, 15, 28):
+        last = pd.Period(month, freq="M").days_in_month
+        for day in (1, 15, last):
             rows.append({"date": f"{month}-{day:02d}", "region": "N" if day < 15 else "S", "amount": amount / 3})
     return pd.DataFrame(rows)
 
@@ -774,11 +775,13 @@ def test_previous_period_flags_a_change_that_repeats_every_year():
 
 def test_year_ago_basis_can_be_forced_and_has_a_week_and_trailing_form():
     df = _seasonal_years()
-    wk = analysis.analyze(df, _cfg(compare={"mode": "last_period", "unit": "week", "basis": "year_ago"}))
+    days = pd.date_range("2025-01-01", "2027-01-31", freq="D")
+    daily = pd.DataFrame({"date": days.strftime("%Y-%m-%d"), "region": np.where(days.day % 2 == 0, "N", "S"), "amount": 1.0})
+    wk = analysis.analyze(daily, _cfg(compare={"mode": "last_period", "unit": "week", "basis": "year_ago"}))
     b = pd.Timestamp(wk["baseline"]["label"].split(" .. ")[0])
     c = pd.Timestamp(wk["current"]["label"].split(" .. ")[0])
     assert (c - b).days == 364 and b.weekday() == c.weekday()
-    tr = analysis.analyze(df, _cfg(compare={"mode": "trailing", "days": 7, "basis": "year_ago"}))
+    tr = analysis.analyze(daily, _cfg(compare={"mode": "trailing", "days": 7, "basis": "year_ago"}))
     assert tr["basis"]["kind"] == "year_ago"
     with pytest.raises(ApiError) as exc:
         analysis.normalise_config(
