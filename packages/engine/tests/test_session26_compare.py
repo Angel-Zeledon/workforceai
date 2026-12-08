@@ -36,9 +36,9 @@ def test_compare_models_returns_top_n_pipelines_classification():
 
 
 @pytest.mark.slow
-def test_compare_models_default_sort_is_accuracy_classification():
-    """Default `sort` for classification is `Accuracy`; leaderboard
-    should be sorted desc by it.
+def test_compare_models_default_sort_is_auc_classification():
+    """Default `sort` for classification is `AUC` (audit H5: Accuracy favours
+    the majority class); leaderboard should be sorted desc by it.
     """
     import pycaret.datasets
     from pycaret.tasks import ClassificationExperiment
@@ -47,8 +47,8 @@ def test_compare_models_default_sort_is_accuracy_classification():
     exp = ClassificationExperiment(target="Purchase", session_id=42, n_jobs=1, fold=3).fit(df)
     # Force two distinguishable models.
     result = exp.compare_models(include=["lr", "dt"], n_select=2, verbose=False)
-    accs = result.leaderboard["Accuracy"].tolist()
-    assert accs == sorted(accs, reverse=True)
+    aucs = result.leaderboard["AUC"].tolist()
+    assert aucs == sorted(aucs, reverse=True)
     # ranked_ids matches the leaderboard order.
     assert result.ranked_ids == result.leaderboard["Model"].astype(str).tolist()
 

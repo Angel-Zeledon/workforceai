@@ -2,8 +2,12 @@
 
 The metric a Run is ranked by is the user's own choice (``plan_params``
 ``sort`` / ``optimize``) when the trials report it, else the task default
-(classification Accuracy, regression R2, time series MASE, clustering
-Silhouette; anomaly detection has none). When neither applies the legacy
+(classification AUC, regression R2, time series MASE, clustering
+Silhouette; anomaly detection has none). Classification ranks by AUC, not
+Accuracy: on imbalanced business data (churn, fraud, late payment) Accuracy
+favours a model that always predicts the common class, while AUC measures how
+well the rows are ranked, which is what a threshold or "contact the top N"
+decision uses. A run whose trials report no AUC falls back to Accuracy. When neither applies the legacy
 order (Accuracy, AUC, F1, R2, then MAE, RMSE, MSE) is used. Direction comes
 from the engine's metric containers. Missing / NaN / infinite values sort
 last, in their original order.
@@ -17,7 +21,7 @@ from typing import Any
 
 #: Task default ranking metric. ``anomaly`` has none (its trials stay unranked).
 TASK_DEFAULT_METRIC: dict[str, str] = {
-    "classification": "Accuracy",
+    "classification": "AUC",
     "regression": "R2",
     "time_series": "MASE",
     "clustering": "Silhouette",

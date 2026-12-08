@@ -34,6 +34,17 @@ def test_task_defaults():
     )
 
 
+def test_classification_ranks_by_auc_not_accuracy():
+    """Audit H5: on imbalanced data the "always says no" model wins on Accuracy."""
+    rows = [
+        {"Accuracy": 0.95, "AUC": 0.50},  # predicts the common class for everyone
+        {"Accuracy": 0.91, "AUC": 0.84},  # actually ranks the late payers first
+    ]
+    assert _order("classification", rows) == ([1, 0], "AUC")
+    # Trials without an AUC (older runs, custom metrics) still rank by Accuracy.
+    assert _order("classification", [{"Accuracy": 0.7}, {"Accuracy": 0.9}]) == ([1, 0], "Accuracy")
+
+
 def test_time_series_mase_lower_is_better():
     rows = [{"MASE": 2.0, "RMSE": 1.0}, {"MASE": 0.8, "RMSE": 9.0}]
     assert _order("time_series", rows) == ([1, 0], "MASE")

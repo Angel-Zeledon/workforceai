@@ -36,6 +36,10 @@ if TYPE_CHECKING:
 #: caller passes another ``max_grid_size``. The control plane reuses it as its
 #: own limit (``pycaret_server.tuning_limits.MAX_GRID_COMBINATIONS``).
 DEFAULT_MAX_GRID_SIZE = 500
+#: ``compare_models`` ranks classification by this metric when no ``sort`` is
+#: given. The control plane ranks a run's trials by the same default
+#: (``pycaret_server.runs.ranking.TASK_DEFAULT_METRIC``).
+DEFAULT_CLASSIFICATION_SORT = "AUC"
 
 
 class _LogUniformInt:
@@ -171,7 +175,11 @@ class SupervisedExperiment(Experiment):
         sort : str, optional
             Metric column to rank by. Accepts PyCaret display names
             (``"Accuracy"``, ``"AUC"``, ``"R2"``, ...). Default:
-            ``"Accuracy"`` for classification, ``"R2"`` for regression.
+            ``"AUC"`` for classification (``"Accuracy"`` when no model
+            reports an AUC), ``"R2"`` for regression. Accuracy rewards a
+            model that always predicts the common class on imbalanced data;
+            AUC measures how well it ranks the rows, which is what a
+            threshold or a "contact the top N" decision uses.
         n_select : int, default=1
             How many top-ranked models to return.
         turbo : bool, default=True
@@ -266,8 +274,9 @@ class SupervisedExperiment(Experiment):
             ]
 
         # ---- default sort metric per task
+        default_sort = sort is None
         if sort is None:
-            sort = "Accuracy" if self.task == TaskType.CLASSIFICATION else "R2"
+            sort = DEFAULT_CLASSIFICATION_SORT if self.task == TaskType.CLASSIFICATION else "R2"
 
         self.logger.log(
             EventKind.MODEL_COMPARE_STARTED,
@@ -366,6 +375,12 @@ class SupervisedExperiment(Experiment):
         # ---- assemble leaderboard
         leaderboard = _pd.DataFrame(rows)
         # Sort: descending for greater-is-better metrics, ascending for error.
+        if (
+            default_sort
+            and sort == DEFAULT_CLASSIFICATION_SORT
+            and (sort not in leaderboard.columns or leaderboard[sort].notna().sum() == 0)
+        ):
+            sort = "Accuracy"
         ascending = self._sort_metric_is_ascending(sort)
         if sort in leaderboard.columns:
             leaderboard = leaderboard.sort_values(by=sort, ascending=ascending).reset_index(

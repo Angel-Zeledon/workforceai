@@ -182,7 +182,7 @@ _METRIC_PROSE: dict[str, tuple[str, str]] = {
 # ``SupervisedExperimentMixin._compare_models_native`` for the supervised
 # tasks; the unsupervised / TS defaults follow their own leaderboards.
 _DEFAULT_METRIC_BY_TASK: dict[TaskType, str] = {
-    TaskType.CLASSIFICATION: "Accuracy",
+    TaskType.CLASSIFICATION: "AUC",
     TaskType.REGRESSION: "R2",
     TaskType.CLUSTERING: "Silhouette",
     TaskType.TIME_SERIES: "MASE",
