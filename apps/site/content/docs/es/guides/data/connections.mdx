@@ -37,18 +37,44 @@ Una conexión a una API HTTP JSON lee registros de una URL (indicas la **URL** y
 
 ## Tiendas y CRM: Shopify, WooCommerce, HubSpot
 
-Lee tus pedidos, clientes, productos, contactos y negocios como una tabla, sin exportar un archivo. Usas **tu propia clave**: no se instala nada en tu tienda ni hace falta una app de marketplace. Elige el conector en **Añadir datos**, pega la clave, pruébala y elige qué leer.
+Lee tus pedidos, clientes, productos, contactos y negocios como una tabla, sin exportar un archivo. Usas **tu propia clave o app**: no hace falta una app de marketplace. Elige el conector en **Añadir datos**, pega la clave, pruébala y elige qué leer.
 
 | Conector | Qué puedes leer | La clave que pegas |
 |---|---|---|
-| Shopify | Pedidos, clientes, productos | Un **token de acceso de la API Admin** de una app personalizada con acceso de lectura. Escribe la tienda como `mi-tienda` o `mi-tienda.myshopify.com`. |
-| WooCommerce | Pedidos, clientes, productos | **Clave de cliente y secreto de cliente** unidos por dos puntos (`ck_...:cs_...`), creados en **Ajustes, Avanzado, API REST** con permiso de lectura. La dirección debe empezar por `https`. |
+| Shopify | Pedidos, líneas de pedido, devoluciones, clientes, productos | El **ID de cliente y el secreto de cliente** de una app creada en el **Dev Dashboard** de Shopify, unidos por dos puntos. Mira [Shopify: tu tienda o la de un cliente](#shopify-tu-tienda-o-la-de-un-cliente). Escribe la tienda como `mi-tienda` o `mi-tienda.myshopify.com`. |
+| WooCommerce | Pedidos, líneas de pedido, devoluciones, clientes, productos | **Clave de cliente y secreto de cliente** unidos por dos puntos (`ck_...:cs_...`), creados en **Ajustes, Avanzado, API REST** con permiso de lectura. La dirección debe empezar por `https`. |
 | HubSpot | Contactos, empresas, negocios | Un **token de app privada** con acceso de lectura a esos objetos. |
 
-- **Solo cambios desde** (Shopify y WooCommerce, opcional): una fecha de inicio como `2026-01-01`, para leer menos.
-- Las tablas se aplanan: los detalles anidados pasan a ser columnas y las listas, como las líneas de un pedido, pasan a ser un recuento (`line_items_count`).
+- **Fecha de inicio** (Shopify y WooCommerce, opcional): una fecha como `2026-01-01`, para leer menos. En pedidos son los pedidos hechos desde ese día; en clientes y productos, los cambiados desde ese día.
+- Clientes y productos se aplanan: los detalles anidados pasan a ser columnas y las listas, un recuento (por ejemplo `addresses_count`). Los pedidos llegan como ventas, mira abajo.
 - La vista previa muestra las primeras 100 filas. **Actualizar** y la actualización programada leen todo de nuevo, así puedes reentrenar cada semana con los pedidos nuevos.
 - Los conectores son **Experimentales**: siguen la documentación pública de cada proveedor y aún no se han verificado contra una tienda real.
+
+### Pedidos como ventas
+
+Las tablas de pedidos están hechas para cuadrar con el informe de ventas de tu tienda, no con la respuesta en bruto de la API:
+
+| Tabla | Una fila por | Columnas principales |
+|---|---|---|
+| `orders` | Pedido | `gross_sales`, `discounts`, `returns`, `net_sales`, `taxes`, `shipping`, `refunded_amount`, `currency`, `cancelled`, `counts_as_sale`, `customer_key` |
+| `order_lines` | Línea de producto | `product_id`, `variant_id`, `sku`, `product`, `quantity`, `unit_price`, `discount`, `net_sales` (en Shopify también `refunded_quantity` y `returns`) |
+| `refunds` | Devolución | `created_at`, `refunded_amount`, `returns`, `shipping_refunded` (Shopify), `order_id` |
+
+- **Ventas netas** = ventas brutas (precio por cantidad, sin impuestos) menos descuentos menos devoluciones. Impuestos y envío van en columnas aparte, así el valor de un cliente no se infla con el IVA ni con el envío.
+- Los **pedidos de prueba** (Shopify) se dejan fuera. Los **pedidos cancelados** quedan como filas con `cancelled = true` y `counts_as_sale = false`; los pedidos de WooCommerce sin pagar, fallidos o en borrador también tienen `counts_as_sale = false`. Para sumar ventas, quédate con las filas donde `counts_as_sale` es verdadero.
+- **Quién compró**: agrupa por `customer_key`, el correo en minúsculas, o el id del cliente cuando no hay correo. Las compras como invitado conservan su propio correo; nunca se juntan en un único cliente (WooCommerce da a todos los invitados el id `0`, que se descarta).
+- Los importes van en la moneda de la tienda (`currency`). Shopify cuenta una devolución el día del reembolso; aquí `returns` está en la fila del pedido y cada devolución conserva su fecha en `refunds`.
+- WooCommerce solo informa las devoluciones como totales: su `returns` es el dinero devuelto, con impuestos y envío.
+
+### Shopify: tu tienda o la de un cliente
+
+Desde el 1 de enero de 2026 ya no se pueden crear apps dentro del panel de Shopify; se crean en el **Dev Dashboard**. En la conexión, **De quién es la tienda** elige cómo entra mymlflow:
+
+- **Mi propia tienda**: en el Dev Dashboard de la organización de la tienda crea una app, dale los permisos de lectura `read_orders`, `read_all_orders`, `read_customers` y `read_products`, publícala e instálala en la tienda. Pega `ID de cliente:secreto de cliente`. mymlflow pide a Shopify una clave que dura 24 horas y pide otra antes de que caduque, así las actualizaciones programadas siguen funcionando. Solo funciona si la app y la tienda son de la misma organización.
+- **La tienda de un cliente** (agencias): usa la app de tu agencia con **distribución personalizada**, añade `https://<tu dirección de mymlflow>/api/v1/connectors/shopify/callback` como URL de redirección, pega su `ID de cliente:secreto de cliente`, guarda y pulsa **Autorizar en Shopify**. El dueño de la tienda aprueba la app una vez; mymlflow guarda una clave que dura 1 hora y la renueva con una clave de renovación (90 días, que se renueva en cada uso), así nadie tiene que volver a entrar mientras se use la conexión.
+- **Un token que ya tengas**: un token de acceso de la API Admin (`shpat_...`) de una app creada en el panel antes de 2026 sigue funcionando; pégalo tal cual.
+
+**¿Solo 60 días de pedidos?** Sin el permiso **Read all orders** (`read_all_orders`), Shopify devuelve solo los pedidos de los últimos 60 días, sin ningún error. **Probar** revisa los permisos y avisa: *Conectado, pero solo verás los pedidos de los últimos 60 días*. Añade el permiso a la app (una app de tu propia organización no necesita la aprobación de Shopify; una app de partner lo solicita en **Settings, Access requests**), instala la nueva versión y vuelve a probar.
 
 ### Límites y seguridad
 

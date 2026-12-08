@@ -111,7 +111,7 @@
       "sslMode": "Secure connection (SSL)",
       "shop": "Shop (name or name.myshopify.com)",
       "siteUrl": "Shop address (https)",
-      "since": "Only changes since (optional)",
+      "since": "Start date (optional)",
       "shopifyAuth": "Whose store"
     },
     "secretLabels": {

@@ -36,18 +36,44 @@ An HTTP JSON API connection reads records from a URL (you give the **URL** and a
 
 ## Stores and CRM: Shopify, WooCommerce, HubSpot
 
-Read your orders, customers, products, contacts and deals as a table, without exporting a file. You use **your own key**: nothing is installed in your shop and no marketplace app is needed. Pick the connector in **Add data**, paste the key, test it and choose what to read.
+Read your orders, customers, products, contacts and deals as a table, without exporting a file. You use **your own key or app**: no marketplace app is needed. Pick the connector in **Add data**, paste the key, test it and choose what to read.
 
 | Connector | What you can read | The key you paste |
 |---|---|---|
-| Shopify | Orders, customers, products | An **Admin API access token** from a custom app with read access. Type the shop as `my-store` or `my-store.myshopify.com`. |
-| WooCommerce | Orders, customers, products | **Consumer key and consumer secret** joined by a colon (`ck_...:cs_...`), made in **Settings, Advanced, REST API** with Read access. The address must start with `https`. |
+| Shopify | Orders, order lines, refunds, customers, products | The **client ID and client secret** of an app made in the Shopify **Dev Dashboard**, joined by a colon. See [Shopify: your store or a client's store](#shopify-your-store-or-a-clients-store). Type the shop as `my-store` or `my-store.myshopify.com`. |
+| WooCommerce | Orders, order lines, refunds, customers, products | **Consumer key and consumer secret** joined by a colon (`ck_...:cs_...`), made in **Settings, Advanced, REST API** with Read access. The address must start with `https`. |
 | HubSpot | Contacts, companies, deals | A **private app token** with read access to those objects. |
 
-- **Only changes since** (Shopify and WooCommerce, optional): a start date like `2026-01-01`, to read less.
-- The tables are flattened: nested details become columns, and lists such as order lines become a count (`line_items_count`).
+- **Start date** (Shopify and WooCommerce, optional): a date like `2026-01-01`, to read less. For orders it means orders placed since that day; for customers and products, changed since that day.
+- Customers and products are flattened: nested details become columns, and lists become a count (for example `addresses_count`). Orders are shaped as sales, see below.
 - The preview shows the first 100 rows. **Refresh** and the scheduled refresh read everything again, so you can retrain every week on new orders.
 - The connectors are **Experimental**: they follow each provider's public documentation and are not yet verified against a live shop.
+
+### Orders as sales
+
+The order tables are built to match the sales report of your shop, not the raw API answer:
+
+| Table | One row per | Main columns |
+|---|---|---|
+| `orders` | Order | `gross_sales`, `discounts`, `returns`, `net_sales`, `taxes`, `shipping`, `refunded_amount`, `currency`, `cancelled`, `counts_as_sale`, `customer_key` |
+| `order_lines` | Product line | `product_id`, `variant_id`, `sku`, `product`, `quantity`, `unit_price`, `discount`, `net_sales` (Shopify also `refunded_quantity` and `returns`) |
+| `refunds` | Refund | `created_at`, `refunded_amount`, `returns`, `shipping_refunded` (Shopify), `order_id` |
+
+- **Net sales** = gross sales (price x quantity, without tax) minus discounts minus returns. Taxes and shipping are separate columns, so a lifetime value is not inflated by VAT or delivery.
+- **Test orders** (Shopify) are left out. **Cancelled orders** stay as rows with `cancelled = true` and `counts_as_sale = false`; unpaid, failed and draft WooCommerce orders also have `counts_as_sale = false`. To add up sales, keep the rows where `counts_as_sale` is true.
+- **Who bought**: group by `customer_key`, the e-mail in lower case, or the customer id when there is no e-mail. Guest checkouts keep their own e-mail; they are never merged into one customer (WooCommerce gives every guest the id `0`, which is dropped).
+- Amounts are in the shop currency (`currency`). Shopify counts a return on the day of the refund; here `returns` sits on the order's row and each refund keeps its own date in `refunds`.
+- WooCommerce only reports refunds as totals: its `returns` is the refunded money, tax and shipping included.
+
+### Shopify: your store or a client's store
+
+Since 1 January 2026 apps can no longer be created inside the Shopify admin; they are made in the **Dev Dashboard**. In the connection, **Whose store** chooses how mymlflow signs in:
+
+- **My own store**: in the Dev Dashboard of the store's organisation create an app, give it the read permissions `read_orders`, `read_all_orders`, `read_customers` and `read_products`, release it and install it on the store. Paste `client ID:client secret`. mymlflow asks Shopify for a key that lasts 24 hours and asks again before it runs out, so scheduled refreshes keep working. This only works when the app and the store belong to the same organisation.
+- **A client's store** (agencies): use your agency's app with **custom distribution**, add `https://<your mymlflow address>/api/v1/connectors/shopify/callback` as its redirect URL, paste its `client ID:client secret`, save, and press **Authorize in Shopify**. The store owner approves the app once; mymlflow keeps a key that lasts 1 hour and renews it with a refresh key (90 days, renewed on every use), so nobody has to sign in again while the connection is used.
+- **An existing token**: an Admin API access token (`shpat_...`) of an app created in the admin before 2026 still works; paste it as it is.
+
+**Only 60 days of orders?** Without the **Read all orders** permission (`read_all_orders`) Shopify returns only the orders of the last 60 days, without any error. **Test** checks the permissions and warns: *Connected, but you will only see orders from the last 60 days*. Add the permission to the app (an app of your own organisation does not need Shopify's approval; a partner app requests it under **Settings, Access requests**), install the new version and test again.
 
 ### Limits and safety
 
