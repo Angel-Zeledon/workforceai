@@ -505,3 +505,50 @@ def test_a_table_whose_orders_are_gone_fails_with_a_code(env):
         assert e.value.code == "customers_orders_missing"
     finally:
         db.close()
+
+
+def test_pipelines_of_the_orders_rerun_on_the_remade_pack_tables(env, monkeypatch):
+    """"Re-run pipelines on change" of the orders trains on the pack tables, not the raw orders."""
+    from pycaret_server import data_refresh
+    from pycaret_server.db import DataSource
+    from pycaret_server.runs import dispatch
+
+    c, h, ws = env
+    src = c.post(f"/api/v1/workspaces/{ws}/customers/example", headers=h).json()
+    out = c.post(f"/api/v1/data-sources/{src['id']}/customers/build", json={"lang": "en"}, headers=h).json()
+    churn_spec, value_spec = out["churn_pipeline_spec_id"], out["value_pipeline_spec_id"]
+    trained_on: dict[str, str] = {}
+
+    class _Run:
+        id = "run-1"
+
+    def fake_dispatch(db, exp, body, **kw):
+        trained_on[kw["pipeline_spec"].id] = body.data_source_id
+        return _Run()
+
+    monkeypatch.setattr(dispatch, "dispatch_run", fake_dispatch)
+    db = _session()
+    try:
+        orders = db.get(DataSource, src["id"])
+        linked = {p["id"]: p["data_source_id"] for p in data_refresh.linked_pipelines(db, orders)}
+        assert linked == {churn_spec: out["churn_data_source_id"], value_spec: out["value_data_source_id"]}
+
+        result = data_refresh.RefreshResult(
+            data_source_id=orders.id,
+            status="updated",
+            dataset=None,
+            dependents=[
+                {"data_source_id": out["churn_data_source_id"], "status": "updated"},
+                {"data_source_id": out["value_data_source_id"], "status": "failed", "reason": "customers_orders_missing"},
+            ],
+        )
+        spec = {"notify": False, "on_change": {"rerun_pipeline_ids": [churn_spec, value_spec]}}
+        done = data_refresh.run_after_refresh(db, orders, result, spec, orders.created_by)
+        by = {r["pipeline_id"]: r for r in done["rerun"]}
+        assert by[churn_spec]["status"] == "started"
+        assert trained_on == {churn_spec: out["churn_data_source_id"]}
+        # A table that could not be remade keeps the old orders: no pointless re-run on it.
+        assert by[value_spec]["status"] == "skipped"
+        assert by[value_spec]["reason"] == "customers_orders_missing"
+    finally:
+        db.close()

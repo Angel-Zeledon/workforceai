@@ -137,6 +137,8 @@ class RefreshResult:
     rows: int | None = None
     previous_rows: int | None = None
     pruned: int = 0
+    # Customer-pack tables remade from this source by the cascade: {data_source_id, status[, reason]}.
+    dependents: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def changed(self) -> bool:
@@ -156,6 +158,7 @@ class RefreshResult:
             "schema_changes": self.schema_changes,
             "rows": self.rows,
             "previous_rows": self.previous_rows,
+            "dependents": self.dependents,
         }
 
 
@@ -512,7 +515,9 @@ def refresh_data_source(
         _record_failure(db, ds, failed, notify=notify, notify_user_id=notify_user_id)
         raise failed from exc
     if cascade and result.changed and not result.held:
-        refresh_dependents(db, ds, user_id=actor, trigger=trigger, skip=_skip)
+        result.dependents = refresh_dependents(
+            db, ds, user_id=actor, trigger=trigger, skip=_skip
+        )
     return result
 
 
@@ -818,10 +823,15 @@ def notify_event(
 
 
 def linked_pipelines(db: Session, ds: DataSource) -> list[dict[str, Any]]:
-    """Newest live version of every pipeline recipe built on this data source."""
+    """Newest live version of every pipeline recipe built on this data source.
+
+    Pipelines of the customer-pack tables made from ``ds`` are included too (with
+    ``data_source_id`` naming that table): they train on what ``ds`` becomes after a refresh.
+    """
     from pycaret_server.db import Experiment
 
-    dataset_ids = select(Dataset.id).where(Dataset.data_source_id == ds.id)
+    source_ids = [ds.id, *[d.id for d in dependents(db, ds)]]
+    dataset_ids = select(Dataset.id).where(Dataset.data_source_id.in_(source_ids))
     specs = db.scalars(
         select(PipelineSpec)
         .where(PipelineSpec.dataset_id.in_(dataset_ids), PipelineSpec.deleted_at.is_(None))
@@ -834,6 +844,7 @@ def linked_pipelines(db: Session, ds: DataSource) -> list[dict[str, Any]]:
             continue
         seen.add(spec.family_id)
         exp = db.get(Experiment, spec.experiment_id)
+        row = db.get(Dataset, spec.dataset_id) if spec.dataset_id else None
         out.append(
             {
                 "id": spec.id,
@@ -841,6 +852,7 @@ def linked_pipelines(db: Session, ds: DataSource) -> list[dict[str, Any]]:
                 "version": spec.version,
                 "family_id": spec.family_id,
                 "project_id": exp.project_id if exp is not None else None,
+                "data_source_id": row.data_source_id if row is not None else ds.id,
             }
         )
     return out
@@ -912,8 +924,22 @@ def run_after_refresh(
     on = settings["on_change"]
     for dep_id in on["retrain_deployment_ids"]:
         out["retrain"].append(_start_guarded_retrain(db, ds, dep_id))
+    remade = {d["data_source_id"]: d for d in result.dependents}
     for spec_id in on["rerun_pipeline_ids"]:
-        out["rerun"].append(_rerun_pipeline(db, ds, spec_id, user_id))
+        train_on = _train_source(db, ds, spec_id)
+        table = remade.get(train_on) if train_on != ds.id else None
+        if table is not None and table["status"] in ("failed", "held"):
+            # The pack table still holds the old orders: training now would repeat the last run.
+            out["rerun"].append(
+                {
+                    "pipeline_id": spec_id,
+                    "status": "skipped",
+                    "reason": table.get("reason") or "customers_table_not_refreshed",
+                    "data_source_id": train_on,
+                }
+            )
+            continue
+        out["rerun"].append(_rerun_pipeline(db, ds, spec_id, user_id, train_on))
     if on["drift_check"]:
         for dep in linked_deployments(db, ds):
             out["drift"].append(_drift_check(db, dep["id"], user_id))
@@ -942,7 +968,24 @@ def _start_guarded_retrain(db: Session, ds: DataSource, deployment_id: str) -> d
         return {"deployment_id": dep.id, "status": "failed", "reason": type(exc).__name__}
 
 
-def _rerun_pipeline(db: Session, ds: DataSource, spec_id: str, user_id: str) -> dict[str, Any]:
+def _train_source(db: Session, ds: DataSource, spec_id: str) -> str:
+    """What a re-run after a refresh of ``ds`` trains on.
+
+    A pipeline built on a customer-pack table made from ``ds`` trains on that table (already
+    remade from the new orders by the cascade), never on the raw orders; any other pipeline
+    trains on ``ds`` as before.
+    """
+    spec = db.get(PipelineSpec, spec_id)
+    row = db.get(Dataset, spec.dataset_id) if spec is not None and spec.dataset_id else None
+    if row is not None and row.data_source_id != ds.id:
+        if row.data_source_id in {d.id for d in dependents(db, ds)}:
+            return row.data_source_id
+    return ds.id
+
+
+def _rerun_pipeline(
+    db: Session, ds: DataSource, spec_id: str, user_id: str, train_source_id: str | None = None
+) -> dict[str, Any]:
     from pycaret_server.api.model_selection import run_plan_from_selection, validate_model_selection
     from pycaret_server.api.schemas import RunCreate
     from pycaret_server.db import Experiment
@@ -968,7 +1011,10 @@ def _rerun_pipeline(db: Session, ds: DataSource, spec_id: str, user_id: str) -> 
         validate_model_selection(exp.task, selection)
         plan, model_id, plan_params = run_plan_from_selection(selection, exp.task)
         body = RunCreate(
-            plan=plan, model_id=model_id, plan_params=plan_params, data_source_id=ds.id
+            plan=plan,
+            model_id=model_id,
+            plan_params=plan_params,
+            data_source_id=train_source_id or ds.id,
         )
         run = dispatch_run(
             db,
