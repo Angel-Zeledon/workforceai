@@ -718,6 +718,7 @@ def test_check_dataset_returns_findings_with_fixes_and_passes_the_target():
     assert "secret-cell-value" not in json.dumps(out)
 
 
+@respx.mock
 def test_get_uplift_options_is_a_read_only_get():
     route = respx.get(f"{API}/runs/r1/uplift").mock(
         return_value=httpx.Response(
@@ -741,6 +742,7 @@ def test_get_uplift_options_is_a_read_only_get():
     assert bad.is_error
 
 
+@respx.mock
 def test_analyze_customers_is_a_read_only_summary():
     route = respx.post(f"{API}/data-sources/d1/customers/analyze").mock(
         return_value=httpx.Response(

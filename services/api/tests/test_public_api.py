@@ -418,7 +418,7 @@ def test_batch_idempotency_compares_file_contents(client, monkeypatch) -> None:
     jobs: dict[str, SimpleNamespace] = {}
     staged: list[bool] = []
 
-    async def fake_queue(db, d, user, file, ignore, *, on_staged=None):
+    async def fake_queue(db, d, user, file, ignore, *, on_staged=None, extra=None):
         await file.read()
         if on_staged is not None:
             on_staged()

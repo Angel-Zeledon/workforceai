@@ -198,6 +198,11 @@ TAGS: list[dict[str, str]] = [
         "description": "LLM candidates scored on the same holdout rows as the classic models.",
     },
     {
+        "name": "data-doctor",
+        "description": "Check a dataset before training: leaks, ID and constant columns, empty cells, "
+        "imbalance, duplicates and type problems, each with plain-language fixes.",
+    },
+    {
         "name": "data-prep",
         "description": "Combine and reshape datasets with a recipe (join, stack, filter, group, pivot, formulas) into a new derived dataset.",
     },
