@@ -15,6 +15,7 @@ import { ConnectWizard } from "./ConnectWizard";
 import { GrantMatrix } from "./GrantMatrix";
 import { LimitsTab } from "./LimitsTab";
 import { LinkImportsSection } from "./LinkImportsSection";
+import { ExtDocsSection } from "./ExtDocsSection";
 import { CapChip, StatusBadge, useViewer } from "./shared";
 import { OfficeTag } from "./OfficeField";
 import { useConnOffices } from "./useConnOffices";
@@ -64,8 +65,8 @@ function ConnectionCard({ c, onOpen }: { c: Connection; onOpen: () => void }) {
 
 const TAB_LABEL: Record<ConnPageTab, string> = { connections: "conn.tab.connections", access: "conn.tab.access", usage: "conn.tab.usageLimits" };
 /** sections of the Conexiones tab, in the order of the proposal (5.2 #5): accounts, inboxes, link imports, databases */
-const SECTIONS = ["accounts", "inboxes", "links", "databases", "connectors"] as const;
-const SECTION_LABEL: Record<(typeof SECTIONS)[number], string> = { accounts: "conn.section.accounts", inboxes: "dataInbox.tab", links: "conn.section.links", databases: "conn.section.databases", connectors: "mcpnet.nav" };
+const SECTIONS = ["accounts", "inboxes", "links", "documents", "databases", "connectors"] as const;
+const SECTION_LABEL: Record<(typeof SECTIONS)[number], string> = { accounts: "conn.section.accounts", inboxes: "dataInbox.tab", links: "conn.section.links", documents: "drives.nav", databases: "conn.section.databases", connectors: "mcpnet.nav" };
 
 function SectionHead({ title, help, right }: { title: string; help?: string; right?: ReactNode }) {
   return (
@@ -187,6 +188,9 @@ export function ConnectionsView() {
             </section>
             <section data-section="links" data-testid="conn-section-links" className="scroll-mt-2 [&>section]:!mt-0">
               <LinkImportsSection />
+            </section>
+            <section data-section="documents" data-testid="conn-section-documents" className="scroll-mt-2">
+              <ExtDocsSection />
             </section>
             <section data-section="databases" data-testid="conn-section-databases" className="scroll-mt-2">
               <SectionHead title={t("conn.section.databases")} help={t("conn.section.databasesHelp")}
