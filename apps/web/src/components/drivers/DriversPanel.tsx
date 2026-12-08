@@ -21,7 +21,15 @@ import { Select } from '@/components/ui/Select';
 import { DigestDialog } from './DigestDialog';
 import { DigestList } from './DigestList';
 import { DriversResultView } from './DriversResultView';
-import { buildConfig, defaultDraft, draftIssue, type CompareMode, type DriversDraft } from './drivers.helpers';
+import {
+  buildConfig,
+  defaultDraft,
+  draftIssue,
+  ratioColumns,
+  type CompareMode,
+  type DriversDraft,
+  type MeasureKind,
+} from './drivers.helpers';
 
 const FIELD =
   'w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
@@ -82,6 +90,7 @@ function Loaded({
     onSuccess: (r) => setResult(r),
   });
 
+  const ratioOptions = ratioColumns(schema, draft.metricColumn);
   const noMetric = schema.metrics.length === 0 && draft.metricColumn === '';
   const segValues = schema.columns.find((c) => c.name === draft.segmentColumn)?.values ?? [];
   const modes: { value: CompareMode; label: string; disabled?: boolean }[] = [
@@ -104,7 +113,17 @@ function Loaded({
             <Select
               id="drv-metric"
               value={draft.metricColumn}
-              onChange={(v) => set('metricColumn', v)}
+              onChange={(v) =>
+                setDraft((d) => {
+                  const others = ratioColumns(schema, v);
+                  return {
+                    ...d,
+                    metricColumn: v,
+                    measure: v === '' ? 'sum' : d.measure,
+                    denominator: others.includes(d.denominator) ? d.denominator : (others[0] ?? ''),
+                  };
+                })
+              }
               options={[
                 { value: '', label: t('drivers.countRows') },
                 ...schema.metrics.map((m) => ({ value: m, label: t('drivers.sumOf', { column: m }) })),
@@ -151,6 +170,23 @@ function Loaded({
                 options={(['week', 'month', 'quarter'] as const).map((u) => ({ value: u, label: t(`drivers.units.${u}`) }))}
               />
               <p className="mt-1 text-[12px] text-ink-500">{t('drivers.unitHint')}</p>
+            </div>
+          )}
+          {(draft.mode === 'last_period' || draft.mode === 'trailing') && (
+            <div>
+              <label htmlFor="drv-basis" className={LABEL}>
+                {t('drivers.basis.label')}
+                <HelpTip id="data.driversBasis" />
+              </label>
+              <Select
+                id="drv-basis"
+                value={draft.mode === 'trailing' && draft.basis === 'auto' ? 'previous' : draft.basis}
+                onChange={(v) => set('basis', v as DriversDraft['basis'])}
+                options={(draft.mode === 'trailing' ? (['previous', 'year_ago'] as const) : (['auto', 'previous', 'year_ago'] as const)).map(
+                  (b) => ({ value: b, label: t(`drivers.basis.${b}`) }),
+                )}
+              />
+              <p className="mt-1 text-[12px] text-ink-500">{t('drivers.basis.hint')}</p>
             </div>
           )}
           {draft.mode === 'trailing' && (
@@ -233,6 +269,72 @@ function Loaded({
 
         <AdvancedSection formId="drivers" className="mt-3">
           <div className="grid gap-3 sm:grid-cols-2">
+            {draft.metricColumn !== '' && (
+              <div>
+                <label htmlFor="drv-measure" className={LABEL}>
+                  {t('drivers.measure.label')}
+                  <HelpTip id="data.driversRateMix" />
+                </label>
+                <Select
+                  id="drv-measure"
+                  value={draft.measure}
+                  onChange={(v) => set('measure', v as MeasureKind)}
+                  options={(['sum', 'average', 'ratio'] as const).map((m) => ({
+                    value: m,
+                    label: t(`drivers.measure.${m}`),
+                    disabled: m === 'ratio' && ratioOptions.length === 0,
+                  }))}
+                />
+              </div>
+            )}
+            {draft.metricColumn !== '' && draft.measure === 'ratio' && (
+              <div>
+                <label htmlFor="drv-denominator" className={LABEL}>
+                  {t('drivers.measure.denominator')}
+                </label>
+                <Select
+                  id="drv-denominator"
+                  value={draft.denominator}
+                  onChange={(v) => set('denominator', v)}
+                  options={ratioOptions.map((c) => ({ value: c, label: c }))}
+                />
+              </div>
+            )}
+            {draft.metricColumn !== '' && draft.measure === 'sum' && (schema.quantity_columns?.length ?? 0) > 0 && (
+              <div>
+                <label htmlFor="drv-pvm" className={LABEL}>
+                  {t('drivers.pvm.label')}
+                  <HelpTip id="data.driversPvm" />
+                </label>
+                <Select
+                  id="drv-pvm"
+                  value={draft.pvmQuantity}
+                  onChange={(v) => set('pvmQuantity', v)}
+                  options={[
+                    { value: '', label: t('drivers.pvm.off') },
+                    ...(schema.quantity_columns ?? [])
+                      .filter((c) => c !== draft.metricColumn)
+                      .map((c) => ({ value: c, label: t('drivers.pvm.quantity', { column: c }) })),
+                  ]}
+                />
+              </div>
+            )}
+            {draft.metricColumn !== '' && draft.measure === 'sum' && draft.pvmQuantity !== '' && (schema.product_columns?.length ?? 0) > 0 && (
+              <div>
+                <label htmlFor="drv-pvm-product" className={LABEL}>
+                  {t('drivers.pvm.product')}
+                </label>
+                <Select
+                  id="drv-pvm-product"
+                  value={draft.pvmProduct}
+                  onChange={(v) => set('pvmProduct', v)}
+                  options={[
+                    { value: '', label: t('drivers.pvm.noProduct') },
+                    ...(schema.product_columns ?? []).map((c) => ({ value: c, label: c })),
+                  ]}
+                />
+              </div>
+            )}
             <div className="sm:col-span-2">
               <div className={LABEL}>
                 {t('drivers.dimensions')}

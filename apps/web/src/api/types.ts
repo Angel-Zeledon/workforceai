@@ -2716,7 +2716,8 @@ export interface PublicFormPatch {
 
 // ─── Key drivers ("why did it change") and saved summaries ───────────────
 
-export type DriversAgg = 'sum' | 'count';
+export type DriversAgg = 'sum' | 'count' | 'ratio';
+export type DriversBasis = 'auto' | 'previous' | 'year_ago';
 export type DriversUnit = 'week' | 'month' | 'quarter';
 
 export interface DriversSideInput {
@@ -2726,12 +2727,14 @@ export interface DriversSideInput {
 }
 
 export type DriversCompare =
-  | { mode: 'last_period'; unit: DriversUnit }
-  | { mode: 'trailing'; days: number }
+  | { mode: 'last_period'; unit: DriversUnit; basis?: DriversBasis }
+  | { mode: 'trailing'; days: number; basis?: Exclude<DriversBasis, 'auto'> }
   | { mode: 'custom'; baseline: DriversSideInput; current: DriversSideInput };
 
 export interface DriversConfig {
-  metric: { column: string | null; agg: DriversAgg; label?: string | null };
+  metric: { column: string | null; agg: DriversAgg; label?: string | null; denominator?: string | null };
+  /** Price-volume-mix bridge of a sum of revenue: the quantity column and, optionally, the product column. */
+  pvm?: { quantity: string; product?: string | null } | null;
   date_column: string | null;
   compare: DriversCompare;
   dimensions: string[] | null;
@@ -2752,6 +2755,8 @@ export interface DriversSchema {
   metrics: string[];
   date_columns: string[];
   dimensions: string[];
+  quantity_columns?: string[];
+  product_columns?: string[];
   rows: number;
   llm_available: boolean;
   limits: { max_depth: number; max_dimensions: number; max_top: number; aggs: string[]; units: string[] };
@@ -2766,6 +2771,36 @@ export interface DriversSegment {
   share_of_change: number | null;
   support: number;
   kind: 'new' | 'gone' | 'moved';
+  /** Ratio metrics only: the part of `change` due to its own value and to its weight in the total. */
+  rate_effect?: number;
+  mix_effect?: number;
+}
+
+export interface DriversPvmProduct {
+  product: string;
+  kind: 'moved' | 'new' | 'gone' | 'unpriced';
+  price: number;
+  volume_mix: number;
+  change: number;
+}
+
+export interface DriversPvm {
+  baseline: number;
+  current: number;
+  change: number;
+  price: number;
+  volume: number;
+  mix: number;
+  new: number;
+  lost: number;
+  residual: number;
+  quantity_baseline: number;
+  quantity_current: number;
+  avg_price_baseline: number | null;
+  avg_price_current: number | null;
+  quantity_column: string;
+  product_column: string | null;
+  products: DriversPvmProduct[];
 }
 
 export interface DriversWaterfallItem {
@@ -2777,7 +2812,11 @@ export interface DriversWaterfallItem {
 
 export interface DriversAnalysis {
   version: number;
-  metric: { label: string; agg: DriversAgg; column: string | null };
+  metric: { label: string; agg: DriversAgg; column: string | null; denominator?: string | null };
+  /** What the "before" side is: the previous period or the same period a year earlier. */
+  basis?: { kind: 'previous' | 'year_ago' | 'custom'; requested: DriversBasis | null };
+  seasonality?: { previous_year_pct_change: number; repeats: boolean } | null;
+  pvm?: DriversPvm | null;
   date_column: string | null;
   baseline: { label: string; rows: number; equals: Record<string, string> };
   current: { label: string; rows: number; equals: Record<string, string> };

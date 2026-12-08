@@ -5,12 +5,16 @@
 
 import type {
   DriversAgg,
+  DriversBasis,
   DriversConfig,
   DriversSchema,
   DriversSegment,
   DriversUnit,
 } from '@/api/types';
 import { formatNumber, formatPercent } from '@/i18n/format';
+
+/** How the number is measured: added up, averaged per row, or one column divided by another. */
+export type MeasureKind = 'sum' | 'average' | 'ratio';
 
 export type CompareMode = 'last_period' | 'trailing' | 'dates' | 'segments';
 
@@ -20,6 +24,14 @@ export interface DriversDraft {
   dateColumn: string;
   mode: CompareMode;
   unit: DriversUnit;
+  /** What the "before" period is; `auto` = same period last year when there is a year of data. */
+  basis: DriversBasis;
+  measure: MeasureKind;
+  /** The column a ratio divides by. */
+  denominator: string;
+  /** Quantity column of the price-volume-mix bridge (`''` = no bridge) and its product column. */
+  pvmQuantity: string;
+  pvmProduct: string;
   days: number;
   baselineFrom: string;
   baselineTo: string;
@@ -44,6 +56,11 @@ export function defaultDraft(schema: DriversSchema): DriversDraft {
     dateColumn: date,
     mode: date ? 'last_period' : 'segments',
     unit: 'month',
+    basis: 'auto',
+    measure: 'sum',
+    denominator: schema.metrics.find((m) => m !== schema.metrics[0]) ?? '',
+    pvmQuantity: schema.quantity_columns?.find((q) => q !== schema.metrics[0]) ?? '',
+    pvmProduct: schema.product_columns?.[0] ?? '',
     days: 7,
     baselineFrom: '',
     baselineTo: '',
@@ -74,9 +91,19 @@ export function draftIssue(d: DriversDraft): DraftIssue {
 }
 
 export function buildConfig(d: DriversDraft): DriversConfig {
-  const agg: DriversAgg = d.metricColumn ? 'sum' : 'count';
+  const ratio = d.metricColumn !== '' && d.measure !== 'sum';
+  const agg: DriversAgg = ratio ? 'ratio' : d.metricColumn ? 'sum' : 'count';
+  const metric: DriversConfig['metric'] = { column: d.metricColumn || null, agg };
+  if (ratio && d.measure === 'ratio' && d.denominator && d.denominator !== d.metricColumn) {
+    metric.denominator = d.denominator;
+  }
+  const pvm =
+    agg === 'sum' && d.pvmQuantity && d.pvmQuantity !== d.metricColumn
+      ? { quantity: d.pvmQuantity, product: d.pvmProduct || null }
+      : null;
   const base = {
-    metric: { column: d.metricColumn || null, agg },
+    metric,
+    ...(pvm ? { pvm } : {}),
     dimensions: d.dimensions.length ? d.dimensions : null,
     max_depth: d.depth,
     min_support: d.minSupportPct / 100,
@@ -108,8 +135,15 @@ export function buildConfig(d: DriversDraft): DriversConfig {
     ...base,
     date_column: d.dateColumn,
     compare:
-      d.mode === 'trailing' ? { mode: 'trailing', days: d.days } : { mode: 'last_period', unit: d.unit },
+      d.mode === 'trailing'
+        ? { mode: 'trailing', days: d.days, ...(d.basis === 'year_ago' ? { basis: 'year_ago' as const } : {}) }
+        : { mode: 'last_period', unit: d.unit, ...(d.basis === 'auto' ? {} : { basis: d.basis }) },
   };
+}
+
+/** The columns a ratio can divide by: every numeric column but the one being measured. */
+export function ratioColumns(schema: DriversSchema, metricColumn: string): string[] {
+  return schema.metrics.filter((m) => m !== metricColumn);
 }
 
 export function segmentLabel(seg: DriversSegment): string {

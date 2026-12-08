@@ -184,6 +184,56 @@ describe('DriversPanel', () => {
     );
   });
 
+  it('states what the result is compared with and shows the revenue bridge and the rate and mix split', async () => {
+    const base = result();
+    analyzeMock.mockResolvedValue(
+      result({
+        analysis: {
+          ...base.analysis,
+          basis: { kind: 'year_ago', requested: 'auto' },
+          seasonality: null,
+          pvm: {
+            baseline: 3100,
+            current: 3020,
+            change: -80,
+            price: 120,
+            volume: -300,
+            mix: -300,
+            new: 500,
+            lost: -100,
+            residual: 0,
+            quantity_baseline: 220,
+            quantity_current: 190,
+            avg_price_baseline: 14.1,
+            avg_price_current: 15.9,
+            quantity_column: 'units',
+            product_column: 'sku',
+            products: [{ product: 'A', kind: 'moved', price: 120, volume_mix: 200, change: 320 }],
+          },
+          segments: [{ ...base.analysis.segments[0], rate_effect: 5, mix_effect: -17 }],
+        },
+      }),
+    );
+    renderPanel();
+    await userEvent.click(await screen.findByRole('button', { name: pseudo('Explain the change') }));
+    expect(await screen.findByText(pseudo('Compared with the same period last year:'), { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: pseudo('Price, volume and mix') })).toBeInTheDocument();
+    expect(screen.getByText(pseudo('Product mix'))).toBeInTheDocument();
+    expect(screen.getByText(pseudo('Not explained (no quantity)'))).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: pseudo('From its own value') })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: pseudo('From its weight') })).toBeInTheDocument();
+  });
+
+  it('lets the reader pick what to compare with', async () => {
+    renderPanel();
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: /⟦Compare with⟧/ }), 'year_ago');
+    await userEvent.click(screen.getByRole('button', { name: pseudo('Explain the change') }));
+    expect(analyzeMock).toHaveBeenCalledWith(
+      'ds-1',
+      expect.objectContaining({ compare: { mode: 'last_period', unit: 'month', basis: 'year_ago' } }),
+    );
+  });
+
   it('lists saved summaries and runs one now', async () => {
     listMock.mockResolvedValue({ items: [digest({ latest: { ...result(), generated_at: '2026-12-07T08:00:00Z', trigger: 'schedule' } })], max: 10 });
     runMock.mockResolvedValue(digest());

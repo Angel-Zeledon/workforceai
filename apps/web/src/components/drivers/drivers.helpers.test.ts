@@ -53,6 +53,32 @@ describe('drivers helpers', () => {
     });
   });
 
+  it('asks for last year, a ratio and a price-volume-mix bridge only when they are chosen', () => {
+    const schema: DriversSchema = {
+      ...SCHEMA,
+      metrics: ['revenue', 'units', 'profit'],
+      quantity_columns: ['units'],
+      product_columns: ['sku'],
+    };
+    const d = defaultDraft(schema);
+    // A quantity column makes the bridge the default view of a revenue sum.
+    expect(buildConfig(d)).toMatchObject({
+      metric: { column: 'revenue', agg: 'sum' },
+      pvm: { quantity: 'units', product: 'sku' },
+      compare: { mode: 'last_period', unit: 'month' },
+    });
+    expect(buildConfig({ ...d, basis: 'year_ago' }).compare).toEqual({ mode: 'last_period', unit: 'month', basis: 'year_ago' });
+    expect(buildConfig({ ...d, mode: 'trailing', basis: 'year_ago' }).compare).toEqual({ mode: 'trailing', days: 7, basis: 'year_ago' });
+    expect(buildConfig({ ...d, mode: 'trailing', basis: 'auto' }).compare).toEqual({ mode: 'trailing', days: 7 });
+    const margin = buildConfig({ ...d, metricColumn: 'profit', measure: 'ratio', denominator: 'revenue' });
+    expect(margin.metric).toEqual({ column: 'profit', agg: 'ratio', denominator: 'revenue' });
+    expect(margin.pvm).toBeUndefined();
+    const ticket = buildConfig({ ...d, measure: 'average' });
+    expect(ticket.metric).toEqual({ column: 'revenue', agg: 'ratio' });
+    expect(buildConfig({ ...d, pvmQuantity: '' }).pvm).toBeUndefined();
+    expect(buildConfig({ ...d, metricColumn: '' }).metric).toEqual({ column: null, agg: 'count' });
+  });
+
   it('reports what is missing before the request is sent', () => {
     const d = defaultDraft(SCHEMA);
     expect(draftIssue(d)).toBeNull();

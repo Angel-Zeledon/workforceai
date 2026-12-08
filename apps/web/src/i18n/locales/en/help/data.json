@@ -159,5 +159,18 @@
   "driversNarrated": {
     "title": "Written by your AI",
     "body": "Your workspace AI rewrites the table as a few plain sentences. It only sees the computed numbers, and any sentence with a number that is not in the table is thrown away. It is a draft: you decide."
+  },
+  "driversBasis": {
+    "title": "Compare with",
+    "body": "The period the current one is measured against. The previous period is simple, but a month after a peak (January after December) always looks bad. The same period last year removes that season effect."
+  },
+  "driversRateMix": {
+    "title": "Own value and weight",
+    "body": "An average, a margin or a conversion rate can move because a segment changed (its own value) or because a segment became bigger or smaller in the total (its weight). The two parts add up to the change; they are never summed as plain amounts.",
+    "example": "Example: each store sells at a higher ticket, yet the average falls because the cheap store grew."
+  },
+  "driversPvm": {
+    "title": "Price, volume and mix",
+    "body": "Splits a revenue change into price (the same product sold for more or less), volume (more or fewer units), mix (a shift toward cheaper or dearer products), new and lost products. Whatever has no quantity is shown as not explained."
   }
 }

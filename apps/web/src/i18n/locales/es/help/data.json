@@ -159,5 +159,18 @@
   "driversNarrated": {
     "title": "Escrito por tu IA",
     "body": "La IA de tu espacio de trabajo reescribe la tabla en unas frases sencillas. Solo ve los números ya calculados, y se descarta toda frase con un número que no esté en la tabla. Es un borrador: decides tú."
+  },
+  "driversBasis": {
+    "title": "Comparar con",
+    "body": "El periodo contra el que se mide el actual. El periodo anterior es sencillo, pero el mes después de un pico (enero tras diciembre) siempre parece malo. El mismo periodo del año pasado quita ese efecto de temporada."
+  },
+  "driversRateMix": {
+    "title": "Valor propio y peso",
+    "body": "Un promedio, un margen o una tasa de conversión puede moverse porque cambió un segmento (su propio valor) o porque un segmento pesa más o menos en el total (su peso). Las dos partes suman el cambio; nunca se suman como importes sueltos.",
+    "example": "Ejemplo: cada tienda vende con un ticket mayor, pero el promedio baja porque creció la tienda barata."
+  },
+  "driversPvm": {
+    "title": "Precio, volumen y mezcla",
+    "body": "Separa un cambio de ingresos en precio (el mismo producto vendido más caro o más barato), volumen (más o menos unidades), mezcla (un giro hacia productos más baratos o más caros), productos nuevos y perdidos. Lo que no tiene cantidad se muestra como sin explicar."
   }
 }

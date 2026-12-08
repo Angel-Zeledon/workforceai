@@ -727,7 +727,8 @@
       "dimension_skipped_many_values": "A column with too many distinct values was left out.",
       "time_limit": "The analysis stopped early; the table may be incomplete.",
       "baseline_is_zero": "The starting value is zero, so there is no percentage change.",
-      "few_rows": "One side has very few rows: treat the result with care."
+      "few_rows": "One side has very few rows: treat the result with care.",
+      "seasonal_repeat": "Last year the same period moved the same way, so part of this change may be the season."
     },
     "notCause": "This shows where the change happened, not why. Check what changed in those parts before acting.",
     "digest": {
@@ -756,6 +757,45 @@
       "deleteBody": "It stops refreshing and its last result is removed. The data is not touched.",
       "failedGeneric": "The last run failed.",
       "noResult": "No result yet."
-    }
+    },
+    "basis": {
+      "label": "Compare with",
+      "auto": "Same period last year when there is a year of data",
+      "previous": "The previous period",
+      "year_ago": "The same period last year",
+      "hint": "Comparing with the same period last year avoids mistaking the season (January after December) for a problem."
+    },
+    "basisUsed": {
+      "previous": "Compared with the previous period:",
+      "year_ago": "Compared with the same period last year:",
+      "custom": "Compared with:"
+    },
+    "measure": {
+      "label": "Measure it as",
+      "sum": "Added up",
+      "average": "Average per row",
+      "ratio": "One column divided by another",
+      "denominator": "Divided by"
+    },
+    "pvm": {
+      "label": "Price, volume and mix",
+      "off": "Do not split by price",
+      "quantity": "Split using {{column}} as quantity",
+      "product": "Products are in",
+      "noProduct": "No product column",
+      "title": "Price, volume and mix",
+      "hint": "What moved the revenue from {{baseline}} to {{current}}.",
+      "part": {
+        "price": "Price",
+        "volume": "Volume",
+        "mix": "Product mix",
+        "new": "New products",
+        "lost": "Lost products",
+        "residual": "Not explained (no quantity)"
+      },
+      "productMoved": "price {{price}}, quantity {{volume}}"
+    },
+    "fromValue": "From its own value",
+    "fromWeight": "From its weight"
   }
 }

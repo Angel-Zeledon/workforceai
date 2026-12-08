@@ -29,7 +29,9 @@ export function DriversResultView({
   return (
     <div className="space-y-4">
       <Kpis a={a} />
+      <BasisLine a={a} />
       <NarrativeCard narrative={narrative} fallback={llm_fallback} idPrefix={idPrefix} />
+      {a.pvm ? <PvmBridge a={a} pvm={a.pvm} /> : null}
       <Cascade a={a} />
       <SegmentTable a={a} idPrefix={idPrefix} />
       <Warnings a={a} />
@@ -65,6 +67,71 @@ function Kpis({ a }: { a: DriversAnalysis }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+function BasisLine({ a }: { a: DriversAnalysis }) {
+  const { t } = useTranslation('data');
+  const kind = a.basis?.kind ?? 'custom';
+  return (
+    <p className="flex items-start gap-1.5 text-[12px] text-ink-600 dark:text-ink-300">
+      <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+      <span>
+        {t(`drivers.basisUsed.${kind}`)} <span data-i18n-ignore>{a.baseline.label}</span>
+      </span>
+    </p>
+  );
+}
+
+function PvmBridge({ a, pvm }: { a: DriversAnalysis; pvm: NonNullable<DriversAnalysis['pvm']> }) {
+  const { t } = useTranslation('data');
+  const parts = ['price', 'volume', 'mix', 'new', 'lost', 'residual'] as const;
+  return (
+    <section className="rounded-xl border border-[#ececef] bg-white px-3.5 py-3 dark:border-ink-800 dark:bg-ink-900" aria-label={t('drivers.pvm.title')}>
+      <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink-900 dark:text-ink-50">
+        {t('drivers.pvm.title')}
+        <HelpTip id="data.driversPvm" />
+      </h3>
+      <p className="text-[12px] text-ink-500">{t('drivers.pvm.hint', { baseline: a.baseline.label, current: a.current.label })}</p>
+      <table className="mt-2 w-full text-sm">
+        <tbody>
+          <tr>
+            <th scope="row" className="py-1 text-left font-medium text-ink-900 dark:text-ink-50">{t('drivers.baseline')}</th>
+            <td className="py-1 text-right tabular-nums">{amount(pvm.baseline)}</td>
+          </tr>
+          {parts.map((k) =>
+            pvm[k] === 0 && k !== 'residual' ? null : (
+              <tr key={k} className="border-t border-[#f1f1f3] dark:border-ink-800">
+                <th scope="row" className="py-1 text-left font-normal text-ink-700 dark:text-ink-200">{t(`drivers.pvm.part.${k}`)}</th>
+                <td className={`py-1 text-right tabular-nums ${pvm[k] > 0 ? 'text-success-700 dark:text-success-500' : pvm[k] < 0 ? 'text-danger-700 dark:text-danger-500' : ''}`}>
+                  {signedNumber(pvm[k])}
+                </td>
+              </tr>
+            ),
+          )}
+          <tr className="border-t border-[#f1f1f3] dark:border-ink-800">
+            <th scope="row" className="py-1 text-left font-medium text-ink-900 dark:text-ink-50">{t('drivers.current')}</th>
+            <td className="py-1 text-right tabular-nums">{amount(pvm.current)}</td>
+          </tr>
+        </tbody>
+      </table>
+      {pvm.products.length > 0 ? (
+        <ul className="mt-2 space-y-0.5 text-[12px] text-ink-600 dark:text-ink-300">
+          {pvm.products.map((p) => (
+            <li key={p.product} className="flex justify-between gap-3">
+              <span className="truncate" data-i18n-ignore>
+                {p.product}
+              </span>
+              <span className="tabular-nums">
+                {p.kind === 'moved'
+                  ? t('drivers.pvm.productMoved', { price: signedNumber(p.price), volume: signedNumber(p.volume_mix) })
+                  : `${t(`drivers.kind.${p.kind === 'unpriced' ? 'gone' : p.kind}`)} ${signedNumber(p.change)}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
   );
 }
 
@@ -151,6 +218,7 @@ function Cascade({ a }: { a: DriversAnalysis }) {
 
 function SegmentTable({ a, idPrefix }: { a: DriversAnalysis; idPrefix: string }) {
   const { t } = useTranslation('data');
+  const split = a.segments.some((s) => s.rate_effect !== undefined);
   return (
     <section className="rounded-xl border border-[#ececef] bg-white dark:border-ink-800 dark:bg-ink-900">
       <h3 id={`${idPrefix}-totals`} className="flex items-center gap-1.5 px-3.5 pt-3 text-sm font-semibold text-ink-900 dark:text-ink-50">
@@ -171,6 +239,12 @@ function SegmentTable({ a, idPrefix }: { a: DriversAnalysis; idPrefix: string })
                 <th scope="col" className="px-2 py-1.5 text-right font-medium">{t('drivers.baseline')}</th>
                 <th scope="col" className="px-2 py-1.5 text-right font-medium">{t('drivers.current')}</th>
                 <th scope="col" className="px-2 py-1.5 text-right font-medium">{t('drivers.change')}</th>
+                {split ? (
+                  <>
+                    <th scope="col" className="px-2 py-1.5 text-right font-medium">{t('drivers.fromValue')}</th>
+                    <th scope="col" className="px-2 py-1.5 text-right font-medium">{t('drivers.fromWeight')}</th>
+                  </>
+                ) : null}
                 <th scope="col" className="px-3.5 py-1.5 text-right font-medium">
                   <WithHelp id="data.driversShare">{t('drivers.share')}</WithHelp>
                 </th>
@@ -190,6 +264,12 @@ function SegmentTable({ a, idPrefix }: { a: DriversAnalysis; idPrefix: string })
                     {signedNumber(s.change)}
                     {s.pct_change !== null ? <span className="ml-1 text-[11px] text-ink-500">{signedPercent(s.pct_change)}</span> : null}
                   </td>
+                  {split ? (
+                    <>
+                      <td className="px-2 py-1.5 text-right tabular-nums">{signedNumber(s.rate_effect ?? 0)}</td>
+                      <td className="px-2 py-1.5 text-right tabular-nums">{signedNumber(s.mix_effect ?? 0)}</td>
+                    </>
+                  ) : null}
                   <td className="px-3.5 py-1.5 text-right tabular-nums">
                     {s.share_of_change === null ? '\u2014' : signedPercent(s.share_of_change).replace(/^[+-]/, '')}
                   </td>
@@ -209,6 +289,7 @@ const KNOWN_WARNINGS = [
   'time_limit',
   'baseline_is_zero',
   'few_rows',
+  'seasonal_repeat',
 ] as const;
 type KnownWarning = (typeof KNOWN_WARNINGS)[number];
 
