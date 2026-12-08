@@ -234,10 +234,7 @@ describe('<RecommendersBody>', () => {
     const user = userEvent.setup();
     mount();
     const input = await screen.findByLabelText('Product list file');
-    await user.upload(input, new File(['product,available
-P1,no
-P2,yes
-'], 'stock.csv', { type: 'text/csv' }));
+    await user.upload(input, new File(['product,available\nP1,no\nP2,yes\n'], 'stock.csv', { type: 'text/csv' }));
     await waitFor(() => expect(setCatalogMock).toHaveBeenCalled());
     expect(setCatalogMock.mock.calls[0][1]).toHaveLength(2);
   });
@@ -245,11 +242,7 @@ P2,yes
 
 describe('parseCatalogCsv', () => {
   it('reads headers in English or Spanish, any separator and blank cells', () => {
-    const got = parseCatalogCsv('Producto;Disponible;Descatalogado;Categoría;Margen
-A1;no;;Café;2,5
-A2;sí;sí;;
-;x;;;
-');
+    const got = parseCatalogCsv('Producto;Disponible;Descatalogado;Categoría;Margen\nA1;no;;Café;2,5\nA2;sí;sí;;\n;x;;;\n');
     expect(got.skipped).toBe(1);
     expect(got.items).toEqual([
       { item: 'A1', available: false, discontinued: false, category: 'Café', margin: 2.5 },
@@ -257,9 +250,7 @@ A2;sí;sí;;
     ]);
   });
   it('treats a headerless file as one product per line', () => {
-    expect(parseCatalogCsv('X1
-X2
-').items.map((i) => i.item)).toEqual(['X1', 'X2']);
+    expect(parseCatalogCsv('X1\nX2\n').items.map((i) => i.item)).toEqual(['X1', 'X2']);
     expect(parseCatalogCsv('').items).toEqual([]);
   });
 });
