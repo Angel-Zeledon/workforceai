@@ -15,6 +15,15 @@ import type { Recommender } from './recsysTypes';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
+function readText(f: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result ?? ''));
+    r.onerror = () => reject(r.error);
+    r.readAsText(f);
+  });
+}
+
 type Repeat = 'auto' | 'yes' | 'no';
 
 function repeatOf(rec: Recommender): Repeat {
@@ -52,7 +61,7 @@ export function RecommenderRules({ rec, canWrite }: { rec: Recommender; canWrite
       setFileNote(t('recsys.rules.catalog.tooBig'));
       return;
     }
-    const parsed = parseCatalogCsv(await f.text());
+    const parsed = parseCatalogCsv(await readText(f));
     if (parsed.items.length === 0) {
       setFileNote(t('recsys.rules.catalog.empty'));
       return;
