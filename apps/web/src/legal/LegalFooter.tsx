@@ -20,6 +20,9 @@ export function LegalFooter({ className = '' }: { className?: string }) {
       <Link to="/legal/cookies" className={link}>
         {t('legal.cookies')}
       </Link>
+      <Link to="/status" className={link}>
+        {t('legal.status')}
+      </Link>
     </nav>
   );
 }

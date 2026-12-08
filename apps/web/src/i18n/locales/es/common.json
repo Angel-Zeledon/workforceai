@@ -80,7 +80,8 @@
       "terms": "Términos de uso",
       "privacy": "Política de privacidad",
       "cookies": "Política de cookies"
-    }
+    },
+    "status": "Estado del servicio"
   },
   "cookieNotice": {
     "regionLabel": "Aviso de almacenamiento",

@@ -22,6 +22,7 @@ export function SiteFooter() {
     { href: `${APP_URL}/legal/terms`, label: d.terms },
     { href: `${APP_URL}/legal/privacy`, label: d.privacy },
     { href: `${APP_URL}/legal/cookies`, label: d.cookies },
+    { href: `${APP_URL}/status`, label: d.status },
   ];
   return (
     <footer className="border-t border-ink-100 bg-ink-50/50">

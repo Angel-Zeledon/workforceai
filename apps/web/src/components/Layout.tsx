@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
+  Activity,
   ArrowLeft,
   CircleHelp,
   GraduationCap,
@@ -269,6 +270,15 @@ export function Layout() {
               <CircleHelp size={collapsed ? 18 : 17} strokeWidth={1.75} aria-hidden className="shrink-0" />
               {!collapsed && <span className="truncate">{t('help')}</span>}
             </a>
+            <Link
+              to="/status"
+              title={collapsed ? t('serviceStatus') : undefined}
+              aria-label={collapsed ? t('serviceStatus') : undefined}
+              className={navItemClass(false, collapsed)}
+            >
+              <Activity size={collapsed ? 18 : 17} strokeWidth={1.75} aria-hidden className="shrink-0" />
+              {!collapsed && <span className="truncate">{t('serviceStatus')}</span>}
+            </Link>
             <a
               href={LEARN_URL}
               target="_blank"
@@ -722,6 +732,12 @@ function AccountLinks({
             <CircleHelp size={iconSize} aria-hidden />
             {t('help')}
           </a>
+        )}
+        {sheet && (
+          <Link to="/status" onClick={onClose} className={row}>
+            <Activity size={iconSize} aria-hidden />
+            {t('serviceStatus')}
+          </Link>
         )}
         {sheet && (
           <a href={LEARN_URL} target="_blank" rel="noreferrer" onClick={onClose} className={row}>

@@ -219,12 +219,41 @@
       "users": "Users",
       "audit": "Audit log",
       "queues": "Queues & workers",
-      "label": "Platform admin sections"
+      "label": "Platform admin sections",
+      "status": "Status page"
     }
   },
   "wsAudit": {
     "title": "Audit log",
     "subtitle": "Every change made in this workspace, with who did it and when.",
     "forbidden": "Only workspace admins can view the audit log."
+  },
+  "statusAdmin": {
+    "title": "Status page incidents",
+    "intro": "Post a short public message when something is wrong. It appears on the public status page and in its feed. Write it in both languages, in plain words.",
+    "new": "New incident",
+    "titleEn": "Title (English)",
+    "titleEs": "Title (Spanish)",
+    "msgEn": "Message (English)",
+    "msgEs": "Message (Spanish)",
+    "impact": "Impact",
+    "impactMinor": "Minor",
+    "impactMajor": "Major",
+    "components": "Affected parts",
+    "publish": "Publish",
+    "empty": "No incidents yet.",
+    "status": {
+      "investigating": "Investigating",
+      "identified": "Identified",
+      "monitoring": "Monitoring",
+      "resolved": "Resolved"
+    },
+    "addUpdate": "Add update",
+    "newStatus": "New status",
+    "post": "Post update",
+    "resolvedOn": "Resolved {{date}}",
+    "loadError": "We could not load the incidents.",
+    "saved": "Published.",
+    "warn": "This text is public. Do not include customer names or personal data."
   }
 }

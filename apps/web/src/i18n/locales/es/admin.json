@@ -219,12 +219,41 @@
       "users": "Usuarios",
       "audit": "Registro de auditoría",
       "queues": "Colas y workers",
-      "label": "Secciones de administración"
+      "label": "Secciones de administración",
+      "status": "Página de estado"
     }
   },
   "wsAudit": {
     "title": "Registro de auditoría",
     "subtitle": "Cada cambio hecho en este espacio de trabajo, con quién lo hizo y cuándo.",
     "forbidden": "Solo los administradores del espacio de trabajo pueden ver el registro de auditoría."
+  },
+  "statusAdmin": {
+    "title": "Incidentes de la página de estado",
+    "intro": "Publica un mensaje corto cuando algo falla. Aparece en la página pública de estado y en su feed. Escríbelo en los dos idiomas, con palabras sencillas.",
+    "new": "Nuevo incidente",
+    "titleEn": "Título (inglés)",
+    "titleEs": "Título (español)",
+    "msgEn": "Mensaje (inglés)",
+    "msgEs": "Mensaje (español)",
+    "impact": "Impacto",
+    "impactMinor": "Menor",
+    "impactMajor": "Mayor",
+    "components": "Partes afectadas",
+    "publish": "Publicar",
+    "empty": "Todavía no hay incidentes.",
+    "status": {
+      "investigating": "Investigando",
+      "identified": "Identificado",
+      "monitoring": "En seguimiento",
+      "resolved": "Resuelto"
+    },
+    "addUpdate": "Añadir actualización",
+    "newStatus": "Nuevo estado",
+    "post": "Publicar actualización",
+    "resolvedOn": "Resuelto el {{date}}",
+    "loadError": "No se pudieron cargar los incidentes.",
+    "saved": "Publicado.",
+    "warn": "Este texto es público. No incluyas nombres de clientes ni datos personales."
   }
 }

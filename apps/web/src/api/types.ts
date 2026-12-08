@@ -3355,15 +3355,43 @@ export interface HoldoutEvaluation {
 }
 
 /** The public status page document. */
+export type StatusComponentId = 'web' | 'api' | 'predictions' | 'training' | 'email';
+export type StatusState = 'operational' | 'degraded' | 'down' | 'unknown';
+export interface StatusIncidentUpdate {
+  status: StatusIncidentState;
+  message: { en: string; es: string };
+  at: string;
+}
+export type StatusIncidentState = 'investigating' | 'identified' | 'monitoring' | 'resolved';
+export interface StatusIncident {
+  id: string;
+  title: { en: string; es: string };
+  impact: 'minor' | 'major';
+  status: StatusIncidentState;
+  components: StatusComponentId[];
+  created_at: string;
+  resolved_at: string | null;
+  updates: StatusIncidentUpdate[];
+}
 export interface PublicStatus {
-  state: 'operational' | 'degraded' | 'unknown';
+  state: StatusState;
   updated_at: string;
   components: {
-    id: 'api' | 'database' | 'predictions' | 'training';
-    state: 'operational' | 'degraded' | 'unknown';
+    id: StatusComponentId;
+    state: StatusState;
+    latency_ms: number | null;
     uptime_90d: number | null;
-    days: { day: string; uptime: number | null }[];
+    days: { day: string; uptime: number | null; state: 'up' | 'degraded' | 'down' | null }[];
   }[];
+  incidents: StatusIncident[];
+}
+export interface StatusIncidentInput {
+  title_en: string;
+  title_es: string;
+  message_en: string;
+  message_es: string;
+  impact: 'minor' | 'major';
+  components: StatusComponentId[];
 }
 
 // ─── Key drivers ("why did it change") and saved summaries ───────────────

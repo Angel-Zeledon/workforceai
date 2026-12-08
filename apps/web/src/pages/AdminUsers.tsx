@@ -15,6 +15,7 @@ import { useAuthStore } from '@/state/auth';
 import { BackupRestoreCard } from '@/components/BackupRestoreCard';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
+import { StatusIncidentsPanel } from '@/pages/StatusIncidentsAdmin';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { AuditLogPanel } from '@/pages/AuditLogViewer';
 import { QueuePanel } from '@/pages/QueueAdmin';
@@ -216,7 +217,7 @@ function UsersPanel() {
   );
 }
 
-/** Tab ids (`?tab=`): `users` (default), `audit`, `queues`. */
+/** Tab ids (`?tab=`): `users` (default), `audit`, `queues`, `status`. */
 export function AdminUsers() {
   const { t } = useTranslation('admin');
   const me = useAuthStore((s) => s.user);
@@ -225,6 +226,7 @@ export function AdminUsers() {
       { value: 'users', label: t('hub.tabs.users') },
       { value: 'audit', label: t('hub.tabs.audit') },
       { value: 'queues', label: t('hub.tabs.queues') },
+      { value: 'status', label: t('hub.tabs.status') },
     ],
     'aria-label': t('hub.tabs.label'),
   });
@@ -238,7 +240,15 @@ export function AdminUsers() {
     <div className="space-y-5">
       <PageHeader title={t('hub.title')} meta={t('hub.subtitle')} tabs={<Tabs {...tab.tabsProps} />} />
       <div {...tab.panelProps}>
-        {tab.value === 'audit' ? <AuditLogPanel /> : tab.value === 'queues' ? <QueuePanel /> : <UsersPanel />}
+        {tab.value === 'audit' ? (
+          <AuditLogPanel />
+        ) : tab.value === 'queues' ? (
+          <QueuePanel />
+        ) : tab.value === 'status' ? (
+          <StatusIncidentsPanel />
+        ) : (
+          <UsersPanel />
+        )}
       </div>
     </div>
   );

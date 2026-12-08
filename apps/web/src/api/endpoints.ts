@@ -96,6 +96,9 @@ import type {
   ModelApproval,
   ModelApprovalState,
   PublicStatus,
+  StatusIncident,
+  StatusIncidentInput,
+  StatusIncidentState,
   RetrainSettingsUpdate,
   Experiment,
   ExperimentCreate,
@@ -3065,6 +3068,18 @@ export const evaluationsApi = {
 /** Public service status (no sign-in). */
 export const statusApi = {
   get: () => api.get<PublicStatus>('/public/status').then((r) => r.data),
+};
+
+/** Platform admin: publish and resolve status incidents (superuser only). */
+export const statusAdminApi = {
+  list: () =>
+    api.get<{ items: StatusIncident[] }>('/admin/status/incidents').then((r) => r.data.items),
+  create: (body: StatusIncidentInput) =>
+    api.post<StatusIncident>('/admin/status/incidents', body).then((r) => r.data),
+  update: (
+    id: string,
+    body: { status: StatusIncidentState; message_en: string; message_es: string },
+  ) => api.post<StatusIncident>(`/admin/status/incidents/${id}/updates`, body).then((r) => r.data),
 };
 
 export const driversApi = {

@@ -124,5 +124,6 @@
     "security": "Seguridad",
     "knowledge": "Conocimiento",
     "customers": "Mis clientes"
-  }
+  },
+  "serviceStatus": "Estado del servicio"
 }
