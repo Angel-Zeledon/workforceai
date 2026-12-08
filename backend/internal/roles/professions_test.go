@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-func TestProfessionsAreTheNineOfTheDesign(t *testing.T) {
-	want := []string{"legal", "sales", "accounting", "marketing", "operations", "hr", "direction", "education", "other"}
+func TestProfessionsAreTheElevenOfTheDesign(t *testing.T) {
+	want := []string{"legal", "sales", "accounting", "marketing", "operations", "procurement", "support", "hr", "direction", "education", "other"}
 	got := []string{}
 	for _, p := range Professions() {
 		got = append(got, p.Key)
@@ -85,17 +85,22 @@ func TestProfessionFolders(t *testing.T) {
 		{"accounting", "es", []string{"Clientes", "Proveedores", "Bancos y conciliaciones", "Impuestos", "Cierres mensuales", "Políticas"}},
 		{"legal", "es", []string{"Casos", "Contratos", "Plantillas de escritos", "Plazos", "Políticas"}},
 		{"hr", "es", []string{"Colaboradores", "Reclutamiento", "Planillas", "Políticas", "Capacitación"}},
-		{"education", "es", []string{"Cursos", "Exámenes", "Rúbricas", "Calificaciones"}},
-		{"sales", "es", []string{"Documentos", "Políticas"}},
+		{"education", "es", []string{"Programas de capacitación", "Evaluaciones", "Rúbricas", "Resultados"}},
+		{"sales", "es", []string{"Clientes", "Propuestas", "Cotizaciones", "Seguimiento comercial", "Políticas"}},
+		{"operations", "es", []string{"Procedimientos", "Inventario", "Entregas", "Riesgos", "Políticas"}},
+		{"procurement", "es", []string{"Proveedores", "Cotizaciones", "Órdenes de compra", "Facturas y recepciones", "Contratos", "Políticas"}},
+		{"support", "es", []string{"Casos", "Base de conocimiento", "Plantillas de respuesta", "Escalamientos", "Políticas"}},
+		{"support", "en", []string{"Cases", "Knowledge base", "Reply templates", "Escalations", "Policies"}},
+		{"procurement", "pt", []string{"Fornecedores", "Cotações", "Ordens de compra", "Faturas e recebimentos", "Contratos", "Políticas"}},
 		{"accounting", "en", []string{"Clients", "Suppliers", "Banks and reconciliations", "Taxes", "Monthly closings", "Policies"}},
 		{"legal", "en", []string{"Cases", "Contracts", "Filing templates", "Deadlines", "Policies"}},
 		{"hr", "en", []string{"People", "Recruiting", "Payroll", "Policies", "Training"}},
-		{"education", "en", []string{"Courses", "Exams", "Rubrics", "Grades"}},
+		{"education", "en", []string{"Training programs", "Assessments", "Rubrics", "Results"}},
 		{"other", "en", []string{"Documents", "Policies"}},
 		{"accounting", "pt", []string{"Clientes", "Fornecedores", "Bancos e conciliações", "Impostos", "Fechamentos mensais", "Políticas"}},
 		{"legal", "pt", []string{"Casos", "Contratos", "Modelos de petições", "Prazos", "Políticas"}},
 		{"hr", "pt", []string{"Colaboradores", "Recrutamento", "Folha de pagamento", "Políticas", "Treinamento"}},
-		{"education", "pt", []string{"Cursos", "Provas", "Rubricas", "Notas"}},
+		{"education", "pt", []string{"Programas de treinamento", "Avaliações", "Rubricas", "Resultados"}},
 		{"marketing", "pt", []string{"Documentos", "Políticas"}},
 		{"legal", "xx", []string{"Casos", "Contratos", "Plantillas de escritos", "Plazos", "Políticas"}},
 		{"legal", "en-US", []string{"Cases", "Contracts", "Filing templates", "Deadlines", "Policies"}},
@@ -111,12 +116,28 @@ func TestProfessionFolders(t *testing.T) {
 	}
 }
 
+// Procurement and customer support are departments of their own, each with its specialty.
+func TestProcurementAndSupportAreDepartments(t *testing.T) {
+	for key, want := range map[string][]string{"procurement": {"Compras", "Procurement", "Compras"}, "support": {"Atención al cliente", "Customer support", "Atendimento ao cliente"}} {
+		p, ok := ProfessionOf(key)
+		if !ok || !slices.Equal(p.Roles, []string{key}) {
+			t.Fatalf("%s = %+v, %v", key, p, ok)
+		}
+		if got := []string{p.TeamName("es"), p.TeamName("en"), p.TeamName("pt")}; !slices.Equal(got, want) {
+			t.Fatalf("%s names = %v", key, got)
+		}
+		if got := SuggestedRoles(key); !slices.Equal(got, []string{key, "assistant"}) {
+			t.Fatalf("%s suggested = %v", key, got)
+		}
+	}
+}
+
 func TestEducationProfession(t *testing.T) {
 	p, ok := ProfessionOf("education")
 	if !ok || p.Roles != nil {
 		t.Fatalf("education = %+v, %v", p, ok)
 	}
-	if p.TeamName("es") != "Educación" || p.TeamName("en") != "Education" || p.TeamName("pt") != "Educação" {
+	if p.TeamName("es") != "Capacitación" || p.TeamName("en") != "Training" || p.TeamName("pt") != "Treinamento" {
 		t.Fatal("education team names wrong")
 	}
 }

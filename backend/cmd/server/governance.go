@@ -9,9 +9,12 @@ import (
 
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/budgetcaps"
 	"aiworkforce/backend/internal/compliance"
+	"aiworkforce/backend/internal/desk"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/governance"
+	"aiworkforce/backend/internal/agentchange"
 	"aiworkforce/backend/internal/infrastructure/postgres"
 	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/offices"
@@ -27,9 +30,14 @@ func wireGovernance(ctx context.Context, log *slog.Logger, pg *postgres.Store, s
 	auditSvc *application.AuditService, orch *application.Orchestrator, sealer webhooks.Sealer, wh *webhooks.Service, officesSvc *offices.Service, deps *api.Deps) {
 	if pg == nil {
 		deps.PersonQuota = &personquota.Service{Store: personquota.NewMemStore()} // demo: quotas live in memory
+		wireBudgetCaps(deps, orch, rec, budgetcaps.NewMemStore(), nil, nil)       // demo: modes and extras live in memory
+		wireDesk(deps, orch, rec, desk.NewMemStore())                                // demo: the help desk lives in memory
+		deps.AgentChange = &agentchange.Service{Store: agentchange.NewMemStore()} // demo: requests live in memory
 		return
 	}
+	deps.AgentChange = &agentchange.Service{Store: &agentchange.PgStore{DB: pg}} // change requests for an agent (migration 990)
 	deps.PersonQuota = &personquota.Service{Store: &personquota.PgStore{DB: pg}} // monthly quota per person (migration 930)
+	wireDesk(deps, orch, rec, &desk.PgStore{DB: pg})                               // department help desk (migrations 975, 976)
 	lister, _ := store.(application.OrgLister)
 	gs := &governance.PgStore{DB: pg, Pool: pg.Pool()}
 
@@ -126,5 +134,47 @@ func wireGovernance(ctx context.Context, log *slog.Logger, pg *postgres.Store, s
 		}
 		g.OnLimitChange = b.Wake
 	}
+	wireBudgetCaps(deps, orch, rec, &budgetcaps.PgStore{DB: pg}, dir, g) // mode and period of the caps (migrations 1060, 1061)
 	deps.Governance = g
+}
+
+// wireBudgetCaps gives the budget the mode, the period and the approved extras of its department and agent caps and
+// mounts the requests for an extra amount. dir (optional) maps department names to office ids; g (optional) is the
+// console, whose spend then counts from the start of the budget period.
+func wireBudgetCaps(deps *api.Deps, orch *application.Orchestrator, rec *application.Recorder, st budgetcaps.Store, dir governance.Directory, g *api.GovernanceDeps) {
+	svc := &budgetcaps.Service{Store: st}
+	if rec != nil {
+		svc.Audit = func(ctx context.Context, org, action, entity, id string, d map[string]any) {
+			rec.Audit(application.WithOrg(ctx, org), domain.AuditLog{Actor: application.ActorFrom(ctx, "system"), Action: action, Entity: entity, EntityID: id, Details: d})
+		}
+	}
+	if dir != nil {
+		svc.Dept = func(ctx context.Context, org, name string) string {
+			ds, err := dir.Departments(ctx, org)
+			if err != nil {
+				return ""
+			}
+			for _, d := range ds {
+				if d.Name == name || d.ID == name {
+					return d.ID
+				}
+			}
+			return ""
+		}
+		svc.OfficeOfAgent = func(ctx context.Context, org, agentID string) string {
+			if d, ok := dir.DepartmentOf(ctx, org, agentID, ""); ok {
+				return d.ID
+			}
+			return ""
+		}
+	}
+	if orch != nil && orch.Budget() != nil {
+		b := orch.Budget()
+		b.Caps = svc
+		svc.OnChange = b.Wake
+	}
+	if g != nil {
+		g.PeriodStart = func(ctx context.Context, org string) time.Time { return svc.Period(ctx, org).Start(time.Now()) }
+	}
+	deps.BudgetCaps = svc
 }

@@ -700,13 +700,13 @@
           "tipo": "concepto",
           "aprenderas": [
             "Distinguir historial de memoria.",
-            "Guardar un dato con /recordar.",
+            "Guardar un dato en tu memoria con /recordar.",
             "Olvidar algo con /memoria.",
             "Ver, corregir y borrar lo que recuerdan de ti, y apagarlo."
           ],
           "bloques": [
             { "tipo": "texto", "texto": "Tu agente tiene memoria: trabajo previo, informes, archivos que puede leer y notas. El historial del chat es otra cosa: es lo que se dijo en la conversación." },
-            { "tipo": "texto", "texto": "Para guardar un dato, escribe /recordar y el dato. Ejemplo: /recordar el cliente prefiere entregas los lunes. Para ver, borrar u olvidar, está /memoria; por ejemplo /memoria olvidar precio." },
+            { "tipo": "texto", "texto": "Para guardar un dato sobre ti, escribe /recordar y el dato. Ejemplo: /recordar prefiero las respuestas cortas. Se guarda en TU memoria, la de «Lo que recuerda tu agente», y respeta tu interruptor: si lo apagaste, el chat te avisa y te dice cómo encenderlo. Quien lidera un departamento puede guardar un dato para todo el departamento escribiendo /recordar departamento y el dato. Para ver, borrar u olvidar lo que recuerda el agente, está /memoria; por ejemplo /memoria olvidar precio." },
             { "tipo": "texto", "texto": "Una nota admite hasta 1000 caracteres y la app rechaza las que parecen un secreto o una instrucción. No guardes contraseñas ni claves." },
             { "tipo": "texto", "texto": "Con /contexto puedes ver qué recibe el agente: su perfil, habilidades, memoria y archivos." },
             { "tipo": "texto", "texto": "Lo que tus agentes recuerdan de ti lo ves, y solo tú, en «Lo que recuerda tu agente», en la columna de la izquierda de tu chat. Cada recuerdo dice quién lo guardó y cuándo. Puedes corregirlo, borrarlo, borrar todo o añadir uno nuevo escribiendo «Recuerda que…». Nadie más puede verlo ni tocarlo, tampoco un administrador." },
@@ -763,7 +763,7 @@
         {
           "q": "¿Qué comando guarda un dato en la memoria de tu agente?",
           "options": ["/recordar", "/enviar", "/limpiar", "/exportar"],
-          "why": "/recordar guarda un dato en la memoria del agente; /memoria permite ver, borrar u olvidar."
+          "why": "/recordar guarda un dato en tu memoria personal; /memoria permite ver, borrar u olvidar."
         },
         {
           "q": "Quieres que tu agente olvide un precio guardado. ¿Qué escribes?",
@@ -854,7 +854,7 @@
             { "tipo": "pasos", "items": [
               "/limpiar o /nuevo: conversación nueva.",
               "/resumir: resume la conversación para seguir con menos texto.",
-              "/recordar y /memoria: guardar y gestionar lo que el agente recuerda.",
+              "/recordar y /memoria: guardar un dato en tu memoria y gestionar lo que el agente recuerda.",
               "/excel, /word, /pdf y /presentacion: pedir un archivo real.",
               "/correo y /linkedin: borradores que esperan tu aprobación.",
               "/pendientes: lo que espera una decisión.",

@@ -47,6 +47,10 @@ type Config struct {
 	Folders []FolderGrant `json:"folders"` // what the agent may do in folders of the drive
 	// Position is the name of the position the agent holds in its department ("" none; internal/positions).
 	Position string `json:"position"`
+	// Overrides names the settings that are the agent's OWN ("autonomy_level", "tone"): the origin of each value. The
+	// rest of what is configurable is inherited from the position or the department until a person sets it for this
+	// agent. It is derived, never restored.
+	Overrides []string `json:"overrides"`
 
 	// Secrets holds only a fingerprint per secret field (never the value): the history can say "it changed".
 	Secrets map[string]string `json:"secrets,omitempty"`
@@ -94,7 +98,7 @@ type FolderGrant struct {
 
 // Fields lists the fields of Config in display order (the JSON names).
 var Fields = []string{"name", "title", "role", "department", "instructions", "creativity", "tags", "tone", "autonomy",
-	"permissions", "skills", "budget_usd", "paused", "read_only", "rehearsal", "tools", "job", "access", "folders", "position"}
+	"permissions", "skills", "budget_usd", "paused", "read_only", "rehearsal", "tools", "job", "access", "folders", "position", "overrides"}
 
 // Actor kinds.
 const (

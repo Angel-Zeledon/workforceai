@@ -109,29 +109,11 @@
   ],
   "recommended_connections": [
     {
-      "provider": "google_gmail",
+      "provider": "custom_api",
       "capabilities": [
-        "mail.read",
-        "mail.draft",
-        "mail.send"
+        "api.read"
       ],
-      "why": "client follow-up; sending always needs approval"
-    },
-    {
-      "provider": "google_calendar",
-      "capabilities": [
-        "calendar.read",
-        "calendar.create_event"
-      ],
-      "why": "book meetings with prospects; needs approval"
-    },
-    {
-      "provider": "linkedin",
-      "capabilities": [
-        "profile.read",
-        "post.create"
-      ],
-      "why": "social selling posts; every post needs approval"
+      "why": "the company's own customer or CRM service, read-only"
     }
   ],
   "starter_files": [
@@ -146,5 +128,5 @@
       "en": "# Proposal for {client}\n\n## Scope\n\n## Investment\n\n## Timeline and deliverables\n\n## Terms\n"
     }
   ],
-  "default_skills": ["b2b-proposal", "client-email", "account-plan", "churn-risk-review", "win-loss-analysis", "escalation-summary", "refund-request-review"]
+  "default_skills": ["b2b-proposal", "quote-builder", "lead-qualification", "sales-call-prep", "follow-up-sequence", "objection-handling", "client-email", "account-plan", "churn-risk-review", "win-loss-analysis", "escalation-summary", "refund-request-review"]
 }

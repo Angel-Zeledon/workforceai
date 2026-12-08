@@ -42,8 +42,8 @@ func (s *server) mountSkills(r chi.Router) {
 	r.With(write).Delete("/skills/{id}", s.deleteSkill) // an office skill: its responsible too (the service decides)
 	r.With(read).Get("/skills/{id}/export", s.exportSkill)
 	r.With(s.can(auth.PermAgentsRead)).Get("/agents/{id}/skills", s.agentSkills)
-	r.With(s.can(auth.PermAgentsWrite)).Put("/agents/{id}/skills/{skillId}", s.assignSkill)
-	r.With(s.can(auth.PermAgentsWrite)).Delete("/agents/{id}/skills/{skillId}", s.unassignSkill)
+	r.With(s.can(auth.PermAgentsRead)).Put("/agents/{id}/skills/{skillId}", s.assignSkill)
+	r.With(s.can(auth.PermAgentsRead)).Delete("/agents/{id}/skills/{skillId}", s.unassignSkill)
 	s.mountSkillTests(r)
 }
 
@@ -286,6 +286,9 @@ func (s *server) agentSkills(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) assignSkill(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.agentRights(w, r, chi.URLParam(r, "id"), setSkills); !ok {
+		return
+	}
 	if err := s.Skills.Assign(r.Context(), s.skillActor(r), chi.URLParam(r, "id"), chi.URLParam(r, "skillId")); err != nil {
 		s.skillFail(w, err)
 		return
@@ -299,6 +302,9 @@ func (s *server) assignSkill(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) unassignSkill(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.agentRights(w, r, chi.URLParam(r, "id"), setSkills); !ok {
+		return
+	}
 	if err := s.Skills.Unassign(r.Context(), s.skillActor(r), chi.URLParam(r, "id"), chi.URLParam(r, "skillId")); err != nil {
 		s.skillFail(w, err)
 		return

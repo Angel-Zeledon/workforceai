@@ -120,27 +120,11 @@
   ],
   "recommended_connections": [
     {
-      "provider": "google_calendar",
+      "provider": "mcp",
       "capabilities": [
-        "calendar.read",
-        "calendar.create_event"
+        "mcp.read"
       ],
-      "why": "milestones and meetings"
-    },
-    {
-      "provider": "slack",
-      "capabilities": [
-        "chat.read",
-        "chat.post"
-      ],
-      "why": "status updates; posts need approval"
-    },
-    {
-      "provider": "github",
-      "capabilities": [
-        "repo.read"
-      ],
-      "why": "follow engineering work"
+      "why": "the company's own task tools exposed through its own MCP server, read-only"
     }
   ],
   "starter_files": [

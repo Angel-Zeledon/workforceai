@@ -2,13 +2,16 @@ package connections
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"sort"
 	"regexp"
 	"strings"
 	"time"
 
+	"aiworkforce/backend/internal/connections/mcpoauth"
 	"aiworkforce/backend/internal/vault"
 )
 
@@ -24,6 +27,8 @@ const (
 
 // mcpToolNameRe is the name of an MCP tool (the spec allows letters, digits, _ - and .).
 var mcpToolNameRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
+
+var connectorIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 var mcpHashRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
@@ -46,11 +51,18 @@ func (s Source) Tool(name string) (MCPTool, bool) {
 // the query string (it would end up in logs) and an MCP source has no endpoints (agents name tools, not paths).
 func (s Source) NormalizeMCP() (Source, error) {
 	s.BaseURL = strings.TrimSpace(s.BaseURL)
+	s.ConnectorID = strings.TrimSpace(s.ConnectorID)
+	if s.ConnectorID != "" && !connectorIDRe.MatchString(s.ConnectorID) {
+		return Source{}, invalid("source.connector_id is not valid")
+	}
 	u, err := url.Parse(s.BaseURL)
 	switch {
 	case s.BaseURL == "" || err != nil || u.Host == "" || u.Opaque != "":
 		return Source{}, invalid("source.base_url must be an absolute https URL")
-	case u.Scheme != "https" && !(u.Scheme == "http" && isLocalHost(u.Hostname())):
+	// Through a connector the address is internal and the connector's own allow-list decides: http is normal there.
+	case s.ConnectorID != "" && u.Scheme != "https" && u.Scheme != "http":
+		return Source{}, invalid("source.base_url must use http or https")
+	case s.ConnectorID == "" && u.Scheme != "https" && !(u.Scheme == "http" && isLocalHost(u.Hostname())):
 		return Source{}, invalid("source.base_url must use https")
 	case u.User != nil:
 		return Source{}, invalid("source.base_url must not carry credentials; use the key")
@@ -68,8 +80,21 @@ func (s Source) NormalizeMCP() (Source, error) {
 		if !authNameRe.MatchString(s.Auth.Name) || reservedHeaders[strings.ToLower(s.Auth.Name)] {
 			return Source{}, invalid("source.auth.name must be a valid header name")
 		}
+	case AuthOAuth:
+		if s.NoKey {
+			return Source{}, invalid("an OAuth source takes no_key=false")
+		}
+		s.Auth = SourceAuth{Style: AuthOAuth}
+		o, err := normMCPOAuth(s.OAuth)
+		if err != nil {
+			return Source{}, err
+		}
+		s.OAuth = &o
 	default:
-		return Source{}, invalid("source.auth.style must be bearer or header")
+		return Source{}, invalid("source.auth.style must be bearer, header or oauth")
+	}
+	if s.Auth.Style != AuthOAuth {
+		s.OAuth = nil
 	}
 	s.Description = strings.TrimSpace(s.Description)
 	if len([]rune(s.Description)) > maxSourceDescription {
@@ -110,6 +135,40 @@ func (s Source) NormalizeMCP() (Source, error) {
 	return s, nil
 }
 
+const maxOAuthScopes = 40
+
+// normMCPOAuth validates the OAuth part of a source: addresses must pass the same rules as the MCP URL (https), the
+// auth method must be one we speak and every scope must be a legal token.
+func normMCPOAuth(o *MCPOAuth) (MCPOAuth, error) {
+	if o == nil {
+		return MCPOAuth{}, nil
+	}
+	n := *o
+	for _, u := range []string{n.Issuer, n.AuthorizationEndpoint, n.TokenEndpoint, n.RevocationEndpoint, n.Resource} {
+		if u != "" && mcpoauth.CheckURL(u) != nil {
+			return MCPOAuth{}, invalid("source.oauth has an address that is not https")
+		}
+	}
+	switch n.AuthMethod {
+	case "", "none", "client_secret_post", "client_secret_basic":
+	default:
+		return MCPOAuth{}, invalid("source.oauth.auth_method is not supported")
+	}
+	if n.Registered != "" && n.Registered != "dynamic" && n.Registered != "manual" {
+		return MCPOAuth{}, invalid("source.oauth.registered is not valid")
+	}
+	n.Scopes = dedupe(n.Scopes)
+	if len(n.Scopes) > maxOAuthScopes {
+		return MCPOAuth{}, invalid("source.oauth.scopes has too many scopes")
+	}
+	for _, sc := range n.Scopes {
+		if !mcpoauth.ValidScope(sc) {
+			return MCPOAuth{}, invalid("source.oauth.scopes has an invalid scope")
+		}
+	}
+	return n, nil
+}
+
 func isLocalHost(h string) bool {
 	h = strings.ToLower(h)
 	return h == "localhost" || h == "127.0.0.1" || h == "::1"
@@ -132,6 +191,9 @@ func (s *Service) MCPDiscover(ctx context.Context, org, actor string, src Source
 	if !ok || !s.ProviderEnabled(MCPProvider) {
 		return nil, ErrUnknownProvider
 	}
+	if err := s.checkConnector(ctx, org, n); err != nil {
+		return nil, err
+	}
 	if err := s.discoverAllowed(org); err != nil {
 		return nil, err
 	}
@@ -140,7 +202,7 @@ func (s *Service) MCPDiscover(ctx context.Context, org, actor string, src Source
 		k := string(key.Reveal())
 		token = func(context.Context) (string, error) { return k, nil }
 	}
-	h := Handle{Org: org, Mode: ModeLive, Source: &n, HTTP: s.sourceClient(n.Auth, token)}
+	h := Handle{Org: org, Mode: ModeLive, Source: &n, HTTP: s.clientVia(s.sourceBase(org, n), n.Auth, token)}
 	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	tools, err := ex.Discover(cctx, h)
@@ -148,7 +210,7 @@ func (s *Service) MCPDiscover(ctx context.Context, org, actor string, src Source
 	if u, perr := url.Parse(n.BaseURL); perr == nil {
 		host = u.Host
 	}
-	s.Audit(ctx, org, actor, "connection.mcp_discovered", "connection", "", map[string]any{"host": host, "tools": len(tools), "code": errCode(err)})
+	s.Audit(ctx, org, actor, "connection.mcp_discovered", "connection", "", map[string]any{"host": host, "tools": len(tools), "code": errCode(err), "connector": n.ConnectorID})
 	return tools, err
 }
 
@@ -222,6 +284,9 @@ func (s *Service) MCPDiscoverConnection(ctx context.Context, org, id, actor stri
 	live, err := s.liveMCP(ctx, c)
 	s.Audit(ctx, org, actor, "connection.mcp_discovered", "connection", id, map[string]any{"tools": len(live), "code": errCode(err)})
 	if err != nil {
+		if needsReauthCode(err) && c.IsMCPOAuth() {
+			s.MarkNeedsReauth(ctx, org, id) // the login is gone: say so on the connection, not only in this answer
+		}
 		return MCPDiscovery{}, err
 	}
 	out := MCPDiscovery{Tools: []MCPToolStatus{}, Missing: []string{}}
@@ -259,6 +324,9 @@ func (s *Service) MCPSaveTools(ctx context.Context, org, id, actor string, readO
 	}
 	live, err := s.liveMCP(ctx, c)
 	if err != nil {
+		if needsReauthCode(err) && c.IsMCPOAuth() {
+			s.markNeedsReauthLocked(ctx, org, id)
+		}
 		return Connection{}, err
 	}
 	want := map[string]bool{}
@@ -337,4 +405,59 @@ func (s *Service) MarkMCPToolChanged(ctx context.Context, org, id, tool string) 
 			return
 		}
 	}
+}
+
+// ConnectorRelay is what the connections service needs from the company connectors (internal/connectors): to know that
+// a connector belongs to the organization, and the HTTP transport that carries a request through it. The relay itself
+// checks again that the connector is the organization's: a connection can never reach another organization's connector.
+type ConnectorRelay interface {
+	// Usable returns ErrConnectorUnknown unless the connector exists in the organization and is not revoked.
+	Usable(ctx context.Context, org, id string) error
+	// Transport carries requests through the connector; it never dials anything from this server.
+	Transport(org, id string) http.RoundTripper
+}
+
+// checkConnector refuses a source that names a connector the organization does not have.
+func (s *Service) checkConnector(ctx context.Context, org string, src Source) error {
+	if src.ConnectorID == "" {
+		return nil
+	}
+	if src.Auth.Style == AuthOAuth {
+		// the company login (OAuth) is made from this server and the user's browser, which cannot reach an internal
+		// authorization server: through a connector only a key (or no key) is supported
+		return invalid("connector_oauth_unsupported: a login with OAuth is not available through a network connector")
+	}
+	if s.Connectors == nil {
+		return invalid("connector_unknown: connectors are not available in this installation")
+	}
+	if err := s.Connectors.Usable(ctx, org, src.ConnectorID); err != nil {
+		if errors.Is(err, ErrConnectorUnknown) {
+			return invalid("connector_unknown: that connector does not exist or was revoked")
+		}
+		return err
+	}
+	return nil
+}
+
+// sourceBase is the transport under the key injection: through the connector when the source names one (the network
+// guard does not apply: the address is internal and is resolved by the connector, never by this server), otherwise
+// the guarded direct transport.
+func (s *Service) sourceBase(org string, src Source) http.RoundTripper {
+	if src.ConnectorID == "" {
+		if s.SourceTransport != nil {
+			return s.SourceTransport
+		}
+		return s.Transport
+	}
+	if s.Connectors == nil {
+		return offlineTransport{}
+	}
+	return s.Connectors.Transport(org, src.ConnectorID)
+}
+
+// offlineTransport answers every request as a connector that is not there.
+type offlineTransport struct{}
+
+func (offlineTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, &ProviderError{Code: CodeConnectorOffline}
 }

@@ -1,5 +1,6 @@
 /** Pure helpers of the MCP server form ("Servidor MCP"): draft <-> ApiSource and the same URL rules as the server (https
  *  only, plain http just for localhost). No React, no network, never touches the key. */
+import type { OAuthProbe } from "./mcpOauth";
 import type { ApiAuthStyle, ApiSource, McpToolDef } from "./types";
 
 export const MCP = "mcp";
@@ -13,16 +14,36 @@ export interface McpDraft {
   auth_name: string;
   description: string;
   no_key: boolean;
+  /** "": the server is reached over the internet (https). Otherwise the id of the company connector that carries the calls to its INTERNAL address. */
+  connector_id: string;
   /** what discovery found, with the admin's read-only marks; empty until "Discover tools" ran. */
   tools: McpToolDef[];
+  /** How the server lets the company in: a pasted key (default) or a company login (OAuth, found by "detect"). */
+  login: "key" | "oauth";
+  /** What detecting the server answered (null until it ran). */
+  probe: OAuthProbe | null;
+  /** The scopes the admin accepts to ask for (login oauth only). */
+  oauth_scopes: string[];
+  /** Client id of an app registered by hand, when the server cannot register one by itself. */
+  oauth_client_id: string;
 }
 export type McpErrCode = "base_url_required" | "base_url_scheme" | "base_url_invalid" | "auth_name_required" | "auth_name_invalid" | "description_too_long" | "no_tools";
-export interface McpErrors { base_url?: McpErrCode; auth_name?: McpErrCode; description?: McpErrCode; tools?: McpErrCode }
+/** connector_id while the person chose "through a connector" but has not picked one yet. */
+export const PENDING_CONNECTOR = "pending";
+export interface McpErrors { connector?: "connector_required"; base_url?: McpErrCode; auth_name?: McpErrCode; description?: McpErrCode; tools?: McpErrCode }
 
-export const emptyMcpDraft = (): McpDraft => ({ base_url: "", auth_style: "bearer", auth_name: "", description: "", no_key: false, tools: [] });
+export const emptyMcpDraft = (): McpDraft => ({ base_url: "", auth_style: "bearer", auth_name: "", description: "", no_key: false, connector_id: "", tools: [], login: "key", probe: null, oauth_scopes: [], oauth_client_id: "" });
 
-export function mcpUrlError(raw: string): McpErrCode | undefined {
+export function mcpUrlError(raw: string, viaConnector = false): McpErrCode | undefined {
   const v = raw.trim();
+  if (viaConnector) { // an internal address: plain http and any host are normal, the connector's own list decides
+    if (!v) return "base_url_required";
+    if (/\s/.test(v)) return "base_url_invalid";
+    let u: URL;
+    try { u = new URL(v); } catch { return /^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? "base_url_invalid" : "base_url_scheme"; }
+    if (u.protocol !== "https:" && u.protocol !== "http:") return "base_url_scheme";
+    return u.username || u.password || u.search || u.hash ? "base_url_invalid" : undefined;
+  }
   if (!v) return "base_url_required";
   if (/\s/.test(v)) return "base_url_invalid";
   let u: URL;
@@ -34,9 +55,10 @@ export function mcpUrlError(raw: string): McpErrCode | undefined {
 
 export function validateMcp(d: McpDraft, opts: { needTools?: boolean } = {}): McpErrors {
   const e: McpErrors = {};
-  const url = mcpUrlError(d.base_url);
+  if (d.connector_id === PENDING_CONNECTOR) e.connector = "connector_required";
+  const url = mcpUrlError(d.base_url, !!d.connector_id);
   if (url) e.base_url = url;
-  if (d.auth_style === "header") {
+  if (d.auth_style === "header" && d.login !== "oauth") {
     const n = d.auth_name.trim();
     if (!n) e.auth_name = "auth_name_required";
     else if (!AUTH_NAME_RE.test(n) || n.length > MCP_LIMITS.authName) e.auth_name = "auth_name_invalid";
@@ -47,12 +69,22 @@ export function validateMcp(d: McpDraft, opts: { needTools?: boolean } = {}): Mc
 }
 export const hasMcpErrors = (e: McpErrors) => Object.keys(e).length > 0;
 
+/** The source of a server with a company login: no key and no tools yet (they are listed after the login); the server
+ *  discovers the addresses itself, the browser only says which scopes the admin accepts. */
+export function oauthSource(baseUrl: string, scopes: string[], description: string): ApiSource {
+  const src: ApiSource = { base_url: baseUrl.trim(), auth: { style: "oauth" }, oauth: { scopes } };
+  if (description.trim()) src.description = description.trim();
+  return src;
+}
+
 /** The source sent to the server. Tool descriptions are kept (the admin sees them again later); the server trims them. */
 export function draftToMcpSource(d: McpDraft): ApiSource {
+  if (d.login === "oauth") return oauthSource(d.base_url, d.oauth_scopes, d.description); // tools are listed after the login
   const auth = d.auth_style === "header" ? { style: d.auth_style, name: d.auth_name.trim() } : { style: "bearer" as const };
   const src: ApiSource = { base_url: d.base_url.trim(), auth, tools: d.tools.map((t) => ({ name: t.name, description: t.description ?? "", params: t.params ?? [], read_only: !!t.read_only, ...(t.hash ? { hash: t.hash } : {}) })) };
   if (d.description.trim()) src.description = d.description.trim();
   if (d.no_key) src.no_key = true;
+  if (d.connector_id && d.connector_id !== PENDING_CONNECTOR) src.connector_id = d.connector_id;
   return src;
 }
 

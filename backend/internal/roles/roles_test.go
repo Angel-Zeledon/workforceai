@@ -2,6 +2,8 @@ package roles
 
 import (
 	"reflect"
+	"regexp"
+	"strings"
 	"testing"
 
 	"aiworkforce/backend/internal/domain"
@@ -60,7 +62,7 @@ func TestBuiltinTemplatesPassTheLint(t *testing.T) {
 		}
 		ids[tp.ID] = true
 	}
-	for _, id := range []string{"project_manager", "education", "data_analyst", "software_engineer", "finance_treasury", "internal_auditor"} {
+	for _, id := range []string{"project_manager", "education", "data_analyst", "software_engineer", "finance_treasury", "internal_auditor", "support", "procurement"} {
 		tp, ok := Get(id)
 		if !ok || tp.Seed != nil {
 			t.Fatalf("%s must be a hireable template outside the demo org", id)
@@ -69,7 +71,7 @@ func TestBuiltinTemplatesPassTheLint(t *testing.T) {
 			t.Fatalf("%s: a new role starts at approve_each, got %s", id, tp.Autonomy.Default)
 		}
 	}
-	if len(ids) != 13 {
+	if len(ids) != 15 {
 		t.Fatalf("templates = %d", len(ids))
 	}
 }
@@ -174,6 +176,63 @@ func TestOnlyDataRolesGetTheCodeTool(t *testing.T) {
 		}
 		if has != want[tpl.ID] {
 			t.Errorf("role %s: code tool = %v, want %v", tpl.ID, has, want[tpl.ID])
+		}
+	}
+}
+
+// Version 1 has no vendor-specific integrations: a template only recommends the company's own generic connections, and
+// no template file names a vendor connection (a routing keyword such as "github" is only a word people say).
+func TestTemplatesRecommendOnlyGenericConnections(t *testing.T) {
+	generic := map[string]bool{"custom_api": true, "database": true, "mcp": true}
+	for p := range KnownProviders {
+		if !generic[p] {
+			t.Fatalf("KnownProviders lists the vendor provider %q", p)
+		}
+	}
+	for _, tp := range All() {
+		for _, rc := range tp.RecommendedConnections {
+			if !generic[rc.Provider] {
+				t.Fatalf("%s recommends %q", tp.ID, rc.Provider)
+			}
+		}
+		raw, err := files.ReadFile("templates/" + tp.ID + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		low := strings.ToLower(string(raw))
+		for _, v := range []string{"google_", "gmail", "slack", "linkedin", "microsoft_", "salesforce", "hubspot"} {
+			if strings.Contains(low, v) {
+				t.Fatalf("%s mentions the vendor %q", tp.ID, v)
+			}
+		}
+	}
+}
+
+// The two specialties added for customer support and procurement are complete: both languages, their own skills and
+// keywords, normal human skin tones, a name pool, amber tier with approval before acting.
+func TestSupportAndProcurementSpecialties(t *testing.T) {
+	skin := regexp.MustCompile(`^#[c-f][0-9a-f]{5}$`)
+	for _, id := range []string{"support", "procurement"} {
+		tp, ok := Get(id)
+		if !ok || tp.Seed != nil {
+			t.Fatalf("%s must be a hireable template", id)
+		}
+		if tp.RiskTier != "amber" || tp.Autonomy.Default != "approve_each" || tp.Autonomy.Ceiling != "rules" {
+			t.Fatalf("%s: tier/autonomy %s %+v", id, tp.RiskTier, tp.Autonomy)
+		}
+		if !skin.MatchString(tp.Display.Appearance.Skin) {
+			t.Fatalf("%s: skin %q is not a normal skin tone", id, tp.Display.Appearance.Skin)
+		}
+		if len(tp.Display.NamePool["es"]) < 3 || len(tp.Display.NamePool["en"]) < 3 || len(tp.DefaultSkills) < 8 || len(tp.StarterFiles) == 0 {
+			t.Fatalf("%s is incomplete: %+v", id, tp.Display)
+		}
+		for _, l := range []string{"es", "en"} {
+			if len(tp.I18n[l].Responsibilities) < 4 || len(tp.Routing.Keywords[l]) < 8 {
+				t.Fatalf("%s/%s: thin texts", id, l)
+			}
+		}
+		if len(tp.DefaultSkills) > 12 {
+			t.Fatalf("%s: an agent sees at most 12 skills per run, got %d defaults", id, len(tp.DefaultSkills))
 		}
 	}
 }

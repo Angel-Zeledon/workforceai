@@ -125,6 +125,9 @@ type ChatReplyRequest struct {
 	Recalled []RecalledMemory `json:"recalled,omitempty"`
 	// HouseRules (additive): the company's instructions and the ones of the office the agent works for (house_rules.go).
 	HouseRules *HouseRules `json:"house_rules,omitempty"`
+	// Desk (additive) makes this a «Ventanilla» answer: the agent answers ONLY from these passages and cites them
+	// (desk_reply.go). Everything else of the request (history, memories, roster) is empty on purpose.
+	Desk *DeskContext `json:"desk,omitempty"`
 }
 
 // ChatReplyConsult asks the backend to show a visible consult message and to
@@ -139,6 +142,9 @@ type ChatReplyResponse struct {
 	Kind    string            `json:"kind,omitempty"`
 	Consult *ChatReplyConsult `json:"consult,omitempty"`
 	Usage   Usage             `json:"usage"`
+	// Cites and Escalate (additive) answer a Desk request: the documents the answer rests on, and «pass it to a person».
+	Cites    []string `json:"cites,omitempty"`
+	Escalate bool     `json:"escalate,omitempty"`
 }
 
 // MessagePager is the optional store capability behind GET

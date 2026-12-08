@@ -1,0 +1,216 @@
+{
+  "schema": "aiw.department_pack/1",
+  "profession": "hr",
+  "requests": [
+    {
+      "agent_role": "hr",
+      "i18n": {
+        "es": {
+          "title": "Filtrar candidatos para una vacante",
+          "text": "Revisa los currículums de la carpeta {{carpeta}} para el puesto de {{puesto}}. Ordénalos según estos requisitos: {{requisitos}}. Deja una tabla con el puntaje de cada persona y el motivo, y señala lo que habría que confirmar en la entrevista."
+        },
+        "en": {
+          "title": "Screen candidates for an opening",
+          "text": "Review the resumes in the folder {{carpeta}} for the {{puesto}} role. Rank them against these requirements: {{requisitos}}. Leave a table with each person's score and the reason, and flag what should be confirmed in the interview."
+        },
+        "pt": {
+          "title": "Triar candidatos para uma vaga",
+          "text": "Revise os currículos da pasta {{carpeta}} para a vaga de {{puesto}}. Ordene-os segundo estes requisitos: {{requisitos}}. Deixe uma tabela com a pontuação de cada pessoa e o motivo, e aponte o que deve ser confirmado na entrevista."
+        }
+      }
+    },
+    {
+      "agent_role": "hr",
+      "i18n": {
+        "es": {
+          "title": "Plan de bienvenida de una persona nueva",
+          "text": "Prepara el plan de los primeros 30 días de {{nombre}}, que entra como {{puesto}} el {{fecha}}: accesos que hay que pedir, reuniones, capacitación y quién lo acompaña cada semana."
+        },
+        "en": {
+          "title": "Onboarding plan for a new hire",
+          "text": "Prepare the first-30-days plan for {{nombre}}, who joins as {{puesto}} on {{fecha}}: access to request, meetings, training and who supports them each week."
+        },
+        "pt": {
+          "title": "Plano de boas-vindas de uma pessoa nova",
+          "text": "Prepare o plano dos primeiros 30 dias de {{nombre}}, que entra como {{puesto}} em {{fecha}}: acessos a solicitar, reuniões, treinamento e quem acompanha cada semana."
+        }
+      }
+    },
+    {
+      "agent_role": "hr",
+      "i18n": {
+        "es": {
+          "title": "Responder una duda sobre una política",
+          "text": "Responde esta duda de un empleado con la política vigente de la carpeta Políticas y cita el documento y su fecha: {{pregunta}}. Si no hay una política que lo cubra, dilo y propón a quién de Recursos Humanos consultar."
+        },
+        "en": {
+          "title": "Answer a policy question",
+          "text": "Answer this employee question with the current policy in the Policies folder and cite the document and its date: {{pregunta}}. If no policy covers it, say so and suggest who in HR to ask."
+        },
+        "pt": {
+          "title": "Responder a uma dúvida sobre uma política",
+          "text": "Responda a esta dúvida de um colaborador com a política vigente da pasta Políticas e cite o documento e a data: {{pregunta}}. Se nenhuma política cobrir o tema, diga isso e sugira quem de Recursos Humanos consultar."
+        }
+      }
+    },
+    {
+      "agent_role": "hr",
+      "i18n": {
+        "es": {
+          "title": "Guía de entrevista para un puesto",
+          "text": "Prepara una guía de entrevista para el puesto de {{puesto}}: preguntas por competencia, qué buena respuesta esperamos y una pauta para puntuar de 1 a 5."
+        },
+        "en": {
+          "title": "Interview guide for a role",
+          "text": "Prepare an interview guide for the {{puesto}} role: questions by competency, what a good answer looks like and a 1-to-5 scoring guide."
+        },
+        "pt": {
+          "title": "Roteiro de entrevista para uma vaga",
+          "text": "Prepare um roteiro de entrevista para a vaga de {{puesto}}: perguntas por competência, o que seria uma boa resposta e uma régua de pontuação de 1 a 5."
+        }
+      }
+    },
+    {
+      "agent_role": "hr",
+      "i18n": {
+        "es": {
+          "title": "Descripción de un puesto",
+          "text": "Redacta la descripción del puesto de {{puesto}} para el área de {{area}}: propósito, responsabilidades, requisitos y lo que ofrecemos. Usa un lenguaje inclusivo y sin exigir de más."
+        },
+        "en": {
+          "title": "Job description",
+          "text": "Write the job description for {{puesto}} in {{area}}: purpose, responsibilities, requirements and what we offer. Use inclusive language and do not over-require."
+        },
+        "pt": {
+          "title": "Descrição de um cargo",
+          "text": "Redija a descrição do cargo de {{puesto}} para a área de {{area}}: propósito, responsabilidades, requisitos e o que oferecemos. Use linguagem inclusiva e sem exigir além do necessário."
+        }
+      }
+    },
+    {
+      "agent_role": "hr",
+      "i18n": {
+        "es": {
+          "title": "Borrador de evaluación de desempeño",
+          "text": "Prepara el borrador de la evaluación de desempeño de {{nombre}} del periodo {{periodo}} a partir de estas notas: {{notas}}. Separa logros, áreas de mejora y metas para el siguiente periodo. Lo revisa su líder antes de compartirlo."
+        },
+        "en": {
+          "title": "Performance review draft",
+          "text": "Prepare the performance review draft for {{nombre}} for {{periodo}} from these notes: {{notas}}. Separate achievements, areas to improve and goals for the next period. Their lead reviews it before it is shared."
+        },
+        "pt": {
+          "title": "Rascunho de avaliação de desempenho",
+          "text": "Prepare o rascunho da avaliação de desempenho de {{nombre}} do período {{periodo}} a partir destas notas: {{notas}}. Separe conquistas, pontos de melhoria e metas para o próximo período. O líder revisa antes de compartilhar."
+        }
+      }
+    },
+    {
+      "agent_role": "hr",
+      "i18n": {
+        "es": {
+          "title": "Resumen de entrevistas de salida",
+          "text": "Resume las entrevistas de salida del archivo {{archivo}} y señala los motivos que más se repiten, sin nombrar a las personas. Propón tres acciones para reducir la rotación."
+        },
+        "en": {
+          "title": "Exit interview summary",
+          "text": "Summarize the exit interviews in the file {{archivo}} and point out the most repeated reasons, without naming people. Suggest three actions to reduce turnover."
+        },
+        "pt": {
+          "title": "Resumo de entrevistas de saída",
+          "text": "Resuma as entrevistas de saída do arquivo {{archivo}} e aponte os motivos mais repetidos, sem citar nomes. Sugira três ações para reduzir a rotatividade."
+        }
+      }
+    },
+    {
+      "agent_role": "hr",
+      "i18n": {
+        "es": {
+          "title": "Lista de verificación de la nómina",
+          "text": "Prepara la lista de verificación de la nómina de {{mes}} con las altas, bajas y ausencias del archivo importado {{archivo}}. Marca lo que no cuadra para que una persona de nómina lo revise."
+        },
+        "en": {
+          "title": "Payroll checklist",
+          "text": "Prepare the payroll checklist for {{mes}} with the hires, exits and absences from the imported file {{archivo}}. Flag what does not add up so a payroll person can review it."
+        },
+        "pt": {
+          "title": "Lista de verificação da folha de pagamento",
+          "text": "Prepare a lista de verificação da folha de {{mes}} com admissões, desligamentos e ausências do arquivo importado {{archivo}}. Marque o que não confere para que uma pessoa da folha revise."
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "agent_role": "hr",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Vacantes abiertas y candidatos por etapa",
+          "text": "Cada lunes, resume las vacantes abiertas, cuántos candidatos hay en cada etapa y qué decisión espera a una persona."
+        },
+        "en": {
+          "title": "Open roles and candidates by stage",
+          "text": "Every Monday, summarize the open roles, how many candidates are in each stage and which decision is waiting for a person."
+        },
+        "pt": {
+          "title": "Vagas abertas e candidatos por etapa",
+          "text": "Toda segunda-feira, resuma as vagas abertas, quantos candidatos há em cada etapa e qual decisão aguarda uma pessoa."
+        }
+      }
+    },
+    {
+      "agent_role": "hr",
+      "cadence": "weekly",
+      "i18n": {
+        "es": {
+          "title": "Seguimiento de las personas nuevas",
+          "text": "Cada viernes, lista las tareas pendientes del plan de bienvenida de las personas que entraron este mes."
+        },
+        "en": {
+          "title": "New hire follow-up",
+          "text": "Every Friday, list the pending tasks of the onboarding plan of the people who joined this month."
+        },
+        "pt": {
+          "title": "Acompanhamento das pessoas novas",
+          "text": "Toda sexta-feira, liste as tarefas pendentes do plano de boas-vindas das pessoas que entraram neste mês."
+        }
+      }
+    },
+    {
+      "agent_role": "hr",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Lista de verificación de la nómina",
+          "text": "Los días 25, prepara la lista de verificación de la nómina del mes con las novedades del archivo importado."
+        },
+        "en": {
+          "title": "Payroll checklist",
+          "text": "On the 25th, prepare the month's payroll checklist with the news in the imported file."
+        },
+        "pt": {
+          "title": "Lista de verificação da folha",
+          "text": "No dia 25, prepare a lista de verificação da folha do mês com as novidades do arquivo importado."
+        }
+      }
+    },
+    {
+      "agent_role": "hr",
+      "cadence": "monthly",
+      "i18n": {
+        "es": {
+          "title": "Políticas por revisar",
+          "text": "El primer día del mes, lista las políticas de la carpeta Políticas que llevan más de un año sin revisarse."
+        },
+        "en": {
+          "title": "Policies to review",
+          "text": "On the first day of the month, list the policies in the Policies folder that have gone over a year without a review."
+        },
+        "pt": {
+          "title": "Políticas a revisar",
+          "text": "No primeiro dia do mês, liste as políticas da pasta Políticas que estão há mais de um ano sem revisão."
+        }
+      }
+    }
+  ]
+}

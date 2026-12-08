@@ -107,6 +107,10 @@ func TestDepartmentsCycleRenameAndDelete(t *testing.T) {
 	if d := agentByID(t, st, "accounting").Department; d == nil || *d != "Finance & Tax" {
 		t.Fatalf("tag after rename: %v", d)
 	}
+	// everything else (budgets, positions, folders, memory) hangs from the id, which a rename never changes (P9)
+	if j, _ := svc.Job(ctx, "accounting"); j.DepartmentID != fin.ID {
+		t.Fatalf("the job follows the id after a rename: %+v", j)
+	}
 	// the parent cannot be deleted while it has children; the child can, and its agents become unassigned
 	if err := svc.DeleteDepartment(ctx, hq.ID); !errors.Is(err, domain.ErrConflict) {
 		t.Fatalf("got %v", err)
@@ -147,15 +151,22 @@ func TestPutJobNarrowsAndValidates(t *testing.T) {
 	if len(a.Tools) != 2 || len(a.Responsibilities) != 2 {
 		t.Fatalf("the agent record follows the job description: %+v", a)
 	}
-	if caps.caps["accounting"] != 42.5 {
-		t.Fatalf("budget cap: %v", caps.caps)
+	// the job description never writes the spend cap: not given on save, not touched either way
+	if _, ok := caps.caps["accounting"]; ok {
+		t.Fatalf("saving a job must not set a cap: %v", caps.caps)
 	}
-	// clearing the budget removes the cap
+	caps.caps = map[string]float64{"accounting": 30}
 	if _, err := svc.PutJob(ctx, "accounting", JobInput{AllowedTools: []string{"fs"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := caps.caps["accounting"]; ok {
-		t.Fatal("a nil budget must remove the cap")
+	if caps.caps["accounting"] != 30 {
+		t.Fatalf("a save without budget must leave the cap untouched: %v", caps.caps)
+	}
+	if _, err := svc.PutJob(ctx, "accounting", JobInput{AllowedTools: []string{"fs"}, BudgetUSD: ptr(99)}); err != nil {
+		t.Fatal(err)
+	}
+	if caps.caps["accounting"] != 30 {
+		t.Fatalf("a budget in the body must not change the cap either: %v", caps.caps)
 	}
 
 	bad := []struct {
@@ -167,7 +178,6 @@ func TestPutJobNarrowsAndValidates(t *testing.T) {
 		{"widening tools", "accounting", JobInput{AllowedTools: []string{"crm"}}, "narrow"},
 		{"unknown tool", "accounting", JobInput{AllowedTools: []string{"teleport"}}, "not registered"},
 		{"bad schedule", "accounting", JobInput{Schedule: Schedule{Enabled: true, Timezone: "Nowhere/X", Days: []int{1}, Start: "09:00", End: "17:00"}}, "schedule"},
-		{"negative budget", "accounting", JobInput{BudgetUSD: ptr(-1)}, "budget"},
 		{"unknown department", "accounting", JobInput{DepartmentID: "nope"}, "office"},
 		{"escalate to self", "accounting", JobInput{Escalation: Ref{Kind: KindAgent, ID: "accounting"}}, "itself"},
 		{"unknown person", "accounting", JobInput{ReportsTo: Ref{Kind: KindPerson, ID: "stranger"}}, "unknown person"},

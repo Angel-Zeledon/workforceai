@@ -33,7 +33,6 @@ func TestHireWithOffice(t *testing.T) {
 		want int
 	}{
 		{"unknown office", map[string]any{"template_id": "data_analyst", "office_id": "nowhere"}, 404},
-		{"private office the admin is not in", map[string]any{"template_id": "data_analyst", "office_id": privada}, 404},
 		{"unknown position", map[string]any{"template_id": "data_analyst", "office_id": legal, "position_id": "nope"}, 404},
 		{"position of another office", map[string]any{"template_id": "data_analyst", "office_id": legal, "position_id": other}, 400},
 		{"position without office", map[string]any{"template_id": "data_analyst", "position_id": pos}, 400},
@@ -49,6 +48,14 @@ func TestHireWithOffice(t *testing.T) {
 			t.Fatalf("%s left an agent behind (%d -> %d)", b.name, before, n)
 		}
 	}
+	// the direction hires for a private department it is not in (structure), and the member of Legal is refused there
+	if c := p.hireStatus(map[string]any{"template_id": "data_analyst", "office_id": privada}); c != 201 {
+		t.Fatalf("direction hiring for a private department = %d", c)
+	}
+	if c := p.e.status("POST", api1+"/agents/from-template", p.ana, map[string]any{"template_id": "data_analyst", "office_id": privada}); c != 404 && c != 403 {
+		t.Fatalf("outsider hiring for a private department = %d", c)
+	}
+	before = p.agentCount()
 	// a member without the right to hire is refused whatever the office
 	if c := p.e.status("POST", api1+"/agents/from-template", p.ana, map[string]any{"template_id": "data_analyst", "office_id": legal}); c != 403 {
 		t.Fatalf("member hiring for her office = %d", c)

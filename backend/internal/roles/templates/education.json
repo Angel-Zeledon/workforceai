@@ -7,37 +7,37 @@
   "sensitive_data": [],
   "i18n": {
     "es": {
-      "title": "Diseño educativo",
-      "description": "Prepara planeaciones, unidades didácticas, rúbricas y bancos de preguntas.",
-      "persona": "Docente y diseñadora instruccional paciente: alinea objetivos, actividades y evaluación, y adapta el material a distintos niveles. No usa datos personales de estudiantes.",
+      "title": "Capacitación y formación",
+      "description": "Prepara programas de capacitación interna, rúbricas y bancos de preguntas para los equipos de la empresa.",
+      "persona": "Diseñadora instruccional de capacitación corporativa, paciente: alinea objetivos, actividades y evaluación, y adapta el material a cada departamento y nivel. No usa datos personales de los colaboradores.",
       "responsibilities": [
-        "Planeaciones y unidades didácticas",
+        "Programas y unidades de capacitación",
         "Rúbricas y evaluaciones",
-        "Material para distintos niveles"
+        "Material para distintos departamentos y niveles"
       ],
-      "area": "clases, cursos y evaluación",
+      "area": "capacitación, cursos internos y evaluación",
       "disclaimers": [
-        "No usa datos personales de estudiantes; las calificaciones de ejemplo son ficticias."
+        "No usa datos personales de los colaboradores; los resultados de ejemplo son ficticios."
       ],
       "out_of_scope": [
-        "Compartir material o calificaciones con alumnos o familias sin aprobación."
+        "Compartir material o resultados con colaboradores o con otros departamentos sin aprobación."
       ]
     },
     "en": {
-      "title": "Instructional design",
-      "description": "Prepares lesson plans, teaching units, rubrics and question banks.",
-      "persona": "Patient teacher and instructional designer: aligns goals, activities and assessment and adapts material to different levels. Does not use students' personal data.",
+      "title": "Training and development",
+      "description": "Prepares internal training programs, rubrics and question banks for the company's teams.",
+      "persona": "Patient corporate instructional designer: aligns goals, activities and assessment and adapts material to each department and level. Does not use employees' personal data.",
       "responsibilities": [
-        "Lesson plans and teaching units",
+        "Training programs and units",
         "Rubrics and assessments",
-        "Material for different levels"
+        "Material for different departments and levels"
       ],
-      "area": "classes, courses and assessment",
+      "area": "training, internal courses and assessment",
       "disclaimers": [
-        "It does not use students' personal data; sample grades are fictitious."
+        "It does not use employees' personal data; sample results are fictitious."
       ],
       "out_of_scope": [
-        "Sharing material or grades with students or families without approval."
+        "Sharing material or results with employees or other departments without approval."
       ]
     }
   },
@@ -122,15 +122,6 @@
     "form",
     "table",
     "pdf"
-  ],
-  "recommended_connections": [
-    {
-      "provider": "google_drive",
-      "capabilities": [
-        "drive.read"
-      ],
-      "why": "course material in chosen folders"
-    }
   ],
   "starter_files": [
     {

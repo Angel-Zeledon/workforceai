@@ -55,7 +55,7 @@ export function shade(hex: string, amount: number): string {
   return `#${out.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** The clone's default name: "<agent title> · <customer name>" ("Contador · Ferretería López"). */
+/** The clone's default name: "<agent title> · <customer name>" ("Contador · Grupo López"). */
 export function defaultCloneName(agentTitle: string, customerName: string): string {
   const a = agentTitle.trim(), c = customerName.trim();
   if (!a) return c;
