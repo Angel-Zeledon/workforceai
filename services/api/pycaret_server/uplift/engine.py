@@ -223,6 +223,9 @@ def economics(
     def band(i: int) -> dict[str, float | None]:
         """Interval of the extra outcomes and of the profit at point ``i``."""
         sel = order[: int(k[i])]
+        if len(sel) == 0:  # acting on nobody: nothing earned, nothing spent, no uncertainty
+            return {"incremental": 0.0, "incremental_low": 0.0, "incremental_high": 0.0,
+                    "profit_low": 0.0, "profit_high": 0.0}
         d = diff_in_means(t[sel], y[sel]) if len(sel) else {"se": None}
         if d["se"] is None:
             return {"incremental": float(inc[i]), "incremental_low": None, "incremental_high": None,

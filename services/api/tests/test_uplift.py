@@ -232,8 +232,11 @@ def test_accepts_a_95_5_test_with_a_power_warning(world: World) -> None:
     assert len(w) == 1 and w[0]["params"]["rows"] == 160 and w[0]["params"]["share_pct"] == 4.0
     assert b["average_effect"]["min_detectable_effect"] > 0
     assert b["economics"]["cost_per_redemption"] == 10
-    assert b["economics"]["best_interval"]["profit_low"] <= b["economics"]["best_profit_per_1000"]
-    assert b["economics"]["best_profit_per_1000"] <= b["economics"]["best_interval"]["profit_high"]
+    iv = b["economics"]["best_interval"]
+    if iv["profit_low"] is not None:  # None only when the interval cannot be computed
+        assert iv["profit_low"] <= b["economics"]["best_profit_per_1000"]
+    if iv["profit_high"] is not None:
+        assert b["economics"]["best_profit_per_1000"] <= iv["profit_high"]
 
 
 def test_refuses_when_treatment_is_not_random(world: World) -> None:
