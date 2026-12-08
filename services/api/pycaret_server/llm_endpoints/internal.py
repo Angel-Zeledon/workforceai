@@ -48,6 +48,7 @@ async def chat_once(
     messages: list[dict[str, str]],
     *,
     max_tokens: int,
+    source: str = "internal",
 ) -> ChatOutcome:
     """One non-streaming completion. Raises :class:`ApiError` exactly as the route would
     (402 budget, 429 caps, 502/504 provider failures)."""
@@ -61,6 +62,7 @@ async def chat_once(
     gateway._check_shape(req, "chat")  # noqa: SLF001
     started = time.perf_counter()
     plan = await gateway._thread(_prepare, user_id, workspace_id, alias, req)  # noqa: SLF001
+    plan.source = source
     release = await gateway._admit(SimpleNamespace(app=app), plan)  # noqa: SLF001
     resp = await gateway._run_plain(plan, req, release)  # noqa: SLF001
     latency = (time.perf_counter() - started) * 1000

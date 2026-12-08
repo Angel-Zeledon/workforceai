@@ -16,6 +16,7 @@ import { errorMessage } from '@/api/client';
 import { llmApi } from '@/api/llmEndpoints';
 import type { LlmEndpoint, LlmProvider, LlmProviderTestResult } from '@/api/llmEndpoints';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { LlmEvalPanel } from '@/components/llmeval/LlmEvalPanel';
 import { EndpointDetail } from './EndpointDetail';
 import { EndpointDialog } from './EndpointDialog';
 import { ProviderDialog, TestResult } from './ProviderDialog';
@@ -305,6 +306,17 @@ function PricesSection({ wsId, isAdmin }: { wsId: string; isAdmin: boolean }) {
   );
 }
 
+function ViewSwitch({ eval: isEval, onChange }: { eval: boolean; onChange: (v: 'endpoints' | 'eval') => void }) {
+  const { t } = useTranslation('llm');
+  const cls = (on: boolean) => (on ? 'btn-primary text-xs' : 'btn-secondary text-xs');
+  return (
+    <div className="flex gap-2" role="group" aria-label={t('eval.viewSwitch')}>
+      <button type="button" className={cls(!isEval)} aria-pressed={!isEval} onClick={() => onChange('endpoints')}>{t('eval.viewEndpoints')}</button>
+      <button type="button" className={cls(isEval)} aria-pressed={isEval} onClick={() => onChange('eval')}>{t('eval.viewEval')}</button>
+    </div>
+  );
+}
+
 export function LlmPanel({ wsId }: { wsId: string }) {
   const { t } = useTranslation('llm');
   const qc = useQueryClient();
@@ -343,6 +355,17 @@ export function LlmPanel({ wsId }: { wsId: string }) {
     return <EmptyState icon={Plug} title={t('off.title')} description={t('off.body')} />;
   }
 
+  const setView = (v: 'endpoints' | 'eval') =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (v === 'eval') next.set('view', 'eval');
+        else next.delete('view');
+        next.delete('endpoint');
+        return next;
+      },
+      { replace: true },
+    );
   const selectedId = params.get('endpoint');
   const selected = (endpoints.data ?? []).find((e) => e.id === selectedId);
   const select = (id: string | null) =>
@@ -359,10 +382,20 @@ export function LlmPanel({ wsId }: { wsId: string }) {
     return <EndpointDetail wsId={wsId} endpoint={selected} canCall={canWrite} onBack={() => select(null)} />;
   }
 
+  if (params.get('view') === 'eval') {
+    return (
+      <div className="space-y-4">
+        <ViewSwitch eval onChange={setView} />
+        <LlmEvalPanel wsId={wsId} canWrite={canWrite} />
+      </div>
+    );
+  }
+
   const list = endpoints.data ?? [];
   const noProviders = (providers.data ?? []).length === 0;
   return (
     <div className="space-y-8">
+      <ViewSwitch eval={false} onChange={setView} />
       <p className="hint max-w-3xl">{t('subtitle')}</p>
       <ProvidersSection wsId={wsId} isAdmin={isAdmin} />
       <section aria-labelledby="llm-endpoints-h" className="space-y-3">

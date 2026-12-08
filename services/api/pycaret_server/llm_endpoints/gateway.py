@@ -181,6 +181,7 @@ class Settlement:
         estimated: bool = False,
         attempt: Attempt | None = None,
         fallback_used: bool = False,
+        quality: dict[str, Any] | None = None,
     ) -> int:
         if self.done:
             return 0
@@ -191,6 +192,7 @@ class Settlement:
                 error_code=error_code, tokens_in=tokens_in, tokens_out=tokens_out,
                 estimated=estimated, attempt=attempt, fallback_used=fallback_used,
                 latency_ms=int((time.monotonic() - self.started) * 1000),
+                quality=quality,
             )  # fmt: skip
         except Exception:  # noqa: BLE001 - never let accounting skip the release
             _log.exception("llm usage settlement failed (request %s)", self.plan.request_id)
@@ -311,6 +313,19 @@ async def _fail(
 # ---------------------------------------------------------------- non-stream
 
 
+def _quality(plan: Plan, req: dict[str, Any], body: dict[str, Any]) -> dict[str, Any] | None:
+    """Answer flags (empty, refusal, schema) and an optional sample; never raises."""
+    if plan.kind != "chat":
+        return None
+    try:
+        from pycaret_server.llm_eval import monitor
+
+        return monitor.inspect(plan.monitor, req, body, plan.request_id)
+    except Exception:  # noqa: BLE001 - monitoring must never fail a call
+        _log.exception("llm quality inspection failed (request %s)", plan.request_id)
+        return None
+
+
 async def _run_plain(plan: Plan, req: dict[str, Any], release: Any) -> SafeJSONResponse:
     s = get_settings()
     started = time.monotonic()
@@ -350,6 +365,7 @@ async def _run_plain(plan: Plan, req: dict[str, Any], release: Any) -> SafeJSONR
                 estimated=res.estimated,
                 attempt=attempt,
                 fallback_used=i > 0,
+                quality=_quality(plan, req, res.body),
             )
             return SafeJSONResponse(res.body, headers=_hdr(plan, cost))
         raise await _fail(plan, failures, settle, attempt)

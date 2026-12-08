@@ -1031,6 +1031,28 @@ class Settings(BaseSettings):
     llm_ep_free_max_budget_usd: float = Field(5.0, ge=0)
     llm_ep_free_max_output_tokens: int = Field(1024, ge=1)
     llm_ep_free_max_rate_per_min: int = Field(20, ge=1)
+    # --- LLM evaluation and monitoring (package ``llm_eval``; needs the endpoints above) ---
+    llm_eval_enabled: bool = True
+    llm_eval_max_sets: int = Field(50, ge=1)
+    llm_eval_max_rows: int = Field(200, ge=1, le=5000)
+    llm_eval_free_max_rows: int = Field(50, ge=1)
+    llm_eval_max_input_chars: int = Field(8000, ge=100)
+    llm_eval_max_expected_chars: int = Field(2000, ge=10)
+    llm_eval_max_candidates: int = Field(4, ge=1, le=10)
+    llm_eval_max_runs_per_day: int = Field(30, ge=1)
+    llm_eval_free_max_runs_per_day: int = Field(5, ge=1)
+    llm_eval_max_active_runs: int = Field(1, ge=1)
+    llm_eval_default_budget_usd: float = Field(2.0, gt=0)
+    llm_eval_max_budget_usd: float = Field(20.0, gt=0)
+    llm_eval_free_max_budget_usd: float = Field(2.0, gt=0)
+    llm_eval_max_tokens: int = Field(2000, ge=16)
+    llm_eval_start_per_minute: int = Field(6, ge=1)
+    llm_eval_concurrency: int = Field(2, ge=1, le=8)
+    #: Samples kept per endpoint when sampling is on, and the share of calls ceiling.
+    llm_monitor_max_samples: int = Field(500, ge=1)
+    llm_monitor_max_sample_rate: float = Field(0.2, gt=0, le=1)
+    llm_monitor_max_retention_days: int = Field(30, ge=1, le=365)
+    llm_monitor_per_minute: int = Field(30, ge=1)
     # Public API: requests per API key per window (every route; sessions are
     # not counted). Responses carry X-RateLimit-* headers. 0 disables.
     rate_limit_api_key: int = Field(600, ge=0)

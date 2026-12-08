@@ -201,6 +201,10 @@ TAGS: list[dict[str, str]] = [
         "description": "Combine and reshape datasets with a recipe (join, stack, filter, group, pivot, formulas) into a new derived dataset.",
     },
     {
+        "name": "llm-eval",
+        "description": "Test sets and evaluation runs for LLM endpoints, live quality monitoring, samples and alerts.",
+    },
+    {
         "name": "data-import",
         "description": "Datasets from a public link, the sample gallery or a synthetic copy.",
     },

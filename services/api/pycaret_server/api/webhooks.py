@@ -49,6 +49,7 @@ VALID_EVENT_TYPES = {
     "approval.approved",
     "approval.rejected",
     "drift.alert",
+    "llm.alert",
     "retrain.decision",
     "schedule.failed",
     "prediction.completed",

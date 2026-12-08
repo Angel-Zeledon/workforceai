@@ -61,6 +61,7 @@ mymlflow guarda el secreto cifrado. No es posible leerlo de nuevo; para cambiarl
 | `run.failed` | Una ejecución de entrenamiento falló |
 | `run.cancelled` | Se canceló una ejecución de entrenamiento |
 | `drift.alert` | Se abre una alerta de deriva de un despliegue: el PSI de una variable superó por primera vez su umbral |
+| `llm.alert` | Se abre una alerta de calidad de un endpoint de LLM (errores, latencia, rechazos, respuestas vacías o fallos de esquema por encima de tu límite) |
 | `retrain.decision` | Un reentrenamiento programado resolvió su decisión |
 
 También puedes suscribirte a `deployment.created`, `deployment.deleted`, `deployment.rollback` y `schedule.failed`. Estos nombres se aceptan, pero la versión actual todavía no los envía, así que un webhook que solo escuche esos eventos no recibe nada. Revisa esta página después de una actualización.

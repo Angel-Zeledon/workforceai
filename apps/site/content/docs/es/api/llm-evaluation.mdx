@@ -1,0 +1,94 @@
+---
+title: "Evaluar y monitorizar endpoints de LLM"
+description: "Conjuntos de prueba con comprobaciones y un juez de IA opcional, comparación lado a lado de modelos y prompts, y monitorización de la calidad del tráfico real con alertas."
+status: complete
+updated: "2026-12-07"
+lessons: []
+---
+
+Cuando un [endpoint de LLM](/docs/api/llm-endpoints/) ya está en marcha quieres saber dos cosas: si es bueno y si sigue siendo bueno. La evaluación responde a la primera con un conjunto de prueba que ejecutas cuando quieras. La monitorización responde a la segunda con tu tráfico real. Ambas están en la página **Modelos**, pestaña **LLMs**: elige **Evaluación y pruebas**, o abre un endpoint y busca **Calidad del tráfico real**.
+
+Ambas necesitan que los endpoints de LLM estén activados en el servidor. Cada llamada de una evaluación pasa por tus endpoints, así que se aplican sus presupuestos mensuales, límites y registros de uso.
+
+## Conjuntos de prueba
+
+Un conjunto de prueba es una tabla de entradas, cada una con una respuesta esperada opcional. Crea uno y pega las filas como CSV. La primera línea es la cabecera: `input` (o `prompt`) y, si quieres, `expected`.
+
+```csv
+input,expected
+"¿Cuánto es 2+2?",4
+"¿Capital de Francia?",París
+```
+
+Límites: 200 filas por conjunto (50 en el plan gratuito alojado), 8.000 caracteres por entrada, 50 conjuntos por espacio de trabajo.
+
+## Ejecutar un conjunto de prueba
+
+Elige uno o más **candidatos**. Un candidato es un endpoint más un prompt de sistema opcional, así puedes comparar dos modelos, o dos versiones de un prompt en el mismo modelo, sobre exactamente las mismas filas.
+
+Después elige cómo se puntúa cada respuesta. Una fila pasa cuando pasan todas las comprobaciones que le aplican. Las comprobaciones que necesitan respuesta esperada se omiten en las filas que no la tienen.
+
+| Comprobación | Pasa cuando |
+| --- | --- |
+| Coincidencia exacta | la respuesta es igual a la esperada (se ignoran mayúsculas y espacios en los extremos) |
+| Contiene un texto | la respuesta contiene el texto que indiques, o la respuesta esperada |
+| Cumple un patrón | una expresión regular coincide en algún punto de la respuesta |
+| Es JSON válido | la respuesta es JSON (se tolera un bloque markdown alrededor) |
+| El JSON cumple un esquema | la respuesta es JSON que cumple un esquema JSON (tipos, campos obligatorios, enumeraciones, rangos, elementos) |
+| Número dentro de la tolerancia | el primer número de la respuesta está dentro de la diferencia permitida respecto al número de la respuesta esperada |
+
+Las expresiones regulares se limitan a 200 caracteres y se rechazan los patrones que pueden dispararse (repeticiones anidadas, referencias hacia atrás).
+
+### Juez de IA (opcional)
+
+Para respuestas abiertas también puedes pedir la opinión de un juez: otro endpoint que lee tu rúbrica, la entrada, la respuesta esperada y la respuesta, y devuelve una nota de 0 a 1 como JSON estricto. El juez es una opinión, no un veredicto. Nunca cambia el resultado de las comprobaciones, se muestra a su lado, y una respuesta que no sea exactamente `{"score": <0 a 1>, "reason": "<texto>"}` se informa como "el juez no respondió en el formato requerido" en vez de adivinarse. Las claves, tokens, credenciales en URL, correos y números largos se ocultan antes de que el juez vea ningún texto, y el juez solo ve una fila cada vez.
+
+### Qué obtienes
+
+Para cada candidato: tasa de aciertos, media del juez, latencia (p50 y p95), tokens, costo, y por cada fila la respuesta, las comprobaciones, la latencia y el costo. La vista de comparación pone los candidatos lado a lado y puede mostrar solo las filas donde discrepan.
+
+### Límites y control de costo
+
+- Hasta 4 candidatos por ejecución, 1 ejecución a la vez por espacio de trabajo, 30 ejecuciones al día (5 en el plan gratuito).
+- Cada ejecución tiene un límite de gasto en USD (por defecto 2, máximo 20; 2 en el plan gratuito). Se detiene y conserva lo que lleva al alcanzarlo. El presupuesto mensual de cada endpoint también la detiene.
+- Quien puede escribir inicia y cancela ejecuciones. Quien solo puede ver lee conjuntos, resultados y monitorización. Las cuentas demo no pueden ejecutar evaluaciones.
+
+## Calidad del tráfico real
+
+Cada endpoint tiene una sección **Calidad del tráfico real**: llamadas y errores por día, latencia p50 y p95, y tres tasas de calidad de las respuestas.
+
+| Tasa | Significado |
+| --- | --- |
+| Respuestas vacías | el modelo respondió con nada |
+| Rechazos | el modelo se negó a ayudar. Es una estimación a partir de frases comunes en inglés y español y de la señal de rechazo del propio proveedor |
+| Fallos de esquema | la respuesta no es JSON válido o no cumple el esquema JSON que definiste para el endpoint |
+
+Las tasas cubren las llamadas de chat sin streaming. Las ejecuciones de prueba no cuentan.
+
+### Alertas
+
+Un administrador define límites (errores %, latencia p95, rechazos %, vacías %, fallos de esquema %) y el mínimo de llamadas. Cada pocos minutos se comparan las últimas 24 horas con los límites. Un exceso crea una alerta por endpoint, tipo y día, que puedes marcar como vista, y envía el evento `llm.alert` por [webhook](/docs/api/webhooks/).
+
+### Guardar ejemplos (apagado por defecto)
+
+Los prompts pueden contener datos personales, así que mlflow **no guarda ningún prompt ni respuesta** salvo que un administrador active guardar ejemplos en un endpoint. Guarda una proporción aleatoria de llamadas (como máximo 20%), con claves, tokens, correos y números largos ocultos, recortadas a 4.000 caracteres, durante los días que elijas (máximo 30). Se guardan como máximo 500 ejemplos por endpoint, solo los administradores pueden leerlos y al apagar la opción se borran todos.
+
+## API
+
+Todas las rutas están bajo `/api/v1`, con la etiqueta `llm-eval` en el documento OpenAPI. Usan las mismas sesiones y claves de API que el resto de la API (alcance `write` para cambiar cosas).
+
+| Ruta | Para qué |
+| --- | --- |
+| `GET/POST /workspaces/{id}/llm-eval/sets` | listar y crear conjuntos de prueba |
+| `GET/PATCH/DELETE /llm-eval/sets/{id}` | un conjunto |
+| `GET/PUT /llm-eval/sets/{id}/rows` | leer filas y reemplazarlas (`rows` JSON o `csv`) |
+| `POST /llm-eval/sets/{id}/runs` | iniciar una ejecución: `candidates`, `checks`, `judge`, `budget_usd` |
+| `GET /workspaces/{id}/llm-eval/runs`, `GET/DELETE /llm-eval/runs/{id}` | ejecuciones y sus resúmenes |
+| `POST /llm-eval/runs/{id}/cancel` | detener una ejecución |
+| `GET /llm-eval/runs/{id}/results`, `GET /llm-eval/runs/{id}/compare` | resultados por fila, lado a lado |
+| `GET /llm-endpoints/{id}/monitor` | agregados diarios y tasas de calidad |
+| `GET/PUT /llm-endpoints/{id}/monitor/settings` | límites de alerta, esquema, guardar ejemplos (PUT: administrador) |
+| `GET/DELETE /llm-endpoints/{id}/monitor/samples` | ejemplos guardados (administrador) |
+| `GET /workspaces/{id}/llm-alerts`, `POST /llm-alerts/{id}/acknowledge` | alertas |
+
+Los errores llevan un `code` estable, por ejemplo `llm_eval_too_many_rows`, `llm_eval_runs_per_day`, `llm_eval_run_active` o `llm_monitor_settings_invalid`.
