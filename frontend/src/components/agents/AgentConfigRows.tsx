@@ -2,14 +2,15 @@
 import { useState } from "react";
 import { fmtUsd, useT } from "@/lib/i18n";
 import { skillTitle } from "@/lib/skillTitles";
-import { agentConfigApi, type AgentConfig, type ConfigItem, type ConfigSetting } from "@/lib/agentConfigApi";
+import { agentConfigApi, type AgentConfig, type ConfigItem, type ConfigSetting, type OverrideSetting } from "@/lib/agentConfigApi";
+import { resetLabelKey } from "@/lib/overridesLogic";
 import { originOf, parseCapInput, spendCapAllowed, GROUP_SETTINGS, type SheetTab } from "@/lib/agentSheetLogic";
 import { btnGhost, btnPrimary, inputCls } from "../org/shared";
 import { CapModeSelect, useCaps } from "../admin/BudgetCapsParts";
 
 /** «Heredado de la especialidad Abogado · Cambiar solo para este agente» / «Propio de este agente»: the origin of one setting.
  *  The change button takes the person to the section of the group that edits it (those sections are reused, not rewritten). */
-export function OriginLine({ s, testid, onChange }: { s: { source: string; source_name?: string; inherited: boolean; editable_by_you: boolean; lower_only?: boolean }; testid: string; onChange?: () => void }) {
+export function OriginLine({ s, testid, onChange, onReset }: { s: { source: string; source_name?: string; inherited: boolean; editable_by_you: boolean; lower_only?: boolean; can_reset?: boolean; reset_to?: string }; testid: string; onChange?: () => void; onReset?: () => void }) {
   const { t } = useT();
   const o = originOf(s);
   const from = t(o.sourceKey, o.sourceParams);
@@ -19,6 +20,10 @@ export function OriginLine({ s, testid, onChange }: { s: { source: string; sourc
       {o.canChange && o.kind === "inherited" && <>
         <span aria-hidden>·</span>
         <button type="button" onClick={onChange} data-testid={`${testid}-change`} className="min-h-9 font-semibold text-accent hover:underline sm:min-h-0">{t("agentcfg.origin.change")}</button>
+      </>}
+      {s.can_reset && s.editable_by_you && onReset && <>
+        <span aria-hidden>·</span>
+        <button type="button" onClick={onReset} data-testid={`${testid}-reset`} className="min-h-9 font-semibold text-accent hover:underline sm:min-h-0">{t(resetLabelKey(s.reset_to))}</button>
       </>}
       {!o.canChange && <><span aria-hidden>·</span><span>{t("agentcfg.origin.readonly")}</span></>}
       {o.lowerOnly && <><span aria-hidden>·</span><span>{t("agentcfg.origin.lowerOnly")}</span></>}
@@ -47,7 +52,7 @@ function itemList(items: ConfigItem[], t: (k: string, p?: Record<string, string 
 }
 
 /** The settings of one group with their value and where each one comes from. Reads GET /agents/{id}/config (already loaded). */
-export function ConfigRows({ group, config, onChange }: { group: SheetTab; config: AgentConfig; onChange: (setting: string) => void }) {
+export function ConfigRows({ group, config, onChange, onReset }: { group: SheetTab; config: AgentConfig; onChange: (setting: string) => void; onReset?: (setting: OverrideSetting) => void }) {
   const { t, locale } = useT();
   const st = config.settings as unknown as Record<string, ConfigSetting | undefined>;
   const keys = GROUP_SETTINGS[group].filter((k) => st[k]);
@@ -84,7 +89,7 @@ export function ConfigRows({ group, config, onChange }: { group: SheetTab; confi
               <dt className="text-[12px] font-semibold uppercase tracking-wide text-mute">{t(`agentcfg.field.${k}`)}</dt>
               <dd>
                 {valueOf(k, s)}
-                <OriginLine s={s} testid={`cfg-${k}`} onChange={() => onChange(k)} />
+                <OriginLine s={s} testid={`cfg-${k}`} onChange={() => onChange(k)} onReset={k === "tone" || k === "autonomy_level" ? () => onReset?.(k) : undefined} />
               </dd>
             </div>
           );

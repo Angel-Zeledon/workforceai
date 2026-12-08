@@ -343,6 +343,11 @@ func run(log *slog.Logger) error {
 	// positions inside a department: before Recover, so resumed work already searches only its position's library
 	houseRulesSvc := wireHouseRules(pg, officesSvc, orch) // "Cómo trabajamos": before Recover, so resumed work already follows it
 	positionsSvc := wirePositions(pg, officesSvc, skillsSvc, ws.drive, rec, cfg.App.OrgID, log)
+	overridesStore := wireOverrides(pg) // own values of the agents: a position or a department that changes a value leaves them alone
+	if orgCfg != nil {
+		orgCfg.Overrides = overridesStore
+	}
+	deptDefaultsSvc := wireDeptDefaults(pg, officesSvc, overridesStore, positionsSvc, store, orch, rec, cfg.App.OrgID) // P5: rules of each department
 	goalsSvc := wireGoals(pg, rec, orch, ws.projects, officesSvc, cw.sus) // F1: before Recover, so resumed work keeps its goal
 	if n, err := orch.Recover(ctx, orgIDs); err != nil {
 		log.Warn("recover in-progress requests", "err", err)
@@ -409,6 +414,13 @@ func run(log *slog.Logger) error {
 		deps.Inboxes.SetRequests(ir, ir)
 		deps.Inboxes.SetSealer(cw.vault) // Mailgun signing keys of email inboxes are stored encrypted
 	}
+	// Network connectors: a program inside the company's network opens an outbound link; MCP servers on the internal network go through it.
+	if csvc, chand, err := wireConnectors(pg, rec, log, cfg.UIBaseURL); err != nil {
+		return err
+	} else {
+		deps.Connectors, deps.ConnectorHandler, deps.ConnectorLimiter = csvc, chand, limiter
+		cw.conns.Connectors = csvc
+	}
 	deps.Presence, deps.PeopleChat = wirePeople(ctx, pg, pub, queries, orch) // human presence + people chat
 	if meetingsSvc != nil && deps.PeopleChat != nil {
 		meetingsSvc.People = meetingPeople{dir: deps.PeopleChat.Store} // attendee picker: the same directory as the people chat
@@ -420,11 +432,14 @@ func run(log *slog.Logger) error {
 	// wireDepartments, before orch.Recover above.
 	deps.Offices = officesSvc
 	deps.Positions = positionsSvc
-	bindPositionLimits(positionsSvc, orch, trustSvc, deps.Permissions, store, orgCfg) // the limits of positions reach the budget, the ladder and the permissions
+	deps.Reorg = wireReorg(pg, officesSvc, orgChartSvc, positionsSvc, ws.drive, houseRulesSvc, orch, rec, cfg.App.OrgID) // P9: move an agent, merge departments
+	deps.DeptDefaults, deps.Overrides = deptDefaultsSvc, overridesStore
+	bindPositionLimits(positionsSvc, deptDefaultsSvc, overridesStore, policySvc, orch, trustSvc, deps.Permissions, store, orgCfg) // the limits of positions reach the budget, the ladder and the permissions
 	startMemoryBackfill(ctx, log, memorySvc, store, orgIDs, cfg.App.OrgID) // after the office scope: see startMemoryBackfill
 	deps.TenantData = wireTenantData(ctx, cfg, log, pg, authStore, limiter, ws.objects)
 	// Governance: API tokens, reports, retention job, webhooks (internal/governance, internal/webhooks).
 	wireGovernance(ctx, log, pg, store, rec, auditSvc, orch, cw.vault, whSvc, officesSvc, &deps)
+	wireXreq(ctx, log, pg, store, orch, &deps) // requests to another department (internal/xreq, migration 978)
 	if cfg.AuthEnabled {
 		if strings.HasPrefix(cfg.JWTSecret, "dev-only-insecure") {
 			log.Warn("JWT_SECRET is the local development default from docker-compose.yml: set your own secret before exposing this server")

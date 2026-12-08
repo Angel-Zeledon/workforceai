@@ -17,6 +17,7 @@ import (
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/offices"
+	"aiworkforce/backend/internal/overrides"
 	"aiworkforce/backend/internal/roles"
 )
 
@@ -76,6 +77,8 @@ type AgentOps interface {
 type Service struct {
 	cfg   Config
 	ops   AgentOps
+	ovr   overrides.Store
+	below LevelBelow
 	locks sync.Map // org -> *sync.Mutex: changes of one organization run one at a time (a change cuts its subordinates)
 }
 
@@ -89,6 +92,16 @@ func New(cfg Config) *Service {
 
 // SetAgentOps binds the agents (wiring: they exist after the positions).
 func (s *Service) SetAgentOps(o AgentOps) { s.ops = o }
+
+// SetOverrides binds the own values of the agents: those are left alone when the position changes a value.
+func (s *Service) SetOverrides(o overrides.Store) { s.ovr = o }
+
+// LevelBelow gives the level an agent inherits when its position says nothing: its department's, else the
+// company's or its specialty's ("" = unknown).
+type LevelBelow func(ctx context.Context, org, officeID string, a domain.Agent) string
+
+// SetLevelBelow binds the department defaults (wiring: they are built after the positions).
+func (s *Service) SetLevelBelow(f LevelBelow) { s.below = f }
 
 func (s *Service) org(ctx context.Context) string { return application.OrgFrom(ctx, s.cfg.OrgID) }
 
@@ -142,7 +155,9 @@ func (s *Service) office(ctx context.Context, org string, a Actor, officeID stri
 	if !ok || o.General {
 		return nil, offices.Office{}, notFound("department not found")
 	}
-	if !a.Open && o.Visibility == offices.Private && !m.IsMember(a.ID, officeID) {
+	// the structure of a private department (its positions) is managed by the direction and its leaders; its content
+	// stays sealed (D3)
+	if !a.Open && o.Visibility == offices.Private && !m.IsMember(a.ID, officeID) && !m.CanAdminister(offices.Viewer{UserID: a.ID, Admin: a.Admin}, officeID) {
 		return nil, offices.Office{}, notFound("department not found")
 	}
 	return m, o, nil
@@ -520,40 +535,45 @@ func find(all []Position, id string) Position {
 	return Position{}
 }
 
-// Update changes a position. It must still fit inside its superior; its subordinates are cut to what it now has
-// (Impact says what each loses). With dryRun nothing is saved: the screen asks before cutting.
-func (s *Service) Update(ctx context.Context, a Actor, officeID, id string, in Input, dryRun bool) (Position, Impact, error) {
-	org := s.org(ctx)
-	defer s.lock(org)()
+// planned is a change of a position, validated and not yet saved.
+type planned struct {
+	p, cur  Position
+	all     []Position
+	changed []Position
+	imp     Impact
+}
+
+// prepare validates a change of a position against its department and works out what it cuts below it.
+func (s *Service) prepare(ctx context.Context, org string, a Actor, officeID, id string, in Input) (planned, error) {
 	m, _, err := s.manage(ctx, org, a, officeID)
 	if err != nil {
-		return Position{}, Impact{}, err
+		return planned{}, err
 	}
 	all, _, err := s.positionsOf(ctx, org, m, officeID)
 	if err != nil {
-		return Position{}, Impact{}, err
+		return planned{}, err
 	}
 	cur := find(all, id)
 	if cur.ID == "" {
-		return Position{}, Impact{}, notFound("position not found")
+		return planned{}, notFound("position not found")
 	}
 	b, err := s.bounds(ctx, org, officeID)
 	if err != nil {
-		return Position{}, Impact{}, err
+		return planned{}, err
 	}
 	p, err := s.normalize(ctx, org, officeID, id, in, all, b)
 	if err != nil {
-		return Position{}, Impact{}, err
+		return planned{}, err
 	}
 	if err := applyInput(a, in, cur, &p, all); err != nil {
-		return Position{}, Impact{}, err
+		return planned{}, err
 	}
 	if p.Capacity > 0 && len(cur.Occupants) > p.Capacity {
-		return Position{}, Impact{}, conflict("capacity_below_occupants", "the position has %d holders: move some before lowering its capacity", len(cur.Occupants))
+		return planned{}, conflict("capacity_below_occupants", "the position has %d holders: move some before lowering its capacity", len(cur.Occupants))
 	}
 	if p.ReportsTo != "" {
 		if ex := Exceeds(find(all, p.ReportsTo).Package(), p.Package(), b); !ex.Empty() {
-			return Position{}, Impact{}, exceedsErr(ex)
+			return planned{}, exceedsErr(ex)
 		}
 	}
 	if in.Template == "" {
@@ -562,6 +582,40 @@ func (s *Service) Update(ctx context.Context, a Actor, officeID, id string, in I
 	p.ID, p.CreatedBy, p.CreatedAt, p.UpdatedBy, p.UpdatedAt = cur.ID, cur.CreatedBy, cur.CreatedAt, a.ID, s.now()
 	changed, imp := cascade(all, p, b)
 	p.Occupants = cur.Occupants
+	return planned{p: p, cur: cur, all: all, changed: changed, imp: imp}, nil
+}
+
+// after is the positions of the department as they will be once the change is saved.
+func (pl planned) after() []Position {
+	now := make([]Position, 0, len(pl.all))
+	for _, x := range pl.all {
+		switch {
+		case x.ID == pl.p.ID:
+			x = pl.p
+			x.Occupants = pl.cur.Occupants
+		default:
+			if i := slices.IndexFunc(pl.changed, func(c Position) bool { return c.ID == x.ID }); i >= 0 {
+				occ := x.Occupants
+				x = pl.changed[i]
+				x.Occupants = occ
+			}
+		}
+		now = append(now, x)
+	}
+	return now
+}
+
+// Update changes a position. It must still fit inside its superior; its subordinates are cut to what it now has
+// (Impact says what each loses). With dryRun nothing is saved: the screen asks before cutting. The agents that hold
+// it follow a changed starting level or tone unless they have an own value (AgentImpact says who).
+func (s *Service) Update(ctx context.Context, a Actor, officeID, id string, in Input, dryRun bool) (Position, Impact, error) {
+	org := s.org(ctx)
+	defer s.lock(org)()
+	pl, err := s.prepare(ctx, org, a, officeID, id, in)
+	if err != nil {
+		return Position{}, Impact{}, err
+	}
+	p, cur, changed, imp := pl.p, pl.cur, pl.changed, pl.imp
 	if dryRun {
 		return p, imp, nil
 	}
@@ -582,25 +636,25 @@ func (s *Service) Update(ctx context.Context, a Actor, officeID, id string, in I
 		s.audit(ctx, org, a, "position.cut", c.PositionID, map[string]any{"office_id": officeID, "name": c.Name, "because_of": p.ID,
 			"skills_removed": c.SkillsRemoved, "folders": c.Folders, "ceiling_to": c.CeilingTo, "spend_to": c.SpendTo})
 	}
+	now := pl.after()
+	followers := s.agentImpact(ctx, org, pl, now) // before the ceiling reaches the occupants: it says who followed what
 	if p.AutonomyCeiling != cur.AutonomyCeiling || len(imp.Changed) > 0 { // a lowered ceiling reaches whoever already sits there
-		now := make([]Position, 0, len(all))
-		for _, x := range all {
-			switch {
-			case x.ID == p.ID:
-				x = p
-				x.Occupants = cur.Occupants
-			default:
-				if i := slices.IndexFunc(changed, func(c Position) bool { return c.ID == x.ID }); i >= 0 {
-					occ := x.Occupants
-					x = changed[i]
-					x.Occupants = occ
-				}
-			}
-			now = append(now, x)
-		}
 		s.settleAll(ctx, org, a, now)
 	}
+	s.followInherited(ctx, org, a, pl, followers)
 	return p, imp, nil
+}
+
+// AgentImpact says what a change of a position does to the agents that hold it (and to the ones of the positions it
+// cuts): who follows the new starting level or tone, who keeps an own value and who a lowered ceiling forces down.
+// Nothing is saved.
+func (s *Service) AgentImpact(ctx context.Context, a Actor, officeID, id string, in Input) (overrides.Impact, error) {
+	org := s.org(ctx)
+	pl, err := s.prepare(ctx, org, a, officeID, id, in)
+	if err != nil {
+		return overrides.Impact{}, err
+	}
+	return s.agentImpact(ctx, org, pl, pl.after()), nil
 }
 
 // MoveNone is the destination "no position" of the holders of a deleted position.
@@ -772,7 +826,7 @@ func (s *Service) agent(ctx context.Context, org string, a Actor, agentID string
 	if !slices.ContainsFunc(m.Agents(), func(x offices.AgentRef) bool { return x.ID == agentID }) {
 		return nil, "", notFound("agent not found")
 	}
-	if !a.Open && !m.CanSeeWork(offices.Viewer{UserID: a.ID, Admin: a.Admin}, agentID) {
+	if !a.Open && !m.CanSeeAgent(offices.Viewer{UserID: a.ID, Admin: a.Admin}, agentID) {
 		return nil, "", notFound("agent not found")
 	}
 	return m, m.Agent(agentID).OfficeID, nil

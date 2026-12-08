@@ -135,3 +135,12 @@ Empresa de prueba nueva, líder de RR. HH. y empleado de Ventas:
 - Responsable por agente: `/agents/unowned` vacío en una empresa recién creada.
 - Pulgar: la dirección ve utilidad por departamento; el empleado recibe una lista vacía.
 - Conservación legal: lista 200 para el dueño y 403 para la líder; se abre con `scope: org|department|person` y se cierra (200); búsqueda de cumplimiento 200 para el dueño y 403 para la líder; exportación 200.
+
+## 2026-12-08 — Lote ventanilla, pedidos entre departamentos, ayudantes, paquetes de departamento (b96bdc0a)
+Empresa de prueba nueva (`/auth/trial`), dueño + líder RR. HH. + empleado de Ventas.
+- La prueba nace con General + 6 departamentos (RR. HH., Ventas, Contabilidad, Legal, Compras, Atención al cliente). OK.
+- Ventanilla: `/desk/departments` 200 y vacía (ningún departamento la ha abierto aún); `/desk/questions/mine` 200. OK.
+- Pedidos entre departamentos: directorio (empleado) y lista (líder) 200. OK.
+- «Pedir un cambio a mi agente»: el empleado lo pide sobre su agente de General y aparece en «Te necesitan» de la dirección («Víctor Ventas pide un cambio en Nadia Ortega»). OK.
+- Ayudante temporal: un agente que no es ayudante responde `not_temporary`. OK.
+- Pendiente del siguiente despliegue: la dirección gestiona departamentos privados y solo RR. HH./Legal nacen privados (en este lote todos nacen privados).

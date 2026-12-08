@@ -159,11 +159,11 @@ func TestPositionsOverHTTP(t *testing.T) {
 	if c := p.e.status("POST", api1+"/offices/"+finanzas+"/positions", p.ana, map[string]any{"name": "x"}); c != 403 {
 		t.Fatalf("not its responsible = %d", c)
 	}
-	if c := p.e.status("GET", api1+"/offices/"+privada+"/positions", p.beto, nil); c != 404 {
+	if c := p.e.status("GET", api1+"/offices/"+privada+"/positions", p.beto, nil); c != 200 { // structure: the direction manages it
 		t.Fatalf("private department to a non-member admin = %d", c)
 	}
 	p.e.json("GET", api1+"/offices/"+privada+"/positions", p.carla, nil, 200)
-	if c := p.e.status("GET", api1+"/agents/hr/position", p.beto, nil); c != 404 {
+	if c := p.e.status("GET", api1+"/agents/hr/position", p.beto, nil); c != 200 { // structure for the direction; a plain outsider gets 404 (below)
 		t.Fatalf("agent of a private department = %d", c)
 	}
 

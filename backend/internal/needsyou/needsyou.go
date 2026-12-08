@@ -25,6 +25,8 @@ const (
 	// KindOverage: a cap in «approve» mode (a department's or an agent's) reached its limit and the viewer (the leader of
 	// the department, or the direction) decides an extra amount for the period.
 	KindOverage = "overage"
+	// KindXreq: another department asked this one for something and its leader (or the direction) answers.
+	KindXreq = "xreq"
 	// KindUnowned: an agent whose responsible left or lost the office (for the direction and the office's leader).
 	KindUnowned = "unowned"
 	// KindHelperEnding: a temporary helper is about to end (or just ended) and the responsible or the leader may extend it.
@@ -113,7 +115,7 @@ type Result struct {
 // approval or has waited StaleAfter; otherwise normal. Suggestions and trust proposals block nothing: low.
 func Urgency(it Item, now time.Time) string {
 	switch it.Kind {
-	case KindApproval, KindQuestion, KindHelpers, KindQuota, KindOverage, KindDesk, KindAgentChange, KindConnection:
+	case KindApproval, KindQuestion, KindHelpers, KindQuota, KindDesk, KindAgentChange, KindConnection, KindXreq, KindOverage:
 		if strings.EqualFold(it.Risk, "high") || it.Double || !it.CreatedAt.IsZero() && now.Sub(it.CreatedAt) >= StaleAfter {
 			return UrgencyHigh
 		}

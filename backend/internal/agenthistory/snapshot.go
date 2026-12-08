@@ -40,6 +40,7 @@ func sortedStrings(in []string) []string {
 func (c Config) Normalize() Config {
 	c.Tags = sortedStrings(c.Tags)
 	c.Tools = sortedStrings(c.Tools)
+	c.Overrides = sortedStrings(c.Overrides)
 	if c.Creativity == "" {
 		c.Creativity = "medium"
 	}

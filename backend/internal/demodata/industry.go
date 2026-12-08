@@ -145,10 +145,10 @@ func genAccountingFirm(p Params) Set {
 	for i := 0; i < 6; i++ {
 		a := between(r, 20000, 150000)
 		bal -= a
-		bank.row(day(i*5+2), p.tr3("Gasto del despacho", "Firm expense", "Despesa do escritório"), fmtC(-a), fmtC(bal))
+		bank.row(day(i*5+2), p.tr3("Gasto de la firma", "Firm expense", "Despesa do escritório"), fmtC(-a), fmtC(bal))
 	}
 	return Set{Files: []File{
-		industryReadme(p, p.tr3("Despacho contable", "Accounting firm", "Escritório de contabilidade"),
+		industryReadme(p, p.tr3("Firma contable", "Accounting firm", "Escritório de contabilidade"),
 			"- clients.csv, invoices.csv, invoice_lines.csv, bank_movements.csv"),
 		file("", "clients.csv", clients.bytes()), file("", "invoices.csv", inv.bytes()),
 		file("", "invoice_lines.csv", lines.bytes()), file("", "bank_movements.csv", bank.bytes()),
@@ -188,7 +188,7 @@ func genLawFirm(p Params) Set {
 		}
 	}
 	return Set{Files: []File{
-		industryReadme(p, p.tr3("Despacho de abogados", "Law firm", "Escritório de advocacia"), "- matters.csv, time_entries.csv, deadlines.csv"),
+		industryReadme(p, p.tr3("Firma de abogados", "Law firm", "Escritório de advocacia"), "- matters.csv, time_entries.csv, deadlines.csv"),
 		file("", "matters.csv", matters.bytes()), file("", "time_entries.csv", te.bytes()), file("", "deadlines.csv", dl.bytes()),
 	}}
 }

@@ -1,7 +1,7 @@
 // Package customers is the customer district (B12, docs/architecture/customer-district.md): the customers
 // (clients) an organization works for, the per-customer agent clones and what is scoped to each customer.
 //
-// A clone ("Contador · Ferretería López") is an assignment of an existing agent to one customer: the same
+// A clone ("Contador · Grupo López") is an assignment of an existing agent to one customer: the same
 // role template, tools, autonomy, pause state and spend caps, under a display name, with a desk of its own
 // in the drive (/Agents/<agent>/Clients/<customer>). Isolation is enforced by the backend wherever stored
 // knowledge reaches an agent: a task whose request is scoped to customer A never recalls a memory of B

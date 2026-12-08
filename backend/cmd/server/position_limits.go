@@ -5,7 +5,9 @@ import (
 	"errors"
 
 	"aiworkforce/backend/internal/application"
+	"aiworkforce/backend/internal/deptdefaults"
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/overrides"
 	"aiworkforce/backend/internal/positions"
 	"aiworkforce/backend/internal/trust"
 )
@@ -14,12 +16,39 @@ import (
 // monthly cap of the agent and its position), the trust ladder and the permissions (the strictest autonomy ceiling of
 // the specialty and the position), and gives the positions the agents they settle when somebody sits down. It runs
 // after wirePositions and wirePermissions; every part may be absent.
-func bindPositionLimits(svc *positions.Service, orch *application.Orchestrator, trustSvc *trust.Service, perms *application.PermissionsService,
-	store application.Store, orgCfg *application.OrgConfig) {
+//
+// The rules of the department (internal/deptdefaults) join in the same places: its monthly cap per agent is one more
+// limit (the strictest wins), its starting level is inherited below the position's, and "nothing leaves without
+// approval" is enforced by the policy for every action that is not internal work.
+func bindPositionLimits(svc *positions.Service, dept *deptdefaults.Service, ovr overrides.Store, policySvc *application.PolicyService,
+	orch *application.Orchestrator, trustSvc *trust.Service, perms *application.PermissionsService, store application.Store, orgCfg *application.OrgConfig) {
 	if svc == nil {
 		return
 	}
 	limits := application.PositionLimitsFunc(svc.PositionLimits)
+	if dept != nil {
+		limits = func(ctx context.Context, org, agentID string) (application.PositionLimits, error) {
+			l, err := svc.PositionLimits(ctx, org, agentID)
+			if err != nil {
+				return l, err
+			}
+			if c, derr := dept.SpendCap(ctx, org, agentID); derr == nil {
+				l.SpendCapUSD = application.StrictestCap(l.SpendCapUSD, c) // the department's cap, per agent: the strictest wins
+			}
+			return l, nil
+		}
+		svc.SetLevelBelow(dept.LevelBelowPosition)
+		if policySvc != nil {
+			policySvc.NothingLeaves = dept.NothingLeaves
+		}
+		if perms != nil {
+			perms.DeptLevel = dept.DefaultLevelFor
+		}
+	}
+	svc.SetOverrides(ovr)
+	if perms != nil {
+		perms.Overrides = ovr
+	}
 	if orch != nil && orch.Budget() != nil {
 		orch.Budget().PositionLimits = limits
 	}
@@ -29,7 +58,11 @@ func bindPositionLimits(svc *positions.Service, orch *application.Orchestrator, 
 	if perms != nil {
 		perms.PositionLimits = limits
 	}
-	svc.SetAgentOps(positionAgents{store: store, trust: trustSvc, orgCfg: orgCfg})
+	ops := positionAgents{store: store, trust: trustSvc, orgCfg: orgCfg}
+	svc.SetAgentOps(ops)
+	if dept != nil {
+		dept.SetAgents(ops)
+	}
 }
 
 // positionAgents is what the positions use of the agents: reading one, its level (through the trust ladder when
@@ -54,6 +87,19 @@ func (p positionAgents) SetLevel(ctx context.Context, org, agentID, autonomy, ac
 		return errors.New("positions: the level cannot be written")
 	}
 	return cs.SetAgentAutonomy(ctx, org, agentID, autonomy)
+}
+
+// AgentTone is the tone an agent has of its own ("" = none): positions read it to know who follows a changed tone.
+func (p positionAgents) AgentTone(ctx context.Context, org, agentID string) string {
+	cs, ok := p.store.(application.ConfigStore)
+	if !ok {
+		return ""
+	}
+	tones, err := cs.ListAgentTones(application.WithOrg(ctx, org), org)
+	if err != nil {
+		return ""
+	}
+	return tones[agentID]
 }
 
 func (p positionAgents) SetTone(ctx context.Context, org, agentID, tone string) error {

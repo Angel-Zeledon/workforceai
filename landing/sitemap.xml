@@ -141,6 +141,20 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/docs/modelo-de-seguridad/"/>
   </url>
   <url>
+    <loc>https://workforceai.es/docs/conector-red-interna/</loc>
+    <lastmod>2026-12-07</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/docs/conector-red-interna/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/docs/internal-network-connector/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/docs/conector-red-interna/"/>
+  </url>
+  <url>
+    <loc>https://workforceai.es/en/docs/internal-network-connector/</loc>
+    <lastmod>2026-12-07</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/docs/conector-red-interna/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://workforceai.es/en/docs/internal-network-connector/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://workforceai.es/docs/conector-red-interna/"/>
+  </url>
+  <url>
     <loc>https://workforceai.es/docs/servidor-mcp/</loc>
     <lastmod>2026-12-07</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://workforceai.es/docs/servidor-mcp/"/>

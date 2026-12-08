@@ -92,7 +92,7 @@
           "Mientras te queden pasos pendientes, la barra superior muestra el botón «Primeros pasos». Reúne cuatro pasos que preparan tu oficina para trabajo real, y cada uno se marca solo cuando lo cumples:"
         ],
         "list": [
-          "«Cuéntale de tu negocio»: tipo de negocio, tono e idioma, en Ajustes, «Tu negocio».",
+          "«Cuéntale de tu empresa»: sector, tono e idioma, en Ajustes, «Tu empresa».",
           "«Haz tu primer pedido»: en la barra de abajo o con un atajo.",
           "«Decide tu primer pendiente»: el atajo «Propuesta de $50,000» siempre te deja uno.",
           "«Elige qué puede hacer cada agente sin preguntarte»: «Me pregunta todo», «Solo lo importante» o «Trabaja solo», en Ajustes, «Aprobaciones»."
@@ -177,7 +177,7 @@
           "While you have steps left, the top bar shows the “Getting started” button. It holds four steps that prepare your office for real work, and each one ticks itself when you complete it:"
         ],
         "list": [
-          "“Tell us about your business”: business type, tone and language, in Settings, “Your business”.",
+          "“Tell us about your company”: industry, tone and language, in Settings, “Your company”.",
           "“Make your first request”: in the bar at the bottom or with a shortcut.",
           "“Decide your first pending item”: the “$50,000 proposal” shortcut always leaves you one.",
           "“Choose what each agent can do without asking you”: “Asks me about everything”, “Only what matters” or “Works alone”, in Settings, “Approvals”."
