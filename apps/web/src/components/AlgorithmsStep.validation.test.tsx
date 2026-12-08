@@ -117,6 +117,21 @@ describe('AlgorithmsStep cross-validation settings', () => {
     expect(screen.getByLabelText('Group column')).toBeInTheDocument();
   });
 
+  it('a pipeline started on the date split explains it and goes back to random in one click', async () => {
+    const user = userEvent.setup();
+    const { onTrain } = setup('classification', {
+      ...LR,
+      validation: { fold_strategy: 'time_holdout', time_column: 'invoice_date' },
+    });
+    expect(screen.getByText(/New pipelines start this way when the data has dates/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Use a random split instead' }));
+    expect(screen.getByLabelText('Fold strategy')).toHaveValue('stratifiedkfold');
+    expect(screen.queryByLabelText('Date column')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Train/ }));
+    expect(onTrain.mock.calls[0][0].validation).toMatchObject({ fold_strategy: 'stratifiedkfold' });
+    expect(onTrain.mock.calls[0][0].validation).not.toHaveProperty('time_column');
+  });
+
   it('blocks Train while the date split has no date column', async () => {
     const user = userEvent.setup();
     setup('regression');

@@ -178,10 +178,11 @@
     },
     "timeColumn": "Date column",
     "pickTimeColumn": "Pick a column",
-    "timeNote": "The model is tested on the most recent rows by {{column}}, which it never sees while it learns; every fold is scored on dates later than the ones it trained on.",
+    "timeNote": "The model is tested on the most recent rows by {{column}}, which it never sees while it learns; every fold is scored on dates later than the ones it trained on. New pipelines start this way when the data has dates.",
     "needsTimeColumn": "Testing on the most recent dates needs a date column. Pick one, or choose another strategy.",
     "dateSuggestion": "Your data has dates ({{column}}). For a score that says how the model will do next month, test it on the most recent months, which it does not see while it learns.",
-    "useDates": "Test on the most recent dates"
+    "useDates": "Test on the most recent dates",
+    "useRandomSplit": "Use a random split instead"
   },
   "trialsCard": {
     "title": "Trials",

@@ -178,10 +178,11 @@
     },
     "timeColumn": "Columna de fecha",
     "pickTimeColumn": "Elige una columna",
-    "timeNote": "El modelo se prueba con las filas más recientes según {{column}}, que no ve mientras aprende; cada pliegue se puntúa con fechas posteriores a las que usó para aprender.",
+    "timeNote": "El modelo se prueba con las filas más recientes según {{column}}, que no ve mientras aprende; cada pliegue se puntúa con fechas posteriores a las que usó para aprender. Los pipelines nuevos empiezan así cuando los datos tienen fechas.",
     "needsTimeColumn": "Probar con las fechas más recientes necesita una columna de fecha. Elige una, o elige otra estrategia.",
     "dateSuggestion": "Tus datos tienen fechas ({{column}}). Para saber cómo funcionará el modelo el mes que viene, pruébalo con los meses más recientes, que no ve al aprender.",
-    "useDates": "Probar con las fechas más recientes"
+    "useDates": "Probar con las fechas más recientes",
+    "useRandomSplit": "Usar una división al azar"
   },
   "trialsCard": {
     "title": "Pruebas",

@@ -227,3 +227,41 @@ def test_execute_trains_on_the_past_and_impact_says_which_dates(client):  # noqa
     assert impact["holdout_period"]["column"] == "invoice_date"
     assert impact["holdout_period"]["test_to"] == "2025-06-09"
     assert impact["rows_total"] == impact["holdout_period"]["test_rows"]
+
+
+class _StubDb:
+    """``db.get`` for one dataset, so the new-pipeline default is tested alone."""
+
+    def __init__(self, columns, rows, workspace_id="ws"):
+        from types import SimpleNamespace
+
+        schema = {"columns": columns, "sample_rows": rows}
+        self.dataset = SimpleNamespace(workspace_id=workspace_id, schema_json=schema)
+
+    def get(self, _model, _id):
+        return self.dataset
+
+
+DATED_SCHEMA = (
+    [{"name": "invoice_date"}, {"name": "amount", "dtype": "float64"}, {"name": "target"}],
+    [{"invoice_date": f"2025-01-{d:02d}", "amount": 1.0, "target": "late"} for d in range(1, 9)],
+)
+
+
+def test_a_new_pipeline_on_dated_data_tests_on_the_newest_rows():
+    """Owner decision: new pipelines with a date column start on the time split."""
+    from pycaret_server.api.pipeline_specs import _new_pipeline_validation as default
+
+    db = _StubDb(*DATED_SCHEMA)
+    picked = default(db, {"mode": "single"}, "classification", "target", "d1", "ws")
+    assert picked["validation"] == {"fold_strategy": "time_holdout", "time_column": "invoice_date"}
+    assert picked["mode"] == "single"
+    # A split the caller chose, another task, no target, no dates, another
+    # workspace: left as it is.
+    chosen = {"validation": {"fold": 5, "fold_strategy": "kfold"}}
+    assert default(db, chosen, "regression", "target", "d1", "ws") == chosen
+    assert default(db, {}, "time_series", "target", "d1", "ws") == {}
+    assert default(db, {}, "classification", None, "d1", "ws") == {}
+    assert default(db, {}, "classification", "target", "d1", "other") == {}
+    undated = _StubDb([{"name": "amount", "dtype": "float64"}], [{"amount": 1.0}])
+    assert default(undated, {}, "classification", "target", "d1", "ws") == {}

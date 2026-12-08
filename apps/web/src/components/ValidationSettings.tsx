@@ -21,6 +21,7 @@ import { formatInteger } from '@/i18n/format';
 import { IntBox } from './ForecastSettings';
 import {
   CV_FOLDS_RANGE,
+  defaultStrategy,
   DEFAULT_CV_FOLDS,
   resolveValidation,
   strategiesFor,
@@ -195,7 +196,15 @@ export function ValidationSettings({
         </p>
       ) : isTime && v.time_column ? (
         <p className="mt-2 text-[12px] text-ink-500 dark:text-ink-400">
-          {t('validation.timeNote', { column: v.time_column })}
+          {t('validation.timeNote', { column: v.time_column })}{' '}
+          <button
+            type="button"
+            className="font-medium text-accent-700 underline-offset-2 hover:underline disabled:opacity-50 dark:text-accent-400"
+            disabled={disabled}
+            onClick={() => onChange(withStrategy(v, defaultStrategy(task)))}
+          >
+            {t('validation.useRandomSplit')}
+          </button>
         </p>
       ) : (
         v.fold_groups && (

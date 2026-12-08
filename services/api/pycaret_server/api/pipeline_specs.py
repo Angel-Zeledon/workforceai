@@ -160,6 +160,41 @@ def _schema_kinds(schema: dict[str, Any] | None) -> dict[str, str]:
     return out
 
 
+def _new_pipeline_validation(
+    db: Session,
+    selection: dict[str, Any],
+    task: str,
+    target: str | None,
+    dataset_id: str | None,
+    workspace_id: str,
+) -> dict[str, Any]:
+    """A new pipeline on data with dates tests on the most recent rows (audit H1).
+
+    Only when the caller chose no validation: the model is used on the next
+    period, so the score should come from the newest rows. Pipelines that
+    already exist keep their split (preflight suggests the change instead); the
+    random split is one click away.
+    """
+    if task not in ("classification", "regression") or not target:
+        return selection
+    if (selection or {}).get("validation") or dataset_id is None:
+        return selection
+    dataset = db.get(Dataset, dataset_id)
+    if dataset is None or dataset.workspace_id != workspace_id:
+        return selection
+    dates = [
+        name
+        for name, kind in _schema_kinds(dataset.schema_json).items()
+        if kind == "datetime" and name != target
+    ]
+    if not dates:
+        return selection
+    return {
+        **(selection or {}),
+        "validation": {"fold_strategy": "time_holdout", "time_column": dates[0]},
+    }
+
+
 PIPELINE_NAME_MAX = 100
 """Longest pipeline name: the backing experiment is ``pipeline-studio:<name> (n)`` in a 128-char column."""
 
@@ -677,6 +712,9 @@ def create_pipeline_spec(
         ) from e
     check_spec_steps(list(payload.steps))
     selection = checked_selection(payload.model_selection, payload.recipe_variants)
+    selection = _new_pipeline_validation(
+        db, selection, payload.task, payload.target_column, payload.dataset_id, project.workspace_id
+    )
     validate_model_selection(payload.task, selection)
     check_validation_columns(
         payload.task,
