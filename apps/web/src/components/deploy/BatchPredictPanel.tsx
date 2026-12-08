@@ -35,6 +35,7 @@ import type { BatchJob, BatchJobStatus } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { formatBytes, formatDateTime, formatInteger } from '@/i18n/format';
 import {
@@ -86,6 +87,8 @@ export function BatchPredictPanel({
   const qc = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [ignoreExtra, setIgnoreExtra] = useState(true);
+  const [idColumn, setIdColumn] = useState('');
+  const [controlPct, setControlPct] = useState('');
   const [uploadFraction, setUploadFraction] = useState<number | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -93,13 +96,19 @@ export function BatchPredictPanel({
   const listKey = ['batch-jobs', deploymentId] as const;
 
   const upload = useMutation({
-    mutationFn: (args: { file: File; ignoreExtra: boolean }) =>
-      batchPredictionsApi.create(
+    mutationFn: (args: { file: File; ignoreExtra: boolean }) => {
+      const pct = Number.parseInt(controlPct, 10);
+      return batchPredictionsApi.create(
         deploymentId,
         args.file,
-        { ignoreExtraColumns: args.ignoreExtra },
+        {
+          ignoreExtraColumns: args.ignoreExtra,
+          ...(idColumn.trim() ? { idColumn: idColumn.trim() } : {}),
+          ...(Number.isFinite(pct) && pct > 0 ? { controlPct: Math.min(pct, 50) } : {}),
+        },
         setUploadFraction,
-      ),
+      );
+    },
     onMutate: () => {
       setUploadFraction(0);
       setFileError(null);
@@ -213,6 +222,10 @@ export function BatchPredictPanel({
             disabled={!active || !canWrite}
             ignoreExtra={ignoreExtra}
             onIgnoreExtra={setIgnoreExtra}
+            idColumn={idColumn}
+            onIdColumn={setIdColumn}
+            controlPct={controlPct}
+            onControlPct={setControlPct}
             onPick={pick}
             onClear={() => setFile(null)}
             onStart={() => start()}
@@ -368,6 +381,10 @@ function PickStep({
   disabled,
   ignoreExtra,
   onIgnoreExtra,
+  idColumn,
+  onIdColumn,
+  controlPct,
+  onControlPct,
   onPick,
   onClear,
   onStart,
@@ -378,6 +395,10 @@ function PickStep({
   disabled: boolean;
   ignoreExtra: boolean;
   onIgnoreExtra: (v: boolean) => void;
+  idColumn: string;
+  onIdColumn: (v: string) => void;
+  controlPct: string;
+  onControlPct: (v: string) => void;
   onPick: (f: File | null | undefined) => void;
   onClear: () => void;
   onStart: () => void;
@@ -387,6 +408,8 @@ function PickStep({
   const { t } = useTranslation('deploy');
   const inputId = useId();
   const ignoreId = useId();
+  const idColId = useId();
+  const controlId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -481,6 +504,46 @@ function PickStep({
           <p id={ignoreId} className="text-[12px] text-ink-500">
             {t('batchPredict.ignoreExtraHint')}
           </p>
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor={idColId} className="mb-1 block text-[12px] font-medium text-ink-700 dark:text-ink-200">
+            {t('batchPredict.idColumn')}
+            <HelpTip id="deploy.realResults" />
+          </label>
+          <input
+            id={idColId}
+            value={idColumn}
+            maxLength={200}
+            disabled={disabled}
+            placeholder={t('batchPredict.idColumnPlaceholder')}
+            onChange={(e) => onIdColumn(e.target.value)}
+            className="w-full rounded-md border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-900 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-50"
+          />
+          <p className="mt-1 text-[12px] text-ink-500">{t('batchPredict.idColumnHint')}</p>
+        </div>
+        <div>
+          <label htmlFor={controlId} className="mb-1 block text-[12px] font-medium text-ink-700 dark:text-ink-200">
+            {t('batchPredict.controlPct')}
+            <HelpTip id="deploy.controlGroup" />
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              id={controlId}
+              value={controlPct}
+              inputMode="numeric"
+              disabled={disabled}
+              onChange={(e) => {
+                const v = e.target.value.replace(/[^0-9]/g, '').slice(0, 2);
+                onControlPct(v && Number(v) > 50 ? '50' : v);
+              }}
+              className="w-20 rounded-md border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-900 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-50"
+            />
+            <span className="text-[12px] text-ink-500">%</span>
+          </div>
+          <p className="mt-1 text-[12px] text-ink-500">{t('batchPredict.controlPctHint')}</p>
         </div>
       </div>
 

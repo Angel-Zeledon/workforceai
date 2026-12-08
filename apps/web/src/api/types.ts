@@ -1063,7 +1063,7 @@ export interface Deployment {
   created_at: string;
   created_by: string;
   /** Set when predictions add a yes/no `decision` at this threshold (opt-in). */
-  decision_rule?: { trial_id: string; positive_class: string; threshold: number } | null;
+  decision_rule?: DecisionRule | null;
 }
 
 /** `GET /deployments/{id}/endpoint`: everything to call a deployment from outside the app. */
@@ -1105,7 +1105,15 @@ export interface SheetsKit {
   /** Apps Script (Code.gs) prefilled with the slug, address and columns. */
   apps_script: string;
   excel_manifest_url: string;
-  formulas: { sheets: string; sheets_prob: string; excel: string; excel_prob: string };
+  formulas: {
+    sheets: string;
+    sheets_prob: string;
+    excel: string;
+    excel_prob: string;
+    /** Yes/no of the action rule; absent on older servers. */
+    sheets_decision?: string;
+    excel_decision?: string;
+  };
   limits: { rows_per_call: number; rows_per_request: number; seconds: number };
 }
 
@@ -1509,6 +1517,12 @@ export interface RetrainDecision {
   /** Stable code for `reason` (`monitoring:retrain.reasons.*`). */
   reason_code?: string | null;
   reason_params?: Record<string, string> | null;
+  /** What else the retrain did: rows left out because you acted on them, the action rule after a promotion. */
+  action_notes?: {
+    excluded_acted_rows?: number;
+    excluded_acted_rows_skipped?: number;
+    decision_rule?: DecisionRule;
+  } | null;
   created_at: string | null;
   decided_at: string | null;
 }
@@ -2521,6 +2535,8 @@ export interface PredOutput {
   top_n?: number;
   columns?: string[];
   id_columns?: string[];
+  /** Percent (0-50) of the rows the rule acts on, held out on purpose (`control` = 1). */
+  control_pct?: number;
 }
 
 export interface PredDelivery {
@@ -3025,4 +3041,20 @@ export interface ComplianceCard {
   record_keeping: RecordKeepingSettings;
   risk: RiskResult | null;
   missing: string[];
+}
+
+/** The action rule of a deployment: the same yes/no cut-off in every output. */
+export interface DecisionRule {
+  trial_id: string;
+  positive_class: string;
+  threshold: number;
+  /** `recommended`: most profitable cut-off for the saved numbers; `share`: same share of cases acted on. */
+  mode?: 'recommended' | 'share';
+  /** Set when the model changed: `recalculated`, or `saved` (that model had its own decision). */
+  status?: 'recalculated' | 'saved';
+  recalibrated_at?: string;
+  previous_trial_id?: string | null;
+  previous_threshold?: number | null;
+  /** The model changed and the cut-off could not be recalculated: the rule is off until fixed. */
+  needs_review?: string;
 }

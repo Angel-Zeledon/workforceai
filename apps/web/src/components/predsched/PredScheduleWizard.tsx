@@ -23,6 +23,7 @@ import { Select } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
 import { formatInteger, intlLocale } from '@/i18n/format';
 import {
+  CONTROL_PCT_MAX,
   HOURS,
   VALUELESS_OPS,
   WIZARD_STEPS,
@@ -463,6 +464,27 @@ export function PredScheduleWizard(props: PredScheduleWizardProps) {
             hint={t('predSchedule.wizard.idColumnHint')}
             onChange={(v) => set('idColumn', v)}
           />
+
+          <div>
+            <label htmlFor="ps-control" className={LABEL}>
+              {t('predSchedule.wizard.controlPct')}
+              <HelpTip id="deploy.controlGroup" />
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                id="ps-control"
+                className={FIELD}
+                inputMode="numeric"
+                value={draft.controlPct}
+                onChange={(e) => {
+                  const v = e.target.value.replace(/[^0-9]/g, '').slice(0, 2);
+                  set('controlPct', v && Number(v) > CONTROL_PCT_MAX ? String(CONTROL_PCT_MAX) : v);
+                }}
+              />
+              <span className="text-[12px] text-ink-500">%</span>
+            </div>
+            <p className="mt-1 text-[12px] text-ink-500">{t('predSchedule.wizard.controlPctHint')}</p>
+          </div>
 
           <fieldset>
             <legend className={LABEL}>{t('predSchedule.wizard.columns')}</legend>

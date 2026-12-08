@@ -273,7 +273,10 @@
     "reasons": {
       "drift_not_enough_logs": "No hay suficientes predicciones registradas desde que este modelo entró en producción: {{total}} de las {{needed}} necesarias con peticiones de una fila ({{min_samples}} valores por variable en cada lado). No se guardó nada.",
       "drift_no_monitorable_feature": "No se puede puntuar ninguna variable: {{unmonitored}} variable(s) no tienen ninguna categoría con el {{min_share}}% de los valores de referencia, así que el PSI no puede monitorizarlas. No se guardó nada.",
-      "drift_too_few_values": "Ninguna variable tiene aún {{min_samples}} valores en ambos lados: {{short}} variable(s) están por debajo del mínimo tras {{total}} predicciones registradas desde que este modelo entró en producción. No se guardó nada."
+      "drift_too_few_values": "Ninguna variable tiene aún {{min_samples}} valores en ambos lados: {{short}} variable(s) están por debajo del mínimo tras {{total}} predicciones registradas desde que este modelo entró en producción. No se guardó nada.",
+      "drift_run_not_logged": "Esta ejecución no guardó filas para comparar (el registro está desactivado o se agotó el presupuesto diario). No se ha guardado nada.",
+      "drift_run_no_reference": "Aún no hay con qué comparar esta ejecución: no se pueden leer los datos de entrenamiento y es la primera ejecución de este modelo. No se ha guardado nada.",
+      "drift_run_too_few_rows": "Esta ejecución tiene {{rows}} filas para comparar; hacen falta unas {{needed}} frente a una referencia de {{reference}} filas. No se ha guardado nada."
     },
     "adminOnly": "Solo los administradores del workspace pueden guardar umbrales o ejecutar una comprobación de deriva.",
     "featureDuplicate": "\"{{name}}\" aparece dos veces en los umbrales por variable. Deja una sola fila."
@@ -359,6 +362,34 @@
     "runStatus": {
       "failed": "fallida",
       "cancelled": "cancelada"
+    },
+    "notes": {
+      "excluded": "Se dejaron fuera de los nuevos datos de entrenamiento {{n}} filas porque actuaste sobre esos clientes (enseñarían al modelo el resultado de tu acción).",
+      "excludedSkipped": "Se mantuvieron {{n}} filas sobre las que actuaste: quitarlas eliminaría más de la mitad de los datos.",
+      "ruleRecalculated": "Regla de acción recalculada para el modelo nuevo: corte {{before}} → {{after}}.",
+      "ruleReview": "No se pudo recalcular la regla de acción para el modelo nuevo, así que las predicciones no llevan sí/no hasta que guardes una decisión para él."
+    }
+  },
+  "outcomes": {
+    "title": "Resultados reales",
+    "about": "Los archivos por lotes con columna de id y las listas programadas con columna de id guardan los ids que puntuaron. Envía más tarde lo que de verdad pasó con cada id y mira cómo le fue a cada lista. Grupos: actuados (la regla dijo sí), no actuados (no) y control (sí, apartados a propósito). La diferencia entre actuados y control es el efecto de actuar.",
+    "upload": "Enviar resultados (CSV)",
+    "sending": "Enviando…",
+    "uploadHint": "Columnas: id, value y opcionalmente observed_at (fecha). Value es lo que pasó: sí/no, la clase o un número.",
+    "sent": "{{accepted}} resultados guardados, {{matched}} coinciden con ids que puntuaste.",
+    "emptyTitle": "Aún no hay listas con ids",
+    "empty": "Ejecuta un archivo por lotes con columna de id, o una lista programada con columna de id, para empezar a medir resultados reales.",
+    "listBatch": "Archivo por lotes, {{date}}",
+    "listSchedule": "Lista programada, {{date}}",
+    "counts": "{{scored}} ids puntuados, {{withOutcome}} con resultado real.",
+    "accuracy": "Acertó el {{pct}} de las veces.",
+    "mae": "Error medio {{mae}}.",
+    "groups": "{{positive}}: {{actedRate}} entre los {{acted}} actuados, {{notActedRate}} entre el resto.",
+    "control": "Grupo de control ({{n}}): {{rate}}.",
+    "parse": {
+      "empty": "El archivo no tiene filas con id y valor.",
+      "noColumns": "El archivo necesita al menos dos columnas: id y value.",
+      "tooMany": "El archivo tiene más de 100.000 filas. Divídelo y envía las partes."
     }
   }
 }

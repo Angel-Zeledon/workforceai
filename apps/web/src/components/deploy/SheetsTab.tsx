@@ -127,6 +127,9 @@ export function SheetsTab({ deploymentId, slug }: { deploymentId: string; slug: 
           <CopyField label={t('sheets.gs.script')} value={k.apps_script} multiline />
           <CopyField label={t('sheets.gs.formula')} value={k.formulas.sheets} />
           <CopyField label={t('sheets.gs.formulaProb')} value={k.formulas.sheets_prob} />
+          {k.formulas.sheets_decision ? (
+            <CopyField label={t('sheets.gs.formulaDecision')} value={k.formulas.sheets_decision} />
+          ) : null}
         </div>
       </Card>
 
@@ -150,6 +153,9 @@ export function SheetsTab({ deploymentId, slug }: { deploymentId: string; slug: 
           </a>
           <CopyField label={t('sheets.xl.formula')} value={k.formulas.excel} />
           <CopyField label={t('sheets.xl.formulaProb')} value={k.formulas.excel_prob} />
+          {k.formulas.excel_decision ? (
+            <CopyField label={t('sheets.xl.formulaDecision')} value={k.formulas.excel_decision} />
+          ) : null}
           <p className="hint">{t('sheets.xl.note')}</p>
         </div>
       </Card>

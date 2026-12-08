@@ -35,6 +35,7 @@ import {
 } from '@/components/deploy/deploymentStatus';
 import { StatusChip } from '@/components/deploy/StatusChip';
 import { DriftAlertsPanel } from '@/components/monitoring/DriftAlertsPanel';
+import { OutcomesPanel } from '@/components/monitoring/OutcomesPanel';
 import { RetrainingPanel } from '@/components/monitoring/RetrainingPanel';
 import { PredScheduleTab } from '@/components/predsched/PredScheduleTab';
 import { PredictionLogsCard } from '@/components/PredictionLogsCard';
@@ -328,6 +329,7 @@ export function DeploymentDetail() {
             <div className="space-y-5">
               <DriftAlertsPanel deploymentId={d.id} canWrite={canWrite} canAdmin={isAdmin} />
               <DriftReportsCard deploymentId={d.id} canWrite={canWrite} />
+              <OutcomesPanel deploymentId={d.id} canWrite={canWrite} />
               <RetrainingPanel deploymentId={d.id} canAdmin={isAdmin} />
             </div>
           )}

@@ -31,6 +31,8 @@ export interface Draft {
   topN: string;
   columns: string[];
   idColumn: string;
+  /** Control group, whole percent (`''` = none). */
+  controlPct: string;
   emailOn: boolean;
   userIds: string[];
   webhookOn: boolean;
@@ -66,6 +68,7 @@ export function emptyDraft(zone: string = browserZone()): Draft {
     topN: '',
     columns: [],
     idColumn: '',
+    controlPct: '',
     emailOn: false,
     userIds: [],
     webhookOn: false,
@@ -97,6 +100,7 @@ export function draftFromSchedule(s: PredSchedule): Draft {
     topN: s.output.top_n ? String(s.output.top_n) : '',
     columns: s.output.columns ?? [],
     idColumn: s.output.id_columns?.[0] ?? '',
+    controlPct: s.output.control_pct ? String(s.output.control_pct) : '',
     emailOn: !!s.delivery.email?.enabled,
     userIds: s.delivery.email?.user_ids ?? [],
     webhookOn: !!s.delivery.webhook?.enabled,
@@ -111,6 +115,9 @@ export function buildTimetable(d: Draft): PredTimetable {
   if (d.frequency === 'monthly') return { ...base, day: d.day };
   return base;
 }
+
+/** Largest control group the server accepts, in percent. */
+export const CONTROL_PCT_MAX = 50;
 
 /** Filters that need no value to compare with. */
 export const VALUELESS_OPS: ReadonlySet<PredFilterOp> = new Set(['is_empty', 'not_empty']);
@@ -135,6 +142,8 @@ export function buildOutput(d: Draft): PredOutput {
   if (Number.isFinite(n) && n > 0) out.top_n = n;
   if (d.columns.length) out.columns = d.columns;
   if (d.idColumn) out.id_columns = [d.idColumn];
+  const pct = Number.parseInt(d.controlPct, 10);
+  if (Number.isFinite(pct) && pct > 0) out.control_pct = Math.min(pct, CONTROL_PCT_MAX);
   return out;
 }
 

@@ -24,7 +24,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { Select } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
 import { DEFAULT_PAGE_SIZE, clampPage } from '@/components/ui/paginate';
-import { formatInteger } from '@/i18n/format';
+import { formatFixed, formatInteger } from '@/i18n/format';
 import {
   RETRAIN_FREQUENCIES,
   formatDateTime,
@@ -430,6 +430,26 @@ function DecisionLog({ deploymentId }: { deploymentId: string }) {
 }
 
 /** Sentence for a decision: translated by code, the server's English text as fallback. */
+/** Plain lines for what else the retrain did (rows left out, the action rule). */
+function actionNotes(t: TFunction<'monitoring'>, d: RetrainDecision): string[] {
+  const n = d.action_notes;
+  if (!n) return [];
+  const out: string[] = [];
+  if (n.excluded_acted_rows) out.push(t('retrain.notes.excluded', { n: formatInteger(n.excluded_acted_rows) }));
+  if (n.excluded_acted_rows_skipped)
+    out.push(t('retrain.notes.excludedSkipped', { n: formatInteger(n.excluded_acted_rows_skipped) }));
+  const rule = n.decision_rule;
+  if (rule?.needs_review) out.push(t('retrain.notes.ruleReview'));
+  else if (rule?.recalibrated_at)
+    out.push(
+      t('retrain.notes.ruleRecalculated', {
+        before: rule.previous_threshold == null ? '-' : formatFixed(rule.previous_threshold, 4),
+        after: formatFixed(rule.threshold, 4),
+      }),
+    );
+  return out;
+}
+
 function reasonText(t: TFunction<'monitoring'>, d: RetrainDecision): string | null {
   if (d.reason_code) {
     const params: Record<string, string> = { ...(d.reason_params ?? {}) };
@@ -495,6 +515,11 @@ function DecisionRow({ decision: d }: { decision: RetrainDecision }) {
           {reasonText(t, d)}
         </p>
       )}
+      {actionNotes(t, d).map((line) => (
+        <p key={line} className="mt-1 text-[12px] text-ink-600 dark:text-ink-300">
+          {line}
+        </p>
+      ))}
     </li>
   );
 }

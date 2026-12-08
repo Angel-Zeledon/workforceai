@@ -177,8 +177,8 @@
     "example": "En Google Sheets: =IMPORTDATA(\"enlace\")."
   },
   "decisionRule": {
-    "title": "Decisión sí/no",
-    "body": "Si está activa, cada predicción dice además sí o no, con el corte que guardaste para este modelo en su pestaña Impacto. La probabilidad sigue ahí. Desactivada por defecto."
+    "title": "Regla de acción (sí/no)",
+    "body": "El corte que guardaste para este modelo en su pestaña Impacto decide a quién actuar en todas tus salidas: la API, los archivos por lotes, las listas programadas, Sheets y Excel, y el formulario público. Si el modelo cambia (reentreno, challenger, volver atrás) recalculamos el corte con la misma regla y te avisamos. Desactivada por defecto."
   },
   "challenger": {
     "title": "Retador",
@@ -243,5 +243,13 @@
     "title": "Enmascarar datos personales",
     "body": "Sustituir los valores de una columna, como el correo o el nombre, por *** antes de guardarlos. El modelo sigue recibiendo el valor real; solo el registro lo pierde.",
     "example": "Una fila con el correo ana@example.com se guarda con el correo ***."
+  },
+  "controlGroup": {
+    "title": "Grupo de control",
+    "body": "Una pequeña parte de las personas a las que la regla dice sí, elegidas al azar y marcadas con control = 1: no actúes sobre ellas. Comparar lo que les pasa con las que sí contactaste muestra si actuar funciona. El mismo cliente queda dentro o fuera del grupo en cada ejecución."
+  },
+  "realResults": {
+    "title": "Resultados reales",
+    "body": "Lo que de verdad pasó con cada id que puntuaste (volvió a comprar, se fue, pagó), enviado más tarde con el mismo id. Muestra cuántas veces acertó el modelo en tus propias listas, no en datos de prueba."
   }
 }

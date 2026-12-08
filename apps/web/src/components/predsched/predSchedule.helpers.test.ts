@@ -54,6 +54,10 @@ describe('predSchedule helpers', () => {
       id_columns: ['customer_id'],
     });
     expect(buildOutput({ ...emptyDraft() })).toEqual({});
+    // Control group: whole percent, capped at 50, left out when empty or 0.
+    expect(buildOutput({ ...d, controlPct: '10' }).control_pct).toBe(10);
+    expect(buildOutput({ ...d, controlPct: '80' }).control_pct).toBe(50);
+    expect(buildOutput({ ...d, controlPct: '0' })).not.toHaveProperty('control_pct');
     expect(
       buildOutput({ ...d, filterOp: 'contains', filterValue: 'Madrid', filterColumn: 'city' }).filters,
     ).toEqual([{ column: 'city', op: 'contains', value: 'Madrid' }]);

@@ -1515,7 +1515,7 @@ export const batchPredictionsApi = {
   create: (
     deployment_id: string,
     file: File,
-    opts: { ignoreExtraColumns?: boolean } = {},
+    opts: { ignoreExtraColumns?: boolean; idColumn?: string; controlPct?: number } = {},
     onProgress?: (fraction: number) => void,
   ) => {
     const fd = new FormData();
@@ -1523,7 +1523,12 @@ export const batchPredictionsApi = {
     return api
       .post<BatchJob>(`/deployments/${encodeURIComponent(deployment_id)}/batch`, fd, {
         // Always explicit: the API default is changing from strict to ignoring extras.
-        params: { ignore_extra_columns: opts.ignoreExtraColumns ?? true },
+        params: {
+          ignore_extra_columns: opts.ignoreExtraColumns ?? true,
+          // Matches real outcomes to this file later; holds a control group out.
+          ...(opts.idColumn ? { id_column: opts.idColumn } : {}),
+          ...(opts.controlPct ? { control_pct: opts.controlPct } : {}),
+        },
         // Large files can take longer than the default 30 s to upload.
         timeout: 0,
         onUploadProgress: (e) => {
