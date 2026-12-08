@@ -15,6 +15,7 @@ import { useFileViewer } from "@/lib/fileView";
 import { commandsApi } from "@/lib/commands/client";
 import { reasonText } from "@/lib/errors";
 import { QuotaLine } from "./QuotaLine";
+import { UsageNotice } from "./UsageNotice";
 import { Avatar, ChatInput } from "../chat/ChatThread";
 import { Messages, TypingNow } from "../chats/ChatsView";
 import { PedidoPanel } from "../chats/PedidoPanel";
@@ -297,6 +298,7 @@ export function SimpleHome() {
               <TypingNow thread={agentId} />
             </div>
             <div className="mx-auto w-full max-w-3xl px-3 pb-4">
+              <UsageNotice />
               <QuotaLine />
               <div className="mb-1.5 flex flex-wrap gap-2">
                 <RequestLibraryButton agentId={agentId} agentIds={ids} onPickAgent={pickAgentRow} />
