@@ -109,6 +109,21 @@ For the ideas behind common steps, read the lessons on [imputation](https://lear
 
 In a time series pipeline, a step on the series to forecast changes the series itself, and mymlflow undoes the change on the forecasts. Only scalers, power transforms and log transforms are allowed there. Steps on other columns prepare the extra inputs. The date index orders the series, so no step can use it.
 
+## Suggest new columns
+
+Under the column board, **Suggest new columns** looks for extra columns built from the ones you already have and tests whether each one makes predictions better. Select **Look for new columns** and the search runs in the background; **Stop** cancels it. Only one search runs at a time in a workspace, and it needs a column to predict and a classification or regression problem.
+
+The search tries, within the limits you can open under **Advanced** (rows used, number of columns tried, seconds):
+
+- Date parts (year, month, weekday, hour) and their repeating sin/cos versions, and days since the latest date.
+- One number divided by, subtracted from or multiplied by another, for the most relevant pairs only.
+- Log and square-root versions of columns with a long tail, and bins of a number.
+- The average of a number inside each category, and how common each category is.
+- The average result of each category (target encoding), always worked out on other rows so it cannot leak the answer.
+- Text length and whether a value was missing.
+
+Each candidate is measured with a quick three-way split on a sample of your rows, against the same model without it. The list shows the score before and after, the gain, a plain sentence on why this kind of column can help, and a verdict: helps, neutral, hurts, or not measured when the time budget ran out. Everything a column learns comes only from the learning part of each split. The search never reads more rows than the sample cap, even from a large file. Tick the ones you want and select **Add to the pipeline**: they join your pipeline as ordinary steps that you can edit, undo and save, and they are applied to new data when the model predicts. A few columns, such as text length and days since the latest date, cannot be written into a downloaded ONNX model; the list marks them. Viewers can read results but not start a search.
+
 ## The pipeline assistant
 
 The **Pipeline assistant** appears only when an administrator has set up an AI provider for the workspace (see [The AI advisor](/docs/guides/ai-advisor/)). Select **Suggest a pipeline** and the assistant proposes steps and algorithms. You see the proposal as a list of what would be **Added**, **Removed** and **Unchanged**, and nothing changes until you select **Accept**. The proposal is checked against the real catalog first, and invented steps are discarded. **Reject** throws it away. After you accept, save to keep the result as a new version.

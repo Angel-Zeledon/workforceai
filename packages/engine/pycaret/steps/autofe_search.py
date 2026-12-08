@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 
 from pycaret.core.errors import ConfigurationError
-from pycaret.steps.autofe import onnx_blocker, pair_name
+from pycaret.steps.autofe import onnx_blocker, pair_name, transform_names
 from pycaret.steps.dtypes import EMPTY, infer_kind
 
 #: Hard ceilings: a request above them is clamped, never refused.
@@ -42,6 +42,30 @@ TASKS = ("classification", "regression")
 
 class AutoFeCancelled(Exception):
     """The caller asked to stop; raised by the ``checkpoint`` callback."""
+
+
+class AutoFeTimeout(Exception):
+    """The time budget ran out in the middle of a measurement."""
+
+
+#: Threads one search may use (the model would otherwise take every core of a shared host).
+MAX_THREADS = 2
+
+#: Why each kind of feature can help, in one English sentence (the web localises by kind).
+WHY = {
+    "date_parts": "Sales, traffic and behaviour often follow the calendar; month, weekday and hour make that visible.",
+    "days_since": "How old a row is can matter more than its exact date.",
+    "group_stats": "Compares a row with the typical value of its category, which a single row cannot show.",
+    "ratio": "Rates (one number per another) often explain the target better than either number alone.",
+    "difference": "The gap between two numbers can matter more than each number.",
+    "product": "Two numbers can matter together: the effect of one depends on the other.",
+    "log_scale": "A long right tail hides differences among most rows; a log or square root spreads them out.",
+    "binning": "Groups values into steps, which captures thresholds and non-linear effects.",
+    "missing_flag": "Whether a value is missing can itself carry information.",
+    "frequency": "How common a category is often says more than the category label.",
+    "target_encoding": "Replaces a category with the average outcome seen for it, computed out of fold so it cannot leak.",
+    "text_length": "The length of a text is a cheap signal of effort, detail or type.",
+}
 
 
 @dataclass(frozen=True)
@@ -85,6 +109,8 @@ class Candidate:
     onnx_reason: str | None = None
     #: Values the title and explanation interpolate (column names...), for localisation.
     params: dict[str, Any] = field(default_factory=dict)
+    #: One sentence on why this kind of feature can help (English; the web localises by kind).
+    why: str = ""
 
 
 @dataclass
@@ -259,6 +285,7 @@ def _mk(
         onnx_supported=reason is None,
         onnx_reason=reason,
         params=title_params,
+        why=WHY.get(kind, ""),
     )
 
 
@@ -299,7 +326,20 @@ def propose_candidates(
     top = sorted(numeric, key=lambda c: (-relevance[c], c))[: limits.top_numeric]
 
     buckets: dict[str, list[Candidate]] = {
-        k: [] for k in ("date", "missing", "group", "ratio", "difference", "frequency", "text")
+        k: []
+        for k in (
+            "date",
+            "missing",
+            "group",
+            "ratio",
+            "difference",
+            "product",
+            "log",
+            "binning",
+            "target",
+            "frequency",
+            "text",
+        )
     }
 
     # Dates: repeating parts, and the age of each row.
@@ -389,7 +429,11 @@ def propose_candidates(
         key=lambda p: (-(relevance[p[0]] + relevance[p[1]]), p),
     )
     for a, b in pairs:
-        for op, bucket in (("ratio", "ratio"), ("difference", "difference")):
+        for op, bucket in (
+            ("ratio", "ratio"),
+            ("difference", "difference"),
+            ("product", "product"),
+        ):
             buckets[bucket].append(
                 _mk(
                     op,
@@ -398,6 +442,53 @@ def propose_candidates(
                     [pair_name(a, op, b)],
                     {"a": a, "b": b},
                     _slug(a, b),
+                )
+            )
+
+    # Skewed numbers: a log / square-root version (target-free, so the whole sample can be used).
+    skewed = []
+    for c in numeric:
+        sk = float(pd.to_numeric(X[c], errors="coerce").skew())
+        if np.isfinite(sk) and abs(sk) >= 1.0:
+            skewed.append((abs(sk), c))
+    for _, c in sorted(skewed, key=lambda t: (-t[0], str(t[1])))[:3]:
+        buckets["log"].append(
+            _mk(
+                "log_scale",
+                [c],
+                [{"type": "numeric_transform", "columns": [c], "params": {"ops": ["log", "sqrt"]}}],
+                transform_names([c], ["log", "sqrt"]),
+                {"column": c},
+                _slug(c),
+            )
+        )
+
+    # Bins of the most relevant numbers (only those with enough distinct values).
+    for c in [c for c in top if X[c].nunique() > 10][:3]:
+        buckets["binning"].append(
+            _mk(
+                "binning",
+                [c],
+                [{"type": "quantile_binning", "columns": [c], "params": {"n_bins": 5}}],
+                [f"{c}_bin"],
+                {"column": c},
+                _slug(c),
+            )
+        )
+
+    # Target encoding (out of fold) of mid-sized categories; two-class and number targets only.
+    n_classes = int(y.nunique()) if task == "classification" else 0
+    if task == "regression" or n_classes == 2:
+        mid = [c for c, k in kinds.items() if k == "categorical" and 3 <= X[c].nunique() <= max(n // 5, 3)]
+        for c in mid[:2]:
+            buckets["target"].append(
+                _mk(
+                    "target_encoding",
+                    [c],
+                    [{"type": "target_encoding", "columns": [c], "params": {"smoothing": 10.0}}],
+                    [c],
+                    {"column": c},
+                    _slug(c),
                 )
             )
 
@@ -440,7 +531,19 @@ def propose_candidates(
     # Round-robin across kinds so a short list or budget still covers every kind.
     out: list[Candidate] = []
     seen: set[str] = set()
-    order = ["date", "group", "ratio", "missing", "difference", "frequency", "text"]
+    order = [
+        "date",
+        "group",
+        "ratio",
+        "target",
+        "missing",
+        "binning",
+        "difference",
+        "log",
+        "product",
+        "frequency",
+        "text",
+    ]
     while len(out) < limits.max_candidates and any(buckets[k] for k in order):
         for k in order:
             if buckets[k] and len(out) < limits.max_candidates:
@@ -514,6 +617,7 @@ def _fold_scores(
     metric: str,
     seed: int,
     checkpoint: Callable[[], None],
+    over_budget: Callable[[], bool] = lambda: False,
 ) -> list[float]:
     from sklearn.metrics import get_scorer
     from sklearn.pipeline import Pipeline
@@ -524,17 +628,31 @@ def _fold_scores(
     scores: list[float] = []
     for train, test in splits:
         checkpoint()
+        if over_budget():
+            raise AutoFeTimeout
         pipe = Pipeline(
             [
                 ("prep", compile_pipeline_spec(steps, list(X.columns))),
                 ("model", _model(task, seed)),
             ]
         )
-        with warnings.catch_warnings():
+        with warnings.catch_warnings(), _thread_cap():
             warnings.simplefilter("ignore")
             pipe.fit(X.iloc[train], y[train])
             scores.append(float(scorer(pipe, X.iloc[test], y[test])))
     return scores
+
+
+def _thread_cap() -> Any:
+    """Limit the BLAS / OpenMP threads of the model fit (a search shares its host)."""
+    try:
+        from threadpoolctl import threadpool_limits
+
+        return threadpool_limits(limits=MAX_THREADS)
+    except Exception:  # noqa: BLE001
+        import contextlib
+
+        return contextlib.nullcontext()
 
 
 def evaluate_candidates(
@@ -585,10 +703,22 @@ def evaluate_candidates(
 
     total = len(usable) + 2
     progress(0, total, "baseline")
+    def over() -> bool:
+        return clock() > deadline
+
     try:
-        base_scores = _fold_scores(existing, Xcv, yarr, splits, task, metric, limits.seed, checkpoint)
+        base_scores = _fold_scores(
+            existing, Xcv, yarr, splits, task, metric, limits.seed, checkpoint, over
+        )
     except AutoFeCancelled:
         raise
+    except AutoFeTimeout as exc:
+        raise ConfigurationError(
+            "the time budget ran out while measuring the starting model; "
+            "raise the time budget or use fewer rows",
+            code="autofe_baseline_failed",
+            reason="the time budget ran out while measuring the starting model",
+        ) from exc
     except Exception as exc:  # noqa: BLE001
         raise ConfigurationError(
             f"the baseline model could not be trained: {type(exc).__name__}: {exc}",
@@ -611,7 +741,15 @@ def evaluate_candidates(
         t0 = clock()
         try:
             scores = _fold_scores(
-                [*existing, *cand.steps], Xcv, yarr, splits, task, metric, limits.seed, checkpoint
+                [*existing, *cand.steps],
+                Xcv,
+                yarr,
+                splits,
+                task,
+                metric,
+                limits.seed,
+                checkpoint,
+                over,
             )
             gains = [s - b for s, b in zip(scores, base_scores, strict=True)]
             status, better = _verdict(gains)
@@ -625,6 +763,9 @@ def evaluate_candidates(
             )
         except AutoFeCancelled:
             raise
+        except AutoFeTimeout:
+            stopped = True
+            r = CandidateResult(cand, "skipped")
         except Exception as exc:  # noqa: BLE001
             r = CandidateResult(cand, "failed", error=f"{type(exc).__name__}: {exc}"[:300])
         spent.append(clock() - t0)
@@ -642,11 +783,15 @@ def evaluate_candidates(
             steps = [*existing, *[s for r in helpful for s in r.candidate.steps]]
             try:
                 scores = _fold_scores(
-                    steps, Xcv, yarr, splits, task, metric, limits.seed, checkpoint
+                    steps, Xcv, yarr, splits, task, metric, limits.seed, checkpoint, over
                 )
                 combined_gain = float(np.mean([s - b for s, b in zip(scores, base_scores, strict=True)]))
             except AutoFeCancelled:
                 raise
+            except AutoFeTimeout:
+                combined_ids = []
+                stopped = True
+                notes.append({"code": "combined_skipped_budget"})
             except Exception:  # noqa: BLE001
                 combined_ids = []
                 notes.append({"code": "combined_failed"})
@@ -683,13 +828,22 @@ def search(
     kinds: list[str] | None = None,
     checkpoint: Callable[[], None] = lambda: None,
     progress: Callable[[int, int, str], None] = lambda done, total, phase: None,
+    rows_total: int | None = None,
 ) -> SearchResult:
-    """Prepare, propose and evaluate in one call (what the API job runs)."""
+    """Prepare, propose and evaluate in one call (what the API job runs).
+
+    ``rows_total`` is the size of the whole dataset when ``df`` is already a
+    sample of it (the API reads a sample so the full table never sits in memory).
+    """
     lim = (limits or AutoFeLimits()).clamped()
     if task is None:
         task = infer_task(df[target]) if target in df.columns else "classification"
     progress(0, 1, "preparing")
     X, y, total, notes = prepare(df, target, task, lim)  # noqa: N806
+    if rows_total and rows_total > total:
+        total = rows_total
+        if not any(n.get("code") == "sampled" for n in notes):
+            notes.append({"code": "sampled", "rows": len(X), "total": total})
     checkpoint()
     cands = propose_candidates(X, y, task, lim)
     if kinds:
@@ -714,8 +868,12 @@ KINDS = (
     "days_since",
     "group_stats",
     "ratio",
+    "target_encoding",
     "missing_flag",
+    "binning",
     "difference",
+    "log_scale",
+    "product",
     "frequency",
     "text_length",
 )

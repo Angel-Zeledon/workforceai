@@ -43,6 +43,9 @@ CASES = {
         )
     ],
     "date_only_text": [_step("s", "date_features", ["d2"], parts=["month", "is_weekend"])],
+    "log_and_sqrt": [_step("s", "numeric_transform", ["n1", "n3"], ops=["log", "sqrt"])],
+    "bins": [_step("s", "quantile_binning", ["n1", "n2"], n_bins=4)],
+    "target_encoded_candidate": [_step("s", "target_encoding", ["c2"], smoothing=10.0)],
     "frequency_candidate": [_step("s", "frequency_encoding", ["c2"])],
     "chained": [
         _step("a", "missing_indicator", ["n1"]),

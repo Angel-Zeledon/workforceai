@@ -145,14 +145,57 @@ def test_search_finds_the_ratio_that_defines_the_target():
     assert res.rows_used == 600
 
 
+def _timed(jump_after_checkpoints: int | None):
+    """A fake clock that jumps far past any budget once ``checkpoint`` was called N times."""
+    state = {"t": 0.0, "calls": 0}
+
+    def clock() -> float:
+        return state["t"]
+
+    def checkpoint() -> None:
+        state["calls"] += 1
+        if jump_after_checkpoints is not None and state["calls"] >= jump_after_checkpoints:
+            state["t"] = 10_000.0
+
+    return clock, checkpoint
+
+
 def test_budget_skips_remaining_candidates():
-    ticks = iter(range(0, 10_000, 100))
     X, y, _, _ = prepare(_frame(200), "y", "classification", AutoFeLimits())  # noqa: N806
     lim = AutoFeLimits(time_budget_seconds=5)
     cands = propose_candidates(X, y, "classification", lim)
-    res = evaluate_candidates(X, y, "classification", cands, lim, clock=lambda: float(next(ticks)))
+    now = {"t": 0.0}
+
+    def progress(done: int, total: int, phase: str) -> None:
+        if phase == "candidates":  # the baseline is done: the budget is gone
+            now["t"] = 10_000.0
+
+    res = evaluate_candidates(
+        X, y, "classification", cands, lim, clock=lambda: now["t"], progress=progress
+    )
     assert res.stopped_early
     assert all(r.status == "skipped" for r in res.candidates)
+    assert res.candidates[0].explanation_code == "skipped_budget"
+
+
+def test_budget_covers_the_baseline():
+    X, y, _, _ = prepare(_frame(200), "y", "classification", AutoFeLimits())  # noqa: N806
+    lim = AutoFeLimits(time_budget_seconds=5)
+    cands = propose_candidates(X, y, "classification", lim)
+    clock, checkpoint = _timed(1)  # the clock runs out as the first fold starts
+    with pytest.raises(ConfigurationError) as err:
+        evaluate_candidates(X, y, "classification", cands, lim, clock=clock, checkpoint=checkpoint)
+    assert err.value.code == "autofe_baseline_failed"
+
+
+def test_budget_covers_the_first_candidate():
+    X, y, _, _ = prepare(_frame(200), "y", "classification", AutoFeLimits())  # noqa: N806
+    lim = AutoFeLimits(time_budget_seconds=5)
+    cands = propose_candidates(X, y, "classification", lim)[:3]
+    clock, checkpoint = _timed(4)  # baseline = 3 folds; the 4th checkpoint is the candidate's first
+    res = evaluate_candidates(X, y, "classification", cands, lim, clock=clock, checkpoint=checkpoint)
+    assert res.stopped_early
+    assert [r.status for r in res.candidates] == ["skipped"] * len(cands)
     assert res.candidates[0].explanation_code == "skipped_budget"
 
 
@@ -207,3 +250,140 @@ def test_cell_cap_refuses_and_sampling_is_noted():
     assert err.value.code == "autofe_too_big"
     _, _, total, notes = prepare(_frame(500), "y", "classification", AutoFeLimits(sample_rows=200))
     assert total == 500 and notes[0]["code"] == "sampled"
+
+
+# ------------------------------------------------------------- the newer steps
+
+
+def _measure(df, target, candidate, task):
+    X, y, _, _ = prepare(df, target, task, AutoFeLimits(sample_rows=5000))  # noqa: N806
+    res = evaluate_candidates(
+        X, y, task, [candidate], AutoFeLimits(sample_rows=5000, time_budget_seconds=300)
+    )
+    return res.candidates[0]
+
+
+def _cand(kind, step_type, columns, params, new_columns):
+    from pycaret.steps.autofe_search import _mk
+
+    return _mk(
+        kind,
+        columns,
+        [{"type": step_type, "columns": columns, "params": params}],
+        new_columns,
+        {},
+        "_".join(columns),
+    )
+
+
+def test_numeric_transform_is_signed_and_replays_on_new_rows():
+    df = pd.DataFrame({"x": [-8.0, 0.0, 3.0, 99.0, 5.0]})
+    steps = [{"id": "s", "type": "numeric_transform", "columns": ["x"], "params": {"ops": ["log", "sqrt"]}}]
+    assert simulate_schema(steps, ["x"])  # names known to the schema check
+    pipe = compile_pipeline_spec(steps, ["x"], auto_impute=False).fit(df)
+    out = pipe.transform(pd.DataFrame({"x": [-8.0, 0.0, 99.0]}))
+    assert np.allclose(out["x_log"], [-np.log1p(8), 0.0, np.log1p(99)])
+    assert np.allclose(out["x_sqrt"], [-np.sqrt(8), 0.0, np.sqrt(99)])
+    assert "x" in out.columns
+
+
+def test_binning_learns_edges_on_training_rows_only():
+    train = pd.DataFrame({"x": np.arange(100, dtype=float)})
+    steps = [{"id": "s", "type": "quantile_binning", "columns": ["x"], "params": {"n_bins": 4}}]
+    pipe = compile_pipeline_spec(steps, ["x"], auto_impute=False).fit(train)
+    out = pipe.transform(pd.DataFrame({"x": [-5.0, 10.0, 60.0, 500.0, np.nan]}))
+    assert out["x_bin"].tolist()[:4] == [0.0, 0.0, 2.0, 3.0]
+    assert np.isnan(out["x_bin"].iloc[4])
+    assert simulate_schema(steps, ["x"]) and "x_bin" in simulate_schema(steps, ["x"])
+
+
+def test_binning_rejects_a_bad_bin_count():
+    from pycaret.steps.validation import StepValidationError
+
+    steps = [{"id": "s", "type": "quantile_binning", "columns": ["x"], "params": {"n_bins": 1}}]
+    with pytest.raises(StepValidationError):
+        simulate_schema(steps, ["x"])
+
+
+def test_product_of_two_numbers_helps_a_product_target():
+    rng = np.random.default_rng(1)
+    df = pd.DataFrame({"a": rng.normal(size=900), "b": rng.normal(size=900)})
+    df["y"] = df["a"] * df["b"] + rng.normal(scale=0.05, size=900)
+    r = _measure(df, "y", _cand("product", "numeric_combination", ["a", "b"], {"ops": ["product"]}, ["a_times_b"]), "regression")
+    assert r.status == "helps" and r.gain > 0.1
+
+
+def test_group_mean_helps_when_the_target_follows_it():
+    rng = np.random.default_rng(2)
+    n, groups = 1500, 24
+    g = rng.integers(0, groups, n)
+    centre = rng.normal(scale=10, size=groups)
+    v = centre[g] + rng.normal(scale=10, size=n)
+    df = pd.DataFrame({"grp": [f"g{i}" for i in rng.permutation(groups)[g]], "v": v})
+    df["y"] = 3 * centre[g]
+    cand = _cand(
+        "group_stats",
+        "group_statistics",
+        ["grp", "v"],
+        {"by": "grp", "stats": ["mean"]},
+        ["v_mean_by_grp"],
+    )
+    r = _measure(df, "y", cand, "regression")
+    assert r.status == "helps" and r.gain > 0.05
+
+
+def test_out_of_fold_target_encoding_helps_and_an_id_column_cannot_cheat():
+    rng = np.random.default_rng(3)
+    n, levels = 1500, 60
+    g = rng.integers(0, levels, n)
+    effect = rng.normal(scale=5, size=levels)
+    df = pd.DataFrame({"cat": [f"c{i}" for i in rng.permutation(levels)[g]], "noise": rng.normal(size=n)})
+    df["y"] = effect[g] + rng.normal(scale=1, size=n)
+    enc = _cand("target_encoding", "target_encoding", ["cat"], {"smoothing": 10.0}, ["cat"])
+    r = _measure(df, "y", enc, "regression")
+    assert r.status == "helps" and r.gain > 0.02
+    # A different value on every row, and a target that is pure noise: no gain may appear.
+    ids = pd.DataFrame({"rid": [f"r{i}" for i in range(n)], "noise": rng.normal(size=n), "y": rng.normal(size=n)})
+    r = _measure(ids, "y", _cand("target_encoding", "target_encoding", ["rid"], {"smoothing": 10.0}, ["rid"]), "regression")
+    assert r.status != "helps"
+
+
+def test_new_kinds_are_proposed_explained_and_flag_onnx():
+    rng = np.random.default_rng(4)
+    n = 500
+    df = pd.DataFrame(
+        {
+            "income": rng.lognormal(mean=3, sigma=1.2, size=n),
+            "age": rng.uniform(18, 80, n),
+            "city": rng.choice([f"c{i}" for i in range(12)], n),
+            "grp": rng.choice(["a", "b", "c"], n),
+        }
+    )
+    df["y"] = (df["age"] > 50).astype(int)
+    X, y, _, _ = prepare(df, "y", "classification", AutoFeLimits())  # noqa: N806
+    cands = propose_candidates(X, y, "classification", AutoFeLimits(max_candidates=60))
+    by_kind = {c.kind: c for c in cands}
+    assert {"log_scale", "binning", "target_encoding", "product"} <= set(by_kind)
+    assert by_kind["log_scale"].columns == ["income"]
+    assert all(c.why for c in cands) and all(c.onnx_supported for c in cands if c.kind in {"log_scale", "binning", "target_encoding", "product"})
+    # Multi-class targets get no target encoding (it needs one number per row).
+    df["y"] = pd.cut(df["age"], [0, 35, 55, 100], labels=False)
+    X, y, _, _ = prepare(df, "y", "classification", AutoFeLimits())  # noqa: N806
+    assert "target_encoding" not in {c.kind for c in propose_candidates(X, y, "classification", AutoFeLimits(max_candidates=60))}
+
+
+def test_every_new_step_replays_on_unseen_rows():
+    train = _frame(300)
+    new = _frame(40, seed=9)
+    new.loc[0, "region"] = "unseen"
+    new.loc[1, "a"] = np.nan
+    specs = [
+        {"id": "a", "type": "numeric_transform", "columns": ["a", "b"], "params": {"ops": ["log", "sqrt"]}},
+        {"id": "b", "type": "quantile_binning", "columns": ["a", "b"], "params": {"n_bins": 5}},
+        {"id": "d", "type": "group_statistics", "columns": ["region", "a"], "params": {"by": "region", "stats": ["mean"]}},
+        {"id": "c", "type": "target_encoding", "columns": ["region"], "params": {}},
+    ]
+    pipe = compile_pipeline_spec(specs, [c for c in train.columns if c != "y"])
+    pipe.fit(train.drop(columns=["y"]), train["y"])
+    out = pipe.transform(new.drop(columns=["y"]))
+    assert len(out) == 40 and {"a_log", "b_sqrt", "a_bin", "a_mean_by_region"} <= set(out.columns)

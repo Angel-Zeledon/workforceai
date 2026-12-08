@@ -122,6 +122,10 @@
     "title": "Score and gain",
     "body": "The score comes from a quick test on part of your rows: the data is split in three, the model learns from two parts and is graded on the third, three times. The gain is how much the score moves when the column is added. Everything the column learns comes only from the learning parts, so the grade is honest."
   },
+  "autofeWhy": {
+    "title": "Why a column can help",
+    "body": "Each kind of new column captures something a model cannot easily see on its own, such as a rate, a weekday or how a row compares with its group. The test above shows whether it really helps on your data. Columns that learn from the answer are always worked out on other rows only."
+  },
   "autofeOnnx": {
     "title": "ONNX",
     "body": "ONNX is a portable file format for a trained model. A few new columns, such as text length or days since the latest date, cannot be written into it. The model still runs in the app and through the API."

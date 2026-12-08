@@ -25,6 +25,8 @@ DATE_PARTS = ("year", "month", "day", "dayofweek", "hour", "is_weekend")
 CYCLES = {"month": 12.0, "dayofweek": 7.0, "hour": 24.0}
 PAIR_OPS = ("ratio", "difference", "product")
 GROUP_STATS = ("mean", "count")
+TRANSFORM_OPS = ("log", "sqrt")
+MIN_BINS, MAX_BINS = 2, 20
 _OP_SUFFIX = {"ratio": "div", "difference": "minus", "product": "times"}
 
 #: Which of these steps an ONNX export can contain, and why not.
@@ -34,6 +36,8 @@ ONNX_SUPPORT: dict[str, str | None] = {
     "group_statistics": None,
     "missing_indicator": None,
     "text_statistics": "word and character counts have no ONNX equivalent",
+    "numeric_transform": None,
+    "quantile_binning": None,
 }
 #: A ``date_features`` step with this switched on cannot be exported either.
 DATE_ONNX_BLOCKER = "days_since_latest"
@@ -484,6 +488,153 @@ class TextStatisticsStep(TransformStep):
     @classmethod
     def build(cls, params: dict[str, Any]) -> _TextStatisticsTransformer:
         return _TextStatisticsTransformer()
+
+
+# ------------------------------------------------------------- numeric transform
+
+
+def transform_names(columns: list[str], ops: list[str]) -> list[str]:
+    return [f"{c}_{op}" for c in columns for op in ops]
+
+
+class _NumericTransformTransformer(InputNamesMixin, BaseEstimator, TransformerMixin):
+    """Signed log / square root: ``sign(x) * log1p(|x|)`` and ``sign(x) * sqrt(|x|)``."""
+
+    def __init__(self, ops: list[str] | None = None) -> None:
+        self.ops = ops
+
+    def _ops(self) -> list[str]:
+        return [o for o in (self.ops or ["log"]) if o in TRANSFORM_OPS]
+
+    def fit(self, X: Any, y: Any = None) -> _NumericTransformTransformer:  # noqa: N803
+        self._remember_input_names(X)
+        return self
+
+    def transform(self, X: Any) -> pd.DataFrame:  # noqa: N803
+        df = _frame(X)
+        new: dict[str, Any] = {}
+        for c in df.columns:
+            x = pd.to_numeric(df[c], errors="coerce").astype("float64")
+            sign, mag = np.sign(x), x.abs()
+            for op in self._ops():
+                new[f"{c}_{op}"] = sign * (np.log1p(mag) if op == "log" else np.sqrt(mag))
+        return _combine(df, new)
+
+    def get_feature_names_out(self, input_features: Any = None) -> list[str]:
+        cols = self._input_names(input_features)
+        return cols + transform_names(cols, self._ops())
+
+
+@register_step
+class NumericTransformStep(TransformStep):
+    id = "numeric_transform"
+    name = "Log / square root"
+    category = "feature_engineering"
+    description = (
+        "Adds a log or square-root version of a number column (keeping the sign), "
+        "which tames long right tails. The original stays."
+    )
+    applicable_dtypes = ["numeric"]
+    changes_columns = False
+
+    @classmethod
+    def param_schema(cls) -> list[ParameterCard]:
+        return [
+            ParameterCard(
+                name="ops",
+                kind=ParameterKind.LIST,
+                default=["log"],
+                choices=list(TRANSFORM_OPS),
+                description="Which versions to add for each selected column.",
+            )
+        ]
+
+    @classmethod
+    def validate_params(cls, params: dict[str, Any]) -> str | None:
+        bad = [o for o in params.get("ops") or [] if o not in TRANSFORM_OPS]
+        return f"unknown operation(s) {bad}" if bad else None
+
+    @classmethod
+    def added_columns(cls, columns: list[str], params: dict[str, Any]) -> list[str] | None:
+        return transform_names(columns, list(params.get("ops") or ["log"]))
+
+    @classmethod
+    def build(cls, params: dict[str, Any]) -> _NumericTransformTransformer:
+        return _NumericTransformTransformer(ops=list(params.get("ops") or []) or None)
+
+
+# ---------------------------------------------------------------- quantile binning
+
+
+class _QuantileBinningTransformer(InputNamesMixin, BaseEstimator, TransformerMixin):
+    """Bin number n of a column, with edges learned from the training rows only."""
+
+    def __init__(self, n_bins: int = 5) -> None:
+        self.n_bins = n_bins
+
+    def fit(self, X: Any, y: Any = None) -> _QuantileBinningTransformer:  # noqa: N803
+        df = _frame(X)
+        self._remember_input_names(df)
+        n = int(min(max(self.n_bins, MIN_BINS), MAX_BINS))
+        qs = np.linspace(0, 1, n + 1)[1:-1]
+        self.edges_: dict[str, list[float]] = {}
+        for c in df.columns:
+            x = pd.to_numeric(df[c], errors="coerce").dropna()
+            edges = sorted({float(v) for v in np.quantile(x, qs)}) if len(x) else []
+            self.edges_[c] = edges
+        return self
+
+    def transform(self, X: Any) -> pd.DataFrame:  # noqa: N803
+        df = _frame(X)
+        new: dict[str, Any] = {}
+        for c in df.columns:
+            x = pd.to_numeric(df[c], errors="coerce").astype("float64")
+            codes = np.searchsorted(np.asarray(self.edges_.get(c, [])), x.to_numpy(), side="right")
+            new[f"{c}_bin"] = pd.Series(codes.astype("float64"), index=df.index).where(x.notna())
+        return _combine(df, new)
+
+    def get_feature_names_out(self, input_features: Any = None) -> list[str]:
+        cols = self._input_names(input_features)
+        return cols + [f"{c}_bin" for c in cols]
+
+
+@register_step
+class QuantileBinningStep(TransformStep):
+    id = "quantile_binning"
+    name = "Bins"
+    category = "feature_engineering"
+    description = (
+        "Adds the bin (0, 1, 2...) each value of a number column falls in, with bins "
+        "holding about the same number of training rows. The original stays."
+    )
+    applicable_dtypes = ["numeric"]
+    changes_columns = False
+
+    @classmethod
+    def param_schema(cls) -> list[ParameterCard]:
+        return [
+            ParameterCard(
+                name="n_bins",
+                kind=ParameterKind.INT,
+                default=5,
+                description=f"How many bins ({MIN_BINS} to {MAX_BINS}).",
+            )
+        ]
+
+    @classmethod
+    def validate_params(cls, params: dict[str, Any]) -> str | None:
+        n = params.get("n_bins", 5)
+        if not isinstance(n, int) or isinstance(n, bool) or not MIN_BINS <= n <= MAX_BINS:
+            return f"n_bins must be a whole number from {MIN_BINS} to {MAX_BINS}"
+        return None
+
+    @classmethod
+    def added_columns(cls, columns: list[str], params: dict[str, Any]) -> list[str] | None:
+        return [f"{c}_bin" for c in columns]
+
+    @classmethod
+    def build(cls, params: dict[str, Any]) -> _QuantileBinningTransformer:
+        return _QuantileBinningTransformer(n_bins=int(params.get("n_bins", 5)))
 
 
 __all__ = ["ONNX_SUPPORT", "onnx_blocker"]

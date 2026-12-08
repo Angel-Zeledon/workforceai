@@ -122,6 +122,10 @@
     "title": "Puntuación y mejora",
     "body": "La puntuación sale de una prueba rápida con parte de tus filas: se dividen en tres, el modelo aprende con dos partes y se evalúa con la tercera, tres veces. La mejora es lo que cambia la puntuación al añadir la columna. La columna solo aprende de las partes de aprendizaje, así que la nota es honesta."
   },
+  "autofeWhy": {
+    "title": "Por qué una columna puede ayudar",
+    "body": "Cada tipo de columna nueva capta algo que el modelo no ve fácilmente por sí solo, como una tasa, un día de la semana o cómo se compara una fila con su grupo. La prueba de arriba muestra si de verdad ayuda con tus datos. Las columnas que aprenden de la respuesta se calculan siempre solo con otras filas."
+  },
   "autofeOnnx": {
     "title": "ONNX",
     "body": "ONNX es un formato de archivo portátil para un modelo entrenado. Algunas columnas nuevas, como la longitud del texto o los días desde la última fecha, no se pueden escribir en él. El modelo sigue funcionando en la app y a través de la API."

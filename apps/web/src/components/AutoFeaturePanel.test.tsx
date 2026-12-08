@@ -140,6 +140,29 @@ beforeEach(() => {
 });
 
 describe('AutoFeaturePanel', () => {
+  it('explains why each kind of column can help, for the newer kinds too', async () => {
+    const more: AutoFeResult = {
+      ...RESULT,
+      candidates: [
+        candidate('log_scale:income', 'log_scale', 'helps', 0.02),
+        candidate('binning:income', 'binning', 'neutral', 0.0),
+        candidate('target_encoding:city', 'target_encoding', 'helps', 0.05),
+        candidate('product:income_debt', 'product', 'neutral', 0.001),
+      ],
+      combined_ids: [],
+      combined_gain: null,
+    };
+    list.mockResolvedValue([job({ result: more })]);
+    get.mockResolvedValue(job({ result: more }));
+    setup();
+    await openPanel();
+    expect(await screen.findByText(/other rows only so it cannot leak/i)).toBeInTheDocument();
+    expect(screen.getByText(/a long tail of very large values/i)).toBeInTheDocument();
+    expect(screen.getByText(/steps capture thresholds/i)).toBeInTheDocument();
+    expect(screen.getByText(/the effect of one depends on the other/i)).toBeInTheDocument();
+    expect(screen.getByText(/log and square root of when/i)).toBeInTheDocument();
+  });
+
   it('starts a search with the pipeline as it is and shows progress', async () => {
     start.mockResolvedValue(
       job({ status: 'running', result: null, progress: { done: 2, total: 8, phase: 'candidates' } }),

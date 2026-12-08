@@ -1170,7 +1170,25 @@
       "difference": "{{a}} menos {{b}}",
       "missing_flag": "Si {{column}} faltaba",
       "frequency": "Lo frecuente que es cada valor de {{column}}",
-      "text_length": "Longitud de {{column}}"
+      "text_length": "Longitud de {{column}}",
+      "product": "{{a}} por {{b}}",
+      "log_scale": "Logaritmo y raíz cuadrada de {{column}}",
+      "binning": "{{column}} agrupada en tramos",
+      "target_encoding": "Resultado medio de cada valor de {{column}}"
+    },
+    "why": {
+      "date_parts": "Los resultados suelen seguir el calendario; mes, día de la semana y hora lo hacen visible.",
+      "days_since": "La antigüedad de una fila puede importar más que su fecha exacta.",
+      "group_stats": "Compara una fila con el valor típico de su grupo, algo que una fila sola no muestra.",
+      "ratio": "Una tasa (un número por otro) suele explicar mejor el resultado que cada número.",
+      "difference": "La diferencia entre dos números puede importar más que cada uno.",
+      "product": "Dos números pueden importar juntos: el efecto de uno depende del otro.",
+      "log_scale": "Una cola de valores muy grandes oculta las diferencias entre la mayoría de filas; el logaritmo o la raíz las reparte.",
+      "binning": "Los tramos captan umbrales y efectos que no son una línea recta.",
+      "missing_flag": "Que falte un valor puede ser información por sí mismo.",
+      "frequency": "Lo frecuente que es una categoría suele decir más que su nombre.",
+      "target_encoding": "Cambia cada categoría por el resultado medio visto en ella, calculado solo con otras filas para que no filtre la respuesta.",
+      "text_length": "La longitud de un texto es una señal barata de detalle, esfuerzo o tipo."
     },
     "explain": {
       "gain_helps": "La puntuación pasó de {{before}} a {{after}} ({{gain}}), mejor en {{better}} de {{folds}} divisiones de prueba. Merece la pena conservarla.",

@@ -424,6 +424,12 @@ function CandidateRow({
           <p id={id} className="mt-0.5 text-[12.5px] text-ink-600 dark:text-ink-300">
             {text}
           </p>
+          <p className="mt-0.5 flex items-start gap-1 text-[12px] text-ink-500 dark:text-ink-400">
+            <span>
+              {tx(`autofe.why.${c.candidate.kind}`, { defaultValue: c.candidate.why ?? '' })}
+            </span>
+            <HelpTip id="studio.autofeWhy" />
+          </p>
           <p className="mt-0.5 break-words font-mono text-[11px] text-ink-500 dark:text-ink-400">
             {c.candidate.new_columns.join(', ')}
           </p>
