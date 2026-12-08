@@ -89,6 +89,35 @@ func (s *PositionsStore) SavePositions(ctx context.Context, org string, ps []pos
 	})
 }
 
+// TransferPositions moves the positions to department `to` and, with them, the assignments of their holders.
+func (s *PositionsStore) TransferPositions(ctx context.Context, org, to string, ps []positions.Position) error {
+	return s.S.WithOrgTx(ctx, org, func(tx pgx.Tx) error {
+		// first out of the way of the unique name: positions already in `to` keep theirs, the moved ones were renamed
+		for _, p := range ps {
+			lib := p.Library
+			if lib == nil {
+				lib = []positions.Folder{}
+			}
+			library, err := json.Marshal(lib)
+			if err != nil {
+				return err
+			}
+			_, err = tx.Exec(ctx, `UPDATE office_positions SET office_id=$3, name=$4, library=$5, updated_by=$6, updated_at=$7 WHERE org_id=$1 AND id=$2`,
+				org, p.ID, to, p.Name, library, p.UpdatedBy, p.UpdatedAt)
+			if isUnique(err) {
+				return fmt.Errorf("%w: the department already has a position with that name", domain.ErrConflict)
+			}
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `UPDATE agent_positions SET office_id=$3 WHERE org_id=$1 AND position_id=$2`, org, p.ID, to); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 func nonNilStrings(s []string) []string {
 	if s == nil {
 		return []string{}

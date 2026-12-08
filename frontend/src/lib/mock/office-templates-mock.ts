@@ -6,7 +6,7 @@ import type {
  *  this browser session. Nothing is hired in the demo: installing only marks the template as installed. */
 const sample: OfficeTemplateFile = {
   format: "aiw.office-template", format_version: 1, kind: "department", name: "Contabilidad",
-  for: "Despachos que cierran el mes de varios clientes", solves: "El cierre contable de cada mes, igual en cada cliente",
+  for: "Departamentos contables que cierran el mes de varios clientes", solves: "El cierre contable de cada mes, igual en cada cliente",
   departments: [{ key: "d1", name: "Contabilidad" }],
   agents: [
     { department: "d1", role: "accounting", name: "Ana Torres", instructions: "Usa siempre el catálogo de cuentas del cliente.", skills: ["cierre-mensual"] },

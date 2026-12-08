@@ -41,7 +41,7 @@ export const positionsApi = {
   create: (office: string, b: PositionBody) => call<Position>("POST", base(office), b),
   /** `dry_run: true` saves nothing: it only says what the subordinates would lose. */
   update: (office: string, id: string, b: { name: string; reports_to: string; skills: string[]; library: LibraryEntry[]; dry_run?: boolean } & PositionLimitsBody) =>
-    call<{ position: Position; impact: Impact }>("PUT", `${base(office)}/${enc(id)}`, b),
+    call<{ position: Position; impact: Impact; agent_impact?: unknown }>("PUT", `${base(office)}/${enc(id)}`, b),
   /** A position with holders needs `moveTo` (another position of the department or "none"); `dryRun` only says what they lose. */
   remove: (office: string, id: string, o: { moveTo?: string; dryRun?: boolean } = {}) => {
     const q = new URLSearchParams();

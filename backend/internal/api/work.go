@@ -338,6 +338,34 @@ func (s *server) workAgent(next http.Handler) http.Handler {
 	})
 }
 
+// structure reports whether the agent exists for the person as a piece of structure: they see its work or they
+// administer its department (the direction, the leader). It never opens content: use agent() for that.
+func (w *workScope) structure(id string) bool {
+	if err := w.load(); err != nil {
+		return false
+	}
+	return w.m == nil || w.m.CanSeeAgent(w.v, id)
+}
+
+// structAgent guards the routes about the STRUCTURE of the agent {id} (its configuration, position, copies): the
+// direction and the leader of its department reach them even when the department is private (whose content stays
+// sealed: see workAgent). Whoever neither sees its work nor administers its department gets 404.
+func (s *server) structAgent(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := chi.URLParam(r, "id")
+		ws := s.work(r)
+		if err := ws.load(); err != nil {
+			s.fail(w, err)
+			return
+		}
+		if !ws.structure(id) {
+			s.fail(w, notFound("agent", id))
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // workRequest guards the routes about the request {id}.
 func (s *server) workRequest(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

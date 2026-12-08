@@ -283,7 +283,8 @@ func TestBulkRefusalsAndLeaderRestrictions(t *testing.T) {
 	ch, _ = b.bulk(b.carla, []string{"hr"}, map[string]any{"tone": "mx"}, false)
 	eq(t, "carla in her office", strings.Join(ch["hr"], " "), "tone=change")
 	ch, _ = b.bulk(owner, []string{"hr"}, map[string]any{"tone": "co"}, false)
-	eq(t, "the owner is not in Privada", strings.Join(ch["hr"], " "), "all=refused/not_found")
+	// the direction manages the configuration of a private department's agents (structure), though it is not in it
+	eq(t, "the owner is not in Privada", strings.Join(ch["hr"], " "), "tone=change")
 }
 
 func (b *bulkEnv) starterSkills(token string) []string {
@@ -485,8 +486,9 @@ func TestCloneAgent(t *testing.T) {
 		t.Fatalf("auto name: %v", other["name"])
 	}
 
-	// a clone of a hidden agent is a 404; of an unknown one too
-	b.clone(owner, "hr", nil, 404)
+	// a clone of an agent of a private department by the direction is allowed (structure: no memory, no files are
+	// copied); of an unknown one a 404
+	b.clone(owner, "hr", nil, 201)
 	b.clone(owner, "ghost", nil, 404)
 	// a viewer and a plain employee do not clone; neither does a responsible while hiring is not delegated
 	viewer := e.member(b.owner, "viewer-clone@example.com", "viewer")

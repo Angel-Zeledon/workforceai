@@ -187,6 +187,19 @@ func (m *MemStore) UpdateNote(_ context.Context, org, id, text string, at time.T
 	return fmt.Errorf("%w: note %s", domain.ErrNotFound, id)
 }
 
+func (m *MemStore) MoveNotes(_ context.Context, org, from, to string) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c := 0
+	for i, n := range m.notes[org] {
+		if n.Scope == ScopeOffice && n.OwnerRef == from && !sub(m.deleted, org)[n.ID] {
+			m.notes[org][i].OwnerRef = to
+			c++
+		}
+	}
+	return c, nil
+}
+
 func (m *MemStore) DeletePersonNotes(_ context.Context, org, user, _ string) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
