@@ -280,7 +280,7 @@ export async function sendChat(conv: string, text: string, from = "user", attach
   }
 }
 
-export function ChatInput({ conv, placeholder, testId, submitTestId, onSent, autoFocus = false, general = false, large = false, lead }: { conv: string; placeholder: string; testId?: string; submitTestId?: string; onSent?: () => void; autoFocus?: boolean; general?: boolean; large?: boolean; lead?: ReactNode }) {
+export function ChatInput({ conv, placeholder, testId, submitTestId, onSent, autoFocus = false, general = false, large = false, lead, resolveConv }: { conv: string; placeholder: string; testId?: string; submitTestId?: string; onSent?: () => void; autoFocus?: boolean; general?: boolean; large?: boolean; lead?: ReactNode; resolveConv?: (text: string) => Promise<string | null> }) {
   const { t } = useT();
   const [text, setTextRaw] = useState("");
   const [caret, setCaret] = useState(0);
@@ -350,7 +350,11 @@ export function ChatInput({ conv, placeholder, testId, submitTestId, onSent, aut
           body = c.text; refs = c.refs;
         }
       }
-      await sendChat(conv, body, "user", refs.map((r) => r.path), refs);
+      // the single entry: the server says which agent's conversation takes this message (null = it asked the person
+      // something or nobody fits; the text stays in the box)
+      const target = resolveConv ? await resolveConv(v) : conv;
+      if (!target) { setBusy(false); return; }
+      await sendChat(target, body, "user", refs.map((r) => r.path), refs);
       setText(""); att.clear(); useChatGoal.getState().set(""); onSent?.();
     } catch (e) {
       // the server refuses more attachments than a message may carry with a clear 400 (never a silent cut)
