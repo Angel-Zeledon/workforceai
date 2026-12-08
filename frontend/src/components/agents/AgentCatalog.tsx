@@ -7,6 +7,7 @@ import {
   type CatItem, type CatalogData, type Tone,
 } from "@/lib/agentCatalogLogic";
 import { btnGhost, btnPrimary } from "../org/shared";
+import { copyNotice } from "@/lib/tenureLogic";
 
 const TONE: Record<Tone, string> = {
   good: "border-emerald-300 bg-emerald-50 text-emerald-800",
@@ -142,6 +143,8 @@ function Card({ item: i, offices, busy, using, onUse, onConfirmUse, onWithdraw, 
   const reasons = reasonKeys(i.review_reasons);
   const owners = i.owners.length > 0 ? i.owners.map((o) => o.name).join(", ") : i.proposed_by_name;
   const working = busy.endsWith(`:${i.id}`);
+  // using it creates a COPY in the chosen department: said before confirming, with the department's name
+  const notice = copyNotice(offices.find((o) => o.id === office)?.name ?? "");
   return (
     <li data-testid={`catalog-card-${i.source_agent_id}`} data-status={i.status} className="grid min-w-0 grid-cols-1 content-start gap-2 rounded-[10px] border border-line bg-panel p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -176,7 +179,7 @@ function Card({ item: i, offices, busy, using, onUse, onConfirmUse, onWithdraw, 
       </div>
       {using && (
         <div className="grid gap-2 rounded-md border border-line bg-panel2 p-2" data-testid="catalog-use-panel">
-          <p className="text-[12px] text-ink2">{t("catalog.use.note")}</p>
+          <p className="rounded-md border border-accent/30 bg-accent-soft/40 px-2 py-1.5 text-[12px] font-semibold text-ink2" data-testid="catalog-copy-notice">{t(notice.key, notice.vars)}</p>
           <label className="grid gap-1 text-[12px] font-semibold">{t("catalog.use.office")}
             <select value={office} onChange={(e) => setOffice(e.target.value)} data-testid="catalog-use-office" className="min-h-10 rounded-md border border-line bg-panel px-2 text-[13px] font-normal sm:min-h-0 sm:py-1.5">
               {offices.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}

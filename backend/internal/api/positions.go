@@ -28,9 +28,9 @@ func (s *server) mountPositions(r chi.Router) {
 	r.With(read).Post("/offices/{id}/positions", s.createPosition)
 	r.With(read).Put("/offices/{id}/positions/{pid}", s.updatePosition)
 	r.With(read).Delete("/offices/{id}/positions/{pid}", s.deletePosition)
-	r.With(read, s.workAgent).Get("/agents/{id}/position", s.agentPosition)
-	r.With(read, s.workAgent).Put("/agents/{id}/position", s.putAgentPosition)
-	r.With(read, s.workAgent).Delete("/agents/{id}/position", s.deleteAgentPosition)
+	r.With(read, s.structAgent).Get("/agents/{id}/position", s.agentPosition)
+	r.With(read, s.structAgent).Put("/agents/{id}/position", s.putAgentPosition)
+	r.With(read, s.structAgent).Delete("/agents/{id}/position", s.deleteAgentPosition)
 }
 
 // positionActor is the person behind the request (the open demo: everybody manages).
@@ -116,12 +116,18 @@ func (s *server) updatePosition(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	// who follows the change and who keeps an own value: worked out before saving (after it, it is already done)
+	agents, err := s.Positions.AgentImpact(r.Context(), s.positionActor(r), chi.URLParam(r, "id"), chi.URLParam(r, "pid"), in.Input)
+	if err != nil {
+		s.positionFail(w, err)
+		return
+	}
 	p, imp, err := s.Positions.Update(r.Context(), s.positionActor(r), chi.URLParam(r, "id"), chi.URLParam(r, "pid"), in.Input, in.DryRun)
 	if err != nil {
 		s.positionFail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"position": p, "impact": imp, "dry_run": in.DryRun})
+	writeJSON(w, http.StatusOK, map[string]any{"position": p, "impact": imp, "agent_impact": agents.Summarize(), "dry_run": in.DryRun})
 }
 
 func (s *server) deletePosition(w http.ResponseWriter, r *http.Request) {

@@ -110,18 +110,11 @@
   ],
   "recommended_connections": [
     {
-      "provider": "google_drive",
+      "provider": "database",
       "capabilities": [
-        "drive.read"
+        "db.read"
       ],
-      "why": "statements and invoices in chosen folders"
-    },
-    {
-      "provider": "google_gmail",
-      "capabilities": [
-        "mail.read"
-      ],
-      "why": "invoices and bank notices received"
+      "why": "the company's own ledger or bank-movement database, read-only"
     }
   ],
   "starter_files": [
@@ -131,5 +124,5 @@
       "en": "# Month-end close\n\n- [ ] Bank reconciliations\n- [ ] Receivables and payables\n- [ ] Accruals and depreciation\n- [ ] Trial balance\n- [ ] Financial statements and variances\n"
     }
   ],
-  "default_skills": ["bank-reconciliation", "month-end-close", "variance-analysis", "accounts-receivable-aging", "accounts-payable-run", "fixed-asset-register", "income-statement-from-invoices"]
+  "default_skills": ["bank-reconciliation", "month-end-close", "expense-report-review", "variance-analysis", "budget-vs-actual", "accounts-receivable-aging", "payment-reminder", "accounts-payable-run", "invoice-draft", "tax-checklist", "fixed-asset-register", "income-statement-from-invoices"]
 }

@@ -32,6 +32,7 @@ func newCatalogEnv(t *testing.T) *catalogEnv {
 		o.deps = func(d *api.Deps) {
 			ets := employeetest.New(employeetest.Config{Store: st, Orch: d.Orch, Rehearsal: d.Rehearsal, Runtime: fakeRuntime{}, Budget: d.Orch,
 				OrgID: d.Cfg.OrgID, Agent: d.Store.GetAgent})
+			withTenure(d, func() time.Time { return time.Now().UTC() }) // copies remember where they came from
 			d.EmployeeTests = ets
 			rec := &application.Recorder{OrgID: d.Cfg.OrgID, Store: d.Store, Log: d.Log}
 			d.AgentCatalog = agentcatalog.New(agentcatalog.Config{Store: agentcatalog.NewMemStore(), OrgID: d.Cfg.OrgID, Agent: d.Store.GetAgent, Runs: ets.Runs,

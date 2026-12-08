@@ -11,7 +11,9 @@ import { agentOfficesApi } from "@/lib/agentOfficesApi";
 import type { DirectoryEntry, OfficesResponse, PersonRef } from "@/lib/officesLogic";
 import { askers, baseOffice, invitableOffices, officesSummary, type AgentOfficesView } from "@/lib/agentOfficesLogic";
 import { SHEET_TABS, resolveSheetTab, type SheetTab } from "@/lib/agentSheetLogic";
-import { agentConfigApi, type AgentConfig } from "@/lib/agentConfigApi";
+import { agentConfigApi, type AgentConfig, type OverrideSetting } from "@/lib/agentConfigApi";
+import { ruleErrorKey } from "@/lib/overridesLogic";
+import { errorText } from "@/lib/errors";
 import { statusOf } from "@/lib/permissionsApi";
 import { Avatar } from "../chat/ChatThread";
 import { ProfileSheet } from "../agent/ProfileSheet";
@@ -20,6 +22,7 @@ import { PermissionsSection } from "../agent/PermissionsSection";
 import { FolderAccessSection } from "../agent/FolderAccessSection";
 import { AgentSkillsCard } from "../skills/AgentSkillsCard";
 import { ResponsibleSection } from "./ResponsibleBits";
+import { TenureSection } from "./TenureBits";
 import { AgentAccessDialog } from "../org/AgentAccessDialog";
 import { HistorySection } from "../agent/HistorySection";
 import { AgentPauseToggle } from "../agent/AgentPauseToggle";
@@ -71,7 +74,18 @@ function Sheet({ id }: { id: string }) {
     el?.scrollIntoView({ behavior: "smooth", block: "start" });
     el?.focus({ preventScroll: true });
   };
-  const rows = (g: SheetTab) => (config ? <ConfigRows group={g} config={config} onChange={goEdit} /> : null);
+  const [resetMsg, setResetMsg] = useState("");
+  /** «Volver al valor del puesto»: the own value goes away and the agent gets what it inherits. */
+  const goBack = (setting: OverrideSetting) => {
+    setResetMsg("");
+    agentConfigApi.resetOverride(id, setting)
+      .then(() => { loadConfig(); setResetMsg(t("override.reset.done")); })
+      .catch((e) => { const k = ruleErrorKey((e as { code?: string } | null)?.code); setResetMsg(k ? t(k) : errorText(e)); });
+  };
+  const rows = (g: SheetTab) => (config ? <>
+    <ConfigRows group={g} config={config} onChange={goEdit} onReset={goBack} />
+    {resetMsg && <p role="status" data-testid="override-reset-msg" className="mt-1 text-[12px] text-mute">{resetMsg}</p>}
+  </> : null);
 
   return (
     <div className="flex h-full flex-col overflow-y-auto" data-testid="agent-sheet">
@@ -103,6 +117,7 @@ function Sheet({ id }: { id: string }) {
         {tab === "identity" && (
           <div className="grid gap-4" data-testid="sheet-who">
             {agent?.description && <p className="text-[13px] leading-snug text-ink2">{agent.description}</p>}
+            {config?.content_sealed && <p className="rounded-[10px] border border-line bg-panel px-3 py-2 text-[12.5px] text-ink2" data-testid="cfg-sealed"><strong className="font-semibold">{t("dirmanage.sealed")}.</strong> {t("dirmanage.sealed.help")}</p>}
             {config && <p className="text-[12.5px] text-mute" data-testid="cfg-specialty">{t("agentcfg.specialty", { name: config.specialty })}</p>}
             {rows("identity")}
             <div id="agentcfg-edit" tabIndex={-1} className="grid gap-4 outline-none"><ProfileSheet id={id} part="who" /></div>
@@ -241,6 +256,7 @@ function WhereTab({ id }: { id: string }) {
       </section>
 
       <ResponsibleSection entry={entry} office={baseView} people={people} onChanged={load} />
+      <TenureSection entry={entry} onChanged={load} />
 
       <PositionSection id={id} parts={["position"]} />
       {access && <AgentAccessDialog entry={entry} offices={offices} people={people} onClose={() => setAccess(false)} onSaved={() => { setAccess(false); load(); }} />}

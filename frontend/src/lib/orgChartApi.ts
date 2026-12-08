@@ -18,7 +18,7 @@ export interface Job {
   budget_usd: number | null; updated_by: string; updated_at: string;
 }
 export interface JobInput {
-  department_id: string; reports_to: Ref; escalation: Ref; responsibilities: string[]; allowed_tools: string[]; schedule: Schedule; budget_usd: number | null;
+  department_id: string; reports_to: Ref; escalation: Ref; responsibilities: string[]; allowed_tools: string[]; schedule: Schedule; budget_usd?: number | null;
 }
 
 export interface Availability { open: boolean; next_open?: string; timezone?: string }

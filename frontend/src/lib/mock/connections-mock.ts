@@ -532,6 +532,12 @@ export class MockConnections {
           { name: "delete_contact", description: "Borra un contacto.", params: ["id"] },
         ] };
       }
+      if (r1 === "mcp" && r2 === "oauth" && method === "POST") {
+        // the demo has no authorization server: a server never asks for a company login here
+        this.requireRole(["owner", "admin"]);
+        if (mcpUrlError(String(body?.base_url ?? ""))) fail(400, "invalid");
+        return { required: false, can_register: false };
+      }
       if (r1 === "oauth" && r2 === "callback") {
         // simulated provider redirect: the UI passes the connection id; in real mode the browser is redirected by the backend.
         const c = this.conn(String(q.get("connection_id")));

@@ -6,7 +6,8 @@
   },
   "related": [
     "security-model",
-    "configuration"
+    "configuration",
+    "mcp-connector"
   ],
   "es": {
     "title": "Requisitos del servidor MCP de tu empresa",
@@ -28,20 +29,39 @@
       {
         "h": "Autenticación",
         "paras": [
-          "El servidor puede protegerse con una clave. La plataforma la guarda cifrada y la envía en cada petición; los agentes nunca la ven. Hay tres formas:"
+          "El servidor puede protegerse con una clave o con el inicio de sesión de la empresa (OAuth). La plataforma guarda lo que recibe cifrado y lo envía en cada petición; los agentes nunca lo ven. Hay cuatro formas:"
         ],
         "list": [
           "Clave en la cabecera `Authorization: Bearer <clave>` (la opción por defecto).",
           "Clave en una cabecera propia, por ejemplo `X-API-Key`. El nombre lo eliges al conectar; no puede ser una cabecera reservada como `Host` o `Cookie`.",
-          "Sin clave, solo si el servidor no la pide. Úsalo únicamente para servidores sin datos sensibles."
+          "Sin clave, solo si el servidor no la pide. Úsalo únicamente para servidores sin datos sensibles.",
+          "Inicio de sesión de la empresa (OAuth 2.1), descrito en la sección siguiente."
         ],
-        "warning": "Hoy no se admite OAuth: el servidor debe aceptar una clave fija. Crea una clave propia para la plataforma, con los permisos mínimos, y rótala cuando haga falta desde la conexión."
+        "warning": "Si usas clave fija, crea una propia para la plataforma, con los permisos mínimos, y rótala cuando haga falta desde la conexión."
+      },
+      {
+        "h": "Inicio de sesión de la empresa (OAuth)",
+        "paras": [
+          "Si el servidor exige OAuth, no hace falta ninguna clave: un administrador pulsa «Comprobar cómo entra la empresa» al añadir el servidor y, después, «Conectar con tu cuenta de la empresa». La plataforma sigue la autorización del protocolo MCP (OAuth 2.1 con PKCE). Esto es lo que debe exponer el servidor:"
+        ],
+        "list": [
+          "Responder `401` a las peticiones sin acceso, con la cabecera `WWW-Authenticate: Bearer resource_metadata=\"https://…\"`. Alternativamente, publicar `/.well-known/oauth-protected-resource` en el mismo servidor.",
+          "Metadatos del recurso protegido (RFC 9728): el campo `resource` debe coincidir con la dirección del servidor MCP, y `authorization_servers` debe indicar al menos un servidor de autorización. Si no coincide, la plataforma lo rechaza.",
+          "Metadatos del servidor de autorización (RFC 8414, en `/.well-known/oauth-authorization-server` o `/.well-known/openid-configuration`): `authorization_endpoint`, `token_endpoint` y `code_challenge_methods_supported` con `S256` (PKCE es obligatorio).",
+          "Dirección `https://` en el servidor de autorización y en todos sus puntos de acceso. Las direcciones internas, locales o con usuario y clave se rechazan, con las mismas reglas que la dirección del servidor MCP.",
+          "Registro de la aplicación: con `registration_endpoint` (registro dinámico, RFC 7591) la plataforma se da de alta sola. Sin él, tu equipo registra una aplicación a mano y el administrador pega su identificador (y su secreto, si lo tiene) al conectar.",
+          "Dirección de retorno que debes autorizar en esa aplicación: la de la plataforma, `https://<tu-plataforma>/api/v1/connections/oauth/callback`.",
+          "Renovación: para que la conexión no caduque, el servidor debe entregar un `refresh_token` (con el permiso `offline_access` si lo exige). La plataforma renueva el acceso sola antes de que caduque; si el servidor lo rechaza, la conexión pasa a «Hay que volver a iniciar sesión» y se avisa a los administradores en «Te necesitan».",
+          "Revocación (opcional, RFC 7009): con `revocation_endpoint`, al desconectar la plataforma pide al servidor que anule el acceso."
+        ],
+        "note": "El administrador ve los permisos (scopes) que se piden antes de autorizar y puede quitar los que no hagan falta. Las herramientas se descubren después de iniciar sesión; las marcadas como de solo lectura y la aprobación de las demás funcionan igual que con clave.",
+        "tip": "Pide el acceso mínimo: crea en tu servidor de autorización una aplicación que solo pueda leer lo que los agentes necesitan."
       },
       {
         "h": "Accesibilidad de red",
         "paras": [
           "Las peticiones salen de los servidores de la plataforma, no del navegador de quien conecta. Por eso el servidor debe ser accesible desde internet por https.",
-          "La plataforma rechaza direcciones privadas o reservadas (redes internas, `127.0.0.1`, rangos privados). Si tu servidor vive en una red interna, publícalo detrás de un proxy inverso con https y limita el acceso a la clave y, si puedes, a las direcciones de salida de la plataforma."
+          "La plataforma rechaza direcciones privadas o reservadas (redes internas, `127.0.0.1`, rangos privados). Si tu servidor vive en una red interna, instala el conector de tu red (ver la guía «Instalar el conector para un servidor MCP de tu red interna»): abre una conexión de salida y no necesita puertos de entrada. Si prefieres publicarlo, ponlo detrás de un proxy inverso con https y limita el acceso a la clave y, si puedes, a las direcciones de salida de la plataforma."
         ]
       },
       {
@@ -88,8 +108,7 @@
       {
         "h": "Qué no está incluido",
         "list": [
-          "OAuth: solo clave fija.",
-          "Servidores que se ejecutan como programa local (transporte `stdio`).",
+                    "Servidores que se ejecutan como programa local (transporte `stdio`).",
           "Recursos, plantillas de instrucciones y mensajes del servidor al cliente.",
           "Servidores en redes internas sin salida a internet."
         ]
@@ -116,20 +135,39 @@
       {
         "h": "Authentication",
         "paras": [
-          "The server can be protected with a key. The platform stores it encrypted and sends it on every request; agents never see it. There are three ways:"
+          "The server can be protected with a key or with the company sign-in (OAuth). The platform stores what it receives encrypted and sends it on every request; agents never see it. There are four ways:"
         ],
         "list": [
           "The key in the `Authorization: Bearer <key>` header (the default).",
           "The key in a header of your own, for example `X-API-Key`. You choose the name when connecting; it cannot be a reserved header such as `Host` or `Cookie`.",
-          "No key, only if the server does not ask for one. Use it only for servers without sensitive data."
+          "No key, only if the server does not ask for one. Use it only for servers without sensitive data.",
+          "The company sign-in (OAuth 2.1), described in the next section."
         ],
-        "warning": "OAuth is not supported today: the server must accept a fixed key. Create a key just for the platform, with the minimum permissions, and rotate it from the connection when needed."
+        "warning": "If you use a fixed key, create one just for the platform, with the minimum permissions, and rotate it from the connection when needed."
+      },
+      {
+        "h": "Company sign-in (OAuth)",
+        "paras": [
+          "If the server requires OAuth, no key is needed: an administrator presses \"Check how the company signs in\" when adding the server and then \"Connect with your company account\". The platform follows the MCP authorization specification (OAuth 2.1 with PKCE). This is what the server must expose:"
+        ],
+        "list": [
+          "Answer `401` to requests without access, with the header `WWW-Authenticate: Bearer resource_metadata=\"https://…\"`. Alternatively, publish `/.well-known/oauth-protected-resource` on the same server.",
+          "Protected resource metadata (RFC 9728): the `resource` field must match the MCP server address, and `authorization_servers` must list at least one authorization server. If it does not match, the platform rejects it.",
+          "Authorization server metadata (RFC 8414, at `/.well-known/oauth-authorization-server` or `/.well-known/openid-configuration`): `authorization_endpoint`, `token_endpoint` and `code_challenge_methods_supported` including `S256` (PKCE is mandatory).",
+          "An `https://` address for the authorization server and all of its endpoints. Internal, local or credential-bearing addresses are rejected, with the same rules as the MCP server address.",
+          "App registration: with a `registration_endpoint` (dynamic registration, RFC 7591) the platform registers itself. Without one, your team registers an application by hand and the administrator pastes its identifier (and its secret, if it has one) when connecting.",
+          "The return address you must allow on that application: the platform's, `https://<your-platform>/api/v1/connections/oauth/callback`.",
+          "Renewal: so the connection does not expire, the server must hand out a `refresh_token` (with the `offline_access` scope if it requires it). The platform renews the access by itself before it expires; if the server refuses, the connection becomes \"Needs signing in again\" and administrators are told in \"Needs you\".",
+          "Revocation (optional, RFC 7009): with a `revocation_endpoint`, when disconnecting the platform asks the server to cancel the access."
+        ],
+        "note": "The administrator sees the permissions (scopes) requested before authorising and can untick the ones that are not needed. Tools are discovered after signing in; the ones marked read-only and the approval of the rest work the same as with a key.",
+        "tip": "Ask for the minimum access: create an application in your authorization server that can only read what the agents need."
       },
       {
         "h": "Network reachability",
         "paras": [
           "Requests leave from the platform's servers, not from the browser of the person connecting. The server must therefore be reachable from the internet over https.",
-          "The platform refuses private or reserved addresses (internal networks, `127.0.0.1`, private ranges). If your server lives on an internal network, publish it behind a reverse proxy with https and restrict access to the key and, if you can, to the platform's outbound addresses."
+          "The platform refuses private or reserved addresses (internal networks, `127.0.0.1`, private ranges). If your server lives on an internal network, install the connector on your network (see the guide \"Install the connector for an MCP server on your internal network\"): it opens an outbound connection and needs no inbound ports. If you prefer to publish it, put it behind a reverse proxy with https and restrict access to the key and, if you can, to the platform's outbound addresses."
         ]
       },
       {
@@ -176,8 +214,7 @@
       {
         "h": "What is not included",
         "list": [
-          "OAuth: a fixed key only.",
-          "Servers that run as a local program (`stdio` transport).",
+                    "Servers that run as a local program (`stdio` transport).",
           "Resources, prompt templates and server-to-client messages.",
           "Servers on internal networks without internet access."
         ]

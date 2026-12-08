@@ -108,7 +108,15 @@ export function SettingsView() {
   const office3d = useOffice3d(); // editing the office layout only exists with the animated office
   const level = controls?.kill_switch_level ?? "none";
   // Conexiones moved to the main menu (/connections); the old link keeps working.
-  useEffect(() => { if (sub === "connections") router.replace("/connections"); }, [sub, router]);
+  // The return of a login (an MCP server's OAuth) carries which connection and how it went: keep it.
+  const returned = useSearchParams();
+  useEffect(() => {
+    if (sub !== "connections") return;
+    const keep = new URLSearchParams();
+    for (const k of ["connection", "connected", "error"]) { const v = returned.get(k); if (v) keep.set(k, v); }
+    const qs = keep.toString();
+    router.replace(qs ? `/connections?${qs}` : "/connections");
+  }, [sub, router, returned]);
   // Plantillas de trabajo joined the single template library of Proyectos; the old link keeps working.
   useEffect(() => { if (sub === "templates") router.replace(TEMPLATES_HOME); }, [sub, router]);
   if (sub) {

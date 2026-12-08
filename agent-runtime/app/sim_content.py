@@ -722,17 +722,17 @@ def bundle(locale: str):
 # ------------------------------------------------------------------ wave A professions (role templates)
 # Scripted lines of the hireable professions (backend/internal/roles/templates). They are not part of the
 # demo org; these lines only show up once an organization hires them.
-ROLE_NAMES.update({"project_manager": "Gestión de proyectos", "education": "Diseño educativo",
+ROLE_NAMES.update({"project_manager": "Gestión de proyectos", "education": "Capacitación y formación",
                    "data_analyst": "Análisis de datos", "software_engineer": "Ingeniería de software"})
 ROLE_REASONS.update({
     "project_manager": "arma el plan, las dependencias y la ruta crítica",
-    "education": "diseña clases, evaluaciones y material didáctico",
+    "education": "diseña programas de capacitación, evaluaciones y material para los equipos",
     "data_analyst": "consulta y limpia los datos antes de sacar conclusiones",
     "software_engineer": "revisa código y repositorios en solo lectura",
 })
-CHAT["topic_labels"].update({"projects": "proyectos y planificación", "education": "formación y clases",
+CHAT["topic_labels"].update({"projects": "proyectos y planificación", "education": "capacitación interna",
                              "data_engineering": "consultas y calidad de datos", "software": "código y software"})
-CHAT["area"].update({"project_manager": "planes de proyecto, hitos y riesgos", "education": "clases, cursos y evaluación",
+CHAT["area"].update({"project_manager": "planes de proyecto, hitos y riesgos", "education": "capacitación, cursos internos y evaluación",
                      "data_analyst": "consultas, calidad de datos y cohortes", "software_engineer": "código, repositorios y versiones"})
 CHAT["answer"].update({
     "project_manager": [
@@ -742,10 +742,10 @@ CHAT["answer"].update({
         "Puedo armarte un tablero con estado por entregable. ¿Lo quieres por semana o por responsable?",
     ],
     "education": [
-        "Empecemos por el objetivo de aprendizaje: ¿qué debe poder hacer el alumno al final de la unidad?",
-        "Lo armo como unidad didáctica: objetivos, actividades por semana y una rúbrica. ¿Para qué nivel es?",
-        "Para la evaluación propongo una rúbrica con tres niveles de logro. ¿Prefieres examen o proyecto?",
-        "Puedo adaptar el material a distintos niveles. ¿Cuántas sesiones tienes y de cuánto tiempo?",
+        "Empecemos por el objetivo de aprendizaje: ¿qué debe poder hacer el colaborador al final del programa?",
+        "Lo armo como programa de capacitación: objetivos, actividades por semana y una rúbrica. ¿Para qué departamento y nivel es?",
+        "Para la evaluación propongo una rúbrica con tres niveles de logro. ¿Prefieres examen o proyecto práctico?",
+        "Puedo adaptar el material a distintos departamentos y niveles. ¿Cuántas sesiones hay y de cuánto tiempo?",
     ],
     "data_analyst": [
         "Antes de concluir reviso la calidad de los datos: nulos, duplicados y fechas raras. ¿De qué tabla hablamos?",
@@ -762,7 +762,7 @@ CHAT["answer"].update({
 })
 CHAT["greet_peer"].update({
     "project_manager": ["Hola. Si hay algún proyecto por ordenar, me avisan.", "¡Buenas! Con los hitos al día."],
-    "education": ["¡Hola! Por aquí preparando material.", "Buenas, cualquier clase o curso, me cuentan."],
+    "education": ["¡Hola! Por aquí preparando material.", "Buenas, cualquier curso o capacitación interna, me cuentan."],
     "data_analyst": ["Hola. Con las consultas listas por si hacen falta.", "¡Buenas! Los datos, limpios primero."],
     "software_engineer": ["Hola, por aquí revisando código.", "¡Buenas! Si hay un PR que mirar, me dicen."],
 })
@@ -795,12 +795,12 @@ ROLE_CONTENT: dict[str, dict] = {
         ["Asignar responsable al entregable sin dueño.", "Pedir fecha comprometida al proveedor.", "Revisar el plan cada lunes."],
         0.74, ["Reporte semanal de avance"]), consults=[], tool_requests=[]),
     "education": dict(output=_o(
-        "Unidad didáctica de 4 semanas con objetivos, actividades por semana, banco de preguntas y rúbrica de tres niveles.",
-        ["Los objetivos están alineados con la evaluación final.", "Se incluyen actividades para tres niveles de avance.", "No se usaron datos de estudiantes."],
+        "Programa de capacitación de 4 semanas con objetivos, actividades por semana, banco de preguntas y rúbrica de tres niveles.",
+        ["Los objetivos están alineados con la evaluación final.", "Se incluyen actividades para tres niveles de avance.", "No se usaron datos personales de colaboradores."],
         {"semanas": 4, "actividades": 12, "preguntas": 20},
         ["Una evaluación por proyecto mide mejor el objetivo 3 que un examen."],
         ["Tema y nivel indicados en el pedido."],
-        ["Revisar la rúbrica con el docente titular.", "Probar una actividad con un grupo piloto."],
+        ["Revisar la rúbrica con el líder del departamento.", "Probar una actividad con un equipo piloto."],
         0.77, ["Versión en PDF para compartir (requiere aprobación)"]), consults=[], tool_requests=[]),
     "data_analyst": dict(output=_o(
         "Consulta de solo lectura documentada y análisis por cohortes; 3% de filas con fechas inválidas se excluyeron y se reportan.",

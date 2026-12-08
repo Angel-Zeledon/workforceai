@@ -1,0 +1,127 @@
+package deptpacks
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"aiworkforce/backend/internal/requestlib"
+	"aiworkforce/backend/internal/roles"
+)
+
+// The standard departments of a company each have a pack (marketing, direction and education do not).
+var standard = []string{"accounting", "hr", "legal", "operations", "procurement", "sales", "support"}
+
+func TestEveryStandardDepartmentHasAPack(t *testing.T) {
+	if got := Keys(); !slices.Equal(got, standard) {
+		t.Fatalf("packs = %v, want %v", got, standard)
+	}
+	for _, k := range []string{"marketing", "direction", "education", "other", "nope"} {
+		if _, ok := For(k); ok {
+			t.Fatalf("%s must not have a pack", k)
+		}
+	}
+}
+
+func TestPacksAreCompleteInEveryLanguage(t *testing.T) {
+	for _, k := range standard {
+		p, _ := For(k)
+		prof, _ := roles.ProfessionOf(k)
+		if got := p.Agents(); len(got) == 0 || !slices.Equal(got, prof.Roles) {
+			t.Fatalf("%s: agents %v", k, got)
+		}
+		for _, loc := range Locales {
+			rs, ts := p.Requests(loc), p.Tasks(loc)
+			if len(rs) < 5 || len(rs) > 8 || len(ts) < 3 || len(ts) > 5 {
+				t.Fatalf("%s/%s: %d requests, %d tasks", k, loc, len(rs), len(ts))
+			}
+			// the department has its own folder tree, not the generic Documents/Policies one
+			if f := p.Folders(loc); len(f) < 4 || slices.Equal(f, []string{"Documentos", "Políticas"}) {
+				t.Fatalf("%s/%s: folders %v", k, loc, f)
+			}
+			for _, r := range rs {
+				if _, err := requestlib.Clean(requestlib.Input{Title: r.Title, Text: r.Text}); err != nil {
+					t.Fatalf("%s/%s: %q: %v", k, loc, r.Title, err)
+				}
+				if len(requestlib.Fields(r.Text)) == 0 {
+					t.Fatalf("%s/%s: %q has no blanks to fill", k, loc, r.Title)
+				}
+			}
+		}
+		// a different text per language, not the Spanish one copied
+		es, en, pt := p.Requests("es")[0], p.Requests("en")[0], p.Requests("pt")[0]
+		if es.Text == en.Text || es.Text == pt.Text || en.Text == pt.Text {
+			t.Fatalf("%s: the first request is not translated", k)
+		}
+	}
+}
+
+// Every specialty of a department brings default skills, and they are the ones the department actually needs.
+func TestPackSkillsCoverWhatTheDepartmentNeeds(t *testing.T) {
+	must := map[string][]string{
+		"hr":          {"candidate-screening", "onboarding-checklist", "hr-policy-draft", "interview-questions"},
+		"legal":       {"nda-review", "service-contract-review", "compliance-checklist"},
+		"accounting":  {"bank-reconciliation", "expense-report-review", "month-end-close"},
+		"sales":       {"b2b-proposal", "follow-up-sequence", "lead-qualification", "quote-builder"},
+		"operations":  {"supplier-evaluation", "purchase-order-draft", "vendor-comparison"},
+		"procurement": {"vendor-comparison", "purchase-order-draft", "supplier-evaluation", "rfq-request"},
+		"support":     {"support-reply", "escalation-summary", "complaint-handling", "faq-builder"},
+	}
+	for k, want := range must {
+		p, _ := For(k)
+		got := p.DefaultSkills()
+		for _, role := range p.Agents() {
+			have := got[role]
+			if len(have) == 0 || len(have) > 12 {
+				t.Fatalf("%s/%s: %d default skills (an agent sees at most 12 per run)", k, role, len(have))
+			}
+			if len(slices.Compact(slices.Sorted(slices.Values(have)))) != len(have) {
+				t.Fatalf("%s/%s: repeated skills %v", k, role, have)
+			}
+			for _, w := range want {
+				if role == k || (k == "operations" && role == "operations") {
+					if !slices.Contains(have, w) {
+						t.Fatalf("%s/%s lacks the skill %s: %v", k, role, w, have)
+					}
+				}
+			}
+		}
+	}
+}
+
+// No pack names a vendor product: version 1 only has generic imports and the company's own connections.
+func TestPacksNameNoVendor(t *testing.T) {
+	for _, k := range Keys() {
+		p, _ := For(k)
+		for _, loc := range Locales {
+			var all strings.Builder
+			for _, r := range p.Requests(loc) {
+				all.WriteString(r.Title + " " + r.Text + " ")
+			}
+			for _, tk := range p.Tasks(loc) {
+				all.WriteString(tk.Title + " " + tk.Text + " ")
+			}
+			low := strings.ToLower(all.String())
+			for _, v := range []string{"gmail", "slack", "linkedin", "salesforce", "hubspot", "outlook", "google ", "excel", "sap ", "zendesk", "jira"} {
+				if strings.Contains(low, v) {
+					t.Fatalf("%s/%s mentions the vendor %q", k, loc, v)
+				}
+			}
+		}
+	}
+}
+
+func TestTasksNoteListsTheSuggestionsInThePersonsLanguage(t *testing.T) {
+	p, _ := For("support")
+	name, body := p.TasksNote("es")
+	if name != "Tareas sugeridas.md" || !strings.Contains(body, "nada se programa solo") || !strings.Contains(body, "cada semana") {
+		t.Fatalf("%q %q", name, body)
+	}
+	name, body = p.TasksNote("en-US")
+	if name != "Suggested tasks.md" || !strings.Contains(body, "every week") {
+		t.Fatalf("%q %q", name, body)
+	}
+	if n, _ := p.TasksNote("pt-BR"); n != "Tarefas sugeridas.md" {
+		t.Fatal(n)
+	}
+}
