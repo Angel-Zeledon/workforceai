@@ -25,6 +25,7 @@ import { ResourceLoadError } from '@/components/ResourceLoadError';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { useKindLabel } from '@/components/connectionForm.helpers';
+import { useConnectionTestError } from '@/components/connectionTestError';
 import { formatBytes, formatDateTime, formatInteger } from '@/i18n/format';
 import { useUrlState } from '@/nav/useUrlState';
 
@@ -37,6 +38,7 @@ export function Datasets() {
   const kindLabel = useKindLabel();
   const qc = useQueryClient();
   const { t } = useTranslation('data');
+  const warningText = useConnectionTestError();
   // Version and page live in the URL: leaving and coming back keeps them.
   const { params, patch, page: versionsPageRaw, setPage: setVersionsPage } = useUrlState();
   const selectedVersion = params.get('version');
@@ -123,6 +125,17 @@ export function Datasets() {
           </p>
         </Card>
       )}
+
+      {(dataSource.data?.warnings ?? []).map((w) => (
+        <p
+          key={w.code}
+          role="status"
+          data-testid="data-source-warning"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+        >
+          {warningText(w.code, w.message)}
+        </p>
+      ))}
 
       {refresh.error && (
         <Card>

@@ -24,6 +24,10 @@ vi.mock('@/api/endpoints', () => ({
     tables: m.tables,
     registerAsDataSource: m.register,
     shopifyAuthorize: m.authorize,
+    shopifySetup: vi.fn().mockResolvedValue({
+      redirect_uri: 'https://self.example.org/api/v1/connectors/shopify/callback',
+      scopes: [],
+    }),
     kinds: vi.fn().mockResolvedValue({ kinds: [], catalogue: [] }),
   },
   dataSourcesApi: { list: m.sources },
@@ -86,6 +90,10 @@ describe('Connections: Shopify', () => {
     await userEvent.setup().click(buttons[0]);
     expect(m.authorize).toHaveBeenCalledWith('ws-1', 's1');
     expect(await screen.findByRole('button', { name: 'Opening Shopify…' })).toBeDisabled();
+    // The agency copies this install's own redirect URL (from the server, not hard-coded).
+    expect(await screen.findByTestId('shopify-redirect-hint')).toHaveTextContent(
+      'https://self.example.org/api/v1/connectors/shopify/callback',
+    );
   });
 
   it('warns, without failing, when only 60 days of orders are visible', async () => {

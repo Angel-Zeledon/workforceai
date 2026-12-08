@@ -20,6 +20,7 @@ import { connectionsApi, dataSourcesApi, secretsApi } from '@/api/endpoints';
 import { isTestWarning, useConnectionTestError } from '@/components/connectionTestError';
 import { Button } from '@/components/ui/Button';
 import { ConnectionFields, MaturityBadge } from '@/components/ConnectionForm';
+import { ShopifyRedirectHint } from '@/components/ShopifyRedirectHint';
 import {
   buildConnectionConfig,
   missingRequiredFields,
@@ -297,6 +298,11 @@ function ConnectionRow({
           >
             {testErrorText(connection.last_test_error_code, connection.last_test_error)}
           </p>
+        )}
+        {onAuthorize && (
+          <div className="mt-2">
+            <ShopifyRedirectHint />
+          </div>
         )}
         {connection.last_tested_at && (
           <p className="text-xs text-ink-500 mt-1">

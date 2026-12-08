@@ -14,6 +14,7 @@ import { WithHelp } from '@/components/ui/HelpTip';
 import { secretsApi } from '@/api/endpoints';
 import { Select } from './ui/Select';
 import { AdvancedSection } from './ui/AdvancedSection';
+import { ShopifyRedirectHint } from './ShopifyRedirectHint';
 import {
   KIND_SCHEMAS,
   kindUsesSecret,
@@ -126,6 +127,7 @@ export function ConnectionFields({
           {t(keyHint)}
         </p>
       )}
+      {kind === 'shopify' && values.auth === 'oauth' && <ShopifyRedirectHint />}
       {kindUsesSecret(kind) && (
         <>
           <AdvancedSection

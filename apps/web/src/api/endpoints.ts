@@ -758,6 +758,12 @@ export const connectionsApi = {
         warnings?: { code: string; message: string }[];
       }>(`/workspaces/${workspace_id}/connections/${connection_id}/test`)
       .then((r) => r.data),
+  /** Redirect URL of this install (from its public address) for an agency's Shopify app;
+   *  null when the server has no public address. */
+  shopifySetup: () =>
+    api
+      .get<{ redirect_uri: string | null; scopes: string[] }>('/connectors/shopify/setup')
+      .then((r) => r.data),
   /** Shopify, client's store: the URL where the store owner approves the agency app. */
   shopifyAuthorize: (workspace_id: string, connection_id: string) =>
     api

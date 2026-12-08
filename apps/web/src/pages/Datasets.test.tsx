@@ -64,6 +64,19 @@ beforeEach(() => {
 });
 
 describe('Datasets', () => {
+  it('shows the 60-day order warning of a Shopify source, even after a scheduled refresh', async () => {
+    m.get.mockResolvedValue({
+      id: 'ds-1',
+      name: 'orders',
+      kind: 'shopify',
+      warnings: [{ code: 'shopify_orders_limited_60d', message: 'server text' }],
+    });
+    renderPage();
+    expect(await screen.findByTestId('data-source-warning')).toHaveTextContent(
+      /only see orders from the last 60 days/,
+    );
+  });
+
   it('hides Refresh for read-only roles', async () => {
     m.canWrite.value = false;
     renderPage();

@@ -70,7 +70,9 @@
         "shopify_not_authorized": "Shopify ya no acepta la autorización. Pulsa Autorizar en Shopify otra vez.",
         "shopify_shop_not_permitted": "Shopify rechazó esta app para esa tienda.",
         "auth_failed": "Shopify rechazó el ID de cliente o el secreto de cliente de la app."
-      }
+      },
+      "redirectHint": "En la app de tu agencia (Dev Dashboard, distribución personalizada) añade esta URL de redirección:",
+      "noPublicAddress": "Este servidor no tiene dirección pública, así que aquí no se puede autorizar la tienda de un cliente. Pide al operador que la configure."
     }
   },
   "connectionForm": {

@@ -70,7 +70,9 @@
         "shopify_not_authorized": "Shopify no longer accepts the authorization. Press Authorize in Shopify again.",
         "shopify_shop_not_permitted": "Shopify refused this app for that store.",
         "auth_failed": "Shopify rejected the app's client ID or client secret."
-      }
+      },
+      "redirectHint": "In your agency app (Dev Dashboard, custom distribution) add this redirect URL:",
+      "noPublicAddress": "This server has no public address, so a client's store cannot be authorized here. Ask the operator to set it."
     }
   },
   "connectionForm": {
