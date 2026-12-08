@@ -133,6 +133,31 @@ describe('ChallengersPanel', () => {
     expect(screen.getByText('1 of 3 challengers; 20% of 50% split used')).toBeInTheDocument();
   });
 
+  it('follows the server verdict: a gap within the margin is no clear difference', async () => {
+    const first = comparison.challengers[0]!;
+    comparisonMock.mockResolvedValue({
+      ...comparison,
+      verdict_margin: 0.01,
+      challengers: [{ ...first, delta: 0.005, verdict: 'no_clear_difference' }],
+    });
+    mount();
+    expect(
+      await screen.findByText('About the same as the champion (less than 1% apart on the same requests)'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Better than the champion on the same requests')).toBeNull();
+  });
+
+  it('says nothing either way without enough shared outcomes', async () => {
+    const first = comparison.challengers[0]!;
+    comparisonMock.mockResolvedValue({
+      ...comparison,
+      challengers: [{ ...first, verdict: 'not_enough_data' }],
+    });
+    mount();
+    await screen.findAllByText('New features');
+    expect(screen.queryByText('Better than the champion on the same requests')).toBeNull();
+  });
+
   it('promotes after a confirmation', async () => {
     const user = userEvent.setup();
     mount();

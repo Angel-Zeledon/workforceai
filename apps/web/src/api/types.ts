@@ -2673,15 +2673,23 @@ export interface ChallengerStats extends Challenger {
   agreement_rows: number;
   with_actuals: ActualsMetric;
   champion_same_requests: ActualsMetric;
+  /** The challenger on the same requests as `champion_same_requests` (newer servers). */
+  challenger_same_requests?: ActualsMetric;
   delta: number | null;
+  /** Same requests, more than `verdict_margin` apart, enough outcomes (newer servers). */
+  verdict?: ChallengerVerdict;
   enough_actuals: boolean;
 }
+
+export type ChallengerVerdict = 'better' | 'worse' | 'no_clear_difference' | 'not_enough_data';
 
 export interface ChallengerComparison {
   days: number;
   metric: 'accuracy' | 'mae';
   higher_is_better: boolean;
   min_actuals: number;
+  /** Share of the champion's value a challenger must differ by to be called better / worse. */
+  verdict_margin?: number;
   champion: {
     requests: number;
     rows: number;

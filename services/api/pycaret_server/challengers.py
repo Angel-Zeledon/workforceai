@@ -55,6 +55,10 @@ MAX_LOGGED_PREDICTIONS = 50
 MAX_COMPARED_LOGS = 5000
 #: Rows with an actual a model needs before its accuracy is called meaningful.
 MIN_ACTUALS = 30
+#: A challenger counts as better (or worse) only when it differs from the
+#: champion, on the same requests, by more than this share of the champion's
+#: value; smaller gaps are noise ("no clear difference").
+VERDICT_MARGIN = 0.01
 
 
 def challenger_key(slug: str, challenger_id: str) -> str:
@@ -463,6 +467,22 @@ def _metric(pairs: list[tuple[Any, Any]], regression: bool) -> dict[str, Any]:
     return {"n": len(ok), "value": sum(ok) / len(ok) if ok else None}
 
 
+def verdict(challenger: dict[str, Any], champion: dict[str, Any], *, higher_is_better: bool) -> str:
+    """``better`` / ``worse`` / ``no_clear_difference`` / ``not_enough_data``.
+
+    Both metrics are over the same requests (the ones both models answered and
+    that have an actual). Fewer than ``MIN_ACTUALS`` of them, or a gap under
+    ``VERDICT_MARGIN`` of the champion's value, says nothing either way.
+    """
+    c, ch = challenger.get("value"), champion.get("value")
+    if c is None or ch is None or min(challenger.get("n", 0), champion.get("n", 0)) < MIN_ACTUALS:
+        return "not_enough_data"
+    gain = (c - ch) if higher_is_better else (ch - c)
+    if abs(gain) <= VERDICT_MARGIN * abs(ch):
+        return "no_clear_difference"
+    return "better" if gain > 0 else "worse"
+
+
 def _percentile(values: list[float], q: float) -> float | None:
     if not values:
         return None
@@ -541,6 +561,7 @@ def comparison(
         clat = [log.latency_ms for log in ok if log.latency_ms is not None]
         agree = compared = 0
         c_pairs: list[tuple[Any, Any]] = []
+        same_c_pairs: list[tuple[Any, Any]] = []
         same_champ_pairs: list[tuple[Any, Any]] = []
         for log in ok:
             plog = by_request.get(log.request_id)
@@ -550,13 +571,16 @@ def comparison(
                 for a, b in zip(preds, cv, strict=False):
                     compared += 1
                     agree += _same(a, b)
+                # Both answered this request: the only rows they are compared on.
                 same_champ_pairs += pairs_for(cv, plog)
+                same_c_pairs += pairs_for(preds, plog)
             c_pairs += pairs_for(preds, plog)
         metric = _metric(c_pairs, regression)
         champ_same = _metric(same_champ_pairs, regression)
+        c_same = _metric(same_c_pairs, regression)
         delta = None
-        if metric["value"] is not None and champ_same["value"] is not None:
-            delta = metric["value"] - champ_same["value"]
+        if c_same["value"] is not None and champ_same["value"] is not None:
+            delta = c_same["value"] - champ_same["value"]
         items.append(
             {
                 **serialise_challenger(db, c),
@@ -569,7 +593,9 @@ def comparison(
                 "agreement_rows": compared,
                 "with_actuals": metric,
                 "champion_same_requests": champ_same,
+                "challenger_same_requests": c_same,
                 "delta": delta,
+                "verdict": verdict(c_same, champ_same, higher_is_better=not regression),
                 "enough_actuals": metric["n"] >= MIN_ACTUALS,
             }
         )
@@ -578,6 +604,7 @@ def comparison(
         "metric": "mae" if regression else "accuracy",
         "higher_is_better": not regression,
         "min_actuals": MIN_ACTUALS,
+        "verdict_margin": VERDICT_MARGIN,
         "champion": champion,
         "challengers": items,
         "shadow_queue_dropped": get_dispatcher().dropped_total,
