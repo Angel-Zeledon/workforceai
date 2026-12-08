@@ -354,7 +354,7 @@ func (n Notifier) Publish(ctx context.Context, e domain.Event) error {
 		return err
 	}
 	switch e.Type {
-	case domain.EvApprovalRequest, domain.EvApprovalReminder:
+	case domain.EvApprovalRequest, domain.EvApprovalReminder, domain.EvApprovalEscalated:
 		if ap, ok := approvalOf(e.Payload); ok {
 			go func() {
 				c, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)

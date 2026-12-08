@@ -494,6 +494,9 @@ func run(log *slog.Logger) error {
 		deps.SSORoutes, deps.IdentityRoutes, deps.SCIMRoutes = idw.routes(svc,
 			sso.HandlerConfig{Limiter: limiter, TrustedProxies: cfg.TrustedProxies, FailOpen: true},
 			scim.HandlerConfig{Limiter: limiter, TrustedProxies: cfg.TrustedProxies, FailOpen: true})
+		if deps.Governance != nil { // the company's own system (ERP, purchasing) may decide approvals with a token of scope approvals:decide
+			deps.Governance.ExternalApprovals = externalApprovals(approvals, store, authStore, idw.scim)
+		}
 		deps.WSMaxAge = 15 * time.Minute // = default access token lifetime
 	} else {
 		log.Warn("AUTH_ENABLED=false: the API is open and uses the fixed demo organization (development only)")

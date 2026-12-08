@@ -565,14 +565,16 @@ var _ application.MessagePager = (*Store)(nil)
 // ---- approvals ----
 
 const apprCols = `id, task_id, agent_id, action, title, details, risk, status, note, created_at, resolved_at,
-	required_approvals, required_role, requested_by, no_self_approval, policy_rule, decisions, tool, project_id, standing_eligible`
+	required_approvals, required_role, requested_by, no_self_approval, policy_rule, decisions, tool, project_id, standing_eligible,
+	approver_kind, approver_ref, deadline_hours, levels, escalation_level`
 
 func scanApproval(r scanner) (domain.Approval, error) {
 	var a domain.Approval
 	var st string
 	var decisions []byte
 	err := r.Scan(&a.ID, &a.TaskID, &a.AgentID, &a.Action, &a.Title, &a.Details, &a.Risk, &st, &a.Note, &a.CreatedAt, &a.ResolvedAt,
-		&a.RequiredApprovals, &a.RequiredRole, &a.RequestedBy, &a.NoSelfApproval, &a.PolicyRule, &decisions, &a.Tool, &a.ProjectID, &a.StandingEligible)
+		&a.RequiredApprovals, &a.RequiredRole, &a.RequestedBy, &a.NoSelfApproval, &a.PolicyRule, &decisions, &a.Tool, &a.ProjectID, &a.StandingEligible,
+		&a.ApproverKind, &a.ApproverRef, &a.DeadlineHours, &a.Levels, &a.EscalationLevel)
 	a.Status = domain.ApprovalStatus(st)
 	unmarshal(decisions, &a.Decisions)
 	if a.Decisions == nil {
@@ -589,10 +591,12 @@ func (s *Store) CreateApproval(ctx context.Context, orgID string, a domain.Appro
 		a.Decisions = []domain.ApprovalDecision{}
 	}
 	return s.exec(ctx, orgID, `INSERT INTO approvals (id, org_id, task_id, agent_id, action, title, details, risk, status, note, created_at,
-		required_approvals, required_role, requested_by, no_self_approval, policy_rule, decisions, tool, project_id, standing_eligible)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
+		required_approvals, required_role, requested_by, no_self_approval, policy_rule, decisions, tool, project_id, standing_eligible,
+		approver_kind, approver_ref, deadline_hours, levels, escalation_level)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)`,
 		a.ID, orgID, a.TaskID, a.AgentID, a.Action, a.Title, a.Details, a.Risk, string(a.Status), a.Note, a.CreatedAt,
-		a.RequiredApprovals, a.RequiredRole, a.RequestedBy, a.NoSelfApproval, a.PolicyRule, jb(a.Decisions), a.Tool, a.ProjectID, a.StandingEligible)
+		a.RequiredApprovals, a.RequiredRole, a.RequestedBy, a.NoSelfApproval, a.PolicyRule, jb(a.Decisions), a.Tool, a.ProjectID, a.StandingEligible,
+		a.ApproverKind, a.ApproverRef, a.DeadlineHours, a.Levels, a.EscalationLevel)
 }
 
 func (s *Store) GetApproval(ctx context.Context, orgID, id string) (domain.Approval, error) {
@@ -607,8 +611,8 @@ func (s *Store) UpdateApproval(ctx context.Context, orgID string, a domain.Appro
 	if a.Decisions == nil {
 		a.Decisions = []domain.ApprovalDecision{}
 	}
-	tag, err := s.execTag(ctx, orgID, `UPDATE approvals SET status=$3, note=$4, resolved_at=$5, decisions=$6 WHERE org_id=$1 AND id=$2 AND status='pending'`,
-		orgID, a.ID, string(a.Status), a.Note, a.ResolvedAt, jb(a.Decisions))
+	tag, err := s.execTag(ctx, orgID, `UPDATE approvals SET status=$3, note=$4, resolved_at=$5, decisions=$6, escalation_level=GREATEST(escalation_level,$7) WHERE org_id=$1 AND id=$2 AND status='pending'`,
+		orgID, a.ID, string(a.Status), a.Note, a.ResolvedAt, jb(a.Decisions), a.EscalationLevel)
 	if err == nil && tag.RowsAffected() == 0 {
 		return fmt.Errorf("%w: approval already resolved", domain.ErrConflict)
 	}

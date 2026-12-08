@@ -105,9 +105,10 @@ services:
       PLATFORM_LLM_MODEL: ${OPENAI_MODEL:-gpt-5-mini}
       ALLOWED_PROVIDERS: ${ALLOWED_PROVIDERS:-}
       BUDGET_USD: "5"
-      # An approval of a normal request waits this long before it expires (it then offers "Reintentar"). 30 min
-      # blocked any work that asked for approval at night or during a meeting (QA 2026-12-01).
-      APPROVAL_TIMEOUT: ${APPROVAL_TIMEOUT:-12h}
+      # An approval waits 24 business hours per level (Monday to Friday; each rule may set its own) and then goes up
+      # one level (leader, leader above, direction); only after the last level does it expire. Leave empty to
+      # keep that. Setting APPROVAL_TIMEOUT forces a plain clock wait per level instead.
+      APPROVAL_TIMEOUT: ${APPROVAL_TIMEOUT:-}
       UI_BASE_URL: https://app.workforceai.es
       ALLOWED_ORIGINS: https://app.workforceai.es
       DATABASE_URL: postgres://workforce:${POSTGRES_PASSWORD}@wf-postgres:5432/workforce?sslmode=disable

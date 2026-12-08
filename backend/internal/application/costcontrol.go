@@ -172,7 +172,7 @@ func (o *Orchestrator) confirmEstimateFrom(ctx context.Context, rs *run, tasks [
 	o.setRequestStatus(ctx, rs, domain.RequestAwaitingConfirmation)
 	o.setState(ctx, assistantID, domain.StateWaiting, "Esperando tu confirmación del costo estimado", nil, 20)
 	o.emitMetrics(ctx)
-	timer := time.NewTimer(max(time.Until(since.Add(o.cfg.ApprovalTimeout)), 0))
+	timer := time.NewTimer(max(time.Until(since.Add(o.cfg.ApprovalWait())), 0))
 	defer timer.Stop()
 	select {
 	case c := <-ch:

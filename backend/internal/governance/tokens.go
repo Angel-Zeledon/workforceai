@@ -34,17 +34,20 @@ const TokenPrefix = "aiw_"
 const MaxActiveTokens = 25
 
 // Scopes a token can hold. None of them reaches administration: a token cannot manage members, tokens,
-// webhooks, retention or approvals.
+// webhooks or retention. ScopeApprovalsDecide is the one that touches approvals: the company's own system (ERP,
+// purchasing, ServiceNow) decides a pending approval in the name of a person who must be one of its valid approvers.
 const (
 	ScopeRequestsRead  = "requests:read"
 	ScopeRequestsWrite = "requests:write"
 	ScopeReportsRead   = "reports:read"
 	ScopeAgentsRead    = "agents:read"
 	ScopeUsageRead     = "usage:read"
+	// ScopeApprovalsDecide lists the pending approvals and decides one on behalf of a named approver.
+	ScopeApprovalsDecide = "approvals:decide"
 )
 
 // AllScopes lists the valid scopes.
-var AllScopes = []string{ScopeRequestsRead, ScopeRequestsWrite, ScopeReportsRead, ScopeAgentsRead, ScopeUsageRead}
+var AllScopes = []string{ScopeRequestsRead, ScopeRequestsWrite, ScopeReportsRead, ScopeAgentsRead, ScopeUsageRead, ScopeApprovalsDecide}
 
 // ValidateScopes returns the scopes de-duplicated and sorted, or ErrInvalid when empty or unknown.
 func ValidateScopes(in []string) ([]string, error) {

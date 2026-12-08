@@ -14,6 +14,8 @@ import (
 // Config wires the service. The functions read the rest of the organization (org chart, members, agents).
 type Config struct {
 	Store       Store
+	// BudgetOwners (optional) stores who answers for the budget of each department (budgetowner.go).
+	BudgetOwners BudgetOwnerStore
 	Departments func(ctx context.Context, org string) ([]Dept, error)
 	// Placements: user id -> department id (the org chart); AgentDepts: agent id -> department id.
 	Placements func(ctx context.Context, org string) (map[string]string, error)
