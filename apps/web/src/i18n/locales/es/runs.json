@@ -415,7 +415,8 @@
     "ensembled": "ensamblado",
     "blended": "combinado",
     "stacked": "apilado",
-    "manual": "manual"
+    "manual": "manual",
+    "calibrated": "calibrado"
   },
   "trialsCard": {
     "title": "Pruebas",

@@ -184,16 +184,27 @@ describe('<RunLeaderboard>', () => {
     expect(rowNames()[0]).toContain('b');
   });
 
-  it('classification: Accuracy descending by default', async () => {
+  it('classification: AUC descending by default (audit H5), Accuracy when there is no AUC', async () => {
     setRun({ snapshot: { task: 'classification' } });
     setTrials([
-      trial('low', { metrics: { AUC: 0.99, Accuracy: 0.7 } }),
-      trial('high', { metrics: { AUC: 0.5, Accuracy: 0.95 } }),
+      trial('ranks', { metrics: { AUC: 0.99, Accuracy: 0.7 } }),
+      trial('majority', { metrics: { AUC: 0.5, Accuracy: 0.95 } }),
+    ]);
+    renderPage();
+    await screen.findByText('Best model');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('ranks');
+    expect(rowNames()[0]).toContain('ranks');
+  });
+
+  it('classification without AUC falls back to Accuracy', async () => {
+    setRun({ snapshot: { task: 'classification' } });
+    setTrials([
+      trial('low', { metrics: { Accuracy: 0.7 } }),
+      trial('high', { metrics: { Accuracy: 0.95 } }),
     ]);
     renderPage();
     await screen.findByText('Best model');
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('high');
-    expect(rowNames()[0]).toContain('high');
   });
 
   it('prefers the server rank over the engine default', async () => {

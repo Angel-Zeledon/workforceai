@@ -2759,6 +2759,7 @@ const TRIAL_KIND_CHIP: Record<string, string> = {
   stacked:
     'pill bg-fuchsia-50 text-fuchsia-700 dark:bg-fuchsia-500/15 dark:text-fuchsia-300',
   manual: 'pill-neutral',
+  calibrated: 'pill-accent',
 };
 
 function ParentLineage({

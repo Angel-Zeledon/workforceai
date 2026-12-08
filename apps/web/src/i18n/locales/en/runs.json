@@ -415,7 +415,8 @@
     "ensembled": "ensembled",
     "blended": "blended",
     "stacked": "stacked",
-    "manual": "manual"
+    "manual": "manual",
+    "calibrated": "calibrated"
   },
   "trialsCard": {
     "title": "Trials",
