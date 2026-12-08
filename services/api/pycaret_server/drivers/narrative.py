@@ -44,6 +44,18 @@ STRINGS: dict[str, dict[str, str]] = {
         "against": "Moving the other way: {seg} ({change}).",
         "caution": "This shows where the change happened, not why: check what changed in those segments.",
         "few_rows": "One of the two periods has very few rows, so treat this with care.",
+        "basis_previous": "Compared with the previous period ({b_label}), not with the same period last year.",
+        "basis_year_ago": "Compared with the same period last year ({b_label}).",
+        "basis_custom": "Compared with {b_label}.",
+        "seasonal": "The same period last year moved the same way ({pct}), so part of this change may be the season and not news.",
+        "rate_mix": " ({rate} from its own value, {mix} from how much of the total it weighs)",
+        "pvm": "Revenue bridge: {parts}.",
+        "pvm_price": "price {v}",
+        "pvm_volume": "volume {v}",
+        "pvm_mix": "product mix {v}",
+        "pvm_new": "new products {v}",
+        "pvm_lost": "lost products {v}",
+        "pvm_residual": "not explained (no quantity) {v}",
     },
     "es": {
         "up": "{metric} subió {change} ({pct}), de {base} en {b_label} a {cur} en {c_label}.",
@@ -59,6 +71,18 @@ STRINGS: dict[str, dict[str, str]] = {
         "against": "En sentido contrario: {seg} ({change}).",
         "caution": "Esto muestra dónde ocurrió el cambio, no por qué: revisa qué cambió en esos segmentos.",
         "few_rows": "Uno de los dos periodos tiene muy pocas filas, así que toma esto con cuidado.",
+        "basis_previous": "Comparado con el periodo anterior ({b_label}), no con el mismo periodo del año pasado.",
+        "basis_year_ago": "Comparado con el mismo periodo del año pasado ({b_label}).",
+        "basis_custom": "Comparado con {b_label}.",
+        "seasonal": "El mismo periodo del año pasado se movió igual ({pct}), así que parte de este cambio puede ser la temporada y no una novedad.",
+        "rate_mix": " ({rate} por su propio valor, {mix} por lo que pesa en el total)",
+        "pvm": "Puente de ingresos: {parts}.",
+        "pvm_price": "precio {v}",
+        "pvm_volume": "volumen {v}",
+        "pvm_mix": "mezcla de productos {v}",
+        "pvm_new": "productos nuevos {v}",
+        "pvm_lost": "productos perdidos {v}",
+        "pvm_residual": "sin explicar (sin cantidad) {v}",
     },
 }
 
@@ -97,6 +121,42 @@ def _signed(x: float, lang: str) -> str:
     return ("+" if x > 0 else "-" if x < 0 else "") + fmt_number(x, lang)
 
 
+PVM_PARTS = ("price", "volume", "mix", "new", "lost", "residual")
+
+
+def basis_sentence(analysis: dict[str, Any], lang: str) -> dict[str, Any]:
+    """Which comparison the numbers rest on (the first thing a reader must know)."""
+    st = STRINGS[norm_lang(lang)]
+    kind = (analysis.get("basis") or {}).get("kind", "custom")
+    key = {"previous": "basis_previous", "year_ago": "basis_year_ago"}.get(kind, "basis_custom")
+    return {"text": st[key].format(b_label=safe(analysis["baseline"]["label"], 80)), "refs": ["totals"]}
+
+
+def pvm_sentence(analysis: dict[str, Any], lang: str) -> dict[str, Any] | None:
+    p = analysis.get("pvm")
+    if not p:
+        return None
+    lang = norm_lang(lang)
+    st = STRINGS[lang]
+    parts = [
+        st[f"pvm_{k}"].format(v=_signed(p[k], lang))
+        for k in PVM_PARTS
+        if p[k] != 0 or k == "residual"
+    ]
+    return {"text": st["pvm"].format(parts=", ".join(parts)), "refs": ["totals"]}
+
+
+def seasonal_sentence(analysis: dict[str, Any], lang: str) -> dict[str, Any] | None:
+    s = analysis.get("seasonality")
+    if not s or not s.get("repeats"):
+        return None
+    lang = norm_lang(lang)
+    return {
+        "text": STRINGS[lang]["seasonal"].format(pct=fmt_pct(s["previous_year_pct_change"], lang)),
+        "refs": ["totals"],
+    }
+
+
 def facts(analysis: dict[str, Any], lang: str) -> list[dict[str, Any]]:
     """The numbers a summary may use, formatted, each with the row it comes from."""
     lang = norm_lang(lang)
@@ -113,6 +173,7 @@ def facts(analysis: dict[str, Any], lang: str) -> list[dict[str, Any]]:
             "current": fmt_number(t["current"], lang),
             "change": _signed(t["change"], lang),
             "change_percent": fmt_pct(t["pct_change"], lang) if t["pct_change"] is not None else None,
+            "comparison": basis_sentence(analysis, lang)["text"],
         }
     ]
     for i, s in enumerate(analysis["segments"][:FACT_SEGMENTS]):
@@ -127,7 +188,20 @@ def facts(analysis: dict[str, Any], lang: str) -> list[dict[str, Any]]:
                 "share_of_total_change": (
                     fmt_pct(s["share_of_change"], lang) if s["share_of_change"] is not None else None
                 ),
+                **(
+                    {
+                        "from_own_value": _signed(s["rate_effect"], lang),
+                        "from_weight": _signed(s["mix_effect"], lang),
+                    }
+                    if "rate_effect" in s
+                    else {}
+                ),
             }
+        )
+    if analysis.get("pvm"):
+        p = analysis["pvm"]
+        out.append(
+            {"id": "P", "ref": "totals", "what": "revenue bridge", **{k: _signed(p[k], lang) for k in PVM_PARTS}}
         )
     return out
 
@@ -152,6 +226,7 @@ def template_sentences(analysis: dict[str, Any], lang: str) -> list[dict[str, An
     }
     if t["change"] == 0:
         out.append({"text": st["flat"].format(**common), "refs": ["totals"]})
+        out.append(basis_sentence(analysis, lang))
         return out
     direction = "up" if t["change"] > 0 else "down"
     if t["pct_change"] is None:
@@ -164,6 +239,7 @@ def template_sentences(analysis: dict[str, Any], lang: str) -> list[dict[str, An
                 "refs": ["totals"],
             }
         )
+    out.append(basis_sentence(analysis, lang))
     same = [
         (i, s)
         for i, s in enumerate(analysis["segments"])
@@ -179,6 +255,10 @@ def template_sentences(analysis: dict[str, Any], lang: str) -> list[dict[str, An
             key = "seg_gone"
         else:
             key = "seg_up" if s["change"] > 0 else "seg_down"
+        if "rate_effect" in s:
+            share += st["rate_mix"].format(
+                rate=_signed(s["rate_effect"], lang), mix=_signed(s["mix_effect"], lang)
+            )
         out.append(
             {
                 "text": st[key].format(
@@ -204,10 +284,13 @@ def template_sentences(analysis: dict[str, Any], lang: str) -> list[dict[str, An
                 "refs": [f"segment:{i}"],
             }
         )
+    for extra in (pvm_sentence(analysis, lang), seasonal_sentence(analysis, lang)):
+        if extra:
+            out.append(extra)
     if "few_rows" in analysis.get("warnings", []):
         out.append({"text": st["few_rows"], "refs": []})
     out.append({"text": st["caution"], "refs": []})
-    return out[:MAX_SENTENCES + 2]
+    return out[: MAX_SENTENCES + 5]
 
 
 def template_narrative(analysis: dict[str, Any], lang: str) -> dict[str, Any]:
@@ -219,7 +302,9 @@ def template_narrative(analysis: dict[str, Any], lang: str) -> dict[str, Any]:
 SYSTEM = (
     "You write the short summary of a business metric for a busy owner who does not do data "
     "science. You receive FACTS that were already computed: one total (id T) and the segments "
-    "that moved it most (ids S1, S2, ...). Write 3 to 5 plain sentences.\n"
+    "that moved it most (ids S1, S2, ...), and sometimes a revenue bridge (id P). Write 3 to 5 plain "
+    "sentences. Say what the change is compared with (the T fact says it) and, when a segment "
+    "has from_own_value and from_weight, which of the two explains it.\n"
     "Rules: use only these facts; copy every number exactly as written in the facts (never "
     "round, convert, add or compute a new number); do not state or guess causes, only where "
     "the change happened; no advice that needs numbers you were not given; no links.\n"
@@ -329,5 +414,9 @@ def llm_narrative(
     sentences = check_sentences(advice.suggested_config_json if isinstance(advice, LLMAdvice) else None, fl)
     if sentences is None:
         return template_narrative(analysis, lang), "numbers_unverified"
+    sentences.insert(0, basis_sentence(analysis, lang))
+    for extra in (pvm_sentence(analysis, lang), seasonal_sentence(analysis, lang)):
+        if extra:
+            sentences.append(extra)
     sentences.append({"text": STRINGS[lang]["caution"], "refs": []})
     return {"source": "llm", "language": lang, "sentences": sentences}, None

@@ -1,7 +1,7 @@
 """Key drivers: which segments moved a metric between two periods or segments.
 
 Deterministic, CPU only, no model and no LLM. The metric is a sum of a numeric
-column (or a row count). Two *sides* of the same table are compared (a
+column, a row count or a ratio of two sums (average ticket, margin %, conversion). Two *sides* of the same table are compared (a
 baseline and a current one). A side is a date window and/or fixed
 ``column = value`` filters, so the same code answers "why did sales fall in
 November" (two periods) and "why is store A behind store B" (two segments).
@@ -31,8 +31,13 @@ from pycaret_server.errors import ApiError
 from pycaret_server.llm.prompt_safety import clean_text
 
 VERSION = 1
-AGGS = ("sum", "count")
+AGGS = ("sum", "count", "ratio")
 UNITS = ("week", "month", "quarter")
+BASES = ("auto", "previous", "year_ago")
+TRAILING_BASES = ("previous", "year_ago")
+MIN_MONTHS_FOR_YEAR_AGO = 13
+_QTY_HINT = ("qty", "quantity", "units", "unit", "unidades", "cantidad", "pieces", "piezas", "volume", "volumen")
+_PRODUCT_HINT = ("sku", "product", "producto", "item", "articulo", "artículo", "article")
 MAX_DIMS = 8
 MAX_DEPTH = 3
 MAX_CARDINALITY = 50
@@ -121,7 +126,16 @@ def describe_columns(df: pd.DataFrame) -> dict[str, Any]:
         if str(name) in dims:
             entry["values"] = sorted(_text(s).unique().tolist())[:MAX_CARDINALITY]
         cols.append(entry)
-    return {"columns": cols, "metrics": metrics, "date_columns": dates, "dimensions": dims}
+    quantity = [m for m in metrics if any(h in m.lower() for h in _QTY_HINT)]
+    products = [d for d in dims if any(h in d.lower() for h in _PRODUCT_HINT)]
+    return {
+        "columns": cols,
+        "metrics": metrics,
+        "date_columns": dates,
+        "dimensions": dims,
+        "quantity_columns": quantity,
+        "product_columns": products,
+    }
 
 
 # ------------------------------------------------------------------ config
@@ -163,29 +177,37 @@ def normalise_config(cfg: Any) -> dict[str, Any]:
     """Validate a request / saved configuration and return it in canonical form."""
     if not isinstance(cfg, dict):
         raise _bad("drivers_config_invalid", "the configuration must be an object", field="config")
-    allowed = {"metric", "date_column", "compare", "dimensions", "max_depth", "min_support", "top"}
+    allowed = {"metric", "date_column", "compare", "dimensions", "max_depth", "min_support", "top", "pvm"}
     extra = sorted(set(cfg) - allowed)
     if extra:
         raise _bad("drivers_config_invalid", "unknown setting", field=str(extra[0])[:60])
     metric = cfg.get("metric")
-    if not isinstance(metric, dict) or set(metric) - {"column", "agg", "label"}:
+    if not isinstance(metric, dict) or set(metric) - {"column", "agg", "label", "denominator"}:
         raise _bad("drivers_config_invalid", "metric must be {column, agg}", field="metric")
     agg = metric.get("agg", "sum")
     if agg not in AGGS:
-        raise _bad("drivers_config_invalid", "agg must be sum or count", field="metric.agg")
+        raise _bad("drivers_config_invalid", "agg must be sum, count or ratio", field="metric.agg")
     column = metric.get("column")
-    if agg == "sum" and (not isinstance(column, str) or not column or len(column) > 200):
+    if agg in ("sum", "ratio") and (not isinstance(column, str) or not column or len(column) > 200):
         raise _bad("drivers_config_invalid", "pick the column to add up", field="metric.column")
     if agg == "count":
         column = column if isinstance(column, str) and column else None
+    denominator = metric.get("denominator")
+    if denominator is not None and (
+        agg != "ratio" or not isinstance(denominator, str) or not denominator or len(denominator) > 200
+        or denominator == column
+    ):
+        raise _bad("drivers_config_invalid", "denominator needs a ratio and another column", field="metric.denominator")
     label = metric.get("label")
     out: dict[str, Any] = {
         "metric": {
             "agg": agg,
             "column": column,
+            "denominator": denominator,
             "label": clean_text(label, 80) if isinstance(label, str) and label.strip() else None,
         }
     }
+    out["pvm"] = _normalise_pvm(cfg.get("pvm"), agg)
     dc = cfg.get("date_column")
     if dc is not None and (not isinstance(dc, str) or not dc or len(dc) > 200):
         raise _bad("drivers_config_invalid", "date_column must be a column name", field="date_column")
@@ -218,6 +240,25 @@ def normalise_config(cfg: Any) -> dict[str, Any]:
     return out
 
 
+def _normalise_pvm(raw: Any, agg: str) -> dict[str, Any] | None:
+    """``{"quantity": column, "product": column | None}`` for a price-volume-mix bridge."""
+    if raw is None:
+        return None
+    if (
+        agg != "sum"
+        or not isinstance(raw, dict)
+        or set(raw) - {"quantity", "product"}
+        or not isinstance(raw.get("quantity"), str)
+        or not raw["quantity"]
+        or len(raw["quantity"]) > 200
+    ):
+        raise _bad("drivers_config_invalid", "pvm needs a quantity column and a sum metric", field="pvm")
+    product = raw.get("product")
+    if product is not None and (not isinstance(product, str) or not product or len(product) > 200):
+        raise _bad("drivers_config_invalid", "pvm.product must be a column name", field="pvm.product")
+    return {"quantity": raw["quantity"], "product": product}
+
+
 def _normalise_compare(raw: Any, date_column: str | None) -> dict[str, Any]:
     if raw is None:
         raw = {"mode": "last_period", "unit": "month"}
@@ -228,16 +269,22 @@ def _normalise_compare(raw: Any, date_column: str | None) -> dict[str, Any]:
         unit = raw.get("unit", "month")
         if unit not in UNITS:
             raise _bad("drivers_config_invalid", "unit must be week, month or quarter", field="unit")
+        basis = raw.get("basis", "auto")
+        if basis not in BASES:
+            raise _bad("drivers_config_invalid", "basis must be auto, previous or year_ago", field="basis")
         if not date_column:
             raise _bad("drivers_date_required", "pick the date column to compare periods")
-        return {"mode": mode, "unit": unit}
+        return {"mode": mode, "unit": unit, "basis": basis}
     if mode == "trailing":
         days = raw.get("days", 7)
         if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 366:
             raise _bad("drivers_config_invalid", "days must be 1 to 366", field="days")
+        basis = raw.get("basis", "previous")
+        if basis not in TRAILING_BASES:
+            raise _bad("drivers_config_invalid", "basis must be previous or year_ago", field="basis")
         if not date_column:
             raise _bad("drivers_date_required", "pick the date column to compare periods")
-        return {"mode": mode, "days": days}
+        return {"mode": mode, "days": days, "basis": basis}
     if mode == "custom":
         sides: dict[str, Any] = {"mode": "custom"}
         uses_dates = False
@@ -304,7 +351,9 @@ def resolve_sides(cfg: dict[str, Any], dates: pd.Series | None) -> tuple[dict, d
             if start is not None:
                 parts.append(_label(None, start, end))
             parts += [f"{k} = {v}" for k, v in eq.items()]
-            sides.append({"label": ", ".join(parts), "start": start, "end": end, "equals": eq})
+            sides.append(
+                {"label": ", ".join(parts), "start": start, "end": end, "equals": eq, "basis": "custom"}
+            )
         b, c = sides
         same_eq = b["equals"] == c["equals"]
         if same_eq and (b["start"] is None or c["start"] is None):
@@ -315,13 +364,14 @@ def resolve_sides(cfg: dict[str, Any], dates: pd.Series | None) -> tuple[dict, d
     if dates is None or dates.notna().sum() == 0:
         raise _bad("drivers_date_column_invalid", "that column has no usable dates")
     top = dates.max().normalize()
+    requested = cmp.get("basis", "previous" if cmp["mode"] == "trailing" else "auto")
     if cmp["mode"] == "trailing":
         n = cmp["days"]
         c_end = top + pd.Timedelta(days=1)
         c_start = c_end - pd.Timedelta(days=n)
-        b_start = c_start - pd.Timedelta(days=n)
         unit = None
-        b_end = c_start
+        prev = (c_start - pd.Timedelta(days=n), c_start)
+        ago = (c_start - pd.Timedelta(days=364), c_end - pd.Timedelta(days=364))
     else:
         unit = cmp["unit"]
         start, end = _period(unit, top)
@@ -329,11 +379,213 @@ def resolve_sides(cfg: dict[str, Any], dates: pd.Series | None) -> tuple[dict, d
             c_start, c_end = _period(unit, start - pd.Timedelta(days=1))
         else:
             c_start, c_end = start, end
-        b_start, b_end = _period(unit, c_start - pd.Timedelta(days=1))
+        prev = _period(unit, c_start - pd.Timedelta(days=1))
+        ago = _year_ago(unit, c_start, c_end)
+    basis = requested
+    if basis == "auto":
+        basis = "year_ago" if _has_year_of_history(dates, ago[0]) else "previous"
+    b_start, b_end = ago if basis == "year_ago" else prev
     return (
-        {"label": _label(unit, b_start, b_end), "start": b_start, "end": b_end, "equals": {}},
+        {
+            "label": _label(unit, b_start, b_end),
+            "start": b_start,
+            "end": b_end,
+            "equals": {},
+            "basis": basis,
+            "requested_basis": requested,
+            "year_ago": ago,
+            "previous": prev,
+            "unit": unit,
+        },
         {"label": _label(unit, c_start, c_end), "start": c_start, "end": c_end, "equals": {}},
     )
+
+
+def _year_ago(unit: str, start: pd.Timestamp, end: pd.Timestamp) -> tuple[pd.Timestamp, pd.Timestamp]:
+    """The same calendar period one year earlier (weeks: 52 weeks, so weekdays line up)."""
+    if unit == "week":
+        shift = pd.Timedelta(days=364)
+        return start - shift, end - shift
+    off = pd.DateOffset(years=1)
+    return start - off, end - off
+
+
+def _has_year_of_history(dates: pd.Series, ago_start: pd.Timestamp) -> bool:
+    """13 or more distinct months of data, reaching back to the start of the year-ago period."""
+    d = dates.dropna()
+    if d.empty or d.dt.to_period("M").nunique() < MIN_MONTHS_FOR_YEAR_AGO:
+        return False
+    return bool(d.min().normalize() <= ago_start)
+
+
+def ratio_effects(
+    num0: np.ndarray, den0: np.ndarray, num1: np.ndarray, den1: np.ndarray
+) -> dict[str, np.ndarray]:
+    """Split the change of a ratio ``N / D`` across the cells of one partition.
+
+    With ``w`` the cell's share of the denominator and ``r`` its own rate, the
+    total is ``sum(w * r)``. Each cell moves it two ways: its rate changed
+    (``(w0 + w1) / 2 * (r1 - r0)``) or its weight changed
+    (``(w1 - w0) * ((r0 + r1) / 2 - mean total)``). Using midpoints leaves no
+    interaction leftover: rate + mix over all cells is exactly the change of the
+    total, so nothing is summed that should not be (a falling overall rate can
+    come with every cell improving: that is mix, not rate). A cell missing on
+    one side has no rate there, so its whole move is mix.
+    """
+    big_d0, big_d1 = float(den0.sum()), float(den1.sum())
+    w0, w1 = den0 / big_d0, den1 / big_d1
+    with np.errstate(divide="ignore", invalid="ignore"):
+        r0 = np.where(den0 != 0, num0 / den0, np.nan)
+        r1 = np.where(den1 != 0, num1 / den1, np.nan)
+    r0f = np.where(np.isnan(r0), np.where(np.isnan(r1), 0.0, r1), r0)
+    r1f = np.where(np.isnan(r1), r0f, r1)
+    rbar = (float(num0.sum()) / big_d0 + float(num1.sum()) / big_d1) / 2
+    rate = (w0 + w1) / 2 * (r1f - r0f)
+    mix = (w1 - w0) * ((r0f + r1f) / 2 - rbar)
+    return {"r0": np.nan_to_num(r0), "r1": np.nan_to_num(r1), "rate": rate, "mix": mix}
+
+
+def _ratio_cells(g: pd.DataFrame) -> pd.DataFrame:
+    """Per cell of a group-by: own rate before/after and its rate and mix effects.
+
+    The cells are a partition of all rows of the two sides, so the effects of
+    one group-by add up to the change of the whole ratio (the caller filters
+    the cells only after this, so the sums stay exact).
+    """
+    e = ratio_effects(g["b"].to_numpy(), g["db"].to_numpy(), g["c"].to_numpy(), g["dc"].to_numpy())
+    return g.assign(
+        x_base=e["r0"],
+        x_cur=e["r1"],
+        x_rate=e["rate"],
+        x_mix=e["mix"],
+        x_chg=e["rate"] + e["mix"],
+        x_new=g["db"] == 0,
+        x_gone=g["dc"] == 0,
+    )
+
+
+def pvm_bridge(
+    revenue: np.ndarray,
+    quantity: np.ndarray,
+    product: np.ndarray | None,
+    mb: np.ndarray,
+    mc: np.ndarray,
+    *,
+    top: int = 8,
+) -> dict[str, Any]:
+    """Price-volume-mix bridge of revenue between two sides, as finance teams do it.
+
+    Per product (one row per product when ``product`` is ``None``) with
+    quantity ``Q``, revenue ``R`` and price ``p = R / Q``:
+
+    * price = ``(p1 - p0) * Q1`` for products sold on both sides;
+    * volume = ``(Qc1 - Qc0) * Pc0``: the quantity change of those products at
+      their average base price ``Pc0``;
+    * mix = ``sum((Q1 - Q0) * p0) - volume``: the shift between cheap and dear
+      products;
+    * new / lost = the whole revenue change of products with quantity only on
+      the current / baseline side;
+    * residual = whatever is left: revenue of products with no usable quantity
+      on either side. Everything adds up to the change of the revenue.
+    """
+    n = len(revenue)
+    keys = product if product is not None else np.zeros(n, dtype=np.int8)
+    frame = pd.DataFrame(
+        {
+            "k": keys[mb | mc],
+            "r0": np.where(mb, revenue, 0.0)[mb | mc],
+            "r1": np.where(mc, revenue, 0.0)[mb | mc],
+            "q0": np.where(mb, quantity, 0.0)[mb | mc],
+            "q1": np.where(mc, quantity, 0.0)[mb | mc],
+        }
+    )
+    g = frame.groupby("k", sort=False)[["r0", "r1", "q0", "q1"]].sum()
+    r0, r1, q0, q1 = (g[c].to_numpy() for c in ("r0", "r1", "q0", "q1"))
+    in0, in1 = q0 > 0, q1 > 0
+    both = in0 & in1
+    with np.errstate(divide="ignore", invalid="ignore"):
+        p0 = np.where(in0, r0 / np.where(in0, q0, 1), 0.0)
+        p1 = np.where(in1, r1 / np.where(in1, q1, 1), 0.0)
+    price_i = np.where(both, (p1 - p0) * q1, 0.0)
+    qc0, qc1 = float(q0[both].sum()), float(q1[both].sum())
+    pc0 = float(r0[both].sum()) / qc0 if qc0 > 0 else 0.0
+    volume = (qc1 - qc0) * pc0
+    vm_i = np.where(both, (q1 - q0) * p0, 0.0)
+    mix = float(vm_i.sum()) - volume
+    new_i = np.where(in1 & ~in0, r1 - r0, 0.0)
+    lost_i = np.where(in0 & ~in1, r1 - r0, 0.0)
+    change = float(r1.sum() - r0.sum())
+    price = float(price_i.sum())
+    new, lost = float(new_i.sum()), float(lost_i.sum())
+    residual = change - price - volume - mix - new - lost
+    rows = []
+    if product is not None:
+        total_i = np.where(both, price_i + vm_i, np.where(in1 & ~in0, new_i, np.where(in0 & ~in1, lost_i, 0.0)))
+        kind = np.where(both, "moved", np.where(in1 & ~in0, "new", np.where(in0 & ~in1, "gone", "unpriced")))
+        for pos in np.argsort(-np.abs(total_i), kind="stable")[:top]:
+            if total_i[pos] == 0:
+                continue
+            rows.append(
+                {
+                    "product": str(g.index[pos]),
+                    "kind": str(kind[pos]),
+                    "price": _num(price_i[pos]),
+                    "volume_mix": _num(vm_i[pos]) if both[pos] else _num(total_i[pos]),
+                    "change": _num(total_i[pos]),
+                }
+            )
+    t0, t1 = float(q0[in0].sum()), float(q1[in1].sum())
+    return {
+        "baseline": _num(r0.sum()),
+        "current": _num(r1.sum()),
+        "change": _num(change),
+        "price": _num(price),
+        "volume": _num(volume),
+        "mix": _num(mix),
+        "new": _num(new),
+        "lost": _num(lost),
+        "residual": _num(residual),
+        "quantity_baseline": _num(t0),
+        "quantity_current": _num(t1),
+        "avg_price_baseline": _num(float(r0[in0].sum()) / t0) if t0 > 0 else None,
+        "avg_price_current": _num(float(r1[in1].sum()) / t1) if t1 > 0 else None,
+        "products": rows,
+    }
+
+
+def _side_total(mask: np.ndarray, num: np.ndarray, den: np.ndarray | None) -> float | None:
+    if not mask.any():
+        return None
+    if den is None:
+        return float(num[mask].sum())
+    d = float(den[mask].sum())
+    return float(num[mask].sum()) / d if d != 0 else None
+
+
+def _seasonal_repeat(
+    base: dict, cur: dict, dates: pd.Series, num: np.ndarray, den: np.ndarray | None, pct: float | None
+) -> dict[str, Any] | None:
+    """The same move a year earlier, when the comparison was period-over-period.
+
+    ``None`` when the year-ago periods have no data. ``repeats`` is true when the
+    change had the same direction and at least half the size last year: the
+    change is probably the season, not news.
+    """
+    unit = cur.get("unit") or base.get("unit")
+    if unit is None or pct is None:
+        return None
+    d = dates.to_numpy()
+    sides = []
+    for start, end in (_year_ago(unit, base["start"], base["end"]), _year_ago(unit, cur["start"], cur["end"])):
+        m = (d >= np.datetime64(start)) & (d < np.datetime64(end))
+        sides.append(_side_total(m, num, den))
+    if sides[0] in (None, 0) or sides[1] is None:
+        return None
+    ya_pct = (sides[1] - sides[0]) / abs(sides[0])
+    return {
+        "previous_year_pct_change": _num(ya_pct),
+        "repeats": bool(ya_pct * pct > 0 and abs(ya_pct) >= 0.5 * abs(pct)),
+    }
 
 
 # ---------------------------------------------------------------- analysis
@@ -391,8 +643,19 @@ def analyze(df: pd.DataFrame, config: dict[str, Any], *, deadline_seconds: float
     mcol = metric["column"]
     if mcol is not None and mcol not in names:
         raise _bad("drivers_column_unknown", "that column is not in the data", column=mcol[:80])
-    if metric["agg"] == "sum" and not _is_numeric(df[names[mcol]]):
-        raise _bad("drivers_metric_not_numeric", "the column to add up must be numeric", column=mcol[:80])
+    den_col = metric.get("denominator")
+    is_ratio = metric["agg"] == "ratio"
+    pvm_cfg = cfg.get("pvm")
+    for col in (mcol if metric["agg"] != "count" else None, den_col, (pvm_cfg or {}).get("quantity")):
+        if col is None:
+            continue
+        if col not in names:
+            raise _bad("drivers_column_unknown", "that column is not in the data", column=col[:80])
+        if not _is_numeric(df[names[col]]):
+            raise _bad("drivers_metric_not_numeric", "the column to add up must be numeric", column=col[:80])
+    pvm_product = (pvm_cfg or {}).get("product")
+    if pvm_product is not None and pvm_product not in names:
+        raise _bad("drivers_column_unknown", "that column is not in the data", column=pvm_product[:80])
     dc = cfg["date_column"]
     dates = None
     if dc is not None:
@@ -432,23 +695,32 @@ def analyze(df: pd.DataFrame, config: dict[str, Any], *, deadline_seconds: float
             "one of the two sides has no rows",
             side="baseline" if rows_b == 0 else "current",
         )
-    if metric["agg"] == "sum":
-        vals = pd.to_numeric(df[names[mcol]], errors="coerce").to_numpy(dtype=float)
-        bad = ~np.isfinite(vals)
-        if bad[mb | mc].any():
-            warnings.append("metric_missing_values")
-        vals = np.where(bad, 0.0, vals)
-    else:
-        vals = np.ones(n)
     use = mb | mc
-    work = pd.DataFrame(
-        {
-            "b": np.where(mb, vals, 0.0)[use],
-            "c": np.where(mc, vals, 0.0)[use],
-            "nb": mb[use].astype(np.int64),
-            "nc": mc[use].astype(np.int64),
-        }
-    )
+
+    def column_values(col: str, tag: str) -> np.ndarray:
+        v = pd.to_numeric(df[names[col]], errors="coerce").to_numpy(dtype=float)
+        miss = ~np.isfinite(v)
+        if miss[use].any():
+            warnings.append(tag)
+        return np.where(miss, 0.0, v)
+
+    den = None
+    if metric["agg"] == "count":
+        vals = np.ones(n)
+    else:
+        vals = column_values(mcol, "metric_missing_values")
+        if is_ratio:
+            den = column_values(den_col, "metric_missing_values") if den_col else np.ones(n)
+    frame = {
+        "b": np.where(mb, vals, 0.0)[use],
+        "c": np.where(mc, vals, 0.0)[use],
+        "nb": mb[use].astype(np.int64),
+        "nc": mc[use].astype(np.int64),
+    }
+    if den is not None:
+        frame["db"] = np.where(mb, den, 0.0)[use]
+        frame["dc"] = np.where(mc, den, 0.0)[use]
+    work = pd.DataFrame(frame)
     for d in dims:
         t = text[d].to_numpy()[use]
         work[d] = pd.Categorical(t)
@@ -458,41 +730,60 @@ def analyze(df: pd.DataFrame, config: dict[str, Any], *, deadline_seconds: float
     dims = [d for d in dims if d in work.columns and work[d].nunique() <= MAX_CARDINALITY]
     if not dims:
         raise _bad("drivers_no_dimensions", "there is no column to break the change down by")
-    total_b, total_c = float(work["b"].sum()), float(work["c"].sum())
+    if is_ratio:
+        d_b, d_c = float(work["db"].sum()), float(work["dc"].sum())
+        if d_b == 0 or d_c == 0:
+            raise _bad(
+                "drivers_ratio_denominator_zero",
+                "the denominator adds up to zero on one side",
+                side="baseline" if d_b == 0 else "current",
+            )
+        total_b, total_c = float(work["b"].sum()) / d_b, float(work["c"].sum()) / d_c
+    else:
+        d_b = d_c = 0.0
+        total_b, total_c = float(work["b"].sum()), float(work["c"].sum())
     change = total_c - total_b
     rows_total = rows_b + rows_c
     floor_rows = cfg["min_support"] * rows_total
 
     candidates: list[dict] = []
     truncated = False
+    sum_cols = ["b", "c", "nb", "nc"] + (["db", "dc"] if is_ratio else [])
     for depth in range(1, min(cfg["max_depth"], len(dims)) + 1):
         for combo in itertools.combinations(dims, depth):
             if time.monotonic() - started > deadline_seconds:
                 truncated = True
                 break
-            g = work.groupby(list(combo), observed=True, sort=False)[["b", "c", "nb", "nc"]].sum()
+            g = work.groupby(list(combo), observed=True, sort=False)[sum_cols].sum()
+            if is_ratio:
+                g = _ratio_cells(g)
+            else:
+                g = g.assign(
+                    x_base=g["b"], x_cur=g["c"], x_chg=g["c"] - g["b"], x_new=g["b"] == 0, x_gone=g["c"] == 0
+                )
             g = g[(g["nb"] + g["nc"]) >= max(floor_rows, 1)]
             if g.empty:
                 continue
-            g = g.assign(_chg=g["c"] - g["b"])
-            g = g.reindex(g["_chg"].abs().sort_values(ascending=False).index).head(KEEP_PER_COMBO)
+            g = g.reindex(g["x_chg"].abs().sort_values(ascending=False).index).head(KEEP_PER_COMBO)
             idx = g.index if depth > 1 else [(v,) for v in g.index]
             for key, row in zip(idx, g.itertuples(index=False), strict=True):
-                b, c = float(row.b), float(row.c)
-                candidates.append(
-                    {
-                        "conditions": [
-                            {"column": col, "value": str(v)} for col, v in zip(combo, key, strict=True)
-                        ],
-                        "baseline": _num(b),
-                        "current": _num(c),
-                        "change": _num(c - b),
-                        "pct_change": _num((c - b) / abs(b)) if b != 0 else None,
-                        "share_of_change": _num((c - b) / change) if abs(change) > 1e-12 else None,
-                        "support": _num((int(row.nb) + int(row.nc)) / rows_total),
-                        "kind": "new" if b == 0 and c != 0 else ("gone" if c == 0 and b != 0 else "moved"),
-                    }
-                )
+                b, c, chg = float(row.x_base), float(row.x_cur), float(row.x_chg)
+                seg = {
+                    "conditions": [
+                        {"column": col, "value": str(v)} for col, v in zip(combo, key, strict=True)
+                    ],
+                    "baseline": _num(b),
+                    "current": _num(c),
+                    "change": _num(chg),
+                    "pct_change": _num((c - b) / abs(b)) if b != 0 else None,
+                    "share_of_change": _num(chg / change) if abs(change) > 1e-12 else None,
+                    "support": _num((int(row.nb) + int(row.nc)) / rows_total),
+                    "kind": "new" if row.x_new and not row.x_gone else ("gone" if row.x_gone and not row.x_new else "moved"),
+                }
+                if is_ratio:
+                    seg["rate_effect"] = _num(row.x_rate)
+                    seg["mix_effect"] = _num(row.x_mix)
+                candidates.append(seg)
         if truncated:
             warnings.append("time_limit")
             break
@@ -514,21 +805,41 @@ def analyze(df: pd.DataFrame, config: dict[str, Any], *, deadline_seconds: float
     ]
     waterfall.append({"kind": "other", "label": "", "value": _num(change - explained)})
     waterfall.append({"kind": "end", "label": cur["label"], "value": _num(total_c)})
+    pct_total = change / abs(total_b) if total_b != 0 else None
+    seasonality = None
+    if base.get("basis") == "previous" and dates is not None and base.get("unit"):
+        seasonality = _seasonal_repeat(base, cur, dates, vals, den, pct_total)
+        if seasonality and seasonality["repeats"]:
+            warnings.append("seasonal_repeat")
+    pvm = None
+    if pvm_cfg:
+        qty = column_values(pvm_cfg["quantity"], "quantity_missing_values")
+        prod = _text(df[names[pvm_product]]).to_numpy() if pvm_product else None
+        pvm = pvm_bridge(vals, qty, prod, mb, mc)
+        pvm["quantity_column"] = pvm_cfg["quantity"]
+        pvm["product_column"] = pvm_product
     if total_b == 0:
         warnings.append("baseline_is_zero")
     if min(rows_b, rows_c) < 30:
         warnings.append("few_rows")
 
-    label = metric["label"] or (
-        f"sum of {mcol}" if metric["agg"] == "sum" else (f"rows ({mcol})" if mcol else "rows")
-    )
+    if is_ratio:
+        auto_label = f"{mcol} per {den_col}" if den_col else f"average {mcol}"
+    elif metric["agg"] == "sum":
+        auto_label = f"sum of {mcol}"
+    else:
+        auto_label = f"rows ({mcol})" if mcol else "rows"
+    label = metric["label"] or auto_label
 
     def side_out(s: dict, rows: int) -> dict:
         return {"label": s["label"], "rows": rows, "equals": dict(s["equals"])}
 
     return {
         "version": VERSION,
-        "metric": {"label": label, "agg": metric["agg"], "column": mcol},
+        "metric": {"label": label, "agg": metric["agg"], "column": mcol, "denominator": den_col},
+        "basis": {"kind": base.get("basis", "custom"), "requested": base.get("requested_basis")},
+        "seasonality": seasonality,
+        "pvm": pvm,
         "date_column": dc,
         "baseline": side_out(base, rows_b),
         "current": side_out(cur, rows_c),

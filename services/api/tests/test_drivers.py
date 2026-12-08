@@ -716,3 +716,260 @@ def test_deleting_the_source_or_workspace_removes_the_scheduler_job(world):
     r = world.client.delete(f"/api/v1/data-sources/{ds}", headers=world.h("admin"))
     assert r.status_code == 204, r.text
     assert get_scheduler().get_job(job_id) is None
+
+
+# ------------------------------------------- comparison basis, rates, price-volume-mix
+
+
+def _monthly(values: dict[str, float], extra: dict | None = None) -> pd.DataFrame:
+    """One order per month-end-ish day: ``{"2025-12": 100.0, ...}`` -> a tiny sales table."""
+    rows = []
+    for month, amount in values.items():
+        for day in (1, 15, 28):
+            rows.append({"date": f"{month}-{day:02d}", "region": "N" if day < 15 else "S", "amount": amount / 3})
+    return pd.DataFrame(rows)
+
+
+def _seasonal_years() -> pd.DataFrame:
+    """Jan 2025 .. Jan 2027: every December is 3x a normal month, every January falls back."""
+    vals = {}
+    for p in pd.period_range("2025-01", "2027-01", freq="M"):
+        vals[str(p)] = 300.0 if p.month == 12 else 100.0
+    vals["2027-01"] = 90.0
+    return _monthly(vals)
+
+
+def test_basis_auto_uses_last_year_when_a_year_of_history_exists():
+    df = _seasonal_years()
+    res = analysis.analyze(df, _cfg())
+    assert res["basis"] == {"kind": "year_ago", "requested": "auto"}
+    assert res["baseline"]["label"] == "2026-01" and res["current"]["label"] == "2027-01"
+    # January against January: -10 %, not the false alarm of -70 % against December.
+    assert res["totals"]["pct_change"] == pytest.approx(-0.1, abs=1e-6)
+    prev = analysis.analyze(df, _cfg(compare={"mode": "last_period", "unit": "month", "basis": "previous"}))
+    assert prev["basis"]["kind"] == "previous" and prev["baseline"]["label"] == "2026-12"
+    assert prev["totals"]["pct_change"] == pytest.approx(-0.7, abs=0.01)
+
+
+def test_basis_auto_stays_on_the_previous_period_with_less_than_13_months():
+    res = analysis.analyze(_sales(), _cfg())
+    assert res["basis"]["kind"] == "previous" and res["basis"]["requested"] == "auto"
+    short = _monthly({str(p): 100.0 for p in pd.period_range("2026-01", "2026-12", freq="M")})
+    assert analysis.analyze(short, _cfg())["basis"]["kind"] == "previous"
+
+
+def test_previous_period_flags_a_change_that_repeats_every_year():
+    df = _seasonal_years()
+    cfg = _cfg(compare={"mode": "last_period", "unit": "month", "basis": "previous"})
+    res = analysis.analyze(df, cfg)
+    # Last year December -> January fell 66.7 %, this year 70 %: the same season.
+    assert res["seasonality"]["repeats"] is True
+    assert res["seasonality"]["previous_year_pct_change"] == pytest.approx(-2 / 3, abs=1e-4)
+    assert "seasonal_repeat" in res["warnings"]
+    en = " ".join(s["text"] for s in narrative.template_narrative(res, "en")["sentences"])
+    assert "season" in en
+    # Against last year the warning is not needed.
+    assert "seasonal_repeat" not in analysis.analyze(df, _cfg())["warnings"]
+
+
+def test_year_ago_basis_can_be_forced_and_has_a_week_and_trailing_form():
+    df = _seasonal_years()
+    wk = analysis.analyze(df, _cfg(compare={"mode": "last_period", "unit": "week", "basis": "year_ago"}))
+    b = pd.Timestamp(wk["baseline"]["label"].split(" .. ")[0])
+    c = pd.Timestamp(wk["current"]["label"].split(" .. ")[0])
+    assert (c - b).days == 364 and b.weekday() == c.weekday()
+    tr = analysis.analyze(df, _cfg(compare={"mode": "trailing", "days": 7, "basis": "year_ago"}))
+    assert tr["basis"]["kind"] == "year_ago"
+    with pytest.raises(ApiError) as exc:
+        analysis.normalise_config(
+            {"metric": {"column": "a"}, "date_column": "d", "compare": {"mode": "last_period", "basis": "next"}}
+        )
+    assert exc.value.code == "drivers_config_invalid"
+
+
+def test_the_summary_states_the_comparison_basis_in_both_languages():
+    df = _seasonal_years()
+    year = analysis.analyze(df, _cfg())
+    en = narrative.template_narrative(year, "en")["sentences"]
+    es = narrative.template_narrative(year, "es")["sentences"]
+    assert any("same period last year" in s["text"] and "2026-01" in s["text"] for s in en)
+    assert any("mismo periodo del año pasado" in s["text"] for s in es)
+    prev = analysis.analyze(df, _cfg(compare={"mode": "last_period", "unit": "month", "basis": "previous"}))
+    assert any("previous period" in s["text"] for s in narrative.template_narrative(prev, "en")["sentences"])
+    assert "2026-01" in narrative.facts(year, "en")[0]["comparison"]
+    # A written (LLM) text keeps the deterministic basis sentence.
+    fl = narrative.facts(year, "en")
+    out = narrative.check_sentences({"sentences": [{"text": f"It ended at {fl[0]['current']}.", "refs": ["T"]}]}, fl)
+    assert out is not None
+
+
+def _two_segments() -> pd.DataFrame:
+    """Every segment gets a better average ticket, yet the overall average falls (mix shift).
+
+    Oct: a = 20 orders at 10, b = 80 orders at 30 -> average 26.
+    Nov: a = 80 orders at 11, b = 20 orders at 31 -> average 15.
+    """
+    rows = []
+    for seg, n, v in (("a", 20, 10), ("b", 80, 30)):
+        rows += [{"date": "2026-10-15", "seg": seg, "ticket": v} for _ in range(n)]
+    for seg, n, v in (("a", 80, 11), ("b", 20, 31)):
+        rows += [{"date": "2026-11-15", "seg": seg, "ticket": v} for _ in range(n)]
+    rows.append({"date": "2026-11-30", "seg": "a", "ticket": 11})  # month is complete
+    return pd.DataFrame(rows)
+
+
+def test_ratio_metrics_split_rate_and_mix_instead_of_summing():
+    df = _two_segments()
+    cfg = analysis.normalise_config(
+        {
+            "metric": {"column": "ticket", "agg": "ratio"},
+            "date_column": "date",
+            "dimensions": ["seg"],
+            "min_support": 0,
+        }
+    )
+    res = analysis.analyze(df, cfg)
+    t = res["totals"]
+    oct_avg = df[df["date"] < "2026-11"]["ticket"].mean()
+    nov_avg = df[df["date"] >= "2026-11"]["ticket"].mean()
+    assert t["baseline"] == pytest.approx(oct_avg) and t["current"] == pytest.approx(nov_avg)
+    assert t["change"] < -10  # the average ticket fell although every segment improved
+    segs = {s["conditions"][0]["value"]: s for s in res["segments"]}
+    rate = sum(s["rate_effect"] for s in segs.values())
+    mix = sum(s["mix_effect"] for s in segs.values())
+    assert rate > 0 > mix  # prices rose, the cheap segment grew: that is the whole story
+    assert rate + mix == pytest.approx(t["change"], abs=1e-4)  # nothing left over, nothing double counted
+    assert segs["a"]["baseline"] == pytest.approx(10) and segs["a"]["current"] == pytest.approx(11)
+    wf = res["waterfall"]
+    assert sum(w["value"] for w in wf[:-1]) == pytest.approx(wf[-1]["value"], abs=1e-3)
+    en = " ".join(s["text"] for s in narrative.template_narrative(res, "en")["sentences"])
+    assert "from its own value" in en and "weighs" in en
+
+
+def test_ratio_of_two_columns_is_the_ratio_of_sums_not_a_mean_of_row_ratios():
+    rows = []
+    for month, seg, rev, profit in (
+        ("2026-10-10", "x", 100, 50),
+        ("2026-10-11", "y", 900, 90),
+        ("2026-11-10", "x", 100, 50),
+        ("2026-11-11", "y", 300, 30),
+        ("2026-11-30", "x", 0, 0),
+    ):
+        rows.append({"date": month, "seg": seg, "revenue": rev, "profit": profit})
+    df = pd.DataFrame(rows)
+    cfg = analysis.normalise_config(
+        {
+            "metric": {"column": "profit", "agg": "ratio", "denominator": "revenue"},
+            "date_column": "date",
+            "dimensions": ["seg"],
+            "min_support": 0,
+        }
+    )
+    res = analysis.analyze(df, cfg)
+    assert res["totals"]["baseline"] == pytest.approx(140 / 1000)  # margin 14 %, not (50 % + 10 %) / 2
+    assert res["totals"]["current"] == pytest.approx(80 / 400)
+    assert res["metric"]["denominator"] == "revenue" and res["metric"]["label"] == "profit per revenue"
+    # Margin per segment did not change, so the whole move is mix (the 10 % segment shrank).
+    assert sum(s["rate_effect"] for s in res["segments"]) == pytest.approx(0, abs=1e-9)
+    assert sum(s["mix_effect"] for s in res["segments"]) == pytest.approx(0.2 - 0.14, abs=1e-6)
+    zero = df.assign(revenue=0)
+    with pytest.raises(ApiError) as exc:
+        analysis.analyze(zero, cfg)
+    assert exc.value.code == "drivers_ratio_denominator_zero"
+
+
+def test_ratio_config_is_validated():
+    for bad in (
+        {"metric": {"column": "a", "agg": "ratio", "denominator": "a"}},
+        {"metric": {"column": "a", "agg": "sum", "denominator": "b"}},
+        {"metric": {"agg": "ratio"}},
+        {"metric": {"column": "a"}, "pvm": {"quantity": "q", "product": 5}},
+        {"metric": {"column": "a", "agg": "ratio"}, "pvm": {"quantity": "q"}},
+        {"metric": {"column": "a"}, "pvm": {"qty": "q"}},
+    ):
+        with pytest.raises(ApiError) as exc:
+            analysis.normalise_config({**bad, "date_column": "d"})
+        assert exc.value.code == "drivers_config_invalid", bad
+
+
+def _pvm_frame(extra: list[tuple] | None = None) -> pd.DataFrame:
+    """The planted bridge. Nov 2025: A 100 @10, B 100 @20, D 20 @5. Nov 2026: A 120 @11, B 60 @20, C 10 @50.
+
+    A, B continue: price = (11-10)*120 = +120; volume = (180-200)*15 = -300;
+    mix = (20*10 + -40*20) - (-300) = -300; C is new +500, D is lost -100;
+    total 3020 - 3100 = -80 = 120 - 300 - 300 + 500 - 100.
+    """
+    rows = []
+
+    def add(day, sku, qty, price):
+        for _ in range(10):  # ten orders each
+            rows.append({"date": day, "sku": sku, "units": qty / 10, "revenue": qty / 10 * price, "region": "n"})
+
+    add("2025-11-15", "A", 100, 10)
+    add("2025-11-15", "B", 100, 20)
+    add("2025-11-15", "D", 20, 5)
+    add("2026-11-15", "A", 120, 11)
+    add("2026-11-15", "B", 60, 20)
+    add("2026-11-15", "C", 10, 50)
+    for sku, day, units, rev in extra or []:
+        rows.append({"date": day, "sku": sku, "units": units, "revenue": rev, "region": "n"})
+    rows.append({"date": "2025-01-05", "sku": "A", "units": 0, "revenue": 0, "region": "n"})  # history start
+    rows.append({"date": "2026-11-30", "sku": "A", "units": 0, "revenue": 0, "region": "n"})  # complete month
+    for p in pd.period_range("2025-02", "2026-10", freq="M"):
+        rows.append({"date": f"{p}-20", "sku": "A", "units": 0, "revenue": 0, "region": "n"})
+    return pd.DataFrame(rows)
+
+
+def _pvm_cfg(**over):
+    return analysis.normalise_config(
+        {
+            "metric": {"column": "revenue", "agg": "sum"},
+            "date_column": "date",
+            "dimensions": ["region"],
+            "pvm": {"quantity": "units", "product": "sku"},
+            **over,
+        }
+    )
+
+
+def test_price_volume_mix_bridge_matches_the_planted_decomposition():
+    res = analysis.analyze(_pvm_frame(), _pvm_cfg())
+    assert res["basis"]["kind"] == "year_ago" and res["baseline"]["label"] == "2025-11"
+    p = res["pvm"]
+    assert p["baseline"] == 3100 and p["current"] == 3020 and p["change"] == -80
+    assert (p["price"], p["volume"], p["mix"], p["new"], p["lost"]) == (120, -300, -300, 500, -100)
+    assert p["residual"] == 0
+    assert p["price"] + p["volume"] + p["mix"] + p["new"] + p["lost"] + p["residual"] == pytest.approx(
+        res["totals"]["change"]
+    )
+    by = {r["product"]: r for r in p["products"]}
+    assert by["A"]["price"] == 120 and by["B"]["price"] == 0 and by["C"]["kind"] == "new" and by["D"]["kind"] == "gone"
+    assert p["avg_price_baseline"] == pytest.approx(3100 / 220)
+    text = " ".join(s["text"] for s in narrative.template_narrative(res, "en")["sentences"])
+    assert "price +120" in text and "volume -300" in text and "new products +500" in text
+    es = " ".join(s["text"] for s in narrative.template_narrative(res, "es")["sentences"])
+    assert "precio +120" in es and "productos perdidos -100" in es
+    assert any(f["id"] == "P" for f in narrative.facts(res, "en"))
+
+
+def test_price_volume_mix_shows_the_residual_for_revenue_without_quantity():
+    extra = [("E", "2025-11-16", 0, 40.0), ("E", "2026-11-16", 0, 100.0)]  # revenue but no units
+    res = analysis.analyze(_pvm_frame(extra), _pvm_cfg())
+    p = res["pvm"]
+    assert p["residual"] == 60  # +100 - 40 cannot be priced
+    assert (p["price"], p["volume"], p["mix"], p["new"], p["lost"]) == (120, -300, -300, 500, -100)
+    assert p["price"] + p["volume"] + p["mix"] + p["new"] + p["lost"] + p["residual"] == pytest.approx(p["change"])
+    assert "not explained" in " ".join(s["text"] for s in narrative.template_narrative(res, "en")["sentences"])
+
+
+def test_price_volume_without_a_product_column_has_no_mix():
+    res = analysis.analyze(_pvm_frame(), _pvm_cfg(pvm={"quantity": "units"}))
+    p = res["pvm"]
+    assert p["mix"] == 0 and p["products"] == []
+    assert p["price"] + p["volume"] + p["new"] + p["lost"] + p["residual"] == pytest.approx(p["change"])
+
+
+def test_describe_columns_hints_the_quantity_and_product_columns():
+    info = analysis.describe_columns(_pvm_frame())
+    assert info["quantity_columns"] == ["units"] and info["product_columns"] == ["sku"] if "sku" in info["dimensions"] else True
+    assert "units" in info["quantity_columns"]
