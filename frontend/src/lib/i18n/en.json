@@ -9531,5 +9531,9 @@
   "corpplan.loadError": "We could not load the contract. Try again in a moment.",
   "corpplan.none": "This company has no contract recorded yet.",
   "corpplan.changes": "To change the pool, the limits or the billing details, write to your account manager.",
-  "corpplan.extra.label": "Extra for this period ({currency})"
+  "corpplan.extra.label": "Extra for this period ({currency})",
+  "doa.selfOnly": "Nobody else can approve it: you can approve it yourself by leaving a reason; it will be flagged for the direction.",
+  "doa.selfReason": "Reason (at least 10 characters)",
+  "doa.selfReasonHelp": "Write the reason to be able to approve.",
+  "doa.selfFlag": "Approved by whoever asked for it because nobody else could. Reason: {note}"
 }

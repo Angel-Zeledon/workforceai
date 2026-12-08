@@ -352,6 +352,9 @@ type ApprovalDecision struct {
 	ExternalRef string `json:"external_ref,omitempty"`
 	// Authority is what let By decide this (the approver kind, the level it had reached): the evidence an auditor asks for.
 	Authority string `json:"authority,omitempty"`
+	// SelfApprovedNoOther marks the decision of the requester who approved their own request because nobody else could
+	// (maker-checker exception): it carries a written justification in Note and is flagged for the direction.
+	SelfApprovedNoOther bool `json:"self_approved_no_other,omitempty"`
 }
 
 // OnBehalf is an absent person someone decides for (substitute approver).

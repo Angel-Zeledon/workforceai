@@ -100,7 +100,7 @@ export function ApprovalsInbox() {
   const deciders = cur && !curCan ? decidersLine(cur) : "";
 
   const decide = useCallback((item: InboxItem, decision: Decision, confirmed = false) => {
-    if (!itemDecidable(item, canDecide)) return;
+    if (!itemDecidable(item, canDecide) || (item.self_only && decision === "approve")) return; // approving your own request needs a reason: the list view asks for it
     if (needsConfirm(item, decision) && !confirmed) { setConfirm({ kind: "high", item }); return; }
     const until = Date.now() + UNDO_MS;
     const h: Held = { item, decision, until, timer: setTimeout(() => void sendRef.current({ item, decision }), UNDO_MS) };
@@ -223,10 +223,11 @@ export function ApprovalsInbox() {
             <>
               {deciders && <p data-testid="inbox-deciders" className="rounded-md border border-line bg-panel2 px-3 py-2 text-[12.5px] text-ink2">{t("approvalInbox.decidedBy", { names: deciders })}</p>}
               {curCan && behalfLine(cur) && <p data-testid="inbox-on-behalf" className="rounded-md border border-line bg-panel2 px-3 py-2 text-[12.5px] text-ink2">{t("approvalInbox.onBehalf", { names: behalfLine(cur) })}</p>}
+              {curCan && cur.self_only && <p data-testid="inbox-self-only" className="rounded-md border border-accent/30 bg-accent/5 px-3 py-2 text-[12.5px] text-accent">{t("doa.selfOnly")} <Link href="/approvals" className="underline">{t("approvalInbox.listView")}</Link></p>}
               {curCan && (
                 <div className="grid grid-cols-2 gap-3">
                   <button type="button" data-testid="inbox-reject" onClick={() => decide(cur, "reject")} className="min-h-[48px] rounded-md border border-err/40 bg-err/10 text-sm font-semibold text-err">{t("approvalInbox.reject")} <kbd className="ml-1 hidden rounded border border-err/30 px-1 text-[10px] sm:inline">R</kbd></button>
-                  <button type="button" data-testid="inbox-approve" onClick={() => decide(cur, "approve")} className="min-h-[48px] rounded-md border border-ok/40 bg-ok/10 text-sm font-semibold text-ok">{t("approvalInbox.approve")} <kbd className="ml-1 hidden rounded border border-ok/30 px-1 text-[10px] sm:inline">A</kbd></button>
+                  <button type="button" data-testid="inbox-approve" disabled={!!cur.self_only} onClick={() => decide(cur, "approve")} className="min-h-[48px] rounded-md border border-ok/40 bg-ok/10 text-sm font-semibold text-ok">{t("approvalInbox.approve")} <kbd className="ml-1 hidden rounded border border-ok/30 px-1 text-[10px] sm:inline">A</kbd></button>
                 </div>
               )}
               {canDecide && curCan && <InboxRemember key={cur.id} a={cur} onDone={() => void load()} />}

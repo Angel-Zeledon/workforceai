@@ -88,9 +88,12 @@ function ApprovalItem({ a, focused, onDone }: { a: Approval; focused: boolean; o
   const roleCan = useCan("approvals:decide");
   const can = itemDecidable(a, roleCan);
   const deciders = can ? "" : decidersLine(a);
+  const [reason, setReason] = useState("");
+  const selfOnly = !!a.self_only;
+  const needReason = selfOnly && reason.trim().length < 10;
   const decide = async (d: "approve" | "reject", scope?: "session" | "project") => {
     setBusy(true); setErr(false);
-    try { await call("POST", `/approvals/${encodeURIComponent(a.id)}/decision`, scope ? { decision: d, scope } : { decision: d }); onDone(); }
+    try { await call("POST", `/approvals/${encodeURIComponent(a.id)}/decision`, { decision: d, ...(scope ? { scope } : {}), ...(selfOnly && d === "approve" ? { note: reason.trim() } : {}) }); onDone(); }
     catch { setErr(true); setBusy(false); }
   };
   // Only internal, reversible actions of a project can be remembered (the server checks it again).
@@ -104,6 +107,7 @@ function ApprovalItem({ a, focused, onDone }: { a: Approval; focused: boolean; o
       context={focused ? <span className="font-medium text-accent">{t("approvals.mobile.focused")}</span> : undefined}
       body={<>
         {a.details && <p className="mt-2 text-[13px] leading-snug text-ink2 [overflow-wrap:anywhere]">{a.details}</p>}
+        {a.decisions?.some((d) => d.self_approved_no_other) && <p data-testid={`approval-self-flag-${a.id}`} className="mt-1.5 rounded-md border border-warn/30 bg-warn/5 px-2 py-1.5 text-[12px] text-warn">{t("doa.selfFlag", { note: a.decisions.find((d) => d.self_approved_no_other)?.note ?? "" })}</p>}
         {a.required_role && <p data-testid={`approval-role-${a.id}`} className="mt-1 text-[12px] text-mute">{t("approvals.mobile.requiredRole", { role: a.required_role })}</p>}
       </>}
       why={a.status === "pending" ? <ApprovalReason a={a} className="mt-2 bg-panel2" /> : null}
@@ -119,13 +123,22 @@ function ApprovalItem({ a, focused, onDone }: { a: Approval; focused: boolean; o
         )}
         {!can && <p data-testid={`approval-deciders-${a.id}`} className="rounded-md border border-line bg-panel2 px-3 py-2 text-[12.5px] text-ink2">{deciders ? t("approvalInbox.decidedBy", { names: deciders }) : t("approvals.noPermission")}</p>}
         {can && behalfLine(a) && <p data-testid={`approval-on-behalf-${a.id}`} className="mb-3 rounded-md border border-line bg-panel2 px-3 py-2 text-[12.5px] text-ink2">{t("approvalInbox.onBehalf", { names: behalfLine(a) })}</p>}
+        {can && selfOnly && (
+          <div className="mb-3 rounded-md border border-accent/30 bg-accent/5 px-3 py-2 text-[12.5px] text-accent" data-testid={`approval-self-only-${a.id}`}>
+            <p>{t("doa.selfOnly")}</p>
+            <label className="mt-2 block text-[11.5px] font-medium text-ink2">{t("doa.selfReason")}
+              <textarea data-testid={`approval-self-reason-${a.id}`} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 w-full rounded-md border border-line bg-panel px-2 py-1.5 text-[13px] text-ink" />
+            </label>
+            {needReason && <p className="mt-1 text-[11.5px] text-mute">{t("doa.selfReasonHelp")}</p>}
+          </div>
+        )}
         {can && <div className="grid grid-cols-2 gap-3">
-          <button type="button" data-testid={`approval-approve-${a.id}`} disabled={busy} onClick={() => decide("approve")}
-            className="min-h-[48px] rounded-md border border-accent bg-accent text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-40">{canRemember ? t("approvals.approveOnce") : t("approvals.approve")}</button>
+          <button type="button" data-testid={`approval-approve-${a.id}`} disabled={busy || needReason} onClick={() => decide("approve")}
+            className="min-h-[48px] rounded-md border border-accent bg-accent text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-40">{canRemember && !selfOnly ? t("approvals.approveOnce") : t("approvals.approve")}</button>
           <button type="button" data-testid={`approval-reject-${a.id}`} disabled={busy} onClick={() => decide("reject")}
             className="min-h-[48px] rounded-md border border-line-strong bg-panel text-sm font-semibold text-ink hover:bg-panel2 disabled:opacity-40">{t("approvals.reject")}</button>
         </div>}
-        {can && canRemember && (
+        {can && canRemember && !selfOnly && (
           <div className="mt-3 grid grid-cols-2 gap-3">
             <button type="button" data-testid={`approval-session-${a.id}`} disabled={busy} onClick={() => decide("approve", "session")}
               className="min-h-[44px] rounded-md border border-line-strong text-[13px] font-semibold text-ink hover:bg-panel2 disabled:opacity-40">{t("approvals.approveSession")}</button>

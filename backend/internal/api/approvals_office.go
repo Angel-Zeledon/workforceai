@@ -230,6 +230,8 @@ type listedApproval struct {
 	Approvers []string `json:"approvers,omitempty"`
 	// OnBehalfOf: the absent responsibles the person decides it for as their substitute.
 	OnBehalfOf []domain.OnBehalf `json:"on_behalf_of,omitempty"`
+	// SelfOnly: nobody else can decide it, so the requester may approve it themselves leaving a reason (flagged).
+	SelfOnly bool `json:"self_only,omitempty"`
 }
 
 // withDeciders adds can_decide and approvers to a listing (unchanged without authentication).
@@ -245,6 +247,7 @@ func (s *server) withDeciders(r *http.Request, aps []domain.Approval) any {
 		if ap.Status == domain.ApprovalPending {
 			can, names := dec(ap)
 			it.CanDecide, it.Approvers = &can, names
+			it.SelfOnly = can && application.SoleApprover(r.Context(), s.Approvals.Policy(), s.org(r), ap, s.actor(r))
 			if can {
 				it.OnBehalfOf = s.Approvals.OnBehalfOf(r.Context(), s.actor(r), ap)
 			}
@@ -287,6 +290,7 @@ func (s *server) inboxOffices(r *http.Request, in *application.InboxInput) {
 	}
 	names := s.approverNames(r)
 	in.Approvers = func(ap domain.Approval) []string { return names(pol.Approvers(ctx, org, ap)) }
+	in.SelfOnly = func(ap domain.Approval) bool { return application.SoleApprover(ctx, pol, org, ap, viewer) }
 	in.OnBehalf = func(ap domain.Approval) []domain.OnBehalf { return s.Approvals.OnBehalfOf(ctx, viewer, ap) }
 }
 

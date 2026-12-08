@@ -132,7 +132,8 @@ func (s *server) nyApprovals(r *http.Request, v nyViewer) needsyou.Source {
 			}
 			it := needsyou.Item{ID: ap.ID, Title: cmp.Or(ap.Title, ap.Action), AgentID: ap.AgentID, CreatedAt: ap.CreatedAt,
 				Risk: ap.Risk, Double: ap.RequiredApprovals >= 2, Action: ap.Action, Target: "/approvals/" + url.PathEscape(ap.ID),
-				Direct: !application.IsHighRiskApproval(ap)}
+				Direct: !application.IsHighRiskApproval(ap) && !application.SoleApprover(ctx, pol, org, ap, v.uid),
+				SelfOnly: application.SoleApprover(ctx, pol, org, ap, v.uid)}
 			if full {
 				if title, seen := tasks[ap.TaskID]; seen {
 					it.Detail = title
