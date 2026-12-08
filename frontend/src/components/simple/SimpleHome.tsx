@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n";
@@ -13,7 +13,9 @@ import { useSession } from "@/lib/session";
 import { usePreferences } from "@/lib/preferences";
 import { useFileViewer } from "@/lib/fileView";
 import { commandsApi } from "@/lib/commands/client";
-import { reasonText } from "@/lib/errors";
+import { reasonText, errorText } from "@/lib/errors";
+import { entryApi } from "@/lib/entryApi";
+import { answeredLabel, loadPin, questionLabels, savePin, togglePin, type EntryAgent } from "@/lib/entryLogic";
 import { QuotaLine } from "./QuotaLine";
 import { UsageNotice } from "./UsageNotice";
 import { Avatar, ChatInput } from "../chat/ChatThread";
@@ -50,7 +52,8 @@ function useSimpleAgent(picked: string): { agentId: string; ids: string[] } {
 }
 
 /** One row of the agent switcher: avatar, name and position, like a conversation of ChatGPT or Claude. */
-function AgentRow({ id, active, onPick }: { id: string; active: boolean; onPick: () => void }) {
+function AgentRow({ id, active, pinned, onPick }: { id: string; active: boolean; pinned: boolean; onPick: () => void }) {
+  const { t } = useT();
   const agent = useStore((s) => s.agents[id]);
   const name = useAgentName()(id);
   return (
@@ -62,6 +65,7 @@ function AgentRow({ id, active, onPick }: { id: string; active: boolean; onPick:
           <span className="block truncate text-[13px] font-medium text-ink">{name}</span>
           {agent?.title && <span className="block truncate text-[11px] text-mute">{agent.title}</span>}
         </span>
+        {pinned && <span data-testid="simple-agent-pinned" className="ml-auto shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[10.5px] font-semibold text-accent">{t("oneentry.pinned")}</span>}
       </button>
     </li>
   );
@@ -154,12 +158,21 @@ function WorkRow({ row, active, onOpen, onTeach }: { row: ConvRow; active: boole
   );
 }
 
+/** «¿Es para Contabilidad o para Compras?» from the labels of the agents offered. */
+function askText(options: string[], roster: EntryAgent[], t: (k: string, v?: Record<string, string | number>) => string): string {
+  const l = questionLabels(options, roster);
+  if (l.length === 2) return t("oneentry.ask2", { a: l[0], b: l[1] });
+  if (l.length === 3) return t("oneentry.ask3", { a: l[0], b: l[1], c: l[2] });
+  return t("oneentry.askGeneric");
+}
+
 export function SimpleHome() {
   const { t } = useT();
   const router = useRouter();
   const [picked, setPicked] = useState("");
   const { agentId, ids } = useSimpleAgent(picked);
   const agent = useStore((s) => s.agents[agentId]);
+  const agents = useStore((s) => s.agents);
   const name = useAgentName()(agentId);
   const first = name.split(" ")[0] || name;
   const loadHist = useChats((s) => s.loadHist);
@@ -187,7 +200,70 @@ export function SimpleHome() {
     chatsApi.conversations({ kind: "request", agentId, limit: 30 }).then((p) => setWorks(p.items)).catch(() => { /* keep the last list */ });
   }, [agentId, msgCount, fresh]);
 
-  const pickAgentRow = (id: string) => { setPicked(id); setPedido(null); setTeach(null); setMenu(false); };
+  // The single entry (docs: CLAUDE.md «Empleado»): with several agents one box sends each message to the right one;
+  // the server decides among the agents this person may use. `pinned` sends everything to one agent.
+  const userId = useSession((s) => s.user?.id ?? "");
+  const [pinned, setPinned] = useState("");
+  const [roster, setRoster] = useState<EntryAgent[]>([]);
+  const [asking, setAsking] = useState<string[] | null>(null); // low confidence: the buttons of the question
+  const [nobody, setNobody] = useState(false); // none of their agents covers it
+  const [entryErr, setEntryErr] = useState("");
+  const choice = useRef("");
+  const multi = ids.length > 1;
+  const idsKey = ids.join(",");
+  useEffect(() => {
+    if (!multi) return;
+    setPinned(loadPin(typeof window === "undefined" ? null : window.localStorage, userId, ids));
+    entryApi.agents().then(setRoster).catch(() => { /* the labels fall back to names */ });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [multi, idsKey, userId]);
+  const changePin = (id: string) => {
+    setPinned(id);
+    savePin(typeof window === "undefined" ? null : window.localStorage, userId, id);
+  };
+  const clearEntry = () => { setAsking(null); setNobody(false); setEntryErr(""); };
+  const pickAgentRow = (id: string) => { setPicked(id); setPedido(null); setTeach(null); setMenu(false); clearEntry(); };
+  /** The pin menu: choosing an agent pins it (choosing it again unpins); «Automático» unpins. */
+  const pinFromMenu = (id: string) => { changePin(id ? togglePin(pinned, id) : ""); if (id) pickAgentRow(id); else { clearEntry(); setMenu(false); } };
+  /** Which conversation takes the message: the server's answer; null = it asked or nobody fits (the text stays). */
+  const resolveConv = useCallback(async (text: string): Promise<string | null> => {
+    if (!multi) return convForThread(agentId);
+    clearEntry();
+    const asked = choice.current;
+    choice.current = "";
+    try {
+      const r = await entryApi.route({ text, pinned, current: agentId, choice: asked });
+      if (r.agents.length) setRoster(r.agents);
+      if (r.action === "send") { setPicked(r.agent); return convForThread(r.agent); }
+      if (r.action === "ask") { setAsking(r.options); return null; }
+      setNobody(true);
+      return null;
+    } catch (e) {
+      setEntryErr(errorText(e, { fallbackKey: "oneentry.err" }));
+      return null;
+    }
+  }, [multi, agentId, pinned]);
+  const answerAsk = (id: string) => { // the person picked on the buttons: the same message goes again, to that agent
+    choice.current = id;
+    document.querySelector<HTMLButtonElement>('[data-testid="simple-send"]')?.click();
+  };
+  /** «Respondió: Ana (Contabilidad)» and the pin toggle, under each answer. */
+  const answered = (id: string) => {
+    const who = answeredLabel(roster.find((a) => a.id === id)) || (agents[id]?.name ?? "").split(" ")[0];
+    if (!who) return null;
+    const first = (agents[id]?.name ?? who).split(" ")[0];
+    return (
+      <p data-testid="simple-answered" data-agent={id} className="flex flex-wrap items-center gap-x-2 text-[11px] text-mute">
+        <span>{t("oneentry.answered", { who })}</span>
+        {multi && (
+          <button type="button" data-testid="simple-pin" aria-pressed={pinned === id} onClick={() => changePin(togglePin(pinned, id))}
+            className={`font-medium underline-offset-2 hover:underline ${pinned === id ? "text-accent" : "text-ink2"}`}>
+            {pinned === id ? t("oneentry.unpin", { name: first }) : t("oneentry.pin", { name: first })}
+          </button>
+        )}
+      </p>
+    );
+  };
 
   const newChat = useCallback(async () => {
     setMenu(false);
@@ -230,9 +306,18 @@ export function SimpleHome() {
     <nav aria-label={t("simple.nav")} className="flex h-full w-[260px] max-w-[85vw] flex-col border-r border-line bg-panel">
       {ids.length > 1 ? (
         <div className="px-2 pb-2 pt-3">
-          <h2 className="px-1.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-mute">{t("simple.agents")}</h2>
+          <h2 className="px-1.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-mute">{t("oneentry.menu")}</h2>
           <ul data-testid="simple-agents" className="max-h-[34vh] space-y-0.5 overflow-y-auto">
-            {ids.map((id) => <AgentRow key={id} id={id} active={id === agentId} onPick={() => pickAgentRow(id)} />)}
+            <li>
+              <button type="button" data-testid="simple-auto" onClick={() => pinFromMenu("")} aria-current={pinned === "" ? "true" : undefined}
+                className={`flex w-full items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-left transition-colors ${pinned === "" ? "bg-accent-soft" : "hover:bg-panel2"}`}>
+                <span className="min-w-0">
+                  <span className="block truncate text-[13px] font-medium text-ink">{t("oneentry.auto")}</span>
+                  <span className="block truncate text-[11px] text-mute">{t("oneentry.autoHint")}</span>
+                </span>
+              </button>
+            </li>
+            {ids.map((id) => <AgentRow key={id} id={id} active={id === agentId} pinned={id === pinned} onPick={() => pinFromMenu(id)} />)}
           </ul>
         </div>
       ) : (
@@ -294,18 +379,47 @@ export function SimpleHome() {
         {agentId ? (
           <>
             <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
-              <Messages sel={{ kind: "thread", key: agentId }} onOpenPedido={setPedido} empty={empty} simple={agentId} />
+              <Messages sel={{ kind: "thread", key: agentId }} onOpenPedido={setPedido} empty={empty} simple={agentId} answered={answered} />
               <TypingNow thread={agentId} />
             </div>
             <div className="mx-auto w-full max-w-3xl px-3 pb-4">
               <UsageNotice />
               <QuotaLine />
+              {asking && (
+                <div data-testid="simple-ask" role="group" className="mb-2 rounded-[10px] border border-line bg-panel p-3">
+                  <p className="text-[13px] font-medium text-ink">{askText(asking, roster, t)}</p>
+                  <p className="mt-0.5 text-[11.5px] text-mute">{t("oneentry.askHint")}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {asking.map((id) => {
+                      const a = roster.find((x) => x.id === id);
+                      return (
+                        <button key={id} type="button" data-testid="simple-ask-option" data-agent={id} onClick={() => answerAsk(id)}
+                          className="rounded-full border border-line-strong bg-panel px-3 py-1.5 text-[12.5px] font-medium text-ink2 transition-colors hover:border-accent hover:text-ink">
+                          {answeredLabel(a) || (agents[id]?.name ?? id)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              {nobody && (
+                <div data-testid="simple-nobody" role="status" className="mb-2 rounded-[10px] border border-line bg-panel p-3">
+                  <p className="text-[13px] font-medium text-ink">{t("oneentry.none.title")}</p>
+                  <p className="mt-0.5 text-[11.5px] text-mute">{t("oneentry.none.hint")}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Link href="/pedidos" data-testid="simple-nobody-xreq" className="rounded-md bg-accent px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-accent-hover">{t("oneentry.none.xreq")}</Link>
+                    <button type="button" data-testid="simple-nobody-desk" onClick={() => setDeskOpen(true)}
+                      className="rounded-md border border-line-strong px-3 py-1.5 text-[12.5px] font-medium text-ink2 hover:bg-panel2">{t("oneentry.none.desk")}</button>
+                  </div>
+                </div>
+              )}
+              {entryErr && <p role="alert" data-testid="simple-entry-err" className="mb-2 text-[12px] text-err">{entryErr}</p>}
               <div className="mb-1.5 flex flex-wrap gap-2">
                 <RequestLibraryButton agentId={agentId} agentIds={ids} onPickAgent={pickAgentRow} />
                 <AgentChangeButton agentId={agentId} agentName={name} />
               </div>
-              <ChatInput key={agentId} conv={convForThread(agentId)} testId="simple-input" submitTestId="simple-send"
-                placeholder={t("chat.placeholder.agent", { name: first })} />
+              <ChatInput key={agentId} conv={convForThread(agentId)} testId="simple-input" submitTestId="simple-send" resolveConv={multi ? resolveConv : undefined}
+                placeholder={multi && !pinned ? t("oneentry.placeholder") : t("chat.placeholder.agent", { name: first })} />
               <p className="mt-1.5 text-center text-[11px] text-mute">{t("simple.footer", { name: first })}</p>
             </div>
           </>
