@@ -891,10 +891,13 @@
       "links": {
         "ai_act": "AI Act, full text (EUR-Lex)",
         "gdpr": "GDPR, full text (EUR-Lex)",
-        "commission": "European Commission: AI Act overview"
+        "commission": "European Commission: AI Act overview",
+        "omnibus": "Digital Omnibus on AI, Regulation (EU) 2026/1744 (EUR-Lex)"
       },
       "readOnly": "Only people who can edit the workspace can answer.",
-      "loadError": "Could not load the questionnaire"
+      "loadError": "Could not load the questionnaire",
+      "since": "from {{date}}",
+      "gdprTitle": "Personal data and marketing (GDPR)"
     },
     "records": {
       "title": "Record keeping",
@@ -919,6 +922,20 @@
       "download": "Download",
       "exportHint": "Oldest first, up to {{max}} rows per file. Masked columns stay masked.",
       "exportError": "Could not export the records"
+    },
+    "role": {
+      "title": "Who are you for this model?",
+      "hint": "Provider: you built or trained it. Deployer: you only use a system someone else built. Only the duties that apply to your role are listed.",
+      "provider": "Provider (I built it)",
+      "deployer": "Deployer (I use it)",
+      "unset": "No role chosen yet: all duties are listed."
+    },
+    "optOut": {
+      "title": "Marketing opt-out list",
+      "hint": "People who objected to marketing profiling (GDPR Article 21). Exports, scheduled lists, spreadsheet functions and CRM pushes of this workspace leave them out. Only salted hashes are kept, never the emails.",
+      "counts": "{{count}} people on the list. {{excluded}} rows left out of outputs so far.",
+      "placeholder": "Emails or customer ids, separated by commas or lines",
+      "add": "Add to the list"
     }
   }
 }

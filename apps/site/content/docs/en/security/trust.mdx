@@ -68,6 +68,12 @@ You need internet once, to install the pinned libraries listed in `requirements.
 
 Every deployment has a **Compliance** tab with a model card (PDF and JSON), a guided AI risk self-assessment aligned with the categories of the EU AI Act, and the record keeping controls above. These help you prepare your own documentation. They do not replace a legal assessment. Official texts: [AI Act on EUR-Lex](https://eur-lex.europa.eu/eli/reg/2024/1689/oj) and [GDPR on EUR-Lex](https://eur-lex.europa.eu/eli/reg/2016/679/oj).
 
+The AI Act rarely affects a shop that scores customers for churn or marketing; data protection law (GDPR) does. Tell the pack whether you are the **provider** (you trained the model) or the **deployer** (you use a system someone else built): only the duties of your role are shown, each with the date it applies from. Current dates, per [Regulation (EU) 2026/1744](https://eur-lex.europa.eu/eli/reg/2026/1744/oj) (Official Journal, 24 July 2026): prohibited practices and AI literacy since 2 February 2025; transparency (Article 50) since 2 August 2026 (marking of synthetic content: 2 December 2026 for systems already on the market); stand-alone high-risk systems of Annex III from 2 December 2027; high-risk systems that are products from 2 August 2028. Check the official text before planning spending.
+
+**Marketing opt-out list.** GDPR Article 21 gives people an absolute right to object to direct marketing, including related profiling. Add the emails or customer ids of people who objected to the **opt-out list** of the workspace (only salted hashes are stored). Scheduled lists, batch predictions, prediction-record exports and the spreadsheet functions then leave them out, and the Compliance tab shows how many rows were left out. Rows are matched on columns named like email or customer id.
+
+This pack is documentation support. It is not a certification and does not make you compliant. It does not cover the data protection laws of Latin America (LFPDPPP in Mexico, LGPD in Brazil, Law 1581 in Colombia, Law 21.719 in Chile) or any other non-EU law.
+
 ## Questions
 
 For privacy or contract questions write to sales@mlflow.es. To report a vulnerability, see [Security overview](/docs/security/overview/#reporting-a-vulnerability).

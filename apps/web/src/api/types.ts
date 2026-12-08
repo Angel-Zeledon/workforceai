@@ -2959,9 +2959,25 @@ export interface RiskQuestionnaire {
   stages: { id: string; title: string; questions: { id: string; text: string }[] }[];
 }
 
+export type AiRole = 'provider' | 'deployer';
+
+export interface RiskItem {
+  text: string;
+  since: string;
+  roles: AiRole[];
+}
+
+export interface OptOutState {
+  count: number;
+  excluded_rows: number;
+}
+
 export interface RiskResult {
   category: RiskCategory;
   name: string;
+  role?: AiRole | null;
+  items?: RiskItem[];
+  gdpr_block?: string[];
   obligations: string[];
   notes: string[];
   disclaimer: string;
@@ -2990,6 +3006,9 @@ export interface ComplianceState {
   disclaimer: string;
   text: ComplianceText;
   risk: RiskResult | null;
+  role?: AiRole | null;
+  workspace_id?: string;
+  opt_out?: OptOutState;
   risk_answers: Record<string, RiskAnswer>;
   has_decision_rule: boolean;
   record_keeping: RecordKeepingSettings & { max_retention_days: number; export_max_rows: number };

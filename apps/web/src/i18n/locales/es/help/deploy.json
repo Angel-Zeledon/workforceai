@@ -243,5 +243,13 @@
     "title": "Enmascarar datos personales",
     "body": "Sustituir los valores de una columna, como el correo o el nombre, por *** antes de guardarlos. El modelo sigue recibiendo el valor real; solo el registro lo pierde.",
     "example": "Una fila con el correo ana@example.com se guarda con el correo ***."
+  },
+  "aiRole": {
+    "title": "Proveedor o responsable del despliegue",
+    "body": "El proveedor crea un sistema de IA y lo pone en uso con su nombre. El responsable del despliegue usa un sistema bajo su autoridad. Si entrenas un modelo aquí y lo usas, eres ambos."
+  },
+  "optOutList": {
+    "title": "Lista de oposición",
+    "body": "Lista de personas que dijeron no al marketing basado en perfilado. El derecho es absoluto: después no puedes usar sus datos para ese fin. Solo guardamos un código cifrado de cada correo o id."
   }
 }

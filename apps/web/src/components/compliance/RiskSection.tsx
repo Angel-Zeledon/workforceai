@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ExternalLink } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { complianceApi } from '@/api/endpoints';
-import type { RiskAnswer, RiskCategory, RiskQuestionnaire, RiskResult } from '@/api/types';
+import type { AiRole, ComplianceState, RiskAnswer, RiskCategory, RiskQuestionnaire, RiskResult } from '@/api/types';
 import { StatusChip, type ChipTone } from '@/components/deploy/StatusChip';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -12,7 +12,7 @@ import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { formatDate } from '@/i18n/format';
-import { MUTED_ERROR, type SectionProps } from './shared';
+import { INPUT, MUTED_ERROR, type SectionProps } from './shared';
 
 const CATEGORY_TONE: Record<RiskCategory, ChipTone> = {
   prohibited: 'danger',
@@ -55,6 +55,7 @@ export function RiskSection({ deploymentId, state, lang }: SectionProps) {
         <p className="max-w-3xl text-[13px] text-ink-600 dark:text-ink-300">
           {t('compliance.risk.intro')}
         </p>
+        <RoleControl deploymentId={deploymentId} state={state} lang={lang} />
         {!answering && state.risk && <RiskResultView risk={state.risk} />}
         {!answering && !state.risk && (
           <p className="text-[13px] text-ink-500">{t('compliance.risk.notAssessed')}</p>
@@ -93,8 +94,100 @@ export function RiskSection({ deploymentId, state, lang }: SectionProps) {
             onCancel={() => setAnswering(false)}
           />
         )}
+        <OptOutCard state={state} />
       </div>
     </Card>
+  );
+}
+
+function RoleControl({ deploymentId, state, lang }: SectionProps) {
+  const { t } = useTranslation('deploy');
+  const qc = useQueryClient();
+  const save = useMutation({
+    mutationFn: (role: AiRole) => complianceApi.saveRole(deploymentId, role, lang),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['compliance', deploymentId] }),
+  });
+  const options = [
+    { value: 'provider' as const, label: t('compliance.role.provider') },
+    { value: 'deployer' as const, label: t('compliance.role.deployer') },
+  ];
+  return (
+    <div className="space-y-1.5" data-testid="role-control">
+      <WithHelp id="deploy.aiRole">
+        <span className={SUBHEAD}>{t('compliance.role.title')}</span>
+      </WithHelp>
+      <p className="max-w-3xl text-[12.5px] text-ink-500">{t('compliance.role.hint')}</p>
+      {state.can_edit ? (
+        <SegmentedControl
+          aria-label={t('compliance.role.title')}
+          options={options}
+          value={state.role ?? 'provider'}
+          onChange={(v) => save.mutate(v)}
+        />
+      ) : (
+        <p className="text-[13px]">{state.role ? t(`compliance.role.${state.role}`) : t('compliance.role.unset')}</p>
+      )}
+      {!state.role && <p className="text-[12.5px] text-ink-500">{t('compliance.role.unset')}</p>}
+      {save.error != null && (
+        <span role="alert" className={MUTED_ERROR}>
+          {errorMessage(save.error)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** The workspace opt-out list (GDPR Article 21): people left out of every output. */
+function OptOutCard({ state }: { state: ComplianceState }) {
+  const { t } = useTranslation('deploy');
+  const qc = useQueryClient();
+  const [text, setText] = useState('');
+  const ws = state.workspace_id;
+  const add = useMutation({
+    mutationFn: () =>
+      complianceApi.addOptOuts(
+        ws as string,
+        text.split(/[\s,;]+/).filter((v) => v !== ''),
+      ),
+    onSuccess: () => {
+      setText('');
+      void qc.invalidateQueries({ queryKey: ['compliance', state.deployment_id] });
+    },
+  });
+  if (!ws) return null;
+  return (
+    <div className="space-y-1.5 border-t border-ink-100 pt-3 dark:border-ink-800" data-testid="optout-card">
+      <WithHelp id="deploy.optOutList">
+        <span className={SUBHEAD}>{t('compliance.optOut.title')}</span>
+      </WithHelp>
+      <p className="max-w-3xl text-[12.5px] text-ink-500">{t('compliance.optOut.hint')}</p>
+      <p className="text-[13px]" data-testid="optout-counts">
+        {t('compliance.optOut.counts', {
+          count: state.opt_out?.count ?? 0,
+          excluded: state.opt_out?.excluded_rows ?? 0,
+        })}
+      </p>
+      {state.can_edit && (
+        <div className="flex flex-wrap items-start gap-2">
+          <textarea
+            className={`${INPUT} max-w-md`}
+            rows={2}
+            value={text}
+            aria-label={t('compliance.optOut.title')}
+            placeholder={t('compliance.optOut.placeholder')}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <Button disabled={add.isPending || text.trim() === ''} onClick={() => add.mutate()}>
+            {t('compliance.optOut.add')}
+          </Button>
+        </div>
+      )}
+      {add.error != null && (
+        <span role="alert" className={MUTED_ERROR}>
+          {errorMessage(add.error)}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -184,11 +277,28 @@ function RiskResultView({ risk }: { risk: RiskResult }) {
         <div>
           <h4 className={SUBHEAD}>{t('compliance.risk.obligations')}</h4>
           <ul className="list-disc space-y-1 pl-5 text-[13px] text-ink-700 dark:text-ink-200">
-            {risk.obligations.map((o) => (
-              <li key={o}>{o}</li>
+            {(risk.items ?? risk.obligations.map((o) => ({ text: o, since: '', roles: [] }))).map((o) => (
+              <li key={o.text}>
+                {o.text}
+                {o.since && (
+                  <span className="ml-1 text-[12px] text-ink-500">
+                    {t('compliance.risk.since', { date: formatDate(o.since) })}
+                  </span>
+                )}
+              </li>
             ))}
           </ul>
         </div>
+        {risk.gdpr_block && risk.gdpr_block.length > 0 && (
+          <div>
+            <h4 className={SUBHEAD}>{t('compliance.risk.gdprTitle')}</h4>
+            <ul className="list-disc space-y-1 pl-5 text-[13px] text-ink-700 dark:text-ink-200">
+              {risk.gdpr_block.map((g) => (
+                <li key={g}>{g}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div>
           <h4 className={SUBHEAD}>{t('compliance.risk.notes')}</h4>
           <ul className="list-disc space-y-1 pl-5 text-[12.5px] text-ink-600 dark:text-ink-300">

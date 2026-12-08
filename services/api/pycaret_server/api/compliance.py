@@ -118,6 +118,8 @@ def _payload(db: Session, d: Deployment, lang: str, can_edit: bool, is_admin: bo
         },
         "risk": card_mod.risk_summary(d, cfg, lang),
         "role": cfg.ai_role if cfg else None,
+        "workspace_id": d.workspace_id,
+        "opt_out": _opt_out_state(db, d.workspace_id),
         "risk_answers": dict(cfg.risk_answers or {}) if cfg else {},
         "has_decision_rule": bool(d.decision_rule),
         "record_keeping": {

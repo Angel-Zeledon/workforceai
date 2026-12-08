@@ -243,5 +243,13 @@
     "title": "Masking personal data",
     "body": "Replacing the values of a column, such as email or name, with *** before they are stored. The model still gets the real value; only the record loses it.",
     "example": "A row with email ana@example.com is stored with email ***."
+  },
+  "aiRole": {
+    "title": "Provider or deployer",
+    "body": "The provider builds an AI system and puts it into use under its own name. The deployer uses a system under its own authority. If you train a model here and use it, you are both."
+  },
+  "optOutList": {
+    "title": "Opt-out list",
+    "body": "A list of people who said no to marketing based on profiling. The right is absolute: after it, you must not use their data for that purpose. We keep only a scrambled code of each email or id."
   }
 }
