@@ -163,7 +163,7 @@ def _int(v: Any, lo: int, hi: int) -> int:
     return v
 
 
-_BIDI = frozenset("‪‫‬‭‮⁦⁧⁨⁩")
+_BIDI = frozenset("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
 
 
 def _text(v: Any, lo: int, hi: int) -> str:
