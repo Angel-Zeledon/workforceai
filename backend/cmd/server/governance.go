@@ -10,6 +10,7 @@ import (
 	"aiworkforce/backend/internal/api"
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/compliance"
+	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/desk"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/governance"
@@ -74,6 +75,7 @@ func wireGovernance(ctx context.Context, log *slog.Logger, pg *postgres.Store, s
 		officesSvc.SetLegalHolds(holds)
 	}
 
+	deps.Exceptional = &exceptional.Service{Store: &exceptional.PgStore{DB: pg}}
 	g := &api.GovernanceDeps{Tokens: &governance.TokenService{Store: gs}, Admin: gs, Reports: gs, Retention: gs, Purger: purger, Webhooks: wh,
 		Holds: holds, Delegates: lh, Compliance: &compliance.Service{Source: &compliance.PgSource{DB: pg}, Expand: lh}}
 	if auditSvc != nil { // avoid a non-nil interface holding a nil pointer

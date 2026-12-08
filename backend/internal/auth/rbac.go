@@ -17,6 +17,8 @@ const (
 	PermOrgManage         Permission = "org:manage"
 	PermOrgDelete         Permission = "org:delete"
 	PermBillingManage     Permission = "billing:manage"
+	// PermBudgetsManage reads and sets budgets and spending caps (function Finanzas for an administrator).
+	PermBudgetsManage Permission = "budgets:manage"
 	PermMembersRead       Permission = "members:read"
 	PermMembersInvite     Permission = "members:invite"
 	PermMembersManage     Permission = "members:manage"
@@ -127,6 +129,8 @@ var (
 		PermConnectionsUsageRead, PermControlsPause, PermControlsKillSwitch,
 		PermArtifactsApprove, PermArtifactsDelete,
 		PermFilesDelete, PermFilesGrant, PermSkillsReview, PermConversationsDelete,
+		// held by an administrator only through the function that opens them (functions.go)
+		PermBillingManage, PermBudgetsManage, PermComplianceExport,
 	)
 	ownerPerms = union(adminPerms, PermOrgDelete, PermBillingManage, PermControlsRelease, PermPolicyManage, PermComplianceExport)
 

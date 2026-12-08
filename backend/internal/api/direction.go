@@ -21,7 +21,7 @@ func (s *server) mountDirection(r chi.Router) {
 	if s.Offices == nil {
 		return
 	}
-	r.With(s.requireRole(auth.RoleAdmin)).Get("/direction/departments", s.directionDepartments)
+	r.With(s.requireFunction(auth.FuncBusiness)).Get("/direction/departments", s.directionDepartments)
 	r.Get("/direction/adoption", s.directionAdoption) // owner, admins and department leads (the handler decides who sees what)
 }
 

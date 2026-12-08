@@ -106,7 +106,7 @@ func (s *Service) Invite(ctx context.Context, actor Principal, in InviteInput) (
 		return nil, err
 	}
 	// A responsible whom the direction delegated invitations to: not a role right but a delegation (see leadMayInvite).
-	delegated := !am.Role.Has(PermMembersInvite)
+	delegated := !am.Can(PermMembersInvite)
 	if delegated && (s.cfg.LeadMayInvite == nil || !am.Role.Has(PermMembersRead) || am.Role != RoleMember) {
 		return nil, ErrForbidden
 	}
@@ -234,7 +234,7 @@ func (s *Service) RevokeInvitation(ctx context.Context, actor Principal, id stri
 	if err != nil {
 		return err
 	}
-	if am.Role.Has(PermMembersInvite) {
+	if am.Can(PermMembersInvite) {
 		if !CanAssign(am.Role, inv.Role) {
 			return ErrForbidden
 		}

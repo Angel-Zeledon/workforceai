@@ -9093,5 +9093,20 @@
   "err.c.xreq_changed": "This request already changed (someone answered or withdrew it). Reopen the list.",
   "err.c.xreq_reason": "Tell the person who asked why it cannot be done.",
   "mcpnet.route.noOauth": "Through a connector a key is used (or none). The company login (OAuth) is only available for servers reachable from the internet.",
-  "err.c.connector_oauth_unsupported": "The company login cannot be used through a connector. Use a key, or connect the server directly over the internet."
+  "err.c.connector_oauth_unsupported": "The company login cannot be used through a connector. Use a key, or connect the server directly over the internet.",
+  "func.label": "Functions",
+  "func.owner": "All (owner)",
+  "func.none": "None assigned",
+  "func.edit": "Change functions",
+  "func.save": "Save functions",
+  "func.cancel": "Cancel",
+  "func.err": "The functions could not be saved. Only the owner, or an administrator within their own functions, can change them. Check your role and try again.",
+  "func.business": "Business direction",
+  "func.business.desc": "Sees every department (figures for the private ones), the direction panel and adoption, and approves what the rules send to direction.",
+  "func.platform": "Platform administration (IT)",
+  "func.platform.desc": "People, invitations, company sign-in, connections, security and access keys. Does not approve business actions or read department content.",
+  "func.compliance": "Compliance",
+  "func.compliance.desc": "Legal hold, compliance search and export, the audit log and review of the agent inventory. Asks for exceptional access to a private department.",
+  "func.finance": "Finance",
+  "func.finance.desc": "Contract, plan and billing, budgets and caps, and spend reports and exports."
 }

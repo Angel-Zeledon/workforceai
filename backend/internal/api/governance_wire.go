@@ -9,11 +9,11 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"aiworkforce/backend/internal/application"
-	"aiworkforce/backend/internal/compliance"
-	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/auth"
+	"aiworkforce/backend/internal/compliance"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/governance"
+	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/webhooks"
 )
@@ -55,10 +55,14 @@ func (s *server) governanceHandler() *governance.Handler {
 					s.Rec.Audit(application.WithOrg(ctx, org), domain.AuditLog{Actor: actor, Action: action, Entity: entity, EntityID: id, Details: details})
 				}
 			},
-			Admin:     s.requireRole(auth.RoleAdmin),
-			Owner:     s.requireRole(auth.RoleOwner),
-			Metrics:   s.can(auth.PermMetricsRead),
-			AuditRead: s.can(auth.PermAuditRead),
+			Admin:      s.requireRole(auth.RoleAdmin),
+			Owner:      s.requireRole(auth.RoleOwner),
+			Platform:   s.requireFunction(auth.FuncPlatform),
+			Finance:    s.requireFunction(auth.FuncFinance),
+			Legal:      s.requireFunction(auth.FuncCompliance),
+			GuardQuery: s.guardPrivateSearch,
+			Metrics:    s.can(auth.PermMetricsRead),
+			AuditRead:  s.can(auth.PermAuditRead),
 			// The compliance search and export: the owner (compliance:export) and the administrators the owner allowed.
 			Compliance:    s.complianceGuard(),
 			CanCompliance: s.canCompliance,
@@ -70,7 +74,7 @@ func (s *server) governanceHandler() *governance.Handler {
 					return true
 				}
 				p, ok := auth.PrincipalFrom(r.Context())
-				return ok && p.Role.Rank() >= auth.RoleAdmin.Rank()
+				return ok && p.Role.Rank() >= auth.RoleAdmin.Rank() && p.HasAnyFunction(auth.FuncBusiness, auth.FuncFinance)
 			},
 			Person: func(r *http.Request) string { return application.PersonFrom(r.Context()) },
 		},
@@ -99,7 +103,7 @@ func (s *server) governanceHandler() *governance.Handler {
 }
 
 // canCompliance reports whether the caller may search and export for the legal department: the owner always, an
-// administrator only when the owner delegated it to them.
+// administrator only with the function Cumplimiento (it replaces the old per-person delegation).
 func (s *server) canCompliance(r *http.Request) bool {
 	if !s.AuthEnabled {
 		return true
@@ -108,14 +112,7 @@ func (s *server) canCompliance(r *http.Request) bool {
 	if !ok {
 		return false
 	}
-	if p.Can(auth.PermComplianceExport) {
-		return true
-	}
-	if p.Role != auth.RoleAdmin || s.Governance == nil || s.Governance.Delegates == nil {
-		return false
-	}
-	ids, err := s.Governance.Delegates.Delegates(r.Context(), s.org(r))
-	return err == nil && slices.Contains(ids, p.UserID)
+	return p.Can(auth.PermComplianceExport)
 }
 
 func (s *server) complianceGuard() func(http.Handler) http.Handler {
@@ -125,7 +122,7 @@ func (s *server) complianceGuard() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if !s.canCompliance(r) {
-				codeErr(w, http.StatusForbidden, "forbidden", "the compliance search and export are for the owner, or an administrator the owner allowed")
+				codeErr(w, http.StatusForbidden, "forbidden", "the compliance search and export are for the owner, or an administrator with the function Cumplimiento")
 				return
 			}
 			next.ServeHTTP(w, r)

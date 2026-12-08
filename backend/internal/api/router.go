@@ -25,6 +25,7 @@ import (
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/artifacts"
 	"aiworkforce/backend/internal/auth"
+	"aiworkforce/backend/internal/exceptional"
 	"aiworkforce/backend/internal/absences"
 	"aiworkforce/backend/internal/houserules"
 	"aiworkforce/backend/internal/away"
@@ -251,6 +252,8 @@ type Deps struct {
 	TenantData *tenantdata.Service
 	// --- governance (BEGIN): admin console, reports, retention, API tokens, webhooks (governance_wire.go) ---
 	Governance *GovernanceDeps
+	// Exceptional (optional) is the exceptional access to a private department (functions.go); nil leaves the routes off.
+	Exceptional *exceptional.Service
 	// PersonQuota (optional) is the monthly quota per person (person_quota.go); nil leaves the routes and the gate off.
 	PersonQuota *personquota.Service
 	// Desk (optional) is the department help desk, «Ventanilla» (desk.go); nil leaves the routes off. DeskLibrary is
@@ -405,6 +408,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountWeb(r)
 			s.mountOrgChart(r) // corporate organization model
 			s.mountOffices(r)  // E2 offices, agent owners and visibility, team memory
+			s.mountFunctions(r) // functions of direction and exceptional access (functions.go)
 			s.mountDirection(r) // panel of direction (direction.go)
 			s.mountPositions(r) // positions inside a department: skills and library per position (positions.go)
 			s.mountAgentConfig(r) // one screen "Configurar agente": every setting with its origin (agent_config.go)

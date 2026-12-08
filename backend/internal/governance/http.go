@@ -30,6 +30,11 @@ type Env struct {
 	Audit func(ctx context.Context, org, actor, action, entity, entityID string, details map[string]any)
 	// Guards. Admin: owner or admin. Owner: owner only. Metrics: may read cost. AuditRead: may read the audit trail.
 	Admin, Owner, Metrics, AuditRead func(http.Handler) http.Handler
+	// Platform (TI: API tokens, webhooks), Finance (department limits) and Legal (legal holds, compliance) are the guards
+	// of the functions of direction; nil falls back to Admin.
+	Platform, Finance, Legal func(http.Handler) http.Handler
+	// GuardQuery (optional) may refuse a compliance search or export (a private department needs an exceptional access).
+	GuardQuery func(r *http.Request, q compliance.Query) error
 	// Compliance guards the search and the export of the legal department: the owner, and the administrators the
 	// owner allowed. nil = owner only. CanCompliance tells the screen whether the caller has it.
 	Compliance    func(http.Handler) http.Handler
@@ -123,11 +128,17 @@ func (h *Handler) audit(r *http.Request, action, entity, id string, details map[
 // Mount registers the console endpoints under /governance.
 func (h *Handler) Mount(r chi.Router) {
 	e := h.Env
+	for _, g := range []*func(http.Handler) http.Handler{&e.Platform, &e.Finance, &e.Legal} {
+		if *g == nil {
+			*g = e.Admin
+		}
+	}
+	h.Env = e
 	r.Route("/governance", func(r chi.Router) {
 		r.With(e.Admin).Get("/overview", h.overview)
 		r.With(e.Admin).Get("/policies", h.policies)
 		r.Get("/departments/mine", h.myDepartments)
-		r.With(e.Admin).Put("/departments/limit", h.putDepartmentLimit)
+		r.With(e.Finance).Put("/departments/limit", h.putDepartmentLimit)
 		r.With(e.Metrics).Get("/reports/usage", h.usageReport)
 		if h.Audit != nil {
 			r.With(e.AuditRead).Get("/audit/export", h.auditExport)
@@ -137,16 +148,16 @@ func (h *Handler) Mount(r chi.Router) {
 		r.With(e.Admin).Post("/retention/preview", h.previewRetention)
 		r.With(e.Owner).Post("/retention/run", h.runRetention)
 		h.mountLegal(r)
-		r.With(e.Admin).Get("/tokens", h.listTokens)
-		r.With(e.Admin).Post("/tokens", h.createToken)
-		r.With(e.Admin).Delete("/tokens/{id}", h.revokeToken)
+		r.With(e.Platform).Get("/tokens", h.listTokens)
+		r.With(e.Platform).Post("/tokens", h.createToken)
+		r.With(e.Platform).Delete("/tokens/{id}", h.revokeToken)
 		if h.Webhooks != nil {
-			r.With(e.Admin).Get("/webhooks", h.listWebhooks)
-			r.With(e.Admin).Post("/webhooks", h.createWebhook)
-			r.With(e.Admin).Delete("/webhooks/{id}", h.deleteWebhook)
-			r.With(e.Admin).Put("/webhooks/{id}/active", h.setWebhookActive)
-			r.With(e.Admin).Post("/webhooks/{id}/test", h.testWebhook)
-			r.With(e.Admin).Get("/webhooks/{id}/deliveries", h.webhookDeliveries)
+			r.With(e.Platform).Get("/webhooks", h.listWebhooks)
+			r.With(e.Platform).Post("/webhooks", h.createWebhook)
+			r.With(e.Platform).Delete("/webhooks/{id}", h.deleteWebhook)
+			r.With(e.Platform).Put("/webhooks/{id}/active", h.setWebhookActive)
+			r.With(e.Platform).Post("/webhooks/{id}/test", h.testWebhook)
+			r.With(e.Platform).Get("/webhooks/{id}/deliveries", h.webhookDeliveries)
 		}
 	})
 }

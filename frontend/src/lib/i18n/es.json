@@ -9093,5 +9093,20 @@
   "err.c.xreq_changed": "Este pedido ya cambió (alguien lo respondió o lo retiró). Vuelve a abrir la lista.",
   "err.c.xreq_reason": "Cuéntale a quien lo pidió por qué no se puede hacer.",
   "mcpnet.route.noOauth": "A través de un conector se usa una clave (o ninguna). El inicio de sesión de la empresa (OAuth) solo está disponible para servidores accesibles desde internet.",
-  "err.c.connector_oauth_unsupported": "A través de un conector no se puede usar el inicio de sesión de la empresa. Usa una clave o conecta el servidor directamente por internet."
+  "err.c.connector_oauth_unsupported": "A través de un conector no se puede usar el inicio de sesión de la empresa. Usa una clave o conecta el servidor directamente por internet.",
+  "func.label": "Funciones",
+  "func.owner": "Todas (dueño)",
+  "func.none": "Ninguna asignada",
+  "func.edit": "Cambiar funciones",
+  "func.save": "Guardar funciones",
+  "func.cancel": "Cancelar",
+  "func.err": "No se pudieron guardar las funciones. Solo el dueño, o un administrador dentro de sus propias funciones, puede cambiarlas. Revisa tu rol e inténtalo de nuevo.",
+  "func.business": "Dirección de negocio",
+  "func.business.desc": "Ve todos los departamentos (cifras de los privados), el panel de dirección y la adopción, y aprueba lo que las reglas envían a dirección.",
+  "func.platform": "Administración de la plataforma (TI)",
+  "func.platform.desc": "Personas, invitaciones, inicio de sesión de la empresa, conexiones, seguridad y claves de acceso. No aprueba acciones del negocio ni lee el contenido de los departamentos.",
+  "func.compliance": "Cumplimiento",
+  "func.compliance.desc": "Conservación legal, búsqueda y exportación de cumplimiento, registro de auditoría y revisión del inventario de agentes. Pide el acceso excepcional a un departamento privado.",
+  "func.finance": "Finanzas",
+  "func.finance.desc": "Contrato, plan y facturación, presupuestos y topes, e informes y exportaciones de gasto."
 }

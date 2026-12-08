@@ -447,7 +447,7 @@ func (s *Service) Authenticate(ctx context.Context, accessToken string) (Princip
 	if err != nil {
 		return Principal{}, err
 	}
-	return Principal{UserID: c.Subject, OrgID: c.OrgID, Role: m.Role}, nil
+	return Principal{UserID: c.Subject, OrgID: c.OrgID, Role: m.Role, Functions: m.Functions}, nil
 }
 
 // Me returns the user behind a principal.
@@ -517,7 +517,7 @@ func (s *Service) authorize(ctx context.Context, actor Principal, perm Permissio
 	if err != nil {
 		return Membership{}, err
 	}
-	if perm != "" && !m.Role.Has(perm) {
+	if perm != "" && !m.Can(perm) {
 		return Membership{}, ErrForbidden
 	}
 	return m, nil
@@ -597,7 +597,7 @@ func (s *Service) RemoveMember(ctx context.Context, actor Principal, targetUserI
 		return err
 	}
 	if targetUserID != actor.UserID {
-		if !am.Role.Has(PermMembersManage) || !CanManage(am.Role, tm.Role) {
+		if !am.Can(PermMembersManage) || !CanManage(am.Role, tm.Role) {
 			return ErrForbidden
 		}
 	}
