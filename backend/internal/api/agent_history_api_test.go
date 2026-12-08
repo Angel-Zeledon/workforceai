@@ -434,12 +434,12 @@ func TestHistoryIsSealedAndIsolated(t *testing.T) {
 	h := newHistEnv(t)
 	carla := h.carla // member and lead of Privada (hr)
 	h.e.json("PUT", api1+"/agents/hr/profile", carla, map[string]any{"instructions": "Confidencial", "creativity": "medium", "skills": []string{}}, 200)
+	// the configuration history is structure: the direction (an admin outside the department) reads it
 	for _, path := range []string{"/agents/hr/versions", "/agents/hr/versions/1", "/agents/hr/versions/1/restore"} {
-		if c := h.e.status("GET", api1+path, h.beto, nil); c != 404 {
+		if c := h.e.status("GET", api1+path, h.beto, nil); c != 200 {
 			t.Fatalf("non-member admin GET %s = %d", path, c)
 		}
 	}
-	h.restore("hr", 1, h.beto, 404)
 	if vs := h.versions("hr", carla); len(vs) < 2 {
 		t.Fatalf("member timeline: %v", vs)
 	}

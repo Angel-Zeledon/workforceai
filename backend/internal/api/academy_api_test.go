@@ -374,3 +374,68 @@ func TestAcademyTeam(t *testing.T) {
 		t.Fatalf("csv of a lead = %d %q", respA.StatusCode, rawA)
 	}
 }
+
+func TestAcademyTrainingRecordAndExportByDepartment(t *testing.T) {
+	a := newAcademyEnv(t, true, withOffices)
+	owner := a.register("owner-ac5@example.com", "AC5")
+	a.owner = owner
+	ana := a.member(owner, "ana-ac5@example.com", auth.RoleMember)   // leads Ventas
+	luis := a.member(owner, "luis-ac5@example.com", auth.RoleMember) // in Ventas
+	marta := a.member(owner, "marta-ac5@example.com", auth.RoleMember)
+	anaID, luisID, martaID := a.userID(ana), a.userID(luis), a.userID(marta)
+	ventas := a.json("POST", api1+"/org/departments", owner.AccessToken, map[string]any{"name": "Ventas", "head": map[string]any{"kind": "person", "id": anaID}}, 201)["id"].(string)
+	legal := a.json("POST", api1+"/org/departments", owner.AccessToken, map[string]any{"name": "Legal", "head": map[string]any{"kind": "person", "id": martaID}}, 201)["id"].(string)
+	a.json("PUT", api1+"/org/people/"+luisID, owner.AccessToken, map[string]any{"department_id": ventas}, 200)
+	a.json("POST", api1+"/offices", owner.AccessToken, map[string]any{"department_id": ventas, "visibility": "open"}, 201)
+	a.json("POST", api1+"/offices", owner.AccessToken, map[string]any{"department_id": legal, "visibility": "open"}, 201)
+
+	// without a session: 401; with units missing: 409
+	if c := a.status("POST", ac+"/training/complete", "", map[string]any{}); c != 401 {
+		t.Fatalf("anonymous = %d", c)
+	}
+	a.json("POST", ac+"/training/complete", luis, map[string]any{}, 409)
+	me := a.json("GET", ac+"/me", luis, nil, 200)
+	if tr := me["training"].(map[string]any); tr["status"] != "none" || tr["module"] != "empleado" || tr["version"].(float64) < 1 {
+		t.Fatalf("training before: %v", tr)
+	}
+	for _, u := range []string{"primeros-pasos/u1", "primeros-pasos/u2", "primeros-pasos/u3", "tu-agente/u1", "tu-agente/u2", "tu-agente/u3", "aprobaciones/u1", "aprobaciones/u2", "aprobaciones/u3"} {
+		a.json("PUT", ac+"/progress", luis, map[string]any{"unit": "empleado/" + u, "done": true}, 204)
+	}
+	done := a.json("POST", ac+"/training/complete", luis, map[string]any{}, 200)
+	if done["status"] != "completed" || done["completed_at"] != a.clock().Format(time.RFC3339Nano) {
+		t.Fatalf("complete: %v", done)
+	}
+	a.json("POST", ac+"/training/complete", luis, map[string]any{}, 200) // idempotent
+	if tr := a.json("GET", ac+"/me", luis, nil, 200)["training"].(map[string]any); tr["status"] != "completed" {
+		t.Fatalf("training after: %v", tr)
+	}
+
+	// the export: the owner sees everybody, a lead only their department, an employee gets 403
+	csvOf := func(tok string) (int, string, string) {
+		resp, raw := a.do("GET", ac+"/team/training.csv", tok, nil, nil)
+		return resp.StatusCode, resp.Header.Get("Content-Disposition"), string(raw)
+	}
+	code, disp, all := csvOf(owner.AccessToken)
+	if code != 200 || !strings.Contains(disp, "attachment") || !strings.HasPrefix(all, "\xEF\xBB\xBFDepartamento,Nombre,Correo,") ||
+		!strings.Contains(all, "Ventas,") || !strings.Contains(all, "luis-ac5@example.com,empleado,") || !strings.Contains(all, "Formación completada") ||
+		!strings.Contains(all, "marta-ac5@example.com") || !strings.Contains(all, "Sin completar") {
+		t.Fatalf("owner csv = %d %q", code, all)
+	}
+	code, _, mine := csvOf(ana)
+	if code != 200 || !strings.Contains(mine, "luis-ac5@example.com") || strings.Contains(mine, "marta-ac5@example.com") {
+		t.Fatalf("lead csv = %d %q", code, mine)
+	}
+	if code, _, _ := csvOf(luis); code != 403 {
+		t.Fatalf("employee csv = %d", code)
+	}
+	if code, _, _ := csvOf(""); code != 401 {
+		t.Fatalf("anonymous csv = %d", code)
+	}
+	// the JSON of Mi equipo carries the record too
+	for _, r := range a.json("GET", ac+"/team", owner.AccessToken, nil, 200)["rows"].([]any) {
+		m := r.(map[string]any)
+		if m["user_id"] == luisID && m["training"].(map[string]any)["status"] != "completed" {
+			t.Fatalf("luis in Mi equipo: %v", m)
+		}
+	}
+}

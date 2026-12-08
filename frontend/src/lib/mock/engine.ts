@@ -16,7 +16,7 @@ import { MockChat } from "./chat-mock";
 import { MockChatHistory } from "./chats-mock";
 import { MockCommands } from "./commands-mock";
 import { MockRewards } from "./rewards-mock";
-import { MockRoi } from "./roi-mock";
+
 import { MockInbox } from "./inbox-mock";
 import { mockQuality } from "./quality-mock";
 import { mockTrust } from "./trust-mock";
@@ -212,7 +212,7 @@ export class MockBackend {
   private cmds = new MockCommands({ agents: () => this.agents, chatCount: (c) => this.chat.all()[c]?.length ?? 0, startRequest: (t) => this.startRequest(t) }); // slash commands
   private rewards = new MockRewards((t, p, a) => this.emit(t, p, a)); // coins + shop: earned only when a task finishes
   private roles = new MockRoles(); // role templates + hiring from a template
-  private roi = new MockRoi({ agents: () => this.agents, tasks: () => this.tasks }); // B15: AI payroll / estimated hours
+
   private inbox = new MockInbox({ approvals: () => this.approvals, tasks: () => this.tasks }); // B17: fast approvals inbox
 
   /** POST /approvals/batch for a project of the projects demo (same body as the real API). */
@@ -780,7 +780,7 @@ export class MockBackend {
       const ag = this.agents.find((x) => x.id === id);
       if (ag && ag.autonomy !== lvl) { const from = ag.autonomy; ag.autonomy = lvl; this.emit("agent.autonomy_changed", { agent_id: id, from, to: lvl, source: "permissions.manual" }, id); }
     });
-    if (this.roi.matches(seg)) return this.roi.handle(method, seg, q, body);
+
     if (this.inbox.matches(method, seg)) return this.inbox.handle(method, seg, body, () => this.projectsBatch(body));
     if (this.helpers.matches(seg)) return this.helpers.handle(method, seg, body);
     if (this.debates.matches(seg)) return this.debates.handle(method, seg, q, body);
@@ -907,7 +907,7 @@ export class MockBackend {
         this.gen++;
         this.art.reset();
         this.roles.reset();
-        this.roi.reset();
+
         this.inbox.reset();
         this.conns.reset();
         this.rituals.reset();

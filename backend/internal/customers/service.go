@@ -383,7 +383,7 @@ func (s *Service) Archive(ctx context.Context, actor, id string) error {
 
 // ---- clones ----
 
-// DefaultDisplayName is "<agent title> · <customer name>" ("Contador · Ferretería López").
+// DefaultDisplayName is "<agent title> · <customer name>" ("Contador · Grupo López").
 func DefaultDisplayName(a domain.Agent, customerName string) string {
 	who := strings.TrimSpace(a.Title)
 	if who == "" {

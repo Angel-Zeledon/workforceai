@@ -13,6 +13,10 @@ export interface ConfigSetting<V = unknown> {
   editable_by_you: boolean;
   /** A department leader may only lower it (autonomy level, spend cap). */
   lower_only?: boolean;
+  /** The value is the agent's own and there is an inherited one to go back to («Volver al valor del puesto»). */
+  can_reset?: boolean;
+  /** Where «Volver» goes back to: puesto, departamento, empresa or especialidad. */
+  reset_to?: string;
 }
 export interface ConfigItem {
   id?: string; name: string; access?: string; source: ConfigSource; source_name?: string; inherited: boolean; editable_by_you: boolean;
@@ -28,6 +32,8 @@ export interface AgentConfig {
   specialty: string;
   office_id: string;
   viewer_level: "direction" | "leader";
+  /** The agent belongs to a private department the person administers without being in it: no memory, no chats. */
+  content_sealed?: boolean;
   settings: {
     instructions: ConfigSetting<string>;
     tone: ConfigSetting<string>;
@@ -84,7 +90,13 @@ function mockConfig(id: string): AgentConfig {
   };
 }
 
+/** The settings that can be the agent's own value and go back to what they inherit. */
+export type OverrideSetting = "autonomy_level" | "tone";
+
 export const agentConfigApi = {
+  /** «Volver al valor del puesto»: removes the own value of a setting; the agent gets what it inherits. */
+  resetOverride: (id: string, setting: OverrideSetting): Promise<unknown> =>
+    (MOCK ? Promise.resolve({ agent_id: id, setting }) : call("DELETE", `/agents/${enc(id)}/overrides/${enc(setting)}`)),
   get: (id: string): Promise<AgentConfig> => (MOCK ? Promise.resolve(mockConfig(id)) : call("GET", `/agents/${enc(id)}/config`)),
   /** The only place of the sheet that edits the monthly spend cap (0 = no cap of its own: the department or company one applies). */
   setSpendCap: (id: string, monthlyUsd: number): Promise<unknown> =>

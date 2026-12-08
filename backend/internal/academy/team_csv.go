@@ -43,6 +43,15 @@ func TeamCSV(rows []TeamRow) []byte {
 	return buf.Bytes()
 }
 
+// writeCSV renders rows as UTF-8 with a BOM (Excel reads the accents), comma separated.
+func writeCSV(rows [][]string) []byte {
+	var buf bytes.Buffer
+	buf.WriteString("\xEF\xBB\xBF")
+	w := csv.NewWriter(&buf)
+	_ = w.WriteAll(rows)
+	return buf.Bytes()
+}
+
 func safeCell(s string) string {
 	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
 		return "'" + s

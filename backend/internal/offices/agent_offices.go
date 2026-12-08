@@ -109,7 +109,7 @@ func (m *Model) OfficesView(v Viewer, agentID string) AgentOfficesView {
 	ea := m.Agent(agentID)
 	view := AgentOfficesView{AgentID: agentID, Offices: []ExtraOffice{}, Enabled: m.multi}
 	base, _ := m.Office(ea.OfficeID)
-	if m.CanSeeWork(v, agentID) { // the base office of an agent of a private office is not named to who is not in it
+	if m.CanSeeAgent(v, agentID) { // the base office of an agent of a private office is not named to who neither is in it nor administers it
 		view.BaseOffice = OfficeRef{ID: base.ID, Name: base.Name}
 	}
 	baseLead := m.CanManage(v, ea.OfficeID)

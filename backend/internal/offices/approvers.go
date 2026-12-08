@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"time"
 
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/policy"
@@ -29,6 +30,14 @@ type ApprovalPolicy struct {
 	// responsible would approve: they must see the approval's work, reach its minimum role and not be its requester
 	// when the requester cannot approve (NoSelfApproval). Errors fail closed: no substitutes.
 	Substitutes func(ctx context.Context, org string) (map[string]string, error)
+	// BudgetOwners (optional) returns who answers for the budget of each department (department -> person). A
+	// department without one has its leader as budget owner.
+	BudgetOwners func(ctx context.Context, org string) (map[string]string, error)
+	// PositionHolders (optional) returns the people who answer for the agents that hold a position (the position as
+	// an approver of the delegation-of-authority matrix). Empty: the approval goes on to the next level.
+	PositionHolders func(ctx context.Context, org, positionID string) ([]string, error)
+	// Now (optional) is the clock that decides how far an approval has escalated; time.Now when nil. Tests inject it.
+	Now func() time.Time
 }
 
 // officeOf is the office an approval belongs to: the one its task's request was asked from, else its agent's base.
@@ -59,6 +68,7 @@ type onceReads struct {
 	models map[string]onceRead[*Model]
 	roles  map[string]onceRead[map[string]string]
 	subs   map[string]onceRead[map[string]string]
+	budget map[string]onceRead[map[string]string]
 }
 
 type onceRead[T any] struct {
@@ -73,7 +83,7 @@ func Once(ctx context.Context) context.Context {
 	if _, ok := ctx.Value(onceKey{}).(*onceReads); ok {
 		return ctx
 	}
-	return context.WithValue(ctx, onceKey{}, &onceReads{models: map[string]onceRead[*Model]{}, roles: map[string]onceRead[map[string]string]{}, subs: map[string]onceRead[map[string]string]{}})
+	return context.WithValue(ctx, onceKey{}, &onceReads{models: map[string]onceRead[*Model]{}, roles: map[string]onceRead[map[string]string]{}, subs: map[string]onceRead[map[string]string]{}, budget: map[string]onceRead[map[string]string]{}})
 }
 
 // remembered returns what read gives for key, read once per Once context (every time without one).
@@ -118,7 +128,11 @@ func (p ApprovalPolicy) Sees(ctx context.Context, org, userID string, a domain.A
 	if err != nil {
 		return false
 	}
-	return m == nil || p.sees(ctx, org, m, Viewer{UserID: userID}, a) || userID != "" && a.RequestedBy == userID
+	if m == nil || p.sees(ctx, org, m, Viewer{UserID: userID}, a) || userID != "" && a.RequestedBy == userID {
+		return true
+	}
+	// whoever the delegation chain names (the leader above, the budget owner) sees what they must decide
+	return p.inChain(ctx, org, m, userID, a)
 }
 
 // Audience says who an approval is for: the office of its agent (ok false for General, or without offices), and the
@@ -167,13 +181,13 @@ func (p ApprovalPolicy) approvers(ctx context.Context, org string, m *Model, a d
 // minimum role; covered maps each substitute who also decides it (not already one of base) to the absent
 // responsibles they stand in for.
 func (p ApprovalPolicy) resolve(ctx context.Context, org string, m *Model, a domain.Approval) (base []string, covered map[string][]string, err error) {
-	office, err := p.officeOf(ctx, org, m, a)
-	if err != nil {
+	groups, err := p.chain(ctx, org, m, a)
+	if err != nil || len(groups) == 0 {
 		return nil, nil, err
 	}
-	o, ok := m.Office(office)
-	if !ok || o.General {
-		return nil, nil, nil
+	level := p.levelOf(a, len(groups))
+	for i := 0; i <= level; i++ {
+		base = append(base, groups[i]...)
 	}
 	var roles map[string]string
 	if p.Roles != nil && (a.RequiredRole != "" || p.Substitutes != nil) {
@@ -185,11 +199,6 @@ func (p ApprovalPolicy) resolve(ctx context.Context, org string, m *Model, a dom
 	}
 	reaches := func(u string) bool {
 		return a.RequiredRole == "" || roles == nil || policy.RoleRank(roles[u]) >= policy.RoleRank(a.RequiredRole)
-	}
-	for _, u := range o.Leads {
-		if p.sees(ctx, org, m, Viewer{UserID: u}, a) && reaches(u) {
-			base = append(base, u)
-		}
 	}
 	if p.Substitutes == nil || len(base) == 0 {
 		return base, nil, nil

@@ -132,6 +132,14 @@ func (o *OfficesStore) DeleteNote(ctx context.Context, org, id, by string) error
 	return nil
 }
 
+func (o *OfficesStore) MoveNotes(ctx context.Context, org, from, to string) (int, error) {
+	tag, err := o.S.execTag(ctx, org, `UPDATE team_notes SET owner_ref=$3 WHERE org_id=$1 AND scope='office' AND owner_ref=$2 AND deleted_at IS NULL`, org, from, to)
+	if err != nil {
+		return 0, err
+	}
+	return int(tag.RowsAffected()), nil
+}
+
 func (o *OfficesStore) UpdateNote(ctx context.Context, org, id, text string, at time.Time) error {
 	tag, err := o.S.execTag(ctx, org, `UPDATE team_notes SET text=$3, edited_at=$4 WHERE org_id=$1 AND id=$2 AND deleted_at IS NULL`, org, id, text, at)
 	if err != nil {

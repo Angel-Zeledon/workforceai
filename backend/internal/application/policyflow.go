@@ -43,6 +43,10 @@ type PolicyService struct {
 	Counters counters.Store
 	// Log (optional) reports counter persistence failures.
 	Log *slog.Logger
+	// NothingLeaves (optional) says whether the department of an agent requires a person's approval for everything
+	// that is not internal work, whatever the agent's level (internal/deptdefaults). An error means "unknown": the
+	// action goes to a human.
+	NothingLeaves func(ctx context.Context, org, agentID string) (bool, error)
 
 	mu   sync.Mutex
 	orgs map[string]*orgPolicy
@@ -103,7 +107,12 @@ type PolicyVerdict struct {
 	RequiredRole      string
 	RequiredApprovals int // 1, or 2 for double approval
 	NoSelfApproval    bool
-	Autonomy          string
+	// ApproverKind/ApproverRef are who the matching rule names as approver ("" = the default of the agent's
+	// department); DeadlineHours is the business time each level has before the approval goes up.
+	ApproverKind  string
+	ApproverRef   string
+	DeadlineHours int
+	Autonomy      string
 	ArgsHash          string
 	Amount            *float64
 }
@@ -140,6 +149,26 @@ func (p *PolicyService) baseline(a domain.Agent, tool, action, risk string, lift
 		return true, "baseline.autonomy:" + a.Autonomy, fmt.Sprintf("agent autonomy %s requires approval", a.Autonomy)
 	}
 	return false, "", ""
+}
+
+// RuleDeptNothingLeaves is the rule id of a department that requires approval for everything that leaves.
+const RuleDeptNothingLeaves = "dept.nothing_leaves"
+
+// deptStrict applies the switch "Nada sale sin aprobación" of the department of the agent: every action that is not
+// internal work (messages, publications, payments, contracts, purchases, anything unknown) needs a person, at any level
+// of autonomy. Reading and internal work are not touched. Caller holds p.mu.
+func (p *PolicyService) deptStrict(ctx context.Context, org string, in PolicyInput) (bool, string) {
+	if p.NothingLeaves == nil || policy.ActionKind(in.Tool, in.Action, in.Args) == policy.KindInternal {
+		return false, ""
+	}
+	strict, err := p.NothingLeaves(ctx, org, in.Agent.ID)
+	switch {
+	case err != nil:
+		return true, "the rules of the department could not be read; approval required"
+	case strict:
+		return true, "the department requires approval for everything that leaves"
+	}
+	return false, ""
 }
 
 func mapAutonomy(a string) policy.Autonomy {
@@ -319,9 +348,16 @@ func (p *PolicyService) Decide(ctx context.Context, in PolicyInput) PolicyVerdic
 		if v.Effect == string(policy.EffectAllow) {
 			v.Effect, v.RuleID, v.Reason = string(policy.EffectRequireApproval), "policy.unavailable", "organization rules could not be loaded; approval required"
 		}
+		v.NoSelfApproval = v.NeedsApproval() // the one who asks does not approve, by default
 		return v
 	}
+	if v.Allowed() {
+		if need, why := p.deptStrict(ctx, org, in); need {
+			v.Effect, v.RuleID, v.Reason = string(policy.EffectRequireApproval), RuleDeptNothingLeaves, why
+		}
+	}
 	if !applies(rules, in.Agent.ID) {
+		v.NoSelfApproval = v.NeedsApproval() && rules.Governance.SelfApprovalForbidden()
 		return v
 	}
 	v.Source = "engine"
@@ -336,6 +372,7 @@ func (p *PolicyService) Decide(ctx context.Context, in PolicyInput) PolicyVerdic
 	}
 	var req policy.Requirements
 	req.RequiredApprovals = 1
+	req.NoSelfApproval = true // the one who asks does not approve, unless the direction turned it off
 	if rules.Governance != nil {
 		req = rules.Governance.RequirementsFor(in.Tool, in.Action, in.Args, in.Risk)
 	}
@@ -351,6 +388,7 @@ func (p *PolicyService) Decide(ctx context.Context, in PolicyInput) PolicyVerdic
 	}
 	if v.NeedsApproval() {
 		v.RequiredRole, v.RequiredApprovals, v.NoSelfApproval = req.RequiredRole, max(req.RequiredApprovals, 1), req.NoSelfApproval
+		v.ApproverKind, v.ApproverRef, v.DeadlineHours = string(req.Approver.Kind), req.Approver.Ref, req.DeadlineHours
 	}
 	return v
 }

@@ -54,6 +54,9 @@ export function ExamScreen({ rutaId }: { rutaId: string }) {
     } finally { setStarting(false); }
   };
 
+  if (rutaId === "empleado") { // the employee route has no exam any more: it ends in a completion record
+    return <LearnShell width="max-w-3xl"><div data-testid="exam-retired" className="rounded-[10px] border border-line bg-panel2 p-6"><h1 className="text-[20px] font-semibold">{t("acad2.noexam.title")}</h1><p className="mt-2 text-[14px] text-ink2">{t("acad2.noexam.body")}</p><Link href="/capacitacion/empleado" className={`${btnPrimary} mt-4`}>{t("acad2.noexam.go")}</Link></div></LearnShell>;
+  }
   if (!isRutaId(rutaId) || ruta === null) {
     return <LearnShell width="max-w-3xl"><div className="rounded-[10px] border border-line bg-panel2 p-6"><h1 className="text-[20px] font-semibold">{t("learn.route.missing")}</h1><p className="mt-2 text-[14px] text-ink2">{t("learn.route.missing.body")}</p><Link href="/capacitacion" className={`${btnGhost} mt-4`}>{t("learn.back.home")}</Link></div></LearnShell>;
   }
@@ -71,7 +74,7 @@ export function ExamScreen({ rutaId }: { rutaId: string }) {
   return (
     <LearnShell width="max-w-3xl">
       <nav className="text-[12.5px] text-mute"><Link href={`/capacitacion/${rutaId}`} className="hover:text-ink hover:underline">{ruta.titulo}</Link> / <span className="text-ink2">{t("learn.exam.title")}</span></nav>
-      <h1 className="mt-3 text-[26px] font-semibold leading-tight tracking-tight" data-testid="exam-title">{ruta.certificacion.titulo}</h1>
+      <h1 className="mt-3 text-[26px] font-semibold leading-tight tracking-tight" data-testid="exam-title">{ruta.certificacion?.titulo ?? ruta.titulo}</h1>
       <p className="mt-2 text-[15px] text-ink2">{t("learn.exam.lead")}</p>
       {phase === "loading" ? <div className="mt-6"><Skeleton /></div> : (
         <>

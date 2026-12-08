@@ -24,6 +24,7 @@ import (
 	"aiworkforce/backend/internal/agenthistory"
 	"aiworkforce/backend/internal/application"
 	"aiworkforce/backend/internal/artifacts"
+	"aiworkforce/backend/internal/outcomes"
 	"aiworkforce/backend/internal/auth"
 	"aiworkforce/backend/internal/absences"
 	"aiworkforce/backend/internal/houserules"
@@ -33,6 +34,7 @@ import (
 	"aiworkforce/backend/internal/controls"
 	"aiworkforce/backend/internal/customers"
 	"aiworkforce/backend/internal/docindex"
+	"aiworkforce/backend/internal/deptdefaults"
 	"aiworkforce/backend/internal/domain"
 	"aiworkforce/backend/internal/academy"
 	"aiworkforce/backend/internal/requestlib"
@@ -45,6 +47,7 @@ import (
 	"aiworkforce/backend/internal/drive"
 	"aiworkforce/backend/internal/events"
 	"aiworkforce/backend/internal/gateway"
+	"aiworkforce/backend/internal/connectors"
 	"aiworkforce/backend/internal/inboxes"
 	"aiworkforce/backend/internal/legalhold"
 	"aiworkforce/backend/internal/integrations"
@@ -55,8 +58,12 @@ import (
 	"aiworkforce/backend/internal/offices"
 	"aiworkforce/backend/internal/desk"
 	"aiworkforce/backend/internal/agentchange"
+	"aiworkforce/backend/internal/budgetcaps"
 	"aiworkforce/backend/internal/personquota"
+	"aiworkforce/backend/internal/overrides"
+	"aiworkforce/backend/internal/xreq"
 	"aiworkforce/backend/internal/positions"
+	"aiworkforce/backend/internal/reorg"
 	"aiworkforce/backend/internal/officetemplates"
 	"aiworkforce/backend/internal/orgchart"
 	"aiworkforce/backend/internal/peoplechat"
@@ -85,8 +92,8 @@ type Deps struct {
 	Standing *application.StandingService
 	// Initiative serves the proactive suggestions and their budget (initiative.go). Optional.
 	Initiative *application.InitiativeService
-	// ROI serves the AI payroll and return report and its model (roi.go, B15). Optional.
-	ROI *application.ROIService
+	// Outcomes keeps the baselines of the kinds of work and the per-person usage detail switch (outcomes.go). Optional.
+	Outcomes outcomes.Store
 	// InitiativeScanner evaluates the metric signals on demand (POST /initiatives/scan). Optional.
 	InitiativeScanner *application.InitiativeScanner
 	// Watchdog serves /stalled-work and /tasks/{id}/stall (watchdog.go): stalled work and its recovery. Optional.
@@ -165,6 +172,14 @@ type Deps struct {
 	// Positions serves /offices/{id}/positions/* and /agents/{id}/position (positions.go): the positions inside a
 	// department with their skills and library. Optional.
 	Positions *positions.Service
+	// Reorg serves /agents/{id}/move and /offices/{id}/merge (reorg.go): move an agent, merge departments. Optional.
+	Reorg *reorg.Service
+	// DeptDefaults serves /offices/{id}/defaults (dept_defaults.go): the rules of a department (starting level, monthly
+	// cap per agent, "nothing leaves without approval") that its positions and agents inherit. Optional.
+	DeptDefaults *deptdefaults.Service
+	// Overrides serves DELETE /agents/{id}/overrides/{setting} and tells /agents/{id}/config which values are the
+	// agent's own (overrides.go). Optional.
+	Overrides overrides.Store
 	// SkillTests serves /skills/{id}/tests/* (skill_tests.go): saved cases and test runs of a skill. Optional.
 	SkillTests *skills.Tester
 	// Memory serves /agents/{id}/memory (memory.go): the long-term memory. Optional.
@@ -224,6 +239,12 @@ type Deps struct {
 	Inboxes      *inboxes.Service
 	InboxLimiter auth.Limiter
 	InboxBaseURL string
+	// Connectors serves the network connectors (connectors.go): admin routes under /connectors and, through
+	// ConnectorHandler, the public routes the connector program calls (/connector/enrol, /link, /download).
+	// ConnectorLimiter throttles those per client address (nil = an in-process limiter). Optional.
+	Connectors       *connectors.Service
+	ConnectorHandler *connectors.Handler
+	ConnectorLimiter auth.Limiter
 	// Chats serves the chat history (chat_history.go): the enriched GET /conversations,
 	// rename/archive/delete and /chats/*. Optional: nil keeps the plain list.
 	Chats *application.ChatHistory
@@ -247,10 +268,15 @@ type Deps struct {
 	Governance *GovernanceDeps
 	// PersonQuota (optional) is the monthly quota per person (person_quota.go); nil leaves the routes and the gate off.
 	PersonQuota *personquota.Service
+	// BudgetCaps (optional) is the mode and period of the spending caps and the requests for an extra amount
+	// (budget_caps.go); nil leaves the routes off.
+	BudgetCaps *budgetcaps.Service
 	// Desk (optional) is the department help desk, «Ventanilla» (desk.go); nil leaves the routes off. DeskLibrary is
 	// the door to the published documents (used here only to name the folder).
 	Desk        *desk.Service
 	DeskLibrary desk.Library
+	// Xreq (optional) is "Pedir a otro departamento" (xreq.go); nil leaves the routes off.
+	Xreq *xreq.Service
 	// AgentChange (optional) is "Pedir un cambio a mi agente" (agent_change.go); nil leaves the routes off. Needs Offices.
 	AgentChange *agentchange.Service
 	// --- governance (END) ---
@@ -342,6 +368,7 @@ func NewRouter(d Deps) http.Handler {
 		s.mountMeetingsPublic(r) // meetings: public ICS feed (secret token in the URL)
 		s.mountPortalPublic(r)   // client portal: the read-only page of a share link (token in the body)
 		s.mountInboxesPublic(r)  // data inboxes: POST /inbox/{id}, Authorization: Bearer <inbox token>
+		s.mountConnectorPublic(r) // network connectors: enrol, link, download (each authenticated by its own token)
 		s.mountAcademyPublic(r)  // training centre: the catalogue and the public verification of a certificate
 		r.Group(func(r chi.Router) {
 			r.Use(s.authenticate, s.tenant, s.historyHook) // F4: every change of an agent leaves a version (agent_history.go)
@@ -382,7 +409,7 @@ func NewRouter(d Deps) http.Handler {
 			s.mountStanding(r)
 			s.mountInitiative(r)
 			s.mountWatchdog(r) // F6: stalled work and its recovery (watchdog.go)
-			s.mountROI(r)
+			s.mountOutcomes(r)
 			s.mountDevilsAdvocate(r)
 			s.mountRehearsal(r)
 			s.mountDebates(r)
@@ -397,7 +424,10 @@ func NewRouter(d Deps) http.Handler {
 			s.mountOrgChart(r) // corporate organization model
 			s.mountOffices(r)  // E2 offices, agent owners and visibility, team memory
 			s.mountDirection(r) // panel of direction (direction.go)
+			s.mountReorg(r)
 			s.mountPositions(r) // positions inside a department: skills and library per position (positions.go)
+			s.mountDeptDefaults(r) // rules of a department: what its positions and agents inherit (dept_defaults.go)
+			s.mountOverrides(r)    // go back to the inherited value of a setting (overrides.go)
 			s.mountAgentConfig(r) // one screen "Configurar agente": every setting with its origin (agent_config.go)
 			s.mountSkills(r)
 			s.mountMemory(r)
@@ -422,19 +452,23 @@ func NewRouter(d Deps) http.Handler {
 			s.mountLinkImports(r) // import from a link (single line)
 			s.mountPortal(r)
 			s.mountInboxes(r) // data inboxes: admin routes
+			s.mountConnectors(r) // network connectors: create, list, rotate, revoke
 			s.mountPush(r)
 			s.mountNotify(r) // approvals-notify: channel settings, plan usage, daily goal
 			s.mountSlack(r)  // Slack channel: settings card and account link
 			s.mountV2(r)
 			s.mountQuestions(r) // needs your help: the questions agents ask people (questions.go)
 			s.mountPersonQuota(r) // monthly quota per person (person_quota.go)
+			s.mountBudgetCaps(r)  // mode and period of the caps, extra amounts (budget_caps.go)
 			s.mountDesk(r)        // department help desk, «Ventanilla» (desk.go)
+			s.mountXreq(r)        // requests to another department (xreq.go)
 			s.mountAgentChange(r) // "Pedir un cambio a mi agente" (agent_change.go)
 			s.mountNeedsYou(r)  // "Te necesitan": one list of what waits for the person (needs_you.go)
 			s.mountCommands(r)
 			s.mountTenantData(r)
 			s.mountGovernance(r)  // governance (single line)
 			s.mountPresence(r)    // human presence + people chat (presence_people.go)
+			s.mountEntry(r)       // the employee's single entry: who answers a message (entry_route.go)
 			s.mountHome(r)        // the simple (one agent) or full home per person (home.go)
 			s.mountTeams(r)       // E1: welcome per person and team set-up (teams.go)
 			s.mountTeamCatalog(r) // F2: ready-to-hire teams with a preview (teams_catalog.go)

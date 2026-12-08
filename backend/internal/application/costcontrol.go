@@ -172,7 +172,7 @@ func (o *Orchestrator) confirmEstimateFrom(ctx context.Context, rs *run, tasks [
 	o.setRequestStatus(ctx, rs, domain.RequestAwaitingConfirmation)
 	o.setState(ctx, assistantID, domain.StateWaiting, "Esperando tu confirmación del costo estimado", nil, 20)
 	o.emitMetrics(ctx)
-	timer := time.NewTimer(max(time.Until(since.Add(o.cfg.ApprovalTimeout)), 0))
+	timer := time.NewTimer(max(time.Until(since.Add(o.cfg.ApprovalWait())), 0))
 	defer timer.Stop()
 	select {
 	case c := <-ch:
@@ -378,6 +378,14 @@ func (o *Orchestrator) announceExceeded(ctx context.Context, rs *run, ex *Exceed
 }
 
 func (o *Orchestrator) exceededMessage(ex *Exceeded) string {
+	if ex.Mode == domain.CapModeApprove && (ex.Scope == domain.ScopeDepartment || ex.Scope == domain.ScopeAgent) {
+		who := "el agente " + ex.ScopeID
+		if ex.Scope == domain.ScopeDepartment {
+			who = "el departamento " + ex.ScopeID
+		}
+		return fmt.Sprintf("Se llegó al tope del periodo de %s ($%.2f de $%.2f). Se pidió a quien aprueba que autorice un extra de $%.2f solo para este periodo; el trabajo nuevo espera esa respuesta y lo que ya está en marcha sigue.",
+			who, ex.SpentUSD, ex.CapUSD, ex.ExtraUSD)
+	}
 	switch ex.Scope {
 	case domain.ScopeRequest:
 		return fmt.Sprintf("Pedido en pausa: gastó $%.2f de su tope de $%.2f y la siguiente llamada necesita llegar a $%.2f. Sube el tope para continuar.",

@@ -9,13 +9,14 @@ export type T = (key: string, params?: Record<string, string | number>) => strin
 
 /** Fields in display order; anything else is shown by its name. */
 export const HISTORY_FIELDS = ["instructions", "creativity", "tags", "tone", "autonomy", "permissions", "skills", "budget_usd",
-  "paused", "read_only", "rehearsal", "tools", "job", "access", "folders", "position", "name", "title", "role", "department"] as const;
+  "paused", "read_only", "rehearsal", "tools", "job", "access", "folders", "position", "overrides", "name", "title", "role", "department"] as const;
 
 const KNOWN = new Set<string>(HISTORY_FIELDS);
 
 /** The label of a field ("las instrucciones"). A secret field ("secret:x") is always just "a secret setting". */
 export function fieldLabel(field: string, t: T): string {
   if (field.startsWith("secret:")) return t("hist.field.secret");
+  if (field === "overrides") return t("override.hist.field");
   return KNOWN.has(field) ? t(`hist.field.${field}`) : field;
 }
 

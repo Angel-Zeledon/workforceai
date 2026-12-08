@@ -3,7 +3,7 @@
 import { API_URL, MOCK } from "../config";
 import { authFetch } from "../session";
 import { clockOffset } from "./logic";
-import type { AcademyMe, CertInfo, Exam, ExamResult, PublicCertificate, TeamRow } from "./types";
+import type { AcademyMe, CertInfo, Exam, ExamResult, PublicCertificate, TeamRow, TrainingState } from "./types";
 
 /** (server now - this device's now) from the last answer: the exam clock follows the server, not the device. */
 let serverOffset = 0;
@@ -39,6 +39,15 @@ export const academyApi = {
   saveAnswers: async (id: string, answers: (number | null)[]): Promise<void> => { if (MOCK) return (await mock()).saveAnswers(id, answers); await http("PUT", `/academy/exams/${enc(id)}/answers`, { answers }); },
   submit: async (id: string, answers: (number | null)[]): Promise<ExamResult> => (MOCK ? (await mock()).submit(id, answers) : http("POST", `/academy/exams/${enc(id)}/submit`, { answers })),
   team: async (): Promise<TeamRow[]> => (MOCK ? (await mock()).team() : (await http<{ rows: TeamRow[] }>("GET", "/academy/team")).rows ?? []),
+  /** Records the constancia de formación (or the review of what changed); the server checks that every unit is done. */
+  completeTraining: async (): Promise<TrainingState> => (MOCK ? (await mock()).completeTraining() : http("POST", "/academy/training/complete", {})),
+  /** The training records by department for HR (UTF-8 with BOM), as a Blob to download. */
+  trainingCsv: async (): Promise<Blob> => {
+    if (MOCK) return (await mock()).trainingCsv();
+    const res = await authFetch(`${API_URL}/academy/team/training.csv`, { cache: "no-store" });
+    if (!res.ok) throw Object.assign(new Error(`GET /academy/team/training.csv -> ${res.status}`), { status: res.status });
+    return res.blob();
+  },
   /** The CSV the server builds (UTF-8 with BOM), as a Blob to download. */
   teamCsv: async (): Promise<Blob> => {
     if (MOCK) return (await mock()).teamCsv();

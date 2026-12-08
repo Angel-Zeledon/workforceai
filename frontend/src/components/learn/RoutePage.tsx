@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useT } from "@/lib/i18n";
 import { academyApi } from "@/lib/capacitacion/api";
 import { isRutaId, loadRuta } from "@/lib/capacitacion/content";
-import { examGate, moduleProgress, resumeUnit, routeProgress, unitKey } from "@/lib/capacitacion/logic";
+import { examGate, hasExam, moduleProgress, resumeUnit, routeProgress, unitKey } from "@/lib/capacitacion/logic";
 import { useLearnProgress } from "@/lib/capacitacion/store";
 import type { CertInfo, Ruta } from "@/lib/capacitacion/types";
+import { TrainingBlock } from "./TrainingBlock";
 import { Bar, ErrorBox, LearnShell, Skeleton, btnGhost, btnPrimary, fmtDate } from "./LearnShell";
 import { Icon } from "../icons";
 
@@ -55,7 +56,7 @@ export function RoutePage({ rutaId }: { rutaId: string }) {
         <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-[11.5px] font-semibold text-accent">{t(`learn.level.${ruta.nivel}`)}</span>
         <h1 className="mt-3 text-[26px] font-semibold leading-tight tracking-tight sm:text-[32px]" data-testid="learn-route-title">{ruta.titulo}</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-ink2">{ruta.resumen}</p>
-        <p className="mt-2 text-[13px] text-mute">{t("learn.route.facts", { hours: ruta.horas, modules: ruta.modulos.length, units: p.total })}</p>
+        <p className="mt-2 text-[13px] text-mute">{hasExam(ruta) ? t("learn.route.facts", { hours: ruta.horas, modules: ruta.modulos.length, units: p.total }) : t("acad2.facts", { min: p.minutesTotal, units: p.total })}</p>
       </header>
 
       <div className="mt-5 max-w-2xl rounded-[10px] border border-line p-4">
@@ -115,9 +116,10 @@ export function RoutePage({ rutaId }: { rutaId: string }) {
         </ol>
       </section>
 
+      {!hasExam(ruta) ? <TrainingBlock ruta={ruta} legacyCode={cert?.status === "passed" ? cert.code : undefined} /> : (
       <section data-testid="learn-cert-block" className="mt-10 rounded-[10px] border border-accent/30 bg-accent-soft p-5 sm:p-6">
         <p className="text-[12px] font-semibold uppercase tracking-wide text-accent">{t("learn.cert.kicker")}</p>
-        <h2 className="mt-1 text-[19px] font-semibold text-ink">{ruta.certificacion.titulo}</h2>
+        <h2 className="mt-1 text-[19px] font-semibold text-ink">{ruta.certificacion?.titulo}</h2>
         <p className="mt-2 text-[14px] leading-relaxed text-ink2">{t("learn.cert.rules", { q: ci.questions, min: ci.minutes, pass: ci.pass })}</p>
         {ruta.id !== "empleado" && <p className="mt-1 text-[13px] text-ink2">{t("learn.cert.recommend")}</p>}
         {gate.kind === "wait" && <p className="mt-2 text-[13px] font-medium text-ink">{t("learn.cert.wait", { date: fmtDate(gate.until) })}</p>}
@@ -127,6 +129,7 @@ export function RoutePage({ rutaId }: { rutaId: string }) {
             : <Link href={`/capacitacion/${ruta.id}/examen`} className={btnPrimary} data-testid="learn-cert-exam">{gate.kind === "resume" ? t("learn.exam.resume") : t("learn.cert.take")}<Icon name="arrow" size={14} /></Link>}
         </div>
       </section>
+      )}
     </LearnShell>
   );
 }

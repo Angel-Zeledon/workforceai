@@ -1,6 +1,8 @@
 # Bancos de examen (solo en el servidor)
 
-Un fichero por certificación: `empleado.json`, `lider.json`, `direccion.json`. Se embeben en el binario
+Un fichero por certificación con examen: `lider.json`, `direccion.json`. La de empleado se retiró (2026-12-07): ahora es
+una formación corta con constancia, sin examen. Su banco `empleado.json` ya no se distribuye (queda en el historial de git) y
+`Embedded()` no carga bancos de certificaciones retiradas; los certificados ya emitidos siguen siendo válidos y verificables. Se embeben en el binario
 (`go:embed`) y nunca viajan al navegador con su respuesta.
 
 ```json

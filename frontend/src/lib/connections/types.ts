@@ -64,6 +64,8 @@ export interface ApiSource {
   tools?: McpToolDef[];
   /** mcp only: the server takes no key (nothing is stored). */
   no_key?: boolean;
+  /** mcp only: the id of the company connector (a program inside its network) that carries the calls; base_url is then an internal address. */
+  connector_id?: string;
   /** mcp only, auth style "oauth": the company login. The server fills the addresses by discovering them; the browser only says the scopes. */
   oauth?: McpOAuthInfo;
 }

@@ -110,8 +110,9 @@ func (s *server) cfgAudienceOf(r *http.Request, agentID string) (cfgAudience, *o
 		}
 		return cfgAudience{}, nil, offices.EffectiveAccess{}, http.StatusForbidden
 	}
-	// an agent of a private department the person is not in does not exist for them, whatever their role
-	if !m.CanSeeWork(v, agentID) || !m.Rights(v, agentID).See {
+	// a private department hides its agents from whoever neither is in it nor administers it (direction, leader): they see
+	// its configuration, never its content (ContentSealed)
+	if !m.CanSeeAgent(v, agentID) || !m.Rights(v, agentID).See {
 		return cfgAudience{}, nil, offices.EffectiveAccess{}, http.StatusNotFound
 	}
 	ea := m.Agent(agentID)

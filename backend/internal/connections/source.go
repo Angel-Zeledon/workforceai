@@ -21,6 +21,10 @@ type Source struct {
 	Tools []MCPTool `json:"tools,omitempty"`
 	// NoKey: the MCP server takes no key (provider mcp only); nothing is stored in the vault.
 	NoKey bool `json:"no_key,omitempty"`
+	// ConnectorID: the server is reached through a company connector (a program the company's IT runs inside its network,
+	// see internal/connectors) and BaseURL is its INTERNAL address (provider mcp only). Empty: direct over the internet,
+	// behind the network guard.
+	ConnectorID string `json:"connector_id,omitempty"`
 	// OAuth is the login of an MCP server that asks for OAuth (auth style "oauth"). It holds what discovery learned
 	// and the scopes the admin accepted: no secret (tokens and the client secret live in the vault).
 	OAuth *MCPOAuth `json:"oauth,omitempty"`

@@ -37,24 +37,59 @@ type Governance struct {
 	DualApproval *DualApproval `json:"dual_approval,omitempty"`
 	// Limits cap calls and/or cumulative amount per sliding window.
 	Limits []LimitRule `json:"limits,omitempty"`
-	// ForbidSelfApproval: the person on whose behalf the agent acts cannot
-	// approve the resulting request (maker-checker). With DualApproval this is
-	// always the case.
+	// ForbidSelfApproval is legacy: "the one who asks does not approve" is now ON for every organization (see
+	// AllowSelfApproval) and this flag changes nothing. It is kept so stored rules keep parsing.
 	ForbidSelfApproval bool `json:"forbid_self_approval,omitempty"`
+	// AllowSelfApproval turns OFF the default "the one who asks does not approve" (maker-checker): the person on
+	// whose behalf the agent acts could then approve the resulting request. Only the direction sets it (the rules
+	// are the owner's), and every change is audited. With DualApproval the requester never approves, whatever this says.
+	AllowSelfApproval bool `json:"allow_self_approval,omitempty"`
+	// Currency is the currency of the organization's amounts (ISO code, default USD). A tier without its own
+	// currency uses it.
+	Currency string `json:"currency,omitempty"`
+	// DeadlineHours is the default time an approver has before the approval goes up one level, in business hours
+	// (Monday to Friday). 0 = DefaultDeadlineHours. A tier or an action rule may set its own.
+	DeadlineHours int `json:"deadline_hours,omitempty"`
 }
+
+// DefaultDeadlineHours is how long an approver has before the approval goes up one level, in business hours.
+const DefaultDeadlineHours = 24
+
+// MaxDeadlineHours bounds a configured deadline (two business weeks).
+const MaxDeadlineHours = 240
+
+// OrgCurrency is the currency of the organization's rules (USD when none is set).
+func (g Governance) OrgCurrency() string { return NormalizeCurrency(g.Currency) }
+
+// SelfApprovalForbidden reports whether the person who asked cannot approve: always, unless the direction turned it
+// off. A nil Governance (an organization without rules) forbids it too.
+func (g *Governance) SelfApprovalForbidden() bool { return g == nil || !g.AllowSelfApproval }
 
 // AmountTier: when the amount of the call is above AmountAbove, the approver
 // needs at least Role. Action (optional glob) restricts the tier to some actions.
+//
+// The approver is a BUSINESS approver (Approver: the budget owner of the agent's department, its leader, the leader
+// above, a person, a position, or the direction), as in a delegation-of-authority matrix. Role is the legacy form
+// (admin or owner) and reads as "the direction" with that minimum platform role. Currency is the currency of
+// AmountAbove (empty = the organization's); Commitment limits the tier to one kind of commitment (see Commitments;
+// empty = any); DeadlineHours is the time the approver has before it goes up (0 = the organization's).
 type AmountTier struct {
-	AmountAbove float64 `json:"amount_above"`
-	Role        string  `json:"role"`
-	Action      string  `json:"action,omitempty"`
+	AmountAbove   float64  `json:"amount_above"`
+	Role          string   `json:"role,omitempty"`
+	Approver      Approver `json:"approver,omitzero"`
+	Currency      string   `json:"currency,omitempty"`
+	Commitment    string   `json:"commitment,omitempty"`
+	Action        string   `json:"action,omitempty"`
+	DeadlineHours int      `json:"deadline_hours,omitempty"`
 }
 
-// ActionRole: approvals for Action (glob over "name" or "tool.name") need Role.
+// ActionRole: approvals for Action (glob over "name" or "tool.name") need the approver (or the legacy Role).
 type ActionRole struct {
-	Action string `json:"action"`
-	Role   string `json:"role"`
+	Action        string   `json:"action"`
+	Role          string   `json:"role,omitempty"`
+	Approver      Approver `json:"approver,omitzero"`
+	Commitment    string   `json:"commitment,omitempty"`
+	DeadlineHours int      `json:"deadline_hours,omitempty"`
 }
 
 // DualApproval selects the actions that need two approvers. A call matches
@@ -83,7 +118,8 @@ type LimitRule struct {
 func (g Governance) IsZero() bool {
 	return len(g.DenyActions) == 0 && !g.NewRecipient && len(g.KnownDomains) == 0 && len(g.KnownContacts) == 0 &&
 		len(g.ApprovalCategories) == 0 && len(g.AmountTiers) == 0 && len(g.ActionRoles) == 0 &&
-		g.DualApproval == nil && len(g.Limits) == 0 && !g.ForbidSelfApproval
+		g.DualApproval == nil && len(g.Limits) == 0 && !g.ForbidSelfApproval && !g.AllowSelfApproval &&
+		strings.TrimSpace(g.Currency) == "" && g.DeadlineHours == 0
 }
 
 // Approver roles, lowest to highest. They mirror auth.Role (a test keeps both
@@ -125,6 +161,12 @@ func (g Governance) Validate() error {
 			return fmt.Errorf("governance: too many %s (max %d)", name, maxGovernanceItems)
 		}
 	}
+	if c := strings.TrimSpace(g.Currency); c != "" && !validCurrency(c) {
+		return fmt.Errorf("governance: currency %q must be a three-letter code such as USD", g.Currency)
+	}
+	if g.DeadlineHours < 0 || g.DeadlineHours > MaxDeadlineHours {
+		return fmt.Errorf("governance: deadline_hours must be between 0 and %d", MaxDeadlineHours)
+	}
 	for _, p := range g.DenyActions {
 		if err := validPattern(p); err != nil {
 			return fmt.Errorf("governance: deny_actions: %w", err)
@@ -134,8 +176,11 @@ func (g Governance) Validate() error {
 		if t.AmountAbove < 0 {
 			return fmt.Errorf("governance: amount tier with negative amount_above")
 		}
-		if !validApproverRole(t.Role) {
-			return fmt.Errorf("governance: amount tier role %q must be admin or owner", t.Role)
+		if err := validApprover(t.Role, t.Approver); err != nil {
+			return fmt.Errorf("governance: amount tier: %w", err)
+		}
+		if err := validTierExtras(t.Currency, t.Commitment, t.DeadlineHours); err != nil {
+			return fmt.Errorf("governance: amount tier: %w", err)
 		}
 		if t.Action != "" {
 			if err := validPattern(t.Action); err != nil {
@@ -147,8 +192,11 @@ func (g Governance) Validate() error {
 		if err := validPattern(r.Action); err != nil || strings.TrimSpace(r.Action) == "" {
 			return fmt.Errorf("governance: action role needs a valid action pattern")
 		}
-		if !validApproverRole(r.Role) {
-			return fmt.Errorf("governance: action role %q must be admin or owner", r.Role)
+		if err := validApprover(r.Role, r.Approver); err != nil {
+			return fmt.Errorf("governance: action rule: %w", err)
+		}
+		if err := validTierExtras("", r.Commitment, r.DeadlineHours); err != nil {
+			return fmt.Errorf("governance: action rule: %w", err)
 		}
 	}
 	if d := g.DualApproval; d != nil {
@@ -255,13 +303,20 @@ func matchesAction(pattern, tool, action string) bool {
 
 // Requirements are the approval requirements the governance adds to a call.
 type Requirements struct {
+	// RequiredRole is the minimum PLATFORM role of every approver (a legacy "admin" or "owner" rule). A business
+	// approver does not need one.
 	RequiredRole      string
 	RequiredApprovals int    // 1 or 2
 	DualRule          string // why two approvers ("" when single)
 	NoSelfApproval    bool
 	// TierRule is set when an amount tier matched: an amount above a tier needs
-	// approval by that tier's role, whatever the other thresholds say.
+	// approval by that tier's approver, whatever the other thresholds say.
 	TierRule string
+	// Approver is who decides first (the delegation-of-authority matrix); zero = the default of the agent's
+	// department (its leader, then up the tree, then the direction).
+	Approver Approver
+	// DeadlineHours is the time that approver has before the approval goes up one level, in business hours.
+	DeadlineHours int
 }
 
 // RequirementsFor computes who must approve a call. It does not decide whether
@@ -272,24 +327,68 @@ func (g Governance) RequirementsFor(tool, action string, args map[string]any, ri
 	amount, hasAmount := f.maxAmount()
 	// An amount that cannot be interpreted is treated as above every threshold.
 	over := func(limit float64) bool { return f.amountInvalid || (hasAmount && amount > limit) }
-	req := Requirements{RequiredApprovals: 1, NoSelfApproval: g.ForbidSelfApproval}
+	req := Requirements{RequiredApprovals: 1, NoSelfApproval: g.SelfApprovalForbidden(), DeadlineHours: g.deadlineHours(0)}
 	raise := func(role string) {
 		role = strings.ToLower(strings.TrimSpace(role))
 		if RoleRank(role) > RoleRank(req.RequiredRole) {
 			req.RequiredRole = role
 		}
 	}
-	for _, t := range g.AmountTiers {
-		if over(t.AmountAbove) && (t.Action == "" || matchesAction(t.Action, tool, action)) {
-			raise(t.Role)
-			req.TierRule = fmt.Sprintf("org.amount_tier:%s>%g", strings.ToLower(t.Role), t.AmountAbove)
+	// The call's currency; unknown = the organization's. A tier in another currency cannot be compared with the
+	// amount: it counts as exceeded unless some tier is in the currency of the call (then only those apply).
+	callCur := f.currency
+	if callCur == "" {
+		callCur = g.OrgCurrency()
+	}
+	curOf := func(t AmountTier) string {
+		if strings.TrimSpace(t.Currency) == "" {
+			return g.OrgCurrency()
 		}
+		return NormalizeCurrency(t.Currency)
+	}
+	hasOwnCurrency := false
+	for _, t := range g.AmountTiers {
+		hasOwnCurrency = hasOwnCurrency || curOf(t) == callCur
+	}
+	var best Approver
+	pick := func(a Approver, role string, hours int) {
+		if a.IsZero() {
+			a = LegacyApprover(role)
+		}
+		if a.Rank() >= best.Rank() {
+			best = a
+			req.DeadlineHours = g.deadlineHours(hours)
+		}
+	}
+	for _, t := range g.AmountTiers {
+		if t.Action != "" && !matchesAction(t.Action, tool, action) {
+			continue
+		}
+		if !f.hasCommitment(t.Commitment) {
+			continue
+		}
+		exceeded := over(t.AmountAbove)
+		if curOf(t) != callCur {
+			exceeded = !hasOwnCurrency && (f.amountInvalid || hasAmount)
+		}
+		if !exceeded {
+			continue
+		}
+		raise(t.Role)
+		pick(t.Approver, t.Role, t.DeadlineHours)
+		name := strings.ToLower(strings.TrimSpace(t.Role))
+		if !t.Approver.IsZero() {
+			name = string(t.Approver.Kind)
+		}
+		req.TierRule = fmt.Sprintf("org.amount_tier:%s>%g", name, t.AmountAbove)
 	}
 	for _, r := range g.ActionRoles {
-		if matchesAction(r.Action, tool, action) {
+		if matchesAction(r.Action, tool, action) && f.hasCommitment(r.Commitment) {
 			raise(r.Role)
+			pick(r.Approver, r.Role, r.DeadlineHours)
 		}
 	}
+	req.Approver = best
 	if d := g.DualApproval; d != nil {
 		for _, p := range d.Actions {
 			if matchesAction(p, tool, action) {
@@ -309,4 +408,15 @@ func (g Governance) RequirementsFor(tool, action string, args map[string]any, ri
 		}
 	}
 	return req
+}
+
+// deadlineHours is the deadline of one approval level: own (when > 0), the organization's, or the default.
+func (g Governance) deadlineHours(own int) int {
+	switch {
+	case own > 0:
+		return own
+	case g.DeadlineHours > 0:
+		return g.DeadlineHours
+	}
+	return DefaultDeadlineHours
 }

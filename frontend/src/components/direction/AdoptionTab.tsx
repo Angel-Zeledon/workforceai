@@ -43,7 +43,8 @@ export function AdoptionTab() {
     done: t("adop.col.done"), decided: t("adop.col.decided"), hours: t("adop.csv.hours"), general: t("offices.general") }));
   const exportPeople = () => downloadText(`${t("adop.csv.file.people")}-${stamp()}.csv`, notStartedCsv(depts.map((d) => ({ ...d, name: name(d) })), {
     department: t("adop.csv.department"), person: t("adop.csv.person"), general: t("offices.general") }));
-  const anyNames = depts.some((d) => d.not_started.length > 0);
+  const byName = report?.person_detail === true; // per-person detail only when the company enabled it in Administración
+  const anyNames = byName && depts.some((d) => d.not_started.length > 0);
 
   return (
     <div data-testid="adoption-tab" className="mx-auto max-w-5xl space-y-3 px-4 py-4 sm:px-6">
@@ -72,6 +73,7 @@ export function AdoptionTab() {
         )}
       </div>
       <p className="text-[12.5px] text-mute">{t("adop.note")}</p>
+      {report && !byName && <p data-testid="adoption-aggregated" className="text-[12.5px] text-mute">{t("outcome.adop.aggregated")}</p>}
       {err != null && <ErrorNote err={err} onRetry={() => void load()} context={{ fallbackKey: "adop.err.load" }} />}
       {!report && err == null && <Loading rows={4} />}
       <ul className="grid gap-3" data-testid="adoption-list">

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"aiworkforce/backend/internal/domain"
+	"aiworkforce/backend/internal/policy"
 )
 
 // Config holds orchestrator tunables.
@@ -25,6 +26,9 @@ type Config struct {
 	TaskTimeout     time.Duration // per runtime call attempt
 	MaxRetries      int           // total attempts per runtime call
 	RetryBase       time.Duration // backoff base (doubles each attempt)
+	// ApprovalTimeout is how long each level of an approval waits, as plain clock time. 0 (the default) means the
+	// rule's own deadline in business hours (24 by default, see policy.DefaultDeadlineHours): an approval nobody
+	// answers goes up one level per deadline and only expires after the last one.
 	ApprovalTimeout time.Duration
 	LockTTL         time.Duration
 	IdleDelay       time.Duration // how long agents stay "completed" after a request
@@ -79,7 +83,7 @@ func DefaultConfig() Config {
 		ApprovalActions: map[string]bool{"send_proposal": true, "send_contract": true},
 		MaxParallel:     4, MaxParallelPerOrg: 8, MaxDepth: 5, MaxPlanDepth: 30,
 		TaskTimeout: 120 * time.Second, MaxRetries: 3, RetryBase: 500 * time.Millisecond,
-		ApprovalTimeout: 30 * time.Minute, LockTTL: 10 * time.Minute, IdleDelay: 4 * time.Second,
+		LockTTL: 10 * time.Minute, IdleDelay: 4 * time.Second,
 		ConfirmThresholdUSD: 1.0, PauseTimeout: 30 * time.Minute,
 		TaskMaxAttempts: 2, TaskRetryBackoff: 2 * time.Second, ProjectReminderEvery: time.Hour, WorkReadRounds: 4,
 		ChatTimeout: 30 * time.Second, ChatStagger: 900 * time.Millisecond,
@@ -263,4 +267,13 @@ func (q *Queries) Metrics(ctx context.Context) (domain.Metrics, error) {
 		}
 	}
 	return m, nil
+}
+
+// ApprovalWait is the single wait of the things that are not approvals of a rule (a plan review, a cost
+// confirmation): ApprovalTimeout, or the default deadline of an approval level.
+func (c Config) ApprovalWait() time.Duration {
+	if c.ApprovalTimeout > 0 {
+		return c.ApprovalTimeout
+	}
+	return policy.DefaultDeadlineHours * time.Hour
 }

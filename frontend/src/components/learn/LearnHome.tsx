@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useT } from "@/lib/i18n";
 import { loadAllRutas } from "@/lib/capacitacion/content";
-import { flattenUnits, resumeUnit, routeProgress } from "@/lib/capacitacion/logic";
+import { flattenUnits, hasExam, resumeUnit, routeProgress } from "@/lib/capacitacion/logic";
 import { useLearnProgress } from "@/lib/capacitacion/store";
 import { RUTA_IDS, type Ruta, type RutaId } from "@/lib/capacitacion/types";
 import { Bar, LearnShell, SignInCard, btnPrimary } from "./LearnShell";
@@ -13,7 +13,7 @@ const LEVEL_NUM: Record<RutaId, number> = { empleado: 1, lider: 2, direccion: 3 
 
 export function LearnHome() {
   const { t } = useT();
-  const { done, certs, ready, signedIn, loading } = useLearnProgress();
+  const { done, certs, training, ready, signedIn, loading } = useLearnProgress();
   const [rutas, setRutas] = useState<Record<RutaId, Ruta | null> | null>(null);
   useEffect(() => { void loadAllRutas().then(setRutas); }, []);
 
@@ -43,12 +43,18 @@ export function LearnHome() {
               <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink2">{r?.para_quien ?? t(`learn.route.${id}.for`)}</p>
               {r ? (
                 <>
-                  <p className="mt-3 text-[12.5px] text-mute">{t("learn.route.facts", { hours: r.horas, modules: r.modulos.length, units })}</p>
+                  <p className="mt-3 text-[12.5px] text-mute">{hasExam(r) ? t("learn.route.facts", { hours: r.horas, modules: r.modulos.length, units }) : t("acad2.facts", { min: r.modulos.reduce((n, m) => n + m.unidades.reduce((k, u) => k + u.minutos, 0), 0), units })}</p>
                   <div className="mt-3">
                     {p && <><Bar pct={p.pct} label={t("learn.progress")} /><p className="mt-1.5 text-[12px] text-mute">{t("learn.progress.of", { done: p.done, total: p.total })}</p></>}
                   </div>
-                  <p className="mt-3 flex items-center gap-1.5 text-[12.5px] text-ink2"><Icon name="flag" size={13} />{r.certificacion.titulo}
-                    {cert?.status === "passed" && <span className="ml-1 rounded-full bg-ok/10 px-2 py-0.5 text-[11px] font-semibold text-ok">{t("learn.cert.have")}</span>}</p>
+                  {hasExam(r) ? (
+                    <p className="mt-3 flex items-center gap-1.5 text-[12.5px] text-ink2"><Icon name="flag" size={13} />{r.certificacion?.titulo}
+                      {cert?.status === "passed" && <span className="ml-1 rounded-full bg-ok/10 px-2 py-0.5 text-[11px] font-semibold text-ok">{t("learn.cert.have")}</span>}</p>
+                  ) : (
+                    <p className="mt-3 flex items-center gap-1.5 text-[12.5px] text-ink2" data-testid="learn-route-training-status"><Icon name="flag" size={13} />{t("acad2.noexam")}
+                      {training?.status === "completed" && <span className="ml-1 rounded-full bg-ok/10 px-2 py-0.5 text-[11px] font-semibold text-ok">{t("acad2.done.title")}</span>}
+                      {training?.status === "review" && <span className="ml-1 rounded-full bg-warn/10 px-2 py-0.5 text-[11px] font-semibold text-warn">{t("acad2.review.badge")}</span>}</p>
+                  )}
                   <div className="mt-auto flex flex-wrap gap-2 pt-5">
                     <Link href={started && resume ? `/capacitacion/${id}/${resume.modulo.id}/${resume.unidad.id}` : `/capacitacion/${id}`} className={btnPrimary} data-testid={`learn-route-${id}-go`}>
                       {started && resume ? t("learn.cta.continue") : t("learn.cta.start")}<Icon name="arrow" size={14} />

@@ -142,3 +142,23 @@ Editar el paquete de un puesto no crea versiones de sus agentes (está auditado 
 - La UI no se probó en un navegador (solo `tsc`, pruebas de lógica, `check:i18n` y `build`).
 - Con varias réplicas, dos cambios simultáneos al mismo árbol de puestos pueden cruzarse (el candado es por proceso).
 - Exportar puestos en una plantilla de oficina (F3) no está incluido.
+
+## Valores propios y reglas del departamento (P6 y P5, 2026-12-07)
+
+- **Valores propios** (`internal/overrides`, migración 945 `agent_overrides`): por agente, qué ajustes (`autonomy_level`,
+  `tone`) puso una persona solo para él. Se marcan al cambiarlos por las rutas de persona (`PermissionsService.ChooseLevel`,
+  `OrgConfig.SetAgentTone`); lo que escribe la herencia va con `overrides.WithInherited(ctx)` y no marca. Los límites (techo,
+  topes, «nada sale sin aprobación») no son valores: gana el más estricto, no necesitan marca.
+- **Seguir o no seguir**: al cambiar el nivel o el tono inicial de un puesto (`positions.Update`) o el nivel del departamento,
+  siguen los agentes sin valor propio cuyo valor actual es el heredado antes; los que tienen marca, o un valor distinto del
+  heredado (puestos a mano antes de existir las marcas), no cambian. Un techo más bajo sí baja a todos. `AgentImpact` (y
+  `dry_run` del departamento) cuenta quién cambia y quién conserva su valor: «3 agentes cambian, 1 tiene un valor propio».
+- `DELETE /agents/{id}/overrides/{setting}` («Volver al valor del puesto»): quita la marca y pone lo heredado (puesto,
+  departamento, empresa, especialidad); un líder solo puede bajar el nivel.
+- **Departamento** (`internal/deptdefaults`, migración 946 `office_defaults`; `GET/PUT /offices/{id}/defaults`): nivel por
+  defecto, tope mensual por agente y «Nada sale sin aprobación». Solo la dirección sube o quita; el líder solo endurece. El tope
+  entra como un límite más (el más estricto gana) en `bindPositionLimits`; el nivel va debajo del puesto y encima de la empresa;
+  el interruptor lo aplica `PolicyService.Decide` (regla `dept.nothing_leaves`): todo lo que no sea trabajo interno pide a una
+  persona, a cualquier nivel. Si la regla no se puede leer, pide aprobación. Solo cuenta el departamento principal del agente.
+- `GET /agents/{id}/config` informa `source: "agente"` solo para valores realmente propios, y `can_reset`/`reset_to`.
+- La historia del agente guarda en cada versión `overrides` (qué ajustes son propios); no se restaura.
